@@ -27,16 +27,9 @@ use crate::Gdi;
 use crate::api::dc_ref_of;
 use system::SystemError;
 
-mod shape;
 
-#[cfg(test)]
-use shape::lit;
-#[cfg(kani)]
-use shape::{clamped, covered, sampled, smear};
-#[cfg(kani)]
-use super::bytecode::Ppem;
-pub(super) use shape::{Form, Shade, Smoothing, form, raster};
-use shape::{is_gray_measured, is_measured, packed};
+pub(super) use sake_gdi32_core::glyphform::{Form, LineBox, Shade, Smoothing, form, raster};
+use sake_gdi32_core::glyphform::{is_gray_measured, is_measured, packed};
 
 /// ANTIALIASED_QUALITY。
 pub(super) const ANTIALIASED_QUALITY: u8 = 4;
@@ -87,7 +80,7 @@ pub(super) fn smoothing(found: &system::Sized<'_>) -> Smoothing {
 /// # 契約
 /// - 拒む: 確かめていない大きさか太字 ([`is_gray_measured`]) は `Unmeasured`、命令を実行できないか走査変換できなければ `Undrawable`
 /// - 後: 行の箱 `lines` で切った形と送り幅 @test(sake::guests glyphindex::the_default_host_matches_windows)
-pub(super) fn grayed(found: &system::Sized<'_>, glyph: u16, shade: Shade, lines: (i64, i64)) -> Result<(Option<Form>, i32), SystemError> {
+pub(super) fn grayed(found: &system::Sized<'_>, glyph: u16, shade: Shade, lines: LineBox) -> Result<(Option<Form>, i32), SystemError> {
     if !is_gray_measured(found.size, found.bold, smoothing(found)) {
         return Err(SystemError::Unmeasured);
     }
@@ -109,7 +102,7 @@ pub(super) fn grayed(found: &system::Sized<'_>, glyph: u16, shade: Shade, lines:
 fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code: Code, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical)?;
     let found = system::sized(&gdi.system, face, logical)?;
-    let lines = (i64::from(metrics.descent).saturating_neg(), i64::from(metrics.ascent));
+    let lines = LineBox { bottom: i64::from(metrics.descent).saturating_neg(), top: i64::from(metrics.ascent) };
     let gray = logical.quality() == ANTIALIASED_QUALITY && shade != Shade::Bit;
     if !gray && !is_measured(shade, found.size) {
         return Err(SystemError::Unmeasured);
