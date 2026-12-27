@@ -8,7 +8,7 @@
 //! - 持てる番地は 127.0.0.0/8 と 0.0.0.0 だけ。
 //! - 閉じたソケットの番地と port は、すぐ次のソケットが持てる。CloseHandle で閉じても同じ。
 //!
-//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`]、機械の外との通信は [`outside`] にある。
+//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`]、機械の外との通信は [`outside`]、名前を引く規則は [`resolve`] にある。
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -18,6 +18,7 @@ use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
 
 pub mod datagram;
 pub mod outside;
+pub mod resolve;
 pub mod select;
 pub mod stream;
 
