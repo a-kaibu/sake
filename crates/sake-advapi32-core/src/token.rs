@@ -9,7 +9,7 @@ mod tests;
 mod open;
 mod query;
 pub use self::open::{LevelNumber, KindNumber, Duplicate, Asked, ThreadRights};
-pub use self::query::{LABEL_LEN, DWORD_LEN, Question, Answer, Label};
+pub use self::query::{LABEL_LEN, DWORD_LEN, Question, Answer, Label, AttributeFields};
 
 use sake_save::Save;
 pub use sake_kernel32_core::handles::token::{Kind, Level, Rights};

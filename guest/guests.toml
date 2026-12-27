@@ -7867,6 +7867,20 @@ about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.
 golden = true
 
 [[guest]]
+name = "rawinfo"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawinfo"
+about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
@@ -8584,6 +8598,13 @@ safeseh = false
 name = "d3dxdraw"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
 golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxjoin"
+about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。描いた字の画素を全て書き出すので一度の実行が重く (1 億命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
 safeseh = false
 
 [[guest]]
@@ -10783,6 +10804,36 @@ about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secd
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64tokenlevel"
+about = "x64 のトークンの整合性の水準のゲスト (`guest/x64tokenlevel.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64imperson"
+about = "x64 のなりすましのトークンのゲスト (`guest/x64imperson.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64accesscheck"
+about = "guest/accesscheck.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64token"
+about = "guest/token.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64guid"

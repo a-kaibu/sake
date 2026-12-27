@@ -5,10 +5,11 @@
 use super::api::{add_ref, query_interface, release};
 use super::drawing::draw;
 use super::compose::{get_cluster_metrics, get_layout_metrics, get_layout_metrics_1, get_line_metrics, get_line_metrics_1};
-use super::grips::{get_drawing_effect, get_inline_object, get_range_font_collection, get_typography, set_drawing_effect, set_inline_object, set_range_font_collection, set_typography};
 use sake_dwrite_core::format::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
 use super::text::{get_font_collection, get_font_fallback, get_trimming, set_trimming, formats, memory};
-use super::textlayout::{layouts, set_character_spacing, set_range_font_family_name, set_range_font_size, set_range_font_stretch, set_range_font_style, set_range_font_weight, set_range_locale_name, set_range_strikethrough, set_range_underline};
+use super::textlayout::layouts;
+use sake_dwrite_core::layout::setters::Touching;
+use sake_dwrite_core::layout::setters::calls::{GetCollection, GetEffect, GetInline, GetTypography, SetCollection, SetEffect, SetFamilyName, SetInline, SetLocaleName, SetSize, SetSpacing, SetStretch, SetStrikethrough, SetStyle, SetTypography, SetUnderline, SetWeight};
 use sake_dwrite_core::layout::calls::{get_character_spacing, get_max_height, get_max_width, get_range_font_family_name, get_range_font_family_name_length, get_range_font_size, get_range_font_stretch, get_range_font_style, get_range_font_weight, get_range_locale_name, get_range_locale_name_length, get_range_strikethrough, get_range_underline, set_max_height, set_max_width};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
@@ -48,21 +49,21 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleName", pure(memory) get_locale_name)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetMaxWidth", pure(layouts) set_max_width)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetMaxHeight", pure(layouts) set_max_height)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontCollection", portable set_range_font_collection)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontFamilyName", portable set_range_font_family_name)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontWeight", portable set_range_font_weight)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontStyle", portable set_range_font_style)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontStretch", portable set_range_font_stretch)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontSize", portable set_range_font_size)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetUnderline", portable set_range_underline)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetStrikethrough", portable set_range_strikethrough)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetDrawingEffect", portable set_drawing_effect)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetInlineObject", portable set_inline_object)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetTypography", portable set_typography)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetLocaleName", portable set_range_locale_name)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontCollection", step(layouts) Touching<SetCollection>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontFamilyName", step(layouts) Touching<SetFamilyName>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontWeight", step(layouts) Touching<SetWeight>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontStyle", step(layouts) Touching<SetStyle>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontStretch", step(layouts) Touching<SetStretch>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontSize", step(layouts) Touching<SetSize>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetUnderline", step(layouts) Touching<SetUnderline>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetStrikethrough", step(layouts) Touching<SetStrikethrough>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetDrawingEffect", step(layouts) Touching<SetEffect>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetInlineObject", step(layouts) Touching<SetInline>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetTypography", step(layouts) Touching<SetTypography>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetLocaleName", step(layouts) Touching<SetLocaleName>)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetMaxWidth", pure(layouts) get_max_width)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetMaxHeight", pure(layouts) get_max_height)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetFontCollection", portable get_range_font_collection)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetFontCollection", step(layouts) Touching<GetCollection>)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetFontFamilyNameLength", pure(layouts) get_range_font_family_name_length)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetFontFamilyName", pure(layouts) get_range_font_family_name)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetFontWeight", pure(layouts) get_range_font_weight)),
@@ -71,9 +72,9 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetFontSize", pure(layouts) get_range_font_size)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetUnderline", pure(layouts) get_range_underline)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetStrikethrough", pure(layouts) get_range_strikethrough)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetDrawingEffect", portable get_drawing_effect)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetInlineObject", portable get_inline_object)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetTypography", portable get_typography)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetDrawingEffect", step(layouts) Touching<GetEffect>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetInlineObject", step(layouts) Touching<GetInline>)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetTypography", step(layouts) Touching<GetTypography>)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetLocaleNameLength", pure(layouts) get_range_locale_name_length)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetLocaleName", pure(layouts) get_range_locale_name)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::Draw", draw)),
@@ -87,7 +88,7 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Missing("IDWriteTextLayout::HitTestTextRange"),
         Slot::Missing("IDWriteTextLayout1::SetPairKerning"),
         Slot::Missing("IDWriteTextLayout1::GetPairKerning"),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout1::SetCharacterSpacing", portable set_character_spacing)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout1::SetCharacterSpacing", step(layouts) Touching<SetSpacing>)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout1::GetCharacterSpacing", pure(layouts) get_character_spacing)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout2::GetMetrics", portable get_layout_metrics_1)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetVerticalGlyphOrientation", pure(formats) set_vertical_glyph_orientation)),

@@ -12,7 +12,7 @@ use super::D3d8;
 use crate::counts::clean;
 
 /// 関数 `api` の止まり方 `halt`。
-fn ended(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, halt: Halt) -> End {
+pub(super) fn ended(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, halt: Halt) -> End {
     match halted(api, ctx.at(), halt) {
         Err(end) => end,
         Ok(_) => state("番地に触れない所の止まり方"),

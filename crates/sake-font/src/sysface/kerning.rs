@@ -3,11 +3,13 @@
 use super::{Face, FontFile};
 use crate::ttf::tables_at;
 
-/// 詰め幅を書いた表。
+/// 詰め幅を書いた表と、字を置き換える表。
 #[derive(Clone, Copy, Debug)]
 pub struct Kerning<'a> {
     /// GPOS の表。
     pub gpos: Option<&'a [u8]>,
+    /// GSUB の表。
+    pub gsub: Option<&'a [u8]>,
     /// GDEF の表。
     pub gdef: Option<&'a [u8]>,
     /// 古い形の kern の表があるか。
@@ -23,7 +25,7 @@ pub struct Kerning<'a> {
 pub fn kerning_at(bytes: &[u8], dir: usize) -> Option<Kerning<'_>> {
     let tables = tables_at(bytes, dir)?;
     let table = |tag| tables.get(tag).map(|found| found.bytes);
-    Some(Kerning { gpos: table(*b"GPOS"), gdef: table(*b"GDEF"), pairs: tables.get(*b"kern").is_some() })
+    Some(Kerning { gpos: table(*b"GPOS"), gsub: table(*b"GSUB"), gdef: table(*b"GDEF"), pairs: tables.get(*b"kern").is_some() })
 }
 
 impl FontFile {
