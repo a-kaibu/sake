@@ -10,6 +10,7 @@
 
 #define SW_SHOWNORMAL 1
 
+IMPORT HRESULT WINAPI DirectDrawCreate(GUID *driver, void **dd, void *outer);
 static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 static const GUID IID_IDirectDrawGammaControl = {0x69c11c3e, 0xb46b, 0x11d1, {0xad, 0x7a, 0x00, 0xc0, 0x4f, 0xc2, 0x9b, 0x4e}};
 
@@ -164,12 +165,37 @@ static void painted(const char *name, SURFACE *primary) {
     put("\r\n");
 }
 
+/* ウィンドウを作る前に、`old` なら DirectDrawCreate から、ほかは DirectDrawCreateEx から作った DirectDraw で表を読む。 */
+static void early(const char *name, BOOL old, const GUID *iid) {
+    void *one = NULL;
+    SURFACE *primary;
+    GAMMA *gamma;
+    put(name);
+    put("\r\n");
+    if (old) {
+        line("early.create", (DWORD)DirectDrawCreate(NULL, &one, NULL));
+    } else {
+        line("early.create", (DWORD)DirectDrawCreateEx(NULL, &one, &IID_IDirectDraw7, NULL));
+    }
+    dd = NULL;
+    line("early.ask", (DWORD)((DD *)one)->vtbl->query_interface((DD *)one, iid, (void **)&dd));
+    ((DD *)one)->vtbl->release((DD *)one);
+    line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, NULL, DDSCL_NORMAL));
+    primary = primary_surface(&gamma);
+    identity_table();
+    get(name, gamma);
+    drop(primary, gamma);
+    line("dd.release", dd->vtbl->release(dd));
+}
+
 void entry(void) {
     WNDCLASSA wc;
     SURFACE *primary;
     GAMMA *gamma;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("ddfade: start\r\n");
+    early("early.ex", FALSE, &IID_IDirectDraw7);
+    early("early.old", TRUE, &IID_IDirectDraw7);
     zero(&wc, sizeof wc);
     wc.proc = proc;
     wc.class_name = "ddfade";
