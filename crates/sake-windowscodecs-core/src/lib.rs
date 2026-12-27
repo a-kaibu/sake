@@ -19,6 +19,7 @@ pub mod incoming;
 pub mod info;
 pub mod lock;
 pub mod mapping;
+pub mod metadata;
 pub mod palette;
 #[cfg(kani)]
 mod proofs;
