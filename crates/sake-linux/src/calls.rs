@@ -14,6 +14,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_files::Watch;
 use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
 use sake_linux_core::clone::{self, Cloning, Refused};
@@ -35,6 +36,7 @@ use crate::thread::{ProcessState, Thread};
 mod attributes;
 mod control;
 mod copy;
+mod epoll;
 mod execute;
 mod files;
 mod listing;
@@ -251,6 +253,16 @@ pub enum Call {
     MemorySync,
     /// mremap。
     Remap,
+    /// epoll_create。
+    EpollCreate,
+    /// epoll_create1。
+    EpollOpen,
+    /// epoll_ctl。
+    EpollControl,
+    /// epoll_wait。
+    EpollWait,
+    /// epoll_pwait。
+    EpollPwait,
     /// time。
     Seconds,
     /// gettimeofday。
@@ -710,7 +722,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if matches!(call, Call::PollFor) && waits.until.is_some() {
                 self.memory.copy_out(third, &Abi::Arm64.encode(&pair))?;
             }
-        } else if !matches!(call, Call::SignalSuspend | Call::OldSignalSuspend | Call::Pause) {
+        } else if !matches!(call, Call::SignalSuspend | Call::OldSignalSuspend | Call::Pause | Call::EpollWait | Call::EpollPwait) {
             return Ok(rest);
         }
         Ok(interrupted)
@@ -854,6 +866,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }).map_err(Failure::from),
             Call::Control => self.device_control(first32, second32, third),
             Call::Poll => self.poll(first, second32, third32),
+            Call::EpollCreate => self.epoll_create(first32.cast_signed()),
+            Call::EpollOpen => self.epoll_open(first32),
+            Call::EpollControl => self.epoll_control(epoll::Controlled { watch: Watch { epoll: first32.cast_signed(), fd: third32.cast_signed() }, operation: second32, event: fourth }),
+            Call::EpollWait => self.epoll_wait(first32.cast_signed(), [second, 0, 0], third, fourth32),
+            Call::EpollPwait => self.epoll_wait(first32.cast_signed(), [second, fifth, sixth], third, fourth32),
             Call::PollFor => self.poll_for(first, second32, third, fourth, fifth),
             Call::SignalAction => self.signal_action(first32, second, third, fourth),
             Call::SignalMask => self.signal_mask(first32, second, third, fourth),
