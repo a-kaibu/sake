@@ -2897,6 +2897,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credmarshal"
+about = "資格情報を名前に直す関数と戻す関数、CredGetSessionTypes・CredFree を確かめるゲスト (`guest/credmarshal.c`)。"
+golden = true
+
+[[guest]]
 name = "shpaths"
 about = "特別なフォルダーの道筋の関数と IsUserAnAdmin を確かめるゲスト (`guest/shpaths.c`)。"
 golden = true

@@ -13,6 +13,7 @@ pub mod ncrypt;
 pub mod bcryptprimitives;
 pub mod cases;
 mod cng_guest;
+mod cred;
 mod crypt;
 mod descriptor;
 mod entries;
@@ -49,6 +50,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &access::APIS,
     &account::APIS,
     &acl::APIS,
+    &cred::APIS,
     &crypt::APIS,
     &descriptor::APIS,
     &entries::APIS,
