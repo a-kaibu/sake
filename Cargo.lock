@@ -1082,6 +1082,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-atspi"
+version = "0.1.0"
+dependencies = [
+ "sake-dbus",
+ "sake-num",
+]
+
+[[package]]
 name = "sake-bench"
 version = "0.1.0"
 dependencies = [
@@ -1147,6 +1155,8 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-atspi",
+ "sake-dbus",
  "sake-dst",
  "sake-dst-unix",
  "sake-files",
