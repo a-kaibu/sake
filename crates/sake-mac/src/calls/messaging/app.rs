@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
 use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
 use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
@@ -371,7 +371,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(0)
             }
             Window::MakeFirstResponder => {
-                if !app(messaging)?.screen.respond(this, value) {
+                if !app(messaging)?.screen.respond(Handing { window: this, target: value }) {
                     return Err(receiver());
                 }
                 Ok(1)

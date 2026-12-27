@@ -300,6 +300,15 @@ pub struct Window {
     pub closable: bool,
 }
 
+/// `makeFirstResponder:` を受ける窓と、入力先にする相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Handing {
+    /// 窓。
+    pub window: u64,
+    /// 相手 (nil は 0)。
+    pub target: u64,
+}
+
 /// 親と子の組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Child {
@@ -416,7 +425,8 @@ impl Screen {
     /// # 契約
     /// - 拒む: 測っていない相手と、ほかの窓が入力先を持つ形は `false`
     /// - 後: 打てる欄は入力先で、全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
-    pub fn respond(&mut self, window: u64, target: u64) -> bool {
+    pub fn respond(&mut self, handing: Handing) -> bool {
+        let Handing { window, target } = handing;
         let Some(content) = self.windows.get(&window).map(|window| window.content) else { return false };
         if self.focus.is_some_and(|focused| !self.holds(content, focused)) {
             return false;

@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
+use super::{Action, Caret, Child, Click, Handing, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
 use crate::appkit::scene::scene;
 
 proptest! {
@@ -91,7 +91,7 @@ proptest! {
             let added = screen.add(Child { parent: 2, child });
             prop_assert!(added);
         }
-        let responds = screen.respond(1, 3);
+        let responds = screen.respond(Handing { window: 1, target: 3 });
         prop_assert!(responds);
         let replaced = screen.type_text(&typed);
         prop_assert_eq!(replaced, Ok(()));
@@ -102,11 +102,11 @@ proptest! {
         let held = matches!(screen.views.get(&3).map(|view| &view.kind), Some(Kind::Field { value, .. }) if *value == typed);
         prop_assert!(held);
         for target in [4, 1, 0] {
-            let left = screen.respond(1, target);
+            let left = screen.respond(Handing { window: 1, target });
             prop_assert!(left);
             prop_assert_eq!(screen.focus, None);
         }
-        let outside = screen.respond(1, 99);
+        let outside = screen.respond(Handing { window: 1, target: 99 });
         prop_assert!(!outside);
     }
 
