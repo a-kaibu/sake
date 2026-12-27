@@ -208,7 +208,6 @@ sake_core::cases! {
         GetDefIdWithoutDefault = "既定の押しボタンの無いダイアログの DM_GETDEFID",
         GlobalClassLookup = "DLL の大域のクラス (RichEdit) が在るときの、ゲストのクラスに無いその名前の照会・トップレベルの作成",
         GlobalClassShadowed = "ゲストが DLL の大域のクラスと同じ名前のクラスを登録したときの GetClassInfoExA",
-
         HeldButtonInput = "ボタンが捕まえている間の、別の捕まえ方のボタンかキー",
         HiddenButtonClick = "見えないボタンのクリック",
         HiddenWindow = "隠れたウィンドウ",
@@ -349,8 +348,7 @@ sake_core::cases! {
         OtherObjectInformation = "UOI_NAME・UOI_TYPE の他の GetUserObjectInformation",
         OtherOverlappedStyle = "題名の欄・システムメニュー・最小化と最大化のボタン・大きさを変える枠以外の様式の重なるウィンドウ",
         OtherProcessWindow = "別のプロセスのウィンドウ",
-        FrameWithClient = "MDI クライアントのある DefFrameProc",
-        ChildOfOtherParent = "子のウィンドウへの DefMDIChildProc",
+        MdiHierarchy = "MDI クライアントのある DefFrameProc と、子のウィンドウへの DefMDIChildProc",
         OtherReparent = "子の無いゲストのクラスの子のウィンドウを、同じスレッドのゲストのウィンドウの間で付け替える他の SetParent",
         OtherSetIcon = "ICON_SMALL・ICON_BIG の他の WM_SETICON と、題名の欄が見えるウィンドウの、小さいアイコンか NULL のアイコンの WM_SETICON",
         OtherSetWindowPosFlags = "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",

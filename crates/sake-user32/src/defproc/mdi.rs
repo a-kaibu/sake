@@ -9,8 +9,11 @@ use sake::win::portable::{MessageWparam, ProcedureLparam};
 use sake::win::ctx::Ctx;
 
 use crate::cases::User32Case;
-use crate::defproc::{def_window_proc_row_a, def_window_proc_row_w};
+use super::{def_window_proc_row_a, def_window_proc_row_w};
 use crate::{Family, Hwnd, User};
+
+/// WM_NEXTMENU。DefWindowProc は 0 を返す (guest/mdiproc.golden)。
+pub(super) const WM_NEXTMENU: u32 = 0x0213;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
@@ -33,7 +36,7 @@ type Procedure = fn(&mut Ctx<'_, '_, User>, Args) -> Result<Reply, End>;
 /// - 後: `procedure` の答え @test(sake::guests mdiproc::the_default_host_matches_windows)
 fn frame(ctx: &mut Ctx<'_, '_, User>, procedure: Procedure, client: Hwnd, args: Args) -> Result<Reply, End> {
     if client.0 != 0 {
-        return Err(unsupported("DefFrameProcA", User32Case::FrameWithClient));
+        return Err(unsupported("DefFrameProcA", User32Case::MdiHierarchy));
     }
     procedure(ctx, args)
 }
@@ -45,7 +48,7 @@ fn frame(ctx: &mut Ctx<'_, '_, User>, procedure: Procedure, client: Hwnd, args: 
 /// - 後: `procedure` の答え @test(sake::guests mdiproc::the_default_host_matches_windows)
 fn child(ctx: &mut Ctx<'_, '_, User>, procedure: Procedure, args: Args) -> Result<Reply, End> {
     if ctx.dll().window(args.0.0).is_some_and(|window| matches!(window.family, Family::Child { .. })) {
-        return Err(unsupported("DefMDIChildProcA", User32Case::ChildOfOtherParent));
+        return Err(unsupported("DefMDIChildProcA", User32Case::MdiHierarchy));
     }
     procedure(ctx, args)
 }
