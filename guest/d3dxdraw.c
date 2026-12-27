@@ -217,6 +217,29 @@ static void proportional(void) {
     plain_font("Release", 2);
 }
 
+/* 改行、復帰、語の切れ目。字の数が分かる文字列で、行の幅と描く字を調べる。 */
+static void broken(void) {
+    static const WCHAR *const texts[] = {
+        L"AB\nCD",     L"AB\r\nCD", L"AB\rCD",       L"ABC\r\n",    L"\r\nAB",     L"AB\n",
+        L"AB \r\nCD", L"ABC\n\r",  L"A\r\r\nBC",    L"AB\r\n\r\nCD", L"A\tB\r\nC", L"ABC\r\nD\r\n"};
+    static const WCHAR *const wrapped[] = {L"abcdefghijk",    L"abcd efgh",  L"ab cd  ef   ", L"abc\r\ndefgh ij",
+                                           L"ab-cd-ef.gh,ij", L"a, (bc) de", L"   abcdefg"};
+    static const Box FOUR = {10, 20, 42, 200};
+    DWORD i;
+    if (!created_font(16, L"MS Gothic")) {
+        return;
+    }
+    for (i = 0; i < sizeof texts / sizeof *texts; i++) {
+        drawn("calc", NULL, texts[i], -1, WIDE, 0x400u);
+        drawn("drawn", FAKE, texts[i], -1, WIDE, 0);
+    }
+    for (i = 0; i < sizeof wrapped / sizeof *wrapped; i++) {
+        drawn("calc wrapped", NULL, wrapped[i], -1, FOUR, 0x410u);
+        drawn("wrapped", FAKE, wrapped[i], -1, FOUR, 0x10u);
+    }
+    plain_font("Release", 2);
+}
+
 /* スプライトを渡さない。 */
 static void own_sprite(void) {
     if (!created_font(16, L"MS Gothic")) {
@@ -237,6 +260,7 @@ void entry(void) {
     hidden = 1;
     laid_out();
     proportional();
+    broken();
     own_sprite();
     put("d3dxdraw: end\r\n");
     ExitProcess(42);
