@@ -297,3 +297,17 @@ proptest! {
         prop_assert!(found.is_none_or(|part| (part.right.abs_diff(part.left), part.bottom.abs_diff(part.top)) == rect.size()));
     }
 }
+
+proptest! {
+    /// 原点の分だけ戻した矩形は、同じ分動かせば元の矩形で、戻せないのはあふれる時だけ。
+    #[test]
+    fn moving_back_undoes_moving(left in any::<i32>(), top in any::<i32>(), x in prop_oneof![any::<i32>(), -8i32..8], y in prop_oneof![any::<i32>(), -8i32..8]) {
+        let rect = Rect { left, top, right: left, bottom: top };
+        let origin = Point { x, y };
+        let back = rect.moved_back(origin);
+        prop_assert_eq!(back.is_some(), left.checked_sub(x).is_some() && top.checked_sub(y).is_some());
+        if let Some(back) = back {
+            prop_assert_eq!(back.moved(origin), Some(rect));
+        }
+    }
+}

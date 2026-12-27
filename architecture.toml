@@ -310,7 +310,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 23
+calculations = 13
 trusted = 1
 
 [component.sake-ddraw-core]
