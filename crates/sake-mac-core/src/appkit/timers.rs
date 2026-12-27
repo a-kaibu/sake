@@ -151,15 +151,21 @@ impl Timers {
         Some(held)
     }
 
-    /// 足してあって止めていないタイマーの番地と、次に鳴る時。
-    fn waiting(&self) -> impl Iterator<Item = (u64, u64)> {
-        self.all.iter().filter(|(_, timer)| timer.valid && timer.added).map(|(&at, timer)| (timer.fire, at))
+    /// 足してあって止めていないタイマーのうち、一番早い時と番地。
+    fn soonest(&self) -> Option<(u64, u64)> {
+        let mut soonest: Option<(u64, u64)> = None;
+        for (&at, timer) in &self.all {
+            if timer.valid && timer.added && soonest.is_none_or(|(fire, _)| timer.fire < fire) {
+                soonest = Some((timer.fire, at));
+            }
+        }
+        soonest
     }
 
     /// 次に鳴る時。
     #[must_use]
     pub fn deadline(&self) -> Option<u64> {
-        self.waiting().map(|(fire, _)| fire).min()
+        self.soonest().map(|(fire, _)| fire)
     }
 
     /// `now` に鳴る、一番早い時のタイマー。
@@ -168,7 +174,10 @@ impl Timers {
     /// - 後: 鳴る時が `now` 以前のもののうち一番早いもの @test(sake-mac-core appkit::timers::tests::the_earliest_due_timer_fires_first)
     #[must_use]
     pub fn due(&self, now: u64) -> Option<u64> {
-        self.waiting().filter(|&(fire, _)| fire <= now).min().map(|(_, at)| at)
+        match self.soonest() {
+            Some((fire, at)) if fire <= now => Some(at),
+            Some(_) | None => None,
+        }
     }
 
     /// `at` のタイマーの動作が戻った。繰り返さないものは止め、繰り返すものは元の刻みの `now` より後の時に鳴る
