@@ -17,11 +17,21 @@ pub(crate) enum Token {
     Mark(Vec<u8>),
 }
 
-/// `#version` の行なら、版を確かめる。版の行は最初の行にだけ書け、`#` で始まる他の行は読まない。
-fn versioned(number: usize, line: &[u8]) -> Result<bool, Refused> {
+/// ソースの版。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Version {
+    /// 1.10。版の行が無いものも。
+    #[default]
+    V110,
+    /// 1.20。`int` の値を `float` の値にできる。
+    V120,
+}
+
+/// `#version` の行なら、その版。版の行は最初の行にだけ書け、`#` で始まる他の行は読まない。
+fn versioned(number: usize, line: &[u8]) -> Result<Option<Version>, Refused> {
     let text = line.trim_ascii();
     if text.first() != Some(&b'#') {
-        return Ok(false);
+        return Ok(None);
     }
     let Some(rest) = text.strip_prefix(b"#version ") else {
         return Err(Refused::Directive);
@@ -30,13 +40,15 @@ fn versioned(number: usize, line: &[u8]) -> Result<bool, Refused> {
         return Err(Refused::Directive);
     }
     match rest.trim_ascii() {
-        b"110" | b"120" => Ok(true),
+        b"110" => Ok(Some(Version::V110)),
+        b"120" => Ok(Some(Version::V120)),
         _ => Err(Refused::Version),
     }
 }
 
-/// 版の行を空の行にしたソース。
-fn prepared(source: &[u8]) -> Result<Vec<u8>, Refused> {
+/// 版と、版の行を空の行にしたソース。
+fn prepared(source: &[u8]) -> Result<(Version, Vec<u8>), Refused> {
+    let mut version = Version::default();
     let mut kept = Vec::with_capacity(source.len());
     let mut line = Vec::new();
     let mut number = 0_usize;
@@ -47,8 +59,9 @@ fn prepared(source: &[u8]) -> Result<Vec<u8>, Refused> {
         }
         underscore = byte == b'_';
         if byte == b'\n' {
-            if !versioned(number, &line)? {
-                kept.append(&mut line);
+            match versioned(number, &line)? {
+                Some(named) => version = named,
+                None => kept.append(&mut line),
             }
             line.clear();
             kept.push(byte);
@@ -57,15 +70,16 @@ fn prepared(source: &[u8]) -> Result<Vec<u8>, Refused> {
             line.push(byte);
         }
     }
-    if !versioned(number, &line)? {
-        kept.append(&mut line);
+    match versioned(number, &line)? {
+        Some(named) => version = named,
+        None => kept.append(&mut line),
     }
-    Ok(kept)
+    Ok((version, kept))
 }
 
-/// ソースの字句。
-pub(crate) fn tokens(source: &[u8]) -> Result<Vec<Token>, Refused> {
-    let text = prepared(source)?;
+/// ソースの版と字句。
+pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
+    let (version, text) = prepared(source)?;
     let mut state = State::new(sealed(&text), b"shader", Vec::new(), false);
     let mut expander = Expander::default();
     let mut all = Vec::new();
@@ -85,5 +99,5 @@ pub(crate) fn tokens(source: &[u8]) -> Result<Vec<Token>, Refused> {
             Lexed::String | Lexed::Quote => return Err(Refused::Syntax),
         });
     }
-    if state.errors.is_empty() { Ok(all) } else { Err(Refused::Directive) }
+    if state.errors.is_empty() { Ok((version, all)) } else { Err(Refused::Directive) }
 }

@@ -1,0 +1,50 @@
+--- guest/ddramp.golden
++++ windows-2025/ddramp
+@@ -6 +6 @@
+-made get=0x00000000 first=0x00000001 low=0x00000000 high=0x00000000
++made get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -8,2 +8,2 @@
+-low set=0x00000000
+-low get=0x00000000 first=0x00000000 low=0x00000001 high=0x00000000
++low set=0x80070057
++low get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -11,2 +11,2 @@
+-high set=0x00000000
+-high get=0x00000000 first=0x00000000 low=0x00000000 high=0x00000001
++high set=0x80070057
++high get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -19 +19 @@
+-remade get=0x00000000 first=0x00000001 low=0x00000000 high=0x00000000
++remade get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -21,2 +21,2 @@
+-low.again set=0x00000000
+-low.again get=0x00000000 first=0x00000000 low=0x00000001 high=0x00000000
++low.again set=0x80070057
++low.again get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -32 +32 @@
+-reopened get=0x00000000 first=0x00000001 low=0x00000000 high=0x00000000
++reopened get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -34,2 +34,2 @@
+-back set=0x00000000
+-back get=0x00000000 first=0x00000001 low=0x00000000 high=0x00000000
++back set=0x80070057
++back get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -46 +46 @@
+-full.made get=0x00000000 first=0x00000001 low=0x00000000 high=0x00000000
++full.made get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -48,2 +48,2 @@
+-full.low set=0x00000000
+-full.low get=0x00000000 first=0x00000000 low=0x00000001 high=0x00000000
++full.low set=0x80070057
++full.low get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -52 +52 @@
+-full.left get=0x00000000 first=0x00000000 low=0x00000001 high=0x00000000
++full.left get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -60 +60 @@
+-full.remade get=0x00000000 first=0x00000001 low=0x00000000 high=0x00000000
++full.remade get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000
+@@ -62,2 +62,2 @@
+-full.high set=0x00000000
+-full.high get=0x00000000 first=0x00000000 low=0x00000000 high=0x00000001
++full.high set=0x80070057
++full.high get=0x80070057 first=0x00000000 low=0x00000000 high=0x00000000

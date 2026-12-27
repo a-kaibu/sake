@@ -145,6 +145,7 @@ impl Shaders {
                 shader.compiled = Some(shader.source.clone());
                 Ok(Compiled::Answered)
             }
+            Err(Refused::Invalid) => Ok(Compiled::Answered),
             Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation) => Ok(Compiled::Unread),
         }
     }
@@ -165,7 +166,7 @@ impl Shaders {
         let fragment = read(Stage::Fragment, fragment).ok()?;
         match link(&vertex, &fragment).ok()?.build() {
             Ok(built) => Some(Stages { built: Some(Rc::new(built)) }),
-            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation) => Some(Stages::default()),
+            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),
         }
     }
 

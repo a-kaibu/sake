@@ -1,7 +1,7 @@
-//! SSE・SSE2 の命令の意味定義。演算の種類と計算は sake-cpu のものを使い、レジスタの数・番地・汎用レジスタの幅だけが違う。
+//! SSE・SSE2・SSSE3・SSE4.1 の命令の意味定義。演算の種類と計算は sake-cpu のものを使い、レジスタの数・番地・汎用レジスタの幅だけが違う。
 
 use sake_cpu::ieee::Size;
-pub use sake_cpu::inst::sse::{Binary, Half, Lane, Shift, Way};
+pub use sake_cpu::inst::sse::{Binary, Blend, Combine, Element, Extended, Half, Lane, Pair, Shift, Way, Widening};
 
 use crate::inst::{MemRef, Place};
 use crate::state::{Reg, Width, XmmReg};
@@ -15,7 +15,7 @@ pub enum Xmm {
     Mem(MemRef),
 }
 
-/// SSE・SSE2 の命令 (MM レジスタに触れるものを除く)。
+/// SSE・SSE2・SSSE3・SSE4.1 の命令 (MM レジスタに触れるものを除く)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sse {
     /// 128 ビットを動かす (MOVAPS・MOVUPS・MOVDQA・MOVDQU・MOVNTPS など)。
@@ -80,6 +80,15 @@ pub enum Sse {
     Binary {
         /// 演算。
         op: Binary,
+        /// 一つ目のオペランドと結果。
+        dst: XmmReg,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// SSSE3・SSE4.1 の、二つの値から一つを作る整数の演算。
+    Extended {
+        /// 演算。
+        op: Extended,
         /// 一つ目のオペランドと結果。
         dst: XmmReg,
         /// 二つ目のオペランド。
@@ -213,6 +222,7 @@ impl Sse {
             | Sse::MoveHalf { other: operand, .. }
             | Sse::MoveQuad { other: operand, .. }
             | Sse::Binary { src: operand, .. }
+            | Sse::Extended { src: operand, .. }
             | Sse::CompareFlags { b: operand, .. }
             | Sse::ConvertToInt { src: operand, .. } => match operand {
                 Xmm::Mem(mem) => Some(mem),

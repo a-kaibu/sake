@@ -35,8 +35,8 @@ impl Screen {
     #[must_use]
     pub fn tabs(&self, tabs: u64) -> Option<(&[u64], Option<u64>)> {
         match self.views.get(&tabs).map(|view| &view.kind) {
-            Some(Kind::Tabs { items, selected }) => Some((items, *selected)),
-            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
+            Some(Kind::Tabs { items, selected, .. }) => Some((items, *selected)),
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
         }
     }
 
@@ -50,7 +50,7 @@ impl Screen {
         let taken = self.views.keys().any(|&at| self.tabs(at).is_some_and(|(items, _)| items.contains(&item)));
         let page = self.tab_item(item).view;
         let loose = self.views.get(&page).is_some_and(|view| view.parent.is_none());
-        let Some(Kind::Tabs { items, selected }) = self.views.get_mut(&tabs).map(|view| &mut view.kind) else { return false };
+        let Some(Kind::Tabs { items, selected, .. }) = self.views.get_mut(&tabs).map(|view| &mut view.kind) else { return false };
         if taken || !loose || index > items.len() {
             return false;
         }

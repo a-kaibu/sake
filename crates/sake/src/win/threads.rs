@@ -27,14 +27,12 @@ impl Core {
         self.threads.get(&thread).and_then(|state| state.locale)
     }
 
-    /// スレッド `thread` の地域を `locale` にする (`None` は実行の設定の地域に戻す)。
+    /// スレッド `thread` の地域の欄 (無いスレッドは `None`)。
     ///
     /// # 契約
-    /// - 後: そのスレッドだけの地域が変わる。無いスレッドには何もしない @test(sake::guests thrlocale::the_default_host_matches_windows)
-    pub fn set_thread_locale(&mut self, thread: ThreadId, locale: Option<ThreadLocale>) {
-        if let Some(state) = self.threads.get_mut(&thread) {
-            state.locale = locale;
-        }
+    /// - 後: そのスレッドだけの欄 @test(sake::guests thrlocale::the_default_host_matches_windows)
+    pub fn thread_locale_mut(&mut self, thread: ThreadId) -> Option<&mut Option<ThreadLocale>> {
+        self.threads.get_mut(&thread).map(|state| &mut state.locale)
     }
 
     /// 番号 `id` の生きているスレッド。
