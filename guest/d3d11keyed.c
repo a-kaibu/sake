@@ -150,6 +150,7 @@ static const DWORD BYTES[] = {
 typedef DWORD(WINAPI *MAKE_SHADER)(void *device, const void *code, DWORD size, void *linkage, void **out);
 typedef void(WINAPI *SET_SHADER)(void *context, void *shader, void **instances, DWORD many);
 typedef void(WINAPI *SET_VIEWS)(void *context, DWORD start, DWORD many, void **views, const DWORD *initial);
+typedef void(WINAPI *SET_SRVS)(void *context, DWORD start, DWORD many, void **views);
 typedef void(WINAPI *DISPATCH)(void *context, DWORD across, DWORD down, DWORD deep);
 typedef void(WINAPI *UPDATE)(void *context, void *resource, DWORD part, const void *box, const void *data, DWORD row, DWORD depth);
 
@@ -176,7 +177,7 @@ static void computed(void) {
     static const DWORD SOURCE[6] = {32, USAGE_DEFAULT, BIND_SRV, 0, 0x20, 0};
     static const DWORD SINK[6] = {32, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0};
     static const DWORD READ[6] = {32, USAGE_STAGING, 0, CPU_READ, 0, 0};
-    static const DWORD SRV[6] = {33, 11, 0, 8, 1, 0};
+    static const DWORD SRV[6] = {39, 11, 0, 8, 1, 0};
     static const DWORD UAV[5] = {39, 1, 0, 8, 1};
     INITIAL initial = {SEED, 0, 0};
     void *locked = NULL, *open_source = NULL, *sink = NULL, *staging = NULL, *program = NULL, *mutex;
@@ -204,9 +205,9 @@ static void computed(void) {
         if (round == 2) {
             acquire("cs.acquire", mutex, 0, 0);
         }
-        SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &none, NULL);
+        SLOT(SET_SRVS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &none);
         SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(first_context, 0, 1, &uav, NULL);
-        SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &srv, NULL);
+        SLOT(SET_SRVS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &srv);
         SLOT(DISPATCH, first_context, CONTEXT2_DISPATCH)(first_context, 1, 1, 1);
         if (round == 1) {
             acquire("cs.write.acquire", mutex, 0, 0);
