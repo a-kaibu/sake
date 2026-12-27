@@ -21,9 +21,6 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 面でないか、標本の数の違う組なら `api` の `End`
 /// - 後: 描く先と深度の使い道の面で、深度の面が描く先より小さくなければ真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn matched(d3d: &D3d8, api: &'static str, target: u32, depth: Option<u32>) -> Result<bool, End> {
     let target = d3d.image(api, target)?.shape;
     let Some(depth) = depth else {
@@ -42,10 +39,6 @@ fn matched(d3d: &D3d8, api: &'static str, target: u32, depth: Option<u32>) -> Re
 /// # 契約
 /// - 拒む: 装置か面でないか、消せなければ `api` の `End`
 /// - 後: 新しい面を留めて前の面の留めを外した @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の面を消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, Option<u32>) -> Result<(), End>)]
 pub(super) fn aim(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, target: u32, depth: Option<u32>) -> Result<(), End> {
     let shape = ctx.dll().image(api, target)?.shape;
@@ -66,10 +59,6 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, tar
 /// # 契約
 /// - 拒む: IDirect3DDevice8 か面でない、標本の数の違う組なら `End`
 /// - 後: 描く先 (NULL なら前のまま) と深度の面 (NULL なら外す) を据え、ビューポートを描く先の全体にして D3D_OK。使い道の違う面と小さい深度の面は何も変えず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の面を消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, target, depth): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetRenderTarget";
@@ -88,10 +77,7 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, target, dept
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした描く先を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRenderTarget";
@@ -104,10 +90,7 @@ pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした深度の面を書いて D3D_OK。無ければ NULL を書いて D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDepthStencilSurface";
@@ -123,10 +106,6 @@ pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out)
 /// # 契約
 /// - 拒む: 装置でなければ `api` の `End`
 /// - 後: 印が変わって D3D_OK。もう `drawing` なら INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d8, &str, u32, bool) -> Result<Reply, End>)]
 fn turn(d3d: &mut D3d8, api: &'static str, this: u32, drawing: bool) -> Result<Reply, End> {
     let device = d3d.device_mut(api, this)?;
@@ -139,10 +118,6 @@ fn turn(d3d: &mut D3d8, api: &'static str, this: u32, drawing: bool) -> Result<R
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 描き始めて D3D_OK。描いている間なら INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::BeginScene";
@@ -154,10 +129,6 @@ pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 描き終えて D3D_OK。描いていなければ INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::EndScene";

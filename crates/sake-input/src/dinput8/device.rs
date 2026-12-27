@@ -163,8 +163,6 @@ pub(crate) enum Before {
 /// # 契約
 /// - 拒む: 無し
 /// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、DISCL_FOREGROUND かプロセスで初めての取得なら 0、他は変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
-///
-/// 篩型で絞らない: どの組でも (場合を分けるだけ)
 pub(crate) const fn error_after_acquire(before: Before, foreground: bool) -> Option<WinError> {
     match (before, foreground) {
         (Before::Classic { others: false } | Before::Eight { .. }, true) | (Before::Eight { first: true }, false) => Some(WinError::SUCCESS),
@@ -178,8 +176,6 @@ pub(crate) const fn error_after_acquire(before: Before, foreground: bool) -> Opt
 /// # 契約
 /// - 拒む: 無し
 /// - 後: dinput.dll の、取得していた装置の解放だけが ERROR_INVALID_HANDLE にする @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
-///
-/// 篩型で絞らない: 答えはどの値でも (比べるだけ)
 pub(crate) const fn error_after_unacquire(edition: Edition, result: u32) -> Option<WinError> {
     match edition {
         Edition::Classic if result == DI_OK => Some(WinError::INVALID_HANDLE),
@@ -203,8 +199,6 @@ pub(crate) enum LevelAnswer {
 /// # 契約
 /// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
 /// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ DIERR_INVALIDPARAM。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは E_HANDLE。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は E_NOTIMPL。他はその協調レベルで、DISCL_NOWINKEY は装置の状態にもウィンドウに届くキーにも出ない (止めるのはシェルのキーで、ゲストから見えない) @test(sake::guests dinputlevel::the_default_host_matches_windows) @kani(dinput_cooperative_level)
-///
-/// 篩型で絞らない: 旗とハンドルはどの値でも (比べるだけ)
 pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
     if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND | NOWINKEY) != 0 {
         return LevelAnswer::Fail(DIERR_INVALIDPARAM);
@@ -265,8 +259,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していなければ `Idle`、前面に結び付いた取得の後で協調レベルのウィンドウが活性でなくなったか無くなっていれば `Lost`、他は `Acquired` @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
-    ///
-    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     pub(crate) const fn standing(&self, front: Front) -> Standing {
         match self.hold {
             Hold::Idle => Standing::Idle,
@@ -309,9 +301,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED。据えたイベントがあるのに別に据えようとすれば何も変えずに DIERR_HASEVENT、他は据えて DI_OK @test(sake::guests dinputnotify::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     pub(crate) const fn set_event(&mut self, front: Front, event: Option<ObjectId>) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
             return DIERR_ACQUIRED;
@@ -340,9 +329,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     pub(crate) const fn set_buffer(&mut self, front: Front, size: u32) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
             return DIERR_ACQUIRED;
@@ -355,9 +341,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて `done` @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     pub(crate) const fn set_absolute(&mut self, front: Front, absolute: bool, done: u32) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
             return DIERR_ACQUIRED;
@@ -382,9 +365,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_steps)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front, Layout) -> u32)]
     pub(crate) const fn set_format(&mut self, front: Front, layout: Layout) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
@@ -399,9 +379,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_steps)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front, Level) -> u32)]
     pub(crate) const fn set_level(&mut self, front: Front, level: Level) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
@@ -415,9 +392,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE でどちらも何も変えない。DISCL_FOREGROUND のウィンドウが前面でなければ、失った取得も忘れて DIERR_OTHERAPPHASPRIO。他は取得して DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 回数と数はどの値でも (比べて覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Front, u64) -> Acquired)]
     pub(crate) fn acquire(&mut self, front: Front, keys: u64) -> Acquired {
         if self.format.is_none() {
@@ -442,9 +416,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していない。取得していれば DI_OK、取得していないか失っていれば S_FALSE @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
     pub(crate) const fn unacquire(&mut self, front: Front) -> u32 {
         let held = matches!(self.standing(front), Standing::Acquired { .. });
@@ -456,8 +427,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していなければ DIERR_NOTACQUIRED、失っていれば DIERR_INPUTLOST、取得していれば世代の値。形式を据えたかは見ない @test(sake::guests dinputcaps::the_default_host_matches_windows) @kani(dinput_device_steps)
-    ///
-    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     pub(crate) const fn poll(&self, front: Front, edition: Edition) -> u32 {
         match (self.standing(front), edition) {
             (Standing::Idle, _) => DIERR_NOTACQUIRED,
@@ -472,8 +441,6 @@ impl Device {
     /// # 契約
     /// - 拒む: 取得していなければ DIERR_NOTACQUIRED、失っていれば (次の取得か解放まで何度でも) DIERR_INPUTLOST、大きさが据えた形の大きさでなければ DIERR_INVALIDPARAM
     /// - 後: 据えた形と、取得したときまでに届いたキーの出来事の数 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     pub(crate) const fn readable(&self, front: Front, size: u32) -> Result<(Layout, u64), u32> {
         match (self.standing(front), self.format) {
             (Standing::Idle, _) => Err(DIERR_NOTACQUIRED),

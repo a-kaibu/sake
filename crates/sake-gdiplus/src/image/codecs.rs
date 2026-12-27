@@ -26,10 +26,6 @@ pub static APIS: [Api; 4] = [
 /// # 契約
 /// - 拒む: 起きていないときは `StoppedCodecs` (Windows は落ちる)
 /// - 後: 数とバイト数を書いて Ok。書けなければ access violation @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはどの値でも
 fn tell_size(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, list: List, (count, bytes): (Va, Va)) -> Result<Reply, End> {
     if objects::stopped(ctx).is_some() {
         return Err(unsupported(api, GdiplusCase::StoppedCodecs));
@@ -44,10 +40,6 @@ fn tell_size(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, list: List, (cou
 /// # 契約
 /// - 拒む: 起きていないときは `StoppedCodecs`
 /// - 後: 数かバイト数が違うか、出力先が NULL なら GenericError で何も書かない。他は答えの並びだけを書いて Ok (求めるバイト数の残りは書かない)。書けなければ access violation @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも
 fn tell_codecs(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, list: List, (count, bytes, out): (DataLength, DataLength, Va)) -> Result<Reply, End> {
     if objects::stopped(ctx).is_some() {
         return Err(unsupported(api, GdiplusCase::StoppedCodecs));
@@ -66,10 +58,6 @@ fn tell_codecs(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, list: List, (c
 /// # 契約
 /// - 拒む: [`tell_size`] の拒むもの
 /// - 後: [`tell_size`] の答え @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn get_image_decoders_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes): (Va, Va)) -> Result<Reply, End> {
     tell_size(ctx, "GdipGetImageDecodersSize", DECODERS, (count, bytes))
@@ -80,10 +68,6 @@ fn get_image_decoders_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes): (Va, 
 /// # 契約
 /// - 拒む: [`tell_codecs`] の拒むもの
 /// - 後: [`tell_codecs`] の答え @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (DataLength, DataLength, Va)) -> Result<Reply, End>)]
 fn get_image_decoders(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes, out): (DataLength, DataLength, Va)) -> Result<Reply, End> {
     tell_codecs(ctx, "GdipGetImageDecoders", DECODERS, (count, bytes, out))
@@ -94,10 +78,6 @@ fn get_image_decoders(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes, out): (Data
 /// # 契約
 /// - 拒む: [`tell_size`] の拒むもの
 /// - 後: [`tell_size`] の答え @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn get_image_encoders_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes): (Va, Va)) -> Result<Reply, End> {
     tell_size(ctx, "GdipGetImageEncodersSize", ENCODERS, (count, bytes))
@@ -108,10 +88,6 @@ fn get_image_encoders_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes): (Va, 
 /// # 契約
 /// - 拒む: [`tell_codecs`] の拒むもの
 /// - 後: [`tell_codecs`] の答え @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (DataLength, DataLength, Va)) -> Result<Reply, End>)]
 fn get_image_encoders(ctx: &mut Ctx<'_, '_, Gdiplus>, (count, bytes, out): (DataLength, DataLength, Va)) -> Result<Reply, End> {
     tell_codecs(ctx, "GdipGetImageEncoders", ENCODERS, (count, bytes, out))

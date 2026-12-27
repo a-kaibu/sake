@@ -51,8 +51,6 @@ pub static APIS: [Api; 12] = [
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。手前 -1、奥 1 の glOrtho @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f64; 4]) -> Result<Reply, End>)]
 fn ortho(ctx: &mut Ctx<'_, '_, Opengl32>, [left, right, bottom, top]: [f64; 4]) -> Result<Reply, End> {
     submit(ctx, Command::Ortho(sides([left, right, bottom, top, -1.0, 1.0])).into())
@@ -63,8 +61,6 @@ fn ortho(ctx: &mut Ctx<'_, '_, Opengl32>, [left, right, bottom, top]: [f64; 4]) 
 ///
 /// # 契約
 /// - 後: 66 ビットの π で簡約した値 @test(angles_use_the_x87_pi)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn(f64, Function) -> f64)]
 fn x87(angle: f64, function: Function) -> f64 {
     match F80::from_f64_bits(angle.to_bits()).value.trig(function, Rounding::Nearest) {
@@ -76,8 +72,6 @@ fn x87(angle: f64, function: Function) -> f64 {
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。[`Lens::matrix`] を掛ける。行列が無ければ何もしない @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f64; 4]) -> Result<Reply, End>)]
 fn perspective(ctx: &mut Ctx<'_, '_, Opengl32>, [fovy, aspect, near, far]: [f64; 4]) -> Result<Reply, End> {
     let lens = Lens { fovy, aspect, near, far };
@@ -91,8 +85,6 @@ fn perspective(ctx: &mut Ctx<'_, '_, Opengl32>, [fovy, aspect, near, far]: [f64;
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。向きの行列を掛けてから、目の位置の逆へ動かす @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f64; 9]) -> Result<Reply, End>)]
 fn look_at(ctx: &mut Ctx<'_, '_, Opengl32>, [ex, ey, ez, cx, cy, cz, ux, uy, uz]: [f64; 9]) -> Result<Reply, End> {
     let camera = Camera { eye: [ex, ey, ez], center: [cx, cy, cz], up: [ux, uy, uz] };
@@ -104,8 +96,6 @@ fn look_at(ctx: &mut Ctx<'_, '_, Opengl32>, [ex, ey, ez, cx, cy, cz, ux, uy, uz]
 /// # 契約
 /// - 拒む: 読めない窓は access violation。描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。範囲に大きさがあれば、移動してから伸ばす @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Then<[f64; 4], (Va,)>) -> Result<Reply, End>)]
 fn pick_matrix(ctx: &mut Ctx<'_, '_, Opengl32>, Then([x, y, width, height], (port,)): Then<[f64; 4], (Va,)>) -> Result<Reply, End> {
     let region = Region { x, y, width, height };
@@ -130,8 +120,6 @@ type Mapping = Then<[f64; 3], (Va, Va, Va, Va, Va, Va)>;
 /// # 契約
 /// - 拒む: 読めない行列と窓、書けない答えは access violation
 /// - 後: 答えは 0 か 1 @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mapped(ctx: &mut Ctx<'_, '_, Opengl32>, Then(point, (model, projection, port, x, y, z)): Mapping, map: fn(&View, [f64; 3]) -> Option<[f64; 3]>) -> Result<Reply, End> {
     let model = match ctx.read_or_raise::<[f64; 16]>(model)? {
         Ok(model) => model,
@@ -158,8 +146,6 @@ fn mapped(ctx: &mut Ctx<'_, '_, Opengl32>, Then(point, (model, projection, port,
 /// # 契約
 /// - 拒む: [`mapped`] と同じ
 /// - 後: [`View::project`] の点 @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Mapping) -> Result<Reply, End>)]
 fn project(ctx: &mut Ctx<'_, '_, Opengl32>, mapping: Mapping) -> Result<Reply, End> {
     mapped(ctx, mapping, View::project)
@@ -168,8 +154,6 @@ fn project(ctx: &mut Ctx<'_, '_, Opengl32>, mapping: Mapping) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`mapped`] と同じ
 /// - 後: [`View::unproject`] の点 @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Mapping) -> Result<Reply, End>)]
 fn unproject(ctx: &mut Ctx<'_, '_, Opengl32>, mapping: Mapping) -> Result<Reply, End> {
     mapped(ctx, mapping, View::unproject)
@@ -180,8 +164,6 @@ fn unproject(ctx: &mut Ctx<'_, '_, Opengl32>, mapping: Mapping) -> Result<Reply,
 /// # 契約
 /// - 拒む: 確保できないか書けなければ `End` (尽きれば `Limit`)
 /// - 後: 同じ名前は同じ番地 @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, GluString) -> Result<Reply, End>)]
 fn address(ctx: &mut Ctx<'_, '_, Opengl32>, name: GluString) -> Result<Reply, End> {
     if ctx.dll().glu_texts.is_empty() {
@@ -198,8 +180,6 @@ fn address(ctx: &mut Ctx<'_, '_, Opengl32>, name: GluString) -> Result<Reply, En
 /// # 契約
 /// - 拒む: [`address`] と同じ
 /// - 後: 誤りの文の番地、知らない番号は NULL @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
 fn error_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(code),): (GlEnum,)) -> Result<Reply, End> {
     address(ctx, GluString::Error(code))
@@ -208,8 +188,6 @@ fn error_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(code),): (GlEnum,)) -> 
 /// # 契約
 /// - 拒む: [`address`] と同じ
 /// - 後: 誤りの広い文字の文の番地、知らない番号は NULL @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
 fn wide_error_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(code),): (GlEnum,)) -> Result<Reply, End> {
     address(ctx, GluString::Wide(code))
@@ -218,8 +196,6 @@ fn wide_error_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(code),): (GlEnum,)
 /// # 契約
 /// - 拒む: [`address`] と同じ
 /// - 後: glu32 の文字列の番地、知らない名前は NULL @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
 fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) -> Result<Reply, End> {
     address(ctx, GluString::Name(name))
@@ -232,8 +208,6 @@ type Scaling = (GlEnum, GlInt, GlInt, GlEnum, Va, GlInt, GlInt, GlEnum, Va);
 ///
 /// # 契約
 /// - 後: 文脈が無ければ `None`。間で呼べば GL_INVALID_OPERATION を記録して `None` @test(sake::guests gluimage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn stores(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<[Store; 2]> {
     ask(ctx, |context| {
         context.outside()?;
@@ -247,8 +221,6 @@ fn stores(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<[Store; 2]> {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え、持てない大きさの画像は [`Refusal::Memory`] の答え
 /// - 後: 画像の成分 @test(sake::guests gluimage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 fn sheet_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: Store, from: Va) -> Result<Result<Sheet, Reply>, End> {
     if (Size2 { width: image.width, height: image.height }).values(image.format.parts().len()).is_none() {
         return Ok(Err(Reply::Return(Refusal::Memory.code())));
@@ -268,8 +240,6 @@ fn sheet_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: Store, from: 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。触れられない番地は access violation
 /// - 後: 0 か [`Refusal::code`]。大きさのどれかが 0 なら何もしない @test(sake::guests gluimage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Scaling) -> Result<Reply, End>)]
 fn scale_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(format), GlInt(wide), GlInt(high), GlEnum(given), from, GlInt(width), GlInt(height), GlEnum(made), to): Scaling) -> Result<Reply, End> {
     let refused = |refusal: Refusal| Ok(Reply::Return(refusal.code()));
@@ -330,8 +300,6 @@ struct Build {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。触れられない番地は access violation
 /// - 後: 0 か [`Refusal::code`]。段の引数の誤りは glTexImage の誤り @test(sake::guests gluimage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Build) -> Result<Reply, End>)]
 fn build(ctx: &mut Ctx<'_, '_, Opengl32>, Build { target, word, internal, size: [wide, high], kind, from }: Build) -> Result<Reply, End> {
     let [format, given] = kind;
@@ -366,8 +334,6 @@ fn build(ctx: &mut Ctx<'_, '_, Opengl32>, Build { target, word, internal, size: 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。触れられない番地は access violation
 /// - 後: [`build`] の、高さが 1 の一次元の形 @test(sake::guests gluimage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn build_line(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(internal), GlInt(width), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     build(ctx, Build { target: Target::Line, word, internal, size: [width, 1], kind: [format, kind], from })
@@ -376,8 +342,6 @@ fn build_line(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(internal), G
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。触れられない番地は access violation
 /// - 後: [`build`] の二次元の形 @test(sake::guests gluimage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn build_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(internal), GlInt(width), GlInt(height), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     build(ctx, Build { target: Target::Plane, word, internal, size: [width, height], kind: [format, kind], from })
@@ -387,8 +351,6 @@ fn build_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(internal), 
 ///
 /// # 契約
 /// - 後: どちらかが負なら `None` @test(sake::guests gluimage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 fn extent(width: i32, height: i32) -> Option<Size2> {
     let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else { return None };
     Some(Size2 { width, height })

@@ -56,8 +56,6 @@ enum Style {
 ///
 /// # 契約
 /// - 後: PCM でない形式の種類で決まる @test(sake::guests acmadmin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
 fn style(driver: &AcmDriver) -> Style {
     if driver.handles(TAG_IMA) {
         Style::Adpcm(Codec::Ima)
@@ -96,8 +94,6 @@ impl Wish {
     ///
     /// # 契約
     /// - 後: 決めた欄が全て同じなら真 @kani(acm_wish_fits)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
     fn fits(&self, shape: &Fields) -> bool {
         self.tag.is_none_or(|tag| tag == shape.tag)
             && self.channels.is_none_or(|channels| channels == shape.channels)
@@ -124,8 +120,6 @@ impl Filled {
     ///
     /// # 契約
     /// - 後: 欄ごとに、書いた値があればそれ、無ければ前の値 @kani(acm_filled_over)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (選ぶだけ)
     fn over(self, before: Filled) -> Filled {
         Filled { tag: self.tag.or(before.tag), channels: self.channels.or(before.channels), rate: self.rate.or(before.rate), bits: self.bits.or(before.bits) }
     }
@@ -134,8 +128,6 @@ impl Filled {
     ///
     /// # 契約
     /// - 後: 値のある欄だけ @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
     fn writes(self) -> Vec<(u32, Vec<u8>)> {
         let words = [(0, self.tag), (2, self.channels), (BITS_AT, self.bits)];
         let mut writes: Vec<(u32, Vec<u8>)> = words.into_iter().filter_map(|(at, word)| word.map(|word| (at, word.to_le_bytes().to_vec()))).collect();
@@ -158,8 +150,6 @@ impl Refusal {
     ///
     /// # 契約
     /// - 後: `answer` だけの答え @kani(acm_wish_fits)
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (置くだけ)
     const fn new(answer: u32) -> Refusal {
         Refusal { answer, filled: Filled { tag: None, channels: None, rate: None, bits: None } }
     }
@@ -170,8 +160,6 @@ impl Refusal {
 /// # 契約
 /// - 拒む: 決めた欄が違えば、その前までの決めていない欄を書いて ACMERR_NOTPOSSIBLE
 /// - 後: 全ての決めた欄が同じ @kani(acm_wish_fits) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 fn compare(wish: &Wish, shape: &Fields) -> Result<(), Refusal> {
     let (tag, channels, rate, bits) = (
         settled(wish.tag, shape.tag),
@@ -196,8 +184,6 @@ fn compare(wish: &Wish, shape: &Fields) -> Result<(), Refusal> {
 ///
 /// # 契約
 /// - 後: 求めた値が違わないかと、求めていないときに写す先へ書く `own` @kani(acm_wish_fits)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 fn settled<T: PartialEq>(wished: Option<T>, own: T) -> (bool, Option<T>) {
     match wished {
         Some(wished) => (wished == own, None),
@@ -210,8 +196,6 @@ fn settled<T: PartialEq>(wished: Option<T>, own: T) -> (bool, Option<T>) {
 /// # 契約
 /// - 拒む: 決まりの無い旗は msadp32.acm の他は MMSYSERR_NOTSUPPORTED。扱わない元の形式か、求めに合う変換が無ければ ACMERR_NOTPOSSIBLE
 /// - 後: PCM の変換はどの周波数 (0 も) でも求めのとおりの PCM、圧縮はチャンネルと周波数を元と同じにした標準の形式、伸張は元と同じチャンネルと周波数の 16 ビットか求めの 8 ビットの PCM @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn offer(style: Style, source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     if wish.other && style != Style::Adpcm(Codec::Ms) {
         return Err(Refusal::new(NOTSUPPORTED));
@@ -232,8 +216,6 @@ fn offer(style: Style, source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal>
 /// # 契約
 /// - 拒む: PCM でない形式か、1・2 でないチャンネルか、8・16 でないビット数を求めれば [`compare`] の答え
 /// - 後: 決めていない欄は元と同じ @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn converted(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let count = wish.channels.and_then(channels).absent(Absent::Omitted, pcm.channels);
     let depth = wish.bits.and_then(bits).absent(Absent::Omitted, pcm.bits);
@@ -246,8 +228,6 @@ fn converted(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// # 契約
 /// - 拒む: 求めに合わなければ、imaadp32.acm は [`compare`] の答え、msadp32.acm は何も書かずに ACMERR_NOTPOSSIBLE
 /// - 後: チャンネルと周波数が元と同じ標準の形式 @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn packed(codec: Codec, pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let Some(adpcm) = Adpcm::standard(codec, pcm.channels, pcm.rate) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     match (compare(wish, &adpcm.fields()), codec) {
@@ -262,8 +242,6 @@ fn packed(codec: Codec, pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// # 契約
 /// - 拒む: 求めに合わなければ [`compare`] の答え。msadp32.acm は、チャンネルか周波数が違えば何も書かない
 /// - 後: 元と同じチャンネルと周波数の、16 ビットか求めの 8 ビットの PCM @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn unpacked(codec: Codec, adpcm: &Adpcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let shape = Fields::pcm(adpcm.channels(), adpcm.fields().rate, wish.bits.and_then(bits).absent(Absent::Omitted, Bits::Sixteen));
     let moved = !Wish { bits: None, ..*wish }.fits(&shape);
@@ -277,8 +255,6 @@ fn unpacked(codec: Codec, adpcm: &Adpcm, wish: &Wish) -> Result<Vec<u8>, Refusal
 ///
 /// # 契約
 /// - 後: ACMERR_NOTPOSSIBLE で、種類が合えば、決めていない種類と、決めていない (0 の) ビット数を書く @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 fn mpeg(wish: &Wish) -> Refusal {
     let mut refusal = Refusal::new(NOTPOSSIBLE);
     if wish.tag.is_none_or(|tag| tag == TAG_MPEG) {
@@ -292,8 +268,6 @@ fn mpeg(wish: &Wish) -> Refusal {
 /// # 契約
 /// - 拒む: 16 ビットでない元なら何も書かずに ACMERR_NOTPOSSIBLE、求めに合わなければ [`compare`] の答え
 /// - 後: 一つの標本が一バイトの WAVEFORMATEX で、cbSize は 0 @kani(acm_law_shapes) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn law(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     if pcm.bits != Bits::Sixteen {
         return Err(Refusal::new(NOTPOSSIBLE));
@@ -312,8 +286,6 @@ fn law(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// # 契約
 /// - 拒む: 二つのチャンネルなら何も書かずに ACMERR_NOTPOSSIBLE、求めに合わなければ [`compare`] の答え
 /// - 後: 65 バイトに 320 フレームの GSM610WAVEFORMAT @kani(acm_law_shapes) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn gsm(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let Some(shape) = gsm_fields(pcm) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     compare(wish, &shape).map(|()| {
@@ -330,10 +302,7 @@ fn gsm(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// # 契約
 /// - 拒む: 読めなければ `End`
 /// - 後: 旗 `flags` の決めた欄だけを持つ求め @test(sake::guests acmedge::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, u32) -> Result<Wish, End>)]
 fn wish(ctx: &mut Ctx<'_, '_, Msacm32>, to: u32, room: u32, flags: u32) -> Result<Wish, End> {
     // 十六バイトに満たない写す先は、種類だけで答えが決まる。
@@ -369,10 +338,7 @@ impl Source {
     /// # 契約
     /// - 拒む: 読めない形式か、標準でない形式か、[`Format::read`] の拒む形式なら `api` の `End`
     /// - 後: どの駆動部も扱わない種類なら [`Source::Foreign`]、他はその形式 @test(sake::guests acmforeign::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
     #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32) -> Result<Source, End>)]
     fn read(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, from: u32) -> Result<Source, End> {
         let tag = own::short(ctx, api, from)?;
@@ -387,8 +353,6 @@ impl Source {
     /// # 契約
     /// - 拒む: どの駆動部も扱わなければ `None`
     /// - 後: その形式の wFormatTag @test(sake::guests acmforeign::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号を写すだけ
     const fn tag(&self) -> Option<u16> {
         match self {
             Source::Known(format) => Some(format.tag()),
@@ -402,8 +366,6 @@ impl Source {
 /// # 契約
 /// - 拒む: 求めた形式を扱う駆動部が無ければ ACMERR_NOTPOSSIBLE、写す先がその形式の大きさに足りなければ MMSYSERR_INVALPARAM、元と求めた形式の両方を扱う駆動部が無いか、元をどの駆動部も扱わなければ MMSYSERR_NODRIVER。他は最後に聞いた駆動部の答えで、断った全ての駆動部が順に書いた値
 /// - 後: 初めに勧めた駆動部の形式 @kani(acm_foreign_source) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn search(source: &Source, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let Some(size) = Place::largest(wish.tag.map(u32::from)) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     if wish.tag.is_some() && wish.room < size {
@@ -435,10 +397,6 @@ fn search(source: &Source, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// # 契約
 /// - 拒む: 扱わない種類を求めれば ACMERR_NOTPOSSIBLE、決めた種類か、決めなければその駆動部の最も大きい形式に写す先が足りなければ MMSYSERR_INVALPARAM、どの駆動部も扱わない元は ACMERR_NOTPOSSIBLE、他は [`offer`] の答え
 /// - 後: [`offer`] の答え。最後のエラーは、種類を決めない小さい写す先と扱わない種類なら変えず、他は [`touch`] のとおり @test(sake::guests acmleft::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &AcmDriver, &Source, &Wish) -> Result<Result<Vec<u8>, Refusal>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver, source: &Source, wish: &Wish) -> Result<Result<Vec<u8>, Refusal>, End> {
     let Some(size) = driver.size(wish.tag.map(u32::from)) else { return Ok(Err(Refusal::new(NOTPOSSIBLE))) };
@@ -460,8 +418,6 @@ type Written = (u32, Vec<(u32, Vec<u8>)>);
 ///
 /// # 契約
 /// - 後: 勧めた形式の全てか、断るまでに駆動部が書いた欄 @test(sake::guests acmleft::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 fn written(answer: Result<Vec<u8>, Refusal>) -> Written {
     match answer {
         Ok(bytes) => (NOERROR, vec![(0, bytes)]),
@@ -474,10 +430,7 @@ fn written(answer: Result<Vec<u8>, Refusal>) -> Written {
 /// # 契約
 /// - 拒む: 読めない形式は `End`。Windows の駆動部も扱う元が、扱わない形式なら `End`
 /// - 後: 元の種類 `source` と求めた種類 `wished` の両方を扱う駆動部が無ければ `None`、他は [`search`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Asked, u32, Option<u32>) -> Result<Option<_>, End>)]
 pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: Asked, source: u32, wished: Option<u32>) -> Result<Option<Written>, End> {
     let both = every().into_iter().any(|(_, driver)| driver.size(Some(source)).is_some() && (wished.is_none() || driver.size(wished).is_some()));
@@ -495,10 +448,6 @@ pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked:
 /// # 契約
 /// - 拒む: 扱わない元の形式、読めないか書けない形式なら `End`
 /// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は [`asked`] か [`search`] の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 形式を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, flags): (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "acmFormatSuggest";

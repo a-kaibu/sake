@@ -99,8 +99,6 @@ impl Place {
     ///
     /// # 契約
     /// - 後: 同じ番号の場所 @kani(d3d9_cube_places)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (在るかは表を引いて確かめる)
     #[flux_rs::spec(fn(u32, u32) -> Self)]
     pub(super) fn of(face: u32, level: u32) -> Self {
         Place { face: host_len(face), level: host_len(level) }
@@ -159,8 +157,6 @@ impl Texture {
     /// # 契約
     /// - 前: `images` は、求めの形の面ごとに同じ数の段 @caller
     /// - 後: 全ての面の一番大きい段は、全体が書き換えた所 @test(only_the_soiled_face_is_written) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
     fn new((device, memory): (u32, Option<Va>), Request { form, shape, .. }: Request, images: Vec<Image>) -> Self {
         let whole = || Dirty::all(shape.bounds());
         let levels = images.into_iter().map(|image| Level { image, surface: None }).collect();
@@ -204,10 +200,6 @@ impl Texture {
     /// # 契約
     /// - 拒む: 面か段が無ければ `None`
     /// - 後: `part` が面 `face` の書き換えた所に加わり、他の面は変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と座標はどの値でも (無ければ None。座標は覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, usize, Rect<u32>) -> Option<()>)]
     pub(super) fn soil(&mut self, face: usize, part: Rect<u32>) -> Option<()> {
         let bounds = self.image(Place::FIRST)?.shape.bounds();
@@ -220,9 +212,6 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 面の番号と矩形の、面の順の組。記録に書き換えた所は無い @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (返すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Vec<(usize, Rect<u32>)>)]
     pub(super) fn take_dirty(&mut self) -> Vec<(usize, Rect<u32>)> {
         std::iter::once(&mut self.dirty).chain(&mut self.sides).zip(0..).flat_map(|(kept, face)| kept.take().into_iter().map(move |part| (face, part))).collect()
@@ -238,10 +227,6 @@ impl Texture {
     /// # 契約
     /// - 拒む: 段が無ければ `None`
     /// - 後: `part` が書き換えた所に加わる @test(sake::guests d3d9volume::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Cuboid) -> Option<()>)]
     pub(super) fn soil_box(&mut self, part: Cuboid) -> Option<()> {
         let bounds = self.image(Place::FIRST)?.shape.whole();
@@ -253,7 +238,6 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 足した順の直方体。記録に書き換えた所は無い @test(sake::guests d3d9volume::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self) -> Vec<Cuboid>)]
     pub(super) fn take_boxes(&mut self) -> Vec<Cuboid> {
         self.boxes.take()
@@ -294,9 +278,6 @@ pub(super) struct Request {
 /// # 契約
 /// - 拒む: 測っていない使い道・置き場所・形式なら `api` の `End`
 /// - 後: 拒む引数 (冒頭の一覧) なら `None`、他は大きい順の全ての段の形 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (測っていない値は拒む)
 #[flux_rs::spec(fn(&str, Request) -> Result<Option<Vec<Shape>>, End>)]
 fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, End> {
     let shape = request.shape;
@@ -347,10 +328,6 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
 /// # 契約
 /// - 拒む: 大きさが 32 ビットに収まらないか、領域を確保できなければ `End`
 /// - 後: 領域の先頭 (Lock できないなら `None`) と、画素の全て 0 の、面の順の段 @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
-///
-/// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, Form, &[Shape]) -> Result<(Option<Va>, Vec<Image>), End>)]
 fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, form: Form, shapes: &[Shape]) -> Result<(Option<Va>, Vec<Image>), End> {
     let all = (0..form.faces()).flat_map(|_| shapes);
@@ -372,10 +349,7 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, form: Form, shapes: &[Shape]) -> Re
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない使い道か形式、書けない出力先、尽きた資源なら `api` の `End`
 /// - 後: 拒む引数なら INVALIDCALL と NULL、他は参照 1 の新しいテクスチャ @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (測っていない値は拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Request, [u32; 2]) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, request: Request, [out, shared]: [u32; 2]) -> Result<Reply, End> {
     ctx.dll().device(api, this)?;
@@ -395,10 +369,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, 
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない使い道か形式、書けない出力先、尽きた資源なら `End`
 /// - 後: 拒む引数なら INVALIDCALL と NULL、他は参照 1 の新しいテクスチャ @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, levels, usage, format, pool, out, shared): (ComObject, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
     let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: width.0, height: height.0, depth: 1 };
@@ -410,10 +381,7 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, 
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない使い道か形式、書けない出力先、尽きた資源なら `End`
 /// - 後: 拒む引数なら INVALIDCALL と NULL、他は参照 1 の新しい立方体のテクスチャ @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, edge, levels, usage, format, pool, out, shared): (ComObject, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
     let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: edge.0, height: edge.0, depth: 1 };
@@ -425,10 +393,6 @@ pub(super) fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, edge, leve
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 形の D3DRESOURCETYPE @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows) @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(match ctx.dll().texture("IDirect3DBaseTexture9::GetType", this.0)?.form {
@@ -443,10 +407,6 @@ pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 段の数 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let levels = ctx.dll().texture("IDirect3DBaseTexture9::GetLevelCount", this.0)?.shapes().len();
@@ -458,10 +418,6 @@ pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 段が無ければ INVALIDCALL で何も書かず、在れば D3DSURFACE_DESC。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::GetLevelDesc";
@@ -488,10 +444,7 @@ pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (C
 /// # 契約
 /// - 拒む: テクスチャでないか、尽きた資源なら `api` の `End`
 /// - 後: 面か段が無ければ NULL を書いて INVALIDCALL、在ればその段の面を書き、テクスチャの参照が一つ増える。書けない出力先なら何も変えずアクセス違反の例外 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: 番地と番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place, u32) -> Result<Reply, End>)]
 pub(super) fn give_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place, out: u32) -> Result<Reply, End> {
     let known = ctx.dll().texture(api, this)?.level(place).map(|level| level.surface);
@@ -525,10 +478,7 @@ pub(super) fn give_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u
 /// # 契約
 /// - 拒む: テクスチャでないか、尽きた資源なら `End`
 /// - 後: 段 `level` の [`give_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     give_level(ctx, "IDirect3DTexture9::GetSurfaceLevel", this.0, Place::of(0, level.0), out.get())
@@ -539,10 +489,6 @@ pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out):
 /// # 契約
 /// - 拒む: テクスチャでないか、[`lock_image`] が拒めば `api` の `End`
 /// - 後: 面か段が無ければ INVALIDCALL、在ればその段の [`lock_image`] @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn lock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place, (out, rect, flags): (u32, u32, u32)) -> Result<Reply, End> {
     match ctx.dll().texture(api, this)?.level(place) {
@@ -556,10 +502,6 @@ pub(super) fn lock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u
 /// # 契約
 /// - 拒む: テクスチャでなければ `api` の `End`
 /// - 後: 面か段が無ければ INVALIDCALL、在れば段は Lock していない @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地と番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place) -> Result<Reply, End>)]
 pub(super) fn unlock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place) -> Result<Reply, End> {
     match ctx.dll().texture(api, this)?.level(place) {
@@ -573,10 +515,6 @@ pub(super) fn unlock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this:
 /// # 契約
 /// - 拒む: テクスチャでないか、[`lock_image`] が拒めば `End`
 /// - 後: 段 `level` の [`lock_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect, flags): (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End> {
     lock_level(ctx, "IDirect3DTexture9::LockRect", this.0, Place::of(0, level.0), (out.get(), rect.get(), flags.0))
@@ -587,10 +525,6 @@ pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect,
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 段 `level` の [`unlock_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (ComObject, Index)) -> Result<Reply, End> {
     unlock_level(ctx, "IDirect3DTexture9::UnlockRect", this.0, Place::of(0, level.0))

@@ -81,10 +81,6 @@ const fn interface(kind: Kind, face: Face) -> &'static Interface {
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)。出力先に書けなければ access violation
 /// - 後: 参照 1 の新しいオブジェクトのポインタを `out` に書いて DI_OK、最後のエラーは ERROR_INSUFFICIENT_BUFFER (dinput.dll の装置は 0) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, Va, Face, Kind) -> Result<Reply, End>)]
 pub(crate) fn made(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, face: Face, kind: Kind) -> Result<Reply, End> {
     let addr = ctx.com_object(interface(kind, face))?;
@@ -104,10 +100,6 @@ pub(crate) fn made(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, face: Face, kind: Ki
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: `out` に NULL を書いて `result`。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, Va, u32) -> Result<Reply, End>)]
 pub(crate) fn refused(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, result: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, &[0; 4])? {
@@ -130,10 +122,7 @@ fn requested(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, at: Va, outer: u
 /// # 契約
 /// - 拒む: 集約なら `End`。IID を読めなければ access violation
 /// - 後: 出力先が NULL なら E_POINTER の答え (最後のエラーは変えない)、他は `iid` の GUID @test(sake::guests dinput7::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, (Va, Va, u32)) -> Result<Result<[u8; 16], Reply>, End>)]
 pub(crate) fn requested_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (iid, out, outer): (Va, Va, u32)) -> Result<Result<[u8; 16], Reply>, End> {
     if out.get() == 0 {
@@ -147,10 +136,6 @@ pub(crate) fn requested_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str,
 /// # 契約
 /// - 拒む: 読み込んだイメージの基底でないモジュールなら `End`。出力先に書けなければ access violation
 /// - 後: NULL のモジュールは (版に依らず) E_INVALIDARG で最後のエラーは 0。作れない版は [`version_failure`] の値で最後のエラーは ERROR_INSUFFICIENT_BUFFER。他は `face` のポインタを書いて DI_OK。失敗は出力先に NULL を書く @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, (u32, u32, Va), (Edition, Face)) -> Result<Reply, End>)]
 pub(crate) fn new_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (instance, version, out): (u32, u32, Va), (edition, face): (Edition, Face)) -> Result<Reply, End> {
     if instance == 0 {
@@ -172,10 +157,6 @@ pub(crate) fn new_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (inst
 /// # 契約
 /// - 拒む: 集約、読み込んだイメージの基底でないモジュールなら `End`。IID を読めないか出力先に書けなければ access violation
 /// - 後: 出力先が NULL なら E_POINTER。IDirectInput8A・W・IUnknown の他の IID は E_NOINTERFACE (どちらも最後のエラーは変えない)。NULL のモジュールは (版に依らず) E_INVALIDARG で最後のエラーは 0。0x0800 でない版は [`version_failure`] の値で最後のエラーは ERROR_INSUFFICIENT_BUFFER。他は IID のポインタを書いて DI_OK。失敗は出力先に NULL を書く @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (Hinstance, Revision, Va, Va, ComObject)) -> Result<Reply, End>)]
 fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid, out, outer): (Hinstance, Revision, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectInput8Create";
@@ -192,10 +173,6 @@ fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid,
 /// # 契約
 /// - 拒む: DirectInput のオブジェクトでないポインタ、NULL の IID か出力先なら `End`。読めないか書けなければ access violation
 /// - 後: 自分のインターフェイスの A・W・IUnknown なら、面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInput8::QueryInterface";
@@ -227,10 +204,6 @@ pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
 /// # 契約
 /// - 拒む: DirectInput のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     let refs = ctx.dll_mut().objects.add_ref(this.0, unsupported("IDirectInput8::AddRef", Dinput8Case::NotObject))?;
@@ -242,10 +215,6 @@ pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> 
 /// # 契約
 /// - 拒む: DirectInput のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ減らし、減らした後の数。0 なら全ての面のポインタを空ける (IDirectInput8 を放しても、作った装置は残る) @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     let body = ctx.dll().objects.identity(this.0);
@@ -275,9 +244,6 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> 
 ///
 /// # 契約
 /// - 後: `this` が W のポインタなら W、他は A @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
     if ctx.dll().objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi }
 }
@@ -287,10 +253,6 @@ pub(super) fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
 /// # 契約
 /// - 拒む: IDirectInput8 でないポインタ、集約、システムのキーボードとマウスの他の dinput.h の決まった装置なら `End`。GUID を読めないか出力先に書けなければ access violation
 /// - 後: GUID か出力先が NULL なら E_POINTER で最後のエラーは変えない。GUID_SysKeyboard と GUID_SysMouse は呼ばれた面と同じ A か W の新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectInput8::CreateDevice";
@@ -313,10 +275,6 @@ pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
 /// # 契約
 /// - 拒む: システムのキーボードとマウスの他の dinput.h の決まった装置なら `End`。出力先に書けなければ access violation
 /// - 後: GUID_SysKeyboard と GUID_SysMouse は新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput7::the_default_host_matches_windows) @test(sake::guests dinputformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, [u8; 16], (Edition, Face, Va)) -> Result<Reply, End>)]
 fn new_device(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, wanted: [u8; 16], (edition, face, out): (Edition, Face, Va)) -> Result<Reply, End> {
     match device_of(wanted) {
@@ -338,10 +296,6 @@ fn new_device(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, wanted: [u8; 16
 /// # 契約
 /// - 拒む: IDirectInput でないポインタ、集約、NULL の IID、[`new_device`] の拒むものなら `End`。GUID か IID を読めないか出力先に書けなければ access violation
 /// - 後: 出力先が NULL なら E_POINTER。装置の持たない IID は NULL を書いて E_NOINTERFACE (装置の GUID より先に確かめる)。装置の GUID が NULL なら NULL を書いて E_POINTER。どれも最後のエラーは変えない。他は IID の面のポインタで [`new_device`] の答え @test(sake::guests dinput7::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(crate) fn create_device_ex(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, iid, out, outer): (ComObject, Va, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectInput7::CreateDeviceEx";
@@ -388,7 +342,6 @@ pub(super) fn edition(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) 
 ///
 /// # 契約
 /// - 後: dinput.dll は、どれかの dinput.dll の装置を取得していて失っていないか。dinput8.dll は、dinput8.dll の装置をまだ取得したことが無いか @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn before(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition) -> Before {
     match edition {
         Edition::Eight => Before::Eight { first: !ctx.dll().acquired },
@@ -406,10 +359,6 @@ fn before(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition) -> Before {
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数 @test(sake::guests dinputfg::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32) -> Result<Front, End>)]
 pub(super) fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Front, End> {
     let window = device(ctx, api, this)?.window();
@@ -421,10 +370,7 @@ pub(super) fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32
 /// # 契約
 /// - 拒む: 装置でないポインタと、[`custom()`] の測っていない形式なら `End`。形式を読めなければ access violation
 /// - 後: NULL は E_POINTER、形の誤りは DIERR_INVALIDPARAM ([`header`])、取得していれば DIERR_ACQUIRED、決まった形式は据えて DI_OK、他は [`custom()`] の答え。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 形式を読むために借りる。装置は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetDataFormat";
@@ -496,10 +442,7 @@ fn forget_format(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -
 /// # 契約
 /// - 拒む: オブジェクトを読めなければ access violation
 /// - 後: 頭と全てのオブジェクトが決まった形式と同じなら `Some` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 形式を読むために借りる。装置は変えない
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストの構造体を写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, [u32; 6], Gear) -> Result<Result<Option<Layout>, Reply>, End>)]
 fn standard(ctx: &mut Ctx<'_, '_, Dinput8>, words: [u32; 6], gear: Gear) -> Result<Result<Option<Layout>, Reply>, End> {
     let (objects, count, layout) = match (header(words), gear) {
@@ -532,10 +475,7 @@ fn standard(ctx: &mut Ctx<'_, '_, Dinput8>, words: [u32; 6], gear: Gear) -> Resu
 /// # 契約
 /// - 拒む: DIOBJECTDATAFORMAT の大きさが 16 でないか、状態の大きさが 0x10000 より大きく 0x7FFFFFFC より小さいもの (測っていない) なら `End`。オブジェクトを読めなければ access violation
 /// - 後: 頭の受けない旗は DIERR_INVALIDPARAM、数があって表が NULL なら E_POINTER で、どちらも装置は変えない。状態が大きすぎれば ERROR_ARITHMETIC_OVERFLOW の HRESULT、割り当てられなければ DIERR_INVALIDPARAM で、どちらも前の形式を忘れる @test(sake::guests dinputformat::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 形式を読むために借りる
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストの構造体を写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32, [u32; 6], Gear) -> Result<Result<Layout, Reply>, End>)]
 fn custom(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, words: [u32; 6], gear: Gear) -> Result<Result<Layout, Reply>, End> {
     const API: &str = "IDirectInputDevice8::SetDataFormat";
@@ -576,10 +516,7 @@ fn custom(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, words: [u32; 6], gear: Gear
 /// # 契約
 /// - 拒む: 読めなければ access violation
 /// - 後: 構造体の中身 (GUID は NULL なら `None`) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32) -> Result<Result<Part, Reply>, End>)]
 fn object_part(ctx: &mut Ctx<'_, '_, Dinput8>, at: u32) -> Result<Result<Part, Reply>, End> {
     let [guid_at, offset, kind, flags] = match ctx.read_or_raise::<[u32; 4]>(Va::new(at))? {
@@ -598,10 +535,6 @@ fn object_part(ctx: &mut Ctx<'_, '_, Dinput8>, at: u32) -> Result<Result<Part, R
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: [`Device::standing`] が取得中なら真 @test(sake::guests dinput8::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32, Front) -> Result<bool, End>)]
 fn acquired(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, front: Front) -> Result<bool, End> {
     Ok(matches!(device(ctx, api, this)?.standing(front), Standing::Acquired { .. }))
@@ -612,10 +545,6 @@ fn acquired(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, front:
 /// # 契約
 /// - 拒む: 装置でないポインタ、[`level`] の測っていない旗、無いウィンドウなら `End`
 /// - 後: 取得していれば (旗とウィンドウに依らず) DIERR_ACQUIRED、[`level`] の失敗の値、子ウィンドウなら E_HANDLE、他は据えて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
 pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetCooperativeLevel";
@@ -640,10 +569,6 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 失った取得のマウスは、ウィンドウが活性でなくなったときまで読んだことになる。他は何も変えない @test(sake::guests dinputfg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32, Front) -> Result<(), End>)]
 fn settle_lost(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, front: Front) -> Result<(), End> {
     let held = device(ctx, api, this)?;
@@ -663,10 +588,6 @@ fn settle_lost(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, fro
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: [`Device::acquire`] の答えと、成功すれば [`error_after_acquire`] の最後のエラー。取得したマウスの動きは、取得してからのものだけになる @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取得した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Acquire";
@@ -696,10 +617,6 @@ pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> 
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: [`Device::unacquire`] の答えと、[`error_after_unacquire`] の最後のエラー @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 放した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Unacquire";
@@ -726,10 +643,6 @@ pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。書けない番地なら access violation
 /// - 後: [`Device::readable`] の失敗の値なら何も書かない。読めれば、取得してから届いたキーの出来事だけの状態か、前に読んでからのマウスの動きと押しているボタンを書いて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetDeviceState";
@@ -775,10 +688,6 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: [`Device::poll`] の答え @test(sake::guests dinputcaps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn poll(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Poll";
@@ -800,10 +709,7 @@ pub(super) const fn gear_kind(gear: Gear) -> custom::Kind {
 /// # 契約
 /// - 拒む: 読めない番地なら access violation
 /// - 後: NULL は E_POINTER の答え、他は `at` の語 @test(sake::guests dinputcaps::the_default_host_matches_windows) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, Va) -> Result<Result<u32, Reply>, End>)]
 pub(super) fn asked_size(ctx: &mut Ctx<'_, '_, Dinput8>, at: Va) -> Result<Result<u32, Reply>, End> {
     if at.get() == 0 {
@@ -817,10 +723,6 @@ pub(super) fn asked_size(ctx: &mut Ctx<'_, '_, Dinput8>, at: Va) -> Result<Resul
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。読み書きできない番地なら access violation
 /// - 後: NULL は E_POINTER、知らない dwSize は E_INVALIDARG で何も書かず、他は [`caps::words`] を dwSize の後に書いて DI_OK @test(sake::guests dinputcaps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_capabilities(ctx: &mut Ctx<'_, '_, Dinput8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetCapabilities";
@@ -848,10 +750,6 @@ pub(crate) fn get_capabilities(ctx: &mut Ctx<'_, '_, Dinput8>, (this, out): (Com
 /// # 契約
 /// - 拒む: マウスでないポインタなら `End`
 /// - 後: [`Dinput8::read_to`] の答え @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32) -> Result<(Travel, Travel), End>)]
 fn read_mouse(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32) -> Result<(Travel, Travel), End> {
     let edition = edition(ctx, "IDirectInputDevice8::GetDeviceState", this)?;
@@ -872,10 +770,6 @@ fn axes(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 取得した装置の行き先ができる @test(sake::guests dinputdata::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn listen(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<(), End> {
     let held = *device(ctx, api, this)?;
     let shape = shape(ctx, held)?.ok_or(state("取得した DirectInput の装置に形式が無い"))?;
@@ -901,10 +795,6 @@ fn listen(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Resul
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。書けないか読めない番地なら access violation
 /// - 後: 緩衝していなければ DIERR_NOTBUFFERED、オブジェクトの大きさが 20 でなければ DIERR_INVALIDPARAM、取得していなければ [`Device::readable`] と同じ失敗。読めれば、多くて *count 個 (data が NULL なら捨てるだけ、DIGDD_PEEK なら残す) を書き、*count を書いた数にする。出来事を捨てていれば DI_BUFFEROVERFLOW @test(sake::guests dinputdata::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, DataLength, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(crate) fn get_device_data(ctx: &mut Ctx<'_, '_, Dinput8>, (this, object, data, count, flags): (ComObject, DataLength, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetDeviceData";
@@ -975,10 +865,6 @@ struct Asked {
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。読めない番地なら access violation
 /// - 後: 装置・プロパティの番号・DIPROPHEADER の四つの語 @test(sake::guests dinputproperty::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの構造体はどの値でも (読むだけ)
 fn asked(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, property: Va, header: Va) -> Result<Result<Asked, Reply>, End> {
     let held = *device(ctx, api, this)?;
     let [size, header_size, object, how] = match ctx.read_or_raise::<[u32; 4]>(header)? {
@@ -1000,10 +886,6 @@ const NAME_FIELD: usize = 260;
 /// # 契約
 /// - 拒む: [`asked`] の拒むものと、Windows で測っていない引数は `End`
 /// - 後: 引数の誤りは [`property::get`] の値。他は dwData か範囲か名前を書いて返す値 @test(sake::guests dinputproperty::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, header): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetProperty";
@@ -1043,10 +925,6 @@ pub(crate) fn get_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, head
 /// # 契約
 /// - 拒む: [`asked`] の拒むものと、Windows で測っていない引数や値は `End`
 /// - 後: 引数の誤りは [`property::set`] の値、軸の形式が 0 と 1 の他は DIERR_INVALIDPARAM、取得していれば DIERR_ACQUIRED。バッファの大きさは据えるたびに中身を捨てる。軸の形式はキーボードだと成功も S_FALSE @test(sake::guests dinputdata::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn set_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, header): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetProperty";
@@ -1116,10 +994,6 @@ const FFGAIN_MAX: u32 = 10_000;
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 取得していれば DIERR_ACQUIRED、NULL は外して DI_OK、イベントでないハンドルは E_HANDLE、他は [`Device::set_event`] の答え @test(sake::guests dinputnotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Handle)) -> Result<Reply, End>)]
 pub(crate) fn set_event_notification(ctx: &mut Ctx<'_, '_, Dinput8>, (this, handle): (ComObject, Handle)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetEventNotification";
@@ -1156,10 +1030,6 @@ pub(crate) fn set_event_notification(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hand
 /// - 拒む: マウスの装置でマウスでないポインタなら `End`
 /// - 後: キーボードは取得してからのキーの状態、マウスは相対なら前に読んでからの動き、絶対なら取得していた間の動きの合計と
 ///   押しているボタンを [`custom::Custom::write`] で並べたもの @test(sake::guests dinputformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 形式はどれでも (並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32, Gear, &custom::Custom, u64) -> Result<Vec<u8>, End>)]
 fn custom_state(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, gear: Gear, custom: &custom::Custom, since: u64) -> Result<Vec<u8>, End> {
     let mut state = vec![0; host_len(custom.size())];
@@ -1184,8 +1054,6 @@ fn custom_state(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, gear: Gear, custom: &
 ///
 /// # 契約
 /// - 後: 合計の三つの軸 @test(sake::guests dinput5::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 動きはどの値でも (並べるだけ)
 const fn moves(travel: Travel) -> [i32; 3] {
     [travel.x, travel.y, travel.wheel]
 }

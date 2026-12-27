@@ -27,7 +27,6 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 手放す物があるのに、値を返す答えでなければ内部の不変条件の違反
 /// - 後: 手放す物が無ければ `reply`。あれば付いていた順に Release を呼び、答えの値を返す @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手放す物の並びを取り出した後で止まる
 pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply, End> {
     crate::d3d11::bind::discard_state(ctx)?;
@@ -46,10 +45,7 @@ pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply,
 /// # 契約
 /// - 拒む: 面でない、読めない番地、大きさのある NULL のデータなら `End`
 /// - 後: データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(crate) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPrivateData";
@@ -74,10 +70,7 @@ pub(crate) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, d
 /// # 契約
 /// - 拒む: 面でないか、読めない名前なら `End`
 /// - 後: S_OK で、NULL も付く。新しいオブジェクトの AddRef、置き換えた古いオブジェクトの Release の順に呼ぶ @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 付けた後で、表を読めずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
 pub(crate) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, object): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     let (id, key) = named(ctx, "SetPrivateDataInterface", (this, name))?;
@@ -93,10 +86,7 @@ pub(crate) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, nam
 /// # 契約
 /// - 拒む: 面でないか、読めない名前なら `End`
 /// - 後: オブジェクトの番号と名前の 16 バイト @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトは変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va)) -> Result<(Id, [u8; 16]), End>)]
 fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (ComObject, Va)) -> Result<(Id, [u8; 16]), End> {
     let id = ctx.dll().id(api, this.0)?;
@@ -110,10 +100,7 @@ fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (ComObjec
 /// # 契約
 /// - 拒む: 面でないか、読み書きできない番地なら `End`
 /// - 後: 無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、`data` が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。写したゲストのオブジェクトは AddRef を呼ぶ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 大きさを書いた後で写せずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetPrivateData";

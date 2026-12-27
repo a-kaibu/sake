@@ -26,10 +26,7 @@ use crate::dxgi::object::put;
 /// # 契約
 /// - 拒む: 装置と資源でないか、開いていない番か、番の外の箱なら `End`
 /// - 後: 番の番号・段と範囲 @test(sake::guests d3d11subres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 箱を読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番号や番地はどの値でも (確かめて使う)
 fn opened(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, corners): (ComObject, ComObject, Index, Va), wanted: fn(Access) -> bool) -> Result<Option<(Id, Part, Region)>, End> {
     ctx.dll().device(api, this.0)?;
     let (id, found) = ctx.dll().resource(api, resource.0)?;
@@ -52,10 +49,6 @@ fn opened(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, 
 /// # 契約
 /// - 拒む: [`opened`] が拒むか、読めない番地なら `End`
 /// - 後: 書きで開いた番の箱の画素を、行の歩幅 `row`・面の歩幅 `slice` のゲストのメモリから写す。空の箱と読みだけの番は何も変えない @test(sake::guests d3d11subres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Va, Va, DataLength, DataLength)) -> Result<Reply, End>)]
 pub(super) fn write_to_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, corners, data, row, slice): (ComObject, ComObject, Index, Va, Va, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::WriteToSubresource";
@@ -73,10 +66,6 @@ pub(super) fn write_to_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource,
 /// # 契約
 /// - 拒む: [`opened`] が拒むか、書けない番地なら `End`
 /// - 後: 読みで開いた番の箱の画素を、行の歩幅 `row`・面の歩幅 `slice` のゲストのメモリへ写す。空の箱と書きだけの番は何も書かない @test(sake::guests d3d11subres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, DataLength, ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn read_from_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, data, row, slice, resource, sub, corners): (ComObject, Va, DataLength, DataLength, ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::ReadFromSubresource";

@@ -66,8 +66,6 @@ struct Measure {
 ///
 /// # 契約
 /// - 後: 知らない問いは MMSYSERR_NOTSUPPORTED で何も書かない。駆動部の数の問い (1〜6・20〜24) は NULL だけが答えを持ち、20〜22 はこのプロセスだけの駆動部。フィルターと使えなくした駆動部とハードウェアの圧縮は 0。装置の問い (30・31) は音の装置でない相手には MMSYSERR_INVALHANDLE と 0xFFFFFFFF。50 は形式の最も大きいバイト数、51 はフィルターが無いので ACMERR_NOTPOSSIBLE、100 と 101 は HACMDRIVERID だけが答えを持つ @kani(acm_metric_answers) @test(sake::guests acmedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 問いはどの値でも (比べるだけ)
 const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
     let [local_codecs, local_converters] = facts.local;
     match (metric, subject) {
@@ -93,8 +91,6 @@ const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
 ///
 /// # 契約
 /// - 後: MMSYSERR_NOERROR で、最後のエラーが 0 になる @kani(acm_metric_answers)
-///
-/// 篩型で絞らない: 数はどの値でも (置くだけ)
 const fn counted(value: u32) -> Measure {
     Measure { answer: NOERROR, value: Some(value), clears: true }
 }
@@ -103,8 +99,6 @@ const fn counted(value: u32) -> Measure {
 ///
 /// # 契約
 /// - 後: MMSYSERR_INVALHANDLE で、最後のエラーは変わらない @kani(acm_metric_answers)
-///
-/// 篩型で絞らない: 数はどの値でも (置くだけ)
 const fn absent(value: Option<u32>) -> Measure {
     Measure { answer: INVALHANDLE, value, clears: false }
 }
@@ -115,8 +109,6 @@ impl Msacm32 {
     /// # 契約
     /// - 拒む: 足した駆動部のハンドルでなければ `None`
     /// - 後: HACMDRIVERID か HACMDRIVER か HACMSTREAM @test(sake::guests acmuser::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
     fn own_subject(&self, object: u32) -> Option<Subject> {
         if self.flows.contains_key(&object) {
             return Some(Subject::Stream);
@@ -132,8 +124,6 @@ impl Msacm32 {
     /// # 契約
     /// - 拒む: 渡していないか閉じたハンドルなら `None`
     /// - 後: NULL は駆動部の無い [`Subject::All`] @test(sake::guests acmedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
     fn subject(&self, object: u32) -> Option<(Subject, Option<Place>)> {
         if object == 0 {
             return Some((Subject::All, None));
@@ -153,10 +143,6 @@ impl Msacm32 {
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 今の並びの順位を書いて MMSYSERR_NOERROR。知らせの間に外した駆動部は MMSYSERR_INVALHANDLE @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルと番地はどの値でも (表に無ければ答えを断る)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn priority(ctx: &mut Ctx<'_, '_, Msacm32>, object: u32, out: u32) -> Result<Reply, End> {
     let state = ctx.dll();
@@ -171,10 +157,7 @@ pub(super) fn priority(ctx: &mut Ctx<'_, '_, Msacm32>, object: u32, out: u32) ->
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 知らないハンドルは MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、他は [`measure`] の答え @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で数を書けないことがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, InfoClass, Va)) -> Result<Reply, End>)]
 fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (AcmHandle, InfoClass, Va)) -> Result<Reply, End> {
     let state = ctx.dll();

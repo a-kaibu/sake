@@ -284,8 +284,6 @@ impl Buffer {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: 再生位置を含むフレームの頭。終わりまで鳴って止まったバッファは 0 @test(sake::guests dsodd::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(crate) fn seen_position(&self, now: Instant) -> u32 {
         if self.playing.is_some() && !self.is_playing(now) {
             return 0;

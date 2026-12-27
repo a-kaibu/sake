@@ -102,8 +102,6 @@ impl Heap {
 /// # 契約
 /// - 後: 前の項目が無ければ初めの領域。領域の次は中の最初のブロックか空いた範囲、その次は番地の順、最後に確定していない範囲、次の領域。
 ///   前の項目がヒープに無ければ `Stale` @test(walking_visits_every_byte_once)
-///
-/// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
 #[must_use]
 pub fn walk(heap: &Heap, areas: &[Area], previous: Option<(u32, Kind)>) -> Step {
     let region = |index: usize| match areas.get(index).zip(u8::try_from(index).ok()) {

@@ -23,8 +23,6 @@ use super::teximages::{copy_part, copy_whole, load, replace};
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: 値の無い関数の答え。取っておくだけの呼び出しは何も変えない @test(sake::guests glset::the_default_host_matches_windows) @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 pub(super) fn submit(ctx: &mut Ctx<'_, '_, Opengl32>, order: Order) -> Result<Reply, End> {
     let thread = ctx.thread();
     match ctx.dll_mut().current_state(thread).and_then(|(context, _)| context.keep(order)) {
@@ -38,8 +36,6 @@ pub(super) fn submit(ctx: &mut Ctx<'_, '_, Opengl32>, order: Order) -> Result<Re
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。今の文脈が無いか、誤りなら `None`
 /// - 後: `check` の答え @test(sake::guests glfault::the_default_host_matches_windows) @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 pub(super) fn taken<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl Fn(&Context) -> Result<T, GlError>) -> Result<Option<T>, End> {
     let thread = ctx.thread();
     let Some((context, _)) = ctx.dll_mut().current_state(thread) else { return Ok(None) };
@@ -57,8 +53,6 @@ pub(super) fn taken<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl Fn(&Context)
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。引数の誤りと、glBegin と glEnd の間の誤りは、ここで記録する @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End> {
     match order {
         Order::Set(command) => {
@@ -137,8 +131,6 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: リストの無い名前と、深すぎる呼び出しは何もしない @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32) -> Result<(), End>)]
 fn call(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Result<(), End> {
     let thread = ctx.thread();

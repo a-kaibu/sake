@@ -60,8 +60,6 @@ const SHORT_SIZE: u32 = NAME_SIZE * 2;
 ///
 /// # 契約
 /// - 後: 終わりの 0 までの長さより小さくなければ真 (Windows 実機 guest/username.golden の exact・short) @test(sake::guests username::the_default_host_matches_windows) @kani(account_name_room)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(super) const fn fits(room: u32) -> bool {
     room >= NAME_SIZE
 }
@@ -69,10 +67,7 @@ pub(super) const fn fits(room: u32) -> bool {
 /// # 契約
 /// - 拒む: 大きさを読み書きできないか、収まる入れ物へ書けなければ access violation
 /// - 後: 収まれば名前と終わりの 0 を書き、大きさへ書いた長さを書いて TRUE、最後のエラーは変えない。収まらなければ入れ物に触れず、大きさへ要る長さの倍 ([`SHORT_SIZE`]) を書いて ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests username::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で大きさを書けない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Account>, (Va, Va)) -> Result<Reply, End>)]
 fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> Result<Reply, End> {
     let room = match ctx.read_or_raise::<u32>(size)? {
@@ -96,10 +91,7 @@ fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> 
 /// # 契約
 /// - 拒む: 大きさを読み書きできないか、入れ物へ書けなければ access violation
 /// - 後: 大きさへ終わりの 0 を含めた長さを書く。収まれば名前と 0 を書いて TRUE (最後のエラーは変えない)。収まらなければ、入る分の初めの文字を書いて ERROR_INSUFFICIENT_BUFFER で FALSE (大きさ 0 なら書かない) @test(sake::guests accounts::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で大きさを書けない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Account>, (Va, Va)) -> Result<Reply, End>)]
 fn get_user_name_w(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> Result<Reply, End> {
     let room = match ctx.read_or_raise::<u32>(size)? {

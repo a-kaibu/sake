@@ -18,10 +18,6 @@ use super::Ddraw;
 /// # 契約
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した領域の先頭 @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, PageLen) -> Result<Va, End>)]
 pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: PageLen) -> Result<Va, End> {
     ctx.pages(reserved, Origin::Surface)
@@ -31,8 +27,6 @@ pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: PageLen) -
 ///
 /// # 契約
 /// - 後: 実行の設定の画面の幅と高さ @test(sake::guests screenhd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
     ctx.under().gdi.windows.screen().size()
 }
@@ -40,9 +34,7 @@ pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
 /// ウィンドウ `hwnd` (user32 のウィンドウの表)。無いか壊したなら `None`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 今あるウィンドウならその状態 @test(sake::guests ddclip::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&'a Window> {
     ctx.under().user.window(hwnd.0)
 }
@@ -52,11 +44,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
 /// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `draw` が書く途中で止まる
 /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
@@ -68,8 +56,6 @@ pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &m
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: DIB のビットマップを選んだ DC @test(sake::guests dddc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`sake_gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent, End> {
     let desk = ctx.under_mut();
     desk.gdi.lend(dib).ok_or(End::Limit(Resource::Objects))
@@ -80,7 +66,6 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent,
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: 新しい画面の DC のハンドル @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトの表に置けずに止まる
 pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
     ctx.under_mut().gdi.screen_dc().ok_or(End::Limit(Resource::Objects))
@@ -90,7 +75,6 @@ pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
 ///
 /// # 契約
 /// - 後: DC が無い @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn drop_screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi) {
     ctx.under_mut().gdi.retire_dc(hdc);
 }
@@ -99,7 +83,6 @@ pub(super) fn drop_screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi) {
 ///
 /// # 契約
 /// - 後: DC と面のビットマップが無い @test(sake::guests dddc::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, lent: &Lent) {
     let desk = ctx.under_mut();
     desk.gdi.take_back(lent);

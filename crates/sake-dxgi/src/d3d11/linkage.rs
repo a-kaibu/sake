@@ -34,8 +34,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: この装置の結び付きでなければ `End`
     /// - 後: 番号 @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn linkage(&self, api: &'static str, this: u32, device: Id) -> Result<Id, End> {
         let id = self.id(api, this)?;
         let ours = matches!(self.object(id)?.kind, Kind::Child(Child::Linkage(_))) && self.device_of(id)? == device;
@@ -57,10 +55,7 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 参照 1 の結び付きで S_OK @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_class_linkage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateClassLinkage";
@@ -75,10 +70,7 @@ pub(super) fn create_class_linkage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (Co
 /// # 契約
 /// - 拒む: 結び付きでないか、読み書きできない番地なら `End`
 /// - 後: 参照 1 のインスタンスで S_OK、作れなければ E_INVALIDARG @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va, Va), Wanted) -> Result<Reply, End>)]
 fn instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name, out): (ComObject, Va, Va), wanted: Wanted) -> Result<Reply, End> {
     let linkage = ctx.dll().id(api, this.0)?;
@@ -105,10 +97,7 @@ fn instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name, out): (
 /// # 契約
 /// - 拒む: [`instance`] の拒むもの
 /// - 後: 0xFFFF より小さい番号なら、その名前のインスタンス @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_class_instance(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, index, out): (ComObject, Va, Index, Va)) -> Result<Reply, End> {
     instance(ctx, "ID3D11ClassLinkage::GetClassInstance", (this, name, out), Wanted::Looked(index.0))
@@ -119,10 +108,7 @@ pub(super) fn get_class_instance(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, index
 /// # 契約
 /// - 拒む: [`instance`] の拒むもの
 /// - 後: 口の数の中のずれなら、その型のインスタンス @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Number, Number, Number, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn create_class_instance(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, buffer, vector, texture, sampler, out): (ComObject, Va, Number, Number, Number, Number, Va)) -> Result<Reply, End> {
     let offsets = Offsets { buffer: buffer.0, vector: vector.0, texture: texture.0, sampler: sampler.0 };
@@ -134,10 +120,7 @@ pub(super) fn create_class_instance(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, bu
 /// # 契約
 /// - 拒む: インスタンスでないか、書けない出力先なら `End`
 /// - 後: 参照を一つ足した結び付き @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を足した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn instance_linkage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11ClassInstance::GetClassLinkage";
@@ -153,10 +136,6 @@ pub(super) fn instance_linkage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: インスタンスでないか、書けない出力先なら `End`
 /// - 後: 説明の 8 語 @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn instance_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11ClassInstance::GetDesc";
@@ -170,10 +149,6 @@ pub(super) fn instance_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 読み書きできない番地なら `End`
 /// - 後: `into` が NULL でなければ入る分と 0、長さは名前の長さより一つ多い @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[u8], (Va, Va)) -> Result<Reply, End>)]
 fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, name: &[u8], (into, room): (Va, Va)) -> Result<Reply, End> {
     let bad = || unsupported(api, D3d11Case::BadPointer);
@@ -191,10 +166,6 @@ fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, name: &[u8], (into, roo
 /// # 契約
 /// - 拒む: インスタンスでないか、[`named`] の拒むもの
 /// - 後: 尋ねた名前 (型から作ったものは空) @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn instance_name(ctx: &mut Ctx<'_, '_, Dxgi>, (this, into, room): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11ClassInstance::GetInstanceName";
@@ -207,10 +178,6 @@ pub(super) fn instance_name(ctx: &mut Ctx<'_, '_, Dxgi>, (this, into, room): (Co
 /// # 契約
 /// - 拒む: インスタンスでないか、[`named`] の拒むもの
 /// - 後: 型の名前 (名前で尋ねたものは空) @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn instance_type_name(ctx: &mut Ctx<'_, '_, Dxgi>, (this, into, room): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11ClassInstance::GetTypeName";

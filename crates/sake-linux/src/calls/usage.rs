@@ -14,7 +14,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 内容を置いているバイト数を、最大に数える (メモリを減らす呼び出しの前と、量を答える前)。
     pub(super) fn observe(&mut self) -> Result<(), Failure> {
         let resident = self.memory.resident()?;
-        let own = &mut self.thread.account.own;
+        let own = &mut self.process.account.own;
         own.peak = own.peak.max(resident);
         Ok(())
     }
@@ -27,8 +27,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn usage(&mut self, who: u32, at: u64) -> Result<u64, Failure> {
         self.observe()?;
         let usage = match who.cast_signed() {
-            0 | 1 => self.thread.account.own,
-            -1 => self.thread.account.children,
+            0 | 1 => self.process.account.own,
+            -1 => self.process.account.children,
             _ => return Err(Errno::Invalid.into()),
         };
         let bytes = usage.rusage(self.abi);
@@ -42,7 +42,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `at` が 0 でなければ、自分と受け取った子の時間の tms がある @test(usage_is_counted_like_linux)
     pub(super) fn times(&mut self, at: u64) -> Result<u64, Failure> {
         if at != 0 {
-            let account = self.thread.account;
+            let account = self.process.account;
             let bytes = self.abi.encode(&[account.own.ticks(), 0, account.children.ticks(), 0]);
             if self.memory.copy_out(at, &bytes)? < bytes.len() {
                 return Err(Errno::BadAddress.into());

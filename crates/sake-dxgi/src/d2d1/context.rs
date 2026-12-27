@@ -28,10 +28,6 @@ const CONTROLS: [u32; 3] = [0, 1024, 1024];
 /// # 契約
 /// - 拒む: 装置のポインタでないか、NULL の出力先か、測っていない選択肢なら `End`
 /// - 後: 装置の、描く先の無い文脈を作って S_OK。一インチの点の数は 96 @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn create_device_context(ctx: &mut Ctx<'_, '_, D2d1>, (this, options, out): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Device::CreateDeviceContext";
@@ -50,10 +46,6 @@ pub(super) fn create_device_context(ctx: &mut Ctx<'_, '_, D2d1>, (this, options,
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の出力先なら `End`
 /// - 後: 属する装置の参照を一つ増やしてポインタを書く @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::GetDevice";
@@ -68,10 +60,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の出力先なら `End`
 /// - 後: 描く先のビットマップの参照を一つ増やしてポインタを書く。描く先の無い文脈は NULL を書く @test(sake::guests d2dunset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::GetTarget";
@@ -87,10 +75,6 @@ pub(super) fn get_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 決めていない精度と、1024 x 1024 画素の升を書く @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_rendering_controls(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::GetRenderingControls";
@@ -103,10 +87,7 @@ pub(super) fn get_rendering_controls(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 混ぜ方は [`Modes::blending`] @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_primitive_blend(ctx: &mut Ctx<'_, '_, D2d1>, (this, blend): (ComObject, EnumNumber)) -> Result<Reply, End> {
     let target = change(ctx, "ID2D1DeviceContext::SetPrimitiveBlend", this.0)?;
@@ -119,10 +100,6 @@ pub(super) fn set_primitive_blend(ctx: &mut Ctx<'_, '_, D2d1>, (this, blend): (C
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 混ぜ方 @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_primitive_blend(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     let [blend, _] = target(ctx.dll(), "ID2D1DeviceContext::GetPrimitiveBlend", this.0)?.modes.numbers();
@@ -134,10 +111,7 @@ pub(super) fn get_primitive_blend(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObje
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 長さの単位は [`Modes::measuring`] @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_unit_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, unit): (ComObject, EnumNumber)) -> Result<Reply, End> {
     let target = change(ctx, "ID2D1DeviceContext::SetUnitMode", this.0)?;
@@ -150,10 +124,6 @@ pub(super) fn set_unit_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, unit): (ComObjec
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 長さの単位 @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_unit_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     let [_, unit] = target(ctx.dll(), "ID2D1DeviceContext::GetUnitMode", this.0)?.modes.numbers();

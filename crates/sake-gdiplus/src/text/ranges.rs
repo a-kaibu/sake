@@ -29,8 +29,6 @@ const API: &str = "GdipMeasureCharacterRanges";
 ///
 /// # 契約
 /// - 後: 切り取らず、行の初めから始まる一つの長方形は、丸めない境。他は画素の境へ切り上げて切り取り、画素の無い長方形は含まない @test(sake::guests gdiprange::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はどの値でも
 fn region(found: &[Piece], clip: Option<[i32; 4]>, dots: Real) -> Region {
     let unit = PerUnit(dots);
     let rect = |ends: [Real; 4]| unit.rect_of(ends);
@@ -56,10 +54,6 @@ fn region(found: &[Piece], clip: Option<[i32; 4]>, dots: Real) -> Region {
 /// - 後: 起きていなければ GdiplusNotInitialized。描く先・文章・フォント・長方形・並べ方・並びのどれかが NULL か、領域の数が範囲の数より少ないか、
 ///   文章が空なら InvalidParameter で何も変えない。他は範囲の順に領域を書き換え、文章の外に出る範囲の領域は空にして InvalidParameter。
 ///   余る領域は変えない @test(sake::guests gdiprange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を書き換える途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, DataLength, Va)) -> Result<Reply, End>)]
 fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, count, regions): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, DataLength, Va)) -> Result<Reply, End> {
     if let Some(status) = objects::refused_pointers(ctx, &[text, rect, regions]) {

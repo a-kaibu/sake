@@ -67,10 +67,6 @@ pub(super) const fn after(start: u32, offset: u32) -> Va {
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 書いた @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地とバイト列はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, &[u8]) -> Result<(), Stop>)]
 pub(super) fn put(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, bytes: &[u8]) -> Result<(), Stop> {
     ctx.write_or_raise(at, bytes)?.map_err(Stop::Answer)
@@ -81,10 +77,7 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, bytes: &[u8]) -> Resu
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 読んだバイト @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u32) -> Result<Vec<u8>, Stop>)]
 pub(super) fn bytes_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, len: u32) -> Result<Vec<u8>, Stop> {
     ctx.read_vec_or_raise(at, host_len(len))?.map_err(Stop::Answer)
@@ -95,10 +88,7 @@ pub(super) fn bytes_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, len: u32) -> Res
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 読んだ値 @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
 pub(super) fn word_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<u32, Stop> {
     ctx.read_or_raise::<u32>(Va::new(at))?.map_err(Stop::Answer)

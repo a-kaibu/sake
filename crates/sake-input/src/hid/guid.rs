@@ -21,10 +21,6 @@ const INTERFACE: [u8; 16] = [0xB2, 0x55, 0x1E, 0x4D, 0x6F, 0xF1, 0xCF, 0x11, 0x8
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 受け取り先に [`INTERFACE`] を書く。書けなければ access violation @test(sake::guests netmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Hid>, (Va,)) -> Result<Reply, End>)]
 fn hid_d_get_hid_guid(ctx: &mut Ctx<'_, '_, Hid>, (out,): (Va,)) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, &INTERFACE)? {

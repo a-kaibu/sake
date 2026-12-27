@@ -51,10 +51,6 @@ pub static APIS: [Api; 23] = [
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: NULL なら点の無い道 (点の無い道を渡すのと同じ答えになる)、他はその道 @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn path_or_none(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Path, End> {
     if handle == 0 {
         return Ok(Path::default());
@@ -70,10 +66,6 @@ fn path_or_none(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> R
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: NULL なら InvalidParameter、今の値と等しければ何も変えずに Ok、他は [`Cap::reshape`] で作り直して Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタと値はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, Part) -> Result<Reply, End>)]
 fn reshape(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, part: Part) -> Result<Reply, End> {
     match objects::held_mut::<Cap>(ctx, api, handle)? {
@@ -93,10 +85,6 @@ fn reshape(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, part:
 /// # 契約
 /// - 拒む: [`objects::held_mut`] の拒むもの
 /// - 後: 端が NULL なら InvalidParameter、他は値を確かめずに替えて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタと値はゲストの値でどの値でも
 #[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, u32, T, fn(&mut Cap) -> &mut T) -> Result<Reply, End>)]
 fn store<T>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, value: T, place: fn(&mut Cap) -> &mut T) -> Result<Reply, End> {
     match objects::held_mut::<Cap>(ctx, api, handle)? {
@@ -113,10 +101,6 @@ fn store<T>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, valu
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、番号が尽きれば `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先か両方の道が NULL なら InvalidParameter で出力先に触れない。他は [`rules::fits`] が拒めば NULL を書いてその状態、拒まなければ新しい線の端のポインタを書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, GpPath, EnumNumber, Real, Va)) -> Result<Reply, End>)]
 fn create_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, stroke, base, inset, out): (GpPath, GpPath, EnumNumber, Real, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateCustomLineCap";
@@ -138,10 +122,6 @@ fn create_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, stroke, base, i
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は中の切れ込みが 0 の矢じり ([`Cap::arrow`]) のポインタを書いて Ok。塗りの長さは確かめない @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Real, Real, Bool32, Va)) -> Result<Reply, End>)]
 fn create_adjustable_arrow_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (height, width, filled, out): (Real, Real, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateAdjustableArrowCap";
@@ -156,10 +136,6 @@ fn create_adjustable_arrow_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (height, width, f
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、番号が尽きれば `End`
 /// - 後: 端が NULL なら InvalidParameter。塗る矢じりの塗りの長さが 2^-23 より小さければ NULL を書いて NotImplemented、他は同じ新しい端 ([`Cap::copied`]) のポインタを書いて Ok。出力先は NULL でも確かめずに書く (access violation) @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn clone_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneCustomLineCap";
@@ -178,10 +154,6 @@ fn clone_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端が NULL なら InvalidParameter、他は端を消して Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap,)) -> Result<Reply, End>)]
 fn delete_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap,): (GpCap,)) -> Result<Reply, End> {
     objects::discard_object::<Cap>(ctx, "GdipDeleteCustomLineCap", cap.0)
@@ -192,10 +164,6 @@ fn delete_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap,): (GpCap,)) -> R
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は種類の番号 (道から作った端は 0、矢じりは 1)を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_custom_line_cap_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCustomLineCapType", cap.0, out, |cap: &Cap| Ok(cap.shape.kind()))
@@ -206,10 +174,6 @@ fn get_custom_line_cap_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は底の端の番号を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCustomLineCapBaseCap", cap.0, out, |cap: &Cap| Ok(cap.base.number()))
@@ -220,10 +184,6 @@ fn get_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpC
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は底の引っ込みを書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCustomLineCapBaseInset", cap.0, out, |cap: &Cap| Ok(cap.inset.bits()))
@@ -234,10 +194,6 @@ fn get_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (G
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は幅の倍率を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCustomLineCapWidthScale", cap.0, out, |cap: &Cap| Ok(cap.scale.bits()))
@@ -248,10 +204,6 @@ fn get_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は線のつなぎの番号を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCustomLineCapStrokeJoin", cap.0, out, |cap: &Cap| Ok(cap.join))
@@ -262,10 +214,6 @@ fn get_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: どれかが NULL なら InvalidParameter でどちらの出力先にも触れない。他は線の始まりと終わりの端の番号を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va, Va)) -> Result<Reply, End>)]
 fn get_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, end): (GpCap, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetCustomLineCapStrokeCaps";
@@ -289,10 +237,6 @@ fn get_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端が NULL か底の端の番号が 0 から 3 でなければ InvalidParameter で変えない。他は替えて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, EnumNumber)) -> Result<Reply, End>)]
 fn set_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, base): (GpCap, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipSetCustomLineCapBaseCap";
@@ -311,10 +255,6 @@ fn set_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, base): (Gp
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端が NULL かどちらかの番号が 0 から 3 でなければ InvalidParameter でどちらも変えない。他は両方替えて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, EnumNumber, EnumNumber)) -> Result<Reply, End>)]
 fn set_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, end): (GpCap, EnumNumber, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipSetCustomLineCapStrokeCaps";
@@ -334,10 +274,6 @@ fn set_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端が NULL なら InvalidParameter、他は底の引っ込みをビットのまま替えて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
 fn set_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, inset): (GpCap, Real)) -> Result<Reply, End> {
     store(ctx, "GdipSetCustomLineCapBaseInset", cap.0, inset, |cap| &mut cap.inset)
@@ -348,10 +284,6 @@ fn set_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, inset): 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端が NULL なら InvalidParameter、他は幅の倍率をビットのまま替えて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
 fn set_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, scale): (GpCap, Real)) -> Result<Reply, End> {
     store(ctx, "GdipSetCustomLineCapWidthScale", cap.0, scale, |cap| &mut cap.scale)
@@ -362,10 +294,6 @@ fn set_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, scale):
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 端が NULL なら InvalidParameter、他は線のつなぎの番号を確かめずに替えて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, EnumNumber)) -> Result<Reply, End>)]
 fn set_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, join): (GpCap, EnumNumber)) -> Result<Reply, End> {
     store(ctx, "GdipSetCustomLineCapStrokeJoin", cap.0, join.0, |cap| &mut cap.join)
@@ -376,10 +304,6 @@ fn set_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, join): 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は高さを書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapHeight";
@@ -391,10 +315,6 @@ fn get_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端が NULL なら InvalidParameter、今の高さと等しければ何も変えず (底の端と底の引っ込みも)、他は高さを替えて底の端と底の引っ込みを矢じりのものに戻し、どちらも Ok ([`Arrow::with`]) @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
 fn set_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, height): (GpCap, Real)) -> Result<Reply, End> {
     reshape(ctx, "GdipSetAdjustableArrowCapHeight", cap.0, Part::Height(height))
@@ -405,10 +325,6 @@ fn set_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, height)
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は幅を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapWidth";
@@ -420,10 +336,6 @@ fn get_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (G
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端が NULL なら InvalidParameter、今の幅と等しければ何も変えず (底の端と底の引っ込みも)、他は幅を替えて底の端と底の引っ込みを矢じりのものに戻し、どちらも Ok ([`Arrow::with`]) @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
 fn set_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, width): (GpCap, Real)) -> Result<Reply, End> {
     reshape(ctx, "GdipSetAdjustableArrowCapWidth", cap.0, Part::Width(width))
@@ -434,10 +346,6 @@ fn set_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, width): 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は中の切れ込みを書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapMiddleInset";
@@ -449,10 +357,6 @@ fn get_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, o
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端が NULL なら InvalidParameter、今の中の切れ込みと等しければ何も変えず (底の端と底の引っ込みも)、他は中の切れ込みを替えて底の端と底の引っ込みを矢じりのものに戻し、どちらも Ok ([`Arrow::with`]) @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
 fn set_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, middle): (GpCap, Real)) -> Result<Reply, End> {
     reshape(ctx, "GdipSetAdjustableArrowCapMiddleInset", cap.0, Part::Middle(middle))
@@ -463,10 +367,6 @@ fn set_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, m
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端か出力先が NULL なら InvalidParameter、他は塗るかの値 (渡した 32 ビットのまま)を書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
 fn get_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapFillState";
@@ -478,10 +378,6 @@ fn get_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、矢じりでなければ `NotAnArrow`
 /// - 後: 端が NULL なら InvalidParameter、今の塗るかと等しければ何も変えず (底の端と底の引っ込みも)、他は塗るかを替えて底の端と底の引っ込みを矢じりのものに戻し、どちらも Ok ([`Arrow::with`]) @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Bool32)) -> Result<Reply, End>)]
 fn set_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, filled): (GpCap, Bool32)) -> Result<Reply, End> {
     reshape(ctx, "GdipSetAdjustableArrowCapFillState", cap.0, Part::Filled(filled.0))

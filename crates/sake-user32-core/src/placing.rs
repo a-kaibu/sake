@@ -32,8 +32,6 @@ impl Placing {
     /// # 契約
     /// - 拒む: 幅が作業の領域より大きいか、高さが作業の領域より 4 引いた値より大きければ `None`
     /// - 後: 雛形の位置を画素にして `origin` に足し (割り算は半分を足して 0 へ切り捨て)、作業の領域の中へ戻す @test(a_dialog_stays_inside_the_work_area) @test(the_windows_record_is_placed)
-    ///
-    /// 篩型で絞らない: 値はどれでも (64 ビットで計算する)
     #[must_use]
     pub fn corner(&self) -> Option<Point<i32>> {
         let x = along(self.origin.x, rounded(self.units.x, self.base.width, 2) / 4, self.work.left, i64::from(self.work.right), self.outer.width)?;

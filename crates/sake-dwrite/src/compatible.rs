@@ -29,7 +29,6 @@ impl<'a> Fit<'a> {
     /// - 拒む: 書体のファイルが無いか読めない、行の倍率が x と y で違う行列か m21 のある行列、可変幅の書体の m12 のある行列、太く模倣した書体、行の間のある書体の行の間を含む指定、
     ///   画素の数が 1 から 65535 の外なら `End`
     /// - 後: 画素の格子と書体の性質 @test(sake::guests dwgdilay::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub(super) fn new(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Compatible, look: Look, size: f32, gap: bool) -> Result<Self, End> {
         let refused = || unsupported(api, DwriteCase::GdiMetrics);
         let broken = || unsupported(api, DwriteCase::BrokenFontFile);

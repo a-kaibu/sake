@@ -56,8 +56,6 @@ fn splice(units: &[u16], from: usize, to: usize, put: Option<u16>) -> Option<Edi
 /// # 契約
 /// - 拒む: ASCII でない文字、Backspace の他の制御文字、0x7F 以上の入力、文字の外の選択は `None`
 /// - 後: モジュールの説明の文字と位置 @test(typed_characters_replace_the_selection)
-///
-/// 篩型で絞らない: 入力はゲストの値で u16 の全ての値をとる
 #[must_use]
 pub fn character(units: &[u16], selection: Selection, unit: u16) -> Option<Edited> {
     if units.iter().any(|unit| *unit >= 0x80) {
@@ -84,8 +82,6 @@ pub fn character(units: &[u16], selection: Selection, unit: u16) -> Option<Edite
 /// # 契約
 /// - 拒む: ASCII でない文字、空でない選択、文字の外の選択は `None`
 /// - 後: キャレットの後ろの一文字を消す。終わりなら変わらない @test(delete_removes_the_next_character)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら断る)
 #[must_use]
 pub fn delete(units: &[u16], selection: Selection) -> Option<Edited> {
     if units.iter().any(|unit| *unit >= 0x80) {
@@ -104,8 +100,6 @@ pub fn delete(units: &[u16], selection: Selection) -> Option<Edited> {
 /// # 契約
 /// - 拒む: 空でない選択と文字の外の位置は `None`
 /// - 後: `len` 以下の位置 @test(motions_stay_inside_the_text)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら断る)
 #[must_use]
 pub const fn motion(len: u32, selection: Selection, motion: Motion) -> Option<u32> {
     let (from, to) = selection.ends();
@@ -130,8 +124,6 @@ pub const fn motion(len: u32, selection: Selection, motion: Motion) -> Option<u3
 ///
 /// # 契約
 /// - 後: 中ほどが `offset` 以下の文字の数 @test(a_click_takes_the_nearest_boundary)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
 pub fn position(offset: i64, ends: &[i64]) -> u32 {
     let mut start: i64 = 0;

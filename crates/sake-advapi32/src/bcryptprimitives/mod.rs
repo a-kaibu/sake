@@ -40,7 +40,6 @@ const FIRST: u64 = 1 << 63;
 /// # 契約
 /// - 拒む: 書けない入れ物なら `End`
 /// - 後: 大きさのバイトの乱数を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない) @test(sake::guests prng::the_default_host_matches_windows) @test(sake::guests x64prng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる。乱数の番号は書けた後で進める
 fn process_prng(ctx: &mut Ctx<'_, '_, Bcryptprimitives>, (buffer, SizeT(length)): (Ptr, SizeT)) -> Result<Reply, End> {
     const API: &str = "ProcessPrng";

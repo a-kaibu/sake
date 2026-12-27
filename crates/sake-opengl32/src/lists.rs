@@ -37,9 +37,7 @@ pub static APIS: [Api; 8] = [
 const BATCH: u32 = 4096;
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: いつも 0。[`sake_gl::context::Context::new_list`] @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 起きない (答えは値だけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum)) -> Result<Reply, End>)]
 fn gl_new_list(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), GlEnum(making)): (GlEnum, GlEnum)) -> Result<Reply, End> {
@@ -48,9 +46,7 @@ fn gl_new_list(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), GlEnum(making)): 
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: いつも 0。[`sake_gl::context::Context::end_list`] @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 起きない (答えは値だけ)
 fn gl_end_list(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     ask_both(ctx, sake_gl::context::Context::end_list);
@@ -58,9 +54,7 @@ fn gl_end_list(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 続いた空のリストの初めの名前。負の数は GL_INVALID_VALUE で 0、0 個と、続いた空きの無い数は 0 @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 起きない (答えは値だけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt,)) -> Result<Reply, End>)]
 fn gl_gen_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count),): (GlInt,)) -> Result<Reply, End> {
@@ -73,9 +67,7 @@ fn gl_gen_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count),): (GlInt,)) -> R
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: リストのある名前なら 1、無ければ 0 @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 起きない (答えは値だけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
 fn gl_is_list(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) -> Result<Reply, End> {
@@ -86,7 +78,6 @@ fn gl_is_list(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) -> Re
 /// # 契約
 /// - 拒む: 名前 0xffffffff のリストを消す使い方は、Windows が落ちるので `Unsupported`
 /// - 後: いつも 0。負の数は GL_INVALID_VALUE、他は 32 ビットで回る続きの名前のリストを消す @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 断る使い方で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt)) -> Result<Reply, End>)]
 fn gl_delete_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(first), GlInt(count)): (GlEnum, GlInt)) -> Result<Reply, End> {
@@ -105,8 +96,6 @@ fn gl_delete_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(first), GlInt(count)
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない番地は access violation
 /// - 後: いつも 0。負の数は GL_INVALID_VALUE、知らない型は GL_INVALID_ENUM、他は名前ごとに、名前の基を足したリストの呼び出しを行う @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_call_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), GlEnum(kind), from): (GlInt, GlEnum, Va)) -> Result<Reply, End> {
     if count == 0 {
@@ -131,10 +120,6 @@ fn gl_call_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), GlEnum(kind), f
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
 /// - 後: 並びのバイト @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの渡すどの番地と数でも
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, u32, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn read_list(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, count: u32, size: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let (process, mut list) = (ctx.process(), Vec::new());

@@ -42,8 +42,6 @@ pub enum Place {
 ///
 /// # 契約
 /// - 後: 大文字と小文字を区別しない名前で分けた場所 @test(names_are_placed_without_case)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
 #[flux_rs::spec(fn(&HostPath) -> Place)]
 fn place(path: &HostPath) -> Place {
@@ -67,8 +65,6 @@ fn place(path: &HostPath) -> Place {
 /// # 契約
 /// - 拒む: 測っていない場所は `None`
 /// - 後: 保護されたファイルは TRUE と 0、他は FALSE と ERROR_ACCESS_DENIED @kani(sfc_protected)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[must_use]
 #[flux_rs::spec(fn(Place) -> Option<(u32, WinError)>)]
 const fn protected(place: Place) -> Option<(u32, WinError)> {
@@ -84,10 +80,6 @@ const fn protected(place: Place) -> Option<(u32, WinError)> {
 /// # 契約
 /// - 拒む: NULL でないハンドル、誤りのある名前、保護の有無を測っていない C:\Windows の下のファイルなら `End`
 /// - 後: [`protected`] の答え。名前を読めなければ access violation @test(sake::guests instcalls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読んだ後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Sfc>, (Reserved, TextIn<Wide>)) -> Result<Reply, End>)]
 fn sfc_is_file_protected(ctx: &mut Ctx<'_, '_, Sfc>, (server, name): (Reserved, TextIn<Wide>)) -> Result<Reply, End> {
     let (server, name) = (server.0, name.va().get());

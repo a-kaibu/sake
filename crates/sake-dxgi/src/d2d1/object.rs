@@ -153,8 +153,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     fn holds(&self) -> Vec<u32> {
         match self {
             Thing::Target(target) => match (&target.place, target.place.bitmap()) {
@@ -174,8 +172,6 @@ impl Group {
     /// # 契約
     /// - 拒む: 並びの後なら `None`
     /// - 後: 並びの図形のポインタ @kani(d2d_group_sources)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (並びの後は `None`)
     pub(super) fn source(&self, at: u32) -> Option<u32> {
         usize::try_from(at).ok().and_then(|at| self.sources.get(at)).copied()
     }
@@ -243,8 +239,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 描画先は [`Target::returns`]、描画の設定を持つ描画の状態は設定の Release、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの物でも (並べるだけ)
     fn returns(&self) -> Vec<Method> {
         match self {
             Object::Owned(_, Thing::Target(target)) => target.returns(),
@@ -257,8 +251,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: [`Place::shares_device`] の描画先で、持つ装置の参照が [`Place::DEVICE_REFS`] のものの装置 @test(sake::guests d2dnewiid::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     fn shares(&self) -> Option<u32> {
         match self {
             Object::Owned(device, Thing::Target(target)) => (target.place.shares_device() && target.device_refs == Place::DEVICE_REFS).then_some(*device),
@@ -270,8 +262,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道、装置は工場、装置の物は装置と [`Thing::holds`] @kani(d2d_factory_objects_hold_their_parts) @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Object::Factory | Object::Renderer(_) => Vec::new(),
@@ -352,8 +342,6 @@ pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(
 /// # 契約
 /// - 拒む: 工場の作った物か装置の物のポインタでなければ `NotObject`
 /// - 後: 工場のポインタ。装置の物は装置の工場 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End> {
     let owner = match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, _)) => dll.objects.kind_ref(*device),
@@ -370,10 +358,6 @@ pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End
 /// # 契約
 /// - 拒む: 区画を作れないか、参照の数があふれれば `End`
 /// - 後: 新しいオブジェクトのポインタ @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やす途中で止まる
-///
-/// 篩型で絞らない: 返す番地は確保した区画のどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Object) -> Result<u32, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, object: Object) -> Result<u32, End> {
     let shared = object.shares().filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device)));
@@ -390,10 +374,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, object: Obj
 /// # 契約
 /// - 拒む: オブジェクトのポインタでなければ `NotObject`
 /// - 後: 書ければ `reply`、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Va, Reply) -> Result<Reply, End>)]
 pub(super) fn hand_over(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, out: Va, reply: Reply) -> Result<Reply, End> {
     ctx.dll_mut().objects.add_ref(this, stranger(api))?;
@@ -405,10 +385,6 @@ pub(super) fn hand_over(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 /// # 契約
 /// - 拒む: オブジェクトのポインタでなければ `NotObject`、測っていない IID は `UnmeasuredInterface`
 /// - 後: 答えないインターフェイスなら `None`、答えるなら面ごとに決まった一つのポインタ @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let class = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?.class();
@@ -429,10 +405,7 @@ pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 /// # 契約
 /// - 拒む: NULL の IID か出力先なら `NullPointer`
 /// - 後: IID。触れられなければ access violation の答え @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Va) -> Result<Result<[u8; 16], Reply>, End>)]
 pub(super) fn wanted_iid(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
     given(api, &[iid, out])?;
@@ -444,10 +417,6 @@ pub(super) fn wanted_iid(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, iid: Va
 /// # 契約
 /// - 拒む: Direct2D のオブジェクトでないポインタ、NULL の IID か出力先、測っていない IID なら `End`
 /// - 後: 答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::QueryInterface";
@@ -466,10 +435,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (Co
 /// # 契約
 /// - 拒む: Direct2D のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll_mut().objects.add_ref(this.0, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
@@ -480,10 +445,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: Direct2D のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::Release";
@@ -506,10 +467,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: オブジェクトのポインタでなければ `NotObject`
 /// - 後: 残りの数。最後だったなら、オブジェクトの区画を空け、持っていた参照の並び @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End>)]
 fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, calls: &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End> {
     let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;

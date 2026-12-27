@@ -113,7 +113,7 @@ process_globals = []
 
 [component.sake-ci]
 about = "検査を選んで走らせる開発の道具: 変更に関わる試験・証明・篩型・実機の照合と CI のジョブの選び方、性能のゲート、kikizake の記録との照合、配る wasm、機械のフォント、試験の通る関数の表、ビルドの途中結果の引き継ぎ"
-dependencies = ["sake-guestbuild", "sake-save", "serde", "serde_json", "sha2", "toml"]
+dependencies = ["sake-guestbuild", "sake-lint", "sake-save", "serde", "serde_json", "sha2", "toml"]
 unsafe = false
 host_io = ["src/bench.rs", "src/build.rs", "src/fonts.rs", "src/git.rs", "src/kikizake.rs", "src/main.rs", "src/mutants.rs", "src/run.rs", "src/scope.rs", "src/ship.rs", "src/trace.rs"]
 io_paths = []
@@ -298,13 +298,11 @@ about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。�
 dependencies = ["flux-rs", "libm", "sake-cpu", "sake-float", "sake-geom", "sake-image", "sake-mem", "sake-num", "sake-raster"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 16
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 7
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
@@ -1034,14 +1032,13 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
+dependencies = ["sake-advapi32-core", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 4
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
@@ -1183,7 +1180,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 22
+swappable = 11
 calculations = 526
 
 [component.sake-user32-core]

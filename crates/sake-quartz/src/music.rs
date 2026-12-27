@@ -93,9 +93,6 @@ impl Graph {
     ///
     /// # 契約
     /// - 後: 音楽を読み込んでいなければ E_NOTIMPL、-10000 から 0 の外は E_INVALIDARG。他は値を覚えて E_FAIL @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
-    /// - 変える: self.volume
-    ///
-    /// 篩型で絞らない: 音量はどの値でも (範囲は中で確かめる)
     #[flux_rs::spec(fn(&mut Self, i32) -> u32)]
     fn set_volume(&mut self, volume: i32) -> u32 {
         if self.song.is_none() {
@@ -113,8 +110,6 @@ impl Graph {
     /// # 契約
     /// - 拒む: 音楽を読み込んでいなければ E_NOTIMPL
     /// - 後: 最後に頼まれた音量 (初めは 0) @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 音量はどの値でも (覚えた値を返すだけ)
     const fn volume(&self) -> Result<i32, u32> {
         if self.song.is_none() { Err(E_NOTIMPL) } else { Ok(self.volume) }
     }
@@ -123,8 +118,6 @@ impl Graph {
     ///
     /// # 契約
     /// - 後: 音楽を読み込んでいなければ E_NOTIMPL、他は VFW_E_MONO_AUDIO_HW @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 決まった二つの値を返すだけ
     const fn balance(&self) -> u32 {
         if self.song.is_none() { E_NOTIMPL } else { VFW_E_MONO_AUDIO_HW }
     }
@@ -150,9 +143,6 @@ impl Songs {
     /// # 契約
     /// - 拒む: 番号を使い切れば `None` で何も変えない
     /// - 後: どの音の流れとも違う番号で中身を覚える @test(sake::quartz quartz::a_song_goes_to_the_host)
-    /// - 変える: self.files, self.made
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Option<SoundStream>)]
     fn insert(&mut self, file: &[u8]) -> Option<SoundStream> {
         let stream = SoundStream(sake_quartz_core::time::numbered(self.made)?);
@@ -179,8 +169,6 @@ pub(super) fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, thi
 ///
 /// # 契約
 /// - 後: 鳴っている途中ならホストの流れを閉じ、中身を捨てる @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — イベントを放す途中で止まる
 pub(super) fn forget(ctx: &mut Ctx<'_, '_, Quartz>, graph: Graph) -> Result<(), End> {
     if let Some((_, wake)) = graph.service {
         ctx.raise_signal(wake)?;
@@ -198,7 +186,6 @@ pub(super) fn forget(ctx: &mut Ctx<'_, '_, Quartz>, graph: Graph) -> Result<(), 
 ///
 /// # 契約
 /// - 後: `left` が鳴っている途中ならホストの流れを閉じる @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 変える: ctx
 fn silence(ctx: &mut Ctx<'_, '_, Quartz>, stream: SoundStream, left: Left) {
     if left.sounding {
         ctx.env().outputs.push(Output::Sound(Sound::Close { stream }));
@@ -217,10 +204,6 @@ fn cleared(ctx: &mut Ctx<'_, '_, Quartz>, answer: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、NULL でない再生の並び、音楽を読み込んだ後の二度目、無いの他の理由で開けないファイルは `End`
 /// - 後: 名前が NULL なら E_POINTER (最後のエラーは変えない)、無いファイルは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で VFW_E_NOT_FOUND、空のファイルは 0x80040265。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IGraphBuilder::RenderFile";
@@ -255,10 +238,7 @@ pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (Co
 /// # 契約
 /// - 拒む: 覚えていない要求、表に無いファイル、解放したフィルタグラフは `End`。失敗か取消の終端、読む途中で変わったファイル、MIDI でない中身と測っていない形は `Unsupported`
 /// - 後: 読める MIDI ならフィルタグラフの頭で止まった音楽にして S_OK、壊れた MIDI なら何も読み込まずに 0x80040266。最後のエラーは 0 @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     const API: &str = "IGraphBuilder::RenderFile";
@@ -292,8 +272,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, Finished { io, file, outcom
 /// # 契約
 /// - 拒む: スレッド環境に書けなければ `End`
 /// - 後: 上の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn started(ctx: &mut Ctx<'_, '_, Quartz>, before: FilterState) -> Result<Reply, End> {
     match before {
         FilterState::Stopped => cleared(ctx, S_FALSE),
@@ -313,10 +291,7 @@ fn loaded<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) ->
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、音楽を読み込んでいないフィルタグラフは `End`
 /// - 後: 今から鳴り始め、ファイルと鳴らし始める所をホストへ渡す (終わりからなら渡さない)。再生中なら何も変えない。答えは [`started`] @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鳴らし始めた後で最後のエラーを書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IMediaControl::Run";
@@ -342,10 +317,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resul
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、音楽を読み込んでいないフィルタグラフは `End`
 /// - 後: 今の所で一時停止し、鳴っている途中ならホストの流れを閉じる。答えは [`started`] @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一時停止した後で最後のエラーを書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IMediaControl::Pause";
@@ -367,10 +339,7 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 止めて S_OK。鳴っている途中ならホストの流れを閉じる。再生中か一時停止中だったなら最後のエラーは 0、止まっていたか音楽を読み込んでいなければ変えない @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 止めた後で最後のエラーを書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     let now = ctx.now();
@@ -390,10 +359,6 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resu
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は今の状態 (止まっている 0、一時停止 1、再生中 2。終わりまで鳴っても 2、音楽を読み込んでいなければ 0) を書いて、待たずに S_OK。最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
 pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (ComObject, Millis, Va)) -> Result<Reply, End> {
     let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map(|(_, playback)| playback.state()).absent(Absent::Unset, FilterState::Stopped);
@@ -410,10 +375,6 @@ pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (C
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。書けなければ呼び出し元の access violation @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, u32, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Quartz>, out: Va, word: u32, value: u32) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -430,10 +391,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Quartz>, out: Va, word: u32, value: u32) -> Resu
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 出来事の番号に 0 を書き (NULL でも確かめず、書けなければ access violation)、再生中でないか終わりの知らせを受け取り済みなら VFW_E_WRONG_STATE、終わっていれば EC_COMPLETE を書いて S_OK (知らせは一度の再生に一度)。他は終わりか期限まで呼んだスレッドを止め、[`woken`] で答える。待たなければ最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番号を書いた後で待ちを始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
 pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, code): (ComObject, Millis, Va)) -> Result<Reply, End> {
     const API: &str = "IMediaEvent::WaitForCompletion";
@@ -481,10 +438,6 @@ pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書けなければ呼び出し元の access violation @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, u32, u32) -> Result<Reply, End>)]
 fn told(ctx: &mut Ctx<'_, '_, Quartz>, code: Va, event: u32, value: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(code, &event.to_le_bytes())? {
@@ -515,7 +468,6 @@ pub(super) struct Waiting {
 /// # 契約
 /// - 拒む: 待っていないスレッドは `End`。[`answered`] の拒むもの
 /// - 後: 待ちを忘れて、[`answered`] の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを忘れた後で止まる
 pub(super) fn woken(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -531,10 +483,6 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 待つ間に別のスレッドが止めるか解放したフィルタグラフは `Unsupported`。[`needs::peeked`] の拒むもの
 /// - 後: 終わっていれば EC_COMPLETE を書いて S_OK、他は期限が来たので E_ABORT。時刻 `peeks` より後なら、列に残るものの後始末 ([`needs::peeked`])。他は最後のエラーを変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 知らせを受け取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Waiting) -> Result<Reply, End>)]
 fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, code, peeks, taking: _ }: Waiting) -> Result<Reply, End> {
     const API: &str = "IMediaEvent::WaitForCompletion";
@@ -562,10 +510,6 @@ fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, code, peeks, t
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 音楽を読み込んでいなければ E_NOTIMPL、-10000 から 0 の外は E_INVALIDARG。他は値を覚えて E_FAIL (実機の MIDI の出力は音量を受け付けない)。最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn put_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, volume): (ComObject, Number)) -> Result<Reply, End> {
     Ok(Reply::Return(graph(ctx, "IBasicAudio::put_Volume", this.0)?.set_volume(volume.0.cast_signed())))
@@ -576,10 +520,6 @@ pub(super) fn put_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, volume): (ComObje
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 音楽を読み込んでいなければ何も書かずに E_NOTIMPL、出力先が NULL なら E_POINTER。他は最後に頼まれた音量 (初めは 0) を書いて E_FAIL。最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     match graph(ctx, "IBasicAudio::get_Volume", this.0)?.volume() {
@@ -593,10 +533,6 @@ pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: [`Graph::balance`] の答え。何も書かず、最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn put_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _balance): (ComObject, Number)) -> Result<Reply, End> {
     Ok(Reply::Return(graph(ctx, "IBasicAudio::put_Balance", this.0)?.balance()))
@@ -607,10 +543,6 @@ pub(super) fn put_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _balance): (ComO
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: [`Graph::balance`] の答え。何も書かず、最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
     Ok(Reply::Return(graph(ctx, "IBasicAudio::get_Balance", this.0)?.balance()))

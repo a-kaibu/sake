@@ -99,8 +99,6 @@ enum Parsed {
 ///
 /// # 契約
 /// - 後: TrueType・OpenType・その集まりの印が頭に無ければ `Nothing`、あって表を読めれば `Font`、他は `Unreadable` @test(sake::guests gdipfam::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn parsed(bytes: &[u8]) -> Parsed {
     match bytes.first_chunk::<4>() {
         Some([0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") => FontFile::parse(bytes).map(Parsed::Font).absent(Absent::Declined, Parsed::Unreadable),
@@ -114,8 +112,6 @@ impl Given {
     /// # 契約
     /// - 拒む: 面が無いか、em が 0 か、族の名前が無ければ `None`
     /// - 後: 借りが一つの族 @test(sake::guests gdipfam::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 面の番号はどの値でも (無い面は断る)
     fn of(font: &Rc<FontFile>, index: usize, unread: bool) -> Option<Given> {
         let face = font.faces.get(index)?;
         let outline = &face.outline;
@@ -135,8 +131,6 @@ impl Given {
     /// # 契約
     /// - 拒む: その言語の名前が無ければ `None`
     /// - 後: 名前表で初めのその言語の名前 @test(sake::guests gdipfam::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 言語はどの値でも
     fn titled(&self, language: u16) -> Option<&Title> {
         self.titles.iter().find(|title| title.language == language)
     }
@@ -145,8 +139,6 @@ impl Given {
     ///
     /// # 契約
     /// - 後: 英語の名前、無ければ名前表で初めの名前 @test(sake::guests gdipfam::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの単位の並びでも
     fn plain(&self) -> &[u16] {
         self.titled(ENGLISH).or(self.titles.first()).map(|title| title.units.as_slice()).absent_default(Absent::Empty)
     }
@@ -155,8 +147,6 @@ impl Given {
     ///
     /// # 契約
     /// - 後: 大文字と小文字の違いの他は同じ名前があれば真 @test(sake::guests gdipfam::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの単位の並びでも
     fn is_called(&self, name: &[u16]) -> bool {
         self.titles.iter().any(|title| same_name(&title.units, name))
     }
@@ -168,8 +158,6 @@ impl Family {
     /// # 契約
     /// - 拒む: 渡した書体に、測っていない言語の名前があって、その言語を聞かれれば `None`
     /// - 後: その言語の名前。無ければ言語を決めない名前 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 言語はどの値でも
     pub(super) fn called(&self, language: u16) -> Option<&[u16]> {
         match self {
             Family::Machine(listed) => Some(listed.titled(language)),
@@ -197,8 +185,6 @@ impl Family {
 ///
 /// # 契約
 /// - 後: 各々の単位の大文字 @test(sake::guests gdipfam::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の並びでも
 fn raised_name(name: &[u16]) -> Vec<u16> {
     name.iter().map(|unit| sake_kernel32_core::ctype::upper(*unit)).collect()
 }
@@ -207,9 +193,6 @@ fn raised_name(name: &[u16]) -> Vec<u16> {
 ///
 /// # 契約
 /// - 後: 既定のコードページの Windows で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests gdiplist_matches_japanese_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(super) const fn machine_of(ctx: &Ctx<'_, '_, Gdiplus>) -> &'static Machine {
     let code_page: CodePage = ctx.core().code_page;
     Machine::of(code_page)
@@ -220,10 +203,6 @@ pub(super) const fn machine_of(ctx: &Ctx<'_, '_, Gdiplus>) -> &'static Machine {
 /// # 契約
 /// - 拒む: [`objects::adopt`] の拒むもの
 /// - 後: いつも同じポインタ @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号の作り方は objects が決める
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str) -> Result<u32, End>)]
 pub(super) fn installed_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<u32, End> {
     if let Some(handle) = ctx.dll().objects.installed {
@@ -240,10 +219,7 @@ pub(super) fn installed_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static
 /// # 契約
 /// - 拒む: [`objects::adopt`] の拒むもの、表に無い番号なら `UnlistedFont` の `End`
 /// - 後: 同じ族ならいつも同じポインタ @test(sake::guests gdipfont::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`objects::adopt`] と同じ
-///
-/// 篩型で絞らない: 番号は表の番号
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, usize) -> Result<u32, End>)]
 pub(super) fn machine_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, index: usize) -> Result<u32, End> {
     let known = ctx.dll().objects.lent.get(&index).copied();
@@ -261,9 +237,6 @@ pub(super) fn machine_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, 
 /// # 契約
 /// - 拒む: 無ければ `None`
 /// - 後: 加えた順で初めの族 @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 名前はどの単位の並びでも
 fn given_named(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection, name: &[u16]) -> Option<u32> {
     for handle in &collection.given {
         if let Some(Family::Given(given)) = ctx.dll().objects.family(*handle)
@@ -280,10 +253,7 @@ fn given_named(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection, name: &[u16]
 /// # 契約
 /// - 拒む: [`machine_family`] の拒むもの、測った一覧から決まらない名前なら `UnlistedFont` の `End`
 /// - 後: 族のポインタ。無ければ `None` @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 族のポインタを作った後で止まる
-///
-/// 篩型で絞らない: 名前はどの単位の並びでも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Collection, &[u16]) -> Result<Option<u32>, End>)]
 pub(super) fn find_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, collection: &Collection, name: &[u16]) -> Result<Option<u32>, End> {
     if let Some(handle) = given_named(ctx, collection, name) {
@@ -304,10 +274,6 @@ pub(super) fn find_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, col
 /// # 契約
 /// - 拒む: [`objects::held_mut`] の拒むもの、借りの数があふれれば `ObjectsRunOut` の `End`
 /// - 後: NULL なら InvalidParameter。渡した書体の族の借りは一つ増え、機械の族は変わらない @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<(), Status>, End>)]
 pub(super) fn borrow_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<(), Status>, End> {
     match objects::held_mut::<Family>(ctx, api, handle)? {
@@ -323,10 +289,7 @@ pub(super) fn borrow_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, h
 /// # 契約
 /// - 拒む: [`objects::held_mut`] の拒むもの
 /// - 後: NULL なら InvalidParameter。渡した書体の族の借りは一つ減り、0 になれば族は無い。機械の族は変わらない @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`objects::discard_object`] と同じ
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<(), Status>, End>)]
 pub(super) fn return_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<(), Status>, End> {
     let last = match objects::held_mut::<Family>(ctx, api, handle)? {
@@ -348,10 +311,6 @@ pub(super) fn return_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, h
 /// # 契約
 /// - 拒む: [`objects::held_mut`] の拒むもの
 /// - 後: NULL なら InvalidParameter、他は族の寸法 @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<Cells, Status>, End>)]
 pub(crate) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<Cells, Status>, End> {
     let (cells, first) = match objects::held_mut::<Family>(ctx, api, handle)? {
@@ -370,10 +329,6 @@ pub(crate) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handl
 /// # 契約
 /// - 拒む: 族が無ければ `UnknownObject`、面を読み込んでいない機械の族なら `UnloadedFace` の `End`
 /// - 後: 渡した書体の族は加えた面、機械の族は機械の書体のファイルの同じ英語の名前の面 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(crate) fn face_in<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<(&'a FontFile, &'a Face), End> {
     let found = match ctx.dll().objects.family(handle).ok_or(unsupported(api, GdiplusCase::UnknownObject))? {
         Family::Given(Given { font, index, .. }) => font.faces.get(*index).map(|face| (&**font, face)),
@@ -388,10 +343,7 @@ pub(crate) fn face_in<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, api: &'static str, hand
 /// - 前: `collection` は渡した集まりのポインタ @caller
 /// - 拒む: 書体の印のある読めない中身なら `UnreadableFont`、同じ名前の族が既にあれば `SameFamily`、[`objects::adopt`] の拒むものなら `End`
 /// - 後: 読めた面ごとの族を加えた。書体でない中身と em が 0 の面は加えない @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の面を加えた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, &[u8], bool) -> Result<(), End>)]
 pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, collection: u32, bytes: &[u8], file: bool) -> Result<(), End> {
     let font = match parsed(bytes) {
@@ -419,9 +371,6 @@ pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, colle
 ///
 /// # 契約
 /// - 後: 測った族のうち、機械の一覧に出す書体 ([`sake::run::FontList::shows`]) の族を、測った順に。GDI の列挙と同じ決め方 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests listed::the_supplied_fonts_are_the_installed_families)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
     let mut shown = Vec::new();
     for (index, listed) in machine_of(ctx).families.iter().enumerate() {
@@ -436,9 +385,6 @@ fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
 ///
 /// # 契約
 /// - 後: 渡した書体の族と、持っていれば [`shown_families`] の数 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection) -> usize {
     let machine = if collection.installed { shown_families(ctx).len() } else { 0 };
     collection.given.len().saturating_add(machine)
@@ -449,10 +395,7 @@ pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection) 
 /// # 契約
 /// - 拒む: [`machine_family`] の拒むもの
 /// - 後: 大文字にした、言語を決めない名前の順の、族のポインタ @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の族のポインタを作った後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Collection) -> Result<Vec<u32>, End>)]
 pub(super) fn listed_families(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, collection: &Collection) -> Result<Vec<u32>, End> {
     let mut named: Vec<(Vec<u16>, u32)> = Vec::new();
@@ -476,10 +419,7 @@ pub(super) fn listed_families(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str,
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、機械の書体の集まりなら `InstalledCollection` の `End`
 /// - 後: 集まりは無く、他に借りられていない族も無い。NULL なら何もしない @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の族を返した後で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<(), End>)]
 pub(super) fn drop_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<(), End> {
     let Ok(collection) = objects::held_object::<Collection>(ctx, api, handle)? else { return Ok(()) };

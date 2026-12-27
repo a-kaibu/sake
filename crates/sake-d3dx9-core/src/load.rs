@@ -6,7 +6,7 @@
 //! 二次元の重みは二つの軸の重みの積である。
 
 use sake_geom::Size;
-use sake_num::Clamped as _;
+use sake_num::{Absent, Clamped as _, OrAbsent};
 use sake_raster::single::{floor_i32, narrow, nearest_f32};
 
 #[cfg(test)]
@@ -237,9 +237,9 @@ impl Format {
     pub fn decode(self, pixel: &[u8]) -> [f32; 4] {
         let word = word_of(pixel);
         let [alpha, red, green, blue] = self.fields().map(|at| part(word, at));
-        let color = if self.luminance() { [red, red, red] } else { [red, green, blue].map(|value| value.unwrap_or(0.0)).map(Some) };
-        let [red, green, blue] = color.map(|value| value.unwrap_or(0.0));
-        [alpha.unwrap_or(1.0), red, green, blue]
+        let color = if self.luminance() { [red, red, red] } else { [red, green, blue].map(|value| value.absent(Absent::Unset, 0.0)).map(Some) };
+        let [red, green, blue] = color.map(|value| value.absent(Absent::Unset, 0.0));
+        [alpha.absent(Absent::Unset, 1.0), red, green, blue]
     }
 
     /// A・R・G・B の画素を、切り捨ての前に `bias` を足してこの形式のバイトにする。`precision` は掛けて足す計算の幅。
@@ -289,12 +289,12 @@ fn real(value: u32) -> f32 {
 
 /// `floor(value * 最大 + bias)` を 0 と最大の間に止めた値。
 fn quantized(value: f32, width: u32, bias: f32, precision: Precision) -> u32 {
-    let top = largest(width).unwrap_or(0);
+    let top = largest(width).absent(Absent::OutOfRange, 0);
     let scaled = floor_i32(match precision {
         Precision::Single if width <= 8 => f64::from(value * real(top) + bias),
         Precision::Single | Precision::Double => f64::from(value) * f64::from(top) + f64::from(bias),
     });
-    u32::try_from(scaled.max(0)).map_or(top, |scaled| scaled.min(top))
+    scaled.max(0).unsigned_abs().min(top)
 }
 
 /// ディザの有無で、幅 `width` の書く矩形の `at` の画素の切り捨ての前に足す値。
@@ -309,7 +309,7 @@ pub fn bias(dither: bool, At { x, y, z }: At, width: u32) -> f32 {
     }
     let index = |at: u32| usize::from(at.to_le_bytes()[0] % 4);
     let column = if y % 2 == 0 { x.wrapping_add(z) } else { x.wrapping_sub(width).wrapping_sub(z) };
-    let rank = DITHER.get(index(y)).and_then(|row| row.get(index(column))).copied().unwrap_or(0);
+    let rank = DITHER.get(index(y)).and_then(|row| row.get(index(column))).copied().absent(Absent::PastEnd, 0);
     (f32::from(rank) + 0.5) / 16.0
 }
 
@@ -471,7 +471,7 @@ fn wrapped(at: i64, from: u32, mirror: bool) -> u32 {
 
 /// 点: 16.16 の固定小数の刻みの、切り捨ての番。
 fn point(at: u32, from: u32, to: u32) -> Vec<(u32, f32)> {
-    let step = (u64::from(from) << 16).checked_div(u64::from(to)).unwrap_or(0);
+    let step = (u64::from(from) << 16).checked_div(u64::from(to)).absent(Absent::DividedByZero, 0);
     let index = u32::clamped(u64::from(at).saturating_mul(step) >> 16);
     vec![(index.min(from.saturating_sub(1)), 1.0)]
 }

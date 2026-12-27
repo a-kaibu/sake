@@ -35,10 +35,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 読めない引数、測っていない SCRIPT_VISATTR ([`weight_of`])、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数と 1 より少ない数は E_INVALIDARG で最後のエラーを変えない。他は [`justified`] を書いて最後のエラーを 0 にし、S_OK (カシダの最小の幅は、字と空白だけの並びでは効かない) @test(sake::guests uspmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, Va, GlyphCount, WidthChange, KashidaWidth, Va)) -> Result<Reply, End>)]
 fn script_justify(ctx: &mut Ctx<'_, '_, Usp10>, (visible, steps, GlyphCount(count), WidthChange(extra), _kashida, out): (Va, Va, GlyphCount, WidthChange, KashidaWidth, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptJustify";
@@ -57,8 +53,6 @@ fn script_justify(ctx: &mut Ctx<'_, '_, Usp10>, (visible, steps, GlyphCount(coun
 /// # 契約
 /// - 拒む: [`weight_of`] の拒む語を含めば `Unsupported`
 /// - 後: 語ごとの扱い @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<Weight>, End>)]
 pub(super) fn weights_of(api: &'static str, visible: &[u16]) -> Result<Vec<Weight>, End> {
     let mut weights = Vec::with_capacity(visible.len());

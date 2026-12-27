@@ -36,8 +36,6 @@ impl Start {
     ///
     /// # 契約
     /// - 後: 表 (2.4.2.1 節) の種類 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     const fn of(code: u8) -> Start {
         match code {
             0x00 => Start::Picture,
@@ -55,8 +53,6 @@ impl Start {
 /// # 契約
 /// - 拒む: 無ければ `None`
 /// - 後: 00 00 01 の後の 1 バイトの種類と、その次の位置 @test(a_stream_decodes_to_the_measured_pictures)
-///
-/// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
 fn next_start(data: &[u8], from: usize) -> Option<(Start, usize)> {
     let rest = data.get(from..)?;
     let at = rest.windows(4).position(|four| matches!(four, [0, 0, 1, _]))?;
@@ -176,8 +172,6 @@ impl Sequence {
     /// # 契約
     /// - 拒む: 途中で終われば [`Broken::Cut`]、大きさ・速さの符号・量子化の行列が仕様の外なら [`Broken::Header`]
     /// - 後: 大きさ・速さ・量子化の行列 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     fn read(data: &[u8]) -> Result<Sequence, Broken> {
         let mut bits = Bits::new(data);
         let width = bits.take(12)?;
@@ -203,8 +197,6 @@ impl Video {
     /// # 契約
     /// - 拒む: シーケンスヘッダで始まらないか、ヘッダが壊れていれば [`Broken`]。ヘッダの終わりまでがまだ無ければ [`Broken::Cut`]
     /// - 後: まだ一つも絵を出していない復号器 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     pub fn open(stream: Vec<u8>) -> Result<Video, Broken> {
         let (start, at) = next_start(&stream, 0).ok_or(Broken::Cut)?;
         if start != Start::Sequence {
@@ -219,8 +211,6 @@ impl Video {
     /// # 契約
     /// - 拒む: [`Video::open`] と同じ
     /// - 後: 組の時刻を覚えた [`Video::open`] の復号器 @test(pictures_carry_the_times_of_their_packets)
-    ///
-    /// 篩型で絞らない: 組はどの長さでも (読むだけ)
     pub fn timed(payloads: &[Payload]) -> Result<Video, Broken> {
         let mut video = Video::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect())?;
         let mut at = 0_usize;
@@ -236,8 +226,6 @@ impl Video {
     /// # 契約
     /// - 拒む: 渡された分にまだ無ければ `None`
     /// - 後: 次の組の頭の、開始符号の後の 25 ビット @test(pictures_carry_the_times_of_their_packets)
-    ///
-    /// 篩型で絞らない: 符号は読んだままの値
     #[must_use]
     pub fn group_time(&self) -> Option<u32> {
         let mut from = self.at;
@@ -263,7 +251,6 @@ impl Video {
     ///
     /// # 契約
     /// - 後: [`Video::next_picture`] が続きを読む @test(pieces_decode_to_the_same_pictures)
-    /// - 変える: self
     pub fn feed(&mut self, payload: &Payload) {
         let used = self.at.min(self.stream.len());
         self.marks.forget(used);
@@ -277,8 +264,6 @@ impl Video {
     ///
     /// # 契約
     /// - 後: 次に見る開始符号の位置の後の長さ @test(pieces_decode_to_the_same_pictures)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
     pub const fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
@@ -293,7 +278,6 @@ impl Video {
     /// # 契約
     /// - 拒む: 絵が仕様の外なら [`Broken`]
     /// - 後: 復号した絵を見せる順に一つ @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む @test(broken_streams_are_refused_without_panicking)
     pub fn next_frame(&mut self) -> Result<Option<Rc<Frame>>, Broken> {
         Ok(self.next_picture()?.map(|picture| picture.frame))
@@ -313,7 +297,6 @@ impl Video {
     /// # 契約
     /// - 拒む: 絵が仕様の外なら [`Broken`]
     /// - 後: 復号した絵を見せる順に一つ @test(pictures_carry_the_times_of_their_packets)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む @test(broken_streams_are_refused_without_panicking)
     pub fn next_picture(&mut self) -> Result<Option<Picture>, Broken> {
         loop {
@@ -357,8 +340,6 @@ impl Video {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 次の絵・並び・組・終わりの開始符号の頭 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     fn picture_end(&self, from: usize) -> Option<usize> {
         let mut from = from;
         loop {
@@ -375,10 +356,7 @@ impl Video {
     /// # 契約
     /// - 拒む: 絵が仕様の外なら [`Broken`]
     /// - 後: B の絵はそのまま、I と P の絵は一つ前の参照の絵が見せる番になる @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(&mut Self, usize, usize) -> Result<Option<Picture>, Broken>)]
     fn picture(&mut self, at: usize, end: usize) -> Result<Option<Picture>, Broken> {
         let data = self.stream.get(at..end).ok_or(Broken::Cut)?;
@@ -428,7 +406,6 @@ impl Video {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]、D の絵・予約の種類・届く範囲の符号 0 は [`Broken::Header`]
 /// - 後: 絵の種類と、その種類の動きの届く範囲 @test(a_stream_decodes_to_the_measured_pictures)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
 fn read_coding(bits: &mut Bits<'_>) -> Result<Coding, Broken> {
     bits.skip(10)?;
@@ -486,10 +463,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 拒む: 符号が仕様の外か、マクロブロックが順に続かなければ [`Broken`]
     /// - 後: スライスの全てのマクロブロックを描く @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(&mut Self, u8, &[u8]) -> Result<(), Broken>)]
     fn slice(&mut self, row: u8, data: &[u8]) -> Result<(), Broken> {
         let mut bits = Bits::new(data);
@@ -528,10 +502,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 拒む: 符号が仕様の外なら [`Broken`]
     /// - 後: 前のマクロブロックからの番地の増し (1 以上) @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(&Self, &mut Bits) -> Result<u32, Broken>)]
     fn read_step(&self, bits: &mut Bits<'_>) -> Result<u32, Broken> {
         let mut far = 0_u32;
@@ -549,10 +520,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 拒む: 番地が絵の外か、I の絵で飛ばしていれば [`Broken::Order`]
     /// - 後: 飛ばした番地の全てを予測で描き、直流の予測 (P なら動きも) を初めに戻す @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self、carried
     /// - 失敗: 変えうる self、carried — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(&mut Self, u32, &mut Carried) -> Result<(), Broken>)]
     fn skipped(&mut self, address: u32, carried: &mut Carried) -> Result<(), Broken> {
         if address == self.next {
@@ -574,10 +542,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 拒む: 使う向きの参照が無いか、番地か動きの先が絵の外なら [`Broken`]
     /// - 後: 使う向きの参照から写した絵 (両方なら平均) @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(&mut Self, u32, &Carried) -> Result<(), Broken>)]
     fn predict(&mut self, address: u32, carried: &Carried) -> Result<(), Broken> {
         let (front, back) = carried.used;
@@ -597,10 +562,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 拒む: 符号が仕様の外か、番地が絵の外なら [`Broken`]
     /// - 後: 予測に係数の逆変換を足した (内だけなら逆変換そのままの) 絵 @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self、bits、carried
     /// - 失敗: 変えうる self、bits、carried — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(&mut Self, u32, &mut Bits, &mut Carried) -> Result<(), Broken>)]
     fn coded(&mut self, address: u32, bits: &mut Bits<'_>, carried: &mut Carried) -> Result<(), Broken> {
         let kind = self.types.read(bits)?;
@@ -676,10 +638,7 @@ impl Painter<'_> {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]、0 なら [`Broken::Header`]
 /// - 後: 1〜31 @test(a_stream_decodes_to_the_measured_pictures)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
 #[flux_rs::spec(fn(&mut Bits) -> Result<i16, Broken>)]
 fn read_scale(bits: &mut Bits<'_>) -> Result<i16, Broken> {
     match bits.take(5)? {

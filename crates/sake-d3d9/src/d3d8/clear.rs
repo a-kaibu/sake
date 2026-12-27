@@ -25,10 +25,6 @@ use sake_d3d9_core::d3d8::update::Written;
 /// # 契約
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 矩形ごとの重なり。`rects` が 0 なら `window` @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, Rect<u32>) -> Result<Vec<Rect<u32>>, End>)]
 fn read_parts(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, count: u32, window: Rect<u32>) -> Result<Vec<Rect<u32>>, End> {
     if rects == 0 {
@@ -48,10 +44,6 @@ fn read_parts(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, count:
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない形式の色、Lock できる深度の面の深度、読めない矩形なら `End`
 /// - 後: 描く先の矩形を色で、深度の面の矩形を深度とステンシルの値で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 塗った画素を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End>)]
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d8>, (this, count, rects, flags, color, z, stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::Clear";

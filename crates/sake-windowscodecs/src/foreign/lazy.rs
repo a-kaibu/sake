@@ -89,8 +89,6 @@ pub struct Fill {
 ///
 /// # 契約
 /// - 後: 他の物なら `None` @test(sake::guests wiclazy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも
 pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u32> {
     match ctx.dll().objects.kind_ref(this) {
         Some(Object::GuestBitmap(lazy)) => Some(lazy.source),
@@ -103,10 +101,7 @@ pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: 源のインターフェイスを尋ねる @test(sake::guests wiclazy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn fill(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, this: u32, then: Use) -> Result<Reply, Halt> {
     let start = create::Start::filling(source, Fill { this, then });
     queried(ctx, source, IID_CONVERTING, super::Step::Create(create::Step::Query(start)))
@@ -117,10 +112,6 @@ pub(crate) fn fill(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, this: u32,
 /// # 契約
 /// - 拒む: 方法の拒むもの
 /// - 後: ふつうのビットマップの方法の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 方法の途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
 pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<Reply, Halt> {
     let this = ComObject(fill.this);
     let reply = match fill.then {
@@ -138,10 +129,7 @@ pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<R
 /// # 契約
 /// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG
 /// - 後: 大きさ・形式・解像度は源の方法そのもの。CopyPalette と CopyPixels は写してから行う @test(sake::guests wiclazy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Call) -> Result<Reply, Halt> {
     let Object::GuestBitmap(lazy) = object(ctx, API, this)? else { return Err(sake::win::state("写していないビットマップ").into()) };
     let source = lazy.source;

@@ -82,8 +82,6 @@ impl Language {
     /// # 契約
     /// - 拒む: 表に無い文字なら `None`
     /// - 後: 文字は必ずどれかの組に入る @test(every_character_has_a_group)
-    ///
-    /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
     pub(super) fn group(&self, point: u32) -> Option<(usize, Group)> {
         let number = group_at(self.runs.as_chunks().0, point)?;
         Some((number, *self.groups.get(number)?))
@@ -93,8 +91,6 @@ impl Language {
     ///
     /// # 契約
     /// - 後: 結合しない文字なら自分の組、結合する文字なら後に続く組 @kani(dwrite_fallback_links) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
     pub(super) fn opening(&self, point: u32) -> Opening {
         let Some((number, group)) = self.group(point) else { return Opening { key: None, stand: None } };
         let key = match group.bond {
@@ -108,8 +104,6 @@ impl Language {
     ///
     /// # 契約
     /// - 後: 異体字の選択は [`Link::Kept`]、他の結合する文字と、つなぐ文字の後の文字は [`Link::Held`]、他は [`Link::Free`] @kani(dwrite_fallback_links) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
     pub(super) fn link(&self, before: u32, now: u32) -> Link {
         match (self.group(before).map(|(_, group)| group.bond), self.group(now).map(|(_, group)| group.bond)) {
             (_, Some(Bond::Always { .. })) => Link::Kept,
@@ -122,8 +116,6 @@ impl Language {
     ///
     /// # 契約
     /// - 後: つながらない文字は組が同じなら真。つながる文字は組に家族が在れば真、無ければ組が同じか、異体字の選択で `apart` の組でなければ真 @kani(dwrite_fallback_links) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
     pub(super) fn follows(&self, opening: Opening, before: u32, now: u32) -> bool {
         let same = opening.key.is_some() && self.opening(now).key == opening.key;
         match self.link(before, now) {
@@ -209,8 +201,6 @@ impl Fallbacks {
 ///
 /// # 契約
 /// - 後: 言語か、中国語なら言語と字か地域までが、名前の終わりか `-` か `_` で終わるもの。`zh-hk_` は繁体字 @test(locale_names_choose_the_measured_tables)
-///
-/// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
 pub(super) fn tongue(name: &[u16]) -> Tongue {
     const NAMES: [(&str, Tongue); 8] = [
         ("ja", Tongue::Japanese),
@@ -285,8 +275,6 @@ impl<'a> Walk<'a> {
     /// # 契約
     /// - 拒む: 答えが無ければ初めの位置の [`Halt::Text`]
     /// - 後: 初めの答えが範囲を全て持てばそれだけを使う。他は初めから尋ね直す @test(a_source_is_asked_as_windows_asks)
-    ///
-    /// 篩型で絞らない: 答えはどの並びでも (辿るだけ)
     pub(super) fn new(answers: &'a [Vec<u16>], length: usize) -> Result<Self, Halt> {
         let (first, rest) = answers.split_first().ok_or(Halt::Text(0))?;
         let whole = first.len() >= length;
@@ -298,8 +286,6 @@ impl<'a> Walk<'a> {
     /// # 契約
     /// - 拒む: `pass` が拒めばその理由
     /// - 後: `pass` の答え @test(a_source_is_asked_as_windows_asks)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, _) -> Result<T, Halt>)]
     pub(super) fn ahead<T>(&mut self, pass: impl FnOnce(&mut Self) -> Result<T, Halt>) -> Result<T, Halt> {
         let mut ahead = Self { answers: self.answers, window: self.window, from: self.from, length: self.length, whole: self.whole };
@@ -313,10 +299,6 @@ impl<'a> Walk<'a> {
     /// # 契約
     /// - 拒む: 答えが無ければその位置の [`Halt::Text`]
     /// - 後: 持っている単位は、次の答え @test(a_source_is_asked_as_windows_asks)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<(), Halt>)]
     fn fetch(&mut self, at: usize) -> Result<(), Halt> {
         let (next, rest) = self.answers.split_first().ok_or(Halt::Text(at))?;
@@ -331,10 +313,7 @@ impl<'a> Walk<'a> {
     /// # 契約
     /// - 拒む: 答えが足りなければ [`Halt::Text`]
     /// - 後: 持っている残りが二つより短ければ `at` から尋ね直し、答えが一つだけで範囲が続けば次の位置も尋ねる。範囲の終わりなら `None` @test(a_source_is_asked_as_windows_asks)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 答えを取った後で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Option<(u32, usize)>, Halt>)]
     pub(super) fn at(&mut self, at: usize) -> Result<Option<(u32, usize)>, Halt> {
         let Some((left, held)) = (Reach { length: self.length, from: self.from, at }).held(self.window) else {
@@ -358,10 +337,7 @@ impl<'a> Walk<'a> {
     /// # 契約
     /// - 拒む: 答えが足りなければ [`Halt::Text`]。`keep` が拒めばその理由
     /// - 後: `keep` が偽の文字の位置か、`until` を超えない範囲の終わり @test(a_source_is_asked_as_windows_asks) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 答えを取った後で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, (u32, usize), usize, _) -> Result<usize, Halt>)]
     pub(super) fn run(&mut self, first: (u32, usize), until: usize, mut keep: impl FnMut(u32, u32) -> Result<bool, End>) -> Result<usize, Halt> {
         let until = until.min(self.length);
@@ -391,10 +367,7 @@ impl<'a> Walk<'a> {
     /// # 契約
     /// - 拒む: 答えが足りなければ [`Halt::Text`]
     /// - 後: `same` が偽の文字の位置か、`until` か範囲の終わりの近い方 @test(a_source_is_asked_as_windows_asks) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 答えを取った後で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, (u32, usize), usize, _) -> Result<usize, Halt>)]
     pub(super) fn reach(&mut self, first: (u32, usize), until: usize, same: impl Fn(u32, u32) -> bool) -> Result<usize, Halt> {
         let (mut before, after) = first;

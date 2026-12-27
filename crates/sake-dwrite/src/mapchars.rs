@@ -134,9 +134,6 @@ const fn machine(page: CodePage) -> &'static Fallbacks {
 /// # 契約
 /// - 拒む: 読めない書体のファイルなら `End`
 /// - 後: 文字のグリフが 0 でなければ真 @test(sake::guests dwfall::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<Option<bool>, End> {
     let Some((file, face)) = needs::machine_face(ctx, look) else { return Ok(None) };
     Ok(Some(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? != 0))
@@ -147,9 +144,6 @@ fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<Option<boo
 /// # 契約
 /// - 拒む: 読めない書体のファイルと、機械に無いファイルの中身で答えが変わるなら `End`
 /// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, point: u32) -> Result<Option<Look>, End> {
     let mut fonts = Vec::new();
     for font in row.real {
@@ -162,8 +156,6 @@ fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, 
 ///
 /// # 契約
 /// - 後: 測った、無い文字の範囲の外なら真 @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
     for lack in stand.lacks {
         if row.fonts.get(host_len(lack.font)).is_some_and(|known| **known == *font) {
@@ -178,8 +170,6 @@ fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
 /// # 契約
 /// - 拒む: 持つ書体が無ければ `None`
 /// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn stand_with(stand: &Stand, row: &'static FamilyRow, wanted: Shape, point: u32) -> Option<Look> {
     let mut fonts = Vec::new();
     for font in row.real {
@@ -223,9 +213,6 @@ pub(super) enum Cover {
 /// # 契約
 /// - 拒む: 答えか言語が足りなければ、次に尋ねるもの。機械に無いか読めないもとの書体のファイル、集まりに無い代わりの家族なら `End`
 /// - 後: 規則は [`super::fallback`]。空の範囲なら `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 文字列はどの並びでも (辿るだけ)
 pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Option<(usize, Cover)>, Halt> {
     let mut walk = Walk::new(wish.answers, wish.length)?;
     let tables = machine(ctx.core().code_page);
@@ -268,8 +255,6 @@ pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Opti
 /// # 契約
 /// - 拒む: 形の違う名前なら `None`
 /// - 後: 英字を小文字にした名前の [`tongue`] @test(sake::guests dwfall::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
 pub(super) fn tongue_of(page: CodePage, mut name: Vec<u16>) -> Option<Tongue> {
     if name.is_empty() {
         return Some(match page {
@@ -291,10 +276,7 @@ pub(super) fn tongue_of(page: CodePage, mut name: Vec<u16>) -> Option<Tongue> {
 /// # 契約
 /// - 拒む: 渡す側の仮想関数の表を読めなければ access violation
 /// - 後: 方法を呼び、答えの続きは [`source_answered`] @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 渡す側の番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping, Asking) -> Result<Reply, End>)]
 fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mapping, asking: Asking) -> Result<Reply, End> {
     let empty = || Arg::Block(vec![0; 4]);
@@ -318,9 +300,6 @@ impl Mapping {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `End`
     /// - 後: 範囲の初めの位置に足したもの @test(sake::guests dwfall::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     fn position(&self, at: usize) -> Result<u32, End> {
         Ok(Origin(self.start).at(measured(at)?))
     }
@@ -331,10 +310,6 @@ impl Mapping {
 /// # 契約
 /// - 拒む: [`covering`] の `End`。書けない出力先は access violation
 /// - 後: 覆った長さと、新しい書体 (無ければ NULL のまま) を書いて S_OK。プロセスで初めて私用の文字に書体が無ければ、最後のエラーは ERROR_FILE_NOT_FOUND @test(sake::guests dwfall::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書体を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの並びでも (辿るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Dwrite>, mapping: Mapping) -> Result<Reply, End> {
     let wish = Wish { factory: mapping.factory, base: mapping.base.map(|base| base.row), wanted: mapping.wanted, tongue: mapping.tongue, length: mapping.length, answers: &mapping.answers };
@@ -378,10 +353,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Dwrite>, mapping: Mapping) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 長さ 0 の読める文字列か地域、照会に応じる渡す側なら `End`。答えの指す先を読めなければ access violation
 /// - 後: 失敗の HRESULT か、形の違う地域の名前 (E_INVALIDARG) はそのまま答える (照会の失敗は除く)。他は答えを覚えて進む @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの方法の答えはどの値でも (符号で分けるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let words: Vec<u32> = contents.iter().filter_map(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).collect();
@@ -429,10 +401,7 @@ pub(crate) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mappin
 /// # 契約
 /// - 拒む: 代わりの書体のオブジェクトでないポインタ、ゲストの書体の集まり、終わらない名前なら `End`。書けない出力先と読めない名前は access violation
 /// - 後: まず長さ 0、書体 NULL、倍率 1 を書く。NULL の渡す側、範囲に無い太さ・幅・傾きは E_INVALIDARG。空の範囲は S_OK。集まりが NULL ならもとの家族の名前は効かない。他は渡す側を呼んで [`advance`] @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start, length, collection, family, weight, style, stretch, covered, font, scale): (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, Va, Va)) -> Result<Reply, End> {
     let Kind::Fallback { factory } = kind_at(ctx, API, this.0)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
@@ -473,10 +442,6 @@ pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 工場の参照を一つ持つ、呼ぶたびに新しいオブジェクトを書いて S_OK。プロセスで初めてなら最後のエラーは 0 @test(sake::guests dwfall::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 工場の参照を増やした後で、区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_system_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const FALLBACK: &str = "IDWriteFactory::GetSystemFontFallback";

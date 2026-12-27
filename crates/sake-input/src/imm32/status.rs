@@ -83,8 +83,6 @@ impl Status {
 ///
 /// # 契約
 /// - 後: 変わった欄だけの、IMN_SETOPENSTATUS・IMN_SETCONVERSIONMODE・IMN_SETSENTENCEMODE @kani(imm_status_notices) @test(sake::guests imewnd_matches_japanese_windows)
-///
-/// 篩型で絞らない: 方式はどの値でも (比べるだけ)
 #[must_use]
 pub const fn notices(before: Status, after: Status) -> [Option<u32>; 3] {
     [
@@ -99,8 +97,6 @@ pub const fn notices(before: Status, after: Status) -> [Option<u32>; 3] {
 /// # 契約
 /// - 拒む: 既定の他の入力文脈なら UnknownContext @kani(imm_held_status)
 /// - 後: NULL は `None`。他は書いた状態で、まだ書いていなければ [`Status::initial`] @kani(imm_held_status) @test(sake::guests imewnd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 入力文脈の番号はどの値でも (比べるだけ)
 pub const fn held(context: u32, default: Option<u32>, written: Option<Status>, page: CodePage) -> Result<Option<Status>, Imm32Case> {
     if context == 0 {
         return Ok(None);
@@ -120,9 +116,6 @@ pub const fn held(context: u32, default: Option<u32>, written: Option<Status>, p
 /// # 契約
 /// - 拒む: [`held`] の拒むものなら `End`
 /// - 後: NULL は `None`。他は今の状態 @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 入力文脈の番号はどの値でも (表を引くだけ)
 fn status(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, context: u32) -> Result<Option<Status>, End> {
     let default = ctx.dll().defaults.get(&ctx.thread()).copied();
     let written = ctx.dll().statuses.get(&context).copied();
@@ -135,8 +128,6 @@ fn status(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, context: u32) -> Result<O
 /// # 契約
 /// - 拒む: 他のスレッドのウィンドウなら OtherThreadsWindow @kani(imm_answers_default_window)
 /// - 後: NULL と自分のウィンドウは真、無いウィンドウは偽 @kani(imm_answers_default_window) @test(sake::guests imewnd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub const fn answers(hwnd: Hwnd, own: Option<bool>) -> Result<bool, Imm32Case> {
     if hwnd.0 == 0 {
         return Ok(true);
@@ -153,11 +144,7 @@ pub const fn answers(hwnd: Hwnd, own: Option<bool>) -> Result<bool, Imm32Case> {
 /// # 契約
 /// - 拒む: 知らせる列を始められなければ `End`
 /// - 後: 状態を書き、TRUE と最後のエラー 0。変わり、入力文脈の付いたウィンドウにフォーカスがあれば [`notices`] を送ってから @test(sake::guests imewnd_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を書いた後で列を始める途中で止まる
 /// - 順序: 状態を書いてから知らせる
-///
-/// 篩型で絞らない: 入力文脈の番号と状態はどの値でも (書いて比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, u32, Status, Status) -> Result<Reply, End>)]
 fn replace(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, before: Status, after: Status) -> Result<Reply, End> {
     ctx.dll_mut().statuses.insert(context, after);
@@ -169,10 +156,6 @@ fn replace(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, before: Status, after: St
 /// # 契約
 /// - 拒む: 知らせる列を始められなければ `End`
 /// - 後: `context` の付いたウィンドウにフォーカスがあれば、`notices` を順に送る。TRUE と最後のエラー 0 @test(sake::guests imewnd_matches_japanese_windows) @test(sake::guests imestatus_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 入力文脈の番号と知らせはどの値でも (比べて送るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, u32, [Option<u32>; 3]) -> Result<Reply, End>)]
 fn tell(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, notices: [Option<u32>; 3]) -> Result<Reply, End> {
     let focus = needs::focus(ctx).filter(|focus| needs::association(ctx, *focus).is_none_or(|own| own == context));
@@ -187,10 +170,6 @@ fn tell(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, notices: [Option<u32>; 3]) -
 /// # 契約
 /// - 拒む: [`status`] の拒むものなら `End`
 /// - 後: 開け閉めの値と最後のエラー 0。NULL は FALSE で最後のエラーを変えない @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests imestatus_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc,)) -> Result<Reply, End>)]
 fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (Himc,)) -> Result<Reply, End> {
     let Some(now) = status(ctx, "ImmGetOpenStatus", context.0)? else { return Ok(Reply::Return(FALSE)) };
@@ -202,10 +181,6 @@ fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (Himc,)) -> Res
 /// # 契約
 /// - 拒む: [`status`] と [`replace`] の拒むものなら `End`
 /// - 後: [`replace`]。NULL は FALSE と ERROR_INVALID_HANDLE @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`replace`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Bool32)) -> Result<Reply, End>)]
 fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (Himc, Bool32)) -> Result<Reply, End> {
     let Some(before) = status(ctx, "ImmSetOpenStatus", context.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
@@ -217,10 +192,6 @@ fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (Himc, Boo
 /// # 契約
 /// - 拒む: [`status`] の拒むものと、どちらかの番地が NULL なら `End`
 /// - 後: 二つの方式を書いて TRUE と最後のエラー 0。NULL の入力文脈は何も書かずに FALSE で、最後のエラーを変えない @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Va, Va)) -> Result<Reply, End>)]
 fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (Himc, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ImmGetConversionStatus";
@@ -241,10 +212,6 @@ fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion,
 /// # 契約
 /// - 拒む: [`status`] と [`replace`] の拒むものなら `End`
 /// - 後: [`replace`]。NULL は FALSE と ERROR_INVALID_HANDLE @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`replace`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Flags, Flags)) -> Result<Reply, End>)]
 fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (Himc, Flags, Flags)) -> Result<Reply, End> {
     let Some(before) = status(ctx, "ImmSetConversionStatus", context.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
@@ -256,10 +223,6 @@ fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion,
 /// # 契約
 /// - 拒む: 1252 の Windows と、[`status`] と [`tell`] の拒むものなら `End`
 /// - 後: LOGFONTA を読み、IMN_SETCOMPOSITIONFONT を (同じ値でも) 知らせて TRUE、最後のエラーは 0。NULL の入力文脈なら FALSE と ERROR_INVALID_HANDLE。読めなければ access violation @test(sake::guests imestatus_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`tell`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Va)) -> Result<Reply, End>)]
 fn imm_set_composition_font_a(ctx: &mut Ctx<'_, '_, Imm32>, (context, font): (Himc, Va)) -> Result<Reply, End> {
     const API: &str = "ImmSetCompositionFontA";
@@ -281,10 +244,6 @@ fn imm_set_composition_font_a(ctx: &mut Ctx<'_, '_, Imm32>, (context, font): (Hi
 /// # 契約
 /// - 拒む: [`answers`] の拒むものと、既定の IME のウィンドウなら `End`
 /// - 後: このスレッドの既定の IME のウィンドウ (ウィンドウの無いスレッドの NULL は 0)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd,)) -> Result<Reply, End>)]
 fn imm_get_default_ime_wnd(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let own = needs::window_thread(ctx, hwnd).map(|owner| owner == ctx.thread());

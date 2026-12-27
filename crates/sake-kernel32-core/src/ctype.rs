@@ -44,8 +44,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: `unit` を含む続きの値 @test(each_unit_has_the_value_of_its_run) @test(sake::guests ctype::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
     #[must_use]
     pub fn of(self, unit: u16) -> u16 {
         look(self.table(), unit)
@@ -66,8 +64,6 @@ pub enum Case {
 /// # 契約
 /// - 前: `table` は 0000 から FFFF まで隙間の無い続き (build/ctype.rs が確かめる) @caller
 /// - 後: `unit` を含む続きの値 (続きが無ければ 0) @test(sake::guests ctype::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
     let index = table.partition_point(|&(_, end, _)| end < unit);
     table.get(index).map(|&(_, _, value)| value).absent(Absent::PastEnd, 0)
@@ -77,8 +73,6 @@ fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った CT_CTYPE1 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests chartype::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn ctype1(unit: u16) -> u16 {
     look(&CTYPE1, unit)
@@ -88,8 +82,6 @@ pub fn ctype1(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った CT_CTYPE3 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn ctype3(unit: u16) -> u16 {
     look(&CTYPE3, unit)
@@ -99,8 +91,6 @@ pub fn ctype3(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った写し (変わらない単位はそのまま) @test(sake::guests casemap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn map(case: Case, unit: u16) -> u16 {
     // ASCII の写しは英字だけ (guest/casemap.golden)。文字列のほとんどなので表を引かない。
@@ -123,8 +113,6 @@ pub fn map(case: Case, unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests charlower::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
@@ -132,8 +120,6 @@ pub fn lower(unit: u16) -> u16 {
 
 /// 単位 `unit` の大文字 (LCMAP_UPPERCASE。ファイルの名前の照合も同じ表: NTFS は名前の単位をこの写しで
 /// 大文字にして比べる。guest/namecase.golden)。
-///
-/// 篩型で絞らない: 単位も写しも 16 ビットの全ての値をとる
 ///
 /// # 契約
 /// - 後: 実機で測った LCMAP_UPPERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests namecase::the_default_host_matches_windows)

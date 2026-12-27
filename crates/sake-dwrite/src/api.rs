@@ -37,7 +37,6 @@ const ISOLATED: u32 = 1;
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: プロセスで初めての `work` なら最後のエラーが 0、二度目からは変えない @test(sake::guests dwfirst::the_default_host_matches_windows) @test(sake::guests dwfirstmon::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 済ませた印を付けた後で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Work) -> Result<(), End>)]
 pub(super) fn works(ctx: &mut Ctx<'_, '_, Dwrite>, work: Work) -> Result<(), End> {
@@ -52,7 +51,6 @@ pub(super) fn works(ctx: &mut Ctx<'_, '_, Dwrite>, work: Work) -> Result<(), End
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: E_INVALIDARG。プロセスで初めて投げるなら最後のエラーが 0 @test(sake::guests dwfirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 済ませた印を付けた後で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>) -> Result<Reply, End>)]
 pub(super) fn thrown(ctx: &mut Ctx<'_, '_, Dwrite>) -> Result<Reply, End> {
@@ -65,10 +63,6 @@ pub(super) fn thrown(ctx: &mut Ctx<'_, '_, Dwrite>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
 /// - 後: 新しいオブジェクトのポインタ @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 返す番地はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Face, Kind) -> Result<u32, End>)]
 pub(super) fn created(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(interface(&kind, face))?;
@@ -81,10 +75,6 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, kind: Kind) -> 
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)。出力先に書けなければ access violation
 /// - 後: 参照 1 の新しいオブジェクトのポインタを `out` に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, Kind) -> Result<Reply, End>)]
 pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, kind: Kind) -> Result<Reply, End> {
     let addr = created(ctx, Face::Main, kind)?;
@@ -96,10 +86,6 @@ pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, kind: Kind) -> Result
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: `out` に `addr` を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Reply, End>)]
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
@@ -113,10 +99,6 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Res
 /// # 契約
 /// - 拒む: IID を読めないか出力先に書けなければ access violation
 /// - 後: まず出力先を NULL にする。知らない種類は E_INVALIDARG (プロセスで初めて投げるなら最後のエラーは 0)、IUnknown と IDWriteFactory から IDWriteFactory7 の他の IID は E_NOINTERFACE。共有の種類はプロセスで一つの工場で、DLL 自身も参照を一つ持つ。独立の種類は毎回新しい工場。成功は最後のエラーを変えない @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ValueType, Va, Va)) -> Result<Reply, End>)]
 fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "DWriteCreateFactory";
@@ -151,10 +133,7 @@ fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (Value
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタか、COM の区画を作れなければ `End`
 /// - 後: 面ごとに決まった一つのポインタ (無ければ作る)。参照の数は一つ増える @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面の区画を作った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Face) -> Result<u32, End>)]
 pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, face: Face) -> Result<u32, End> {
     let addr = if let Some(addr) = ctx.dll().objects.face(this, face) {
@@ -174,10 +153,6 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
 /// - 後: まず出力先を NULL にする (書けなければ参照は増えない。レイアウトだけは初めに書かず、書けなくても参照が増える)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
@@ -202,10 +177,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     referenced(ctx, "IDWriteFactory::AddRef", this.0).map(Reply::Return)
@@ -216,10 +187,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> R
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す (レイアウトの持つゲストのオブジェクトは Release を呼ぶ) @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::Release";

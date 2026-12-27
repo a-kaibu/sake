@@ -31,10 +31,7 @@ const UNWANTED: [&[u8; 4]; 12] = [b"rvrn", b"ltra", b"ltrm", b"locl", b"rlig", b
 /// ビッグエンディアンの 16 ビットの数の並びを `made` の後ろに足す。
 ///
 /// # 契約
-/// - 変える: made
 /// - 後: 数の順の 2 バイトずつを足す @test(letters_are_joined_and_split)
-///
-/// 篩型で絞らない: 数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u16]))]
 fn put(made: &mut Vec<u8>, words: &[u16]) {
     for word in words {
@@ -46,8 +43,6 @@ fn put(made: &mut Vec<u8>, words: &[u16]) {
 ///
 /// # 契約
 /// - 後: プラットフォーム 3・符号化 10 の、[`FIRST`] から 65536 文字を 0 からの番号にする一つの区間 @test(letters_are_joined_and_split)
-///
-/// 篩型で絞らない: 引数が無い
 fn numbering() -> Vec<u8> {
     let mut made = Vec::new();
     // 版 0、表は一つ: プラットフォーム 3、符号化 10、位置 12。
@@ -65,8 +60,6 @@ fn numbering() -> Vec<u8> {
 /// # 契約
 /// - 拒む: 全体が 32 ビットの長さに収まらなければ `None`
 /// - 後: 表の目録がタグの順の SFNT。`gdef` が無ければ GDEF の表は無い @test(letters_are_joined_and_split)
-///
-/// 篩型で絞らない: 表はどのバイト列でも (写すだけ)
 fn file_of(gsub: &[u8], gdef: Option<&[u8]>) -> Option<Vec<u8>> {
     // maxp の版 0.5: グリフは 65535 個。
     const MAXP: [u8; 6] = [0, 0, 0x50, 0, 0xFF, 0xFF];
@@ -102,8 +95,6 @@ fn file_of(gsub: &[u8], gdef: Option<&[u8]>) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 位置が減るか `total` を超えれば `None`
 /// - 後: 同じ位置の初めのグリフは次の位置までの数、続くグリフは 0 @test(characters_are_counted_by_cluster)
-///
-/// 篩型で絞らない: 位置はどの値でも (引き算を確かめる)
 fn counts(starts: &[usize], total: usize) -> Option<Vec<usize>> {
     let mut made = Vec::with_capacity(starts.len());
     let mut end = total;
@@ -127,8 +118,6 @@ fn counts(starts: &[usize], total: usize) -> Option<Vec<usize>> {
 /// # 契約
 /// - 拒む: harfrust が組み立てられなければ `None`
 /// - 後: ccmp と liga の置き換えを掛けた並び。元の文字の数の和は変わらない @test(letters_are_joined_and_split) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 表はどのバイト列でも (harfrust が範囲を確かめる)
 #[must_use]
 pub fn substituted(gsub: &[u8], gdef: Option<&[u8]>, glyphs: &[u16]) -> Option<Vec<Glyph>> {
     let font = Font::new(Blob::from(file_of(gsub, gdef)?), 0)?;

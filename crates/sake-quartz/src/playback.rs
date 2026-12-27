@@ -134,7 +134,6 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 再生中なら何も変えない。他は次に鳴る所から鳴り、終わりの知らせを受け取っていない。前の状態と、鳴り始める所を返す (再生中だったなら `None`) @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    /// - 変える: self.motion
     pub(super) const fn run(&mut self, now: Instant) -> (FilterState, Option<Duration>) {
         let before = self.state();
         let from = match self.motion {
@@ -149,7 +148,6 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 今の所で一時停止する。前の状態を返す @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    /// - 変える: self.motion
     pub(super) fn pause(&mut self, now: Instant) -> Left {
         let before = self.left(now);
         self.motion = Motion::Paused { from: self.position(now) };
@@ -160,7 +158,6 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 終わりに着いていれば終わりで、他は頭で止まる。前の状態を返す @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    /// - 変える: self.motion
     pub(super) fn stop(&mut self, now: Instant) -> Left {
         let before = self.left(now);
         let at = self.position(now);
@@ -179,7 +176,6 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 再生中で受け取っていなければ、着いていれば `Reached` で受け取ったと覚え、他は終わりの時刻の `Due`。再生中でないか受け取り済みなら `Wrong` で何も変えない @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    /// - 変える: self.motion
     pub(super) fn completion(&mut self, now: Instant) -> Completion {
         let Motion::Running { anchor, from, told: false } = self.motion else { return Completion::Wrong };
         if self.position(now) < self.length {

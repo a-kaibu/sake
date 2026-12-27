@@ -29,10 +29,7 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 最後のエラーを書けないか、尽きた資源なら `End`
 /// - 後: 受ける版なら参照 1 の新しい IDirect3D9、他は NULL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (Revision,)) -> Result<Reply, End>)]
 fn direct3d_create9(ctx: &mut Ctx<'_, '_, D3d9>, (version,): (Revision,)) -> Result<Reply, End> {
     let known = known_version(version.0);
@@ -57,10 +54,6 @@ fn answered(api: &'static str, answer: Option<Answer>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: IDirect3D9 でなければ `End`
 /// - 後: 1 @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().factory("IDirect3D9::GetAdapterCount", this.0)?;
@@ -72,10 +65,6 @@ pub(super) fn get_adapter_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject
 /// # 契約
 /// - 拒む: IDirect3D9 でない、測っていない旗、書けない出力先なら `End`
 /// - 後: 旗 0 と D3DENUM_WHQL_LEVEL なら D3DADAPTER_IDENTIFIER9 を書いて D3D_OK、旗 1 と無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, flags, out): (ComObject, Index, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::GetAdapterIdentifier";
@@ -93,10 +82,6 @@ pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない形式なら `End`
 /// - 後: 形式の表示モードの数。無いアダプターは 0 @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, D3dFormat)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_mode_count(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, format): (ComObject, Index, D3dFormat)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::GetAdapterModeCount";
@@ -112,10 +97,6 @@ pub(super) fn get_adapter_mode_count(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter
 /// # 契約
 /// - 拒む: IDirect3D9 でない、測っていない形式、書けない出力先なら `End`
 /// - 後: 在る番号なら D3DDISPLAYMODE を書いて D3D_OK、無いアダプターか番号なら INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, D3dFormat, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_adapter_modes(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, format, index, out): (ComObject, Index, D3dFormat, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::EnumAdapterModes";
@@ -133,10 +114,6 @@ pub(super) fn enum_adapter_modes(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, fo
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、書けない出力先なら `End`
 /// - 後: 今の表示モードを書いて D3D_OK。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::GetAdapterDisplayMode";
@@ -153,10 +130,6 @@ pub(super) fn get_adapter_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapt
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない組なら `End`
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, D3dFormat, D3dFormat, Bool32)) -> Result<Reply, End>)]
 pub(super) fn check_device_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, display, back, windowed): (ComObject, Index, ValueType, D3dFormat, D3dFormat, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::CheckDeviceType";
@@ -172,10 +145,6 @@ pub(super) fn check_device_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kin
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない組なら `End`
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, D3dFormat, Flags, ValueType, D3dFormat)) -> Result<Reply, End>)]
 pub(super) fn check_device_format(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, display, usage, resource, format): (ComObject, Index, ValueType, D3dFormat, Flags, ValueType, D3dFormat)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::CheckDeviceFormat";
@@ -191,10 +160,6 @@ pub(super) fn check_device_format(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, k
 /// # 契約
 /// - 拒む: IDirect3D9 でない、測っていない組、書けない出力先なら `End`
 /// - 後: 実機の答えと質の数。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, D3dFormat, Bool32, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn check_device_multi_sample_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, format, windowed, count, out): (ComObject, Index, ValueType, D3dFormat, Bool32, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::CheckDeviceMultiSampleType";
@@ -214,10 +179,6 @@ pub(super) fn check_device_multi_sample_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない組なら `End`
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, D3dFormat, D3dFormat, D3dFormat)) -> Result<Reply, End>)]
 pub(super) fn check_depth_stencil_match(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, display, target, depth): (ComObject, Index, ValueType, D3dFormat, D3dFormat, D3dFormat)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::CheckDepthStencilMatch";
@@ -233,10 +194,6 @@ pub(super) fn check_depth_stencil_match(ctx: &mut Ctx<'_, '_, D3d9>, (this, adap
 /// # 契約
 /// - 拒む: IDirect3D9 でない、0 番でないアダプター、測っていない組なら `End`
 /// - 後: 実機の答え @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, D3dFormat, D3dFormat)) -> Result<Reply, End>)]
 pub(super) fn check_device_format_conversion(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, source, target): (ComObject, Index, ValueType, D3dFormat, D3dFormat)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::CheckDeviceFormatConversion";
@@ -252,10 +209,6 @@ pub(super) fn check_device_format_conversion(ctx: &mut Ctx<'_, '_, D3d9>, (this,
 /// # 契約
 /// - 拒む: IDirect3D9 でない、測っていない装置の種類、書けない出力先なら `End`
 /// - 後: 装置の種類の D3DCAPS9 (拒む種類なら全て 0) と答え。無いアダプターは INVALIDCALL で何も書かない @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::GetDeviceCaps";
@@ -273,10 +226,6 @@ pub(super) fn get_adapter_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind
 /// # 契約
 /// - 拒む: IDirect3D9 でなければ `End`
 /// - 後: ただ一つの画面。無いアダプターは NULL @test(sake::guests d3d9caps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_monitor(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter): (ComObject, Index)) -> Result<Reply, End> {
     ctx.dll().factory("IDirect3D9::GetAdapterMonitor", this.0)?;
