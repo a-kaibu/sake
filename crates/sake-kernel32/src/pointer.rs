@@ -14,8 +14,8 @@ use sake::win::kernel32::Kernel32;
 
 /// 指し先を隠す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "EncodePointer", encode_pointer),
-    api!(Kernel32, "DecodePointer", decode_pointer),
+    api!(Kernel32, "EncodePointer", portable encode_pointer),
+    api!(Kernel32, "DecodePointer", portable decode_pointer),
 ];
 
 /// プロセスの cookie (sake の決まった値。下位 5 ビットの回す量は 13)。

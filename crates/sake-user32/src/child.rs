@@ -13,6 +13,7 @@
 //!   WM_WINDOWPOSCHANGING・描き直し ([`super::exposure`])・WM_WINDOWPOSCHANGED を送る。
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::then::UserThen;
@@ -121,7 +122,7 @@ pub(super) const fn notify(event: u32, id: u32) -> u32 {
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 fn tell_parent(user: &User, child: Hwnd, event: u32, id: u32) -> Option<Step> {
     let parent = user.windows.get(&child).and_then(|window| told(window.family, window.ex_style))?;
-    Some(Step::Send(Send::values(parent, WM_PARENTNOTIFY, notify(event, id), child.0)))
+    Some(Step::Send(Send::values(parent, Words { message: WM_PARENTNOTIFY, wparam: notify(event, id), lparam: child.0 })))
 }
 
 /// 家族の位置が `family`、拡張の様式が `ex_style` のウィンドウの作成と破棄の WM_PARENTNOTIFY を受ける親。
@@ -299,7 +300,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, parent) {
-        return Ok(vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))]);
+        return Ok(vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })), Step::Effect(Effect::ShowChild(hwnd))]);
     }
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
     let child = user.window(hwnd.0).ok_or(state("見せる子が無い"))?;
@@ -318,7 +319,7 @@ pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static st
         Drawing::Now => {}
     }
     let mut steps = vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], REVEAL_FLAGS),
         Step::Effect(Effect::ShowChild(hwnd)),
     ];
@@ -402,7 +403,7 @@ impl Drawing {
 pub(super) fn reveal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot, drawing: Drawing) -> Vec<Step> {
     let Spot { rect, place } = spot;
     let mut steps = vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], REVEAL_FLAGS),
         Step::Effect(Effect::ShowChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
@@ -435,7 +436,7 @@ pub(super) const fn frame_step(hwnd: Hwnd, region: Param) -> Step {
 pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot) -> Vec<Step> {
     let Spot { rect, place } = spot;
     vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], CONCEAL_FLAGS),
         Step::Effect(Effect::HideChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
@@ -549,7 +550,7 @@ pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, hwnd) {
-        let mut steps = vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)), Step::Effect(Effect::HideChild(hwnd))];
+        let mut steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })), Step::Effect(Effect::HideChild(hwnd))];
         if focused(user, hwnd) {
             steps.push(Step::Focus(parent));
         }

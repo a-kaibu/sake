@@ -6,7 +6,8 @@ use super::vertex_shading::shaded_vertices;
 use super::state::Key;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake_d3d9_core::d3d8::feed::{Reach, Strided, Tail, Vertex, strided, words};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
@@ -21,16 +22,6 @@ const BARE: u32 = 1;
 const SPILL: u32 = 128;
 /// 頂点に無い組を読む段の読むバイト数。
 const STRAY: u32 = 8;
-
-/// 頂点のバイト `bytes` の語。
-///
-/// # 契約
-/// - 後: 小さい桁からの 4 バイトずつの語 @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
-pub(super) fn words(bytes: &[u8]) -> Vec<u32> {
-    bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect()
-}
 
 /// IDirect3DDevice8::ProcessVertices。
 ///
@@ -60,29 +51,17 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
         return Ok(Reply::Return(INVALIDCALL));
     }
     let source = stream(ctx.dll(), API, this.0)?;
-    // 並びの中の `count` 個の頂点の、先頭からのバイトの位置と長さ。
-    let span = |first: u32, stride: u32, size: u32, length: u32| {
-        let skip = first.checked_mul(stride)?;
-        let len = match count.0.checked_sub(1) {
-            Some(more) => more.checked_mul(stride)?.checked_add(size)?,
-            None => 0,
-        };
-        (skip.checked_add(len)? <= length).then_some((skip, len))
-    };
     // 据えた流れは並びの長さを持つ。
     let given = source.length.ok_or_else(outside)?;
-    let (skip, len) = span(from.get(), source.stride, layout.bytes(), given).ok_or_else(outside)?;
+    let read_from = Reach { from: from.get(), count: count.0, stride: source.stride, size: layout.bytes() }.within(Some(given)).ok_or_else(outside)?;
     // 頂点に無い組を読む段は、最後の頂点の後ろの語も読む。
-    let more = given.saturating_sub(skip.saturating_add(len)).min(STRAY);
-    let bytes = read(ctx, API, source.base.wrapping_add(skip), len.saturating_add(more))?;
-    let (skip, len) = span(to.get(), wanted.bytes(), wanted.bytes(), length).ok_or_else(outside)?;
-    let place = base.wrapping_add(skip);
+    let bytes = read(ctx, API, read_from.address(source.base), read_from.with_tail(Tail { length: given, most: STRAY }))?;
+    let written = Reach { from: to.get(), count: count.0, stride: wanted.bytes(), size: wanted.bytes() }.within(Some(length)).ok_or_else(outside)?;
+    let place = written.address(base);
     // 行き先の組に収まらない座標は、最後の頂点の後ろへもはみ出す。
-    let more = length.saturating_sub(skip.saturating_add(len)).min(SPILL);
-    let mut out = words(&read(ctx, API, place, len.saturating_add(more))?);
-    let one = host_len(layout.bytes().saturating_add(STRAY));
-    let starts = (0..host_len(count.0)).map(|index: usize| index.saturating_mul(host_len(source.stride)));
-    let vertices = starts.map(|start| bytes.get(start..).and_then(|rest| rest.get(..rest.len().min(one))).map(words)).collect::<Option<Vec<_>>>().ok_or_else(outside)?;
+    let mut out = words(&read(ctx, API, place, written.with_tail(Tail { length, most: SPILL }))?);
+    let one = Vertex { layout: layout.bytes(), stray: STRAY }.size();
+    let vertices = strided(&bytes, Strided { count: count.0, stride: source.stride, size: one }).ok_or_else(outside)?;
     made.write(&vertices, wanted, flags.0 & BARE != 0, &mut out).ok_or_else(outside)?;
     store(ctx, place, out)
 }

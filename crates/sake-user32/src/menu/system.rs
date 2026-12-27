@@ -33,8 +33,8 @@ use sake::win::Reply;
 /// システムメニューの関数。
 pub static APIS: [Api; 3] = [
     row!(User32, "GetSystemMenu", get_system_menu),
-    row!(User32, "DeleteMenu", delete_menu),
-    row!(User32, "RemoveMenu", remove_menu),
+    row!(User32, "DeleteMenu", portable delete_menu),
+    row!(User32, "RemoveMenu", portable remove_menu),
 ];
 
 /// ウィンドウのシステムメニュー。

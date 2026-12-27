@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::run::CodePage;
@@ -124,7 +125,7 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
     if let Some(owner) = owner {
         let pos = Param::Pos(WindowPos { hwnd: owner, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_OWNER_RAISE });
         steps.insert(2, Step::Send(Send { hwnd: owner, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
-        steps.insert(5, Step::Send(Send::values(owner, WM_ACTIVATEAPP, 1, previous)));
+        steps.insert(5, Step::Send(Send::values(owner, Words { message: WM_ACTIVATEAPP, wparam: 1, lparam: previous })));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, then)

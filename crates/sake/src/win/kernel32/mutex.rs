@@ -39,7 +39,7 @@ pub static APIS: [Api; 7] = [
     api!(Kernel32, "CreateMutexExW", create_mutex_ex_w),
     api!(Kernel32, "OpenMutexA", open_mutex_a),
     api!(Kernel32, "OpenMutexW", open_mutex_w),
-    api!(Kernel32, "ReleaseMutex", release_mutex),
+    api!(Kernel32, "ReleaseMutex", portable release_mutex),
 ];
 
 /// mutex を引く鍵 (作った順の番号)。

@@ -325,6 +325,17 @@ pub enum Check {
     BatchCalc(#[save(1)] Hwnd),
 }
 
+/// 値の引数で送るメッセージの語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// 番号。
+    pub message: u32,
+    /// 一つ目の引数。
+    pub wparam: u32,
+    /// 二つ目の引数。
+    pub lparam: u32,
+}
+
 /// 送るメッセージ一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Send {
@@ -353,7 +364,7 @@ impl Send {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
+    pub const fn values(hwnd: Hwnd, Words { message, wparam, lparam }: Words) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
 
@@ -364,7 +375,7 @@ impl Send {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
-    pub const fn control(control: OwnControl, message: u32, wparam: u32, lparam: u32) -> Send {
+    pub const fn control(control: OwnControl, Words { message, wparam, lparam }: Words) -> Send {
         Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
 }
@@ -685,7 +696,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::FocusBeforePaint(hwnd) => focus_if_none(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
             Step::Paint(hwnd) => {
-                if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
+                if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, Words { message: super::retrieve::WM_PAINT, wparam: 0, lparam: 0 })), Step::Painted(hwnd)] } else { Vec::new() }
             }
             Step::Painted(hwnd) => super::paint::erase_step(ctx.dll(), hwnd).into_iter().collect(),
             Step::Accelerate(route, stage) => super::accel::stage_steps(ctx.dll(), route, stage)?,

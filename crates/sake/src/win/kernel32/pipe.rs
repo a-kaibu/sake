@@ -47,7 +47,7 @@ use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticke
 /// 関数の表。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "CreatePipe", create_pipe),
-    api!(Kernel32, "PeekNamedPipe", peek_named_pipe),
+    api!(Kernel32, "PeekNamedPipe", portable peek_named_pipe),
 ];
 
 /// ERROR_BROKEN_PIPE: 相手の端が閉じて、読むものが無い。

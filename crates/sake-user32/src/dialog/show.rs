@@ -7,6 +7,7 @@
 //! WM_ERASEBKGND (既定の処理が WM_CTLCOLORDLG をダイアログ自身へ送って塗る)、WM_WINDOWPOSCHANGED、ダイアログと子の WM_PAINT。
 //! その後はメッセージの輪 ([`super::modal`]) に入る。
 
+use crate::seq::Words;
 use kome::ThreadId;
 
 use sake::end::End;
@@ -65,7 +66,7 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
     if visible {
         return Err(unsupported("CreateDialogParamA", User32Case::ModelessVisible));
     }
-    let steps = vec![Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))];
+    let steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 }))];
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
@@ -96,8 +97,8 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     let first = super::first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
     let mut steps = vec![
         Step::Focus(first),
-        Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)),
-        Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
+        Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })),
+        Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })),
     ];
     if visible {
         steps.extend(showing(ctx.dll(), hwnd));
@@ -151,12 +152,12 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(Step::Focus(first))
     };
     let mut steps: Vec<Step> = refocus.into_iter().collect();
-    steps.extend((!placed).then(|| Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0))));
-    steps.push(Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)));
+    steps.extend((!placed).then(|| Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 }))));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
     let then = match owner.filter(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
         Some(_) => {
-            steps.extend(modal::framed_by_dwm(user, hwnd).then(|| Step::Send(Send::values(hwnd, WM_DWMNCRENDERINGCHANGED, 1, 0))));
+            steps.extend(modal::framed_by_dwm(user, hwnd).then(|| Step::Send(Send::values(hwnd, Words { message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0 }))));
             Done::Modal(hwnd)
         }
         None => Done::ModalBegin(hwnd),
@@ -187,8 +188,8 @@ fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner,
     steps.extend(plan.changing.iter().map(|one| front::placing(WM_WINDOWPOSCHANGING, one)));
     steps.push(Step::Effect(Effect::Raise(hwnd)));
     steps.push(Step::Effect(Effect::Activate(hwnd)));
-    steps.push(Step::Send(Send::values(hwnd, WM_NCACTIVATE, 1, owner.0)));
-    steps.push(Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, owner.0)));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_NCACTIVATE, wparam: 1, lparam: owner.0 })));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATE, wparam: 1, lparam: owner.0 })));
     steps.push(Step::Focus(first));
     seq::run(ctx, thread, steps, Done::DialogShow(hwnd))
 }
@@ -203,7 +204,7 @@ fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let children = family::visible_descendants(user, hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_SHOWING }), Check::Nothing),
         Step::Effect(Effect::ShowFamily(hwnd)),
     ];
@@ -223,8 +224,8 @@ pub(crate) fn painted(hwnd: Hwnd, children: &[Hwnd], moved: Option<Step>) -> Vec
     let send = |message, wparam, check| Step::Send(Send { hwnd, message, wparam, lparam: Param::Value(0), check });
     let mut steps = vec![send(WM_NCPAINT, Param::Value(1), Check::Nothing), send(WM_ERASEBKGND, Param::Dc, Check::Erase(hwnd))];
     steps.extend(moved);
-    steps.push(Step::Send(Send::values(hwnd, WM_PAINT, 0, 0)));
-    steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, WM_PAINT, 0, 0))));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_PAINT, wparam: 0, lparam: 0 })));
+    steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, Words { message: WM_PAINT, wparam: 0, lparam: 0 }))));
     steps.push(Step::Effect(Effect::Present(hwnd)));
     steps
 }

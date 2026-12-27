@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_save::Save;
 use kome::ThreadId;
 use sake_cpu::exec::Access;
@@ -87,7 +88,7 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd: Hwnd, buf
         return Ok(Reply::Return(0));
     }
     let (block, shared) = needs::alloc_global(ctx, API, len)?.ok_or(End::Limit(kome::Resource::HostMemory))?;
-    let send = Send::values(hwnd, WM_GETTEXT, size.0, shared);
+    let send = Send::values(hwnd, Words { message: WM_GETTEXT, wparam: size.0, lparam: shared });
     sent::send_waiting(ctx, API, owner, send, Wait::Text(Text { block, shared: Va::new(shared), buffer, size }))
 }
 
