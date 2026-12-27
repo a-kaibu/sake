@@ -396,8 +396,8 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         }
         WM_NCCALCSIZE => nc_calc_size(ctx, api, handle, [wparam.0, lparam.0]),
         WM_STYLECHANGED => super::caption::style_changed(ctx, api, handle, [wparam.0, lparam.0]),
-        // A のウィンドウは ANSI の知らせを受ける (NFR_ANSI)。コモンコントロールが作られるときに親へ問う (guest/qlieconf.golden)。
-        WM_NOTIFYFORMAT if lparam.0 == NF_QUERY => Ok(Reply::Return(NFR_ANSI)),
+        // ウィンドウの文字種の知らせを受ける (NFR_ANSI か NFR_UNICODE)。コモンコントロールが作られるときに親へ問う (guest/qlieconf.golden)。
+        WM_NOTIFYFORMAT if lparam.0 == NF_QUERY => Ok(Reply::Return(crate::inherited::listview::notify_format(ctx.dll().encoding(handle)))),
         WM_QUERYUISTATE => super::derived::query_ui_state(ctx.dll(), handle),
         WM_CHANGEUISTATE => super::derived::change_ui_state(ctx, handle, [wparam.0, lparam.0]),
         WM_UPDATEUISTATE => super::derived::update_ui_state(ctx, handle, [wparam.0, lparam.0]),
