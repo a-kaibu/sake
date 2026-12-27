@@ -35,7 +35,7 @@ typedef struct {
     DWORD bytes;
     DWORD offset;
     DWORD locked;
-    unsigned char data[0x40000];
+    unsigned char data[0x80000];
 } Buffer;
 
 typedef struct {
