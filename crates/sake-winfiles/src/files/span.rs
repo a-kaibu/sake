@@ -19,8 +19,6 @@ impl Span {
     /// # 契約
     /// - 拒む: 最後のバイトの位置が 64 ビットをあふれれば `None`
     /// - 後: その範囲 @kani(file_span_collisions) @test(sake::guests filelock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置と長さはどの値でも (あふれは戻り値で答える)
     #[must_use]
     pub const fn new(Bytes { start, len }: Bytes<u64>) -> Option<Self> {
         if len > 0 && start.checked_add(len.saturating_sub(1)).is_none() { None } else { Some(Self { start, len }) }
@@ -30,8 +28,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: `start` から `len` バイト。2 の 64 乗を越える所は含めない @kani(file_span_collisions)
-    ///
-    /// 篩型で絞らない: 位置と長さはどの値でも (あふれは切る)
     #[must_use]
     pub const fn within(Bytes { start, len }: Bytes<u64>) -> Self {
         let room = u64::MAX.saturating_sub(start);
@@ -53,8 +49,6 @@ impl Span {
 ///
 /// # 契約
 /// - 後: `at` が `span` の始まりより前か、始まりからの距離が長さより小さいか @kani(file_span_collisions)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 const fn before_end(at: u64, span: Span) -> bool {
     match at.checked_sub(span.start) {
         Some(distance) => distance < span.len,

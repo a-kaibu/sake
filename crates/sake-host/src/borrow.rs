@@ -1,5 +1,5 @@
-//! 借りたホスト (`&mut H`) もホストである。[`crate::run::run`] は呼び出し側のホストを借りて、
-//! [`crate::session::Session`] はホストを持って、同じ実行統括を使う。
+//! 借りたホスト (`&mut H`) もホストである。`sake::run::run` は呼び出し側のホストを借りて、
+//! `sake::session::Session` はホストを持って、同じ実行統括を使う。
 
 use kome::{Instant, IoId};
 
@@ -14,8 +14,6 @@ impl<T: Namespace + ?Sized> Namespace for &mut T {
         (**self).change(path, change)
     }
 
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         (**self).relocate(from, to, how)

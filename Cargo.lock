@@ -983,6 +983,7 @@ dependencies = [
  "sake-geom",
  "sake-guestmem",
  "sake-harness",
+ "sake-host",
  "sake-host-fake",
  "sake-input-core",
  "sake-isa",
@@ -1013,6 +1014,7 @@ dependencies = [
  "sake-win16",
  "sake-win64",
  "sake-windows",
+ "sake-winfiles",
  "sake-winmm",
  "sake-x64",
  "sha2",
@@ -1426,6 +1428,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-drive"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-host",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+]
+
+[[package]]
 name = "sake-dsound"
 version = "0.1.0"
 dependencies = [
@@ -1721,6 +1736,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-host"
+version = "0.1.0"
+dependencies = [
+ "allocation-counter",
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-geom",
+ "sake-input-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
+ "sake-text",
+]
+
+[[package]]
 name = "sake-host-fake"
 version = "0.1.0"
 dependencies = [
@@ -1739,7 +1773,9 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-drive",
  "sake-harness",
+ "sake-host",
  "sake-host-fake",
  "sake-meter",
  "sake-num",
@@ -2081,6 +2117,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-drive",
  "sake-guestmem",
  "sake-host-native",
  "sake-isa",
@@ -2222,6 +2259,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake",
+ "sake-drive",
  "sake-harness",
  "sake-host-native",
  "sake-jit",
@@ -2712,6 +2750,23 @@ dependencies = [
  "sake-image",
  "sake-num",
  "sake-save",
+]
+
+[[package]]
+name = "sake-winfiles"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-advapi32-core",
+ "sake-geom",
+ "sake-host",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-text",
 ]
 
 [[package]]

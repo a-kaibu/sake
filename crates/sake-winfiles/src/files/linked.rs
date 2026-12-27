@@ -7,7 +7,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
-use crate::host::FoldedPath;
+use sake_host::FoldedPath;
 
 /// 中身の鍵 (組の代表の道筋。組の無い名前はそれ自身)。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
