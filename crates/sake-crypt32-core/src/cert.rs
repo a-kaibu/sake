@@ -5,18 +5,47 @@
 use sha1::{Digest as _, Sha1};
 
 use crate::der::{OCTET_STRING, Reader, Value};
-use crate::layout::{Layout, Null, words};
+use crate::layout::{Field, Layout, Null, array};
+use sake_kernel32_core::word::Word;
 use crate::signed::{Certificate, SignedData, certificate};
 
 #[cfg(test)]
 mod tests;
 
-/// CERT_CONTEXT の大きさ。
-const CONTEXT: usize = 20;
-/// CERT_INFO を置く位置 (8 バイトの境)。
-const INFO_AT: usize = 24;
-/// CERT_INFO の大きさ。
-const INFO: usize = 112;
+/// CERT_CONTEXT と、その後ろの CERT_INFO を置く位置 (8 バイトの境) と大きさ。
+#[derive(Debug, Clone, Copy)]
+struct Shape {
+    context: usize,
+    info_at: usize,
+    info: usize,
+}
+
+const fn shape(word: Word) -> Shape {
+    match word {
+        Word::Narrow => Shape { context: 20, info_at: 24, info: 112 },
+        Word::Wide => Shape { context: 40, info_at: 40, info: 208 },
+    }
+}
+
+/// 番地 `info` の CERT_INFO の SerialNumber と Issuer (CRYPT_DATA_BLOB) の番地。
+#[must_use]
+pub const fn serial_and_issuer(word: Word, info: u32) -> [u32; 2] {
+    let [serial, issuer] = match word {
+        Word::Narrow => [4, 24],
+        Word::Wide => [8, 48],
+    };
+    [info.wrapping_add(serial), info.wrapping_add(issuer)]
+}
+
+/// 番地 `blob` の CRYPT_DATA_BLOB の、番地の欄の番地と、その上半分の番地 (32 ビットには無い)。
+#[must_use]
+pub const fn blob_pointer(word: Word, blob: u32) -> (u32, Option<u32>) {
+    match word {
+        Word::Narrow => (blob.wrapping_add(4), None),
+        Word::Wide => (blob.wrapping_add(8), Some(blob.wrapping_add(12))),
+    }
+}
+
 /// X509_ASN_ENCODING。
 const X509_ENCODING: u32 = 1;
 /// 1601 年から 1970 年までの秒。
@@ -76,46 +105,66 @@ pub fn file_time(time: Value<'_>) -> Option<u64> {
 
 /// `certificate` の CERT_CONTEXT と、その指すもの。`base` は入れ物の番地、`store` は証明書の入れ物のハンドル。
 #[must_use]
-pub fn context(certificate: &Certificate<'_>, Place { base, store }: Place) -> Option<Vec<u8>> {
-    let mut layout = Layout::new(base, INFO_AT + INFO);
-    let encoded = layout.blob(certificate.encoded)?;
+pub fn context(certificate: &Certificate<'_>, Place { word, base, store }: Place) -> Option<Vec<u8>> {
+    let Shape { context, info_at: info_offset, info: info_size } = shape(word);
+    let mut layout = Layout::new(word, base, info_offset.checked_add(info_size)?);
+    let encoded_at = layout.place(certificate.encoded)?;
     let serial: Vec<u8> = certificate.serial.iter().rev().copied().collect();
     let serial = layout.blob(&serial)?;
     let signature = layout.algorithm(&certificate.signature_algorithm, Null::Kept)?;
     let issuer = layout.blob(certificate.issuer)?;
-    let not_before = file_time(certificate.not_before)?.to_le_bytes();
-    let not_after = file_time(certificate.not_after)?.to_le_bytes();
+    let not_before = file_time(certificate.not_before)?;
+    let not_after = file_time(certificate.not_after)?;
     let subject = layout.blob(certificate.subject)?;
     let key_algorithm = layout.algorithm(&certificate.key_algorithm, Null::Kept)?;
-    let [key_size, key_at] = layout.blob(certificate.key.bytes)?;
+    let key_at = layout.place(certificate.key.bytes)?;
     let mut items = Vec::new();
     for extension in &certificate.extensions {
         let oid = layout.oid(&extension.oid)?;
-        let [size, at] = layout.blob(extension.value)?;
-        items.push([oid, u32::from(extension.critical), size, at]);
+        let value = layout.blob(extension.value)?;
+        items.push(Field::Record(vec![Field::Pointer(oid), Field::Word(u32::from(extension.critical)), value]));
     }
     let count = u32::try_from(items.len()).ok()?;
-    let extensions = layout.place(&words(items.iter().flatten()))?;
-    // 版 2 の固有の番号は無い (大きさ・番地・余りのビットが 0)。
-    let unique_ids = [0_u32; 6];
-    let version = u32::from(certificate.version);
-    let mut info = words(std::iter::once(&version).chain(&serial).chain(&signature).chain(&issuer));
-    info.extend(not_before);
-    info.extend(not_after);
-    let key = [key_size, key_at, u32::from(certificate.key.unused)];
-    info.extend(words(subject.iter().chain(&key_algorithm).chain(&key).chain(&unique_ids).chain(&[count, extensions])));
-    let info_at = base.wrapping_add(u32::try_from(INFO_AT).ok()?);
-    let [encoded_size, encoded_at] = encoded;
-    let mut head = words([X509_ENCODING, encoded_at, encoded_size, info_at, store].iter());
-    head.resize(INFO_AT, 0);
-    head.extend(info);
-    debug_assert!(head.len() == INFO_AT + INFO && CONTEXT <= INFO_AT);
+    let extensions = layout.place(&array(word, &items))?;
+    let bits = |size: usize, at: u32, unused: u32| Some(Field::Record(vec![Field::Word(u32::try_from(size).ok()?), Field::Pointer(at), Field::Word(unused)]));
+    let key = bits(certificate.key.bytes.len(), key_at, u32::from(certificate.key.unused))?;
+    let info = Field::Record(vec![
+        Field::Word(u32::from(certificate.version)),
+        serial,
+        signature,
+        issuer,
+        file_time_field(not_before),
+        file_time_field(not_after),
+        subject,
+        Field::Record(vec![key_algorithm, key]),
+        // 版 2 の固有の番号は無い (大きさ・番地・余りのビットが 0)。
+        bits(0, 0, 0)?,
+        bits(0, 0, 0)?,
+        Field::Word(count),
+        Field::Pointer(extensions),
+    ]);
+    let info_address = base.wrapping_add(u32::try_from(info_offset).ok()?);
+    let encoded_size = u32::try_from(certificate.encoded.len()).ok()?;
+    let head = Field::Record(vec![Field::Word(X509_ENCODING), Field::Pointer(encoded_at), Field::Word(encoded_size), Field::Pointer(info_address), Field::Pointer(store)]);
+    let mut head = array(word, &[head]);
+    debug_assert_eq!(head.len(), context);
+    head.resize(info_offset, 0);
+    head.extend(array(word, &[info]));
+    debug_assert_eq!(head.len(), info_offset.checked_add(info_size)?);
     layout.finish(&head)
+}
+
+/// FILETIME (DWORD 二つ)。
+fn file_time_field(time: u64) -> Field {
+    let [a, b, c, d, e, f, g, h] = time.to_le_bytes();
+    Field::Record(vec![Field::Word(u32::from_le_bytes([a, b, c, d])), Field::Word(u32::from_le_bytes([e, f, g, h]))])
 }
 
 /// [`context`] を置く所。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Place {
+    /// プログラムの番地の幅。
+    pub word: Word,
     /// 入れ物の番地。
     pub base: u32,
     /// 証明書の入れ物のハンドル。

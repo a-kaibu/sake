@@ -4,7 +4,7 @@
 //! 最後のエラーを 0 にする (0 に戻った後の起動も同じ)。他の起動と終了は最後のエラーを変えない。起動できる版は 1・2・3。出力の構造は、
 //! 裏のスレッドを GDI+ に作らせる起動では書かない。失敗は状態の番号を返すだけで、印も最後のエラーも変えない。
 //!
-//! 印の値そのものは Windows で決まらない。測ったのは 0 でないことと、起動ごとに違うことなので、[`FIRST_TOKEN`] から順に振る。
+//! 印の値そのものは Windows で決まらない。測ったのは 0 でないことと、起動ごとに違うことなので、[`sake_gdiplus_rules::numbering::FIRST_TOKEN`] から順に振る。
 
 #[cfg(kani)]
 mod proofs;
@@ -19,6 +19,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
 use crate::block;
+use sake_gdiplus_rules::numbering::next_token;
 use crate::status::{Answer, Status};
 
 /// 起動と終わりの関数。
@@ -26,9 +27,6 @@ pub static APIS: [Api; 2] = [
     api!(Gdiplus, "GdiplusStartup", gdiplus_startup),
     api!(Gdiplus, "GdiplusShutdown", gdiplus_shutdown),
 ];
-
-/// 初めの起動に渡す印。
-const FIRST_TOKEN: u32 = 0x0001_0001;
 
 /// GdiplusStartupInput。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,15 +53,6 @@ const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
         (_, 0, false, _) => Ok(Status::UnsupportedVersion),
         (_, _, _, _) => Err(GdiplusCase::UnmeasuredVersion),
     }
-}
-
-/// `made` 個の印を渡した後で、次に渡す印。
-///
-/// # 契約
-/// - 拒む: 番号が 32 ビットを超えれば `None`
-/// - 後: [`FIRST_TOKEN`] に `made` を足した番号で、0 にならず、`made` ごとに違う @kani(gdiplus_tokens_differ)
-const fn next_token(made: u32) -> Option<u32> {
-    FIRST_TOKEN.checked_add(made)
 }
 
 /// `GdiplusStartup(印の出力先, 起動の構造, 出力の構造)`。

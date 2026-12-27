@@ -226,7 +226,7 @@ fn start_owned(user: &User, mut it: Box<Destruction>, owned: Hwnd, more: bool) -
     }
     match user.windows.get(&owned).ok_or(state("持ち主にしたウィンドウが無い"))?.life {
         Life::Alive => {}
-        Life::Creating | Life::Destroying | Life::Freeing => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+        Life::Unborn | Life::Creating | Life::Destroying | Life::Freeing => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     let owner = core::mem::replace(&mut it.hwnd, owned);
     it.owners.push(owner);
