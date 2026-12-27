@@ -59,13 +59,29 @@ static void all(int take) {
 static void bind(void) {
     static const DWORD STRIDE = 16, START = 0;
     static void *none_targets[1];
+    put("set.ia_set_vertex_buffers");
+    done();
     CTX(VERTICES_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, &vertex_buffer, &STRIDE, &START);
+    put("set.ia_set_index_buffer");
+    done();
     CTX(INDICES_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, index_buffer, 42, 0);
+    put("set.vs_set_constant_buffers");
+    done();
     CTX(SLOTS_CALL, CONTEXT2_VS_SET_CONSTANT_BUFFERS)(context, 0, 1, &constant_buffer);
+    put("set.ps_set_shader_resources");
+    done();
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
+    put("set.cs_set_shader_resources");
+    done();
     CTX(SLOTS_CALL, CONTEXT2_CS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
+    put("set.cs_set_unordered_access_views");
+    done();
     CTX(SET_UAVS, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 1, &uav_view, NULL);
+    put("set.om_set_render_targets_and_unordered_access_views");
+    done();
     CTX(OM_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 1, &rtv, dsv, 1, 1, &om_uav, NULL);
+    put("set.so_set_targets");
+    done();
     CTX(SO_SET, CONTEXT2_SO_SET_TARGETS)(context, 1, &stream_buffer, &START);
     (void)none_targets;
 }
