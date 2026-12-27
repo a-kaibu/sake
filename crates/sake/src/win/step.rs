@@ -69,11 +69,14 @@ const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
 }
 
 /// 最後のエラーを書いて答える。
-fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, Answer { value, error }: Answer) -> Result<Reply, End> {
+fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, Answer { value, error, upper }: Answer) -> Result<Reply, End> {
     if let Some(error) = error {
         ctx.set_last_error(error)?;
     }
-    Ok(Reply::Return(value))
+    Ok(match upper {
+        Some(upper) => Reply::Return64(u64::from(value) | u64::from(upper) << 32),
+        None => Reply::Return(value),
+    })
 }
 
 /// 済んだ頼みから届いたもの。
@@ -303,6 +306,12 @@ pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
 #[must_use]
 pub const fn args_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> u8 {
     A::ARGS
+}
+
+/// 一度で済む関数の x64 のスロットの数。
+#[must_use]
+pub const fn wide_args_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> u8 {
+    A::WIDE_ARGS
 }
 
 /// 一度で済む関数の、引数の読み方。

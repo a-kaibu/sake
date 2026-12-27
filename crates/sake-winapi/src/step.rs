@@ -15,25 +15,35 @@ use crate::portable::PortableArgs;
 /// 関数の答え: 戻り値と、変えるなら最後のエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Answer {
-    /// 戻り値。
+    /// 戻り値 (64 ビットの値は下の 32 ビット)。
     #[save(1)]
     pub value: u32,
     /// 最後のエラー (変えなければ `None`)。
     #[save(2)]
     pub error: Option<WinError>,
+    /// 64 ビットの戻り値の上の 32 ビット (32 ビットの呼び出しでは EDX)。32 ビットの戻り値の関数は `None`。
+    #[save(3, absent = None)]
+    pub upper: Option<u32>,
 }
 
 impl Answer {
     /// 最後のエラーを変えずに `value` を返す。
     #[must_use]
     pub const fn new(value: u32) -> Self {
-        Self { value, error: None }
+        Self { value, error: None, upper: None }
     }
 
     /// 最後のエラーを `error` にして `value` を返す。
     #[must_use]
     pub const fn fail(error: WinError, value: u32) -> Self {
-        Self { value, error: Some(error) }
+        Self { value, error: Some(error), upper: None }
+    }
+
+    /// 64 ビットの値 `value` を返し、`error` があれば最後のエラーにする。
+    #[must_use]
+    pub const fn wide(error: Option<WinError>, value: u64) -> Self {
+        let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
+        Self { value: u32::from_le_bytes([a, b, c, d]), error, upper: Some(u32::from_le_bytes([e, f, g, h])) }
     }
 }
 
