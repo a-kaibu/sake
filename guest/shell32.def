@@ -10,7 +10,6 @@ SHGetFolderPathA@20
 SHGetPathFromIDListW@8
 SHGetSpecialFolderPathW@16
 SHGetFileInfoA@20
-SHGetFileInfoW@20
 SHGetFolderPathW@20
 SHGetKnownFolderPath@16
 SHGetMalloc@4
