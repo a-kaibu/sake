@@ -35,9 +35,6 @@ const LEAST: [(u32, u32, u32); 13] = [
 ];
 /// 装置が初めに取る周期の数。
 const PRIMED: u64 = 3;
-/// 区画の長さの、測った最も長い値 (100 ナノ秒の数。10 秒)。
-const LONGEST: u64 = 100_000_000;
-
 /// 周波数 `rate` の流れの、区画の最も少ないフレームの数。
 ///
 /// # 契約
@@ -54,13 +51,13 @@ pub fn least(rate: u32, quality: Quality) -> Option<u32> {
 /// 長さ `length` (100 ナノ秒の数) を頼まれた、周波数 `rate` の区画のフレームの数。
 ///
 /// # 契約
-/// - 拒む: 測っていない周波数と、10 秒より長い長さは `None`
+/// - 拒む: 測っていない周波数は `None`
 /// - 後: 長さの間のフレームの数を四捨五入した数で、少なくとも [`least`] @test(the_least_buffer_follows_the_measured_table) @test(sake::guests wasapiconvert::the_default_host_matches_windows)
 #[must_use]
-pub fn frames(length: u64, rate: u32, quality: Quality) -> Option<u32> {
-    let least = least(rate, quality).filter(|_| length <= LONGEST)?;
+pub fn frames(length: u64, rate: u32, quality: Quality) -> Option<u64> {
+    let least = u64::from(least(rate, quality)?);
     let asked = length.saturating_mul(u64::from(rate)).saturating_add(5_000_000).div_euclid(10_000_000);
-    u32::try_from(asked).ok().map(|asked| asked.max(least))
+    Some(asked.max(least))
 }
 
 /// 流れが始まってから、装置が取ろうとした周期を `periods` 回重ねた後の、取るフレームの数の合計。

@@ -125,6 +125,8 @@ pub struct Setting {
     pub dest: Boxed,
     /// 元の絵の大きさ。
     pub source: Size<u32>,
+    /// 描く先に写す元の範囲。幅や高さが負なら、その向きに裏返る。
+    pub taken: Boxed,
 }
 
 /// 回したり傾けたり裏返したりして置いた絵。
@@ -138,6 +140,8 @@ pub struct Tilted {
     down: Axis,
     /// 元の絵の大きさ。
     source: Size<u32>,
+    /// 元の範囲の行の、最初の行と行の数。最近傍はこの外の行を拾う画素を描かない (列は範囲の外も読む。guest/gdipnr.golden)。
+    rows: (i64, u64),
 }
 
 /// 元の一つの向きの番号と重み。裏返した向きは、番号を元の絵の向きに直す。
@@ -161,9 +165,9 @@ impl Tilted {
     /// # 契約
     /// - 後: 描く画素は、描く先の角を 1/256 画素へ丸めて 1/16 画素へ切り上げた四角形の中。元の位置は、元の絵の画素から装置の画素への行列の逆 @proptest(sake_gdiplus_rules::paint::turned::tests::quarter_turns_copy_every_pixel_once)
     #[must_use]
-    pub fn new(placing: &Matrix, Setting { dest: Boxed { x, y, width, height }, source }: Setting) -> Option<Tilted> {
+    pub fn new(placing: &Matrix, Setting { dest: Boxed { x, y, width, height }, source, taken }: Setting) -> Option<Tilted> {
         let (sw, sh) = (i32::try_from(source.width).ok()?, i32::try_from(source.height).ok()?);
-        if sw <= 0 || sh <= 0 {
+        if sw <= 0 || sh <= 0 || taken.width == 0 || taken.height == 0 {
             return None;
         }
         let zero = Real::ZERO;
@@ -177,16 +181,29 @@ impl Tilted {
             }
             *to = (first_pixel(x * FINE), first_pixel(y * FINE));
         }
-        let stretched = Matrix::of([Real::from_int(width) / Real::from_int(sw), zero, zero, Real::from_int(height) / Real::from_int(sh), left, top]);
+        let (by_x, by_y) = (Real::from_int(width) / Real::from_int(taken.width), Real::from_int(height) / Real::from_int(taken.height));
+        let stretched = Matrix::of([by_x, zero, zero, by_y, left - Real::from_int(taken.x) * by_x, top - Real::from_int(taken.y) * by_y]);
         let [a, b, c, d, dx, dy] = stretched.multiplied(placing, Order::Append).inverted()?.elements();
         let across = Axis { by_x: wide(a)?, by_y: wide(c)?, origin: wide(dx)? };
         let down = Axis { by_x: wide(b)?, by_y: wide(d)?, origin: wide(dy)? };
-        Some(Tilted { corners, across, down, source })
+        let far = taken.y.checked_add(taken.height)?;
+        let rows = (i64::from(taken.y.min(far)), u64::from(taken.height.unsigned_abs()));
+        Some(Tilted { corners, across, down, source, rows })
     }
 
     /// 装置の画素と元の画素が一対一に並ぶか (四分の一の回転と裏返し)。
     fn one_to_one(&self) -> bool {
         matches!((self.across.lined(), self.down.lined()), (Some(across), Some(down)) if across.upright != down.upright)
+    }
+
+    /// 元の列と行が装置の軸に沿うか (四分の一の回転と、裏返しと、拡大縮小)。
+    ///
+    /// # 契約
+    /// - 後: 軸に沿う変換なら true @proptest(sake_gdiplus_rules::paint::turned::tests::quarter_turns_keep_the_axes)
+    #[must_use]
+    pub fn square(&self) -> bool {
+        let still = |step: i128| sixteenth(step) == Some(0);
+        still(self.across.by_y) && still(self.down.by_x) || still(self.across.by_x) && still(self.down.by_y)
     }
 
     /// 描く四角形。
@@ -221,7 +238,11 @@ impl Tilted {
         columns
             .map(|x| {
                 let inside = drawn.contains(&x) && x.checked_sub(drawn.start).and_then(|offset| usize::try_from(offset).ok()).and_then(|offset| strip.counts.get(offset)).is_some_and(|count| *count != 0);
-                inside.then(|| self.tap(drawn.start, Spot2 { x, y: line.y }, (lined, filter))).flatten()
+                let banded = |tap: &Tap| match tap {
+                    Tap::Copy(Source { row, .. }) => row.checked_sub(self.rows.0).and_then(|below| u64::try_from(below).ok()).is_some_and(|below| below < self.rows.1),
+                    Tap::Mix(_) => true,
+                };
+                inside.then(|| self.tap(drawn.start, Spot2 { x, y: line.y }, (lined, filter))).flatten().filter(banded)
             })
             .collect()
     }

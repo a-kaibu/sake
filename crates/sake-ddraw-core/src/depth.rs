@@ -36,6 +36,20 @@ pub const fn depth_formats(named: Named) -> &'static [[u32; 8]] {
     }
 }
 
+/// 装置の GUID の指すもの `named` の IDirect3D3::EnumZBufferFormats の並べる形式。`None` は E_INVALIDARG。
+///
+/// # 契約
+/// - 拒む: MMX Emulation・T&L HAL・知らない GUID は `None` (guest/d3d3zfmt.golden)
+/// - 後: Reference と NULL の装置は空。ほかは [`depth_formats`] と同じ @test(the_third_root_refuses_what_windows_refuses)
+#[must_use]
+pub const fn third_root_depth_formats(named: Named) -> Option<&'static [[u32; 8]]> {
+    match named {
+        Named::Drawing(Rasterizer::Rgb | Rasterizer::Hal | Rasterizer::Ramp) => Some(depth_formats(named)),
+        Named::Reference | Named::Null => Some(&[]),
+        Named::Drawing(Rasterizer::Mmx | Rasterizer::Tnl) | Named::Unknown => None,
+    }
+}
+
 /// HAL の装置の深度の面の画素の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HalDepth {
@@ -157,6 +171,15 @@ mod tests {
             for [_, flags, _, bits, stencil_bits, z, s, last] in depth_formats(named) {
                 prop_assert_eq!(HalDepth::of(PixelMasks { flags: *flags, four_cc: 0, bits: *bits, masks: [*stencil_bits, *z, *s, *last] }).is_some(), *bits != 24);
             }
+        }
+
+        /// IDirect3D3 が並べる形式は、答える装置なら空か [`depth_formats`] のもの。断るのは MMX・T&L HAL・知らない GUID だけ。
+        #[test]
+        fn the_third_root_refuses_what_windows_refuses(named in proptest::sample::select(crate::devices::DEVICES.map(|(_, named)| named).to_vec())) {
+            let refused = matches!(named, Named::Drawing(Rasterizer::Mmx | Rasterizer::Tnl) | Named::Unknown);
+            let listed = third_root_depth_formats(named);
+            prop_assert_eq!(listed.is_none(), refused);
+            prop_assert!(listed.is_none_or(|formats| formats.is_empty() || formats == depth_formats(named)));
         }
 
         /// ステンシルがあるのはステンシル付きの形だけで、深度の細かさは面のビット数。

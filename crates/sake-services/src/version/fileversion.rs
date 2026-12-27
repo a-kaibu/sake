@@ -21,11 +21,13 @@ use sake::win::ctx::Capacity;
 use sake::win::args::{Reserved};
 use crate::version::cases::VersionCase;
 use sake::win::env::abi::{self, Guest};
-use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, Dll, FALSE, TRUE, Widths, api, unsupported};
 use sake::win::error::WinError;
 use sake_kernel32::folders::{Chars, Named};
 use sake::win::ctx::Ctx;
+use sake_version_core::calls::{Querying, query_value_a, query_value_w};
 use sake_version_core::places::Base;
+use sake_version_core::SIGNATURE;
 use crate::version::{TABLES, Version, VersionRead};
 use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole};
@@ -37,8 +39,6 @@ use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use sake::text::Wtf8;
 use sake_kernel32::language::{self, Form, language_name};
 
-mod query;
-use query::{ver_query_value_a, ver_query_value_w};
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 8] = [
@@ -48,9 +48,21 @@ pub static APIS: [Api; 8] = [
     api!(Version, "GetFileVersionInfoSizeW", portable get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
     api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
-    api!(Version, "VerQueryValueA", ver_query_value_a),
-    api!(Version, "VerQueryValueW", ver_query_value_w),
+    only_32_bit(api!(Version, "VerQueryValueA", pure(view) query_value_a)),
+    only_32_bit(api!(Version, "VerQueryValueW", pure(view) query_value_w)),
 ];
+
+/// 32 ビットのプログラムの呼び出しだけを扱う行 (値の出力へ書く番地は 4 バイト)。
+const fn only_32_bit(api: Api) -> Api {
+    Api { widths: Widths::Narrow, ..api }
+}
+
+/// VerQueryValueA・W が借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {
+    let process = ctx.process();
+    let (_, shell, env) = ctx.neighbours();
+    Querying { guest: sake_winapi::guest::Guest::new(env, process), lookups: &mut shell.lookups }
+}
 
 fn ver_language_name_a(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
     language_name(ctx, Form::Ansi, args)
@@ -62,9 +74,6 @@ fn ver_language_name_w(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments
 
 /// 版の情報の資源の種類 (RT_VERSION)。
 pub(super) const RT_VERSION: u16 = 16;
-/// GetFileVersionInfoA が資源の後ろに書く印。
-const SIGNATURE: [u8; 4] = *b"FE2X";
-
 /// 版の情報を求めたファイル。
 enum Target {
     /// 実行ファイル自身: 資源の長さとその中身。

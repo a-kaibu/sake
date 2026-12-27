@@ -134,6 +134,22 @@ fn every_portable_function_is_called_by_an_x64_guest() {
     }
 }
 
+/// 型情報の表が、幅で形の変わる値を指す番地や小数を答えると言う関数は、型の表で広げられない。処理の関数の 64 ビットの答えをそのまま返す行
+/// (`address_answer` か `wide`) にする。両方の幅の行のままにすると、x64 の RAX に答えが置かれない。
+#[test]
+fn portable_answers_can_be_widened() {
+    let mut wrong = Vec::new();
+    for &dll in Dll::ALL {
+        for api in every_api(dll).filter(|api| api.widths == Widths::Both) {
+            let Some(answer) = sake_win64::types::function(dll.name(), api.name).and_then(|function| function.answer) else { continue };
+            if sake_win64::call::answer(Some(answer), sake_win64::call::Returned { eax: 0, edx: 0 }).is_none() {
+                wrong.push(format!("{}: 答え {answer:?} は広げられない", api.name));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// 両方の幅の行の引数の読み方は、型情報の表の引数の種類と合う。32 ビットの値とハンドルは下の 32 ビットだけを読み、形の決まった番地は
 /// 4 GiB より下か、処理の関数が 64 ビットのまま受ける。幅で形の変わる値を指す番地は、処理の関数が 64 ビットのまま受けるときだけ持てる。
 #[test]

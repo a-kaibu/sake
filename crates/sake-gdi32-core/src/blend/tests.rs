@@ -1,4 +1,13 @@
-use super::{Bgra, Cells, Extents, Formula, Sample, Sizes, channels, packed};
+use super::{Bgra, Blended, Cells, Extents, Formula, Sample, Sizes, channels, packed};
+use crate::canvas::fake::{Fake, dc};
+use crate::canvas::{Canvas, target};
+use crate::dc::Hgdi;
+use crate::state::{Bitmap, Device, Format, Spare};
+use core::num::NonZeroU32;
+use kome::{InstanceId, ProcessId};
+use sake_ordered::BTreeMap;
+use sake_raster::color::Rgb;
+use sake_winapi::guest::Guest;
 use crate::surface::Depth;
 use proptest::prelude::*;
 use sake_geom::{Point, Size};
@@ -54,5 +63,27 @@ proptest! {
         let same = Sample { area, source: Size { width, height } };
         prop_assert_eq!(same.index(at), usize::try_from(y.saturating_mul(i64::from(width)).saturating_add(x)).ok());
         prop_assert_eq!(same.index(Point { x: area.left.saturating_sub(1), y: at.y }), None);
+    }
+}
+
+const TARGET: Hgdi = Hgdi(8);
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn drawing_copies_every_pixel_but_the_key(sources in proptest::collection::vec(0u8..3, 9), key in 0u8..3) {
+        let black = Rgb { red: 0, green: 0, blue: 0 };
+        let mut canvas = Fake::default();
+        canvas.put(TARGET, Bitmap::Device(Device { width: 3, height: 3, format: Format::Screen, pixels: vec![black; 9], spare: Spare::Zero }));
+        let pixels: Vec<[u8; 4]> = sources.iter().map(|&value| [value, value, value, 0]).collect();
+        let to = target(&canvas, &dc(TARGET)).expect("描ける DC");
+        let blended = Blended { pixels: &pixels, size: Size { width: 3, height: 3 }, formula: Formula::Except([key, key, key]) };
+        let mut memory = BTreeMap::new();
+        let mut guest = Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+        prop_assert_eq!(blended.draw(&mut canvas, &mut guest, &to, Area { left: 0, top: 0, right: 3, bottom: 3 }), Ok(()));
+        let Some(Bitmap::Device(device)) = canvas.bitmap(TARGET) else { return Err(TestCaseError::fail("装置のビットマップ")) };
+        let wanted: Vec<Rgb> = sources.iter().map(|&value| if value == key { black } else { Rgb { red: value, green: value, blue: value } }).collect();
+        prop_assert_eq!(&device.pixels, &wanted);
     }
 }

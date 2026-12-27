@@ -33,7 +33,7 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::companions::Deed;
-use sake::win::ole32::com::{Interface, Slot, guid};
+use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 
 #[cfg(kani)]
@@ -48,8 +48,6 @@ pub(super) use values::{placed};
 use values::{VT_UNKNOWN, get_enumerator, laid, variant};
 use naming::named;
 
-/// IID_IWICMetadataQueryReader。
-pub(super) const IID_READER: [u8; 16] = guid(0x30989668_E1C9_4597_B395_458EEDB808DF);
 
 /// IWICMetadataQueryReader。並びは wincodec.h の宣言の順。
 pub static IWICMETADATAQUERYREADER: Interface = Interface {

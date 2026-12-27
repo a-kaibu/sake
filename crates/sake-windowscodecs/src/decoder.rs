@@ -47,7 +47,6 @@ use methods::{copy_whole_palette, get_file_metadata};
 pub(super) use methods::decoders;
 use sake_windowscodecs_core::decoder::calls;
 pub(crate) use sake_windowscodecs_core::decoder::state::Decoding;
-pub(super) use sake_windowscodecs_core::decoder::state::IID_FRAME;
 
 /// IWICBitmapDecoder。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPDECODER: Interface = Interface {

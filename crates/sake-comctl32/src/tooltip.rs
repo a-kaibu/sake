@@ -9,6 +9,7 @@ use sake::win::api::{Dll, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::leaf;
 use sake_comctl32_core::tooltip::{self, Styles, ToolTip};
 use sake_save::Save;
@@ -26,6 +27,7 @@ const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
+const WM_THEMECHANGED: u32 = 0x031A;
 const WM_NCCALCSIZE: u32 = 0x0083;
 const WM_QUERYUISTATE: u32 = 0x0129;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
@@ -93,7 +95,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージと引数、状態の無いウィンドウへの TTM_* なら `End`
-/// - 後: 作成・破棄のメッセージは DefWindowProcW と同じ (WM_NCCREATE は様式を足してから)、TTM_SETMAXTIPWIDTH は前の値 @test(sake::guests tooltip::the_default_host_matches_windows)
+/// - 後: 作成・破棄のメッセージは DefWindowProcW と同じ (WM_NCCREATE は様式を足してから)、WM_THEMECHANGED は最後のエラーを 1400、TTM_SETMAXTIPWIDTH は前の値 @test(sake::guests tooltip::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだ user32 の関数の失敗
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn tooltip_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -116,6 +118,11 @@ pub(crate) fn tooltip_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
         }
         WM_GETMINMAXINFO | WM_NCCALCSIZE | WM_DESTROY | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW => {
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
+        }
+        // SetWindowTheme の知らせの後の最後のエラーは ERROR_INVALID_WINDOW_HANDLE (guest/themepop.golden)。
+        WM_THEMECHANGED => {
+            ctx.set_last_error(WinError::INVALID_WINDOW_HANDLE)?;
+            Ok(Reply::Return(0))
         }
         TTM_SETMAXTIPWIDTH => Ok(Reply::Return(held(ctx.dll_mut(), window)?.limit(pointer.cast_signed()).cast_unsigned())),
         _ => Err(unsupported(API, Comctl32Case::TooltipMessage)),

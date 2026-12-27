@@ -4,11 +4,12 @@ use proptest::prelude::*;
 use sake_geom::Point;
 
 use super::{Circle, PERIODIC_LIMIT, Radial, texels, whole};
+use crate::color::Route;
 use crate::brush::Look;
 use crate::image::Area;
 use crate::matrix::IDENTITY;
 use crate::paint::Canvas;
-use crate::ramp::{LONGEST, Ramp, Stop};
+use crate::ramp::{LONGEST, Mix, Ramp, Stop};
 use crate::real::Real;
 
 proptest! {
@@ -18,7 +19,7 @@ proptest! {
         let stops = [0, 1].map(|at| Stop { at: Real::from_int(at), color }).to_vec();
         let mut radius = [Real::of(8.0); 2];
         radius.get_mut(flat).into_iter().for_each(|value| *value = Real::ZERO);
-        let radial = Radial { stops, gamma: 0, extend, circle: Circle { center: [Real::of(16.0); 2], offset: [Real::ZERO; 2], radius } };
+        let radial = Radial { stops, mix: Mix::Encoded(Route::Same), extend, circle: Circle { center: [Real::of(16.0); 2], offset: [Real::ZERO; 2], radius } };
         let canvas = Canvas { pixels: [32; 2], area: Area::whole([32; 2].into()), matrix: IDENTITY, world: IDENTITY, scale: IDENTITY, smooth: false };
         let ramp = Ramp::radial(radial, &Look::PLAIN, &canvas).map_err(|_| TestCaseError::fail("refused"))?;
         let [red, green, blue] = channels.map(|value| value.saturating_mul(255));

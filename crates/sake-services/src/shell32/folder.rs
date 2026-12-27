@@ -8,6 +8,8 @@
 //!   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。道筋の無い CSIDL_DRIVES は E_FAIL と最後のエラー 0 (guest/shdir.golden)。
 //! - どの問い合わせがどの組を覚えさせるかは、全ての組を新しいプロセスで測った (guest/oncepairs.golden・guest/oncemarks.golden)。
 
+use sake::win::word::Word;
+use sake::win::portable::WordOut;
 use sake::win::handles::Handle as KernelHandle;
 use sake::win::args::Hwnd;
 use sake::win::args::{Csidl, Flags};
@@ -25,8 +27,8 @@ use sake_shell32_core::itemlist::split_csidl;
 
 /// 特別なフォルダーの関数。
 pub static APIS: [Api; 3] = [
-    api!(Shell32, "SHGetFolderPathA", sh_get_folder_path_a, loads FolderPath),
-    api!(Shell32, "SHGetKnownFolderPath", sh_get_known_folder_path, loads FolderPath),
+    api!(Shell32, "SHGetFolderPathA", portable sh_get_folder_path_a, loads FolderPath),
+    api!(Shell32, "SHGetKnownFolderPath", portable sh_get_known_folder_path, loads FolderPath),
     api!(Shell32, "SHGetFolderPathW", portable sh_get_folder_path_w, loads FolderPath),
 ];
 
@@ -70,7 +72,7 @@ pub(super) const fn told(told: Told) -> WinError {
 /// - 後: 記憶域にフォルダーがあり、最後のエラーは [`sake_shell32_core::folders::Lookups::after`] @test(sake::guests folderw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, Folder, Asked) -> Result<(), End>)]
 pub(super) fn found(ctx: &mut Ctx<'_, '_, Shell32>, folder: Folder, asked: Asked) -> Result<(), End> {
-    needs::present(ctx, folder.parts())?;
+    needs::present(ctx, folder.parts(needs::word(ctx)))?;
     let error = told(ctx.dll_mut().lookups.after(folder, asked));
     ctx.set_last_error(error)
 }
@@ -79,8 +81,8 @@ pub(super) fn found(ctx: &mut Ctx<'_, '_, Shell32>, folder: Folder, asked: Asked
 ///
 /// # 契約
 /// - 後: [`Folder::path`] の UTF-16 (リトルエンディアン) と終わりの 0 @test(sake::guests folderw::the_default_host_matches_windows)
-fn wide(folder: Folder) -> Vec<u8> {
-    folder.path().encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
+fn wide(folder: Folder, word: Word) -> Vec<u8> {
+    folder.path(word).encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
 }
 
 /// `SHGetKnownFolderPath(GUID, 旗, トークン, 出力先)`。
@@ -88,8 +90,8 @@ fn wide(folder: Folder) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 測っていない GUID、KF_FLAG_CREATE の他の旗、NULL でないトークン、読めない GUID、書けない出力先、取れないヒープは `End`
 /// - 後: 道筋を CoTaskMemFree で返せるブロックに書いて出力先に番地を書き、S_OK。知らない GUID は出力先に NULL を書いて [`NOT_FOUND`]、最後のエラーは 0 @test(sake::guests folderw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Flags, KernelHandle, Va)) -> Result<Reply, End>)]
-fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, out): (Va, Flags, KernelHandle, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Flags, KernelHandle, WordOut)) -> Result<Reply, End>)]
+fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, out): (Va, Flags, KernelHandle, WordOut)) -> Result<Reply, End> {
     const API: &str = "SHGetKnownFolderPath";
     if token.0 != 0 {
         return Err(unsupported(API, Shell32Case::FolderToken));
@@ -102,11 +104,11 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
         if id != UNKNOWN_ID {
             return Err(unsupported(API, Shell32Case::UnmeasuredFolder));
         }
-        abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(0)).or_unsupported(API, Shell32Case::UnwritableOut)?;
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(NOT_FOUND));
     };
-    super::itemlist::give(ctx, API, &wide(folder), out)?;
+    super::itemlist::give(ctx, API, &wide(folder, needs::word(ctx)), out)?;
     found(ctx, folder, if flags.0 == CREATE { Asked::Create } else { Asked::Current })?;
     Ok(Reply::Return(S_OK))
 }
@@ -117,7 +119,7 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
 /// # 契約
 /// - 拒む: 測っていない番号、CSIDL_FLAG_CREATE の他の旗、2 を超える道筋の種類、NULL でないトークン、書けない入れ物は `End`
 /// - 後: 道筋と終わりの 0 を入れ物に書いて S_OK。CSIDL_DRIVES は E_FAIL と最後のエラー 0、知らない番号は E_INVALIDARG で、どちらも入れ物に触れない (知らない番号は最後のエラーにも) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests shdir::the_default_host_matches_windows)
-fn folder_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (_owner, csidl, token, kind, path): FolderPathArgs, bytes: fn(Folder) -> Vec<u8>) -> Result<Reply, End> {
+fn folder_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (_owner, csidl, token, kind, path): FolderPathArgs, bytes: fn(Folder, Word) -> Vec<u8>) -> Result<Reply, End> {
     if token.0 != 0 {
         return Err(unsupported(api, Shell32Case::FolderToken));
     }
@@ -132,7 +134,8 @@ fn folder_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (_owner, csidl
             _ => Err(unsupported(api, Shell32Case::UnmeasuredFolder)),
         };
     };
-    abi::write_bytes(ctx.process(), ctx.env(), path, &bytes(folder)).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
+    let written = bytes(folder, needs::word(ctx));
+    abi::write_bytes(ctx.process(), ctx.env(), path, &written).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
     let asked = if flags == CREATE { Asked::Create } else if kind.0 == TYPE_DEFAULT { Asked::Default } else { Asked::Current };
     found(ctx, folder, asked)?;
     Ok(Reply::Return(S_OK))
@@ -148,5 +151,5 @@ fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, args: FolderPathArgs) ->
 
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
 fn sh_get_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, args: FolderPathArgs) -> Result<Reply, End> {
-    folder_path(ctx, "SHGetFolderPathA", args, |folder| folder.path().bytes().chain([0]).collect())
+    folder_path(ctx, "SHGetFolderPathA", args, |folder, word| folder.path(word).bytes().chain([0]).collect())
 }

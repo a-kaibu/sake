@@ -1,6 +1,8 @@
 //! shell32 が他の DLL とプロセス全体に頼むこと。shell32 の処理の関数が自分の状態 ([`super::Shell32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::word::Word;
+use sake::win::portable::SecurityIn;
 use sake_user32::User;
 use sake::end::End;
 use sake::pe::Key;
@@ -99,6 +101,14 @@ pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
     sake_user32::picture::extract_folder(&mut ctx.under_mut().user).map(|icon| icon.0)
 }
 
+/// 動いているプログラムの番地の幅。
+///
+/// # 契約
+/// - 後: x64 のプログラムなら広い語 @test(sake::guests x64shpaths::the_default_host_matches_windows)
+pub(super) const fn word(ctx: &Ctx<'_, '_, Shell32>) -> Word {
+    if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
+}
+
 /// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。
 ///
 /// # 契約
@@ -126,8 +136,8 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name
 /// # 契約
 /// - 拒む: [`sake_kernel32::folders::tree::check_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
-pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: u32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, SecurityIn) -> Result<(), End>)]
+pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
     sake_kernel32::folders::tree::check_security(&mut ctx.base(), api, security)
 }
 
