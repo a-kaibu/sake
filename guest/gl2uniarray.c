@@ -106,8 +106,9 @@ void entry(void) {
         value("leading zero", (DWORD)(location_of(program, "level[01]") == -1));
         value("negative", (DWORD)location_of(program, "level[-1]"));
         value("open", (DWORD)location_of(program, "level["));
-        value("empty", (DWORD)location_of(program, "level[]"));
-        value("element of one", (DWORD)location_of(program, "single[0]"));
+        value("empty is the first", location_of(program, "level[]") == level);
+        value("element of one", location_of(program, "single[0]") == location_of(program, "single"));
+        value("second of one", (DWORD)location_of(program, "single[1]"));
         value("element of matrix", location_of(program, "m[1]") != -1);
         use_program(program);
         uniform2fv(location_of(program, "shift"), 2, SHIFTS);
