@@ -130,7 +130,7 @@ pub(super) fn cancel(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, E
 /// # 契約
 /// - 後: 押していれば取り出し、他は 0 @test(sake::guests scrollmsg::the_default_host_matches_windows)
 pub(crate) fn awaiting(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
-    if !bar(ctx.dll(), hwnd).is_some_and(|(_, held)| held.press.is_some()) {
+    if bar(ctx.dll(), hwnd).is_none_or(|(_, held)| held.press.is_none()) {
         return Ok(Reply::Return(0));
     }
     crate::control::pressing::next(ctx, thread, hwnd)

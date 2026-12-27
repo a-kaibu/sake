@@ -82,7 +82,7 @@ proptest! {
     #[test]
     fn a_band_covers_the_thickness(shape in shapes(), from in 0i32..300, to in 0i32..300) {
         let band = shape.band(Span { from, to });
-        let across = if shape.vertical { band.right - band.left } else { band.bottom - band.top };
+        let across = if shape.vertical { band.right.saturating_sub(band.left) } else { band.bottom.saturating_sub(band.top) };
         prop_assert_eq!(across, shape.thickness());
         let along = (shape.along(Point { x: band.left, y: band.top }), shape.along(Point { x: band.right, y: band.bottom }));
         prop_assert_eq!(along, (from, to));

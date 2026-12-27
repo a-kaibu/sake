@@ -204,7 +204,7 @@ fn raised(fills: &mut Vec<Fill>, area: Rect<i32>) {
 }
 
 /// 矢印の部分の箱の範囲と向き。矢印でなければ `None`。
-fn arrow_box(shape: Shape, part: Part) -> Option<(Rect<i32>, Toward)> {
+const fn arrow_box(shape: Shape, part: Part) -> Option<(Rect<i32>, Toward)> {
     let arrow = shape.arrow();
     let (span, toward) = match part {
         Part::Less => (Span { from: 0, to: arrow }, if shape.vertical { Toward::Up } else { Toward::Left }),

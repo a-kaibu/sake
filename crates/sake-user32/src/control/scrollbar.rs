@@ -74,14 +74,11 @@ fn bar(user: &User, hwnd: Hwnd) -> Option<(Shape, Held)> {
 /// 棒 `hwnd` の覚えを `held` にする。
 fn keep(user: &mut User, hwnd: Hwnd, held: Held) -> Result<(), End> {
     match user.roles.of_mut(hwnd) {
-        Some(Role::Control(control)) => match control.kind {
-            Kind::ScrollBar { held: ref mut kept, .. } => {
-                **kept = held;
-                Ok(())
-            }
-            _ => Err(state("ScrollBar でないコントロール")),
-        },
-        _ => Err(state("ScrollBar の覚えが無い")),
+        Some(Role::Control(super::Control { kind: Kind::ScrollBar { held: kept, .. }, .. })) => {
+            **kept = held;
+            Ok(())
+        }
+        Some(Role::Control(_) | Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => Err(state("ScrollBar の覚えが無い")),
     }
 }
 
