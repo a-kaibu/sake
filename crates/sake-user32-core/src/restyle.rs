@@ -1,0 +1,130 @@
+//! SetWindowLong の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換えの規則。
+
+#[cfg(test)]
+mod tests;
+
+use crate::styles::{WS_CAPTION, WS_VISIBLE};
+use crate::template::Styles;
+
+/// WS_CHILD。
+pub const WS_CHILD: u32 = 0x4000_0000;
+/// WS_POPUP。
+pub const WS_POPUP: u32 = 0x8000_0000;
+/// WS_CLIPSIBLINGS。
+pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
+/// WS_SYSMENU。
+const WS_SYSMENU: u32 = 0x0008_0000;
+/// WS_MINIMIZEBOX。
+const WS_MINIMIZEBOX: u32 = 0x0002_0000;
+/// WS_MAXIMIZEBOX。
+const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
+/// WS_EX_TOPMOST。
+pub const WS_EX_TOPMOST: u32 = 0x0000_0008;
+/// WS_EX_ACCEPTFILES。
+pub const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
+/// WS_EX_WINDOWEDGE。
+pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
+/// 題名の欄のあるポップアップから、枠を全て除くときに外れる様式。
+const POPUP_FRAME: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+
+/// 重なるウィンドウへの様式 `value` の書き込みの後の様式。重なるウィンドウは WS_CLIPSIBLINGS を外せない (guest/dxutwin.golden の
+/// restyle: 0x00CA0000 を書くと 0x04CA0000 のまま)。
+///
+/// # 契約
+/// - 後: 子なら `value`、他は WS_CLIPSIBLINGS を足した様式 @test(overlapped_windows_keep_clipping_siblings) @kani(user_kept_style)
+#[must_use]
+pub const fn kept_style(value: u32, child: bool) -> u32 {
+    if child { value } else { value | WS_CLIPSIBLINGS }
+}
+
+/// GWL_STYLE の書き換えのうち、様式のビットの他に起きること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StyleRewrite {
+    /// 様式のビットだけが替わる。
+    Bits,
+    /// WS_VISIBLE が外れて隠れる。活性化も Z 順の知らせも送らず、活性とフォーカスは残る (Windows 実機 guest/restyle.golden)。
+    Hide,
+}
+
+/// 様式の書き換えの前と後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Change {
+    /// 今の値。
+    pub old: u32,
+    /// 書く値。
+    pub new: u32,
+}
+
+/// 書き換えるウィンドウの様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standing {
+    /// 見えるか。
+    pub visible: bool,
+    /// メニューがあるか。
+    pub menu: bool,
+    /// 子があるか。
+    pub children: bool,
+}
+
+/// GWL_STYLE の書き換えで起きること。
+///
+/// 書けると測った様式は次の通り。今と同じ様式か、見える ([`Standing::visible`])、題名の欄とメニュー ([`Standing::menu`]) の
+/// あるウィンドウの WS_POPUP だけを替えた様式 (guest/sdlwindow.golden の setstyle、guest/fullwin.golden の style・plain) はビットだけ、
+/// 見える、題名の欄がありメニューも子も無い ([`Standing::children`] が偽)、親の無いウィンドウの WS_VISIBLE だけを外した様式 (guest/restyle.golden) は隠す。
+/// 隠れた、題名の欄とメニューのあるポップアップから枠 (題名の欄の枠と最大化のボタン) を全て除いた様式 (体験版 4025。
+/// guest/fullpop.golden の style) もビットだけ。
+///
+/// # 契約
+/// - 拒む: 他の変化は `None` @test(only_measured_rewrites_are_taken) @kani(user_style_rewrite)
+/// - 後: 同じ様式と WS_POPUP の変化と枠を全て除く変化は `Bits`、WS_VISIBLE を外す変化は `Hide` @kani(user_style_rewrite)
+#[must_use]
+pub const fn style_rewrite(Change { old, new }: Change, Standing { visible, menu, children }: Standing) -> Option<StyleRewrite> {
+    let captioned = old & WS_CAPTION == WS_CAPTION && old & WS_CHILD == 0;
+    let bared = !visible && old & WS_POPUP != 0 && old & !new == POPUP_FRAME && new & !old == 0;
+    if old == new || (captioned && menu && (bared || (visible && old ^ new == WS_POPUP))) {
+        Some(StyleRewrite::Bits)
+    } else if old ^ new == WS_VISIBLE && visible && captioned && !menu && !children {
+        Some(StyleRewrite::Hide)
+    } else {
+        None
+    }
+}
+
+/// 様式を `style` に替えた後の拡張の様式: 題名の欄が無くなれば WS_EX_WINDOWEDGE も無くなる。
+///
+/// # 契約
+/// - 後: 題名の欄があればそのまま、無ければ WS_EX_WINDOWEDGE だけを除いたもの @test(a_window_without_a_caption_loses_its_edge) @kani(user_style_rewrite) @test(sake::guests fullpop::the_default_host_matches_windows)
+#[must_use]
+pub const fn edge_kept(Styles { style, ex_style }: Styles) -> u32 {
+    if style & WS_CAPTION == WS_CAPTION { ex_style } else { ex_style & !WS_EX_WINDOWEDGE }
+}
+
+/// 書き換えた後の拡張様式 ([`ex_style_rewrite`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExStyles {
+    /// WM_STYLECHANGED の STYLESTRUCT の後の様式。
+    pub told: u32,
+    /// ウィンドウの拡張様式。
+    pub stored: u32,
+}
+
+/// GWL_EXSTYLE の書き換えの答え。
+///
+/// SetWindowLongA の GWL_EXSTYLE に渡した拡張様式 [`Change::new`] で変わった後の、WM_STYLECHANGED が知らせる拡張様式と、ウィンドウの拡張様式。
+/// WS_EX_TOPMOST は SetWindowPos でしか変わらないので、今の拡張様式 ([`Change::old`]) に足しても変わらない (Windows 実機 guest/fullwin.golden の
+/// exstyle)。WS_EX_WINDOWEDGE は外しても残り、知らせるのは外した値 (guest/oncecapstyle.golden の second の前の様式)。
+///
+/// # 契約
+/// - 拒む: 今と同じ拡張様式 (guest/ownedform.golden の exstyle) か、WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外す形か、最前面でないウィンドウの今の拡張様式に WS_EX_TOPMOST を足す形の他 (測っていない) は `None` @test(extended_styles_change_only_accepted_bits) @kani(user_ex_style_rewrite)
+/// - 後: 上の二つの拡張様式 @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
+#[must_use]
+pub const fn ex_style_rewrite(Change { old, new }: Change) -> Option<ExStyles> {
+    let edge = old & WS_EX_WINDOWEDGE;
+    if old & WS_EX_TOPMOST == 0 && new == old | WS_EX_TOPMOST {
+        Some(ExStyles { told: old, stored: old })
+    } else if (old ^ (new | edge)) & !WS_EX_ACCEPTFILES == 0 {
+        Some(ExStyles { told: new, stored: new | edge })
+    } else {
+        None
+    }
+}
