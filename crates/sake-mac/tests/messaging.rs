@@ -13,6 +13,9 @@ mod screen;
 #[cfg(test)]
 #[path = "common/containers.rs"]
 mod containers;
+#[cfg(test)]
+#[path = "common/info.rs"]
+mod info;
 
 #[cfg(test)]
 mod messaging {

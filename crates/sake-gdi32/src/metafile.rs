@@ -239,7 +239,7 @@ fn description(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, at: Va, wide_text:
 /// 参照の DC の値 `reference` を使えるか。DC でも GDI のオブジェクトでもない値は偽。画面とウィンドウの DC の他は断る。
 fn usable_reference(gdi: &Gdi, api: &'static str, reference: u32) -> Result<bool, End> {
     match gdi.dc_ref(Hgdi(reference)) {
-        Some(dc) if matches!(dc.surface, Surface::Screen | Surface::Window(_)) => Ok(true),
+        Some(dc) if matches!(dc.surface(), Surface::Screen | Surface::Window(_)) => Ok(true),
         Some(_) => Err(unsupported(api, Gdi32Case::OtherReferenceDc)),
         None if gdi.get(Hgdi(reference)).is_some() => Err(unsupported(api, Gdi32Case::OtherReferenceDc)),
         None => Ok(false),

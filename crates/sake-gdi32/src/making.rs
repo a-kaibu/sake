@@ -7,6 +7,7 @@
 //! - `CreateDIBitmap` は見出しの大きさのビットマップを DC と互換の形で作り、CBM_INIT なら DIB の画素で埋める。白黒へは、
 //!   色表のある DIB なら色表の白に最も近い番号だけ、他なら真っ白だけが白になる。
 
+use sake_gdi32_core::state::DcState;
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Extent, Flags, Hdc, Number};
 use kome::Resource;
@@ -156,7 +157,7 @@ fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Va,)) -> Resul
 /// - 拒む: DIB セクションを選んだ DC (Windows では DIB セクションになる) なら `Unsupported`
 /// - 後: 画面とウィンドウと、32 ビットの装置のビットマップを選んだ DC は 32 ビット、既定のビットマップと白黒のビットマップを選んだ DC は白黒、DC でなければ `None` @test(sake::guests bmpmake::the_default_host_matches_windows)
 fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, End> {
-    let Some(surface) = gdi.dc_ref(dc).map(|dc| dc.surface) else { return Ok(None) };
+    let Some(surface) = gdi.dc_ref(dc).map(DcState::surface) else { return Ok(None) };
     let bitmap = match surface {
         Surface::Screen | Surface::Window(_) | Surface::Frame(_) => return Ok(Some(Format::Screen)),
         Surface::Bitmap(bitmap) => bitmap,

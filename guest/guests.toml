@@ -688,6 +688,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqp"
+about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqa"
 about = "高品質の補間と双三次を折り返し指定と使う"
 golden = true
@@ -14027,6 +14033,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "mdiproc"
+about = "MDI の無いウィンドウでの DefFrameProc と DefMDIChildProc を読むゲスト (`guest/mdiproc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64mdiproc"
+about = "mdiproc を x64 で動かすゲスト (`guest/x64mdiproc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "unparent"
 about = "最上位のウィンドウの SetParent(NULL) を読むゲスト (`guest/unparent.c`)。"
 golden = true
@@ -14130,6 +14150,11 @@ about = "Direct3D 11 の標本の取り方のゲスト"
 golden = true
 
 [[guest]]
+name = "d3d11writes"
+about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest/d3d11writes.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -14212,6 +14237,12 @@ compat = true
 [[guest]]
 name = "gl2types"
 about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2uniform"
+about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
 golden = true
 compat = true
 

@@ -8,6 +8,7 @@ use crate::frame::draw::Stamp;
 use crate::number::truncated;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
+use crate::shader::uniforms::Put;
 use crate::command::Command;
 use crate::error::GlError;
 use crate::image::Piece;
@@ -188,6 +189,10 @@ pub enum Order {
     Prioritize(Vec<u32>, Vec<f32>),
     /// glListBase。
     ListBase(u32),
+    /// glUseProgram。
+    UseProgram(u32),
+    /// glUniform。
+    Uniform(Put),
     /// glCallList。
     Call(u32),
     /// glCallLists (基を足す前の名前)。
@@ -215,7 +220,7 @@ impl Order {
             Order::Set(command) => matches!(command, Command::PixelStore(..) | Command::Flush),
             Order::LoadTexture(new, ..) => matches!(Place::new(new.word), Ok(Place::Proxy(_))),
             Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
-            | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) => false,
+            | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) | Order::UseProgram(_) | Order::Uniform(_) => false,
         }
     }
 }

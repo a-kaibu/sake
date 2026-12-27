@@ -1,0 +1,63 @@
+//! `/proc` の status と stat の行を作る。
+
+use super::*;
+
+/// スレッドとシグナルの設定と生死から、`/proc/<番号>/stat` の一行を作る。
+pub(super) fn report(own: &Thread, state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
+    let Member { process, parent, group, session, executed } = state.member();
+    let name = own.name();
+    let name = shown(&name);
+    let [pending, blocked, ignored, caught] = signals.masks(&state.handlers);
+    let account = state.account;
+    let faults = [account.own.faults, account.children.faults];
+    let ticks = [account.own.ticks(), account.children.ticks()];
+    let started = state.started / TICK_NANOS;
+    stat::line(&Status { process, name, life, parent, group, session, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value(), threads })
+}
+
+/// 名前の欄の、終わりの 0 より前。
+pub(super) fn shown(name: &[u8]) -> &[u8] {
+    let mut length = 0_usize;
+    for byte in name {
+        if *byte == 0 {
+            break;
+        }
+        length = length.saturating_add(1);
+    }
+    name.split_at(length).0
+}
+
+/// `status` の内容を作る。
+pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, life: status::Life, (queued, threads): (u64, u64)) -> Vec<u8> {
+    let Member { process, parent, group, session, .. } = state.member();
+    let identity = state.identity(own);
+    let name = own.name();
+    let name = shown(&name);
+    let [thread, blocked, ignored, caught] = signals.masks(&state.handlers);
+    let used = state.account.own;
+    status::status(&Report {
+        name,
+        life,
+        process,
+        parent,
+        group,
+        session,
+        user: identity.user,
+        user_group: identity.group,
+        queued,
+        queue_limit: calls::SIGNAL_QUEUE,
+        signals: [thread, state.handlers.queued(), blocked, ignored, caught],
+        switches: [used.voluntary, used.involuntary],
+        threads,
+    })
+}
+
+/// `status` に出す進み具合。
+pub(super) const fn told_activity(activity: Activity) -> status::Activity {
+    match activity {
+        Activity::Running => status::Activity::Running,
+        Activity::Sleeping => status::Activity::Sleeping,
+        Activity::Uninterruptible => status::Activity::Uninterruptible,
+        Activity::Stopped => status::Activity::Stopped,
+    }
+}
