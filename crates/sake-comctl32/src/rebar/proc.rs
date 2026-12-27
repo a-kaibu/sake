@@ -36,7 +36,7 @@ const RB_GETBANDINFOW: u32 = 0x041C;
 /// - 拒む: 記録していない様式なら `End`
 /// - 後: 状態を作り DefWindowProcW @test(sake::guests rebar::the_default_host_matches_windows) @test(sake::guests rebar6::the_default_host_matches_windows)
 fn born(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, [value, structure]: [u32; 2]) -> Result<Reply, End> {
-    let needs::Creating { style, version6 } = match needs::creating(ctx, structure)? {
+    let creating::Creating { style, version6 } = match creating::creating(ctx, structure)? {
         Ok(creating) => creating,
         Err(reply) => return Ok(reply),
     };

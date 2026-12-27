@@ -281,26 +281,3 @@ pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
 pub(super) fn is_version6(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<bool, End> {
     Ok(sake_kernel32::manifest::common_controls(&mut ctx.base())?.version6)
 }
-
-/// 帯の WM_CREATE・WM_NCCREATE が見る、作成の様式と manifest の版。
-#[derive(Clone, Copy)]
-pub(super) struct Creating {
-    /// CREATESTRUCT の様式。
-    pub(super) style: u32,
-    /// Common-Controls 6 の manifest のあるプロセスか。
-    pub(super) version6: bool,
-}
-
-/// CREATESTRUCT `structure` の様式と版。
-///
-/// # 契約
-/// - 拒む: manifest を読めなければ `End`
-/// - 後: 様式と版。CREATESTRUCT を読めなければ access violation の答え @test(sake::guests toolbar::the_default_host_matches_windows) @test(sake::guests rebar::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — manifest を読むために借りる
-pub(super) fn creating(ctx: &mut Ctx<'_, '_, Comctl32>, structure: u32) -> Result<Result<Creating, Reply>, End> {
-    let style = match sake_user32::controls::create_style(&mut ctx.on::<sake_user32::User>(), structure)? {
-        Ok(style) => style,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    Ok(Ok(Creating { style, version6: is_version6(ctx)? }))
-}

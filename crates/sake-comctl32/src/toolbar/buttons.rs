@@ -17,7 +17,7 @@ const LIMIT: usize = 0x7FFF;
 /// - 後: 状態を覚え、親の知らせが戻ったら大きさを決めて 0 @test(sake::guests toolbar::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 書体を作った後で止まる
 pub(super) fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<Reply, End> {
-    let needs::Creating { style, version6 } = match needs::creating(ctx, structure)? {
+    let creating::Creating { style, version6 } = match creating::creating(ctx, structure)? {
         Ok(creating) => creating,
         Err(reply) => return Ok(reply),
     };

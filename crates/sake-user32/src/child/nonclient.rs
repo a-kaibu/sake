@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// WS_EX_TOOLWINDOW (子の枠には現れない)。
+const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+
 /// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
 ///
 /// # 契約

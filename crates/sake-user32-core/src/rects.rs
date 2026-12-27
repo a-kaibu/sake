@@ -34,6 +34,15 @@ pub const fn offset(rect: Rect<i32>, by: Point<i32>) -> Rect<i32> {
     Rect { left: rect.left.wrapping_add(by.x), top: rect.top.wrapping_add(by.y), right: rect.right.wrapping_add(by.x), bottom: rect.bottom.wrapping_add(by.y) }
 }
 
+/// 左上を原点にする。裏返った辺は裏返ったまま (右か下が負)。
+///
+/// # 契約
+/// - 後: 左上は 0、右下は元の右下から左上を引いた値。32 ビットで回る @test(the_origin_keeps_the_extent) @test(sake::guests rebar::the_default_host_matches_windows)
+#[must_use]
+pub const fn at_origin(rect: Rect<i32>) -> Rect<i32> {
+    Rect { left: 0, top: 0, right: rect.right.wrapping_sub(rect.left), bottom: rect.bottom.wrapping_sub(rect.top) }
+}
+
 /// 全ての欄が 0 の矩形。
 const NOTHING: Rect<i32> = Rect { left: 0, top: 0, right: 0, bottom: 0 };
 

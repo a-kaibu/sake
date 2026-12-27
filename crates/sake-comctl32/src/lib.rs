@@ -12,6 +12,7 @@ use sake::win::leaf::Continues;
 extern crate flux_core;
 
 pub mod cases;
+mod creating;
 mod flat;
 pub mod host;
 pub(crate) mod imagelist;
