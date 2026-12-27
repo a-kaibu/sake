@@ -158,4 +158,6 @@ pub struct Shader {
     pub(crate) colored: bool,
     /// 固定の位置 `gl_Vertex` を使う。
     pub(crate) positioned: bool,
+    /// 読んでいる `attribute` の名前。宣言だけの属性は、リンクで場所を持たない。
+    pub(crate) reads: Vec<Vec<u8>>,
 }
