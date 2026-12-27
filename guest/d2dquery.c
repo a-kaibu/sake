@@ -81,13 +81,10 @@ static void memory(void) {
 }
 
 void entry(void) {
-    void *surface, *texture;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     measure_start("d2dquery");
     device = device_new();
     context = context_new(device, 0);
-    texture = texture_new(16, 8, BGRA, 0, 0x28, 0);
-    surface = surface_of(texture);
     line("bare precision0", SLOT(CALL1, context, CONTEXT_IS_BUFFER_PRECISION_SUPPORTED)(context, 0));
     supported("format", CONTEXT_IS_DXGI_FORMAT_SUPPORTED, 200);
     supported("precision", CONTEXT_IS_BUFFER_PRECISION_SUPPORTED, 16);
