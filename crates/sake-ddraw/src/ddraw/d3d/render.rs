@@ -16,7 +16,9 @@ use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_
 use sake_raster::soft3d::vertex::Vertex;
 use super::super::transfer::{read_band, write_band};
 use sake_ddraw_core::figures::Figures;
-use sake_ddraw_core::states::{alpha_test_of, blend_of, depth_compare_of, fill_of, fog_of, shading_of};
+use sake_ddraw_core::states::{alpha_test_of, blend_of, fill_of, fog_of, shading_of};
+use sake_ddraw_core::creation::DDPF_STENCILBUFFER;
+use sake_ddraw_core::depth::{Tests, tests_of};
 use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
@@ -30,11 +32,12 @@ use crate::ddraw::Ddraw;
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 
-/// 描くときに読み書きする深度の面の形式。16 ビットと 32 ビットのほかは、描いた値を Windows と比べていない。
+/// 描くときに読み書きする深度の面の形式。16 ビット、32 ビット、ステンシル付きの 24 ビットのほかは、描いた値を Windows と比べていない。
 pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<Deep, End> {
     match (surface.described.flags, surface.described.bits) {
         (0x400, 16) => Ok(Deep::Sixteen),
         (0x400, 32) => Ok(Deep::ThirtyTwo),
+        (0x4400, 32) if surface.described.masks == [8, 0xffff_ff00, 0xff, 0] => Ok(Deep::Stenciled),
         _ => Err(unsupported(api, DdrawCase::DrawnDepthFormat)),
     }
 }
@@ -206,13 +209,15 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
     let zbuf_id = surface(ddraw, api, surface_id)?.zbuf();
     let zenable = dev.states[7] != 0;
-    let zwrite = dev.states[14] != 0;
-    let zfunc = depth_compare_of(&dev.states);
     let mut zband = None;
-    if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf) {
+    if let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf)
+        && (zenable || dev.states[52] != 0 && zsurface.described.flags & DDPF_STENCILBUFFER != 0)
+    {
         let format = drawn_depth(zsurface, api)?;
-        let zbounds = zsurface.plane.bounds();
-        zband = read_band(process, env, api, (zbuf, zsurface), zbounds).ok().map(|band| (band, format));
+        if let Some(tests) = tests_of(&dev.states, format) {
+            let zbounds = zsurface.plane.bounds();
+            zband = read_band(process, env, api, (zbuf, zsurface), zbounds).ok().map(|band| (band, format, tests));
+        }
     }
     let target = surface(ddraw, api, surface_id)?;
     let plane = target.plane;
@@ -222,16 +227,16 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let last = dev.states.get(16).is_none_or(|value| *value != 0);
     let followed = dev.early.as_ref().map(|early| follow(&drawing, (screen, dev.viewport), (dev.clip_status, early.tracked)));
     let texture = image.as_ref().map(Image::texture);
-    let mut depth = zband.as_mut().map(|(zb, format)| Depth { format: *format, bytes: zb.bytes.as_mut_slice(), plane: zb.plane, write: zwrite, compare: zfunc });
+    let mut depth = zband.as_mut().map(|(zb, format, Tests { compare, write, stencil })| Depth { format: *format, bytes: zb.bytes.as_mut_slice(), plane: zb.plane, write: *write, compare: *compare, stencil: *stencil });
     let mut pipe = Pipe { texture: texture.as_ref(), blend, alpha_test, depth: depth.as_mut(), fog };
-    let style = Style { smooth, cull, fill, last, screen, cut: clipping && pipe.depth.is_some() };
+    let style = Style { smooth, cull, fill, last, screen, cut: clipping && zenable && pipe.depth.is_some() };
     let (painted, buffer) = match drawing {
         Drawing::Screen(figures, buffer, _) => (paint(&mut band.bytes, band.plane, (figures, style), shading, view, &mut pipe), buffer),
         Drawing::Projected(figures, _) => (paint(&mut band.bytes, band.plane, (figures, Style { cut: true, ..style }), shading, view, &mut pipe), None),
     };
     painted.map_err(|Beyond| unsupported(api, DdrawCase::DrawnTooFar))?;
     write_band(ctx, &band)?;
-    if let Some((zb, _)) = zband {
+    if let Some((zb, _, _)) = zband {
         write_band(ctx, &zb)?;
     }
     if let Some((status, drawn)) = followed {

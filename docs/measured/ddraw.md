@@ -21,7 +21,8 @@
   クラッシュする (検証なし)
 - **z バッファ実装済み** (三者一致 d3d7zbuf)。かつて「z の面は作れない」と思っていたのは
   誤り — 手で組んだ形式の推測では E_INVALIDARG だが、**EnumZBufferFormats の列挙した
-  形式をそのまま使えば作れる**。列挙は 1 つだけ: flags 0x400 (DDPF_ZBUFFER)・16 ビット。
+  形式をそのまま使えば作れる**。列挙する形式は装置で違う (下の「深度の形式とステンシル」)。
+  d3d7zbuf の呼び返しは 0 を返して 1 件目で止めるので、そこでは 16 ビットだけが見える。
   貼り付けると rs7 (ZENABLE) の既定が 1 になり、rs14 (ZWRITEENABLE) 1・rs23 (ZFUNC) 4
   (LESSEQUAL)。深度のクリア変換は浮動小数点を [0,1] に clamp して ×65536 切り捨て・
   0xffff に被る (zmem05 は 0x8000・zmem10 は 0xffff)。深度の記憶は 16 ビットで
@@ -62,6 +63,15 @@
   動きを付けて画素を混ぜるので、プローブは見せてから待つ
 - **オブジェクトを返す Get 系は参照を一つ増やす** (ddsurfq の ddiface-lent、d3d7misc の gd3d-lent、ddclipfree の found.release)。
   sake では `lend` だけがこれを書く
+
+## Direct3D 7 — 深度の形式とステンシル (guest/ddzfmt 相当の測定と guest/ddzdraw.golden、808、2026-12-27)
+
+- RGB Emulation の EnumZBufferFormats は、flags 0x400 の 16 ビット、flags 0x4400 の 32 ビット (深度 0xffffff00・ステンシル 0xff) の順に 2 つ。
+  HAL と T&L HAL は 6 つ (16、32、ステンシル付き 32 が 2 通り、下の桁の 32、24)。
+- ステンシル付きの面の画素は上の 24 ビットが深度で下の 8 ビットがステンシル。Clear は ZBUFFER が深度の桁、STENCIL がステンシルの桁だけを書く。
+- ステンシルの無い深度の面への STENCIL の Clear は D3DERR_STENCILBUFFER_NOTPRESENT (0x88760817) で、TARGET も塗らない。
+- ステンシルを切った描画は、32 ビットの深度の面と同じで、深度の下の 8 ビットがステンシルの桁に論理和で入る。
+- ステンシルの比べ方は (基準 & マスク) と (値 & マスク)、書くのは書き込みマスクの桁だけ。
 
 ## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
 

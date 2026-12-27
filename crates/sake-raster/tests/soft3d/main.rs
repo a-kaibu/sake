@@ -76,7 +76,7 @@ proptest! {
         let (mut pixels, mut depths) = (vec![0; 16], vec![0; 16]);
         let holds = plane.put(&mut depths, Point { x: 1, y: 1 }, stored).is_some();
         prop_assert!(holds);
-        let mut depth = Depth { format: Deep::Sixteen, bytes: &mut depths, plane, write, compare };
+        let mut depth = Depth { format: Deep::Sixteen, bytes: &mut depths, plane, write, compare, stencil: None };
         let mut pipe = Pipe { texture: None, blend: None, alpha_test: None, depth: Some(&mut depth), fog: None };
         let view = Rect { left: 0, top: 0, right: 2, bottom: 2 };
         prop_assert!(rasterize_point(&mut pixels, plane, (&vertex(0x00ff_ffff), SHADING), view, &mut pipe).is_ok());

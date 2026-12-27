@@ -42,6 +42,39 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     Some(())
 }
 
+/// 画素に書く値と、書く桁。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Masked {
+    /// 値。
+    pub value: u32,
+    /// 書く桁。
+    pub mask: u32,
+}
+
+/// 面の中の矩形 `rect` の画素の、`with` の桁だけを値にする (深度とステンシルの消去)。
+///
+/// # 契約
+/// - 拒む: 矩形が空か面の外にはみ出すか、バイト列が面より短ければ `None` @test(masked_fills_keep_the_other_bits)
+/// - 後: 矩形の中の画素の、桁の外のビットと、ほかのバイトを変えない @test(masked_fills_keep_the_other_bits)
+pub fn fill_masked(bytes: &mut [u8], plane: Plane, rect: Rect, with: Masked) -> Option<()> {
+    if !plane.contains(rect) {
+        return None;
+    }
+    let pixel = usize::try_from(plane.format().bytes()).ok()?;
+    let (value, mask) = (with.value.to_le_bytes(), with.mask.to_le_bytes());
+    let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
+    let left = u32::try_from(rect.left).ok()?;
+    for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
+        let at = usize::try_from(plane.offset(Point { x: left, y })?).ok()?;
+        for cell in bytes.get_mut(at..at.checked_add(length)?)?.chunks_mut(pixel) {
+            for ((old, value), mask) in cell.iter_mut().zip(value).zip(mask) {
+                *old = (*old & !mask) | (value & mask);
+            }
+        }
+    }
+    Some(())
+}
+
 /// 画素のまとまり (DXT のブロックか YUV の組) のバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。
 ///
 /// # 契約

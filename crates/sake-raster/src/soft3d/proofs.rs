@@ -2,6 +2,7 @@
 
 use super::float::{ceiling, chop, deepened, nearest, single, truncate};
 use super::near::{mended, upheld};
+use super::output::Deep;
 use super::texture::{Address, placed};
 use super::triangle::Edge;
 
@@ -128,4 +129,25 @@ fn d3d7_addressing_stays_inside() {
     };
     let inside = placed(address, index, size);
     assert!(inside >= 0 && inside < size);
+}
+
+/// 消去は、書く桁の外の値を持たず、消さない深度やステンシルの桁を書かない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d7_clears_keep_the_other_part() {
+    let format = match kani::any::<u8>() % 3 {
+        0 => Deep::Sixteen,
+        1 => Deep::ThirtyTwo,
+        _ => Deep::Stenciled,
+    };
+    let z: Option<f32> = kani::any::<bool>().then(kani::any);
+    let stencil: Option<u8> = kani::any::<bool>().then(kani::any);
+    let made = format.clearing(z, stencil);
+    assert!(made.value & !made.mask == 0);
+    if format == Deep::Stenciled {
+        assert!(z.is_some() || made.mask & 0xffff_ff00 == 0);
+        assert!(stencil.is_some() || made.mask & 0xff == 0);
+    } else {
+        assert!(z.is_some() || made.mask == 0);
+    }
 }

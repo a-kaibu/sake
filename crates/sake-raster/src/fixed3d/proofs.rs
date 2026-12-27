@@ -13,6 +13,7 @@ use super::texture::{Address, Filter};
 use super::triangle::turned;
 use super::layout::Layout;
 use super::vertex::Values;
+use super::pixel::{Compare, Stencil, StencilOp};
 
 /// 8 ビットの値は割合にして戻しても、少ない桁へ丸めても、一番近い整数。色の語は段に分かれる。
 #[kani::proof]
@@ -282,4 +283,17 @@ fn fixed3d_seats() {
     assert!(seat.part < PARTS && !matches!(seat.part, 1..4 | 29..));
     assert!(seat.level >= usize::from(least).min(last));
     assert!(seat.shrunk || seat.level == 0 && seat.part == 0);
+}
+
+/// ステンシルは書く桁の外を変えず、両方の試験に通ったときだけ通す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn stencil_keeps_the_unwritten_bits() {
+    let ops = [(); 3].map(|()| StencilOp::of(kani::any::<u32>() % 8 + 1).unwrap_or(StencilOp::Keep));
+    let compare = Compare::of(kani::any::<u32>() % 8 + 1).unwrap_or(Compare::Always);
+    let test = Stencil { compare, reference: kani::any(), mask: kani::any(), write: kani::any(), then: ops };
+    let (old, near): (u8, bool) = (kani::any(), kani::any());
+    let (passed, made) = test.applied(old, near);
+    assert!(made & !test.write == old & !test.write);
+    assert!(passed == (near && compare.holds(test.reference & test.mask, old & test.mask)));
 }

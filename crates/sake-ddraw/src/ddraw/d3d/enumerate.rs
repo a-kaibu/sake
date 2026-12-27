@@ -6,6 +6,8 @@ use sake::win::args::{ComObject, Param};
 use crate::ddraw::cases::DdrawCase;
 
 use sake_ddraw_core::listing::{Root, described, guid_of, texture_formats};
+use sake_ddraw_core::depth::depth_formats;
+use sake_ddraw_core::devices::Named;
 
 use super::early::any_early;
 use super::super::refs::core_of;
@@ -101,18 +103,17 @@ fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> 
     Ok(())
 }
 
-/// 深度の形式 — このマシンの実機は 16 ビットのひとつだけ (d3d7zbuf.golden の zfmt)。
-/// 8 個の DWORD: size 32・flags 0x400 (ZBUFFER)・fourcc 0・深さ 16・0・0xffff・0・0。
-const ZFORMAT: [u32; 8] = [32, 0x400, 0, 16, 0, 0xffff, 0, 0];
-
-/// 深度の形式ひとつで呼び返しを呼ぶ。結果に関わらず DD_OK (形式はひとつだけ)。
+/// IDirect3D7::EnumZBufferFormats。装置の GUID ごとの形式で呼び返しを順に呼び、0 が返れば止める。
+///
+/// # 契約
+/// - 後: RGB Emulation と MMX Emulation は 16 ビットとステンシル付きの順 (ddzdraw.golden) @test(sake::guests ddzdraw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Param)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid, target, context): (ComObject, Va, Va, Param)) -> Result<Reply, End> {
+pub(in crate::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid, target, context): (ComObject, Va, Va, Param)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::EnumZBufferFormats";
     require_d3d7(ctx.dll(), API, this.0)?;
-    let bytes: Vec<u8> = sake::guest::le_bytes(&ZFORMAT);
-    let args = vec![Arg::Block(bytes), Arg::Value(context.0)];
-    Ok(series::each(target, vec![args], OnZero::Stop, DD_OK))
+    let wanted = read_in(ctx, API, guid.get(), 16)?;
+    let args = depth_formats(Named::of(&wanted)).iter().map(|format| vec![Arg::Block(sake::guest::le_bytes(format)), Arg::Value(context.0)]);
+    Ok(series::each(target, args.collect(), OnZero::Stop, DD_OK))
 }
 
 /// # 契約
