@@ -1,0 +1,166 @@
+//! プログラムの画素の段を通して書く。画素は [`BATCH`] 個ずつ溜めて通し、渡された順に書く。
+
+use sake_geom::Point;
+use sake_glsl::Built;
+use sake_num::{Absent, OrAbsent as _};
+use sake_raster::shading::paint::Linkage;
+
+use super::{Fragment, Keeps, Pen, Rounding};
+use crate::shape::loom::Sheeted;
+
+/// 一度に画素の段に通す数 (シェーダーの機械の並びの数)。
+const BATCH: usize = 16;
+
+/// 図形の角の値を、重み `weights` で混ぜた値。重みは最後の角の他の角のもので、最後の角の重みは残り。
+///
+/// # 契約
+/// - 後: 全ての角で同じ値は、その値のまま。重みが一つの角の 1 なら、その角の値 @test(values_mix_by_the_weights)
+pub(crate) fn mixed<'v>(corners: impl Iterator<Item = &'v [f32]> + Clone, weights: [f32; 2]) -> Vec<f32> {
+    let count = corners.clone().count();
+    let Some(last) = corners.clone().last() else { return Vec::new() };
+    let mut made = last.to_vec();
+    for (corner, weight) in corners.take(count.saturating_sub(1)).zip(weights) {
+        for ((made, value), base) in made.iter_mut().zip(corner).zip(last) {
+            *made += weight * (value - base);
+        }
+    }
+    made
+}
+
+/// プログラムで描く間の、画素の段と待っている画素。
+#[derive(Debug)]
+pub(crate) struct Programmed<'a> {
+    /// 実行する命令。
+    built: &'a Built,
+    /// 定数のバッファ。
+    constants: Vec<Vec<[u32; 4]>>,
+    /// 頂点ごとの、画素の段の読む値。
+    varyings: Vec<Vec<f32>>,
+    /// 今の図形の角の頂点の番号。
+    corners: Vec<usize>,
+    /// 今の図形の、角の重みを切り取りの座標の割る数で割った値と、割る数の逆数の平面。
+    plane: Sheeted,
+    /// 待っている画素。
+    waiting: Vec<(Fragment, Keeps)>,
+    /// 待っている画素の、画素の段の読む値。
+    values: Vec<Vec<f32>>,
+}
+
+impl<'a> Programmed<'a> {
+    /// 命令 `built` を定数 `constants` で通すもの。`varyings` は頂点の段の答え。
+    ///
+    /// # 契約
+    /// - 後: 図形も画素も持たない @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
+        Programmed { built, constants, varyings, corners: Vec::new(), plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+    }
+}
+
+impl<'a> Pen<'a> {
+    /// この後の画素を、プログラムの画素の段に通して書く。
+    ///
+    /// # 契約
+    /// - 後: [`Pen::is_programmed`] は真 @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) fn program(&mut self, program: Programmed<'a>) {
+        self.program = Some(Box::new(program));
+    }
+
+    /// プログラムで書くか。
+    ///
+    /// # 契約
+    /// - 後: [`Pen::program`] の後なら真 @test(sake::guests gl2draw::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) const fn is_programmed(&self) -> bool {
+        self.program.is_some()
+    }
+
+    /// 次に描く図形の角を、頂点 `corners` 番にする。
+    ///
+    /// # 契約
+    /// - 後: プログラムで書くときだけ、角が替わる @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) fn hold(&mut self, corners: &[usize]) {
+        if let Some(program) = &mut self.program {
+            program.corners.clear();
+            program.corners.extend_from_slice(corners);
+        }
+    }
+
+    /// プログラムで書くなら、次に描く図形の重みの平面を決める。
+    ///
+    /// # 契約
+    /// - 後: プログラムで書くときだけ、平面が替わる @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) fn weigh(&mut self, plane: impl FnOnce() -> Sheeted) {
+        if let Some(program) = &mut self.program {
+            program.plane = plane();
+        }
+    }
+
+    /// 検査の前の画素を、画素の段を待つ列に入れる。
+    pub(super) fn queue(&mut self, fragment: &Fragment, keeps: Keeps) {
+        let Some(program) = &mut self.program else { return };
+        let [first, second, inverse] = program.plane.at(Point { x: fragment.x, y: fragment.y }).at;
+        let weights = [first / inverse, second / inverse];
+        let varyings = &program.varyings;
+        let corners = program.corners.iter().map(|&corner| varyings.get(corner).map(Vec::as_slice).absent(Absent::PastEnd, &[]));
+        program.values.push(mixed(corners, weights));
+        program.waiting.push((*fragment, keeps));
+        if program.waiting.len() >= BATCH {
+            self.flush();
+        }
+    }
+
+    /// 待っている画素を、画素の段に通して書く。
+    ///
+    /// # 契約
+    /// - 後: 待っている画素は無い。捨てられた画素は書かない。色は画素の段の色を 0 から 1 に止めたもので、アルファには図形の掛かる割合を掛ける @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) fn flush(&mut self) {
+        let Some(program) = &mut self.program else { return };
+        let waiting = core::mem::take(&mut program.waiting);
+        let values = core::mem::take(&mut program.values);
+        let linkage = Linkage { vertex: &program.built.vertex, pixel: &program.built.pixel, constants: &program.constants };
+        let colors = linkage.pixels(&values);
+        for ((fragment, keeps), color) in waiting.into_iter().zip(colors) {
+            let Some(color) = color else { continue };
+            let [red, green, blue, alpha] = color.map(|part| part.clamp(0.0, 1.0));
+            let [.., covered] = fragment.color;
+            // 割合の重みで混ぜる図形と、成分の倍率を掛けた色の図形は、割合を倍率の形で持つ。
+            let scaled = |color: [f32; 4]| {
+                let ([r, g, b, a], [x, y, z, w]) = (color, self.scales);
+                [r * x, g * y, b * z, a * w]
+            };
+            let [.., alpha_scale] = self.scales;
+            let (color, rounding) = match fragment.rounding {
+                Rounding::Weighted(weight) => (scaled([red, green, blue, alpha]), Rounding::Weighted(weight)),
+                Rounding::Scaled => ([red, green, blue, alpha * (covered / alpha_scale)], Rounding::Nearest),
+                Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => ([red, green, blue, alpha * covered], Rounding::Nearest),
+            };
+            self.write(&Fragment { color, rounding, ..fragment }, keeps);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::mixed;
+
+    proptest! {
+        #[test]
+        fn values_mix_by_the_weights(rows in proptest::collection::vec(proptest::collection::vec(-8i8..8, 3), 1..4), shared in -8i8..8) {
+            let rows: Vec<Vec<f32>> = rows.into_iter().map(|row| row.into_iter().map(f32::from).collect()).collect();
+            let corners = || rows.iter().map(Vec::as_slice);
+            // 一つの角の重みが 1 なら、その角の値。
+            for (at, row) in rows.iter().enumerate() {
+                let weights = [u8::from(at == 0), u8::from(at == 1 && rows.len() == 3)].map(f32::from);
+                if at.saturating_add(1) == rows.len() {
+                    prop_assert_eq!(&mixed(corners(), [0.0; 2]), row);
+                } else {
+                    prop_assert_eq!(&mixed(corners(), weights), row);
+                }
+            }
+            let same = [f32::from(shared); 3];
+            prop_assert_eq!(mixed(rows.iter().map(|_| same.as_slice()), [0.25, 0.5]), same.to_vec());
+        }
+    }
+}

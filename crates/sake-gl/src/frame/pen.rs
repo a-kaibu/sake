@@ -19,6 +19,7 @@ use crate::state::Groups;
 use crate::texture::cloth::{Cloth, Worn};
 
 mod write;
+pub(crate) mod programmed;
 
 /// 描く画素の奥行き。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -113,6 +114,8 @@ pub struct Pen<'a> {
     cloth: Option<Cloth<'a>>,
     /// 単位 1 のテクスチャと、今の形でのその座標の平面。[`Pen::cloth`] の後に重ねる。
     over: Option<(Cloth<'a>, Sheeted)>,
+    /// プログラムの画素の段。有るときは貼るテクスチャを持たない。
+    program: Option<Box<programmed::Programmed<'a>>>,
 }
 
 impl<'a> Pen<'a> {
@@ -124,7 +127,7 @@ impl<'a> Pen<'a> {
     pub fn new(frame: &'a mut Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
         let channels = frame.channels();
-        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth, over: None }
+        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth, over: None, program: None }
     }
 
     /// 書いてよい範囲。
@@ -194,6 +197,17 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない @test(fragments_pass_every_test)
     fn shade(&mut self, fragment: &Fragment, keeps: Keeps) {
+        if self.program.is_some() {
+            if self.place(fragment.x, fragment.y).is_some() {
+                self.queue(fragment, keeps);
+            }
+        } else {
+            self.write(fragment, keeps);
+        }
+    }
+
+    /// 色の決まった画素を、検査の順に通して書く。
+    fn write(&mut self, fragment: &Fragment, keeps: Keeps) {
         let Some(at) = self.place(fragment.x, fragment.y) else { return };
         if !self.alpha_passes(fragment) || !self.buffers_pass(at, fragment.distance) {
             return;

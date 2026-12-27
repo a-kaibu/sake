@@ -1,0 +1,163 @@
+//! プログラム (GL 2.0 のシェーダー) で形を描く。頂点の段を通した頂点を三角形・線・点に分け、画素の段の値は
+//! 角の重みの平面から作る。画素を拾う規則は固定の描き方と同じ。測ったことは guest/gl2draw.golden。
+
+use sake_glsl::{Built, Kind};
+use sake_raster::shading::paint::Linkage;
+
+use crate::context::Context;
+use crate::enable::Cap;
+use crate::frame::Frame;
+use crate::frame::pen::programmed::Programmed;
+use crate::matrix::Matrix;
+use crate::names::{Primitive, Shade};
+use crate::shape::camera::Vertex;
+use crate::shape::corner::Corner;
+use crate::shape::painter::Painter;
+use crate::state::Groups;
+
+mod parts;
+
+use self::parts::{Part, parts};
+
+/// 変換の行列を持つ一様変数の名前。
+const TRANSFORM: &[u8] = b"gl_ModelViewProjectionMatrix";
+
+/// 一様変数の定数のレジスタ。固定の行列は `transform` の列、他は 0。
+fn registers(built: &Built, transform: &Matrix) -> Vec<[u32; 4]> {
+    let mut made = Vec::new();
+    for (name, kind) in &built.uniforms {
+        match kind {
+            Kind::Mat4 if name.as_slice() == TRANSFORM => made.extend(transform.0.map(|column| column.map(f32::to_bits))),
+            Kind::Mat4 => made.extend([[0; 4]; 4]),
+            Kind::Int | Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 => made.push([0; 4]),
+        }
+    }
+    made
+}
+
+/// 頂点の段の入力。固定の位置と色の他の属性は、OpenGL の初めの値。
+fn inputs(built: &Built, vertex: &Vertex) -> Vec<[f32; 4]> {
+    let input = |name: &Vec<u8>| match name.as_slice() {
+        b"gl_Vertex" => vertex.corner.clip,
+        b"gl_Color" => vertex.corner.color,
+        _ => [0.0, 0.0, 0.0, 1.0],
+    };
+    built.attributes.iter().map(input).collect()
+}
+
+/// 固定の描き方の機能のうち、プログラムが代わりをするものを切った状態。
+fn unfixed(groups: &Groups) -> Groups {
+    let mut made = *groups;
+    for cap in [Cap::Lighting, Cap::Fog] {
+        made.enables.switch(cap, false);
+    }
+    made.shade = Shade::Smooth;
+    made
+}
+
+impl Context {
+    /// 形を描けるか。プログラムを使うなら、頂点と画素の両方の段を命令にできたプログラムだけ。
+    ///
+    /// # 契約
+    /// - 後: プログラムを使わないか、命令を持つプログラムなら真 @test(programs_without_both_stages_do_not_draw)
+    #[must_use]
+    pub fn draws_shapes(&self, shared: &crate::shared::Shared) -> bool {
+        self.program == 0 || shared.shaders.built(self.program).is_some()
+    }
+
+    /// 頂点を段に渡す前の形で持つ (glVertex)。位置は物の座標、色は今の色。
+    ///
+    /// # 契約
+    /// - 後: 固定の変換も光も掛けない @test(programs_without_both_stages_do_not_draw)
+    pub(crate) const fn unshaded(&self, place: [f32; 4], drawing: Primitive) -> Vertex {
+        let current = &self.groups.current;
+        let edge = current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
+        let corner = Corner { clip: place, color: current.color, eye: 0.0, fog: 1.0, coords: current.coords, second: current.second, inner: [0.0; 6], edge };
+        Vertex { corner, back: None }
+    }
+
+    /// 命令 `built` で形 `primitive` を面 `frame` に描く。
+    ///
+    /// # 契約
+    /// - 後: 頂点の段の位置の形を、画素の段の色で描く。奥行き・混ぜなどの画素の検査は状態 `groups` のもの @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) fn run_program(&mut self, built: &Built, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
+        let transform = self.matrices.projection.top().times(&self.matrices.modelview.top());
+        let constants = vec![registers(built, &transform)];
+        let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants };
+        let shaded = linkage.vertices(&vertices.iter().map(|vertex| inputs(built, vertex)).collect::<Vec<_>>());
+        let mut moved = Vec::with_capacity(shaded.len());
+        let mut varyings = Vec::with_capacity(shaded.len());
+        for (vertex, made) in vertices.iter().zip(shaded) {
+            moved.push(Vertex { corner: Corner { clip: made.position, ..vertex.corner }, back: None });
+            varyings.push(made.varyings);
+        }
+        let groups = unfixed(groups);
+        let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
+        painter.pen.program(Programmed::new(built, constants, varyings));
+        painter.draw_parts(primitive, &moved);
+        painter.pen.flush();
+    }
+}
+
+impl Painter<'_> {
+    /// 形 `primitive` を三角形・線・点に分けて、角の重みを色の欄に入れて描く。
+    fn draw_parts(&mut self, primitive: Primitive, vertices: &[Vertex]) {
+        if self.pen.bounds().is_empty() {
+            return;
+        }
+        let at = |index: usize| vertices.get(index).map(|vertex| vertex.corner);
+        // 角 `slot` の重み。最後の角の重みは残りなので、0 にする。アルファは図形の掛かる割合を掛ける 1。
+        let weighted = |corner: Corner, slot: usize, count: usize| {
+            let one = |wanted: usize| if slot == wanted && slot.saturating_add(1) < count { 1.0 } else { 0.0 };
+            Corner { color: [one(0), one(1), 0.0, 1.0], ..corner }
+        };
+        for part in parts(primitive, vertices.len()) {
+            match part {
+                Part::Point(index) => {
+                    let Some(corner) = at(index).filter(Corner::seen) else { continue };
+                    self.pen.hold(&[index]);
+                    self.point(&weighted(corner, 0, 1), 0.0);
+                }
+                Part::Line { ends: [from, to], fresh } => {
+                    let (Some(first), Some(second)) = (at(from), at(to)) else { continue };
+                    if fresh {
+                        self.counted = 0;
+                    }
+                    self.pen.hold(&[from, to]);
+                    self.segment([weighted(first, 0, 2), weighted(second, 1, 2)], fresh, 0.0);
+                }
+                Part::Triangle { corners, boundary } => {
+                    let [a, b, c] = corners.map(at);
+                    let (Some(a), Some(b), Some(c)) = (a, b, c) else { continue };
+                    let [first, second, third] = boundary;
+                    let held = |corner: Corner, slot: usize, outer: bool| Vertex { corner: Corner { edge: outer && corner.edge, ..weighted(corner, slot, 3) }, back: None };
+                    self.pen.hold(&corners);
+                    self.polygon(&[held(a, 0, first), held(b, 1, second), held(c, 2, third)], 0);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+    use sake_geom::Size;
+
+    use crate::context::Context;
+    use crate::format::Number;
+    use crate::names::Primitive;
+    use crate::shared::Shared;
+
+    proptest! {
+        #[test]
+        fn programs_without_both_stages_do_not_draw(program in 0u32..8, place in [-4i8..4, -4i8..4]) {
+            let mut context = Context::new(Number::new(1).unwrap().format(), Size { width: 4, height: 4 });
+            context.program = program;
+            prop_assert_eq!(context.draws_shapes(&Shared::default()), program == 0);
+            let [x, y] = place.map(f32::from);
+            let vertex = context.unshaded([x, y, 0.0, 1.0], Primitive::Triangles);
+            prop_assert_eq!((vertex.corner.clip, vertex.corner.color, vertex.back), ([x, y, 0.0, 1.0], context.color(), None));
+        }
+    }
+}
