@@ -10,6 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
 
 /// 装置の番地。
 const DEVICE: ComObject = ComObject(1);
