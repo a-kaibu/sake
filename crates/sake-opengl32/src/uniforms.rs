@@ -73,11 +73,14 @@ pub(super) fn integers_behind(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(location),
     read_behind::<1>(ctx, Put { location, shape: Shape::Integers, count, words: [0; 16] }, from)
 }
 
-/// `glUniformMatrix4fv(location, count, transpose, value)`。
+/// `glUniformMatrix{2,3,4}fv(location, count, transpose, value)`。`WORDS` は一辺 `ORDER` の行列の語の数。
 ///
 /// # 契約
-/// - 後: 行列の一様変数に置く。`transpose` は下のバイトだけを見る @test(sake::guests gl2uniform::the_default_host_matches_windows)
-pub(super) fn matrix4(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(location), GlInt(count), GlEnum(transpose), from): (GlInt, GlInt, GlEnum, Va)) -> Result<Reply, End> {
+/// - 後: 行列の一様変数に置く。`transpose` は下のバイトだけを見る @test(sake::guests gl2matrix::the_default_host_matches_windows)
+pub(super) fn matrix<const ORDER: u8, const WORDS: usize>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(location), GlInt(count), GlEnum(transpose), from): (GlInt, GlInt, GlEnum, Va)) -> Result<Reply, End>
+where
+    [u32; WORDS]: Layout,
+{
     let rows = transpose & 0xff != 0;
-    read_behind::<16>(ctx, Put { location, shape: Shape::Matrix { rows }, count, words: [0; 16] }, from)
+    read_behind::<WORDS>(ctx, Put { location, shape: Shape::Matrix { order: ORDER, rows }, count, words: [0; 16] }, from)
 }

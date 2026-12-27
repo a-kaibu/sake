@@ -18,6 +18,16 @@ pub struct Linked {
     pub attributes: Vec<Vec<u8>>,
 }
 
+/// 括弧に入れた引数の並び。
+fn list(out: &mut String, parts: &[Expr]) {
+    out.push('(');
+    for (at, part) in parts.iter().enumerate() {
+        out.push_str(if at == 0 { "" } else { ", " });
+        written(out, part);
+    }
+    out.push(')');
+}
+
 /// 式を HLSL で書く。
 fn written(out: &mut String, expr: &Expr) {
     match &expr.node {
@@ -30,10 +40,43 @@ fn written(out: &mut String, expr: &Expr) {
             } else {
                 out.push_str(expr.kind.hlsl());
             }
+            list(out, parts);
+        }
+        Node::Columns(parts) => {
+            // HLSL の組み立ては行の順なので、並べた後で転置して列の順にする。
+            out.push_str("transpose(");
+            out.push_str(expr.kind.hlsl());
+            list(out, parts);
+            out.push(')');
+        }
+        Node::Diagonal(value, order) => {
+            out.push_str(expr.kind.hlsl());
             out.push('(');
-            for (at, part) in parts.iter().enumerate() {
-                out.push_str(if at == 0 { "" } else { ", " });
-                written(out, part);
+            for row in 0..*order {
+                for column in 0..*order {
+                    out.push_str(if row == 0 && column == 0 { "" } else { ", " });
+                    if row == column {
+                        written(out, value);
+                    } else {
+                        out.push_str("0.0");
+                    }
+                }
+            }
+            out.push(')');
+        }
+        Node::Resized { value, from, to } => {
+            out.push_str(expr.kind.hlsl());
+            out.push('(');
+            for row in 0..*to {
+                for column in 0..*to {
+                    out.push_str(if row == 0 && column == 0 { "" } else { ", " });
+                    if row < *from && column < *from {
+                        written(out, value);
+                        out.push_str(&format!("._m{row}{column}"));
+                    } else {
+                        out.push_str(if row == column { "1.0" } else { "0.0" });
+                    }
+                }
             }
             out.push(')');
         }
@@ -117,7 +160,7 @@ fn constants(uniforms: &[(Vec<u8>, Kind)]) -> String {
     for (name, kind) in uniforms {
         let spelled = if name.starts_with(b"gl_") { String::from_utf8_lossy(name).into_owned() } else { spelled("u_", name) };
         out.push_str(&format!("    {} {spelled} : packoffset(c{register});\n", kind.hlsl()));
-        register = register.saturating_add(if *kind == Kind::Mat4 { 4 } else { 1 });
+        register = register.saturating_add(usize::from(kind.registers()));
     }
     if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") }
 }
@@ -138,8 +181,10 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let uniforms = uniforms(vertex, fragment)?;
     let constants = constants(&uniforms);
     let mut between = String::from("struct Between {\n    float4 gl_Position : SV_Position;\n");
-    for (at, variable) in passed.iter().enumerate() {
+    let mut at = 0_usize;
+    for variable in &passed {
         between.push_str(&format!("    {} {} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
+        at = at.saturating_add(usize::from(variable.kind.registers()));
     }
     between.push_str("};\n");
 

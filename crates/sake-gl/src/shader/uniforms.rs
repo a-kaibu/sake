@@ -1,7 +1,6 @@
 //! 一様変数の場所と値 (GL 2.0)。場所はリンクした組の一様変数の番号で、値はプログラムごとに持ち、リンクし直すと 0 に戻る。
 //! 測ったことは guest/gl2uniform.golden。
 
-use sake_glsl::Kind;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -13,25 +12,6 @@ use crate::shared::Shared;
 /// 変換の行列を持つ一様変数の名前。値は描くときの行列で、場所は無い。
 pub(crate) const TRANSFORM: &[u8] = b"gl_ModelViewProjectionMatrix";
 
-/// 型の使う定数のレジスタの数。
-pub(crate) const fn registers(kind: Kind) -> usize {
-    match kind {
-        Kind::Mat4 => 4,
-        Kind::Int | Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 => 1,
-    }
-}
-
-/// 型を作る小数の数。
-const fn floats(kind: Kind) -> usize {
-    match kind {
-        Kind::Int | Kind::Float => 1,
-        Kind::Vec2 => 2,
-        Kind::Vec3 => 3,
-        Kind::Vec4 => 4,
-        Kind::Mat4 => 16,
-    }
-}
-
 /// 一様変数に置く値の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Shape {
@@ -39,8 +19,10 @@ pub enum Shape {
     Floats(usize),
     /// 整数。読める型の一様変数には置けない。
     Integers,
-    /// 4×4 の行列。`rows` なら行の順に並んでいる。
+    /// 一辺が `order` の行列。`rows` なら行の順に並んでいる。
     Matrix {
+        /// 一辺の長さ。
+        order: u8,
         /// 行の順。
         rows: bool,
     },
@@ -99,13 +81,14 @@ impl Context {
     }
 }
 
-/// 行の順なら並べ替えた、行列の四つの列。
-fn columns(words: &[u32], rows: bool) -> [[u32; 4]; 4] {
+/// 行の順なら並べ替えた、一辺が `order` の行列の列。列の使わない成分は 0。
+fn columns(words: &[u32], order: u8, rows: bool) -> Vec<[u32; 4]> {
+    let order = usize::from(order);
     let at = |column: usize, row: usize| {
-        let index = if rows { row.saturating_mul(4).saturating_add(column) } else { column.saturating_mul(4).saturating_add(row) };
-        words.get(index).copied().absent(Absent::PastEnd, 0)
+        let index = if rows { row.saturating_mul(order).saturating_add(column) } else { column.saturating_mul(order).saturating_add(row) };
+        words.get(index).copied().filter(|_| row < order).absent(Absent::PastEnd, 0)
     };
-    [0, 1, 2, 3].map(|column| [at(column, 0), at(column, 1), at(column, 2), at(column, 3)])
+    (0..order).map(|column| [at(column, 0), at(column, 1), at(column, 2), at(column, 3)]).collect()
 }
 
 impl Shaders {
@@ -141,9 +124,9 @@ impl Shaders {
         let index = usize::try_from(put.location).map_err(|_| GlError::InvalidOperation)?;
         let (name, kind) = built.uniforms.get(index).ok_or(GlError::InvalidOperation)?;
         let fits = match put.shape {
-            Shape::Floats(count) => *kind != Kind::Mat4 && floats(*kind) == count,
+            Shape::Floats(count) => kind.order().is_none() && usize::from(kind.components()) == count,
             Shape::Integers => false,
-            Shape::Matrix { .. } => *kind == Kind::Mat4,
+            Shape::Matrix { order, .. } => kind.order() == Some(order),
         };
         if name.as_slice() == TRANSFORM || !fits || put.count > 1 {
             return Err(GlError::InvalidOperation);
@@ -151,9 +134,9 @@ impl Shaders {
         if put.count == 0 {
             return Ok(());
         }
-        let start = built.uniforms.iter().take(index).fold(0_usize, |sum, (_, kind)| sum.saturating_add(registers(*kind)));
+        let start = built.uniforms.iter().take(index).fold(0_usize, |sum, (_, kind)| sum.saturating_add(usize::from(kind.registers())));
         let made = match put.shape {
-            Shape::Matrix { rows } => columns(&put.words, rows).to_vec(),
+            Shape::Matrix { order, rows } => columns(&put.words, order, rows),
             Shape::Floats(_) | Shape::Integers => {
                 let mut one = [0; 4];
                 for (part, word) in one.iter_mut().zip(put.words) {
@@ -222,7 +205,7 @@ mod tests {
                 prop_assert_eq!(shaders.place_uniform(program, &Put { location, shape, count, words }), wanted);
                 prop_assert_eq!(held(&mut shaders), zero.clone());
             }
-            shaders.place_uniform(program, &Put { location: turn, shape: Shape::Matrix { rows }, count: 1, words }).unwrap();
+            shaders.place_uniform(program, &Put { location: turn, shape: Shape::Matrix { order: 4, rows }, count: 1, words }).unwrap();
             let made = held(&mut shaders);
             let (flat, second) = (made.concat(), words.get(if rows { 4 } else { 1 }));
             prop_assert_eq!(flat.get(1), second);
