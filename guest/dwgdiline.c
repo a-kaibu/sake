@@ -9,6 +9,7 @@
  */
 #include "dwlayout.h"
 
+typedef HRESULT(WINAPI *MATCHFN)(void *self, DWORD weight, DWORD stretch, DWORD style, void **font);
 typedef HRESULT(WINAPI *METRICFN)(void *self, DWORD em, DWORD pixels_per_dip, const DWORD *transform, unsigned short *metrics);
 typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, void *format, DWORD width, DWORD height, DWORD pixels_per_dip, const DWORD *transform, DWORD natural, void **layout);
 
@@ -81,7 +82,7 @@ void entry(void) {
         BOOL exists = FALSE;
         SLOT(collection, 5, FINDFN)(collection, families[f], &index, &exists);
         SLOT(collection, 4, ATFN)(collection, index, &family);
-        SLOT(family, 5, ATFN)(family, 0, &font);
+        SLOT(family, 7, MATCHFN)(family, 400, 5, 0, &font);
         SLOT(font, 13, OUTFN)(font, &face);
         for (i = 0; i < COUNT(SIZES); i++) {
             for (k = 0; k < COUNT(PIXELS); k++) {
