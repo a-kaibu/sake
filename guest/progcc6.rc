@@ -1,0 +1,20 @@
+// guest/progcc6.c の資源: Common-Controls 6 に依存する manifest と、7-Zip のアンインストーラーと同じ様式の進み具合の棒のあるダイアログ。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 24
+BEGIN
+    "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>\r\n"
+    "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">\r\n"
+    "<dependency><dependentAssembly><assemblyIdentity type=""win32"" name=""Microsoft.Windows.Common-Controls"" version=""6.0.0.0"" processorArchitecture=""*"" publicKeyToken=""6595b64144ccf1df"" language=""*""/></dependentAssembly></dependency>\r\n"
+    "</assembly>\r\n"
+END
+
+100 DIALOG 0, 0, 200, 90
+STYLE 0x80C808C4
+CAPTION "progress"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "", 101, "msctls_progress32", 0x50800000, 8, 64, 184, 10
+    DEFPUSHBUTTON "OK", 1, 70, 80, 50, 14
+END

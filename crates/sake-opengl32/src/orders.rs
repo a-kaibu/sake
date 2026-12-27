@@ -1,5 +1,6 @@
 //! 呼び出しの一つの道: 今の文脈への呼び出し ([`Order`]) は、全てここを通って、リストに取っておかれるか、行われる。
 
+use sake::run::OpenGl;
 use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
@@ -24,6 +25,9 @@ use super::teximages::{copy_part, copy_whole, load, replace};
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: 値の無い関数の答え。取っておくだけの呼び出しは何も変えない @test(sake::guests glset::the_default_host_matches_windows) @test(sake::guests gllist::the_default_host_matches_windows)
 pub(super) fn submit(ctx: &mut Ctx<'_, '_, Opengl32>, order: Order) -> Result<Reply, End> {
+    // GDI Generic は、2.x で足された合わせ方を知らない。
+    let unknown = ctx.core().opengl == OpenGl::Generic && matches!(&order, Order::Set(command) if command.is_modern());
+    let order = if unknown { Order::Raise(GlError::InvalidEnum) } else { order };
     let thread = ctx.thread();
     match ctx.dll_mut().current_state(thread).and_then(|(context, _)| context.keep(order)) {
         Some(order) => perform(ctx, &order),

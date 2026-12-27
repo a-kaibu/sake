@@ -201,7 +201,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
     match ctx.dll().co_init.entered.get(&thread).copied().map(release_step) {
         None => Ok(Reply::Return(0)),
         Some(None) => {
-            ctx.dll_mut().co_init.entered.remove(&thread);
+            let apartment = ctx.dll_mut().co_init.entered.remove(&thread).map(|entered| entered.apartment);
             let last = ctx.dll().co_init.entered.is_empty();
             let alone = last && ctx.dll().wmi.is_empty();
             ctx.parts().1.deeds.unload_servers(alone);
@@ -215,6 +215,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
             let mut targets = ctx.dll_mut().drops.disconnect(thread);
+            targets.extend(super::marshal::apartment_ends(ctx, apartment));
             targets.reverse();
             super::classobj::disconnect(ctx, targets, last)
         }

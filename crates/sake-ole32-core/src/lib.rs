@@ -11,6 +11,7 @@ pub mod cases;
 pub mod classes;
 pub mod classobj;
 pub mod guid;
+pub mod marshal;
 pub mod place;
 pub mod security;
 pub mod sequential;
