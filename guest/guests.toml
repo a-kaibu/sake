@@ -13757,6 +13757,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "tooltip"
+about = "Notepad++ の形の tooltips_class32 の作成を問うゲスト (`guest/tooltip.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tooltip"
+about = "guest/tooltip.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "tabown"
 about = "CreateWindowExW で作る自分で描くタブを Common-Controls 6 の manifest のあるプロセスで問うゲスト (`guest/tabown.c`、Notepad++)。"
 golden = true
