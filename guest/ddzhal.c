@@ -7,6 +7,26 @@
 
 static const GUID GUID_HAL = {0x84e63de0u, 0x46aa, 0x11cf, {0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e}};
 
+/* 左上と左下が深度 0.5、右上が深度 2.5 の、面全体を覆う赤の三角形。 */
+static void slope(void *device) {
+    static VERTEX v[3];
+    DWORD i;
+    v[0].x = 0xc1800000u;
+    v[0].y = 0xc1800000u;
+    v[1].x = 0x42800000u;
+    v[1].y = 0xc1800000u;
+    v[2].x = 0xc1800000u;
+    v[2].y = 0x42800000u;
+    for (i = 0; i < 3; i++) {
+        v[i].z = i == 1 ? 0x40200000u : HALF_F;
+        v[i].rhw = ONE_F;
+        v[i].color = 0xffff0000u;
+    }
+    ((CALL1)SLOT(device, 5))(device);
+    ((DRAW)SLOT(device, 25))(device, 4, 0x44u, v, 3, 0);
+    ((CALL1)SLOT(device, 6))(device);
+}
+
 /* 深度 0・1 の間のいくつかの値を、Clear と描画が深度の面に書く値。 */
 static void sweep(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
     /* 0.1・0.2・0.25・0.7・0.75・0.9・1 の手前・2^-16・2^-24。 */
@@ -45,6 +65,16 @@ static void sweep(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
         clear(device, 3, 0, HALF_F, 0);
         draw(device, ONE_F, 0xffff0000u);
         word("off", peek(target, 3, 3, &hr) & 0xffffffu);
+        put("\r\n");
+        /* 深度が 0.5 から右へ増え、x=4 で 1 を超える三角形の、x=2 から 6 の画素。 */
+        state(device, D3DRENDERSTATE_ZENABLE, 1);
+        put("  slope");
+        clear(device, 3, 0, HALF_F, 0);
+        slope(device);
+        for (i = 2; i <= 6; i++) {
+            word("p", peek(target, i, 3, &hr) & 0xffffffu);
+            word("d", peek(depth, i, 3, &hr));
+        }
         put("\r\n");
         ((CALL1)SLOT(device, 2))(device);
     }
