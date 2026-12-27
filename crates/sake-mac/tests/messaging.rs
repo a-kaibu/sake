@@ -10,6 +10,9 @@ mod runs;
 #[cfg(test)]
 #[path = "common/screen.rs"]
 mod screen;
+#[cfg(test)]
+#[path = "common/containers.rs"]
+mod containers;
 
 #[cfg(test)]
 mod messaging {
@@ -257,17 +260,6 @@ mod messaging {
             told.push_str(says);
             assert_eq!(String::from_utf8_lossy(agent.host.stdout()), told);
         }
-    }
-
-    /// 組の枠と巻き取る枠は、macOS の読み上げと同じく、中の部品の後に題が並ぶ。
-    #[test]
-    fn boxes_hold_their_views() {
-        let mut agent = Agent::start(&build("boxes", false));
-        assert_eq!(agent.wait(), Progress::Waiting);
-        let tree = agent.process.scene().to_string();
-        let [first, title, second] = ["button \"In box\"", "text \"GroupBox 1\"", "button \"In panel\""].map(|line| tree.find(line).unwrap());
-        assert!(first < title && title < second && tree.contains("group"), "{tree}");
-        assert_eq!(agent.host.stdout(), b"box made: title [Title]\nbox titled: title [GroupBox 1]\nscroll made: border 0\nscroll lined: border 1\nscroll grooved: border 3\n");
     }
 
     /// 起動の後に送るものの無い `run` は、名前を付けて止まる。
