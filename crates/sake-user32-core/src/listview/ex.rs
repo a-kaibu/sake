@@ -19,6 +19,9 @@ const HEADERDRAGDROP: u32 = 0x0010;
 /// LVS_EX_FULLROWSELECT。
 const FULLROWSELECT: u32 = 0x0020;
 
+/// 見出しを置かない一覧 (LVS_NOCOLUMNHEADER) が拡張の様式を受けた後の、行の上の空き (Windows 実機 guest/dlglist.golden)。
+pub const HEADLESS: Header = Header(2);
+
 /// 既定のフォントの一覧の見出し。
 pub const HEADER: Header = Header(21);
 

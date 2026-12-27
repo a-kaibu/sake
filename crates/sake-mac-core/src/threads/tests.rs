@@ -16,3 +16,14 @@ proptest! {
         prop_assert_eq!(threads.join(main, thread), Err(Refused::NoThread));
     }
 }
+
+proptest::proptest! {
+    /// 足したスレッドだけが、最初のスレッドの後に作ったもの。
+    #[test]
+    fn only_added_threads_are_created(added: u64, other: u64) {
+        let mut threads = Threads::default();
+        threads.add(Id(added), 0);
+        proptest::prop_assert!(threads.created(Id(added)));
+        proptest::prop_assert_eq!(threads.created(Id(other)), other == added);
+    }
+}

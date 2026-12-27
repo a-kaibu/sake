@@ -245,7 +245,7 @@ pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -
 /// - 後: 見せてからまだ描き直していなければ真 @test(sake::guests wizshow::the_default_host_matches_windows)。フォームも見える子孫も描き終えていれば偽 @test(sake::wizard wizlong_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<bool>)]
 fn repaints(user: &User, hwnd: Hwnd) -> Option<bool> {
-    let waiting = core::iter::once(hwnd).chain(super::family::descendants(user, hwnd)).find(|at| user.window(at.0).is_some_and(|window| !window.update.is_empty()) && super::family::shown(user, *at));
+    let waiting = core::iter::once(hwnd).chain(super::family::descendants(user, hwnd)).find(|at| user.dirty(*at) && super::family::shown(user, *at));
     match waiting {
         None => Some(false),
         Some(at) if at == hwnd => Some(true),

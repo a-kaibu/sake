@@ -1,0 +1,37 @@
+logged 70 [dddd-dd-dd dd:dd:dd.ddd appkit-mainmenu[dddd:ddddd] MainMenu/File/New
+]
+logged 60 [dddd-dd-dd dd:dd:dd.ddd appkit-mainmenu[dddd:ddddd] already
+]
+logged 64 [dddd-dd-dd dd:dd:dd.ddd appkit-mainmenu[dddd:ddddd] two words d
+]
+bundle 1
+localized [About %@]
+localized value nil [New]
+localized value [Other]
+holder title [NSMenuItem] count 1 subscript 1
+before update
+  [About] mask 100000 enabled 1 submenu 0 target 0
+  [Hide] mask 100000 enabled 1 submenu 0 target 0
+  [Hide Other] mask 100000 enabled 1 submenu 0 target 0
+  [Show All] mask 100000 enabled 1 submenu 0 target 0
+  [Quit] mask 100000 enabled 1 submenu 0 target 0
+  [Services] mask 100000 enabled 1 submenu 1 target 1
+  [Nobody] mask 100000 enabled 1 submenu 0 target 0
+  [Targeted] mask 100000 enabled 1 submenu 0 target 1
+  [Wrong target] mask 100000 enabled 1 submenu 0 target 1
+  [Masked] mask 180000 enabled 1 submenu 0 target 0
+after update
+  [About] mask 100000 enabled 1 submenu 0 target 0
+  [Hide] mask 100000 enabled 0 submenu 0 target 0
+  [Hide Other] mask 100000 enabled 0 submenu 0 target 0
+  [Show All] mask 100000 enabled 0 submenu 0 target 0
+  [Quit] mask 100000 enabled 1 submenu 0 target 0
+  [Services] mask 100000 enabled 1 submenu 1 target 1
+  [Nobody] mask 100000 enabled 0 submenu 0 target 0
+  [Targeted] mask 100000 enabled 1 submenu 0 target 1
+  [Wrong target] mask 100000 enabled 0 submenu 0 target 1
+  [Masked] mask 180000 enabled 0 submenu 0 target 0
+perform targeted
+fileNew from [Targeted]
+perform wrong
+end

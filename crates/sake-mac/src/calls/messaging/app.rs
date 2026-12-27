@@ -21,6 +21,7 @@ mod alert;
 mod combo;
 mod decor;
 mod flags;
+mod menu;
 mod tabs;
 mod dispatch;
 mod range;
@@ -199,6 +200,8 @@ impl App {
         self.colors.remove(&at);
         self.alerts.remove(&at);
         self.screen.tab_items.remove(&at);
+        self.screen.menus.menus.remove(&at);
+        self.screen.menus.items.remove(&at);
         Ok(())
     }
 }

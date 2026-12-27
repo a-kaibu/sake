@@ -20,6 +20,7 @@ mod init;
 mod mouse;
 mod needs;
 mod sheet;
+mod status;
 mod propsheet;
 mod rebar;
 mod subclass;
@@ -50,6 +51,8 @@ pub struct Comctl32 {
     toolbars: sake_ordered::BTreeMap<u32, toolbar::Bar>,
     /// ReBarWindow32 の状態 (ウィンドウごと)。
     rebars: sake_ordered::BTreeMap<u32, sake_comctl32_core::rebar::Rebar>,
+    /// msctls_statusbar32 の状態 (ウィンドウごと)。
+    statuses: sake_ordered::BTreeMap<u32, sake_comctl32_core::status::Status>,
 }
 
 /// 呼んだゲストの手続きの続き。
@@ -69,6 +72,8 @@ pub enum Next {
     Toolbar(toolbar::Stage),
     /// ReBarWindow32 の手続きが呼んだ user32 の関数が戻った ([`rebar::resumed`])。
     Rebar(rebar::Stage),
+    /// msctls_statusbar32 の手続きが呼んだ user32 の関数が戻った ([`status::resumed`])。
+    Status(status::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -82,6 +87,7 @@ impl Continues for Comctl32 {
             Next::Subclass(returning) => subclass::returned(ctx, returning, result, contents),
             Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
             Next::Rebar(stage) => rebar::resumed(ctx, stage, result),
+            Next::Status(stage) => status::resumed(ctx, stage, result),
         }
     }
 }
@@ -102,6 +108,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &mouse::APIS,
     &propsheet::APIS,
     &sheet::APIS,
+    &status::APIS,
     &subclass::APIS,
     &toolbar::APIS,
 ];

@@ -6,10 +6,11 @@ use sake_save::Save;
 mod proofs;
 
 /// ウィンドウの枠の用意の段階。枠を用意していない子を見せることはないので、三つのどれか一つになる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Border {
     /// まだ用意していない: 初めての WM_NCCALCSIZE の既定の処理か、その前 (WM_NCCREATE の中) の枠の変化 (SetMenu) が、題名の欄の
     /// あるウィンドウで初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden・vclform.golden)。
+    #[default]
     Raw,
     /// 用意した。
     Ready,

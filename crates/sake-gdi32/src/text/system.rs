@@ -312,7 +312,7 @@ pub(super) struct Sized<'a> {
 /// 論理フォント `logical` の面と大きさ。
 ///
 /// # 契約
-/// - 拒む: 面が無い (`NoFace`)、斜体 (`Styled`)、[`bold`] の拒む太さか太さ 400 でない面の太字か、傾きか、[`across`] の拒む幅か、幅を頼んだ MS Shell Dlg 2 か、[`ShellFont::of`] の拒む高さ (`Unmeasured`)、[`ppem`] の拒む高さ (`Unsized`)
+/// - 拒む: 面が無い (`NoFace`)、斜体 (`Styled`)、[`bold`] の拒む太さか太さ 400 でない面の太字か、傾きか、[`across`] の拒む幅か、幅を頼んだ MS Shell Dlg 2 か、[`ShellFont::of`] の拒む高さ (`Unmeasured`)、[`ppem`] と [`FontFile::cell_ppem`] の両方が拒む高さ (`Unsized`)
 /// - 後: 面と、em の画素の数と、太字を合成するか @test(sake::guests sysfont::the_default_host_matches_windows)
 pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let file = files.get(at.file).ok_or(SystemError::NoFace)?;
@@ -332,7 +332,7 @@ pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -
             let shell = ShellFont::of(height, bold)?;
             (shell.linked, Some(shell))
         }
-        Choice::Named | Choice::Mapped => (ppem(height, face.line_is_em()).ok_or(SystemError::Unsized)?, None),
+        Choice::Named | Choice::Mapped => (ppem(height, face.line_is_em()).or_else(|| file.cell_ppem(face, height)).ok_or(SystemError::Unsized)?, None),
         Choice::Substituted => {
             let asked = ppem(height, face.line_is_em()).ok_or(SystemError::Unsized)?;
             (if at.code_page == CodePage::Western && logical.width() == 0 { western_dialog_ppem(asked) } else { asked }, None)

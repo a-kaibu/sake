@@ -32,7 +32,7 @@ use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
-use sake::win::ctx::Ctx;
+use sake::win::{ctx::Ctx, portable::WordOut};
 use sake::win::kernel32::Kernel32;
 
 /// 渡した文と差し込む文字列の、読む単位の上限。
@@ -41,7 +41,7 @@ const GIVEN_LIMIT: usize = 65_536;
 /// システムのメッセージの関数。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "FormatMessageA", format_message_a),
-    api!(Kernel32, "FormatMessageW", format_message_w),
+    api!(Kernel32, "FormatMessageW", portable format_message_w),
 ];
 
 /// `FormatMessageA`。
@@ -52,7 +52,7 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
-    message(ctx, Width::Narrow, flags.0, id.0, language.0, buffer, size.0)
+    message(ctx, Width::Narrow, flags.0, id.0, language.0, WordOut::narrow(buffer), size.0)
 }
 
 /// `FormatMessageW`。
@@ -61,8 +61,8 @@ fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, langua
 /// - 拒む: [`message`] と同じ
 /// - 後: [`message`] (UTF-16 の文) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::nls nls::the_japanese_messages_match_japanese_windows)
 /// - 失敗: 変えうる ctx — [`message`] と同じ
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
-fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, language, buffer, size, arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, WordOut, DataLength, WordOut)) -> Result<Reply, End>)]
+fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, language, buffer, size, arguments): (Flags, Va, Number, Number, WordOut, DataLength, WordOut)) -> Result<Reply, End> {
     if let Some(given) = given_of(flags.0) {
         let text = inserted(ctx, given, source, arguments)?;
         return lay(ctx, Width::Wide, &text, given.allocate, buffer, size.0);
@@ -76,8 +76,8 @@ fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, languag
 /// - 拒む: 読めないか [`GIVEN_LIMIT`] を超える文、測っていない書式、読めない引数なら `End`
 /// - 後: 差し込んだ文。va_list は、使った一番大きい番号の次の引数へ進む @test(sake::guests fmtinsert::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 引数を読む途中か、va_list を進めるときに止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Given, Va, Va) -> Result<Vec<u16>, End>)]
-fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments: Va) -> Result<Vec<u16>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Given, Va, WordOut) -> Result<Vec<u16>, End>)]
+fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments: WordOut) -> Result<Vec<u16>, End> {
     const API: &str = "FormatMessageW";
     let long = unsupported(API, Kernel32Case::MessageTextUnmeasured);
     let unreadable = Kernel32Case::MessageTextUnreadable;
@@ -86,6 +86,7 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
         return inserts::ignored(text.units()).ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured));
     }
     let parts = inserts::parts(text.units()).ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured))?;
+    let wide = !arguments.is_narrow();
     let mut list = None;
     let mut taken = 0u32;
     let mut made = Vec::new();
@@ -95,15 +96,17 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
             Part::Insert { at, form } => {
                 let list = match list {
                     Some(list) => list,
-                    None if given.array => *list.insert(arguments.get()),
-                    None => *list.insert(abi::read_value(ctx.process(), ctx.env(), arguments).or_unsupported(API, unreadable)?),
+                    None if given.array => *list.insert(arguments.at().get()),
+                    None => *list.insert(pointer(ctx, arguments.at(), wide)?),
                 };
                 taken = taken.max(at.saturating_add(1));
-                let place = slot(Slot { list, count: at }).ok_or(unsupported(API, unreadable))?;
-                let word: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(API, unreadable)?;
-                if let Some(number) = inserts::written(form, word) {
+                let place = slot(Slot { list, count: at, wide }).ok_or(unsupported(API, unreadable))?;
+                // 数は一語の下の 32 ビット。文字列の番地は語の全体で、4 GiB より上は読めない。
+                let low: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(API, unreadable)?;
+                if let Some(number) = inserts::written(form, low) {
                     made.extend(number.encode_utf16());
                 } else {
+                    let word = pointer(ctx, Va::new(place), wide)?;
                     let text = abi::read_wide(ctx.process(), ctx.env(), Va::new(word), GIVEN_LIMIT).or_unsupported(API, unreadable)?;
                     made.extend_from_slice(text.ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured))?.units());
                 }
@@ -111,10 +114,25 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
         }
     }
     if let Some(list) = list.filter(|_| !given.array) {
-        let after = slot(Slot { list, count: taken }).ok_or(unsupported(API, unreadable))?;
-        abi::write_u32(ctx.process(), ctx.env(), arguments, after).or_unsupported(API, unreadable)?;
+        let after = slot(Slot { list, count: taken, wide }).ok_or(unsupported(API, unreadable))?;
+        abi::write_bytes(ctx.process(), ctx.env(), arguments.at(), &arguments.encoded(after)).or_unsupported(API, unreadable)?;
     }
     Ok(made)
+}
+
+/// 番地 `at` の番地の幅の語が指す番地。
+///
+/// # 契約
+/// - 拒む: 読めないか、4 GiB より上の番地なら `End` @test(sake::guests x64text::the_default_host_matches_windows)
+/// - 後: 指す番地 @test(sake::guests x64text::the_default_host_matches_windows)
+fn pointer(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, wide: bool) -> Result<u32, End> {
+    const API: &str = "FormatMessageW";
+    let unreadable = Kernel32Case::MessageTextUnreadable;
+    if !wide {
+        return abi::read_value(ctx.process(), ctx.env(), at).or_unsupported(API, unreadable);
+    }
+    let word: u64 = abi::read_value(ctx.process(), ctx.env(), at).or_unsupported(API, unreadable)?;
+    u32::try_from(word).map_err(|_| unsupported(API, unreadable))
 }
 
 /// 文を要素にして、置く分を決める。
@@ -136,8 +154,8 @@ fn laid(width: Width, units: &[u16], code_page: CodePage, size: u32) -> Result<L
 }
 
 /// 二つの版の共通。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, u32, u32, u32, Va, u32) -> Result<Reply, End>)]
-fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, language: u32, buffer: Va, size: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, u32, u32, u32, WordOut, u32) -> Result<Reply, End>)]
+fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, language: u32, buffer: WordOut, size: u32) -> Result<Reply, End> {
     let api = width.api();
     let code_page = ctx.core().code_page;
     let request = request_of(flags).ok_or(unsupported(api, Kernel32Case::MessageFlagsUnmeasured))?;
@@ -172,21 +190,22 @@ fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, l
 /// - 拒む: [`laid`] の拒む文か、入れ物へ書けなければ `End`
 /// - 後: `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (空の文は NULL を書いて ERROR_NO_WORK_DONE で 0、取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えないが、空の文は ERROR_NO_WORK_DONE)、他は ERROR_INSUFFICIENT_BUFFER で 0 @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests fmtinsert::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, &[u16], bool, Va, u32) -> Result<Reply, End>)]
-fn lay(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, text: &[u16], allocate: bool, buffer: Va, size: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, &[u16], bool, WordOut, u32) -> Result<Reply, End>)]
+fn lay(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, text: &[u16], allocate: bool, out: WordOut, size: u32) -> Result<Reply, End> {
     let api = width.api();
     let code_page = ctx.core().code_page;
+    let buffer = out.at();
     if allocate {
         let Laid { mut bytes, len, .. } = laid(width, text, code_page, u32::MAX)?;
         if len == 0 {
-            return if abi::write_u32(ctx.process(), ctx.env(), buffer, 0).or_fault()?.is_err() { Err(unsupported(api, Kernel32Case::MessageBufferUnwritable)) } else { ctx.fail(WinError::NO_WORK_DONE, 0) };
+            return if abi::write_bytes(ctx.process(), ctx.env(), buffer, &out.encoded(0)).or_fault()?.is_err() { Err(unsupported(api, Kernel32Case::MessageBufferUnwritable)) } else { ctx.fail(WinError::NO_WORK_DONE, 0) };
         }
         bytes.extend_from_slice(width.nul());
         let wanted = width.block(Measured { len, size }).ok_or(unsupported(api, Kernel32Case::ConversionOver4GiB))?;
         let Some(block) = heap::alloc_bytes(ctx, wanted, false)? else {
             return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
         };
-        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_fault()?.is_err() || abi::write_u32(ctx.process(), ctx.env(), buffer, block).or_fault()?.is_err() {
+        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_fault()?.is_err() || abi::write_bytes(ctx.process(), ctx.env(), buffer, &out.encoded(block)).or_fault()?.is_err() {
             return Err(unsupported(api, Kernel32Case::MessageBufferUnwritable));
         }
         return Ok(Reply::Return(len));
