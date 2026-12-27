@@ -31,8 +31,6 @@ impl Form {
     /// # 契約
     /// - 拒む: 大きさが 0 か、段が多すぎるか、大きすぎる平らな形か、塊の境に合わない形なら `None`
     /// - 後: 頼んだ数。0 なら 1x1 までの数 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::texture::tests::levels_end_where_the_longest_side_is_one) @kani(d3d8_level_counts)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn level_count(self) -> Option<u32> {
         let Shape { format, width, height, depth, .. } = self.shape;
@@ -47,8 +45,6 @@ impl Form {
     ///
     /// # 契約
     /// - 後: 面ごとに、初めの段から辺を半分 (1 まで) にしていった `levels` 段の形 @test(sake_d3d9_core::d3d8::texture::tests::every_face_halves_its_levels) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn shapes(self, levels: u32) -> Vec<Shape> {
         let mut shapes = Vec::new();
@@ -65,8 +61,6 @@ impl Form {
     ///
     /// # 契約
     /// - 後: D3DUSAGE_RENDERTARGET か 0 @test(sake_d3d9_core::d3d8::texture::tests::only_default_textures_without_dynamic_stay_in_the_host)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[must_use]
     pub const fn rendered(self) -> u32 {
         self.shape.usage & USAGE_RENDERTARGET
@@ -76,8 +70,6 @@ impl Form {
     ///
     /// # 契約
     /// - 後: DEFAULT で動的でない @test(sake_d3d9_core::d3d8::texture::tests::only_default_textures_without_dynamic_stay_in_the_host)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[must_use]
     pub const fn is_hosted(self) -> bool {
         self.shape.pool == POOL_DEFAULT && self.shape.usage & USAGE_DYNAMIC == 0
@@ -89,8 +81,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 立方体は 6、他は 1 @test(sake_d3d9_core::d3d8::texture::tests::a_level_index_counts_face_by_face)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn faces(self) -> u32 {
         match self {
@@ -124,8 +114,6 @@ impl Mips {
     /// # 契約
     /// - 拒む: 無い面か段なら `None`
     /// - 後: 面の番号と段の数の積に段を足した番号 @test(sake_d3d9_core::d3d8::texture::tests::a_level_index_counts_face_by_face)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn index(self, Subresource { face, level }: Subresource) -> Option<usize> {
         (face < self.layout.faces() && level < self.levels).then(|| host_len(face.saturating_mul(self.levels).saturating_add(level)))
@@ -147,8 +135,6 @@ impl Offsets {
     /// # 契約
     /// - 拒む: 並びの無い形式か、全体が 32 ビットに収まらなければ `None`
     /// - 後: 前の段までのバイト数の和 @test(sake_d3d9_core::d3d8::texture::tests::levels_are_placed_back_to_back)
-    ///
-    /// 篩型で絞らない: どの形でも
     #[must_use]
     pub fn of(shapes: &[Shape]) -> Option<Self> {
         let mut each = Vec::with_capacity(shapes.len());
@@ -164,8 +150,6 @@ impl Offsets {
     ///
     /// # 契約
     /// - 後: 位置を `base` に足した番地。32 ビットに収まらない段は `None` @test(sake_d3d9_core::d3d8::texture::tests::levels_are_placed_back_to_back)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     pub fn at(&self, base: u32) -> impl Iterator<Item = Option<u32>> {
         self.each.iter().map(move |offset| base.checked_add(*offset))
     }

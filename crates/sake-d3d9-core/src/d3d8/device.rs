@@ -31,8 +31,6 @@ pub enum Behavior {
 ///
 /// # 契約
 /// - 後: 頂点の処理の旗 (0x20・0x40・0x80) が丁度一つで、D3DCREATE_PUREDEVICE はハードウェアの処理とだけなら受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::device::tests::one_kind_of_vertex_processing_is_chosen) @kani(d3d8_behaviors)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn behavior(flags: u32) -> Behavior {
     match (flags & (SOFTWARE | HARDWARE | MIXED), flags & PUREDEVICE) {
@@ -56,8 +54,6 @@ pub struct Extent {
 /// # 契約
 /// - 拒む: 描く先の外へ出る矩形なら `None`
 /// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_views) @test(sake_d3d9_core::d3d8::device::tests::an_accepted_viewport_stays_in_the_target)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn settled_view(words: [u32; 6], Extent { width: across, height: down }: Extent) -> Option<[u32; 6]> {
     let [x, y, width, height, near, far] = words;
@@ -70,8 +66,6 @@ pub fn settled_view(words: [u32; 6], Extent { width: across, height: down }: Ext
 ///
 /// # 契約
 /// - 後: 精度の 2 桁 (8 と 9) が 0 で、他は変わらない @test(sake_d3d9_core::d3d8::device::tests::only_the_precision_bits_are_cleared)
-///
-/// 篩型で絞らない: どの制御語でも
 #[must_use]
 pub const fn single_precision(control: u16) -> u16 {
     control & !0x0300
@@ -85,8 +79,6 @@ const MODE_FORMATS: [u32; 2] = [22, 23];
 /// # 契約
 /// - 拒む: 無い番号なら `None`
 /// - 後: 幅・高さ・更新の速さ・形式 (X8R8G8B8 の全ての後に、同じ大きさの R5G6B5) @test(sake_d3d9_core::d3d8::device::tests::each_mode_is_listed_in_both_formats)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[must_use]
 pub fn mode_at(modes: &[[u32; 3]], index: u32) -> Option<[u32; 4]> {
     let index = host_len(index);

@@ -19,8 +19,6 @@ impl Word {
     ///
     /// # 契約
     /// - 後: `base` に 4 バイトずつ足した番地 @test(sake_d3d9_core::d3d8::address::tests::words_and_bytes_past_a_base)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn address(self) -> u32 {
         self.base.wrapping_add(self.index.wrapping_mul(4))
@@ -41,8 +39,6 @@ impl Past {
     ///
     /// # 契約
     /// - 後: 和の下の 32 桁 @test(sake_d3d9_core::d3d8::address::tests::words_and_bytes_past_a_base)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn wrapped(self) -> u32 {
         self.base.wrapping_add(self.skip)
@@ -53,8 +49,6 @@ impl Past {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 和 @test(sake_d3d9_core::d3d8::address::tests::words_and_bytes_past_a_base)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn checked(self) -> Option<u32> {
         self.base.checked_add(self.skip)
@@ -65,9 +59,6 @@ impl Past {
 ///
 /// # 契約
 /// - 後: 索引ごとの和 @test(sake_d3d9_core::d3d8::address::tests::indices_move_by_the_base)
-/// - 変える: order
-///
-/// 篩型で絞らない: どの索引でも
 pub fn rebase(order: &mut [u32], base: u32) {
     for index in order {
         *index = index.wrapping_add(base);
@@ -91,8 +82,6 @@ impl Registers {
     /// # 契約
     /// - 拒む: 定数の数を超えれば `None`
     /// - 後: `first` から `count` 本 @test(sake_d3d9_core::d3d8::address::tests::registers_stay_inside_the_bank)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn range(self) -> Option<Range<u32>> {
         let end = self.first.checked_add(self.count).filter(|end| *end <= self.limit)?;
@@ -103,8 +92,6 @@ impl Registers {
     ///
     /// # 契約
     /// - 後: 本数の 16 倍 @test(sake_d3d9_core::d3d8::address::tests::registers_stay_inside_the_bank)
-    ///
-    /// 篩型で絞らない: どの本数でも
     #[must_use]
     pub fn bytes(self) -> usize {
         sake_num::host_len(self.count).saturating_mul(16)
@@ -116,8 +103,6 @@ impl Registers {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 語の数の 4 倍 @test(sake_d3d9_core::d3d8::address::tests::words_are_four_bytes)
-///
-/// 篩型で絞らない: どの数でも
 #[must_use]
 pub fn byte_len(words: usize) -> Option<u32> {
     sake_num::len32(words)?.checked_mul(4)
@@ -127,9 +112,6 @@ pub fn byte_len(words: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 先頭の物が末尾へ移り、他は一つ前へ @test(sake_d3d9_core::d3d8::address::tests::the_front_goes_to_the_back)
-/// - 変える: ring
-///
-/// 篩型で絞らない: どの並びでも
 pub const fn turn<T>(ring: &mut [T]) {
     if !ring.is_empty() {
         ring.rotate_left(1);

@@ -23,8 +23,6 @@ pub struct Between {
 /// # 契約
 /// - 拒む: 元か先の面から出るか、空か、塊の境に合わなければ `None`
 /// - 後: 元の矩形 (左右はバイト、上下は塊の行) と、行き先のバイトと行 @test(sake_d3d9_core::d3d8::copy::tests::a_move_stays_inside_both_surfaces) @test(sake::guests d3d8init::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[must_use]
 pub fn settle((rect, corner): Move, Between { from, into }: Between) -> Option<(Rect<u32>, (u32, u32))> {
     let moved = rect.moved(Point { x: corner.0.checked_sub(rect.left)?, y: corner.1.checked_sub(rect.top)? })?;

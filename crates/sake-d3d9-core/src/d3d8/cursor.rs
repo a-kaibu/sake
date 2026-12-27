@@ -14,8 +14,6 @@ pub const SIDE: u32 = 32;
 /// # 契約
 /// - 拒む: 積が 32 ビットに収まらないか、`to` が 0 なら `None`
 /// - 後: 小さい方へ丸めた番号。`at` が絵の中なら答えも中 @test(sake::guests d3d8cursor::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::cursor::tests::a_spot_inside_stays_inside) @kani(d3d8_cursor_spots)
-///
-/// 篩型で絞らない: 番号と大きさはどの値でも (溢れれば拒む)
 #[must_use]
 pub(crate) const fn scaled(at: u32, to: u32, from: u32) -> Option<u32> {
     match at.checked_mul(to) {
@@ -52,8 +50,6 @@ impl Source {
     /// # 契約
     /// - 拒む: 大きさが 2 の冪でないか、指す所が絵の外か、画素が足りなければ `None`
     /// - 後: 32x32 に写した印。アルファが 0xFF でない画素は、AND の面が 1 で色が 0 @test(sake_d3d9_core::d3d8::cursor::tests::only_opaque_texels_show) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (受けない大きさは拒む)
     #[must_use]
     pub fn picture(self, texels: &[u32]) -> Option<Picture> {
         let Source { width, height, hot: (x, y) } = self;
@@ -101,9 +97,6 @@ pub struct Copied<'a> {
 ///
 /// # 契約
 /// - 後: 画面の中の画素は色が画面のもの、アルファが `into.alpha`。外の画素は変わらない @test(sake_d3d9_core::d3d8::cursor::tests::the_screen_lands_in_the_top_left) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: into
-///
-/// 篩型で絞らない: どの大きさでも (小さい方で終わる)
 pub fn show(from: Screen<'_>, into: Copied<'_>) {
     let Copied { pixels, pitch, alpha } = into;
     let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(from.pixels.chunks_exact(host_len(from.width.saturating_mul(4)).max(1)));
