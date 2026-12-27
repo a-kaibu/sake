@@ -6,6 +6,7 @@ use sake_geom::Point;
 use sake_geom::Size;
 pub mod accum;
 pub mod blend;
+pub mod blit;
 pub mod cells;
 pub mod clear;
 pub mod copy;

@@ -18,6 +18,7 @@ use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
 mod alert;
+mod tabs;
 mod dispatch;
 mod range;
 mod run_loop;
@@ -191,6 +192,7 @@ impl App {
         self.timers.forget(at);
         self.colors.remove(&at);
         self.alerts.remove(&at);
+        self.screen.tab_items.remove(&at);
         Ok(())
     }
 }
@@ -265,7 +267,7 @@ const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
         (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
         // (`isFlipped` を測ったのは素の部品だけで、スイッチの真偽は測っていない)
         (Flag::Flipped, Kind::View) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) => Err(receiver()),
     }
 }
 

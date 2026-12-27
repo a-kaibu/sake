@@ -8,11 +8,13 @@
 extern crate flux_core;
 
 pub mod buffer;
+pub mod cases;
 pub mod grid;
 pub mod holds;
 pub mod incoming;
 pub mod lock;
 pub mod mapping;
+pub mod palette;
 #[cfg(kani)]
 mod proofs;
 pub mod pulled;

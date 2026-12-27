@@ -137,3 +137,18 @@ fn a_classic_question_has_no_natural_width() {
     let letter = Letter { units: 100, upm: 256, fixed_average: None, hinting: Hinting::Instructed { classic: None, natural: Some(Natural::Instructed(9)) }, strike: false };
     assert_eq!(advance(letter, grid(30.0), true), Some(9));
 }
+
+/// Verdana は hdmx の表が無くても、字の幅が命令の幅になる。値は Windows 実機 (CI の GetGdiCompatibleGlyphMetrics) の幅で、比例の幅と違う。
+#[test]
+fn verdana_takes_the_widths_of_its_instructions() {
+    let file = FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    let width = |glyph: u16, ppem: u16, natural| {
+        let hinting = Hinting::of(&file, face, 0, Cell { glyph, ppem }, natural);
+        advance(Letter { units: face.advances[usize::from(glyph)], upm: face.upm, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), natural)
+    };
+    // 「H」13 ppem と「i」20 ppem の classic。
+    assert_eq!([width(43, 13, false), width(76, 20, false)], [Some(9), Some(6)]);
+    // 「H」13 ppem、「i」20 ppem、「c」16 ppem の自然な測り方。
+    assert_eq!([width(43, 13, true), width(76, 20, true), width(70, 16, true)], [Some(9), Some(5), Some(9)]);
+}

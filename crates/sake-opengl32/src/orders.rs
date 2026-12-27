@@ -14,7 +14,8 @@ use sake::win::ctx::Ctx;
 
 use super::{Opengl32, palette};
 use super::images::{Pixels, draw_bits, draw_pixels};
-use super::paint::{accumulate, checked, clear, copy_pixels};
+use super::blit::{blit_frame, copy_pixels};
+use super::paint::{accumulate, checked, clear};
 use super::query::{ask, ask_both};
 use super::shapes::{draw_rectangle, end_shape, raster_at};
 use super::teximages::{copy_part, copy_whole, load, replace};
@@ -81,6 +82,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::Clear(bits) => return clear(ctx, *bits),
         Order::Accum(operation, value) => return accumulate(ctx, *operation, *value),
         Order::CopyPixels(area, source) => return copy_pixels(ctx, *area, *source),
+        Order::Blit(blit) => return blit_frame(ctx, *blit),
         Order::DrawPixels(picture, kept) => return draw_pixels(ctx, *picture, &Pixels::Kept(kept)),
         Order::DrawBits(bitmap, kept) => return draw_bits(ctx, *bitmap, &Pixels::Kept(kept)),
         Order::Stipple(pattern) => {

@@ -1,0 +1,70 @@
+//! 一覧の列と項目と、その文字。文字は UTF-16 で持ち、A のメッセージは呼ぶ側で既定の ANSI コードページに替える
+//! (Windows 実機 guest/listwide.golden)。
+
+use sake_save::Save;
+
+/// 列一つ。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Column {
+    /// 見出しの文字。
+    #[save(1)]
+    pub text: Vec<u16>,
+    /// 幅。
+    #[save(2)]
+    pub width: u32,
+    /// LVCFMT_*。
+    #[save(3)]
+    pub format: u32,
+}
+
+/// 項目一つ。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Row {
+    /// 項目と副項目の文字 (無いものは親に問う)。
+    #[save(1)]
+    pub cells: Vec<Option<Vec<u16>>>,
+    /// LVIS_*。
+    #[save(2)]
+    pub state: u32,
+    /// 利用者の値。
+    #[save(3)]
+    pub param: u32,
+}
+
+impl Row {
+    /// 副項目 `subitem` の文字。持たなければ `None`。
+    #[must_use]
+    pub fn cell(&self, subitem: u32) -> Option<&Vec<u16>> {
+        self.cells.get(usize::try_from(subitem).ok()?).and_then(Option::as_ref)
+    }
+
+    /// 副項目 `subitem` の文字を置き換える。間の副項目は持たないまま。番号が番地の幅を超えれば何もしない。
+    pub fn set_cell(&mut self, subitem: u32, text: Option<Vec<u16>>) {
+        let Ok(at) = usize::try_from(subitem) else { return };
+        if self.cells.len() <= at {
+            self.cells.resize(at.saturating_add(1), None);
+        }
+        if let Some(cell) = self.cells.get_mut(at) {
+            *cell = text;
+        }
+    }
+}
+
+/// `text` を NUL を含めて `room` 単位の入れ物に入る形にする。入れ物の大きさが 0 なら `None`。
+#[must_use]
+pub fn fitted<T: Copy + Default>(text: &[T], room: usize) -> Option<Vec<T>> {
+    let kept = room.checked_sub(1)?.min(text.len());
+    let mut out = text.get(..kept)?.to_vec();
+    out.push(T::default());
+    Some(out)
+}
+
+/// 形を替えた文字 `text` の、`room` 単位の入れ物に書く分。入り切れば NUL を足し、入り切らなければ `room` 単位だけで NUL は無い。
+#[must_use]
+pub fn converted<T: Copy + Default>(text: &[T], room: usize) -> Option<Vec<T>> {
+    let mut out = text.get(..text.len().min(room))?.to_vec();
+    if out.len() < room {
+        out.push(T::default());
+    }
+    Some(out)
+}

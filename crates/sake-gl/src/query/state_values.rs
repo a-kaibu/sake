@@ -1,7 +1,7 @@
 //! 状態の組ごとの答え。
 
 use super::*;
-use crate::framebuffer::COLOR;
+use crate::framebuffer::{COLOR, Way};
 use crate::framebuffer::renderbuffer::MOST_SIDE;
 
 impl Context {
@@ -121,14 +121,15 @@ impl Context {
             0x883d => one(word(groups.color.modern.alpha.word())),
             0xbf0 => one(word(groups.color.logic.word())),
             0x84e8 => one(word(MOST_SIDE)),
-            0x8ca6 => one(word(self.framebuffers.bound())),
+            0x8ca6 => one(word(self.framebuffers.bound(Way::Draw))),
+            0x8caa => one(word(self.framebuffers.bound(Way::Read))),
             0x8ca7 => one(word(self.framebuffers.renderbuffer)),
             0x8cdf => one(word(1)),
-            0xc01 => one(word(match self.framebuffers.current() {
+            0xc01 => one(word(match self.framebuffers.current(Way::Draw) {
                 Some(held) => attachment(held.draws),
                 None => groups.color.draw.word(),
             })),
-            0xc02 => one(word(match self.framebuffers.current() {
+            0xc02 => one(word(match self.framebuffers.current(Way::Read) {
                 Some(held) => attachment(held.reads),
                 None => groups.read.word(),
             })),

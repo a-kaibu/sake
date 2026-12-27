@@ -303,3 +303,16 @@
 - 装置が失敗を返せばそこで止めてその値を返し、ほかは S_OK。サンプラーは E_NOTIMPL、NULL や無いハンドルは D3DERR_INVALIDCALL。
 - SetDefaults は既定値のある定数を表の順に、写しの中の語をそのまま書く。
 - 構造体への番地の並びと転置は、書かれる値が渡した値の並びだけで決まらないので、止める。
+
+## ID3DXSprite (guest/d3dxsprite.golden)
+
+- 装置には仮想関数を通して呼ぶ。`D3DXCreateSprite` は AddRef、GetDirect3D、CreateVertexDeclaration、GetDeviceCaps、GetCreationParameters の後、描く先の形式を聞いて (GetRenderTarget、GetDesc、GetDisplayMode、CheckDeviceFormat) 面を Release する。CheckDeviceFormat の装置の種類は D3DCAPS9 の DeviceType。
+- `Begin` は、頂点の番号のバッファと頂点のバッファの無い方だけを作る。頂点のバッファを作るときに状態ブロックを六つ記録する。作れなければその HRESULT を返し、Begin していないままになる。
+- 状態ブロックは装置の状態、透過の状態、変換の行列の三組。`Begin` は使う組を Capture して Apply し、`End` は覚えた方を Apply する。
+- 画面の座標では GetViewport の後、(x + 0.5, y + 0.5) からの射影を置く。m43 は正の 0。
+- `Draw` は、前と違うテクスチャなら GetLevelDesc で大きさを聞き、AddRef する。テクスチャの座標は、単精度にした辺の逆数を掛ける (辺で割るのとは、2 の冪でない辺で最後のビットが違う)。
+- 頂点は左上、左下、右上、右下の順。四角形は 4096 個まで入るバッファに続けて書き、先頭に戻るときは D3DLOCK_DISCARD、他は NOOVERWRITE。Lock はバッファの先頭から。
+- 並べ替えは深さが先で、テクスチャは番地の大きい順。OBJECTSPACE の深さの向きは SetWorldView の手系による。
+- ビルボードは中心を行列で移し、行の長さで伸ばした軸に平行な四角形を置く。SetTransform も SetWorldView も呼ぶ前は長さが 0。
+- 行列の掛かる頂点の位置は、w の逆数の近似の命令が CPU の製造元で違うので、最後の数ビットが実機どうしでも違う。ゲストは行列を使う場面の位置を下 4 ビットで丸めて記録する。
+- 知らない IID の `QueryInterface` は E_NOINTERFACE で、出力先に NULL を書く。

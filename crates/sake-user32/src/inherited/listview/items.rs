@@ -3,13 +3,10 @@
 use sake::win::abi::Guest;
 use crate::User;
 use crate::cases::User32Case;
-use crate::defproc::WM_NOTIFY;
-use crate::inherited::tab::cut;
-use crate::inherited::text_at;
+use crate::Encoding;
+use sake_user32_core::listview::rows::{Column, Row};
 use crate::seq;
 use crate::seq::Check;
-use crate::seq::Param;
-use crate::seq::Send;
 use crate::seq::Step;
 use sake::end::End;
 use sake::guest::Va;
@@ -24,8 +21,9 @@ use sake_user32_core::listview as model;
 use sake_user32_core::listview::Target;
 use sake_user32_core::listview::Wanted;
 use super::note::Ask;
+use super::fetch::{Wanted as Receive, fetch};
 use super::note::Note;
-use super::{API, act::Act, state::Column, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, NONE, state::Row, notify, state::state_of, then};
+use super::{API, act::Act, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, NONE, text, notify, state::state_of, then};
 
 /// LVITEMA の測った欄の語の数。
 const ITEM_WORDS: usize = 9;
@@ -65,16 +63,16 @@ pub(super) fn set_state(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, lpa
 }
 
 /// LVM_INSERTCOLUMNA: 列を足す。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, lparam: u32) -> Result<Reply, End> {
-    let [mask, format, width, text] = match ctx.read_or_raise::<[u32; 4]>(Va::new(lparam))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, (u32, Encoding)) -> Result<Reply, End>)]
+pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
+    let [mask, format, width, heading] = match ctx.read_or_raise::<[u32; 4]>(Va::new(lparam))? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     if mask != LVCF_MEASURED {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
-    let text = match text_at(ctx, API, text)? {
+    let text = match text::read(ctx, heading, encoding)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -89,25 +87,25 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
 }
 
 /// ゲストの項目の文字 (LPSTR_TEXTCALLBACK は持たない)。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<Option<Vec<u8>>, Reply>, End>)]
-pub(super) fn cell_at(ctx: &mut Ctx<'_, '_, User>, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, Encoding) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
+pub(super) fn cell_at(ctx: &mut Ctx<'_, '_, User>, addr: u32, encoding: Encoding) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if addr == CALLBACK {
         return Ok(Ok(None));
     }
-    Ok(text_at(ctx, API, addr)?.map(Some))
+    Ok(text::read(ctx, addr, encoding)?.map(Some))
 }
 
 /// LVM_INSERTITEMA: 項目を足し、状態を持たせるなら知らせてから LVN_INSERTITEM を送る。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Result<Reply, End> {
-    let [mask, item, subitem, bits, state_mask, text, _, _, param] = match read_item(ctx, lparam)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, Encoding)) -> Result<Reply, End>)]
+pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
+    let [mask, item, subitem, bits, state_mask, given, _, _, param] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     if mask & LVIF_TEXT == 0 || mask & !(LVIF_TEXT | LVIF_PARAM | LVIF_STATE) != 0 || subitem != 0 {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
-    let cell = match cell_at(ctx, text)? {
+    let cell = match cell_at(ctx, given, encoding)? {
         Ok(cell) => cell,
         Err(reply) => return Ok(reply),
     };
@@ -131,8 +129,8 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Re
 }
 
 /// LVM_SETITEMA: 項目か副項目の文字と、項目の利用者の値を替える。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn set_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, Encoding)) -> Result<Reply, End>)]
+pub(super) fn set_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
     let [mask, item, subitem, _, _, text, _, _, param] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
@@ -140,17 +138,17 @@ pub(super) fn set_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> 
     if mask == 0 || mask & !(LVIF_TEXT | LVIF_PARAM) != 0 || (subitem != 0 && mask != LVIF_TEXT) {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
-    edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param })
+    edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param, wide: encoding == Encoding::Wide })
 }
 
 /// LVM_SETITEMTEXTA: LVITEMA の副項目と文字で、番号 `item` の項目の文字を替える。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, (u32, Encoding)) -> Result<Reply, End>)]
+pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
     let [_, _, subitem, _, _, text, _, _, _] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    edit(ctx, hwnd, Act::Edit { item, mask: LVIF_TEXT, subitem, text, param: 0 })
+    edit(ctx, hwnd, Act::Edit { item, mask: LVIF_TEXT, subitem, text, param: 0, wide: encoding == Encoding::Wide })
 }
 
 /// 文字か利用者の値を替える。項目そのもの (副項目 0) は親に CHANGING を問うてから。無い項目と列は FALSE。
@@ -172,46 +170,18 @@ pub(super) fn edit(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act) -> Result<
 }
 
 /// LVM_GETITEMTEXTA: 副項目の文字を入れ物に写し、長さを答える。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn get_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, (u32, Encoding)) -> Result<Reply, End>)]
+pub(super) fn get_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
     let [_, _, subitem, _, _, buffer, room, _, _] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    fetch(ctx, hwnd, Ask { item, subitem, buffer, room }, true)
-}
-
-/// 項目の文字を入れ物に写す。持たない文字は親に問う。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Ask, bool) -> Result<Reply, End>)]
-pub(super) fn fetch(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask, length: bool) -> Result<Reply, End> {
-    let Ask { item, subitem, buffer, room } = ask;
-    let list = state_of(ctx.dll_mut(), hwnd)?;
-    let row = list.row(item).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    // 列の無い副項目も親に問う。
-    if room == 0 {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
-    if let Some(text) = row.cell(subitem).cloned() {
-        let copied = copy(ctx, &text, buffer, room)?;
-        return Ok(Reply::Return(if length { copied } else { TRUE }));
-    }
-    let send = Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText });
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
-    seq::answering(ctx, vec![send, then(hwnd, Act::Copy { buffer, room, length })], 0)
-}
-
-/// `text` を `room` バイトの入れ物 `buffer` に写し、写した長さを返す。
-#[flux_rs::spec(fn(&mut Ctx<User>, &[u8], u32, u32) -> Result<u32, End>)]
-pub(super) fn copy(ctx: &mut Ctx<'_, '_, User>, text: &[u8], buffer: u32, room: u32) -> Result<u32, End> {
-    let bytes = cut(text, sake::guest::host_len(room)).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
-    let length = bytes.iter().take_while(|&&byte| byte != 0).count();
-    u32::try_from(length).map_err(|_| sake::win::state("文字の長さが 32 ビットを超えた"))
+    fetch(ctx, hwnd, Ask { item, subitem, buffer, room }, (Receive::Text, encoding))
 }
 
 /// LVM_GETITEMA: 求めた欄を LVITEMA に書く。
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn get_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, Encoding)) -> Result<Reply, End>)]
+pub(super) fn get_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
     let [mask, item, subitem, state, state_mask, buffer, room, image, param] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
@@ -229,7 +199,9 @@ pub(super) fn get_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> 
     if mask & LVIF_TEXT == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    fetch(ctx, hwnd, Ask { item, subitem, buffer, room }, false)
+    // pszText は LVITEM の六つ目の語。
+    let field = lparam.wrapping_add(20);
+    fetch(ctx, hwnd, Ask { item, subitem, buffer, room }, (Receive::Item(field), encoding))
 }
 
 /// LVM_DELETEITEM。無い項目は FALSE。

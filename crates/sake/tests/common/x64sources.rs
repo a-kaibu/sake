@@ -13,6 +13,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64gui.c"),
     include_str!("../../../../guest/x64dc.c"),
     include_str!("../../../../guest/x64xform.c"),
+    include_str!("../../../../guest/x64tools.c"),
     include_str!("../../../../guest/x64guid.c"),
     include_str!("../../../../guest/x64more.c"),
     include_str!("../../../../guest/x64user.c"),
@@ -34,6 +35,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/lsaname.c"),
     include_str!("../../../../guest/username.c"),
     include_str!("../../../../guest/dropfiles.c"),
+    include_str!("../../../../guest/shchange.c"),
+    include_str!("../../../../guest/shchange2.c"),
     include_str!("../../../../guest/lsapolicy.c"),
     include_str!("../../../../guest/ntio.c"),
     include_str!("../../../../guest/computernameex.c"),
@@ -64,5 +67,6 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dragdrop.c"),
     include_str!("../../../../guest/wintheme.c"),
     include_str!("../../../../guest/product.c"),
+    include_str!("../../../../guest/d2dbasic.c"),
     include_str!("../../../../guest/loadsets.c"),
 ];

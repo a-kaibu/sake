@@ -2,7 +2,7 @@
 
 use kome::ProcessId;
 pub use sake_isa::{Access, Cause, MemFault};
-pub use sake_mem::guest::Va;
+pub use sake_mem::guest::{Ptr, Va};
 use sake_ordered::BTreeMap;
 
 use crate::step::Halt;
