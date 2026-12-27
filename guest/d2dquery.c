@@ -1,10 +1,11 @@
 /*
- * 装置と装置の文脈に尋ねる値。形式と精度の対応、描画の制御の書き込み、優先度、色付き文字の蓄えの大きさ。
+ * 装置と装置の文脈に尋ねる値。形式と精度の対応、描画の制御の書き込み、優先度、色付き文字の蓄えの大きさ、元の DXGI の装置。
  */
 #include "d2ddevice.h"
 
 #define DEVICE_GET_RENDERING_PRIORITY 9
 #define DEVICE_SET_RENDERING_PRIORITY 10
+#define DEVICE_GET_DXGI_DEVICE 14
 #define DEVICE_SET_GLYPH_MEMORY 17
 #define DEVICE_GET_GLYPH_MEMORY 18
 
@@ -66,17 +67,26 @@ static void priorities(void) {
         line("  set", asked[i]);
         line("  priority", SLOT(CALL0, device, DEVICE_GET_RENDERING_PRIORITY)(device));
     }
-    /* 知らない優先度を持ったまま装置を使うと Windows はプロセスを終わらせる。 */
-    SLOT(CALL1, device, DEVICE_SET_RENDERING_PRIORITY)(device, 0);
+}
+
+/* 上限は 64 ビットの数。 */
+static void glyph_memory(const char *name) {
+    unsigned long long bytes = SLOT(CALL_LONG, device, DEVICE_GET_GLYPH_MEMORY)(device);
+    put(name);
+    put(" ");
+    put_hex((DWORD)(bytes >> 32));
+    put(" ");
+    put_hex((DWORD)bytes);
+    put("\r\n");
 }
 
 static void memory(void) {
-    static const DWORD asked[] = {0, 1000, 0x04000000u};
+    static const DWORD asked[][2] = {{0, 0}, {1000, 0}, {0xFFFFFFFFu, 0}, {0, 1}};
     DWORD i;
-    line("glyph memory", SLOT(CALL0, device, DEVICE_GET_GLYPH_MEMORY)(device));
+    glyph_memory("glyph memory");
     for (i = 0; i < sizeof asked / sizeof asked[0]; i++) {
-        SLOT(CALL1, device, DEVICE_SET_GLYPH_MEMORY)(device, asked[i]);
-        line("  glyph memory", SLOT(CALL0, device, DEVICE_GET_GLYPH_MEMORY)(device));
+        SLOT(CALL2, device, DEVICE_SET_GLYPH_MEMORY)(device, asked[i][0], asked[i][1]);
+        glyph_memory("  glyph memory");
     }
 }
 
@@ -89,10 +99,11 @@ void entry(void) {
     supported("format", CONTEXT_IS_DXGI_FORMAT_SUPPORTED, 200);
     supported("precision", CONTEXT_IS_BUFFER_PRECISION_SUPPORTED, 16);
     rendering();
-    release_line("context.release", context);
     priorities();
     memory();
-    /* 装置の値を書き換えた後に装置を放すと Windows はプロセスを終わらせるので、何も放さずに終える。 */
-    put("d2dquery: end\r\n");
+    part("dxgi device", device, DEVICE_GET_DXGI_DEVICE, dxgi);
+    release_line("context.release", context);
+    release_line("device.release", device);
+    measure_end("d2dquery");
     ExitProcess(42);
 }
