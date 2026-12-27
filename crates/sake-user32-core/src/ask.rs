@@ -7,7 +7,7 @@ mod tests;
 use sake_core::end::Case;
 use sake_winapi::args::{Handle, Hwnd, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
@@ -58,7 +58,7 @@ pub fn is_immersive_process((): (), (process,): (Handle,)) -> Result<Answer, Hal
 /// # 契約
 /// - 拒む: MDI クライアントのある呼び出しは `Halt`
 /// - 後: NULL の MDI クライアントは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(mdi_accel_needs_a_client) @test(sake::guests userask::the_default_host_matches_windows)
-pub fn translate_mdi_sys_accel((): (), (client, _message): (Hwnd, Va)) -> Result<Answer, Halt> {
+pub fn translate_mdi_sys_accel((): (), (client, _message): (Hwnd, Ptr)) -> Result<Answer, Halt> {
     if client.0 != 0 {
         return Err(refused(AskCase::ClientWindow));
     }

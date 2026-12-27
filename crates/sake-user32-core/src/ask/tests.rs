@@ -7,7 +7,7 @@ use sake_ordered::BTreeMap;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_winapi::args::{Flags, Handle, Hwnd, MessageNumber, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::filter::{Entry, MessageFilter, View, change_window_message_filter_ex};
@@ -96,7 +96,7 @@ proptest! {
 
     #[test]
     fn mdi_accel_needs_a_client(client in any::<u32>()) {
-        let answer = translate_mdi_sys_accel((), (Hwnd(client), Va::new(AT)));
+        let answer = translate_mdi_sys_accel((), (Hwnd(client), Ptr::new(u64::from(AT))));
         prop_assert_eq!(answer.map(|answer| answer.value).ok(), (client == 0).then_some(0));
     }
 
