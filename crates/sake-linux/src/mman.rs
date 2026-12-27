@@ -646,7 +646,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 範囲には何も対応していない。初めから何も無くてもよい @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 途中で資源が尽きる @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<u64, Failure>)]
-    pub fn unmap(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
+    pub(crate) fn unmap(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
         let (start, limit) = (self.layout.abi.untagged(at), self.layout.abi.task_end());
         if page_down(start) != start || start > limit || len > limit.wrapping_sub(start) || len == 0 {
             return Err(Errno::Invalid.into());
@@ -662,7 +662,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 範囲の権限は `rights` のもの @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 断る所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
-    pub fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
+    pub(crate) fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
         let bits = low32(rights);
         let growing = bits & (PROT_GROWSDOWN | PROT_GROWSUP);
         if growing == PROT_GROWSDOWN | PROT_GROWSUP {
@@ -708,7 +708,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: `bits` の権限の 0 のページを置いた番地。決まった番地が errno の値と同じなら、何も置かずにその値 @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32, u32, Option<Direction>) -> Result<u64, Failure>)]
-    pub fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
+    pub(crate) fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
         let mut anonymous = flags & MAP_ANONYMOUS != 0;
         if let Some(Direction::Device { zero, reads, writes, shifted }) = file && !anonymous {
             if !reads || (flags & MAP_TYPE == MAP_SHARED && bits & PROT_WRITE != 0 && !writes) {

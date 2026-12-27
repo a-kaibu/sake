@@ -704,7 +704,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 unproven = 10
 
 [component.sake-linux-core]
@@ -717,30 +716,27 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 17
 unproven = 3
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
+dependencies = ["sake-num", "sake-geom", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = ["tests/messaging.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["sake-num", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
+dependencies = ["sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックと、動的リンカと Objective-C の表を読む純粋な計算"

@@ -16,6 +16,7 @@ use sake_mac_core::thread::{Key, Keys};
 use sake_mac_core::time::Moment;
 use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
+use sake_geom::Span;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
@@ -490,7 +491,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let arena = size.max(ARENA).next_multiple_of(0x1000);
         let request = Request { at: 0, size: arena, protection: READ_WRITE, flags: ANONYMOUS, fd: -1, offset: 0 };
         match self.memory.map(self.files, request) {
-            Ok(at) => self.libc.heap.add(at, arena),
+            Ok(at) => self.libc.heap.add(Span { start: at, len: arena }),
             Err(Unmapped::Refused(_)) => return self.set_errno(NO_MEMORY).map(|()| 0),
             Err(other) => return Err(other.into()),
         }

@@ -32,7 +32,7 @@ use sake_linux_core::jobcontrol;
 use sake_linux_core::robust;
 use sake_linux_core::futex::{Key, Wake};
 use sake_linux_core::net;
-use sake_linux_core::system::{self, Counted, Load, System, Usage, Words};
+use sake_linux_core::system::{self, Counted, Load, Passed, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::affinity;
 use sake_linux_core::cmdline;
@@ -49,7 +49,7 @@ use crate::input::{Input, Span};
 use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{MACHINE_MEMORY, Layout, ProcessMemory, Waits};
 use crate::errno::Errno;
-use crate::signals::{Cause, Change, Due, ProcessSignals, Queue, Sent, Signals};
+use crate::signals::{Cause, Change, Due, ProcessSignals, Queue, Sent, Signals, Standing};
 use crate::stack::{self, Contents, Room};
 use crate::thread::{ProcessState, Thread};
 use crate::usage::{TICK_NANOS, Usage as Used};
@@ -501,7 +501,7 @@ impl<M: Machine> Processes<M> {
                 task.signals.block(Change::Replace, restored.blocked);
                 if let Some(stack) = restored.stack {
                     // (戻せない設定は、今のまま)
-                    match task.signals.set_stack(restored.pointer, stack, smallest_stack(M::ABI)) {
+                    match task.signals.set_stack(stack, Standing { pointer: restored.pointer, smallest: smallest_stack(M::ABI) }) {
                         Ok(()) | Err(_) => {}
                     }
                 }
@@ -529,7 +529,7 @@ impl<M: Machine> Processes<M> {
         let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
-        self.load.advance(now, active);
+        self.load.advance(Passed { now, active });
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
             && let Some((told @ (Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)), at)) = disk.files.told_read(source)
@@ -545,7 +545,7 @@ impl<M: Machine> Processes<M> {
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
         if !others {
-            self.load.advance(host.now().nanos(), 0);
+            self.load.advance(Passed { now: host.now().nanos(), active: 0 });
         }
         let end = match outcome {
             calls::Outcome::Answer(value) => return Self::answer(memories, task, value),
@@ -626,7 +626,7 @@ impl<M: Machine> Processes<M> {
         let caller = task.process.holder(task.thread, &task.own);
         let outside = |process: u32| process == 1 || process == self.outer.process;
         Ok(Ok(match wanted {
-            SchedulerCall::Priority { which, who } => match Which::numbered(which, who, &caller) {
+            SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who }, &caller) {
                 Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
                 Ok(which) => match priority::strongest(&self.holders(task), which) {
                     Ok(value) => value,
@@ -634,7 +634,7 @@ impl<M: Machine> Processes<M> {
                 },
                 Err(errno) => failure(errno),
             },
-            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(which, who, &caller) {
+            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who }, &caller) {
                 Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
                 Ok(which) => {
                     let niceness = Niceness::clamped(value);
@@ -650,11 +650,11 @@ impl<M: Machine> Processes<M> {
                 Err(errno) => failure(errno),
             },
             SchedulerCall::Affinity { process, length, at } => {
-                let word = match M::ABI {
-                    Abi::I386 => 4,
-                    Abi::Arm64 => 8,
+                let wide = match M::ABI {
+                    Abi::I386 => false,
+                    Abi::Arm64 => true,
                 };
-                match affinity::told(length, word) {
+                match affinity::told(length, wide) {
                     Ok(mask) => {
                         if outside(process) {
                             return Ok(Err(Case::OtherProcess));
@@ -818,7 +818,7 @@ impl<M: Machine> Processes<M> {
             JobCall::Session(process) => found(process)?.map(|member| member.session.into()).absent(Absent::NotFound, absent),
             JobCall::Join { process, group } => {
                 found(process)?;
-                match groups::join(&members, caller, process, group) {
+                match groups::join(&members, groups::Joining { caller, process, group }) {
                     Ok((moved, group)) => {
                         if moved == caller {
                             task.process.join(group);
@@ -933,14 +933,15 @@ impl<M: Machine> Processes<M> {
         if !M::ABI.reaches(at, count) {
             return Ok(failure(Errno::BadAddress));
         }
+        let asked = cmdline::Part { at: from, count };
         let piece = match told {
             Told::Arguments(process) => {
                 let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
-                cmdline::piece(&area, arguments, from, count).to_vec()
+                cmdline::piece(&area, arguments, asked).to_vec()
             }
             Told::Environment(process) => {
                 let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
-                cmdline::environment(&area, arguments, from, count).to_vec()
+                cmdline::environment(&area, arguments, asked).to_vec()
             }
             Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
@@ -948,7 +949,7 @@ impl<M: Machine> Processes<M> {
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let Some(text) = disk.files.kept(fd) else { return Err(state("写したはずの内容が無い")) };
-                cmdline::part(text, from, count).to_vec()
+                cmdline::part(text, asked).to_vec()
             }
         };
         let written = memories.of(task.placed.process)?.copy_out(at, &piece)?;
@@ -969,11 +970,11 @@ impl<M: Machine> Processes<M> {
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
             Told::Mounts(_) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
-                Some(volume::mounts(root.blocks, root.files))
+                Some(volume::mounts(volume::Room { blocks: root.blocks, files: root.files }))
             }
             Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
-            Told::Uptime => Some(system::uptime(clocks.uptime, self.busy)),
+            Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy })),
             Told::Statistics => {
                 let waiting = self.tasks.count(|run, _| run == Run::Suspended);
                 let counted = Counted {
@@ -1020,7 +1021,7 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
-                Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))
+                Some(system::loadavg(self.load.levels(), system::Tasks { runnable: self.active().saturating_add(1), total, last: self.next.saturating_sub(1) }))
             }
         })
     }
@@ -1611,7 +1612,7 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self, host, input, disk — 途中まで進めて止まる (実行は終わる)
     fn schedule<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, after: u32) -> Result<Progress, End> {
         let active = self.active();
-        self.load.advance(host.now().nanos(), active);
+        self.load.advance(Passed { now: host.now().nanos(), active });
         loop {
             let order = self.turns.rotated(schedule::turns(self.tasks.threads().into_iter(), after));
             // 順番を渡せなくても、何かが進んだか。
@@ -1686,7 +1687,7 @@ impl<M: Machine> Processes<M> {
                     break;
                 }
                 // (待っていた間は、どれも動いていない)
-                self.load.advance(host.now().nanos(), 0);
+                self.load.advance(Passed { now: host.now().nanos(), active: 0 });
             }
         }
         // 始めのプロセスが終わった後に残るのは、誰にも起こされないプロセス (待ち受けるだけの常駐など) で、
