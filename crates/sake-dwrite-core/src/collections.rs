@@ -13,7 +13,7 @@ use crate::strings::STRING_LIMIT;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// S_OK。
 const S_OK: u32 = 0;

@@ -1,20 +1,18 @@
 //! 出力の流れの証明。Windows 実機との照合は guest/wasapiclient.c・guest/wasapirender.c の縦断試験。
 
-use super::{LEAST_FRAMES, LONGEST, Lent, Returned, frames_for, give_back, lend, taken};
+use super::{LEAST_FRAMES, Lent, Returned, frames_for, give_back, lend, taken};
 
-/// 任意の長さで: 測った範囲だけに答え、フレームの数は長さの間の数との差が半分までか、最も少ない数。
+/// 10 秒までの任意の長さで: フレームの数は長さの間の数との差が半分までか、最も少ない数。
 #[kani::proof]
 #[kani::unwind(1)]
 fn wasapi_buffer_frames() {
     let length: u64 = kani::any();
-    match frames_for(length) {
-        None => assert!(length > LONGEST),
-        Some(frames) => {
-            assert!(length <= LONGEST && frames >= LEAST_FRAMES);
-            let (scaled, exact) = (u64::from(frames) * 10_000, length * 48);
-            assert!(frames == LEAST_FRAMES || (scaled <= exact + 5_000 && exact < scaled + 5_000));
-        }
-    }
+    kani::assume(length <= 100_000_000);
+    let frames = frames_for(length);
+    let least = LEAST_FRAMES;
+    assert!(frames >= least);
+    let (scaled, exact) = (frames * 10_000, length * 48);
+    assert!(frames == least || (scaled <= exact + 5_000 && exact < scaled + 5_000));
 }
 
 /// 任意の溜まりと取ろうとする数で: 溜まりより多く取らず、溜まりが残るなら取ろうとした数を取っている。

@@ -8,3 +8,8 @@ pub fn process() -> (Kernel, ProcessId) {
     let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
     (kernel, process)
 }
+
+/// 同じ kome の二つ目のプロセス。
+pub fn another(kernel: &mut Kernel) -> ProcessId {
+    kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0
+}

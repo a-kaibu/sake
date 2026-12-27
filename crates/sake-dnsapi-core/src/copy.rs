@@ -4,6 +4,7 @@
 //! 写したレコードは一つずつヒープのブロックにする。組の複写で、元の持ち主の名前の番地が前のレコードと
 //! 同じなら、写しも前の名前を指し、持ち主の印を付けない。
 
+use sake_winapi::step::refuse_fault;
 use sake_net_core::dns::{Converting, Copied, Placement, Strings};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -12,7 +13,7 @@ use sake_winapi::args::ValueType;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use crate::memory::{header, list, reach, view};
+use crate::memory::{header, list, view};
 use crate::{Dns, DnsapiCase, case};
 
 /// 写したレコードと、前のレコードの名前を共にするか。
@@ -64,7 +65,7 @@ pub(crate) fn place(state: &mut Dns<'_>, records: &[Planned], blocks: &[u32]) ->
         if !record.shared {
             name = record.copied.name_address(at);
         }
-        reach(state.guest.write(Va::new(at), &record.copied.block(Placement { at, next }, shared)), DnsapiCase::UnwritableReceiver)?;
+        refuse_fault(state.guest.write(Va::new(at), &record.copied.block(Placement { at, next }, shared)), DnsapiCase::UnwritableReceiver)?;
     }
     Ok(blocks.first().copied().absent(Absent::PastEnd, 0))
 }
