@@ -367,7 +367,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     if change.touches(&guests::TOOLS) {
         selection.groups.push(map.tests().filter(|test| test.binary.starts_with("sake::")).cloned().collect());
     }
-    selection.chosen.fresh.extend(map.unseen(change, repo.text("guest/guests.toml")).into_iter().map(|name| (GUESTS.to_owned(), Part::Module(name))));
+    selection.chosen.known.extend(map.unseen(change, repo.text("guest/guests.toml")).into_iter().map(|name| Test { binary: GUESTS.to_owned(), name: name + DEFAULT_HOST }));
     let changed = guests::changed(change, repo)?;
     for (name, tests) in selection.guests(&changed.own) {
         if tests.is_empty() {

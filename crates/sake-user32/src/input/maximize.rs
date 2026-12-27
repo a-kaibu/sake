@@ -43,7 +43,7 @@ fn over_screen(ctx: &Ctx<'_, '_, User>, handle: Hwnd) -> Result<(Frame, Rect<i32
     let era = crate::frame::era(API, ctx.core())?;
     let user = ctx.dll();
     let window = user.window(handle.0).ok_or(state("最大化するウィンドウが無い"))?;
-    let frame = Frame(crate::frame::window_insets(API, era, window)?.border);
+    let frame = Frame(crate::frame::window_insets(API, era, window, user.roles.of(handle))?.border);
     let (width, height) = user.desktop.screen().size();
     Ok((frame, zoomed(Rect { left: 0, top: 0, right: width, bottom: height }, frame)))
 }

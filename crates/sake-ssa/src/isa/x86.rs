@@ -200,7 +200,7 @@ impl LazyFlags for LazyOp {
     }
 
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
-        self.apply(Word::low(a), Word::low(b), prior)
+        self.apply(sake_isa::Operands { a: Word::low(a), b: Word::low(b) }, prior)
     }
 
     fn keeps_some(self) -> bool {

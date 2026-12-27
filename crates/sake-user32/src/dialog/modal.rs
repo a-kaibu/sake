@@ -129,7 +129,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     if target == hwnd {
         return Err(unsupported(API, User32Case::DialogBackgroundPress));
     }
-    let default_of = |button: Hwnd| match user.window(button.0).map(|window| &window.role) {
+    let default_of = |button: Hwnd| match user.window(button.0).map(|_| user.roles.of(button)) {
         Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
         Some(Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
     };
@@ -143,7 +143,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
         }
         // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
         for child in user.window(hwnd.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]) {
-            if user.window(child.0).is_some_and(|window| window.role == Role::Guest) {
+            if user.window(child.0).is_some() && *user.roles.of(*child) == Role::Guest {
                 steps.push(Step::Send(Send::values(*child, Words { message: WM_GETDLGCODE, wparam: 0, lparam: 0 })));
             }
         }

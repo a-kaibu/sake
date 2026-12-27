@@ -3,8 +3,9 @@
 //! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, set_event_handle, start, stop};
+use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, start, stop};
 use super::device::{activate, enum_audio_endpoints, get_count, get_data_flow, get_default_audio_endpoint, get_device, get_id, get_state, get_value, item, open_property_store};
+use super::pacer::set_event_handle;
 use super::{add_ref, query_interface, release};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};

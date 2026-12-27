@@ -57,6 +57,17 @@ pub(super) enum GateTarget {
     PortableFrame(&'static Api),
 }
 
+impl GateTarget {
+    /// プログラムに手続きの番地として渡す、関数 `api` の入口。x64 のプログラム (`wide`) には、両方の幅の処理なら x64 の呼び出しを受ける入口。
+    ///
+    /// # 契約
+    /// - 後: 上の通り @test(sake::guests x64subclass::the_default_host_matches_windows) @test(sake::guests subclass::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) fn procedure(api: &'static Api, wide: bool) -> Self {
+        if wide && api.widths != crate::win::api::Widths::Narrow { Self::PortableImport(api) } else { Self::Api(api) }
+    }
+}
+
 impl Windows {
     /// 境界の番地 `addr` の入口。
     ///

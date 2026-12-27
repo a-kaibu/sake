@@ -51,7 +51,7 @@ pub(crate) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
 /// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn discards(user: &User, hwnd: Hwnd) -> bool {
-    let derived = user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))));
+    let derived = matches!(user.roles.of(hwnd), Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_)));
     derived || crate::inherited::combo::themed(user, hwnd)
 }
 

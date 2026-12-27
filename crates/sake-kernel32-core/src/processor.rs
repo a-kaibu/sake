@@ -11,6 +11,8 @@
 //!   64 ビットは何も書かない。
 //! - 32 ビットは、コア・パッケージ・ダイ・モジュールの項目の GROUP_AFFINITY の予約の 6 バイトを書かない。
 
+pub mod calls;
+mod features;
 pub mod legacy;
 
 /// CPUID の番号 1 の EAX から、SYSTEM_INFO の wProcessorLevel (表示の系列) と wProcessorRevision

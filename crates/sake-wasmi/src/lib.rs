@@ -104,7 +104,7 @@ fn define_all(linker: &mut Linker<()>) -> Result<(), Failure> {
         define(linker, import)?;
     }
     linker.func_wrap("env", float::EXPORT, |op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32| {
-        let float::Answer { value, meta } = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+        let float::Answer { value, meta } = float::answer(float::Asked { op, control }, [(a, a_exponent), (b, b_exponent)]);
         (value.cast_signed(), meta.cast_signed())
     })?;
     Ok(())

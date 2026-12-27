@@ -1,5 +1,6 @@
 //! SSE・SSE2 の命令の作用。値の計算は sake-cpu の [`Mxcsr`](sake_cpu::sse::Mxcsr) と欄の関数が行い、ここではオペランドを読み書きする。
 
+use sake_isa::Operands;
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::{IntWidth, Size};
@@ -71,7 +72,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// 演算 `op` を `dst` の値と `b` に当てて `dst` へ書く。
     #[flux_rs::spec(fn(&mut Self, Binary, XmmReg, u128) -> Result<Done, Exit>)]
     fn binary(&mut self, op: Binary, dst: XmmReg, b: u128) -> Result<Done, Exit> {
-        let value = self.next.mxcsr.binary(op, self.old.xmm(dst), b).map_err(simd_error)?;
+        let value = self.next.mxcsr.binary(op, Operands { a: self.old.xmm(dst), b }).map_err(simd_error)?;
         Ok(self.set_xmm(dst, value))
     }
 
@@ -215,7 +216,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let (_, high) = half(start.wrapping_add(8))?;
         let (addr, low) = half(start)?;
         let old = low | (high << 64);
-        let chosen = lanewise(Lane::B, self.old.xmm(mask), 0, |byte, _| if byte & 0x80 == 0 { 0 } else { 0xFF });
+        let chosen = lanewise(Lane::B, Operands { a: self.old.xmm(mask), b: 0 }, |byte, _| if byte & 0x80 == 0 { 0 } else { 0xFF });
         Ok(Done::store(Some(Store::wide(addr, (self.old.xmm(src) & chosen) | (old & !chosen), 16))))
     }
 
@@ -253,7 +254,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// COMISS・UCOMISS・COMISD・UCOMISD。
     fn compare_flags(&mut self, size: Size, signaling: bool, a: XmmReg, b: Xmm) -> Result<Done, Exit> {
         let b = self.xmm(b, scalar(size).0, false)?;
-        let update = self.next.mxcsr.compare_flags(size, signaling, self.old.xmm(a), b).map_err(simd_error)?;
+        let update = self.next.mxcsr.compare_flags(size, signaling, Operands { a: self.old.xmm(a), b }).map_err(simd_error)?;
         self.flags(update);
         Ok(Done::NOTHING)
     }

@@ -100,7 +100,7 @@ impl Tree for Real {
     fn create(&mut self, parent: Option<Hwnd>) {
         let hwnd = self.user.take_hwnd().expect("番号");
         let family = parent.map_or(Family::Top, |parent| Family::Child { parent, id: 1 });
-        self.user.open(&mut self.surfaces, hwnd, window(rect(0, 0, 10, 10), 0, family, Vec::new()));
+        self.user.open(&mut self.surfaces, hwnd, window(rect(0, 0, 10, 10), 0, family, Vec::new()), crate::Role::Guest);
         if let Some(parent) = parent.and_then(|parent| self.user.windows.get_mut(parent)) {
             parent.children.push(hwnd);
         }
