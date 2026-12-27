@@ -59,7 +59,7 @@ impl Lower<'_> {
             Root::Constant(block) => {
                 spot.map.iter().map(|&(slot, lane)| Cell::new(Base::Constant(block, slot, lane, index))).collect()
             }
-            Root::Table => spot.map.iter().map(|&(slot, lane)| Cell::new(Base::Table(slot, lane, index))).collect(),
+            Root::Table(_) => spot.map.iter().map(|&(slot, lane)| Cell::new(Base::Table(slot, lane, index))).collect(),
             Root::Array(array) => self.fetched(array, &spot.map, index),
         }
     }
@@ -148,7 +148,9 @@ impl Lower<'_> {
                 }
                 Ok(())
             }
-            Root::Constant(_) | Root::Table => Err(Stuck::Refused(Refusal::ConstantWrite)),
+            // 表は読むだけ。番号で書く並びは、番号で引く並びにして読み直す。
+            Root::Table(number) => Err(Stuck::Array(number)),
+            Root::Constant(_) => Err(Stuck::Refused(Refusal::ConstantWrite)),
         }
     }
 
