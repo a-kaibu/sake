@@ -10,6 +10,7 @@ use super::cursor::Cursor;
 use super::needs::{cursor_path, read_cursor_file, whole_cursor_bytes};
 use super::rescursor::dib_shape;
 use super::User;
+use sake_kernel32::folders::Chars;
 use sake::end::End;
 use sake::guest::host_len;
 use sake_user32_core::le::{dword, word};
@@ -23,9 +24,12 @@ use sake::win::kernel32::file::{Started, Unstarted};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 
 /// ファイルのカーソルの関数。
-pub static APIS: [Api; 1] = [row!(User32, "LoadCursorFromFileA", load_cursor_from_file_a)];
+pub static APIS: [Api; 2] = [
+    row!(User32, "LoadCursorFromFileA", load_cursor_from_file_a),
+    row!(User32, "LoadCursorFromFileW", load_cursor_from_file_w),
+];
 
-/// 関数の名前。
+/// 読み終えた後の答えで名乗る関数の名前。
 const API: &str = "LoadCursorFromFileA";
 /// .ico のファイルの種類 (ICONDIR の idType)。
 const ICON_TYPE: u16 = 1;
@@ -61,7 +65,10 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     }
     let (len, start) = (host_len(dword(file, 14)), host_len(dword(file, 18)));
     match file.get(start..start.saturating_add(len)) {
-        Some(dib) => dib_shape(hot, dib, Depth::Indexed4).map(Some),
+        Some(dib) => {
+            let colored = if word(dib, 14) == Depth::Indexed8.bits() { Depth::Indexed8 } else { Depth::Indexed4 };
+            dib_shape(hot, dib, colored).map(Some)
+        }
         None => Ok(None),
     }
 }
@@ -69,11 +76,29 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
 /// `LoadCursorFromFileA(名前)`。
 ///
 /// # 契約
-/// - 拒む: [`cursor_path`] の拒む名前、ディレクトリ・アクセスの拒否・4 GiB を超える・読み込みを出せないファイル (Windows で測っていない) なら `End`
-/// - 後: 無いファイルと、途中の無い道筋は ERROR_FILE_NOT_FOUND、共有できないファイルは ERROR_SHARING_VIOLATION、空のファイルは ERROR_FILE_INVALID で NULL。あるファイルは読み込みを出してスレッドを止め、読み終えたら [`settled`] で答える。読めない名前は access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 後: ANSI の名前で [`load_cursor_from_file`] と同じ @test(sake::guests curfile::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Result<Reply, End> {
-    let path = match cursor_path(ctx, API, name.get())? {
+    load_cursor_from_file(ctx, name, Chars::Ansi)
+}
+
+/// `LoadCursorFromFileW(名前)`。
+///
+/// # 契約
+/// - 後: UTF-16 の名前で [`load_cursor_from_file`] と同じ @test(sake::guests iconres::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_cursor_from_file_w(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Result<Reply, End> {
+    load_cursor_from_file(ctx, name, Chars::Wide)
+}
+
+/// 名前のファイルからカーソルを読み始める。
+///
+/// # 契約
+/// - 拒む: [`cursor_path`] の拒む名前、ディレクトリ・アクセスの拒否・4 GiB を超える・読み込みを出せないファイル (Windows で測っていない) なら `End`
+/// - 後: 無いファイルと、途中の無い道筋は ERROR_FILE_NOT_FOUND、共有できないファイルは ERROR_SHARING_VIOLATION、空のファイルは ERROR_FILE_INVALID で NULL。あるファイルは読み込みを出してスレッドを止め、読み終えたら [`settled`] で答える。読めない名前は access violation の答え @test(sake::guests curfile::the_default_host_matches_windows) @test(sake::guests iconres::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, Va, Chars) -> Result<Reply, End>)]
+fn load_cursor_from_file(ctx: &mut Ctx<'_, '_, User>, name: Va, chars: Chars) -> Result<Reply, End> {
+    let path = match cursor_path(ctx, API, name.get(), chars)? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
