@@ -1390,6 +1390,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-dbus"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "sake-ddraw"
 version = "0.1.0"
 dependencies = [
