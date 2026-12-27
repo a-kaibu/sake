@@ -1,0 +1,66 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: imagecert
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > imagecert.exe
+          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
+          B64
+          set +e
+          timeout 60 ./imagecert.exe < /dev/null > imagecert.txt
+          echo "exit=$?"
+          sha256sum imagecert.txt
+          echo BEGIN-imagecert
+          gzip -9c imagecert.txt | base64 -w 4000
+          echo END-imagecert
