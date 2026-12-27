@@ -23,12 +23,12 @@ pub trait Memory {
     /// 触れられなければ [`Halt::Fault`]。
     fn store(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt>;
 
-    /// `at` の 32 ビットを `change` で書き換え、前の値を返す。CPU の読んで書く一つの命令と同じく、触れられなければ書く触れ方の失敗。
+    /// `at` から `len` バイトに書けるかを確かめる。内容は読まない。
     ///
     /// # Errors
     ///
     /// 書けなければ [`Halt::Fault`]。
-    fn modify(&mut self, process: ProcessId, at: Va, change: &dyn Fn(u32) -> u32) -> Result<u32, Halt>;
+    fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt>;
 }
 
 /// 呼んだプログラムのメモリ。読み書きは書いた順に起こり、触れられない番地で止まる。
@@ -96,13 +96,17 @@ impl<'a> Guest<'a> {
         self.memory.store(self.process, at, bytes)
     }
 
-    /// `at` の 32 ビットを `change` で書き換え、前の値を返す ([`Memory::modify`])。
+    /// `at` の 32 ビットを `change` で書き換え、前の値を返す。CPU の読んで書く一つの命令と同じく、
+    /// 触れられなければ (読めないだけでも) 書く触れ方の失敗。
     ///
     /// # Errors
     ///
     /// 書けなければ [`Halt::Fault`]。
-    pub fn modify(&mut self, at: Va, change: impl Fn(u32) -> u32) -> Result<u32, Halt> {
-        self.memory.modify(self.process, at, &change)
+    pub fn modify(&mut self, at: Va, change: impl FnOnce(u32) -> u32) -> Result<u32, Halt> {
+        self.memory.writable(self.process, at, 4)?;
+        let old = u32::from_le_bytes(self.read(at)?);
+        self.write(at, &change(old).to_le_bytes())?;
+        Ok(old)
     }
 }
 
@@ -162,25 +166,20 @@ impl Memory for BTreeMap<u32, u8> {
     }
 
     fn store(&mut self, _: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        writable(self, at, bytes.len())?;
+        present(self, at, bytes.len())?;
         for (byte, addr) in bytes.iter().zip(at.get()..) {
             *self.get_mut(&addr).ok_or(missing(addr, Access::Write))? = *byte;
         }
         Ok(())
     }
 
-    fn modify(&mut self, process: ProcessId, at: Va, change: &dyn Fn(u32) -> u32) -> Result<u32, Halt> {
-        let mut bytes = [0; 4];
-        writable(self, at, bytes.len())?;
-        self.load(process, at, &mut bytes)?;
-        let old = u32::from_le_bytes(bytes);
-        self.store(process, at, &change(old).to_le_bytes())?;
-        Ok(old)
+    fn writable(&mut self, _: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
+        present(self, at, len)
     }
 }
 
 /// `at` からの `len` バイトが全てあるか。無ければ最初の無い番地の書く失敗。
-fn writable(memory: &BTreeMap<u32, u8>, at: Va, len: usize) -> Result<(), Halt> {
+fn present(memory: &BTreeMap<u32, u8>, at: Va, len: usize) -> Result<(), Halt> {
     match (at.get()..).take(len).find(|addr| !memory.contains_key(addr)) {
         Some(addr) => Err(missing(addr, Access::Write)),
         None => Ok(()),

@@ -32,8 +32,8 @@ impl Memory for Env<'_> {
         abi::write_bytes(process, self, at, bytes).map_err(touched)
     }
 
-    fn modify(&mut self, process: kome::ProcessId, at: Va, change: &dyn Fn(u32) -> u32) -> Result<u32, Halt> {
-        abi::modify_u32(process, self, at, change).map_err(touched)
+    fn writable(&mut self, process: kome::ProcessId, at: Va, len: usize) -> Result<(), Halt> {
+        abi::probe(process, self, at, len, sake_cpu::exec::Access::Write).map_err(touched)
     }
 }
 
