@@ -80,10 +80,12 @@ impl Windows {
                 Arg::Frame(_) | Arg::Cleared { .. } => {}
                 Arg::Block(bytes) | Arg::Record(bytes) | Arg::Linked { bytes, .. } => {
                     // 長さの違う中身を繋いで持つのは、wParam が 0 でない WM_NCCALCSIZE の NCCALCSIZE_PARAMS と WINDOWPOS。
-                    let content = match arg {
-                        Arg::Linked { .. } => message::Content::CalcSize(bytes),
-                        Arg::Record(_) => message::Content::Shaped(bytes, Kind::Same(bytes.len())),
-                        _ => message::Content::Shaped(bytes, block_shape(args, bytes.len())?),
+                    let content = if matches!(arg, Arg::Linked { .. }) {
+                        message::Content::CalcSize(bytes)
+                    } else if matches!(arg, Arg::Record(_)) {
+                        message::Content::Shaped(bytes, Kind::Same(bytes.len()))
+                    } else {
+                        message::Content::Shaped(bytes, block_shape(args, bytes.len())?)
                     };
                     let laid = message::lay(content, top).map_err(|_| state("x64 の手続きへ渡す中身の形"))?;
                     top = laid.at;
