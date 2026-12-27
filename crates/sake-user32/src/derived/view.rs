@@ -215,7 +215,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: 
 pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く欄が無い"))?;
-    let bar = if window.style & WS_VSCROLL != 0 { Some(scroll::held(window).ok_or_else(refuse)?) } else { None };
+    let bar = if window.style & WS_VSCROLL != 0 { Some(ctx.dll().scrolls.down(hwnd).ok_or_else(refuse)?) } else { None };
     let whole = super::outline(ctx.dll(), hwnd)?;
     let ops = super::bar::frame(whole, bar).ok_or_else(refuse)?;
     let dc = needs::frame_dc(ctx, hwnd, whole)?;
@@ -233,12 +233,11 @@ pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool) -> Result<Reply, End>)]
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let caret = ctx.dll_mut().carets.entry(thread).or_default();
     if gained {
-        caret.show(hwnd, Point { x: MARGIN, y: MARGIN });
+        ctx.dll_mut().carets.show(thread, hwnd, Point { x: MARGIN, y: MARGIN });
         ctx.set_last_error(WinError::ACCESS_DENIED)?;
     } else {
-        caret.forget(hwnd);
+        ctx.dll_mut().carets.forget_window(hwnd);
     }
     let told = command(ctx.dll(), hwnd, if gained { EN_SETFOCUS } else { EN_KILLFOCUS })?;
     let steps = if gained { vec![told] } else { vec![told, Step::Succeed] };

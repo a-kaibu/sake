@@ -16,7 +16,7 @@ mod row;
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod cases;
+pub use sake_user32_core::cases;
 mod iconic;
 mod flash;
 mod across;
@@ -301,13 +301,6 @@ pub struct Window {
     /// WM_SETICON で替えたアイコンと、題名の欄のために尋ねたか。
     #[save(27)]
     pub icons: caption::Icons,
-    /// GetSystemMenu で作ったシステムメニュー。
-    #[save(28)]
-    pub system_menu: Option<core::num::NonZeroU32>,
-    /// スクロールバーの範囲の覚え。
-    /// 範囲をまだ置いていなければ `None` (ほとんどのウィンドウは持たないので、ウィンドウの大きさを増やさないよう別に置く)。
-    #[save(29)]
-    pub scroll: Option<Box<scroll::Scroll>>,
     /// 家族の中の位置 (親と子の番号)。
     #[save(30)]
     pub family: Family,
@@ -476,7 +469,10 @@ pub struct User {
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
     #[save(25)]
-    pub carets: caret::Carets,
+    pub carets: sake_user32_core::caret::Carets,
+    /// ウィンドウごとのスクロールバーの覚え。
+    #[save(53, absent = sake_user32_core::scroll::Scrolls::default())]
+    pub scrolls: sake_user32_core::scroll::Scrolls,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -638,7 +634,7 @@ impl User {
         if remove {
             queue.clear_quit();
         }
-        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: u64::from(code), lparam: 0, time: TickCount::at(now), pt })
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
@@ -684,12 +680,9 @@ impl User {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
         }
-        for caret in self.carets.values_mut() {
-            caret.forget(hwnd);
-        }
-        if let Some(menu) = window.system_menu {
-            self.menus.destroy_system(menu);
-        }
+        self.carets.forget_window(hwnd);
+        self.menus.destroy_system(hwnd);
+        self.scrolls.forget(hwnd);
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
         }
@@ -725,7 +718,7 @@ impl User {
         self.local.hooks.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.documents.retain(|_, (reader, _)| *reader != thread);
-        self.carets.remove(&thread);
+        self.carets.exited(thread);
         self.blinks.remove(&thread);
         self.raws.remove(&thread);
         self.shows.remove(&thread);

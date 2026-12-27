@@ -10,6 +10,9 @@ use sake_num::{Absent, OrAbsent};
 use sake_raster::color::Rgb;
 use sake_raster::gdi::region::Area;
 
+use crate::scroll::{Memory, Range};
+use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
+
 /// 縦の棒の幅 (SM_CXVSCROLL)。
 pub const SM_CXVSCROLL: i32 = 17;
 
@@ -106,6 +109,34 @@ pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
     Some(fills)
 }
 
+/// 縦の棒のつまみが止まっている端。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rest {
+    /// 位置が最小 (上の矢印のすぐ下)。
+    Top,
+    /// 位置が最大 (下の矢印のすぐ上)。
+    Bottom,
+}
+
+/// 内側の矩形 `inside` の右端に置く、つまみが `rest` の端にある棒の塗り ([`track_fills`] のつまみを端へ移したもの)。
+///
+/// # 契約
+/// - 拒む: [`track_fills`] の拒むもの
+/// - 後: [`Rest::Top`] は [`track_fills`] と同じ。[`Rest::Bottom`] はつまみと両端の点を、つまみの下の端が下の矢印に着くまで下げる @test(the_resting_thumb_touches_an_arrow) @test(sake::guests childframe::the_default_host_matches_windows)
+#[must_use]
+pub fn resting_fills(inside: Area, range: Extent, rest: Rest, window: Rgb) -> Option<Vec<Fill>> {
+    let mut fills = track_fills(inside, range, window)?;
+    if rest == Rest::Bottom {
+        let height = u32::try_from(inside.bottom.saturating_sub(inside.top)).ok()?;
+        let room = i64::from(height.checked_sub(ARROWS)?.checked_sub(thumb(height, range)?)?);
+        for (area, _) in fills.iter_mut().skip(2) {
+            area.top = area.top.saturating_add(room);
+            area.bottom = area.bottom.saturating_add(room);
+        }
+    }
+    Some(fills)
+}
+
 /// 内側の矩形 `inside` の下端に置く、範囲 `range` の横の棒の塗り。`window` はウィンドウの色。地の一番上の行はウィンドウの色 (Windows 実機 guest/childframe.golden)。
 ///
 /// # 契約
@@ -135,14 +166,14 @@ pub struct Inks {
     pub window: Rgb,
 }
 
-/// WS_BORDER と WS_HSCROLL を持つ子の、ウィンドウの矩形 `whole` の非クライアントの塗り: 1 画素の縁と、縁の内側の下の横の棒
-/// ([`lying_fills`])。
+/// WS_BORDER を持つ子の、ウィンドウの矩形 `whole` の非クライアントの塗り: 1 画素の縁と、横の範囲 `range` があれば縁の内側の下の横の
+/// 棒 ([`lying_fills`])。
 ///
 /// # 契約
 /// - 拒む: [`lying_fills`] の拒むものは `None`
 /// - 後: 上下左右の縁と、横の棒の並び @test(the_border_and_the_lying_bar_stay_inside) @test(sake::guests childframe::the_default_host_matches_windows)
 #[must_use]
-pub fn bordered_fills(whole: Area, range: Extent, inks: Inks) -> Option<Vec<Fill>> {
+pub fn bordered_fills(whole: Area, range: Option<Extent>, inks: Inks) -> Option<Vec<Fill>> {
     let inside = Area { left: whole.left.saturating_add(1), top: whole.top.saturating_add(1), right: whole.right.saturating_sub(1), bottom: whole.bottom.saturating_sub(1) };
     let mut fills = vec![
         (Area { bottom: inside.top, ..whole }, inks.frame),
@@ -150,8 +181,49 @@ pub fn bordered_fills(whole: Area, range: Extent, inks: Inks) -> Option<Vec<Fill
         (Area { right: inside.left, ..whole }, inks.frame),
         (Area { left: inside.right, ..whole }, inks.frame),
     ];
-    fills.extend(lying_fills(inside, range, inks.window)?);
+    if let Some(range) = range {
+        fills.extend(lying_fills(inside, range, inks.window)?);
+    }
     Some(fills)
+}
+
+/// 子の様式 `style` と棒の覚え `memory` の、ウィンドウの矩形 `whole` の非クライアントの塗り: 縁だけ、縁と横の棒、縦の棒だけの三つの形。
+///
+/// # 契約
+/// - 拒む: ほかの様式、棒の範囲を置いていないか最小が 0 でないもの、横の棒の位置が 0 でないもの、縦の棒の位置が 0 でもページ 0 の最大でもないもの、[`bordered_fills`] と [`resting_fills`] の拒むものは `None`
+/// - 後: 縁だけと縁と横の棒は [`bordered_fills`]、縦の棒は [`resting_fills`] @test(the_child_frame_follows_the_style) @test(sake::guests childframe::the_default_host_matches_windows)
+#[must_use]
+pub fn child_fills(style: u32, memory: Memory, whole: Area, inks: Inks) -> Option<Vec<Fill>> {
+    let ranges = match memory {
+        Memory::Held(ranges) => Some(ranges),
+        Memory::Absent | Memory::Erased => None,
+    };
+    let extent = |range: Range| match range {
+        Range { min: 0, max, page, .. } => u32::try_from(max).ok().map(|max| Extent { max, page }),
+        Range { .. } => None,
+    };
+    match (style & WS_BORDER != 0, style & WS_HSCROLL != 0, style & WS_VSCROLL != 0) {
+        (true, false, false) => bordered_fills(whole, None, inks),
+        (true, true, false) => {
+            let across = ranges?.horizontal;
+            if across.pos != 0 {
+                return None;
+            }
+            bordered_fills(whole, Some(extent(across)?), inks)
+        }
+        (false, false, true) => {
+            let down = ranges?.vertical;
+            let rest = if down.pos == 0 {
+                Rest::Top
+            } else if down.pos == down.max && down.page == 0 {
+                Rest::Bottom
+            } else {
+                return None;
+            };
+            resting_fills(whole, extent(down)?, rest, inks.window)
+        }
+        _ => None,
+    }
 }
 
 /// クライアントの矩形 `client` の右と下の、動かせない縦と横の棒の塗り。`window` はウィンドウの色。

@@ -2,16 +2,15 @@
 
 use sake::win::ctx::Ctx;
 use sake::end::End;
-use sake_num::{Absent, OrAbsent};
 use sake::win::api::unsupported;
-use sake_user32_core::scroll::{Arrows, Memory, Scroll, Side, Trail, Wanted};
+use sake_user32_core::scroll::{Scroll, Side};
 
 use super::{Range, Ranges};
 use crate::User;
 use crate::cases::User32Case;
 use crate::derived::bar::Extent;
 use crate::frame::{WS_HSCROLL, WS_VSCROLL};
-use crate::{Hwnd, Window};
+use crate::Hwnd;
 
 /// 様式を `before` から `after` にする呼び出しが、見えるウィンドウで測った形 (バーの無いまま) か。
 ///
@@ -21,15 +20,6 @@ use crate::{Hwnd, Window};
 pub(super) const fn shown_unchanged(before: u32, after: u32) -> bool {
     const BARS: u32 = WS_HSCROLL | WS_VSCROLL;
     before & BARS == 0 && after & BARS == 0
-}
-
-/// ウィンドウのスクロールバーの覚え。
-///
-/// # 契約
-/// - 後: 範囲を置いていなければ既定の覚え @test(sake::guests scrollbars::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Window) -> Scroll)]
-pub(super) fn remembered(window: &Window) -> Scroll {
-    window.scroll.as_deref().copied().absent_default(Absent::Unset)
 }
 
 /// 手続きが自分で置いた、欄 `hwnd` の縦と、あれば横の範囲 (0 から最大まで、位置は 0) を覚える。
@@ -47,37 +37,12 @@ pub(crate) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, ho
     if let Some(horizontal) = horizontal {
         ranges = ranges.with(Side::Horizontal, range(horizontal)?);
     }
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置く欄が無い"))?;
-    window.scroll = Some(Box::new(Scroll { memory: Memory::Held(ranges), trail: Trail::Disabled, wanted: Wanted::default(), arrows: Arrows::default(), toggled: false }));
+    let user = ctx.dll_mut();
+    if user.windows.get(&hwnd).is_none() {
+        return Err(sake::win::state("範囲を置く欄が無い"));
+    }
+    user.scrolls.hold(hwnd, ranges);
     Ok(())
-}
-
-/// [`hold`] で置いた、`window` の縦の範囲。
-///
-/// # 契約
-/// - 拒む: 範囲が無いか、最小か位置が 0 でなければ `None`
-/// - 後: その範囲 @test(sake::wizard wizrich_matches_japanese_windows)
-#[must_use]
-pub(crate) fn held(window: &Window) -> Option<Extent> {
-    let Memory::Held(ranges) = remembered(window).memory else { return None };
-    match ranges.vertical {
-        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    }
-}
-
-/// `window` の横の棒の範囲。
-///
-/// # 契約
-/// - 拒む: 範囲が無いか、最小か位置が 0 でなければ `None`
-/// - 後: その範囲 @test(sake::guests childframe::the_default_host_matches_windows)
-#[must_use]
-pub(crate) fn held_across(window: &Window) -> Option<Extent> {
-    let Memory::Held(ranges) = remembered(window).memory else { return None };
-    match ranges.horizontal {
-        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    }
 }
 
 /// ウィンドウ `hwnd` のスクロールバーの覚えと様式を替える。
@@ -87,8 +52,8 @@ pub(crate) fn held_across(window: &Window) -> Option<Extent> {
 /// - 後: 覚えが `scroll`、様式が `style` @test(sake::guests scrollbars::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Scroll, u32) -> Result<(), End>)]
 pub(super) fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32) -> Result<(), End> {
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    window.scroll = Some(Box::new(scroll));
-    window.style = style;
+    let user = ctx.dll_mut();
+    user.windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?.style = style;
+    user.scrolls.keep(hwnd, scroll);
     Ok(())
 }

@@ -17,8 +17,12 @@ pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8]) -> (
     let mut files = files();
     // (ストリームの場合は、macOS と同じ /private/tmp にファイルを作る)
     // (ファイルの系の上限の場合は、記録した macOS にある /usr と /dev/null を聞く)
-    for directory in ["/private", "/private/tmp", "/usr"] {
+    for directory in ["/private", "/private/tmp", "/private/var", "/private/var/tmp", "/usr"] {
         files.make_directory(Path::here(directory.as_bytes()), 0o777).unwrap();
+    }
+    // (macOS の根の二つのリンク)
+    for (to, at) in [("private/tmp", "/tmp"), ("private/var", "/var")] {
+        files.make_link(to.as_bytes(), Path::here(at.as_bytes())).unwrap();
     }
     files.show_devices(Identity { user: 0, group: 0 }).unwrap();
     let outcome = run(&mut host, &mut Whole(input), &mut Reference, &mut files, file, contents, Options { step_limit: 10_000_000, ..Options::default() });

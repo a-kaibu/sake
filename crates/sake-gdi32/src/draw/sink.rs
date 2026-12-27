@@ -117,7 +117,7 @@ impl Sink {
 
     /// 図形の輪郭の向き (SetArcDirection)。
     pub(super) const fn turn(&self) -> Turn {
-        if self.dc().attributes.arc_direction == 2 { Turn::Clockwise } else { Turn::Counterclockwise }
+        if self.dc().attributes.arc_direction() == 2 { Turn::Clockwise } else { Turn::Counterclockwise }
     }
 }
 

@@ -57,8 +57,9 @@ proptest! {
         prop_assert_eq!(lparam & (1 << 24) != 0, extended);
         prop_assert_eq!(lparam & (1 << 30) != 0, was_down || !down);
         prop_assert_eq!(lparam & (1 << 31) != 0, !down);
-        prop_assert_eq!(repeat(lparam) & !0xFFFF, lparam & !0xFFFF);
-        prop_assert_eq!(repeat(lparam) & 0xFFFF, 2);
+        let repeated = repeat(u64::from(lparam));
+        prop_assert_eq!(repeated & !0xFFFF, u64::from(lparam & !0xFFFF));
+        prop_assert_eq!(repeated & 0xFFFF, 2);
     }
 
     /// 米国の配列: 文字のキーは Shift と Caps Lock の片方だけで大文字、Ctrl で 1 から 26。

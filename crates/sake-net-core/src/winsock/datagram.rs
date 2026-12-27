@@ -12,15 +12,17 @@
 //! - 受け口は、読んでいない中身が [`ROOM`] より少ない間は伝文を積む。空の伝文は [`EMPTIES`] 個まで。
 //! - 「届かなかった」は [`FAILURES`] 個までたまる。実機の上限は ICMP の送る速さで決まり、測るたびに 100 から 200 だった。
 
-use std::collections::VecDeque;
 
-use sake_save::Save;
 
 use crate::inet::{ANY, Claim, Endpoint, Right, Transport};
 use crate::local::Shut;
 
 use super::stream::How;
 use super::{Denied, Machine, refused};
+
+mod mailbox;
+pub(crate) use mailbox::{Mailbox};
+use mailbox::{Entry};
 
 /// 読んでいない中身の長さがこれより少なければ、伝文を積む (`SO_RCVBUF`)。
 pub const ROOM: usize = 131_072;
@@ -32,96 +34,6 @@ pub const FAILURES: usize = 200;
 pub const LARGEST: usize = crate::inet::datagrams::LARGEST;
 /// 自分の機械。
 const LOOPBACK: [u8; 4] = [127, 0, 0, 1];
-
-/// 受け口に並ぶもの。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-enum Entry {
-    /// 届いた伝文。
-    #[save(1)]
-    Data {
-        /// 送り手。
-        #[save(1)]
-        from: Endpoint,
-        /// 中身。
-        #[save(2)]
-        bytes: Vec<u8>,
-    },
-    /// 送った伝文が届かなかった。
-    #[save(2)]
-    Failed {
-        /// 送った宛先。
-        #[save(1)]
-        to: Endpoint,
-    },
-}
-
-/// UDP のソケット一つの受け口。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Mailbox {
-    /// `connect` で決めた相手。
-    #[save(1)]
-    peer: Option<Endpoint>,
-    #[save(2)]
-    queue: VecDeque<Entry>,
-    /// 閉じた向き。
-    #[save(3)]
-    shut: Shut,
-    /// 最後の `connect` が失敗した (`select` の例外の集合に入る)。
-    #[save(4)]
-    refused: bool,
-    /// 機械の外へ送ったことがある (返事が来うる)。
-    #[save(5, absent = false)]
-    outside: bool,
-}
-
-impl Mailbox {
-    /// 読んでいない中身の長さの合計。
-    fn held(&self) -> usize {
-        self.queue.iter().fold(0, |held, entry| match entry {
-            Entry::Data { bytes, .. } => held.saturating_add(bytes.len()),
-            Entry::Failed { .. } => held,
-        })
-    }
-
-    fn count(&self, counted: impl Fn(&Entry) -> bool) -> usize {
-        self.queue.iter().filter(|entry| counted(entry)).count()
-    }
-
-    /// 伝文を積む。入らなければ捨てる。
-    pub(super) fn deliver(&mut self, from: Endpoint, data: &[u8]) {
-        let empties = self.count(|entry| matches!(entry, Entry::Data { bytes, .. } if bytes.is_empty()));
-        if self.peer.is_none_or(|peer| peer == from) && self.held() < ROOM && empties < EMPTIES {
-            self.queue.push_back(Entry::Data { from, bytes: data.to_vec() });
-        }
-    }
-
-    /// `to` へ送った伝文が届かなかった。
-    fn fail(&mut self, to: Endpoint) {
-        if self.count(|entry| matches!(entry, Entry::Failed { .. })) < FAILURES {
-            self.queue.push_back(Entry::Failed { to });
-        }
-    }
-
-    /// 外へ送った伝文が届かなかった。知らせは `connect` した相手についてだけ受ける。
-    pub(super) fn bounced(&mut self) {
-        if let Some(peer) = self.peer {
-            self.fail(peer);
-        }
-    }
-
-    /// 外からの返事が来うるか。
-    pub(super) const fn awaits_outside(&self) -> bool {
-        self.outside
-    }
-
-    /// `FIONREAD` の答え。[`ROOM`] を超える分は数えない。空の伝文か知らせだけがあれば 1。
-    fn available(&self) -> usize {
-        match self.held() {
-            0 => usize::from(!self.queue.is_empty()),
-            held => held.min(ROOM),
-        }
-    }
-}
 
 /// 受け口の先頭。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
