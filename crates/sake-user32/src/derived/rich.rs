@@ -480,7 +480,7 @@ fn seen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wpara
         EM_GETLINECOUNT => super::view::lines(ctx, hwnd, rich, None),
         EM_LINEINDEX => super::view::lines(ctx, hwnd, rich, Some(wparam)),
         WM_IME_SETCONTEXT | WM_NCHITTEST => def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
-        _ if !super::super::family::shown(ctx.dll(), hwnd) => Err(unsupported(super::RICH_EDIT_20_PROC, User32Case::UnmeasuredDerivedMessage)),
+        _ if !ctx.dll().windows.shown(hwnd) => Err(unsupported(super::RICH_EDIT_20_PROC, User32Case::UnmeasuredDerivedMessage)),
         WM_NCPAINT => super::view::frame(ctx, hwnd),
         WM_ERASEBKGND => Ok(Reply::Return(sake::win::api::TRUE)),
         WM_PAINT => super::view::paint(ctx, hwnd),

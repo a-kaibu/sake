@@ -78,7 +78,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     let (left, top) = if kept.origin { (now.left, now.top) } else { (given.left, given.top) };
     let [_, _, width, height] = seq::position(if kept.size { now } else { given });
     let target = spanned([left, top, width, height]);
-    let shown = crate::family::shown(ctx.dll(), hwnd);
+    let shown = ctx.dll().windows.shown(hwnd);
     if shown && target != now {
         if !child {
             return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));

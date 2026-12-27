@@ -32,12 +32,10 @@ pub(super) struct Drawn<'a> {
 
 /// 測っていない組み合わせなら、断る理由。
 pub(super) fn refused(Drawn { plane, extent, adjust, sampling, spans, whole, fraction }: Drawn<'_>) -> Option<GdiplusCase> {
-    let read = matches!(
-        plane.format,
-        PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555 | PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8
-    );
-    // 番号の色の絵に色の変え方を指定した形は測っていない。
-    if !read || plane.format.indexed() && adjust.is_some() {
+    // 色の変え方を指定できるのは、指定と一緒に測った並びだけ。番号の色の絵と 555・48・64 ビットの絵は測っていない。
+    let adjustable = matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555);
+    let plain = matches!(plane.format, PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8 | PixelFormat::Rgb555 | PixelFormat::Rgb48 | PixelFormat::Argb64 | PixelFormat::Pargb64);
+    if !(adjustable || plain && adjust.is_none()) {
         return Some(GdiplusCase::ImageSource);
     }
     // 最近傍の折り返しで元の範囲の外の行に出る形は、元の範囲が絵の全体のときだけ測れた規則に合う。

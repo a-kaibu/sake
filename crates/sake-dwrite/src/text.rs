@@ -8,7 +8,7 @@ use sake_dwrite_core::strings;
 use sake::win::step::concluded;
 use sake::win::step::Guest;
 use super::cases::DwriteCase;
-use super::format::{Format, Formats, Room, Table};
+use super::format::{Format, Formats, Memory, Room, Table};
 use super::object::Kind;
 use super::Dwrite;
 use sake::end::End;
@@ -22,7 +22,7 @@ use sake::win::ole32::com::S_OK;
 
 mod properties;
 
-pub(super) use properties::{get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_trimming, set_font_fallback, set_line_spacing, set_line_spacing_2, set_trimming};
+pub(super) use properties::{get_font_collection, get_font_fallback, get_trimming, set_trimming};
 
 impl Table for Dwrite {
     fn format(&self, ComObject(this): ComObject) -> Option<&Format> {
@@ -48,6 +48,13 @@ impl Table for Dwrite {
 /// 方法に貸すオブジェクトの表。
 pub(super) fn formats<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Formats<'a> {
     Formats(ctx.dll_mut())
+}
+
+/// 方法に貸すオブジェクトの表と呼び出し元のメモリ。
+pub(super) fn memory<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Memory<'a> {
+    let process = ctx.process();
+    let (dwrite, _, _, env) = ctx.layers();
+    Memory { table: dwrite, guest: Guest::new(env, process) }
 }
 
 /// ポインタ `this` の形式。レイアウトは自分の全体の形式。

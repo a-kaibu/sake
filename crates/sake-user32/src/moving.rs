@@ -137,7 +137,7 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
     let rect = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
     let window = user.window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
     let client = window.client().wrapped(Point { x: rect.left.wrapping_sub(window.window.left), y: rect.top.wrapping_sub(window.window.top) });
-    user.place(surfaces, hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
+    user.windows.place(surfaces, hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
 }
 
 /// 関数 `api` の移す先 `given` (x、y、cx、cy) の、画面の座標の長方形。
@@ -147,7 +147,7 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
 /// - 後: 子は親のクライアントの左上から、他は画面の左上からの長方形。見えない親の中のコントロールは子と同じに受ける @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 fn target(user: &User, api: &'static str, (handle, window): (Hwnd, &Window), given: [i32; 4]) -> Result<Rect, End> {
     // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
-    let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
+    let unseen = matches!(window.family, Family::Child { parent, .. } if !user.windows.shown(parent));
     // 押しボタンは大きさを変えずに動かす形だけを測った (guest/movebutton.golden)。
     let moved_button = user.roles.of(handle).push_button() && window.window.size() == spanned(given).size();
     move_window_case(window.family, !user.roles.of(handle).guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
@@ -170,7 +170,7 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     }
     ctx.dll().refuse_minimized(API, hwnd)?;
     let given = [x.0, y.0, cx.0.max(0), cy.0.max(0)];
-    if !super::family::shown(ctx.dll(), handle) {
+    if !ctx.dll().windows.shown(handle) {
         return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0));
     }
     match window.family {

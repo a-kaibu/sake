@@ -21,7 +21,7 @@ impl Bindable for Thing {
     fn binding(&self) -> Binding {
         match self {
             Thing::Held(binding) => *binding,
-            Thing::Device(_) | Thing::Other => Binding::Other,
+            Thing::Device(_) | Thing::Surface(_) | Thing::Other => Binding::Other,
         }
     }
 }

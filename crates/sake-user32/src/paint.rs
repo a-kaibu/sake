@@ -418,7 +418,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Paint
     let update = paint.update.take();
     let erase = paint.erase;
     let unframed = paint.border.painted();
-    let update = super::needs::uncovered(ctx.dll(), handle, update);
+    let update = ctx.dll().windows.uncovered(handle, update);
     let covered = erase && update.is_empty();
     // 子の下に隠れて描く所の残らないウィンドウは、消去を済んだことにする (Windows 実機 guest/clipchild.golden の inside.erase)。
     if covered {
@@ -596,7 +596,7 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
     const API: &str = "UpdateWindow";
     own(ctx, API, hwnd.0)?;
     // 更新の領域があれば WM_PAINT を直に送り、続けて子孫へも送って TRUE を返す (Windows 実機 guest/bootdlg.golden)。
-    let children = super::family::descendants(ctx.dll(), hwnd);
+    let children = ctx.dll().windows.descendants(hwnd);
     let own = seq::needs_paint(ctx.dll(), hwnd);
     if !own && !children.iter().any(|child| seq::needs_paint(ctx.dll(), *child)) {
         return Ok(Reply::Return(TRUE));
@@ -659,7 +659,7 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSend
 /// - 拒む: 送る消去が残っていなければ `None`
 /// - 後: 消去の答えを覚える WM_ERASEBKGND の段 @test(sake::guests enddisp::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows)
 pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
-    let left = user.paints.get(hwnd).is_some_and(|paint| erase_left(super::family::shown(user, hwnd), paint.erase, paint.update.is_empty()));
+    let left = user.paints.get(hwnd).is_some_and(|paint| erase_left(user.windows.shown(hwnd), paint.erase, paint.update.is_empty()));
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
 }
 
@@ -683,7 +683,7 @@ pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> b
 pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, flags): (Hwnd, Va, Hrgn, Flags)) -> Result<Reply, End> {
     const API: &str = "RedrawWindow";
     own(ctx, API, hwnd.0)?;
-    if !redraws_nothing(super::family::shown(ctx.dll(), hwnd), rect.get() == 0 && region.0 == 0, flags.0) {
+    if !redraws_nothing(ctx.dll().windows.shown(hwnd), rect.get() == 0 && region.0 == 0, flags.0) {
         return Err(unsupported(API, User32Case::RedrawForm));
     }
     Ok(Reply::Return(TRUE))

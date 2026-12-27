@@ -30,7 +30,7 @@ use super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::retrieve::WM_PAINT;
 use super::super::seq::{self, Check, Done, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
-use super::super::{Family, Hwnd, Role, family, needs};
+use super::super::{Family, Hwnd, Role, needs};
 use super::rich::{EM_GETMODIFY, EM_LIMITTEXT, EM_SETMODIFY};
 use super::{Creation, Derived, EDIT_PROC as API, WM_QUERYUISTATE};
 
@@ -417,7 +417,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
     match message {
         WM_CREATE => create(ctx, hwnd),
         WM_SETFONT => dress(ctx, hwnd, field, wparam),
-        WM_SIZE | WM_MOVE if message == WM_MOVE || !family::shown(ctx.dll(), hwnd) => Ok(Reply::Return(0)),
+        WM_SIZE | WM_MOVE if message == WM_MOVE || !ctx.dll().windows.shown(hwnd) => Ok(Reply::Return(0)),
         EM_GETRECT => {
             let room = line(ctx, hwnd, field)?.room;
             answer_rect(ctx, lparam, room)

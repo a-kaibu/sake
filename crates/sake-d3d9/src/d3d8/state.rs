@@ -5,7 +5,7 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Halt, halted};
-pub(super) use sake_d3d9_core::d3d8::state::{Key, State, Values, full_view};
+pub(super) use sake_d3d9_core::d3d8::state::{Key, State, Values};
 use sake_d3d9_core::d3d8::bound;
 
 use super::D3d8;
