@@ -5,7 +5,7 @@
 //!
 //! D3D9.TEX.FILTEROTHER。
 
-use super::draw::Generation;
+use super::generation::{Generation, STEPS, step};
 use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
@@ -17,8 +17,6 @@ use super::mip::{Mips, PARTS, Seat};
 use sake_mem::guest::host_len;
 use crate::single::floor_i32;
 
-/// 線形の混ぜの、1 テクセルの分け方。
-const STEPS: i32 = 32;
 /// 線形の混ぜの、四つの重みの和。
 pub(super) const WHOLE: u32 = 1024;
 
@@ -195,21 +193,6 @@ impl Sums {
             Sums::Kept => over(sum.saturating_mul(128).checked_div(whole).absent(Absent::DividedByZero, 0)) / 128.0 / 255.0,
         }
     }
-}
-
-/// 線形の標本の座標 `at` (テクセルの単位) の、前のテクセルの番号と、次のテクセルの重み ([`STEPS`] が全て)。
-///
-/// # 契約
-/// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値。Direct3D 7 は先に 1/65536 テクセルへ丸める @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
-fn step(at: f64, generation: Generation) -> (i32, i32) {
-    let at = at - 0.5;
-    if generation == Generation::Seven {
-        const FINE: i32 = 2048;
-        let fixed = floor_i32((at * f64::from(STEPS * FINE)).round_ties_even());
-        return (fixed.div_euclid(STEPS * FINE), fixed.rem_euclid(STEPS * FINE) / FINE);
-    }
-    let whole = at.floor();
-    (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
 }
 
 impl Weighted {

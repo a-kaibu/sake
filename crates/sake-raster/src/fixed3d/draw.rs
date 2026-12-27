@@ -2,6 +2,7 @@
 //!
 //! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)。線は [`super::segment`]、三角形は [`super::triangle`] が描く。
 
+use super::generation::Generation;
 use super::color::Rgba;
 use super::program::{CONSTANTS, PixelProgram};
 use super::clip::{SIDES, Side};
@@ -203,16 +204,6 @@ pub struct Pipeline<'a> {
     pub output: Output,
     /// 画素の丸めと切り取りの世代。
     pub generation: Generation,
-}
-
-/// 画素の丸めと切り取りが違う Direct3D の世代 (同じ Windows の CI の機械で、世代ごとに測った)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Generation {
-    /// Direct3D 8・9。変換した頂点の三角形は描く先の端で切り (D3D8.CLIP.NDC)、色は遠近の逆数で割り、線形の標本の端数は切り捨てる。
-    Eight,
-    /// Direct3D 7 の HAL の装置 (d3d7haltri.golden・d3d7halcopy.golden)。変換した頂点の三角形は端の外の余白 (±8192 画素) まで切らずに
-    /// 描き、色は補間した逆数の逆数を掛け、線形の標本の座標は 1/65536 テクセルへ丸めてから端数を切り捨て、初めの段の CURRENT は 0 から 1 で止めない。
-    Seven,
 }
 
 /// 一回の描画の、画素へ描くもの。

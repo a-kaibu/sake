@@ -2,7 +2,7 @@
 //!
 //! 節: D3D9.CULL、D3D9.RASTER.CLIP、D3D8.CLIP.START (切る三角形は一番左の頂点から始める。前に切った三角形の頂点は、切り取りの空間の座標のまま比べる)。
 
-use super::draw::Generation;
+use super::generation::Generation;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::clip::{self, Corner, Side};

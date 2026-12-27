@@ -95,8 +95,7 @@ fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]
         border: word(15),
         filter,
         mips: mips.map(|mips| if matches!(filter, Filter::Anisotropic(_)) { Mips { filter, ..mips } } else { mips }),
-        around,
-        subtexel: Generation::Eight,
+        around, subtexel: Generation::Eight,
     })
 }
 
@@ -343,8 +342,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         }
         .ok_or(Refusal::State)?,
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
-        output,
-        generation: Generation::Eight,
+        output, generation: Generation::Eight,
     })
 }
 
