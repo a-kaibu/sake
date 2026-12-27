@@ -1,10 +1,11 @@
 //! 領域のオブジェクトを調べて書き換える関数 (`CombineRgn` の類、guest/gdirgn.golden・guest/gdiclip.golden・guest/x64rgn.golden)。
-//! NULL のハンドルは 0 を返し、領域でないハンドルは扱わない。
+//! NULL のハンドルは 0 を返して最後のエラーを ERROR_INVALID_HANDLE にし (RectInRegion は変えない)、領域でないハンドルは扱わない。
 
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_raster::gdi::region::{Area, Held, Mode, combine_scanline};
 use sake_raster::geom::Point;
 use sake_winapi::args::{Coord, DataLength, Hrgn, Number};
+use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
@@ -12,6 +13,11 @@ use super::make::{Shaping, words};
 use super::{Regions, complexity, data_len, ordered_box, rect_bytes, region_data};
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
+
+/// NULL のハンドルの答え。
+const fn no_handle() -> Answer {
+    Answer::fail(WinError::INVALID_HANDLE, 0)
+}
 
 /// 領域 `handle`。
 fn held(regions: &dyn Regions, handle: Hrgn) -> Result<&Held, Halt> {
@@ -35,7 +41,7 @@ fn bound(region: &Held) -> Area {
 /// 領域でないハンドル。
 pub fn set_rect_rgn(regions: &mut dyn Regions, (region, left, top, right, bottom): (Hrgn, Coord, Coord, Coord, Coord)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(Answer::new(0));
+        return Ok(no_handle());
     }
     *held_mut(regions, region)? = sake_raster::gdi::region::Region::rect(ordered_box([left.0, top.0, right.0, bottom.0])).into();
     Ok(Answer::new(1))
@@ -47,9 +53,9 @@ pub fn set_rect_rgn(regions: &mut dyn Regions, (region, left, top, right, bottom
 ///
 /// 領域でないハンドル。
 pub fn combine_rgn(regions: &mut dyn Regions, (into, first, second, mode): (Hrgn, Hrgn, Hrgn, Number)) -> Result<Answer, Halt> {
-    let Some(mode) = Mode::of(mode.0) else { return Ok(Answer::new(0)) };
+    let Some(mode) = Mode::of(mode.0) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)) };
     if into.0 == 0 || first.0 == 0 || (mode != Mode::Copy && second.0 == 0) {
-        return Ok(Answer::new(0));
+        return Ok(no_handle());
     }
     let left = held(regions, first)?;
     let combined: Held = if mode == Mode::Copy {
@@ -69,7 +75,7 @@ pub fn combine_rgn(regions: &mut dyn Regions, (into, first, second, mode): (Hrgn
 /// 領域でないハンドル。
 pub fn pt_in_region(regions: &mut dyn Regions, (region, x, y): (Hrgn, Coord, Coord)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(Answer::new(0));
+        return Ok(no_handle());
     }
     let inside = held(regions, region)?.points().contains(Point { x: i64::from(x.0), y: i64::from(y.0) });
     Ok(Answer::new(u32::from(inside)))
@@ -81,11 +87,15 @@ pub fn pt_in_region(regions: &mut dyn Regions, (region, x, y): (Hrgn, Coord, Coo
 ///
 /// 領域でないハンドルと、読めない RECT。
 pub fn rect_in_region(mut state: Shaping<'_>, (region, rect): (Hrgn, Va)) -> Result<Answer, Halt> {
-    if region.0 == 0 || rect.get() == 0 {
+    if region.0 == 0 {
         return Ok(Answer::new(0));
     }
     let held = held(state.regions, region)?;
-    let bytes = state.guest.read::<16>(rect).map_err(|_| Halt::Refused(Gdi32Case::UnreadableRect.into()))?;
+    // NULL の RECT は access violation (Windows 実機)。他の読めない番地は扱わない。
+    let bytes = match state.guest.read::<16>(rect) {
+        Err(fault) if rect.get() == 0 => return Err(fault),
+        read => read.map_err(|_| Halt::Refused(Gdi32Case::UnreadableRect.into()))?,
+    };
     Ok(Answer::new(u32::from(held.points().overlaps_rect(ordered_box(words(bytes))))))
 }
 
@@ -96,7 +106,7 @@ pub fn rect_in_region(mut state: Shaping<'_>, (region, rect): (Hrgn, Va)) -> Res
 /// 領域でないハンドル。
 pub fn offset_rgn(regions: &mut dyn Regions, (region, across, down): (Hrgn, Coord, Coord)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(Answer::new(0));
+        return Ok(no_handle());
     }
     let held = held_mut(regions, region)?;
     *held = held.offset(Point { x: i64::from(across.0), y: i64::from(down.0) });
@@ -110,7 +120,7 @@ pub fn offset_rgn(regions: &mut dyn Regions, (region, across, down): (Hrgn, Coor
 /// 領域でないハンドル。
 pub fn equal_rgn(regions: &mut dyn Regions, (first, second): (Hrgn, Hrgn)) -> Result<Answer, Halt> {
     if first.0 == 0 || second.0 == 0 {
-        return Ok(Answer::new(0));
+        return Ok(no_handle());
     }
     let same = held(regions, first)?.points() == held(regions, second)?.points();
     Ok(Answer::new(u32::from(same)))
@@ -123,7 +133,7 @@ pub fn equal_rgn(regions: &mut dyn Regions, (first, second): (Hrgn, Hrgn)) -> Re
 /// 領域でないハンドル、足りない大きさ、書けない書き先。
 pub fn get_region_data(mut state: Shaping<'_>, (region, count, data): (Hrgn, DataLength, Va)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(Answer::new(0));
+        return Ok(no_handle());
     }
     let held = held(state.regions, region)?;
     let size = data_len(u32::clamped(held.points().areas().len()));
@@ -144,7 +154,10 @@ pub fn get_region_data(mut state: Shaping<'_>, (region, count, data): (Hrgn, Dat
 ///
 /// 領域でないハンドルと、書けない RECT。
 pub fn get_rgn_box(mut state: Shaping<'_>, (region, rect): (Hrgn, Va)) -> Result<Answer, Halt> {
-    if region.0 == 0 || rect.get() == 0 {
+    if region.0 == 0 {
+        return Ok(no_handle());
+    }
+    if rect.get() == 0 {
         return Ok(Answer::new(0));
     }
     let held = held(state.regions, region)?;

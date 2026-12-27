@@ -92,15 +92,19 @@ fn corners(guest: &mut Guest<'_>, at: Va, count: u32) -> Option<Vec<(i32, i32)>>
         .collect()
 }
 
-/// `CreatePolygonRgn`。NULL か、点が 2 より少ないか、知らない塗り方か、読めない点があれば、最後のエラーを変えずに NULL。
+/// `CreatePolygonRgn`。NULL か、知らない塗り方か、読めない点があれば、最後のエラーを変えずに NULL。点が 2 より少なければ
+/// ERROR_INVALID_PARAMETER で NULL。
 ///
 /// # Errors
 ///
 /// ハンドルが尽きたとき。
 pub fn create_polygon_rgn(mut state: Shaping<'_>, (points, count, mode): (Va, DataLength, Number)) -> Result<Answer, Halt> {
     let nothing = Answer::new(0);
-    if points.get() == 0 || count.0 < 2 {
+    if points.get() == 0 {
         return Ok(nothing);
+    }
+    if count.0 < 2 {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
     let Some(winding) = is_winding(mode.0) else { return Ok(nothing) };
     let Some(verts) = corners(&mut state.guest, points, count.0) else { return Ok(nothing) };
@@ -144,7 +148,8 @@ pub fn create_poly_polygon_rgn(mut state: Shaping<'_>, (points, counts, polygons
 
 /// `ExtCreateRegion`
 ///
-/// RGNDATA の見出し (32 バイト) と矩形の並びを読む。数が足りないか NULL なら ERROR_INVALID_PARAMETER。XFORM は単位行列なら通る
+/// RGNDATA の見出し (32 バイト) と矩形の並びを読む。大きさが 32 より小さいか NULL なら ERROR_INVALID_PARAMETER、矩形の数が大きさに入らなければ最後の
+/// エラーを変えずに NULL。XFORM は単位行列なら通る
 /// (guest/gdiclip.golden)。読めないデータは access violation で、見出しは +8 の語から読む (guest/gdibadptr.golden の extrgn)。
 ///
 /// # Errors
@@ -165,7 +170,7 @@ pub fn ext_create_region(mut state: Shaping<'_>, (xform, count, data): (Va, Data
     let header = state.guest.read::<32>(data)?;
     let rects = header_rects(&header);
     if count.0 < data_len(rects) {
-        return Ok(invalid);
+        return Ok(Answer::new(0));
     }
     let mut rows = Vec::new();
     for index in 0..rects {

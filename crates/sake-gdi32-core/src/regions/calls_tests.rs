@@ -7,6 +7,7 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::region::Held;
 use sake_winapi::args::{Coord, DataLength, Extent, Hrgn, Number};
+use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -68,6 +69,15 @@ fn corner() -> impl Strategy<Value = [i32; 4]> {
 }
 
 proptest! {
+    /// RectInRegion の NULL の RECT は access violation、NULL のハンドルは ERROR_INVALID_HANDLE。
+    #[test]
+    fn null_arguments_fail_as_measured(area in corner(), x in -40i32..40) {
+        let mut kept = boxes(&[area]);
+        let fault = with(&mut kept, &[], |state| rect_in_region(state, (Hrgn(1), Va::new(0))));
+        prop_assert!(matches!(fault, Err(Halt::Fault(_))));
+        prop_assert_eq!(pt_in_region(&mut kept, (Hrgn(0), Coord(x), Coord(x))), Ok(Answer::fail(WinError::INVALID_HANDLE, 0)));
+    }
+
     /// 矩形の番地で作る領域 (create_rect_rgn_indirect) と座標で作る領域 (create_rect_rgn) と set_rect_rgn は同じ形。
     /// 楕円の二つの道 (create_elliptic_rgn と create_elliptic_rgn_indirect) も同じ形で、equal_rgn がそう答える。
     #[test]

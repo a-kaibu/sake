@@ -169,13 +169,11 @@ static void errors(void) {
     TOLD("modenull", CombineRgn(0, 0, 0, 0));
     TOLD("ptnull", PtInRegion(0, 1, 1));
     TOLD("rectnull", RectInRegion(0, &rect));
-    TOLD("norect", RectInRegion(a, 0));
     TOLD("offsetnull", OffsetRgn(0, 1, 1));
     TOLD("equalfirst", EqualRgn(0, a));
     TOLD("equalsecond", EqualRgn(a, 0));
     TOLD("datanull", GetRegionData(0, 0, 0));
     TOLD("boxnull", GetRgnBox(0, &box));
-    TOLD("norectbox", GetRgnBox(a, 0));
     TOLD("setnull", SetRectRgn(0, 1, 1, 2, 2));
     TOLD("nopoints", CreatePolygonRgn(0, 3, 1) != 0);
     TOLD("zeropoints", CreatePolygonRgn(points, 0, 1) != 0);
@@ -186,6 +184,7 @@ static void errors(void) {
     TOLD("extnodata", ExtCreateRegion(0, size, 0) != 0);
     TOLD("extsmall", ExtCreateRegion(0, 31, saved) != 0);
     TOLD("extheader", ExtCreateRegion(0, 32, saved) != 0);
+    TOLD("norectbox", GetRgnBox(a, 0));
     DeleteObject(a);
     DeleteObject(c);
 }
