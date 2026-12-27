@@ -2,6 +2,8 @@
 
 use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Source};
 use sake_num::host_len;
+mod declared;
+use declared::Declared;
 
 /// 命令と引数の入れ子や数の上限を決める、命令の数の上限。
 const MOST_STEPS: usize = 65_536;
@@ -330,134 +332,6 @@ const fn binary(opcode: u32) -> Option<Binary> {
     })
 }
 
-/// 一つの宣言。
-#[derive(Clone, Copy, Debug)]
-enum Declared {
-    /// 2D の資源の口。
-    View(usize),
-    /// 定数のバッファの口と、読む数。
-    Buffer(usize, usize),
-    /// 取り方の口。
-    Picker(usize),
-    /// シェーダーの全体の旗。
-    Flags,
-    /// 頂点のバッファから来る入力。
-    Fed(usize),
-    /// 前の段から来る入力と、読む要素の覆い。
-    Passed(usize, usize),
-    /// 補間しない (三角形の初めの頂点の語のままの) 入力と、読む要素の覆い。
-    Held(usize, usize),
-    /// システムの作る入力。
-    Made(usize, System),
-    /// 出力。
-    Output(usize),
-    /// 位置の出力。
-    Position(usize),
-    /// 深さの出力。
-    Depth,
-    /// 一時のレジスタの数。
-    Temps(usize),
-    /// 番号で引く並びの番号と長さ。
-    Array(usize, usize),
-    /// 計算の段の一つの組の糸の数。
-    Group([u32; 3]),
-    /// 型のある、符号の無い整数の、バッファの順番の無い見え方の口。
-    Store(usize),
-    /// 計算の段の他のバッファの口。
-    Bound(bool, usize, Layout),
-}
-
-impl Declared {
-    /// 段 `stage` の頭の語 `token` の宣言。
-    ///
-    /// # 契約
-    /// - 拒む: 宣言でないか、受けない宣言なら `None`
-    /// - 後: 宣言の中身 @test(the_used_shaders_are_read)
-    /// - 失敗: 変えうる words — 途中まで読む
-    fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
-        Some(match token & 0x7FF {
-            // 資源は 2D だけで、四つの要素とも標本は小数。
-            88 if bits(token, 11, 5) == 3 && stage != Stage::Compute => {
-                let slot = Operand::read(words)?.slot()?;
-                if words.next()? != 0x5555 {
-                    return None;
-                }
-                Self::View(slot)
-            }
-            // 計算の段の読む資源は、型のある符号の無い整数のバッファ (次元 1) と、構造の並びと、生の並び。
-            88 if bits(token, 11, 5) == 1 && stage == Stage::Compute => {
-                let slot = Operand::read(words)?.slot()?;
-                if words.next()? != 0x4444 {
-                    return None;
-                }
-                Self::Bound(false, slot, Layout::Typed)
-            }
-            157 | 161 if stage == Stage::Compute => Self::Bound(token & 0x7FF == 157, Operand::read(words)?.slot()?, Layout::Raw),
-            158 | 162 if stage == Stage::Compute => {
-                let slot = Operand::read(words)?.slot()?;
-                Self::Bound(token & 0x7FF == 158, slot, Layout::Structured(words.next()?))
-            }
-            89 => {
-                let operand = Operand::read(words)?;
-                let (Place::Constant(slot, count), true) = (operand.place()?, operand.moved.is_none()) else { return None };
-                Self::Buffer(slot, count)
-            }
-            90 => Self::Picker(Operand::read(words)?.slot()?),
-            106 => Self::Flags,
-            95 if stage == Stage::Compute => {
-                let (system, at) = thread(bits(Operand::read(words)?.token, 12, 8))?;
-                Self::Made(at, system)
-            }
-            95 => {
-                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
-                Self::Fed(at)
-            }
-            155 if stage == Stage::Compute => Self::Group([words.next()?, words.next()?, words.next()?]),
-            // バッファ (次元 1) で、四つの要素とも符号の無い整数のものだけ。
-            156 if stage == Stage::Compute && bits(token, 11, 5) == 1 => {
-                let slot = Operand::read(words)?.slot()?;
-                if words.next()? != 0x4444 {
-                    return None;
-                }
-                Self::Store(slot)
-            }
-            // 画素の入力は、遠近を直した平面 (2) と、補間しない値 (1)。
-            98 if matches!(bits(token, 11, 4), 1 | 2) => {
-                let operand = Operand::read(words)?;
-                let Place::Input(at) = operand.place()? else { return None };
-                let mask = bits(operand.token, 4, 4);
-                if bits(token, 11, 4) == 1 { Self::Held(at, mask) } else { Self::Passed(at, mask) }
-            }
-            96 | 97 | 99 | 100 => {
-                let operand = Operand::read(words)?;
-                let Place::Input(at) = operand.place()? else { return None };
-                match (words.next()?, stage) {
-                    (1, Stage::Pixel) => Self::Made(at, System::Position),
-                    // 番号は一つの語で、レジスタの x にある並びだけ。
-                    (6, Stage::Vertex) if bits(operand.token, 4, 4) == 1 => Self::Made(at, System::VertexId),
-                    (8, Stage::Vertex) if bits(operand.token, 4, 4) == 1 => Self::Made(at, System::InstanceId),
-                    _ => return None,
-                }
-            }
-            101 => match Operand::read(words)?.place()? {
-                Place::Output(at) => Self::Output(at),
-                Place::Depth => Self::Depth,
-                Place::Temp(_) | Place::Input(_) | Place::Constant(..) | Place::Array(..) | Place::Table(_) => return None,
-            },
-            103 => {
-                let (Place::Output(at), 1) = (Operand::read(words)?.place()?, words.next()?) else { return None };
-                Self::Position(at)
-            }
-            104 => Self::Temps(words.number()?),
-            105 => {
-                let (at, len, 4) = (words.number()?, words.number()?, words.next()?) else { return None };
-                Self::Array(at, len)
-            }
-            _ => return None,
-        })
-    }
-}
-
 /// レジスタ `at` の、覆い `mask` の要素を `into` に足す。
 ///
 /// # 契約
@@ -714,6 +588,15 @@ impl Reader {
                     let (source, count) = self.target(words, |layout| matches!(layout, Layout::Structured(_)))?;
                     let (index, offset) = (integer(words)?, integer(words)?);
                     Step::Poke(source, count, index, offset, integer(words)?)
+                }
+                178 | 179 => {
+                    let to = write(words, saturate)?;
+                    let operand = Operand::read(words)?;
+                    let source = self.declared(&operand, |layout| layout != Layout::Typed)?;
+                    if !source.written {
+                        return None;
+                    }
+                    Step::Count(to, source.slot, opcode == 179)
                 }
                 58 => return Some(()),
                 69 | 72 if self.code.stage != Stage::Compute => {

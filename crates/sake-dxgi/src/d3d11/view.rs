@@ -29,6 +29,14 @@ impl Dxgi {
         Some(view)
     }
 
+    /// [`Dxgi::view_of`] の書き換えられる形。
+    pub(super) fn view_mut(&mut self, id: Id) -> Result<&mut View, End> {
+        let Kind::Child(Child::View(view)) = &mut self.object_mut(id)?.kind else {
+            return Err(sake::win::state("見え方でないオブジェクト"));
+        };
+        Ok(view)
+    }
+
     /// 面 `this` の、種類 `role` の見え方の番号。
     pub(super) fn view(&self, api: &'static str, this: u32, role: Role) -> Result<(Id, &View), End> {
         let id = self.id(api, this)?;
