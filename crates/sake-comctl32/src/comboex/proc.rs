@@ -109,13 +109,13 @@ pub(crate) fn comboex_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             ctx.dll_mut().comboexes.remove(&window);
             Ok(Reply::Return(0))
         }
-        WM_WINDOWPOSCHANGED => match sized(ctx, window, Stage::Resized)? {
-            Some(reply) => Ok(reply),
-            None => {
-                layout(ctx, window)?;
-                user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
+        WM_WINDOWPOSCHANGED => {
+            if let Some(reply) = sized(ctx, window, Stage::Resized)? {
+                return Ok(reply);
             }
-        },
+            layout(ctx, window)?;
+            user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
+        }
         WM_DESTROY | WM_MOVE | WM_SIZE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
