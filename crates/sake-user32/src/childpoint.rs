@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::mapping::translated;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::{Api, unsupported};
@@ -58,7 +59,7 @@ const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
 /// - 後: 点を含む、飛ばさない最初の子。`boxes` が [`Boxes::Last`] なら、枠のボタンは他の子が無いときだけ。どれも無ければ親 @test(sake::guests winpoint::the_default_host_matches_windows) @test(sake::guests dlgpoint::the_default_host_matches_windows)
 fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
-    let (x, y) = (window.client().left.wrapping_add(at.x), window.client().top.wrapping_add(at.y));
+    let Point { x, y } = translated(Point { x: window.client().left, y: window.client().top }, at);
     if !window.client().contains(Point { x, y }) {
         return None;
     }

@@ -319,34 +319,22 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Ole32>, step: Step, result: u32, co
             let gone = ctx.dll_mut().marshals.consume(mark);
             release_all(ctx, gone, result)
         }
-        Step::Ending { rest, last } => ending(ctx, rest, last),
     }
 }
 
-/// 残りの参照を後ろから返し、尽きたらクラスのオブジェクトの取り消しへ進む。
-fn ending(ctx: &mut Ctx<'_, '_, Ole32>, mut rest: Vec<u32>, last: bool) -> Result<Reply, End> {
-    match rest.pop() {
-        Some(pointer) => call(ctx, pointer, Method::Release, Vec::new(), Then::Marshal(Box::new(Step::Ending { rest, last }))),
-        None => super::classobj::apartment_ends(ctx, last),
-    }
-}
-
-/// 呼んだスレッドの CoUninitialize で終わるアパートメントの控えの参照を返してから、クラスのオブジェクトを取り消す答え。
+/// 呼んだスレッドの CoUninitialize で終わるアパートメントの控えを消して、返す参照のポインタを返す。
 ///
 /// # 契約
-/// - 後: 一本のアパートメントはそのスレッドの控え、複数は残る複数のスレッドが無いときだけ返す @test(sake::guests comarshal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 控えを消した後でオブジェクトの関数を呼ぶ
-pub(crate) fn apartment_ends(ctx: &mut Ctx<'_, '_, Ole32>, apartment: Option<Apartment>, last: bool) -> Result<Reply, End> {
+/// - 後: 一本のアパートメントはそのスレッドの控え、複数は残る複数のスレッドが無いときだけ消す @test(sake::guests comarshal::the_default_host_matches_windows)
+pub(crate) fn apartment_ends(ctx: &mut Ctx<'_, '_, Ole32>, apartment: Option<Apartment>) -> Vec<u32> {
     let thread = ctx.thread();
     let home = match apartment {
         Some(Apartment::Single) => Some(Home::Single(thread)),
         Some(Apartment::Multi) if !multi_apartment(ctx) => Some(Home::Multi),
         Some(Apartment::Multi) | None => None,
     };
-    let mut rest = match home {
+    match home {
         Some(home) => ctx.dll_mut().marshals.end(home),
         None => Vec::new(),
-    };
-    rest.reverse();
-    ending(ctx, rest, last)
+    }
 }

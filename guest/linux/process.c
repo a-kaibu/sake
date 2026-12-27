@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_EPOLL_CREATE1 = 20, CALL_EPOLL_CTL = 21, CALL_EPOLL_PWAIT = 22, CALL_EVENTFD = 19, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_EPOLL_CREATE1 = 329, CALL_EPOLL_CTL = 255, CALL_EPOLL_PWAIT = 319, CALL_EPOLL_CREATE = 254, CALL_EPOLL_WAIT = 256, CALL_EVENTFD = 328, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -2898,6 +2898,151 @@ static void memories(void) {
     number("unmapped", remapped(target, 4096, 8192, 1, 0));
 }
 
+#ifdef __aarch64__
+struct epoll_record { unsigned events; unsigned long long data; };
+#else
+struct epoll_record { unsigned events; unsigned long long data; } __attribute__((packed));
+#endif
+
+enum { POLL_IN = 1, POLL_OUT = 4, POLL_ERR = 8, POLL_HUP = 16, ONE_SHOT = 1 << 30, EDGE = 1u << 31 };
+
+static sword watched(int poll, int operation, int fd, unsigned events, unsigned long long data) {
+    static struct epoll_record record;
+    record.events = events;
+    record.data = data;
+    return call4(CALL_EPOLL_CTL, (word)poll, (word)operation, (word)fd, (word)&record);
+}
+
+static void harvested(const char *name, int poll, int most, int timeout) {
+    static struct epoll_record records[8];
+    sword count = six(CALL_EPOLL_PWAIT, (word)poll, (word)records, (word)most, (word)timeout, 0, 8);
+    number(name, count);
+    for (sword at = 0; at < count; at++) {
+        number(" data", (sword)records[at].data);
+        number(" events", records[at].events);
+    }
+}
+
+static void event_polls(void) {
+    static int first[2], second[2], full[2];
+    static char room[4096];
+    static long long one = 1, taken;
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int poll = (int)call3(CALL_EPOLL_CREATE1, 0, 0, 0);
+    number("created", poll > 2);
+    number("unknown flag", call3(CALL_EPOLL_CREATE1, 1, 0, 0));
+#ifndef __aarch64__
+    number("old zero", call3(CALL_EPOLL_CREATE, 0, 0, 0));
+    int old = (int)call3(CALL_EPOLL_CREATE, 8, 0, 0);
+    number("old", old > poll);
+    number("old wait", call4(CALL_EPOLL_WAIT, (word)old, (word)room, 4, 0));
+#endif
+    call3(CALL_PIPE, (word)first, 0, 0);
+    call3(CALL_PIPE, (word)second, 0, 0);
+    int file = (int)call4(CALL_OPENAT, (word)-100, (word) ".", 0, 0);
+    number("add", watched(poll, 1, first[0], POLL_IN, 10));
+    number("add again", watched(poll, 1, first[0], POLL_IN, 10));
+    number("modify missing", watched(poll, 3, second[0], POLL_IN, 20));
+    number("delete missing", watched(poll, 2, second[0], 0, 0));
+    number("unknown operation", watched(poll, 9, second[0], 0, 0));
+    number("directory", watched(poll, 1, file, POLL_IN, 0));
+    number("itself", watched(poll, 1, poll, POLL_IN, 0));
+    number("not a poll", watched(first[0], 1, second[0], POLL_IN, 0));
+    number("closed", watched(poll, 1, 1000, POLL_IN, 0));
+    number("closed poll", watched(1000, 1, first[0], POLL_IN, 0));
+    number("bad event", call4(CALL_EPOLL_CTL, (word)poll, 1, (word)second[0], 1));
+    number("none wanted", six(CALL_EPOLL_PWAIT, (word)poll, (word)room, 0, 0, 0, 8));
+    number("bad mask size", six(CALL_EPOLL_PWAIT, (word)poll, (word)room, 1, 0, (word)room, 4));
+    number("wait on pipe", six(CALL_EPOLL_PWAIT, (word)first[0], (word)room, 1, 0, 0, 8));
+    number("add second", watched(poll, 1, second[0], POLL_IN, 20));
+    harvested("nothing", poll, 8, 0);
+    harvested("slept", poll, 8, 20);
+    call3(CALL_WRITE, (word)second[1], (word) "b", 1);
+    call3(CALL_WRITE, (word)first[1], (word) "a", 1);
+    harvested("in order", poll, 8, -1);
+    harvested("one", poll, 1, 0);
+    harvested("next", poll, 1, 0);
+    harvested("again", poll, 8, 0);
+    number("bad buffer", six(CALL_EPOLL_PWAIT, (word)poll, 1, 8, 0, 0, 8));
+    number("delete", watched(poll, 2, second[0], 0, 0));
+    harvested("left", poll, 8, 0);
+    call3(CALL_READ, (word)first[0], (word)room, sizeof room);
+    harvested("drained", poll, 8, 0);
+
+    number("edge", watched(poll, 3, first[0], POLL_IN | EDGE, 11));
+    harvested("edge empty", poll, 8, 0);
+    call3(CALL_WRITE, (word)first[1], (word) "a", 1);
+    harvested("edge written", poll, 8, 0);
+    harvested("edge told", poll, 8, 0);
+    call3(CALL_WRITE, (word)first[1], (word) "a", 1);
+    harvested("edge more", poll, 8, 0);
+    number("edge rearm", watched(poll, 3, first[0], POLL_IN | EDGE, 12));
+    harvested("edge rearmed", poll, 8, 0);
+
+    number("shot", watched(poll, 3, first[0], POLL_IN | ONE_SHOT, 13));
+    harvested("shot", poll, 8, 0);
+    call3(CALL_WRITE, (word)first[1], (word) "a", 1);
+    harvested("spent", poll, 8, 0);
+    number("shot again", watched(poll, 3, first[0], POLL_IN | ONE_SHOT, 14));
+    harvested("armed", poll, 8, 0);
+
+    // 同じパイプの二つの記述子は、後から足した物が先。
+    int copy = (int)call3(CALL_DUP3, (word)first[0], 100, 0);
+    watched(poll, 3, first[0], POLL_IN | EDGE, 15);
+    watched(poll, 1, copy, POLL_IN | EDGE, 16);
+    harvested("twins", poll, 8, 0);
+    call3(CALL_WRITE, (word)first[1], (word) "a", 1);
+    harvested("twins woken", poll, 8, 0);
+    call3(CALL_CLOSE, (word)copy, 0, 0);
+    call3(CALL_WRITE, (word)first[1], (word) "a", 1);
+    harvested("one closed", poll, 8, 0);
+    call3(CALL_CLOSE, (word)first[1], 0, 0);
+    harvested("writer gone", poll, 8, 0);
+    call3(CALL_CLOSE, (word)first[0], 0, 0);
+    harvested("all closed", poll, 8, 0);
+
+    // 書く側は、一杯のパイプが空くまで起きない。
+    call3(CALL_PIPE, (word)full, 0, 0);
+    watched(poll, 1, full[1], POLL_OUT | EDGE, 30);
+    harvested("writable", poll, 8, 0);
+    for (int at = 0; at < 16; at++) call3(CALL_WRITE, (word)full[1], (word)room, sizeof room);
+    harvested("full", poll, 8, 0);
+    call3(CALL_READ, (word)full[0], (word)room, 100);
+    harvested("a little read", poll, 8, 0);
+    call3(CALL_READ, (word)full[0], (word)room, sizeof room);
+    harvested("a page read", poll, 8, 0);
+    call3(CALL_READ, (word)full[0], (word)room, sizeof room);
+    harvested("more read", poll, 8, 0);
+    call3(CALL_CLOSE, (word)full[0], 0, 0);
+    harvested("reader gone", poll, 8, 0);
+    watched(poll, 2, full[1], 0, 0);
+
+    int counter = (int)call3(CALL_EVENTFD, 0, 0, 0);
+    watched(poll, 1, counter, POLL_IN | POLL_OUT | EDGE, 40);
+    harvested("counter", poll, 8, 0);
+    call3(CALL_WRITE, (word)counter, (word)&one, 8);
+    harvested("counted", poll, 8, 0);
+    call3(CALL_READ, (word)counter, (word)&taken, 8);
+    harvested("taken", poll, 8, 0);
+
+    number("readable", readable(poll, 0));
+    number("read poll", call3(CALL_READ, (word)poll, (word)room, 1));
+    number("write poll", call3(CALL_WRITE, (word)poll, (word)room, 1));
+    number("seek poll", call3(CALL_LSEEK, (word)poll, 0, 0));
+
+    // 他のプロセスが書くまで待つ。
+    call3(CALL_PIPE, (word)second, 0, 0);
+    watched(poll, 1, second[0], POLL_IN, 50);
+    sword child = fork_process();
+    if (child == 0) {
+        pause_for(20);
+        call3(CALL_WRITE, (word)second[1], (word) "c", 1);
+        leave(0);
+    }
+    harvested("from the child", poll, 8, -1);
+    call4(CALL_WAIT4, (word)child, 0, 0, 0);
+}
+
 static void internet_reuse(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int first = (int)call3(CALL_SOCKET, 2, 1, 0), second = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -4187,6 +4332,7 @@ int start(word *stack) {
     else if (same(scene, "attributes")) attributes();
     else if (same(scene, "advices")) advices();
     else if (same(scene, "memories")) memories();
+    else if (same(scene, "events")) event_polls();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();

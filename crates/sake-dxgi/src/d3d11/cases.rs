@@ -50,7 +50,7 @@ sake::cases! {
         SharedExponent = "R9G9B9E5_SHAREDEXP のバッファの見え方 (実機の描画器が落ちる)",
         ShaderCode = "答えを確かめていない命令のあるシェーダで描く",
         ShaderModel = "5.0 より新しい版のシェーダ",
-        ComputeView = "型のある 32 ビットの整数でないバッファへの計算の段の書き込み",
+        ComputeView = "シェーダーの宣言と違う形の、計算の段のバッファの見え方",
         DispatchSize = "どれかの向きが 65535 より多い Dispatch",
         DispatchArguments = "旗の無いバッファや 4 の倍数でない位置やバッファの外からの DispatchIndirect",
         TargetCount = "8 より多い描く先",

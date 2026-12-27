@@ -38,7 +38,7 @@ use super::api::{Call, Form, MAX_ARGS};
 use super::args::{
     AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExceptionCode, ExitNumber, Extent, Flags, FromArg,
     Haccel, Hbitmap, Hbrush, Hcrypt, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hrsrc, Psid, WideUnit, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
-    AlgorithmId, InfoClass, ProviderType, LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
+    AlgorithmId, ComObject, InfoClass, ProviderType, LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
 use super::handles::Handle;
@@ -137,6 +137,8 @@ crate::portable_low!(Protection);
 crate::portable_low!(AlgorithmId, InfoClass, ProviderType);
 crate::portable_low!(Coord);
 crate::portable_low!(Hbitmap);
+// オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
+crate::portable_address!(ComObject);
 crate::portable_low!(Hrgn);
 crate::portable_low!(RasterOp);
 crate::portable_low!(RecordableDc);
@@ -447,6 +449,12 @@ macro_rules! width_shaped {
             pub const fn at(self) -> Va {
                 self.at
             }
+
+            /// プログラムの番地の幅。
+            #[must_use]
+            pub const fn width(self) -> Word {
+                self.width
+            }
         }
 
         impl FromArg for $name {
@@ -472,12 +480,26 @@ width_shaped! {
     HandlesIn,
     /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。
     SystemInfoOut,
+    /// STARTUPINFO の書き戻し先。番地とハンドルの欄は幅で違う。
+    StartupInfoOut,
+    /// VARIANT の番地。全体の長さは幅で違うが、種類と値の欄の位置は同じ。
+    VariantAt,
     /// CRITICAL_SECTION の番地。
     SectionAt,
     /// OVERLAPPED の番地。欄の位置は幅で違う。
     OverlappedAt,
     /// プログラムの関数の番地。呼ぶ形は幅で違う。
     CodeAt,
+    /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
+    FlashInfoIn,
+}
+
+impl FlashInfoIn {
+    /// プログラムの番地の幅。
+    #[must_use]
+    pub const fn width(self) -> Word {
+        self.width
+    }
 }
 
 impl SecurityIn {
@@ -485,12 +507,6 @@ impl SecurityIn {
     #[must_use]
     pub const fn is_null(self) -> bool {
         self.at.get() == 0
-    }
-
-    /// プログラムの番地の幅。
-    #[must_use]
-    pub const fn width(self) -> Word {
-        self.width
     }
 }
 

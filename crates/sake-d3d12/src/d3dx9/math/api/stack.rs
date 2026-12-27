@@ -63,11 +63,8 @@ impl Stack {
     }
 }
 
-/// d3dx9 のインターフェイスの全て。
-pub(in crate::d3dx9) static INTERFACES: [&Interface; 1] = [&ID3DXMATRIXSTACK];
-
 /// 仮想関数の並びは d3dx9math.h の宣言の順。
-static ID3DXMATRIXSTACK: Interface = Interface {
+pub(in crate::d3dx9) static ID3DXMATRIXSTACK: Interface = Interface {
     module: sake::win::api::Dll::D3dx9,
     name: "ID3DXMatrixStack",
     slots: &[

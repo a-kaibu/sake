@@ -510,3 +510,8 @@ sake	SectionWait	-	-
 sake	SectionWake	-	-
 sake	TlsExpand	-	-
 user32	IsCharAlphaW	-	-
+kernel32	GetStartupInfoA	always	-
+kernel32	GetStartupInfoW	always	-
+kernel32	UnmapViewOfFile	-	0
+oleaut32	VariantClear	-	0
+oleaut32	VariantCopy	-	0,1

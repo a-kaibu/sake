@@ -7,7 +7,8 @@ use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::factory::{DPI, answer, raw};
 use super::form::{self, LARGEST};
-use sake_d2d1_core::state::{State, supports};
+use sake_d2d1_core::state::{Shape, State};
+use sake_vector::form::Format;
 use super::object::{Body, given, made, stranger};
 use super::target::{Place, Target, change, target};
 use sake::end::End;
@@ -340,7 +341,7 @@ pub(super) fn get_maximum_bitmap_size(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の記述か、合わせた描画先か、使い方か機能の度合いを頼む記述なら `End`
-/// - 後: [`supports`] なら 1、他は 0 @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 後: [`Shape::supports`] なら 1、他は 0 @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (ComObject, Va)) -> Result<Reply, End> {
@@ -348,9 +349,9 @@ pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (Com
     given(API, &[properties])?;
     let held = target(ctx.dll(), API, this.0)?;
     let Place::Window { kind, .. } = held.place else { return Err(unsupported(API, D2d1Case::UnmeasuredSupport)) };
-    let held = (kind, held.format);
+    let held = Shape { kind, format: held.format };
     match ctx.read_or_raise::<[u32; 7]>(properties)? {
-        Ok([kind, code, alpha, _, _, 0, 0]) => Ok(Reply::Return(u32::from(supports(held, [kind, code, alpha])))),
+        Ok([kind, code, alpha, _, _, 0, 0]) => Ok(Reply::Return(u32::from(held.supports(Shape { kind, format: Format { code, alpha } })))),
         Ok(_) => Err(unsupported(API, D2d1Case::UnmeasuredSupport)),
         Err(raised) => Ok(raised),
     }

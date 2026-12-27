@@ -1021,7 +1021,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 動かせれば `to`、動かせなければ今までの値 (縮める範囲に何も置かれていない場合も)。広げた所は 0 @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 外すか置く途中で止まる @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, End>)]
-    pub fn set_break(&mut self, to: u64) -> Result<u64, End> {
+    pub(crate) fn set_break(&mut self, to: u64) -> Result<u64, End> {
         let now = self.layout.break_now;
         if to < self.layout.break_start {
             return Ok(now);

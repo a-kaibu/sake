@@ -1,10 +1,10 @@
 //! 文字の置き場所を、整数で計算した答えと照らす。
 
 use proptest::prelude::*;
-use sake_geom::Point;
+use sake_geom::{Point, Size};
 use sake_vector::real::Real;
 
-use super::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
+use super::{Advanced, Designed, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use crate::{Refused, Unmeasured};
 
 /// 4 分の 1 画素の数 `quarters` の数。単精度で正確。
@@ -35,7 +35,7 @@ fn the_measured_places() {
     let origin = |x: f32| [Real::of(x), Real::of(12.0)];
     assert_eq!(pens(grid, origin(2.0), false, &[half; 2]), [[2, 12], [9, 12]]);
     assert_eq!(pens(grid, origin(18.0), true, &[half; 2]), [[12, 12], [5, 12]]);
-    assert_eq!(designed(128, 256, Real::of(13.0)), Real::of(6.5));
+    assert_eq!(designed(Designed { units: 128, per_em: 256 }, Real::of(13.0)), Real::of(6.5));
 }
 
 #[test]
@@ -82,7 +82,7 @@ proptest! {
     fn runs_cover_exactly_the_lit_dots(width in 0..20_u8, height in 0..6_u8, bits in prop::collection::vec(any::<bool>(), 120), at in [-30..30_i32, -30..30_i32]) {
         let lit = |x: u8, y: u8| bits[usize::from(y).strict_mul(20).strict_add(usize::from(x))];
         let mut covered = Vec::new();
-        for [left, top, right, bottom] in runs([width, height], at, lit) {
+        for [left, top, right, bottom] in runs(Size { width, height }, Point { x: at[0], y: at[1] }, lit) {
             prop_assert_eq!(bottom, top.strict_add(1));
             prop_assert!(left < right);
             covered.extend((left..right).map(|x| [x, top]));
@@ -132,7 +132,7 @@ proptest! {
     #[test]
     fn a_sample_splits_the_rounded_count(at in [-4000..4000_i32, -4000..4000_i32], scale in 1..4_i32, parts in [1..8_i32, 1..8_i32]) {
         let grid = Grid { scale: Real::from_int(scale), shift: [Real::ZERO; 2] };
-        let ([column, row], [right, lower]) = grid.sampled(at.map(quarter), parts);
+        let ([column, row], [right, lower]) = grid.sampled(at.map(quarter), parts.into());
         for ((value, parts), (whole, part)) in at.into_iter().zip(parts).zip([(column, right), (row, lower)]) {
             prop_assert!(i32::from(part) < parts);
             prop_assert_eq!(whole.strict_mul(parts).strict_add(i32::from(part)), rounded(value.strict_mul(scale).strict_mul(parts)));
@@ -153,7 +153,7 @@ proptest! {
 
     #[test]
     fn a_designed_advance_is_the_share_of_the_em(units in 0..4096_u16, em in 0..64_i32) {
-        prop_assert_eq!(designed(units, 1024, Real::from_int(em)), Real::from_int(i32::from(units).strict_mul(em)) * Real::of(1.0 / 1024.0));
+        prop_assert_eq!(designed(Designed { units, per_em: 1024 }, Real::from_int(em)), Real::from_int(i32::from(units).strict_mul(em)) * Real::of(1.0 / 1024.0));
     }
 
     #[test]

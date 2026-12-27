@@ -264,16 +264,6 @@ pub enum Step {
     /// 取り出しの QueryInterface が戻った。
     #[save(5)]
     Unmarshaled(#[save(1)] Mark),
-    /// アパートメントの終わりの参照を返している。
-    #[save(6)]
-    Ending {
-        /// 残りのポインタ (後ろから返す)。
-        #[save(1)]
-        rest: Vec<u32>,
-        /// このプロセスの最後の CoUninitialize か。
-        #[save(2)]
-        last: bool,
-    },
 }
 
 /// 控えの表。

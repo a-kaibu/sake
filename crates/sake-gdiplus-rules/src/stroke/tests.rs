@@ -1,6 +1,7 @@
 //! 一本の線の形の性質。
 
 use proptest::prelude::*;
+use sake_geom::Size;
 use sake_vector::real::Real;
 
 use super::{Nib, reached, stroke};
@@ -19,18 +20,18 @@ proptest! {
     fn a_line_without_length_paints_nothing(at in (-500i32..500, -500i32..500), thickness in 0i32..20, smoothing in 0u32..6) {
         let thick = Real::from_int(thickness);
         let nib = Nib { thickness: thick, width: thick, ..HAIR };
-        prop_assert_eq!(stroke([point(at), point(at)], nib, (Real::ONE, smoothing), (64, 64)), Reach::Outside);
+        prop_assert_eq!(stroke([point(at), point(at)], nib, (Real::ONE, smoothing), Size { width: 64, height: 64 }), Reach::Outside);
     }
 
     #[test]
     fn a_line_past_the_picture_paints_nothing(from in (100i32..500, 100i32..500), to in (100i32..500, 100i32..500), smoothing in 0u32..6) {
-        prop_assert_eq!(stroke([point(from), point(to)], HAIR, (Real::ONE, smoothing), (64, 64)), Reach::Outside);
+        prop_assert_eq!(stroke([point(from), point(to)], HAIR, (Real::ONE, smoothing), Size { width: 64, height: 64 }), Reach::Outside);
     }
 
     #[test]
     fn a_rough_opaque_hair_is_traced(from in (0i32..64, 0i32..64), to in (0i32..64, 0i32..64)) {
         prop_assume!(from != to);
-        let reach = stroke([point(from), point(to)], HAIR, (Real::ONE, crate::paint::area::ROUGH), (64, 64));
+        let reach = stroke([point(from), point(to)], HAIR, (Real::ONE, crate::paint::area::ROUGH), Size { width: 64, height: 64 });
         prop_assert!(matches!(reach, Reach::Touches(Some(Cover::Trace(_)))), "{reach:?}");
     }
 

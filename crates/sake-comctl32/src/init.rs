@@ -7,7 +7,7 @@
 //!   二度目に登録すると (クラスが既にあるので) 最後のエラーが ERROR_CLASS_ALREADY_EXISTS になる。
 //!   どの失敗も最後のエラーを変えない。
 
-use sake_comctl32_core::init::{Decision, decide};
+use sake_comctl32_core::init::{Asked, Decision, decide};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -43,7 +43,7 @@ fn init_common_controls_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (init,): (Va,)) -> R
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    match decide(size, classes, super::needs::registered(ctx)) {
+    match decide(Asked { size, classes }, super::needs::registered(ctx)) {
         Decision::Refuse => return Ok(Reply::Return(FALSE)),
         Decision::Unmeasured => return Err(unsupported("InitCommonControlsEx", Comctl32Case::RepeatedLaterClasses)),
         Decision::Register { registered, again } => {

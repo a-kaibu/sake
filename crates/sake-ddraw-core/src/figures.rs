@@ -33,6 +33,15 @@ impl Topology {
     }
 }
 
+/// 描画の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 図形の種類 (D3DPRIMITIVETYPE)。
+    pub kind: u32,
+    /// 頂点の数。
+    pub count: u32,
+}
+
 /// 一度の描画の頂点と索引。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reading {
@@ -47,13 +56,13 @@ pub struct Reading {
 }
 
 impl Reading {
-    /// 種類 `kind`、頂点の数 `count`、索引 `indices` の描画。
+    /// `asked` の、索引 `indices` の描画。
     ///
     /// # 契約
     /// - 拒む: 種類が列挙の外か、索引つきの点なら `None` で、何も描かない (guest/d3d7place.golden の spots 01 02 01) @kani(ddraw_lists_read_whole_triangles)
     /// - 後: 索引があれば索引、無ければ頂点を、[`Reading::drawn`] だけ使う @kani(ddraw_lists_read_whole_triangles) @test(sake::guests d3d7place::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of(kind: u32, count: u32, indices: Option<(u32, u32)>) -> Option<Self> {
+    pub const fn of(Asked { kind, count }: Asked, indices: Option<(u32, u32)>) -> Option<Self> {
         let Some(topology) = Topology::of(kind) else { return None };
         match (indices, topology) {
             (Some(_), Topology::Points) => None,
