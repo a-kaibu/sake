@@ -27,7 +27,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::DataLength;
 use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
+use sake::win::{ctx::Ctx, portable::WordOut};
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
@@ -43,8 +43,8 @@ use crate::path::{current_units, encode_units, resolve_wide, terminated};
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "NeedCurrentDirectoryForExePathA", need_current_directory_a),
     api!(Kernel32, "NeedCurrentDirectoryForExePathW", need_current_directory_w),
-    api!(Kernel32, "SearchPathA", search_path_a),
-    api!(Kernel32, "SearchPathW", search_path_w),
+    api!(Kernel32, "SearchPathA", portable search_path_a),
+    api!(Kernel32, "SearchPathW", portable search_path_w),
 ];
 
 /// 読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。
@@ -277,7 +277,7 @@ struct Search {
     /// 入れ物。
     buffer: u32,
     /// 名前の部分の番地を書く所。NULL なら書かない。
-    part: u32,
+    part: WordOut,
 }
 
 /// SearchPathA・SearchPathW の手順。
@@ -288,7 +288,7 @@ struct Search {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Search) -> Result<Reply, End>)]
 fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, search: Search) -> Result<Reply, End> {
     let wide = chars == Chars::Wide;
-    if wide && search.part != 0 && let Err(reply) = ctx.write_or_raise(Va::new(search.part), &[0; 4])? {
+    if wide && search.part.at().get() != 0 && let Err(reply) = ctx.write_or_raise(search.part.at(), &search.part.encoded(0))? {
         return Ok(reply);
     }
     let page = name_page(ctx);
@@ -322,9 +322,9 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
         return Ok(reply);
     }
-    if search.part != 0 {
+    if search.part.at().get() != 0 {
         let at = Offset { base: search.buffer, offset: part }.address();
-        if let Err(reply) = ctx.write_or_raise(Va::new(search.part), &at.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(search.part.at(), &search.part.encoded(at))? {
             return Ok(reply);
         }
     }
@@ -387,9 +387,9 @@ pub fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16]) -> Res
 /// # 契約
 /// - 拒む: [`search_path`] の拒むもの
 /// - 後: [`search_path`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
-    search_path(ctx, "SearchPathA", Chars::Ansi, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part: part.get() })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, WordOut)) -> Result<Reply, End>)]
+fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, WordOut)) -> Result<Reply, End> {
+    search_path(ctx, "SearchPathA", Chars::Ansi, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part })
 }
 
 /// `SearchPathW(所の並び, 名前, 拡張子, 大きさ, 入れ物, 名前の部分の番地)`。
@@ -397,9 +397,9 @@ fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 /// # 契約
 /// - 拒む: [`search_path`] の拒むもの
 /// - 後: [`search_path`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
-    search_path(ctx, "SearchPathW", Chars::Wide, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part: part.get() })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, WordOut)) -> Result<Reply, End>)]
+fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, WordOut)) -> Result<Reply, End> {
+    search_path(ctx, "SearchPathW", Chars::Wide, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part })
 }
 
 /// 実行ファイルの名前 `name` を探すのに現在のディレクトリを使うかの答え。

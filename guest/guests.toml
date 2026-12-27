@@ -2580,6 +2580,11 @@ about = "WNetGetUniversalNameA/W を道筋の形・段・入れ物の大きさ�
 golden = true
 
 [[guest]]
+name = "imageload"
+about = "ImageLoad・ImageUnload の欄と探す場所と失敗を測るゲスト (`guest/imageload.c`)。"
+golden = true
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -10311,6 +10316,12 @@ machine = "x64"
 [[guest]]
 name = "x64wnetname"
 about = "x64 の WNetGetUniversalName のゲスト (`guest/x64wnetname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64imageload"
+about = "x64 の ImageLoad のゲスト (`guest/x64imageload.c`)。"
 golden = true
 machine = "x64"
 
