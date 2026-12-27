@@ -84,6 +84,13 @@
   sake は 0)。右へ深度が増える三角形の 24 ビットの深度は、補間の丸めで実機と最後の 1 が違うことがある。
 - Lock すると 16 ビットになる 24 ビットの形式 (flags 0x400、24) は列挙するが、描画は断る (深度は 24 ビットで持つ形で、面のメモリに入らない)。
 
+## Direct3D 7 — HAL の DXT テクスチャと形式の列挙 (guest/ddzdxt.golden、CI の Windows、2026-12-27)
+
+- HAL の装置の EnumTextureFormats は 19 個で、RGB Emulation の 10 個と違う。DXT1 から DXT5 を含む。808 は 24 個で、NVIDIA の FourCC
+  (NVCS・INTZ など) と X8L8V8U8 が増え、X4444・P8・A8P8 が無い。sake は描画を測った CI の Windows に合わせる。
+- 一覧の FourCC 0x20 の形式は、sake では面を作れない。
+- DXT の面はビデオメモリのまま Lock して塊を書ける。点の標本化の DXT1 から DXT5 の値は Direct3D 9 と同じ展開。
+
 ## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
 
 - 球ごとに 1 DWORD。面は左・右・上・下・前・奥の順で idx 0-5: 交わりは 1<<idx、完全に外はさらに 0x1000<<idx
