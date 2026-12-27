@@ -24,7 +24,7 @@ use crate::Gdi;
 
 /// オブジェクトを問う関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "GetStockObject", get_stock_object),
+    api!(Gdi32, "GetStockObject", portable get_stock_object),
     api!(Gdi32, "GetObjectType", get_object_type),
     api!(Gdi32, "GetObjectA", get_object_a),
     api!(Gdi32, "GetObjectW", get_object_w),

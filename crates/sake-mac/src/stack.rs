@@ -55,8 +55,6 @@ fn align(area: &mut Vec<u8>) {
 /// # 契約
 /// - 拒む: 引数と環境が大きすぎるか、番地が 0 を下回れば `None` @test(a_stack_too_long_is_refused)
 /// - 後: 始めの RSP と、そこから `top` までの内容 @test(the_stack_reads_back_as_given)
-///
-/// 篩型で絞らない: 番地はどの値でも (下回れば None)
 #[must_use]
 pub fn initial(top: u64, taken: Option<Taken>, contents: Contents<'_>) -> Option<Stack> {
     let mut area = Vec::new();

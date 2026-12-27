@@ -66,7 +66,6 @@ impl Emit {
 /// # 契約
 /// - 前: ECX は 0 でなく、実行量が 1 以上残り、影は空で、番地は 32 ビット。`op` は Movs か Stos @caller
 /// - 後: 進めた回の数だけメモリ・ESI (Movs だけ)・EDI・ECX・命令の数を進める命令を足す。進めた後も ECX と残りの実行量は 1 以上 @test(repeated_moves_and_stores_run_the_same)
-/// - 変える: e
 pub(super) fn bulk(e: &mut Emit, op: StrOp, width: Width, seg: Seg) {
     let shift = width.bytes().trailing_zeros();
     e.op(Instruction::Block(BlockType::Empty));
@@ -146,7 +145,6 @@ pub(super) fn bulk(e: &mut Emit, op: StrOp, width: Width, seg: Seg) {
 ///
 /// # 契約
 /// - 後: `to` が `from` 以上 `from + len` 未満なら一要素ずつ、でなければ一度に写す命令を足す (`from` と `to` は変えうる) @test(repeated_moves_and_stores_run_the_same)
-/// - 変える: e
 fn copy(e: &mut Emit, width: Width, from: Local, to: Local, len: Local) {
     e.get(to);
     e.get(from);
@@ -174,7 +172,6 @@ fn copy(e: &mut Emit, width: Width, from: Local, to: Local, len: Local) {
 ///
 /// # 契約
 /// - 後: 累算器の全てのバイトが同じなら一度に、でなければ一要素ずつ埋める命令を足す (`to` は変えうる) @test(repeated_moves_and_stores_run_the_same)
-/// - 変える: e
 fn fill(e: &mut Emit, width: Width, to: Local, len: Local) {
     e.old_part(RegRef::accumulator(width));
     let value = e.keep();

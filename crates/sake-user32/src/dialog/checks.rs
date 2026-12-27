@@ -1,6 +1,7 @@
 //! ダイアログの項目の数とチェックの関数 (SetDlgItemInt・GetDlgItemInt・CheckDlgButton・CheckRadioButton・IsDlgButtonChecked) 。どれも番号の子へメッセージを送る。Windows 実機の答えと送る
 //! メッセージは guest/dlgitem.golden。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -22,8 +23,8 @@ mod proofs;
 
 /// 項目の数とチェックの関数。
 pub static APIS: [Api; 5] = [
-    row!(User32, "SetDlgItemInt", set_dlg_item_int),
-    row!(User32, "GetDlgItemInt", get_dlg_item_int),
+    row!(User32, "SetDlgItemInt", portable set_dlg_item_int),
+    row!(User32, "GetDlgItemInt", portable get_dlg_item_int),
     row!(User32, "CheckDlgButton", check_dlg_button),
     row!(User32, "CheckRadioButton", check_radio_button),
     row!(User32, "IsDlgButtonChecked", is_dlg_button_checked),
@@ -220,7 +221,7 @@ fn check_radio_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, first, last, check): (
         if let Err(reply) = own_window_or_fail(ctx, "CheckRadioButton", child.0)? {
             return Ok(reply);
         }
-        steps.push(Step::tell(child, BM_SETCHECK, u32::from(id == check.0.cast_signed()), 0));
+        steps.push(Step::tell(child, Words { message: BM_SETCHECK, wparam: u32::from(id == check.0.cast_signed()), lparam: 0 }));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))

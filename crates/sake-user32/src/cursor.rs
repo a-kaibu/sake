@@ -25,10 +25,10 @@ use sake::win::Reply;
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
     row!(User32, "CreateCursor", create_cursor),
-    row!(User32, "ShowCursor", show_cursor),
-    row!(User32, "DestroyCursor", destroy_cursor),
+    row!(User32, "ShowCursor", portable show_cursor),
+    row!(User32, "DestroyCursor", portable destroy_cursor),
     row!(User32, "GetCursor", get_cursor),
-    row!(User32, "SetCursor", set_cursor, crate::frame::FirstUse::CALLED),
+    row!(User32, "SetCursor", portable set_cursor, crate::frame::FirstUse::CALLED),
     row!(User32, "PtInRect", pt_in_rect),
 ];
 

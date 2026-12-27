@@ -20,8 +20,6 @@ const THREE: u32 = 0x4040_0000;
 ///
 /// # 契約
 /// - 後: 平方根の逆数の近似を一回直した値 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub(crate) fn reciprocal_length(square: Single) -> Single {
     let near = square.reciprocal_root();
     (square.like(HALF) * near) * (square.like(THREE) - (square * near) * near)
@@ -31,8 +29,6 @@ pub(crate) fn reciprocal_length(square: Single) -> Single {
 ///
 /// # 契約
 /// - 後: 長さ 1 のベクトル。長さの二乗が 2^-46 より小さければ 0 (NaN は残る) @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn normalize2(floats: Floats, [x, y]: [Single; 2]) -> [Single; 2] {
     let square = x * x + y * y;
     let (order, raised) = square.order(square.like(SHORTEST));
@@ -47,8 +43,6 @@ pub fn normalize2(floats: Floats, [x, y]: [Single; 2]) -> [Single; 2] {
 ///
 /// # 契約
 /// - 後: `along` の長さで割った値。長さの二乗が 2^-46 より小さいか NaN なら 0 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[must_use]
 pub(crate) fn over_length<const N: usize>(floats: Floats, values: [Single; N], [x, y, z]: [Single; 3]) -> [Single; N] {
     let square = (x * x + y * y) + z * z;
@@ -64,8 +58,6 @@ pub(crate) fn over_length<const N: usize>(floats: Floats, values: [Single; N], [
 ///
 /// # 契約
 /// - 後: 長さ 1 のベクトル。長さの二乗が 2^-46 より小さいか NaN なら 0 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn normalize3(floats: Floats, vector: [Single; 3]) -> [Single; 3] {
     over_length(floats, vector, vector)
 }
@@ -74,8 +66,6 @@ pub fn normalize3(floats: Floats, vector: [Single; 3]) -> [Single; 3] {
 ///
 /// # 契約
 /// - 後: 長さ 1 のベクトル。短くても 0 にしない @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn normalize4([x, y, z, w]: [Single; 4]) -> [Single; 4] {
     let square = paired([x * x, y * y, z * z, w * w]);
     let near = square.reciprocal_root();
@@ -99,8 +89,6 @@ impl Route {
     ///
     /// # 契約
     /// - 後: 番地が 16 の倍数かで決まる順 @kani(d3dx_bulk_elements)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (余りを見るだけ)
     #[must_use]
     pub const fn of(matrix: Va) -> Route {
         if matrix.get().is_multiple_of(16) { Route::Aligned } else { Route::Unaligned }
@@ -111,8 +99,6 @@ impl Route {
 ///
 /// # 契約
 /// - 後: 11 個より少なければ 0、でなければ 4 の倍数へ切り捨てた数で、`count` を超えない @kani(d3dx_bulk_elements)
-///
-/// 篩型で絞らない: 数はどの値でも (`count` を超えないことは Kani が確かめる)
 #[must_use]
 pub const fn bulk(count: u32) -> u32 {
     if count < SHORTEST_BULK { 0 } else { count & !3 }
@@ -122,8 +108,6 @@ pub const fn bulk(count: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: ベクトルと行列の積。どの NaN が残るかまで順のとおり @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn transform4([x, y, z, w]: [Single; 4], matrix: &Matrix, route: Route) -> [Single; 4] {
     transpose(*matrix).map(|[a, b, c, d]| match route {
         Route::Aligned => (w * d + z * c) + (y * b + x * a),
@@ -136,8 +120,6 @@ pub fn transform4([x, y, z, w]: [Single; 4], matrix: &Matrix, route: Route) -> [
 ///
 /// # 契約
 /// - 後: 積の和に平行移動を足した値 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 fn along3([x, y, z]: [Single; 3], [a, b, c, d]: [Single; 4], route: Route) -> Single {
     match route {
         Route::Aligned => (y * b + x * a) + (z * c + d),
@@ -150,8 +132,6 @@ fn along3([x, y, z]: [Single; 3], [a, b, c, d]: [Single; 4], route: Route) -> Si
 ///
 /// # 契約
 /// - 後: 積の和に平行移動を足した値 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 fn along2([x, y]: [Single; 2], [a, b, _, d]: [Single; 4], route: Route) -> Single {
     match route {
         Route::Aligned | Route::Unaligned => (x * a + d) + y * b,
@@ -163,8 +143,6 @@ fn along2([x, y]: [Single; 2], [a, b, _, d]: [Single; 4], route: Route) -> Singl
 ///
 /// # 契約
 /// - 後: 逆数の近似を一回直した値 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub(crate) fn refined(value: Single) -> Single {
     let near = value.reciprocal();
     (near + near) - (near * value) * near
@@ -174,8 +152,6 @@ pub(crate) fn refined(value: Single) -> Single {
 ///
 /// # 契約
 /// - 後: w を 1 とした点と行列の積 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn transform3(point: [Single; 3], matrix: &Matrix, route: Route) -> [Single; 4] {
     transpose(*matrix).map(|column| along3(point, column, route))
 }
@@ -184,8 +160,6 @@ pub fn transform3(point: [Single; 3], matrix: &Matrix, route: Route) -> [Single;
 ///
 /// # 契約
 /// - 後: z を 0、w を 1 とした点と行列の積 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn transform2(point: [Single; 2], matrix: &Matrix, route: Route) -> [Single; 4] {
     transpose(*matrix).map(|column| along2(point, column, route))
 }
@@ -195,8 +169,6 @@ pub fn transform2(point: [Single; 2], matrix: &Matrix, route: Route) -> [Single;
 ///
 /// # 契約
 /// - 後: 変換した点の x・y・z を w で割った座標 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn coord3(point: [Single; 3], matrix: &Matrix, route: Route) -> [Single; 3] {
     match route {
         Route::Aligned | Route::Unaligned => {
@@ -219,8 +191,6 @@ pub fn coord3(point: [Single; 3], matrix: &Matrix, route: Route) -> [Single; 3] 
 ///
 /// # 契約
 /// - 後: 変換した点の x・y を w で割った座標 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn coord2(point: [Single; 2], matrix: &Matrix, route: Route) -> [Single; 2] {
     match route {
         Route::Aligned | Route::Unaligned => {
@@ -244,8 +214,6 @@ pub fn coord2(point: [Single; 2], matrix: &Matrix, route: Route) -> [Single; 2] 
 ///
 /// # 契約
 /// - 後: w を 0 とした向きと行列の積の x・y・z @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn normal3([x, y, z]: [Single; 3], matrix: &Matrix, route: Route) -> [Single; 3] {
     let columns = transpose(*matrix);
     match route {
@@ -265,8 +233,6 @@ pub fn normal3([x, y, z]: [Single; 3], matrix: &Matrix, route: Route) -> [Single
 ///
 /// # 契約
 /// - 後: z と w を 0 とした向きと行列の積の x・y @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn normal2([x, y]: [Single; 2], matrix: &Matrix, route: Route) -> [Single; 2] {
     let columns = transpose(*matrix);
     match route {

@@ -62,8 +62,6 @@ impl StandardInput {
 }
 
 impl Input for StandardInput {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
         self.wait(None)?;
@@ -105,15 +103,11 @@ impl Input for StandardInput {
         Ok(self.ahead.as_ref().is_some_and(Vec::is_empty))
     }
 
-    ///
-    /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize) {
         self.done = self.done.saturating_add(count);
     }
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
     fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
         random(out)
@@ -133,10 +127,7 @@ pub(crate) fn sleep(span: Span) {
 /// # 契約
 /// - 拒む: OS が乱数を作れなければ `Failed`
 /// - 後: `out` の全てが乱数 @test(sake-cli::bin/sake input::tests::random_bytes_differ)
-/// - 変える: out
 /// - 失敗: 変えうる out — 途中まで埋めて止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
 pub(crate) fn random(out: &mut [u8]) -> Result<(), StorageError> {
     getrandom::fill(out).map_err(|_| StorageError::Failed)
 }

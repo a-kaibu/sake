@@ -46,7 +46,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 前: `op` のメモリの相手は番地 0 (`Mmx::at_address`) で、本当の相手は `mem`。レジスタの相手の番号は `other` の番号の下の 3 ビット @caller
     /// - 拒む: 隠していない x87 の例外が待っていれば `Trap(FloatError)`、SSE の例外は `Trap(SimdError)`、番地が正準でないか 16 の倍数を求める命令でそうでなければ `Trap(Protection)` か `Trap(Stack)`、メモリに触れられなければ `Fault`
     /// - 後: MMX の命令 `op` の作用を写しとメモリに書いた @test(random_instructions_match_the_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self.next, self.bus — 命令が止まっても残る x87 の状態と MXCSR。Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
     pub(super) fn mmx(&mut self, op: Mmx, mem: Option<MemRef>, other: Option<Other>) -> Result<Done, Exit> {
         let old = self.old;

@@ -81,8 +81,6 @@ enum End {
 }
 
 /// 読み終えた終わり方。合わない字句で止まったなら、その字句での終わり方。
-///
-/// 篩型で絞らない: 字句はどれでも
 const fn or_end(read: Result<End, Token>) -> End {
     match read {
         Ok(done) => done,
@@ -100,10 +98,6 @@ const fn end(token: Token) -> End {
 /// # 契約
 /// - 拒む: 展開が続けられなければ [`Stop`]
 /// - 後: 知らない名前は警告にする。合わない所から行の終わりまでは読み飛ばす @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
-/// - 失敗: 変えうる state — 指令の途中で止まる
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<(), Stop>)]
 pub fn read(state: &mut State) -> Result<(), Stop> {
     let word = state.plain();
@@ -145,8 +139,6 @@ fn mark(state: &mut State, mark: &[u8]) -> Result<(), Token> {
 ///
 /// # 契約
 /// - 後: 引用符を除き、逆斜線を解いて、NUL の前で切る @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字句は文字列
 fn text(state: &State, token: &Token) -> Vec<u8> {
     let bytes = state.sources.bytes(token.text);
     let mut text = scan::unescape(bytes.get(1..bytes.len().saturating_sub(1)).absent_default(Absent::PastEnd));
@@ -161,10 +153,7 @@ fn text(state: &State, token: &Token) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 展開が続けられなければ [`Stop`]
 /// - 後: 並んだ文字列をつなげて、誤りの文に足す。引数はマクロを展開する。`__FILE__` は文字列でも名前でもなく、文字列の並びを終える @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
 /// - 失敗: 変えうる state — 途中で止まった展開は続けない
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<End, Stop>)]
 fn message(state: &mut State) -> Result<End, Stop> {
     if let Err(token) = mark(state, b"(") {
@@ -198,10 +187,7 @@ fn message(state: &mut State) -> Result<End, Stop> {
 /// # 契約
 /// - 拒む: 文字列か符号の無い整数でなければ、その字句
 /// - 後: 規則の名前を溜める。整数なら `(null)` @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
 /// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<End, Token>)]
 fn rule(state: &mut State) -> Result<End, Token> {
     let token = state.plain();
@@ -218,10 +204,7 @@ fn rule(state: &mut State) -> Result<End, Token> {
 /// # 契約
 /// - 拒む: 形が違えば、合わない字句
 /// - 後: `(row_major)` か `(column_major)` だけが並べ方を溜める @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
 /// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<End, Token>)]
 fn matrix(state: &mut State) -> Result<End, Token> {
     mark(state, b"(")?;
@@ -249,10 +232,7 @@ fn matrix(state: &mut State) -> Result<End, Token> {
 /// # 契約
 /// - 拒む: 形が違えば、合わない字句
 /// - 後: 全体が正しいときだけ設定を変える @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
 /// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<End, Token>)]
 fn warning(state: &mut State) -> Result<End, Token> {
     mark(state, b"(")?;
@@ -297,8 +277,6 @@ fn warning(state: &mut State) -> Result<End, Token> {
 /// # 契約
 /// - 拒む: 知らない名前か、1〜4 でない数なら `None`
 /// - 後: 名前か段の種類 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字句はどの値でも
 fn change(state: &State, token: &Token) -> Option<Change> {
     let bytes = state.sources.bytes(token.text);
     match (token.kind, bytes) {
@@ -316,10 +294,7 @@ fn change(state: &State, token: &Token) -> Option<Change> {
 /// # 契約
 /// - 拒む: 形が違えば、合わない字句
 /// - 後: 全体が正しいときだけ定数を溜める @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
 /// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<End, Token>)]
 fn constant(state: &mut State) -> Result<End, Token> {
     mark(state, b"(")?;
@@ -351,10 +326,7 @@ fn word(state: &mut State) -> Result<Vec<u8>, Token> {
 /// # 契約
 /// - 拒む: 数でなければその字句
 /// - 後: 倍精度の値 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-/// - 変える: state
 /// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<f64, Token>)]
 fn value(state: &mut State) -> Result<f64, Token> {
     let mut token = state.plain();

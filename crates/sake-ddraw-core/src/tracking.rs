@@ -280,8 +280,6 @@ impl Counts {
     ///
     /// # 契約
     /// - 後: 頂点の数だけが、32 ビットで回って増える @test(sake_ddraw_core::tracking::tests::submitted_vertices_are_counted)
-    ///
-    /// 篩型で絞らない: どの値でも (回るだけ)
     pub const fn submit(&mut self, vertices: u32) {
         self.vertices = self.vertices.wrapping_add(vertices);
     }
@@ -309,8 +307,6 @@ impl Counts {
 ///
 /// # 契約
 /// - 後: 外の点 (NaN も) が一つも無ければ真 @test(sake_ddraw_core::tracking::tests::a_viewport_holds_only_its_points)
-///
-/// 篩型で絞らない: 範囲とビットはどの値でも (比べるだけ)
 #[must_use]
 pub fn holds(area: [u32; 4], made: &[[u32; 2]]) -> bool {
     let [x, y, width, height] = area;

@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use crate::seq::Words;
 use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -486,7 +487,7 @@ fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> 
         && user.window(hwnd.0).ok_or(missing())?.ex_style & super::input::WS_EX_NOPARENTNOTIFY == 0
     {
         let origin = user.window(parent.0).ok_or(missing())?.client();
-        steps.push(Step::tell(parent, super::child::WM_PARENTNOTIFY, entry.message.message, point_lparam(origin.to_client(entry.message.pt))));
+        steps.push(Step::tell(parent, Words { message: super::child::WM_PARENTNOTIFY, wparam: entry.message.message, lparam: point_lparam(origin.to_client(entry.message.pt)) }));
     }
     steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Equals(MA_ACTIVATE) }));
     Ok(steps)

@@ -28,11 +28,11 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 7] = [
-    row!(User32, "GetDoubleClickTime", get_double_click_time),
+    row!(User32, "GetDoubleClickTime", portable get_double_click_time),
     row!(User32, "GetInputState", get_input_state),
     row!(User32, "GetMessageExtraInfo", get_message_extra_info),
     row!(User32, "GetMessagePos", get_message_pos),
-    row!(User32, "GetMessageTime", get_message_time),
+    row!(User32, "GetMessageTime", portable get_message_time),
     row!(User32, "GetQueueStatus", get_queue_status),
     row!(User32, "SetMessageExtraInfo", set_message_extra_info),
 ];

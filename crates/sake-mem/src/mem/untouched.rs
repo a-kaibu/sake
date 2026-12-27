@@ -20,9 +20,6 @@ impl Untouched {
     /// - 前: 領域は `end` まで伸ばしてあり、`[at, end)` を返した部分だけ 0 で埋める @caller
     /// - 拒む: なし (どの区間も受け取る)
     /// - 後: `[at, end)` のうち始まりより前の部分 (無ければ `None`)。始まりは前と `end` の大きい方 @test(placing_zeroes_only_what_a_backing_touched_before)
-    /// - 変える: self.from
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (区間を比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Option<(u64, u64)>)]
     pub(super) fn claim(&mut self, at: u64, end: u64) -> Option<(u64, u64)> {
         let touched_end = end.min(self.from);

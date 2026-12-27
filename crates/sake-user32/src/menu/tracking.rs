@@ -8,6 +8,7 @@
 //!
 //! ポップアップの絵はまだ Windows と同じ画素で描けないので、[`PopupMenus::Undrawn`] の実行でだけ開く。
 
+use crate::seq::Words;
 use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
 
@@ -362,7 +363,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
                     ctx.dll_mut().desktop.capture = None;
                 }
                 let told = effect.told().ok_or(state("知らせるメッセージが無い"))?;
-                let mut send = Send::values(owner, told.message, told.wparam, told.lparam);
+                let mut send = Send::values(owner, Words { message: told.message, wparam: told.wparam, lparam: told.lparam });
                 if matches!(effect, Effect::MenuChar { .. }) {
                     // WM_MENUCHAR の 0 (MNC_IGNORE) でない答えは測っていない。
                     send.check = seq::Check::Equals(0);
@@ -485,7 +486,7 @@ pub(crate) fn idle(user: &mut User, thread: ThreadId) -> Option<Step> {
     entry.idled = true;
     // 行だけを選んでいるときの lParam は 0 (guest/menubar.golden)。
     let menu_window = entry.popups.last().map(|popup| popup.hwnd.0).absent(Absent::Empty, 0);
-    Some(Step::Send(Send::values(entry.owner, WM_ENTERIDLE, MSGF_MENU, menu_window)))
+    Some(Step::Send(Send::values(entry.owner, Words { message: WM_ENTERIDLE, wparam: MSGF_MENU, lparam: menu_window })))
 }
 
 /// 取り出したメッセージ `message` を追跡の輪として扱う。

@@ -76,8 +76,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 今の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> u32)]
     fn at(&self) -> u32 {
         short(self.bytes.len())
@@ -87,9 +85,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 語を足す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[u32]) -> ())]
     fn words(&mut self, words: &[u32]) {
         self.bytes.extend(words.iter().flat_map(|word| word.to_le_bytes()));
@@ -99,9 +94,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 4 バイトに揃える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> ())]
     fn rounded_up(&mut self) {
         while self.bytes.len() & 3 != 0 {
@@ -113,9 +105,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 位置 `at` の語を `word` にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> ())]
     fn patch(&mut self, at: u32, word: u32) {
         let from = host_len(at);
@@ -128,9 +117,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 文字列の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> u32)]
     fn spelling(&mut self, text: &[u8]) -> u32 {
         if let Some((_, at)) = self.names.iter().find(|own| own.0 == text) {
@@ -148,8 +134,6 @@ impl Section {
     /// # 契約
     /// - 拒む: 並びの型と、書いていない型は `None`
     /// - 後: 書いた記録の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Type, bool) -> Option<u32>)]
     fn known(&self, kind: &Type, inner: bool) -> Option<u32> {
         if kind.as_array().is_some() {
@@ -167,8 +151,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 型 `element` の、記録の種類・要素の番号・行の数・列の数・名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Type) -> (u32, u32, u32, u32, Vec<u8>))]
     fn outline(&self, element: &Type) -> (u32, u32, u32, u32, Vec<u8>) {
         match &element.kind {
@@ -196,9 +178,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 成員の表 `parts` の位置。同じ表があれば使い回す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[[u32; 3]]) -> u32)]
     fn tabled(&mut self, parts: &[[u32; 3]]) -> u32 {
         if let Some((_, at)) = self.tables.iter().find(|own| own.0 == parts) {
@@ -217,9 +196,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 型の記録の位置。並びの型は使い回さない。構造体の中 (`inner`) の型の記録は、変数の型の記録と分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Type, bool) -> u32)]
     fn kind(&mut self, kind: &Type, inner: bool) -> u32 {
         if let Some(at) = self.known(kind, inner) {
@@ -288,9 +264,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: `cbuffer` の変数の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Buffer) -> u32)]
     fn entries(&mut self, buffer: &Buffer) -> u32 {
         self.rounded_up();
@@ -324,8 +297,6 @@ impl Section {
 ///
 /// # 契約
 /// - 後: 型の名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Vec<u8>)]
 fn element_name(kind: &Type) -> Vec<u8> {
     let mut own = kind.clone();
@@ -339,8 +310,6 @@ fn element_name(kind: &Type) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 元の型の番号 (D3D_SHADER_VARIABLE_TYPE) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Scalar) -> u32)]
 const fn code(scalar: Scalar) -> u32 {
     match scalar {
@@ -361,8 +330,6 @@ const fn code(scalar: Scalar) -> u32 {
 ///
 /// # 契約
 /// - 後: 資源の区画の中身 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(u32, bool, u32, bool, &[Binding], &[Buffer]) -> Vec<u8>)]
 pub(super) fn section(version: u32, modern: bool, flags: u32, row: bool, bindings: &[Binding], buffers: &[Buffer]) -> Vec<u8> {
     let mut own = Section { bytes: Vec::new(), names: Vec::new(), kinds: Vec::new(), tables: Vec::new(), modern, row };

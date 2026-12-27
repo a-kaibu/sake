@@ -31,8 +31,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: `end - start` @test(sake_d3d9_core::d3d8::present)
-    ///
-    /// 篩型で絞らない: どの区間でも (引き算は飽和する)
     #[must_use]
     pub const fn len(self) -> i64 {
         self.end.saturating_sub(self.start)
@@ -42,8 +40,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: [`Span::len`] が 0 以下なら真 @test(sake_d3d9_core::d3d8::present)
-    ///
-    /// 篩型で絞らない: どの区間でも
     #[must_use]
     pub const fn is_empty(self) -> bool {
         self.len() <= 0
@@ -63,8 +59,6 @@ pub struct Axis {
 ///
 /// # 契約
 /// - 後: 写す出し方 (3 と 4) か、裏の面が一つの DISCARD なら真 @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn takes_rects(swap: u32, backs: usize) -> bool {
     match swap {
@@ -79,8 +73,6 @@ pub const fn takes_rects(swap: u32, backs: usize) -> bool {
 /// # 契約
 /// - 後: 窓からはみ出る分を切り、次に裏の面からはみ出る分を切る。相手の区間は切った長さの割合 (切り捨て) だけ縮む。指した矩形が空か逆向き、または
 ///   切るとどれかの区間が空になるなら `None` (Windows 実機は D3DERR_INVALIDCALL) @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (32 ビットの座標と大きさは 64 ビットの計算に収まる)
 #[must_use]
 pub fn placed(source: Option<[i32; 4]>, target: Option<[i32; 4]>, surface: (u32, u32), client: (u32, u32)) -> Option<(Axis, Axis)> {
     let spans = |rect: [i32; 4]| {
@@ -98,8 +90,6 @@ pub fn placed(source: Option<[i32; 4]>, target: Option<[i32; 4]>, surface: (u32,
 }
 
 /// 空でない一本の軸を、裏の面の長さ `surface` と窓の長さ `client` に収める。
-///
-/// 篩型で絞らない: 引数はどの値でも (空になれば `None`)
 fn axis(mut from: Span, mut to: Span, surface: u32, client: u32) -> Option<Axis> {
     clip(&mut to, &mut from, i64::from(client))?;
     clip(&mut from, &mut to, i64::from(surface))?;
@@ -107,8 +97,6 @@ fn axis(mut from: Span, mut to: Span, surface: u32, client: u32) -> Option<Axis>
 }
 
 /// 区間 `held` を [0, `limit`) に切り、相手 `other` を切った割合だけ縮める。
-///
-/// 篩型で絞らない: 引数はどの値でも (空になれば `None`)
 fn clip(held: &mut Span, other: &mut Span, limit: i64) -> Option<()> {
     let (length, partner) = (held.len(), other.len());
     let low = held.start.saturating_neg().clamp(0, length.max(0));
@@ -133,8 +121,6 @@ struct Sample {
 }
 
 /// 軸 `axis` の窓の区間の画素ごとの混ぜ方。`size` は裏の面の長さで、面の外の位置は端の画素にする。
-///
-/// 篩型で絞らない: 引数はどの値でも (空の区間は空の並び)
 fn samples(axis: Axis, size: u32) -> Vec<Sample> {
     let (length, count) = (axis.from.len(), axis.to.len());
     let twice = count.saturating_mul(2);
@@ -156,8 +142,6 @@ fn samples(axis: Axis, size: u32) -> Vec<Sample> {
 }
 
 /// 二つの値を重み `weight` (0 から 256) で混ぜる。
-///
-/// 篩型で絞らない: どの値でも (重みは 256 で切る)
 fn mix(first: u8, second: u8, weight: u32) -> u8 {
     let weight = weight.min(256);
     let sum = u32::from(first).saturating_mul(256_u32.saturating_sub(weight)).saturating_add(u32::from(second).saturating_mul(weight));
@@ -168,9 +152,6 @@ fn mix(first: u8, second: u8, weight: u32) -> u8 {
 ///
 /// # 契約
 /// - 後: 窓の区間の画素だけが変わる @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-/// - 変える: into
-///
-/// 篩型で絞らない: 長さも区間もどの値でも (並びに無い画素は読まず書かない)
 pub fn stretch(from: &[u8], surface: (u32, u32), (across, down): (Axis, Axis), into: &mut [u8], width: u32) {
     let pitch = |width: u32| host_len(width).saturating_mul(4).max(4);
     let (columns, rows) = (samples(across, surface.0), samples(down, surface.1));

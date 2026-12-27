@@ -34,8 +34,6 @@ pub struct Batch {
 ///
 /// # 契約
 /// - 後: 先頭 (0) は `run`、他は `run` に番号を続けた名前 (どれも違う) @test(a_batch_exports_each_block_under_its_own_name)
-///
-/// 篩型で絞らない: どの番号にも名前がある。
 #[must_use]
 pub fn export_name(index: usize) -> String {
     if index == 0 { "run".to_owned() } else { format!("run{index}") }
@@ -163,7 +161,6 @@ impl<'a> Reader<'a> {
     /// # 契約
     /// - 拒む: 次の section の番号が `id` でないか、大きさの分のバイトが無ければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
     /// - 後: section の中身。読んだ section を進める @test(one_block_batches_to_its_own_module)
-    /// - 変える: self
     #[flux_rs::sig(fn(&mut Self, id: u8) -> Option<&[u8]>)]
     fn section(&mut self, id: u8) -> Option<&'a [u8]> {
         let (&found, after) = self.0.split_first()?;
@@ -179,9 +176,6 @@ impl<'a> Reader<'a> {
     /// # 契約
     /// - 拒む: 途中で終わるか 64 ビットに収まらなければ `None`
     /// - 後: 先頭の LEB128 の数。読んだバイトを進める @test(one_block_batches_to_its_own_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: LEB128 はどの 64 ビットの値も表す。
     #[flux_rs::sig(fn(&mut Self) -> Option<u64>)]
     fn unsigned(&mut self) -> Option<u64> {
         let mut value = 0u64;

@@ -48,8 +48,6 @@ const SWAP_FLAGS: u32 = 0x7_FFFF;
 /// # 契約
 /// - 拒む: 知らない旗があれば EINVAL
 /// - 後: `UMOUNT_NOFOLLOW` が無ければ `true` @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
 pub const fn unmount_follows(flags: u32) -> Result<bool, Errno> {
     if flags & !UNMOUNT_FLAGS != 0 { Err(Errno::Invalid) } else { Ok(flags & NO_FOLLOW == 0) }
 }
@@ -58,8 +56,6 @@ pub const fn unmount_follows(flags: u32) -> Result<bool, Errno> {
 ///
 /// # 契約
 /// - 拒む: 知らない旗があれば EINVAL
-///
-/// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
 pub const fn swap_flags(flags: u32) -> Result<(), Errno> {
     if flags & !SWAP_FLAGS != 0 { Err(Errno::Invalid) } else { Ok(()) }
 }
@@ -86,8 +82,6 @@ pub enum Unshared {
 ///
 /// # 契約
 /// - 後: 知らない旗は EINVAL、利用者の名前空間を作らない名前空間の旗は EPERM、他は成功 @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
 #[must_use]
 pub const fn unshared(flags: u32) -> Unshared {
     if flags & !(NEW_USER | NAMESPACES | SHARED) != 0 {

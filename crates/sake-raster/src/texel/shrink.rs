@@ -65,8 +65,6 @@ impl Grid {
     /// # 契約
     /// - 拒む: 番地があふれれば `None`
     /// - 後: `size` バイトの範囲 @test(sake::guests d3d11mips::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (あふれは拒む)
     fn place(self, [x, y, z]: [u32; 3], size: usize) -> Option<core::ops::Range<usize>> {
         let row = z.checked_mul(self.slice)?.checked_add(y.checked_mul(self.row)?)?;
         let start = host_len(row).checked_add(host_len(x).checked_mul(size)?)?;
@@ -87,8 +85,6 @@ enum Mean {
 ///
 /// # 契約
 /// - 後: 10:10:10:2 と四色の 8 ビットの形は偶数へ、sRGB の形と 16 ビットに詰めた形は単精度、他は大きい方へ @test(sake::guests d3d11mips::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 const fn mean(format: u32) -> Mean {
     match format {
         0x18 | 0x1C | 0x57 | 0x58 => Mean::Exact(Tie::Even),
@@ -102,8 +98,6 @@ const fn mean(format: u32) -> Mean {
 /// # 契約
 /// - 前: `width` は 5 から 10 で、`bits` は `width` + 5 ビット @caller
 /// - 後: 同じ値。数でない値は 0x7FFFFFFF @test(halves_widen_and_narrow_back)
-///
-/// 篩型で絞らない: ビットはどの値でも (全てに単精度の値がある)
 pub(super) fn widened(bits: u32, width: u32) -> f32 {
     let (power, fraction) = (bits >> width, bits & ones(width));
     match power {
@@ -117,8 +111,6 @@ pub(super) fn widened(bits: u32, width: u32) -> f32 {
 ///
 /// # 契約
 /// - 後: 近い偶数へ丸めた和。数でない値があれば先の方、無限大どうしの差は 0xFFC00000 @test(sums_keep_the_first_nan)
-///
-/// 篩型で絞らない: 値はどの値でも (IEEE の規則で計算する)
 pub(super) fn sum(left: f32, right: f32) -> f32 {
     if left.is_nan() {
         return left;
@@ -135,8 +127,6 @@ pub(super) fn sum(left: f32, right: f32) -> f32 {
 /// # 契約
 /// - 前: 数は 4 か 8 @caller
 /// - 後: 足すごとに丸めた和の平均。先に出た数でない値が残る @test(sake::guests d3d11mips::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (IEEE の規則で計算する)
 fn average(values: impl ExactSizeIterator<Item = f32>) -> u32 {
     let share = if values.len() > 4 { 0.125 } else { 0.25 };
     let total = values.reduce(sum).map(|total| if total.is_nan() { total } else { total * share }).absent(Absent::Empty, 0.0);
@@ -148,8 +138,6 @@ fn average(values: impl ExactSizeIterator<Item = f32>) -> u32 {
 /// # 契約
 /// - 前: 数は 4 か 8、`width` は 8 か 16 @caller
 /// - 後: 和を割り、小さい方へ丸めた 2 の補数 @test(sake::guests d3d11mips::the_default_host_matches_windows) @kani(d3d11_signed_means)
-///
-/// 篩型で絞らない: 値はどの値でも (桁を切って足す)
 pub(super) fn signed(texels: &[u32], width: u32) -> u32 {
     let up = 32u32.saturating_sub(width);
     let mut sum = 0i32;
@@ -164,8 +152,6 @@ pub(super) fn signed(texels: &[u32], width: u32) -> u32 {
 /// # 契約
 /// - 前: 数は 4 か 8、値は 16 ビット @caller
 /// - 後: 最も近い整数。真ん中なら `tie` の向き @test(sake::guests d3d11mips::the_default_host_matches_windows) @kani(d3d11_unsigned_means)
-///
-/// 篩型で絞らない: 値はどの値でも (足して割るだけ)
 pub(super) fn unsigned(texels: &[u32], tie: Tie) -> u32 {
     let mut sum = 0u32;
     for texel in texels {
@@ -182,8 +168,6 @@ pub(super) fn unsigned(texels: &[u32], tie: Tie) -> u32 {
 /// # 契約
 /// - 拒む: 整数の欄は `None`
 /// - 後: 欄の書き方の値の平均。32 ビットの浮動小数点の数でない値は 0 と数える @test(sake::guests d3d11mips::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (欄の書き方で読む)
 fn blended(format: u32, field: Field, texels: &[u32]) -> Option<u32> {
     let each = texels.iter().copied();
     Some(match field.coding {
@@ -215,8 +199,6 @@ fn blended(format: u32, field: Field, texels: &[u32]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 平均の無い欄があれば `None`
 /// - 後: 欄ごとの平均を並べたバイト列 @test(sake::guests d3d11mips::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素はどの値でも (欄の書き方で読む)
 fn blend(format: u32, fields: &[Field], words: &[u128]) -> Option<Vec<u8>> {
     let (mut codes, mut at) = (Vec::new(), 0u32);
     for field in fields {
@@ -245,8 +227,6 @@ pub enum Source {
 /// # 契約
 /// - 拒む: 画素の形が無いか、四つの標本の平均の無い形か、中身の外なら `None`
 /// - 後: `from` の外の画素は、端の画素の写し。行の余りは 0。標本が一つなら画素のバイトをそのまま写し、四つなら四つの同じ値の平均で、浮動小数点の和は無限大へあふれる @test(sake::guests d3d11resolve::the_default_host_matches_windows) @test(even_samples_settle_to_themselves) @test(single_samples_are_copied)
-///
-/// 篩型で絞らない: 並びはどの値でも (中身の外は拒む)
 #[must_use]
 pub fn settled(format: u32, source: Source, texels: &[u8], (from, to): (Grid, Grid)) -> Option<Vec<u8>> {
     let fields = fields(format);
@@ -275,8 +255,6 @@ pub fn settled(format: u32, source: Source, texels: &[u8], (from, to): (Grid, Gr
 /// - 前: `to` は `from` の次の段 @caller
 /// - 拒む: 平均の無い形か、中身の外なら `None`
 /// - 後: 画素は、辺ごとに 2 つずつ (長さ 1 の辺は同じ画素を 2 度) の平均。行の余りは 0 @test(sake::guests d3d11mips::the_default_host_matches_windows) @test(flat_images_stay_flat)
-///
-/// 篩型で絞らない: 並びはどの値でも (中身の外は拒む)
 #[must_use]
 pub fn halved(format: u32, texels: &[u8], (from, to): (Grid, Grid), volume: bool) -> Option<Vec<u8>> {
     let fields = fields(format)?;

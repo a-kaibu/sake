@@ -349,9 +349,6 @@ impl Reach {
     ///
     /// # 契約
     /// - 後: `Framed` は `16 lo` と `16 hi - 16`、`Filled` は `16 lo - 4` と `16 hi - 28` @kani(gdi_extent_ends) @test(sake::guests roundrgn::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (証明 gdi_extent_ends が全ての値を確かめる)
     #[must_use]
     pub const fn ends(self, axis: Range<i32>) -> Range<i32> {
         let (lo, hi) = (axis.start.wrapping_mul(16), axis.end.wrapping_mul(16));

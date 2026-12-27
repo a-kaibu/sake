@@ -10,8 +10,6 @@ impl Fault {
     ///
     /// # 契約
     /// - 後: Windows の直列化の入口が塊に入れる文 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 誤りはどの値でも (文に写すだけ)
     #[must_use]
     pub fn text(&self) -> String {
         match *self {
@@ -76,8 +74,6 @@ impl Fault {
 ///
 /// # 契約
 /// - 後: 前からある方の段は、新しい方が ALL なら ALL と書く。前からある方が表の中なら番号の前に空白が無い @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 登録はどの値でも (文に写すだけ)
 fn overlap(new: &Binding, old: &Binding) -> String {
     let class = match new.class {
         Class::Srv => "SRV",
@@ -101,8 +97,6 @@ fn overlap(new: &Binding, old: &Binding) -> String {
 ///
 /// # 契約
 /// - 後: 表の中の範囲は表のパラメーター @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (文に写すだけ)
 fn owner(place: Place) -> String {
     match place {
         Place::Parameter(parameter) | Place::Slot { parameter, .. } => format!("root parameter [{parameter}]"),
@@ -114,8 +108,6 @@ fn owner(place: Place) -> String {
 ///
 /// # 契約
 /// - 後: 表の中の番号とパラメーターの番号。表の外なら [`owner`] @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (文に写すだけ)
 fn slot(place: Place) -> String {
     match place {
         Place::Slot { slot, .. } => format!("descriptor table slot [{slot}], {}", owner(place)),
@@ -127,8 +119,6 @@ fn slot(place: Place) -> String {
 ///
 /// # 契約
 /// - 後: 軸の欄の名前 @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙子を写すだけ
 const fn axis_name(axis: Axis) -> &'static str {
     match axis {
         Axis::U => "AddressU",
@@ -141,8 +131,6 @@ const fn axis_name(axis: Axis) -> &'static str {
 ///
 /// # 契約
 /// - 後: 小数点の後は 6 桁で、ちょうど真ん中は偶数の方。無限は `1.#INF00`、数でない値は `1.#QNAN0`、中身の無い負の数でない値は `-1.#IND00` @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットはどの値でも
 fn fixed(bits: u32) -> String {
     /// 中身の無い負の数でない値 (実数の不定値)。
     const INDEFINITE: u32 = 0xFFC0_0000;

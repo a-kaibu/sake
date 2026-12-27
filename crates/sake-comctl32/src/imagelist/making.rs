@@ -26,10 +26,10 @@ use super::{List, list_of};
 /// 画像の並びを作って変える関数。
 pub static APIS: [Api; 5] = [
     api!(Comctl32, "ImageList_Add", image_list_add),
-    api!(Comctl32, "ImageList_Create", image_list_create),
-    api!(Comctl32, "ImageList_Remove", image_list_remove),
+    api!(Comctl32, "ImageList_Create", portable image_list_create),
+    api!(Comctl32, "ImageList_Remove", portable image_list_remove),
     api!(Comctl32, "ImageList_SetBkColor", image_list_set_bk_color),
-    api!(Comctl32, "ImageList_SetIconSize", image_list_set_icon_size),
+    api!(Comctl32, "ImageList_SetIconSize", portable image_list_set_icon_size),
 ];
 
 /// 画像を足せなかった答え。

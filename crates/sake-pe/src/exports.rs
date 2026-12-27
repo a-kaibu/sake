@@ -50,8 +50,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: `found` の順の名前と位置。確保は `text` と `rows` の一つずつ @test(names_share_one_buffer_and_find_their_exports)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     fn new(found: &[(&str, u32)]) -> Names {
         let mut text = String::with_capacity(found.iter().fold(0, |sum: usize, (name, _)| sum.saturating_add(name.len())));
         let mut rows = Vec::with_capacity(found.len());
@@ -67,8 +65,6 @@ impl Names {
     /// # 契約
     /// - 拒む: `at` が名前の数以上なら `None`
     /// - 後: `at` 番目 (表の順) の名前と位置 @test(names_share_one_buffer_and_find_their_exports)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表の外なら None)
     #[must_use]
     pub fn get(&self, at: usize) -> Option<(&str, u32)> {
         let &(end, position) = self.rows.get(at)?;
@@ -81,8 +77,6 @@ impl Names {
     /// # 契約
     /// - 拒む: その名前が無ければ `None`
     /// - 後: 名前 `name` (大文字小文字を区別する) の最初の位置 @test(exports_are_read_by_name_ordinal_and_forward)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えた値を返すだけ)
     fn find(&self, name: &str) -> Option<u32> {
         let mut at = 0usize;
         while let Some((entry, position)) = self.get(at) {
@@ -113,8 +107,6 @@ impl Exports {
     /// - 拒む: 序数が基底より小さい、表の外、または項目が空なら `None`
     /// - 後: 序数 `ordinal` の export @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn by_ordinal(&self, ordinal: u32) -> Option<&Export> {
         let index = ordinal.checked_sub(self.base)?;
         self.entries.get(host_len(index))?.as_ref()

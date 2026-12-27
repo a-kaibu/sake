@@ -62,8 +62,6 @@ impl Placed<u32> for Content {
         Span { start: self.block.start, bytes: self.block.bytes }
     }
 
-    ///
-    /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
     fn wasm(&self) -> &[u8] {
         &self.block.wasm
     }
@@ -98,7 +96,6 @@ pub trait Engine: Loader<u32> + sake_guestmem::region::RegionSource {
     /// - 前: `module` は instantiate が返して release していない module @caller
     /// - 拒む: 実行器が失敗すれば `Err`
     /// - 後: `run(run.budget)` を呼んだ結果。状態の記憶の初めの `run.sync` の範囲を abi::encode で作り、返った後にその範囲を abi::decode で `cpu` へ戻す。メモリの import は `bus` で答え、store の結果は実行中のブロックの命令に照らす。見張った頁を書いたらその場で全てのつなぎを外し unlinked を立てる @test(every_run_matches_the_reference_from_cold_to_optimized) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
-    /// - 変える: self, cpu, bus
     /// - 失敗: 変えうる self, cpu, bus — 実行器の失敗の前に実行した命令の分。統括は Broken を返して実行を止める
     fn call<B: Backing>(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, run: crate::abi::Run, code: Running, chain: &Chain) -> Result<Called, Self::Error>;
 }
@@ -209,8 +206,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 置いているブロックの数 (上限 limits.blocks 以下) @test(any_cache_limits_run_the_same_as_the_reference)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn blocks(&self) -> usize {
         self.shelf.blocks.len()
     }
@@ -220,8 +215,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_cache_limits_run_the_same_as_the_reference)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn bytes(&self) -> usize {
         self.shelf.blocks.bytes()
     }
@@ -238,7 +231,6 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 後: 実行器 (書き換えられる) @test(baseline_blocks_with_the_fast_path_run_the_same)
-    /// - 変える: self.shelf
     pub const fn engine_mut(&mut self) -> &mut E {
         &mut self.shelf.engine
     }
@@ -248,8 +240,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 先頭が `start` のブロックを置いていなければ `None`
     /// - 後: 置いているブロック @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     pub fn block(&self, start: u32) -> Option<&Block> {
         self.shelf.blocks.get(start).map(|entry| &entry.content.block)
     }
@@ -260,7 +250,6 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数と 80 ビットの形で作る入口も忘れる @test(another_memory_with_the_same_generations_is_translated_again)
-    /// - 変える: self.shelf, self.shapes
     pub fn forget(&mut self)
     where
         E: Engine<Module = M>,
@@ -346,10 +335,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
     /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にする。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外してから始め、成功した実行の終わりに印を封じる @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync
     /// - 失敗: 変えうる bus, cpu, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &mut Cpu, &mut B, Option<Gate>, u64) -> Result<Ran, Broken<E::Error>>)]
     pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
     where
@@ -362,7 +348,6 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 後: 空のセグメントが `empty` でなければ、置き場と形の覚えを空にしてコードの頁を外す。同じなら何も変えない @test(an_access_through_an_empty_segment_faults_in_every_tier)
-    /// - 変える: bus, self.shelf, self.empty, self.shapes
     fn segments<B: Backing>(&mut self, empty: Empty, bus: &mut B)
     where
         E: Engine<Module = M>,
@@ -380,10 +365,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: Translator::run と同じ
     /// - 後: Translator::run と同じ止まり方・命令の数・CPU の状態・メモリ。参照実行器・翻訳・持ち上げ・簡約・重複ロードの削減・生成・読み込み・初めての呼び出し・つなぎ・置き場を空にする間はその段の枠に入り、実行した命令は全て一度ずつ計測器に伝える @test(a_metered_run_matches_the_unmetered_run_and_reports_every_step)
-    /// - 変える: bus, cpu, meter, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync
     /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut Cpu, &mut B, Option<Gate>, u64, &mut R) -> Result<Ran, Broken<E::Error>>)]
     pub fn run_metered<B: Backing, R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, Broken<E::Error>>
     where

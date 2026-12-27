@@ -27,9 +27,9 @@ use crate::text::Text;
 
 /// メニューを作る・項目を足し替える関数。
 pub static APIS: [Api; 9] = [
-    row!(User32, "DestroyMenu", destroy_menu),
-    row!(User32, "CreateMenu", create_menu, FirstUse::CALLED),
-    row!(User32, "CreatePopupMenu", create_popup_menu, FirstUse::CALLED),
+    row!(User32, "DestroyMenu", portable destroy_menu),
+    row!(User32, "CreateMenu", portable create_menu, FirstUse::CALLED),
+    row!(User32, "CreatePopupMenu", portable create_popup_menu, FirstUse::CALLED),
     row!(User32, "AppendMenuA", append_menu_a, FirstUse::CALLED),
     row!(User32, "AppendMenuW", append_menu_w, FirstUse::CALLED),
     row!(User32, "InsertMenuA", insert_menu_a, FirstUse::CALLED),

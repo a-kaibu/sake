@@ -89,7 +89,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `lifted(op)` の命令を参照実行器 (sake-cpu の exec::sse) と同じ意味で写して `true`。他は `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.b, self.flags, self.next, self.store
     pub(super) fn sse(&mut self, op: Sse) -> bool {
         if !lifted(op) {
             return false;
@@ -201,7 +200,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 二つ目のオペランドを読む作用と計算の作用を足して `true`。RCP・RSQRT は何も足さず `false` @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
     fn arithmetic(&mut self, op: FloatOp, lanes: Lanes, dst: RegBits, src: Xmm) -> bool {
         let size = lanes.size();
         let Some(op) = arith(op) else { return false };
@@ -221,7 +219,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 二つ目のオペランド (下の 64 ビットだけを読む変換のメモリは 8 バイトで、揃っていなくてよい) を読む作用と、変換の作用を足す @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
     pub(super) fn convert(&mut self, kind: Convert, dst: RegBits, src: Xmm) {
         match kind {
             Convert::IntsToDoubles => {
@@ -238,9 +235,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用を足し、その値を返す @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&mut Self, Xmm, Span, bool) -> [Value; 4])]
     fn whole_operand(&mut self, src: Xmm, span: Span, aligned: bool) -> [Value; 4] {
         let source = self.sse_source(src, span, aligned);
@@ -251,7 +245,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 二つ目のオペランドの四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用と、演算の作用を足す @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
     pub(super) fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, aligned: bool) {
         let src = self.whole_operand(src, span, aligned);
         self.b.effect(Effect::Float(Float::Vector { op, dst, src }));
@@ -261,7 +254,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: レジスタの間は下の欄だけを移し、メモリから読めば上の欄を 0 にする @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.store
     fn move_scalar(&mut self, size: Size, way: Way, xmm: RegBits, other: Xmm) {
         let count = lanes_of(size);
         match (way, other) {

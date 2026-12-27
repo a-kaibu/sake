@@ -33,8 +33,6 @@ const _: () = assert!(REGION_BASE + 4 <= SCRATCH && SLOTS.is_multiple_of(8), "�
 ///
 /// # 契約
 /// - 後: SLOTS + 8 × `index` @test(x64_modules_run_the_same_as_the_reference)
-///
-/// 篩型で絞らない: 欄の数は CPU の種類ごとに違う
 #[must_use]
 pub const fn slot(index: u32) -> u32 {
     SLOTS.saturating_add(index.saturating_mul(8))
@@ -74,8 +72,6 @@ pub(super) fn begin(bytes: &mut [u8], next: u64, bases: Bases) {
 /// # 契約
 /// - 拒む: 遅延したフラグの演算の番号が知らないものか、フラグが 32 ビットに収まらなければ `None`
 /// - 後: フラグの値 @test(an_unknown_lazy_code_changes_nothing)
-///
-/// 篩型で絞らない: 欄の番号はどの値でも (外なら拒む)
 pub(super) fn flags<O: LazyFlags>(bytes: &[u8], index: u32) -> Option<u32> {
     let stored = u32::try_from(word(bytes, slot(index))?).ok()?;
     // 番号の欄の後の 4 バイトは表の先頭。

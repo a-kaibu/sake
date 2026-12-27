@@ -28,14 +28,14 @@ use super::answer::{E_OUTOFMEMORY, Stop, failed, settled, word_at};
 
 /// BSTR の関数。
 pub static APIS: [Api; 8] = [
-    api!(Oleaut32, "SysAllocString", sys_alloc_string),
-    api!(Oleaut32, "SysAllocStringByteLen", sys_alloc_string_byte_len),
-    api!(Oleaut32, "SysAllocStringLen", sys_alloc_string_len),
-    api!(Oleaut32, "SysFreeString", sys_free_string),
+    api!(Oleaut32, "SysAllocString", portable sys_alloc_string),
+    api!(Oleaut32, "SysAllocStringByteLen", portable sys_alloc_string_byte_len),
+    api!(Oleaut32, "SysAllocStringLen", portable sys_alloc_string_len),
+    api!(Oleaut32, "SysFreeString", portable sys_free_string),
     api!(Oleaut32, "SysReAllocString", sys_re_alloc_string),
     api!(Oleaut32, "SysReAllocStringLen", sys_re_alloc_string_len),
-    api!(Oleaut32, "SysStringByteLen", sys_string_byte_len),
-    api!(Oleaut32, "SysStringLen", sys_string_len),
+    api!(Oleaut32, "SysStringByteLen", portable sys_string_byte_len),
+    api!(Oleaut32, "SysStringLen", portable sys_string_len),
 ];
 
 /// ヒープに入らないと測った最も短い長さ (guest/bstr.golden の alloc.3fffffff)。

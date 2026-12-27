@@ -200,10 +200,7 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 拒む: 外していない相手の無いソケットと、0.0.0.0 の番地は `AddressNotAvailable`、255.255.255.255 は `Forbidden`、
     ///   自分の機械の外は `NetworkUnreachable`
     /// - 後: 番地を持たなければ持つ。積んだ伝文は残る @test(sake-net-core winsock::datagram::tests::a_connected_socket_hears_only_its_peer)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 番地を持ち、例外の印が付く
-    ///
-    /// 篩型で絞らない: どの持ち主と宛先でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -232,10 +229,7 @@ impl<O: Copy + Ord> Machine<O> {
     ///   `MessageTooLong`、宛先は [`Self::datagram_connect`] と同じ理由
     /// - 後: 届くか、送り手に「届かなかった」が並ぶか、相手の受け口が捨てる
     ///   @test(sake-net-core winsock::datagram::tests::a_datagram_is_delivered_or_reported)
-    /// - 変える: self
     /// - 失敗: 変えない self
-    ///
-    /// 篩型で絞らない: どの持ち主と宛先と中身でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -276,8 +270,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 拒む: 番地が無ければ `Invalid`、受ける向きを閉じていれば `Shutdown`、何も無ければ `WouldBlock`
     /// - 後: 送った順 @test(sake-net-core winsock::datagram::tests::a_datagram_is_delivered_or_reported)
     ///
-    /// 篩型で絞らない: どの持ち主でも
-    ///
     /// # Errors
     /// [`Denied`] の理由。
     pub fn datagram_front(&self, owner: O) -> Result<Front<'_>, Denied> {
@@ -307,9 +299,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: 閉じた向きは開かない @test(sake-net-core winsock::datagram::tests::a_shut_direction_stays_shut)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     pub fn datagram_shutdown(&mut self, owner: O, how: How) {
         let number = self.numbered(owner);
         let mailbox = self.opened(number);

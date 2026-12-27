@@ -15,8 +15,6 @@ pub type Words = [i32; 4];
 /// # 契約
 /// - 拒む: 負の値があれば `ValueOverflow`、空か絵からはみ出せば `InvalidArgument` @kani(wic_rectangles_are_checked)
 /// - 後: 絵に収まる空でない矩形 @kani(wic_rectangles_are_checked)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub fn inside(words: Words, size: Size) -> Result<Rect, Refusal> {
     let [x, y, width, height] = words;
     let (Ok(x), Ok(y), Ok(width), Ok(height)) = (u32::try_from(x), u32::try_from(y), u32::try_from(width), u32::try_from(height)) else {
@@ -31,8 +29,6 @@ pub fn inside(words: Words, size: Size) -> Result<Rect, Refusal> {
 /// # 契約
 /// - 拒む: 負の値があるか、空か、絵からはみ出せば `InvalidArgument` @kani(wic_rectangles_are_checked)
 /// - 後: 絵に収まる空でない矩形 @kani(wic_rectangles_are_checked)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub fn clipped(words: Words, size: Size) -> Result<Rect, Refusal> {
     inside(words, size).map_err(|_| Refusal::InvalidArgument)
 }
@@ -42,8 +38,6 @@ pub fn clipped(words: Words, size: Size) -> Result<Rect, Refusal> {
 /// # 契約
 /// - 拒む: 負の幅か高さは `InvalidArgument` @kani(wic_rectangles_are_checked)
 /// - 後: 幅と高さ @kani(wic_rectangles_are_checked)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub fn extent(words: Words) -> Result<Size, Refusal> {
     let [_, _, width, height] = words;
     match (u32::try_from(width), u32::try_from(height)) {
@@ -66,8 +60,6 @@ pub struct Wish {
 /// # 契約
 /// - 拒む: 長さが正でない範囲・源の外だけの範囲は `InvalidArgument`、終わりが 0x7fffffff を超えれば `ValueOverflow` @kani(wic_ranges_are_cut)
 /// - 後: 源に収まる空でない範囲。負の始まりは 0 に切り詰める @kani(wic_ranges_are_cut) @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub fn cut(wish: Wish, length: u32) -> Result<(u32, u32), Refusal> {
     let (first, count) = (wish.start.cast_signed(), wish.count.cast_signed());
     let end = i64::from(first).wrapping_add(i64::from(count));
@@ -87,8 +79,6 @@ pub fn cut(wish: Wish, length: u32) -> Result<(u32, u32), Refusal> {
 /// # 契約
 /// - 前: 幅と高さは負でない
 /// - 後: 収まる矩形なら [`Turn::source`] の矩形。32 ビットに収まらない値は端に切り詰める @kani(wic_turned_words)
-///
-/// 篩型で絞らない: 語はどの値でも
 #[must_use]
 pub fn turned(words: Words, turn: Turn, under: Size) -> Words {
     let [x, y, width, height] = words;

@@ -24,8 +24,6 @@ const FAILED: i32 = -1;
 ///
 /// # 契約
 /// - 後: 測った規則の `a * num / den` (0 から遠い側へ丸め)。`den` が 0 か、絶対値が 0x7FFFFFFF を超えれば -1 @test(sake-num::ratio tests::rounds_half_away_from_zero_without_int_min) @test(sake::translated_api translated_api::the_muldiv_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 整数はどの値でも (積と商を計算するだけ — 商の範囲は入力に依存する)
 #[must_use]
 pub fn mul_div(a: i32, Ratio { num, den }: Ratio) -> i32 {
     let divisor = u64::from(den.unsigned_abs());

@@ -65,16 +65,12 @@ pub struct JsInput {
 impl JsInput {
     /// # 契約
     /// - 後: `bytes` の始めから読む標準入力 @test(a_sort_on_node_reads_the_standard_input)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (JavaScript が決める)
     pub const fn new(bytes: Vec<u8>) -> JsInput {
         JsInput { bytes, at: 0 }
     }
 }
 
 impl input::Input for JsInput {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
         Ok(self.bytes.get(self.at..).absent(Absent::PastEnd, &[]))
@@ -88,15 +84,11 @@ impl input::Input for JsInput {
         Ok(true)
     }
 
-    ///
-    /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize) {
         self.at = self.at.saturating_add(count);
     }
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
     fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
         if imports::random(out) == 0 { Ok(()) } else { Err(StorageError::Failed) }
@@ -107,8 +99,6 @@ impl input::Input for JsInput {
 pub struct JsClock;
 
 impl sake_meter::recorder::Clock for JsClock {
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         imports::now()
@@ -214,8 +204,6 @@ impl Namespace for JsHost {
         imports::change(&joined, number).map_err(|code| storage_error(i64::from(code)))
     }
 
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         imports::relocate(&joined(from), &joined(to), relocation_bits(how)).map_err(storage_error)
@@ -349,8 +337,6 @@ impl Input for JsHost {
 }
 
 impl Console for JsHost {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         if matches!(stream, Stream::Out)
@@ -383,7 +369,6 @@ impl Control for JsHost {
 impl Resume for JsHost {
     /// # 契約
     /// - 後: 時計は `at` から進み (場面の台本の仮想の時計なら `at` を指し)、識別は `after` より大きい @test(a_run_saved_on_node_goes_on_in_another_process)
-    /// - 変える: self
     fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
         match &mut self.device {
             Device::Scenes(_, time) => *time = VirtualTime::ZERO.slept(at),
@@ -412,8 +397,6 @@ const fn relocation_bits(how: Relocation) -> u32 {
 ///
 /// # 契約
 /// - 後: 各々の名前の WTF-8 のバイトを 0 で繋いだ並び @test(the_findfile_scenario_on_node_matches_windows)
-///
-/// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
 fn joined(path: &HostPath) -> Vec<u8> {
     let mut bytes = Vec::new();
     for (at, part) in path.parts().iter().enumerate() {
@@ -430,8 +413,6 @@ fn joined(path: &HostPath) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 途中で切れた並び、WTF-8 でない名前、知らない種類は `None`
 /// - 後: 並びの順の名前と種類 @test(the_findfile_scenario_on_node_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {
     let mut listed = Vec::new();
     let mut rest = bytes;

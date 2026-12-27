@@ -77,8 +77,6 @@ impl Palette {
     ///
     /// # 契約
     /// - 後: パレットに無い番号なら不透明な黒 @test(sake::guests gdipbusy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn color(&self, index: u8) -> Color {
         self.colors.get(usize::from(index)).absent(Absent::PastEnd, &MISSING).to_le_bytes()
@@ -89,8 +87,6 @@ impl Palette {
     /// # 契約
     /// - 拒む: パレットの色の数が、並びの表せる番号の数より多ければ `None`
     /// - 後: `color` を色ごとに上の 4 ビットへ切って 17 倍した値から、赤・緑・青の差と、パレットの色の不透明度の 255 からの差の、二乗の和が最も小さい色の番号。同じなら小さい番号で、`color` の不透明度は見ない @kani(gdiplus_nearest_color) @test(sake::guests gdipnear::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色の値はどの値でも
     #[must_use]
     pub fn nearest(&self, format: PixelFormat, color: Color) -> Option<u8> {
         if 1u32.checked_shl(format.bits()).is_some_and(|most| self.colors.len() > host_len(most)) {
@@ -112,8 +108,6 @@ impl Palette {
 ///
 /// # 契約
 /// - 後: 青・緑・赤の差と、パレットの色の不透明度の 255 からの差の、二乗の和 @kani(gdiplus_nearest_color)
-///
-/// 篩型で絞らない: 色の値はどの値でも
 fn distance([blue, green, red, _]: Color, [b, g, r, a]: Color) -> u32 {
     let sides = [blue.abs_diff(b), green.abs_diff(g), red.abs_diff(r), u8::MAX.abs_diff(a)];
     sides.into_iter().map(square).fold(0, u32::wrapping_add)
@@ -123,8 +117,6 @@ fn distance([blue, green, red, _]: Color, [b, g, r, a]: Color) -> u32 {
 ///
 /// # 契約
 /// - 後: `value` の二乗 @kani(gdiplus_nearest_color)
-///
-/// 篩型で絞らない: 掛けるだけ
 fn square(value: u8) -> u32 {
     let value = u32::from(value);
     value.wrapping_mul(value)
@@ -153,10 +145,6 @@ impl Chooser<'_> {
     /// # 契約
     /// - 拒む: [`Palette::nearest`] の拒むもの
     /// - 後: [`Palette::nearest`] の答え @test(sake::guests gdipnear::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 色の値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Color) -> Option<u8>)]
     pub fn nearest(&mut self, color: Color) -> Option<u8> {
         let [blue, green, red, _] = color.map(|value| usize::from(value >> 4));

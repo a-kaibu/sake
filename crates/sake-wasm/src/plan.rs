@@ -73,8 +73,6 @@ pub(crate) fn reach<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: 
 ///
 /// # 契約
 /// - 後: `need` の `at` 番が真で、`done` の `at` 番が偽なら真 (範囲の外は偽) @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら偽)
 #[cfg(test)]
 pub(crate) fn pending(need: &[bool], done: &[bool], at: usize) -> bool {
     need.get(at) == Some(&true) && done.get(at) == Some(&false)
@@ -124,8 +122,6 @@ fn mark_pending(value: Value, done: &[bool], marks: &mut [bool], order: &mut Vec
 /// # 契約
 /// - 前: `main` の長さは値の数 @caller
 /// - 後: 値ごとに、使う所で式のまま書くか: `forced` に無い定数と、本筋で一度だけ使う演算 @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (調べるだけ)
 pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I) -> Vec<bool> {
     inlined_with_uses(block, main, forced, core::iter::empty())
 }
@@ -178,8 +174,6 @@ pub(crate) fn inlined_with_counts<M: Isa, I: Iterator<Item = Value>, U: Iterator
 ///
 /// # 契約
 /// - 後: `main` の真の位置を `times` の順に並べたもの @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 pub(crate) fn order(main: &[bool], times: &[u32]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..main.len()).filter(|at| main.get(*at).copied().absent(Absent::PastEnd, false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().absent(Absent::PastEnd, u32::MAX));
@@ -205,9 +199,6 @@ pub(crate) fn repeats<M: Isa>(block: &Block<M>, next: Value) -> bool {
 ///
 /// # 契約
 /// - 後: `budget` − 前の周までの命令の数 が `count` より小さければ 1、他は 0 を積む命令を足す @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
-/// - 変える: stack
-///
-/// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn<S>(&mut S, u32, bool) -> ())]
 pub(crate) fn short_of<S: Stack>(stack: &mut S, count: u32, accumulated: bool) {
     stack.op(Instruction::LocalGet(0));
@@ -223,9 +214,6 @@ pub(crate) fn short_of<S: Stack>(stack: &mut S, count: u32, accumulated: bool) {
 ///
 /// # 契約
 /// - 後: スタックの上の i32 と、`budget` が前の周までの命令の数と `count` の和より大きいことの、両方が真なら入る If を足す @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(an_x64_loop_runs_many_rounds_in_one_call)
-/// - 変える: stack
-///
-/// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn<S>(&mut S, u32) -> ())]
 pub(crate) fn if_repeating<S: Stack>(stack: &mut S, count: u32) {
     stack.op(Instruction::LocalGet(0));
@@ -252,9 +240,6 @@ pub(crate) fn count_steps<S: Stack>(stack: &mut S, count: u32) {
 ///
 /// # 契約
 /// - 後: 前の周までの命令の数に `count` を足し、If の外の loop へ戻る命令と、If の終わりを足す @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(an_x64_loop_runs_many_rounds_in_one_call)
-/// - 変える: stack
-///
-/// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn<S>(&mut S, u32) -> ())]
 pub(crate) fn next_round<S: Stack>(stack: &mut S, count: u32) {
     count_steps(stack, count);

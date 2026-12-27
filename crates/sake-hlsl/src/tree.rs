@@ -183,10 +183,7 @@ impl Display for Register {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 置き場所の、誤りの文での書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &mut Formatter) -> fmt::Result)]
     fn fmt(&self, out: &mut Formatter<'_>) -> fmt::Result {
         write!(out, "{}{}", char::from(self.written), self.number)
@@ -357,8 +354,6 @@ impl Expr {
     ///
     /// # 契約
     /// - 後: 相手の型に合わせられる、書かれた数なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) fn loose(&self) -> bool {
         match &self.node {
@@ -372,8 +367,6 @@ impl Expr {
     ///
     /// # 契約
     /// - 後: 書かれた値だけの式なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) fn written(&self) -> bool {
         match &self.node {
@@ -391,8 +384,6 @@ impl Binary {
     ///
     /// # 契約
     /// - 後: 整数だけの演算なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn integral(self) -> bool {
         matches!(self, Self::Left | Self::Right | Self::And | Self::Exclusive | Self::Or)
@@ -402,8 +393,6 @@ impl Binary {
     ///
     /// # 契約
     /// - 後: 比べる演算なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn compares(self) -> bool {
         matches!(self, Self::Less | Self::More | Self::AtMost | Self::AtLeast | Self::Same | Self::Differ)
@@ -413,8 +402,6 @@ impl Binary {
     ///
     /// # 契約
     /// - 後: ずらす演算なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn shifts(self) -> bool {
         matches!(self, Self::Left | Self::Right)
@@ -424,8 +411,6 @@ impl Binary {
     ///
     /// # 契約
     /// - 後: 論理の演算なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn logical(self) -> bool {
         matches!(self, Self::Both | Self::Either)
