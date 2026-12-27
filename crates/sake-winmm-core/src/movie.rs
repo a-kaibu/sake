@@ -30,6 +30,12 @@ fn span(count: u64, rate: u32) -> u64 {
     (count / rate).saturating_mul(NANOS).saturating_add(rest)
 }
 
+/// 映像の要素ストリームの絵の始まり (開始の符号 00 00 01 00) の数。
+fn picture_count(data: &[u8]) -> u32 {
+    let count = data.windows(4).filter(|code| *code == [0, 0, 1, 0]).count();
+    u32::clamped(count)
+}
+
 /// 映像の再生。
 #[derive(Clone, Debug, Save)]
 struct Pictures {
@@ -192,6 +198,8 @@ impl Step {
 #[derive(Clone, Debug, Save)]
 pub struct Movie {
     size: Size,
+    /// 映像の絵の数。
+    frames: u32,
     pictures: Pictures,
     sounds: Option<Sounds>,
 }
@@ -209,9 +217,32 @@ impl Movie {
         let starts = (ticks(&video), streams.audio.as_ref().and_then(ticks));
         let first = starts.0.into_iter().chain(starts.1).min().absent(Absent::Empty, 0);
         let start = |ticks: Option<u64>| span(ticks.absent(Absent::NotFound, first).saturating_sub(first), TICKS);
+        let frames = picture_count(&video.data);
         let pictures = Pictures::open(video, start(starts.0))?;
         let sounds = streams.audio.map(|audio| Sounds::open(audio, start(starts.1))).transpose()?;
-        Ok(Movie { size: pictures.video.sequence().size, pictures, sounds })
+        Ok(Movie { size: pictures.video.sequence().size, frames, pictures, sounds })
+    }
+
+    /// 映像の絵の数 (MCI のコマの単位の長さ)。
+    ///
+    /// # 契約
+    /// - 後: ストリームの絵の始まりの数 @test(a_movie_shows_every_picture_and_plays_every_sample) @test(positions_count_the_pictures)
+    #[must_use]
+    pub const fn frames(&self) -> u32 {
+        self.frames
+    }
+
+    /// 動画の時刻 `at` のコマの番号 (MCI の位置)。
+    ///
+    /// # 契約
+    /// - 後: 始まりからの時間に入る絵の間の数で、絵の数を越えない @test(positions_count_the_pictures)
+    #[must_use]
+    pub fn frame_at(&self, at: Duration) -> u32 {
+        let rate = self.pictures.rate;
+        let periods = u64::from(rate.frames).saturating_mul(at.nanos());
+        let per = u64::from(rate.seconds).saturating_mul(NANOS);
+        let frame = periods.checked_div(per).absent(Absent::Empty, 0);
+        u32::try_from(frame).map_or(self.frames, |frame| frame.min(self.frames))
     }
 
     /// 絵の大きさ。

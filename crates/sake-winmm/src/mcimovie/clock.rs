@@ -53,7 +53,11 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, E
     if let (Some(picture), Some(stage)) = (&step.picture, stage) {
         needs::show_picture(ctx, stage.screen, picture)?;
     }
-    let wake = step.wake(at, now);
+    let mut wake = step.wake(at, now);
+    // 再生を始めた時刻には終わらない。終わりの位置から始めた再生は、時刻が進むまで再生の状態 (guest/mcipause.golden)。
+    if wake.is_none() && matches!(ctx.dll().movies.player.as_ref().map(|player| player.motion), Some(Motion::Playing { anchor, .. }) if anchor >= now) {
+        wake = Some(now.checked_add(Duration::from_nanos(1_000_000)));
+    }
     if sounding && !step.sound.is_empty() {
         ctx.env().outputs.push(Output::Sound(Sound::Play { stream: mciwave::stream(id), at: now, bytes: step.sound }));
     }

@@ -102,3 +102,12 @@ proptest::proptest! {
         proptest::prop_assert_eq!(wake, wait.map(|wait| now.checked_add(wait)));
     }
 }
+
+#[test]
+fn positions_count_the_pictures() -> Result<(), Broken> {
+    let movie = Movie::open(CLIP)?;
+    assert_eq!(movie.frames(), 45);
+    let at = |nanos| movie.frame_at(Duration::from_nanos(nanos));
+    assert_eq!((at(0), at(33_366_666), at(33_366_667), at(1_000_000_000), at(u64::MAX)), (0, 0, 1, 29, 45));
+    Ok(())
+}

@@ -1,6 +1,6 @@
 //! 開いた動画の装置への命令の構造体を読み、答える。
 
-use sake_winmm_core::movie::motion::Motion;
+use sake_winmm_core::movie::motion::{Motion, Waiting};
 use kome::Duration;
 use sake::end::End;
 use sake::host::{Output, Sound};
@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::run::Speakers;
 use sake::win::args::Hwnd;
-use sake::win::{Reply, state};
+use sake::win::{Env, Reply, state};
 use super::super::needs::{self};
 use super::super::Winmm;
 use super::super::api::write_word;
@@ -39,6 +39,8 @@ pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags
         MCI_PLAY => play(ctx, flags, param),
         MCI_STOP => stop(ctx, flags, param),
         MCI_STATUS => status(ctx, flags, param),
+        MCI_PAUSE => pause(ctx, flags, param),
+        MCI_RESUME => resume(ctx, flags, param),
         MCI_WINDOW => aim(ctx, flags, param),
         MCI_PUT => put(ctx, flags, param),
         _ => Err(unsupported(API, WinmmCase::UnmeasuredMciCommand)),
@@ -112,7 +114,12 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resu
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
-    abort(ctx)?;
+    let notice = player(&mut ctx.dll_mut().movies)?.motion.replaying(flags & MCI_FROM != 0, flags & MCI_NOTIFY != 0);
+    match notice {
+        Waiting::Aborted => abort(ctx)?,
+        Waiting::Superseded => supersede(ctx)?,
+        Waiting::Kept => {}
+    }
     let now = ctx.now();
     let (winmm, core, env) = ctx.parts();
     let audible = core.speakers == Speakers::Virtual;
@@ -122,14 +129,76 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resu
         player.movie = player.start.clone();
         player.motion = Motion::Stopped { at: Duration::from_nanos(0) };
     }
-    player.motion = Motion::Playing { anchor: now, base: player.motion.position(now) };
-    player.notify = (flags & MCI_NOTIFY != 0).then_some(Hwnd(callback));
+    player.motion = player.motion.resumed(now);
+    if flags & MCI_NOTIFY != 0 {
+        player.notify = Some(Hwnd(callback));
+    }
+    sound_out(player, audible, env);
+    wake(ctx)?;
+    needs::show_stage(ctx, stage.target)
+}
+
+/// 鳴らす先があれば、音の流れを開く。
+fn sound_out(player: &mut Player, audible: bool, env: &mut Env<'_>) {
     if let Some(pcm) = player.movie.sound().filter(|_| audible && !player.sounding) {
         player.sounding = true;
         let format = super::super::device::sound(pcm);
         env.outputs.push(Output::Sound(Sound::Open { stream: mciwave::stream(player.id), format }));
     }
+}
+
+/// MCI_PAUSE と MCI_RESUME の知らせ。MCI_NOTIFY なら、待っている知らせを置き換えて、終えたことを直ちに届ける。
+fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, callback: u32) -> Result<(), End> {
+    if flags & MCI_NOTIFY == 0 {
+        return Ok(());
+    }
+    supersede(ctx)?;
+    let id = player(&mut ctx.dll_mut().movies)?.id;
+    mciwave::tell(ctx, id, Hwnd(callback), Notice::Finished)
+}
+
+/// MCI_PAUSE: 今の所で一時停止する。
+///
+/// # 契約
+/// - 拒む: 測っていない旗は `Unsupported`
+/// - 後: どの状態からでも一時停止になり、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
+pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
+    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
+    if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
+        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+    }
+    advance(ctx)?;
+    let now = ctx.now();
+    let (winmm, _, env) = ctx.parts();
+    let player = player(&mut winmm.movies)?;
+    player.motion = player.motion.paused(now);
+    silence(player, env);
+    answered_at_once(ctx, flags, callback)?;
+    succeed(ctx, WinError::SUCCESS)
+}
+
+/// MCI_RESUME: 止まった所から進める。
+///
+/// # 契約
+/// - 拒む: 測っていない旗、映すウィンドウの無い装置は `Unsupported`
+/// - 後: 今の所から再生が進み、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
+pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
+    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
+    if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
+        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+    }
+    advance(ctx)?;
+    let now = ctx.now();
+    let (winmm, core, env) = ctx.parts();
+    let audible = core.speakers == Speakers::Virtual;
+    let player = player(&mut winmm.movies)?;
+    let stage = player.stage.ok_or(unsupported(API, WinmmCase::MovieWithoutWindow))?;
+    player.motion = player.motion.resumed(now);
+    sound_out(player, audible, env);
     wake(ctx)?;
+    answered_at_once(ctx, flags, callback)?;
     needs::show_stage(ctx, stage.target)
 }
 
@@ -159,24 +228,27 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resu
     succeed(ctx, if moving { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS })
 }
 
-/// MCI_STATUS: 再生の状態。
+/// MCI_STATUS: 再生の状態・位置・長さ。
 ///
 /// # 契約
 /// - 拒む: 測っていない旗か項目は `Unsupported`
-/// - 後: MCI_STATUS_MODE に、進んでいれば MCI_MODE_PLAY、他は (終わりまで再生した後も) MCI_MODE_STOP を書いて、最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows)
+/// - 後: MCI_STATUS_MODE は停止・再生・一時停止の値、MCI_STATUS_POSITION は今のコマ、MCI_STATUS_LENGTH はコマの数を書いて、最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcipause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn status(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
     let [_, _, item, _] = mcicommand::words::<4>(ctx, API, param)?;
-    if flags != STATUS_ITEM || item != STATUS_MODE {
+    if flags != STATUS_ITEM || !matches!(item, STATUS_LENGTH | STATUS_POSITION | STATUS_MODE) {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
-    let mode = match player(&mut ctx.dll_mut().movies)?.motion {
-        Motion::Playing { .. } => MODE_PLAY,
-        Motion::Stopped { .. } => MODE_STOP,
+    let now = ctx.now();
+    let player = player(&mut ctx.dll_mut().movies)?;
+    let value = match item {
+        STATUS_LENGTH => player.movie.frames(),
+        STATUS_POSITION => player.movie.frame_at(player.motion.position(now)),
+        _ => player.motion.mode(),
     };
     let (_, core, env) = ctx.parts();
-    if !write_word(core.process, env, param.wrapping_add(4), mode)? {
+    if !write_word(core.process, env, param.wrapping_add(4), value)? {
         return Err(unsupported(API, WinmmCase::UnwritableMciStruct));
     }
     succeed(ctx, WinError::SUCCESS)
