@@ -20,6 +20,8 @@ use sake::win::api::{Api, FALSE, TRUE, api};
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake_gdi32_core::palette::{Asked, animated, byte_len, nearest_entry, resized, span};
+use sake_num::{Clamped as _, host_len};
 
 /// 装置のパレットと近い色の関数。
 pub static APIS: [Api; 7] = [
@@ -38,12 +40,6 @@ const CLR_INVALID: u32 = 0xFFFF_FFFF;
 const SYSTEM_ENTRIES: u32 = 256;
 /// 装置のパレットの後ろの標準の色の最初の番号。
 const SYSTEM_TAIL: u32 = 246;
-/// PC_RESERVED: AnimatePalette が書き換えてよい項目。
-const PC_RESERVED: u32 = 0x0100_0000;
-/// ResizePalette の項目の数の上限。
-const MOST_ENTRIES: u32 = 1024;
-/// 標準のパレットの、最も近い色に選ばれない項目 (画面が 8 ビットのときに替わりうる 4 色)。
-const UNFIXED: std::ops::RangeInclusive<u32> = 8..=11;
 
 /// 装置のパレットの `index` 番目の項目。
 ///
@@ -51,7 +47,7 @@ const UNFIXED: std::ops::RangeInclusive<u32> = 8..=11;
 /// - 後: 0 から 9 は標準のパレットの同じ番号、246 から 255 は標準のパレットの後ろの 10 色、他は 0 @kani(gdi_system_palette) @test(sake::guests palsys::the_default_host_matches_windows)
 fn system_entry(index: u32) -> u32 {
     let at = if index >= SYSTEM_TAIL { index.wrapping_sub(SYSTEM_TAIL).wrapping_add(10) } else if index < 10 { index } else { return 0 };
-    super::palette::DEFAULT_ENTRIES.get(sake::guest::host_len(at)).copied().absent(Absent::PastEnd, 0)
+    super::palette::DEFAULT_ENTRIES.get(host_len(at)).copied().absent(Absent::PastEnd, 0)
 }
 
 /// # 契約
@@ -60,7 +56,7 @@ fn system_entry(index: u32) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
     let mut bytes = Vec::new();
-    for index in start.0..start.0.saturating_add(count.0).min(SYSTEM_ENTRIES) {
+    for index in span(Asked { start: start.0, count: count.0 }, SYSTEM_ENTRIES) {
         bytes.extend_from_slice(&system_entry(index).to_le_bytes());
     }
     if out.get() != 0 && !bytes.is_empty() {
@@ -115,7 +111,7 @@ fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
         },
     };
     match depths {
-        Depths::Table(table) => wanted.nearest(table).and_then(|index| table.get(sake::guest::host_len(index))).map(|quad| quad.rgb()).absent(Absent::Empty, BLACK),
+        Depths::Table(table) => wanted.nearest(table).and_then(|index| table.get(host_len(index))).map(|quad| quad.rgb()).absent(Absent::Empty, BLACK),
         Depths::High(depth) if matches!(kind, Kind::Palette(_)) => super::surface::to_raw(wanted, depth, &[]).and_then(|raw| super::surface::from_raw(raw, depth, &[])).absent(Absent::OutOfRange, wanted),
         Depths::True | Depths::High(_) => wanted,
     }
@@ -154,27 +150,6 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> R
     Ok(Reply::Return(nearest_color(color.0, entries, depths).colorref()))
 }
 
-/// 項目 `entries` のうち色 `wanted` に最も近いものの番号。`standard` は標準のパレットか。
-///
-/// # 契約
-/// - 拒む: 選べる項目が無ければ `None`
-/// - 後: 赤・緑・青の差の二乗の和が最も小さく、同じなら最も小さい番号 (項目の印は見ない)。標準のパレットでは 8 から 11 を選ばない @kani(gdi_nearest_entry) @test(sake::guests palsys::the_default_host_matches_windows)
-fn nearest_entry(entries: &[u32], wanted: Rgb, standard: bool) -> Option<u32> {
-    let mut best = None;
-    for (word, index) in entries.iter().zip(0u32..) {
-        if standard && UNFIXED.contains(&index) {
-            continue;
-        }
-        let [red, green, blue, _] = word.to_le_bytes();
-        let square = |a: u8, b: u8| u32::from(a.abs_diff(b)).saturating_mul(u32::from(a.abs_diff(b)));
-        let distance = square(red, wanted.red).saturating_add(square(green, wanted.green)).saturating_add(square(blue, wanted.blue));
-        if best.is_none_or(|(least, _)| distance < least) {
-            best = Some((distance, index));
-        }
-    }
-    best.map(|(_, index)| index)
-}
-
 /// # 契約
 /// - 後: 論理パレットの、色に最も近い項目の番号。直の色と PALETTEINDEX (このパレットの項目の色) 以外は黒に近い項目。パレットでなければ CLR_INVALID。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Color)) -> Result<Reply, End>)]
@@ -203,19 +178,6 @@ fn made_palette(gdi: &mut Gdi, palette: u32) -> Option<&mut Vec<u32>> {
     }
 }
 
-/// 項目 `target` の `start` 番目からを、`words` の色に替える。
-///
-/// # 契約
-/// - 後: PC_RESERVED の印のある項目だけが、対応する `words` の値になる @kani(gdi_palette_animated) @test(sake::guests palsys::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut [u32], usize, &[[u8; 4]]))]
-fn animated(target: &mut [u32], start: usize, words: &[[u8; 4]]) {
-    for (slot, word) in target.iter_mut().skip(start).zip(words) {
-        if *slot & PC_RESERVED != 0 {
-            *slot = u32::from_le_bytes(*word);
-        }
-    }
-}
-
 /// # 契約
 /// - 拒む: NULL でない読めない項目 (Windows で測っていない) なら `End`
 /// - 後: 作ったパレットの `start` からの `count` 個 (終わりまで) のうち PC_RESERVED の項目だけを、印ごと `entries` の同じ順の項目にして TRUE。始めが終わり以後、0 個、NULL の項目、作ったパレットでないハンドルは FALSE。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
@@ -225,29 +187,16 @@ fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries):
     let Some(total) = made_palette(ctx.dll_mut(), palette.0).map(|entries| entries.len()) else {
         return Ok(Reply::Return(FALSE));
     };
-    let shown = sake::guest::host_len(count.0).min(total.saturating_sub(sake::guest::host_len(start.0)));
-    if shown == 0 || entries.get() == 0 {
+    let shown = span(Asked { start: start.0, count: count.0 }, u32::clamped(total));
+    if shown.is_empty() || entries.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let len = shown.saturating_mul(4);
+    let len = host_len(byte_len(u32::clamped(shown.clone().count())));
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), entries, len).or_unsupported("AnimatePalette", Gdi32Case::UnreadableItem)?;
     if let Some(target) = made_palette(ctx.dll_mut(), palette.0) {
-        animated(target, sake::guest::host_len(start.0), bytes.as_chunks::<4>().0);
+        animated(target, host_len(start.0), bytes.as_chunks::<4>().0);
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// 論理パレットの項目 `entries` の数を `count` にする。
-///
-/// # 契約
-/// - 後: 0 か上限を超える数なら変えずに偽。他は数を `count` にして、増えた項目を 0 にして真 @kani(gdi_palette_resized) @test(sake::guests palsys::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Vec<u32>, u32) -> bool)]
-fn resized(entries: &mut Vec<u32>, count: u32) -> bool {
-    if count == 0 || count > MOST_ENTRIES {
-        return false;
-    }
-    entries.resize(sake::guest::host_len(count), 0);
-    true
 }
 
 /// # 契約

@@ -20,6 +20,7 @@ sake::cases! {
         UnmeasuredFilter = "測っていないフィルタの旗 (誤差拡散、sRGB)",
         UnmeasuredRect = "裏返しか 4 GiB を超える読む矩形",
         UnlockableSurface = "ロックできない面への読み込み",
+        UnmeasuredFill = "D3DXFillTexture の、面を取れないか段か大きさが 0 か段 0 より広い段",
         UnmeasuredSurfaceFormat = "直し方を測っていない画素の形式",
         UnmeasuredBlockLoad = "DXT の面へ、大きさを変えるか色抜きをするか、DXT と A8R8G8B8 でない画像から読む",
         UnreadableImage = "4 GiB を超える、読み込みを出せない、読む途中で変わった画像のファイル",

@@ -560,7 +560,7 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothin
         Smoothing::Gray(color) => Letters::unrounded(in_bytes(color)),
     };
     for (at, levels) in lit(set, run, smoothing)? {
-        letters.add(canvas.area, at, weights.weigh(levels, order));
+        letters.add(canvas.area, at.into(), weights.weigh(levels, order));
     }
     Ok(letters)
 }
@@ -684,7 +684,7 @@ fn stamp(stamps: &mut Stamps, area: Area, (ramp, shading): (&Ramp, Shading), (at
     let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
     let [blue, green, red, alpha] = ramp.unrounded(Point { x, y });
     let found = shading.stamp(levels, [red, green, blue, alpha]);
-    stamps.add(area, at, found);
+    stamps.add(area, at.into(), found);
 }
 
 /// 点の長方形 `rects` (画素) の全てを、ブラシの色で一度に塗る命令にする。

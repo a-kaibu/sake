@@ -100,8 +100,8 @@ pub struct Key<S> {
     pub address: u64,
 }
 
-/// 同じ列の待ち手を起こす順。Linux は優先度の高い順で、同じ優先度は待ち始めた順。優先度を替えたプログラムはどの順も見うるので、
-/// 決定的シミュレーション試験は順を種で替える。
+/// 同じ列の待ち手を起こす順と、次に進めるスレッドを選ぶ順。Linux は優先度の高い順で、同じ優先度は待ち始めた順。優先度を替えた
+/// プログラムも、スレッドを持つプログラムも、どの順も見うるので、決定的シミュレーション試験は順を種で替える。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Order {
     /// 待ち始めた順。
@@ -112,6 +112,16 @@ pub enum Order {
 }
 
 impl Order {
+    /// `list` を、選んだ位置が先頭になるように回す。
+    ///
+    /// # 契約
+    /// - 後: `list` を回したもの。待ち始めた順なら `list` のまま @test(sake-linux-core futex::tests::choosing_the_first_keeps_every_candidate)
+    pub fn rotated<T>(&mut self, mut list: Vec<T>) -> Vec<T> {
+        let first = self.choose(list.len()).min(list.len());
+        list.rotate_left(first);
+        list
+    }
+
     /// `among` 個の候補から、次に起こすものの位置。
     ///
     /// # 契約

@@ -7456,6 +7456,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listkeys"
+about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listview"
 about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
 golden = true
@@ -7799,6 +7805,13 @@ safeseh = false
 [[guest]]
 name = "d3dxcubepath"
 about = "d3dx9_35.dll の立方体と立体のテクスチャをファイル名と資源から作る関数が、装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxcubepath.c`、資源は `guest/d3dxcubepath.rc` と `guest/d3dxcubepath/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxfill"
+about = "d3dx9_35.dll の D3DXFillTexture が関数を呼ぶ順と引数と、色を形式へ書く丸め方のゲスト (`guest/d3dxfill.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -9301,7 +9314,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -11674,6 +11687,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptcrypt"
+about = "ncrypt の RSA の暗号化と復号のゲスト (`guest/ncryptcrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncryptname"
 about = "ncrypt の名前の付いた鍵と一覧のゲスト (`guest/ncryptname.c`)。"
 golden = true
@@ -12544,9 +12563,23 @@ about = "署名の付いたファイルを開く CryptQueryObject と閉じる�
 golden = true
 
 [[guest]]
+name = "x64sigquery"
+about = "x64 の CryptQueryObject のゲスト (`guest/x64sigquery.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "sigmsg"
 about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`guest/sigmsg.c`)。"
 golden = true
+
+[[guest]]
+name = "x64sigmsg"
+about = "x64 の CryptMsgGetParam のゲスト (`guest/x64sigmsg.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "sigcert"
@@ -12554,9 +12587,23 @@ about = "署名者の証明書を探して名前と指紋を読む関数を確�
 golden = true
 
 [[guest]]
+name = "x64sigcert"
+about = "x64 の 証明書を探して名前と指紋を読む関数 のゲスト (`guest/x64sigcert.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "wintrust"
 about = "WinVerifyTrust が署名の無いファイル・信頼されていない根・書き換えたファイルに返す値を確かめるゲスト (`guest/wintrust.c`)。"
 golden = true
+
+[[guest]]
+name = "x64wintrust"
+about = "x64 の WinVerifyTrust のゲスト (`guest/x64wintrust.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "loadtrust"
@@ -12647,3 +12694,9 @@ name = "xaudiometer"
 about = "XAudio2 の音量メーター (CreateAudioVolumeMeter) の値と形式のゲスト (`guest/xaudiometer.c`)。声に付けた列の値は回った拍で変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "flashw"
+about = "FlashWindow のゲスト (`guest/flashw.c`)。"
+golden = true
+codepage = 1252
