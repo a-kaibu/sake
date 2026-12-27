@@ -62,18 +62,6 @@ impl Mutexes {
         self.table.remove(&key);
     }
 
-    /// 待ったまま終わったスレッドを、`key` の mutex を待つスレッドの数から除く (mutex が消えていれば何もしない)。
-    ///
-    /// # 契約
-    /// - 拒む: 待つスレッドの数が 0 なら失敗の理由
-    /// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(a_waiter_that_left_is_not_counted)
-    pub fn left_waiting(&mut self, key: MutexKey) -> Result<(), &'static str> {
-        if let Some(mutex) = self.table.get_mut(&key) {
-            mutex.leave_wait().ok_or("mutex を待つスレッドの数")?;
-        }
-        Ok(())
-    }
-
     /// 終わったスレッド `id` が持っていた mutex を捨て、すぐに 1 にする合図を返す。プロセスごと終わった (`alive` が偽) なら何も返さず、
     /// [`Mutexes::take_orphans`] が返すまで覚える。
     ///

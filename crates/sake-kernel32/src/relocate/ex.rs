@@ -4,10 +4,12 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, Dll, FALSE, Widths, api, unsupported};
-use sake::win::callback::{Arg, Callback, Then};
+use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::dynamic::plug::shown;
-use sake::win::step::{Ask, Carry, Guest, Returned};
+use core::fmt::Debug;
+use sake::win::step::{Arrived, Ask, Carried, Carry, Guest, Keep};
+use sake_save::Save;
 use sake::host::{HostPath, StorageError};
 use sake_kernel32_core::movefile::call::{MoveAsk, MoveFileEx, View};
 use sake_kernel32_core::movefile::{Marked, pending};
@@ -70,23 +72,23 @@ impl Ask for Moving {
 }
 
 impl Carry<Kernel32> for Moving {
-    fn carry(self, ctx: &mut Ctx<'_, '_, Kernel32>, then: Then) -> Result<Reply, End> {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Kernel32>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
         let chars = |wide| if wide { (Chars::Wide, "MoveFileExW") } else { (Chars::Ansi, "MoveFileExA") };
         match self.0 {
             MoveAsk::Immediate { from, to, flags, wide } => {
                 let (chars, api) = chars(wide);
-                super::move_file_ex(ctx, api, chars, (from, to, flags))
+                super::move_file_ex(ctx, api, chars, (from, to, flags)).map(Carried::Later)
             }
             MoveAsk::Postpone { from, to, replace, wide } => {
                 let (chars, api) = chars(wide);
                 let from = match path(ctx, api, from, chars)? {
                     Ok(from) => from,
-                    Err(reply) => return Ok(reply),
+                    Err(reply) => return Ok(Carried::Later(reply)),
                 };
                 let to = match to {
                     Some(to) => match path(ctx, api, to, chars)? {
                         Ok(to) => Some(to),
-                        Err(reply) => return Ok(reply),
+                        Err(reply) => return Ok(Carried::Later(reply)),
                     },
                     None => None,
                 };
@@ -101,12 +103,12 @@ impl Carry<Kernel32> for Moving {
                 let entry = pending(Marked { path: &source, present }, marked, replace);
                 let target = ctx.entry_address(Dll::Advapi32, "PostponeRename")?;
                 let args = vec![Arg::Block(terminated(&entry.source)), Arg::Block(terminated(&entry.target)), Arg::Value(u32::from(present))];
-                Ok(Reply::Call(Callback { target, args, then }))
+                Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
             }
         }
     }
 
-    fn received((present, _): Returned<'_>) -> Result<bool, End> {
-        Ok(present != 0)
+    fn received(arrived: Arrived<'_>) -> Result<bool, End> {
+        Ok(arrived.result()? != 0)
     }
 }

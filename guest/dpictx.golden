@@ -1,0 +1,234 @@
+dpictx: start
+thread
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000000 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+pseudo=0xfffffffa
+
+ value=0xfffffffa error=0x000004d2
+ valid=0x00000000 error=0x00000057
+ awareness=0xffffffff error=0x00000057
+ dpi=0x00000000 error=0x00000057
+pseudo=0xfffffffb
+
+ value=0xfffffffb error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+pseudo=0xfffffffc
+
+ value=0xfffffffc error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+pseudo=0xfffffffd
+
+ value=0xfffffffd error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+pseudo=0xfffffffe
+
+ value=0xfffffffe error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+pseudo=0xffffffff
+
+ value=0xffffffff error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+pseudo=0x00000000
+
+ value=0x00000000 error=0x000004d2
+ valid=0x00000000 error=0x00000057
+ awareness=0xffffffff error=0x00000057
+ dpi=0x00000000 error=0x00000057
+pseudo=0x00000001
+
+ value=0x00000001 error=0x000004d2
+ valid=0x00000000 error=0x00000057
+ awareness=0xffffffff error=0x00000057
+ dpi=0x00000000 error=0x00000057
+equal 1 0 0 0 0 0 current=0
+equal 0 1 0 0 0 0 current=0
+equal 0 0 1 0 0 0 current=0
+equal 0 0 0 1 0 0 current=0
+equal 0 0 0 0 1 0 current=1
+equal 0 0 0 0 0 0 current=0
+before
+ window.context
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+desktop
+ value=0x00000012 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+null
+ value=0x00000000 error=0x000004d2
+ valid=0x00000000 error=0x00000057
+ awareness=0xffffffff error=0x00000057
+ dpi=0x00000000 error=0x00000057
+nonclient.null=0x00000000 error=0x00000578
+nonclient=0x00000000 error=0x00000000
+process.dpi.null=0x00000060 error=0x000004d2
+set.thread=0xfffffffb
+ previous=0x80006010 error=0x000004d2
+thread
+ value=0x40006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000000 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x40006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+ restore=0x40006010 error=0x000004d2
+set.thread=0xfffffffc
+ previous=0x80006010 error=0x000004d2
+thread
+ value=0x00000022 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x00000022 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+ restore=0x00000022 error=0x000004d2
+set.thread=0xfffffffd
+ previous=0x80006010 error=0x000004d2
+thread
+ value=0x00000012 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x00000012 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+ restore=0x00000012 error=0x000004d2
+set.thread=0xfffffffe
+ previous=0x80006010 error=0x000004d2
+thread
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+ restore=0x00006011 error=0x000004d2
+set.thread=0xffffffff
+ previous=0x80006010 error=0x000004d2
+thread
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000000 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+ restore=0x00006010 error=0x000004d2
+set.thread=0x00000000
+ previous=0x00000000 error=0x00000057
+thread
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000000 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+set.thread=0x00000001
+ previous=0x00000000 error=0x00000057
+thread
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000000 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+after
+ window.context
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+set.process.zero=0x00000000 error=0x00000057
+set.process.bad=0x00000000 error=0x00000057
+set.process.v2=0x00000001 error=0x000004d2
+thread
+ value=0x00000022 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2
+process.v2
+ window.context
+ value=0x00000022 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+set.process.again=0x00000000 error=0x00000005
+thread
+ value=0x00000022 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000002 error=0x000004d2
+ dpi=0x00000000 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+system.dpi=0x00000060 error=0x000004d2

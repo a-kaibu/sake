@@ -269,7 +269,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared) -> Result<(
     let (process, signal) = (ctx.process(), signal(ctx.dll(), shared)?);
     if ctx.dll_mut().objects.closed(shared).map_err(state)? == Closed::Last {
         match shared {
-            Shared::Mutex(key) => crate::mutex::forget(ctx.dll_mut(), key)?,
+            Shared::Mutex(key) => crate::mutex::forget(ctx, key)?,
             Shared::Timer(object) => {
                 needs::forget_waitable(ctx, object)?;
             }

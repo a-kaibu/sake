@@ -27,7 +27,7 @@ pub struct Target<Object, Key> {
 }
 
 /// 待ちの中身。
-#[derive(Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Wait<Object, Key> {
     /// 合図を待つ対象 (同じ合図は最も前の一つだけ)。
     #[save(1)]
@@ -37,13 +37,24 @@ pub struct Wait<Object, Key> {
     pub owned: Vec<Key>,
 }
 
+/// 自分が持っている mutex。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Mine<Key> {
+    /// mutex。
+    #[save(1)]
+    pub key: Key,
+    /// 呼び出しの並びでの位置 (0 から)。
+    #[save(2)]
+    pub index: u32,
+}
+
 /// 「どれか」の待ちの分け方。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Any<Object, Key> {
     /// 合図を見る対象。自分が持っている mutex があれば、それより前のものだけ。
     pub waiting: Wait<Object, Key>,
-    /// 最も前の、自分が持っている mutex と、その位置。合図を見る対象がどれもシグナルでなければ、これを取る。
-    pub held: Option<(Key, u32)>,
+    /// 最も前の、自分が持っている mutex。合図を見る対象がどれもシグナルでなければ、これを取る。
+    pub held: Option<Mine<Key>>,
 }
 
 /// 対象の数 `count` が待てる数か。
@@ -91,7 +102,7 @@ pub fn any<Object: PartialEq + Copy, Key: Copy, E>(found: &[Target<Object, Key>]
         if let Some(key) = target.mutex
             && held(key)?
         {
-            mine = Some((key, target.index));
+            mine = Some(Mine { key, index: target.index });
             break;
         }
         if !targets.iter().any(|earlier| earlier.object == target.object) {

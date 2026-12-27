@@ -30,11 +30,11 @@ use sake::win::kernel32::Kernel32;
 pub static APIS: [Api; 16] = [
     api!(Kernel32, "GlobalAlloc", portable global_alloc),
     api!(Kernel32, "GlobalReAlloc", global_re_alloc),
-    api!(Kernel32, "GlobalLock", global_lock),
+    api!(Kernel32, "GlobalLock", portable global_lock),
     api!(Kernel32, "GlobalUnlock", portable global_unlock),
     api!(Kernel32, "GlobalHandle", global_handle),
     api!(Kernel32, "GlobalSize", portable global_size),
-    api!(Kernel32, "GlobalFlags", global_flags),
+    api!(Kernel32, "GlobalFlags", portable global_flags),
     api!(Kernel32, "GlobalFree", portable global_free),
     api!(Kernel32, "LocalAlloc", portable local_alloc),
     api!(Kernel32, "LocalReAlloc", local_re_alloc),

@@ -23,6 +23,7 @@ pub mod dates;
 pub mod encoding;
 pub mod environ;
 pub mod files;
+pub mod handles;
 pub mod interlocked;
 pub mod language;
 pub mod resources;

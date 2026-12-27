@@ -12,6 +12,7 @@ mod closing;
 
 mod open_file;
 
+pub use sake_kernel32_core::handles::FileKey;
 use sake_host::{FoldedPath, Namespace};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
@@ -45,19 +46,6 @@ struct Lock {
     /// 掛け方。
     #[save(3)]
     hold: Hold,
-}
-
-/// 開いているファイルの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
-pub struct FileKey(u32);
-
-#[cfg(kani)]
-impl FileKey {
-    /// 証明で使う番号 `number` のファイルの識別。
-    pub const fn proof(number: u32) -> FileKey {
-        FileKey(number)
-    }
 }
 
 /// 書いたか長さを変えたファイルの、閉じたときか長さを変えたときに見える変化。
