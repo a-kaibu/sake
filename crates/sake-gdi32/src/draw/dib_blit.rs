@@ -1,5 +1,6 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
+use crate::mapping::Mapped as _;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
 use sake::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};

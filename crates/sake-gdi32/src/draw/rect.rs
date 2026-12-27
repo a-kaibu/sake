@@ -1,5 +1,6 @@
 //! 矩形の塗り: FillRect・FrameRect・InvertRect。
 
+use crate::mapping::Mapped as _;
 use sake::guest::Va;
 use sake::win::args::{Hbrush, Hdc};
 use crate::cases::Gdi32Case;

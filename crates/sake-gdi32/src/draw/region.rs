@@ -1,5 +1,6 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
+use crate::mapping::Mapped as _;
 use sake_raster::geom::Point;
 use sake::win::args::{Extent, Hbrush, Hdc, Hrgn};
 use crate::cases::Gdi32Case;
