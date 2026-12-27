@@ -370,6 +370,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         return Ok(Reply::Return(0));
     }
     let is_button = kind.presses();
+    // 16 ビットのプログラムがボタンに送る番号は、`WM_USER` から。
+    let message = if is_button && ctx.view().sixteen_bit() { MessageNumber(sake_user32_core::wow::button_number(message.0)) } else { message };
     let style = ctx.dll().window(hwnd.0).map(|window| window.style).absent(Absent::NotFound, 0);
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message.0, wparam.0, lparam.0);
