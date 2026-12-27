@@ -371,6 +371,57 @@ static void edges(const char *name, HWND parent, DWORD style) {
     DestroyWindow(list);
 }
 
+static void again(const char *name, HWND parent, DWORD style) {
+    put("== ");
+    put(name);
+    put("\r\n");
+
+    open(parent, style);
+    quiet_state(0, LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    key("unselected.up.at.top", 0, 0, 0x26);
+    key("unselected.home.at.top", 0, 0, 0x24);
+    quiet_state(0, 0, LVIS_SELECTED);
+    key("unselected.ctrl.home", 0, 1, 0x24);
+    key("unselected.shift.home", 1, 0, 0x24);
+    DestroyWindow(list);
+
+    open(parent, style);
+    send("char.space.without.focus", 0x0102u, ' ');
+    quiet_state(2, LVIS_FOCUSED, LVIS_FOCUSED);
+    quiet_state(5, LVIS_SELECTED, LVIS_SELECTED);
+    send("char.space.unselected", 0x0102u, ' ');
+    quiet_state(2, 0, LVIS_SELECTED);
+    hold(0, 1);
+    send("char.space.ctrl", 0x0102u, ' ');
+    hold(1, 0);
+    send("char.space.shift", 0x0102u, ' ');
+    hold(0, 0);
+    DestroyWindow(list);
+
+    open(parent, style);
+    key("veto.first", 0, 0, 0x28);
+    veto_only = 0;
+    key("veto.shift.old", 1, 0, 0x28);
+    key("veto.ctrl.old", 0, 1, 0x28);
+    veto_only = -1;
+    DestroyWindow(list);
+
+    open(parent, style);
+    key("last.end", 0, 0, 0x23);
+    logging = FALSE;
+    SendMessageA(list, LVM_DELETEITEM, 7, 0);
+    put("delete.last.mark:\r\n");
+    states();
+    logging = TRUE;
+    key("first.home", 0, 0, 0x24);
+    logging = FALSE;
+    SendMessageA(list, LVM_DELETEITEM, 0, 0);
+    put("delete.first.mark:\r\n");
+    states();
+    logging = TRUE;
+    DestroyWindow(list);
+}
+
 static void scenario(const char *name, HWND parent, DWORD style, int height) {
     static char names[][8] = {"apple", "banana", "cherry", "date", "elder", "fig", "grape", "apricot"};
     int at;
@@ -476,6 +527,8 @@ void entry(void) {
     scenario("tall", parent, LVS_REPORT, 400);
     edges("edges", parent, LVS_REPORT);
     edges("edges.single", parent, LVS_REPORT | LVS_SINGLESEL);
+    again("again", parent, LVS_REPORT);
+    again("again.single", parent, LVS_REPORT | LVS_SINGLESEL);
     put("listkeys: end\r\n");
     ExitProcess(42);
 }
