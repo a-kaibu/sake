@@ -7062,6 +7062,20 @@ about = "ファイルのカーソル (LoadCursorFromFileA) の、16 色と白黒
 golden = true
 
 [[guest]]
+name = "iconres"
+about = "資源の像からのアイコンとカーソル (CreateIconFromResource(Ex)) と LoadCursorFromFileW の答えを確かめるゲスト (`guest/iconres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64iconres"
+about = "同じゲストの x64 版 (`guest/x64iconres.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "chgnotif"
 about = "ディレクトリの変化の通知 (FindFirstChangeNotificationA・FindNextChangeNotification・FindCloseChangeNotification) と FindClose(INVALID_HANDLE_VALUE)を確かめるゲスト (`guest/chgnotif.c`、体験版 a3fd)。"
 golden = true
