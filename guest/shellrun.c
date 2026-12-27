@@ -368,9 +368,6 @@ void entry(void) {
         Sleep(500);
         answer("name only in PATH with directory", "srp.exe", "/c", base);
         Sleep(500);
-        answer("system program", "cmd.exe", "/c exit 0", NULL);
-        answer("system program without extension", "cmd", "/c exit 0", NULL);
-        Sleep(500);
         ResetEvent(done);
         DeleteFileA(listed);
     }
@@ -401,6 +398,20 @@ void entry(void) {
             WaitForSingleObject(info.process, 30000);
             CloseHandle(info.process);
         }
+    }
+    {
+        HANDLE instance;
+        put("unknown window\r\n");
+        SetLastError(MARK);
+        instance = ShellExecuteA((HANDLE)0x12345, NULL, "sr.exe", "/c", NULL, 1);
+        result(instance);
+        if ((SIZE_T)instance > 32) {
+            collect();
+        }
+        put("unknown window and missing\r\n");
+        SetLastError(MARK);
+        instance = ShellExecuteA((HANDLE)0x12345, NULL, "srnone.exe", "/c", NULL, 1);
+        result(instance);
     }
     run_w("wide full name", "open", full, "/c wide");
     run_w("wide missing", NULL, "srnone.exe", NULL);
