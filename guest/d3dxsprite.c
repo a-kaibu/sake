@@ -12,6 +12,9 @@ IMPORT HRESULT WINAPI D3DXCreateSprite(void *device, void **sprite);
 
 static DWORD page;
 static DWORD called_device(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
+#ifdef D3DXFX
+static void fx_shader(DWORD slot, const DWORD *code, void **out);
+#endif
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_vertices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_indices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
@@ -263,7 +266,11 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
     }
     case 91: /* CreateVertexShader */
     case 106: /* CreatePixelShader */
+#ifdef D3DXFX
+        fx_shader(slot, (const DWORD *)a[0], (void **)a[1]);
+#else
         *(void **)a[1] = &shader;
+#endif
         break;
     case 118: /* CreateQuery */
         if (a[1] != 0) {

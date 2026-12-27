@@ -14,6 +14,7 @@ pub mod address;
 pub mod bitmap;
 pub mod constants;
 pub mod dxt;
+pub mod effect;
 pub mod fill;
 pub mod font;
 pub mod image;
