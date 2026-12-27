@@ -24,6 +24,8 @@ use super::{D3d12, needs};
 mod deserializer;
 use deserializer::{create_root_signature_deserializer, create_versioned_root_signature_deserializer};
 pub(super) use deserializer::{fresh, get_root_signature_desc, get_root_signature_desc_at_version, get_unconverted_root_signature_desc};
+#[cfg(kani)]
+pub(super) use deserializer::place;
 
 /// 実装している d3d12 の関数。
 pub static APIS: [Api; 8] = [

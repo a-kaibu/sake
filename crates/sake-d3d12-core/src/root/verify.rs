@@ -10,6 +10,10 @@ use samplers::{sampler_fields, bind};
 mod tables;
 pub(super) use tables::{root_flags};
 use tables::{visible, parameter_binds};
+#[cfg(kani)]
+pub(super) use samplers::{filter_known, filter_unnormalized, meets};
+#[cfg(kani)]
+pub(super) use tables::{Next, descriptor_flags, placed, range_flags};
 
 /// 直列化の入口が拒む根の旗 (31 番のビットは見ない)。
 const ROOT_FLAGS_REFUSED: u32 = 0x7FFF_F000;
