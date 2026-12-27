@@ -94,7 +94,12 @@ impl Face {
         if is(times.family_name()) {
             return Some(times);
         }
-        Self::ALL.into_iter().filter(|face| face.family != Family::System || *face == Self::SYSTEM).find(|face| is(face.name()))
+        for face in Self::ALL {
+            if is(face.name()) && (!matches!(face.family, Family::System) || (!face.bold && !face.italic)) {
+                return Some(face);
+            }
+        }
+        None
     }
 
     /// `fontName`。
