@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_raster::geom::Size;
 use sake_num::{Absent, Clamped, OrAbsent, host_len};
 
 /// D3DSWAPEFFECT_DISCARD。
@@ -68,25 +69,38 @@ pub const fn takes_rects(swap: u32, backs: usize) -> bool {
     }
 }
 
+/// Present の矩形と、その大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Presented {
+    /// 裏の面の矩形 (RECT の語)。全体なら `None`。
+    pub source: Option<[i32; 4]>,
+    /// 窓の矩形 (RECT の語)。全体なら `None`。
+    pub target: Option<[i32; 4]>,
+    /// 裏の面の大きさ。
+    pub surface: Size<u32>,
+    /// 窓の描く所の大きさ。
+    pub client: Size<u32>,
+}
+
 /// 裏の面の矩形 `source` を窓の矩形 `target` へ出すときの写し方。矩形は左・上・右・下で、無ければ全体。`surface` は裏の面、`client` は窓の大きさ。
 ///
 /// # 契約
 /// - 後: 窓からはみ出る分を切り、次に裏の面からはみ出る分を切る。相手の区間は切った長さの割合 (切り捨て) だけ縮む。指した矩形が空か逆向き、または
 ///   切るとどれかの区間が空になるなら `None` (Windows 実機は D3DERR_INVALIDCALL) @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
 #[must_use]
-pub fn placed(source: Option<[i32; 4]>, target: Option<[i32; 4]>, surface: (u32, u32), client: (u32, u32)) -> Option<(Axis, Axis)> {
+pub fn placed(Presented { source, target, surface, client }: Presented) -> Option<(Axis, Axis)> {
     let spans = |rect: [i32; 4]| {
         let [left, top, right, bottom] = rect.map(i64::from);
         (Span { start: left, end: right }, Span { start: top, end: bottom })
     };
-    let whole = |(width, height): (u32, u32)| (Span { start: 0, end: i64::from(width) }, Span { start: 0, end: i64::from(height) });
+    let whole = |Size { width, height }: Size<u32>| (Span { start: 0, end: i64::from(width) }, Span { start: 0, end: i64::from(height) });
     let given = |rect: Option<[i32; 4]>, size| rect.map(spans).absent_with(Absent::Omitted, || whole(size));
     let (from_across, from_down) = given(source, surface);
     let (to_across, to_down) = given(target, client);
     if [from_across, from_down, to_across, to_down].iter().any(|span| span.is_empty()) {
         return None;
     }
-    Some((axis(from_across, to_across, surface.0, client.0)?, axis(from_down, to_down, surface.1, client.1)?))
+    Some((axis(from_across, to_across, surface.width, client.width)?, axis(from_down, to_down, surface.height, client.height)?))
 }
 
 /// 空でない一本の軸を、裏の面の長さ `surface` と窓の長さ `client` に収める。
@@ -148,15 +162,24 @@ fn mix(first: u8, second: u8, weight: u32) -> u8 {
     u8::clamped(sum.saturating_add(128) >> 8)
 }
 
+/// 写し先の窓の画素と、その一行の画素の数。
+#[derive(Debug)]
+pub struct Window<'a> {
+    /// 画素の byte の並び。
+    pub pixels: &'a mut [u8],
+    /// 一行の画素の数。
+    pub width: u32,
+}
+
 /// 裏の面の画素 `from` (大きさ `surface`) を、[`placed`] の写し方で窓の画素 `into` (幅 `width`) へ書く。画素は青・緑・赤・予備の 4 byte で、予備は 0 にする。
 ///
 /// # 契約
 /// - 後: 窓の区間の画素だけが変わる @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-pub fn stretch(from: &[u8], surface: (u32, u32), (across, down): (Axis, Axis), into: &mut [u8], width: u32) {
+pub fn stretch(from: &[u8], surface: Size<u32>, (across, down): (Axis, Axis), Window { pixels: into, width }: Window<'_>) {
     let pitch = |width: u32| host_len(width).saturating_mul(4).max(4);
-    let (columns, rows) = (samples(across, surface.0), samples(down, surface.1));
+    let (columns, rows) = (samples(across, surface.width), samples(down, surface.height));
     let pixel = |x: usize, y: usize| -> [u8; 4] {
-        let at = y.saturating_mul(pitch(surface.0)).saturating_add(x.saturating_mul(4));
+        let at = y.saturating_mul(pitch(surface.width)).saturating_add(x.saturating_mul(4));
         from.get(at..).and_then(|rest| rest.first_chunk()).copied().absent_default(Absent::PastEnd)
     };
     let (left, top) = (usize::clamped(across.to.start), usize::clamped(down.to.start));

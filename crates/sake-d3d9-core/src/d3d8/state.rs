@@ -3,6 +3,7 @@
 //! 全ての状態を一つの表 ([`State`]) に語の並びで持つ。状態の塊 ([`super::block`]) は同じ形の表を覚えて戻すだけになる。初めの値は
 //! Windows 実機 (guest/d3d8state.golden) から build/d3d8.rs が作った表と、行列なら単位行列、他は 0。
 
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -167,7 +168,7 @@ pub struct State {
 /// # 契約
 /// - 後: 左上から端までの、奥行が 0 から 1 の D3DVIEWPORT8 @test(sake::guests d3d8init::the_default_host_matches_windows)
 #[must_use]
-pub fn full_view(width: u32, height: u32) -> Vec<u32> {
+pub fn full_view(Size { width, height }: Size<u32>) -> Vec<u32> {
     vec![0, 0, width, height, 0, ONE]
 }
 
@@ -207,7 +208,7 @@ impl State {
     #[must_use]
     pub fn new(kept: Values, setup: Setup) -> Self {
         let mut values = kept;
-        values.insert(Key::Viewport, full_view(setup.width, setup.height));
+        values.insert(Key::Viewport, full_view(Size { width: setup.width, height: setup.height }));
         if setup.depth {
             values.insert(Key::Render(ZENABLE), vec![1]);
         }

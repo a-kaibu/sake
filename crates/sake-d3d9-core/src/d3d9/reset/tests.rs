@@ -1,5 +1,6 @@
 //! Reset の規則の試験。拒む設定は、実機の記録 (guest/d3d9reset.golden) で一語ずつ変えた設定と組を並べた表と比べる。
 
+use crate::d3d9::reset::Passed;
 use super::{Held, REFUSED, REFUSED_OTHERS, RUNS, WhileLost, ZERO, clears_last_error, cooperative_level, failed_words, refuses, used_interval_one, while_lost};
 use crate::common::{D3D_OK, INVALIDCALL};
 use proptest::prelude::{Just, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
@@ -132,8 +133,9 @@ proptest! {
         let mut used = used_interval_one(false, created);
         let mut cleared = Vec::new();
         for interval in &intervals {
-            prop_assert!(clears_last_error(true, used, *interval));
-            if clears_last_error(false, used, *interval) {
+            let restored = clears_last_error(Passed { was_lost: true, used, interval: *interval });
+            prop_assert!(restored);
+            if clears_last_error(Passed { was_lost: false, used, interval: *interval }) {
                 cleared.push(*interval);
             }
             used = used_interval_one(used, *interval);

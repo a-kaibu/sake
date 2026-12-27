@@ -291,7 +291,7 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
         (0, shape.bounds())
     } else {
         let part: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(rect)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-        let inside = lock_part(&part, shape.width, shape.height).ok_or(unsupported(api, D3d9Case::LockOutside))?;
+        let inside = lock_part(&part, Size { width: shape.width, height: shape.height }).ok_or(unsupported(api, D3d9Case::LockOutside))?;
         (shape.offset(inside, pitch).ok_or(state("Lock の左上の画素の位置"))?, inside)
     };
     let bits = Array { base: base.get(), stride: 1 }.at(corner).ok_or(state("Lock の左上の画素の番地"))?;

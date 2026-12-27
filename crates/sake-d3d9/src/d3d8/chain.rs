@@ -1,5 +1,8 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
+use sake_d3d9_core::d3d8::present::Presented;
+use sake_raster::geom::Size;
+use sake_d3d9_core::d3d8::present::Window;
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
@@ -128,7 +131,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
     let shape = ctx.dll().image(api, back)?.shape;
     let surface = (shape.width, shape.height);
     let client = super::needs::client_area(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))?;
-    let Some(axes) = placed(source, target, surface, client) else { return Ok(Reply::Return(INVALIDCALL)) };
+    let Some(axes) = placed(Presented { source, target, surface: Size { width: surface.0, height: surface.1 }, client: Size { width: client.0, height: client.1 } }) else { return Ok(Reply::Return(INVALIDCALL)) };
     let mut full = false;
     for covering in ctx.dll_mut().full.values_mut().filter(|covering| covering.window == chain.window) {
         covering.presented = true;
@@ -143,7 +146,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
             }
             super::needs::show(ctx, window, pixels)?;
         } else {
-            super::needs::draw(ctx, window, |canvas| stretch(&pixels, surface, axes, canvas, client.0))?;
+            super::needs::draw(ctx, window, |canvas| stretch(&pixels, Size { width: surface.0, height: surface.1 }, axes, Window { pixels: canvas, width: client.0 }))?;
         }
     }
     if chain.front != 0 {

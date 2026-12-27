@@ -11,6 +11,15 @@ use crate::common::Scope;
 /// 頂点シェーダーの浮動小数点の定数の数 (画素シェーダーはこれより少ない)。
 const FLOATS: u32 = 256;
 
+/// 種類を指して作るブロックの持ち主と種類。
+#[derive(Clone, Copy, Debug)]
+pub struct Made {
+    /// 装置。
+    pub device: u32,
+    /// D3DSTATEBLOCKTYPE の番号。
+    pub kind: u32,
+}
+
 /// IDirect3DStateBlock9 の状態。
 #[derive(Debug, Save)]
 pub struct Block {
@@ -40,7 +49,7 @@ impl Block {
     /// # 契約
     /// - 後: [`first_values`] を覚えたブロック @test(sake::guests d3d9block::the_default_host_matches_windows)
     #[must_use]
-    pub fn new(device: u32, kind: u32, state: &State) -> Self {
+    pub fn new(Made { device, kind }: Made, state: &State) -> Self {
         Block { device, scope: Scope::Kind(kind), values: first_values(kind, state) }
     }
 
