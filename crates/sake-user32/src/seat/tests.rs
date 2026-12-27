@@ -26,9 +26,9 @@ fn thread() -> kome::ThreadId {
 pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, seat: Seat::new(window, false), text: sake::text::Wide::default(),
-        life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(),
-        shutdown_reason: false,
-        cues_hidden: false, family, children,
+        life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, border: crate::Border::Raw,
+       
+        family, children,
     }
 }
 

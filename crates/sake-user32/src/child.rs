@@ -191,7 +191,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     }
     let entry_error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
-    let hidden_cues = ctx.dll().window(parent.0).is_some_and(|parent| parent.cues_hidden);
+    let hidden_cues = ctx.dll().marks.cues_hidden(parent);
     let window = Window {
         atom,
         thread,
@@ -208,17 +208,12 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         unerased: false,
         size_pending: false,
         border: super::Border::Raw,
-        ime_status_open: false,
-        deactivations: 0,
-        left: crate::Moves::default(),
-        shutdown_reason: false,
-        cues_hidden: hidden_cues,
         family: Family::Child { parent, id },
         children: Vec::new(),
     };
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Window);
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra) });
+    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra), cues_hidden: hidden_cues });
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
