@@ -141,6 +141,8 @@ pub(crate) struct Socket {
     pub(crate) shut: Shut,
     /// 番地の使い回しを頼んだ (`SO_REUSEADDR`)。
     pub(crate) reuse: bool,
+    /// 相手が居るかの確かめを頼んだ (`SO_KEEPALIVE`)。ループバックの相手は消えずに居なくならないので、観察できるのはこの値だけ。
+    pub(crate) keepalive: bool,
     /// 届かなかった知らせを、相手を決めていなくても受ける (`IP_RECVERR`)。
     pub(crate) reports: bool,
 }
@@ -148,7 +150,7 @@ pub(crate) struct Socket {
 impl Socket {
     /// 作ったばかりの `kind` のソケット。
     fn new(kind: SocketKind) -> Socket {
-        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, reports: false }
+        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, keepalive: false, reports: false }
     }
 }
 
@@ -439,15 +441,43 @@ impl Table {
         &mut self.streams
     }
 
-    /// ソケット `fd` が番地の使い回しを頼んでいるか。
-    pub(crate) fn reuse(&self, fd: i32) -> Answer<bool> {
+    /// 記述子 `fd` のソケット。
+    fn socket_of(&self, fd: i32) -> Answer<&Socket> {
         let socket = match self.description(fd)?.target {
             Target::Inet(id) => self.internet.get(&id),
             Target::Route(id) => self.routes.get(&id).map(|route| &route.socket),
             Target::Socket(id) => self.sockets.get(&id),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
         };
-        socket.map(|socket| socket.reuse).ok_or(Failure::Broken("ソケットが無い"))
+        socket.ok_or(Failure::Broken("ソケットが無い"))
+    }
+
+    /// 記述子 `fd` のソケットを変える。
+    fn socket_of_mut(&mut self, fd: i32) -> Answer<&mut Socket> {
+        let socket = match self.description(fd)?.target {
+            Target::Inet(id) => self.internet.get_mut(&id),
+            Target::Route(id) => self.routes.get_mut(&id).map(|route| &mut route.socket),
+            Target::Socket(id) => self.sockets.get_mut(&id),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+        };
+        socket.ok_or(Failure::Broken("ソケットが無い"))
+    }
+
+    /// ソケット `fd` が番地の使い回しを頼んでいるか。
+    pub(crate) fn reuse(&self, fd: i32) -> Answer<bool> {
+        self.socket_of(fd).map(|socket| socket.reuse)
+    }
+
+    /// ソケット `fd` が相手の確かめを頼んでいるか。
+    pub(crate) fn keepalive(&self, fd: i32) -> Answer<bool> {
+        self.socket_of(fd).map(|socket| socket.keepalive)
+    }
+
+    /// 相手の確かめの頼みを変える。
+    pub(crate) fn set_keepalive(&mut self, fd: i32, keepalive: bool) -> Answer<()> {
+        self.socket_of_mut(fd)?.keepalive = keepalive;
+        self.touch();
+        Ok(())
     }
 
     /// 届かなかった知らせを、いつも受けるソケットか。
@@ -511,16 +541,10 @@ impl Table {
 
     /// 番地の使い回しの頼みを変える。
     pub(crate) fn set_reuse(&mut self, fd: i32, reuse: bool) -> Answer<()> {
-        let socket = match self.description(fd)?.target {
-            Target::Inet(id) => {
-                self.ports.share(id, reuse);
-                self.internet.get_mut(&id)
-            }
-            Target::Route(id) => self.routes.get_mut(&id).map(|route| &mut route.socket),
-            Target::Socket(id) => self.sockets.get_mut(&id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
-        };
-        socket.ok_or(Failure::Broken("ソケットが無い"))?.reuse = reuse;
+        if let Target::Inet(id) = self.description(fd)?.target {
+            self.ports.share(id, reuse);
+        }
+        self.socket_of_mut(fd)?.reuse = reuse;
         self.touch();
         Ok(())
     }
@@ -631,8 +655,9 @@ impl Table {
             return Ok(false);
         }
         let end = self.fresh()?;
-        let reuse = self.internet.get(&server).is_some_and(|socket| socket.reuse);
-        self.internet.insert(end, Socket { reuse, ..Socket::new(SocketKind::Stream) });
+        // (受けた側は、待ち受ける側の設定を引き継ぐ)
+        let (reuse, keepalive) = self.internet.get(&server).map(|socket| (socket.reuse, socket.keepalive)).absent(Absent::NotFound, (false, false));
+        self.internet.insert(end, Socket { reuse, keepalive, ..Socket::new(SocketKind::Stream) });
         // (ループバックへの接続の送り元は 127.0.0.1)
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });

@@ -26,6 +26,13 @@ proptest! {
     }
 
     #[test]
+    fn a_segment_is_one_open_line(from in [small(), small()], to in [small(), small()]) {
+        let outline = Outline::segment(from, to);
+        prop_assert_eq!(outline.contours.len(), 1);
+        prop_assert!(outline.contours.iter().all(|contour| !contour.closed && contour.start == from && contour.pieces == [Piece::Line(to)]));
+    }
+
+    #[test]
     fn a_rectangle_starts_at_its_left_top(rect in edges()) {
         let [left, top, _, _] = rect;
         let outline = Outline::rectangle(rect);

@@ -11,7 +11,7 @@ use crate::cases::Advapi32Case;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
-use sake::win::args::{Hkey, Reserved, ValueType};
+use sake::win::args::{Hkey, ValueType};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::{Capacity, Ctx};
 use sake_kernel32::folders::Chars;
@@ -21,7 +21,7 @@ use sake_num::{Absent, OrAbsent as _};
 /// キーの情報と既定の値の関数。
 pub static APIS: [Api; 4] = [
     api!(Advapi32, "RegQueryInfoKeyA", reg_query_info_key_a),
-    api!(Advapi32, "RegQueryInfoKeyW", reg_query_info_key_w),
+    api!(Advapi32, "RegQueryInfoKeyW", portable reg_query_info_key_w),
     api!(Advapi32, "RegQueryValueA", reg_query_value_a),
     api!(Advapi32, "RegSetValueA", reg_set_value_a),
 ];
@@ -55,13 +55,13 @@ fn totals(registry: &Registry, api: &'static str, node: &Node) -> Result<Totals,
 }
 
 /// RegQueryInfoKeyA と RegQueryInfoKeyW の引数。
-type InfoArgs = (Hkey, Va, Va, Reserved, Va, Va, Va, Va, Va, Va, Va, Va);
+type InfoArgs = (Hkey, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va);
 
 /// RegQueryInfoKeyA と RegQueryInfoKeyW。クラスは空 (クラスのあるキーは作れない)。値の中身の最大は、どちらの版も
 /// UTF-16 で持つ大きさ。キーでないハンドルは、NULL でなければ受け取り先の全てを 0 にする (guest/reginfo.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, InfoArgs) -> Result<Reply, End>)]
 fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, class, class_len, reserved, keys, longest_key, longest_class, values, longest_value, longest_data, security, time): InfoArgs) -> Result<Reply, End> {
-    if reserved.0 != 0 || (class.get() != 0 && class_len.get() == 0) {
+    if reserved.get() != 0 || (class.get() != 0 && class_len.get() == 0) {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     if security.get() != 0 {
