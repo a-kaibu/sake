@@ -1,0 +1,362 @@
+type 100 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 100 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 0 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 0 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 1 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 1 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 2 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 2 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 3 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 3 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 4 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 4 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 5 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 5 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 6 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 6 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 7 mixed 0
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+type 7 mixed 1
+  made: state 0 value [0] mixed 1
+  set 1  : state 1 value [1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  set 2  : state 1 value [1] mixed 1
+  set -2  : state -1 value [-1] mixed 1
+  set 0  : state 0 value [0] mixed 1
+  set -1  : state -1 value [-1] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  in the action: state 1 value [1] mixed 1
+  clicked: state 1 value [1] mixed 1
+  in the action: state 0 value [0] mixed 1
+  clicked: state 0 value [0] mixed 1
+  in the action: state -1 value [-1] mixed 1
+  clicked: state -1 value [-1] mixed 1
+  mixed off while on: state 1 value [1] mixed 0
+  mixed off while mixed: state 1 value [1] mixed 0
+titled
+  made: state 0 value [0] mixed 0
+  set 1  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  set 2  : state 1 value [1] mixed 0
+  set -2  : state 1 value [1] mixed 0
+  set 0  : state 0 value [0] mixed 0
+  set -1  : state 1 value [1] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+  in the action: state 1 value [1] mixed 0
+  clicked: state 1 value [1] mixed 0
+  in the action: state 0 value [0] mixed 0
+  clicked: state 0 value [0] mixed 0
+type changed after state
+  switch: state 1 value [1] mixed 0
+  momentary light: state 1 value [1] mixed 0

@@ -27,9 +27,9 @@ use crate::text::Text;
 
 /// メニューを作る・項目を足し替える関数。
 pub static APIS: [Api; 9] = [
-    row!(User32, "DestroyMenu", destroy_menu),
-    row!(User32, "CreateMenu", create_menu, FirstUse::CALLED),
-    row!(User32, "CreatePopupMenu", create_popup_menu, FirstUse::CALLED),
+    row!(User32, "DestroyMenu", portable destroy_menu),
+    row!(User32, "CreateMenu", portable create_menu, FirstUse::CALLED),
+    row!(User32, "CreatePopupMenu", portable create_popup_menu, FirstUse::CALLED),
     row!(User32, "AppendMenuA", append_menu_a, FirstUse::CALLED),
     row!(User32, "AppendMenuW", append_menu_w, FirstUse::CALLED),
     row!(User32, "InsertMenuA", insert_menu_a, FirstUse::CALLED),
@@ -46,10 +46,6 @@ const MF_POPUP: u32 = 0x0010;
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `Limit`
 /// - 後: 項目の無い新しいメニューのハンドル (最後のエラーは変えない) @test(sake::guests menuedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い (新しいハンドルを作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
     ctx.dll_mut().menus.insert(Menu::default()).map(|menu| Reply::Return(menu.get())).ok_or(End::Limit(kome::Resource::HostMemory))
@@ -58,10 +54,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`create`] と同じ
 /// - 後: [`create`] と同じ @test(sake::guests menuedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い (新しいハンドルを作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn create_menu(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     create(ctx)
@@ -70,10 +62,6 @@ fn create_menu(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`create`] と同じ
 /// - 後: [`create`] と同じ @test(sake::guests menuedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い (新しいハンドルを作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn create_popup_menu(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     create(ctx)
@@ -93,8 +81,6 @@ pub(super) enum Ending {
 /// # 契約
 /// - 拒む: システムメニューと、他のメニューのサブメニュー (壊した後の項目の振る舞いを Windows で測っていない) は、その場合 @kani(user_destroyed_menu_ending)
 /// - 後: ウィンドウのメニューなら [`Ending::KeepsRow`]、他は [`Ending::Gone`] @kani(user_destroyed_menu_ending) @test(sake::guests formbar::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 三つの真偽のどの組でも (場合を分けるだけ)
 pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<Ending, User32Case> {
     match (system, submenu, bar) {
         (true, _, _) => Err(User32Case::DestroySystemMenu),
@@ -109,8 +95,6 @@ pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<End
 /// # 契約
 /// - 拒む: [`ending`] の拒むメニュー
 /// - 後: `menu` の壊し方 @test(destroying_a_system_menu_or_a_submenu_is_refused)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
     let mut system = false;
     let mut bar = false;
@@ -124,10 +108,7 @@ pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
 /// # 契約
 /// - 拒む: [`ending_of`] の拒むメニュー、kome の失敗なら `End`
 /// - 後: メニューとサブメニューを (入れ子まで) 壊して TRUE。ウィンドウのメニューでも壊し、GetMenu は壊したハンドルを返し、行は [`crate::menu::Menus::destroy_attached`] のとおり残る (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests vclform::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
 fn destroy_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu.0).is_none() {
@@ -154,10 +135,6 @@ struct Flagged {
 /// # 契約
 /// - 拒む: [`typed_fields`] の拒むものなら `End`
 /// - 後: 種類は旗の MFT_*、状態は [`ItemState::flagged`]、番号は `id`。MF_POPUP は `id` がメニューならサブメニューにし、他なら前のサブメニューを外す。持ち主が描く項目のデータは `name` @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Flags, MenuItem, Va)) -> Result<Flagged, End>)]
 fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, id, name): (Flags, MenuItem, Va)) -> Result<Flagged, End> {
     let kind = Kind::of(flags.0 & KINDS).ok_or(sake::win::state("種類のビットだけの種類"))?;
@@ -174,8 +151,6 @@ fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, i
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: TRUE。MF_POPUP の値がメニューでなかった (`missing`) なら最後のエラーを ERROR_INVALID_MENU_HANDLE にし、他は変えない @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, bool) -> Result<Reply, End>)]
 fn finished(ctx: &mut Ctx<'_, '_, User>, missing: bool) -> Result<Reply, End> {
     if missing { ctx.fail(WinError::INVALID_MENU_HANDLE, TRUE) } else { Ok(Reply::Return(TRUE)) }
@@ -186,10 +161,6 @@ fn finished(ctx: &mut Ctx<'_, '_, User>, missing: bool) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`flagged`] の拒むもの、輪になるサブメニュー、kome の失敗なら `End`
 /// - 後: [`flagged`] の新しい項目を足して [`finished`]。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuedit::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, u32, Option<u32>, (Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32, before: Option<u32>, (flags, id, name): (Flags, MenuItem, Va)) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu).is_none() {
@@ -207,10 +178,6 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32,
 /// # 契約
 /// - 拒む: ウィンドウのメニューの行の項目は `api` の `bar`。kome の失敗なら `End`
 /// - 後: 項目を持つメニューと位置。メニューでなければ ERROR_INVALID_MENU_HANDLE、項目が無ければ ERROR_MENU_ITEM_NOT_FOUND で FALSE の答え @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), User32Case) -> Result<Result<(u32, usize), Reply>, End>)]
 pub(super) fn changeable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), bar: User32Case) -> Result<Result<(u32, usize), Reply>, End> {
     if ctx.dll().menus.get(menu.0).is_none() {
@@ -230,10 +197,6 @@ pub(super) fn changeable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, 
 /// # 契約
 /// - 拒む: [`flagged`] の拒むもの、ウィンドウのメニューの行の項目を替えること、輪になるサブメニュー、kome の失敗なら `End`
 /// - 後: 番号か位置の項目の欄を [`flagged`] のものに替えて [`finished`] (印の絵・データ・サブメニューは、旗が替えなければ前のまま)。項目が無ければ ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuedit::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem), (Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn modify(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, at): (Hmenu, MenuItem), (flags, id, name): (Flags, MenuItem, Va)) -> Result<Reply, End> {
     let (owner, index) = match changeable(ctx, api, (menu, at, flags), User32Case::ModifyMenuBarItem)? {
@@ -248,10 +211,7 @@ fn modify(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, at)
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の ANSI の形 位置の旗を見ず、いつも最後に足す @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -261,10 +221,7 @@ fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, F
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の UTF-16 の形 位置の旗を見ず、いつも最後に足す @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End> {
     insert(ctx, "AppendMenuW", Text::Wide, menu.0, None, (flags, id, name))
@@ -273,10 +230,7 @@ fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, F
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の ANSI の形 @test(sake::guests menuedit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -286,10 +240,7 @@ fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmen
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     insert(ctx, "InsertMenuW", Text::Wide, menu.0, Some(at.0), (flags, id, name))
@@ -298,10 +249,7 @@ fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmen
 /// # 契約
 /// - 拒む: [`modify`] の拒むもの
 /// - 後: [`modify`] の ANSI の形 @test(sake::guests menuedit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`modify`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -311,10 +259,7 @@ fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmen
 /// # 契約
 /// - 拒む: [`modify`] の拒むもの
 /// - 後: [`modify`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`modify`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
 fn modify_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     modify(ctx, "ModifyMenuW", Text::Wide, (menu, at), (flags, id, name))

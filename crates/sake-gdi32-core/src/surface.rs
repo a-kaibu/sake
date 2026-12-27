@@ -44,8 +44,6 @@ impl Depth {
     /// - 拒む: 1・4・8・16・24・32 以外なら `None` @test(depths_name_their_bits)
     /// - 後: そのビット数の形式 @test(depths_name_their_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn from_bits(bits: u16) -> Option<Depth> {
         match bits {
             1 => Some(Depth::Indexed1),
@@ -63,8 +61,6 @@ impl Depth {
     /// # 契約
     /// - 後: 1・4・8・16・24・32 (`from_bits` の逆) @test(depths_name_their_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn bits(self) -> u16 {
         match self {
             Depth::Indexed1 => 1,
@@ -81,8 +77,6 @@ impl Depth {
     /// # 契約
     /// - 後: ビット数の 8 分の 1 @test(depths_name_their_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn bytes(self) -> usize {
         match self {
             Depth::Indexed1 | Depth::Indexed4 => 0,
@@ -153,8 +147,6 @@ pub use sake_raster::gdi::region::{Area, Held, Region};
 /// - 拒む: 色表の形式で色表が空なら `None` @test(colors_round_trip)
 /// - 後: 色表の形式は最も近い色の番号 @test(sake::guests dibnear::the_default_host_matches_windows)、16 ビットは各色の上の 5 ビットの x555、24・32 ビットは 0x00RRGGBB @test(colors_round_trip)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
@@ -169,8 +161,6 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
 /// - 拒む: 8 ビットで色表の外の番号なら `None` @test(colors_round_trip)
 /// - 後: 8 ビットは色表の色、16 ビットは 5 ビットを広げた色、24・32 ビットは下の 3 バイトの色。形式の幅の外のビットは見ない @test(depths_name_their_bits)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
     match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => palette.get(usize::try_from(raw & depth.mask()).ok()?).map(|quad| quad.rgb()),
@@ -201,8 +191,6 @@ pub struct Operands {
 /// # 契約
 /// - 後: ビットごとに、番号の第 (p<<2 | s<<1 | d) ビットを結果のビットにした値 @test(rop3_matches_the_named_operations)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn rop3(code: u8, operands: Operands) -> u32 {
     let Operands { pattern: p, source: s, destination: d } = operands;
     if code == SRCCOPY {
@@ -224,8 +212,6 @@ pub fn rop3(code: u8, operands: Operands) -> u32 {
 /// # 契約
 /// - 後: 転送元のビットを替えると結果の変わる番号なら真 @test(rop3_matches_the_named_operations)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub const fn uses_source(code: u8) -> bool {
     (code ^ (code >> 2)) & 0x33 != 0
 }
@@ -235,8 +221,6 @@ pub const fn uses_source(code: u8) -> bool {
 /// # 契約
 /// - 後: ブラシのビットを替えると結果の変わる番号なら真 @test(rop3_matches_the_named_operations)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub const fn uses_pattern(code: u8) -> bool {
     (code ^ (code >> 4)) & 0x0F != 0
 }
@@ -270,8 +254,6 @@ impl Layout {
     /// - 拒む: 幅が正でない、高さが 0、全体のバイト数が 32 ビットに収まらなければ `None` @test(layouts_refuse_what_they_cannot_hold)
     /// - 後: 幅、高さの絶対値、負なら上から下、一行を 4 バイトの境へ揃えた行の幅の並び @test(bands_follow_the_row_order)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn new(size: Size<i32>, depth: Depth) -> Option<Layout> {
         let Size { width, height } = size;
         let width = u32::try_from(width).ok().filter(|width| *width > 0)?;
@@ -291,8 +273,6 @@ impl Layout {
     /// - 拒む: 行の幅と高さの積が 32 ビットに収まらなければ `None` @test(borrowed_layouts_keep_the_given_stride)
     /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(borrowed_layouts_keep_the_given_stride) @test(sake::guests dddc::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn borrowed(size: Size<u32>, depth: Depth, stride: u32) -> Option<Layout> {
         let Size { width, height } = size;
         stride.checked_mul(height)?;
@@ -304,8 +284,6 @@ impl Layout {
     /// # 契約
     /// - 後: 幅 (画素) @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn width(self) -> u32 {
         self.width
     }
@@ -315,8 +293,6 @@ impl Layout {
     /// # 契約
     /// - 後: 高さ (画素、正) @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn height(self) -> u32 {
         self.height
     }
@@ -335,8 +311,6 @@ impl Layout {
     /// # 契約
     /// - 後: 一行のバイト数 (4 の倍数で、画素のバイト数の和以上、それより 4 小さい数を超えない) @test(bands_follow_the_row_order)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn stride(self) -> u32 {
         self.stride
     }
@@ -355,8 +329,6 @@ impl Layout {
     /// # 契約
     /// - 後: 行の幅と高さの積 (作るときに収まると確かめてある) @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn bytes(self) -> u32 {
         self.stride.wrapping_mul(self.height)
     }
@@ -376,8 +348,6 @@ impl Layout {
     /// - 拒む: 空の範囲か、下が高さを超えれば `None` @test(bands_follow_the_row_order)
     /// - 後: 行の全体を含む帯 (上から下なら上の行から、下から上なら下の行から並ぶ) @test(bands_follow_the_row_order)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn band(self, rows: Range<u32>) -> Option<Band> {
         let Range { start: top, end: bottom } = rows;
         if top >= bottom || bottom > self.height {
@@ -394,8 +364,6 @@ impl Layout {
     /// - 拒む: 空の列の範囲、右が幅を超える、行が面の外なら `None` @test(a_span_holds_only_its_columns)
     /// - 後: 行 `y` の列 `left..right` だけの帯 @test(a_span_holds_only_its_columns)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn span(self, y: u32, columns: Range<u32>) -> Option<Band> {
         let Range { start: left, end: right } = columns;
         if left >= right || right > self.width {
@@ -432,6 +400,16 @@ pub struct Band {
 }
 
 impl Band {
+    /// 画素の先頭が番地 `bits` の DIB の中の、帯の先頭の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットを越えれば `None`
+    /// - 後: `bits` に [`Band::offset`] を足した番地 @test(a_band_starts_at_its_offset)
+    #[must_use]
+    pub const fn address(&self, bits: u32) -> Option<u32> {
+        bits.checked_add(self.offset)
+    }
+
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
     fn at(self, x: u32, y: u32) -> Option<usize> {
         if !self.rect.contains(Point { x, y }) {
@@ -468,8 +446,6 @@ impl Band {
     /// - 拒む: 帯の外の画素か、バイト列が足りなければ `None` @test(bands_follow_the_row_order)
     /// - 後: 画素の生の値 (形式の幅だけ) @test(bands_follow_the_row_order)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn get(self, bytes: &[u8], at: Point<u32>) -> Option<u32> {
         let Point { x, y } = at;
         if self.layout.depth.packed() {
@@ -488,10 +464,7 @@ impl Band {
     /// # 契約
     /// - 拒む: 帯の外の画素か、バイト列が足りなければ `None` (何も書かない) @test(bands_follow_the_row_order)
     /// - 後: 画素のバイトだけに、形式の幅の外を捨てた値を書く @test(bands_follow_the_row_order)
-    /// - 変える: bytes
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, &mut [u8], Point<u32>, u32) -> Option<()>)]
     pub fn put(self, bytes: &mut [u8], at: Point<u32>, raw: u32) -> Option<()> {
         let Point { x, y } = at;
@@ -525,11 +498,8 @@ impl Band {
     /// # 契約
     /// - 拒む: 空の範囲、帯の外の画素、バイト列が足りなければ `None` @test(rows_are_their_pixels)
     /// - 後: `out` は列ごとの `get` の値の並び @test(rows_are_their_pixels)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 前の中身は捨て、読めた画素まで入る @test(rows_are_their_pixels)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(Self, &[u8], u32, Range<u32>, &mut Vec<u32>) -> Option<()>)]
     pub fn read_row(self, bytes: &[u8], y: u32, columns: Range<u32>, out: &mut Vec<u32>) -> Option<()> {
         out.clear();
@@ -558,11 +528,8 @@ impl Band {
     /// # 契約
     /// - 拒む: `raws` が空、帯の外の画素、バイト列が足りなければ `None` @test(rows_are_their_pixels)
     /// - 後: 列ごとに `put` したのと同じバイト @test(rows_are_their_pixels)
-    /// - 変える: bytes
     /// - 失敗: 変えうる bytes — バイトの境に揃わない形式は書けた画素まで書く。他の形式は何も書かない @test(rows_are_their_pixels)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(Self, &mut [u8], Point<u32>, &[u32]) -> Option<()>)]
     pub fn write_row(self, bytes: &mut [u8], from: Point<u32>, raws: &[u32]) -> Option<()> {
         let Point { x: left, y } = from;
@@ -607,4 +574,4 @@ impl Band {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

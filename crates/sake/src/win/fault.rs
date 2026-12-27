@@ -18,10 +18,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 見張りを外せないか、ページを写せないか置けないか、配れなければ `End`
     /// - 後: [`Repair::of`] の直せるアクセスなら直して同じ命令から続ける @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests apistub::the_default_host_matches_windows)。見張りなら外して STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION を `eip` で配った @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 見張りを外すかページを直した後で配る途中で止まる @test(sake::guests guard::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, MemFault, Option<kome::MemFault>) -> Result<(), End>)]
     pub fn raise_fault(&mut self, env: &mut Env<'_>, thread: ThreadId, eip: u32, fault: MemFault, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
         if let Some(repair) = kome_fault.and_then(Repair::of) {
@@ -43,8 +40,6 @@ impl Windows {
 ///
 /// # 契約
 /// - 後: `eip` で `fault` のアドレスに触れた例外。見張りなら STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
 pub const fn access_violation(eip: u32, fault: MemFault) -> Exception {
     let code = match fault.cause {

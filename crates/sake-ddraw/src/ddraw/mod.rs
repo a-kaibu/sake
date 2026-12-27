@@ -164,8 +164,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 本体そのものと、版を持たないオブジェクトは `None`
     /// - 後: インターフェイスの覚えた本体の番地 @kani(ddraw_faces_lead_to_their_core) @test(sake::guests ddfaces::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (返すだけ)
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } | Self::MaterialFace { core } => Some(*core),
@@ -190,8 +188,6 @@ impl Owner {
     ///
     /// # 契約
     /// - 後: `face` に持つ参照は 0 で、面が消えても本体の参照の数は変わらない @kani(ddraw_copies_hold_nothing) @test(sake::guests ddhold::any_working_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (持つだけ)
     pub(super) const fn borrowed(face: u32) -> Self {
         Self { face, refs: 0 }
     }
@@ -385,8 +381,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 協調レベルも面も無く、表示モードは参照機の既定 (2560×1440・32 ビット) @test(sake::guests ddcaps::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を置くだけ
     pub(crate) const fn new(version: DrawVersion, maker: Maker) -> Self {
         Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32), pending: false }
     }
@@ -447,8 +441,6 @@ impl Chain {
     ///
     /// # 契約
     /// - 後: 連鎖の裏の面と、ミップマップやキューブマップの根でない面なら真 @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     pub(crate) const fn is_part(&self) -> bool {
         match self {
             Chain::Back { .. } | Chain::Part { .. } => true,
@@ -548,8 +540,6 @@ impl Surface {
     ///
     /// # 契約
     /// - 後: 性質・形式・並び・一意さの数の同じ、キー・データ・Lock・連鎖・DC・付いた物・ほかのインターフェイスの無い面 @test(sake::guests ddkept::the_default_host_matches_windows) @test(sake::guests ddcopies::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置くだけ)
     pub(super) fn duplicate(&self, face: u32, version: SurfaceVersion) -> Surface {
         Surface {
             owner: Owner::borrowed(face),
@@ -583,8 +573,6 @@ impl Surface {
     ///
     /// # 契約
     /// - 後: 計画の性質・形式・キーと、並びと画素を持ち、Lock・色表・クリッパ・DC・深度の面の無い面 @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
-    ///
-    /// 篩型で絞らない: 装置の番号と並びはどの値でも (置くだけ)
     pub(super) const fn new(owner: Owner, plan: &Plan, plane: Plane, backing: Option<Backing>, version: SurfaceVersion) -> Surface {
         let Plan { body: _, group: _, caps, described, mipmaps, key, stage, kept } = *plan;
         Surface {
@@ -611,8 +599,6 @@ impl Surface {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 最後に付けた、違う種類の深度の面のインターフェイス @test(sake::guests dddepth::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 状態を見るだけ
     pub(crate) fn zbuf(&self) -> Option<u32> {
         self.links.latest(Role::Depth).map(|link| link.to)
     }
@@ -621,10 +607,6 @@ impl Surface {
     ///
     /// # 契約
     /// - 後: 一意さの数がひとつ増える @test(sake::guests ddunique::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 数はどの値でも (上がりきれば 0 に戻る)
     #[flux_rs::spec(fn(&mut Self))]
     pub(super) const fn rewritten(&mut self) {
         self.uniqueness = self.uniqueness.wrapping_add(1);
@@ -672,8 +654,6 @@ impl Palette {
     /// # 契約
     /// - 前: `caps` は作った色表の DDPCAPS_*
     /// - 後: 8 ビットで ALLOW256 の無い色表の最初と最後の項目 (黒と白) だけ偽 @kani(ddraw_palette_keeps_black_and_white)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(crate) const fn writes(caps: u32, index: u32) -> bool {
         caps & 0x44 != 0x4 || (index != 0 && index != 255)
     }
@@ -683,8 +663,6 @@ impl Palette {
     /// # 契約
     /// - 前: `caps` は作った色表の DDPCAPS_*
     /// - 後: 8 ビットの色表の番号の面と、256 色の色表の組だけ真 @kani(ddraw_palettes_fit_indexed_surfaces)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(crate) const fn fits(caps: u32, format: Format) -> bool {
         matches!(format, Format::Indexed8) && Palette::colors(caps) == 256
     }
@@ -699,8 +677,6 @@ impl Palette {
     /// # 契約
     /// - 拒む: 空か、色数を超える範囲なら `None` @kani(ddraw_palette_spans_stay_inside)
     /// - 後: 色数に収まる `count` 個の範囲 @kani(ddraw_palette_spans_stay_inside)
-    ///
-    /// 篩型で絞らない: 番号と数はどの値でも (全関数)
     pub(crate) fn span(colors: u32, first: u32, count: u32) -> Option<core::ops::Range<u32>> {
         let end = first.checked_add(count)?;
         (first < end && end <= colors).then_some(first..end)

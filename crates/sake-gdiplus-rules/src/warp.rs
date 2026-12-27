@@ -56,8 +56,6 @@ impl Warp {
     /// # 契約
     /// - 拒む: 裏返せない行列と、裏返した行列の要素が固定小数点に入らない大きさの行列は `None`
     /// - 後: 裏返した行列の要素を 65536 倍して一番近い整数にした写し @test(sake::guests gdipwarp::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 行列はゲストの値でどの値でも
     #[must_use]
     pub fn of(placed: &Matrix) -> Option<Warp> {
         let [m11, m12, m21, m22, dx, dy] = placed.inverted()?.elements();
@@ -69,8 +67,6 @@ impl Warp {
     ///
     /// # 契約
     /// - 後: 32 ビットの整数で足して回り込む位置。重みは小数の上の 8 ビット @test(sake::guests gdipwarp::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn spot(&self, at: Point<u32>) -> Spot {
         let Point { x, y } = at;
@@ -88,8 +84,6 @@ impl Quad {
     /// # 契約
     /// - 後: 色の成分ごとに、上と下の二つを横の重みで混ぜてから縦の重みで混ぜる。混ぜるたびに一番近い整数にする
     ///   @test(sake::guests gdipwarp::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色はどの値でも
     #[must_use]
     pub fn blended(&self, spot: Spot) -> u32 {
         let mix = |from: u8, to: u8, weight: u8| {

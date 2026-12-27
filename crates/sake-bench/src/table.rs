@@ -27,7 +27,6 @@ pub type Table = BTreeMap<(String, String), u64>;
 /// # 契約
 /// - 拒む: 二つの欄でない行、整数でない値、同じ数が二度ある行は、その行番号と理由 @test(a_table_round_trips_and_refuses_bad_rows)
 /// - 後: `#` で始まる行と空行を除いた全ての行を `table` に足す @test(a_table_round_trips_and_refuses_bad_rows)
-/// - 変える: table
 /// - 失敗: 変えうる table — 拒んだ行の前の行は足してある
 pub fn read(scenario: &str, text: &str, table: &mut Table) -> Result<(), String> {
     for (at, line) in text.lines().enumerate() {

@@ -34,9 +34,6 @@ impl Contention {
     ///
     /// # 契約
     /// - 後: まだ載せていなければ `set` を `touched` に足して載せた印を立てる。載せてあれば何もしない @test(three_blocks_on_one_set_swap_once_in_a_while)
-    /// - 変える: self.flags, touched
-    ///
-    /// 篩型で絞らない: 組の番号はどの値でも (並びへ足すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Vec<u32>, u32) -> ())]
     fn note(&mut self, touched: &mut Vec<u32>, set: u32) {
         if self.flags & NOTED == 0 {
@@ -92,9 +89,6 @@ impl<M: Copy + Ord> Placements<M> {
     ///
     /// # 契約
     /// - 後: 欄 `slot` の module を `module` にする (欄にあった別の module は忘れる)。`module` が別の欄に残っていれば忘れて、その欄を返す (呼び出し側が空にする) @test(placements_keep_one_slot_per_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 欄も module もどの値でも (対応を覚えるだけ)
     #[must_use = "返した欄は空にする"]
     pub fn put(&mut self, slot: Slot, module: M) -> Option<Slot> {
         if let Some(evicted) = self.modules.insert(slot, module) {
@@ -109,9 +103,6 @@ impl<M: Copy + Ord> Placements<M> {
     ///
     /// # 契約
     /// - 後: 欄 `slot` に置いた module を忘れる @test(placements_keep_one_slot_per_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (対応を忘れるだけ)
     pub fn empty(&mut self, slot: Slot) {
         if let Some(module) = self.modules.remove(&slot) {
             self.slots.remove(&module);
@@ -123,9 +114,6 @@ impl<M: Copy + Ord> Placements<M> {
     /// # 契約
     /// - 拒む: どの欄にも置いていなければ `None`
     /// - 後: `module` を置いた欄を忘れて、その欄 @test(placements_keep_one_slot_per_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: module はどの値でも (対応を引くだけ)
     #[must_use = "返した欄は空にする"]
     pub fn remove(&mut self, module: M) -> Option<Slot> {
         let slot = self.slots.remove(&module)?;
@@ -137,7 +125,6 @@ impl<M: Copy + Ord> Placements<M> {
     ///
     /// # 契約
     /// - 後: 何も置いていない @test(placements_keep_one_slot_per_module)
-    /// - 変える: self
     pub fn clear(&mut self) {
         self.modules.clear();
         self.slots.clear();
@@ -155,11 +142,11 @@ impl<M: Copy + Ord> Default for Placements<M> {
 ///
 /// つなぎは実行の終わりに封じ ([`Chain::seal`])、次の実行の始まりに印が保たれていれば ([`Chain::resume`]) そのまま
 /// 残す (API の呼び出しや実行量の区切りでホストへ戻るたびに、つなぎ直さない)。外すたびに容量を手放さない並び
-/// (先頭の順の `Vec` と欄の表) で持つ。
+/// (先頭をキーにした表と欄の表) で持つ。覚えは増え続けるので、挿入のたびに後ろを全てずらす `Vec` にはしない。
 #[derive(Debug)]
 pub struct Chain<A = u32, P = Page> {
     /// つないだことのあるブロック (先頭の順。欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
-    running: Vec<(A, Running<A, P>)>,
+    running: sake_ordered::BTreeMap<A, Running<A, P>>,
     /// 欄ごとの、いま欄を持つブロックの先頭 (初めてつなぐときに [`SLOTS`] 欄を確保する。統括を作るだけでは確保しない)。
     /// 偶数側には組の覚えも置く。同じ欄の表に収め、別の配列は確保しない。
     slots: Vec<SlotCell<A>>,
@@ -216,7 +203,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// # 契約
     /// - 後: どの欄も空で、つないだブロックも無い @test(chained_calls_returns_and_jumps_match_at_every_budget)
     pub(crate) const fn new() -> Chain<A, P> {
-        Chain { running: Vec::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None }
+        Chain { running: sake_ordered::BTreeMap::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None }
     }
 
     /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
@@ -225,11 +212,8 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// - 拒む: この実行で先頭が `start` のブロックをつないでいなければ `None`
     /// - 後: 先頭が `start` のつないだブロックの命令 (欄を後のブロックに取られても残る) @test(a_chained_store_into_another_linked_block_unlinks_it)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     pub fn running(&self, start: A) -> Option<Running<A, P>> {
-        let at = self.running.binary_search_by_key(&start, |(known, _)| *known).ok()?;
-        self.running.get(at).map(|(_, running)| *running)
+        self.running.get(&start).copied()
     }
 
     /// 欄 `slot` をいま持つブロックの先頭。
@@ -237,8 +221,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// # 契約
     /// - 拒む: 欄が空か、欄の番号が表の外なら `None`
     /// - 後: 欄 `slot` に置いたブロックの先頭 @test(chained_calls_returns_and_jumps_match_at_every_budget)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (表を引くだけ)
     fn holder(&self, slot: u32) -> Option<A> {
         let cell = self.slots.get(usize::try_from(slot).ok()?)?;
         if cell.occupied { Some(cell.owner) } else { None }
@@ -252,9 +234,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     ///
     /// # 契約
     /// - 後: 組のどちらかの欄が `start` なら Held。空いた欄があれば (`start` の欄を先に) その欄の Take。二つとも他のブロックが持てば、組の入れ替えが CONTENDED 回より少ないか、取り合われてから断った回数が RETRY に届けば、先に置いた方の欄の Take。それ以外は Wait @test(two_blocks_on_one_slot_both_stay_linked) @test(three_blocks_on_one_set_swap_once_in_a_while) @test(a_block_that_stopped_running_gives_its_slot_up)
-    /// - 変える: self.slots, self.touched
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (欄の式で引くだけ)
     #[flux_rs::spec(fn(&mut Self, A) -> Claim)]
     pub(crate) fn claim(&mut self, start: A) -> Claim {
         let primary = start.slot();
@@ -298,9 +277,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// # 契約
     /// - 拒む: 組のどちらの欄も `start` が持たなければ `None`
     /// - 後: `start` の持つ欄を空にして、その欄。書き込みを照らす命令の覚えは残す @test(a_released_slot_is_taken_again)
-    /// - 変える: self.slots, self.used
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (欄の式で引くだけ)
     #[flux_rs::spec(fn(&mut Self, A) -> Option<Slot>)]
     pub(crate) fn release(&mut self, start: A) -> Option<Slot> {
         let primary = start.slot();
@@ -318,10 +294,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     ///
     /// # 契約
     /// - 拒む: 欄の番号が表の外なら何もしない
-    /// - 後: 欄 `slot` の持ち主を `start` にし、組で次に入れ替える欄を組のもう一方にし、`start` の命令を `running` として覚え (先頭の順を保つ)、その頁と対応と保護を頁の並びに足す (重ねない) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(three_blocks_on_one_set_swap_once_in_a_while)
-    /// - 変える: self.pages, self.running, self.slots, self.touched, self.used
-    ///
-    /// 篩型で絞らない: 欄と番地はどの値でも (表へ置くだけ)
+    /// - 後: 欄 `slot` の持ち主を `start` にし、組で次に入れ替える欄を組のもう一方にし、`start` の命令を `running` として覚え、その頁と対応と保護を頁の並びに足す (重ねない) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(three_blocks_on_one_set_swap_once_in_a_while)
     #[flux_rs::spec(fn(&mut Self, Slot, A, Running<A, P>) -> ())]
     pub(crate) fn insert(&mut self, slot: Slot, start: A, running: Running<A, P>) {
         let slot = slot.index();
@@ -340,14 +313,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
             contention.note(&mut self.touched, slot >> 1);
             contention.flags = (contention.flags & !OLDER) | u8::from(slot & 1 == 0);
         }
-        match self.running.binary_search_by_key(&start, |(known, _)| *known) {
-            Ok(at) => {
-                if let Some(known) = self.running.get_mut(at) {
-                    known.1 = running;
-                }
-            }
-            Err(at) => self.running.insert(at, (start, running)),
-        }
+        self.running.insert(start, running);
         for mapping in running.watch.mappings() {
             if let Err(at) = self.pages.binary_search(&mapping) {
                 self.pages.insert(at, mapping);
@@ -359,7 +325,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     ///
     /// # 契約
     /// - 後: `bus` が印を持てば、その識別・見張りの世代・対応の世代と境界 `gate` を封じる。持たなければ封じない @test(links_survive_between_runs_until_what_they_rely_on_changes)
-    /// - 変える: self.sealed
     pub(crate) fn seal<B: Backing<A, P>>(&mut self, bus: &B, gate: Option<Gate<A>>) {
         self.sealed = Seal::of(bus, gate);
     }
@@ -369,7 +334,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// # 契約
     /// - 拒む: 封じていない、メモリ・境界・見張りの世代が違う、`bus` が印を持たない、対応の世代が違ってつないだブロックのどれかの頁の対応か保護が変わったなら `false`
     /// - 後: 封じた印を外し、つないだブロックがどれも入口で確かめるのと同じく古くなっていなければ `true` @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(a_host_write_to_a_linked_block_between_runs_runs_the_new_code) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(a_gate_stops_chained_blocks)
-    /// - 変える: self.sealed
     pub(crate) fn resume<B: Backing<A, P>>(&mut self, bus: &B, gate: Option<Gate<A>>) -> bool {
         let Some(sealed) = self.sealed.take() else { return false };
         let Some(now) = Seal::of(bus, gate) else { return false };
@@ -385,7 +349,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     ///
     /// # 契約
     /// - 後: 何もつないでいず、どの組の入れ替えの覚えも初めのまま @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(three_blocks_on_one_set_swap_once_in_a_while)
-    /// - 変える: self.pages, self.running, self.slots, self.touched, self.used
     pub(crate) fn clear(&mut self) {
         for slot in self.used.drain(..) {
             if let Some(cell) = usize::try_from(slot).ok().and_then(|at| self.slots.get_mut(at)) {

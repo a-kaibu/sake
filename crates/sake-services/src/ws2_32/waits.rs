@@ -20,6 +20,7 @@ use sake_save::Save;
 use crate::ws2_32::Ws2_32;
 use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::connected;
+use crate::ws2_32::resolve;
 use crate::ws2_32::selected::{self, Selection};
 use crate::ws2_32::socket::{SOCKET_ERROR, held};
 use sake_net_core::winsock::stream::Failure;
@@ -78,6 +79,9 @@ pub(super) enum Call {
         #[save(5)]
         name_length: Va,
     },
+    /// 呼ぶ側の返事を待つ、外への接続。
+    #[save(7)]
+    Dialing,
 }
 
 /// 呼び出し一つ。
@@ -105,13 +109,20 @@ pub(super) enum Step {
 pub(super) const WAITS: Waits = Waits { woken, forget };
 
 fn woken(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, _: WaitOutcome) -> Result<Reply, End> {
-    resumed(&mut enter(loans, process, at)?)
+    let mut ctx: Ctx<'_, '_, Ws2_32> = enter(loans, process, at)?;
+    let thread = ctx.thread();
+    let process = ctx.core().process;
+    ctx.beside().dll_mut().blocked.remove(&(process, thread));
+    if ctx.dll().looking.contains_key(&thread) { resolve::resumed(&mut ctx) } else { resumed(&mut ctx) }
 }
 
 fn forget(loans: &mut Loans<'_>, win: &mut Windows, thread: kome::ThreadId) -> Result<(), End> {
     let process = win.process();
     let (ws2, net, _) = <Ws2_32 as sake::win::ctx::DllState>::lend(loans, process).ok_or(state("ws2_32 の状態"))?;
     ws2.waiting.remove(&thread);
+    if let Some(looking) = ws2.looking.remove(&thread) {
+        net.machine.forget_lookup(looking.lookup);
+    }
     net.blocked.remove(&(process, thread));
     Ok(())
 }
@@ -119,15 +130,13 @@ fn forget(loans: &mut Loans<'_>, win: &mut Windows, thread: kome::ThreadId) -> R
 /// 止まっていた呼び出しを続ける。
 fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let process = ctx.core().process;
     let waiting = ctx.dll_mut().waiting.remove(&thread).ok_or(state("止まった呼び出しの覚えが無い"))?;
-    ctx.beside().dll_mut().blocked.remove(&(process, thread));
     let handle = Handle(waiting.socket);
     let open = matches!(ctx.dll().sockets.lookup(handle, held(ctx, handle)), Lookup::Open(key) if key == waiting.key);
     // select は閉じたソケットを自分で数える。
     if !open && !matches!(waiting.call, Call::Select(_)) {
         let error = match waiting.call {
-            Call::Connect { .. } => WinError::WSA_NOT_SOCKET,
+            Call::Connect { .. } | Call::Dialing => WinError::WSA_NOT_SOCKET,
             Call::Accept { .. } | Call::ReceiveFrom { .. } => WinError::WSA_INTERRUPTED,
             Call::Receive { .. } => WinError::WSA_CONNECTION_ABORTED,
             Call::Select(_) => return Err(state("select は閉じたソケットを自分で数える")),
@@ -147,7 +156,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Rep
     let deadline = match call {
         Call::Connect { at, .. } => Deadline::At(Instant::from_nanos(at)),
         Call::Select(ref selection) => selected::wakes_at(ctx, selection)?,
-        Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } | Call::ReceiveFrom { .. } => Deadline::Never,
+        Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } | Call::ReceiveFrom { .. } | Call::Dialing => Deadline::Never,
     };
     let thread = ctx.thread();
     let process = ctx.core().process;
@@ -165,7 +174,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Rep
 }
 
 /// 呼んだスレッドの鈴。無ければ作る。
-fn bell(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<ObjectId, End> {
+pub(super) fn bell(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<ObjectId, End> {
     let thread = ctx.thread();
     if let Some(&bell) = ctx.dll().bells.get(&thread) {
         return Ok(bell);

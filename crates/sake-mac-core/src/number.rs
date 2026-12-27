@@ -66,8 +66,6 @@ impl Number {
 /// # 契約
 /// - 後: 空白、符号、`0x` (基数 0 か 16 で、後ろが 16 進の数字)、数字の順に読み、`end` は最後の数字の後ろ。
 ///   数字が無いか基数が 2..=36 でなければ `end` は 0 @test(numbers_read_back)
-///
-/// 篩型で絞らない: どの文字列と基数でも
 #[must_use]
 pub fn read(text: &[u8], base: i32) -> Number {
     const NONE: Number = Number { magnitude: 0, over: false, negative: false, end: 0, none: true };

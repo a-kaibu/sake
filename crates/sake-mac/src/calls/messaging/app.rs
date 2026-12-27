@@ -8,20 +8,48 @@ use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Target};
+use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
+use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
+use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
-use sake_x64::{Cpu, Reg};
+use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
 
-/// 押しボタンの `stringValue` (押すと戻る型のボタンの状態 0)。
-const RELEASED: &[u16] = &[0x30];
+/// `initWithFrame:` で作ったボタンの題。
+const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
+
+/// レジスタの BOOL の引数 (下の 8 ビット)。
+const fn yes(value: u64) -> bool {
+    let [low, ..] = value.to_le_bytes();
+    low != 0
+}
+
+/// ボタンの `stringValue` (状態の数)。
+const fn written(toggle: Toggle) -> &'static [u16] {
+    match toggle.value() {
+        0 => &[0x30],
+        1 => &[0x31],
+        _ => &[0x2D, 0x31],
+    }
+}
+
+/// `setButtonType:` の見た目。8 以上は押した後の状態を測っていない。
+const fn look(kind: u64) -> Option<Look> {
+    match kind {
+        3 => Some(Look::CheckBox),
+        4 => Some(Look::Radio),
+        0..=2 | 5..=7 => Some(Look::Push),
+        _ => None,
+    }
+}
 
 /// アプリの状態。
 #[derive(Debug)]
@@ -33,6 +61,12 @@ pub(super) struct App {
     screen: Screen,
     /// `NSArray` の番地から、中のオブジェクト。
     arrays: BTreeMap<u64, Vec<u64>>,
+    /// 作ったフォントのオブジェクト。同じフォントは同じオブジェクトで、手放さない。
+    fonts: BTreeMap<Font, u64>,
+    /// `NSColor` の番地から色。`None` は欄の初めの文字の色で、成分は測っていない。
+    colors: BTreeMap<u64, Option<Srgb>>,
+    /// 欄の初めの文字の色のオブジェクト。
+    text_color: Option<u64>,
     /// 画面を操作する呼ぶ側がいる。起動の後の `run` は、操作を待つ。
     interactive: bool,
     /// 操作で送ることになった、まだ送っていないメッセージ。
@@ -49,7 +83,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), interactive: false, pressed: VecDeque::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -67,12 +101,10 @@ impl App {
     /// # 契約
     /// - 拒む: 押せない部品は、その理由
     /// - 後: ボタンなら動作を一つ溜める @test(sake-mac::messaging an_agent_types_and_presses)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn press(&mut self, serial: u32) -> Result<(), Refused> {
         match self.screen.press(serial)? {
             Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Message { receiver, selector, argument: sender }),
-            Pressed::Focused => {}
+            Pressed::Focused | Pressed::Nothing => {}
         }
         Ok(())
     }
@@ -98,16 +130,29 @@ impl App {
     /// # 契約
     /// - 拒む: 窓と、下の部品を持つ部品の解放は `Unsupported` @test(sake-mac::messaging a_view_with_subviews_is_not_deallocated)
     /// - 後: `at` の状態は無い
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn forget(&mut self, at: u64) -> Result<(), Stop> {
         if self.screen.windows.contains_key(&at) || self.screen.views.get(&at).is_some_and(|view| !view.subviews.is_empty()) {
             return Err(receiver());
         }
         self.screen.views.remove(&at);
         self.arrays.remove(&at);
+        self.colors.remove(&at);
         Ok(())
     }
+}
+
+/// 倍精度の引数。
+fn double(cpu: &Cpu, at: usize) -> Result<f64, Stop> {
+    let register = XmmReg::ALL.get(at).ok_or_else(argument)?;
+    let [a, b, c, d, e, f, g, h, ..] = cpu.xmm(*register).to_le_bytes();
+    Ok(f64::from_le_bytes([a, b, c, d, e, f, g, h]))
+}
+
+/// 倍精度の戻り値を XMM0 に置く。
+fn return_double(cpu: &mut Cpu, bits: u64) -> Result<(), Stop> {
+    let register = XmmReg::ALL.first().ok_or_else(argument)?;
+    cpu.set_xmm(*register, u128::from(bits));
+    Ok(())
 }
 
 /// 送るメッセージ。
@@ -134,6 +179,7 @@ const fn send(cpu: &mut Cpu, message: Option<Message>) {
 enum Next {
     Run,
     Terminate,
+    Launch,
 }
 
 /// `NSApplication` のメソッドの答え。
@@ -162,12 +208,13 @@ fn application(state: &mut App, this: u64, method: Application, value: u64) -> R
 /// 部品 `kind` の `flag`。測った組の他は `Unsupported`。
 const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
     match (flag, kind) {
-        (Flag::Enabled, Kind::Field { .. } | Kind::Label { .. } | Kind::Button { .. }) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::Field { .. }) => Ok(true),
+        (Flag::Enabled, Kind::Field { .. } | Kind::Button { .. }) => Ok(true),
+        (Flag::Editable, Kind::Field { style, .. }) => Ok(style.editable),
+        (Flag::Selectable, Kind::Field { style, .. }) => Ok(style.selectable()),
+        (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
         // (`isFlipped` を測ったのは素の部品だけ)
-        (Flag::Flipped, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::Label { .. }) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Label { .. } | Kind::Button { .. })
-        | (Flag::Enabled, Kind::View)
-        | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::View) => Ok(false),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) => Err(receiver()),
     }
 }
 
@@ -183,12 +230,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let isa = self.pointer(delegate)?;
         Ok(messaging.runtime.lookup(isa, selector).is_some())
-    }
-
-    /// `receiver` が `class` そのもののオブジェクトであることを確かめる。
-    fn exact(&mut self, messaging: &mut Messaging, at: u64, class: Class) -> Result<(), Stop> {
-        let wanted = app(messaging)?.class(class)?;
-        if self.pointer(at)? == wanted { Ok(()) } else { Err(receiver()) }
     }
 
     /// `class` のオブジェクトを作る。`owned` でなければ自動解放する。
@@ -207,22 +248,43 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// # 契約
     /// - 拒む: 測っていない使い方と、来ることの無いイベントを待つ `run` は `Unsupported` @test(sake-mac::messaging an_application_waiting_for_events_stops)
     /// - 後: macOS と同じ答えと知らせの順 @test(sake-mac::messaging a_window_with_a_button_answers_as_on_macos)
-    /// - 変える: cpu, messaging, self
-    /// - 失敗: 変えうる cpu, messaging, self — 処理の途中で止まる
     pub(super) fn app_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Method) -> Result<(), Stop> {
         let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
         let answer = match method {
             Method::Application(method) => application(app(messaging)?, this, method, value)?,
             Method::Sending(Sending::PerformClick) => {
-                let message = match Self::kind(messaging, this)? {
-                    Kind::Button { target: Target(target), action: Action(action), .. } => Message { receiver: *target, selector: *action, argument: this },
-                    Kind::View | Kind::Field { .. } | Kind::Label { .. } => return Err(receiver()),
+                let message = match app(messaging)?.screen.click(this) {
+                    Click::Sends(Sends::To(Target(target), Action(action))) => Some(Message { receiver: target, selector: action, argument: this }),
+                    Click::Sends(Sends::Nothing) => None,
+                    // (相手の無い動作が辿る応答の連なりと、ラジオボタンの組は測っていない)
+                    Click::Sends(Sends::Chain) | Click::Grouped => return Err(argument()),
+                    Click::NotButton => return Err(receiver()),
                 };
-                send(cpu, Some(message));
+                send(cpu, message);
                 return Ok(());
             }
             Method::Sending(Sending::Run) => return self.next_message(messaging, cpu, Next::Run),
             Method::Sending(Sending::Terminate) => return self.next_message(messaging, cpu, Next::Terminate),
+            Method::Sending(Sending::FinishLaunching) => return self.next_message(messaging, cpu, Next::Launch),
+            Method::Sending(Sending::PerformClose) => return self.ask_close(messaging, cpu),
+            Method::Sending(Sending::ShouldClose) => {
+                // (BOOL は下の 8 ビット)
+                if yes(value) {
+                    Self::close(messaging, this)?;
+                }
+                0
+            }
+            Method::Font(FontMethod::Size) => {
+                let font = Self::font_at(messaging, this)?;
+                return return_double(cpu, font.size.bits());
+            }
+            Method::Color(ColorMethod::Component(channel)) => {
+                let color = app(messaging)?.colors.get(&this).copied().ok_or_else(receiver)?.ok_or_else(receiver)?;
+                return return_double(cpu, color.bits(channel));
+            }
+            Method::Font(method) => self.font_call(messaging, cpu, method)?,
+            Method::Manager(method) => self.manager(messaging, cpu, method)?,
+            Method::Color(ColorMethod::Srgb) => self.srgb(messaging, cpu)?,
             Method::Window(method) => self.window(messaging, this, method, value)?,
             Method::View(method) => self.view(messaging, this, method, value)?,
             Method::Array(method) => {
@@ -242,7 +304,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 let value = self.units(messaging, value)?;
                 let at = self.instance(messaging, Class::TextField)?;
-                app(messaging)?.screen.place(at, Kind::Label { value });
+                app(messaging)?.screen.place(at, Kind::Field { value, caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
                 at
             }
         };
@@ -254,11 +316,16 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn window(&mut self, messaging: &mut Messaging, this: u64, method: Window, value: u64) -> Result<u64, Stop> {
         match method {
             Window::Init => {
-                self.exact(messaging, this, Class::Window)?;
+                // (コードで窓を作るアプリは、`NSWindow` の下のクラスを作って `super` で初める)
+                let isa = self.pointer(this)?;
+                let window = app(messaging)?.class(Class::Window)?;
+                if !messaging.runtime.inherits(isa, Ancestor(window)) {
+                    return Err(receiver());
+                }
                 // (中身の部品は窓が持つので、自動解放しない)
                 let content = self.instance(messaging, Class::View)?;
                 messaging.objects.retain(content);
-                app(messaging)?.screen.open(Opening { window: this, content });
+                app(messaging)?.screen.open(Opening { window: this, content, style: value });
                 Ok(this)
             }
             Window::ContentView => Ok(Self::shown(messaging, this)?.content),
@@ -278,14 +345,61 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Window::IsVisible => Ok(u64::from(Self::shown(messaging, this)?.visible)),
             Window::Close => {
+                Self::close(messaging, this)?;
+                Ok(0)
+            }
+            Window::Center => {
+                // (窓の位置を読むメソッドは無く、画面の木にも位置は無いので、中央に置いて変わるものは無い)
                 Self::shown(messaging, this)?;
-                let state = app(messaging)?;
-                if state.screen.close(this) {
-                    state.lifecycle.closed_last_window();
+                Ok(0)
+            }
+            Window::SetIsVisible => {
+                Self::shown(messaging, this)?;
+                // (隠すほうは測っていない)
+                if !yes(value) {
+                    return Err(argument());
+                }
+                app(messaging)?.screen.show(this);
+                Ok(0)
+            }
+            // (測ったのは `run` に入る前のアプリで、主な窓にはならない)
+            Window::MakeMain | Window::IsMain => {
+                Self::shown(messaging, this)?;
+                if app(messaging)?.lifecycle.ran() {
+                    return Err(receiver());
                 }
                 Ok(0)
             }
         }
+    }
+
+    /// 窓 `at` を閉じる。
+    fn close(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        Self::shown(messaging, at)?;
+        let state = app(messaging)?;
+        if state.screen.close(at) {
+            state.lifecycle.closed_last_window();
+        }
+        Ok(())
+    }
+
+    /// `performClose:`: 窓が `windowShouldClose:` を受けるなら送り、受けないなら閉じる。
+    fn ask_close(&mut self, messaging: &mut Messaging, cpu: &mut Cpu) -> Result<(), Stop> {
+        let this = cpu.reg(Reg::Rdi);
+        let window = Self::shown(messaging, this)?;
+        // (出ていない窓と、閉じるボタンの無い窓は測っていない)
+        if !window.visible || !window.closable {
+            return Err(receiver());
+        }
+        let name = b"windowShouldClose:";
+        if self.responds(messaging, this, name)? {
+            let selector = app(messaging)?.page.should_close;
+            send(cpu, Some(Message { receiver: this, selector, argument: this }));
+        } else {
+            Self::close(messaging, this)?;
+            send(cpu, None);
+        }
+        Ok(())
     }
 
     /// 窓 `at`。
@@ -305,7 +419,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let title = self.units(messaging, title)?;
         let at = self.instance(messaging, Class::Button)?;
-        app(messaging)?.screen.place(at, Kind::Button { title, target: Target(target), action: Action(action) });
+        app(messaging)?.screen.place(at, Kind::Button { title, wiring: Wiring { target, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         Ok(at)
     }
 
@@ -317,7 +431,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let kind = if isa == app(messaging)?.class(Class::View)? {
                     Kind::View
                 } else if isa == app(messaging)?.class(Class::TextField)? {
-                    Kind::Field { value: Vec::new(), caret: Caret::End }
+                    Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() }
+                } else if isa == app(messaging)?.class(Class::Button)? {
+                    Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, toggle: Toggle::Two(false), look: Look::Push }
                 } else {
                     return Err(receiver());
                 };
@@ -345,16 +461,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::SetStringValue => {
                 let units = self.units(messaging, value)?;
                 match Self::kind(messaging, this)? {
-                    Kind::Field { value, caret } => (*caret, *value) = (Caret::after_setting(&units), units),
-                    Kind::Label { value } => *value = units,
+                    Kind::Field { value, caret, .. } => (*caret, *value) = (Caret::after_setting(&units), units),
                     Kind::View | Kind::Button { .. } => return Err(receiver()),
                 }
                 Ok(0)
             }
             View::StringValue => {
                 let units = match Self::kind(messaging, this)? {
-                    Kind::Field { value, .. } | Kind::Label { value } => value.clone(),
-                    Kind::Button { .. } => RELEASED.to_vec(),
+                    Kind::Field { value, .. } => value.clone(),
+                    Kind::Button { toggle, .. } => written(*toggle).to_vec(),
                     Kind::View => return Err(receiver()),
                 };
                 self.made(messaging, units)
@@ -362,12 +477,186 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::ButtonTitle => {
                 let units = match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } => title.clone(),
-                    Kind::View | Kind::Field { .. } | Kind::Label { .. } => return Err(receiver()),
+                    Kind::View | Kind::Field { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
             View::Is(flag) => Ok(u64::from(answer(flag, Self::kind(messaging, this)?)?)),
+            View::State => Ok(Self::toggle(messaging, this)?.value().cast_unsigned()),
+            View::AllowsMixed => Ok(u64::from(matches!(Self::toggle(messaging, this)?, Toggle::Three(_)))),
+            View::Font => {
+                let set = match Self::kind(messaging, this)? {
+                    Kind::Field { ink, .. } => ink.font,
+                    Kind::Button { .. } => None,
+                    Kind::View => return Err(receiver()),
+                };
+                match set {
+                    Some(at) => Ok(at),
+                    None => self.font_object(messaging, Font::CONTROL),
+                }
+            }
+            View::TextColor => {
+                let set = match Self::kind(messaging, this)? {
+                    Kind::Field { ink, .. } => ink.color,
+                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                };
+                match set {
+                    Some(at) => Ok(at),
+                    None => self.initial_text_color(messaging),
+                }
+            }
+            View::Set(setting) => {
+                self.set_part(messaging, this, setting, value)?;
+                Ok(0)
+            }
         }
+    }
+
+    /// ボタン `at` の状態。
+    fn toggle(messaging: &mut Messaging, at: u64) -> Result<Toggle, Stop> {
+        match Self::kind(messaging, at)? {
+            Kind::Button { toggle, .. } => Ok(*toggle),
+            Kind::View | Kind::Field { .. } => Err(receiver()),
+        }
+    }
+
+    /// `font` のオブジェクト。
+    fn font_object(&mut self, messaging: &mut Messaging, font: Font) -> Result<u64, Stop> {
+        if let Some(at) = app(messaging)?.fonts.get(&font) {
+            return Ok(*at);
+        }
+        let at = self.instance(messaging, Class::Font)?;
+        messaging.objects.retain(at);
+        app(messaging)?.fonts.insert(font, at);
+        Ok(at)
+    }
+
+    /// `at` のフォント。
+    fn font_at(messaging: &mut Messaging, at: u64) -> Result<Font, Stop> {
+        app(messaging)?.fonts.iter().find_map(|(font, known)| (*known == at).then_some(*font)).ok_or_else(argument)
+    }
+
+    /// 欄の初めの文字の色のオブジェクト。
+    fn initial_text_color(&mut self, messaging: &mut Messaging) -> Result<u64, Stop> {
+        if let Some(at) = app(messaging)?.text_color {
+            return Ok(at);
+        }
+        let at = self.instance(messaging, Class::Color)?;
+        messaging.objects.retain(at);
+        let state = app(messaging)?;
+        state.colors.insert(at, None);
+        state.text_color = Some(at);
+        Ok(at)
+    }
+
+    /// `NSFont` のメソッド。
+    fn font_call(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: FontMethod) -> Result<u64, Stop> {
+        let this = cpu.reg(Reg::Rdi);
+        let units: Vec<u16> = match method {
+            FontMethod::Named => {
+                if this != app(messaging)?.class(Class::Font)? {
+                    return Err(receiver());
+                }
+                let name = self.units(messaging, cpu.reg(Reg::Rdx))?;
+                // (測った名前の他と、0 以下の大きさは測っていない)
+                let face = Face::named(&name).ok_or_else(argument)?;
+                let size = Points::new(double(cpu, 0)?).ok_or_else(argument)?;
+                return self.font_object(messaging, Font { face, size });
+            }
+            FontMethod::Name => Self::font_at(messaging, this)?.face.name().encode_utf16().collect(),
+            FontMethod::Family => Self::font_at(messaging, this)?.face.family_name().encode_utf16().collect(),
+            // (大きさは倍精度で返すので、呼ぶ側が扱う)
+            FontMethod::Size => return Err(receiver()),
+        };
+        self.made(messaging, units)
+    }
+
+    /// `NSFontManager` のメソッド。
+    fn manager(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: Manager) -> Result<u64, Stop> {
+        let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
+        let state = app(messaging)?;
+        let (shared, class) = (state.page.manager, state.class(Class::FontManager)?);
+        if method == Manager::Shared {
+            return if this == class { Ok(shared) } else { Err(receiver()) };
+        }
+        if this != shared {
+            return Err(receiver());
+        }
+        let font = Self::font_at(messaging, value)?;
+        if method == Manager::Traits {
+            return Ok(font.face.traits());
+        }
+        let added = Trait::of(cpu.reg(Reg::R10)).ok_or_else(argument)?;
+        self.font_object(messaging, Font { face: font.face.with(added), ..font })
+    }
+
+    /// `+[NSColor colorWithSRGBRed:green:blue:alpha:]`。
+    fn srgb(&mut self, messaging: &mut Messaging, cpu: &Cpu) -> Result<u64, Stop> {
+        if cpu.reg(Reg::Rdi) != app(messaging)?.class(Class::Color)? {
+            return Err(receiver());
+        }
+        let color = Srgb::new([double(cpu, 0)?, double(cpu, 1)?, double(cpu, 2)?, double(cpu, 3)?]).ok_or_else(argument)?;
+        let at = self.instance(messaging, Class::Color)?;
+        app(messaging)?.colors.insert(at, Some(color));
+        Ok(at)
+    }
+
+    /// 部品 `this` の持ち物を `value` にする。
+    fn set_part(&mut self, messaging: &mut Messaging, this: u64, setting: Setting, value: u64) -> Result<(), Stop> {
+        match setting {
+            Setting::Title => {
+                let units = self.units(messaging, value)?;
+                match Self::kind(messaging, this)? {
+                    Kind::Button { title, .. } => *title = units,
+                    Kind::View | Kind::Field { .. } => return Err(receiver()),
+                }
+            }
+            Setting::Button(setting) => match Self::kind(messaging, this)? {
+                Kind::Button { bezel, wiring, toggle, look: shown, .. } => match setting {
+                    ButtonSetting::Bezel => *bezel = value,
+                    ButtonSetting::State => *toggle = toggle.set(value.cast_signed()),
+                    ButtonSetting::Mixed => *toggle = toggle.with_mixed(yes(value)),
+                    ButtonSetting::Type => *shown = look(value).ok_or_else(argument)?,
+                    ButtonSetting::Target => wiring.target = value,
+                    ButtonSetting::Action => wiring.action = value,
+                },
+                Kind::View | Kind::Field { .. } => return Err(receiver()),
+            },
+            Setting::Resizing => app(messaging)?.screen.views.get_mut(&this).ok_or_else(receiver)?.resizing = value,
+            Setting::Field(setting) => {
+                // (BOOL は下の 8 ビット)
+                let on = yes(value);
+                match setting {
+                    FieldSetting::Font => {
+                        Self::font_at(messaging, value)?;
+                    }
+                    // (欄は色を持つので、手放さない)
+                    FieldSetting::TextColor => {
+                        if !app(messaging)?.colors.contains_key(&value) {
+                            return Err(argument());
+                        }
+                        messaging.objects.retain(value);
+                    }
+                    FieldSetting::Bezeled | FieldSetting::Background | FieldSetting::Editable | FieldSetting::Selectable => {}
+                }
+                // (打っている欄の打てる・選べるを変えた後の入力先は測っていない)
+                if matches!(setting, FieldSetting::Editable | FieldSetting::Selectable) && app(messaging)?.screen.focus == Some(this) {
+                    return Err(receiver());
+                }
+                match Self::kind(messaging, this)? {
+                    Kind::Field { style, ink, .. } => match setting {
+                        FieldSetting::Bezeled => style.bezeled = on,
+                        FieldSetting::Background => style.background = on,
+                        FieldSetting::Editable => style.editable = on,
+                        FieldSetting::Selectable => *style = style.with_selectable(on),
+                        FieldSetting::Font => ink.font = Some(value),
+                        FieldSetting::TextColor => ink.color = Some(value),
+                    },
+                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                }
+            }
+        }
+        Ok(())
     }
 
     /// 次に送るメッセージをレジスタに置く。
@@ -375,19 +664,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
             return Err(receiver());
         }
-        // (直前に送ったものの答え。BOOL は下の 8 ビット)
-        let mut yes = cpu.reg(Reg::Rdx) & 0xFF != 0;
+        // (直前に送ったものの答え)
+        let mut told = yes(cpu.reg(Reg::Rdx));
         loop {
             let state = app(messaging)?;
             let (delegate, shared, note) = (state.delegate, state.page.shared, state.page.note);
             let selectors = state.page.selectors;
             let notice = match next {
                 Next::Terminate => state.lifecycle.terminate(),
-                Next::Run => state.lifecycle.run(yes),
+                Next::Run => state.lifecycle.run(told),
+                Next::Launch => state.lifecycle.launch(),
             };
-            yes = false;
+            told = false;
             let Some(notice) = notice else {
-                if next == Next::Terminate {
+                if next != Next::Run {
                     send(cpu, None);
                     return Ok(());
                 }

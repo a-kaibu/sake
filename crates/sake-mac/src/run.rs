@@ -93,7 +93,6 @@ pub struct Process {
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・ファイルなら、出力と終わり方は macOS と同じ @test(every_file_ends_as_on_macos)
-/// - 変える: executor, files, host, input
 #[flux_rs::spec(fn<H, I, X, S>(&mut H, &mut I, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
 pub fn run<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
     run_between(host, input, executor, files, Program { exe, contents }, options, |input, _, progress| match progress {
@@ -116,7 +115,6 @@ pub struct Program<'a> {
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。`between` が断れば、その終わり方
-/// - 変える: executor, files, host, input
 #[flux_rs::spec(fn<H, I, X, S, F>(&mut H, &mut I, &mut X, &mut Files<S>, Program, Options, F) -> Outcome)]
 pub fn run_between<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Exit = Exit>, S: Store, F: FnMut(&mut I, &mut Files<S>, &Progress) -> Result<(), End>>(host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, program: Program<'_>, options: Options, mut between: F) -> Outcome {
     let Program { exe, contents } = program;
@@ -148,7 +146,6 @@ pub fn run_between<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, 
 /// # 契約
 /// - 拒む: kome の失敗と資源の上限なら `End`
 /// - 後: プロセスの無い空間
-/// - 変える: host
 /// - 失敗: 変えうる host — 実行の識別を取った後で止まる
 pub fn spaces<H: Control, R: Region>(host: &mut H, region: R, limits: Limits) -> Result<Spaces<R>, End> {
     let (kernel, _) = Kernel::new(host.begin(), limits).map_err(Abort::from)?;
@@ -159,8 +156,6 @@ pub fn spaces<H: Control, R: Region>(host: &mut H, region: R, limits: Limits) ->
 ///
 /// # 契約
 /// - 後: ファイルの決めたレジスタで、RIP は `entry`、RSP は `pointer` @test(the_registers_come_from_the_file)
-///
-/// 篩型で絞らない: レジスタの値は全てのビットの並び
 fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
     const ORDER: [Reg; 16] = [Reg::Rax, Reg::Rbx, Reg::Rcx, Reg::Rdx, Reg::Rdi, Reg::Rsi, Reg::Rbp, Reg::Rsp, Reg::R8, Reg::R9, Reg::R10, Reg::R11, Reg::R12, Reg::R13, Reg::R14, Reg::R15];
     let mut cpu = Cpu::new(entry);
@@ -179,10 +174,7 @@ impl Process {
     /// # 契約
     /// - 拒む: macOS が始めない実行ファイル、扱わない動的リンク、大きすぎる引数、kome の失敗と資源の上限なら `End`
     /// - 後: セグメントと始めのスタックを置き、入口から始まるスレッドを持つプロセス
-    /// - 変える: spaces, files
     /// - 失敗: 変えうる spaces, files — 途中まで置いて止まる
-    ///
-    /// 篩型で絞らない: ずらす量はどの値でも (置けなければ kome が拒む)
     #[flux_rs::spec(fn<R, S>(&mut Spaces<R>, &mut Files<S>, &[u8], Contents, Options) -> Result<Process, End>)]
     pub fn load<R: Region, S: Store>(spaces: &mut Spaces<R>, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process, End> {
     let image = sake_macho::load(exe, options.slide).map_err(|refusal| match refusal {
@@ -229,8 +221,6 @@ impl Process {
     /// # Errors
     ///
     /// 押せる部品でない。
-    ///
-    /// 篩型で絞らない: どの番号でも (無ければ断る)
     pub fn press(&mut self, serial: u32) -> Result<(), Refused> {
         self.libc.messaging_mut().ok_or(Refused::NotPressable)?.press(serial)
     }
@@ -249,8 +239,6 @@ impl Process {
     /// # Errors
     ///
     /// 欄でない。
-    ///
-    /// 篩型で絞らない: どの番号でも (欄でなければ断る)
     pub fn set_value(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
         self.libc.messaging_mut().ok_or(Refused::NotEditable)?.set_value(serial, units)
     }
@@ -286,7 +274,6 @@ impl Process {
     ///
     /// # 契約
     /// - 後: 進めた結果。標準入力の読み出しで何も届いていなければ、状態を変えずに `Waiting` を返し、次の呼び出しで同じ呼び出しからやり直す
-    /// - 変える: self, spaces, host, input, executor, files
     /// - 失敗: 変えうる self, spaces, host, input, executor, files — 途中まで処理して止まる
     pub fn step<R: Region, H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Progress, End> {
         let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?;

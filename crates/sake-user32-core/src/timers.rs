@@ -54,8 +54,6 @@ pub struct Timer {
 ///
 /// # 契約
 /// - 後: `due` から周期の倍数だけ後で、`now` より後の一周期以内 (`now` が期限の前なら期限の一周期後) @kani(user_timer_fires_again)
-///
-/// 篩型で絞らない: 時刻はどの値でも (端で止まる)
 #[must_use]
 pub fn following(due: Instant, period: NonZeroU64, now: Instant) -> Instant {
     let late = now.nanos().saturating_sub(due.nanos());
@@ -68,8 +66,6 @@ impl Timer {
     ///
     /// # 契約
     /// - 後: まだ見ていないか期限の前に見たなら期限、期限の後に見たならその後の最初の周期の時刻 @kani(user_timer_fires_again) @test(sake::guests inputscan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (端で止まる)
     #[must_use]
     pub fn fires(&self) -> Instant {
         match self.looked {
@@ -82,7 +78,6 @@ impl Timer {
     ///
     /// # 契約
     /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(timers_agree_with_a_model)
-    /// - 変える: self.due, self.looked
     pub fn restart(&mut self, now: Instant) {
         self.looked = None;
         self.due = following(self.due, self.period, now);
@@ -133,10 +128,7 @@ impl Timers<'_> {
     /// # 契約
     /// - 拒む: スレッドのタイマの番号が尽きれば `None`
     /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(timers_agree_with_a_model)
-    /// - 変える: self.next_order, self.next_thread, self.list
     /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(running_out_of_thread_timer_numbers)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn set(&mut self, key: Key, setting: Setting, now: Instant) -> Option<u32> {
         let Key { thread, hwnd, id } = key;
         let Setting { millis, proc_addr } = setting;
@@ -166,14 +158,21 @@ impl Timers<'_> {
     ///
     /// # 契約
     /// - 後: その持ち主・ウィンドウ・番号のタイマを外し、あったかを返す @test(timers_agree_with_a_model)
-    /// - 変える: self.list
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn kill(&mut self, key: Key) -> bool {
         let before = self.list.len();
         self.list.retain(|timer| !timer.is(key));
         self.list.len() != before
     }
+}
+
+/// `key` のタイマが時刻 `now` までに出せるようになっていれば、その時刻。
+///
+/// # 契約
+/// - 拒む: そのタイマが無いか、期限が `now` より後なら `None`
+/// - 後: [`Timer::fires`] の時刻 @test(an_expired_timer_is_the_one_asked_for)
+#[must_use]
+pub fn expired(timers: &[Timer], key: Key, now: Instant) -> Option<Instant> {
+    timers.iter().find(|timer| timer.is(key)).map(Timer::fires).filter(|fires| *fires <= now)
 }
 
 /// `thread` のタイマのうち `accepts` がウィンドウを選ぶもので最も近い期限。
@@ -212,7 +211,6 @@ pub struct Taking<A, I> {
 /// # 契約
 /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
 /// - 後: 上のタイマを進める前の姿で返し、`remove` なら期限を進め、他は見た時刻を覚える @test(timers_agree_with_a_model)
-/// - 変える: timers
 pub fn take<A: Fn(u32) -> bool, I: Fn(Instant) -> u64>(timers: &mut [Timer], taking: &Taking<A, I>) -> Option<Timer> {
     // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
     let mut first: Option<((u64, Reverse<u64>), usize)> = None;

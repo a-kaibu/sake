@@ -6,6 +6,7 @@ mod four;
 #[cfg(test)]
 mod tests;
 
+use sake_num::Clamped;
 use sake_raster::fixed3d::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Register, Scale, Step, TEMPS};
 
 use super::{DEF, Fault, instructions};
@@ -171,7 +172,7 @@ impl Reader {
     /// `need` の成分を読めるか。
     fn readable(&mut self, minor: Minor, operand: Operand, need: u8) -> Result<(), Fault> {
         let need = match operand.replicate {
-            Some(part) => u8::try_from(part).map_or(0, |part| 1_u8.unbounded_shl(u32::from(part))),
+            Some(part) => 1_u8.unbounded_shl(u32::clamped(part)),
             None => need,
         };
         let Some(&mut held) = self.written(operand.register) else { return Ok(()) };
@@ -461,7 +462,7 @@ impl Reader {
         let mut constants = 0_u8;
         for source in sources {
             if let Register::Constant(index) = source.register {
-                constants |= u8::try_from(index).map_or(0, |index| 1_u8.unbounded_shl(u32::from(index)));
+                constants |= 1_u8.unbounded_shl(u32::clamped(index));
             }
             let need = match operation {
                 Operation::Dot3(..) => RGB,
@@ -491,8 +492,6 @@ impl Reader {
 /// # 契約
 /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、ps_1_x でないか測っていない語なら [`Fault::Unmeasured`]
 /// - 後: 実行する形の命令 @test(sake_d3d9_core::common::shader::ps::reading_never_stops) @test(sake::guests d3d8ps::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの語の列でも (収まらなければ拒む)
 pub fn parse(words: &[u32]) -> Result<PixelProgram, Fault> {
     let (&version, body) = words.split_first().ok_or(Fault::Invalid)?;
     let minor = Minor::of(version).ok_or(Fault::Unmeasured)?;

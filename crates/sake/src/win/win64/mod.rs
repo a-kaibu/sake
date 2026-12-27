@@ -91,9 +91,6 @@ impl Win64 {
     ///
     /// # 契約
     /// - 後: 以後の [`Win64::slot_area`] はその番地を返す。x64 の形のスレッドでなければ何もしない @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はスレッド環境の後ろ
     #[flux_rs::spec(fn(&mut Self, ThreadId, Va))]
     pub(in crate::win) fn expanded(&mut self, thread: ThreadId, base: Va) {
         if let Some(task) = self.tasks.as_mut().and_then(|tasks| tasks.get_mut(&thread)) {

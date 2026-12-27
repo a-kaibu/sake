@@ -38,16 +38,7 @@ pub enum Op {
     Within(Area),
 }
 
-/// 文字列の寸法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextSize {
-    /// 幅 (文字の進みの和)。
-    pub width: i64,
-    /// 行の高さ (tmHeight)。
-    pub height: i64,
-    /// 行の上の高さ (tmAscent)。
-    pub ascent: i64,
-}
+pub use sake_gdi32_core::look::{TextSize, edges};
 
 /// user32 のコントロールを描く関数の名前 (扱わない使い方の報告)。
 pub const API: &str = "ControlProc";
@@ -57,9 +48,6 @@ pub const API: &str = "ControlProc";
 /// # 契約
 /// - 拒む: [`label_size`] の拒むものなら `End`
 /// - 後: 幅と、行の高さと、行の上の高さ @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 pub fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextSize, End> {
     let (width, height, ascent) = label_size(gdi, API, dc, text)?;
     Ok(TextSize { width, height, ascent })
@@ -70,10 +58,6 @@ pub fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextSize, End> {
 /// # 契約
 /// - 拒む: [`draw_target`] の拒むものなら `End`
 /// - 後: 切り抜きが、DC のものと矩形の重なり @test(sake::wizard drawpanel_matches_japanese_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, Option<Area>) -> Result<Target, End>)]
 fn target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, within: Option<Area>) -> Result<Target, End> {
     let mut target = draw_target(ctx, api, dc)?;
@@ -88,10 +72,6 @@ fn target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, within: Option<Are
 /// # 契約
 /// - 拒む: [`draw_target`] の拒むものなら `End`
 /// - 後: 二つの隅を [`crate::mapping::Shift::area`] で写した矩形 @test(sake::wizard themebtn_matches_japanese_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 座標はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, [i32; 4]) -> Result<Area, End>)]
 pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
     Ok(draw_target(ctx, api, dc)?.dc.shift(api)?.area(rect))
@@ -102,11 +82,8 @@ pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rect: [i32; 4]
 /// # 契約
 /// - 拒む: DC でない、ブラシでないハンドル、[`label`]・[`fill`]・[`super::sprite::lay`]・[`super::sprite::flat`] の拒むものなら `End`
 /// - 後: 並びの順に、DC の切り抜きの中だけを描く @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前のものを描いた後で止まる
 /// - 順序: 並びの順
-///
-/// 篩型で絞らない: 番地や語はどの値でも (切り抜くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, &[Op]) -> Result<(), End>)]
 pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) -> Result<(), End> {
     let mut within = None;
@@ -159,7 +136,6 @@ pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) 
 /// # 契約
 /// - 拒む: 色にできない画素の面、画素を読み書きできなければ `End`
 /// - 後: 枠の奇数の画素の色だけが `mask` との排他的論理和になり、他は変わらない @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の辺を書いた後で止まる
 pub(super) fn dots(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, mask: Rgb) -> Result<(), End> {
     for edge in edges(area) {
@@ -175,10 +151,7 @@ pub(super) fn dots(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 /// # 契約
 /// - 拒む: 色にできない画素の面、画素を読み書きできなければ `End`
 /// - 後: `chosen` の選ぶ画素の色だけが `mask` との排他的論理和になり、他は変わらない @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
-///
-/// 篩型で絞らない: 画素の選び方と色はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, Rgb, C) -> Result<(), End>)]
 fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, part: Area, mask: Rgb, chosen: C) -> Result<(), End> {
     let refuse = || unsupported(api, Gdi32Case::DibEmptyColorTable);
@@ -192,20 +165,3 @@ fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     })
 }
 
-/// 矩形の幅 1 の枠を、重ならない四つの辺に分ける。
-///
-/// # 契約
-/// - 後: 上の辺・下の辺 (幅の全体) と、その間の左の辺・右の辺 @kani(gdi_look_edges_do_not_overlap)
-///
-/// 篩型で絞らない: 座標はどの値でも (端で止まる足し算)
-#[must_use]
-pub const fn edges(area: Area) -> [Area; 4] {
-    let Area { left, top, right, bottom } = area;
-    let (inner_top, inner_bottom) = (top.saturating_add(1), bottom.saturating_sub(1));
-    [
-        Area { left, top, right, bottom: inner_top },
-        Area { left, top: inner_top, right: left.saturating_add(1), bottom: inner_bottom },
-        Area { left: right.saturating_sub(1), top: inner_top, right, bottom: inner_bottom },
-        Area { left, top: inner_bottom, right, bottom },
-    ]
-}

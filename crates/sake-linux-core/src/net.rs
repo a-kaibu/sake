@@ -10,6 +10,26 @@ const TCP: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr t
 const UDP: &[u8] = b"   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops            \n";
 /// `raw` の見出し (`raw_seq_show`)。
 pub const RAW: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops\n";
+/// `dev` の見出し (`dev_seq_show`)。
+const DEVICES: &[u8] = b"Inter-|   Receive                                                |  Transmit\n face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n";
+/// 数え上げが全部 0 の行の、名前の後ろ (`dev_seq_printf_stats` の欄の幅)。
+const SILENT: &str = ":       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0\n";
+
+/// `/proc/net/dev`: 口ごとの通信の数え上げ。sake は口の通信を数えないので、どれも 0。
+///
+/// # 契約
+/// - 後: 見出しの 2 行の後に、名前を 6 桁に右へ寄せた口ごとの行 @test(sake-linux-core net::tests::every_interface_has_a_line)
+#[must_use]
+pub fn devices<'a>(names: impl Iterator<Item = &'a str>) -> Vec<u8> {
+    let mut told = DEVICES.to_vec();
+    for name in names {
+        told.extend_from_slice(format!("{name:>6}{SILENT}").as_bytes());
+    }
+    told
+}
+
+/// `route` の見出し (`fib_route_seq_show`)。行は 127 文字まで空白で埋める。
+pub const ROUTES: &[u8] = b"Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n";
 /// `unix` の見出し (`unix_seq_show`)。
 const LOCAL: &[u8] = b"Num       RefCount Protocol Flags    Type St Inode Path\n";
 
@@ -71,8 +91,6 @@ fn named(name: &[u8]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 見出しと、ソケットごとの一行。番地は伏せ (`%pK`)、参照は相手がいれば 3 で他は 2、状態はつながったことが無ければ 01 で他は 03。伝文のソケットの参照は 2 と相手にしているソケットの数 @test(sake-linux-core net::tests::each_socket_has_a_line) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 並びはどれでも
 #[must_use]
 pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
     let mut text = LOCAL.to_vec();
@@ -129,8 +147,6 @@ fn padded(text: &mut Vec<u8>, mut line: String, width: usize) {
 ///
 /// # 契約
 /// - 後: 見出しと、並びの順の番号を持つ行。閉じた後に残る接続は利用者も inode 番号も 0 で、消えるまでの時間 (100 分の 1 秒) を持つ @test(sake-linux-core net::tests::each_connection_has_a_line) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 並びはどれでも
 #[must_use]
 pub fn tcp(rows: &[InternetRow]) -> Vec<u8> {
     let mut text = TCP.to_vec();
@@ -157,8 +173,6 @@ pub fn tcp(rows: &[InternetRow]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 見出しと、ソケットごとの一行。受け口の占める大きさと、捨てた数を持つ @test(sake-linux-core net::tests::each_connection_has_a_line) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 並びはどれでも
 #[must_use]
 pub fn udp(rows: &[InternetRow]) -> Vec<u8> {
     let mut text = UDP.to_vec();

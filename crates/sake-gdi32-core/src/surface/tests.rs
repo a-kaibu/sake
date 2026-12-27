@@ -46,7 +46,7 @@ fn depth() -> impl Strategy<Value = Depth> {
     prop_oneof![Just(Depth::Indexed8), Just(Depth::Rgb555), Just(Depth::Rgb24), Just(Depth::Rgb32)]
 }
 
-fn rgb() -> impl Strategy<Value = Rgb> {
+pub(crate) fn rgb() -> impl Strategy<Value = Rgb> {
     any::<[u8; 3]>().prop_map(|[red, green, blue]| Rgb { red, green, blue })
 }
 
@@ -259,6 +259,18 @@ proptest! {
                 prop_assert_eq!(u64::from(layout.bytes()), u64::from(stride).wrapping_mul(u64::from(height)));
             }
             None => prop_assert!(u64::from(stride).wrapping_mul(u64::from(height)) > u64::from(u32::MAX)),
+        }
+    }
+}
+
+proptest! {
+    /// 帯の先頭の番地は、画素の先頭の番地に帯の位置を足したもの。
+    #[test]
+    fn a_band_starts_at_its_offset(bits: u32, rows in 1i32..12, y in 0u32..12) {
+        let layout = Layout::new(Size { width: 8, height: rows }, Depth::Rgb32).unwrap();
+        if let Some(band) = layout.span(y, 0..8) {
+            let wide = u64::from(bits).wrapping_add(u64::from(band.offset));
+            prop_assert_eq!(band.address(bits), u32::try_from(wide).ok());
         }
     }
 }

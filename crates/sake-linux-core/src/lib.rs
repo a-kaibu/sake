@@ -9,8 +9,11 @@
 //! | [`dirent`] | ディレクトリの名前一つの並び |
 //! | [`errno`] | エラー番号 |
 //! | [`inode`] | stat・statx の欄の並び |
+//! | [`interface`] | ソケットへの口の `ioctl` |
+//! | [`ioctl`] | 装置だけが知る `ioctl` の命令 |
 //! | [`groups`] | プロセスグループとセッション、`kill` と `wait4` の相手 |
 //! | [`priority`] | nice 値の相手と許し、順番の長さ |
+//! | [`privileged`] | 特権の要る呼び出しの、特権の無い利用者への答え |
 //! | [`signal`] | シグナルの番号と、既定の動作 |
 //! | [`schedule`] | プロセスの順番、`wait4` の答え、待つもの、シグナルを送れるか |
 //! | [`signals`] | シグナルごとの動作、止めているシグナル、残っているシグナルと配る判断、別のスタック |
@@ -35,12 +38,16 @@ pub mod errno;
 pub mod futex;
 pub mod groups;
 pub mod inode;
+pub mod interface;
+pub mod ioctl;
 pub mod jobcontrol;
 pub mod net;
 pub mod netlink;
 pub mod priority;
+pub mod privileged;
 #[cfg(kani)]
 mod proofs;
+pub mod robust;
 pub mod schedule;
 pub mod signal;
 pub mod signals;

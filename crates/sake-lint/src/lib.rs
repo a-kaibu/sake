@@ -9,6 +9,8 @@ mod arch;
 mod doc;
 mod dup;
 mod fallbacks;
+mod filler;
+mod guest_overrun;
 mod license;
 mod lints;
 mod manifest;
@@ -22,6 +24,8 @@ mod tests;
 mod titles;
 mod trusted;
 mod words;
+
+pub use filler::strip;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -48,6 +52,7 @@ pub const RULES: &[Rule] = &[
     Rule { id: "flux-trusted", about: "Flux の検査を外した所 (trusted) を増やさない", check: trusted::trusted_marks },
     Rule { id: "no-titles", about: "製品のコードは作品で分岐しない (実行ファイルの名前を書かない)", check: titles::no_titles },
     Rule { id: "public-repository", about: "公開のリポジトリに、利用者のフォルダ・測った機械の番号・ログの伏せ字・実行ファイルと書庫を置かない", check: public::public_repository },
+    Rule { id: "guest-overrun", about: "ゲストの記録に、源が WIC の場所を超えて書く呼び出しが無い", check: guest_overrun::guest_overrun },
     Rule { id: "license", about: "LICENSE と全ての Cargo.toml が PolyForm Noncommercial 1.0.0 である", check: license::polyform_noncommercial },
 ];
 

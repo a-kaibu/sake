@@ -14,6 +14,7 @@ pub(crate) mod front;
 pub(crate) mod quiet;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
+mod maximize;
 pub(crate) mod focus;
 pub(crate) mod keynames;
 pub(super) mod late;
@@ -53,6 +54,8 @@ pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
+pub(crate) use self::front::topmost_shown;
+pub(crate) use self::quiet::taken;
 use sake_user32_core::hotkey::{Chord, Modifying, release_lparam};
 use sake_user32_core::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_RWIN, VK_SHIFT, VK_F10};
 use super::seq::Step;
@@ -280,8 +283,6 @@ pub struct Desktop {
 ///
 /// # 契約
 /// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
 const fn centre(screen: Screen) -> Point {
     let (width, height) = screen.size();
     Point { x: width / 2, y: height / 2 }
@@ -305,7 +306,6 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: 画面は gdi32 でも `screen`、カーソルはその中央。始めの画面は変えない @test(sake::guests screenhd::the_default_host_matches_windows)
-    /// - 変える: self, surfaces
     pub(crate) const fn switch(&mut self, surfaces: &mut WindowSurfaces, screen: Screen) {
         surfaces.switch(screen);
         self.screen = screen;
@@ -354,7 +354,6 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: `hwnd` が活性なら活性を無しにし、前面でない印も下ろす。違えば何も変えない @test(the_gui_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
-    /// - 変える: self.activation
     pub fn lose_active(&mut self, hwnd: Hwnd) {
         if self.activation.active() == Some(hwnd) {
             self.activation.deactivate();
@@ -365,7 +364,6 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: 隠れた持ち主の下に置いた印が無い @test(sake::guests wizshow::the_default_host_matches_windows)
-    /// - 変える: self.under_owner
     pub fn lower(&mut self, hwnd: Hwnd) {
         if self.under_owner == Some(hwnd) {
             self.under_owner = None;
@@ -376,7 +374,6 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: Z 順と重なりの先頭から外し、隠れた持ち主の下に置いた印か前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.stack, self.under_owner, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.stack.remove(hwnd);
         self.sunk.retain(|sunk| *sunk != hwnd);
@@ -405,8 +402,6 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: 相手がいればその番号、いなければ 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
     pub(super) const fn partner_word(&self) -> u32 {
         match self.partner {
             Some(partner) => partner.0,
@@ -419,8 +414,6 @@ impl Desktop {
     /// # 契約
     /// - 後: 押している左・右・中のボタンと Shift・Ctrl の MK_* の組 (非同期の状態) @test(the_input_scenario_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn mk(&self) -> u32 {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut mk = 0;
@@ -467,8 +460,6 @@ fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 待ち行列が無ければ内部の不変条件の違反
 /// - 後: 捕まえたウィンドウがそのスレッドのものなら、列のボタンの入力の宛先がそのウィンドウ。他は何もしない @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> {
     let Some(capture) = user.desktop.capture else { return Ok(()) };
     let Some(client) = user.window(capture.0).filter(|window| window.thread == thread).map(super::Window::client) else { return Ok(()) };
@@ -481,8 +472,6 @@ pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> 
 /// # 契約
 /// - 後: 下位 16 ビットが横、上位 16 ビットが縦の lParam (各々の下位 16 ビット) @test(the_input_scenario_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn point_lparam(pt: Point) -> u32 {
     let low = |value: i32| value.cast_unsigned() & 0xFFFF;
     low(pt.y) << 16 | low(pt.x)
@@ -510,10 +499,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 離れを扱い、宛先 ([`mouse_target`]) があれば届けていない離れの WM_MOUSELEAVE と WM_MOUSEMOVE をこの順に積む。無ければ離れを扱うだけ @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — `queue_input` の失敗
-///
-/// 篩型で絞らない: 付け足しの値はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
     track::moved_out(user, env)?;
@@ -549,11 +535,8 @@ const fn button_vk(button: Button) -> Vk {
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 画面の内へ収めた位置へカーソルを動かし、動いたなら下のウィンドウへ WM_MOUSEMOVE を積む (生の入力の登録が普通のメッセージを断れば積まない)。生の入力は収める前の動き。同じ位置への動きなら何もしない @test(the_input_scenario_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — カーソルを動かした後で積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: カーソルを動かしてから積む @test(the_input_scenario_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32, Origin) -> Result<(), End>)]
 fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
@@ -573,8 +556,6 @@ fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origi
 ///
 /// # 契約
 /// - 後: 画面 `screen` の内の、最も近い点 @test(the_input_scenario_matches_windows) @kani(user_cursor_on_screen)
-///
-/// 篩型で絞らない: 座標はどの値でも (収めるだけ)
 fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
     let (width, height) = screen.size();
     Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) }
@@ -585,7 +566,6 @@ fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
 /// # 契約
 /// - 拒む: [`inject_event`] の拒むもの
 /// - 後: [`inject_event`] と同じ @test(the_input_scenario_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
 pub(super) fn inject(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     inject_event(user, env, event, Origin::Device)
@@ -609,7 +589,6 @@ const fn from_keyboard(event: &InputEvent) -> Option<bool> {
 /// # 契約
 /// - 拒む: 活性でないウィンドウでのボタンを押す、Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキー、IME の入力なら `End` @test(the_input_scenario_matches_windows)
 /// - 後: 移動・ボタン・ホイール・キー・文字・ホストのフォーカスを Windows と同じ非同期の状態とメッセージにして積む。登録したプロセスへの生の入力は同じ出来事の普通のメッセージの前 @test(the_input_scenario_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
@@ -756,10 +735,6 @@ pub(super) enum Motion {
 /// # 契約
 /// - 拒む: [`move_cursor`] の拒むもの
 /// - 後: 動きの合計に足し、装置の行き先に渡して、カーソルを動かした @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputdata::the_default_host_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (差を足して画面の内へ収めるだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, Motion, Origin) -> Result<(), End>)]
 pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
@@ -863,7 +838,6 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
 /// # 契約
 /// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
 /// - 後: 送り先のスレッドの、取り出すときに処理する段の列の終わりへ足し、そのスレッドを起こす @test(the_gui_scenario_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 待ち行列を作るか段を積んだ後で起こす途中で止まる @test(the_gui_scenario_matches_windows)
 /// - 順序: 段を積んでからスレッドを起こす @test(the_gui_scenario_matches_windows)
 pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>) -> Result<(), End> {
@@ -879,8 +853,6 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
 ///
 /// # 契約
 /// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::guests keyboard::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn own_thread_is(core: &sake::win::Core, thread: ThreadId, id: u32) -> bool {
     core.thread_id(thread) == Some(id)
 }

@@ -1,5 +1,6 @@
 //! CreateWindowExA で作る親の無い Static。
 
+use sake_user32_core::template::Styles;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -23,10 +24,6 @@ use super::{Control, Kind, SystemClass};
 /// - 拒む: 様式・拡張の様式が 0 でないもの (Windows で測っていない)、プロセスで最初の GetSystemMetrics の準備が済んでいて
 ///   スレッドに他のウィンドウのあるもの (最後のエラーを測っていない)、長すぎる題名なら `End`。読めない題名は access violation
 /// - 後: 生きた Static を作って最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED を投函してハンドルを返す @test(sake::guests ovlstatic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 準備の印を付けるか、ウィンドウを作った後で最後のエラーを書くか投函する途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Placement, u32, u32, u32, u32) -> Result<Reply, End>)]
 pub(crate) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, placement: Placement, style: u32, ex_style: u32, title: u32, instance: u32) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
@@ -43,7 +40,7 @@ pub(crate) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, placement: Placemen
     if !ctx.dll_mut().local.metrics.first(API)? && !alone {
         return Err(unsupported(API, User32Case::TopStaticAmongWindows));
     }
-    let insets = super::super::frame::insets(API, super::super::frame::era(API, ctx.core())?, placement.style, placement.ex_style, false)?;
+    let insets = super::super::frame::insets(API, super::super::frame::era(API, ctx.core())?, Styles { style: placement.style, ex_style: placement.ex_style }, false)?;
     let window = super::super::frame::track(placement.rect, &super::super::frame::min_max(ctx.dll().desktop.screen(), insets)).ok_or(state("MINMAXINFO の大きさ"))?;
     let shape = super::super::dialog::Shape {
         class: SystemClass::Static, style: placement.style, ex_style: placement.ex_style, window, client: insets.client(window), text,

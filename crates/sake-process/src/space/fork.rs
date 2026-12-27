@@ -16,7 +16,6 @@ impl<R: Region> Spaces<R> {
     /// - 前: `width` は `parent` の番地の幅 @caller
     /// - 拒む: kome の失敗と資源の上限なら `Abort`
     /// - 後: 子の範囲・権限・内容は親と同じ。この後の書き込みは、分け合う範囲でだけ互いに見える @test(a_forked_space_follows_two_models)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで写した子を残して止まる (実行は終わる) @test(a_fork_out_of_resources_stops)
     pub fn fork<F: Fn(u64) -> bool>(&mut self, parent: ProcessId, width: AddrWidth, shared: F) -> Result<ProcessId, Abort> {
         self.drain(parent)?;

@@ -96,11 +96,58 @@ pub enum Function {
     Getchar,
     /// `ungetc`。
     Ungetc,
+    /// `clearerr`。
+    Clearerr,
+    /// `__assert_rtn`。
+    Assert,
+    /// `pthread_key_create`
+    KeyCreate,
+    /// `pthread_setspecific`
+    SetSpecific,
+    /// `pthread_getspecific`
+    GetSpecific,
+    /// `rand`
+    Rand,
+    /// `strerror`
+    Strerror,
+    /// `perror`
+    Perror,
+    /// `time`
+    Time,
+    /// `gettimeofday`
+    Gettimeofday,
+}
+
+/// 外れた `assert` の中身。
+#[derive(Clone, Copy, Debug)]
+pub struct Assertion<'a> {
+    /// 式。
+    pub expression: &'a [u8],
+    /// 関数の名前。コンパイラが渡さなければ無い。
+    pub function: Option<&'a [u8]>,
+    /// ファイルの名前。
+    pub file: &'a [u8],
+    /// 行。
+    pub line: i32,
+}
+
+/// `__assert_rtn` が標準エラー出力に書く行。
+///
+/// # 契約
+/// - 後: 関数があれば式・関数・ファイル・行を順に並べた一行、無ければファイルと行から始まる古い形の一行 @test(an_assertion_names_its_place)
+#[must_use]
+pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
+    let Assertion { expression, function, file, line } = failed;
+    match function {
+        Some(function) => [&b"Assertion failed: ("[..], expression, b"), function ", function, b", file ", file, format!(", line {line}.\n").as_bytes()].concat(),
+        // (macOS の答え、kikizake の組 dynamic)
+        None => [file, format!(":{line}: failed assertion `").as_bytes(), expression, b"'\n"].concat(),
+    }
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 39] = [
+    pub const ALL: [Function; 49] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -140,6 +187,16 @@ impl Function {
         Function::Sorted,
         Function::Getchar,
         Function::Ungetc,
+        Function::Clearerr,
+        Function::Assert,
+        Function::KeyCreate,
+        Function::SetSpecific,
+        Function::GetSpecific,
+        Function::Rand,
+        Function::Strerror,
+        Function::Perror,
+        Function::Time,
+        Function::Gettimeofday,
     ];
 
     /// RAX に置く値。
@@ -156,8 +213,6 @@ impl Function {
     ///
     /// # 契約
     /// - 後: [`Function::number`] の逆。他の値は None @test(numbers_and_functions_match)
-    ///
-    /// 篩型で絞らない: どの値でも (無ければ None)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Function> {
         Function::ALL.into_iter().find(|function| function.number() == number)
@@ -196,8 +251,6 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 返した分と残りを続けると、足した順の全て。残りは入れ物の長さ以下 @test(what_is_written_and_held_is_what_was_given)
-    ///
-    /// 篩型で絞らない: どのバイト列でも
     pub fn push(&mut self, mut bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         while !bytes.is_empty() {

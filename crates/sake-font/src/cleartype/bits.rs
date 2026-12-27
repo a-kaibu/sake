@@ -29,15 +29,11 @@ impl Six {
     ///
     /// # 契約
     /// - 後: `start` 以上 `end` 未満の標本だけが灯る (範囲の外の番号は 0 から 6 へ切る) @kani(gdi_six_span)
-    ///
-    /// 篩型で絞らない: 番号は切ってから使う
     pub const fn span(Range { start, end }: Range<i64>) -> Six {
         /// 左から `n` 個の標本。
         ///
         /// # 契約
         /// - 後: 左から `n` 個 (0 から 6 へ切る) が灯ったビット @kani(gdi_six_span)
-        ///
-        /// 篩型で絞らない: 番号は切ってから使う
         const fn left(n: i64) -> u8 {
             match n {
                 i64::MIN..=0 => 0,
@@ -68,8 +64,6 @@ impl Six {
     ///
     /// # 契約
     /// - 後: この画素と左の画素のうち灯りのあるものが二つ以上なら画素の全ての標本、そうでなければ重ねた標本 @test(the_bold_cells_smear_and_fill)
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (重ねるだけ)
     fn smeared(self, behind: &[Six]) -> Six {
         let mut lit = behind.iter().chain([&self]).filter(|cell| !cell.is_empty());
         match (lit.next(), lit.next()) {
@@ -83,8 +77,6 @@ impl Six {
     ///
     /// # 契約
     /// - 後: 左の画素 `before` と右の画素 `after` にまたがる窓の (赤, 緑, 青) の灯りの数 (0 から 6) @kani(gdi_six_windows)
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
     pub const fn windows(before: Six, now: Six, after: Six) -> [u32; 3] {
         let red = (before.0 >> 4).count_ones().wrapping_add((now.0 & 0b1111).count_ones());
         let blue = (now.0 >> 2).count_ones().wrapping_add((after.0 & 0b11).count_ones());
@@ -95,8 +87,6 @@ impl Six {
     ///
     /// # 契約
     /// - 後: 左の組の数 × 9 + 中の組の数 × 3 + 右の組の数 (0 から 26) @kani(gdi_six_pairs)
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
     pub const fn pairs(self) -> u32 {
         let middle = (self.0 & 0b1100).count_ones().wrapping_mul(3);
         (self.0 & 0b11).count_ones().wrapping_mul(9).wrapping_add(middle).wrapping_add((self.0 >> 4).count_ones())
@@ -106,8 +96,6 @@ impl Six {
     ///
     /// # 契約
     /// - 後: 番号の大きい方。片方がもう片方の標本を全て含めば、含む方と同じ番号になる @kani(gdi_six_raised)
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (比べるだけ)
     pub const fn raised(self, under: Six) -> Six {
         if self.pairs() < under.pairs() { under } else { self }
     }
@@ -117,8 +105,6 @@ impl Six {
 ///
 /// # 契約
 /// - 後: (`sum` × 6 + 108) / 216 の切り捨て。6 を超えれば 6 @kani(gdi_coverage_level)
-///
-/// 篩型で絞らない: 数はどの値でも (割るだけ)
 pub const fn level(sum: u32) -> u8 {
     match sum.saturating_add(18).wrapping_div(36) {
         0 => 0,
@@ -138,8 +124,6 @@ const PAIRED: u32 = 243;
 ///
 /// # 契約
 /// - 後: 番号の五つの桁 a・b・c・d・e の (a + b + c, b + c + d, c + d + e) @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 番号はどの値でも (五桁だけを読む)
 const fn shade(code: u32) -> Levels {
     let (a, b, c) = (code % 3, code.wrapping_div(3) % 3, code.wrapping_div(9) % 3);
     let (d, e) = (code.wrapping_div(27) % 3, code.wrapping_div(81) % 3);
@@ -150,8 +134,6 @@ const fn shade(code: u32) -> Levels {
 ///
 /// # 契約
 /// - 後: 和。6 を超えれば 6 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 数はどの値でも (足すだけ)
 const fn level_of(first: u32, second: u32, third: u32) -> u8 {
     level(first.saturating_add(second).saturating_add(third).saturating_mul(36))
 }
@@ -160,8 +142,6 @@ const fn level_of(first: u32, second: u32, third: u32) -> u8 {
 ///
 /// # 契約
 /// - 後: 赤 × 49 + 緑 × 7 + 青を 128 で割った商と、余りの桁だけが立つ語 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (商の無い語は無い組)
 const fn place([red, green, blue]: Levels) -> (u32, u128) {
     // `u32::from` は定数の関数で使えないので、赤と緑を 8 ビットずつの語に置いて読む。
     let [red, green, blue] = [u32::from_le_bytes([red, 0, 0, 0]), u32::from_le_bytes([green, 0, 0, 0]), u32::from_le_bytes([blue, 0, 0, 0])];
@@ -188,8 +168,6 @@ const SHADES: [u128; 3] = {
 ///
 /// # 契約
 /// - 後: [`shade`] の値のどれかなら真 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (表を引くだけ)
 const fn listed(levels: Levels) -> bool {
     let [first, second, third] = SHADES;
     match place(levels) {
@@ -204,8 +182,6 @@ const fn listed(levels: Levels) -> bool {
 ///
 /// # 契約
 /// - 後: 差の二乗の和 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (引いて掛けるだけ)
 fn apart(one: Levels, other: Levels) -> u32 {
     one.into_iter().zip(other).map(|(one, other)| u32::from(one.abs_diff(other)).pow(2)).sum()
 }
@@ -214,8 +190,6 @@ fn apart(one: Levels, other: Levels) -> u32 {
 ///
 /// # 契約
 /// - 後: 二つの組の片方で、([`apart`]、組) の順でどちらより後でもない @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
 fn nearer(levels: Levels, one: Levels, other: Levels) -> Levels {
     if (apart(levels, other), other) < (apart(levels, one), one) { other } else { one }
 }
@@ -228,8 +202,6 @@ fn nearer(levels: Levels, one: Levels, other: Levels) -> Levels {
 ///
 /// # 契約
 /// - 後: 表にある組はそのまま、他は三色の差の二乗の和の最も小さい組 (並べば赤・緑・青の順に濃さの小さい組) @test(every_level_goes_to_the_nearest_shade)
-///
-/// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
 #[must_use]
 pub fn folded(levels: Levels) -> Levels {
     if listed(levels) {
@@ -276,8 +248,6 @@ impl Samples {
     /// - 前: `rows` は行の番号の順
     /// - 拒む: 灯りが無ければ `None`
     /// - 後: 範囲の標本だけが灯る像 @test(the_samples_keep_every_lit_column)
-    ///
-    /// 篩型で絞らない: 番号は割って写すだけ
     pub fn of(rows: &[(i64, Vec<Span>)], spread: i64) -> Option<Samples> {
         let mut spans = rows.iter().flat_map(|(_, spans)| spans);
         let first = *spans.next()?;
@@ -315,8 +285,6 @@ impl Samples {
     /// - 前: 像は右に `right` 画素、上に `up` 標本の余白を持つ
     /// - 後: 画素ごとに左の `right` 個の画素の標本を重ねた ([`Six::smeared`]) 後、`up` 回、行ごとに下の行を重ねた
     ///   ([`Six::raised`]) @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_take_the_larger_number)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (くり返すだけ)
     pub fn bold(mut self, Smear { right, up }: Smear) -> Samples {
         let mut cells = Vec::with_capacity(self.cells.len());
         for row in self.cells.chunks(self.width.max(1)) {
@@ -339,20 +307,16 @@ impl Samples {
     ///
     /// # 契約
     /// - 後: 灯りのある画素ごとに、三色の窓の 5 行の数を [`WEIGHTS`] で重み付けして [`level`] に丸め、[`folded`] で写した濃さ @test(a_full_pixel_colors_its_neighbours)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub fn levels(&self) -> Image {
-        self.shaded(|sums| folded(sums.map(level)))
+        self.shaded(|counts| counts, |sums| folded(sums.map(level)))
     }
 
     /// 画素ごとの三色の、0 から 255 の濃さ (DirectWrite の NATURAL_SYMMETRIC の濃さの表)。
     ///
     /// # 契約
     /// - 後: 三色の窓の 5 行の数を [`WEIGHTS`] で重み付けした和 (満点は 216) に 255 / 216 を掛けて丸めた濃さ @test(a_full_pixel_colors_its_neighbours)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub fn alphas(&self) -> Image {
-        self.shaded(|sums| {
+        self.shaded(|counts| counts, |sums| {
             sums.map(|sum| {
                 let [alpha, ..] = (sum.saturating_mul(510).saturating_add(216) / 432).min(255).to_le_bytes();
                 alpha
@@ -360,8 +324,22 @@ impl Samples {
         })
     }
 
-    /// 画素ごとに、三色の窓の 5 行の重み付きの和を `shade` で濃さにした像。
-    fn shaded<F: Fn([u32; 3]) -> Levels>(&self, shade: F) -> Image {
+    /// 画素ごとの三色の、0 から 255 の濃さで、行ごとの三色の窓の数を `tone` で 0 から 255 にしてから重み付けするもの (中間の ClearType の強さ)。
+    ///
+    /// # 契約
+    /// - 後: 行の `tone` の値を [`WEIGHTS`] で重み付けした和の 6 / 255 の切り捨て (216 段) を、255 / 216 を掛けて丸めた濃さ @test(toned_full_rows_match_the_alphas)
+    pub fn toned<F: Fn([u32; 3]) -> [u32; 3]>(&self, tone: F) -> Image {
+        self.shaded(tone, |sums| {
+            sums.map(|sum| {
+                let steps = sum.saturating_mul(6) / 255;
+                let [alpha, ..] = (steps.saturating_mul(255).saturating_add(108) / 216).min(255).to_le_bytes();
+                alpha
+            })
+        })
+    }
+
+    /// 画素ごとに、三色の窓の 5 行の数を `tone` で直した重み付きの和を `shade` で濃さにした像。
+    fn shaded<T: Fn([u32; 3]) -> [u32; 3], F: Fn([u32; 3]) -> Levels>(&self, tone: T, shade: F) -> Image {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
@@ -369,7 +347,7 @@ impl Samples {
                 let mut sums = [0u32; 3];
                 for (row, weight) in rows.chunks(width).zip(WEIGHTS) {
                     let cell = |at: Option<usize>| at.and_then(|at| row.get(at)).copied().absent_default(Absent::PastEnd);
-                    let counts = Six::windows(cell(at.checked_sub(1)), cell(Some(at)), cell(at.checked_add(1)));
+                    let counts = tone(Six::windows(cell(at.checked_sub(1)), cell(Some(at)), cell(at.checked_add(1))));
                     for (sum, count) in sums.iter_mut().zip(counts) {
                         *sum = sum.saturating_add(count.saturating_mul(weight));
                     }
@@ -403,8 +381,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 色の窓と太字の余白を含む範囲 @test(a_full_pixel_colors_its_neighbours)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn columns(&self) -> (i64, i64) {
         (self.start, self.end)
@@ -414,8 +390,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 列の範囲だけが違う像 @test(sake::guests textpace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn spanning(mut self, Range { start, end }: Range<i64>) -> Image {
         self.start = start;
@@ -427,8 +401,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 三色のどれかの濃さが 0 でない画素を、上から左から順に @test(a_full_pixel_colors_its_neighbours)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn lit(&self) -> Vec<((i64, i64), Levels)> {
         let mut out = Vec::new();

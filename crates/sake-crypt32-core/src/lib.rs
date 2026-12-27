@@ -19,7 +19,9 @@ mod layout;
 pub mod name;
 pub mod msg;
 pub mod query;
+pub mod roots;
 pub mod signed;
+pub mod trust;
 
 /// CRYPT_STRING_BASE64。
 pub const BASE64: u32 = 1;

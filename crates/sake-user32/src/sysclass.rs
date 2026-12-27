@@ -13,6 +13,8 @@ use super::control::CONTROL_PROC;
 
 /// タブの手続きの名前 (sakeuser32.dll の表の行、crates/sake-user32/src/host.rs)。
 pub(super) const TAB_PROC: &str = "TabProc";
+/// 一覧の手続きの名前。
+pub(super) const LIST_PROC: &str = "ListViewProc";
 /// IDC_ARROW・IDC_IBEAM。
 pub(super) const IDC_ARROW: u32 = 32512;
 pub(super) const IDC_IBEAM: u32 = 32513;
@@ -50,8 +52,6 @@ pub(super) struct SystemInfo {
 /// # 契約
 /// - 拒む: 測ったクラスの名前でなければ `None`
 /// - 後: 測った様式・追加のバイト数・カーソル・背景 @test(sake::guests sysclass::the_default_host_matches_windows) @kani(user_system_class_info)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 pub(super) const fn system_info(key: &[u8]) -> Option<SystemInfo> {
     let common = SystemInfo { atom: 0, style: 0x4000, window_extra: 4, cursor: IDC_ARROW, background: BTNFACE_BACKGROUND, proc: CONTROL_PROC, control: 0 };
     Some(match key {
@@ -74,10 +74,7 @@ const UNMEASURED: [&[u8]; 19] = [
 /// # 契約
 /// - 拒む: Windows に在るのに登録の中身を測っていないクラスと、まだ InitCommonControlsEx で登録していない comctl32 のクラスは `End`。手続きの入口が尽きれば内部の不変条件の違反
 /// - 後: 在ればアトムと 10 語、システムのクラスでなければ `None` @test(sake::guests sysclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手続きの入口を足した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, &[u8], u32, u32) -> Result<Option<([u32; 10], u16)>, End>)]
 pub(super) fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32, name: u32) -> Result<Option<([u32; 10], u16)>, End> {
     let Some(info) = system_info(key) else {

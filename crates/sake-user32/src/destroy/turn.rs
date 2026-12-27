@@ -148,8 +148,6 @@ fn sequence(mut it: Box<Destruction>, steps: Vec<Step>, stage: Stage) -> Turn {
 ///
 /// # 契約
 /// - 後: 子でなければ最後のエラーを 0 にして、WM_UAHDESTROYWINDOW を送る (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden: 壊し始めると、WM_UAHDESTROYWINDOW の前に 0 になる) @test(sake::guests createerr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn start(user: &User, hwnd: Hwnd, done: u32) -> Turn {
     begin(user, Box::new(Destruction { hwnd, owners: Vec::new(), stage: Stage::UahDestroy, done }))
 }
@@ -164,7 +162,6 @@ fn begin(user: &User, it: Box<Destruction>) -> Turn {
 ///
 /// # 契約
 /// - 後: [`free`] @test(sake::guests childwin::the_default_host_matches_windows)
-/// - 変える: user
 pub(crate) fn abandon(user: &mut User, hwnd: Hwnd, done: u32) -> Turn {
     free(user, Box::new(Destruction { hwnd, owners: Vec::new(), stage: Stage::Unfocused, done }), hwnd, Vec::new())
 }
@@ -176,7 +173,6 @@ pub(crate) fn abandon(user: &mut User, hwnd: Hwnd, done: u32) -> Turn {
 /// # 契約
 /// - 拒む: 隠す段の拒むものと、[`start_owned`] の拒むもの
 /// - 後: WM_UAHDESTROYWINDOW の後、子は親へ知らせて隠し ([`child::leave_steps`])、他は見えるか活性なら隠す列を始める。隠した後は持ち主にしたウィンドウを壊してから、WM_DESTROY を親が先の順に、WM_NCDESTROY を子が先の順に送る @test(the_turns_follow_the_recursion)
-/// - 変える: user
 /// - 失敗: 変えうる user — 活性を外した後で止まる
 /// - 順序: 隠す → 持ち主にしたウィンドウの破棄 → WM_DESTROY → WM_NCDESTROY → 忘れる @test(the_turns_follow_the_recursion)
 pub(crate) fn advance((user, surfaces): (&mut User, &mut WindowSurfaces), mut it: Box<Destruction>, ours: impl Fn(ThreadId) -> bool) -> Result<Turn, End> {
@@ -204,7 +200,6 @@ pub(crate) fn advance((user, surfaces): (&mut User, &mut WindowSurfaces), mut it
 /// # 契約
 /// - 拒む: [`start_owned`] の拒むもの
 /// - 後: 破棄の途中にし、持ち主にしたウィンドウがあれば [`start_owned`]、無ければ [`tell`] (Windows 実機 guest/ownedwin.golden の owner.first) @test(sake::guests ownedwin::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 破棄の途中にした後で止まる
 fn hidden(user: &mut User, it: Box<Destruction>) -> Result<Turn, End> {
     let hwnd = it.hwnd;
@@ -225,15 +220,13 @@ fn hidden(user: &mut User, it: Box<Destruction>) -> Result<Turn, End> {
 /// # 契約
 /// - 拒む: 持ち主にしたウィンドウが他にもある (`more`。壊す順を測っていない) か、`owned` が作成か破棄の途中なら `End`
 /// - 後: `it` の持ち主に今のウィンドウを積み、`owned` について [`begin`] @test(sake::guests ownedpop::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
 fn start_owned(user: &User, mut it: Box<Destruction>, owned: Hwnd, more: bool) -> Result<Turn, End> {
     if more {
         return Err(unsupported(API, User32Case::DestroyManyOwned));
     }
     match user.windows.get(&owned).ok_or(state("持ち主にしたウィンドウが無い"))?.life {
         Life::Alive => {}
-        Life::Creating | Life::Destroying | Life::Freeing => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+        Life::Unborn | Life::Creating | Life::Destroying | Life::Freeing => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     let owner = core::mem::replace(&mut it.hwnd, owned);
     it.owners.push(owner);
@@ -245,7 +238,6 @@ fn start_owned(user: &User, mut it: Box<Destruction>, owned: Hwnd, more: bool) -
 /// # 契約
 /// - 拒む: [`hidden`] の拒むもの
 /// - 後: 在る持ち主が無ければ壊し終える @test(sake::guests ownedwin::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 持ち主の破棄に戻った後で止まる
 fn ended(user: &mut User, mut it: Box<Destruction>) -> Result<Turn, End> {
     while let Some(owner) = it.owners.pop() {
@@ -261,8 +253,6 @@ fn ended(user: &mut User, mut it: Box<Destruction>) -> Result<Turn, End> {
 ///
 /// # 契約
 /// - 後: 上の送るもの (フォーカスは Windows 実機 guest/childnest.golden の destroy.child.focused) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests clipboard2::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn tell(user: &User, it: Box<Destruction>, at: Hwnd, after: Vec<Hwnd>) -> Turn {
     if at != it.hwnd
         && let Some(parent) = focused_parent(user, at)
@@ -292,7 +282,6 @@ fn focused_parent(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 後: まだ在れば、WM_DESTROY を送るまで進め、送った後は最初の子、無ければ次の兄弟へ移る。壊れていれば次の兄弟へ移る @test(the_turns_follow_the_recursion)
-/// - 変える: user
 fn told_step(user: &mut User, mut it: Box<Destruction>, (at, mut after): (Hwnd, Vec<Hwnd>), told: Told) -> Turn {
     let Some(first) = user.windows.get(&at).map(|window| window.children.first().copied()) else { return tell_after(user, it, after) };
     match told {
@@ -326,7 +315,6 @@ fn told_step(user: &mut User, mut it: Box<Destruction>, (at, mut after): (Hwnd, 
 ///
 /// # 契約
 /// - 後: 上の順 @test(the_turns_follow_the_recursion) @test(sake::guests destroynest::the_default_host_matches_windows)
-/// - 変える: user
 fn tell_after(user: &mut User, it: Box<Destruction>, mut after: Vec<Hwnd>) -> Turn {
     while let Some(next) = after.pop() {
         if user.windows.contains_key(&next) {
@@ -345,7 +333,6 @@ fn tell_after(user: &mut User, it: Box<Destruction>, mut after: Vec<Hwnd>) -> Tu
 ///
 /// # 契約
 /// - 後: `at` から最初の子を辿った全てを木から外して `path` に積む @test(the_turns_follow_the_recursion)
-/// - 変える: user
 fn free(user: &mut User, it: Box<Destruction>, at: Hwnd, mut path: Vec<Hwnd>) -> Turn {
     let mut next = Some(at);
     while let Some(at) = next {
@@ -365,8 +352,6 @@ fn free(user: &mut User, it: Box<Destruction>, at: Hwnd, mut path: Vec<Hwnd>) ->
 ///
 /// # 契約
 /// - 後: 上の送るもの @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ovlstatic::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
 fn nc_destroy(user: &User, it: Box<Destruction>, leaf: Hwnd, path: Vec<Hwnd>) -> Turn {
     let clears_error = leaf == it.hwnd && clears_error(user, leaf);
     Turn { clears_error, ..send(it, leaf, WM_NCDESTROY, Stage::Freeing(path)) }
@@ -377,7 +362,6 @@ fn nc_destroy(user: &User, it: Box<Destruction>, leaf: Hwnd, path: Vec<Hwnd>) ->
 /// # 契約
 /// - 拒む: [`ended`] の拒むもの
 /// - 後: 手続きが壊していなければ忘れる。まだ在る最も内側の祖先に子が残っていれば [`free`]、無ければその祖先の WM_NCDESTROY、祖先も無ければ [`ended`] @test(the_turns_follow_the_recursion)
-/// - 変える: user
 /// - 失敗: 変えうる user — 忘れた後で止まる
 fn freed(user: &mut User, surfaces: &mut WindowSurfaces, it: Box<Destruction>, mut path: Vec<Hwnd>) -> Result<Turn, End> {
     let mut props = Vec::new();
@@ -407,8 +391,6 @@ const API: &str = "DestroyWindow";
 ///
 /// # 契約
 /// - 後: 子のウィンドウなら偽、他は真 @test(sake::guests childwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn clears_error(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).is_none_or(|window| family::listed(window.family))
 }
@@ -418,8 +400,6 @@ fn clears_error(user: &User, hwnd: Hwnd) -> bool {
 ///
 /// # 契約
 /// - 後: WM_WINDOWPOSCHANGING (位置 0、旗 0x97)・隠す・WM_WINDOWPOSCHANGED (今の位置と大きさ、旗 0x20001897。持ち主つきのウィンドウ `owned` には 0x20000000 が立たない、guest/ownedform.golden の destroy.form) の 3 段 @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests swphide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はどの値でも (写すだけ)
 pub(crate) fn hiding_steps(hwnd: Hwnd, rect: Rect, owned: bool) -> [crate::seq::Step; 3] {
     use crate::seq::{Check, Effect, Param, Send, Step, WindowPos};
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
@@ -445,8 +425,6 @@ const SWP_HIDDEN_OWNED: u32 = 0x0000_1897;
 /// # 契約
 /// - 拒む: [`deactivate`] の拒むもの。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 見えれば WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら (隠れていても) 活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。大きさ 0 の見える持ち主があれば、持ち主にも WM_ACTIVATEAPP を送る。見えれば最後に並べ直しの段 @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests swphide::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 fn hide_steps(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> Result<Vec<Step>, End> {
     let window = user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
     let visible = window.visible();
@@ -466,10 +444,6 @@ fn hide_steps(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> R
 /// # 契約
 /// - 拒む: 同じプロセスに大きさ 0 の持ち主の他に見えるウィンドウがあれば `End` (前面でなく、直の持ち主が隠れていて、見えるのが持ち主を辿った先だけのときは扱う)。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 活性を外して、前面なら非活性化の段、前面でなければフォーカスだけを外す段 @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests showframed::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn deactivate(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> Result<Vec<Step>, End> {
     let owner = family::owner(user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?.family);
     // 他のプロセスの見えるウィンドウは活性を受け継がず、無いときと同じ非活性化をする (Windows 実機 guest/fgchain.c)。

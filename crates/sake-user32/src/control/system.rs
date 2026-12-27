@@ -25,6 +25,8 @@ pub enum SystemClass {
     Progress,
     /// SysTabControl32 (comctl32 5.82。手続きは引き継ぐときと同じ [`crate::inherited::tab`])。
     Tab,
+    /// SysListView32 (comctl32 5.82。手続きは [`crate::inherited::listview`])。
+    ListView,
     /// RICHEDIT (riched32 の RichEdit 1.0、[`crate::richedit`])。
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`crate::richedit`])。
@@ -42,8 +44,6 @@ impl SystemClass {
     ///
     /// # 契約
     /// - 後: Windows 実機 (guest/dialog.golden の class) の綴り @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
@@ -54,6 +54,7 @@ impl SystemClass {
             Self::ComboBox => b"ComboBox",
             Self::Progress => b"msctls_progress32",
             Self::Tab => b"SysTabControl32",
+            Self::ListView => b"SysListView32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
             Self::RichEdit20W => b"RichEdit20W",
@@ -68,8 +69,6 @@ impl SystemClass {
     /// # 契約
     /// - 拒む: DLL のクラスは `None`
     /// - 後: user32 のクラスは 0xC000 より小さい、クラスごとに違う番号 @kani(user_system_class_atoms_differ)
-    ///
-    /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
     #[must_use]
     pub const fn atom(self) -> Option<u16> {
         match self {
@@ -81,7 +80,7 @@ impl SystemClass {
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
             Self::PopupMenu => Some(0x8000),
-            Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
+            Self::ListView | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
         }
     }
 
@@ -89,14 +88,12 @@ impl SystemClass {
     ///
     /// # 契約
     /// - 後: ダイアログは 30 (DWLP_MSGRESULT・DWLP_DLGPROC・DWLP_USER の 3 語と Windows の内部の欄)、RICHEDIT・RichEdit20A は 4 (guest/richedit.golden の window_extra)、他は 0 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ
     #[must_use]
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,
             Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen | Self::PopupMenu => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu => 0,
         }
     }
 }
@@ -106,10 +103,7 @@ impl SystemClass {
 /// # 契約
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: クラスの表にシステムのクラスがあり、そのアトムと手続きの番地 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
 pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
     let key = crate::class_key(class.name().to_vec());
@@ -130,6 +124,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Static => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::STATIC_PROC)?,
         SystemClass::Edit => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::EDIT_PROC)?,
         SystemClass::Tab => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::TAB_PROC)?,
+        SystemClass::ListView => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::LIST_PROC)?,
         SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
@@ -141,7 +136,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Tab => (crate::sysclass::TAB_STYLE, crate::sysclass::BTNFACE_BACKGROUND),
         // CS_DROPSHADOW | CS_SAVEBITS | CS_DBLCLKS (guest/menudraw.golden)。
         SystemClass::PopupMenu => (0x0002_0808, 0),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
+        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
         encoding: Encoding::Ansi, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,

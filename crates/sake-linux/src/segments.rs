@@ -60,8 +60,6 @@ impl UserDesc {
     ///
     /// # 契約
     /// - 後: 四つの語を小さい順に並べたもの @test(thread_areas_match_linux)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub fn bytes(self) -> Vec<u8> {
         [self.entry, self.base, self.limit, self.flags].into_iter().flat_map(u32::to_le_bytes).collect()
@@ -126,8 +124,6 @@ impl Segments {
     /// # 契約
     /// - 拒む: 32 ビットの在るデータでも、空にする形でもなければ EINVAL。番号を選ばせて空きが無ければ ESRCH
     /// - 後: 書く番号 (選ばせたなら、空いている最も小さい番号)。利用者の書けない番号もそのまま返す @test(thread_areas_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも ([`Segments::write`] が確かめる)
     pub fn choose(&self, desc: UserDesc) -> Result<u32, Errno> {
         let usable = desc.flags & WIDE != 0 && desc.flags & CONTENTS <= 2 && desc.flags & ABSENT == 0;
         if !usable && !clears(desc) {
@@ -139,15 +135,21 @@ impl Segments {
         self.entries.iter().zip(FIRST..).find(|(entry, _)| entry.is_none()).map(|(_, number)| number).ok_or(Errno::NoProcess)
     }
 
+    /// `clone` の子の局所の場所に書く番号。子では番号を選ばせられない。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が -1 なら EINVAL。他は [`Segments::choose`] の通り
+    /// - 後: `desc` の番号 @test(threads_behave_like_linux)
+    pub(crate) fn named(&self, desc: UserDesc) -> Result<u32, Errno> {
+        if desc.entry == ANY { Err(Errno::Invalid) } else { self.choose(desc) }
+    }
+
     /// 番号 `entry` に `desc` を書き、その番号を指しているセグメントレジスタを読み直す。
     ///
     /// # 契約
     /// - 拒む: 利用者が書けない番号なら EINVAL (何も変えない)
     /// - 後: 記述子が `desc` (空にする形なら空)。特権 3 のその番号を指す FS・GS は新しい基底を持ち、空になったなら空のセレクタになる。読み直したセグメントが番地の全てを同じに読み書きできなければ `Partial` @test(thread_areas_match_linux)
-    /// - 変える: cpu, self
     /// - 失敗: 何も変えない @test(thread_areas_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (書けない番号は拒む)
     #[flux_rs::spec(fn(&mut Self, &mut Cpu, u32, UserDesc) -> Result<Reloaded, Errno>)]
     pub fn write(&mut self, cpu: &mut Cpu, entry: u32, desc: UserDesc) -> Result<Reloaded, Errno> {
         let at = slot(entry)?;
@@ -177,8 +179,6 @@ impl Segments {
     /// # 契約
     /// - 拒む: 利用者が書けない番号なら EINVAL
     /// - 後: 番号 `entry` に書いた記述子。空なら、書けず、無い、という旗だけの記述子 @test(thread_areas_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (書けない番号は拒む)
     pub fn read(&self, entry: u32) -> Result<UserDesc, Errno> {
         let at = slot(entry)?;
         Ok(match self.entries.get(at).copied().flatten() {
@@ -192,8 +192,6 @@ impl Segments {
     /// # 契約
     /// - 拒む: 利用者の使えない記述子か、SS に使えない記述子なら `Protection`。番地の全てを同じに読み書きできなければ `Partial`
     /// - 後: 記述子の基底 (空のセレクタなら 0) @test(thread_areas_match_linux)
-    ///
-    /// 篩型で絞らない: セレクタはどの値でも (ゲストが決める)
     pub fn resolve(&self, sreg: SegReg, selector: u16) -> Result<u32, Refused> {
         let based = matches!(sreg, SegReg::Fs | SegReg::Gs);
         let stack = sreg == SegReg::Ss;

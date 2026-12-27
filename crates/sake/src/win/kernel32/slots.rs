@@ -5,25 +5,15 @@
 //! 番号は空いた最も小さいものを渡し、`TlsFree` は全てのスレッドのその番号の値を 0 にする
 //! (guest/slots.golden)。
 
+use sake_kernel32_core::memory::regions::At;
+use sake_kernel32_core::thread::tls::Field;
 use crate::win::abi::{self, Guest};
-use crate::win::args::Index;
 
-use crate::win::api::{Api, FALSE, TRUE, api};
-use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 use kome::{Resource, ThreadId};
-use crate::win::ctx::Ctx;
-use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::needs;
+use crate::win::{Env, Windows, state};
 use crate::win::word::Word;
-
-/// スレッドごとの記憶域の関数。
-pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TlsAlloc", tls_alloc),
-    api!(Kernel32, "TlsFree", tls_free),
-];
 
 /// スレッド環境の TlsSlots の位置。
 const TEB_TLS_SLOTS: u32 = 0xE10;
@@ -36,9 +26,6 @@ const TEB64_TLS_EXPANSION: u32 = 0x1780;
 const DIRECT: u32 = 64;
 /// 番号の全体の数 (直接の 64 と追加の 1024)。
 const ALL: u32 = sake_kernel32_core::thread::tls::INDEXES;
-/// `TlsAlloc` の失敗 (TLS_OUT_OF_INDEXES)。
-const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
-
 /// 一つの番号の値の置き場。
 enum Cell {
     /// スレッド環境の中。
@@ -65,9 +52,9 @@ const fn cell(word: Word, teb: Va, index: u32) -> Option<Cell> {
         Word::Wide => TEB64_TLS_SLOTS,
     };
     if index < DIRECT {
-        Some(Cell::Direct(teb.wrapping_add(slots.wrapping_add(index.wrapping_mul(word.len())))))
+        Some(Cell::Direct(Va::new(At { base: teb.get(), offset: Field { index, width: word.size() }.direct(slots) }.address())))
     } else if index < ALL {
-        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(word.len())))
+        Some(Cell::Expansion(Field { index, width: word.size() }.expanded(DIRECT)))
     } else {
         None
     }
@@ -79,7 +66,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: x64 の形のスレッドなら TEB64 と 8 バイトの欄、他は 32 ビットのスレッド環境と 4 バイトの欄 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Result<SlotArea, End> {
         if let Some((teb, expansion)) = self.win64.slot_area(thread) {
             return Ok(SlotArea { teb, expansion, word: Word::Wide });
@@ -94,7 +80,6 @@ impl Windows {
     /// - 前: まだ追加の欄が無い @caller
     /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
     /// - 後: スレッド環境の TlsExpansionSlots が新しい欄を指す @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 追加の欄を取った後で止まる
     /// - 順序: 追加の欄を取り、スレッド環境から指してから覚える
     pub(in crate::win) fn expand_slots(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
@@ -107,7 +92,7 @@ impl Windows {
                 Err(resource) => return Ok(Err(resource)),
             },
         };
-        abi::write_u32(self.core.process, env, area.teb.wrapping_add(at), base.get()).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
+        abi::write_u32(self.core.process, env, Va::new(At { base: area.teb.get(), offset: at }.address()), base.get()).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
         match area.word {
             Word::Wide => self.win64.expanded(thread, base),
             Word::Narrow => self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base),
@@ -120,59 +105,16 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、番号が範囲の外、または欄へ書けなければ `End`
     /// - 後: そのスレッドの番号の値は 0 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲の外は断る)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn clear_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<(), End> {
         let area = self.slot_area(thread)?;
         let at = match (cell(area.word, area.teb, index), area.expansion) {
             (Some(Cell::Direct(at)), _) => at,
-            (Some(Cell::Expansion(offset)), Some(base)) => base.wrapping_add(offset),
+            (Some(Cell::Expansion(offset)), Some(base)) => Va::new(At { base: base.get(), offset }.address()),
             (Some(Cell::Expansion(_)), None) => return Ok(()),
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        abi::batch(self.core.process, env, |memory| area.word.write(memory, at, 0))?.map_err(|_| state("TLS の値へ書けない"))
-    }
-}
-
-/// 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    let Some(index) = ctx.dll_mut().slots.take() else {
-        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
-    };
-    // 前に同じ番号を使ったスレッドの値は TlsFree が消した。
-    Ok(Reply::Return(index))
-}
-
-/// 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Index,)) -> Result<Reply, End>)]
-fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (Index,)) -> Result<Reply, End> {
-    if !ctx.dll_mut().slots.free(index.0) {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();
-    for thread in threads {
-        needs::clear_slot(ctx, thread, index.0)?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// `TlsExpand()`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドで初めて追加の番号 (64 から 1087) へ
-/// 書く前に呼ぶ。欄を取ってスレッド環境の TlsExpansionSlots から指す (値はゲストが書く)。
-///
-/// # 契約
-/// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: 呼んだスレッドの追加の欄を取って TRUE。取れなければ NOT_ENOUGH_MEMORY で FALSE @test(sake::guests slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    match needs::expand_slots(ctx, ctx.thread())? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(_) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
+        abi::batch(self.core.process, env, |memory| memory.write_word(area.word, at, 0))?.map_err(|_| state("TLS の値へ書けない"))
     }
 }
 

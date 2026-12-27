@@ -13,35 +13,34 @@ use super::{Asker, EndKey, LinkKey, Pipes, advance, short};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{FALSE, TRUE, unsupported};
+use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
-use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::notice::Notice;
-use crate::win::kernel32::overlapped::{Quiet, Status, Unbound, quieter, words};
+use crate::win::kernel32::overlapped::{self, Quiet, Status, words};
 use crate::win::kernel32::ports::{self, Binding, Packet};
 use crate::win::word::Word;
-use crate::win::{Reply, state};
+use crate::win::state;
 
 /// 名前のパイプの端の合図。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Lamp {
+pub struct Lamp {
     /// kome の合図。
     #[save(1)]
     object: ObjectId,
     /// 合図を持つプロセス (端を作ったか開いたプロセス)。
     #[save(2)]
-    process: ProcessId,
+    pub process: ProcessId,
     /// FILE_FLAG_OVERLAPPED の端か。
     #[save(3)]
-    pub(super) overlapped: bool,
+    pub overlapped: bool,
 }
 
 /// 呼び出しが済んだときに端の合図にする値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct After {
+pub struct After {
     #[save(1)]
     lamp: Lamp,
     /// 成功したときの値 (`None` は変えない)。
@@ -51,31 +50,31 @@ pub(super) struct After {
 
 /// 後で結果を書く要求。
 #[derive(Clone, Copy, Debug, Save)]
-pub(super) struct Later {
+pub struct Later {
     /// 要求を頼んだ端。
     #[save(1)]
-    pub(super) end: EndKey,
+    pub end: EndKey,
     /// その端のつながり。
     #[save(2)]
-    pub(super) link: LinkKey,
+    pub link: LinkKey,
     /// OVERLAPPED とイベント。
     #[save(3)]
-    pub(super) notice: Notice,
+    pub notice: Notice,
     /// 読み込む先 (読まない要求は 0)。
     #[save(4)]
-    pub(super) buffer: Va,
+    pub buffer: Va,
     /// 端の合図。
     #[save(5)]
-    pub(super) lamp: Lamp,
+    pub lamp: Lamp,
     /// 頼んだプログラムの番地の幅。
     #[save(6)]
-    pub(super) width: Word,
+    pub width: Word,
     /// 済んだら知らせる完了ポート (イベントの下位のビットが立っていれば無し)。
     #[save(7, absent = None)]
-    pub(super) port: Option<Binding>,
+    pub port: Option<Binding>,
     /// 頼んだ時に消えていた知らせ。
     #[save(8, absent = Quiet::default())]
-    pub(super) quiet: Quiet,
+    pub quiet: Quiet,
 }
 
 /// 呼び出し `work` が成功したときの、端の合図の値 (`None` は変えない)。OVERLAPPED の無い呼び出しの規則。
@@ -97,9 +96,8 @@ pub(super) const fn after(overlapped: bool, work: &Work) -> Option<u32> {
 /// # 契約
 /// - 拒む: 合図を作れなければ `End`
 /// - 後: 非同期の端はシグナルでなく、同期の端はシグナル @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の資源の作成に従う
-pub(super) fn lamp(ctx: &mut Ctx<'_, '_, Kernel32>, overlapped: bool) -> Result<Lamp, End> {
+pub fn lamp(ctx: &mut Ctx<'_, '_, Kernel32>, overlapped: bool) -> Result<Lamp, End> {
     let process = ctx.process();
     let spec = SignalSpec::new(SignalMode::Keep, 1).starting_at(u64::from(!overlapped));
     let object = or_limit(ctx.env().kernel.create_object(process, spec))?.map_err(End::Limit)?;
@@ -120,9 +118,7 @@ impl Lamp {
     /// # 契約
     /// - 拒む: 合図を送れなければ `End`
     /// - 後: 持つプロセスが生きていれば、合図は `value` @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 何も変えない
-    pub(super) fn set(self, env: &mut Env<'_>, value: u32) -> Result<(), End> {
+    pub fn set(self, env: &mut Env<'_>, value: u32) -> Result<(), End> {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive) {
             env.kernel.signal(self.process, self.object, SignalOp::Set(u64::from(value)))?;
         }
@@ -134,8 +130,6 @@ impl Lamp {
     /// # 契約
     /// - 拒む: 放せなければ `End`
     /// - 後: 持つプロセスが生きていれば、保持を一つ減らす @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 何も変えない
     pub(super) fn release(self, env: &mut Env<'_>) -> Result<(), End> {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive) {
             env.kernel.release_object(self.process, self.object)?;
@@ -150,9 +144,7 @@ impl After {
     /// # 契約
     /// - 拒む: 合図を送れなければ `End`
     /// - 後: 断られた呼び出しはシグナルでなく、他は覚えた値 @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 何も変えない
-    pub(super) fn apply(self, env: &mut Env<'_>, done: &Done) -> Result<(), End> {
+    pub fn apply(self, env: &mut Env<'_>, done: &Done) -> Result<(), End> {
         let value = if matches!(done, Done::Refused(_) | Done::Failed(_)) { Some(0) } else { self.value };
         match value {
             Some(value) => self.lamp.set(env, value),
@@ -164,82 +156,10 @@ impl After {
     ///
     /// # 契約
     /// - 後: 成功したときの値は [`after`] @test(sake::guests npasync::the_default_host_matches_windows)
-    pub(super) const fn of(lamp: Lamp, work: &Work) -> After {
+    #[must_use]
+    pub const fn of(lamp: Lamp, work: &Work) -> After {
         After { lamp, value: after(lamp.overlapped, work) }
     }
-}
-
-/// 端 `end` の長さを聞いた: 合図はシグナルになる。
-///
-/// # 契約
-/// - 拒む: 合図を送れなければ `End`
-/// - 後: 名前のパイプの端の合図はシグナル @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-pub(in crate::win) fn sized(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
-    match ctx.dll().pipes.lamp(end) {
-        Some(lamp) => lamp.set(ctx.env(), 1),
-        None => Ok(()),
-    }
-}
-
-/// 端 `end` に OVERLAPPED の要求を出した: 非同期の端の合図は下りる。
-///
-/// # 契約
-/// - 拒む: 合図を送れなければ `End`
-/// - 後: 非同期の名前のパイプの端の合図はシグナルでない @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-pub(super) fn issued(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
-    match ctx.dll().pipes.lamp(end).filter(|lamp| lamp.overlapped) {
-        Some(lamp) => lamp.set(ctx.env(), 0),
-        None => Ok(()),
-    }
-}
-
-/// 端 `end` を完了ポートに結べるか。
-///
-/// # 契約
-/// - 拒む: 他のプロセスの作った端は `Unsupported`
-/// - 後: 非同期でまだ結んでいない端なら結べる @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(in crate::win::kernel32) fn bindable(ctx: &Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Result<(), Unbound>, End> {
-    let open = ctx.dll().pipes.ends.get(&end).ok_or(state("結ぶハンドルの指すパイプの端が無い"))?;
-    let Some(lamp) = open.lamp.filter(|lamp| lamp.overlapped) else { return Ok(Err(Unbound::Synchronous)) };
-    if lamp.process != ctx.process() {
-        return Err(unsupported("CreateIoCompletionPort", Kernel32Case::OtherProcessPort));
-    }
-    Ok(if open.bound.is_some() { Err(Unbound::Bound) } else { Ok(()) })
-}
-
-/// [`bindable`] な端 `end` を `binding` のポートに結ぶ。
-///
-/// # 契約
-/// - 後: 端は `binding` に結ばれる @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-pub(in crate::win::kernel32) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, binding: Binding) {
-    if let Some(open) = ctx.dll_mut().pipes.ends.get_mut(&end) {
-        open.bound = Some(binding);
-    }
-}
-
-/// パイプの端の SetFileCompletionNotificationModes。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 知らない旗か、非同期でない端に 0 でない旗は ERROR_INVALID_PARAMETER で FALSE。他は知らせを消して TRUE @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-pub(in crate::win::kernel32) fn quieten(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, flags: u32) -> Result<Reply, End> {
-    let open = ctx.dll().pipes.ends.get(&end).ok_or(state("旗を変える端が無い"))?;
-    let known = open.lamp.filter(|lamp| lamp.overlapped).map(|_| open.quiet);
-    let Some(quiet) = quieter(known, flags) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    if let Some(open) = ctx.dll_mut().pipes.ends.get_mut(&end) {
-        open.quiet = quiet;
-    }
-    Ok(Reply::Return(TRUE))
 }
 
 /// 非同期の要求の結果。
@@ -272,15 +192,14 @@ fn outcome(done: Done) -> Result<Outcome, End> {
 /// # 契約
 /// - 拒む: バッファか OVERLAPPED に書けなくなっていれば `Unsupported`
 /// - 後: 状態と転送量。イベントの無い要求は、端の合図を消していなければシグナルにする @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 途中まで書いて止まる
-fn deliver(env: &mut Env<'_>, process: ProcessId, later: &Later, done: Done) -> Result<(u32, Status), End> {
+pub fn deliver(env: &mut Env<'_>, process: ProcessId, later: &Later, done: Done) -> Result<(u32, Status), End> {
     let Outcome { bytes, status, count } = outcome(done)?;
     let lost = || unsupported("GetOverlappedResult", Kernel32Case::OverlappedLost);
     if !bytes.is_empty() {
         abi::write_bytes(process, env, later.buffer, &bytes).or_fault()?.map_err(|_| lost())?;
     }
-    abi::write_bytes(process, env, later.notice.base, &words(later.width, status.code(), count)).or_fault()?.map_err(|_| lost())?;
+    abi::write_bytes(process, env, later.notice.base, &words(later.width, overlapped::Outcome { status: status.code(), count })).or_fault()?.map_err(|_| lost())?;
     match later.notice.event {
         Some(event) => {
             env.kernel.signal(process, event, SignalOp::Set(1))?;
@@ -296,9 +215,8 @@ fn deliver(env: &mut Env<'_>, process: ProcessId, later: &Later, done: Done) -> 
 /// # 契約
 /// - 拒む: [`ports::post_in`] の拒むもの
 /// - 後: ポートがあれば知らせを積む。呼んでいるプロセス `current` でないプロセス `process` のポートの知らせは、呼び出しの終わりに届ける @test(sake::guests npport::the_default_host_matches_windows) @test(sake::guests npchild::the_default_host_matches_windows)
-/// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — [`ports::post_in`] に従う
-fn report(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId, ProcessId), later: &Later, (count, status): (u32, Status)) -> Result<(), End> {
+pub fn report(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId, ProcessId), later: &Later, (count, status): (u32, Status)) -> Result<(), End> {
     let Some(Binding { port, key }) = later.port else { return Ok(()) };
     let packet = Packet { key, overlapped: later.notice.base.get(), status, count };
     if current != process {
@@ -313,7 +231,6 @@ fn report(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId,
 /// # 契約
 /// - 拒む: [`deliver`]・[`report`] の拒むもの
 /// - 後: 結果を書いて結んだポートへ知らせ、保持していたイベントを放す。終わったプロセスの要求は何も書かない @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — [`deliver`]・[`report`] に従う
 pub(super) fn finished(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId, ProcessId), later: &Later, done: Done) -> Result<(), End> {
     if env.kernel.process_phase(process) != Ok(ProcessPhase::Alive) {
@@ -327,39 +244,9 @@ pub(super) fn finished(dll: &mut Kernel32, env: &mut Env<'_>, (current, process)
     }
 }
 
-/// 受け付けてすぐ済んだ要求の、呼び出しの返事。`count` は転送量を書く所 (0 なら書かない)。
-///
-/// # 契約
-/// - 拒む: [`deliver`]・[`report`] の拒むもの
-/// - 後: 成功は転送量を書いて TRUE (消していなければポートにも知らせる)。読み残しは ERROR_MORE_DATA、ポートに結んだ端の読み残しと受け付けた後の失敗は知らせて ERROR_IO_PENDING で FALSE (転送量は書かない) @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中まで書いて止まる
-pub(super) fn at_once(ctx: &mut Ctx<'_, '_, Kernel32>, later: &Later, count: Va, done: Done) -> Result<Reply, End> {
-    let failed = matches!(done, Done::Failed(_));
-    let process = ctx.process();
-    let (bytes, status) = deliver(ctx.env(), process, later, done)?;
-    let pending = failed || (status == Status::MoreData && later.port.is_some());
-    if pending || status != Status::Success || !later.quiet.port {
-        let (dll, _, env) = ctx.parts();
-        report(dll, env, (process, process), later, (bytes, status))?;
-    }
-    if pending {
-        return ctx.fail(WinError::IO_PENDING, FALSE);
-    }
-    if status == Status::MoreData {
-        return ctx.fail(super::MORE_DATA, FALSE);
-    }
-    if count != Va::new(0)
-        && let Err(reply) = ctx.write_or_raise(count, &bytes.to_le_bytes())?
-    {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
-}
-
 /// 取り消す要求の選び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Which {
+pub enum Which {
     /// このスレッドの頼んだ全て (CancelIo)。
     Thread(ThreadId),
     /// 呼んだプロセスの、この番地の OVERLAPPED の要求 (CancelIoEx)。
@@ -373,7 +260,7 @@ impl Pipes {
     ///
     /// # 契約
     /// - 後: 開いていなければどちらも無し @test(sake::guests npport::the_default_host_matches_windows)
-    pub(super) fn noticed(&self, end: EndKey) -> (Option<Binding>, Quiet) {
+    pub fn noticed(&self, end: EndKey) -> (Option<Binding>, Quiet) {
         self.ends.get(&end).map(|open| (open.bound, open.quiet)).absent_with(Absent::NotFound, Default::default)
     }
 
@@ -381,7 +268,6 @@ impl Pipes {
     ///
     /// # 契約
     /// - 後: 返した要求は頼み手の表にも、つながりの待ちにも残らない。頼んだ順 @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: self
     fn withdraw(&mut self, end: EndKey, process: ProcessId, which: Which) -> Vec<(ProcessId, Later)> {
         let wanted = |asker: &Asker| {
             asker.process == process
@@ -418,9 +304,8 @@ impl Pipes {
 /// # 契約
 /// - 拒む: [`finished`] の拒むもの
 /// - 後: 取り消した要求は STATUS_CANCELLED で済み、後ろに並んでいたものを進める @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 途中の要求まで済ませて止まる
-pub(in crate::win) fn cancel(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, End> {
+pub fn cancel(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, End> {
     let gone = dll.pipes.withdraw(end, process, which);
     for (owner, later) in &gone {
         finished(dll, env, (current, *owner), later, Done::Refused(Status::Cancelled))?;

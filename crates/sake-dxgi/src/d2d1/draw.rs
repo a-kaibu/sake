@@ -2,6 +2,7 @@
 //!
 //! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
@@ -40,10 +41,7 @@ const LAST_SAMPLING: u32 = 1;
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、`used` が装置の物でなければ `NotObject`、混ぜ方か長さの単位を変えていれば `UnmeasuredModes`
 /// - 後: 描いている間でないか、描く先が無ければ D2DERR_WRONG_STATE、`used` が他の装置の物なら D2DERR_WRONG_RESOURCE_DOMAIN を覚えて `false` @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Option<u32>) -> Result<bool, End>)]
 pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, used: Option<u32>) -> Result<bool, End> {
     let device = thing(ctx.dll(), api, this)?.0;
@@ -71,9 +69,6 @@ impl Target {
     ///
     /// # 契約
     /// - 後: 覚えた誤りが無ければ `code` を覚える @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub(super) fn record(&mut self, code: u32) {
         self.scene.record(code, self.state.tags);
@@ -94,10 +89,7 @@ impl Target {
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `NotObject`、色を 1 バイトずつ持たない描画先は `UnpaintedFormat`、`plan` の断った使い方なら `End`
 /// - 後: 決めた命令が、溜めた命令の終わりにある。描く物が無ければ変わらない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<P, F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
 pub(super) fn paint<P, F>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, plan: F) -> Result<Reply, End>
 where
@@ -121,10 +113,7 @@ where
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 切り抜きの中を、変換を見ずに色で塗り替える。NULL の色は透けた黒で、透けを見ない描画先では透けを 1 とする @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Clear";
@@ -143,8 +132,6 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va))
 ///
 /// # 契約
 /// - 後: 並びの位置と色を単精度にした値 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (写すだけ)
 fn gradient(held: &Stops, (start, end): ([Real; 2], [Real; 2])) -> Gradient {
     let colors = held.stops.iter().map(|stop| {
         let [at, red, green, blue, alpha] = reals(*stop);
@@ -158,8 +145,6 @@ fn gradient(held: &Stops, (start, end): ([Real; 2], [Real; 2])) -> Gradient {
 /// # 契約
 /// - 拒む: 濃さが 1 でない、端の色を続けない、sRGB で混ぜない、色が二つでないブラシと、恒等でない変換は `UnmeasuredText`
 /// - 後: ブラシの画素ごとの色 @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn gradient_ink(dll: &D2d1, api: &'static str, brush: u32, canvas: &Canvas) -> Result<Option<Ramp>, End> {
     let Thing::Linear(Linear { look, start, end, stops: held }) = thing(dll, api, brush)?.1 else { return Ok(None) };
     let held = stops(dll, api, *held)?;
@@ -176,8 +161,6 @@ pub(super) fn gradient_ink(dll: &D2d1, api: &'static str, brush: u32, canvas: &C
 /// # 契約
 /// - 拒む: ブラシのポインタでなければ `NotObject`、[`Ramp::new`] の断る使い方
 /// - 後: 濃さを掛けた単色か、グラデーションの色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) -> Result<Source, End> {
     match thing(dll, api, brush)?.1 {
         Thing::Solid(solid) => Ok(Source::Solid(blend::solid(solid.color, solid.look.opacity))),
@@ -194,10 +177,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
 /// # 契約
 /// - 拒む: 描画先か `used` のポインタでないか、NULL の番地か、`draw` が断れば `End`
 /// - 後: 描いてよければ `draw` の答え、[`ready`] が断れば何も描かない、触れられなければ access violation の答え @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, (u32, Va), Option<u32>, F) -> Result<Reply, End>)]
 pub(super) fn drawn_rect<F>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, rect): (u32, Va), used: Option<u32>, draw: F) -> Result<Reply, End>
 where
@@ -216,8 +196,6 @@ where
 /// # 契約
 /// - 拒む: `placed` の断る遠い形と、[`ink`] の断るブラシなら `End`
 /// - 後: 置き方ごとの塗る命令 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn inked<P: IntoIterator<Item = Placed>>(dll: &D2d1, api: &'static str, brush: u32, (canvas, placed): (&Canvas, Result<P, D2d1Case>)) -> Result<Vec<Step>, End> {
     let mut steps = Vec::new();
     for placed in placed.map_err(|case| unsupported(api, case))? {
@@ -232,10 +210,7 @@ pub(super) fn inked<P: IntoIterator<Item = Placed>>(dll: &D2d1, api: &'static st
 /// # 契約
 /// - 拒む: 描画先かブラシのポインタでないか、NULL の長方形か、遠過ぎる長方形なら `End`
 /// - 後: 変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn fill_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillRectangle";
@@ -249,10 +224,7 @@ pub(super) fn fill_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (
 /// # 契約
 /// - 拒む: 描画先かブラシのポインタでないか、遠過ぎる図形なら `End`
 /// - 後: 図形を塗る命令が、溜めた命令の終わりにある。塗る画素が無ければ変わらない @test(sake::guests d2dgeom::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, u32), &Figure) -> Result<Reply, End>)]
 fn fill(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, brush): (u32, u32), figure: &Figure) -> Result<Reply, End> {
     paint(ctx, api, this, |dll, canvas| inked(dll, api, brush, (&canvas, canvas.shape(figure).map_err(D2d1Case::from))))
@@ -263,10 +235,7 @@ fn fill(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, brush): (u32, u32
 /// # 契約
 /// - 拒む: 描画先かブラシのポインタでないか、NULL の楕円か、遠過ぎる楕円なら `End`
 /// - 後: 変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない @test(sake::guests d2dshape::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn fill_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillEllipse";
@@ -278,8 +247,6 @@ pub(super) fn fill_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush): 
 /// # 契約
 /// - 拒む: 図形のポインタでなければ `NotObject`
 /// - 後: 集まりは元の図形を並びの順に、変換は内側から順に持つ図形。誤り無く閉じていない道があれば `None` @test(sake::guests d2dgeom::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figure>, End> {
     let mut waiting = vec![(geometry, Vec::new())];
     let (mut parts, mut winding) = (Vec::new(), None);
@@ -312,10 +279,7 @@ fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figur
 /// # 契約
 /// - 拒む: 図形のポインタでなければ `NotObject`
 /// - 後: 描ける図形。他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて `None` @test(sake::guests d2dgeom::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, u32)) -> Result<Option<Figure>, End>)]
 pub(super) fn drawable_shape(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, geometry): (u32, u32)) -> Result<Option<Figure>, End> {
     let foreign = made(ctx.dll(), api, geometry)?.0 != target(ctx.dll(), api, this)?.factory;
@@ -332,10 +296,7 @@ pub(super) fn drawable_shape(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (th
 /// # 契約
 /// - 拒む: 描画先か図形かブラシのポインタでないか、遠過ぎる図形なら `End`
 /// - 後: 変換した図形をブラシの色で塗る。濃さのブラシは、ビットマップのブラシで塗るのでなければ D2DERR_INCOMPATIBLE_BRUSH_TYPES を覚える @test(sake::guests d2dgeom::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, ComObject, Hbitmap)) -> Result<Reply, End>)]
 pub(super) fn fill_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush, mask): (ComObject, ComObject, ComObject, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillGeometry";
@@ -368,10 +329,7 @@ fn spread(canvas: &Canvas, drawing: Drawing, place: Option<[Real; 4]>, source: O
 /// # 契約
 /// - 拒む: 描画先かビットマップのポインタでないか、遠過ぎる長方形か、色を 1 バイトずつ持たない形式なら `End`
 /// - 後: ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Real, EnumNumber, Va)) -> Result<Reply, End>)]
 pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opacity, sampling, source): (ComObject, ComObject, Va, Real, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawBitmap";
@@ -408,10 +366,7 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の長方形か、有限でない縁なら `End`
 /// - 後: 変換した長方形を囲む切り抜きを積む。知らない滑らかさは E_INVALIDARG を覚えて積まない @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, mode): (ComObject, Va, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::PushAxisAlignedClip";
@@ -434,10 +389,7 @@ pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, m
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 一番内側の切り抜きを外し、滑らかな縁の画素を積む前の画素と混ぜる。切り抜きが無ければ D2DERR_PUSH_POP_UNBALANCED を覚える @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::PopAxisAlignedClip";
@@ -455,13 +407,11 @@ pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComOb
 /// # 契約
 /// - 拒む: 大き過ぎる領域は `HugeImage`
 /// - 後: 描画先か領域に画素が無ければ `None` で、ウィンドウは元のまま。大きさが同じならそのまま、違えば周りの画素と混ぜて全体に伸ばす @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも
 fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     if client.contains(&0) || image.pixels().contains(&0) {
         return Ok(None);
     }
-    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(x, y)).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
+    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(Point { x, y })).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
     if image.pixels() == client {
         return Ok(Some(bytes(image)));
     }
@@ -482,10 +432,7 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `NotObject`
 /// - 後: 描く先のビットマップの今の画素に、溜めた命令を順に描く。描く先の無い文脈は命令を溜めない @test(sake::guests d2dorder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
     let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
@@ -510,10 +457,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
 /// # 契約
 /// - 拒む: ウィンドウが無くなっていれば `LostWindow`、[`shown`] の断る使い方
 /// - 後: クライアント領域の画素が、描いた画素になる。合わせた描画先なら何もしない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウの面を書き換えた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
     let Place::Window { hwnd, .. } = target(ctx.dll(), api, this)?.place else { return Ok(()) };

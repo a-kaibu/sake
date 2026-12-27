@@ -28,8 +28,6 @@ impl UserRuns {
     /// - 拒む: 個数が 1 から 16 でないか、符号付きで負の長さがあるか、全部 0 なら `None`
     /// - 後: 渡した長さの並び @test(the_runs_are_the_given_lengths)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 長さはゲストの値でどの値でも
     pub fn new(given: &[u32]) -> Option<UserRuns> {
         let count = u32::try_from(given.len()).ok()?;
         if given.iter().any(|&length| i32::try_from(length).is_err()) || given.iter().all(|&length| length == 0) {
@@ -58,8 +56,6 @@ impl UserRuns {
     /// # 契約
     /// - 後: 偶数個。奇数の並びは二度繰り返す @test(an_odd_cycle_is_doubled)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 倍率はどの値でも (飽和して掛ける)
     pub fn cycle(&self, unit: u64) -> Vec<u64> {
         let once = self.given().iter().map(|&length| u64::from(length).saturating_mul(unit));
         let twice = if self.given().len() % 2 == 1 { self.given().len() } else { 0 };

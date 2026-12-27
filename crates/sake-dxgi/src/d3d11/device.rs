@@ -1,5 +1,6 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use sake_d3d11_core::ten::Support;
 use sake_d3d11_core::address::Table;
 use kome::ThreadId;
 use sake_d3d11_core::gate::Gate;
@@ -86,7 +87,7 @@ const LATENCY: u32 = 3;
 impl Device {
     /// D3D10 の装置としての、D3D11 の旗が `support` の形 `format` の旗。
     pub(crate) const fn ten_support(&self, format: u32, support: u32) -> u32 {
-        sake_d3d11_core::ten::format_support(format, self.level, support)
+        sake_d3d11_core::ten::format_support(Support { format, level: self.level, uses: support })
     }
 
     /// D3D10 の装置としての頂点のバッファの口の数。
@@ -126,8 +127,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 旗は `on` で、返すのは前の旗 @test(sake::guests d3d10mt::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn protect(&mut self, on: bool) -> bool {
         let before = self.protected();
         self.protected = Some(on);
@@ -153,10 +152,7 @@ impl Device {
 /// # 契約
 /// - 拒む: 読めない番地か、知らない段があれば `End`
 /// - 後: NULL なら 11_0、他は並びの先頭 (ソフトウェアの描画器はどの段も持つ) @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Va, DataLength)) -> Result<u32, End>)]
 fn requested_level(ctx: &mut Ctx<'_, '_, Dxgi>, (levels, count): (Va, DataLength)) -> Result<u32, End> {
     const API: &str = "D3D11CreateDevice";
@@ -213,8 +209,6 @@ struct Outs {
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 渡した出力先は 0 @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn refused_all(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, outs: Outs, code: u32) -> Result<Reply, End> {
     for out in [outs.device, outs.level, outs.context, outs.chain] {
         if out != 0 {
@@ -229,10 +223,6 @@ fn refused_all(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, outs: Outs, code:
 /// # 契約
 /// - 拒む: 読めない番地か、測っていない説明なら `End`
 /// - 後: 受ける説明は段取り、拒む説明は答え @test(sake::guests dxgilegacy::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 fn legacy_plan(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Result<Plan, u32>, End> {
     let words: [u32; 15] = abi::read_value(ctx.process(), ctx.env(), Va::new(desc)).or_unsupported(api, D3d11Case::BadPointer)?;
     let Legacy { window, desc, full } = legacy(words);
@@ -258,10 +248,6 @@ fn legacy_plan(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Res
 /// # 契約
 /// - 拒む: 大きすぎる鎖なら `End`
 /// - 後: 段取りがあれば鎖の番地、なければ `None` @test(sake::guests dxgilegacy::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作る途中で止まる
-///
-/// 篩型で絞らない: 段取りはどれでも (受け取って作るだけ)
 fn planned_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, made: Id, planned: Option<Plan>) -> Result<Option<u32>, End> {
     let Some(plan) = planned else { return Ok(None) };
     match chain_on(ctx, api, made, plan)? {
@@ -279,7 +265,6 @@ fn planned_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, made: Id, plann
 /// # 契約
 /// - 拒む: 測っていない種類・旗・段・組、アダプタでないポインタ、書けない番地なら `End`
 /// - 後: 受ければ、頼んだ装置 (文脈を頼めば参照が一つ多い)・文脈・段・鎖を書いて S_OK で、最後のエラーは 0 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs, desc: u32) -> Result<Reply, End> {
     let fits = match (asked.adapter, asked.kind) {
@@ -350,10 +335,7 @@ fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Hinstance, Flags, Va, DataLength, Revision, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, levels, count, sdk, device, level, context): (ComObject, ValueType, Hinstance, Flags, Va, DataLength, Revision, Va, Va, Va)) -> Result<Reply, End> {
     let asked = Asked { adapter: adapter.0, kind: kind.0, software: software.0, flags: flags.0, levels: (levels, count), sdk: sdk.0 };
@@ -366,10 +348,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Hinstance, Flags, Va, DataLength, Revision, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_device_and_swap_chain(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, levels, count, sdk, desc, chain, device, level, context): (ComObject, ValueType, Hinstance, Flags, Va, DataLength, Revision, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     let asked = Asked { adapter: adapter.0, kind: kind.0, software: software.0, flags: flags.0, levels: (levels, count), sdk: sdk.0 };
@@ -382,10 +361,6 @@ fn create_device_and_swap_chain(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, sof
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 作ったときの段 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_feature_level(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().level_now("ID3D11Device::GetFeatureLevel", this.0)?))
@@ -396,10 +371,6 @@ pub(super) fn get_feature_level(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 作った旗 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_creation_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetCreationFlags", this.0)?.1.flags))
@@ -410,10 +381,6 @@ pub(super) fn get_creation_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObjec
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: S_OK @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().device("ID3D11Device::GetDeviceRemovedReason", this.0)?;
@@ -425,10 +392,6 @@ pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (C
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 最後に受けた旗、初めは 0 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetExceptionMode", this.0)?.1.raise))
@@ -439,10 +402,6 @@ pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObjec
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 0 か D3D11_RAISE_FLAG_DRIVER_INTERNAL_ERROR (1) なら持って S_OK、他は何も変えず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     let device = ctx.dll_mut().device_mut("ID3D11Device::SetExceptionMode", this.0)?;
@@ -458,10 +417,6 @@ pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (Co
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 最後の番号 0、同時の数 0、見分けられる並びの単位 1 を書く @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckCounterInfo";
@@ -475,10 +430,6 @@ pub(super) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComO
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: どの種類でも出力先に触らず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _active, _name, _names, _units, _unit, _text, _texts): (ComObject, Va, Va, Va, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     ctx.dll().device("ID3D11Device::CheckCounter", this.0)?;
@@ -490,10 +441,6 @@ pub(super) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _a
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: どの種類でも出力先に触らず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (ComObject, Va, Va)) -> Result<Reply, End> {
     ctx.dll().device("ID3D11Device::CreateCounter", this.0)?;
@@ -505,10 +452,7 @@ pub(super) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 直ちの文脈の主な面を書き、参照を一つ増やす @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::GetImmediateContext";
@@ -529,10 +473,6 @@ pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (C
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: -7 から 7 なら持って S_OK、他は何も変えず E_INVALIDARG @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, WorkOrder)) -> Result<Reply, End>)]
 pub(crate) fn set_thread_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, value): (ComObject, WorkOrder)) -> Result<Reply, End> {
     let device = ctx.dll_mut().device_mut("IDXGIDevice::SetGPUThreadPriority", this.0)?;
@@ -548,10 +488,6 @@ pub(crate) fn set_thread_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, value): (C
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 最後に受けた順、初めは 0 を書いて S_OK。出力先が NULL なら E_INVALIDARG @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_thread_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice::GetGPUThreadPriority";
@@ -568,10 +504,6 @@ pub(crate) fn get_thread_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (Com
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 0 から 16 なら持って S_OK、他は何も変えず DXGI_ERROR_INVALID_CALL @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(crate) fn set_frame_latency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, value): (ComObject, Number)) -> Result<Reply, End> {
     /// 受ける最も大きい数。
@@ -589,10 +521,6 @@ pub(crate) fn set_frame_latency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, value): (Com
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 最後に受けた数、初めは 3 を書いて S_OK。出力先が NULL なら DXGI_ERROR_INVALID_CALL @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_frame_latency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice::GetMaximumFrameLatency";
@@ -609,10 +537,6 @@ pub(crate) fn get_frame_latency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: ゲストに見える状態は変わらない @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn trim(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().device("IDXGIDevice3::Trim", this.0)?;
@@ -647,10 +571,7 @@ pub(crate) struct Ten {
 /// - 後: ハードウェア・参照・何も描かない・WARP の種類 (アダプタを渡すならハードウェアだけ) の段の分かる装置は参照 1 (鎖があれば 2) で S_OK、最後のエラーは 0。
 ///   鎖の出力先は、説明があれば鎖、なければ NULL。装置の出力先が無いか段が分からなければ E_INVALIDARG で、渡した出力先に NULL を書き、
 ///   最後のエラーは ERROR_FILE_NOT_FOUND。鎖の説明が拒まれれば [`legacy_plan`] の答えで、渡した出力先に NULL を書く @test(sake::guests d3d10make::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Ten) -> Result<Reply, End>)]
 pub(crate) fn open_ten(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Ten) -> Result<Reply, End> {
     let fits = match (asked.adapter, asked.kind) {
@@ -690,10 +611,6 @@ pub(crate) fn open_ten(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Te
 /// # 契約
 /// - 拒む: アダプタでない番地なら `End`
 /// - 後: 装置の番号と、装置が内に持つ直ちの文脈の番号 @test(sake::guests d3d10make::the_default_host_matches_windows) @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 置く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Device) -> Result<(Id, Id), End>)]
 fn born(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, adapter: u32, device: Device) -> Result<(Id, Id), End> {
     let owner = match adapter {
@@ -719,10 +636,6 @@ fn born(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, adapter: u32, device: De
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 作ったときの段 @test(sake::guests d3d10make::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_feature_level_ten(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().level_now("ID3D10Device1::GetFeatureLevel", this.0)?))

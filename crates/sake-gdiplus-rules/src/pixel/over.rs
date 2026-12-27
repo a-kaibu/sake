@@ -18,8 +18,6 @@ impl Over {
     ///
     /// # 契約
     /// - 後: 不透明度は画素のまま。不透明度が 0 なら背景の成分で、他は、背景の成分に残りの不透明度を掛けて足し、255 で止めた値 @kani(gdiplus_laid_pixels) @test(sake::guests gdiphbm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 成分はどの値でも
     #[must_use]
     pub fn onto(self, Background([under_blue, under_green, under_red, _]): Background) -> [u8; 4] {
         let [blue, green, red, alpha] = self.0;

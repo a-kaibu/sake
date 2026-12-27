@@ -29,8 +29,6 @@ impl Volume {
     ///
     /// # 契約
     /// - 後: 下の 16 ビットが左、上の 16 ビットが右 @kani(wave_volume_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     pub(super) const fn of(word: u32) -> Volume {
         let [left_low, left_high, right_low, right_high] = word.to_le_bytes();
         Volume { left: u16::from_le_bytes([left_low, left_high]), right: u16::from_le_bytes([right_low, right_high]) }
@@ -40,8 +38,6 @@ impl Volume {
     ///
     /// # 契約
     /// - 後: [`Volume::of`] で同じ大きさに戻る語 @kani(wave_volume_words)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (並べるだけ)
     pub(super) const fn word(self) -> u32 {
         let [left_low, left_high] = self.left.to_le_bytes();
         let [right_low, right_high] = self.right.to_le_bytes();
@@ -52,8 +48,6 @@ impl Volume {
     ///
     /// # 契約
     /// - 後: 左右とも `level` @kani(wave_volume_words)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
     pub(super) const fn even(level: u16) -> Volume {
         Volume { left: level, right: level }
     }
@@ -62,8 +56,6 @@ impl Volume {
     ///
     /// # 契約
     /// - 後: 左右のどちらかで、どちらよりも小さくない @kani(wave_volume_words)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     pub(super) const fn loudest(self) -> u16 {
         if self.left > self.right { self.left } else { self.right }
     }
@@ -101,7 +93,6 @@ impl Loudness {
     ///
     /// # 契約
     /// - 後: 次に装置を開いている間の初めての音量の関数が、また最後のエラーを 0 にする @test(sake::guests waveinfo::the_default_host_matches_windows)
-    /// - 変える: self.reached
     pub(super) const fn all_closed(&mut self) {
         self.reached = false;
     }
@@ -112,7 +103,6 @@ impl Loudness {
 /// # 契約
 /// - 拒む: 値の変わったことをウィンドウへ知らせるミキサーが開いていれば `Unsupported`
 /// - 後: 大きさは `volume`。前と違えば [`Sound::Volume`] をホストへ渡す @test(the_volume_reaches_the_host_once_per_change)
-/// - 変える: ctx
 /// - 失敗: 何も変えない @test(sake::guests waveinfo::the_default_host_matches_windows)
 pub(super) fn change(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, volume: Volume) -> Result<(), End> {
     let (winmm, _, env) = ctx.parts();
@@ -131,8 +121,6 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, volume: Vo
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 開いている装置が無いか、開いている間の初めての成功なら 0。他は変えない @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn succeeded(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     let winmm = ctx.dll_mut();
     let open = winmm.any_open();

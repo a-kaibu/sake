@@ -7,6 +7,7 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+use sake_kernel32_core::boundary::{Below, Entry, below, entry_below, fixed_gate, padded};
 use sake_save::Save;
 use sake_win64::types::Kind;
 use sake_num::{Absent, Clamped, OrAbsent as _};
@@ -237,11 +238,6 @@ pub(super) struct Saved {
     shapes: Vec<Kind>,
 }
 
-/// 4 バイトの境へ切り上げた長さ。
-fn padded(len: usize) -> Option<u32> {
-    u32::try_from(len).ok()?.checked_add(3).map(|len| len & !3)
-}
-
 /// ゲストの関数を呼ぶ枠をスタックへ書く: 引数の中身を置き、`entry` に戻り先、その上に値を順に書く。
 /// (閉包の中で `?` を続けて書くと Flux が止まるので、名前のある関数にする。)
 #[flux_rs::spec(fn(&mut abi::Batch, &[(Va, Vec<u8>)], Va, u32, &[u32]) -> Result<(), MemFault>)]
@@ -303,10 +299,10 @@ impl Windows {
             match arg {
                 Arg::Value(value) | Arg::Signed(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
-                Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
+                Arg::Frame(bytes) => top = Va::new(below(Below { top: top.get(), bytes: *bytes })),
                 Arg::Cleared { .. } => {}
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
-                    top = top.wrapping_add(padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))?.wrapping_neg());
+                    top = Va::new(below(Below { top: top.get(), bytes: padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))? }));
                     blocks.push((top, bytes.len()));
                     values.push(top.get());
                 }
@@ -328,13 +324,13 @@ impl Windows {
             }
             placed.push((at, bytes));
         }
-        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::clamped(CALLBACK_RETURN)));
+        let return_gate = fixed_gate(u32::clamped(CALLBACK_RETURN));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
-        let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
+        let entry = Va::new(entry_below(Entry { top: top.get(), words: count }));
         for arg in &callback.args {
             if let Arg::Cleared { far, near } = arg {
                 let len = usize::try_from(far.saturating_sub(*near)).map_err(|_| state("消す所の長さ"))?;
-                placed.push((entry.wrapping_add(far.wrapping_neg()), vec![0; len]));
+                placed.push((Va::new(below(Below { top: entry.get(), bytes: *far })), vec![0; len]));
             }
         }
         if let Some(reg) = guard {
@@ -420,6 +416,15 @@ impl Windows {
         self.core.leaves.get(Dll::Ole32).and_then(|leaf| leaf.hooks.ole).ok_or(state("ole32 の続きを受ける葉が無い"))
     }
 
+    /// kernel32 の続き ([`crate::win::leaf::Hooks::kernel32`])。
+    ///
+    /// # 契約
+    /// - 拒む: 実行に kernel32 の葉を入れていなければ内部の不変条件の違反
+    /// - 後: kernel32 の葉の続き @test(sake::guests iocp::the_default_host_matches_windows) @test(sake::guests profile::the_default_host_matches_windows)
+    pub(in crate::win) fn kernel32_steps(&self) -> Result<crate::win::leaf::Kernel32Steps, End> {
+        self.core.leaves.get(Dll::Kernel32).and_then(|leaf| leaf.hooks.kernel32).ok_or(state("kernel32 の続きを受ける葉が無い"))
+    }
+
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。
     fn then(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
         let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
@@ -427,8 +432,8 @@ impl Windows {
         match then {
             Then::Result => Ok(Reply::Return(result)),
             Then::Unhandled => Ok(Reply::Return(kernel32::exception::unhandled(result))),
-            Then::Apcs(delivered) => kernel32::apc::returned(&mut Ctx::new(self, env, at), delivered),
-            Then::CopyProgress(job) => kernel32::copyex::returned(&mut Ctx::new(self, env, at), *job, result),
+            Then::Apcs(delivered) => (self.kernel32_steps()?.delivered)(&mut Ctx::new(self, env, at), delivered),
+            Then::CopyProgress(job) => (self.kernel32_steps()?.copied)(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),

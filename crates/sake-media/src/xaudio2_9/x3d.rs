@@ -19,8 +19,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: ハンドルに書けなければ access violation
 /// - 後: [`calculate::initialize`] の答え @test(sake::guests x3dplace::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを書く途中で止まる
 pub(crate) fn initialize(ctx: &mut Ctx<'_, '_, X3daudio>, (): ()) -> Result<Reply, End> {
     calculate::initialize(ctx, Build::Sse2)
 }
@@ -30,8 +28,6 @@ pub(crate) fn initialize(ctx: &mut Ctx<'_, '_, X3daudio>, (): ()) -> Result<Repl
 /// # 契約
 /// - 拒む: [`calculate::calculate`] の拒むもの
 /// - 後: [`calculate::calculate`] の答え @test(sake::guests x3dplace::the_default_host_matches_windows) @test(sake::guests x3dscene::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 pub(crate) fn calculate(ctx: &mut Ctx<'_, '_, X3daudio>, (): ()) -> Result<Reply, End> {
     calculate::calculate(ctx, Build::Sse2)
 }

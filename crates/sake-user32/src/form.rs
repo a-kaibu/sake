@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -41,8 +42,6 @@ const SWP_SHOWN: u32 = 0x1000_1847;
 /// # 契約
 /// - 拒む: 題名の欄が無いかポップアップか子の様式、WM_SIZE と WM_MOVE を送った後、持ち主の他に見えるウィンドウがあるなら、その場合 @kani(user_show_owned_case)
 /// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User32Case> {
     if !frame::captioned(style) || style & (frame::WS_POPUP | WS_CHILD) != 0 {
         return Err(User32Case::ShowOwnedOtherStyle);
@@ -56,15 +55,45 @@ const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User3
     Ok(())
 }
 
+/// 活性の持ち主 `owner` の上に、WS_VISIBLE で作った幅の無いポップアップ `popup` を見せて活性にする段 (作る列の後。Windows 実機
+/// guest/showpopup.golden)。幅が無いので枠も背景も描かない。
+///
+/// # 契約
+/// - 拒む: アプリが前面でないか、持ち主が活性でないか、持ち主の持つウィンドウが他にあるか、見える常に手前のウィンドウがあれば、その場合
+/// - 後: ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、最後のエラーを 0 に、持ち主へ並べ替えの
+///   WM_WINDOWPOSCHANGING、持ち主の非活性化、ポップアップと持ち主へもう一度 WM_WINDOWPOSCHANGING、ポップアップの活性化と
+///   WM_WINDOWPOSCHANGED @test(sake::guests showpopup::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<Vec<Step>, User32Case>)]
+pub(super) fn popup_steps(user: &User, popup: Hwnd, owner: Hwnd) -> Result<Vec<Step>, User32Case> {
+    let activation = &user.desktop.activation;
+    let siblings = user.windows.iter().any(|(other, window)| *other != popup && family::owner(window.family) == Some(owner));
+    if !activation.focused() || activation.behind() || activation.active() != Some(owner) || siblings || input::topmost_shown(user) {
+        return Err(User32Case::VisibleUnderOtherForeground);
+    }
+    let pos = |hwnd, flags| super::group::positioning(hwnd, OTHER_APP_WINDOW, flags);
+    let shown = Param::Placed { hwnd: popup, after: OTHER_APP_WINDOW, flags: SWP_SHOWN };
+    let mut steps = vec![
+        Step::Send(Send::values(popup, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
+        pos(popup, SWP_SHOW),
+        Step::Succeed,
+        pos(owner, SWP_OWNER),
+        Step::Effect(Effect::Show(popup)),
+    ];
+    steps.extend(super::group::yield_steps(owner, popup));
+    steps.extend([pos(popup, FRONT), pos(owner, SWP_OWNER)]);
+    steps.extend(input::taken(owner, popup));
+    steps.extend([
+        Step::Send(Send { hwnd: popup, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: shown, check: Check::Nothing }),
+        Step::Effect(Effect::Arranged),
+    ]);
+    Ok(steps)
+}
+
 /// 持ち主 `owner` のある、隠れたフォーム `form` を ShowWindow(SW_SHOWNORMAL) で見せる。
 ///
 /// # 契約
 /// - 拒む: [`owned_case`] の拒む形、活性のウィンドウが無いときの [`shown_child`] の拒む形、前面を取れないとき、[`super::group::active_root`] の拒む活性のウィンドウがあるとき (Windows で測っていない) なら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 活性のウィンドウが無ければ上の順の、同じ組の一番上の持ち主が活性なら [`from_root_steps`] の列を始めて 0 (前は隠れていた) を返す @test(sake::guests wizshow::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
@@ -82,7 +111,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     window.size_pending = false;
     let client = window.client();
     let (width, height) = client.size();
-    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
+    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
     let mut steps = vec![values(form, WM_SHOWWINDOW, 1, 0)];
     let after = if let Some(active) = active {
         steps.extend(from_root_steps(ctx.dll(), form, owner, active));
@@ -109,8 +138,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
 ///
 /// # 契約
 /// - 後: WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、見せる、活性の移り、フォームと見える子孫の WM_NCPAINT と WM_ERASEBKGND の段 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd, Hwnd) -> Vec<Step>)]
 fn from_root_steps(user: &User, form: Hwnd, owner: Hwnd, active: Hwnd) -> Vec<Step> {
     use super::group::{paint_steps, positioning, take_steps, yield_steps};
@@ -127,12 +154,10 @@ fn from_root_steps(user: &User, form: Hwnd, owner: Hwnd, active: Hwnd) -> Vec<St
 ///
 /// # 契約
 /// - 後: このファイルの頭の順の段。見える子 `child` があればフォームの WM_ERASEBKGND の後にその子の WM_NCPAINT と WM_ERASEBKGND @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, Hwnd, Option<Hwnd>) -> Vec<Step>)]
 fn from_nothing_steps(form: Hwnd, owner: Hwnd, child: Option<Hwnd>) -> Vec<Step> {
     let pos = |hwnd, flags| super::group::positioning(hwnd, OTHER_APP_WINDOW, flags);
-    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
+    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
     let mut steps = vec![
         pos(form, SWP_SHOW),
         Step::Succeed,
@@ -161,8 +186,6 @@ fn from_nothing_steps(form: Hwnd, owner: Hwnd, child: Option<Hwnd>) -> Vec<Step>
 /// # 契約
 /// - 拒む: WS_VISIBLE のゲストのクラスの子があって、他にも WS_VISIBLE の子があるか、その子にも子があれば (Windows で描く順を測っていない) その場合
 /// - 後: WS_VISIBLE のゲストのクラスの子があればその子 @test(sake::guests formshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     let Some(window) = user.windows.get(&form) else { return Ok(None) };
     let (mut shown, mut guest) = (0_usize, None);
@@ -184,8 +207,6 @@ fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
 ///
 /// # 契約
 /// - 後: 上の段 @test(sake::guests qlieform::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
 const fn behind(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u32) -> Step {
     let place = WindowPos { hwnd, after, rect, flags };
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(place), check: Check::Nothing })
@@ -205,10 +226,6 @@ const fn raise_case(active: bool, beside: bool, others: bool) -> bool {
 /// # 契約
 /// - 拒む: [`raise_case`] の拒む形なら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: フォームへ渡した位置と大きさ `given` の、持ち主へ [`SWP_OWNER`] の WM_WINDOWPOSCHANGING だけを送り、最後のエラーを 0 にして TRUE @test(sake::guests qlieform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ハンドルと長方形はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [i32; 4]) -> Result<Reply, End>)]
 pub(super) fn raise(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
     let user = ctx.dll();
@@ -227,14 +244,12 @@ pub(super) fn raise(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd, given:
 ///
 /// # 契約
 /// - 後: 上の段 @test(sake::guests ownedform::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 pub(super) fn deactivation_steps(form: Hwnd, owner: Hwnd) -> Vec<Step> {
     let mut steps = Vec::new();
     for step in input::deactivation_steps(form, OTHER_APP_THREAD) {
         steps.push(step);
-        if step == Step::Send(Send::values(form, WM_ACTIVATEAPP, 0, OTHER_APP_THREAD)) {
-            steps.push(Step::Send(Send::values(owner, WM_ACTIVATEAPP, 0, OTHER_APP_THREAD)));
+        if step == Step::Send(Send::values(form, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: OTHER_APP_THREAD })) {
+            steps.push(Step::Send(Send::values(owner, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: OTHER_APP_THREAD })));
         }
     }
     steps

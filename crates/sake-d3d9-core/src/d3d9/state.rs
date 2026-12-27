@@ -7,11 +7,12 @@
 //! 据えた資源の見せる参照は増えない。参照が 0 になっても据えている間は中身が残り、外したときに消える。留めを数えるのは呼ぶ側なので、
 //! 値を置き換える [`State::put`] と [`State::clear`] は、外れたオブジェクトを答える。
 
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE, is_transform};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent, host_len};
 
 include!(concat!(env!("OUT_DIR"), "/d3d9_state.rs"));
 include!(concat!(env!("OUT_DIR"), "/d3d9_blocks.rs"));
@@ -132,8 +133,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: [`Layout::from_words`] の逆 @kani(d3d9_layout_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub const fn words(self) -> [u32; 3] {
         match self {
@@ -148,8 +147,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: [`Layout::words`] の作らない語なら `None`
     /// - 後: [`Layout::words`] の逆 @kani(d3d9_layout_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (作らない語は拒む)
     #[must_use]
     pub const fn from_words(words: [u32; 3]) -> Option<Self> {
         match words {
@@ -164,8 +161,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 据えた形か、宣言と同じ並びの形。無ければ 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形はどの値でも (写すだけ)
     #[must_use]
     pub const fn form(self) -> u32 {
         match self {
@@ -196,8 +191,6 @@ impl Words {
     ///
     /// # 契約
     /// - 後: 全ての語 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (貸すだけ)
     #[must_use]
     pub fn all(&self) -> &[u32] {
         match self {
@@ -210,8 +203,6 @@ impl Words {
 impl From<u32> for Words {
     /// # 契約
     /// - 後: 一語の値 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (包むだけ)
     fn from(word: u32) -> Self {
         Words::One(word)
     }
@@ -220,8 +211,6 @@ impl From<u32> for Words {
 impl From<&[u32]> for Words {
     /// # 契約
     /// - 後: `words` の写し @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     fn from(words: &[u32]) -> Self {
         match words {
             [word] => Words::One(*word),
@@ -234,8 +223,6 @@ impl From<&[u32]> for Words {
 ///
 /// # 契約
 /// - 後: 種類の範囲のどれかに `number` が入れば真。無い種類は偽 @test(sake::guests d3d9block::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn listed(lists: &[&[(u32, u32)]], kind: u32, number: u32) -> bool {
     host_len(kind).checked_sub(1).and_then(|at| lists.get(at)).is_some_and(|ranges| ranges.iter().any(|(from, to)| *from <= number && number < *to))
 }
@@ -245,8 +232,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 描画の状態・段の状態・標本の取り方は最初の値の表に在れば、他の番号は使える範囲に在れば真 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn known(self) -> bool {
         match self {
@@ -268,8 +253,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 描画の状態・段の状態・標本の取り方は最初の値を読めた番号なら、他はいつも真 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn readable(self) -> bool {
         !matches!(self, Key::Render(_) | Key::Stage(..) | Key::Sampler(..)) || self.initial().is_some()
@@ -280,8 +263,6 @@ impl Key {
     /// # 契約
     /// - 拒む: 最初の値の無い状態 (視野・切り取りの矩形・光) と、実機が読みを断る番号なら `None`
     /// - 後: 実機の最初の値 @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn initial(self) -> Option<&'static [u32]> {
         match self {
             Key::Render(state) => RENDER_STATES.get(host_len(state))?.as_ref().map(std::slice::from_ref),
@@ -302,8 +283,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 全て (1) は実機の触れる全ての状態、画素 (2) は画素の描画の状態・段の状態・標本の取り方・画素シェーダーとその定数、頂点 (3) は頂点の描画の状態・段の状態・標本の取り方・光・面の分け方・流れの割合・宣言・頂点シェーダーとその定数。他の種類は何も覚えない @test(sake::guests d3d9block::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn covered(self, kind: u32) -> bool {
         match self {
@@ -322,8 +301,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 128 番からの浮動小数点の定数なら 128 番前の定数、他は自身 @test(sake::guests d3d9block::the_default_host_matches_windows) @kani(d3d9_block_sources)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (引くだけ)
     #[must_use]
     pub const fn first_source(self) -> Self {
         match self {
@@ -338,8 +315,6 @@ impl Key {
     /// # 契約
     /// - 拒む: オブジェクトを持つ状態でないか、NULL なら `None`
     /// - 後: 初めの語 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[must_use]
     pub fn held(self, words: &Words) -> Option<u32> {
         match self {
@@ -357,8 +332,6 @@ pub type Values = BTreeMap<Key, Words>;
 ///
 /// # 契約
 /// - 後: 据えたテクスチャ・頂点とインデックスのバッファ・頂点の宣言の番地 @test(sake::guests d3d9state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 #[must_use]
 pub fn objects_in(values: &Values) -> Vec<u32> {
     let mut found = Vec::new();
@@ -393,24 +366,19 @@ impl State {
     ///
     /// # 契約
     /// - 後: 何も設定せず、何も据えず、視野と切り取りの矩形は描く先の全体で、場面の外 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
     #[must_use]
-    pub fn new(depth: bool, width: u32, height: u32) -> Self {
+    pub fn new(depth: bool, target: Size<u32>) -> Self {
         let mut state = State { depth, values: Values::new(), recording: None, scene: false, drew: false };
-        state.fit(width, height);
+        state.fit(target);
         state
     }
 
-    /// 視野と切り取りの矩形を、`width`×`height` の描く先の全体にする。
+    /// 視野と切り取りの矩形を、大きさ `target` の描く先の全体にする。
     ///
     /// # 契約
     /// - 後: 視野は左上から描く先の大きさで奥行き 0 から 1、切り取りの矩形は描く先の全体 @test(sake::guests d3d9param::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
-    pub fn fit(&mut self, width: u32, height: u32) {
+    #[flux_rs::spec(fn(&mut Self, Size<u32>))]
+    pub fn fit(&mut self, Size { width, height }: Size<u32>) {
         self.values.insert(Key::Viewport, [0, 0, width, height, 0, ONE].as_slice().into());
         self.values.insert(Key::Scissor, [0, 0, width, height].as_slice().into());
     }
@@ -420,8 +388,6 @@ impl State {
     /// # 契約
     /// - 拒む: 据えていない光と、実機が読みを断る番号なら `None`
     /// - 後: 据えた値か、最初の値。深度の面を持つ装置の D3DRS_ZENABLE の最初の値は D3DZB_TRUE @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn value(&self, key: Key) -> Option<&[u32]> {
         match self.values.get(&key) {
@@ -436,8 +402,6 @@ impl State {
     /// # 契約
     /// - 拒む: [`State::value`] が無ければ `None`
     /// - 後: 今の値の初めの語 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn word(&self, key: Key) -> Option<u32> {
         self.value(key)?.first().copied()
@@ -448,8 +412,6 @@ impl State {
     /// # 契約
     /// - 拒む: [`State::value`] が無いか、`N` 語でなければ `None`
     /// - 後: 今の値の全ての語 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn words<const N: usize>(&self, key: Key) -> Option<[u32; N]> {
         self.value(key)?.try_into().ok()
@@ -460,8 +422,6 @@ impl State {
     /// # 契約
     /// - 拒む: 据えていなければ `None`
     /// - 後: 最後に据えたオブジェクトの番地 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn bound(&self, key: Key) -> Option<u32> {
         self.values.get(&key).and_then(|words| key.held(words))
@@ -494,8 +454,6 @@ impl State {
     /// # 契約
     /// - 拒む: 状態のブロックを記録していれば `None` (覚え方を測っていない)
     /// - 後: 場面の中か、場面の中で描いたことがあれば真 @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self) -> Option<bool>)]
     #[must_use]
     pub const fn admit(&mut self) -> Option<bool> {
@@ -510,13 +468,10 @@ impl State {
     ///
     /// # 契約
     /// - 後: 値が置かれ、前に置いてあった値の持っていたオブジェクト @test(sake::guests d3d9block::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号と語はどの値でも (表に置くだけ)
     #[flux_rs::spec(fn(&mut Self, Key, Words) -> Option<u32>)]
     #[must_use]
     pub fn put(&mut self, key: Key, words: Words) -> Option<u32> {
-        let old = self.recording.as_mut().unwrap_or(&mut self.values).insert(key, words)?;
+        let old = self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key, words)?;
         key.held(&old)
     }
 
@@ -524,9 +479,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 据えた値が無く、前の値の持っていたオブジェクト @test(sake::guests d3d9block::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表から外すだけ)
     #[flux_rs::spec(fn(&mut Self, Key) -> Option<u32>)]
     #[must_use]
     pub fn clear(&mut self, key: Key) -> Option<u32> {
@@ -540,6 +492,7 @@ mod tests {
     use super::{Key, Layout, SAMPLERS, STREAMS, State, Values, Words, Z_ENABLE, objects_in};
     use proptest::prelude::{Just, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
     use sake_ordered::BTreeMap;
+    use sake_raster::geom::Size;
 
     /// 装置の状態を変える操作。
     #[derive(Clone, Debug)]
@@ -590,7 +543,7 @@ mod tests {
         /// 場面の外の描画は、場面の中で一度でも描いた後だけ受ける。記録の間は答えず、何も覚えない。
         #[test]
         fn drawing_starts_inside_a_scene(steps in proptest::collection::vec((any::<bool>(), proptest::bool::weighted(0.2)), 1..12)) {
-            let mut state = State::new(false, 640, 480);
+            let mut state = State::new(false, Size { width: 640, height: 480 });
             let mut seen = false;
             for (scene, records) in steps {
                 state.scene = scene;
@@ -604,7 +557,7 @@ mod tests {
         /// 記録の間に据えた値は装置の値を変えない。
         #[test]
         fn every_object_put_in_is_given_back_once(steps in steps()) {
-            let mut state = State::new(false, 640, 480);
+            let mut state = State::new(false, Size { width: 640, height: 480 });
             let mut device: BTreeMap<Key, Vec<u32>> = state.values.iter().map(|(key, words)| (*key, words.all().to_vec())).collect();
             let mut pins: Vec<u32> = Vec::new();
             for step in steps {
@@ -650,7 +603,7 @@ mod tests {
         /// 保存した装置の状態は、同じ値で開く。
         #[test]
         fn a_saved_state_opens_with_the_same_values(steps in steps(), depth in any::<bool>()) {
-            let mut state = State::new(depth, 800, 600);
+            let mut state = State::new(depth, Size { width: 800, height: 600 });
             for step in steps {
                 if let Step::Put(key, words) = step {
                     let _object = state.put(key, words.as_slice().into());
@@ -664,7 +617,7 @@ mod tests {
         /// 設定していない D3DRS_ZENABLE は、深度の面を持つ装置なら 1、持たなければ 0。
         #[test]
         fn depth_testing_starts_on_only_with_a_depth_surface(depth in any::<bool>()) {
-            prop_assert_eq!(State::new(depth, 4, 4).word(Z_ENABLE), Some(u32::from(depth)));
+            prop_assert_eq!(State::new(depth, Size { width: 4, height: 4 }).word(Z_ENABLE), Some(u32::from(depth)));
         }
 
         /// 画素だけのブロックと頂点だけのブロックの覚える状態は、全てを覚えるブロックも覚える。他の種類は何も覚えない。
@@ -687,7 +640,7 @@ mod tests {
         #[test]
         fn a_bound_layout_reads_back(declaration in any::<u32>(), form in any::<u32>()) {
             for layout in [Layout::Unset, Layout::Form(form), Layout::Declared { declaration, form }] {
-                let mut state = State::new(false, 1, 1);
+                let mut state = State::new(false, Size { width: 1, height: 1 });
                 prop_assert_eq!(state.put(Key::Layout, layout.words().as_slice().into()), None);
                 prop_assert_eq!(state.layout(), Some(layout));
             }

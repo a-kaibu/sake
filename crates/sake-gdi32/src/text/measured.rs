@@ -18,9 +18,6 @@ use super::font::Font;
 /// # 契約
 /// - 拒む: [`Gdi::measured_font`] の拒むものなら `None`
 /// - 後: 測ったフォントの答え @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static MeasuredFont> {
     ctx.dll().measured_font(dc, ctx.core().code_page)
 }
@@ -68,8 +65,6 @@ impl MeasuredFont {
     ///
     /// # 契約
     /// - 後: 七語が全て同じで、名前が長さも大文字と小文字も同じなら真 @kani(gdi_measured_font_row)
-    ///
-    /// 篩型で絞らない: 論理フォントはどの値でも (比べるだけ)
     fn is(&self, header: &[u32; 7], face: &[u8]) -> bool {
         self.header == *header && self.face == face
     }
@@ -80,8 +75,6 @@ impl MeasuredFont {
 /// # 契約
 /// - 拒む: コードページ `page` で測っていない論理フォントなら `None`
 /// - 後: 頭の七語が同じで名前が大文字と小文字まで同じ、測ったフォント @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表と比べるだけ)
 pub(super) fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
     row_of(page, font.header(), font.name())
 }
@@ -118,9 +111,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でない、フォントが生きていない、測っていない論理フォントなら `None`
     /// - 後: 選んだ論理フォントの [`find`] の答え @test(sake::guests dxfont::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[must_use]
     pub fn measured_font(&self, dc: u32, page: CodePage) -> Option<&'static MeasuredFont> {
         if dc == 0 {

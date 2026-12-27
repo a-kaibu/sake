@@ -100,8 +100,6 @@ struct Header {
 /// # 契約
 /// - 拒む: データの外なら理由
 /// - 後: `at` からの 2 バイトの大きい端の値 @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn word(data: &[u8], at: usize) -> Result<u16, Refused> {
     let bytes = data.get(at..).and_then(|rest| rest.first_chunk::<2>()).ok_or(Refused::TruncatedJpeg)?;
     Ok(u16::from_be_bytes(*bytes))
@@ -112,8 +110,6 @@ fn word(data: &[u8], at: usize) -> Result<u16, Refused> {
 /// # 契約
 /// - 拒む: 長さが 2 未満かデータの外なら理由
 /// - 後: 中身と、印の次の位置 @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn segment(data: &[u8], at: usize) -> Result<(&[u8], usize), Refused> {
     let length = usize::from(word(data, at)?);
     if length < 2 {
@@ -131,10 +127,7 @@ impl Header {
     /// - 拒む: 二つ目の SOF、8 ビット以外の精度、大きさ 0 (DNL の高さ)、成分の数が 1・3 以外、標本化の倍率が 1..=4 の外、
     ///   中身が足りなければ理由
     /// - 後: 大きさと成分を覚える @test(sake::guests olepicture::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の成分を覚えた後で止まる
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Refused>)]
     fn frame(&mut self, body: &[u8]) -> Result<(), Refused> {
         if self.size.is_some() {
@@ -169,8 +162,6 @@ impl Header {
     /// - 拒む: SOF の前、成分の全てを一つの scan に入れていない、SOF と違う順の成分、baseline でない Ss・Se・Ah・Al、
     ///   中身が足りなければ理由
     /// - 後: 受けた scan @test(sake::guests olepicture::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     fn scan(&self, body: &[u8]) -> Result<(), Refused> {
         if self.size.is_none() {
             return Err(Refused::SosBeforeSof);
@@ -196,8 +187,6 @@ impl Header {
     /// - 拒む: JFIF の APP0 が無い、SOF が無い、一つの成分の倍率が 1x1 でない、三つの成分で Y が 1x1・2x1・2x2 以外か色差が 1x1 でない、
     ///   色差を横に拡大するのに縮めた幅が 2 以下なら理由
     /// - 後: 受けた形 @test(sake::guests olepicture::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 見出しはどの値でも (拒む)
     fn measured(&self) -> Result<(), Refused> {
         if !self.jfif {
             return Err(Refused::JpegWithoutJfif);
@@ -221,8 +210,6 @@ impl Header {
 ///
 /// # 契約
 /// - 後: 詰め物 (`FF 00`)、やり直しの印、埋め草の `FF` を除いた初めの印が `FF D9` なら真 @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn ends_with_eoi(data: &[u8], scan: usize) -> bool {
     let coded = data.get(scan..).absent(Absent::PastEnd, &[]);
     coded.array_windows::<2>().find(|&&[sign, code]| sign == 0xff && !matches!(code, 0x00 | 0xd0..=0xd7 | 0xff)).is_some_and(|&[_, code]| code == 0xd9)
@@ -233,8 +220,6 @@ fn ends_with_eoi(data: &[u8], scan: usize) -> bool {
 /// # 契約
 /// - 拒む: SOI で始まらない、SOF0 以外の SOF、測っていない形 ([`Header::measured`])、圧縮のデータの後が EOI でないなら理由
 /// - 後: 受けた JPEG @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub fn accepted(data: &[u8]) -> Result<(), Refused> {
     if data.get(..2) != Some(&[0xFF, 0xD8]) {
         return Err(Refused::DataNotStartingWithSoi);

@@ -5,6 +5,8 @@
 //! 表は置いたイメージの頭から毎回引く (覚える状態を持たない)。巻き戻しの計算は [`sake_win64::unwind`]、CONTEXT の像は
 //! [`sake_win64::context`] の純粋な関数。
 
+use sake_kernel32_core::memory::regions::Wide;
+use sake_kernel32_core::thread::frames::{Clear, Select};
 use kome::{ProcessId, ThreadId};
 use sake_isa::Addr64;
 use sake_num::{Absent, OrAbsent as _};
@@ -82,8 +84,6 @@ impl Primitive {
     ///
     /// # 契約
     /// - 後: 表にある DLL と名前の組だけ @test(sake::guests x64unwind::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Primitive> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
@@ -146,7 +146,7 @@ impl Memory<'_, '_> {
     /// 表の `index` 番目の項目。
     fn entry(&mut self, image: Placed, index: u32) -> Result<Option<Function>, GuestError> {
         let Some(rva) = image.table.entry(index) else { return Ok(None) };
-        Ok(Some(Function::from_bytes(self.read(u64::from(image.base).wrapping_add(u64::from(rva)))?)))
+        Ok(Some(Function::from_bytes(self.read(Wide { base: u64::from(image.base), offset: u64::from(rva) }.address())?)))
     }
 }
 
@@ -183,10 +183,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない使い方、4 GiB より上の番地、壊れた巻き戻しの情報、スレッドを続けられなければ `End`
     /// - 後: 口の仕事をして呼んだ所へ戻る (RtlRestoreContext は CONTEXT の所へ)。引数の指す所に触れられなければ access violation @test(sake::guests x64unwind::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで書いて止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (触れられなければ例外にする)
     pub(super) fn call_primitive(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, primitive: Primitive) -> Result<(), End> {
         let rip = near(cpu.rip, cpu.rip)?;
         let done = self.run_primitive(env, cpu, primitive);
@@ -237,10 +234,10 @@ impl Windows {
                 // どのイメージの番地でもなければ、ImageBase は呼んだ側の値のまま (guest/x64unwind.golden の outside.base)。
                 if let Some(image) = image {
                     memory.write(second, &u64::from(image.base).to_le_bytes())?;
-                    let rva = u32::try_from(first.wrapping_sub(u64::from(image.base))).map_err(|_| GuestError::End(state("イメージの外の番地")))?;
+                    let rva = u32::try_from(Wide { base: first, offset: u64::from(image.base) }.back()).map_err(|_| GuestError::End(state("イメージの外の番地")))?;
                     let searched = image.table.search(rva, |index| memory.entry(image, index))?;
                     if let Some(at) = searched.and_then(|(index, _)| image.table.entry(index)) {
-                        found = u64::from(image.base).wrapping_add(u64::from(at));
+                        found = Wide { base: u64::from(image.base), offset: u64::from(at) }.address();
                     }
                 }
                 next.set_reg(Reg::Rax, found);
@@ -253,7 +250,7 @@ impl Windows {
             Primitive::Unwind => {
                 let mut stacked = [0u64; 4];
                 for (offset, slot) in (0u64..).step_by(8).zip(&mut stacked) {
-                    *slot = memory.word(rsp.wrapping_add(STACK_ARGS).wrapping_add(offset))?;
+                    *slot = memory.word(Wide { base: Wide { base: rsp, offset: STACK_ARGS }.address(), offset }.address())?;
                 }
                 let [context_at, data_at, frame_at, pointers] = stacked;
                 if pointers != 0 {
@@ -280,8 +277,8 @@ impl Windows {
                 let wanted = |handler: &Handler| (first & EHANDLER != 0 && handler.exception) || (first & UHANDLER != 0 && handler.termination);
                 let mut routine = 0;
                 if let Some(handler) = unwound.handler.filter(wanted) {
-                    memory.write(data_at, &second.wrapping_add(u64::from(handler.data)).to_le_bytes())?;
-                    routine = second.wrapping_add(u64::from(handler.routine));
+                    memory.write(data_at, &Wide { base: second, offset: u64::from(handler.data) }.address().to_le_bytes())?;
+                    routine = Wide { base: second, offset: u64::from(handler.routine) }.address();
                 }
                 next.set_reg(Reg::Rax, routine);
             }
@@ -291,10 +288,10 @@ impl Windows {
                 if fourth != 0 {
                     count = crate::win::ticks::return_words_64(third).0.min(15);
                     for (offset, slot) in (0u64..).step_by(8).zip(information.iter_mut()).take(host_len(count)) {
-                        *slot = memory.word(fourth.wrapping_add(offset))?;
+                        *slot = memory.word(Wide { base: fourth, offset }.address())?;
                     }
                 }
-                let (code, flags) = (crate::win::ticks::return_words_64(first).0 & !RESERVED_CODE_BIT, (crate::win::ticks::return_words_64(second).0 & EXCEPTION_NONCONTINUABLE) | EXCEPTION_SOFTWARE_ORIGINATE);
+                let (code, flags) = (Clear { flags: crate::win::ticks::return_words_64(first).0, mask: RESERVED_CODE_BIT }.apply(), Select { flags: crate::win::ticks::return_words_64(second).0, keep: EXCEPTION_NONCONTINUABLE, set: EXCEPTION_SOFTWARE_ORIGINATE }.apply());
                 let record = Record { code, flags, address: cpu.rip, count, information };
                 return Ok(Next::Raise(Box::new((next, record))));
             }

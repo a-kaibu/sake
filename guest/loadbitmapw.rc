@@ -1,0 +1,16 @@
+// guest/loadbitmap.c のビットマップの資源 (guest/loadbitmap/ の .bmp)。
+LANGUAGE 0, 0
+1 BITMAP "loadbitmap/mono.bmp"
+2 BITMAP "loadbitmap/four.bmp"
+3 BITMAP "loadbitmap/eight.bmp"
+4 BITMAP "loadbitmap/eightused.bmp"
+5 BITMAP "loadbitmap/rgb555.bmp"
+6 BITMAP "loadbitmap/rgb565.bmp"
+7 BITMAP "loadbitmap/rgb24.bmp"
+8 BITMAP "loadbitmap/rgb32.bmp"
+9 BITMAP "loadbitmap/bitfields32.bmp"
+10 BITMAP "loadbitmap/topdown.bmp"
+11 BITMAP "loadbitmap/core8.bmp"
+12 BITMAP "loadbitmap/rle8.bmp"
+13 BITMAP "loadbitmap/rle4.bmp"
+NAMED BITMAP "loadbitmap/four.bmp"

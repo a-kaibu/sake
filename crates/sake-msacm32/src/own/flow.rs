@@ -5,7 +5,8 @@ use super::manage;
 use super::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
 use sake::guest::{host_len, le_bytes};
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
-use crate::stream::{Buffers, DONE, OPEN_QUERY, PREPARED};
+use crate::stream::{Buffers, OPEN_QUERY};
+use sake_msacm32_core::host::{Block, DONE, Offset, PREPARED, Status};
 
 /// ACMDRVSTREAMINSTANCE と ACMDRVSTREAMSIZE のバイト数。
 const INSTANCE: u32 = 0x28;
@@ -99,10 +100,7 @@ pub(super) enum Start {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: ACMDRVSTREAMINSTANCE の番地。後ろに元と先の形式の写し @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 番地はどの値でも (頼んだ答えを返すだけ)
 #[flux_rs::spec(fn(&mut Script, &Beginning) -> Result<u32, _>)]
 fn place(script: &mut Script<'_>, asked: &Beginning) -> Step<u32> {
     let at = script.ask(Want::Place(asked.size.saturating_add(INSTANCE)))?.value;
@@ -115,15 +113,12 @@ fn place(script: &mut Script<'_>, asked: &Beginning) -> Step<u32> {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: ACMDM_STREAM_OPEN の答え。聞くだけなら旗に ACM_STREAMOPENF_QUERY があり、HACMSTREAM は NULL @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 番地はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Script, Whom, u32, &Beginning, bool) -> Result<u32, _>)]
 fn offer(script: &mut Script<'_>, whom: Whom, at: u32, asked: &Beginning, query: bool) -> Step<u32> {
     let from = at.wrapping_add(INSTANCE);
     let (flags, handle) = if query { (asked.flags | OPEN_QUERY, 0) } else { (asked.flags, asked.handle) };
-    script.store(at, &[INSTANCE, from, from.wrapping_add(asked.second), 0, asked.callback, asked.instance, flags, 0, 0, handle])?;
+    script.store(at, &[INSTANCE, from, Block(from).field(Offset(asked.second)), 0, asked.callback, asked.instance, flags, 0, 0, handle])?;
     script.tell(whom, STREAM_OPEN, at, 0)
 }
 
@@ -132,7 +127,6 @@ fn offer(script: &mut Script<'_>, whom: Whom, at: u32, asked: &Beginning, query:
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 開いた駆動部を決めれば、その ACMDM_STREAM_OPEN の答え。決めなければ [`first`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Beginning) -> Result<Start, _>)]
 pub(super) fn begin(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
@@ -151,7 +145,6 @@ pub(super) fn begin(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 探す種類の説明、開くこと、開けるかの問いの全てに応じた初めの駆動部。無ければ最後のエラーを 0 にして ACMERR_NOTPOSSIBLE @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Beginning) -> Result<Start, _>)]
 fn first(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
@@ -170,10 +163,7 @@ fn first(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 探す種類の説明 (その fdwSupport に仕事が無いことを含む) か、開くことか、開けるかの問いを断れば `None` (開いていれば閉じる)。問いだけなら閉じて MMSYSERR_NOERROR、他は開いた流れ。開けると答えた後で断れば閉じてその答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Script, u32, Whom, &Beginning) -> Result<Option<Start>, _>)]
 fn tried(script: &mut Script<'_>, serial: u32, whom: Whom, asked: &Beginning) -> Step<Option<Start>> {
     let told = script.show(whom, TAG_DETAILS, block(&[manage::TAG_SIZE, 0, asked.tag], host_len(manage::TAG_SIZE)), 1)?;
@@ -203,10 +193,6 @@ fn tried(script: &mut Script<'_>, serial: u32, whom: Whom, asked: &Beginning) ->
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 断ればその答え、他は向き (`back` は先から元) の大きさ @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 大きさはどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Script, &Begun, u32, bool) -> Result<Result<u32, u32>, _>)]
 pub(super) fn size(script: &mut Script<'_>, begun: &Begun, bytes: u32, back: bool) -> Step<Result<u32, u32>> {
     let (words, at) = if back { ([SIZE, 1, 0, bytes], 2) } else { ([SIZE, 0, bytes, 0], 3) };
@@ -233,10 +219,7 @@ pub(super) struct Head {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 元の大きさを断るか、ACMDM_STREAM_PREPARE に MMSYSERR_NOTSUPPORTED でない失敗を答えればその答え、他は管理の欄と PREPARED の印を書いて MMSYSERR_NOERROR @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: ハンドルはどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Script, &Begun, u32, &Head) -> Result<u32, _>)]
 pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head: &Head) -> Step<u32> {
     if let Err(answer) = size(script, begun, head.buffers.given, false)? {
@@ -265,13 +248,10 @@ pub(in crate) const ROOM: u32 = 32;
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: DONE の印を下ろし旗を置いた頭を渡した ACMDM_STREAM_CONVERT の答え。MMSYSERR_NOERROR なら DONE の印を立てる @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 旗はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Script, &Begun, &Head, u32) -> Result<u32, _>)]
 pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags: u32) -> Step<u32> {
-    script.store(head.at.wrapping_add(4), &[head.status & !DONE])?;
+    script.store(head.at.wrapping_add(4), &[Status(head.status).undone()])?;
     script.store(head.at.wrapping_add(FLAGS), &[flags])?;
     let answer = script.tell(begun.whom, STREAM_CONVERT, begun.at, head.at)?;
     if answer == NOERROR {
@@ -285,22 +265,19 @@ pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: ACMDM_STREAM_UNPREPARE に MMSYSERR_NOTSUPPORTED でない失敗を答えればその答え、他は管理の欄を 0 にし PREPARED の印を下ろして、元と先が用意したとき (`before`) と同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM。頭の大きさは、知らせる前に用意したときのものに戻る @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 大きさと番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Script, &Begun, &Head, &Buffers) -> Result<u32, _>)]
 pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, before: &Buffers) -> Step<u32> {
     script.store(head.at.wrapping_add(FLAGS), &[0])?;
     for (at, kept) in [(GIVEN, before.given), (ROOM, before.room)] {
-        script.store(head.at.wrapping_add(at), &[kept])?;
+        script.store(Block(head.at).field(Offset(at)), &[kept])?;
     }
     let answer = script.tell(begun.whom, STREAM_UNPREPARE, begun.at, head.at)?;
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
     script.store(head.at.wrapping_add(KEPT), &[0; 5])?;
-    script.store(head.at.wrapping_add(4), &[head.status & !PREPARED])?;
+    script.store(head.at.wrapping_add(4), &[Status(head.status).unprepared()])?;
     Ok(if *before == head.buffers { NOERROR } else { INVALPARAM })
 }
 
@@ -309,10 +286,7 @@ pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, bef
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: ACMDM_STREAM_CLOSE の答え。断らなければ、流れのために開いた駆動部を閉じる @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 答えはどの値でも (手続きの値を返すだけ)
 #[flux_rs::spec(fn(&mut Script, &Begun) -> Result<u32, _>)]
 pub(super) fn end(script: &mut Script<'_>, begun: &Begun) -> Step<u32> {
     let answer = script.tell(begun.whom, STREAM_CLOSE, begun.at, 0)?;

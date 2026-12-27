@@ -9,6 +9,7 @@ description = "Windows のプログラムの実行の入口: 本体 (sake) に�
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-trace.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
 flux-rs.workspace = true
@@ -40,6 +41,7 @@ sake-windowscodecs.workspace = true
 sake-dsound.workspace = true
 
 [dev-dependencies]
+sake-win64.workspace = true
 
 
 [build-dependencies]

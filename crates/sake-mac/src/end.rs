@@ -99,8 +99,6 @@ impl Name {
     ///
     /// # 契約
     /// - 後: 先頭の 96 バイトまで @test(a_missing_name_is_reported)
-    ///
-    /// 篩型で絞らない: どの長さの名前でも (長ければ切る)
     #[must_use]
     pub fn new(name: &[u8]) -> Name {
         let mut bytes = [0; 96];

@@ -28,6 +28,20 @@ pub enum Distance {
     Stored(u64),
 }
 
+/// 画素を書くときに、前の値のまま残す所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Keeps {
+    /// 無し。
+    Nothing,
+    /// 面のアルファ。
+    Alpha,
+    /// 32 ビットの面の、色の無いバイト。
+    Spare,
+}
+
+/// 32 ビットの面の、色の無いバイトのビット。
+const SPARE: u32 = 0xff00_0000;
+
 /// 色の成分を整数にするときの丸め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
@@ -101,7 +115,6 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: はさみの検査が入っていれば、その範囲だけへ書く @test(fragments_pass_every_test)
-    /// - 変える: frame
     #[must_use]
     pub fn new(frame: &'a mut Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
@@ -132,8 +145,6 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 拒む: [`Pen::bounds`] の外は `None`
     /// - 後: 画素の番号 @test(fragments_pass_every_test)
-    ///
-    /// 篩型で絞らない: どの点でも (外は拒む)
     const fn place(&self, x: u32, y: u32) -> Option<usize> {
         if self.bounds().contains(Point { x, y }) { self.frame.spot(x, y) } else { None }
     }
@@ -142,9 +153,6 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: はさみの内側なら、書いてよいビットだけが `value` になる @test(stencil_images_write_only_stencil)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの点と値でも
     #[flux_rs::spec(fn(&mut Self, u32, u32, u8))]
     pub(crate) fn put_stencil(&mut self, x: u32, y: u32, value: u8) {
         if let Some(at) = self.place(x, y) {
@@ -156,26 +164,31 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない。ステンシルは落ちた所の演算を受ける @test(fragments_pass_every_test)
-    /// - 変える: self
     pub fn put(&mut self, fragment: &Fragment) {
-        self.shade(fragment, false);
+        self.shade(fragment, Keeps::Nothing);
     }
 
     /// 画素 `fragment` を [`Pen::put`] と同じに書き、面のアルファは残す。GDI の線で描く道。
     ///
     /// # 契約
     /// - 後: 色と奥行きとステンシルは [`Pen::put`] と同じで、アルファは変わらない @test(kept_alpha_is_not_written)
-    /// - 変える: self
     pub fn put_keeping_alpha(&mut self, fragment: &Fragment) {
-        self.shade(fragment, true);
+        self.shade(fragment, Keeps::Alpha);
     }
 
-    /// 画素 `fragment` を、検査の順に通して書く。`keeps` なら面のアルファは変えない。
+    /// 画素 `fragment` を [`Pen::put`] と同じに書き、32 ビットの面の色の無いバイトは残す。テクスチャを貼る速い道。
+    ///
+    /// # 契約
+    /// - 後: 赤・緑・青と奥行きとステンシルは [`Pen::put`] と同じ @test(spans_keep_the_spare_byte)
+    pub(crate) fn put_span(&mut self, fragment: &Fragment) {
+        self.shade(fragment, Keeps::Spare);
+    }
+
+    /// 画素 `fragment` を、検査の順に通して書く。`keeps` の所は変えない。
     ///
     /// # 契約
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない @test(fragments_pass_every_test)
-    /// - 変える: self
-    fn shade(&mut self, fragment: &Fragment, keeps: bool) {
+    fn shade(&mut self, fragment: &Fragment, keeps: Keeps) {
         let Some(at) = self.place(fragment.x, fragment.y) else { return };
         if !self.alpha_passes(fragment) || !self.buffers_pass(at, fragment.distance) {
             return;
@@ -230,9 +243,6 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: 両方を通れば真。ステンシルは落ちた所の演算、奥行きは通って書いてよいときだけ変わる @test(fragments_pass_every_test)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は [`Pen::place`] の返したもの
     #[flux_rs::spec(fn(&mut Self, usize, Distance) -> bool)]
     fn buffers_pass(&mut self, at: usize, distance: Distance) -> bool {
         let state = &self.groups.stencil;
@@ -269,9 +279,6 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: 番号は切り捨て、ビットの演算の後、書いてよいビットだけが変わる @test(indexes_are_written_through_the_mask)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は [`Pen::place`] の返したもの
     #[flux_rs::spec(fn(&mut Self, usize, &Fragment))]
     fn write_index(&mut self, at: usize, fragment: &Fragment) {
         let [index, ..] = fragment.color;
@@ -287,11 +294,8 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: 混ぜ方・ディザ・ビットの演算の後、書いてよい成分だけが変わる @test(colors_are_rounded_as_measured)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は [`Pen::place`] の返したもの
-    #[flux_rs::spec(fn(&mut Self, usize, &Fragment, bool))]
-    fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: bool) {
+    #[flux_rs::spec(fn(&mut Self, usize, &Fragment, Keeps))]
+    fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: Keeps) {
         let thick = matches!(fragment.rounding, Rounding::Scaled | Rounding::Weighted(_));
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
@@ -329,8 +333,9 @@ impl<'a> Pen<'a> {
                 }
             }
             let [red, green, blue, alpha] = new;
-            *held = self.channels.pack([red, green, blue]);
-            if let Some(held) = self.frame.alpha.get_mut(at).filter(|_| !keeps) {
+            let spare = if keeps == Keeps::Spare { *held & SPARE } else { 0 };
+            *held = self.channels.pack([red, green, blue]) | spare;
+            if let Some(held) = self.frame.alpha.get_mut(at).filter(|_| keeps != Keeps::Alpha) {
                 *held = alpha;
             }
         }
@@ -355,8 +360,6 @@ impl Storing {
     ///
     /// # 契約
     /// - 後: 成分ごとの最も大きい値を掛け、面と画素の丸め方で足す値を足して切り捨てた値。無い成分は 0 @test(colors_are_rounded_as_measured)
-    ///
-    /// 篩型で絞らない: ビット数は形式の表が決める
     fn stored(&self, color: [f32; 4], bits: [u8; 4]) -> [u8; 4] {
         let [red, green, blue, alpha] = color;
         let [red_bits, green_bits, blue_bits, alpha_bits] = bits;
@@ -368,8 +371,6 @@ impl Storing {
     ///
     /// # 契約
     /// - 後: ディザの値、0、1/32、半分のどれか。8 ビットの成分に半分は足さない @test(colors_are_rounded_as_measured)
-    ///
-    /// 篩型で絞らない: ビット数は形式の表が決める
     fn added(&self, bits: u8) -> f32 {
         if let Some(threshold) = self.threshold {
             return threshold;
@@ -420,6 +421,16 @@ mod tests {
     }
 
     const WHITE: [f32; 4] = [1.0; 4];
+
+    #[test]
+    fn spans_keep_the_spare_byte() {
+        let (mut frame, groups) = start(1);
+        if let Some(held) = frame.pixels_mut(Plane::Front).get_mut(0) {
+            *held = 0x8c6f_5235;
+        }
+        Pen::new(&mut frame, &groups, None).put_span(&dot(0, 0, WHITE));
+        assert_eq!(frame.pixels_mut(Plane::Front).first().map(|held| held & super::SPARE), Some(0x8c00_0000));
+    }
 
     #[test]
     fn fragments_pass_every_test() {

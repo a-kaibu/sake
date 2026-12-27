@@ -1,39 +1,9 @@
-//! ダイアログの規則の証明: 単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
+//! ダイアログの規則の証明: 手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
 use super::defdlg::direct_result;
-use super::{centered, shell_face, to_pixels};
-use sake_num::{Ratio, mul_div};
+use super::shell_face;
 use sake::run::CodePage;
 use crate::cases::User32Case;
-
-/// 単位から画素へは、横の二つを横の単位、縦の二つを縦の単位で別々に MulDiv する。
-#[kani::proof]
-#[kani::unwind(5)]
-fn user_dialog_units_to_pixels() {
-    let units: [i32; 4] = [i32::from(kani::any::<i16>()), i32::from(kani::any::<i16>()), i32::from(kani::any::<i16>()), i32::from(kani::any::<i16>())];
-    let across = i32::from(kani::any::<u8>());
-    let down = i32::from(kani::any::<u8>());
-    let got = to_pixels(units, (across, down));
-    for side in 0..4 {
-        let (scale, base) = if side % 2 == 0 { (across, 4) } else { (down, 8) };
-        assert_eq!(got[side], mul_div(units[side], Ratio { num: scale, den: base }));
-    }
-}
-
-/// 真ん中に置いた箱の左右の余りの差は 0 か 1。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_dialog_centered() {
-    let low = i32::from(kani::any::<i16>());
-    let width = i32::from(kani::any::<u16>());
-    let size = i32::from(kani::any::<u16>());
-    kani::assume(size <= width);
-    let high = low + width;
-    let Some(left) = centered(low, high, size) else { panic!("収まる箱の左端は 32 ビットに収まる") };
-    let before = left - low;
-    let after = high - (left + size);
-    assert!(after - before == 0 || after - before == 1);
-}
 
 /// 手続きの答えをそのまま返すのは WM_CTLCOLOR* と五つのメッセージだけ。
 #[kani::proof]

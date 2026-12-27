@@ -15,7 +15,7 @@ use super::super::Winmm;
 use super::super::api::{read_words, write_word};
 use super::super::needs::{self, Entry};
 use super::Opened;
-use super::file::{File, INFO_WORDS};
+use sake_winmm_core::mmio::{File, INFO_WORDS};
 use super::machine::Machine;
 use super::opening::{ASKING, PARSE};
 use super::want::{Answer, DONE, Device, Disk, First, Operation, Source, Stop, Want};
@@ -96,7 +96,6 @@ enum Performed {
 /// # 契約
 /// - 拒む: [`Machine`] の扱わない使い方、[`perform`] の拒むものは `Unsupported`
 /// - 後: 終われば関数の値 ([`finish`])、待つならゲストの呼び出し。待つ間の状態は表に置く @test(sake::guests mmiostep::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Job) -> Result<Reply, End>)]
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job) -> Result<Reply, End> {
@@ -130,10 +129,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job) -> Result<Repl
 /// # 契約
 /// - 拒む: 待っていない続きなら `End`。待つ間に手続きが同じ HMMIO を使っていれば `MmioChangedByProcedure`。[`advance`] の拒むもの
 /// - 後: 手続きの値と返った MMIOINFO、または kernel32 の値と読み書きした数を答えとして覚え、[`advance`] で進める @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
-/// - 変える: ctx, job
 /// - 失敗: 変えうる ctx, job — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 値はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Job, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(in super::super) fn returned(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let (want, kept) = job.waiting.take().ok_or(state("mmio の待っていない続き"))?;
@@ -180,8 +176,6 @@ pub(in super::super) fn returned(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job, res
 ///
 /// # 契約
 /// - 後: 初めの 0 の前のバイト。0 が無ければ全て @test(sake::guests mmiowide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (探すだけ)
 fn text(bytes: &[u8]) -> Vec<u8> {
     bytes.iter().copied().take_while(|byte| *byte != 0).collect()
 }
@@ -190,8 +184,6 @@ fn text(bytes: &[u8]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 名前と一つ以上の 0。長さは `room` 以上 @test(sake::guests mmiowide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (足すだけ)
 fn placed(name: &[u8], room: u32) -> Vec<u8> {
     let mut bytes = name.to_vec();
     bytes.push(0);
@@ -206,8 +198,6 @@ fn placed(name: &[u8], room: u32) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 読めないか書けないゲストの番地、放せない入れ物は `Unsupported`。kome の失敗は `End`
 /// - 後: 行った答え。呼び手の手続きは MMIOINFO の写しと知らせと二つの引数で、kernel32 はその関数の引数で呼ぶ @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
-/// - 変える: ctx, job
-/// - 失敗: 変えうる ctx, job — 行う途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &mut Job, &File, Want) -> Result<Performed, End>)]
 fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want) -> Result<Performed, End> {
     let api = job.api();
@@ -286,8 +276,6 @@ fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want)
 ///
 /// # 契約
 /// - 後: その関数の引数。読み書きした数と完全な名前を受ける入れ物は最後の中身 @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (並べるだけ)
 fn kernel_call(file: &[u8], disk: Disk) -> (&'static str, Vec<Arg>) {
     const CREATE_ALWAYS: u32 = 2;
     const OPEN_EXISTING: u32 = 3;
@@ -322,10 +310,6 @@ fn kernel_call(file: &[u8], disk: Disk) -> (&'static str, Vec<Arg>) {
 /// # 契約
 /// - 拒む: [`opened`] の拒むもの
 /// - 後: 開く関数は [`opened`]。0 で終わった mmioClose はファイルを表から除く。他は状態を表に置いて値を返す @test(sake::guests mmiofail::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`opened`] の途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &Job, File, u32) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, file: File, value: u32) -> Result<Reply, End> {
     if let Some(asked) = job.asked {
@@ -345,10 +329,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, file: File, value: u32) -> Re
 /// # 契約
 /// - 拒む: 書けない MMIOINFO か名前は `Unsupported`
 /// - 後: `value` を wErrorRet に書く。0 でなければ NULL。調べる・消す・完全な名前にする旗なら 1 で、完全な名前は名前の入れ物に書く。他は HMMIO を渡す @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests mmioproc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — wErrorRet を書いた後で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &Job, Asked, File, u32) -> Result<Reply, End>)]
 fn opened(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, asked: Asked, file: File, value: u32) -> Result<Reply, End> {
     const ASKED: u32 = 1;

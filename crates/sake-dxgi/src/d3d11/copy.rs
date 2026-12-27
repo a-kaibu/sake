@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 空か逆さの箱、無い番、仲間でない形、寸法の違う資源への呼び出しは何も変えない。
 //! 写し先か写し元の外へ出る箱は装置を外すので、ここでは止める。同じ資源の重なる範囲は、写す前の中身を写す。
 
+use sake_d3d11_core::copy::{Count, Strides};
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number};
 use super::resource::Resource;
 use sake_d3d11_core::copy::{Region, alike, constants, copies, inside, lines, region, rows, starts, twins, updates};
@@ -26,17 +27,14 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 読めない番地なら `End`
 /// - 後: 面・行の順に詰めたバイト列 (歩幅 0 は同じ行を繰り返す) @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地と歩幅はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Unit, [u32; _], (u32, u32, u32)) -> Result<Vec<u8>, End>)]
 pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit, size: [u32; 3], (memory, row, slice): (u32, u32, u32)) -> Result<Vec<u8>, End> {
     let bad = || unsupported(api, D3d11Case::BadPointer);
     let (len, high, deep) = rows(unit, size).ok_or_else(bad)?;
     let len = usize::try_from(len).map_err(|_| bad())?;
     let mut all = Vec::new();
-    for place in starts(memory, (row, slice), (high, deep)).ok_or_else(bad)? {
+    for place in starts(memory, Strides { row, slice }, Count { high, deep }).ok_or_else(bad)? {
         let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(place), len).or_unsupported(api, D3d11Case::BadPointer)?;
         all.extend_from_slice(&bytes);
     }
@@ -49,10 +47,7 @@ pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit,
 /// - 前: 範囲は段の中 @caller
 /// - 拒む: 資源でないか、中身の外なら内部の不変条件の違反
 /// - 後: 面・行の順に詰めたバイト列 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Part, Region) -> Result<Vec<u8>, End>)]
 pub(super) fn extract(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region) -> Result<Vec<u8>, End> {
     let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region).ok_or(state("資源の範囲の位置"))?;
@@ -69,10 +64,6 @@ pub(super) fn extract(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: R
 /// - 前: 範囲は段の中で、`bytes` は範囲の行の全て @caller
 /// - 拒む: 資源でないか、中身の外なら内部の不変条件の違反
 /// - 後: 範囲の画素が `bytes` @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (中身の外は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Part, Region, &[u8]) -> Result<(), End>)]
 pub(super) fn scatter(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region, bytes: &[u8]) -> Result<(), End> {
     let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region).ok_or(state("資源の範囲の位置"))?;
@@ -88,10 +79,7 @@ pub(super) fn scatter(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: R
 /// # 契約
 /// - 拒む: 読めない番地なら `End`
 /// - 後: 空か逆さの箱は `Ok(None)`、他は範囲 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, [u32; _]) -> Result<Option<Region>, End>)]
 pub(super) fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: u32, whole: [u32; 3]) -> Result<Option<Region>, End> {
     Ok(match super::create::words(ctx, api, corners)? {
@@ -105,10 +93,6 @@ pub(super) fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: 
 /// # 契約
 /// - 拒む: 文脈と資源でない、DEFAULT でない資源、資源の外へ出る箱、読めない番地なら `End`
 /// - 後: 箱の画素をゲストのメモリから写す。空か逆さの箱、無い番、受けない旗、[`constants`] に当たらない定数のバッファの箱は何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, ComObject, Index, Va), (Va, DataLength, DataLength), u32) -> Result<Reply, End>)]
 fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, corners): (ComObject, ComObject, Index, Va), (data, row, slice): (Va, DataLength, DataLength), flags: u32) -> Result<Reply, End> {
     if ctx.dll().drops(api, this.0)? {
@@ -143,10 +127,6 @@ fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, 
 /// # 契約
 /// - 拒む: [`update`] が拒めば `End`
 /// - 後: 旗の無い [`update`] @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Va, Va, DataLength, DataLength)) -> Result<Reply, End>)]
 pub(super) fn update_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, corners, data, row, slice): (ComObject, ComObject, Index, Va, Va, DataLength, DataLength)) -> Result<Reply, End> {
     update(ctx, "ID3D11DeviceContext::UpdateSubresource", (this, resource, sub, corners), (data, row, slice), 0)
@@ -157,10 +137,6 @@ pub(super) fn update_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, s
 /// # 契約
 /// - 拒む: [`update`] が拒めば `End`
 /// - 後: 旗の付いた [`update`] @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Va, Va, DataLength, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn update_subresource1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, corners, data, row, slice, flags): (ComObject, ComObject, Index, Va, Va, DataLength, DataLength, Flags)) -> Result<Reply, End> {
     update(ctx, "ID3D11DeviceContext1::UpdateSubresource1", (this, resource, sub, corners), (data, row, slice), flags.0)
@@ -181,10 +157,6 @@ type Copied = (ComObject, Index, [Number; 3], ComObject, Index, Va);
 /// # 契約
 /// - 拒む: 文脈と資源でない、IMMUTABLE の写し先、標本が二つ以上の資源、写し元か写し先の外へ出る箱、読めない番地なら `End`
 /// - 後: 写し元の箱の画素を写し先へ写す。空か逆さの箱、無い番、仲間でない形、受けない旗は何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, ComObject, Copied, u32) -> Result<Reply, End>)]
 fn copy(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, (to, to_sub, corner, from, from_sub, corners): Copied, flags: u32) -> Result<Reply, End> {
     if ctx.dll().drops(api, this.0)? {
@@ -216,10 +188,6 @@ fn copy(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, (to, to
 /// # 契約
 /// - 拒む: [`copy`] が拒めば `End`
 /// - 後: 旗の無い [`copy`] @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Number, Number, Number, ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, x, y, z, from, from_sub, corners): (ComObject, ComObject, Index, Number, Number, Number, ComObject, Index, Va)) -> Result<Reply, End> {
     copy(ctx, "ID3D11DeviceContext::CopySubresourceRegion", this, (to, to_sub, [x, y, z], from, from_sub, corners), 0)
@@ -230,10 +198,6 @@ pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to
 /// # 契約
 /// - 拒む: [`copy`] が拒めば `End`
 /// - 後: 旗の付いた [`copy`] @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Number, Number, Number, ComObject, Index, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn copy_subresource_region1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, x, y, z, from, from_sub, corners, flags): (ComObject, ComObject, Index, Number, Number, Number, ComObject, Index, Va, Flags)) -> Result<Reply, End> {
     copy(ctx, "ID3D11DeviceContext1::CopySubresourceRegion1", this, (to, to_sub, [x, y, z], from, from_sub, corners), flags.0)
@@ -244,10 +208,6 @@ pub(super) fn copy_subresource_region1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, t
 /// # 契約
 /// - 拒む: 文脈と資源でないか、IMMUTABLE の写し先なら `End`
 /// - 後: 次元・仲間・寸法・段・枚・標本の数が同じ、別の資源なら全ての番を写す。他は何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopyResource";
@@ -272,10 +232,6 @@ pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComO
 /// # 契約
 /// - 拒む: 文脈と資源でなければ `End`
 /// - 後: 中身は残る @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn discard_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext1::DiscardResource";
@@ -289,10 +245,6 @@ pub(super) fn discard_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (C
 /// # 契約
 /// - 拒む: 文脈と見え方でなければ `End`
 /// - 後: 中身は残る @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn discard_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext1::DiscardView";
@@ -306,10 +258,6 @@ pub(super) fn discard_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObject
 /// # 契約
 /// - 拒む: 文脈と見え方でなければ `End`
 /// - 後: 中身は残る @test(sake::guests d3d11copies::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Number)) -> Result<Reply, End>)]
 pub(super) fn discard_view1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, _rects, _count): (ComObject, ComObject, Va, Number)) -> Result<Reply, End> {
     discard_view(ctx, (this, view))

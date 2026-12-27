@@ -8,7 +8,7 @@
 //! - 持てる番地は 127.0.0.0/8 と 0.0.0.0 だけ。
 //! - 閉じたソケットの番地と port は、すぐ次のソケットが持てる。CloseHandle で閉じても同じ。
 //!
-//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`] にある。
+//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`]、機械の外との通信は [`outside`]、名前を引く規則は [`resolve`] にある。
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -17,6 +17,8 @@ use crate::inet::streams::Streams;
 use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
 
 pub mod datagram;
+pub mod outside;
+pub mod resolve;
 pub mod select;
 pub mod stream;
 
@@ -73,8 +75,6 @@ pub const NAME: usize = 16;
 ///
 /// # 契約
 /// - 後: [`written`] の逆 @test(sake-net-core winsock::tests::a_name_comes_back)
-///
-/// 篩型で絞らない: どのバイト列でも
 #[must_use]
 pub const fn read(name: [u8; NAME]) -> (u16, Endpoint) {
     let [family_low, family_high, port_high, port_low, first, second, third, fourth, ..] = name;
@@ -85,8 +85,6 @@ pub const fn read(name: [u8; NAME]) -> (u16, Endpoint) {
 ///
 /// # 契約
 /// - 後: 家族は 2、port は大きい桁が先 @test(sake-net-core winsock::tests::a_name_comes_back)
-///
-/// 篩型で絞らない: どの番地でも
 #[must_use]
 pub const fn written(name: Endpoint) -> [u8; NAME] {
     let [port_high, port_low] = name.port.to_be_bytes();
@@ -117,6 +115,9 @@ pub struct Machine<O: Ord> {
     /// UDP のソケットの受け口。
     #[save(9, absent = BTreeMap::new())]
     mailboxes: BTreeMap<u64, datagram::Mailbox>,
+    /// 外との通信。
+    #[save(10, absent = outside::Outside::default())]
+    outside: outside::Outside,
     /// 表に載せたソケットの番号。
     #[save(2)]
     numbers: BTreeMap<O, u64>,
@@ -135,6 +136,7 @@ impl<O: Ord> Default for Machine<O> {
             refusals: BTreeMap::new(),
             reasons: BTreeMap::new(),
             mailboxes: BTreeMap::new(),
+            outside: outside::Outside::default(),
             numbers: BTreeMap::new(),
             next: 0,
         }
@@ -147,7 +149,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: この機械の番地でなければ `AddressNotAvailable`、持っていれば `Invalid`、他が持つ番地と port なら `AddressInUse`
     /// - 後: port が 0 なら 49152 からの空いた port @test(sake-net-core winsock::tests::the_machine_matches_a_model)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 使った番号が進む
     ///
     /// # Errors
@@ -196,9 +197,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: 番地と port は次のソケットが持てる @test(sake-net-core winsock::stream::tests::a_closed_listener_resets_what_waits)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     pub fn close(&mut self, owner: O) {
         let Some(number) = self.numbers.remove(&owner) else { return };
         if let Some(queue) = self.queues.remove(&number) {
@@ -213,6 +211,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.refusals.remove(&number);
         self.reasons.remove(&number);
         self.mailboxes.remove(&number);
+        self.outside.dials.remove(&number);
         self.ports.release(number);
     }
 
@@ -220,9 +219,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: `gone` でない持ち主は何も変わらない @test(sake-net-core winsock::tests::the_machine_matches_a_model)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     pub fn close_where(&mut self, gone: impl Fn(O) -> bool) {
         let mut closed = Vec::new();
         for &owner in self.numbers.keys() {

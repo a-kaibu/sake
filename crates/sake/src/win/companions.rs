@@ -150,6 +150,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("wininet", &["ucrtbase"]),
     ("winmm", &["ucrtbase"]),
     ("winspool.drv", &["cfgmgr32", "combase", "rpcrt4", "shcore", "ucrtbase"]),
+    ("wintrust", &["crypt32", "msasn1", "msvcrt", "rpcrt4", "ucrtbase"]),
     ("ws2_32", &["rpcrt4", "ucrtbase"]),
     ("wsock32", &["msvcrt", "rpcrt4", "ucrtbase", "ws2_32"]),
     ("wtsapi32", &["combase", "crypt32", "msvcrt", "rpcrt4", "sspicli", "ucrtbase"]),
@@ -253,26 +254,32 @@ pub enum Deed {
     RandomProvider,
     /// COM のクラスで XAudio2 2.7 を作った (guest/loadx27.golden の読み込む集まりと同じ)。
     XaudioClass,
+    /// 署名の合わないファイルを WinVerifyTrust で調べた (guest/wintrust.golden の after_plain の行)。
+    TrustUnsigned,
+    /// 署名の合うファイルを WinVerifyTrust で調べ、信頼できなかった (guest/wintrust.golden の after の行)。
+    TrustSigned,
+    /// 信頼できる署名のファイルを WinVerifyTrust で調べた (docs/measured/wintrust.md の信頼できる署名の節)。
+    TrustAccepted,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 43] = [
+    const ALL: [Deed; 46] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
         Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::ImagingClass, Deed::ImagingGif, Deed::ImagingBlock, Deed::ImagingExtension, Deed::ImagingPhoto, Deed::ImagingInk,
-        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::Unmeasured,
+        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::TrustUnsigned, Deed::TrustSigned, Deed::TrustAccepted, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x40000000000})]
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x200000000000})]
     const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
@@ -318,6 +325,9 @@ impl Deed {
             Deed::ImagingBitmap => 0x100_0000_0000,
             Deed::RandomProvider => 0x200_0000_0000,
             Deed::XaudioClass => 0x400_0000_0000,
+            Deed::TrustUnsigned => 0x800_0000_0000,
+            Deed::TrustSigned => 0x1000_0000_0000,
+            Deed::TrustAccepted => 0x2000_0000_0000,
         }
     }
 
@@ -394,6 +404,14 @@ impl Deed {
                 "advapi32", "combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ole32", "rpcrt4", "sechost", "ucrtbase", "user32",
                 "win32u", "winmm", "xaudio2_7",
             ],
+            Deed::TrustUnsigned => &["bcryptprimitives", "cryptbase", "cryptsp", "imagehlp", "rsaenh"],
+            Deed::TrustSigned => &[
+                "advapi32", "bcrypt", "bcryptprimitives", "cryptbase", "cryptnet", "cryptsp", "gdi32", "imagehlp", "ole32",
+                "rsaenh", "sechost", "user32",
+            ],
+            Deed::TrustAccepted => &[
+                "advapi32", "bcrypt", "bcryptprimitives", "cryptbase", "cryptnet", "cryptsp", "imagehlp", "rsaenh", "sechost",
+            ],
             Deed::Unmeasured => &[],
         }
     }
@@ -420,7 +438,6 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: `deed` をしたことになり、他は変わらない @kani(companion_deeds)
-    /// - 変える: self
     pub const fn mark(&mut self, deed: Deed) {
         self.join(Deeds::of(deed));
     }
@@ -440,7 +457,6 @@ impl Deeds {
     /// - 後: `known` なら WMI の場所を探す物と接続をしていないことになる。`known` でなければ、どちらかをしていたときだけ
     ///   [`Deed::Unmeasured`] をしたことになる。フィルタグラフを作っていたら、いつ降りるかが決まっていないので、作っていないことにして
     ///   [`Deed::Unmeasured`] をしたことにする。他は変わらない @kani(companion_deeds) @test(sake::guests wmimods::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn unload_servers(&mut self, known: bool) {
         let servers = Deed::WmiLocator.bit() | Deed::WmiConnection.bit();
         if known {
@@ -460,7 +476,6 @@ impl Deeds {
     /// # 契約
     /// - 後: 工場を作っていて、`named` でなく、windowscodecs に頼る DLL を読み込んでもいないときだけ真で、工場と GIF のデコーダーをしていないことに
     ///   なる。他は変わらない @kani(companion_codecs) @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests wicthread::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn unload_codecs(&mut self, named: bool) -> bool {
         let held = named || self.done(Deed::ImagingExtension) || self.done(Deed::ImagingPhoto) || self.done(Deed::ImagingInk);
         let leaves = self.done(Deed::ImagingClass) && !held;
@@ -474,7 +489,6 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: `others` の動作もしたことになり、他は変わらない @kani(companion_deeds)
-    /// - 変える: self
     pub(in crate::win) const fn join(&mut self, others: Deeds) {
         self.0 |= others.0;
     }
@@ -556,8 +570,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: [`Windows::table_loaded`] か [`Windows::companion`] なら真 @test(sake::guests dwmods::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub fn table_present(&self, stem: &str) -> bool {
         self.table_loaded(stem) || self.companion(stem)
@@ -569,10 +581,6 @@ impl Windows {
     /// - 前: `stem` は [`Windows::present_modules`] の名前 @caller
     /// - 拒む: ページを置けなければ `Resource` の失敗
     /// - 後: ゲストの DLL はその基底、他はその名前にいつも同じページ @test(sake::guests procmods::the_default_host_matches_windows)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる env — ページを置く途中で止まる
-    ///
-    /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
     pub(in crate::win) fn present_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
         for module in &self.core.modules {
@@ -588,10 +596,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::present_modules`] と [`Windows::present_handle`] の拒むもの
     /// - 後: 実行ファイル、[`FIRST`] の三つ、他の [`Windows::present_modules`] の順の、一つずつの基底 @test(sake::guests procmods::the_default_host_matches_windows)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる env — ページを置く途中で止まる
-    ///
-    /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Vec<u32>, End>)]
     pub fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
         let present = self.present_modules(api)?;

@@ -14,11 +14,14 @@ use self::properties::Settings;
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, NULL_REF, SUCCESS};
 use crate::{Algorithm, BlobType, Curve, InfoForm, Key, Named, Output, Padding, Request, Unfinished, algorithm_named, blob_type, word};
 
+pub mod crypt;
 pub mod named;
 pub mod properties;
 #[cfg(test)]
 mod tests;
 
+/// NTE_BAD_ALGID (暗号化できないアルゴリズム)。
+pub const BAD_ALGORITHM: u32 = 0x8009_0008;
 /// NTE_BAD_DATA (読めない鍵の並び)。
 pub const BAD_DATA: u32 = 0x8009_0005;
 /// NTE_BAD_SIGNATURE。
@@ -262,7 +265,6 @@ impl NcryptKeys {
     ///
     /// # 契約
     /// - 後: 放していない鍵なら放して真 @test(keys_match_a_set_model)
-    /// - 変える: self
     pub fn free(&mut self, handle: u32) -> bool {
         self.settings.remove(&handle);
         self.named.remove(&handle);
@@ -273,7 +275,6 @@ impl NcryptKeys {
     ///
     /// # 契約
     /// - 後: 受けない旗は NTE_BAD_FLAGS で何もしない。鍵でないハンドルは NTE_INVALID_HANDLE、置き場に無くなった名前の付いた鍵は NTE_BAD_KEYSET で残し、他は放して (名前の付いた仕上げた鍵は置き場から消して) 0 @test(named_keys_match_a_model) @test(keys_match_a_set_model) @test(sake::guests ncryptkey::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn delete(&mut self, Flagged { handle, flags }: Flagged) -> u32 {
         if flags & !SILENT != 0 {
             return BAD_FLAGS;
@@ -292,7 +293,6 @@ impl NcryptKeys {
     ///
     /// # 契約
     /// - 後: 放していない鍵の "Provider Handle" が `provider` @test(properties_match_a_model)
-    /// - 変える: self
     pub fn opened_by(&mut self, Opening { key, provider }: Opening) {
         if self.live.contains_key(&key) {
             self.settings.entry(key).or_default().provider = Some(provider);
@@ -304,7 +304,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: RSA と ECDSA の他の、提供者が持つアルゴリズム、名前の有る鍵の測っていない旧い鍵の種類、渡し尽くしたハンドルは `None`
     /// - 後: NULL の名前は 0x800706F4、受けない旗は NTE_BAD_FLAGS、提供者の持たない名前と大文字小文字の違う名前は NTE_NOT_SUPPORTED @test(sake::guests ncryptkey::the_default_host_matches_windows) @test(creation_answers_by_flags_and_name)
-    /// - 変える: self
     pub fn create(&mut self, Creation { algorithm, name, spec, flags }: Creation) -> Option<Result<u32, u32>> {
         let Some(wanted) = algorithm else { return Some(Err(NULL_REF)) };
         if flags & !CREATION_FLAGS != 0 {
@@ -348,7 +347,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 作れない鍵は `None`
     /// - 後: 鍵でないハンドルは NTE_INVALID_HANDLE、受けない旗は NTE_BAD_FLAGS、仕上げ済みは NTE_INVALID_HANDLE、他は鍵を作って 0 @test(keys_match_a_set_model) @test(sake::guests ncryptkey::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn finalize(&mut self, Flagged { handle, flags }: Flagged, seed: [u8; 32]) -> Option<Answer> {
         let answer = |status, on_key| Some(Answer { output: refused(status, None), on_key });
         let Some(slot) = self.live.get(&handle) else { return answer(INVALID_HANDLE, false) };
@@ -367,7 +365,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 測っていない旗と並び、渡し尽くしたハンドルは `None`
     /// - 後: 旗 1 は NTE_BAD_FLAGS、NULL の種類は NTE_INVALID_PARAMETER、NULL の並びは 0x800706F4、知らない種類は NTE_NOT_SUPPORTED、読めない並びは種類ごとの失敗 @test(sake::guests ncryptkey::the_default_host_matches_windows) @test(any_import_is_answered)
-    /// - 変える: self
     pub fn import(&mut self, Import { kind, blob, flags }: Import) -> Option<Result<u32, u32>> {
         if flags & BAD_IMPORT_FLAG != 0 {
             return Some(Err(BAD_FLAGS));

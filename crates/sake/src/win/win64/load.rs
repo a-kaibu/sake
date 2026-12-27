@@ -26,10 +26,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 実行ファイルと同じ所の DLL の import か、入口が尽きれば `End`
     /// - 後: ゲストの中で動く関数ならその番地。他は表 ([`Wide`]) の関数の入口。表に無い関数は、呼ばれるまで止めない @test(sake::win64 what_is_not_listed_is_named)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     pub(in crate::win) fn bind64(&mut self, import: &Import) -> Result<u32, End> {
         let module = import.module.as_ref().to_owned();
@@ -65,14 +62,13 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口が尽きれば `End`
     /// - 後: 表 ([`Wide`]) の関数か、両方の幅の引数を受ける関数の入口。どちらでもなければ、呼ばれたら止まる入口 @test(sake::win64 what_is_not_listed_is_named)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     fn wide_gate(&mut self, module: String, symbol: String) -> Result<u32, End> {
         let target = if let Some(primitive) = Primitive::find(&module, &symbol) {
             GateTarget::Unwinder(primitive)
         } else if let Some(wide) = Wide::find(&module, &symbol) {
             GateTarget::Wide(Box::new(wide))
-        } else if let Some(api) = Dll::named(&module).and_then(|dll| self.core.leaves.find(dll, &symbol)).filter(|api| api.portable) {
+        } else if let Some(api) = Dll::named(&module).and_then(|dll| self.core.leaves.find_wide(dll, &symbol)) {
             GateTarget::PortableImport(api)
         } else {
             GateTarget::Missing { module, symbol }
@@ -86,7 +82,6 @@ impl Windows {
     /// - 前: `name` は x64 の `module` が export する @caller
     /// - 拒む: 入口が尽きれば `End`
     /// - 後: ゲストの中で動く関数ならその番地、他は [`Windows::wide_gate`] の入口。kernelbase の関数は、kernel32 の同じ名前の関数 @test(sake::guests x64proc::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     pub(in crate::win) fn wide_entry(&mut self, module: &str, name: &str) -> Result<u32, End> {
         match self.wide_userland(module, &Symbol::Name(name.to_owned()))? {
@@ -100,8 +95,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: export が別の DLL へ送るなら `End`
     /// - 後: 置いた x64 の kernelbase.dll の同じ名前の export の番地。無ければ `None` @test(sake::guests x64locks::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置いた所による)
     fn wide_userland(&self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest_wide(module, symbol)) else { return Ok(None) };
         match exports.by_name(name) {
@@ -116,7 +109,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: DLL を読めないか、置けなければ `End`
     /// - 後: 後から結ぶ import は、その DLL の関数に結ぶ @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる
     fn place_userland(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         let mut image = crate::pe::parse_dll::<u64>(sake_crt::KERNELBASE64).map_err(End::BadImage)?;
@@ -131,10 +123,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口の無いイメージ、資源が尽きるか kome の失敗なら `End`
     /// - 後: 32 ビットと 64 ビットの両方の環境を置き、最初のスレッドを実行待ちにする。スレッドは 32 ビットの初めの仕事の後で x64 の入口から走る @test(sake::guests x64call::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
-    ///
-    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image<u64>, String, &[u16], Object) -> Result<(), End>)]
     pub(in crate::win) fn load_wide(&mut self, env: &mut Env<'_>, image: Image<u64>, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;

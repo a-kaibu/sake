@@ -90,9 +90,6 @@ pub(crate) trait Fused: Lossless {
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller
     /// - 後: `extent` の欄が `a × b + c` の値 (他の欄は意味の無い値)。印を変えうるなら抜ける作用を足す @test(arm64_blocks_and_their_rewrites_match_the_reference) @test(exact_arm64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, [V128; 2]) -> V128)]
     fn fused(&mut self, size: Size, extent: Extent, c: V128, [a, b]: [V128; 2]) -> V128 {
         match size {

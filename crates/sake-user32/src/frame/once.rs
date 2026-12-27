@@ -5,6 +5,7 @@
 use sake_save::Save;
 use sake::win::args::Index;
 use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
+use sake_user32_core::screen::Metric;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -159,8 +160,6 @@ enum Role {
 
 /// # 契約
 /// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(the_metricfirst_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn role(index: i32) -> Role {
     if ONCE_TRIGGERS.contains(&index) {
         return Role::Trigger;
@@ -182,7 +181,6 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 後: GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
-    /// - 変える: self
     pub const fn saw(&mut self, first_use: FirstUse) {
         if !self.called.awaiting() && !self.sized.awaiting() {
             return;
@@ -229,7 +227,6 @@ impl MetricsOnce {
     /// # 契約
     /// - 拒む: 準備の状態が分からない (測っていない user32 の関数の後) なら `api` の `End`
     /// - 後: まだなら `Done` にして真 (呼び手が最後のエラーを 0 にする)、済んでいれば偽 @test(sake::guests onceadjust::the_default_host_matches_windows) @test(sake::guests oncemetrics::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(sake::guests onceadjust::the_default_host_matches_windows)
     pub fn first(&mut self, api: &'static str) -> Result<bool, End> {
         match self.called() {
@@ -246,7 +243,6 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(the_spifirst_scenario_translated_matches_windows)
-    /// - 変える: self
     pub const fn done(&mut self, sized: bool) {
         self.called = History::Done;
         if sized {
@@ -272,10 +268,6 @@ impl MetricsOnce {
 /// # 契約
 /// - 拒む: 測った範囲の外の番号、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
 pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";
@@ -287,7 +279,7 @@ pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = on_screen(ctx.dll().desktop.screen(), index, super::era(API, ctx.core())?.metric(index, metric.value)).cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen(), Metric { index, value: super::era(API, ctx.core())?.metric(Metric { index, value: metric.value }) }).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
@@ -315,8 +307,6 @@ enum FirstCall {
 ///
 /// # 契約
 /// - 後: [`FIRST_PREPARES`] にあれば `Prepares`、[`FIRST_LEAVES`] (0x5A と SM_SHUTTINGDOWN) にあれば `Leaves`、他は `Unmeasured` @test(sake::guests oncemetricall::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn first_call(index: i32) -> FirstCall {
     let within = |spans: &[(i32, i32)]| spans.iter().any(|&(first, last)| first <= index && index <= last);
     if within(&FIRST_PREPARES) {
@@ -334,8 +324,6 @@ fn first_call(index: i32) -> FirstCall {
 /// - 前: role は index の測った幅の準備の役割
 /// - 拒む: 未測定の番号、履歴、一度だけの準備は End
 /// - 後: 一般の準備と幅の準備を消費するか。状態を変えない @test(sake::metricwide observed_metric_transitions_match_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
     const API: &str = "GetSystemMetrics";
     let called = match once.called {

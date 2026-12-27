@@ -4,6 +4,6 @@ targets: [ x86_64-macos ]
 install-name: '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 exports:
   - targets: [ x86_64-macos ]
-    symbols: [ ]
-    objc-classes: [ NSApplication, NSWindow, NSView, NSTextField, NSButton ]
+    symbols: [ _NSApp ]
+    objc-classes: [ NSApplication, NSWindow, NSView, NSTextField, NSButton, NSFont, NSFontManager, NSColor ]
 ...

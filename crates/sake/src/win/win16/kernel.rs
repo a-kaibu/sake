@@ -1,5 +1,6 @@
 //! KERNEL の関数と DOS の割り込み。
 
+use sake_win16::far::{self, FarPointer, Linear, LowWord, low_word, with_low_word};
 use kome::ThreadId;
 use crate::win::kernel32::clock::local_words;
 use sake_cpu::Reg;
@@ -47,10 +48,10 @@ pub(super) fn constant(module: &str, name: &str) -> Option<u16> {
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn dos_environment(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let psp = win.task(call.thread)?.psp;
-    let at = win.far(u32::from(psp) << 16 | 0x2C)?;
+    let at = win.far(FarPointer { selector: psp, offset: 0x2C }.to_u32())?;
     let bytes = super::layout::bytes16(win, env, crate::guest::Va::new(at), 2)?;
     let [low, high] = bytes[..] else { return Err(state("環境のセレクター")) };
-    Ok(Reply16::Return(u32::from(u16::from_le_bytes([low, high])) << 16))
+    Ok(Reply16::Return(FarPointer { selector: u16::from_le_bytes([low, high]), offset: 0 }.to_u32()))
 }
 
 /// 実行ファイルのモジュールのハンドル。読み込んでいないモジュールは 0。
@@ -173,7 +174,7 @@ pub(super) fn arguments(command: &[u8]) -> Vec<u8> {
 pub(super) fn set_registers(win: &mut Windows, thread: ThreadId, values: &[(Reg, u16)]) -> Result<(), End> {
     let cpu = &mut win.task(thread)?.cpu.cpu;
     for (reg, value) in values {
-        let value = cpu.reg(*reg) & 0xFFFF_0000 | u32::from(*value);
+        let value = with_low_word(LowWord { register: cpu.reg(*reg), word: *value });
         cpu.set_reg(*reg, value);
     }
     Ok(())
@@ -269,7 +270,7 @@ const MODIFY: u32 = 0x0080;
 fn near(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, at: u16, bytes: &[u8]) -> Result<(), End> {
     let data = win.task(thread)?.data;
     let base = win.descriptor(data).ok_or(state("自動データのセレクター"))?.base;
-    let at = crate::guest::Va::new(base.wrapping_add(u32::from(at)));
+    let at = crate::guest::Va::new(far::linear(Linear { base, offset: u32::from(at) }));
     abi::write_bytes(win.core.process, env, at, bytes).or_fault()?.map_err(|_| state("局所ヒープへ書けない"))
 }
 
@@ -335,7 +336,7 @@ fn local_realloc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<
         && old != new
     {
         let base = win.descriptor(data).ok_or(state("自動データのセレクター"))?.base;
-        let bytes = super::layout::bytes16(win, env, crate::guest::Va::new(base.wrapping_add(u32::from(old))), usize::from(from.size.min(to.size)))?;
+        let bytes = super::layout::bytes16(win, env, crate::guest::Va::new(far::linear(Linear { base, offset: u32::from(old) })), usize::from(from.size.min(to.size)))?;
         near(win, env, call.thread, new, &bytes)?;
     }
     // 動かせる塊のハンドル (4 で割って 2 余る) は、塊の位置を持つ欄を指す。
@@ -481,7 +482,7 @@ fn global_lock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<R
     let handle = call.only()?;
     let Some((selector, piece)) = win.win16.system.as_mut().and_then(|system| system.global.find(handle)) else { return Ok(Reply16::Return(0)) };
     if piece.movable { piece.locks = piece.locks.saturating_add(1); }
-    Ok(Reply16::Return(u32::from(selector) << 16))
+    Ok(Reply16::Return(FarPointer { selector, offset: 0 }.to_u32()))
 }
 
 /// 残りの錠の数。
@@ -557,23 +558,24 @@ fn lstrlen(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId) -> Result<Reply16, End>)]
 pub(super) fn dos(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply16, End> {
-    let ax = win.task(thread)?.cpu.cpu.reg(Reg::Eax) & 0xFFFF;
+    let ax = low_word(win.task(thread)?.cpu.cpu.reg(Reg::Eax));
     match ax >> 8 {
         0x4C => Ok(Reply16::End(ax & 0xFF)),
         // 割り込みの番地を取る。番地は ES:BX。
         0x35 => {
             let [vector, ..] = ax.to_le_bytes();
             let far = win.win16.running()?.vectors.get(&vector).copied().absent(Absent::NotFound, 0);
-            let selector = u16::try_from(far >> 16).map_err(|_| state("割り込みの番地"))?;
+            let FarPointer { selector, offset } = FarPointer::from_u32(far);
             let segment = super::world::loaded(SegReg::Es, selector, win.descriptor(selector)).map_err(|_| state("割り込みの番地"))?;
             win.task(thread)?.cpu.segments.es = segment;
-            set_registers(win, thread, &[(Reg::Ebx, u16::try_from(far & 0xFFFF).map_err(|_| state("割り込みの番地"))?)])?;
+            set_registers(win, thread, &[(Reg::Ebx, offset)])?;
             Ok(Reply16::Keep)
         }
         // 割り込みの番地 (DS:DX) を置く。
         0x25 => {
             let cpu = win.task(thread)?.cpu;
-            let far = u32::from(cpu.segments.ds.selector) << 16 | cpu.cpu.reg(Reg::Edx) & 0xFFFF;
+            let [low, high, ..] = cpu.cpu.reg(Reg::Edx).to_le_bytes();
+            let far = FarPointer { selector: cpu.segments.ds.selector, offset: u16::from_le_bytes([low, high]) }.to_u32();
             let [vector, ..] = ax.to_le_bytes();
             win.win16.running_mut()?.vectors.insert(vector, far);
             Ok(Reply16::Keep)

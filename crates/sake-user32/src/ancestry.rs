@@ -29,8 +29,8 @@ use super::{Hwnd, desktop};
 
 /// 木を辿る関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "GetAncestor", get_ancestor),
-    row!(User32, "IsChild", is_child),
+    row!(User32, "GetAncestor", portable get_ancestor),
+    row!(User32, "IsChild", portable is_child),
     row!(User32, "GetTopWindow", get_top_window),
     row!(User32, "EnumChildWindows", enum_child_windows),
 ];
@@ -51,8 +51,6 @@ enum Ancestor {
 /// # 契約
 /// - 拒む: 1 から 3 の他の番号は `None`
 /// - 後: 1 は GA_PARENT、2 は GA_ROOT、3 は GA_ROOTOWNER @kani(user_ancestor_step)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn ancestor(flags: u32) -> Option<Ancestor> {
     match flags {
         1 => Some(Ancestor::Parent),
@@ -67,8 +65,6 @@ const fn ancestor(flags: u32) -> Option<Ancestor> {
 /// # 契約
 /// - 拒む: 上がらない (そのウィンドウが答え) なら `None`
 /// - 後: 子は親。GA_ROOTOWNER なら WS_POPUP の持ち主へも上がる @kani(user_ancestor_step)
-///
-/// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
 const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
     match family {
         Family::Child { parent, .. } => Some(parent),
@@ -83,8 +79,6 @@ const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 後: 上がる先の無い最初のウィンドウ @test(sake::guests wintree::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn climbed(user: &User, hwnd: Hwnd, wanted: Ancestor) -> Hwnd {
     let mut at = hwnd;
     while let Some(up) = user.windows.get(&at).and_then(|window| above(wanted, window.family, window.style)) {
@@ -96,10 +90,6 @@ fn climbed(user: &User, hwnd: Hwnd, wanted: Ancestor) -> Hwnd {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 番号の指す先祖。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、範囲の外の番号は ERROR_INVALID_PARAMETER で 0 @test(sake::guests wintree::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn get_ancestor(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     let family = if hwnd.0 == desktop::DESKTOP {
@@ -136,8 +126,6 @@ enum Climb {
 ///
 /// # 契約
 /// - 後: 子なら、その親が `parent` かどうか。子でなければ [`Climb::Ended`] @kani(user_child_climb)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn climb(family: Family, parent: u32) -> Climb {
     match family {
         Family::Child { parent: up, .. } => {
@@ -155,8 +143,6 @@ const fn climb(family: Family, parent: u32) -> Climb {
 ///
 /// # 契約
 /// - 後: 一番上の子、無ければ 0 @kani(user_top_child)
-///
-/// 篩型で絞らない: 並びはどの長さでも (最初を読むだけ)
 fn top_child(children: &[Hwnd]) -> u32 {
     children.first().map(|child| child.0).absent(Absent::Empty, 0)
 }
@@ -166,8 +152,6 @@ fn top_child(children: &[Hwnd]) -> u32 {
 /// # 契約
 /// - 拒む: NULL とデスクトップの他 (そのウィンドウの子孫の列挙) は `None`
 /// - 後: NULL は最上位のウィンドウだけ、デスクトップはその子孫も @kani(user_child_enum_reach)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn top_reach(parent: u32) -> Option<Reach> {
     match parent {
         0 => Some(Reach::Tops),
@@ -179,10 +163,6 @@ const fn top_reach(parent: u32) -> Option<Reach> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: `hwnd` の WS_CHILD の親を辿って `parent` に着けば TRUE、着かなければ FALSE。どちらかが無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests wintree::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd)) -> Result<Reply, End>)]
 fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (Hwnd, Hwnd)) -> Result<Reply, End> {
     for asked in [parent, hwnd] {
@@ -205,12 +185,7 @@ fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (Hwnd, Hwnd)) -> Result
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: NULL とデスクトップはこのプログラムの最上位のウィンドウの重なりの順の先頭 (guest/zorder.golden)。他は最初の子 (無ければ 0)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintree::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if hwnd.0 == 0 || hwnd.0 == desktop::DESKTOP {
@@ -225,10 +200,7 @@ fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply
 /// # 契約
 /// - 拒む: NULL とデスクトップは [`super::enumerate::every`] の拒むもの
 /// - 後: 子孫を親が先の深さ優先で呼び返しへ渡す列挙を始める。子が無ければ FALSE、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。NULL は最上位のウィンドウだけ、デスクトップは最上位のウィンドウとその子孫 @test(sake::guests wintree::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn enum_child_windows(ctx: &mut Ctx<'_, '_, User>, (parent, proc_addr, data): (Hwnd, Va, Param)) -> Result<Reply, End> {
     if let Some(reach) = top_reach(parent.0) {

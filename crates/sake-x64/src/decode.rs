@@ -185,8 +185,6 @@ fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<ModRm, DecodeError
 /// # 契約
 /// - 拒む: 15 バイトを超えれば `TooLong`、途中で尽きれば `Short`、扱わない命令は `Unsupported`、定義されていない命令は `Invalid` @test(sake-x64::iced any_bytes_agree_with_iced)
 /// - 後: 命令と長さ。分岐先は `rip` から決まる番地 @test(sake-x64::iced any_bytes_agree_with_iced)
-///
-/// 篩型で絞らない: バイト列と番地は全ての値を受け付ける (長さの範囲は [`Inst`] の不変条件)
 pub fn decode(bytes: &[u8], rip: u64) -> Result<Inst, DecodeError> {
     let mut cur = Cursor::new(bytes);
     let (prefixes, opcode) = read_prefixes(&mut cur)?;

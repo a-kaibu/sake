@@ -22,9 +22,8 @@ use super::safearray::{copy, release};
 use super::work::{Called, Op, Errand, start};
 
 pub(crate) mod change;
-mod kind;
 
-use self::kind::{BYREF, Held, Target, class_id, held, target};
+use sake_oleaut32_core::kind::{BYREF, Held, Target, class_id, held, referred, target};
 
 /// VARIANT の関数。
 pub static APIS: [Api; 4] = [
@@ -69,10 +68,7 @@ impl Stored {
     /// # 契約
     /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
     /// - 後: 種類と中身 @test(sake::guests varhold::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
     #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Stored, Stop>)]
     fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Stored, Stop> {
         let words = ctx.read_or_raise::<[u32; 4]>(Va::new(at))?.map_err(Stop::Answer)?;
@@ -93,10 +89,6 @@ impl Stored {
 /// # 契約
 /// - 拒む: 種類でなければ DISP_E_BADVARTYPE、錠のかかった配列なら DISP_E_ARRAYISLOCKED の答え。IRecordInfo のあるレコードと VT_CLSID は `Unsupported`、kome の失敗なら `End`
 /// - 後: 持っているものを放してから種類を 0 にする @test(sake::guests varhold::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, bool) -> Result<(), Stop>)]
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, at: u32, quiet: bool) -> Result<(), Stop> {
     let value = Stored::read(ctx, at)?;
@@ -132,10 +124,6 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, at: u32,
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 文字列とオブジェクトとバイトの配列を放す @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
-///
-/// 篩型で絞らない: 語はどの値でも (種類で分けるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, [u32; 4]) -> Result<(), Stop>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, [kind, _, low, _]: [u32; 4]) -> Result<(), Stop> {
     let [a, b, ..] = kind.to_le_bytes();
@@ -153,8 +141,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, [kind,
 /// # 契約
 /// - 拒む: `quiet` でなければ `code` の答え
 /// - 後: `quiet` なら何もせずに進む @test(sake::guests saown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
 const fn refused(quiet: bool, code: u32) -> Result<(), Stop> {
     if quiet { Ok(()) } else { Err(failed(code)) }
 }
@@ -164,10 +150,7 @@ const fn refused(quiet: bool, code: u32) -> Result<(), Stop> {
 /// # 契約
 /// - 拒む: 元が種類でなければ DISP_E_BADVARTYPE の答え (行き先に触れない)、[`clear`] と [`place`] の拒むもの、kome の失敗なら `End`
 /// - 後: 同じ番地なら何もしない。他は行き先を空にしてから写す @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx, work
 /// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 pub(super) fn assign(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
     if held(Stored::read(ctx, from)?.kind).is_none() {
@@ -184,10 +167,6 @@ pub(super) fn assign(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 予約の語と、`bytes` の後ろの中身は元のまま @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と種類はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u16, &[u8]) -> Result<(), Stop>)]
 fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, kind: u16, bytes: &[u8]) -> Result<(), Stop> {
     put(ctx, after(to, DATA), bytes)?;
@@ -199,10 +178,6 @@ fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, kind: u16, bytes: &[u8]) -> R
 /// # 契約
 /// - 拒む: 種類でなければ DISP_E_BADVARTYPE、レコードを指すのに IRecordInfo の無い参照は E_INVALIDARG、BSTR か配列を取れなければ E_OUTOFMEMORY の答え。IRecordInfo のあるレコードは `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varhold::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
     let value = Stored::read(ctx, from)?;
@@ -240,13 +215,9 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32,
 /// # 契約
 /// - 拒む: 参照の先になれない種類と、二重の VARIANT の参照は E_INVALIDARG、[`place`] の拒むもの。IRecordInfo のあるレコードは `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, Reference, bool) -> Result<(), Stop>)]
 pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: Reference, nested: bool) -> Result<(), Stop> {
-    let kind = from.kind & !BYREF;
+    let kind = referred(from.kind);
     match target(from.kind).ok_or(failed(E_INVALIDARG))? {
         Target::Bytes(count) => {
             let bytes = bytes_at(ctx, Va::new(from.at), count)?;
@@ -292,10 +263,7 @@ pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32
 /// # 契約
 /// - 拒む: 参照でなければ [`assign`]、参照なら [`clear`] と [`follow`] の拒むもの、kome の失敗なら `End`
 /// - 後: 参照でなければ [`assign`]、参照なら行き先を空にしてから [`follow`] @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx, work
 /// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
     let value = Stored::read(ctx, from)?;
@@ -311,10 +279,6 @@ fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, fr
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 16 バイト全てを 0 にする @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
     settled(put(ctx, value, &[0; 16]).map(|()| S_OK))
@@ -325,10 +289,6 @@ fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`clear`] @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::VariantClear);
@@ -341,10 +301,6 @@ fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`assign`] @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::VariantCopy);
@@ -357,10 +313,6 @@ fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`assign_target`] @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn variant_copy_ind(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::VariantCopyInd);

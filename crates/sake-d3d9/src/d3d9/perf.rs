@@ -51,8 +51,6 @@ impl Mark {
     /// # 契約
     /// - 拒む: 探す前の、D3DPERF_EndEvent と DebugSetMute でない関数なら `None`
     /// - 後: 印の始まりと終わりは -1、他は 0。初めて探すのは最初の D3DPERF_EndEvent だけ @kani(d3d9_marker_answers) @test(sake::guests d3d9perf::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの組も (分けるだけ)
     const fn answer(self, sought: bool) -> Option<(u32, bool)> {
         let value = match self {
             Mark::End => return Some((NO_LEVEL, !sought)),
@@ -69,7 +67,6 @@ impl Mark {
 /// # 契約
 /// - 拒む: [`Mark::answer`] の拒むものか、最後のエラーを書けなければ `End`
 /// - 後: [`Mark::answer`] の値。初めて探せば最後のエラーは ERROR_MOD_NOT_FOUND @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 探したことを覚えた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Mark) -> Result<Reply, End>)]
 fn marked(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, mark: Mark) -> Result<Reply, End> {
@@ -86,8 +83,6 @@ fn marked(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, mark: Mark) -> Result<
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: -1。プロセスで最初なら最後のエラーは ERROR_MOD_NOT_FOUND @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn end_event(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_EndEvent", Mark::End)
@@ -98,10 +93,6 @@ fn end_event(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: -1 @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (Color, Va)) -> Result<Reply, End>)]
 fn begin_event(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_BeginEvent", Mark::Begin)
@@ -112,8 +103,6 @@ fn begin_event(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Res
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 0 (計測の道具は無い) @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn get_status(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_GetStatus", Mark::Other)
@@ -124,8 +113,6 @@ fn get_status(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: FALSE @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn query_repeat_frame(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_QueryRepeatFrame", Mark::Other)
@@ -136,10 +123,6 @@ fn query_repeat_frame(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 何も起こさない @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (Color, Va)) -> Result<Reply, End>)]
 fn set_marker(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_SetMarker", Mark::Other)
@@ -150,10 +133,6 @@ fn set_marker(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Resu
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 何も起こさない @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (Flags,)) -> Result<Reply, End>)]
 fn set_options(ctx: &mut Ctx<'_, '_, D3d9>, (_options,): (Flags,)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_SetOptions", Mark::Other)
@@ -164,10 +143,6 @@ fn set_options(ctx: &mut Ctx<'_, '_, D3d9>, (_options,): (Flags,)) -> Result<Rep
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 何も起こさない @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (Color, Va)) -> Result<Reply, End>)]
 fn set_region(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_SetRegion", Mark::Other)
@@ -178,8 +153,6 @@ fn set_region(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Resu
 /// # 契約
 /// - 拒む: [`marked`] が止まれば `End` (黙らせる問いは [`Mark::answer`] がいつも答える)
 /// - 後: 何も起こさず、最後のエラーも変えない @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn debug_set_mute(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
     marked(ctx, "DebugSetMute", Mark::Mute)

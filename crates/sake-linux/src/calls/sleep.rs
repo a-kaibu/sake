@@ -21,10 +21,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い時計なら EINVAL、待てない時計なら EOPNOTSUPP、読めない番地なら EFAULT、正しくない時間なら EINVAL。使った CPU の時間と、記述子の指す時計は扱わない使い方
     /// - 後: `at` の時間が過ぎるか、旗があれば時計がその時刻になるまで待った。待つ間は他のプロセスが進む @test(sleeping_matches_linux) @test(sleeping_takes_the_asked_time)
-    /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Address, Shape) -> Result<u64, Failure>)]
     pub(super) fn sleep(&mut self, clock: u32, flags: u32, at: Address, shape: Shape) -> Result<u64, Failure> {
         match clock {
@@ -43,11 +40,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (時刻を指す待ちも、今からの長さにする。続ける呼び出しは、始めに決めた時刻まで)
         let length = if flags & UNTIL == 0 {
             asked
-        } else if clock == 0 || clock == 11 {
-            let wall = since_1970(self.host.wall());
-            asked.saturating_sub(wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos))
         } else {
-            asked.saturating_sub(self.host.now().nanos())
+            self.ahead(asked, clock == 0 || clock == 11)
         };
         let now = self.host.now().nanos();
         let until = self.deadline(Some(length.min(u64::MAX.saturating_sub(now)))).ok_or(state("待ち終える時刻"))?;
@@ -57,5 +51,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0, until: Some(until), input: false, opened: None }));
         }
         Ok(0)
+    }
+
+    /// 時計が `asked` ナノ秒になるまでの長さ (過ぎていれば 0)。`realtime` なら実時間の時計、偽なら起動からの時計。
+    pub(super) fn ahead(&mut self, asked: u64, realtime: bool) -> u64 {
+        let now = if realtime {
+            let wall = since_1970(self.host.wall());
+            wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos)
+        } else {
+            self.host.now().nanos()
+        };
+        asked.saturating_sub(now)
     }
 }

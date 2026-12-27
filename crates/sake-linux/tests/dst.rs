@@ -8,6 +8,7 @@ use sake_files::store::InMemory;
 use sake_jit::WideJit;
 use sake_linux::disk::{Disk, Executable};
 use sake_linux::end::End;
+use sake_linux_core::futex::Order;
 use sake_linux::machine::{Arm64, I386, Machine};
 use sake_linux::run::{Options, Processes, Progress, spaces};
 use sake_linux::stack::{Contents, Identity};
@@ -49,7 +50,7 @@ fn run<M: Machine>(subject: Subject, plan: &Plan, finest: u64, mut machine: M) -
     let arguments: Vec<&std::ffi::CStr> = std::iter::once(c"guest").chain(subject.arguments.iter().copied()).collect();
     let contents = Contents { path: c"guest", arguments: &arguments, environment: &[], identity: IDENTITY };
     let defaults = Options::default();
-    let options = Options { step_limit: STEP_LIMIT, limits: plan.limits(defaults.limits), slice: plan.slice.unwrap_or(defaults.slice), yields: true, ..defaults };
+    let options = Options { step_limit: STEP_LIMIT, limits: plan.limits(defaults.limits), slice: plan.slice.unwrap_or(defaults.slice), yields: true, order: plan.wake.map_or(Order::Arrival, Order::Shuffled), turns: plan.wake.map_or(Order::Arrival, |seed| Order::Shuffled(seed.rotate_left(32))), ..defaults };
     let (end, steps) = match spaces(&mut host, machine.begin(), options.limits) {
         Err(end) => (end, 0),
         Ok(mut kernel) => match Processes::load(&mut kernel, &mut host, &mut input, &mut disk, machine, contents, options) {
@@ -133,6 +134,10 @@ guests!(
     startup: i386(scene(linux::STARTUP, &[]), None),
     runtime: i386(scene(linux::RUNTIME, &[]), None),
     signal: i386(scene(linux::SIGNAL, &[]), None),
+    futex: i386(scene(linux::CAUGHT, &[c"futex"]), Schedule),
+    threads: i386(scene(linux::CAUGHT, &[c"threads"]), Schedule),
+    thread_signals: i386(scene(linux::CAUGHT, &[c"thread_signals"]), Schedule),
+    thread_ends: i386(scene(linux::CAUGHT, &[c"thread_ends"]), Schedule),
     basic: i386(scene(linux::PROCESS, &[c"basic"]), Schedule),
     memory: i386(scene(linux::PROCESS, &[c"memory"]), Schedule),
     files: i386(scene(linux::PROCESS, &[c"files"]), Schedule),

@@ -3,6 +3,7 @@
 //! 色の並びを 0 から 1 の整った並びに直し、線の長さから決めた 2 の冪の数の色の表にして、隣の二色を 256 段の重みで混ぜる
 //! (guest/d2dpaint.golden の gradient の行の全ての画素で確かめた)。
 
+use crate::blend::Level;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -123,8 +124,6 @@ pub struct Ramp {
 ///
 /// # 契約
 /// - 後: `first` の (1 - `share`) 倍と `second` の `share` 倍の和 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn mixed([a, b, c, d]: Color, [e, f, g, h]: Color, share: Real) -> Color {
     let mix = |from: Real, to: Real| (Real::ONE - share) * from + share * to;
     [mix(a, e), mix(b, f), mix(c, g), mix(d, h)]
@@ -134,8 +133,6 @@ fn mixed([a, b, c, d]: Color, [e, f, g, h]: Color, share: Real) -> Color {
 ///
 /// # 契約
 /// - 後: 位置の割合で混ぜた色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (計算するだけ)
 fn between_stops(first: &Stop, second: &Stop, at: Real) -> Color {
     mixed(first.color, second.color, (at - first.at) / (second.at - first.at))
 }
@@ -144,8 +141,6 @@ fn between_stops(first: &Stop, second: &Stop, at: Real) -> Color {
 ///
 /// # 契約
 /// - 後: `b` に対する差の割合 (`b` が 0 なら差) が [`NEAR`] より小さければ `true` @kani(d2d_near_positions)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[must_use]
 pub fn near(a: Real, b: Real) -> bool {
     ((a - b) / if b.is_zero() { Real::ONE } else { b }).abs().below(NEAR)
@@ -168,8 +163,6 @@ impl Even {
     /// # 契約
     /// - 拒む: 並びが無ければ `None`
     /// - 後: 位置の順に並べ、0 と 1 をまたぐ所は混ぜた色で切り、同じ位置の色は初めと最後の二つだけを残す。並びが無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (NaN は呼ぶ側が断る)
     fn new(mut stops: Vec<Stop>) -> Option<Even> {
         stops.sort_by(|a, b| if a.at.below(b.at) { core::cmp::Ordering::Less } else if b.at.below(a.at) { core::cmp::Ordering::Greater } else { core::cmp::Ordering::Equal });
         let (zero, one) = (Real::ZERO, Real::ONE);
@@ -243,8 +236,6 @@ impl Even {
     ///
     /// # 契約
     /// - 後: 色の変わる位置を挟まない所は真ん中の色、挟む所は重なる長さで重み付けした平均を、混ぜ方 `gamma` で画素にした並び @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (呼ぶ側は [`LONGEST`] まで)
     fn pieces(&self, pieces: u32, gamma: u32) -> Vec<Pixel> {
         let size = Real::ONE / count(pieces);
         let half = size * Real::HALF;
@@ -274,8 +265,6 @@ impl Even {
 ///
 /// # 契約
 /// - 後: 重なる区間の真ん中の色を、長さに `pieces` を掛けた重みで足した色と、`high` を含む区間から後の並び @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (計算するだけ)
 fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &[Stop]) {
     let mut total = [Real::ZERO; 4];
     let mut rest = stops;
@@ -303,8 +292,6 @@ fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &
 ///
 /// # 契約
 /// - 後: 収めた整数 @kani(d2d_half_up)
-///
-/// 篩型で絞らない: 数はどの値でも (範囲の外は端)
 #[must_use]
 pub fn half_up(value: Real, most: u16) -> u16 {
     let near = value.nearest();
@@ -317,8 +304,6 @@ pub fn half_up(value: Real, most: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 0 から 1 に収め、sRGB で混ぜた色は透けを掛けてから、光の強さで混ぜた色は明るさのバイトに直してから透けを掛けた画素 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (0 から 1 に収める)
 fn pixel(color: Color, gamma: u32) -> Pixel {
     let [red, green, blue, alpha] = color.map(share);
     let full = Real::of(255.0);
@@ -330,7 +315,7 @@ fn pixel(color: Color, gamma: u32) -> Pixel {
     if gamma == 0 {
         return [whole(blue * alpha), whole(green * alpha), whole(red * alpha), level];
     }
-    let shown = |value: Real| part(displayed(half_up(value * LAST_STEP, 3354)), level);
+    let shown = |value: Real| part(displayed(half_up(value * LAST_STEP, 3354)), Level(level));
     [shown(blue), shown(green), shown(red), level]
 }
 
@@ -338,8 +323,6 @@ fn pixel(color: Color, gamma: u32) -> Pixel {
 ///
 /// # 契約
 /// - 後: 差の二乗の和の平方根 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn distance([ax, ay]: [Real; 2], [bx, by]: [Real; 2]) -> Real {
     ((ax - bx) * (ax - bx) + (ay - by) * (ay - by)).root()
 }
@@ -348,8 +331,6 @@ fn distance([ax, ay]: [Real; 2], [bx, by]: [Real; 2]) -> Real {
 ///
 /// # 契約
 /// - 後: 終わりの点は、線に垂直な向きを移した向きに沿って直した点。垂直な向きがつぶれれば長さは `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn axis(matrix: Matrix, start: [Real; 2], end: [Real; 2]) -> ([Real; 2], [Real; 2], Option<Real>) {
     let ([left, top], [right, bottom]) = (start, end);
     let (from, mut to) = (moved(matrix, start), moved(matrix, end));
@@ -373,8 +354,6 @@ fn axis(matrix: Matrix, start: [Real; 2], end: [Real; 2]) -> ([Real; 2], [Real; 
 ///
 /// # 契約
 /// - 後: 線の画素の数 (端の色を続けるなら前と後の色の分を足す) 以上の 2 の冪で、[`LONGEST`] まで。長さが無ければ 1 @kani(d2d_ramp_lengths) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも
 #[must_use]
 pub fn table_length(length: Option<Real>, extend: u32) -> u32 {
     let Some(length) = length else { return 1 };
@@ -388,8 +367,6 @@ pub fn table_length(length: Option<Real>, extend: u32) -> u32 {
 /// # 契約
 /// - 拒む: 線の長さが無ければ `None`
 /// - 後: 線の始めが表の初めの色の端、終わりが最後の色の端になる係数。線の長さが無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn coefficients([x, y]: [Real; 2], [far, low]: [Real; 2], length: u32, extend: u32) -> Option<[Real; 3]> {
     let (dx, dy) = (far - x, low - y);
     let square = dy * dy + dx * dx;
@@ -451,8 +428,6 @@ const fn fixed(value: Real) -> Result<Real, Refusal> {
 ///
 /// # 契約
 /// - 後: 色の真ん中を整数とした位置 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn slope([across, down, origin]: [Real; 3], [x, y]: [u32; 2], size: Real) -> Real {
     ((across * (count(x) + Real::HALF) + down * (count(y) + Real::HALF)) + origin) * size - Real::HALF
 }
@@ -482,8 +457,6 @@ impl Ramp {
     ///
     /// # 契約
     /// - 後: 隣の二色を 256 段の重みで混ぜた色 @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn unrounded(&self, at: Point<u32>) -> [u32; 4] {
         let (ends, weight) = self.ends(at.x, at.y);
@@ -518,18 +491,14 @@ impl Ramp {
     ///
     /// # 契約
     /// - 後: 端の色を続けるなら近い端、繰り返すなら余りの、折り返すなら二周で戻る番号の色 @kani(d2d_ramp_places) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     fn texel(&self, at: i32) -> Pixel {
-        self.texels.get(sake_mem::guest::host_len(table_place(at, self.length, self.extend))).copied().absent(Absent::PastEnd, [0; 4])
+        self.texels.get(sake_mem::guest::host_len(table_place(at, Table { length: self.length, extend: self.extend }))).copied().absent(Absent::PastEnd, [0; 4])
     }
 
     /// 色の表の位置 `place` の、色の番号と重み。
     ///
     /// # 契約
     /// - 後: 整数の部分と、256 段の重み。縁が横と縦の向きの長方形なら最も近い重み、他は切り捨てた重み @test(sake::guests d2dshape::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     fn placed(&self, place: Real) -> (i32, u8) {
         let whole = place.floored();
         let bias = if self.upright { Real::HALF } else { Real::ZERO };
@@ -540,10 +509,9 @@ impl Ramp {
     ///
     /// # 契約
     /// - 後: 隣の二色を 256 段の重みで混ぜ、濃さを掛けた色。縁が横と縦の向きの長方形の他は、重みと混ぜた色の端数を切り捨てる @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dshape::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
-    pub fn at(&self, x: u32, y: u32) -> Pixel {
+    pub fn at(&self, at: Point<u32>) -> Pixel {
+        let Point { x, y } = at;
         let (ends, weight) = self.ends(x, y);
         if self.upright {
             let [first, second] = ends;
@@ -556,8 +524,6 @@ impl Ramp {
     ///
     /// # 契約
     /// - 後: 歩きの位置の二色と 256 段の重み @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn ends(&self, x: u32, y: u32) -> ([Pixel; 2], u8) {
         let (at, weight) = match &self.path {
             Path::Still => (0, 0),
@@ -577,10 +543,9 @@ impl Ramp {
 ///
 /// # 契約
 /// - 後: 丸めない重み付きの和 @kani(d2d_weighted_sums)
-///
-/// 篩型で絞らない: 数はどの値でも (32 ビットで回る)
 #[must_use]
-pub fn weighted_sum([[a, b, c, d], [e, f, g, h]]: [[u32; 4]; 2], weight: u8) -> [u32; 4] {
+pub fn weighted_sum(colors: [[u32; 4]; 2], weight: u8) -> [u32; 4] {
+    let [[a, b, c, d], [e, f, g, h]] = colors;
     let mix = |from: u32, to: u32| from.wrapping_mul(256_u32.wrapping_sub(u32::from(weight))).wrapping_add(to.wrapping_mul(u32::from(weight)));
     [mix(a, e), mix(b, f), mix(c, g), mix(d, h)]
 }
@@ -589,22 +554,28 @@ pub fn weighted_sum([[a, b, c, d], [e, f, g, h]]: [[u32; 4]; 2], weight: u8) -> 
 ///
 /// # 契約
 /// - 後: 整数の部分と小数の部分 @kani(d2d_walks)
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[must_use]
 pub const fn split(place: i32) -> (i32, u8) {
     let [weight, ..] = place.to_le_bytes();
     (place >> 8, weight)
 }
 
+/// 色の表の長さと、外の続け方。
+#[derive(Clone, Copy, Debug)]
+pub struct Table {
+    /// 表の長さ。
+    pub length: u32,
+    /// D2D1_EXTEND_MODE。
+    pub extend: u32,
+}
+
 /// 長さ `length` の表の、`at` 番目の色の番号。
 ///
 /// # 契約
 /// - 後: 表の中の番号 (長さは 1 から [`LONGEST`] に収める)。端の色を続けるなら近い端、繰り返すなら余り、折り返すなら二周で戻る @kani(d2d_ramp_places)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
-pub fn table_place(at: i32, length: u32, extend: u32) -> u32 {
+pub fn table_place(at: i32, table: Table) -> u32 {
+    let Table { length, extend } = table;
     let size = length.clamp(1, LONGEST).cast_signed();
     let last = size.saturating_sub(1);
     let place = match extend {

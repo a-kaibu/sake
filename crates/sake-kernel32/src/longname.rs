@@ -22,15 +22,16 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::{Chars, Out, read_text, write_name};
-use sake::win::kernel32::look::kind_of;
-use sake::win::kernel32::lookup::ansi;
-use sake::win::kernel32::path::{COLON, DOT, PathError, ending_of, resolve_wide, separator, terminated};
+use crate::folders::{Chars, Out, read_text, write_name};
+use crate::look::kind_of;
+use crate::lookup::ansi;
+use sake::win::kernel32::path::{COLON, DOT, PathError, ending_of, separator};
+use crate::path::{resolve_wide, terminated};
 
 /// 名前の長い形と短い形の関数。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetLongPathNameA", get_long_path_name_a),
-    api!(Kernel32, "GetLongPathNameW", get_long_path_name_w),
+    api!(Kernel32, "GetLongPathNameW", portable get_long_path_name_w),
     api!(Kernel32, "GetShortPathNameA", get_short_path_name_a),
     api!(Kernel32, "GetShortPathNameW", get_short_path_name_w),
 ];
@@ -48,8 +49,6 @@ enum Form {
 ///
 /// # 契約
 /// - 後: 8 単位までの空でない名前だけか、それに点と 3 単位までの空でない拡張子が続けば真 (点は一つまで。文字の種類は見ない) @kani(short_name_shapes) @test(sake::guests searchpath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn short_shaped(name: &[u16]) -> bool {
     let mut base = 0_usize;
     let mut extension = None;
@@ -74,7 +73,6 @@ fn short_shaped(name: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 並べられない記憶域の失敗なら `End`
 /// - 後: 置かれた綴りの名前。無ければ `name` @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 pub(crate) fn stored_name(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath, name: &Wtf8) -> Result<Wtf8, End> {
     let wanted = HostPath::new(vec![name.clone()]).folded();
@@ -87,10 +85,7 @@ pub(crate) fn stored_name(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath, name:
 /// # 契約
 /// - 拒む: 記憶域の失敗なら `End`
 /// - 後: 区切り・`.`・`..`・ドライブと 8.3 の形でない部分は書いたまま、8.3 の形の部分は記憶域の綴り @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u16]) -> Result<Vec<u16>, End>)]
 fn long_name(ctx: &mut Ctx<'_, '_, Kernel32>, name: &[u16]) -> Result<Vec<u16>, End> {
     let drive = if name.get(1) == Some(&COLON) { 2 } else { 0 };
@@ -125,10 +120,6 @@ fn long_name(ctx: &mut Ctx<'_, '_, Kernel32>, name: &[u16]) -> Result<Vec<u16>, 
 /// # 契約
 /// - 拒む: [`read_text`]・[`resolve_wide`]・[`kind_of`]・[`write_name`] の拒むもの
 /// - 後: NULL の名前は 0 と ERROR_INVALID_PARAMETER、使えない名前と無い名前はそのエラーで 0 (無いドライブは ERROR_PATH_NOT_FOUND)。在れば [`write_name`] で形の名前を書く @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Form, u32, Out) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, form: Form, name: u32, out: Out) -> Result<Reply, End> {
     if name == 0 {
@@ -167,10 +158,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, form
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 長い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     answer(ctx, "GetLongPathNameA", Chars::Ansi, Form::Long, name.get(), Out { buffer: buffer.get(), size: size.0 })
@@ -181,10 +168,6 @@ fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 長い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     answer(ctx, "GetLongPathNameW", Chars::Wide, Form::Long, name.get(), Out { buffer: buffer.get(), size: size.0 })
@@ -195,10 +178,6 @@ fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 短い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     answer(ctx, "GetShortPathNameA", Chars::Ansi, Form::Short, name.get(), Out { buffer: buffer.get(), size: size.0 })
@@ -209,10 +188,6 @@ fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): 
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 短い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_short_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     answer(ctx, "GetShortPathNameW", Chars::Wide, Form::Short, name.get(), Out { buffer: buffer.get(), size: size.0 })

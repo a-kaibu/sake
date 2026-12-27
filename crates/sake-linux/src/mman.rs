@@ -11,7 +11,7 @@ use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
-use sake_process::areas::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
+use sake_process::areas::{Wanted, Area, Areas, Kind, SharedObject, highest_gap, lowest_gap};
 use sake_process::demand::{Demand, Growth};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, is_accessible, page_down, page_up};
 
@@ -98,8 +98,6 @@ impl FileMap {
     ///
     /// # 契約
     /// - 後: `MAP_PRIVATE` で無名の指定が無ければ [`Mapping::PrivateFile`] @test(file_mappings_match_linux)
-    ///
-    /// 篩型で絞らない: 旗はどのビットの組でも
     #[must_use]
     pub(crate) const fn mapping(self) -> Mapping {
         if self.flags & MAP_TYPE == MAP_PRIVATE && self.flags & MAP_ANONYMOUS == 0 { Mapping::PrivateFile } else { Mapping::Other }
@@ -206,6 +204,8 @@ pub struct Layout {
     areas: Areas,
     /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
+    /// この空間の通し番号。分け合うものの区別に使う ([`SharedObject::maker`])。
+    serial: u32,
     /// 使われている範囲の数の上限 (vm.max_map_count)。
     area_limit: usize,
     /// 置ける最も低い番地。
@@ -238,8 +238,6 @@ fn align_down(at: u64, align: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 読み・書き・実行の旗の権限。書けるか実行できれば読める @kani(linux_page_protection)
-///
-/// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
 const fn protection(bits: u32) -> Prot {
     // (Arm64 では、実行だけを許す FEAT_EPAN が CPU に無い)
     granting(Allowed { read: bits & PROT_READ != 0, write: bits & PROT_WRITE != 0, execute: bits & PROT_EXEC != 0 })
@@ -250,8 +248,6 @@ const fn protection(bits: u32) -> Prot {
 /// # 契約
 /// - 前: `unit` は 0 でなく、`start` に `unit` を足しても溢れない @caller
 /// - 後: `start` より上、`unit` 以内で、`unit` の倍数 @kani(linux_huge_page_boundary)
-///
-/// 篩型で絞らない: 番地はどの値でも (引くだけ)
 const fn highest_aligned(start: u64, unit: u64) -> u64 {
     let end = start.saturating_add(unit);
     match end.checked_rem(unit) {
@@ -271,9 +267,6 @@ impl Growth for Stretch {
     ///
     /// # 契約
     /// - 後: 下へ伸びる範囲で、大きさの上限と下の隙間を守れるなら、`to` まで伸ばして真 @test(faults_end_with_the_same_signal_as_linux)
-    /// - 変える: areas
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
     fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
         let crowded = areas.below(to).is_some_and(|near| near.kind != Kind::Stack && is_accessible(near.prot) && to.saturating_sub(near.end) < GUARD_GAP);
@@ -291,17 +284,18 @@ impl Growth for Stretch {
 }
 
 impl Layout {
-    /// 写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
-    pub(crate) fn copied(&self) -> Layout {
-        Layout { largest: 0, most: 0, ..self.clone() }
+    /// 通し番号 `serial` の空間へ写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
+    pub(crate) fn copied(&self, serial: u32) -> Layout {
+        Layout { serial, largest: 0, most: 0, ..self.clone() }
     }
 
-    /// 何も置いていない番地。`lowest` は置ける最も低い番地。プログラムは [`ProcessMemory::place_program`] で置く。
-    pub(crate) fn new(abi: Abi, lowest: u64) -> Layout {
+    /// 何も置いていない番地。`serial` はこの空間の通し番号、`lowest` は置ける最も低い番地。プログラムは [`ProcessMemory::place_program`] で置く。
+    pub(crate) fn new(abi: Abi, lowest: u64, serial: u32) -> Layout {
         Layout {
             abi,
             areas: Areas::default(),
             objects: 0,
+            serial,
             area_limit: AREA_LIMIT,
             lowest,
             raised: lowest.max(abi.lowest()),
@@ -326,7 +320,15 @@ impl Layout {
 
     /// `at` が、写したプロセスと内容を分け合う所にあるか。
     pub(crate) fn is_shared(&self, at: u64) -> bool {
-        self.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Shared(_)))
+        self.shared_at(at).is_some()
+    }
+
+    /// `at` を含む、写したプロセスと分け合うもの。
+    pub(crate) fn shared_at(&self, at: u64) -> Option<SharedObject> {
+        match self.areas.at_or_above(at) {
+            Some(Area { start, kind: Kind::Shared(mapping), .. }) if start <= at => Some(mapping),
+            Some(_) | None => None,
+        }
     }
 }
 
@@ -336,7 +338,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 資源の上限と kome の失敗なら `End`
     /// - 後: 分け合う所の全てに内容がある @test(processes_behave_like_linux)
-    /// - 変える: self.space
     /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
     pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
         for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
@@ -361,7 +362,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 共有の所それぞれの置いてある量 @test(processes_behave_like_linux)
-    pub(crate) fn shared_resident(&self) -> Result<Vec<(u32, u64, u64)>, End> {
+    pub(crate) fn shared_resident(&self) -> Result<Vec<(SharedObject, u64, u64)>, End> {
         let mut found = Vec::new();
         for area in self.layout.areas.as_slice() {
             if let Kind::Shared(number) = area.kind {
@@ -378,7 +379,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 拒む: 区画が重なるか番地の範囲に入らないなら `End::BadImage`、kome の失敗と資源の上限なら `End`
     /// - 後: 区画の内容と続く 0 のページがある。brk は実行ファイルの終わりをページへ切り上げた所 (動的リンカの無い、番地の
     ///   決まっていないものは [`Abi::relocation_base`]) から始まる @test(sort_orders_like_linux) @test(dynamic_programs_start_like_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで置いて止まる
     pub(crate) fn place_program(&mut self, program: Program) -> Result<(Start, StackMark), End> {
         let Program { main, interpreter } = program;
@@ -460,7 +460,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 実行ファイルと重なるか資源の上限か kome の失敗なら `End`
     /// - 後: 文字列のページから 128 KiB 下から利用者の番地の終わりまでが下へ伸びるスタックで、内容がある @test(the_first_stack_is_the_one_linux_makes)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 置いた後で書けずに止まる
     pub(crate) fn place_stack(&mut self, stack: &Stack, mark: StackMark) -> Result<(), End> {
         let end = self.layout.abi.task_end();
@@ -495,10 +494,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 前: `at` への `access` は今失敗した @caller
     /// - 拒む: kome の失敗と資源の上限なら `End`
     /// - 後: 使われていて権限もある番地なら、そのページに内容を置いて真。Linux がシグナルにする番地なら偽 @test(memory_calls_match_linux) @test(faults_end_with_the_same_signal_as_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 伸ばした後で資源が尽きる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, u64, Access) -> Result<bool, End>)]
     pub(crate) fn touch(&mut self, at: u64, access: Access) -> Result<bool, End> {
         Ok(self.demand().touch(at, access)?)
@@ -509,7 +505,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: (区画の中か, 内容を置いてある) @test(handlers_run_like_linux)
-    /// - 変える: self
     pub(crate) fn presence(&mut self, at: u64) -> Result<(bool, bool), End> {
         let mapped = self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at);
         let present = mapped && self.space.read(at, &mut [0])?;
@@ -587,10 +582,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
     /// - 後: 先頭から読めた長さ。利用者の番地の終わりを越える範囲なら 0。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
-    /// - 変える: out, self
     /// - 失敗: 変えうる out, self — 前の部分を読んだ後で止まる
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, End>)]
     pub(crate) fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, End> {
         if self.layout.abi.reaches(at, len64(out.len())) { Ok(self.demand().copy_in(at, out)?) } else { Ok(0) }
@@ -601,7 +593,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
     /// - 後: 今のメモリの内容 (ゲストが書き換えていればその内容) @test(processes_behave_like_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — スタックを伸ばした後で止まる
     pub(crate) fn argument_strings(&mut self) -> Result<(Vec<u8>, usize), End> {
         let Strings { at, arguments, environment } = self.layout.strings;
@@ -616,10 +607,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
     /// - 後: 先頭から書けた長さ。利用者の番地の終わりを越える範囲なら 0。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, End>)]
     pub(crate) fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
         if self.layout.abi.reaches(at, len64(data.len())) { Ok(self.demand().copy_out(at, data)?) } else { Ok(0) }
@@ -629,8 +617,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// # 契約
     /// - 後: 切った後の数が上限以下なら真 @test(sake-linux mman::tests::the_number_of_areas_is_limited)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     fn can_split(&self, edges: [u64; 2]) -> bool {
         let cuts = edges.into_iter().filter(|edge| self.layout.areas.at_or_above(*edge).is_some_and(|area| area.start < *edge)).count();
         cuts == 0 || self.layout.areas.count().saturating_add(cuts) <= self.layout.area_limit
@@ -656,10 +642,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: `at` がページの境でない、範囲が利用者の番地を超える、長さが 0 なら EINVAL
     /// - 後: 範囲には何も対応していない。初めから何も無くてもよい @test(memory_calls_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中で資源が尽きる @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<u64, Failure>)]
     pub fn unmap(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
         let (start, limit) = (self.layout.abi.untagged(at), self.layout.abi.task_end());
@@ -675,10 +658,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: `at` がページの境でないか知らない権限なら EINVAL、範囲に対応の無い所があるか、機械のメモリより多くを書けるようにすれば ENOMEM、伸びる端までの変更なら扱わない使い方
     /// - 後: 範囲の権限は `rights` のもの @test(memory_calls_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
     pub fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
         let bits = low32(rights);
@@ -724,10 +704,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: Linux と同じ順に、開いていない記述子なら EBADF、長さが 0 か正しくない種類・番地なら EINVAL、低すぎる番地なら EPERM、上書きしない指定で塞がっていれば EEXIST、空きか資源が無いか、機械のメモリより多くを書けるようにすれば ENOMEM、標準の入出力なら [`refused_pipe`] の答え。大きなページ・メモリに留める・下へ伸びる指定は扱わない使い方
     /// - 後: `bits` の権限の 0 のページを置いた番地。決まった番地が errno の値と同じなら、何も置かずにその値 @test(memory_calls_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32, u32, Option<Direction>) -> Result<u64, Failure>)]
     pub fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
         let mut anonymous = flags & MAP_ANONYMOUS != 0;
@@ -794,7 +771,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => Kind::Shared(self.layout.number()),
+            MAP_SHARED => Kind::Shared(SharedObject { maker: self.layout.serial, number: self.layout.number() }),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };
@@ -809,10 +786,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 長さと番地と権限は [`ProcessMemory::map`] と同じ。大きなページの指定は EINVAL
     /// - 後: 置いた番地 @test(file_mappings_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 場所を取った後で資源が尽きる @test(file_mappings_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, FileMap, &[u8]) -> Result<u64, Failure>)]
     pub(crate) fn map_file(&mut self, request: FileMap, part: &[u8]) -> Result<u64, Failure> {
         let FileMap { at, len, bits, flags, .. } = request;
@@ -847,8 +821,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// # 契約
     /// - 後: 内容の無いファイルのページで、権限がある番地なら真 @test(file_mappings_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (引くだけ)
     #[must_use]
     pub(crate) fn past_file(&self, at: u64, access: Access) -> bool {
         self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Absent(_)) && area.prot.allows(access))
@@ -858,8 +830,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// # 契約
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならなければ真 @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     fn is_clear(&self, start: u64, end: u64) -> bool {
         self.layout.areas.at_or_above(start).is_none_or(|area| end <= area.guarded_start(GUARD_GAP))
     }
@@ -883,8 +853,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 入る空きが無ければ `None`
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならない先頭 @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
     fn free(&self, bytes: u64) -> Option<u64> {
         let areas = self.layout.areas.as_slice();
         highest_gap(areas, &(SEARCH_LOWEST..self.layout.abi.mmap_base()), Wanted { len: bytes, gap: GUARD_GAP }).or_else(|| lowest_gap(areas, &(self.layout.abi.bottom_up_base()..self.layout.abi.task_end()), Wanted { len: bytes, gap: GUARD_GAP }))
@@ -895,8 +863,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 入る空きが無ければ ENOMEM
     /// - 後: 望む番地が空いていればそのページ、そうでなければ最も高い空き。望む番地が無く、大きなページの倍数の長さなら、その境に揃える @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     fn place_for(&self, hint: u64, bytes: u64, private: bool) -> Result<u64, Failure> {
         let limit = self.layout.abi.task_end();
         let hint = page_down(hint);
@@ -919,10 +885,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 動かせれば `to`、動かせなければ今までの値 (縮める範囲に何も置かれていない場合も)。広げた所は 0 @test(memory_calls_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 外すか置く途中で止まる @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, End>)]
     pub fn set_break(&mut self, to: u64) -> Result<u64, End> {
         let now = self.layout.break_now;
@@ -958,8 +921,6 @@ impl<R: Region> ProcessMemory<'_, R> {
 ///
 /// # 契約
 /// - 後: 向きの合わない権限なら EACCES、種類が正しくなければ EINVAL、他は ENODEV。実行できる対応づけと MAP_SHARED_VALIDATE は扱わない使い方 @test(memory_calls_match_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
     match kind {
         MAP_SHARED | MAP_PRIVATE | MAP_SHARED_VALIDATE if matches!(direction, Direction::File | Direction::Regular { .. }) => Failure::Unsupported(Case::FileMapping),

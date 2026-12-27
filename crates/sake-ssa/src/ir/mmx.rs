@@ -48,8 +48,6 @@ impl LiftedMmx {
     ///
     /// # 契約
     /// - 後: `mm` へ 64 ビットを読む MOVQ を包んだもの @test(conversions_between_mmx_and_xmm_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub(crate) const fn load(mm: RegBits) -> LiftedMmx {
         LiftedMmx(Mmx::Move { way: Way::Load, mm, other: Mm::Mem(sake_cpu::inst::MemRef::absolute(0)) })
@@ -68,8 +66,6 @@ impl LiftedMmx {
     ///
     /// # 契約
     /// - 後: 参照実行器が命令を行った結果 (MM レジスタ・レジスタ・メモリ) は、このビットの無い MM レジスタの値を変えても同じ @test(mmx_registers_match_the_reference)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     #[must_use]
     pub const fn reads(self) -> u8 {
         match self.0 {
@@ -90,8 +86,6 @@ impl LiftedMmx {
     /// # 契約
     /// - 拒む: MM レジスタへ書かない命令なら `None`
     /// - 後: 参照実行器が書く MM レジスタの番号 (0 から 7) @test(mmx_registers_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番号は命令の欄をそのまま返すだけ
     #[must_use]
     pub const fn writes(self) -> Option<RegBits> {
         match self.0 {
@@ -122,8 +116,6 @@ impl LiftedMmx {
     /// # 契約
     /// - 拒む: メモリへ書かない命令なら `None`
     /// - 後: MOVD m32 は 32、MOVQ m64・MOVNTQ は 64 @test(mmx_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
     pub const fn stored_bits(self) -> Option<u32> {
         match self.0 {

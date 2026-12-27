@@ -23,10 +23,11 @@ const UPTIME_PLACE: i64 = 6;
 const PROCESSORS_PLACE: i64 = 7;
 const LOAD_PLACE: i64 = 8;
 const MEMORY_PLACE: i64 = 9;
-/// `modules`・`version`・`filesystems` の位置。
+/// `modules`・`version`・`partitions`・`filesystems` の位置。
 const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
-const FILESYSTEMS_PLACE: i64 = 12;
+const PARTITIONS_PLACE: i64 = 12;
+const FILESYSTEMS_PLACE: i64 = 13;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
@@ -56,6 +57,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"meminfo" => return Ok(MEMORY_PLACE),
         b"modules" => return Ok(MODULES_PLACE),
         b"version" => return Ok(VERSION_PLACE),
+        b"partitions" => return Ok(PARTITIONS_PLACE),
         b"filesystems" => return Ok(FILESYSTEMS_PLACE),
         _ => {}
     }
@@ -118,7 +120,7 @@ impl Tree {
     }
 
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
-    /// 口 `/dev/log` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`)。`id` が `/proc` か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
+    /// 口 `/dev/log` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
         if matches!(self.node(id)?.origin, Origin::Descriptors(_)) {
             return Ok(true);
@@ -126,7 +128,7 @@ impl Tree {
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
@@ -316,7 +318,7 @@ impl Tree {
         }
         let network = name(b"net")?;
         let listed = self.directory(own)?.entry(&network).ok_or(absent)?;
-        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?] {
+        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?, name(b"route")?, name(b"dev")?] {
             self.unname(listed, file, rules.reading)?;
         }
         self.unname(own, &network, rules.reading)?;

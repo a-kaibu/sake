@@ -6,9 +6,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use crate::win::Windows;
 use crate::win::error::WinError;
-
-#[cfg(kani)]
-mod proofs;
+use sake_ole32_core::serial::guid;
 
 /// スレッドのアパートメントの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -66,8 +64,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 初期化していなければ 0、他はその回数 @test(sake::guests oleinit::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 回数は u32 の全ての値をとる
     #[must_use]
     pub fn count(&self, thread: ThreadId) -> u32 {
         self.entered.get(&thread).map(|entered| entered.count.get()).absent(Absent::NotFound, 0)
@@ -76,10 +72,7 @@ impl Com {
     /// 次の版 4 の GUID (CoCreateGuid と、rpcrt4 の UuidCreate)。
     ///
     /// # 契約
-    /// - 後: 通し番号の [`guid`] を返し、番号を一つ進める @test(sake::guests krkrmisc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (回る)
+    /// - 後: 通し番号の GUID (`sake_ole32_core::serial::guid`) を返し、番号を一つ進める @test(sake::guests krkrmisc::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self) -> [u8; 16])]
     pub fn next_guid(&mut self) -> [u8; 16] {
         let bytes = guid(self.guids);
@@ -91,7 +84,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 最初の呼び出しだけ真 @test(sake::guests comdsound::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn first_activation(&mut self) -> bool {
         !core::mem::replace(&mut self.activated, true)
     }
@@ -100,7 +92,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 一度でも `present` で呼ばれていれば 0、いなければ ERROR_MOD_NOT_FOUND @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn uninitialized_error(&mut self, present: bool) -> WinError {
         self.automated |= present;
         if self.automated { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
@@ -122,63 +113,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: まだ渡していない GUID @test(sake::guests uuid::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (回る)
     #[flux_rs::spec(fn(&mut Self) -> [u8; 16])]
     pub fn next_guid(&mut self) -> [u8; 16] {
         self.own.ole32.co_init.next_guid()
-    }
-}
-
-/// SplitMix64 の一段。
-///
-/// # 契約
-/// - 後: `state` を黄金比の定数だけ進めた値を混ぜた 64 ビット (異なる `state` は異なる値) @test(guids_are_version_4_and_differ)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-const fn mix(state: u64) -> u64 {
-    let mut z = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
-
-/// 通し番号 `serial` の GUID の 16 バイト。
-///
-/// # 契約
-/// - 後: 番号を混ぜた 128 ビットの、Data3 の上位 4 ビットを版 4、Data4[0] の上位 2 ビットを変種 0b10 にしたもの (番号ごとに違う) @kani(ole_guid_version) @test(guids_are_version_4_and_differ)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[must_use]
-pub fn guid(serial: u64) -> [u8; 16] {
-    let low = mix(serial.wrapping_mul(2));
-    let high = mix(serial.wrapping_mul(2).wrapping_add(1));
-    let mut bytes = [0u8; 16];
-    let (first, second) = bytes.split_at_mut(8);
-    first.copy_from_slice(&low.to_le_bytes());
-    second.copy_from_slice(&high.to_le_bytes());
-    if let Some(version) = bytes.get_mut(7) {
-        *version = (*version & 0x0F) | 0x40;
-    }
-    if let Some(variant) = bytes.get_mut(8) {
-        *variant = (*variant & 0x3F) | 0x80;
-    }
-    bytes
-}
-
-#[cfg(test)]
-mod tests {
-    use super::guid;
-
-    #[test]
-    fn guids_are_version_4_and_differ() {
-        let mut seen = sake_ordered::BTreeSet::new();
-        for serial in 0..1000 {
-            let bytes = guid(serial);
-            assert_eq!(bytes[7] >> 4, 4);
-            assert_eq!(bytes[8] >> 6, 2);
-            assert!(seen.insert(bytes));
-        }
     }
 }

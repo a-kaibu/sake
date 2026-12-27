@@ -152,8 +152,6 @@ impl RichText {
     ///
     /// # 契約
     /// - 後: 上限 0x7FFF、変えた印も知らせる出来事も無い @test(sake::guests rich20::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Edition) -> RichText)]
     const fn new(edition: Edition) -> RichText {
         RichText { edition, limit: DEFAULT_LIMIT, modified: 0, events: 0, font: 0, links: false, seen: Seen::Plain }
@@ -163,8 +161,6 @@ impl RichText {
     ///
     /// # 契約
     /// - 後: 作ったときの版 @test(sake::guests rich20::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> Edition)]
     pub(super) const fn edition(&self) -> Edition {
@@ -175,8 +171,6 @@ impl RichText {
     ///
     /// # 契約
     /// - 後: 最後の WM_SETFONT の書体 @test(sake::wizard wizlines_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn font(&self) -> u32 {
@@ -187,9 +181,6 @@ impl RichText {
     ///
     /// # 契約
     /// - 後: 書体が `font` @test(sake::wizard wizlines_matches_japanese_windows)
-    /// - 変える: self.font
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub(super) const fn dress(&mut self, font: u32) {
         self.font = font;
@@ -233,8 +224,6 @@ pub(super) enum Change {
 /// # 契約
 /// - 拒む: RichEdit20A で、印のある文書の WM_SETTEXT (Windows で測っていない) なら `None`
 /// - 後: 読んだ文書は -1、RICHEDIT は他も -1、RichEdit20A は WM_SETTEXT も断られた RTF も前のまま @kani(user_rich_modified) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印はどの値でも (写すだけ)
 #[must_use]
 #[flux_rs::spec(fn(Edition, Change, u32) -> Option<u32>)]
 pub(super) const fn modified_after(edition: Edition, change: Change, before: u32) -> Option<u32> {
@@ -250,8 +239,6 @@ pub(super) const fn modified_after(edition: Edition, change: Change, before: u32
 /// # 契約
 /// - 拒む: 測っていないメッセージと引数は `None`
 /// - 後: どちらの版も、EM_GETLIMITTEXT は上限、EM_GETMODIFY は変えた印、EM_SETMODIFY (0) は印を下ろして 0、EM_LIMITTEXT (0) は上限を 0x10000 にして 0、EM_EXLIMITTEXT (0 でない上限) は上限をそれにして 0。始めの背景の色の EM_SETBKGNDCOLOR は同じ色を返す。GWL_STYLE の WM_STYLECHANGED は 1、他の様式のメッセージと WM_SIZE・WM_MOVE・WM_UAHDESTROYWINDOW は 0。RichEdit20A は、EM_GETEVENTMASK が知らせる出来事、始めの EM_SETEVENTMASK (ENM_LINK) が前の 0、EM_AUTOURLDETECT (1) と点線と下線を両方隠すか現す WM_UPDATEUISTATE と Enter の WM_KEYUP が 0、WM_GETDLGCODE が 0x8F @kani(user_rich_state_answers)
-///
-/// 篩型で絞らない: 語はどの値でも (比べて写すだけ)
 #[must_use]
 #[flux_rs::spec(fn(RichText, u32, u32, u32) -> Option<(RichText, u32)>)]
 pub(super) const fn answer(rich: RichText, message: u32, wparam: u32, lparam: u32) -> Option<(RichText, u32)> {
@@ -276,8 +263,6 @@ pub(super) const fn answer(rich: RichText, message: u32, wparam: u32, lparam: u3
 /// # 契約
 /// - 拒む: 測っていないメッセージと引数は `None`
 /// - 後: [`answer`] の RichEdit20A の答え @kani(user_rich_state_answers)
-///
-/// 篩型で絞らない: 語はどの値でも (比べて写すだけ)
 #[must_use]
 #[flux_rs::spec(fn(RichText, u32, u32, u32) -> Option<(RichText, u32)>)]
 const fn answer_two(rich: RichText, message: u32, wparam: u32, lparam: u32) -> Option<(RichText, u32)> {
@@ -295,8 +280,6 @@ const fn answer_two(rich: RichText, message: u32, wparam: u32, lparam: u32) -> O
 ///
 /// # 契約
 /// - 後: 二つの段 @test(sake::guests richview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (段に写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32, u32) -> [Step; 2])]
 pub(super) fn styles(hwnd: Hwnd, index: u32, value: u32) -> [Step; 2] {
     [WM_STYLECHANGING, WM_STYLECHANGED].map(|message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([value; 2]), check: Check::Nothing }))
@@ -307,10 +290,6 @@ pub(super) fn styles(hwnd: Hwnd, index: u32, value: u32) -> [Step; 2] {
 /// # 契約
 /// - 拒む: 測った様式でないか、題名が空でなければ `End`。題名を読めなければ access violation
 /// - 後: 最後のエラーを 0 にし、今の拡張の様式の WM_STYLECHANGING・WM_STYLECHANGED を送って 1。RICHEDIT はその後に [`unbar`] の段を送り、RichEdit20A は版 6 のクラスを使い始めたと覚える @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を持たせた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 様式はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Edition, Creation) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, edition: Edition, creation: Creation) -> Result<Reply, End> {
     let api = Base::RichEdit(edition).proc_name();
@@ -341,10 +320,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, edition: Edition, 
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 上の段。三つの後の最後のエラーは ERROR_NO_SCROLLBARS @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 枠の大きさを決める途中で止まる
-///
-/// 篩型で絞らない: エラーの番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<WinError>) -> Result<Vec<Step>, End>)]
 fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) -> Result<Vec<Step>, End> {
     let style = MEASURED_STYLE & !WS_VSCROLL;
@@ -361,10 +336,6 @@ fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) ->
 /// # 契約
 /// - 拒む: RICHEDIT の状態の無いウィンドウは内部の不変条件の違反
 /// - 後: 状態が `rich` @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd, RichText) -> Result<(), End>)]
 fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
     let window = user.windows.get_mut(hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?;
@@ -380,10 +351,6 @@ fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
 /// # 契約
 /// - 拒む: RICHEDIT の状態の無いウィンドウ (呼び返しの中で壊したウィンドウは Windows で測っていない) と、上限を超える文字と、[`modified_after`] の拒む替え方なら `End`
 /// - 後: ウィンドウの文字が `text`、変えた印が [`modified_after`]、読んだ文書が [`Seen::after`] で、その状態を返す @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 文字はどの長さでも (上限と比べて写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Change, &[u8]) -> Result<RichText, End>)]
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, text: &[u8]) -> Result<RichText, End> {
     const API: &str = "EM_STREAMIN";
@@ -415,8 +382,6 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, t
 ///
 /// # 契約
 /// - 後: 一つだけの CR も LF も無ければ真 @test(only_paired_line_ends_are_read_back)
-///
-/// 篩型で絞らない: 文字はどの長さでも (読むだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 fn paired_lines(text: &[u8]) -> bool {
@@ -435,8 +400,6 @@ fn paired_lines(text: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: CR CR LF のある文書 (Windows で測っていない) は `None`
 /// - 後: 長さに、一つだけの CR と LF の数を足す @test(only_paired_line_ends_are_read_back)
-///
-/// 篩型で絞らない: 文字はどの長さでも (数えるだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
 fn length_with_pairs(text: &[u8]) -> Option<usize> {
@@ -453,10 +416,6 @@ fn length_with_pairs(text: &[u8]) -> Option<usize> {
 /// # 契約
 /// - 拒む: 測っていないメッセージ、[`super::stream::plain`] でない文字の WM_SETTEXT、改行が CR LF の組でない文書の WM_GETTEXT (RichEdit20A は CR CR LF のある文書の WM_GETTEXTLENGTH も) なら `End`
 /// - 後: [`answer`] の状態と答え。WM_SETTEXT は文字を替えて TRUE (最後のエラーは ERROR_ACCESS_DENIED)、WM_SETFONT は 1 (ERROR_INVALID_HANDLE)、WM_CREATE は 0 (ERROR_ACCESS_DENIED。RichEdit20A はその後で [`unbar`] の段を送る)、EM_STREAMIN は [`super::stream::begin`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を替えた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     let api = Base::RichEdit(rich.edition).proc_name();
@@ -527,10 +486,6 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [
 /// # 契約
 /// - 拒む: 隠れた欄の描画のメッセージと、[`super::view`] の拒むものなら `End`
 /// - 後: 描画とフォーカスと行は [`super::view`] の通りで、WM_ERASEBKGND は何もせず TRUE。WM_IME_SETCONTEXT と WM_NCHITTEST は DefWindowProcA と同じ @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, [u32; 3]) -> Result<Reply, End>)]
 fn seen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     match message {

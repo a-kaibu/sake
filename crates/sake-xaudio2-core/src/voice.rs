@@ -2,7 +2,7 @@
 //!
 //! 声の名前 ([`VoiceId`]) はアプリの持つ番地で、ここでは区別するためだけに使う。
 
-use sake_num::Clamped as _;
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_raster::single::narrow;
 use sake_save::Save;
 
@@ -221,7 +221,7 @@ impl Source {
 
     /// 頼まれた比を使い始める。
     pub(crate) fn pass_ratio(&mut self) {
-        self.ratio = self.next_ratio.take().unwrap_or(self.ratio);
+        self.ratio = self.next_ratio.take().absent(Absent::Unset, self.ratio);
     }
 }
 
@@ -359,11 +359,11 @@ impl Voice {
         let settled = self.next_filter.is_none() && self.sends.iter().all(|send| send.next_filter.is_none());
         // 鳴らす標本の無くなった声は、次の拍でフィルタの状態を初めに戻す。
         let forgotten = self.memory.is_empty() && self.sends.iter().all(|send| send.memory.is_empty());
-        // 混ぜる声の効果は、入力が無くても毎拍音を通す。
-        if matches!(self.kind, Kind::Submix { .. }) && !self.rack.is_empty() {
+        // 混ぜる声と主の声の効果は、入力が無くても毎拍音を通す。
+        if self.source().is_none() && !self.rack.is_empty() {
             return false;
         }
-        self.source().map_or(settled && forgotten, |source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved())))
+        self.source().map(|source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved()))).absent(Absent::NotFound, settled && forgotten)
     }
 
     /// 効果の列。
@@ -376,9 +376,9 @@ impl Voice {
     /// 見えるのは、その声の番の知らせが済んだ後 (guest/xaudiocross.golden の across.filter)。
     pub(crate) fn finish_turn(&mut self) {
         if self.source().is_none_or(|source| source.running) {
-            self.filter = self.next_filter.take().unwrap_or(self.filter);
+            self.filter = self.next_filter.take().absent(Absent::Unset, self.filter);
             for send in &mut self.sends {
-                send.filter = send.next_filter.take().unwrap_or(send.filter);
+                send.filter = send.next_filter.take().absent(Absent::Unset, send.filter);
                 send.blend.pass();
             }
         }

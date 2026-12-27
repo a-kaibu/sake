@@ -16,18 +16,24 @@ pub enum Route {
     Encode,
 }
 
+/// 変換の元と先の色空間 (D2D1_COLOR_SPACE)。
+#[derive(Clone, Copy, Debug)]
+pub struct Spaces {
+    /// 元。
+    pub from: u32,
+    /// 先。
+    pub to: u32,
+}
+
 impl Route {
     /// 番号 `from` の色空間 (D2D1_COLOR_SPACE) から番号 `to` の色空間への向き。
     ///
     /// # 契約
     /// - 拒む: 一方でも sRGB (1) でも scRGB (2) でもなければ (D2D1_COLOR_SPACE_CUSTOM と列挙の外) `None`
     /// - 後: 変換の向き @kani(d2d_color_routes)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる
     #[must_use]
-    pub const fn between(from: u32, to: u32) -> Option<Route> {
-        match (from, to) {
+    pub const fn between(spaces: Spaces) -> Option<Route> {
+        match (spaces.from, spaces.to) {
             (1, 1) | (2, 2) => Some(Route::Same),
             (1, 2) => Some(Route::Decode),
             (2, 1) => Some(Route::Encode),

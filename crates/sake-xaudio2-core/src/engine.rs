@@ -6,6 +6,7 @@
 //! 流れの終わりは次の拍の始めに頼んだ順で行い、他の頼みはすぐ行う (比とフィルタと行列は声の次の番から効く)。他のスレッドの頼みは、
 //! どれも次の拍の始めに頼んだ順で行う。止めたエンジンでは、どれもすぐ行う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 use std::num::NonZeroU32;
@@ -397,7 +398,7 @@ impl Engine {
     pub fn sends(&self, sender: Sender, asked: Option<&[Target]>) -> Result<Vec<Send>, SendsError> {
         let master = self.master.ok_or(SendsError::Refused)?;
         let only = [Target { to: master, filtering: SendFiltering::Without }];
-        let asked = asked.unwrap_or(&only);
+        let asked = asked.absent(Absent::Omitted, &only);
         if asked.is_empty() {
             return Err(SendsError::Refused);
         }
@@ -781,7 +782,7 @@ impl Engine {
             }
         }
         let rate = self.master.and_then(|master| self.voices.get(&master)).map(Voice::rate);
-        census.latency = rate.map_or(Frames(0), |rate| self.quantum.frames(rate));
+        census.latency = rate.map(|rate| self.quantum.frames(rate)).absent(Absent::Unset, Frames(0));
         census
     }
 }

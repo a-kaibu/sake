@@ -8,13 +8,13 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 
 use super::place::{Place, Target, look};
 
 /// ドライブの種類の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
+    api!(Kernel32, "GetDriveTypeA", portable get_drive_type_a),
     api!(Kernel32, "GetDriveTypeW", get_drive_type_w),
 ];
 
@@ -41,10 +41,6 @@ pub(super) const fn drive_type(place: Place) -> (u32, Option<WinError>) {
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
 /// - 後: [`drive_type`] の種類と最後のエラー (NULL の名前は現在のドライブ) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Va) -> Result<Reply, End>)]
 fn get_drive_type(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, root: Va) -> Result<Reply, End> {
     let place = match look(ctx, api, root, chars)? {
@@ -60,10 +56,7 @@ fn get_drive_type(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
 /// # 契約
 /// - 拒む: `get_drive_type` の拒むもの
 /// - 後: `get_drive_type` の答え (名前は既定の ANSI コードページ) @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_drive_type` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<Reply, End> {
     get_drive_type(ctx, "GetDriveTypeA", Chars::Ansi, root)
@@ -72,10 +65,7 @@ fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: `get_drive_type` の拒むもの
 /// - 後: `get_drive_type` の答え (名前は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_drive_type` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_drive_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<Reply, End> {
     get_drive_type(ctx, "GetDriveTypeW", Chars::Wide, root)

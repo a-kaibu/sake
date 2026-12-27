@@ -6,26 +6,30 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_files::Told;
 use std::ffi::CStr;
 
-use kome::Instant;
-use sake_mem::guest::{host_len, len64};
+use kome::{Instant, ProcessId};
+use sake_mem::guest::host_len;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_linux_core::robust;
 use sake_linux_core::clone::{self, Cloning, Refused};
+pub use sake_linux_core::clone::Kind;
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
+pub use self::runtime::Futexes;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
 pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
-use crate::signals::{Handlers, Signals};
-use crate::thread::Thread;
+use crate::signals::Signals;
+use crate::stack::Identity;
+use crate::thread::{ProcessState, Thread};
 
 mod control;
 mod execute;
@@ -34,7 +38,9 @@ mod listing;
 mod netlink;
 pub mod numbers;
 mod poll;
+mod privileged;
 mod runtime;
+pub(crate) use runtime::shared_key;
 mod signal;
 mod usage;
 mod sleep;
@@ -57,6 +63,12 @@ use sake_linux_core::time::SECOND;
 pub const RELEASE: &CStr = c"6.8.0";
 /// 名乗るカーネルのビルド (uname の version)。
 pub const BUILD: &CStr = c"#1 SMP";
+/// 名乗る OS の名前 (uname の sysname)。
+pub(crate) const SYSTEM_NAME: &CStr = c"Linux";
+/// 機械の名前 (uname の nodename)。
+pub(crate) const NODE_NAME: &CStr = c"sake";
+/// 領域の名前 (uname の domainname)。
+pub(crate) const DOMAIN_NAME: &CStr = c"(none)";
 /// 待っているシグナルの数の上限 (RLIMIT_SIGPENDING)。
 pub(crate) const SIGNAL_QUEUE: u64 = 16_384;
 /// [`RELEASE`] の最後のシステムコールの番号 (i386 と Arm64 で同じ)。これより大きい番号は ENOSYS。
@@ -69,8 +81,12 @@ const UTS_FIELD: usize = 65;
 /// 実装しているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Call {
-    /// exit、exit_group (スレッドは一つ)。
+    /// exit。呼んだスレッドだけが終わる。
     Exit,
+    /// exit_group。
+    ExitGroup,
+    /// gettid。
+    ThreadNumber,
     /// read。
     Read,
     /// readv。
@@ -139,6 +155,8 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// 特権の要る呼び出し。
+    Privileged(sake_linux_core::privileged::Privileged),
     /// sysinfo。
     System,
     /// getpriority。
@@ -305,6 +323,8 @@ pub enum Outcome {
     Answer(u64),
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
+    /// 呼んだスレッドが終わる。値は終了コード。
+    Left(u8),
     /// 捕まえられないシグナルで終わる。
     Killed(Signal),
     /// 実行するファイルを入れ替えて、始めから続ける。
@@ -391,11 +411,11 @@ fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, 
     Ok(Outcome::Send(Sending { target, group, signal, directed: true }))
 }
 
-/// 作るプロセスの頼み。
+/// 作るプロセスかスレッドの頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spawn {
-    /// 子のメモリと、親が待つか。
-    pub sharing: Sharing,
+    /// 作るもの。
+    pub kind: Kind,
     /// 子がメモリを手放すときに、他に使うプロセスが残っていれば 0 を書く番地。0 なら書かない。
     pub cleared_at: u64,
     /// 子のスタックポインタ。0 なら親と同じ。
@@ -404,8 +424,16 @@ pub struct Spawn {
     pub parent_id_at: Option<u64>,
     /// 子の番号を子のメモリへ書く番地。
     pub child_id_at: Option<u64>,
-    /// 子の関数へ配る動作を既定に戻すか。
-    pub resets_handlers: bool,
+    /// 子のスレッドの局所の場所にする値 (`tls` の引数)。
+    pub thread_local: Option<u64>,
+}
+
+impl Spawn {
+    /// `fork` と `vfork` の頼み。
+    const fn forking(sharing: Sharing) -> Spawn {
+        let kind = Kind::Process { sharing, resets_handlers: false };
+        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None }
+    }
 }
 
 /// 子を待つ頼み。
@@ -444,13 +472,12 @@ pub struct Information {
 ///
 /// # 契約
 /// - 後: 旗の頼まない番地は書かない @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, child_id_at: u64) -> Spawn {
+const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, child_id_at: u64, tls: u64) -> Spawn {
     let cleared_at = if cloning.clears { child_id_at } else { 0 };
     let parent_id_at = if cloning.tells_parent { Some(parent_id_at) } else { None };
     let child_id_at = if cloning.tells_child { Some(child_id_at) } else { None };
-    Spawn { sharing: cloning.sharing, cleared_at, stack, parent_id_at, child_id_at, resets_handlers: cloning.resets_handlers }
+    let thread_local = if cloning.sets_tls { Some(tls) } else { None };
+    Spawn { kind: cloning.kind, cleared_at, stack, parent_id_at, child_id_at, thread_local }
 }
 
 /// 作れない理由の、呼び出しの失敗。
@@ -479,8 +506,6 @@ const ALL: u32 = 0x4000_0000;
 /// # 契約
 /// - 拒む: 知らない旗なら EINVAL、符号を反せないグループの番号なら ESRCH
 /// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> Result<Await, Failure> {
     if options & !WAIT_FLAGS != 0 {
         return Err(Failure::Errno(Errno::Invalid));
@@ -496,8 +521,6 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
 ///
 /// # 契約
 /// - 後: sendfile と sendfile64 の二つ目の引数、他は `None` @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 #[must_use]
 pub(crate) const fn sent_from(abi: Abi, request: &Request) -> Option<i32> {
     match numbers::numbered(abi, request.number) {
@@ -513,8 +536,6 @@ pub(crate) const fn sent_from(abi: Abi, request: &Request) -> Option<i32> {
 ///
 /// # 契約
 /// - 後: 成功なら値、失敗なら errno の負の数 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
-///
-/// 篩型で絞らない: 答えはどの値でも (そのまま渡すだけ)
 fn answer(result: Result<u64, Errno>) -> u64 {
     match result {
         Ok(value) => value,
@@ -535,8 +556,6 @@ const fn narrow(id: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 下の 16 ビット。それが -1 なら 32 ビットの -1 @test(sake-linux calls::tests::wide_identities_overflow_in_the_old_calls)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn widen(id: u32) -> u32 {
     let low = id & 0xFFFF;
     if low == 0xFFFF { u32::MAX } else { low }
@@ -551,8 +570,6 @@ type Piece = (u64, u64);
 ///
 /// # 契約
 /// - 後: `len` と、一度に読み書きできる上限の、小さい方 @test(sake-linux calls::tests::transfers_are_cut_at_the_limit)
-///
-/// 篩型で絞らない: 長さはどの値でも (ゲストが決める)
 fn transfer(len: u64) -> usize {
     host_len(low32(len.min(u64::from(TRANSFER_LIMIT))))
 }
@@ -578,14 +595,20 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub input: &'a mut I,
     /// ファイル。
     pub disk: &'a mut Disk<S>,
+    /// スレッドの番号。
+    pub number: u32,
     /// スレッドが自分について持つもの。
     pub thread: &'a mut Thread,
     /// シグナルの設定。
     /// プロセスのシグナルの動作。
-    pub handlers: &'a mut Handlers,
+    pub process: &'a mut ProcessState,
     pub signals: &'a mut Signals,
     /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
     pub resumed: Option<Waits>,
+    /// 呼んだプロセスのアドレス空間。
+    pub space: ProcessId,
+    /// 全てのプロセスの futex の待ちの列。
+    pub futexes: &'a mut Futexes,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }
@@ -596,7 +619,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他はレジスタへ戻す答え @test(sort_orders_like_linux)
-    /// - 変える: self.disk, self.host, self.input, self.memory, self.signals, self.thread
     /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる @test(sake-linux::run unknown_calls_stop_with_their_number)
     pub fn call(&mut self, request: &Request) -> Result<Outcome, End> {
         let number = request.number;
@@ -611,7 +633,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 眠りは残りの時間を書き、poll は起きたことを空にして EINTR。写し終えた分がある呼び出しはその長さ。他はやり直せる @test(handlers_run_like_linux)
-    /// - 変える: self.memory, self.host
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
@@ -624,6 +645,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(crate::run::broken)?;
         }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
+        // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
+        if matches!(call, Call::Futex(_)) {
+            self.futexes.waiters.leave(self.number);
+            return Ok(if waits.until.is_some() { interrupted } else { rest });
+        }
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
         if matches!(call, Call::Sleep) {
             self.remaining(second, self.abi.encode(&pair))?;
@@ -657,17 +683,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めなければ EFAULT、他は [`clone::arguments`] の通り
     /// - 後: 欄の頼み @test(processes_behave_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     fn clone_with(&mut self, at: u64, size: u64) -> Result<Spawn, Failure> {
         let mut text = vec![0; clone::readable(size)?];
         if !self.abi.reaches(at, size) || self.memory.copy_in(at, &mut text)? < text.len() {
             return Err(Errno::BadAddress.into());
         }
-        let read = clone::arguments(&text, self.thread.identity().user == 0).map_err(unmade)?;
-        Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at))
+        let read = clone::arguments(&text, self.identity().user == 0).map_err(unmade)?;
+        Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at, read.tls))
+    }
+
+    /// 呼んだスレッドの識別。
+    pub(crate) const fn identity(&self) -> Identity {
+        self.process.identity(self.thread)
     }
 
     /// システムコール `call` を行う。
@@ -675,8 +703,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他は成功の答え @test(sort_orders_like_linux)
-    /// - 変える: self.disk, self.host, self.input, self.memory, self.signals, self.thread
-    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる
     fn perform(&mut self, call: Call, request: &Request) -> Result<Outcome, Failure> {
         // 番地・長さ・位置は 64 ビットのまま、C の int・unsigned int の引数は下の 32 ビットだけを見る。
         let [first, second, third, fourth, fifth, sixth] = request.arguments;
@@ -688,6 +714,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
+                return Ok(Outcome::Left(code));
+            }
+            Call::ExitGroup => {
+                let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
             Call::System => return Ok(Outcome::System(first)),
@@ -695,9 +725,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
             Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
             Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
-            Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, resets_handlers: false })),
-            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, resets_handlers: false })),
-            Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth))).map_err(unmade),
+            Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
+            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
+            Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth, fourth))).map_err(unmade),
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
@@ -728,29 +758,32 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
-            Call::Process => Ok(self.thread.identity().process.into()),
+            Call::Process => Ok(self.identity().process.into()),
+            Call::ThreadNumber => Ok(self.number.into()),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
             Call::ThreadAddress => {
                 self.thread.clear_at(first);
-                Ok(self.thread.identity().process.into())
+                Ok(self.number.into())
             }
-            Call::Parent => Ok(self.thread.identity().parent.into()),
-            Call::User16 => Ok(narrow(self.thread.identity().user).into()),
-            Call::Group16 => Ok(narrow(self.thread.identity().group).into()),
-            Call::User => Ok(self.thread.identity().user.into()),
-            Call::Group => Ok(self.thread.identity().group.into()),
+            Call::Parent => Ok(self.identity().parent.into()),
+            Call::User16 => Ok(narrow(self.identity().user).into()),
+            Call::Group16 => Ok(narrow(self.identity().group).into()),
+            Call::User => Ok(self.identity().user.into()),
+            Call::Group => Ok(self.identity().group.into()),
             Call::UserTriple16 => {
-                let [low, high, ..] = narrow(self.thread.identity().user).to_le_bytes();
+                let [low, high, ..] = narrow(self.identity().user).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
             Call::GroupTriple16 => {
-                let [low, high, ..] = narrow(self.thread.identity().group).to_le_bytes();
+                let [low, high, ..] = narrow(self.identity().group).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
-            Call::UserTriple => self.triple([first, second, third], &self.thread.identity().user.to_le_bytes()),
-            Call::GroupTriple => self.triple([first, second, third], &self.thread.identity().group.to_le_bytes()),
-            // 並び (三つの long の頭) は、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
-            Call::RobustList => if second == len64(self.abi.word()).saturating_mul(3) { Ok(0) } else { Err(Errno::Invalid.into()) },
+            Call::UserTriple => self.triple([first, second, third], &self.identity().user.to_le_bytes()),
+            Call::GroupTriple => self.triple([first, second, third], &self.identity().group.to_le_bytes()),
+            Call::RobustList => robust::head(self.abi.longs(), second).map(|()| {
+                self.thread.guard(first);
+                0
+            }).map_err(Failure::from),
             Call::Control => self.device_control(first32, second32, third),
             Call::Poll => self.poll(first, second32, third32),
             Call::PollFor => self.poll_for(first, second32, third, fourth, fifth),
@@ -763,6 +796,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SignalPending => self.signal_pending(first, second),
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
+            Call::Privileged(wanted) => self.privileged(wanted, request),
             Call::Kill => return Ok(kill(first32, second32)),
             Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
             Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),
@@ -813,7 +847,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: 続ける呼び出しは、始めに決めた時刻 @test(processes_behave_like_linux)
-    /// - 変える: self.host
     fn deadline(&mut self, limit: Option<u64>) -> Option<Instant> {
         match self.resumed {
             Some(waits) => waits.until,
@@ -826,8 +859,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 終わりを越える範囲があれば EFAULT
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
     }
@@ -837,14 +868,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
     /// - 後: `at` に、65 バイトずつの六つの名前 (OS・機械の名前・版・組み立ての版・CPU・領域) @test(sort_orders_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        for name in [c"Linux", c"sake", RELEASE, BUILD, self.abi.platform(), c"(none)"] {
+        for name in [SYSTEM_NAME, NODE_NAME, RELEASE, BUILD, self.abi.platform(), DOMAIN_NAME] {
             let end = names.len().saturating_add(UTS_FIELD);
             names.extend_from_slice(name.to_bytes());
             names.resize(end, 0);
@@ -858,8 +886,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 /// # 契約
 /// - 拒む: 扱わない使い方なら `Unsupported::Use`、ホストか kome の失敗なら `End`
 /// - 後: 失敗なら errno の負の数の答え、シグナルを送ったならその終わり、他は `result` @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
-///
-/// 篩型で絞らない: 番号はどの値でも (そのまま渡すだけ)
 pub(crate) fn settle(number: u32, result: Result<Outcome, Failure>) -> Result<Outcome, End> {
     match result {
         Ok(outcome) => Ok(outcome),

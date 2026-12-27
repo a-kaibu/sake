@@ -11,8 +11,6 @@ pub(super) type Address = (u32, u8);
 ///
 /// # 契約
 /// - 後: 16 バイトの区切りに揃える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn round(bytes: u32) -> u32 {
     bytes.saturating_add(15) & !15
@@ -22,8 +20,6 @@ pub(super) const fn round(bytes: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 成分の数。物は 1 個と数える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> usize)]
 pub(super) fn count(kind: &Type) -> usize {
     match &kind.kind {
@@ -39,8 +35,6 @@ pub(super) fn count(kind: &Type) -> usize {
 ///
 /// # 契約
 /// - 後: 成分ごとの元の型。物なら無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Vec<Option<Scalar>>)]
 pub(super) fn leaves(kind: &Type) -> Vec<Option<Scalar>> {
     match &kind.kind {
@@ -59,8 +53,6 @@ pub(super) fn leaves(kind: &Type) -> Vec<Option<Scalar>> {
 ///
 /// # 契約
 /// - 後: 物を持つなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> bool)]
 pub(super) fn holds(kind: &Type) -> bool {
     match &kind.kind {
@@ -75,8 +67,6 @@ pub(super) fn holds(kind: &Type) -> bool {
 ///
 /// # 契約
 /// - 後: 行列を横に置くか。`row` は指定の無い時の置き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Number, bool) -> bool)]
 pub(super) const fn rows_first(number: Number, row: bool) -> bool {
     match number.major {
@@ -90,8 +80,6 @@ pub(super) const fn rows_first(number: Number, row: bool) -> bool {
 ///
 /// # 契約
 /// - 後: `cbuffer` での大きさと、16 バイトの区切りから始めるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, bool) -> (u32, bool))]
 pub(super) fn extent(kind: &Type, row: bool) -> (u32, bool) {
     match &kind.kind {
@@ -127,8 +115,6 @@ pub(super) fn extent(kind: &Type, row: bool) -> (u32, bool) {
 ///
 /// # 契約
 /// - 後: `cbuffer` で、`end` より後ろに置く時の始まり @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, u32, bool) -> u32)]
 pub(super) fn seat(kind: &Type, end: u32, row: bool) -> u32 {
     let (size, aligned) = extent(kind, row);
@@ -144,8 +130,6 @@ pub(super) fn seat(kind: &Type, end: u32, row: bool) -> u32 {
 ///
 /// # 契約
 /// - 後: `cbuffer` の `start` バイト目に置いた時の、成分ごとの置き場 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, u32, bool) -> Vec<Address>)]
 pub(super) fn packed(kind: &Type, start: u32, row: bool) -> Vec<Address> {
     let address = |bytes: u32| (bytes >> 4, small(host_len((bytes >> 2) & 3)));
@@ -192,8 +176,6 @@ pub(super) fn packed(kind: &Type, start: u32, row: bool) -> Vec<Address> {
 ///
 /// # 契約
 /// - 後: 添え字で読み書きする並びや表に、`first` のレジスタから置いた時の、成分ごとの置き場と、次の空き @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, u32) -> (Vec<Address>, u32))]
 pub(super) fn spread(kind: &Type, first: u32) -> (Vec<Address>, u32) {
     match &kind.kind {

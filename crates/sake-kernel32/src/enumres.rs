@@ -16,9 +16,9 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::path::encode_units;
-use sake::win::kernel32::findres::read_key;
+use crate::folders::Chars;
+use crate::path::encode_units;
+use crate::findres::read_key;
 use sake::win::series::{self, OnZero};
 
 /// 資源を列挙する関数。
@@ -36,8 +36,6 @@ pub static APIS: [Api; 6] = [
 /// # 契約
 /// - 拒む: ANSI のコードページに無い名前 (A 版) なら `Unsupported`
 /// - 後: 番号の値か、呼び返しの間だけ有る写しの番地 @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 鍵はどの値でも (写すだけ)
 fn argument(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, key: &Key) -> Result<Arg, End> {
     Ok(match key {
         Key::Id(id) => Arg::Value(u32::from(*id)),
@@ -61,8 +59,6 @@ fn argument(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, key: &
 /// # 契約
 /// - 拒む: [`read_key`] の拒む名前
 /// - 後: A 版は鍵の写し ([`argument`])、W 版は `given` そのもの。読めなければ ERROR_INVALID_PARAMETER で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 fn asked(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<(Key, Arg), Reply>, End> {
     let key = match read_key(ctx, api, chars, given)? {
         Ok(key) => key,
@@ -95,8 +91,6 @@ impl Call {
     /// # 契約
     /// - 拒む: 知らないモジュールなら `Unsupported`
     /// - 後: そのモジュールの資源の表の写し (資源のディレクトリが無ければ `None`) @test(sake::guests enumres::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     fn resources(&self, ctx: &Ctx<'_, '_, Kernel32>) -> Result<Option<sake::pe::Resources>, End> {
         let module = if self.module == 0 { ctx.core().image_base } else { self.module };
         match ctx.core().resources_of(module) {
@@ -125,8 +119,6 @@ impl Call {
 /// # 契約
 /// - 拒む: [`Call::resources`] と [`argument`] の拒むもの
 /// - 後: 種類ごとに呼び返す列 @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn types(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call) -> Result<Reply, End> {
     let Some(resources) = call.resources(ctx)? else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0) };
     let mut calls = Vec::new();
@@ -141,8 +133,6 @@ fn types(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`Call::resources`]・[`asked`] の拒むもの
 /// - 後: 資源と、`given` の順の鍵と引数。読めなければ [`asked`] の答え、資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND で FALSE @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, given: &[Va]) -> Result<Result<(sake::pe::Resources, Vec<(Key, Arg)>), Reply>, End> {
     let resources = call.resources(ctx)?;
     let mut read = Vec::new();
@@ -161,8 +151,6 @@ fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, given: &[Va]) -> Resul
 /// # 契約
 /// - 拒む: [`searched`]・[`argument`] の拒むもの
 /// - 後: 名前ごとに呼び返す列。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn names(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, kind: Va) -> Result<Reply, End> {
     let (resources, read) = match searched(ctx, call, &[kind])? {
         Ok(found) => found,
@@ -184,8 +172,6 @@ fn names(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, kind: Va) -> Result<Reply
 /// # 契約
 /// - 拒む: [`searched`] の拒むもの
 /// - 後: 言語ごとに呼び返す列。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn languages(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, (kind, name): (Va, Va)) -> Result<Reply, End> {
     let (resources, read) = match searched(ctx, call, &[kind, name])? {
         Ok(found) => found,
@@ -205,8 +191,6 @@ fn languages(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, (kind, name): (Va, Va
 /// # 契約
 /// - 拒む: [`types`] と同じ
 /// - 後: ANSI の名前の [`types`] @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_types_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param): (Hinstance, Va, Va)) -> Result<Reply, End> {
     types(ctx, &Call { api: "EnumResourceTypesA", chars: Chars::Ansi, module: module.0, proc, param: param.get() })
@@ -215,8 +199,6 @@ fn enum_resource_types_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param):
 /// # 契約
 /// - 拒む: [`types`] と同じ
 /// - 後: UTF-16 の名前の [`types`] @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_types_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param): (Hinstance, Va, Va)) -> Result<Reply, End> {
     types(ctx, &Call { api: "EnumResourceTypesW", chars: Chars::Wide, module: module.0, proc, param: param.get() })
@@ -225,8 +207,6 @@ fn enum_resource_types_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param):
 /// # 契約
 /// - 拒む: [`names`] と同じ
 /// - 後: ANSI の名前の [`names`] @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_names_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, param): (Hinstance, Va, Va, Va)) -> Result<Reply, End> {
     names(ctx, &Call { api: "EnumResourceNamesA", chars: Chars::Ansi, module: module.0, proc, param: param.get() }, kind)
@@ -235,8 +215,6 @@ fn enum_resource_names_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, p
 /// # 契約
 /// - 拒む: [`names`] と同じ
 /// - 後: UTF-16 の名前の [`names`] @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_names_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, param): (Hinstance, Va, Va, Va)) -> Result<Reply, End> {
     names(ctx, &Call { api: "EnumResourceNamesW", chars: Chars::Wide, module: module.0, proc, param: param.get() }, kind)
@@ -245,8 +223,6 @@ fn enum_resource_names_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, p
 /// # 契約
 /// - 拒む: [`languages`] と同じ
 /// - 後: ANSI の名前の [`languages`] @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_languages_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, proc, param): (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End> {
     languages(ctx, &Call { api: "EnumResourceLanguagesA", chars: Chars::Ansi, module: module.0, proc, param: param.get() }, (kind, name))
@@ -255,8 +231,6 @@ fn enum_resource_languages_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, nam
 /// # 契約
 /// - 拒む: [`languages`] と同じ
 /// - 後: UTF-16 の名前の [`languages`] @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_languages_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, proc, param): (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End> {
     languages(ctx, &Call { api: "EnumResourceLanguagesW", chars: Chars::Wide, module: module.0, proc, param: param.get() }, (kind, name))

@@ -1,6 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset, RecordableDc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
@@ -24,34 +25,34 @@ use crate::Gdi;
 
 /// 実装している gdi32 の関数。
 pub static APIS: [Api; 52] = [
-    api!(Gdi32, "CreateCompatibleDC", create_compatible_dc),
-    api!(Gdi32, "DeleteDC", delete_dc),
+    api!(Gdi32, "CreateCompatibleDC", portable create_compatible_dc),
+    api!(Gdi32, "DeleteDC", portable delete_dc),
     api!(Gdi32, "CreateDIBSection", create_dib_section),
-    api!(Gdi32, "SelectObject", select_object),
-    api!(Gdi32, "DeleteObject", delete_object),
-    api!(Gdi32, "CreateSolidBrush", create_solid_brush),
-    api!(Gdi32, "CreateHatchBrush", create_hatch_brush),
-    api!(Gdi32, "PatBlt", pat_blt),
+    api!(Gdi32, "SelectObject", portable select_object),
+    api!(Gdi32, "DeleteObject", portable delete_object),
+    api!(Gdi32, "CreateSolidBrush", portable create_solid_brush),
+    api!(Gdi32, "CreateHatchBrush", portable create_hatch_brush),
+    api!(Gdi32, "PatBlt", portable pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
     api!(Gdi32, "SetPixelV", set_pixel_v),
-    api!(Gdi32, "BitBlt", bit_blt),
+    api!(Gdi32, "BitBlt", portable bit_blt),
     api!(Gdi32, "MaskBlt", mask_blt),
     api!(Gdi32, "PlgBlt", plg_blt),
     api!(Gdi32, "GdiGradientFill", gradient_fill),
-    api!(Gdi32, "StretchBlt", stretch_blt),
+    api!(Gdi32, "StretchBlt", portable stretch_blt),
     api!(Gdi32, "StretchDIBits", stretch_di_bits),
     api!(Gdi32, "SetDIBitsToDevice", set_di_bits_to_device),
-    api!(Gdi32, "LineTo", line_to),
-    api!(Gdi32, "Rectangle", rectangle),
-    api!(Gdi32, "Ellipse", ellipse),
+    api!(Gdi32, "LineTo", portable line_to),
+    api!(Gdi32, "Rectangle", portable rectangle),
+    api!(Gdi32, "Ellipse", portable ellipse),
     api!(Gdi32, "Arc", arc),
     api!(Gdi32, "ArcTo", arc_to),
     api!(Gdi32, "AngleArc", angle_arc),
     api!(Gdi32, "Chord", chord),
     api!(Gdi32, "Pie", pie),
-    api!(Gdi32, "RoundRect", round_rect),
-    api!(Gdi32, "Polygon", polygon),
-    api!(Gdi32, "Polyline", polyline),
+    api!(Gdi32, "RoundRect", portable round_rect),
+    api!(Gdi32, "Polygon", portable polygon),
+    api!(Gdi32, "Polyline", portable polyline),
     api!(Gdi32, "PolyBezier", poly_bezier),
     api!(Gdi32, "PolyBezierTo", poly_bezier_to),
     api!(Gdi32, "PolyPolygon", poly_polygon),
@@ -59,16 +60,16 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "GdiAlphaBlend", gdi_alpha_blend),
     api!(Gdi32, "GdiTransparentBlt", gdi_transparent_blt),
     api!(Gdi32, "SetPixel", set_pixel),
-    api!(Gdi32, "GetPixel", get_pixel),
+    api!(Gdi32, "GetPixel", portable get_pixel),
     api!(Gdi32, "GetClipBox", get_clip_box),
-    api!(Gdi32, "IntersectClipRect", intersect_clip_rect),
+    api!(Gdi32, "IntersectClipRect", portable intersect_clip_rect),
     api!(Gdi32, "PtVisible", pt_visible),
-    api!(Gdi32, "RectVisible", rect_visible),
+    api!(Gdi32, "RectVisible", portable rect_visible),
     api!(Gdi32, "OffsetClipRgn", offset_clip_rgn),
-    api!(Gdi32, "ExcludeClipRect", exclude_clip_rect),
-    api!(Gdi32, "SelectClipRgn", select_clip_rgn),
+    api!(Gdi32, "ExcludeClipRect", portable exclude_clip_rect),
+    api!(Gdi32, "SelectClipRgn", portable select_clip_rgn),
     api!(Gdi32, "ExtSelectClipRgn", ext_select_clip_rgn),
-    api!(Gdi32, "GetClipRgn", get_clip_rgn),
+    api!(Gdi32, "GetClipRgn", portable get_clip_rgn),
     api!(Gdi32, "FillRgn", fill_rgn),
     api!(Gdi32, "PaintRgn", paint_rgn),
     api!(Gdi32, "InvertRgn", invert_rgn),
@@ -108,10 +109,6 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Rep
 /// # 契約
 /// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)なら `End`
 /// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE。WMF の DC は ERROR_INVALID_HANDLE で FALSE、EMF の DC は消して TRUE @test(sake::guests gdimetafile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
     match super::metafile::recording_format(ctx.dll(), dc.0) {
@@ -144,7 +141,7 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply
 
 /// 見出しの 32 ビットの語。
 pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
-    header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
+    sake_raster::pixels::read_le(header, sake_raster::geom::Span { start: at, len: 4 }).absent(Absent::PastEnd, 0)
 }
 
 /// BITMAPINFOHEADER の biWidth と biHeight (負の高さは上から下の行順)。
@@ -155,11 +152,8 @@ pub(super) fn header_extent(header: &[u8]) -> Size<i32> {
 /// # 契約
 /// - 拒む: 色表のあるビット数 (1・4・8) の DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 範囲の外の使い方 (2 以上) は ppvBits へ NULL を書いて ERROR_INVALID_PARAMETER で NULL。他はページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す。色表の無いビット数の DIB_PAL_COLORS は DIB_RGB_COLORS と同じ (Windows 実機 guest/dibpal.golden) @test(sake::guests dibpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Number, Va, KernelHandle, Offset)) -> Result<Reply, End>)]
 fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (Hdc, Va, Number, Va, KernelHandle, Offset)) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
@@ -232,8 +226,6 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
 ///
 /// # 契約
 /// - 後: 幅が 0 以下か、高さが 0 なら真 @test(sake::guests dibdevice::the_default_host_matches_windows) @kani(gdi_dib_without_pixels)
-///
-/// 篩型で絞らない: 大きさはどの値でも (0 と比べるだけ)
 #[must_use]
 pub const fn no_pixels(width: i32, height: i32) -> bool {
     width <= 0 || height == 0
@@ -256,8 +248,6 @@ pub enum Choice {
 ///
 /// # 契約
 /// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、NULL でない DC に消したオブジェクトなら `Gone` (guest/gdirandom.golden)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
 #[must_use]
 pub const fn choice(dc: u32, dead: bool, object: u32, font: bool, gone: bool) -> Choice {
     if dc == 0 && font {
@@ -291,8 +281,6 @@ const DIB_PAL_COLORS: u32 = 1;
 ///
 /// # 契約
 /// - 後: 0 は `Rgb`、1 は `Palette`、他は `Invalid` @kani(gdi_dib_usage)
-///
-/// 篩型で絞らない: 使い方はどの値でも (範囲で分けるだけ)
 #[must_use]
 pub const fn dib_usage(usage: u32) -> DibUsage {
     match usage {
@@ -322,10 +310,7 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 /// # 契約
 /// - 拒む: 並びを作れない大きさなら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: ビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
 pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
     let layout = Layout::new(Size { width: width.cast_signed(), height: height.cast_signed() }, Depth::Rgb32).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
@@ -339,10 +324,7 @@ pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, heig
 /// - 前: `bits` は `layout` の全体のバイト数 @caller
 /// - 拒む: 画素の数が合わない、書けなければ `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 画素を書いた DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で書けなければ確保を戻してから止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Layout, &[u8]) -> Result<Hgdi, End>)]
 pub fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[u8]) -> Result<Hgdi, End> {
     if pixels.len() != host_len(layout.bytes()) {
@@ -361,8 +343,6 @@ pub fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[u8]) ->
 /// # 契約
 /// - 拒む: DC に選んであれば `End`
 /// - 後: ビットマップを外し、画素のメモリを解放する。ゲストが先に DeleteObject で消していれば何もしない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で解放の途中で止まる
 pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
     let Some(object) = ctx.dll().get(bitmap) else {
         return Ok(());
@@ -382,11 +362,7 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
 /// # 契約
 /// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、ウィンドウの DC へのビットマップなら `End`
 /// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したものと別の DC に選んであるビットマップは選ばずに NULL、選んだまま消したビットマップを外すと作ったときのビットマップ、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL、NULL のオブジェクトは何も選ばず最後のエラーも変えずに NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 新しいビットマップを予約してから保存中でない前のものを放す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hgdi)) -> Result<Reply, End>)]
 fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Result<Reply, End> {
     const API: &str = "SelectObject";
@@ -426,7 +402,6 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
 ///
 /// # 契約
 /// - 後: [`Gdi::orphans`] で消し、そのメモリを解放する @test(sake::guests gdirandom::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
 #[flux_rs::spec(fn(&mut Ctx<Gdi>) -> Result<(), End>)]
@@ -440,11 +415,8 @@ pub(super) fn release_orphans(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: DC のハンドル、DC に選んであるパレットなら `End`
 /// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペン・ブラシ・ビットマップは、選んでいる DC が無くなるまで残して TRUE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
 pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
     const API: &str = "DeleteObject";
@@ -494,10 +466,6 @@ fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (Flags, Color)
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Reply, End>)]
 pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, color: u32) -> Result<Reply, End> {
     let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(ColorRef::new(color)))).ok_or(End::Limit(Resource::Objects))?;
@@ -509,8 +477,6 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, color: u32) -> Result<Repl
 /// # 契約
 /// - 拒む: 色表の外に掛かれば `None`
 /// - 後: `start` と `start + count` @kani(gdi_color_entries)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は断る)
 pub(super) fn entries_of(start: usize, count: usize, len: usize) -> Option<(usize, usize)> {
     start.checked_add(count).filter(|end| *end <= len).map(|end| (start, end))
 }
@@ -543,10 +509,6 @@ fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
 /// - 拒む: DC でない、ウィンドウか画面の DC、範囲が `table_range` の拒むものか、既定のビットマップの色表の外から始まる範囲、書けない出力先なら `End`
 /// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す。`count` が 0 なら 0 を返し、最後のエラーは変えない。装置のビットマップと色表の無い DIB (16・24・32 ビット) は ERROR_INVALID_HANDLE で 0。
 ///   既定のビットマップは黒と白の 2 色まで (数もその残りまでに切る) @test(sake::guests compatbits::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";

@@ -33,8 +33,6 @@ pub enum Deep {
 ///
 /// # 契約
 /// - 後: 1 画素が 8 ビット以下なら番号、15 と 16 ビットなら粗い色、48 ビット以上なら 16 ビットずつ @kani(gdiplus_mixing_depths)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[must_use]
 pub const fn deep(format: PixelFormat) -> Deep {
     match format.bits() {
@@ -49,8 +47,6 @@ pub const fn deep(format: PixelFormat) -> Deep {
 ///
 /// # 契約
 /// - 後: [`convert::turned`] が読む値。変換の無い並びなら `value` のまま @test(sake::guests gdipfill::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどの値でも
 #[must_use]
 pub fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
     convert::turned(Way::Read, (from, &Palette::default()), to, value, |_| None).absent(Absent::Declined, value)
@@ -73,8 +69,6 @@ fn dimmed(source: u32, under: u32) -> [u8; 4] {
 ///
 /// # 契約
 /// - 後: 四つの値それぞれの [`dimmed`] との和を 255 で止めた値 @kani(gdiplus_laid_colors)
-///
-/// 篩型で絞らない: 色はどの値でも
 fn laid_over(source: u32, under: u32) -> u32 {
     let ([b, g, r, a], [blue, green, red, alpha]) = (source.to_le_bytes(), dimmed(source, under));
     u32::from_le_bytes([b.saturating_add(blue), g.saturating_add(green), r.saturating_add(red), a.saturating_add(alpha)])
@@ -84,8 +78,6 @@ fn laid_over(source: u32, under: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: [`dimmed`] との 32 ビットの和。色の値が不透明度を超えなければ [`laid_over`] と同じで、超えればあふれが次の値へ移る @kani(gdiplus_laid_colors) @test(sake::guests gdiptile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも
 fn laid_carrying(source: u32, under: u32) -> u32 {
     source.wrapping_add(u32::from_le_bytes(dimmed(source, under)))
 }
@@ -94,8 +86,6 @@ fn laid_carrying(source: u32, under: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 積の上の 16 ビットを 3 ビット上げた値と、下の 16 ビットに 4096 を足して上へ伝えずに 13 ビット下げた値の和 (x86 の 16 ビットごとの掛け算) @kani(gdiplus_deep_products)
-///
-/// 篩型で絞らない: 積はどの値でも 32 ビットに収まる
 fn scaled(value: u16, part: u16) -> u16 {
     let [a, b, c, d] = u32::from(value).wrapping_mul(u32::from(part)).to_le_bytes();
     let (low, high) = (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]));
@@ -106,8 +96,6 @@ fn scaled(value: u16, part: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 四つの値それぞれの、残りの不透明度を [`scaled`] で掛けた `under` との 16 ビットの和 @test(sake::guests gdipfill::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも
 fn laid_deep([b, g, r, a]: [u16; 4], [blue, green, red, alpha]: [u16; 4]) -> [u16; 4] {
     let left = FULL.wrapping_sub(a);
     let over = |value: u16, under: u16| value.wrapping_add(scaled(under, left));
@@ -118,8 +106,6 @@ fn laid_deep([b, g, r, a]: [u16; 4], [blue, green, red, alpha]: [u16; 4]) -> [u1
 ///
 /// # 契約
 /// - 後: 16 ビットずつに直して重ね、直し戻した画素。使わないバイトのある 32 ビットの色では、透明な色なら `value` のまま、他はそのバイトを不透明度とみなして重ねる @test(sake::guests gdipfill::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色と画素の値はどの値でも
 #[must_use]
 pub fn deep_over(format: PixelFormat, source: u32, value: u64) -> u64 {
     let color = words(recast(PixelFormat::Pargb32, PixelFormat::Pargb64, u64::from(source)));
@@ -185,15 +171,20 @@ impl<'a> Mixer<'a> {
         Mixer { compose, last: None, ..self }
     }
 
+    /// SourceCopy で描くか。
+    ///
+    /// # 契約
+    /// - 後: [`Mixer::composing`] に [`Compose::Copy`] を渡した後だけ真
+    #[must_use]
+    pub fn copies(&self) -> bool {
+        self.compose == Compose::Copy
+    }
+
     /// 不透明度を掛けた色 `source` で置き換えた画素の値。番号の並びは最も近い色の番号。
     ///
     /// # 契約
     /// - 拒む: [`Chooser::nearest`] の拒むパレットなら `None`
     /// - 後: 不透明度を分けた並びは掛けた値を割り戻し、他の 24・32 ビットの並びは掛けたままの値 @test(sake::guests gdipmodeb::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 色はどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u64>)]
     fn replaced(&mut self, source: u32) -> Option<u64> {
         match deep(self.format) {
@@ -211,10 +202,7 @@ impl<'a> Mixer<'a> {
     /// # 契約
     /// - 拒む: [`Chooser::nearest`] の拒むパレットなら `None`
     /// - 後: 不透明度が 0 の色は、他の値によらず透明な色とみなす。番号と 16 ビットずつの並びは、塗らない画素も混ぜる色へ直して書き戻す値 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 選んだ番号を覚える
-    ///
-    /// 篩型で絞らない: 色と画素の値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Option<u32>, u64) -> Option<u64>)]
     pub fn over(&mut self, source: Option<u32>, value: u64) -> Option<u64> {
         let before = self.last;
@@ -242,10 +230,6 @@ impl<'a> Mixer<'a> {
     /// # 契約
     /// - 拒む: [`Chooser::nearest`] の拒むパレットなら `None`
     /// - 後: パレットの色を、その不透明度によらず不透明とみなして重ね、最も近い色の番号 @test(sake::guests gdiptile::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 色と画素の値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Option<u32>, u64) -> Option<u64>)]
     fn over_index(&mut self, source: Option<u32>, value: u64) -> Option<u64> {
         let [index, ..] = value.to_le_bytes();
@@ -267,8 +251,6 @@ impl<'a> Mixer<'a> {
     ///
     /// # 契約
     /// - 後: 光の強さで混ぜるなら [`deep_over`]。他は、不透明度を掛けた色に直して重ね、直し戻した画素。使わないバイトのある 32 ビットの色は、そのまま不透明度を掛けた色とみなす @test(sake::guests gdipfill::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色と画素の値はどの値でも
     fn over_color(&self, format: PixelFormat, source: u32, value: u64) -> u64 {
         if self.gamma {
             return deep_over(format, source, value);
@@ -300,10 +282,7 @@ pub struct Lay<'a> {
 /// # 契約
 /// - 拒む: [`lay_row`] の拒むもの
 /// - 後: 塗る数が 0 でない画素は [`Mixer::over`] にその色を渡した値、他は `None` を渡した値 @test(replacing_keeps_what_is_not_painted)
-/// - 変える: mixer、row
 /// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(&mut Mixer, &mut [u8], Lay, &[u32]) -> Option<()>)]
 pub fn replace_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first }: Lay<'_>, counts: &[u32]) -> Option<()> {
     for index in 0..count {
@@ -321,10 +300,7 @@ pub fn replace_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, c
 /// # 契約
 /// - 拒む: [`Mixer::over`] の拒むパレットか、行が短ければ `None`
 /// - 後: 色のある画素には重ね、無い画素は [`Mixer::over`] に `None` を渡した値。行の端のバイトの残りは変えない @test(laying_keeps_what_lies_past_the_count)
-/// - 変える: mixer、row
 /// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(&mut Mixer, &mut [u8], Lay) -> Option<()>)]
 pub fn lay_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first }: Lay<'_>) -> Option<()> {
     for index in 0..count {
@@ -365,8 +341,6 @@ impl Tones<'_> {
     ///
     /// # 契約
     /// - 後: 濃さが 0 なら `under`。他は光の強さで混ぜて、一番近い整数にしてから色の値に戻した値 @test(no_level_keeps_what_is_under) @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[must_use]
     pub fn blended(&self, Blend { ink, under, level }: Blend) -> u8 {
         if level == 0 {

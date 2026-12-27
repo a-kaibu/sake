@@ -9,7 +9,7 @@
 //! - WSAGetLastError は最後のエラー (GetLastError と同じ値)。
 
 use sake::win::args::WsaVersion;
-use sake_net_core::startup::{HIGHEST, negotiate};
+use sake_net_core::startup::negotiate;
 use crate::ws2_32::cases::Ws2_32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -31,24 +31,12 @@ pub static APIS: [Api; 3] = [
 const WSAVERNOTSUPPORTED: u32 = 10092;
 /// SOCKET_ERROR。
 const SOCKET_ERROR: u32 = 0xFFFF_FFFF;
-/// WSADATA の説明の文 (szDescription、4 バイト目から)。
-const DESCRIPTION: &[u8] = b"WinSock 2.0\0";
-/// WSADATA の状態の文 (szSystemStatus、261 バイト目から)。
-const STATUS: &[u8] = b"Running\0";
-/// WSADATA の szSystemStatus の位置。
-const STATUS_AT: u32 = 4 + 257;
-/// WSADATA の iMaxSockets の位置 (iMaxUdpDg が続く)。
-const LIMITS_AT: u32 = STATUS_AT + 129;
-
 /// `WSAStartup(版, WSADATA)`。
 ///
 /// # 契約
 /// - 拒む: `negotiate` の拒む版、NULL の WSADATA、全て WSACleanup した後の WSAStartup (Windows で測っていない)、書けない WSADATA なら `End`
 /// - 後: WSADATA に `negotiate` の版・最高の版 2.2・説明・状態・最大数を書く (lpVendorInfo と文字列の後ろは書かない)。扱える版は始めた数を一つ足して 0 を返し、プロセスで最初の成功なら最後のエラーを 0 にする。扱えない版は WSAVERNOTSUPPORTED を返して最後のエラーを変えない @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — WSADATA を書く途中で止まる (始めた数は書いた後で足す)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (WsaVersion, Va)) -> Result<Reply, End>)]
 fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va)) -> Result<Reply, End> {
     const API: &str = "WSAStartup";
@@ -57,16 +45,9 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va
     if data.get() == 0 {
         return Err(unsupported(API, Ws2_32Case::NullWsaData));
     }
-    let [v0, v1] = negotiated.version.to_le_bytes();
-    let [h0, h1] = HIGHEST.to_le_bytes();
-    let mut head = vec![v0, v1, h0, h1];
-    head.extend_from_slice(DESCRIPTION);
-    let [s0, s1] = negotiated.max_sockets.to_le_bytes();
-    let [u0, u1] = negotiated.max_udp.to_le_bytes();
-    let base = data;
     let process = ctx.core().process;
-    for (at, bytes) in [(0, head), (STATUS_AT, STATUS.to_vec()), (LIMITS_AT, vec![s0, s1, u0, u1])] {
-        abi::write_bytes(process, ctx.env(), base.wrapping_add(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;
+    for (at, bytes) in negotiated.writes(data.get()) {
+        abi::write_bytes(process, ctx.env(), Va::new(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;
     }
     if !negotiated.supported {
         return Ok(Reply::Return(WSAVERNOTSUPPORTED));
@@ -85,10 +66,6 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
 /// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。最後の一つなら全てのソケットの覚えを消す (guest/sockend.golden の open.*)。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を減らした後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
 fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     let Some(left) = ctx.dll().started.checked_sub(1) else { return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR) };
@@ -107,10 +84,7 @@ fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: スレッド環境を読めなければ `End`
 /// - 後: 呼び出したスレッドの最後のエラー (guest/wsastart.golden の wsa=) @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むだけで何も変えない
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
 fn wsa_get_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.last_error()?))

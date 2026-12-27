@@ -1,4 +1,4 @@
-//! ゲストのクラスの子のウィンドウ (WS_CHILD): CreateWindowExA の続き、見えない親の中の表示・並べ替え・破棄の、子だけの規則。
+//! ゲストのクラスの子のウィンドウ (WS_CHILD): CreateWindowExA と CreateWindowExW の続き、見えない親の中の表示・並べ替え・破棄の、子だけの規則。
 //!
 //! Windows 実機 (808) で測った順:
 //!
@@ -13,6 +13,7 @@
 //!   WM_WINDOWPOSCHANGING・描き直し ([`super::exposure`])・WM_WINDOWPOSCHANGED を送る。
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::then::UserThen;
@@ -48,6 +49,8 @@ const WS_TABSTOP: u32 = 0x0001_0000;
 const WS_GROUP: u32 = 0x0002_0000;
 /// WS_VSCROLL。
 pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+pub(super) const WS_HSCROLL: u32 = 0x0010_0000;
 /// クラスごとの意味の様式 (下の 16 ビット)。
 const CLASS_STYLES: u32 = 0x0000_FFFF;
 /// WS_VSCROLL と WS_HSCROLL (WM_NCCALCSIZE の既定の処理が、枠の内側から棒の幅を除く)。
@@ -73,8 +76,6 @@ const PLACED_FLAGS: u32 = seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 /// # 契約
 /// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
 /// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden、WS_GROUP は guest/sheetinit.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests sheetinit::the_default_host_matches_windows) @kani(user_child_insets)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
     let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | WS_GROUP | CLASS_STYLES) == WS_CHILD;
     let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY) == 0;
@@ -90,8 +91,6 @@ pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
 /// # 契約
 /// - 拒む: 負か CW_USEDEFAULT の大きさか、CW_USEDEFAULT の位置 (Windows で測っていない) なら `ChildPlacement`
 /// - 後: 左上は `origin` に (x, y) を足した点 (32 ビットで回る)、大きさは (cx, cy) @test(sake::guests childwin::the_default_host_matches_windows) @kani(user_child_rect)
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも (足すだけ)
 pub(super) const fn placed((left, top): (i32, i32), [x, y, cx, cy]: [u32; 4]) -> Result<Rect, User32Case> {
     if cx.cast_signed() < 0 || cy.cast_signed() < 0 || x == CW_USEDEFAULT || y == CW_USEDEFAULT {
         return Err(User32Case::ChildPlacement);
@@ -105,8 +104,6 @@ pub(super) const fn placed((left, top): (i32, i32), [x, y, cx, cy]: [u32; 4]) ->
 ///
 /// # 契約
 /// - 後: 上の語 (guest/childwin.golden の third: 番号 0x12345 は 0x2345) @test(sake::guests childwin::the_default_host_matches_windows) @kani(user_child_notify)
-///
-/// 篩型で絞らない: 番号はどの値でも (ビットを並べるだけ)
 #[must_use]
 pub(super) const fn notify(event: u32, id: u32) -> u32 {
     id << 16 | event & 0xFFFF
@@ -117,11 +114,9 @@ pub(super) const fn notify(event: u32, id: u32) -> u32 {
 /// # 契約
 /// - 拒む: 知らせを受ける親が無ければ `None` ([`told`])
 /// - 後: 子 `child` の親に、`child` の `event` を [`notify`] の wParam で知らせる段 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childstyle::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 fn tell_parent(user: &User, child: Hwnd, event: u32, id: u32) -> Option<Step> {
     let parent = user.windows.get(&child).and_then(|window| told(window.family, window.ex_style))?;
-    Some(Step::Send(Send::values(parent, WM_PARENTNOTIFY, notify(event, id), child.0)))
+    Some(Step::Send(Send::values(parent, Words { message: WM_PARENTNOTIFY, wparam: notify(event, id), lparam: child.0 })))
 }
 
 /// 家族の位置が `family`、拡張の様式が `ex_style` のウィンドウの作成と破棄の WM_PARENTNOTIFY を受ける親。
@@ -129,8 +124,6 @@ fn tell_parent(user: &User, child: Hwnd, event: u32, id: u32) -> Option<Step> {
 /// # 契約
 /// - 拒む: 子でないか、WS_EX_NOPARENTNOTIFY なら `None`
 /// - 後: 子の親 @kani(user_child_tells)
-///
-/// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
 const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
     match family {
         Family::Child { parent, .. } => {
@@ -148,9 +141,7 @@ const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の重なるウィンドウか枠の無い子のクライアントの左上 (WM_NCCALCSIZE の前の重なるウィンドウは (0, 0)) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32), User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingParent)?;
     if window.thread != thread {
@@ -160,24 +151,25 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
         // 壊しかけの親の下にも作れる (Windows 実機 guest/destroynest.golden の `t/td/create t`)。木から外した親の下では [`create`] が断る。
         Life::Alive | Life::Destroying | Life::Freeing => Ok((window.client().left, window.client().top)),
         // 作成の途中の子 (WM_CREATE の間、guest/webhost.golden)。枠が無いので、クライアントの左上は手続きの前から決まっている。
-        Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
-        Life::Creating => Err(User32Case::ParentNotAlive),
+        Life::Unborn | Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
+        // 作成の途中の重なるウィンドウ (guest/childwinw.golden): WM_NCCREATE の間はクライアントが決まっておらず画面の左上、
+        // 戻った後は WM_NCCALCSIZE の答えの左上。
+        Life::Unborn if super::family::listed(window.family) => Ok((0, 0)),
+        Life::Creating if super::family::listed(window.family) => Ok((window.client().left, window.client().top)),
+        Life::Unborn | Life::Creating => Err(User32Case::ParentNotAlive),
     }
 }
 
-/// CreateWindowExA で、ゲストのクラスの子のウィンドウを作り始める。
+/// CreateWindowExA か CreateWindowExW (`encoding`) で、ゲストのクラスの子のウィンドウを作り始める。
 ///
 /// # 契約
 /// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
-/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
-    create_of(ctx, args, None)
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12]) -> Result<Reply, End>)]
+pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12]) -> Result<Reply, End> {
+    create_of(ctx, encoding, args, None)
 }
 
 /// [`create`] のうち、クラスを名前で引かず、登録済みのシステムのクラス `system` (アトム) で作る。
@@ -185,38 +177,35 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], Option<u16>) -> Result<Reply, End>)]
-pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
-    const API: &str = "CreateWindowExA";
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12], Option<u16>) -> Result<Reply, End>)]
+pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
+    let api = encoding.create_window();
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
     let freeing = match super::api::window_or_fail(ctx, parent, 0)? {
         Ok(parent) => parent.life == Life::Freeing,
         Err(reply) => return Ok(reply),
     };
-    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(API, case))?;
+    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
-    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
-    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
+    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(api, case))?;
+    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(api, case))?;
     let parent = Hwnd(parent);
     let atom = match system {
         Some(atom) => atom,
-        None => match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
+        None => match creation_class(ctx, encoding, class_name, instance)? {
             Ok(CreationClass::Guest(atom)) => atom,
-            Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
+            Ok(CreationClass::System(_)) => return Err(unsupported(api, User32Case::ChildClassSystem)),
             Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
             Err(reply) => return Ok(reply),
         },
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     if class.menu_name.is_some() {
-        return Err(unsupported(API, User32Case::ChildClassMenu));
+        return Err(unsupported(api, User32Case::ChildClassMenu));
     }
-    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), API, atom)?;
+    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let hidden_cues = ctx.dll().window(parent.0).is_some_and(|parent| parent.cues_hidden);
     let window = Window {
@@ -231,7 +220,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Op
         text: sake::text::Wide::default(),
         user_data: 0,
         extra: vec![0; sake::guest::host_len(extra)].into(),
-        life: Life::Creating,
+        life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,
@@ -272,20 +261,17 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Op
 /// # 契約
 /// - 拒む: 手続きが外さずに WS_VSCROLL の残った見える子 ([`insets`]) なら `ChildStyle`。作成の引数が無ければ内部の不変条件の違反
 /// - 後: 子を生かして作成の引数を忘れ、親への WM_PARENTNOTIFY ([`tell_parent`]) と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 子を生かした後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
+    let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
-    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
+    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported(api, case))?;
     window.life = Life::Alive;
     let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {
-        steps.extend(show_steps(ctx.dll(), hwnd, parent, "CreateWindowExA")?);
+        steps.extend(show_steps(ctx.dll(), hwnd, parent, api)?);
     }
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
@@ -295,11 +281,9 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// # 契約
 /// - 拒む: 画面に見える親の中の透き通る子 (WS_EX_TRANSPARENT) なら `LayeredShownChild`、それ自身も子の見える WS_CLIPCHILDREN の親の中の、見える子孫のある子か、WS_CLIPSIBLINGS と WS_CLIPCHILDREN の揃わない子 (Windows で測っていない) なら `ChildInShownParent`。子か親が無ければ内部の不変条件の違反
 /// - 後: 見えない親の中なら、WM_SHOWWINDOW (1) を送り WS_VISIBLE を立てる段 @test(sake::guests childdlg::the_default_host_matches_windows)。見える親の中なら、[`reveal_steps`] の段で、枠と背景は [`Drawing::under`] の時に描く @test(sake::guests childshow::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests clipmove::the_default_host_matches_windows)。それ自身も子の WS_CLIPCHILDREN の親の中なら、親は何も受け取らず、枠と背景をその場で描く @test(sake::guests sfxpress::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, parent) {
-        return Ok(vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))]);
+        return Ok(vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })), Step::Effect(Effect::ShowChild(hwnd))]);
     }
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
     let child = user.window(hwnd.0).ok_or(state("見せる子が無い"))?;
@@ -318,7 +302,7 @@ pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static st
         Drawing::Now => {}
     }
     let mut steps = vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], REVEAL_FLAGS),
         Step::Effect(Effect::ShowChild(hwnd)),
     ];
@@ -332,8 +316,6 @@ pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static st
 ///
 /// # 契約
 /// - 後: 子へ WM_NCPAINT、枠を描いた印、子へ WM_ERASEBKGND の段 @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 const fn drawn_now(hwnd: Hwnd) -> [Step; 3] {
     [frame_step(hwnd, Param::Value(1)), Step::Effect(Effect::Framed(hwnd)), erase(hwnd)]
 }
@@ -342,8 +324,6 @@ const fn drawn_now(hwnd: Hwnd) -> [Step; 3] {
 ///
 /// # 契約
 /// - 後: 無いウィンドウは偽。他は様式に WS_CLIPCHILDREN があれば真 @test(sake::guests sfxpress::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub(super) fn clips_children(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CLIPCHILDREN != 0)
@@ -363,8 +343,6 @@ pub(super) struct Spot {
 /// # 契約
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
 /// - 後: 長方形と、親のクライアントの左上からの位置と大きさ @test(sake::guests childshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn spot(user: &User, hwnd: Hwnd) -> Result<Spot, End> {
     let window = user.window(hwnd.0).ok_or(state("子のウィンドウが無い"))?;
     let corner = super::family::relative(user, window.family, window.window).ok_or(state("子の親が無い"))?;
@@ -386,8 +364,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: WS_CLIPCHILDREN の親なら見せる間、他は最初の WM_PAINT の処理 @kani(user_child_drawing) @test(sake::guests clipmove::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 様式はどのビットでも (一つのビットを見るだけ)
     pub(super) const fn under(style: u32) -> Self {
         if style & super::frame::WS_CLIPCHILDREN != 0 { Self::Now } else { Self::Later }
     }
@@ -397,12 +373,10 @@ impl Drawing {
 ///
 /// # 契約
 /// - 後: 子へ WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING、見せる、親へ WM_ERASEBKGND、`drawing` が `Now` なら子へ WM_NCPAINT と WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED、面をホストへ見せる段。親と子の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と長方形はどの値でも (写すだけ)
 pub(super) fn reveal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot, drawing: Drawing) -> Vec<Step> {
     let Spot { rect, place } = spot;
     let mut steps = vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], REVEAL_FLAGS),
         Step::Effect(Effect::ShowChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
@@ -420,8 +394,6 @@ pub(super) fn reveal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot, drawing: Drawin
 ///
 /// # 契約
 /// - 後: `hwnd` へ、結果を使わない WM_NCPAINT を送る段 @test(sake::guests childshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) const fn frame_step(hwnd: Hwnd, region: Param) -> Step {
     Step::Send(Send { hwnd, message: WM_NCPAINT, wparam: region, lparam: Param::Value(0), check: Check::Nothing })
 }
@@ -430,12 +402,10 @@ pub(super) const fn frame_step(hwnd: Hwnd, region: Param) -> Step {
 ///
 /// # 契約
 /// - 後: 子へ WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING、隠す、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED、面をホストへ見せる段。親の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と長方形はどの値でも (写すだけ)
 pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot) -> Vec<Step> {
     let Spot { rect, place } = spot;
     vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], CONCEAL_FLAGS),
         Step::Effect(Effect::HideChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
@@ -449,8 +419,6 @@ pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: `hwnd` へ、位置と大きさ `rect`・旗 `flags` の WINDOWPOS を指す `message` を送る段 @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と位置はどの値でも (写すだけ)
 const fn placing(hwnd: Hwnd, message: u32, rect: [i32; 4], flags: u32) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after: 0, rect, flags }), check: Check::Nothing })
 }
@@ -459,8 +427,6 @@ const fn placing(hwnd: Hwnd, message: u32, rect: [i32; 4], flags: u32) -> Step {
 ///
 /// # 契約
 /// - 後: `hwnd` へ WM_ERASEBKGND を送り、消去の求めを済ませる段 @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) const fn erase(hwnd: Hwnd) -> Step {
     Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) })
 }
@@ -470,10 +436,7 @@ pub(super) const fn erase(hwnd: Hwnd) -> Step {
 /// # 契約
 /// - 拒む: 子でないウィンドウ (Windows で測っていない) なら `End`。作成の途中のウィンドウが無ければ内部の不変条件の違反
 /// - 後: 作成の引数を忘れて破棄の途中にし、WM_NCCREATE の後なら WM_NCDESTROY だけ、他は DestroyWindow と同じ順の始めを送る。壊し終えれば CreateWindowExA は 0 を返す (guest/childwin.golden の nocreate・refuse) @test(sake::guests childwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 破棄の途中にした後で送り先が無いと分かる
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, CreateStep) -> Result<Reply, End>)]
 pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep) -> Result<Reply, End> {
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
@@ -493,8 +456,6 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
 /// # 契約
 /// - 拒む: [`hide_steps`] の拒む形か、フォーカスのある WS_VISIBLE の無い子 (Windows で測っていない) なら `End`
 /// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)。見える親の中の WS_VISIBLE のボタンと Static は、親を消し直す列 ([`super::control::hide::change_shown`]) @test(sake::guests shownctl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     let mut steps = Vec::from_iter(tell_parent(user, hwnd, WM_DESTROY, id));
     if let Some((_, repaint)) = super::control::hide::change_shown(user, hwnd, false) {
@@ -513,10 +474,6 @@ pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Res
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
 /// - 後: [`show_steps`] を送って 0 (前は隠れていた) を返す列を始める。最後のエラーは変えない @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Result<Reply, End> {
     let steps = show_steps(ctx.dll(), hwnd, parent, "ShowWindow")?;
@@ -529,10 +486,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
 /// # 契約
 /// - 拒む: [`hide_steps`] の拒む形なら `End`
 /// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろして 0x18 (前は WS_VISIBLE だった) を返す列を始める。最後のエラーは、フォーカスを移すときだけ 0 にする @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests dlgchild::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -545,11 +498,9 @@ pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
 /// # 契約
 /// - 拒む: 見える子の中にフォーカスがあれば (Windows で測っていない) `ChildInShownParent`。子か親が無ければ内部の不変条件の違反
 /// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろす段。見えていれば、親が WS_CLIPCHILDREN でも [`conceal_steps`] (guest/mcivideo.golden の hide)。見えていなくて `hwnd` 自身にフォーカスがあれば親へ移す段を足す (子孫にあるフォーカスは残る。guest/childnest.golden の inner.hidden・child.hidden.focused) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, hwnd) {
-        let mut steps = vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)), Step::Effect(Effect::HideChild(hwnd))];
+        let mut steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })), Step::Effect(Effect::HideChild(hwnd))];
         if focused(user, hwnd) {
             steps.push(Step::Focus(parent));
         }
@@ -565,8 +516,6 @@ fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Resul
 ///
 /// # 契約
 /// - 後: ウィンドウのスレッドの待ち行列のフォーカスが `hwnd` なら真 @test(sake::guests childnest::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub(super) fn focused(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd))
@@ -576,3 +525,19 @@ pub mod arrange;
 pub(super) mod shift;
 #[cfg(kani)]
 mod proofs;
+
+/// WM_PAINT の始めに、見せてから枠を描いていないウィンドウ `hwnd` へ送る WM_NCPAINT の段。描いたことにする。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反と、[`super::exposure::frame_region`] の拒むもの
+/// - 後: 枠を描いていなければ更新の領域の段、他は無い @test(sake::guests sheetshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描いたことにした後で領域を作れずに止まる
+pub(crate) fn unframed_step(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<Step>, End> {
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("描くウィンドウが無い"))?;
+    if !window.border.painted() {
+        return Ok(None);
+    }
+    let update = window.update.clone();
+    let region = super::exposure::frame_region(ctx, hwnd, &update)?;
+    Ok(Some(frame_step(hwnd, region)))
+}

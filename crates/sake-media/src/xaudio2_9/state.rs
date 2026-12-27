@@ -1,5 +1,6 @@
 //! プロセスの xaudio2_9 の状態。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -104,6 +105,12 @@ pub struct Xaudio2 {
     /// 拍の終わりを待っている、作る途中の効果の列。
     #[save(6, absent = BTreeMap::new())]
     pub(super) building: BTreeMap<ThreadId, super::chain::Build>,
+    /// 音量メーターの IXAPO の番地ごとの状態。
+    #[save(7, absent = BTreeMap::new())]
+    pub(super) meters: BTreeMap<u32, super::meter::Held>,
+    /// 音量メーターの IXAPOParameters の番地から IXAPO の番地。
+    #[save(8, absent = BTreeMap::new())]
+    pub(super) faces: BTreeMap<u32, u32>,
 }
 
 /// 拍の終わりを待った後で行うこと。
@@ -188,7 +195,7 @@ pub(super) fn owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) ->
 /// Initialize の前でも呼べる方法の `this` のエンジン。
 pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
     let audio = ctx.dll();
-    let engine = audio.unknowns.get(&this).copied().unwrap_or(this);
+    let engine = audio.unknowns.get(&this).copied().absent(Absent::NotFound, this);
     if audio.engines.contains_key(&engine) { Ok(engine) } else { Err(unsupported(api, Xaudio2Case::NotEngine)) }
 }
 

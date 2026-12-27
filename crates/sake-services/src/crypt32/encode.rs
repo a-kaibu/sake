@@ -34,10 +34,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`binary_to_string`] の A @test(sake::guests cryptenc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
 fn binary_to_string_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     binary_to_string(ctx, "CryptBinaryToStringA", Encoding::Ansi, args)
@@ -48,10 +44,6 @@ fn binary_to_string_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Fla
 /// # 契約
 /// - 拒む: コードページの文字にならないバイトを文字にするなら `Unsupported`、kome の失敗なら `End`
 /// - 後: [`binary_to_string`] の W @test(sake::guests cryptenc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
 fn binary_to_string_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     binary_to_string(ctx, "CryptBinaryToStringW", Encoding::Wide, args)
@@ -62,10 +54,6 @@ fn binary_to_string_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Fla
 /// # 契約
 /// - 拒む: W で、コードページの文字にならないバイトを文字にするなら `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭。データ・長さ・入れ物に触れられなければ access violation @test(sake::guests cryptenc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
 fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (data, size, flags, text, length): (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     if data.get() == 0 || size.0 == 0 {
@@ -133,10 +121,7 @@ fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding:
 /// # 契約
 /// - 拒む: 32 ビットに収まらない長さとスレッド環境へ書けないときは `End`
 /// - 後: 触れられない `length` は access violation、他は長さを書いた答え @test(sake::guests cryptenc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 長さを書いた後で止まる
-///
-/// 篩型で絞らない: 長さはどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, Va, usize, Option<WinError>) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Crypt32>, length: Va, count: usize, error: Option<WinError>) -> Result<Reply, End> {
     let count = u32::try_from(count).map_err(|_| End::Limit(kome::Resource::HostMemory))?;

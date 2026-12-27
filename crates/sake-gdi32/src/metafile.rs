@@ -14,8 +14,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::svc::files::FileKey;
 use sake::win::kernel32::codepage::wide;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::output::{self, Created};
+use sake_kernel32::folders::Chars;
+use sake_kernel32::output::{self, Created};
 use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::metafile::{self, Drawing, Heading};
@@ -203,10 +203,6 @@ fn create_windows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, file: Va, wide_
 /// # 契約
 /// - 拒む: 装置かパイプの名前と、他が読む共有で開いているファイルは `End`。オブジェクトが尽きれば `Limit`
 /// - 後: メタファイルの DC。空の名前は ERROR_INVALID_NAME で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)。名前があればファイルを作り直して持ち、作れなければ CreateFile のエラーで NULL @test(sake::guests gdimetafile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_meta_file_a(ctx: &mut Ctx<'_, '_, Gdi>, (file,): (Va,)) -> Result<Reply, End> {
     create_windows(ctx, "CreateMetaFileA", file, false)
@@ -215,10 +211,6 @@ fn create_meta_file_a(ctx: &mut Ctx<'_, '_, Gdi>, (file,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`create_meta_file_a`] と同じ
 /// - 後: [`create_meta_file_a`] と同じ @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_meta_file_w(ctx: &mut Ctx<'_, '_, Gdi>, (file,): (Va,)) -> Result<Reply, End> {
     create_windows(ctx, "CreateMetaFileW", file, true)
@@ -315,10 +307,6 @@ fn create_enhanced(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [reference, fi
 /// # 契約
 /// - 拒む: 画面とウィンドウの DC の他の参照の DC、装置かパイプの名前、長い説明、1024x768 でない画面は `End`。オブジェクトが尽きれば `Limit`
 /// - 後: 拡張メタファイルの DC。DC でない参照は NULL、空のファイル名は ERROR_INVALID_NAME、逆向きの枠は ERROR_INVALID_PARAMETER で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_enh_meta_file_a(ctx: &mut Ctx<'_, '_, Gdi>, (reference, file, frame, text): (Hdc, Va, Va, Va)) -> Result<Reply, End> {
     create_enhanced(ctx, "CreateEnhMetaFileA", [reference.0, file.get(), frame.get(), text.get()], false)
@@ -327,10 +315,6 @@ fn create_enh_meta_file_a(ctx: &mut Ctx<'_, '_, Gdi>, (reference, file, frame, t
 /// # 契約
 /// - 拒む: [`create_enh_meta_file_a`] と同じ
 /// - 後: [`create_enh_meta_file_a`] と同じ @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_enh_meta_file_w(ctx: &mut Ctx<'_, '_, Gdi>, (reference, file, frame, text): (Hdc, Va, Va, Va)) -> Result<Reply, End> {
     create_enhanced(ctx, "CreateEnhMetaFileW", [reference.0, file.get(), frame.get(), text.get()], true)
@@ -374,10 +358,7 @@ pub struct MetaWrite {
 /// # 契約
 /// - 拒む: 覚えていない要求は `End`。失敗か取消の終端と短い書き込みは閉じた関数の `Unsupported`
 /// - 後: メタファイルのハンドルと最後のエラー 0 @test(sake::guests gdimetafile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
-///
-/// 篩型で絞らない: 終端はどれでも (調べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, IoId, FileKey, IoOutcome) -> Result<Answered, End>)]
 pub(crate) fn written(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outcome: IoOutcome) -> Result<Answered, End> {
     let write = ctx.dll_mut().meta_writes.remove(&io).ok_or(state("登録の無いメタファイルの書き込み"))?;
@@ -393,10 +374,7 @@ pub(crate) fn written(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outco
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: WMF の DC を閉じてメタファイルを返す。他は ERROR_INVALID_HANDLE で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 閉じた後で登録できなければ止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
 fn close_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
     close(ctx, dc.0, Format::Windows)
@@ -405,10 +383,7 @@ fn close_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result
 /// # 契約
 /// - 拒む: [`close_meta_file`] と同じ
 /// - 後: EMF の DC を閉じてメタファイルを返す。他は ERROR_INVALID_HANDLE で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 閉じた後で登録できなければ止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
 fn close_enh_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
     close(ctx, dc.0, Format::Enhanced)
@@ -433,10 +408,6 @@ fn release(ctx: &mut Ctx<'_, '_, Gdi>, handle: Hgdi) {
 
 /// # 契約
 /// - 後: WMF を消して TRUE。他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi,)) -> Result<Reply, End>)]
 fn delete_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Reply, End> {
     delete(ctx, handle.0, Format::Windows)
@@ -444,10 +415,6 @@ fn delete_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Re
 
 /// # 契約
 /// - 後: EMF を消して TRUE。他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi,)) -> Result<Reply, End>)]
 fn delete_enh_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Reply, End> {
     delete(ctx, handle.0, Format::Enhanced)
@@ -481,10 +448,6 @@ fn copy_bits(ctx: &mut Ctx<'_, '_, Gdi>, [handle, size, out]: [u32; 3], format: 
 
 /// # 契約
 /// - 後: NULL の入れ物は WMF の大きさ、短い入れ物は最後のエラーを変えずに 0、他は写して大きさ。WMF でなければ ERROR_INVALID_HANDLE で 0 @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi, DataLength, Va)) -> Result<Reply, End>)]
 fn get_meta_file_bits_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
     copy_bits(ctx, [handle.0, size.0, out.get()], Format::Windows, None)
@@ -492,10 +455,6 @@ fn get_meta_file_bits_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi,
 
 /// # 契約
 /// - 後: NULL の入れ物は EMF の大きさ、短い入れ物は ERROR_INSUFFICIENT_BUFFER で 0、他は写して大きさ。EMF でなければ ERROR_INVALID_HANDLE で 0 @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi, DataLength, Va)) -> Result<Reply, End>)]
 fn get_enh_meta_file_bits(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
     copy_bits(ctx, [handle.0, size.0, out.get()], Format::Enhanced, Some(WinError::INSUFFICIENT_BUFFER))
@@ -503,10 +462,6 @@ fn get_enh_meta_file_bits(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi
 
 /// # 契約
 /// - 後: NULL の入れ物は説明を含む見出しの大きさ。入れ物が 88 より小さければ ERROR_INSUFFICIENT_BUFFER で 0、他は 88・100・108 のうち入る最も大きい見出しを写す。EMF でなければ ERROR_INVALID_HANDLE で 0 @test(sake::guests gdimeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi, DataLength, Va)) -> Result<Reply, End>)]
 fn get_enh_meta_file_header(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetEnhMetaFileHeader";

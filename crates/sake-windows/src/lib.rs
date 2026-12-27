@@ -10,7 +10,7 @@ pub mod leaves;
 pub mod trace;
 
 use sake::host::Host;
-use sake::run::{Drives, Executor, Options, Outcome, Program, Reference};
+use sake::run::{Courier, Drives, Executor, Options, Outcome, Program, Reference};
 
 use sake_save::shape::{Ledger, Shapes};
 
@@ -32,9 +32,6 @@ pub fn ledger() -> Ledger {
 ///
 /// # 契約
 /// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
-/// - 変える: host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn<H>(&mut H, &[u8], Options) -> Outcome)]
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
     run_with(host, &mut Reference, exe, options)
@@ -44,9 +41,6 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
 ///
 /// # 契約
 /// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
-/// - 変える: executor, host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn<H, X>(&mut H, &mut X, &[u8], Options) -> Outcome)]
 pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
     run_program(host, executor, Program::exe(exe), options)
@@ -55,6 +49,14 @@ pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8]
 /// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す ([`sake::run::run_program`])。
 pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
     sake::run::run_program(All::default(), host, executor, program, options)
+}
+
+/// [`run_program`] と同じく実行し、区切りごとに `courier` が外との通信を運ぶ ([`sake::run::run_carried`])。`source` は
+/// この機械が外へ出るときの番地。
+pub fn run_networked<H: Host, X: Executor, C: Courier<All>>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options, (source, courier): ([u8; 4], &mut C)) -> Outcome {
+    let mut leaves = All::default();
+    leaves.network().wire().open_network(source);
+    sake::run::run_carried(leaves, host, executor, program, options, courier)
 }
 
 /// 全ての葉の DLL を入れた実行 ([`Drives`])。

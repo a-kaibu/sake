@@ -149,7 +149,6 @@ impl Track {
     /// # 契約
     /// - 拒む: 空きの欄を読むか、埋まった欄へ積むなら偽 (スタックの誤り。`self` は途中まで変わる)
     /// - 後: 読む欄・積む先・書く欄・下ろす欄の埋まり方と off を命令の後にし、入口の形への前提を needs に足して真 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.fill, self.off, needs
     pub(super) fn apply(&mut self, moves: Moves, loops: bool, needs: &mut Needs) -> bool {
         for i in moves.reads.into_iter().flatten() {
             let slot = self.slot(i);

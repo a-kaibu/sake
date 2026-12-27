@@ -15,7 +15,7 @@ mod proofs;
 use self::check::Written;
 use self::fault::Fault;
 use self::lexer::{Lexer, Placed, Token};
-use self::operand::{Channels, Reading, Register, Selector, destination, mask, reads, register, selector, source};
+use self::operand::{Channels, Reading, Register, Selector, destination, mask, Taken, reads, register, selector, source};
 
 /// 組み立てが答えを決められないソース。sake は d3dx9 の扱わない使い方にする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,10 +183,7 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 文法の誤りか、測っていない書き方なら `Halt`
     /// - 後: 全ての命令の語を足し、検査の誤りを並べた。返すのは文の終わりの行 @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の命令を足した後で止まる
-    ///
-    /// 篩型で絞らない: 行はどの値でも (知らせに載せるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, Halt>)]
     fn instructions(&mut self) -> Result<u32, Halt> {
         loop {
@@ -211,10 +208,6 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 書いていない印の読みの他の誤りが二つ以上になれば `UnmeasuredErrors`
     /// - 後: 誤りがあれば列の終わりへ足した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 行はどの値でも (知らせに載せるだけ)
     #[flux_rs::spec(fn(&mut Self, Option<Fault>, u32) -> Result<(), Refusal>)]
     fn note(&mut self, fault: Option<Fault>, line: u32) -> Result<(), Refusal> {
         let Some(fault) = fault else { return Ok(()) };
@@ -231,7 +224,6 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 文の終わりなら文法の誤り、登録でない語なら `UnmeasuredSource`
     /// - 後: 登録と `.` の後ろの文字。範囲の外の番号は誤りを並べて `None` @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 語を読んだ後で止まる
     fn operand(&mut self) -> Result<Option<(Register, &'a str)>, Halt> {
         let placed = self.lexer.next()?;
@@ -254,7 +246,6 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: `,` でなければ文法の誤り ([`unexpected`])
     /// - 後: `,` を読んだ @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 語を読んだ後で止まる
     fn comma(&mut self) -> Result<(), Halt> {
         let placed = self.lexer.next()?;
@@ -266,10 +257,7 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 文法の誤りか、数でない引数、印の付いた書き先なら `Halt`
     /// - 後: 命令の語・書き先・四つの単精度の数を足した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 語を足した後で止まる
-    ///
-    /// 篩型で絞らない: 行はどの値でも (知らせに載せるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Halt>)]
     fn define(&mut self, line: u32) -> Result<(), Halt> {
         let target = self.operand()?;
@@ -295,10 +283,7 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 文法の誤りか、印の付いた書き先なら `Halt`
     /// - 後: 命令の語と書き先を足した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 語を読んだ後で止まる
-    ///
-    /// 篩型で絞らない: 行はどの値でも (知らせに載せるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Halt>)]
     fn sample(&mut self, line: u32) -> Result<(), Halt> {
         let Some((register, suffix)) = self.operand()? else { return Ok(()) };
@@ -316,10 +301,7 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 文法の誤りか、測っていない印と選び方、測っていない誤りの重なりなら `Halt`
     /// - 後: 命令の語・書き先・読み元を足し、読み元・書き先の誤りを並べた @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りを並べた後で止まる
-    ///
-    /// 篩型で絞らない: 行はどの値でも (知らせに載せるだけ)
     #[flux_rs::spec(fn(&mut Self, Operation, u32) -> Result<(), Halt>)]
     fn compute(&mut self, operation: Operation, line: u32) -> Result<(), Halt> {
         let target = self.operand()?;
@@ -361,7 +343,7 @@ impl<'a> Assembler<'a> {
                 }
                 (Selector::Blue | Selector::Color, _) => return Err(Halt::Case(Refusal::UnmeasuredSource)),
             };
-            let fault = self.written.read(register, reads(mask, alpha, product))?;
+            let fault = self.written.read(register, reads(mask, Taken { alpha, product }))?;
             self.note(fault, line)?;
             self.words.push(source(register, alpha));
         }
@@ -375,10 +357,7 @@ impl<'a> Assembler<'a> {
     /// # 契約
     /// - 拒む: 測っていない書き方と誤りの重なりなら `Refusal`
     /// - 後: 文法の誤りと命令の検査の誤りは D3DXERR_INVALIDDATA、文の終わりの検査の誤りだけなら E_FAIL、誤りが無ければ `None`。範囲の外の登録の後は文の終わりを検査しない @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 命令を足した後で止まる
-    ///
-    /// 篩型で絞らない: 失敗の値は決まった二つだけ
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<u32>, Refusal>)]
     fn run(&mut self) -> Result<Option<u32>, Refusal> {
         let line = match self.instructions() {
@@ -410,8 +389,6 @@ impl<'a> Assembler<'a> {
 /// # 契約
 /// - 拒む: 測っていない版・命令・書き方・誤りの重なりなら `Refusal`
 /// - 後: 版の無い文は知らせ X2001 と D3DXERR_INVALIDDATA。他は知らせ X2015 の後に誤りの知らせを並べ、誤りが無ければ版 1.1 の語の列 @test(sake::guests asmps10::the_default_host_matches_windows) @test(messages_match_windows)
-///
-/// 篩型で絞らない: 文はどのバイト列でも (読むだけ)
 pub fn assemble(text: &[u8]) -> Result<Assembly, Refusal> {
     let mut lexer = Lexer::new(text);
     let version = lexer.next()?;

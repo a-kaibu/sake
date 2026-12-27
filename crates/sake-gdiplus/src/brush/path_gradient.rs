@@ -95,8 +95,6 @@ impl Blended for PathGradient {
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: `gradient` が `None` なら NULL を書いて OutOfMemory、他はポインタを書いて Ok。書けなければ access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
 fn give_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, gradient: Option<PathGradient>, out: Va) -> Result<Reply, End> {
     match gradient {
         Some(gradient) => objects::give_object(ctx, api, Brush::PathGradient(gradient), out),
@@ -109,10 +107,6 @@ fn give_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, gradient: Op
 /// # 契約
 /// - 拒む: [`objects::read_points`] と [`give_gradient`] の拒むもの
 /// - 後: [`PathGradient::around`] の拒む点か塗り方なら NULL を書いて OutOfMemory、他は中心が不透明な黒の筆のポインタを書いて Ok。点を読めなければ access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, usize), u32, Va, fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_around(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, points: (Va, usize), wrap: u32, out: Va, real: fn(u32) -> Real) -> Result<Reply, End> {
     let points = match objects::read_points(ctx, api, points, real)? {
@@ -127,10 +121,6 @@ fn give_around(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, points: (Va, u
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの、他の種類の筆なら `AnotherBrush`、数が 32 ビットに入らなければ `ManyPoints`
 /// - 後: 筆か `out` が NULL なら InvalidParameter、他は点の数を書いて Ok。書けなければ access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va)) -> Result<Reply, End>)]
 fn tell_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, out): (u32, Va)) -> Result<Reply, End> {
     objects::tell(ctx, api, brush, out, |brush: &Brush| match PathGradient::part(brush) {
@@ -144,10 +134,7 @@ fn tell_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, out): 
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの、kome の失敗なら `End`
 /// - 後: 筆か点が NULL なら InvalidParameter、他は中心だけを替えて Ok。点を読めなければ access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va), fn(u32) -> Real) -> Result<Reply, End>)]
 fn move_center(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, point): (u32, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
     if brush == 0 || point.get() == 0 {
@@ -168,10 +155,6 @@ fn move_center(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, point)
 /// # 契約
 /// - 拒む: [`give_around`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、点が NULL か数が負なら NULL を書いて OutOfMemory、他は [`give_around`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
 fn gdip_create_path_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradient";
@@ -189,10 +172,6 @@ fn gdip_create_path_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wra
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`give_gradient`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、道が NULL なら NULL を書いて OutOfMemory、他は、道の全ての点 (曲線の制御点も) を囲む点とし、中心の色が白で塗り方が 4 (WrapModeClamp) の筆の、[`give_gradient`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
 fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradientFromPath";
@@ -210,10 +189,6 @@ fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, ou
 /// # 契約
 /// - 拒む: [`give_around`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、点か出力先が NULL なら InvalidParameter、数が負なら OutOfMemory で、出力先に触れない。他は [`give_around`] の答えで、整数は最も近い REAL に直す @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
 fn gdip_create_path_gradient_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradientI";
@@ -231,10 +206,6 @@ fn gdip_create_path_gradient_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, w
 /// # 契約
 /// - 拒む: [`give_blend`] の拒むもの
 /// - 後: [`give_blend`] の答えで、[`Pairs::of_factors`] を書く @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     give_blend::<PathGradient>(ctx, "GdipGetPathGradientBlend", out, Pairs::of_factors)
@@ -245,10 +216,6 @@ fn gdip_get_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, V
 /// # 契約
 /// - 拒む: [`tell_count`] の拒むもの
 /// - 後: [`tell_count`] の答えで、係数の並びの数。色の並びを持つ筆ではその数 @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_count::<PathGradient>(ctx, "GdipGetPathGradientBlendCount", (brush.0, out), Blend::count)
@@ -259,10 +226,6 @@ fn gdip_get_path_gradient_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, ou
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、中心の色 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientCenterColor", brush.0, out, |part: &PathGradient| [part.color])
@@ -273,10 +236,6 @@ fn gdip_get_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, o
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、中心の点 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientCenterPoint", brush.0, out, |part: &PathGradient| [part.center.x.bits(), part.center.y.bits()])
@@ -287,10 +246,6 @@ fn gdip_get_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, o
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、中心の点に 0.5 を足して負の無限大の方向へ丸めた整数 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientCenterPointI", brush.0, out, |part: &PathGradient| [part.center.x.to_int(), part.center.y.to_int()])
@@ -301,10 +256,6 @@ fn gdip_get_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,
 /// # 契約
 /// - 拒む: [`held_kind`] の拒むもの、kome の失敗なら `End`
 /// - 後: 筆か出力先が NULL なら InvalidParameter、他は渡された倍率のまま書いて Ok。書けなければ access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, across, down): (GpBrush, Va, Va)) -> Result<Reply, End> {
     if across.get() == 0 || down.get() == 0 {
@@ -326,10 +277,6 @@ fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、渡された BOOL のまま @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientGammaCorrection", brush.0, out, |part: &PathGradient| [part.gamma])
@@ -338,11 +285,7 @@ fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (bru
 /// `GdipGetPathGradientPath(筆, 道)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 起きていなくても、引数が NULL でも、どこにも触れずに NotImplemented (Windows の答え) @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpPath)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush, GpPath)) -> Result<Reply, End> {
     Ok(Status::NotImplemented.reply())
@@ -353,10 +296,6 @@ fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush
 /// # 契約
 /// - 拒む: [`tell_points`] の拒むもの
 /// - 後: [`tell_points`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_points(ctx, "GdipGetPathGradientPointCount", (brush.0, out))
@@ -367,10 +306,6 @@ fn gdip_get_path_gradient_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, ou
 /// # 契約
 /// - 拒む: [`give_blend`] の拒むもの
 /// - 後: 筆も色の出力先も NULL でなく、数が負なら OutOfMemory、他は [`give_blend`] の答えで、[`Pairs::of_last_colors`] を書く @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if brush.0 != 0 && colors.get() != 0 && count.0.cast_signed() < 0 {
@@ -384,10 +319,6 @@ fn gdip_get_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, c
 /// # 契約
 /// - 拒む: [`tell_count`] の拒むもの
 /// - 後: [`tell_count`] の答えで、色の並びの数。持たなければ 0 @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_count::<PathGradient>(ctx, "GdipGetPathGradientPresetBlendCount", (brush.0, out), |blend| blend.colors().map(<[_]>::len).absent(Absent::Unset, 0))
@@ -398,10 +329,6 @@ fn gdip_get_path_gradient_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (br
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、点を囲む長方形 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientRect", brush.0, out, |part: &PathGradient| part.rect.map(Real::bits))
@@ -412,10 +339,6 @@ fn gdip_get_path_gradient_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (Gp
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、点を囲む長方形の値に 0.5 を足して負の無限大の方向へ丸めた整数 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientRectI", brush.0, out, |part: &PathGradient| part.rect.map(Real::to_int))
@@ -426,10 +349,6 @@ fn gdip_get_path_gradient_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (
 /// # 契約
 /// - 拒む: [`tell_points`] の拒むもの
 /// - 後: [`tell_points`] の答え。囲む色をいくつ渡しても点の数 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_surround_color_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_points(ctx, "GdipGetPathGradientSurroundColorCount", (brush.0, out))
@@ -440,10 +359,6 @@ fn gdip_get_path_gradient_surround_color_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (
 /// # 契約
 /// - 拒む: [`held_kind`] の拒むもの、kome の失敗なら `End`
 /// - 後: 筆か色の出力先が NULL なら InvalidParameter、数が点の数より少なければ InvalidParameter でどこにも触れない。他は点ごとの色を書き、数を [`PathGradient::told_colors`] に替えて Ok。読み書きできなければ (数が NULL でも) access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, count): (GpBrush, Va, Va)) -> Result<Reply, End> {
     if colors.get() == 0 {
@@ -477,10 +392,6 @@ fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
 /// # 契約
 /// - 拒む: [`give_turn`] の拒むもの
 /// - 後: [`give_turn`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     give_turn::<PathGradient>(ctx, "GdipGetPathGradientTransform", handles)
@@ -491,10 +402,6 @@ fn gdip_get_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (Gp
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、塗り方の番号 @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetPathGradientWrapMode", brush.0, out, |part: &PathGradient| [part.wrap])
@@ -505,10 +412,6 @@ fn gdip_get_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out)
 /// # 契約
 /// - 拒む: [`multiply_turn`] の拒むもの
 /// - 後: [`multiply_turn`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
 fn gdip_multiply_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     multiply_turn::<PathGradient>(ctx, "GdipMultiplyPathGradientTransform", args)
@@ -519,10 +422,6 @@ fn gdip_multiply_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (
 /// # 契約
 /// - 拒む: [`straighten_brush`] の拒むもの
 /// - 後: [`straighten_brush`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
 fn gdip_reset_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
     straighten_brush::<PathGradient>(ctx, "GdipResetPathGradientTransform", brush.0)
@@ -533,10 +432,6 @@ fn gdip_reset_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): 
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、回転を掛ける @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
 fn gdip_rotate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<PathGradient, _>(ctx, "GdipRotatePathGradientTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
@@ -547,10 +442,6 @@ fn gdip_rotate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、倍率を掛ける @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn gdip_scale_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<PathGradient, _>(ctx, "GdipScalePathGradientTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
@@ -561,10 +452,7 @@ fn gdip_scale_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x,
 /// # 契約
 /// - 拒む: [`replace_blend`] の拒むもの
 /// - 後: 位置が NULL なら InvalidParameter、他は [`replace_blend`] の答えで、混ぜ方を [`Blend::of_factor_words`] に替える @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if places.get() == 0 {
@@ -578,10 +466,6 @@ fn gdip_set_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, 
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、中心の色を替える @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Color)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, color): (GpBrush, Color)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetPathGradientCenterColor", brush.0, |part: &mut PathGradient| {
@@ -595,10 +479,7 @@ fn gdip_set_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, c
 /// # 契約
 /// - 拒む: [`move_center`] の拒むもの
 /// - 後: [`move_center`] の答え @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, point): (GpBrush, Va)) -> Result<Reply, End> {
     move_center(ctx, "GdipSetPathGradientCenterPoint", (brush.0, point), Real::from_bits)
@@ -609,10 +490,7 @@ fn gdip_set_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, p
 /// # 契約
 /// - 拒む: [`move_center`] の拒むもの
 /// - 後: [`move_center`] の答えで、整数は最も近い REAL に直す @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, point): (GpBrush, Va)) -> Result<Reply, End> {
     move_center(ctx, "GdipSetPathGradientCenterPointI", (brush.0, point), whole)
@@ -623,10 +501,6 @@ fn gdip_set_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、倍率を確かめずに替える @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, across, down): (GpBrush, Real, Real)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetPathGradientFocusScales", brush.0, |part: &mut PathGradient| {
@@ -640,10 +514,6 @@ fn gdip_set_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、ガンマの直しを替える @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Bool32)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (GpBrush, Bool32)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetPathGradientGammaCorrection", brush.0, |part: &mut PathGradient| {
@@ -657,10 +527,6 @@ fn gdip_set_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (bru
 /// # 契約
 /// - 拒む: [`reshape_blend`] の拒むもの
 /// - 後: [`reshape_blend`] の答えで、混ぜ方を [`Blend::triangle`] に替える @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
     reshape_blend::<PathGradient>(ctx, "GdipSetPathGradientLinearBlend", brush.0, Blend::triangle(focus, scale))
@@ -671,10 +537,7 @@ fn gdip_set_path_gradient_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, f
 /// # 契約
 /// - 拒む: [`replace_blend`] の拒むもの
 /// - 後: [`replace_blend`] の答えで、混ぜ方を [`Blend::of_colors`] に替える @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     replace_blend::<PathGradient, _>(ctx, "GdipSetPathGradientPresetBlend", args, Blend::of_colors)
@@ -685,10 +548,6 @@ fn gdip_set_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Gp
 /// # 契約
 /// - 拒む: [`reshape_blend`] の拒むもの
 /// - 後: [`reshape_blend`] の答えで、混ぜ方を [`Blend::sigma`] に替える @test(sake::guests gdippgblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
     reshape_blend::<PathGradient>(ctx, "GdipSetPathGradientSigmaBlend", brush.0, Blend::sigma(focus, scale))
@@ -699,10 +558,7 @@ fn gdip_set_path_gradient_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, fo
 /// # 契約
 /// - 拒む: [`held_kind`] の拒むもの、kome の失敗なら `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、筆か色が NULL か、数が 0 以下か点の数より多ければ InvalidParameter で何も変えない。他は点ごとの色を替えて Ok。足りない点は渡された終わりの色になる。読めなければ (数が NULL でも) access violation @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, count): (GpBrush, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetPathGradientSurroundColorsWithCount";
@@ -744,10 +600,6 @@ fn gdip_set_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
 /// # 契約
 /// - 拒む: [`set_turn`] の拒むもの
 /// - 後: [`set_turn`] の答えで、筆の行列を渡された行列に替える @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     set_turn::<PathGradient, _>(ctx, "GdipSetPathGradientTransform", handles, |_, by| *by)
@@ -758,10 +610,6 @@ fn gdip_set_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (Gp
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、塗り方を [`PathGradient::rewrap`] で替える @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
 fn gdip_set_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetPathGradientWrapMode", brush.0, |part: &mut PathGradient| {
@@ -775,10 +623,6 @@ fn gdip_set_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、移動を掛ける @test(sake::guests gdippgrad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn gdip_translate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<PathGradient, _>(ctx, "GdipTranslatePathGradientTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))

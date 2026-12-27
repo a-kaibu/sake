@@ -11,8 +11,6 @@ use crate::number::{narrow, octet, whole, wide, word};
 ///
 /// # 契約
 /// - 後: 切り捨てた整数の下位 `bits` ビット (0 より小さい値と、最も大きい値を超える値は回る) @test(thick_colors_wrap_around)
-///
-/// 篩型で絞らない: ビット数は形式の表が決める
 fn low_bits(value: f32, bits: u8) -> u8 {
     let [low, ..] = whole(f64::from(value)).to_le_bytes();
     low & largest(bits)
@@ -22,8 +20,6 @@ fn low_bits(value: f32, bits: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: ディザの値か、8 ビットより少ない成分には半分を足して切り捨てた値 @test(thick_colors_wrap_around)
-///
-/// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
 pub(crate) fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green_bits, blue_bits, alpha_bits]: [u8; 4], threshold: Option<f32>) -> [u8; 4] {
     let one = |value: f32, bits: u8| low_bits(value + threshold.absent(Absent::Omitted, if bits < 8 { 0.5 } else { 0.0 }), bits);
@@ -47,8 +43,6 @@ pub struct Thick {
 ///
 /// # 契約
 /// - 後: 単精度で混ぜて切り捨てた値。(SRC_ALPHA, ONE_MINUS_SRC_ALPHA) は回り、他は最も大きい値に止まる @test(thick_colors_are_blended_in_single_precision)
-///
-/// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
 pub(crate) fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add: f32) -> [u8; 4] {
     let ([red, green, blue, alpha], [held_red, held_green, held_blue, held_alpha]) = (pair.source, pair.held);
@@ -82,8 +76,6 @@ pub struct Cell {
 ///
 /// # 契約
 /// - 後: 8 ビットに広げて、重みを掛けた色と、残りの重みを掛けた面の色の和。(SRC_ALPHA, ONE) では面の色はそのままで、255 に止まる @test(weights_share_the_pixel)
-///
-/// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
 pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f32; 4], weight: u8, Cell { held: [held_red, held_green, held_blue], bits: [red_bits, green_bits, blue_bits] }: Cell) -> [u8; 4] {
     let times = |weight: u8, value: u32| u32::from(weight).saturating_mul(value) >> 8;

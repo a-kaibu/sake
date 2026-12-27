@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use super::{Class, Exit, Imports, Root, Send, appkit};
 use crate::libsystem::PAGE;
-use crate::objc::Runtime;
+use crate::objc::{Ancestor, Runtime};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -31,10 +31,16 @@ proptest! {
             let text = [*name, b"\0"].concat();
             prop_assert!(page.data.get(start..).is_some_and(|rest| rest.starts_with(&text)));
         }
-        for at in [page.shared, page.note] {
+        for at in [page.shared, page.note, page.manager] {
             let start = usize::try_from(at.wrapping_sub(data)).unwrap();
             let isa = u64::from_le_bytes(*page.data.get(start..).unwrap().first_chunk().unwrap());
             prop_assert!(runtime.is_class(isa));
+        }
+        for class in Class::ALL {
+            let [at, _] = page.class(class).unwrap();
+            prop_assert!(runtime.inherits(at, Ancestor(at)) && runtime.inherits(at, Ancestor(object)));
+            let under = runtime.inherits(at, Ancestor(page.class(Class::View).unwrap()[0]));
+            prop_assert_eq!(under, matches!(class, Class::View | Class::Control | Class::TextField | Class::Button));
         }
         let [application, meta] = page.class(Class::Application).unwrap();
         prop_assert!(runtime.lookup(application, b"run").is_some() && runtime.lookup(meta, b"sharedApplication").is_some());

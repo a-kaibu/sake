@@ -13,7 +13,7 @@ mod input {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Button, InputEvent, Scan, Vk};
     use sake::run::{CodePage, Options, Reference};
-    use sake::trace::text;
+    use sake_trace::text;
     use sake_testkit::{INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_windows::Run;
 

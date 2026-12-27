@@ -49,6 +49,8 @@ pub struct Plan {
     pub quantum: Option<u64>,
     /// 順番を替えるまでの命令の数 (Linux のプロセスの順)。
     pub slice: Option<u64>,
+    /// futex の同じ列の待ち手を起こす順と、次に進めるスレッドを選ぶ順の種。無ければ待ち始めた順と番号の順。
+    pub wake: Option<u64>,
     /// 置き場所を選ばない実行ファイルをずらすページの数 (Mac)。
     pub slide: Option<u64>,
 }
@@ -65,6 +67,7 @@ impl Default for Plan {
             shortage: Shortage::default(),
             quantum: None,
             slice: None,
+            wake: None,
             slide: None,
         }
     }
@@ -149,6 +152,9 @@ impl World for Plan {
             plan.slice = Some(scaled(rng, 17));
         }
         if chance(rng, 50) {
+            plan.wake = Some(rng.next());
+        }
+        if chance(rng, 50) {
             plan.quantum = Some(scaled(rng, 17));
         }
         if chance(rng, 60) {
@@ -207,6 +213,7 @@ impl World for Plan {
                 &|plan| plan.wall = WallClock::FIXED,
                 &|plan| plan.quantum = None,
                 &|plan| plan.slice = None,
+                &|plan| plan.wake = None,
                 &|plan| plan.slide = None,
             ],
         );

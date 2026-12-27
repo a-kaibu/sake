@@ -1,11 +1,14 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::Point;
 use sake::guest::Va;
 use sake::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};
 use super::blit::{ScaledBlit, paint_scaled};
 use super::pixel::{Conversion, Mix, Placing};
-use super::rows::{Rows, replace};
+use super::rows::replace;
+use sake_gdi32_core::rows::Rows;
+use sake_gdi32_core::stretch::Stretch;
 use super::*;
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
@@ -18,10 +21,7 @@ use crate::api::{BI_RGB, header_extent, header_word};
 /// # 契約
 /// - 拒む: 読めないか、行の場所が 32 ビットを越えれば `api` の扱わない使い方。kome の失敗は `End`
 /// - 後: `bits + row * row_bytes` からの `count * row_bytes` バイト @test(sake::guests gdistretch::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, (u32, u32)) -> Result<Vec<u8>, End>)]
 pub(super) fn dib_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, row: u32, (count, row_bytes): (u32, u32)) -> Result<Vec<u8>, End> {
     let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
@@ -36,10 +36,7 @@ pub(super) fn dib_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32,
 /// # 契約
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、[`read_source`] の拒む形、読めない画素、転送元の行の外の画素、白黒と色の混ざった転送、4 より大きい伸縮の形、[`Conversion::row`] と `pattern` の拒むものは `End`
 /// - 後: 画素を転送先の形式の値 ([`Conversion`]) にしてから写し、転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功 @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End>)]
 pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End> {
     const API: &str = "StretchDIBits";
@@ -97,7 +94,8 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
     }
-    let job = ScaledBlit { api: API, target: &target, area, pat: &pat, pixels: &pixels, source: source.layout.depth(), sw, sh, dw, dh, mode, code };
+    let stretch = Stretch { source: sake_geom::Size { width: sw, height: sh }, target: sake_geom::Size { width: dw, height: dh }, origin: sake_geom::Point { x: dx, y: dy }, mode };
+    let job = ScaledBlit { api: API, target: &target, area, pat: &pat, pixels: &pixels, source: source.layout.depth(), stretch, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(success))
 }
@@ -112,10 +110,7 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
 /// # 契約
 /// - 拒む: DC でない、[`read_source`] の拒む見出し、読めない画素、転送元の行の外の画素、高さが負の画像の一部の走査線は `End`
 /// - 後: 行走用を転送先の形式にして写し (色表の外の番号の画素は黒)、上の式の数を返す。DC が NULL なら 0 @test(sake::guests gditodev::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Span, Span, Coord, Coord, Number, Number, Va, Va, Number)) -> Result<Reply, End>)]
 pub(crate) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, start, lines, bits, info, usage): (Hdc, Coord, Coord, Span, Span, Coord, Coord, Number, Number, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "SetDIBitsToDevice";
@@ -175,10 +170,8 @@ pub(super) struct ScanLines {
 ///
 /// # 契約
 /// - 後: 答えは min(start+行数, ys+高さ) - start (0 未満なら 0) でバッファの行数以下、写す走査線は画像の範囲とバッファの範囲の両方に入る @kani(gdi_scan_lines) @test(sake::guests gditodev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 走査線の番号はどの値でも (あふれは止める)
 pub(super) fn scan_lines((ys, height): (u32, u32), (start, lines): (u32, u32)) -> ScanLines {
-    let image_end = ys.cast_signed().checked_add(height.cast_signed()).and_then(|end| u32::try_from(end).ok()).unwrap_or(0);
+    let image_end = ys.cast_signed().checked_add(height.cast_signed()).and_then(|end| u32::try_from(end).ok()).absent(Absent::OutOfRange, 0);
     let end = start.saturating_add(lines).min(image_end);
     ScanLines { answer: end.saturating_sub(start), first: ys.max(start), end: ys.saturating_add(height).min(end) }
 }
@@ -188,8 +181,6 @@ pub(super) fn scan_lines((ys, height): (u32, u32), (start, lines): (u32, u32)) -
 /// # 契約
 /// - 拒む: 走査線がバッファに無ければ `None`
 /// - 後: 下の行から並ぶなら始めから、上の行から並ぶなら終わりから数えた行 @kani(gdi_scan_lines) @test(sake::guests dibdevice::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 走査線の番号はどの値でも (範囲の外は拒む)
 pub(super) fn buffer_row(scanline: u32, (start, lines): (u32, u32), flipped: bool) -> Option<u32> {
     let row = scanline.checked_sub(start).filter(|row| *row < lines)?;
     if flipped { lines.checked_sub(1)?.checked_sub(row) } else { Some(row) }
@@ -221,14 +212,11 @@ impl SourceDib {
 /// # 契約
 /// - 拒む: 読めない、BITMAPINFOHEADER 以外、BI_RGB 以外の圧縮、8・24・32 以外のビット数、DIB_PAL_COLORS、並びを作れない大きさ、ビット数より多い色なら `End`
 /// - 後: 転送元の並びと、8 ビットなら biClrUsed (0 なら 256) 個の色表 @test(sake::guests dibdevice::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<SourceDib, End>)]
 fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<SourceDib, End> {
     let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), INFO_HEADER).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    let [bits_low, bits_high] = [14, 15].map(|at: usize| header.get(at).copied().unwrap_or(0));
+    let &[bits_low, bits_high] = header.get(14..).and_then(<[u8]>::first_chunk).ok_or(state("DIB の見出しの長さ"))?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
     }

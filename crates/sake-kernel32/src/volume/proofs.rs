@@ -4,8 +4,8 @@
 use super::drivetype::drive_type;
 use super::information::{Room, refusal, room, writes};
 use super::place::{Place, Spelling, Target, spelling};
-use super::{DRIVES, Form, VOLUME, clears_bytes, drive_mask, drive_strings_answer, free_refusal};
-use sake::win::kernel32::folders::Chars;
+use super::{Form, VOLUME, clears_bytes, free_refusal};
+use crate::folders::Chars;
 use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, QUESTION, separator};
 use sake::win::error::WinError;
 
@@ -127,31 +127,4 @@ fn volume_information_writes() {
     assert_eq!(wide.label, wide.serial);
     assert!(!wide.label || label == Room::Enough);
     assert!(!wide.system || (system == Room::Enough && wide.serial));
-}
-
-/// ドライブの文字のビットは、立てた英大文字だけのビット。
-#[kani::proof]
-#[kani::unwind(4)]
-fn drive_masks() {
-    let letters: [u8; 2] = kani::any();
-    let mask = drive_mask(&letters);
-    let bit: u32 = kani::any();
-    kani::assume(bit < 32);
-    let held = letters.iter().any(|letter| letter.is_ascii_uppercase() && u32::from(letter - b'A') == bit);
-    assert_eq!(mask >> bit & 1 == 1, held);
-    assert_eq!(drive_mask(&DRIVES), 4);
-}
-
-/// GetLogicalDriveStringsA は、後ろの 0 まで入る根だけを書き、全て書くときだけ並びの長さを返す。機械の持てる 26 個までの
-/// ドライブと任意の大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn drive_strings_answers() {
-    let (count, size): (u32, u32) = (kani::any(), kani::any());
-    kani::assume(count <= 26);
-    let (written, returned) = drive_strings_answer(count, size);
-    assert!(written <= count);
-    assert!(written == 0 || written * 4 + 1 <= size);
-    assert!(written == count || (written + 1) * 4 + 1 > size);
-    assert_eq!(returned, if written == count { count * 4 } else { count * 4 + 1 });
 }

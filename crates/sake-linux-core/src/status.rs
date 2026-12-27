@@ -76,9 +76,6 @@ impl Sizes {
     ///
     /// # 契約
     /// - 後: 量に足し、スタックはスタックに、書けず実行できる所は実行に、他の書ける分け合わない所はデータに数える @test(sake-linux-core status::tests::areas_are_counted_by_what_they_allow)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (上限で止める)
     pub const fn add(&mut self, area: Mapped) {
         self.size = self.size.saturating_add(area.length);
         if area.stack {
@@ -151,6 +148,8 @@ pub struct Report<'a> {
     pub signals: [u64; 5],
     /// 自分から順番を譲った数と、使い切って替わった数。
     pub switches: [u64; 2],
+    /// プロセスのスレッドの数。
+    pub threads: u64,
 }
 
 /// `Name` の欄 (改行と `\` は書き替える)。
@@ -223,14 +222,14 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     if let Some(mask) = umask {
         out.extend_from_slice(format!("Umask:\t{mask:04o}\n").as_bytes());
     }
-    let Report { process, parent, group, session, user, user_group, queued, queue_limit, .. } = *report;
+    let Report { process, parent, group, session, user, user_group, queued, queue_limit, threads, .. } = *report;
     out.extend_from_slice(format!("State:\t{state}\nTgid:\t{process}\nNgid:\t0\nPid:\t{process}\nPPid:\t{parent}\nTracerPid:\t0\n").as_bytes());
     out.extend_from_slice(format!("Uid:\t{user}\t{user}\t{user}\t{user}\nGid:\t{user_group}\t{user_group}\t{user_group}\t{user_group}\n").as_bytes());
     out.extend_from_slice(format!("FDSize:\t{descriptors}\nGroups:\t \nNStgid:\t{process}\nNSpid:\t{process}\nNSpgid:\t{group}\nNSsid:\t{session}\nKthread:\t0\n").as_bytes());
     if let Some((sizes, text)) = held {
         memory(&mut out, sizes, text);
     }
-    out.extend_from_slice(format!("Threads:\t1\nSigQ:\t{queued}/{queue_limit}\n").as_bytes());
+    out.extend_from_slice(format!("Threads:\t{threads}\nSigQ:\t{queued}/{queue_limit}\n").as_bytes());
     for (label, set) in ["SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt"].into_iter().zip(report.signals) {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }

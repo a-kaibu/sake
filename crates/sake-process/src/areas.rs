@@ -21,12 +21,21 @@ pub enum Kind {
     Stack,
     /// 一度に置いたもの (実行ファイルの区画)。番号の同じ所だけが続きになる。
     Object(u32),
-    /// 写したプロセス (fork) と同じ内容を分け合う所。番号の同じ所だけが続きになる。
-    Shared(u32),
+    /// 写したプロセス (fork) と同じ内容を分け合う所。分け合うものの同じ所だけが続きになる。
+    Shared(SharedObject),
     /// 使われているが、触れても内容の無い所 (終わりより先に対応づけたファイルのページ)。番号の同じ所だけが続きになる。
     Absent(u32),
     /// 触れたときに OS の層が内容を置く所 (共有するファイルのページ)。番号の同じ所だけが続きになる。
     Shown(u32),
+}
+
+/// 分け合うもの一つ。作ったアドレス空間の通し番号と、その空間の中の番号で、他のものと区別する。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SharedObject {
+    /// 作ったアドレス空間の通し番号。
+    pub maker: u32,
+    /// その空間の中の番号。
+    pub number: u32,
 }
 
 /// 使われている範囲 (終わりは含まない)。
@@ -52,8 +61,6 @@ impl Area {
     ///
     /// # 契約
     /// - 後: スタックなら `gap` だけ下、他は先頭 @test(sake-process areas::tests::gaps_match_an_exhaustive_search)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (引いて 0 で止める)
     #[must_use]
     pub const fn guarded_start(&self, gap: u64) -> u64 {
         match self.kind {
@@ -74,8 +81,6 @@ impl Areas {
     ///
     /// # 契約
     /// - 後: 全ての範囲 @test(sake-process areas::tests::the_table_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 範囲はいくつでも (表を貸すだけ)
     #[must_use]
     pub const fn as_slice(&self) -> &[Area] {
         self.list.as_slice()
@@ -85,8 +90,6 @@ impl Areas {
     ///
     /// # 契約
     /// - 後: 範囲の数 @test(sake-process areas::tests::the_table_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[must_use]
     pub const fn count(&self) -> usize {
         self.list.len()
@@ -102,8 +105,6 @@ impl Areas {
     /// # 契約
     /// - 拒む: そのような範囲が無ければ `None`
     /// - 後: 終わりが `at` より大きい最初の範囲 @test(sake-process areas::tests::the_table_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
     pub fn at_or_above(&self, at: u64) -> Option<Area> {
         self.list.get(self.position(at)).copied()
@@ -114,8 +115,6 @@ impl Areas {
     /// # 契約
     /// - 拒む: そのような範囲が無ければ `None`
     /// - 後: 終わりが `at` 以下の最後の範囲 @test(sake-process areas::tests::the_table_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
     pub fn below(&self, at: u64) -> Option<Area> {
         self.position(at).checked_sub(1).and_then(|last| self.list.get(last)).copied()
@@ -125,8 +124,6 @@ impl Areas {
     ///
     /// # 契約
     /// - 後: どれかの範囲と重なれば真 @test(sake-process areas::tests::the_table_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
     pub fn overlaps(&self, range: &Range<u64>) -> bool {
         self.at_or_above(range.start).is_some_and(|area| area.start < range.end)
@@ -136,9 +133,6 @@ impl Areas {
     ///
     /// # 契約
     /// - 後: 範囲の中は空きで、外は変わらない @test(sake-process areas::tests::the_table_follows_a_page_map)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>))]
     pub fn remove(&mut self, range: &Range<u64>) {
         self.rewrite(range, |_| None);
@@ -149,7 +143,6 @@ impl Areas {
     /// # 契約
     /// - 前: `area` は空でなく、どの範囲とも重ならない @caller
     /// - 後: `area` を足し、上下の続きの範囲とまとめた @test(sake-process areas::tests::the_table_follows_a_page_map)
-    /// - 変える: self
     pub fn insert(&mut self, area: Area) {
         let at = self.position(area.start);
         self.list.insert(at, area);
@@ -160,9 +153,6 @@ impl Areas {
     ///
     /// # 契約
     /// - 後: `range` の先頭から最初の空きか終わりまでの権限が `prot` で、他は変わらない。返す値はその終わり @test(sake-process areas::tests::the_table_follows_a_page_map)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> u64)]
     pub fn protect(&mut self, range: &Range<u64>, prot: Prot) -> u64 {
         let mut covered = range.start;
@@ -181,9 +171,6 @@ impl Areas {
     /// # 契約
     /// - 前: `added` は空いている @caller
     /// - 後: その範囲の先頭は `added` の始まり。下の続きの範囲とまとめた @test(sake-process areas::tests::the_table_follows_a_page_map)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>))]
     pub fn extend_down(&mut self, added: &Range<u64>) {
         let at = self.position(added.end);
@@ -252,8 +239,6 @@ pub struct Wanted {
 /// - 前: `areas` は番地の昇順で、重ならない @caller
 /// - 拒む: 入る空きが無ければ `None`
 /// - 後: 範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならない最も高い先頭 @test(sake-process areas::tests::gaps_match_an_exhaustive_search) @test(sake-process areas::tests::only_the_nearest_area_above_keeps_its_gap) @kani(linux_highest_gap)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べて引くだけ)
 #[must_use]
 pub fn highest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wanted) -> Option<u64> {
     let (low, high) = (within.start, within.end);
@@ -275,8 +260,6 @@ pub fn highest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wan
 /// - 前: `areas` は番地の昇順で、重ならない @caller
 /// - 拒む: 入る空きが無ければ `None`
 /// - 後: 範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならない最も低い先頭 @test(sake-process areas::tests::gaps_match_an_exhaustive_search) @test(sake-process areas::tests::only_the_nearest_area_above_keeps_its_gap)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べて足すだけ)
 #[must_use]
 pub fn lowest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wanted) -> Option<u64> {
     let (low, high) = (within.start, within.end);

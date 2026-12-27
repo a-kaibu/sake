@@ -124,10 +124,6 @@ pub(in crate::d3d9) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, obje
 /// - 前: `given` はもうどのオブジェクトも持たない @caller
 /// - 拒む: オブジェクトを消せなければ `End`
 /// - 後: オブジェクトなら、その参照が一つ減った @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Private) -> Result<(), End>)]
 pub(in crate::d3d9) fn release_private(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, given: Private) -> Result<(), End> {
     match given {
@@ -141,10 +137,7 @@ pub(in crate::d3d9) fn release_private(ctx: &mut Ctx<'_, '_, D3d9>, api: &'stati
 /// # 契約
 /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 参照を一つ増やした後の数 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置の参照を増やした後で面の参照があふれる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
@@ -155,10 +148,6 @@ pub(in crate::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,
 /// # 契約
 /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
 /// - 後: 参照を一つ減らした後の数。0 ならオブジェクトは無い (装置の持つ面は残る) @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn release(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this.0)?))

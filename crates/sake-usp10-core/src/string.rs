@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspstr.golden) で測った。
 
+use core::ops::Range;
 use crate::position::{Line, Stops};
 
 /// 一つの部分: 最初の文字の番号、文字の数、塊の中の止まる所。
@@ -31,8 +32,6 @@ pub struct Fit {
 /// # 契約
 /// - 拒む: 幅の和が溢れれば `None`
 /// - 後: 和が `limit` を越えない先頭の文字の並び。幅を使い切った後に始まる部分は、幅の無い文字も入れない @test(the_fit_is_the_longest_prefix) @test(sake::guests uspstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (溢れれば断る)
 #[must_use]
 #[flux_rs::spec(fn(&[i32], &[usize], i32) -> Option<Fit>)]
 pub fn fitted(widths: &[i32], starts: &[usize], limit: i32) -> Option<Fit> {
@@ -53,8 +52,6 @@ pub fn fitted(widths: &[i32], starts: &[usize], limit: i32) -> Option<Fit> {
 /// # 契約
 /// - 拒む: 文字の無い部分、幅の無い範囲、溢れる幅なら `None`
 /// - 後: 一文字ずつの塊の、左から右の対応 @test(places_go_through_the_parts)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&[i32], Span) -> Option<Line>)]
 fn line_of(widths: &[i32], span: Span) -> Option<Line> {
     let order: Vec<u16> = (0..=u16::MAX).take(span.len).collect();
@@ -70,8 +67,6 @@ fn line_of(widths: &[i32], span: Span) -> Option<Line> {
 /// # 契約
 /// - 拒む: 部分の外の番号か、部分の対応を作れなければ `None`
 /// - 後: 前の部分の幅の和に、部分の中の位置を足した値 @test(places_go_through_the_parts) @test(sake::guests uspstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら断る)
 #[must_use]
 #[flux_rs::spec(fn(&[Span], &[i32], usize, bool) -> Option<i32>)]
 pub fn place(spans: &[Span], widths: &[i32], at: usize, trailing: bool) -> Option<i32> {
@@ -92,8 +87,6 @@ pub fn place(spans: &[Span], widths: &[i32], at: usize, trailing: bool) -> Optio
 /// # 契約
 /// - 拒む: 部分の対応を作れないか、溢れる幅なら `None`
 /// - 後: 負の位置は (-1, 1)。他は、文字の幅の中か終わりに `x` のある最初の部分 ([`Line::covers`]) の [`Line::char_at`]、無ければ (残した文字の数, 0) @test(places_go_through_the_parts) @test(sake::guests uspstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[Span], &[i32], i32) -> Option<(i32, i32)>)]
 pub fn char_at(spans: &[Span], widths: &[i32], x: i32) -> Option<(i32, i32)> {
@@ -114,16 +107,15 @@ pub fn char_at(spans: &[Span], widths: &[i32], x: i32) -> Option<(i32, i32)> {
     Some((i32::try_from(widths.len()).ok()?, 0))
 }
 
-/// 文字 `first` から `last` の前までを選んだときの、背景の左端と右端 (右端は含まない、文字列の始まりから)。
+/// 文字の範囲 `selected` を選んだときの、背景の左端と右端 (右端は含まない、文字列の始まりから)。
 ///
 /// # 契約
 /// - 拒む: 残した文字の外の番号と、溢れる位置なら `None`
-/// - 後: 選んだ文字が無ければ中の `None`。他は `first` の前の境目から、`last` の一つ前の文字の後ろの境目の 1 画素先まで (幅の和は越えない) @test(the_chosen_columns_reach_one_pixel_past) @test(the_chosen_columns_stay_inside) @test(sake::guests uspdraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら断る)
+/// - 後: 選んだ文字が無ければ中の `None`。他は範囲の初めの文字の前の境目から、範囲の終わりの一つ前の文字の後ろの境目の 1 画素先まで (幅の和は越えない) @test(the_chosen_columns_reach_one_pixel_past) @test(the_chosen_columns_stay_inside) @test(sake::guests uspdraw::the_default_host_matches_windows)
 #[must_use]
-#[flux_rs::spec(fn(&[Span], &[i32], i32, i32) -> Option<Option<(i64, i64)>>)]
-pub fn chosen(spans: &[Span], widths: &[i32], first: i32, last: i32) -> Option<Option<(i64, i64)>> {
+#[flux_rs::spec(fn(&[Span], &[i32], Range<i32>) -> Option<Option<(i64, i64)>>)]
+pub fn chosen(spans: &[Span], widths: &[i32], selected: Range<i32>) -> Option<Option<(i64, i64)>> {
+    let Range { start: first, end: last } = selected;
     if first >= last {
         return Some(None);
     }

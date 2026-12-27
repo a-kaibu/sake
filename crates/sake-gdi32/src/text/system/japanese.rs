@@ -6,8 +6,6 @@ use super::{FontFile, Font, SHIFTJIS_CHARSET, Sized, SystemError, SystemFace, ch
 ///
 /// # 契約
 /// - 後: 大きさ 11 の普通の太さと、大きさ 12・16 の普通の太さか合成の太字なら真 @kani(gdi_system_japanese_sizes) @test(sake::wizard wiztext_matches_japanese_windows) @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(super) const fn is_japanese_size(ppem: u32, bold: bool) -> bool {
     match ppem {
@@ -22,8 +20,6 @@ pub(super) const fn is_japanese_size(ppem: u32, bold: bool) -> bool {
 /// # 契約
 /// - 拒む: [`sized`] の拒むもの、ＭＳ Ｐゴシック でないか [`is_japanese_size`] でない大きさか、[`charset`] が SHIFTJIS_CHARSET でなければ `Unmeasured`
 /// - 後: [`sized`] の面と大きさ @test(sake::wizard wiztext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Sized, SystemError>)]
 fn japanese_sized<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let found = sized(files, face, logical)?;
@@ -39,8 +35,6 @@ fn japanese_sized<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -
 /// # 契約
 /// - 拒む: [`japanese_sized`] の拒むもの
 /// - 後: 大きさと太字 @test(sake::wizard wiztext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<(u32, bool), SystemError>)]
 pub(in crate::text) fn japanese_scale(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<(u32, bool), SystemError> {
     let found = japanese_sized(files, face, logical)?;

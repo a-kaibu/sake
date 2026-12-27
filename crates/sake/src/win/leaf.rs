@@ -14,15 +14,18 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 
-use super::api::{Api, At, Call, Dll, Form, ORDINALS};
+use super::api::{Widths, Api, At, Call, Dll, Form, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
+use super::kernel32::Kernel32;
+use super::kernel32::apc::Delivered;
+use super::kernel32::copyex::Job;
 use super::ole32::com::Interface;
 use super::ole32::{Ole32, classobj, errinfo};
 use super::exports::{Exported, by_ordinal};
 use super::gui::Gui;
-use super::{Answered, Env, Reply, TlsReason, Windows, state};
+use super::{Answered, Env, Pending, Reply, TlsReason, Whole, Windows, state};
 use crate::end::End;
 use crate::pe::Symbol;
 use crate::svc::files::FileKey;
@@ -39,7 +42,7 @@ pub trait Leaves {
     /// 実行に入れる葉の DLL。
     fn shelf(&self) -> Shelf;
 
-    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る ([`crate::trace::runtime`])。
+    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る (`sake_trace::runtime`)。
     fn build(&self) -> &'static str;
 }
 
@@ -219,8 +222,6 @@ impl Departure {
     /// # 契約
     /// - 拒む: 知らせる関数を読めないか、プロセスを終えられなければ `End`
     /// - 後: 次の知らせから続ける @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 終える途中で止まる
     pub fn resume<D: DllState>(self, ctx: &mut Ctx<'_, '_, D>) -> Result<Reply, End> {
         let thread = ctx.thread();
         let (win, env) = ctx.whole();
@@ -238,6 +239,23 @@ pub struct Departing {
     pub keeps: fn(&mut Loans<'_>, ProcessId) -> Result<bool, End>,
     /// 片付けを始める。終えたら [`Departure::resume`] で続ける (そのとき、片付けるものは残っていない)。
     pub leave: Leave,
+}
+
+/// kernel32 の、待ちか読み書きか手続きが終わった後の続き。待ちを起こした関数と同じ crate にある。
+#[derive(Clone, Copy, Debug)]
+pub struct Kernel32Steps {
+    /// kernel32 の関数の待ちが解けた。
+    pub waited: fn(&mut Ctx<'_, '_, Kernel32>, Pending, WaitOutcome) -> Result<Reply, End>,
+    /// ファイル全体の読み込みが終わった。待っていた関数の答えを決める。
+    pub read: fn(&mut Ctx<'_, '_, Kernel32>, Whole, Finished<'_>) -> Result<Answered, End>,
+    /// ファイル全体の読み込みの待ちが解けた。まだすることがあれば、その答え。
+    pub reread: fn(&mut Ctx<'_, '_, Kernel32>, Whole, IoId) -> Result<Option<Reply>, End>,
+    /// 待たせずに出した読み書きが終わった。
+    pub overlapped: fn(&mut Ctx<'_, '_, Kernel32>, IoId, IoOutcome, &[u8]) -> Result<(), End>,
+    /// 積まれた手続きが戻った。
+    pub delivered: fn(&mut Ctx<'_, '_, Kernel32>, Delivered) -> Result<Reply, End>,
+    /// CopyFileEx の進み具合の手続きが戻った。
+    pub copied: fn(&mut Ctx<'_, '_, Kernel32>, Job, u32) -> Result<Reply, End>,
 }
 
 /// 本体の出来事を受ける、葉の DLL の関数。受けないものは `None`。
@@ -261,11 +279,13 @@ pub struct Hooks {
     pub departing: Option<Departing>,
     /// ole32 の呼んだオブジェクトの関数の戻り。
     pub ole: Option<OleSteps>,
+    /// kernel32 の続き。
+    pub kernel32: Option<Kernel32Steps>,
 }
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, ole: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, ole: None, kernel32: None };
 }
 
 /// ole32 の呼んだオブジェクトの関数が戻った後の続き。
@@ -291,8 +311,6 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// # 契約
     /// - 拒む: 物が答えない IID なら `None`。作り手の失敗は `End`
     /// - 後: [`Class::make`] の答え @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-    /// - 変える: ctx, self
-    /// - 失敗: 変えうる ctx, self — 作る途中で止まる
     pub fn make<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, class: &Class, (api, iid): (&'static str, [u8; 16])) -> Result<Option<u32>, End> {
         let at = ctx.at();
         (class.make.0)(self.0, ctx.whole(), at, api, iid)
@@ -302,8 +320,6 @@ impl<'a, 'l> Requests<'a, 'l> {
     ///
     /// # 契約
     /// - 後: 受ける DLL の [`Hooks::apartments_ended`] を一度ずつ呼ぶ @test(sake::guests wicthread::the_default_host_matches_windows)
-    /// - 変える: ctx, self
-    /// - 失敗: 変えうる ctx, self — 知らせる途中で止まる
     pub fn apartments_ended<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>) -> Result<(), End> {
         let at = ctx.at();
         for ended in ctx.core().leaves.hooks().filter_map(|hooks| hooks.apartments_ended) {
@@ -318,10 +334,6 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// # 契約
     /// - 拒む: 実行に入れた葉の DLL の入口でなければ `End`。入口の失敗は `End`
     /// - 後: 入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows)
-    /// - 変える: ctx, self
-    /// - 失敗: 変えうる ctx, self — 入口の途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
     pub fn entry<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, (dll, name): (Dll, &str), args: &[u32]) -> Result<Reply, End> {
         let spec = ctx.core().leaves.entry(dll, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
         let At { thread, eip } = ctx.at();
@@ -333,9 +345,7 @@ impl<'a, 'l> Requests<'a, 'l> {
     ///
     /// # 契約
     /// - 後: 受ける葉の DLL なら [`Hooks::unloaded`] を一度呼ぶ。他は何も変えない @test(sake::guests pixopen::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 状態を捨てる途中で止まる
-    pub(in crate::win) fn unloaded<D: DllState>(&mut self, ctx: &Ctx<'_, '_, D>, stem: &str) -> Result<(), End> {
+    pub fn unloaded<D: DllState>(&mut self, ctx: &Ctx<'_, '_, D>, stem: &str) -> Result<(), End> {
         match Dll::named(stem).and_then(|dll| ctx.core().leaves.get(dll)).and_then(|leaf| leaf.hooks.unloaded) {
             Some(unloaded) => unloaded(self.0, ctx.process()),
             None => Ok(()),
@@ -450,13 +460,13 @@ impl Shelf {
         self.interfaces(dll).iter().copied().find(|interface| interface.name == name)
     }
 
-    /// `dll` の、名前 `name` の関数。
+    /// `dll` の表の、名前 `name` の行。どの幅の関数の行も引く (保存した行を読み戻すのに使う)。
     ///
     /// # 契約
     /// - 拒む: `dll` の表に無ければ `None`
-    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    /// - 後: `dll` の表にある、その名前の行 @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
-    pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
+    pub fn row(self, dll: Dll, name: &str) -> Option<&'static Api> {
         for tables in self.tables(dll) {
             for table in tables {
                 if let Some(found) = table.iter().find(|spec| spec.name == name) {
@@ -465,6 +475,26 @@ impl Shelf {
             }
         }
         None
+    }
+
+    /// 32 ビットのプログラムが引く、`dll` の名前 `name` の関数。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の表に無いか、x64 の DLL だけの関数なら `None`
+    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    #[must_use]
+    pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        self.row(dll, name).filter(|api| api.widths != Widths::Wide)
+    }
+
+    /// x64 のプログラムが直に呼べる、`dll` の名前 `name` の関数。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の表に無いか、幅を広げる表を通して呼ぶ関数なら `None`
+    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    #[must_use]
+    pub fn find_wide(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        self.row(dll, name).filter(|api| api.widths != Widths::Narrow)
     }
 
     /// 葉の DLL `dll` の export しない入口の全て。
@@ -533,7 +563,7 @@ impl Save for &'static Api {
     fn load(input: Input<'_>) -> Result<&'static Api, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
         let shelf = input.tables::<Shelf>()?;
-        shelf.find(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
+        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
     }
 
     fn shape(shapes: &Shapes) -> Shape {
@@ -639,10 +669,7 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: ST(0) を取り出して [`Continues::returned`] の結果にする呼び出し @test(sake::guests d2dparams::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, slot: u32, next: &D::Next) -> Result<Reply, End> {
     let target = match ctx.method_at(object, slot)? {
         Ok(target) => target,
@@ -656,10 +683,7 @@ pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, sl
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: `object` を最初の引数にした [`call`] @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, slot: u32, rest: Vec<Arg>, next: &D::Next) -> Result<Reply, End> {
     let target = match ctx.method_at(object, slot)? {
         Ok(target) => target,
@@ -780,11 +804,12 @@ macro_rules! leaf {
 }
 pub use leaf;
 
-/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にする。
+/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にし、
+/// 状態を持つのをやめた DLL (`retired`) は読み飛ばす。
 #[doc(hidden)]
 #[macro_export]
 macro_rules! by_name {
-    ($states:ident { $($dll:ident = $at:ident;)* }) => {
+    ($states:ident { $($dll:ident = $at:ident;)* } $(retired { $($gone:ident)* })?) => {
         impl sake_save::Save for $states {
             fn save(&self, out: &mut sake_save::Writer) {
                 $(
@@ -804,6 +829,7 @@ macro_rules! by_name {
                     }
                     match dll {
                         $($crate::win::api::Dll::$dll => states.$at = sake_save::Save::load(state)?,)*
+                        $($($crate::win::api::Dll::$gone => {})*)?
                         _ => return Err(sake_save::LoadError::Newer),
                     }
                 }
@@ -811,7 +837,7 @@ macro_rules! by_name {
             }
 
             fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
-                sake_save::shape::Shape::named([$(($crate::win::api::Dll::$dll.name(), shapes.of(|states: &$states| &states.$at)),)*])
+                sake_save::shape::Shape::named([$(($crate::win::api::Dll::$dll.name(), shapes.of(|states: &$states| &states.$at)),)*], &[$($($crate::win::api::Dll::$gone.name(),)*)?])
             }
         }
     };

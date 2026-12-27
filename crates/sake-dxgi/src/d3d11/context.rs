@@ -82,10 +82,6 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 文脈でなければ `End`
 /// - 後: 直ちの文脈は D3D11_DEVICE_CONTEXT_IMMEDIATE (0)、遅延コンテキストは D3D11_DEVICE_CONTEXT_DEFERRED (1) @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let context = ctx.dll().context("ID3D11DeviceContext::GetType", this.0)?;
@@ -97,10 +93,6 @@ pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: 文脈でなければ `End`
 /// - 後: 0 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_context_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().context("ID3D11DeviceContext::GetContextFlags", this.0)?;
@@ -112,10 +104,7 @@ pub(super) fn get_context_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: 装置の主な面を書き、参照を一つ増やす @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceChild::GetDevice";
@@ -132,10 +121,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: -1 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn annotation_end(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().id("ID3DUserDefinedAnnotation::EndEvent", this.0)?;
@@ -147,10 +132,6 @@ pub(super) fn annotation_end(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 名前を読まずに -1 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn annotation_begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (ComObject, Va)) -> Result<Reply, End> {
     ctx.dll().id("ID3DUserDefinedAnnotation::BeginEvent", this.0)?;
@@ -162,10 +143,6 @@ pub(super) fn annotation_begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (ComO
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 名前を読まずに戻る @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn annotation_mark(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (ComObject, Va)) -> Result<Reply, End> {
     ctx.dll().id("ID3DUserDefinedAnnotation::SetMarker", this.0)?;
@@ -177,10 +154,6 @@ pub(super) fn annotation_mark(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (ComOb
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 道具が無いので 0 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn annotation_status(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().id("ID3DUserDefinedAnnotation::GetStatus", this.0)?;
@@ -192,10 +165,6 @@ pub(super) fn annotation_status(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject
 /// # 契約
 /// - 拒む: 文脈でなければ `End`
 /// - 後: 名前を読まずに戻る @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Number)) -> Result<Reply, End>)]
 pub(super) fn mark_with_number(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name, _number): (ComObject, Va, Number)) -> Result<Reply, End> {
     ctx.dll().context("ID3D11DeviceContext2::SetMarkerInt", this.0)?;
@@ -207,10 +176,6 @@ pub(super) fn mark_with_number(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name, _numbe
 /// # 契約
 /// - 拒む: 文脈でなければ `End`
 /// - 後: 何もせずに戻る @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn context_end_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().context("ID3D11DeviceContext2::EndEvent", this.0)?;

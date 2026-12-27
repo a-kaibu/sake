@@ -15,9 +15,11 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::{Chars, read_text};
-use sake::win::kernel32::look::{Kind, kind_of};
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, resolve_wide, separator};
+use crate::folders::{Chars, read_text};
+use sake::win::kernel32::look::Kind;
+use crate::look::kind_of;
+use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, separator};
+use crate::path::resolve_wide;
 
 /// 名前の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,8 +69,6 @@ pub(super) enum Spelling {
 /// # 契約
 /// - 拒む: `\\?\`・`\\.\` の後が `C:`・`x:\` でない名前、区切り二つで始まる他の名前は `Unmeasured`
 /// - 後: 空は `Empty`、`C:` と、`C:` と区切りと空白だけの名前は `Root`、`\\?\C:`・`\\.\C:` は `Device`、1 文字と `:` で始まる他のドライブは `OtherDrive`、最初の部分が 3 文字以上で `:` で終われば `Invalid`、他は `Path` @kani(drive_names) @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 pub(super) fn spelling(text: &[u16]) -> Spelling {
     let Some(&first) = text.first() else { return known(Target::Empty, false) };
     let second = text.get(1).copied().absent(Absent::PastEnd, 0);
@@ -89,7 +89,6 @@ pub(super) fn spelling(text: &[u16]) -> Spelling {
 /// 記憶域に問わずに決まる形。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: `target` と `closed` の `Known` @kani(drive_names)
 const fn known(target: Target, closed: bool) -> Spelling {
     Spelling::Known(Place { target, closed })
@@ -100,8 +99,6 @@ const fn known(target: Target, closed: bool) -> Spelling {
 /// # 契約
 /// - 拒む: `\\?\` か `\\.\` の後が `C:` と `x:\` でなければ `Unmeasured`
 /// - 後: `C:` はドライブの装置、`x:\` は [`root_of`] の根 @kani(drive_names) @test(sake::guests volinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 fn device(text: &[u16]) -> Spelling {
     let mut head = [0u16; 7];
     for (slot, unit) in head.iter_mut().zip(text) {
@@ -121,10 +118,7 @@ fn device(text: &[u16]) -> Spelling {
 /// `C:` の後 `tail` が、区切り一つと空白だけか。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 区切りで始まり、残りが全て空白なら真 @kani(drive_names)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 fn blank(tail: &[u16]) -> bool {
     let Some((first, rest)) = tail.split_first() else { return false };
     separator(*first) && rest.iter().all(|unit| *unit == SPACE)
@@ -133,10 +127,7 @@ fn blank(tail: &[u16]) -> bool {
 /// 名前 `text` の最初の部分 (区切りの前まで) が `:` で終わるか。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 最初の区切りの前の単位が `:` なら真 (部分が空なら偽) @kani(drive_names)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 fn part_ends_with_colon(text: &[u16]) -> bool {
     let mut colon = false;
     for unit in text {
@@ -152,8 +143,6 @@ fn part_ends_with_colon(text: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: C か c なら真 @kani(drive_names)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 const fn is_c(drive: u16) -> bool {
     matches!(drive, 0x43 | 0x63)
 }
@@ -162,8 +151,6 @@ const fn is_c(drive: u16) -> bool {
 ///
 /// # 契約
 /// - 後: C か c なら `Root`、他は `OtherDrive` @kani(drive_names)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 const fn root_of(drive: u16) -> Target {
     if is_c(drive) { Target::Root } else { Target::OtherDrive }
 }
@@ -173,10 +160,6 @@ const fn root_of(drive: u16) -> Target {
 /// # 契約
 /// - 拒む: 測っていない形、`read_text` と `resolve_wide` の扱わない名前は `api` の `Unsupported`。記憶域の失敗は `End`
 /// - 後: [`spelling`] で決まるもの、またはファイルの名前として解いて記憶域に在るもの。読めなければ access violation の返事 @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Place, Reply>, End>)]
 pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, root: Va, chars: Chars) -> Result<Result<Place, Reply>, End> {
     if root.get() == 0 {

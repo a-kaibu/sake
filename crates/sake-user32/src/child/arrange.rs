@@ -3,6 +3,7 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -31,8 +32,6 @@ pub type Slot = order::Slot<Hwnd>;
 /// # 契約
 /// - 拒む: [`order::arrangement`] の拒む形は `None`
 /// - 後: 後ろの窓の語はウィンドウのハンドル @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 pub(crate) fn arrangement(after: u32, flags: u32) -> Option<Arrangement<Hwnd>> {
     order::arrangement(after, flags, Hwnd)
 }
@@ -42,8 +41,6 @@ pub(crate) fn arrangement(after: u32, flags: u32) -> Option<Arrangement<Hwnd>> {
 /// # 契約
 /// - 拒む: 並びに無い兄弟か自身の後ろなら `ChildWindowPos`
 /// - 後: もう行き先にいれば無し @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::wizard wiznext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[Hwnd], Hwnd, Slot) -> Result<Option<Effect>, User32Case>)]
 fn reordering(siblings: &[Hwnd], hwnd: Hwnd, slot: Slot) -> Result<Option<Effect>, User32Case> {
     match there(siblings, &hwnd, &slot) {
@@ -59,8 +56,6 @@ fn reordering(siblings: &[Hwnd], hwnd: Hwnd, slot: Slot) -> Result<Option<Effect
 /// # 契約
 /// - 拒む: 子の所も描く親、出し入れの済んだ子、フォーカスを含む子、一部だけ重なる兄弟のある子 (Windows で測っていない) は `None`
 /// - 後: 描き直すなら真 @test(sake::wizard wiznext_matches_japanese_windows) @test(sake::wizard wizedit_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd, bool) -> Option<bool>)]
 fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
     let (window, above) = user.window(hwnd.0).zip(user.window(parent.0))?;
@@ -95,11 +90,7 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
 /// # 契約
 /// - 拒む: コントロール、子のダイアログの旗 0 の HWND_TOP の他の形、[`arrangement`] の拒む形、見える子の並べ替え、並びの変わる活性化つきの HWND_BOTTOM、並びに無い兄弟の後ろ、見えると印のある子を見せること、見える親の中の [`bares`] の拒む出し入れ、隠れた親の中で隠すこと、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
 /// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::wizard wiznext_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 /// - 順序: 並びか様式を替えてから WM_WINDOWPOSCHANGED を送る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
     let steps = arranged(ctx, hwnd, parent, request)?;
@@ -112,10 +103,6 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
 /// # 契約
 /// - 拒む: [`arrangement`] に無い形、ゲストのクラスでないウィンドウ、見える親の中の測っていない形なら `End`
 /// - 後: 送る段 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (形を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Vec<Step>, End>)]
 pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Vec<Step>, End> {
     const API: &str = "SetWindowPos";
@@ -139,14 +126,14 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         Arrangement::Reorder(_) | Arrangement::Raise | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::Reorder(slot) => reordering(siblings, hwnd, slot).map_err(refuse)?,
         Arrangement::Raise => {
-            steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
+            steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));
             reordering(siblings, hwnd, Slot::Top).map_err(refuse)?
         }
         Arrangement::Sink => {
             if !there(siblings, &hwnd, &Slot::Bottom).absent(Absent::NotFound, false) {
                 return Err(refuse(User32Case::ChildWindowPos));
             }
-            steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
+            steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));
             None
         }
         Arrangement::Reveal if window.visible() && !inside => None,
@@ -193,10 +180,6 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
 /// # 契約
 /// - 拒む: 子でないか、親が無ければ内部の不変条件の違反
 /// - 後: 他の兄弟の順はそのままで、`hwnd` だけが行き先に移る @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd, Slot) -> Result<(), End>)]
 pub(crate) fn place(user: &mut User, hwnd: Hwnd, slot: Slot) -> Result<(), End> {
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {

@@ -26,12 +26,12 @@ use super::{Hwnd, Point};
 
 /// 挿入点の関数。
 pub static APIS: [Api; 6] = [
-    row!(User32, "CreateCaret", create_caret),
-    row!(User32, "SetCaretPos", set_caret_pos),
+    row!(User32, "CreateCaret", portable create_caret),
+    row!(User32, "SetCaretPos", portable set_caret_pos),
     row!(User32, "GetCaretPos", get_caret_pos),
-    row!(User32, "HideCaret", hide_caret),
-    row!(User32, "ShowCaret", show_caret),
-    row!(User32, "DestroyCaret", destroy_caret),
+    row!(User32, "HideCaret", portable hide_caret),
+    row!(User32, "ShowCaret", portable show_caret),
+    row!(User32, "DestroyCaret", portable destroy_caret),
 ];
 
 /// 灰色の挿入点を選ぶ hBitmap。
@@ -67,9 +67,6 @@ impl Caret {
     ///
     /// # 契約
     /// - 後: 挿入点は無くなり、位置も決まらない @kani(user_caret_keeps_its_place) @test(sake::guests dlgstart::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     pub const fn yield_to_control(&mut self) {
         *self = Caret { owner: None, at: None, size: None };
@@ -79,9 +76,6 @@ impl Caret {
     ///
     /// # 契約
     /// - 後: 持つウィンドウは `owner`、大きさは `size` で、位置は変わらない @kani(user_caret_keeps_its_place)
-    /// - 変える: self.owner, self.size
-    ///
-    /// 篩型で絞らない: ハンドルと大きさはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd, (u32, u32)))]
     const fn create(&mut self, owner: Hwnd, size: (u32, u32)) {
         self.owner = Some(owner);
@@ -93,8 +87,6 @@ impl Caret {
     /// # 契約
     /// - 拒む: 挿入点があって、コントロールの置いたものか、コントロールが置いてから置き直していないものなら `ControlCaret`
     /// - 後: 挿入点が無ければ `None`。あれば位置と、位置に大きさを足した右下。0 の幅と高さは 1 とする @kani(user_caret_bounds) @test(sake::guests guiinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数が無い
     pub fn bounds(&self) -> Result<Option<(Hwnd, [u32; 4])>, User32Case> {
         let Some(owner) = self.owner else { return Ok(None) };
         let (Some(at), Some((width, height))) = (self.at, self.size) else { return Err(User32Case::ControlCaret) };
@@ -107,9 +99,6 @@ impl Caret {
     ///
     /// # 契約
     /// - 後: 挿入点があれば動かして真。無ければ何も変えずに偽 @kani(user_caret_keeps_its_place)
-    /// - 変える: self.at
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Point) -> bool)]
     const fn place(&mut self, at: Point) -> bool {
         if self.owner.is_none() {
@@ -123,9 +112,6 @@ impl Caret {
     ///
     /// # 契約
     /// - 後: 持つウィンドウは `owner`、位置は `at` で、大きさは測っていないもの @kani(user_caret_keeps_its_place)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルと位置はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd, Point))]
     pub(super) const fn show(&mut self, owner: Hwnd, at: Point) {
         *self = Caret { owner: Some(owner), at: Some(at), size: None };
@@ -136,8 +122,6 @@ impl Caret {
     /// # 契約
     /// - 拒む: 挿入点が無ければ `None` (Windows で測っていない) @kani(user_caret_held)
     /// - 後: 持つウィンドウが `hwnd` なら真 @kani(user_caret_held) @test(sake::wizard wizlong_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Self, Hwnd) -> Option<bool>)]
     const fn held(self, hwnd: Hwnd) -> Option<bool> {
         match self.owner {
@@ -150,9 +134,6 @@ impl Caret {
     ///
     /// # 契約
     /// - 後: 挿入点があれば消して真、無ければ偽。位置は変わらない @kani(user_caret_keeps_its_place)
-    /// - 変える: self.owner
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     const fn destroy(&mut self) -> bool {
         self.owner.take().is_some()
@@ -162,9 +143,6 @@ impl Caret {
     ///
     /// # 契約
     /// - 後: `hwnd` の挿入点は無くなり、他のウィンドウの挿入点と位置は変わらない @kani(user_caret_keeps_its_place) @test(sake::guests caret::the_default_host_matches_windows)
-    /// - 変える: self.owner
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd))]
     pub fn forget(&mut self, hwnd: Hwnd) {
         if self.owner == Some(hwnd) {
@@ -191,15 +169,11 @@ pub type Carets = BTreeMap<ThreadId, Caret>;
 /// # 契約
 /// - 拒む: NULL でない無いウィンドウ、別のスレッドのウィンドウ、ビットマップでない像、コントロールの持つキャレットなら `End`
 /// - 後: 呼んだスレッドの挿入点を、位置を変えずに `hwnd` のものに作り直して TRUE (大きさは像のビットマップの大きさ、像が無いか灰色なら渡した大きさ。最後のエラーは変えない)。NULL なら前の挿入点を残して ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests caret::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End>)]
 fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateCaret";
     if hwnd.0 == 0 {
-        return super::imewnd::missing(ctx, hwnd.0, FALSE);
+        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE));
     }
     super::paint::own(ctx, API, hwnd.0)?;
     let thread = ctx.thread();
@@ -216,10 +190,6 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbit
 /// # 契約
 /// - 拒む: コントロールがキャレットを持っているか、最後のエラーを書けなければ `End`
 /// - 後: 呼んだスレッドの挿入点があれば動かして TRUE (最後のエラーは変えない)、無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests caret::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
 fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
     let at = Point { x: x.0, y: y.0 };
@@ -235,10 +205,6 @@ fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<
 /// # 契約
 /// - 拒む: コントロールがキャレットを持っているか、置いてからゲストが置き直していないか、kome の失敗なら `End`
 /// - 後: 呼んだスレッドの最後に置いた位置 (挿入点が無くても。置いていなければ (0, 0)) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests caret::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GetCaretPos";
@@ -254,9 +220,6 @@ fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: [`held_by`] の拒むもの
 /// - 後: [`held_by`] の答え @test(sake::wizard wizlong_matches_japanese_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if crate::control::caret::hide(ctx, hwnd)? {
@@ -270,9 +233,6 @@ fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: [`held_by`] の拒むもの
 /// - 後: [`held_by`] の答え @test(sake::wizard wizlong_matches_japanese_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn show_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if crate::control::caret::show(ctx, hwnd)? {
@@ -286,8 +246,6 @@ fn show_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: NULL と、無いウィンドウか別のスレッドのウィンドウ、挿入点の無いスレッドなら `End`
 /// - 後: `hwnd` のものなら TRUE、他は FALSE。どちらも最後のエラーを変えない @test(sake::wizard wizlong_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<Reply, End>)]
 fn held_by(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -302,10 +260,6 @@ fn held_by(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Repl
 /// # 契約
 /// - 拒む: コントロールがキャレットを持っているか、最後のエラーを書けなければ `End`
 /// - 後: 呼んだスレッドの挿入点があれば位置を残して消して TRUE (最後のエラーは変えない)、無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests caret::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn destroy_caret(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();

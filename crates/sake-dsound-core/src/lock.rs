@@ -16,8 +16,6 @@ pub struct Outs {
 ///
 /// # 契約
 /// - 後: 一つめの番地が NULL なら何も書かず、一つめの長さが NULL なら一つめの番地だけに 0 を書く。どちらもあれば NULL でない全てに 0 を書く。進むのは、一つめの二つがあり、二つめが二つともあるか二つとも NULL のとき @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_outs)
-///
-/// 篩型で絞らない: 真偽はどの組でも
 #[must_use]
 pub const fn outs(given: [bool; 4]) -> Outs {
     let [first, first_bytes, second, second_bytes] = given;
@@ -38,8 +36,6 @@ pub struct Mode {
 ///
 /// # 契約
 /// - 後: 0 から 3 は下の二つのビットの通り、他のビットがあれば `None` (E_INVALIDARG) @test(sake::guests dsoundrandom::the_default_host_matches_windows) @kani(dsound_lock_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn mode(flags: u32) -> Option<Mode> {
     if flags & !3 != 0 {
@@ -53,8 +49,6 @@ pub const fn mode(flags: u32) -> Option<Mode> {
 /// # 契約
 /// - 拒む: 長さ 0、バッファより長い要求、終端以降から始まる要求は `None`
 /// - 後: 一つめは終端まで、二つめは先頭からの残り。足すと `bytes` @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_split)
-///
-/// 篩型で絞らない: 長さと位置はどの値でも (比べて引くだけ)
 #[must_use]
 pub const fn split(size: u32, offset: u32, bytes: u32) -> Option<(u32, u32)> {
     if bytes == 0 || bytes > size || offset >= size {
@@ -88,8 +82,6 @@ impl Held {
 ///
 /// # 契約
 /// - 後: 重なれば何も変えず偽、他は `own` の末尾に足して真 (Windows 実機 guest/dsoundrandom.golden の a.・d.) @test(sake::dsound_core lock::tests::held_ranges_never_overlap)
-///
-/// 篩型で絞らない: 範囲はどの値でも (比べるだけ)
 pub fn hold(own: &mut Vec<Held>, others: &[Held], range: Held) -> bool {
     for held in own.iter().chain(others) {
         if held.overlaps(range) {
@@ -117,8 +109,6 @@ pub enum Release {
 /// - 拒む: 一つめが NULL で二つめがある組と、一つめが錠の先頭でなく二つめが錠の先頭の組は `Unmeasured`
 /// - 後: 両方 NULL は何もせず `Done`。一つめが錠の先頭でなければ何も外さず `Refused`。一つめを外した後、二つめがあって錠の先頭でなければ
 ///   `Refused` (一つめは外れたまま)、他は `Done` (Windows 実機 guest/dsoundrandom.golden の a.・w.・d.) @test(sake::dsound_core lock::tests::releasing_frees_only_the_named_ranges)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 pub fn release(own: &mut Vec<Held>, first: Option<u32>, second: Option<u32>) -> Release {
     let starts = |own: &[Held], at: u32| own.iter().any(|held| held.at == at);
     let Some(first) = first else {

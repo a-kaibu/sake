@@ -3,6 +3,7 @@
 //! 答えは Windows 実機 (guest/dxfont.golden、日本語版は guest/dxfont.ja-golden) で測った。文字の種類の表とフォントごとの値は
 //! build.rs がその出力から作る (build/dxfont.rs)。
 
+use sake_usp10_core::places::Base;
 use sake::win::args::LocaleNumber;
 use sake::end::End;
 use sake::guest::Va;
@@ -26,8 +27,7 @@ pub static APIS: [Api; 2] = [
     api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
 ];
 
-/// SCRIPT_ANALYSIS の eScript のビット。
-pub(super) const SCRIPT_BITS: u16 = 0x3FF;
+pub(super) use sake_usp10_core::places::SCRIPT_BITS;
 
 /// S_OK。
 pub(super) const S_OK: u32 = 0;
@@ -41,8 +41,6 @@ const CACHE_CELL: u32 = 16;
 ///
 /// # 契約
 /// - 後: (SCRIPT_PROPERTIES の並びの始まり、SCRIPT_CACHE の区画の始まり) の領域の先頭からの位置。どちらも並びの長さで決まる @kani(usp10_layout_fits)
-///
-/// 篩型で絞らない: 表の長さで決まる値 (範囲は usp10_layout_fits が確かめる)
 pub(super) const fn layout() -> (u32, u32) {
     const RECORDS: u32 = SCRIPT_COUNT * 4;
     const CELLS: u32 = (SCRIPT_COUNT * 12).next_multiple_of(CACHE_CELL);
@@ -54,10 +52,6 @@ pub(super) const fn layout() -> (u32, u32) {
 /// # 契約
 /// - 拒む: 確保できないか書けなければ `End`
 /// - 後: 領域の先頭の番地。二度目からは同じ番地 @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>) -> Result<u32, End>)]
 pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
     if let Some(base) = ctx.dll().tables {
@@ -65,7 +59,7 @@ pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
     }
     let base = needs::allocate_tables(ctx)?.get();
     let (records, _) = layout();
-    let first = base.checked_add(records).ok_or(state("文字の種類の表の番地"))?;
+    let first = Base(base).offset(records).ok_or(state("文字の種類の表の番地"))?;
     // 組ごとの番地の並びの後ろに、組の二語の並び。
     let mut bytes = Vec::new();
     for (at, _) in (first..).step_by(8).zip(SCRIPTS) {
@@ -86,10 +80,6 @@ pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 書けない出力先なら `Unsupported`
 /// - 後: どちらの出力先も NULL なら E_INVALIDARG。NULL でない出力先に、並びの番地 (呼ぶ度に同じ) と数 225 を書いて S_OK。最後のエラーは変えない @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表を置くか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, Va)) -> Result<Reply, End>)]
 fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptGetProperties";
@@ -114,8 +104,6 @@ fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (Va, Va)) -
 /// # 契約
 /// - 拒む: 0x400・0x409・0x411 の他は測っていないので `None`
 /// - 後: 主の言語を上に、英語を下に持つ語と、1 @kani(usp10_digit_substitution) @test(sake::guests dxfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ロケールはどの値でも (表を引くだけ)
 pub(super) const fn digit_substitution(locale: u32, code_page: CodePage) -> Option<[u32; 2]> {
     const ENGLISH: u32 = 0x0009_0009;
     const JAPANESE: u32 = 0x0011_0009;
@@ -131,10 +119,6 @@ pub(super) const fn digit_substitution(locale: u32, code_page: CodePage) -> Opti
 /// # 契約
 /// - 拒む: 測っていないロケール ([`digit_substitution`])、書けない出力先なら `Unsupported`
 /// - 後: 出力先が NULL なら E_INVALIDARG。他は [`digit_substitution`] の二語を書いて最後のエラーを 0 にし、S_OK @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (LocaleNumber, Va)) -> Result<Reply, End>)]
 fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out): (LocaleNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptRecordDigitSubstitution";

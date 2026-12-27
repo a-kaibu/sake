@@ -2,7 +2,7 @@
 
 use crate::errno::Errno;
 use crate::signal::{DefaultAction, Signal};
-use crate::signals::{Cause, Handlers, Queue, Sent, Signals};
+use crate::signals::{Cause, ProcessSignals, Queue, Sent, Signals};
 
 /// `after` の次から一周する順番。`numbers` は小さい順のプロセスの番号で、`after` は最後になる。
 ///
@@ -102,10 +102,9 @@ pub enum Refused {
 /// 宛先の動作 `handlers` と設定 `signals` に、シグナルを残して、送った側への答えを返す。`suspended` は、宛先が子を待って止まっているか。
 ///
 /// # 契約
-/// - 拒む: 子を待って止まっている宛先を終わらせるシグナル。`signals` を変えない
+/// - 拒む: 子を待って止まっている宛先を終わらせるシグナル。`handlers` と `signals` を変えない
 /// - 後: 答えは 0。スレッドを指したシグナルが一杯なら EAGAIN @test(signals_are_sent_like_linux) @test(sake-linux-core schedule::tests::refused_signals_change_nothing)
-/// - 変える: signals
-pub fn post(handlers: &Handlers, signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
+pub fn post(handlers: &mut ProcessSignals, signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
     let by_default = handlers.defaults(signal);
     if by_default && suspended && signal.default_action() == DefaultAction::Ends {
         return Err(Refused::KillWaiter);

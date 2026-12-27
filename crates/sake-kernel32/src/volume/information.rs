@@ -15,7 +15,7 @@ use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use sake::win::{Reply, state};
 
 use super::place::{Place, Target, look};
@@ -83,7 +83,6 @@ pub(super) const fn writes(chars: Chars, label: Room, system: Room) -> Written {
 /// 名前の指すもの `place` のボリュームを答えない理由。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 根の形か区切りで終わる名前で C: の根を指せば `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、区切りで終わらない名前と使えない名前は ERROR_INVALID_NAME、根でないディレクトリは ERROR_DIR_NOT_ROOT、ファイルは ERROR_DIRECTORY、無い名前は ERROR_FILE_NOT_FOUND @kani(drive_root_forms) @test(sake::guests volinfo::the_default_host_matches_windows)
 pub(super) const fn refusal(place: Place) -> Option<WinError> {
     match (place.closed, place.target) {
@@ -100,8 +99,6 @@ pub(super) const fn refusal(place: Place) -> Option<WinError> {
 ///
 /// # 契約
 /// - 後: A 版は文字ごとに 1 バイト、W 版は 2 バイト @test(sake::guests volinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn spelled(text: &[u8], chars: Chars) -> Vec<u8> {
     let mut bytes = Vec::new();
     for byte in text.iter().chain(&[0]) {
@@ -117,10 +114,7 @@ fn spelled(text: &[u8], chars: Chars) -> Vec<u8> {
 /// 最も小さい大きさ (Windows の中では、大きさから作る答えの構造体の、文字の他の部分が入る大きさ)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 入れ物が無ければ大きさを見ずに `Enough`。`least` より小さければ `Unusable`、終わりの 0 まで入らなければ `Short` @kani(volume_information_rooms) @test(sake::guests volinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
 pub(super) const fn room(given: bool, size: u32, least: u32, length: u32) -> Room {
     if !given {
         Room::Enough
@@ -138,10 +132,6 @@ pub(super) const fn room(given: bool, size: u32, least: u32, length: u32) -> Roo
 /// # 契約
 /// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反の返事
 /// - 後: 名前が C: の根なら、[`writes`] の決めたものを NULL でない出力先へ書き、全て書けば TRUE (最後のエラーは変えない)、途中で止まればその理由で FALSE。他は [`refusal`] のエラーで FALSE @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_volume_information(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -180,10 +170,7 @@ fn get_volume_information(
 /// # 契約
 /// - 拒む: `get_volume_information` の拒むもの
 /// - 後: `get_volume_information` の答え (名前は既定の ANSI コードページ) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_volume_information` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     get_volume_information(ctx, "GetVolumeInformationA", Chars::Ansi, args)
@@ -192,10 +179,7 @@ fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Data
 /// # 契約
 /// - 拒む: `get_volume_information` の拒むもの
 /// - 後: `get_volume_information` の答え (名前は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_volume_information` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_volume_information_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     get_volume_information(ctx, "GetVolumeInformationW", Chars::Wide, args)

@@ -45,10 +45,6 @@ impl Opengl32 {
     /// # 契約
     /// - 拒む: 消した DC は測っていないので `End`
     /// - 後: 選べたら 1 で、[`Opengl32::chosen`] がその形式。同じ形式をもう一度選んでも 1。DC でなければ ERROR_INVALID_HANDLE、番号の外は ERROR_INVALID_PARAMETER、違う形式を選んだ後は ERROR_INVALID_PIXEL_FORMAT、ウィンドウに描けない形式は ERROR_INVALID_FLAGS、色のビット数の違うビットマップは ERROR_INVALID_FUNCTION で 0。ビットマップに描けない形式は最後のエラーを変えずに 0 @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests pixfmt::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも (範囲の外は 0 で答える)
     #[flux_rs::spec(fn(&mut Self, &str, Aim, u32) -> Result<Answer, End>)]
     pub(crate) fn set(&mut self, api: &'static str, aim: Aim, index: u32) -> Result<Answer, End> {
         let (answer, settled) = self.seen(aim).settle(index, surface::listing_error(self.listed)).map_err(halted(api))?;
@@ -80,10 +76,6 @@ const MOST_SWAPS: u32 = 16;
 /// # 契約
 /// - 拒む: 消した DC なら `End`。読めない求めは access violation
 /// - 後: [`surface::choose`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Va)) -> Result<Reply, End>)]
 pub(super) fn choose_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, wanted): (Hgdi, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, api, dc)?;
@@ -100,10 +92,6 @@ pub(super) fn choose_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
 /// # 契約
 /// - 拒む: 消した DC なら `End`。読めない求めは access violation
 /// - 後: [`surface::choose`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Va)) -> Result<Reply, End>)]
 fn wgl_choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Result<Reply, End> {
     choose_format(ctx, "wglChoosePixelFormat", args)
@@ -112,10 +100,6 @@ fn wgl_choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) ->
 /// # 契約
 /// - 拒む: [`describe_pixel_format`] の拒むもの
 /// - 後: [`describe_pixel_format`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
 fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
     describe_pixel_format(ctx, "wglDescribePixelFormat", args)
@@ -124,10 +108,6 @@ fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index
 /// # 契約
 /// - 拒む: 書けない入れ物は access violation
 /// - 後: [`surface::describe`] の答えで、書くバイトがあれば入れ物に書く @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, index, size, out): (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, api, dc)?;
@@ -143,10 +123,6 @@ pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'stat
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 選んだ形式。選んでいないか DC でなければ 0 と ERROR_INVALID_PIXEL_FORMAT @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     match needs::aim(ctx, "wglGetPixelFormat", dc)? {
@@ -158,10 +134,6 @@ fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Resu
 /// # 契約
 /// - 拒む: 消した DC なら `End`
 /// - 後: [`Opengl32::set`] の答え @test(sake::guests pixopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
 fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, "wglSetPixelFormat", dc)?;
@@ -171,10 +143,6 @@ fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (
 /// # 契約
 /// - 拒む: 消した DC なら `End`
 /// - 後: [`Seen::swap`] の答え。裏の面があればウィンドウに写す @test(sake::guests glshare::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     flip(ctx, "wglSwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
@@ -183,10 +151,6 @@ fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<R
 /// # 契約
 /// - 拒む: 消した DC なら `End`。読めない並びは access violation
 /// - 後: 並びの DC とビットの組ごとに [`Seen::swap_one`] を行い、値を下から順のビットにして返す。16 を超える数は 0 と ERROR_INVALID_FUNCTION @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (DataLength, Va)) -> Result<Reply, End>)]
 fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (DataLength, Va)) -> Result<Reply, End> {
     if count.0 > MOST_SWAPS {

@@ -145,10 +145,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、ディレクトリでなければ `Refusal::NotDirectory`、消されていれば `Refusal::NoEntry`、macOS なら `Failure::Unmeasured`
     /// - 後: `.`、`..`、付けたのが新しい順の名前。残りが無ければ `None` で、位置は終わり @test(listing_matches_linux)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Listed>, Failure>)]
     pub fn listed(&mut self, fd: i32) -> Answer<Option<Listed>> {
         self.settle_descriptors()?;
@@ -189,8 +186,6 @@ impl<S: Store> Files<S> {
     /// - 前: 直前の [`Files::listed`] が名前を返した @caller
     /// - 拒む: [`Files::listed`] と同じ
     /// - 後: 次の名前の位置。残りが無ければ終わりの位置 @test(listing_matches_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn after(&self, fd: i32) -> Answer<i64> {
         let (id, at) = self.listing(fd)?;
         if self.tree.numbered(id)? && at != 0 {
@@ -213,10 +208,7 @@ impl<S: Store> Files<S> {
     /// - 前: 直前の [`Files::listed`] が名前を返した @caller
     /// - 拒む: [`Files::listed`] と同じ
     /// - 後: 位置は [`Files::after`] の答え @test(listing_matches_linux)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn pass(&mut self, fd: i32) -> Answer<()> {
         let next = self.after(fd)?;

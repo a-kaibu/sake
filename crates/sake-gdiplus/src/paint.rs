@@ -32,10 +32,10 @@ use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use crate::objects;
-use sake_gdiplus_rules::paint::area::{Reach, everywhere, reach};
+use sake_gdiplus_rules::paint::area::{Frame, Reach, everywhere, reach};
 use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::Ink;
-use sake_gdiplus_rules::paint::brush::{Samples, Stretch};
+use sake_gdiplus_rules::paint::brush::Samples;
 use sake_gdiplus_rules::paint::mix::{Compose, Deep, Lay, Mixer, deep, lay_row, replace_row};
 use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
 use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned};
@@ -73,36 +73,11 @@ struct Fill<'a> {
 }
 
 impl Canvas {
-    /// 範囲 `area` を、借りた面の塗ってよい矩形で分けたもの。
-    fn cut(&self, area: [Range<u32>; 2]) -> Vec<[Range<u32>; 2]> {
-        let Some(rects) = &self.within else { return vec![area] };
-        let part = |range: &Range<u32>, from: i32, to: i32| {
-            // 範囲の中に寄せた値は 32 ビットに入る。
-            let edge = |at: i32| match u32::try_from(i64::from(at).clamp(i64::from(range.start), i64::from(range.end))) {
-                Ok(at) => at,
-                Err(std::num::TryFromIntError { .. }) => range.end,
-            };
-            edge(from)..edge(to)
-        };
-        let [columns, lines] = &area;
-        rects.iter().map(|rect| [part(columns, rect.left, rect.right), part(lines, rect.top, rect.bottom)]).collect()
-    }
-
-    /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。切り抜きと `clip` の両方に入り、絵の中のもの。
+    /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。
     fn areas(&self) -> Vec<[Range<u32>; 2]> {
-        let ((width, height), [columns, lines]) = (self.size, self.clip.map(|limit| limit.map(|(from, to)| from..to)));
-        let span = |from: i32, to: i32| (i64::from(from), u64::from(to.max(from).abs_diff(from)));
-        self.held
-            .seen()
-            .blocks()
-            .iter()
-            .map(|block| {
-                let ((left, across), (top, down)) = (span(block.left, block.right), span(block.top, block.bottom));
-                [Stretch { from: left, count: across }.within(columns.clone(), width), Stretch { from: top, count: down }.within(lines.clone(), height)]
-            })
-            .flat_map(|area| self.cut(area))
-            .filter(|area| area.iter().all(|range| !range.is_empty()))
-            .collect()
+        let (width, height) = self.size;
+        let frame = Frame { size: Size { width, height }, limits: self.clip, lent: self.within.as_deref() };
+        frame.paintable(self.held.seen().blocks())
     }
 }
 
@@ -112,10 +87,7 @@ impl Fill<'_> {
     /// # 契約
     /// - 拒む: [`Ink::row`] の拒むもの
     /// - 後: 筆の色を、一画素の `full` 個の標本のうち塗る数の割合で薄めた色 @test(sake::guests gdipfill::the_default_host_matches_windows)
-    /// - 変える: memory
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, &mut Batch, &Strip, u32, u32) -> Result<Vec<u32>, MemFault>)]
     fn colors(&self, memory: &mut Batch<'_, '_>, strip: &Strip, y: u32, full: u32) -> Result<Vec<u32>, MemFault> {
         if strip.counts.is_empty() {
@@ -133,10 +105,6 @@ impl Fill<'_> {
     /// # 契約
     /// - 拒む: 絵か筆の画素に触れられなければ `MemFault`
     /// - 後: 塗る画素に筆の色を重ねる。番号と 16 ビットずつの色の絵は、塗らない画素も書き戻す @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
-    /// - 変える: memory、mixer
-    /// - 失敗: 変えうる memory、mixer — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 大きさはゲストの値でどの値でも
     fn run(&self, memory: &mut Batch<'_, '_>, store: &mut Store, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
         let depth = deep(self.plane.format);
         let whole = matches!(depth, Deep::Indexed | Deep::Wide);
@@ -180,6 +148,26 @@ impl Fill<'_> {
         }
         Ok(())
     }
+}
+
+/// 絵 `plane` の全ての画素を `mixer` に通して書き戻す。
+///
+/// # 契約
+/// - 拒む: 画素に触れられなければ `MemFault`
+/// - 後: どの画素も色を混ぜない [`lay_row`] の値 @test(sake::guests gdiptf::the_default_host_matches_windows)
+fn remix(memory: &mut Batch<'_, '_>, (plane, store): (&Plane, &mut Store), mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
+    if plane.width == 0 {
+        return Ok(());
+    }
+    for y in 0..plane.height {
+        let (at, _) = plane.place(0, y);
+        let count = Touched(0..plane.width).count();
+        let mut row = vec![0; plane.span(count)];
+        store.read(memory, at, &mut row)?;
+        lay_row(mixer, &mut row, Lay { format: plane.format, count, colors: &[], first: 0 });
+        store.write(memory, at, &row)?;
+    }
+    Ok(())
 }
 
 /// 描く先の絵。
@@ -237,7 +225,6 @@ impl Store {
     /// # 契約
     /// - 拒む: 読めなければ `MemFault`
     /// - 後: 置き場所のその番地のバイト @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows)
-    /// - 変える: memory、into
     /// - 失敗: 変えうる memory、into — 読むために借りる。ゲストの状態は変えない
     pub(super) fn read(&self, memory: &mut Batch<'_, '_>, at: Va, into: &mut [u8]) -> Result<(), MemFault> {
         match self {
@@ -255,8 +242,6 @@ impl Store {
     /// # 契約
     /// - 拒む: 書けなければ `MemFault`
     /// - 後: 置き場所のその番地のバイトが `from` @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows)
-    /// - 変える: self、memory
-    /// - 失敗: 変えうる self、memory — 書く途中で止まる
     pub(super) fn write(&mut self, memory: &mut Batch<'_, '_>, at: Va, from: &[u8]) -> Result<(), MemFault> {
         match self {
             Store::Guest => memory.write(at, from),
@@ -292,8 +277,6 @@ fn canvas_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics)
 /// # 契約
 /// - 拒む: [`canvas_of`] の拒むもの
 /// - 後: 面の全体と、描く先を作ったときの DC の切り抜きの重なり。ウィンドウはクライアント域で、隠れた所も入る @test(sake::guests gdipvis::the_default_host_matches_windows) @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 借りる途中で止まる
 pub(super) fn surface_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<clip::Area, Status>, End> {
     let canvas = match canvas_of(ctx, api, held)? {
         Ok(canvas) => canvas,
@@ -312,8 +295,6 @@ pub(super) fn surface_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`canvas_of`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、他は [`canvas_of`] の答え @test(sake::guests gdipmodeb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 借りる途中で止まる
 fn cleared(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32) -> Result<Result<Canvas, Status>, End> {
     match objects::held_object::<Graphics>(ctx, api, graphics)? {
         Ok(held) => canvas_of(ctx, api, &held),
@@ -326,8 +307,6 @@ fn cleared(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32) -> 
 /// # 契約
 /// - 拒む: [`sheet::open_sheet`] と [`needs::read_lent`] の拒むもの
 /// - 後: 絵なら [`sheet::open_sheet`] の答え、DC かウィンドウならその描く行の写しと空の色表 @test(sake::guests gdipdc::the_default_host_matches_windows) @test(sake::guests gdipddb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写しと分け合う画素を分ける途中で止まる
 fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas) -> Result<Result<(Plane, Palette, Store), Reply>, End> {
     match canvas.onto {
         Onto::Image(image) => Ok(sheet::open_sheet(ctx, api, image)?.map(|(plane, palette)| (plane, palette, Store::Guest))),
@@ -351,8 +330,6 @@ fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas) -> R
 /// # 契約
 /// - 拒む: [`needs::write_lent`] の拒むもの
 /// - 後: 借りた面なら写しを書き戻す @test(sake::guests gdipddb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn close(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, store: Store) -> Result<(), End> {
     match store {
         Store::Guest => Ok(()),
@@ -369,8 +346,6 @@ fn close(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, store: Store) -> Res
 /// # 契約
 /// - 拒む: [`sheet::sole_sheet`] と [`Ink::of`] の拒むもの、kome の失敗なら `End`
 /// - 後: `reach` が大きすぎると言えば ValueOverflow、絵に触れなければ Ok で何もしない。触れて、絵を貸し出していれば GenericError、筆の色を決められなければ塗る画素の無い塗りをして GenericError、他は塗って Ok。画素に触れられなければ access violation の答え @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Canvas, &Brush, Reach) -> Result<Reply, End>)]
 fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Reply, End> {
     Ok(match cover_with(ctx, api, canvas, brush, reach)? {
@@ -384,8 +359,6 @@ fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, bru
 /// # 契約
 /// - 拒む: [`sheet::open_sheet`] と [`Ink::of`] の拒むもの、kome の失敗なら `End`
 /// - 後: [`paint`] の状態。絵を貸し出しているか画素に触れられなければその答え @test(sake::guests gdipfill::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Result<Status, Reply>, End> {
     let cover = match reach {
         Reach::TooLarge => return Ok(Ok(Status::ValueOverflow)),
@@ -428,10 +401,6 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`canvas_of`] と [`paint`] の拒むもの
 /// - 後: 描く先か筆が NULL なら InvalidParameter。長方形は長さの単位と倍率で画素に直し、[`reach`] の所を塗る [`paint`] の答え @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), [Real; 4]) -> Result<Reply, End>)]
 fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u32, u32), rect: [Real; 4]) -> Result<Reply, End> {
     let held = match objects::held_object::<Graphics>(ctx, api, graphics)? {
@@ -467,10 +436,6 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`canvas_of`] と [`paint`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。合成の仕方と変換と滑らかさによらず、切り抜きの中の全ての画素を色で置き換える [`paint`] の答え @test(sake::guests gdipmodeb::the_default_host_matches_windows) @test(sake::guests gdipmode::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
 fn graphics_clear(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, color): (GpGraphics, Number)) -> Result<Reply, End> {
     const API: &str = "GdipGraphicsClear";
@@ -490,10 +455,6 @@ fn graphics_clear(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, color): (GpGraphics
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`canvas_of`] と [`paint`] の拒むもの
 /// - 後: 描く先かペンが NULL なら InvalidParameter。[`stroke`] の所をペンの色で塗る [`paint`] の答え @test(sake::guests gdipdraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpPen, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): (GpGraphics, GpPen, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "GdipDrawLineI";
@@ -526,10 +487,6 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
 /// # 契約
 /// - 拒む: [`fill`] の拒むもの
 /// - 後: [`fill`] の答え @test(sake::guests gdipfill::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Real, Real, Real, Real)) -> Result<Reply, End>)]
 fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Real, Real, Real, Real)) -> Result<Reply, End> {
     fill(ctx, "GdipFillRectangle", (graphics.0, brush.0), [x, y, width, height])
@@ -540,10 +497,6 @@ fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width,
 /// # 契約
 /// - 拒む: [`fill`] の拒むもの
 /// - 後: 四つの値を単精度の数に直した [`fill`] の答え @test(sake::guests gdipfill::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn fill_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     fill(ctx, "GdipFillRectangleI", (graphics.0, brush.0), [x.0, y.0, width.0, height.0].map(Real::from_int))

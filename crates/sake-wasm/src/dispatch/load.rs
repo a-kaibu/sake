@@ -20,7 +20,6 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で `shape` の形で翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口と、`shape` でない形になる入口 (覚えているか、作って分かった) は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
-    /// - 変える: bus, meter, self.shapes, self.heads, self.shelf, batch
     pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, shape: Shape, batch: &mut Vec<Content>, meter: &mut R) {
         let mut bytes: usize = batch.iter().map(|content| content.block.wasm.len()).sum();
         while batch.len() < BATCH_MOST {
@@ -50,7 +49,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 上限に届くなら先に空にし、`batch` を一つの module にまとめて一度だけ読み込み、それぞれのブロックを置く。先頭を置けなければ `false`。どれかが XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す。x87 を触るなら、以後の呼び出しは x87 の状態も写す @test(warm_entries_are_loaded_in_one_module)
-    /// - 変える: bus, meter, self.shelf, self.sync
     /// - 失敗: 変えうる bus, meter, self.shelf, self.sync — 上限で空にした置き場と実行器の失敗の理由
     pub(super) fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, batch: Vec<Content>, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
@@ -67,7 +65,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: `content` だけの module を読み込んで置く。置けなければ `false` @test(every_run_matches_the_reference_from_cold_to_optimized)
-    /// - 変える: bus, meter, self.shelf, self.sync
     /// - 失敗: 変えうる bus, meter, self.shelf, self.sync — 上限で空にした置き場と実行器の失敗の理由
     pub(super) fn load_one<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, content: Content, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where

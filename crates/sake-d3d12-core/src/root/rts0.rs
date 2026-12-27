@@ -33,8 +33,6 @@ const UNCHECKED: u8 = 2;
 /// # 契約
 /// - 拒む: 部分の大きさが 32 ビットに収まらなければ `None`
 /// - 後: 版 1.0 は記述子と範囲の旗を、1.1 まではサンプラーの旗を書かない。範囲の旗は位置の前 @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 検査を通った記述はどれでも
 #[must_use]
 pub fn encode(root: &Verified, version: Version) -> Option<Vec<u8>> {
     let root = root.root();
@@ -66,8 +64,6 @@ pub fn encode(root: &Verified, version: Version) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 語の番号の 4 倍 @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (確かめるだけ)
 fn address(start: u32, after: usize) -> Option<u32> {
     u32::try_from(after).ok()?.checked_add(start)?.checked_mul(4)
 }
@@ -77,10 +73,6 @@ fn address(start: u32, after: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: 範囲の数か番地が 32 ビットに収まらなければ `None`
 /// - 後: 表は範囲の数と、中身のすぐ後の範囲の番地と、範囲の並び @test(sake::guests d3d12root::the_default_host_matches_windows)
-/// - 変える: out
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 欄はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&Body, Version, u32, &mut Vec<u32>) -> Option<u32>)]
 fn body_words(body: &Body, version: Version, at: u32, out: &mut Vec<u32>) -> Option<u32> {
     Some(match body {
@@ -134,8 +126,6 @@ impl Window<'_> {
     ///
     /// # 契約
     /// - 後: 巡った終わりの番地が部分の終わりの番地以下なら真 @test(sake::guests d3d12back::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
     const fn holds(&self, at: u32, len: u32) -> bool {
         self.place.wrapping_add(at).wrapping_add(len) <= self.place.wrapping_add(self.size)
     }
@@ -145,8 +135,6 @@ impl Window<'_> {
     /// # 契約
     /// - 拒む: 入れ物の外なら [`Unread::Outside`]
     /// - 後: 小さい桁からの 4 バイト。番地は揃っていなくてもよい @test(sake::guests d3d12back::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
     fn word(&self, at: u32) -> Result<u32, Unread> {
         let start = sake_num::host_len(self.base.wrapping_add(at));
         let bytes = self.container.get(start..).and_then(<[u8]>::first_chunk).ok_or(Unread::Outside)?;
@@ -158,8 +146,6 @@ impl Window<'_> {
     /// # 契約
     /// - 拒む: 入れ物の外なら [`Unread::Outside`]
     /// - 後: 続きの語 @test(sake::guests d3d12back::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
     fn words<const N: usize>(&self, at: u32) -> Result<[u32; N], Unread> {
         let mut words = [0; N];
         let mut next = at;
@@ -175,8 +161,6 @@ impl Window<'_> {
     /// # 契約
     /// - 拒む: 大きさが 32 ビットに収まらないか部分に収まらなければ `None`
     /// - 後: 番地の並び @test(sake::guests d3d12back::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地と数はどの値でも (確かめるだけ)
     fn rows(&self, at: u32, count: u32, each: u32) -> Option<Vec<u32>> {
         let len = count.checked_mul(each)?;
         if !self.holds(at, len) {
@@ -197,8 +181,6 @@ impl Window<'_> {
 /// # 契約
 /// - 拒む: 入れ物か RTS0 が壊れていれば [`Unread::Refused`]。一つ以上のパラメーターの頭の並びが部分の外なら [`Unread::Outside`]
 /// - 後: 塊の版と記述。根の旗の 31 番のビットは落とす。値の検査はしない。版 1.0 の範囲と記述子には 1.1 の意味の旗を付ける @test(sake::guests d3d12back::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 塊はどの値でも (拒むのが仕事)
 pub fn decode(container: &[u8], data: u32) -> Result<(Version, Root<Body>), Unread> {
     let window = part(container, data).ok_or(Unread::Refused)?;
     if window.size < HEADER_LEN {
@@ -225,8 +207,6 @@ pub fn decode(container: &[u8], data: u32) -> Result<(Version, Root<Body>), Unre
 /// # 契約
 /// - 拒む: 知らない種類か、中身が部分に収まらなければ [`Unread::Refused`]
 /// - 後: 中身。範囲が 0 個の表は範囲の番地を見ない @test(sake::guests d3d12back::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地と種類はどの値でも (確かめるだけ)
 fn body_of(window: &Window<'_>, version: Version, kind: u32, at: u32) -> Result<Body, Unread> {
     let len = match kind {
         TABLE => 8,
@@ -255,8 +235,6 @@ fn body_of(window: &Window<'_>, version: Version, kind: u32, at: u32) -> Result<
 /// # 契約
 /// - 拒む: 範囲の並びが部分に収まらなければ [`Unread::Refused`]
 /// - 後: 範囲。0 個なら範囲の番地を見ない @test(sake::guests d3d12back::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
 fn ranges_of(window: &Window<'_>, version: Version, at: u32) -> Result<Vec<Range>, Unread> {
     let [count, first] = window.words(at)?;
     let mut ranges = Vec::new();
@@ -276,8 +254,6 @@ fn ranges_of(window: &Window<'_>, version: Version, at: u32) -> Result<Vec<Range
 /// # 契約
 /// - 拒む: 名前・版 (1.0)・大きさの欄・計算値が違うなら `None`
 /// - 後: 部分の数。全てのバイトが同じ 0・1・2 の計算値は確かめない @test(sake::guests d3d12back::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 塊はどの値でも (拒むのが仕事)
 fn headed(whole: &Window<'_>) -> Option<u32> {
     let [magic, _, _, _, _, one, size, count] = whole.words(0).ok()?;
     if magic.to_le_bytes() != *b"DXBC" || one != 1 || size != whole.size {
@@ -293,8 +269,6 @@ fn headed(whole: &Window<'_>) -> Option<u32> {
 /// # 契約
 /// - 拒む: [`headed`] が拒む、部分が番地の並びのすぐ後から隙間なく並ばない、入れ物の終わりを 1 バイトより多く越える、RTS0 が無いなら `None`
 /// - 後: 部分の番地と大きさ @test(sake::guests d3d12back::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 塊はどの値でも (拒むのが仕事)
 fn part(container: &[u8], data: u32) -> Option<Window<'_>> {
     let total = u32::try_from(container.len()).ok()?;
     let whole = Window { container, base: 0, place: data, size: total };

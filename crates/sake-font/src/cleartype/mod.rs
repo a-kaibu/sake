@@ -24,8 +24,6 @@ pub use self::scan::{Dropout, Midpoint, Over, Point, Scan, nearest};
 ///
 /// # 契約
 /// - 後: 縦は (20 `ppem` - 10) / 1000 の切り捨て、横はそれに 1 を足した値 @kani(gdi_emboldening)
-///
-/// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 #[must_use]
 pub const fn emboldening(ppem: u32) -> (u32, u32) {
     let up = ppem.saturating_mul(20).saturating_sub(10).wrapping_div(1000);
@@ -37,8 +35,6 @@ pub const fn emboldening(ppem: u32) -> (u32, u32) {
 /// # 契約
 /// - 前: `upm` は 0 でない
 /// - 後: 64 `units` `ppem` / `upm` に最も近い整数 (半分は大きい方) @test(the_coordinates_round_halves_up)
-///
-/// 篩型で絞らない: 座標はどの値でも (掛けて割るだけ)
 #[must_use]
 pub fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
     let upm = i64::from(upm);
@@ -52,8 +48,6 @@ pub fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) か、走査する大きさの補い方を `dropout` が答えなければ `None`
 /// - 後: 上の規則の濃さの像。灯りの無い輪郭は空の像。背景に入る列は、輪郭の点の 1/64 画素の範囲を含む画素の、左右の 1 画素外 (太字は右へ重ねる分も) まで @test(the_letters_match_the_measured_pixels)
-///
-/// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: D, ppem: u32, bold: bool) -> Option<Image> {
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
@@ -103,10 +97,23 @@ pub struct Offset {
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: 上の 1、2 の手順の標本の像の、画素ごとの三色の 0 から 255 の濃さ。灯りの無い輪郭は空の像 @test(the_alphas_match_the_measured_texture)
-///
-/// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
 #[must_use]
-pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Image> {
+pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, offset: Offset) -> Option<Image> {
+    Some(Samples::of(&spans(contours, upm, dropout, ppem, offset)?, 0).map_or_default(|samples| samples.alphas()))
+}
+
+/// [`coverage`] の、行ごとの三色の窓の数を `tone` で直す版 (中間の ClearType の強さ)。
+///
+/// # 契約
+/// - 拒む: [`coverage`] の拒むもの
+/// - 後: [`bits::Samples::toned`] の濃さ。灯りの無い輪郭は空の像 @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
+#[must_use]
+pub fn toned_coverage<F: Fn([u32; 3]) -> [u32; 3]>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, offset: Offset, tone: F) -> Option<Image> {
+    Some(Samples::of(&spans(contours, upm, dropout, ppem, offset)?, 0).map_or_default(|samples| samples.toned(tone)))
+}
+
+/// [`coverage`] の、行ごとの灯りの範囲。
+fn spans(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<(i64, Vec<scan::Span>)>> {
     let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
         let place = |point: &OutlinePoint| Point {
@@ -116,7 +123,7 @@ pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
-    Some(Samples::of(&scan.spans(dropout)?, 0).map_or_default(|samples| samples.alphas()))
+    scan.spans(dropout)
 }
 
 /// 灰色の滑らかさの一画素の標本の横と縦の数。
@@ -130,8 +137,6 @@ pub const GRAY: i64 = 4;
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: 灯りのある画素ごとの標本の数 @test(sake::guests d2dgray::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
 #[must_use]
 pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<((i64, i64), u8)>> {
     let mut scan = Scan::rounding(Midpoint::Downward);
@@ -170,8 +175,6 @@ pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, Offset { right,
 /// # 契約
 /// - 拒む: [`solid`] の拒むもの
 /// - 後: 丸めた座標の [`solid`] @test(sake::guests d2dgray::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 #[must_use]
 pub fn aliased(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32) -> Option<Vec<(i64, i64)>> {
     let place = |point: &OutlinePoint| Point { x: placed_outward(point.x, ppem, upm), y: placed_outward(point.y, ppem, upm), on: point.on };
@@ -184,8 +187,6 @@ pub fn aliased(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32) -> Option<Ve
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: 画素の真ん中が輪郭の中にある画素と、`dropout` の補う画素。重なりは一度とは限らない @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 点はどの値でも (溢れは断る)
 #[must_use]
 pub fn solid(contours: &[Vec<Point>], dropout: Dropout) -> Option<Vec<(i64, i64)>> {
     let mut scan = Scan::default();

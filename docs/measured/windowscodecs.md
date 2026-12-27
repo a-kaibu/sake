@@ -45,6 +45,9 @@
 - 一度目の GetPixelFormat が道を決める。24bppBGR なら、ビットマップを作る道: QueryInterface({7543696A-…})、GetPixelFormat、(索引なら)
   CopyPalette、GetSize 二度、GetPixelFormat、GetResolution、全体を一回の CopyPixels。写す矩形と行の幅は一度目の大きさで、二度目の大きさに
   収まらなければ E_INVALIDARG
+- 二度目の大きさが一度目より小さい (行の幅が足りない) と、Windows は小さい方で場所を取って大きい矩形を写させ、自分のヒープを壊す。
+  wicguestpal をこの組を含めて 40 回動かすと 11〜16 回が 0xc0000374 などで落ち、外すと 40 回とも通った (2026-12-27、windows-2025)。
+  ゲストにはこの組を載せない。sake はヒープを壊さず、二度目の幅の段で全ての行を写して色を作る
 - 他の形式は、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、GetSize、QueryInterface({7543696A-…})、GetPixelFormat、GetSize、
   (索引なら) CopyPalette、GetResolution、一行ずつの CopyPixels の順。行は一度目の大きさの幅と高さで、行の幅 (stride) は二度目の大きさの幅で数える
 - 二度目の形式が CMYK なら {7543696A-…} を尋ねず、二度目の GetSize の後に IWICBitmapSourceTransform をもう一度尋ねる。三度目の形式は CMYK か
@@ -475,4 +478,46 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
 - ICC の APP2 が二つ以上で、総数 (中身の 13 バイト目) が 2 以上、番号 (12 バイト目) が違うものは、一つ目の塊の位置の一つの
   読み手がまとめて読む (guest/wicjpgiccm.golden)。項目はファイルの順で、塊ごとの (p+2, 2) (どれも移った位置を受け取る)、
   先頭から合わせて 33 バイトまで、塊ごとの (p, L+2)。後の二つは、塊の間で覚えた位置へ戻らない。全てが 1/1 の塊は、それぞれの
-  読み手を持つ。ほかの番号の並び、Photoshop の APP13、APP1 の Exif と XMP の塊は、`UnmeasuredFile` で止まる。
+  読み手を持つ。ほかの番号の並び、APP1 の XMP の塊、二つ以上の Photoshop の APP13 は、`UnmeasuredFile` で止まる。
+- APP1 の中身が `Exif` と 0 が二つで始まる塊は TIFF の読み手を持つ (guest/wicjpgexif.golden)。項目は (p+2, 2)、
+  (p, min(L+2, 33))、(p+4, 6)、続けて TIFF の中身の読み。`Exif` の後が別のバイトの塊は、中身を知らない塊。以下の位置は TIFF の
+  先頭からで、中身の大きさを n とする。
+  - 見出し (0, min(n, 8))。n が 0 なら読まない項目になり、STREAMREAD (0x88982f72) で断る。`II` と 42、`MM` と 42 のどちらでも
+    なければ BADMETADATAHEADER (0x88982f63)。初めの IFD の位置が n 以上なら E_INVALIDARG。
+  - 下調べ: 初めの IFD の項目の数 (2 バイト) を読み、項目が中身に収まらなければ BADIMAGE。続けて次の IFD の位置 (4 バイト) を
+    読み、収まらなければ STREAMREAD。
+  - 初めの IFD: 項目の数をもう一度読み、項目を 12 バイトずつ、次の IFD の位置を 4 バイト、4 バイトを超える値を項目の順に読む。
+    値の大きさは型の大きさ (型 1 から 12) と数の積で、位置が 8 未満か中身に収まらない値は読まない。知らない型は読まない。
+  - GPS の IFD を指す項目 (0x8825) と、Exif の IFD の中の相互運用の IFD を指す項目 (0xa005) は、型が LONG か IFD で数が 1 なら、
+    その項目の直後に指す先の IFD を同じ順で読む。壊れた GPS の IFD は読めた所まででやめて続ける。
+  - Exif の IFD を指す項目 (0x8769) は、初めの IFD の値の後に読む。中身の外なら VALUEOUTOFRANGE、初めの IFD を指せば項目の数を
+    読んで BADHEADER、項目が収まらなければ BADMETADATAHEADER。
+  - 次の IFD は、位置が 0 でなく中身の内なら最後に読む。項目が収まらなければ BADMETADATAHEADER。そこから指す IFD と、その次の
+    IFD は読まない。
+  - 失敗は、読み手が終わりに戻った後に、始まりへ戻して参照を返して断る。
+  - XMP (0x2bc)、Photoshop (0x8649)、IPTC (0x83bb) を持つ IFD は、中の読み手の順を測っておらず `UnmeasuredFile` で止まる。
+- APP1 の中身が `http://ns.adobe.com/xap/1.0/` と 0 で始まる塊は XMP の読み手を持つ (guest/wicjpgxmp.golden)。以下の位置は塊の印から。
+  - 項目は (p+2, 2)、(p, min(L+2, 33))、XMP の中身 (p+33 から塊の終わり) の先頭 min(長さ, 76) バイト、中身の全体、位置を聞いて戻る。
+  - 開くのは UTF-8 の整形式の XML で、根が rdf:RDF か rdf:RDF を一つ持つ x:xmpmeta のもの。rdf:RDF の子は rdf:Description。
+    xpacket の囲み、コメント、CDATA、実体参照、末尾の 0 一つは通る。
+  - 根が RDF でないと WINCODEC_ERR の 0x88982f8f、XML 宣言があると 0x88982f63、BOM、UTF-16、整形式でないもの、二つの根、
+    二つ以上の末尾の 0 は E_INVALIDARG。これらは `UnmeasuredFile` で止まる。
+  - 中身の全体は、先頭の 4092 バイトと残り全部の二回で読む (guest/wicjpgxmp.golden)。Windows は 8200 バイトほどまではこの区切りで、
+    それより長いと XML の中身で区切りが変わる (詰め物で 12300 なら 4092、4461、3747、65000 なら 4092、4461、8192、16384、31871)。
+    sake は長いものも二回で読む (こたの判断。結果と画素は同じ)。XMP の読みと Seek の失敗は測っていない。
+- APP13 の中身が `Photoshop 3.0` か `Photoshop 2.5` と 0 で始まる塊は Photoshop の読み手を持つ (guest/wicjpgphot.golden)。
+  読み越えた直後の先読みは Photoshop でない APP13 と同じ。中身が `Photoshop ` の 10 バイトだけなら中身を知らない塊。以下の位置は
+  塊の印から。
+  - 項目は (p+2, 2)、(p, min(L+2, 33))、本文の全体 (p+4, L-2)。本文が名乗りの 14 バイトだけなら本文を読まずに
+    BADMETADATAHEADER で断る。
+  - p+18 から、8BIM の項目ごとに見出し 7 バイト (足りなければ残りを読んで STREAMREAD で断る) と大きさ 4 バイトを全部読む。
+    名前は長さの 1 バイトと合わせて偶数に詰め、中身は偶数に詰める。詰めを含めて塊を越えれば E_INVALIDARG。`8BIM` の 4 バイトは
+    確かめない。
+  - 続けて項目ごとに (項目の位置, min(全体, 33))。解像度 (0x3ed)、IPTC (0x404)、IPTC の要約 (0x425) は、名前の長さ、名前、
+    詰め、大きさを読み、解像度は中身が 16 バイトなら 4、2、2、4、2、2、要約は 16 バイトなら全体、IPTC は全体と記録ごとの欄を
+    読む。ほかの番号は (項目の位置, 全体)。
+  - IPTC の記録は印、記録の番号、項目の番号、長さ 2 バイト、値。長さの上の 1 ビットが立てば下の 15 ビットは長さを持つバイトの数
+    (4 だけを測った)。残りが足りなければ残りだけを読んで終わる。
+  - 解像度と要約の先頭の後の呼び出しと、IPTC の記録の呼び出しは、失敗しても断らない (guest/wicjpgphf.golden)。覚えた位置へ
+    戻って次の項目へ進む。
+- 塊の読み手を一つでも作れば、後で断っても、次の名乗りの読みは 33 バイトになる。

@@ -108,8 +108,6 @@ impl<I> Loader<Addr64> for Wasmi<I> {
         self.machine.release();
     }
 
-    ///
-    /// 篩型で絞らない: バイト数はどの値でも (数えを返すだけ)
     fn held(&self) -> usize {
         self.machine.held()
     }
@@ -119,8 +117,6 @@ impl<I: Arch> Engine<I> for Wasmi<I> {
     /// 実行器ごとに別の記憶を持つ。
     const SHARES_GUEST: bool = false;
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも
     #[flux_rs::spec(fn<B>(&mut Self, &Block, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<Called, Failure>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &Block, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<Called, Failure> {
         let bases = Bases { tlb: 0, region: REGION_AT };

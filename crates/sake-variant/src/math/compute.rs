@@ -52,8 +52,6 @@ pub struct Operand {
 /// # 契約
 /// - 拒む: 規則はこのファイルの先頭
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varadd::the_default_host_matches_windows) @test(sake::guests varsub::the_default_host_matches_windows) @test(sake::guests varmul::the_default_host_matches_windows) @test(sake::guests vardiv::the_default_host_matches_windows) @test(sake::guests vardecs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub fn computed(sum: Sum, left: &Operand, right: &Operand) -> Result<Made, Refused> {
     let grade = left.grade.with(sum, right.grade);
     let nothing = left.grade == Grade::Empty || right.grade == Grade::Empty;
@@ -82,8 +80,6 @@ pub fn computed(sum: Sum, left: &Operand, right: &Operand) -> Result<Made, Refus
 ///
 /// # 契約
 /// - 後: VT_EMPTY の計算は VT_I2 @test(sake::guests varadd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 const fn number(grade: Grade) -> u16 {
     match grade {
         Grade::Byte => BYTE,
@@ -111,8 +107,6 @@ fn integer(amount: &Amount) -> i128 {
 ///
 /// # 契約
 /// - 後: 64 ビットの整数どうしなら正確な値 @test(sake::guests varmul::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn exact(sum: Sum, left: &Amount, right: &Amount) -> i128 {
     let (first, second) = (integer(left), integer(right));
     match sum {
@@ -127,8 +121,6 @@ fn exact(sum: Sum, left: &Amount, right: &Amount) -> i128 {
 /// # 契約
 /// - 拒む: VT_I4 か、VT_I8 の計算で VT_I8 に入らなければ `None`
 /// - 後: VT_I4 から VT_I8 へは広げない @kani(oleaut_whole_widens) @test(sake::guests varadd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (範囲を確かめる)
 fn whole(grade: Grade, value: i128) -> Option<Made> {
     if grade == Grade::Huge {
         return i64::try_from(value).ok().map(|value| Made::value(HUGE, &value.to_le_bytes()));
@@ -147,8 +139,6 @@ fn whole(grade: Grade, value: i128) -> Option<Made> {
 /// # 契約
 /// - 拒む: 0 での商と、有限でない答えは DISP_E_OVERFLOW。ただし単精度の和と差と積は断らない
 /// - 後: 単精度か日時に入らなければ VT_R8 @test(sake::guests varadd::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn real(sum: Sum, grade: Grade, left: &Amount, right: &Amount) -> Result<Made, Refused> {
     let (first, second) = (left.double()?, right.double()?);
     let (a, b) = (first.to_bits(), second.to_bits());
@@ -168,8 +158,6 @@ fn real(sum: Sum, grade: Grade, left: &Amount, right: &Amount) -> Result<Made, R
 ///
 /// # 契約
 /// - 後: 単精度か日時に入らなければ VT_R8 @test(sake::guests varadd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn written(grade: Grade, value: f64) -> Made {
     let amount = Amount::Real(value, Precise::Fifteen);
     if grade == Grade::Single && let Ok(Stored::Bits(bits)) = amount.to(Kind::Single) {
@@ -184,8 +172,6 @@ fn written(grade: Grade, value: f64) -> Made {
 /// # 契約
 /// - 拒む: [`Amount::to`] の拒むもの、和と差の範囲の外は DISP_E_OVERFLOW
 /// - 後: 通貨どうしの積は一番近い値 (真ん中なら偶数)、整数との積は正確。積の範囲の外は、途中の値を答えの置き場所に残す DISP_E_OVERFLOW: 通貨どうしなら 64 ビットの最小、VT_I8 となら下の 64 ビット @test(sake::guests varmul::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn money(sum: Sum, left: &Amount, right: &Amount) -> Result<Made, Refused> {
     let made = |value: i64| Made::value(MONEY, &value.to_le_bytes());
     if sum != Sum::Multiply {
@@ -225,8 +211,6 @@ fn money(sum: Sum, left: &Amount, right: &Amount) -> Result<Made, Refused> {
 /// # 契約
 /// - 拒む: 範囲の外なら DISP_E_OVERFLOW、0 での商は DISP_E_DIVBYZERO
 /// - 後: [`decimals`] の答え @test(sake::guests vardecs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn decimal(sum: Sum, left: &Amount, right: &Amount) -> Result<Decimal, Refused> {
     let (first, second) = (left.decimal()?, right.decimal()?);
     match sum {
@@ -243,8 +227,6 @@ fn decimal(sum: Sum, left: &Amount, right: &Amount) -> Result<Decimal, Refused> 
 /// # 契約
 /// - 拒む: 0 で割れば DISP_E_DIVBYZERO、VT_I4 か VT_I8 の答えが入らなければ DISP_E_OVERFLOW
 /// - 後: 商は 0 の向きへ切り捨て、余りは `left` の符号。VT_I2 に入らなければ VT_I4 @kani(oleaut_whole_quotients) @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varmod::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (0 と範囲を確かめる)
 pub fn divided(sum: Sum, grade: Grade, left: i64, right: i64) -> Result<Made, Refused> {
     let (left, right) = (i128::from(left), i128::from(right));
     let value = if sum == Sum::Rest { left.checked_rem(right) } else { left.checked_div(right) };
@@ -256,8 +238,6 @@ pub fn divided(sum: Sum, grade: Grade, left: i64, right: i64) -> Result<Made, Re
 /// # 契約
 /// - 拒む: 通貨の最小は DISP_E_OVERFLOW
 /// - 後: VT_UI1 の 0 は VT_UI1、他の整数は VT_I2 から、VT_I8 は VT_I8 のまま、入らなければ広げる。浮動小数点の数は NaN でも符号のビットだけを返し、範囲の外になった日時は VT_R8、DECIMAL は 0 でも符号を返す @test(sake::guests varkinds::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットはどの値でも (最上位のビットを返すだけ)
 pub fn negated(value: &Operand, bits: u64) -> Result<Made, Refused> {
     let opposite = f64::from_bits(bits ^ (1 << 63));
     Ok(match value.grade {

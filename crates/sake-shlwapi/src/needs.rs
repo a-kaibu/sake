@@ -7,9 +7,9 @@ use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::error::WinError;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::look::{Looked, look};
-use sake::win::kernel32::compare;
+use sake_kernel32::folders::Chars;
+use sake_kernel32::look::{Looked, look};
+use sake_kernel32::compare;
 use sake::win::args::Hwnd;
 
 use super::Shlwapi;
@@ -18,9 +18,6 @@ use super::Shlwapi;
 ///
 /// # 契約
 /// - 後: 回数が 0 でなければ真 @test(sake::guests comboedit::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn com_initialized(ctx: &Ctx<'_, '_, Shlwapi>, thread: ThreadId) -> bool {
     ctx.view().com_initialized(thread)
 }
@@ -30,9 +27,6 @@ pub(super) fn com_initialized(ctx: &Ctx<'_, '_, Shlwapi>, thread: ThreadId) -> b
 /// # 契約
 /// - 拒む: 無いウィンドウ、他のスレッドのウィンドウ、Edit でないウィンドウは偽
 /// - 後: `thread` が作った生きた Edit のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn own_edit(ctx: &Ctx<'_, '_, Shlwapi>, hwnd: Hwnd, thread: ThreadId) -> bool {
     ctx.under().user.edit_control(hwnd, thread)
 }
@@ -42,8 +36,6 @@ pub(super) fn own_edit(ctx: &Ctx<'_, '_, Shlwapi>, hwnd: Hwnd, thread: ThreadId)
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 並べ方が準備済みになる。準備していなかったなら最後のエラーは 0 で、答えは真 @test(sake::guests strgrid::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
 pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End> {
     compare::first_compare(&mut ctx.base())
 }
@@ -53,10 +45,6 @@ pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End>
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
 /// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記憶域を見る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
 pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, wide: bool) -> Result<Looked, End> {
     look(&mut ctx.base(), api, name, if wide { Chars::Wide } else { Chars::Ansi })
@@ -67,10 +55,7 @@ pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name:
 /// # 契約
 /// - 拒む: [`sake::win::Windows::load_late`] の拒むもの
 /// - 後: user32 が先に読み込まれていれば `None`、他は user32 の初期化が最後のエラーに書く値 @test(sake::guests delaymods::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`sake::win::Windows::load_late`] の失敗
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]
 pub(super) fn walk_characters(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) -> Result<Option<WinError>, End> {
     ctx.whole().0.load_late(api, "user32", Deed::CharacterWalk)
@@ -81,10 +66,7 @@ pub(super) fn walk_characters(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str)
 /// # 契約
 /// - 拒む: [`sake::win::Windows::load_late`] の拒むもの
 /// - 後: combase が先に読み込まれていれば `None`、他は combase の初期化が最後のエラーに書く値 @test(sake::guests delaymods::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`sake::win::Windows::load_late`] の失敗
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]
 pub(super) fn load_streams(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) -> Result<Option<WinError>, End> {
     ctx.whole().0.load_late(api, "combase", Deed::MemoryStream)

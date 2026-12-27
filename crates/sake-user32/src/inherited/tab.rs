@@ -25,6 +25,7 @@ use sake_gdi32::look::{Op, Smoothing};
 use sake_user32_core::tab::Draw;
 use super::super::needs;
 use super::super::retrieve::WM_PAINT;
+use super::super::control::WM_GETDLGCODE;
 use super::super::caption::GWL_STYLE;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
@@ -33,8 +34,10 @@ use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::rects::{read_rect_at, write_rect_at};
-use super::super::seq::{self, Check, Done, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::derived::restyle;
+use super::super::derived::paint::{self as derived_paint, Stage};
+use super::super::defproc::WM_ERASEBKGND;
 use super::{Inherited, Holder, application, holder, text_at};
 
 const API: &str = "TabProc";
@@ -114,8 +117,6 @@ const TCS_HOTTRACK: u32 = 0x0040;
 ///
 /// # 契約
 /// - 後: 範囲の中なら前の選びを答えて `index` を選び、範囲の外 (見出しが無いときも) なら -1 で選びはそのまま @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_select)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
 pub(super) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) {
     if index < count { (selected, index) } else { (NONE, selected) }
@@ -125,8 +126,6 @@ pub(super) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) 
 ///
 /// # 契約
 /// - 後: 左右と下を 4、上を `height` + `row` だけ縮めた長方形 (32 ビットで回る) @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_inner_rect)
-///
-/// 篩型で絞らない: 座標はどの値でも (足すだけ)
 #[must_use]
 pub(super) const fn inner([left, top, right, bottom]: [i32; 4], height: i32, row: i32) -> [i32; 4] {
     [left.wrapping_add(EDGE), top.wrapping_add(height).wrapping_add(row), right.wrapping_sub(EDGE), bottom.wrapping_sub(EDGE)]
@@ -137,8 +136,6 @@ pub(super) const fn inner([left, top, right, bottom]: [i32; 4], height: i32, row
 /// # 契約
 /// - 拒む: 書く場所の無い `room` が 0 なら `None`
 /// - 後: 初めの `room` - 1 バイトまでと終わりの 0 @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_text_fits)
-///
-/// 篩型で絞らない: 長さはどの値でも (短い方で切るだけ)
 pub(super) fn cut(text: &[u8], room: usize) -> Option<Vec<u8>> {
     let kept = room.checked_sub(1)?.min(text.len());
     let mut out = text.get(..kept)?.to_vec();
@@ -154,14 +151,11 @@ pub(crate) const CLASS_KEY: &[u8] = b"SYSTABCONTROL32";
 /// # 契約
 /// - 拒む: [`super::super::child::create_of`] の拒むものなら `End`
 /// - 後: クラスを (無ければ) 登録して、そのクラスの子を作り始める。以後は手続き [`tab_proc`] がメッセージに答える @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で作れない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
 pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let (atom, _) = super::super::control::ensure_class(ctx, super::super::control::SystemClass::Tab)?;
-    super::super::child::create_of(ctx, args, Some(atom))
+    super::super::child::create_of(ctx, super::super::Encoding::Ansi, args, Some(atom))
 }
 
 /// タブ `hwnd` の状態。
@@ -169,12 +163,10 @@ pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Res
 /// # 契約
 /// - 拒む: WM_CREATE を受けていないウィンドウなら `End`
 /// - 後: その状態 @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 fn state_of(user: &mut User, holder: Holder) -> Result<&mut Tab, End> {
     match user.inherited.get_mut(&holder.hwnd) {
         Some(Inherited::Tab(tab)) => Ok(tab),
-        Some(Inherited::Combo(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
+        Some(Inherited::Combo(_) | Inherited::List(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
 }
 
@@ -188,13 +180,13 @@ fn count(tab: &Tab) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`holder`] の拒むウィンドウ、測っていないメッセージ、測った形でない見出しの欄か位置なら `End`
 /// - 後: 作成・破棄・枠・位置のメッセージは DefWindowProcA と同じ (WM_CREATE は [`create`])、WM_SIZE と WM_SETFONT は 0、見出しのメッセージは上の決まりの答え。最後のエラーは WM_CREATE の他は変えない @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
+    // 見えるタブの見出しやフォントを替えると描き直しが要る (Windows で測っていない)。
+    if holder.visible && matches!(message.0, TCM_SETCURSEL | TCM_INSERTITEMA | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
     match message.0 {
         WM_STYLECHANGED if matches!(ctx.dll().inherited.get(&holder.hwnd), Some(Inherited::Tab(tab)) if tab.themed) => Ok(Reply::Return(0)),
         WM_STYLECHANGED => match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam.0))? {
@@ -212,6 +204,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         }
         WM_CREATE => create(ctx, holder),
         WM_SIZE => Ok(Reply::Return(0)),
+        // DLGC_WANTARROWS と DLGC_WANTCHARS (guest/sheetshow.golden の tab code)。
+        WM_GETDLGCODE => Ok(Reply::Return(0x0081)),
         WM_SETFONT => {
             state_of(ctx.dll_mut(), holder)?.font = wparam.0;
             Ok(Reply::Return(0))
@@ -228,6 +222,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(Reply::Return(answer))
         }
         TCM_GETITEMRECT => item_rect(ctx, holder, wparam.0, lparam.0),
+        WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
         WM_PAINT if wparam.0 != 0 => paint(ctx, holder, wparam.0),
         TCM_INSERTITEMA => insert(ctx, holder, wparam.0, lparam.0),
         TCM_SETITEMA | TCM_GETITEMA => {
@@ -260,10 +256,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
 /// # 契約
 /// - 拒む: 測っていない様式か、WM_NOTIFYFORMAT と WM_QUERYUISTATE に既定の処理と違う答えを返す親なら `End`
 /// - 後: 見出しの無い状態を覚え、上の列を始めて 0 @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を覚えた後で列を始める途中で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
-    let Holder { hwnd, parent, style } = holder;
+    let Holder { hwnd, parent, style, visible: _ } = holder;
     if !sake_user32_core::tab::measured(style) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
@@ -293,10 +287,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 文字と像の他の欄か、並びの終わりでない位置なら `End`
 /// - 後: 渡した文字と像 (利用者の値は 0) の見出しを足してその位置を返す。最初の見出しは選んだ見出しになる。TCITEMA か文字を読めなければ access violation の答え @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, lparam: u32) -> Result<Reply, End> {
     let [mask, _, _, text, _, image, _] = match ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(lparam))? {
@@ -321,10 +312,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, lparam: u32) 
 /// # 契約
 /// - 拒む: 版 6 のタブ、WM_SETFONT の無いフォント、ニーモニック (`&`) のある文字、幅を測れない文字、一行に入らない TCS_MULTILINE のタブなら `End`
 /// - 後: [`sake_user32_core::tab::items`] の長方形 @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder) -> Result<(Vec<[i32; 4]>, u32), End>)]
 fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec<[i32; 4]>, u32), End> {
     let tab = state_of(ctx.dll_mut(), holder)?;
@@ -353,10 +341,7 @@ fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec<[i32; 4]>,
 /// # 契約
 /// - 拒む: [`layout`] の拒むもの、範囲の外、書けない番地なら `End`
 /// - 後: 長方形を書いて TRUE @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
 fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32) -> Result<Reply, End> {
     let (items, _) = layout(ctx, holder)?;
@@ -370,10 +355,6 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32) 
 /// # 契約
 /// - 拒む: [`layout`] と [`sake_user32_core::tab::paint`] の拒むもの、DC でないハンドルなら `End`
 /// - 後: 本体と見出しを DC に描く。DC に選んでいるフォントは変えない @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
@@ -401,15 +382,38 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, 
     Ok(Reply::Return(0))
 }
 
+/// 見えるタブの WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、ウィンドウの DC に [`paint`] と同じに描いて、
+/// 更新の領域を空にする。
+///
+/// # 契約
+/// - 拒む: [`crate::derived::paint::begin`] の拒むもの、DC を作れないか、[`paint`] の拒むものなら `End`
+/// - 後: 上の順の列を始めて 0 @test(sake::guests sheetshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder) -> Result<Reply, End>)]
+fn repaint(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
+    let (whole, mut steps) = derived_paint::begin(ctx, holder.hwnd)?;
+    let dc = needs::window_dc(ctx, holder.hwnd, Some(whole))?;
+    steps.extend([Step::Derived { hwnd: holder.hwnd, dc, stage: Stage::Tabs }, Step::Effect(Effect::Validate(holder.hwnd))]);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// [`repaint`] の列の、消去の後で描く段。
+///
+/// # 契約
+/// - 拒む: [`holder`] と [`paint`] の拒むものなら `End`
+/// - 後: ウィンドウの DC に描く @test(sake::guests sheetshow::the_default_host_matches_windows)
+pub(crate) fn repainted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
+    let holder = holder(ctx.dll(), API, hwnd.0)?;
+    paint(ctx, holder, dc.0)?;
+    Ok(())
+}
+
 /// `index` 番目の見出し。
 ///
 /// # 契約
 /// - 拒む: 範囲の外 (Windows で測っていない) なら `End`
 /// - 後: その見出し @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Holder, u32) -> Result<&mut Item, End>)]
 fn item(user: &mut User, holder: Holder, index: u32) -> Result<&mut Item, End> {
     state_of(user, holder)?.items.get_mut(sake::guest::host_len(index)).ok_or(unsupported(API, User32Case::TabItemForm))
@@ -420,10 +424,6 @@ fn item(user: &mut User, holder: Holder, index: u32) -> Result<&mut Item, End> {
 /// # 契約
 /// - 拒む: 利用者の値の他の欄か、範囲の外なら `End`
 /// - 後: 利用者の値を替えて TRUE @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, [u32; _]) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, [mask, _, _, _, _, _, param]: [u32; ITEM_WORDS]) -> Result<Reply, End> {
     if mask != TCIF_PARAM {
@@ -438,10 +438,7 @@ fn set(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, [mask, _, _, _, 
 /// # 契約
 /// - 拒む: 文字・像・利用者の値の他の欄、範囲の外、文字を求めて場所が 0 バイト、書けない番地なら `End`
 /// - 後: 求めた欄と状態の 0 を書き、文字は [`cut`] を渡した番地に書いて TRUE @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字を書いた後で TCITEMA を書けずに止まる
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32, [u32; _]) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask, _, state_mask, text, room, image, param]: [u32; ITEM_WORDS]) -> Result<Reply, End> {
     if mask & !(TCIF_TEXT | TCIF_IMAGE | TCIF_PARAM) != 0 {

@@ -5,6 +5,7 @@
 //! 同じ面、SYSTEMMEM か MANAGED の面から、描く先にできない面へ、面の外か空か裏返しの矩形、線形より上の取り方は D3DERR_INVALIDCALL で何も
 //! 写さない。CreateOffscreenPlainSurface の DEFAULT の面へは、同じ種類の面からだけ写せる (guest/d3d9copy.golden)。
 
+use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::sizes::dword_bytes;
 use sake::win::args::{ComObject, Flags};
 use sake_d3d9_core::d3d9::bits::lockable;
@@ -35,17 +36,14 @@ const LINEAR: u32 = 2;
 /// # 契約
 /// - 拒む: 読めない矩形なら `api` の `End`
 /// - 後: NULL なら面の全体、面からはみ出すか空なら `None`、他はその矩形 @test(sake::guests d3d9frame::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Shape) -> Result<Option<Rect<u32>>, End>)]
 pub(super) fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32, shape: Shape) -> Result<Option<Rect<u32>>, End> {
     if rect == 0 {
         return Ok(Some(shape.bounds()));
     }
     let part: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(rect)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-    Ok(lockable(&part, shape.width, shape.height))
+    Ok(lockable(&part, Size { width: shape.width, height: shape.height }))
 }
 
 /// IDirect3DDevice9::StretchRect。
@@ -53,10 +51,6 @@ pub(super) fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32,
 /// # 契約
 /// - 拒む: 装置か面でない、深度の面から、読めない矩形、取り方の無い大きさの違う矩形、Lock か GetDC をしている面なら `End`
 /// - 後: 冒頭の規則で拒む組なら INVALIDCALL で何も変わらず、他は写す先の矩形の画素が元の矩形の画素で D3D_OK @test(sake::guests d3d9stretch::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to, place, filter): (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::StretchRect";

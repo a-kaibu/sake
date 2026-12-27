@@ -24,7 +24,7 @@ use crate::safearray::{bytes, copy};
 use crate::work::{Called, Op, Errand, start};
 use sake::guest::Va;
 
-use super::kind::{Target, held, target};
+use sake_oleaut32_core::kind::{Target, held, referred, target};
 use super::{DATA, Reference, Stored};
 
 pub(crate) mod compare;
@@ -66,13 +66,10 @@ impl Stops for Refused {
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、二重の VARIANT の参照は `Unsupported`、kome の失敗なら `End`
 /// - 後: VARIANT の参照は、その VARIANT の種類と中身 @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Reference, bool) -> Result<(u16, Content<u32>), Stop>)]
 fn content(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: Reference, nested: bool) -> Result<(u16, Content<u32>), Stop> {
-    let kind = from.kind & !BYREF;
+    let kind = referred(from.kind);
     let Some(target) = target(from.kind) else {
         return Ok((kind, if matches!(kind, EMPTY | NULL) { Content::Nothing } else { Content::Other }));
     };
@@ -117,9 +114,6 @@ const fn own(value: Stored, at: u32) -> Reference {
 ///
 /// # 契約
 /// - 後: 行き先を空にしてから、VARIANT の四語 `words` を書く @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: work
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Errand, u32, [u32; 4]))]
 fn deliver(work: &mut Errand, to: u32, words: [u32; 4]) {
     work.next(&[Op::Clear { at: to, quiet: false }, Op::Store { to, words }]);
@@ -130,10 +124,7 @@ fn deliver(work: &mut Errand, to: u32, words: [u32; 4]) {
 /// # 契約
 /// - 拒む: 規則はこのファイルの先頭。測っていない旗とロケールは `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varflag::the_default_host_matches_windows) @test(sake::guests varnumber::the_default_host_matches_windows)
-/// - 変える: ctx, work
 /// - 失敗: 変えうる ctx, work — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, Asked) -> Result<(), Stop>)]
 fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32, asked: Asked) -> Result<(), Stop> {
     let api = work.api();
@@ -186,10 +177,7 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32
 /// # 契約
 /// - 拒む: NULL の参照は DISP_E_TYPEMISMATCH、[`content`] の拒むもの
 /// - 後: [`content`] @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Stored, u32) -> Result<(u16, Content<u32>), Stop>)]
 fn reached(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, source: Stored, from: u32) -> Result<(u16, Content<u32>), Stop> {
     let own = own(source, from);
@@ -201,10 +189,7 @@ fn reached(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, source: Stored, f
 /// # 契約
 /// - 拒む: [`scalar`] と [`converted`] の拒むもの
 /// - 後: [`converted`] @test(sake::guests varnumber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Content<u32>, u16, Asked) -> Result<[u32; 4], Stop>)]
 fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content<u32>, kind: u16, asked: Asked) -> Result<[u32; 4], Stop> {
     let step = scalar(content, kind, asked).map_err(|refused| refused.stop(api))?;
@@ -216,10 +201,7 @@ fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content<u3
 /// # 契約
 /// - 拒む: 既定の値の要る IDispatch は `Unsupported`、[`text`] と [`numbered`] の拒むもの
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Scalar<u32>, u16, Asked) -> Result<[u32; 4], Stop>)]
 fn converted(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, step: Scalar<u32>, kind: u16, asked: Asked) -> Result<[u32; 4], Stop> {
     match step {
@@ -234,10 +216,7 @@ fn converted(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, step: Scalar<u3
 /// # 契約
 /// - 拒む: [`from_text`] の拒むもの。測っていないロケールは `Unsupported`、kome の失敗なら `End`
 /// - 後: 文字列は写し、数は読む @test(sake::guests varnumber::the_default_host_matches_windows) @test(sake::guests vartext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, Asked) -> Result<[u32; 4], Stop>)]
 fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32, asked: Asked) -> Result<[u32; 4], Stop> {
     let contents = bstr::contents(ctx, api, string)?;
@@ -257,10 +236,7 @@ fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32, asked: 
 /// # 契約
 /// - 拒む: [`number_of`] と [`spelled`] の拒むもの。測っていないロケールは `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varnumber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Content<u32>, u16, Asked) -> Result<[u32; 4], Stop>)]
 fn numbered(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content<u32>, kind: u16, asked: Asked) -> Result<[u32; 4], Stop> {
     let made = match number_of(content, asked.kind).map_err(|refused| refused.stop(api))? {
@@ -281,8 +257,6 @@ fn numbered(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content
 /// # 契約
 /// - 拒む: 測っていないロケールは `Unsupported`
 /// - 後: 既定は、コードページが日本語なら日本語、西欧なら英語 @test(sake::guests varflag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(crate) fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, id: u32) -> Result<Locale, End> {
     let default = match ctx.core().code_page {
         CodePage::Japanese => Locale::Japanese,
@@ -295,12 +269,9 @@ pub(crate) fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, id: u32) ->
 ///
 /// # 契約
 /// - 後: ホストの壁時計の年 @test(sake::guests varday::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>) -> u32)]
 fn this_year(ctx: &mut Ctx<'_, '_, Oleaut32>) -> u32 {
-    let (year, _, _) = sake::win::kernel32::clock::today(ctx.env());
+    let (year, _, _) = sake_kernel32::clock::today(ctx.env());
     sake_cpu::alu::low32(year)
 }
 
@@ -308,9 +279,6 @@ fn this_year(ctx: &mut Ctx<'_, '_, Oleaut32>) -> u32 {
 ///
 /// # 契約
 /// - 後: 行き先を空にしてから書く @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: work
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Errand, u32, u16, u32))]
 pub(crate) fn given(work: &mut Errand, to: u32, kind: u16, object: u32) {
     deliver(work, to, words(kind, u64::from(object)));
@@ -321,10 +289,6 @@ pub(crate) fn given(work: &mut Errand, to: u32, kind: u16, object: u32) {
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 既定のロケールの [`change`] @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Flags, ValueType)) -> Result<Reply, End>)]
 fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind): (Va, Va, Flags, ValueType)) -> Result<Reply, End> {
     changed(ctx, Called::VariantChangeType, (to.get(), from.get()), (0, flags.0, kind.0))
@@ -335,10 +299,6 @@ fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind):
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`change`] @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End>)]
 fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, flags, kind): (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End> {
     changed(ctx, Called::VariantChangeTypeEx, (to.get(), from.get()), (locale.0, flags.0, kind.0))
@@ -349,10 +309,6 @@ fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, fl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 旗と種類は下の 16 ビットだけを見て [`change`] @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Called, (u32, u32), (u32, u32, u32)) -> Result<Reply, End>)]
 fn changed(ctx: &mut Ctx<'_, '_, Oleaut32>, api: Called, (to, from): (u32, u32), (locale, flags, kind): (u32, u32, u32)) -> Result<Reply, End> {
     let short = |word: u32| {

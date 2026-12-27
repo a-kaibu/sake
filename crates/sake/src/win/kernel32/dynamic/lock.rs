@@ -12,7 +12,7 @@ use crate::win::{Env, LoaderResume, Pending, Reply, Windows, state};
 
 /// 錠の状態。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Lock {
+pub struct Lock {
     /// 持つスレッドと、入った深さ。
     #[save(1)]
     owner: Option<Owner>,
@@ -38,8 +38,6 @@ struct Owner {
 /// # 契約
 /// - 拒む: 他のスレッドが持つ (`depth` が 0 でなく `mine` でない) か、深さがあふれれば `None`
 /// - 後: 一つ深い深さ @kani(loader_lock_depth)
-///
-/// 篩型で絞らない: 深さは入った数で、u32 のどの値もとりうる
 pub(super) const fn entered(depth: u32, mine: bool) -> Option<u32> {
     if depth != 0 && !mine { None } else { depth.checked_add(1) }
 }
@@ -49,9 +47,7 @@ impl Lock {
     ///
     /// # 契約
     /// - 後: 他のスレッドが持っていれば真 @test(sake::guests heaplock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: スレッドはどれでも
-    pub(in crate::win) fn held_by_other(&self, thread: ThreadId) -> bool {
+    pub fn held_by_other(&self, thread: ThreadId) -> bool {
         self.owner.is_some_and(|owner| owner.thread != thread)
     }
 
@@ -59,8 +55,6 @@ impl Lock {
     ///
     /// # 契約
     /// - 後: `thread` が持っていれば真 @test(sake::guests heaplock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: スレッドはどれでも
     pub(in crate::win) fn held_by(&self, thread: ThreadId) -> bool {
         self.owner.is_some_and(|owner| owner.thread == thread)
     }
@@ -69,9 +63,7 @@ impl Lock {
     ///
     /// # 契約
     /// - 後: 待つ数が 0 でなければ真 @test(sake::guests heaplock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数は持っている値だけを見る
-    pub(in crate::win) const fn awaited(&self) -> bool {
+    pub const fn awaited(&self) -> bool {
         self.waiting != 0
     }
 
@@ -80,10 +72,7 @@ impl Lock {
     /// # 契約
     /// - 拒む: 他のスレッドが持つか深さがあふれれば `None` で何も変えない
     /// - 後: `thread` が一つ深く持つ @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests heaplock::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 深さは入った数で、u32 のどの値もとりうる
-    pub(in crate::win) fn enter(&mut self, thread: ThreadId) -> Option<()> {
+    pub fn enter(&mut self, thread: ThreadId) -> Option<()> {
         let (depth, mine) = self.owner.map(|owner| (owner.depth, owner.thread == thread)).absent(Absent::Omitted, (0, false));
         let depth = entered(depth, mine)?;
         self.owner = Some(Owner { thread, depth });
@@ -95,10 +84,7 @@ impl Lock {
     /// # 契約
     /// - 拒む: `thread` が持っていなければ `None` で何も変えない
     /// - 後: 深さを一つ減らし、0 になれば空ける @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests heaplock::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 深さは入った数で、u32 のどの値もとりうる
-    pub(in crate::win) fn leave(&mut self, thread: ThreadId) -> Option<()> {
+    pub fn leave(&mut self, thread: ThreadId) -> Option<()> {
         let owner = self.owner.filter(|owner| owner.thread == thread)?;
         self.owner = match owner.depth.checked_sub(1) {
             Some(0) | None => None,
@@ -113,7 +99,6 @@ impl Lock {
     /// - 前: 他のスレッドが持っている @caller
     /// - 拒む: 待つ数があふれれば内部の不変条件の違反、合図を作れなければ `Limit`、kome の失敗は `End`
     /// - 後: 待つ数を一つ足し、スレッドは止まる @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests heaplock::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 合図を作った後で止まる
     pub(in crate::win) fn block(&mut self, env: &mut Env<'_>, process: ProcessId, thread: ThreadId) -> Result<(), End> {
         let waiting = self.waiting.checked_add(1).ok_or(state("錠を待つスレッドの数があふれた"))?;
@@ -142,8 +127,7 @@ impl Lock {
     /// # 契約
     /// - 拒む: 合図を送れなければ `End`
     /// - 後: 空いていて待つ数が 0 でなければ合図を一つ送る @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests heaplock::the_default_host_matches_windows)
-    /// - 変える: env
-    pub(in crate::win) fn pass(&self, env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
+    pub fn pass(&self, env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
         if self.owner.is_none()
             && self.waiting != 0
             && let Some(wake) = self.wake
@@ -158,7 +142,6 @@ impl Lock {
     /// # 契約
     /// - 拒む: 待つスレッドが無ければ内部の不変条件の違反
     /// - 後: 待つ数を一つ減らす @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests heaplock::the_default_host_matches_windows)
-    /// - 変える: self
     pub(in crate::win) fn waited(&mut self) -> Result<(), End> {
         self.waiting = self.waiting.checked_sub(1).ok_or(state("錠を待つスレッドが無い"))?;
         Ok(())
@@ -171,7 +154,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 深さか待つ数があふれれば内部の不変条件の違反、合図を作れなければ `Limit`、kome の失敗は `End`
     /// - 後: 空いているか自分が持っていれば一つ深く入って `None`。他のスレッドが持っていれば待つ数を足して、スレッドを止める答え @test(sake::guests loaderlock::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 合図を作った後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, LoaderResume) -> Result<Option<Reply>, End>)]
     pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, resume: LoaderResume) -> Result<Option<Reply>, End> {
@@ -190,7 +172,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: `thread` が持っていなければ内部の不変条件の違反、合図を送れなければ `End`
     /// - 後: 深さを一つ減らし、0 になれば空ける。待つスレッドがあれば合図を一つ送る @test(sake::guests loaderlock::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 空けた後で合図を送れずに止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     pub(in crate::win) fn loader_leave(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {

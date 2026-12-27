@@ -5,6 +5,7 @@
 //! - D2D1_DRAW_TEXT_OPTIONS_CLIP は、原点からレイアウトの幅と高さの長方形で切り抜く。切り抜きは今の滑らかさに従う。
 //! - 下線と取り消し線は、FillRectangle と同じに塗る長方形。
 
+use sake_d2d1_core::places::{Placed, extent, per_dip, word_at};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -188,10 +189,7 @@ fn unmeasured(api: &'static str) -> End {
 /// # 契約
 /// - 拒む: 仮想関数の表が読めなければ access violation
 /// - 後: 方法を呼んでいる
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
     match ctx.method_at(ComObject(object), slot)? {
@@ -208,10 +206,7 @@ fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, st
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL のレイアウトかブラシ、測っていない選択肢なら `End`
 /// - 後: 描いている間でなければ何も描かずに覚える。他はレイアウトを描き手で描く @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, SingleBits, SingleBits, ComObject, ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn draw_text_layout(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, layout, brush, options): (ComObject, SingleBits, SingleBits, ComObject, ComObject, EnumNumber)) -> Result<Reply, End> {
     if layout.0 == 0 {
@@ -229,10 +224,6 @@ pub(super) fn draw_text_layout(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, layout,
 /// # 契約
 /// - 拒む: 測っていない選択肢なら `UnmeasuredText`
 /// - 後: 切り抜くならレイアウトの寸法を聞き、他は描き手で描く @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描き手を作る途中で止まる
-///
-/// 篩型で絞らない: 続きはどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job) -> Result<Reply, End>)]
 fn begun(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
     if job.options & !(NO_SNAP | CLIP) != 0 {
@@ -249,10 +240,6 @@ fn begun(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 描き手の区画を作れなければ `End`
 /// - 後: Draw を呼んでいる @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描き手を作る途中で止まる
-///
-/// 篩型で絞らない: 続きはどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job) -> Result<Reply, End>)]
 fn drawn(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
     let painter = Painter { target: job.target, brush: job.brush, unsnapped: job.options & NO_SNAP != 0 };
@@ -263,8 +250,7 @@ fn drawn(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
 
 /// 渡した寸法の区画の `at` 番目の語。
 fn metric(contents: &[Vec<u8>], at: usize) -> Option<u32> {
-    let bytes = contents.first()?.get(at.checked_mul(4)?..)?.first_chunk()?;
-    Some(u32::from_le_bytes(*bytes))
+    word_at(contents.first()?, at)
 }
 
 /// レイアウトの寸法 `metrics` (DWRITE_TEXT_METRICS) の幅と高さで切り抜きを積んでから描く。
@@ -272,10 +258,6 @@ fn metric(contents: &[Vec<u8>], at: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: 寸法が足りないか、切り抜きの作れない原点なら `End`
 /// - 後: 切り抜きを積んで、Draw を呼んでいる @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描き手を作る途中で止まる
-///
-/// 篩型で絞らない: 中身はどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, &[Vec<u8>]) -> Result<Reply, End>)]
 fn clipped(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let (Some(width), Some(height)) = (metric(contents, 5), metric(contents, 6)) else { return Err(state("レイアウトの寸法を書く場所")) };
@@ -283,7 +265,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, contents: &[Vec<u8>]) -> Resul
     let [width, height] = reals([width, height]);
     let held = change(ctx, LAYOUT, job.target)?;
     let canvas = held.canvas();
-    let clip = Clip::new(&canvas, [x, y, x + width, y + height]).map_err(|case| unsupported(LAYOUT, D2d1Case::from(case)))?;
+    let clip = Clip::new(&canvas, Placed { origin: [x, y], size: [width, height] }.edges()).map_err(|case| unsupported(LAYOUT, D2d1Case::from(case)))?;
     held.scene.push();
     held.queue.add(Drawn::Push(clip));
     drawn(ctx, job)
@@ -294,10 +276,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, contents: &[Vec<u8>]) -> Resul
 /// # 契約
 /// - 拒む: 失敗した HRESULT は `UnmeasuredText`
 /// - 後: 次の方法を呼ぶか、呼び出し元へ戻る @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 続きの失敗
-///
-/// 篩型で絞らない: 答えはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let made = |at: usize| contents.get(at).and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).filter(|_| result & 0x8000_0000 == 0).ok_or(unmeasured(TEXT));
@@ -344,10 +323,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の文字列か書式かブラシか長方形、知らない測り方なら `End`
 /// - 後: 描いている間でなければ何も描かずに覚える。他は DirectWrite の工場を作ってレイアウトを作る。GDI の測り方は、描画先の DPI と変換で GDI に合わせたレイアウトを作る @test(sake::guests d2dlayout::the_default_host_matches_windows) @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength, ComObject, Va, ComObject, EnumNumber, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn draw_text(ctx: &mut Ctx<'_, '_, D2d1>, (this, string, length, format, rect, brush, options, measuring): (ComObject, Va, DataLength, ComObject, Va, ComObject, EnumNumber, EnumNumber)) -> Result<Reply, End> {
     given(TEXT, &[string, rect])?;
@@ -366,7 +342,7 @@ pub(super) fn draw_text(ctx: &mut Ctx<'_, '_, D2d1>, (this, string, length, form
     }
     let held = target(ctx.dll(), TEXT, this.0)?;
     let gdi = (measuring.0 != 0).then(|| Compatible { pixels: dips(held.dots).bits(), matrix: held.state.matrix, natural: measuring.0 == NATURAL_GDI });
-    let [wide, high] = [Real::from_bits(right) - Real::from_bits(left), Real::from_bits(bottom) - Real::from_bits(top)];
+    let [wide, high] = extent([left, top, right, bottom].map(Real::from_bits));
     let job = Job { target: this.0, brush: brush.0, layout: 0, origin: [left, top], options: options.0, factory: None };
     let text = Asked { string: string.get(), length: length.0, format: format.0, size: [wide.bits(), high.bits()], gdi };
     let function = ctx.function_address(Dll::Dwrite, "DWriteCreateFactory")?;
@@ -387,10 +363,6 @@ fn painter(ctx: &Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Pain
 /// # 契約
 /// - 拒む: 描き手でないポインタ、NULL の IID か出力先なら `End`
 /// - 後: IUnknown・IDWritePixelSnapping・IDWriteTextRenderer には自分と S_OK、他は NULL と E_NOINTERFACE @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_renderer(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::QueryInterface";
@@ -416,10 +388,6 @@ fn told(ctx: &mut Ctx<'_, '_, D2d1>, out: Va, value: &[u32]) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 描き手でないポインタか NULL の出力先なら `End`
 /// - 後: D2D1_DRAW_TEXT_OPTIONS_NO_SNAP なら TRUE @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn snapping_disabled(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::IsPixelSnappingDisabled";
@@ -433,10 +401,6 @@ pub(super) fn snapping_disabled(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, ou
 /// # 契約
 /// - 拒む: 描き手でないポインタか NULL の出力先なら `End`
 /// - 後: 描画先の変換の行列 @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn current_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::GetCurrentTransform";
@@ -447,8 +411,9 @@ pub(super) fn current_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, ou
 }
 
 /// 一インチの点の数 `dots` の、1 DIP の画素の数 (横)。
-fn dips([across, _]: [Real; 2]) -> Real {
-    across / Real::from_int(96)
+fn dips(dots: [Real; 2]) -> Real {
+    let [across, _] = per_dip(dots);
+    across
 }
 
 /// IDWritePixelSnapping::GetPixelsPerDip。
@@ -456,10 +421,6 @@ fn dips([across, _]: [Real; 2]) -> Real {
 /// # 契約
 /// - 拒む: 描き手でないポインタか NULL の出力先なら `End`
 /// - 後: 描画先の横の DPI ÷ 96 @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn pixels_per_dip(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::GetPixelsPerDip";
@@ -474,10 +435,7 @@ pub(super) fn pixels_per_dip(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, out):
 /// # 契約
 /// - 拒む: 描き手でないポインタ、描く効果があるか、DrawGlyphRun の拒む並びなら `End`
 /// - 後: 描き手のブラシで ID2D1RenderTarget::DrawGlyphRun と同じに描く @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Real, Real, EnumNumber, Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn renderer_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x, y, measuring, run, _description, effect): (ComObject, Va, Real, Real, EnumNumber, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::DrawGlyphRun";
@@ -493,18 +451,14 @@ pub(super) fn renderer_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x
 /// # 契約
 /// - 拒む: 右から左の線と、[`inked`] の断るブラシなら `End`
 /// - 後: 原点の右へ幅、ずれの下へ太さの長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows) @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Painter, [Real; 2], [u32; 5]) -> Result<Reply, End>)]
 fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y]: [Real; 2], [width, thickness, offset, direction, measuring]: [u32; 5]) -> Result<Reply, End> {
     if direction != 0 {
         return Err(unmeasured(api));
     }
     let [width, thickness, offset] = reals([width, thickness, offset]);
-    let top = y + offset;
-    let rect = [x, top, x + width, top + thickness];
+    let rect = Placed { origin: [x, y], size: [width, thickness] }.lowered(offset).edges();
     paint(ctx, api, painter.target, |dll, canvas: Canvas| {
         // GDI の測り方の線は、画素の境に置いて縁をぼかさない。
         let smooth = canvas.smooth && measuring == 0;
@@ -523,10 +477,7 @@ fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y
 /// # 契約
 /// - 拒む: 描き手でないポインタ、描く効果、右から左の線なら `End`
 /// - 後: 下線の長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Real, Real, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn draw_underline(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x, y, line, effect): (ComObject, Va, Real, Real, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::DrawUnderline";
@@ -546,10 +497,7 @@ pub(super) fn draw_underline(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x, y,
 /// # 契約
 /// - 拒む: 描き手でないポインタ、描く効果、右から左の線なら `End`
 /// - 後: 取り消し線の長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Real, Real, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn draw_strikethrough(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x, y, line, effect): (ComObject, Va, Real, Real, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextRenderer::DrawStrikethrough";

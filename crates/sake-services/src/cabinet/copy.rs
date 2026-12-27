@@ -44,10 +44,6 @@ const API: &str = "FDICopy";
 /// # 契約
 /// - 拒む: 長さが [`PATH_ROOM`] 以上なら `End`。読めなければ呼んだ位置の access violation の答え
 /// - 後: NUL の前のバイト @test(sake::guests fdicopy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn text(ctx: &mut Ctx<'_, '_, Cabinet>, at: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let call = ctx.at();
     match abi::read_c_string(ctx.process(), ctx.env(), Va::new(at), PATH_ROOM).or_raise(call)? {
@@ -60,10 +56,7 @@ fn text(ctx: &mut Ctx<'_, '_, Cabinet>, at: u32) -> Result<Result<Vec<u8>, Reply
 /// # 契約
 /// - 拒む: 開いていない HFDI、長すぎる名前なら `End` (Windows で測っていない)
 /// - 後: 手順の初めの一手 @test(sake::guests fdicopy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Cabinet>, ()) -> Result<Reply, End>)]
 pub(super) fn copy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
     let [hfdi, cabinet, path, _flags, notify, decrypt, user] = match ctx.stacked()? {
@@ -97,10 +90,7 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: 途中で HFDI を閉じていれば `End`。読めなければ呼んだ位置の access violation の答え
 /// - 後: 手順の次の一手 @test(sake::guests fdicopy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-///
-/// 篩型で絞らない: 戻り値はゲストの値で、u32 の全ての値をとる
 pub(super) fn resume(ctx: &mut Ctx<'_, '_, Cabinet>, copying: Box<Copying>, result: u32) -> Result<Reply, End> {
     let mut loaded = Vec::with_capacity(copying.loads.len());
     for load in &copying.loads {
@@ -117,10 +107,7 @@ pub(super) fn resume(ctx: &mut Ctx<'_, '_, Cabinet>, copying: Box<Copying>, resu
 /// # 契約
 /// - 拒む: 扱わない書庫と、書けない番地なら `End`
 /// - 後: 次の関数を呼ぶか、ERF を書いて終わる @test(sake::guests fdicopy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-///
-/// 篩型で絞らない: 戻り値と読んだバイトはどの値でも
 fn advance(ctx: &mut Ctx<'_, '_, Cabinet>, mut copying: Box<Copying>, value: u32, loaded: &[Vec<u8>]) -> Result<Reply, End> {
     let state = ctx.dll_mut();
     let Some(&fdi) = state.opened.get(&copying.hfdi) else {

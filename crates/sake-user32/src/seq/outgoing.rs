@@ -19,8 +19,6 @@ use sake::win::{Reply, state};
 /// # 契約
 /// - 拒む: ウィンドウが無いか、DC を作れなければ `End`
 /// - 後: 新しいウィンドウの DC (送り終えたら消す) @test(sake::guests showframed::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — DC を作る途中で止まる
 fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
     crate::needs::window_dc(ctx, hwnd, None)
 }
@@ -111,6 +109,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(vec![0; sake::guest::host_len(room)])
             }
             Param::Item(note) => Arg::Block(crate::derived::list::note_bytes(ctx.dll(), note)?),
+            Param::ListNote { list, note } => Arg::Block(crate::inherited::listview::note_bytes(ctx.dll(), list, note)?),
+            Param::ListAsk { list, ask } => Arg::Block(crate::inherited::listview::ask_bytes(ctx.dll(), list, ask)?),
             Param::Measure(measure) => {
                 let (bytes, after) = measure.bytes();
                 if let Some(after) = after {
@@ -167,8 +167,6 @@ const CALC_POS: usize = 48;
 /// # 契約
 /// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 pub const fn position(rect: Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }

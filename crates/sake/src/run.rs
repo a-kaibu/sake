@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::num::NonZeroUsize;
 
-use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
+use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, SignalOp, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
@@ -24,7 +24,7 @@ use crate::win::error::{
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
 use crate::win::gui;
-use crate::win::leaf::{Leaves, Loans};
+use crate::win::leaf::{Bell, Leaves, Loans};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
@@ -131,7 +131,6 @@ pub trait Drives {
 ///
 /// # 契約
 /// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(sake::headless the_default_host_matches_windows)
-/// - 変える: executor, host
 /// - 順序: 終えてからホストの資源を返し、出力を渡してから結果を返す @test(a_host_failure_and_a_hang_return_every_host_file)
 pub fn run_program<L: Leaves, H: Host, X: Executor>(leaves: L, host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
     let whole = Slice { steps: u64::MAX, wait: Wait::Sleep };
@@ -140,6 +139,48 @@ pub fn run_program<L: Leaves, H: Host, X: Executor>(leaves: L, host: &mut H, exe
             match runtime.pump(&mut win, whole) {
                 Ok(Next::Paused(_)) => {}
                 Ok(Next::Ended(end)) | Err(end) => break runtime.stop(&mut win, end),
+            }
+        },
+        Err(stopped) => stopped,
+    };
+    stopped.outcome
+}
+
+/// 区切りの間に、機械の外との通信を運ぶ呼ぶ側。外から届くものは時刻が決まっていないので、記録と再生には使わない。
+pub trait Courier<L> {
+    /// 運べるものを一回運び、起こすスレッドの鈴を返す。何も運べなければ空。
+    ///
+    /// # Errors
+    /// 通信の表の食い違いなら `End`。
+    fn carry(&mut self, leaves: &mut L) -> Result<Vec<Bell>, End>;
+    /// 外の返事を待てば、実行が進みうるか。
+    fn awaiting(&mut self, leaves: &mut L) -> bool;
+    /// ゲストが終わった後、送り終えていない内容を運び切る。
+    ///
+    /// # Errors
+    /// 通信の表の食い違いなら `End`。
+    fn drain(&mut self, leaves: &mut L) -> Result<(), End>;
+}
+
+/// 通信を運ぶ区切りの命令の数。
+const CARRIED_SLICE: u64 = 1_000_000;
+/// 外の返事を待つ間、次に見るまで眠る長さ (ナノ秒)。
+const CARRIED_NAP: u64 = 1_000_000;
+
+/// [`run_program`] と同じく実行し、区切りごとに `courier` が外との通信を運ぶ。
+pub fn run_carried<L: Leaves, H: Host, X: Executor, C: Courier<L>>(leaves: L, host: &mut H, executor: &mut X, program: Program<'_>, options: Options, courier: &mut C) -> Outcome {
+    let stopped = match Runtime::launch(leaves, host, executor, program, options, Delivery::Host) {
+        Ok((mut runtime, mut win)) => loop {
+            match runtime.carried(&mut win, courier) {
+                Ok(None) => {}
+                Ok(Some(end)) | Err(end) => {
+                    // (送り残しを運べなかったことは、終わり方を変える)
+                    let (mut stopped, mut leaves) = runtime.stop_keeping(&mut win, end);
+                    if let Err(end) = courier.drain(&mut leaves) {
+                        stopped.outcome.end = end;
+                    }
+                    break stopped;
+                }
             }
         },
         Err(stopped) => stopped,
@@ -167,8 +208,6 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// # 契約
 /// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::guests x87::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
@@ -198,8 +237,6 @@ const fn float_status(pending: FloatPending) -> u32 {
 ///
 /// # 契約
 /// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::guests sse::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
     if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
@@ -210,8 +247,6 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 /// # 契約
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
 /// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外、SSE の例外は `mxcsr` を載せて、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
@@ -282,7 +317,12 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 実行を終える。終わり方に依らず、ホストの資源 (開いたファイル・音の流れ) を返し
     /// ([`Windows::release_hosts`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
-    pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
+    pub(crate) fn stop(self, win: &mut Windows, end: End) -> Stopped<H> {
+        self.stop_keeping(win, end).0
+    }
+
+    /// [`Runtime::stop`] と同じく終え、葉の DLL の状態も返す。
+    fn stop_keeping(mut self, win: &mut Windows, end: End) -> (Stopped<H>, L) {
         let open = self.enter(Frame::Phase(Phase::Finish));
         let (mut env, mut loans) = self.lent_env();
         win.release_hosts(&mut loans, &mut env);
@@ -291,11 +331,16 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         if let Some(meter) = self.executor.meter() {
             win.name_images(meter);
         }
-        self.abandon(end)
+        self.parted(end)
     }
 
     /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
-    fn abandon(mut self, end: End) -> Stopped<H> {
+    fn abandon(self, end: End) -> Stopped<H> {
+        self.parted(end).0
+    }
+
+    /// 出している要求に取消を求め、出力を渡して、終わりと葉の DLL の状態に分ける。
+    fn parted(mut self, end: End) -> (Stopped<H>, L) {
         let now = self.host.now();
         for (io, entry) in &mut self.state.in_flight {
             if !entry.cancel {
@@ -306,7 +351,38 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         self.note_outputs();
         self.flush();
         let outcome = Outcome { end, steps: self.state.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
-        Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }
+        (Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }, self.leaves)
+    }
+
+    /// 区切り一つ分を実行して、外との通信を運ぶ。終われば終わり方。
+    ///
+    /// 区切りはいつも待たずに返させる。区切りの途中でゲストが外へつなぎ始めて止まれば、返事は `courier` が
+    /// 運ぶまで来ないので、実行の側で眠ると止まったことになる。待つのはここで行う。
+    fn carried<C: Courier<L>>(&mut self, win: &mut Windows, courier: &mut C) -> Result<Option<End>, End> {
+        let (until, requests) = match self.pump(win, Slice { steps: CARRIED_SLICE, wait: Wait::Return })? {
+            Next::Ended(end) => return Ok(Some(end)),
+            Next::Paused(Pause::Budget | Pause::Backlog) => (None, None),
+            Next::Paused(Pause::Idle { until, host }) => (until, Some(host)),
+        };
+        let bells = courier.carry(&mut self.leaves)?;
+        let rung = !bells.is_empty();
+        for bell in bells {
+            self.kernel.signal(bell.process, bell.object, SignalOp::Set(1))?;
+        }
+        let Some(requests) = requests else { return Ok(None) };
+        if !rung {
+            if courier.awaiting(&mut self.leaves) {
+                let nap = Instant::from_nanos(self.host.now().nanos().saturating_add(CARRIED_NAP));
+                self.host.sleep_until(until.into_iter().fold(nap, Instant::min));
+            } else {
+                match (until, requests) {
+                    (_, Requests::Unannounced) => self.host.await_ready(until),
+                    (Some(until), Requests::Settled) => self.host.sleep_until(until),
+                    (None, Requests::Settled) => return Ok(Some(End::Hung)),
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// 互換層が出した出力を渡し先へ移す。
@@ -329,8 +405,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: 待つスレッドを起こせなければ `End`
     /// - 後: [`Feed::Bytes`] は読む端があれば書き、無ければ [`Written::Unread`] @test(a_session_reads_input_as_it_is_fed)
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 書いた後で起こす途中で止まる
     pub(crate) fn stdin(&mut self, win: &mut Windows, feed: Feed<'_>) -> Result<Written, End> {
         let (mut env, _) = self.lent_env();
         match feed {
@@ -408,7 +482,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理した (kome の advance を more が偽になるまで呼んだ) @test(sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set) @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome)
-    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn advance(&mut self) -> Result<(), End> {
         self.state.clock_steps = self.state.steps;
@@ -434,8 +507,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
-    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
     fn advance_when_due(&mut self) -> Result<(), End> {
         if self.state.steps.saturating_sub(self.state.clock_steps) < CLOCK_STEPS {
             return Ok(());
@@ -460,8 +531,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: 互換層か kome の失敗なら `End`
     /// - 後: 出力を渡し、Effect と終端と入力を処理し、止める条件 (終わり、ホストの停止、命令の上限、出力の溜まり、命令の予算、待ち) まで実行権を貸して回す。画面の書き換えの時刻ごとに、DC を返していないウィンドウの描いた面もホストへ渡す @test(sake::keptdc keptdc::a_window_drawn_through_a_kept_dc_reaches_the_host)。実行権の途中では切らない
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 回す途中で止まる
     /// - 順序: 毎周、出力を渡し、Effect、終端、入力の順に処理してから止める条件を見て、画面の書き換えの時刻が来ていれば描いた面を渡し、その後で実行権を貸す
     pub(crate) fn pump(&mut self, win: &mut Windows, slice: Slice) -> Result<Next, End> {
         let mut left = slice.steps;
@@ -557,10 +626,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// - 前: `permit` はこのカーネルの実行権 @caller
     /// - 拒む: kome が拒めば `End`。実行インスタンスは一つだけなので拒否はランタイムの障害で、実行を止めるので実行権は取り戻さない
     /// - 後: スレッドの次の状態で、進んだ時刻は実行したスレッドの使った時間 @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
-    /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 返した後で時刻を進められずに止まる
-    ///
-    /// 篩型で絞らない: 命令の数はどの値でも (kome が使った量として数える)
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, Stop, u64) -> Result<ThreadFate, End>)]
     fn hand_in(&mut self, win: &mut Windows, permit: RunPermit, stop: Stop, steps: u64) -> Result<ThreadFate, End> {
         let thread = permit.thread();
@@ -655,7 +721,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
-    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait, refresh: Option<Instant>) -> Result<Idle, End> {
         let queued = self.state.inputs.front().map(|(at, _)| *at);

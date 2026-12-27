@@ -17,9 +17,9 @@ use sake::win::kernel32::Kernel32;
 
 /// DOS の日時の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "FileTimeToDosDateTime", file_time_to_dos_date_time),
-    api!(Kernel32, "DosDateTimeToFileTime", dos_date_time_to_file_time),
-    api!(Kernel32, "SystemTimeToFileTime", system_time_to_file_time),
+    api!(Kernel32, "FileTimeToDosDateTime", portable file_time_to_dos_date_time),
+    api!(Kernel32, "DosDateTimeToFileTime", portable dos_date_time_to_file_time),
+    api!(Kernel32, "SystemTimeToFileTime", portable system_time_to_file_time),
 ];
 
 /// FILETIME を DOS の日付と時刻にする。
@@ -27,10 +27,6 @@ pub static APIS: [Api; 3] = [
 /// # 契約
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
 /// - 後: 次の 2 秒の境目へ切り上げた時刻が 1980 年から 2107 年なら日付と時刻を書いて TRUE (最後のエラーは変えない)、外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, time): (Va, Va, Va)) -> Result<Reply, End> {
     let ticks = match ctx.read_or_raise::<[u8; 8]>(input)? {
@@ -51,10 +47,6 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// # 契約
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Va)) -> Result<Reply, End>)]
 fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (Number, Number, Va)) -> Result<Reply, End> {
     let Some(ticks) = from_dos(DosTime { date: date.0 & 0xFFFF, time: time.0 & 0xFFFF }) else {
@@ -68,8 +60,6 @@ fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out)
 /// # 契約
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
 /// - 後: 年 (1601 から 30827)・月・日 (その月の長さまで)・時・分・秒・ミリ秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
     let fields = match ctx.read_or_raise::<[u8; 16]>(input)? {
         Ok(bytes) => bytes.as_chunks::<2>().0.iter().map(|pair| u64::from(u16::from_le_bytes(*pair))).collect::<Vec<u64>>(),

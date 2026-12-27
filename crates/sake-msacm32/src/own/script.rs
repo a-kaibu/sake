@@ -3,6 +3,7 @@
 //! 手順 ([`Script`]) はゲストのメモリにも手続きにも触れず、要ることを [`Want`] として頼む。頼んだことの答えを順に覚えて
 //! ([`Answer`])、同じ手順を初めから進め直すと、答えのある所は通り過ぎて次に要ることを頼む (winmm の mmio と同じ作り)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::guest::le_bytes;
 use crate::cases::Msacm32Case;
@@ -134,8 +135,6 @@ impl Script<'_> {
     /// # 契約
     /// - 拒む: 覚えていなければ頼むことの [`Stop::Want`]
     /// - 後: 次の答え @kani(acm_script_replay)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, Want) -> Result<Answer, Stop>)]
     pub(super) fn ask(&mut self, want: Want) -> Step<Answer> {
         let answer = self.past.get(self.at).cloned().ok_or(Stop::Want(want))?;
@@ -148,10 +147,6 @@ impl Script<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 手続きの値 @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Whom, u32, u32, u32) -> Result<u32, Stop>)]
     pub(super) fn tell(&mut self, whom: Whom, message: u32, first: u32, second: u32) -> Step<u32> {
         Ok(self.ask(Want::Send { whom, message, first: Param::Value(first), second: Param::Value(second) })?.value)
@@ -162,10 +157,6 @@ impl Script<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 手続きの値と、読み戻した中身 @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Whom, u32, Vec<u8>, u32) -> Result<Answer, Stop>)]
     pub(super) fn show(&mut self, whom: Whom, message: u32, block: Vec<u8>, second: u32) -> Step<Answer> {
         self.ask(Want::Send { whom, message, first: Param::Block(block), second: Param::Value(second) })
@@ -176,10 +167,6 @@ impl Script<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 小さい端の順の語 @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地と語はどの値でも (渡すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Result<(), Stop>)]
     pub(super) fn store(&mut self, at: u32, words: &[u32]) -> Step<()> {
         self.ask(Want::Store { at, bytes: le_bytes(words) })?;
@@ -191,18 +178,14 @@ impl Script<'_> {
 ///
 /// # 契約
 /// - 後: 小さい端の順の語。中身の外は 0 @kani(acm_script_words)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら 0)
 pub(super) fn word(block: &[u8], at: usize) -> u32 {
-    block.as_chunks::<4>().0.get(at).map_or(0, |bytes| u32::from_le_bytes(*bytes))
+    block.as_chunks::<4>().0.get(at).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
 }
 
 /// 中身 `block` の `at` 番目の語を `value` にしたもの。
 ///
 /// # 契約
 /// - 後: 他の語はそのまま。中身の外なら何も変えない @kani(acm_script_words)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら同じ中身)
 pub(super) fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
     if let Some(bytes) = block.as_chunks_mut::<4>().0.get_mut(at) {
         *bytes = value.to_le_bytes();
@@ -214,8 +197,6 @@ pub(super) fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 初めは語の並びで、長さは `size` 以上 @test(sake::guests acmuser::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (埋めるだけ)
 pub(super) fn block(words: &[u32], size: usize) -> Vec<u8> {
     let mut bytes = le_bytes(words);
     bytes.resize(bytes.len().max(size), 0);

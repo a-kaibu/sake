@@ -54,10 +54,6 @@ pub static IWICSTREAM: Interface = Interface {
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: NULL なら何もしない。他は `bytes` を書いた @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &[u8]) -> Result<(), Halt>)]
 fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
     if out.get() == 0 { Ok(()) } else { write(ctx, out, bytes) }
@@ -68,10 +64,6 @@ fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, bytes: &[u8]) -> Result<(
 /// # 契約
 /// - 拒む: IWICStream でない物と、測っていない流れの上なら `End`。書けなければ access violation
 /// - 後: 置き場の NULL は 0 バイトでも E_INVALIDARG、初期化の前は WINCODEC_ERR_NOTINITIALIZED (読んだ数は書かない)。他は終わりまでの `count` バイトまでを写し、読んだ数を (出力先が NULL でなければ) 書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を進めた後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Read";
@@ -91,10 +83,7 @@ fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done)
 /// # 契約
 /// - 拒む: IWICStream でない物と、測っていない流れの上なら `End`。読めないか書けなければ access violation
 /// - 後: 入れ物の NULL は 0 バイトでも E_INVALIDARG、断りは [`flow::push`] (書いた数は書かない)。他は書いた数を (出力先が NULL でなければ) 書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れへ書いた後で数を書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Write";
@@ -110,10 +99,7 @@ fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done
 /// # 契約
 /// - 拒む: IWICStream でない物と、測っていない流れの上なら `End`。書けなければ access violation
 /// - 後: 初期化の前は WINCODEC_ERR_NOTINITIALIZED、知らない起点は E_INVALIDARG、動けない位置は [`flow::go`] の答え (ole32 の流れの上なら、断るときも今の位置を書く)。他は動いた後の位置を (出力先が NULL でなければ) 64 ビットで書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 動かした後で位置を書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
 fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Seek";
@@ -143,8 +129,6 @@ fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, o
 ///
 /// # 契約
 /// - 後: `low` が下の 32 ビット、`high` が上の 32 ビット @kani(wic_stream_moves)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 pub(super) const fn joined(low: u32, high: u32) -> u64 {
     let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
@@ -155,8 +139,6 @@ pub(super) const fn joined(low: u32, high: u32) -> u64 {
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: E_NOTIMPL @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Reply, End> {
     flow::stream_number(ctx, api, this)?;
     Ok(Reply::Return(code(Refusal::NotImplemented)))
@@ -167,10 +149,6 @@ fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Resu
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 大きさによらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset)) -> Result<Reply, End>)]
 fn stream_set_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset)) -> Result<Reply, End> {
     never(ctx, "IWICStream::SetSize", this.0)
@@ -181,10 +159,6 @@ fn stream_set_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject,
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
 fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, ComObject, Offset, Offset, Va, Va)) -> Result<Reply, End> {
     never(ctx, "IWICStream::CopyTo", this.0)
@@ -195,10 +169,6 @@ fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, 
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 初期化の前は WINCODEC_ERR_NOTINITIALIZED、他は旗によらず S_OK。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Flags)) -> Result<Reply, End>)]
 fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
     let number = flow::stream_number(ctx, "IWICStream::Commit", this.0)?;
@@ -211,10 +181,6 @@ fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (ComObjec
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 fn stream_revert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
     never(ctx, "IWICStream::Revert", this.0)
@@ -225,10 +191,6 @@ fn stream_revert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
 fn stream_lock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
     never(ctx, "IWICStream::LockRegion", this.0)
@@ -239,10 +201,6 @@ fn stream_lock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObje
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
 fn stream_unlock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
     never(ctx, "IWICStream::UnlockRegion", this.0)
@@ -253,10 +211,6 @@ fn stream_unlock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComOb
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 出力先によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
     never(ctx, "IWICStream::Clone", this.0)
@@ -267,10 +221,6 @@ fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (ComObject, 
 /// # 契約
 /// - 拒む: IWICStream でない物と、ファイルの流れ (時刻を持つ) なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、断りは [`flow::extent`]。他は旗によらず、種類と大きさの他が 0 の STATSTG を書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(ole_stream_status)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
 fn stream_stat(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Stat";
@@ -289,10 +239,6 @@ fn stream_stat(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out, _flags): (ComOb
 /// # 契約
 /// - 拒む: IWICStream でも ole32 の流れでもない `under` は `ForeignStream` で止まる
 /// - 後: `under` の見える参照が一つ増え、流れは `flow` @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で流れを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, Flow) -> Result<(), End>)]
 fn laid_over(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u32, under: u32, flow: Flow) -> Result<(), End> {
     match flow::tap(ctx, api, under)? {
@@ -308,10 +254,7 @@ fn laid_over(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u3
 /// # 契約
 /// - 拒む: IWICStream でない物と、ゲストの作った IStream なら `End`
 /// - 後: 二度目は WINCODEC_ERR_WRONGSTATE、流れの NULL は E_INVALIDARG。他は流れに参照を足し、位置を分け合う流れにして S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
 fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromIStream";
@@ -324,10 +267,6 @@ fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (ComObject, 
 /// # 契約
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 番地の NULL は大きさが 0 でも E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は番地からの `size` バイトの流れにして S_OK (写さない) @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromMemory";
@@ -340,10 +279,7 @@ fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (ComOb
 /// # 契約
 /// - 拒む: IWICStream でない物と、ゲストの作った IStream なら `End`
 /// - 後: 流れの NULL は ERROR_INVALID_HANDLE の HRESULT、二度目は WINCODEC_ERR_WRONGSTATE。他は流れに参照を足し、`start` からの `size` バイト (64 ビット) の、自分の位置を持つ流れにして S_OK。元の流れに在るかは見ない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Offset, Offset, DataLength, Offset)) -> Result<Reply, End>)]
 fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_high, size, size_high): (ComObject, ComObject, Offset, Offset, DataLength, Offset)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromIStreamRegion";
@@ -360,10 +296,7 @@ fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_
 /// # 契約
 /// - 拒む: IWICStream でない物と、[`opened`] の拒むものなら `End`
 /// - 後: 名前の NULL は E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は [`opened`] の答えで、ファイルを読み終えたらその上の流れにして S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, AccessMask)) -> Result<Reply, End>)]
 fn from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, access): (ComObject, Va, AccessMask)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromFilename";

@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -2909,6 +2909,200 @@ static void listed_addresses(int fd, unsigned int port) {
     }
 }
 
+// 装置だけが知る命令を、装置でない記述子へ。
+static void device_commands(void) {
+    static const unsigned int commands[] = {0x80081272u, 0x1260, 0x1268, 0x1277, 0x1261, 0x125F, 0x125D, 0x5603, 0x5606, 0x5600, 0x4B33, 0x4B44, 0x4B4D, 0x80285700u, 0x80045705u, 0x80045704u, 0x024B, 0x0301, 0x80247009u, 0x4C05, 0x1234};
+    static const char *const names[] = {"/dev/null", "/dev/zero", "/dev/full", "/dev/urandom", "/dev/random", "device-file", "."};
+    static char room[256];
+    int ends[2];
+    call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"device-file", 0101, 0600), 0, 0);
+    for (word at = 0; at < sizeof names / sizeof names[0]; at++) {
+        int fd = (int)call4(SYS_openat, (word)-100, (word)names[at], 0, 0);
+        text(names[at]);
+        text("\n");
+        for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)fd, commands[command], (word)room));
+        call3(SYS_close, (word)fd, 0, 0);
+    }
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    int local = (int)call3(CALL_SOCKET, 1, 1, 0);
+    int internet = (int)call3(CALL_SOCKET, 2, 1, 0);
+    int others[] = {ends[0], local, internet};
+    for (word at = 0; at < 3; at++) {
+        text("other\n");
+        for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)others[at], commands[command], (word)room));
+    }
+}
+
+// 特権の要る呼び出し。arm64 の番号、続きは i386 の番号。
+#ifdef __aarch64__
+enum { CALL_CHROOT = 51, CALL_MOUNT = 40, CALL_UMOUNT2 = 39, CALL_PIVOT_ROOT = 41, CALL_SWAPON = 224, CALL_SWAPOFF = 225, CALL_REBOOT = 142, CALL_SETHOSTNAME = 161, CALL_SETDOMAINNAME = 162, CALL_UNSHARE = 97, CALL_SIGNAL = 129, CALL_SIGNAL_THREAD = 131 };
+#else
+enum { CALL_CHROOT = 61, CALL_MOUNT = 21, CALL_UMOUNT2 = 52, CALL_PIVOT_ROOT = 217, CALL_SWAPON = 87, CALL_SWAPOFF = 115, CALL_REBOOT = 88, CALL_SETHOSTNAME = 74, CALL_SETDOMAINNAME = 121, CALL_UNSHARE = 310, CALL_SIGNAL = 37, CALL_SIGNAL_THREAD = 270 };
+#endif
+
+// 同じ置き場所の引数で、断り方を並べる。
+static void privileged_on(const char *title, word path) {
+    text(title);
+    text("\n");
+    number("chroot", call3(CALL_CHROOT, path, 0, 0));
+    number("umount", call3(CALL_UMOUNT2, path, 0, 0));
+    number("umount link", call3(CALL_UMOUNT2, path, 8, 0));
+    number("umount flag", call3(CALL_UMOUNT2, path, 0x40, 0));
+    number("mount", call5(CALL_MOUNT, (word)"none", path, (word)"tmpfs", 0, 0));
+    number("swapon", call3(CALL_SWAPON, path, 0, 0));
+    number("swapon flag", call3(CALL_SWAPON, path, (word)-1, 0));
+    number("swapoff", call3(CALL_SWAPOFF, path, 0, 0));
+}
+
+// pivot_root の権限と名前の順はカーネルの版で違う (7.0 から名前が先) ので、本物とは比べず、名乗る版 6.8 の答えを試験が持つ。
+static void pivot_order(void) {
+    number("unmapped", call3(CALL_PIVOT_ROOT, 1, 1, 0));
+    number("file", call3(CALL_PIVOT_ROOT, (word)"/bin", (word)"/nonexistent", 0));
+    number("missing", call3(CALL_PIVOT_ROOT, (word)"/nonexistent", (word)"/nonexistent", 0));
+    number("empty", call3(CALL_PIVOT_ROOT, (word)"", (word)"", 0));
+}
+
+static void privileged(void) {
+    static char long_name[5000];
+    for (word at = 0; at + 1 < sizeof long_name; at++) long_name[at] = 'x';
+    call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"privileged-file", 0101, 0600), 0, 0);
+    privileged_on("unmapped", 1);
+    privileged_on("directory", (word)".");
+    number("pivot", call3(CALL_PIVOT_ROOT, (word)".", (word)".", 0));
+    privileged_on("file", (word)"privileged-file");
+    privileged_on("missing", (word)"/nonexistent");
+    privileged_on("long", (word)long_name);
+    privileged_on("empty", (word)"");
+    number("bad type", call5(CALL_MOUNT, (word)"none", (word)".", 1, 0, 0));
+    number("bad source", call5(CALL_MOUNT, 1, (word)".", (word)"tmpfs", 0, 0));
+    number("long type", call5(CALL_MOUNT, (word)"none", (word)".", (word)long_name, 0, 0));
+    number("long source", call5(CALL_MOUNT, (word)long_name, (word)".", (word)"tmpfs", 0, 0));
+    number("bad data", call5(CALL_MOUNT, (word)"none", (word)".", (word)"tmpfs", 0, 1));
+    number("no strings", call5(CALL_MOUNT, 0, (word)".", 0, 0, 0));
+    number("no target", call5(CALL_MOUNT, 0, 0, 0, 0, 0));
+    number("reboot", call4(CALL_REBOOT, 0, 0, 0, 0));
+    number("hostname", call3(CALL_SETHOSTNAME, (word)"x", 1, 0));
+    number("hostname long", call3(CALL_SETHOSTNAME, 1, 65, 0));
+    number("domain", call3(CALL_SETDOMAINNAME, (word)"x", 1, 0));
+    // (利用者の名前空間を作る旗は、識別が変わるので含めない)
+    static const unsigned int flags[] = {0, 0x80, 0x100, 0x200, 0x400, 0x800, 0x10000, 0x20000, 0x40000, 0x02000000, 0x04000000, 0x08000000, 0x20000000, 0x40000000, 1, 0x80000000u};
+    for (word at = 0; at < sizeof flags / sizeof flags[0]; at++) number("unshare", call3(CALL_UNSHARE, flags[at], 0, 0));
+    number("kill first", call3(CALL_SIGNAL, 1, 15, 0));
+    number("ask first", call3(CALL_SIGNAL, 1, 0, 0));
+    number("kill first badly", call3(CALL_SIGNAL, 1, 65, 0));
+    number("kill first thread", call3(CALL_SIGNAL_THREAD, 1, 1, 15));
+    number("kill first of another", call3(CALL_SIGNAL_THREAD, 2, 1, 15));
+}
+
+// 経路の口の一覧のうち、ループバックのものを出す。`kind` は尋ねる種類。新しいカーネルだけが持つ属性は選ばない。
+static void route_listing(int route, unsigned short kind) {
+    static struct { struct netlink_header header; unsigned char body[16]; } request;
+    static unsigned char room[32768];
+    static const unsigned short links[] = {1, 2, 3, 4, 6, 13, 16, 17, 27, 30, 31, 32, 33};
+    // (経路と規則は IPv4 だけを尋ねる。家族を指定しないと、IPv6 の使える機械は IPv6 の分も並べる)
+    request = (__typeof__(request)){{32, kind, 0x301, 5, 0}, {kind == 18 ? 0 : 2}};
+    number("ask", six(CALL_SENDTO, (word)route, (word)&request, 32, 0, 0, 0));
+    for (int done = 0; !done;) {
+        sword length = six(CALL_RECVFROM, (word)route, (word)room, sizeof room, 0, 0, 0);
+        if (length < 16) break;
+        for (sword at = 0; at + 16 <= length;) {
+            const unsigned char *message = room + at;
+            unsigned int size = *(const unsigned int *)message;
+            unsigned short type = *(const unsigned short *)(message + 4);
+            at += (size + 3) & ~3u;
+            if (type == 3) {
+                number("done", size);
+                done = 1;
+                break;
+            }
+            unsigned int fixed = type == 16 ? 16 : 12;
+            const unsigned char *head = message + 16;
+            // 口は番号 1、経路は出る口が 1 のもの、規則は全て。
+            int ours = type == 32 || (type == 16 && *(const unsigned int *)(head + 4) == 1);
+            for (unsigned int attribute = 16 + fixed; type == 24 && attribute + 4 <= size; attribute += (*(const unsigned short *)(message + attribute) + 3) & ~3u)
+                if (*(const unsigned short *)(message + attribute + 2) == 4) ours = *(const unsigned int *)(message + attribute + 4) == 1;
+            if (!ours) continue;
+            number("type", type);
+            number("flags", *(const unsigned short *)(message + 6));
+            for (unsigned int byte = 0; byte < fixed; byte++) number("head", head[byte]);
+            // (口の属性の並びはカーネルの版で違うので、口は選んだ種類の順に探す)
+            for (word i = 0; i < (type == 16 ? sizeof links / sizeof *links : 1); i++) {
+                for (unsigned int attribute = 16 + fixed; attribute + 4 <= size;) {
+                    unsigned short whole = *(const unsigned short *)(message + attribute), name = *(const unsigned short *)(message + attribute + 2);
+                    if (type != 16 || name == links[i]) {
+                        number("attribute", name);
+                        for (unsigned int byte = 4; byte < whole; byte++) number("byte", message[attribute + byte]);
+                    }
+                    attribute += (whole + 3) & ~3u;
+                }
+            }
+        }
+    }
+}
+
+// 経路の口へ設定を変える頼みや、頼みでない伝文を送った返し。
+static void route_refusal(int route, unsigned short kind, unsigned short flags) {
+    static struct { struct netlink_header header; unsigned char body[8]; } request;
+    static unsigned char room[256];
+    request = (__typeof__(request)){{24, kind, flags, 6, 0}, {0, 1, 2, 3, 4, 5, 6, 7}};
+    number("kind", kind);
+    number("send", six(CALL_SENDTO, (word)route, (word)&request, 24, 0, 0, 0));
+    sword length = six(CALL_RECVFROM, (word)route, (word)room, sizeof room, 0x40, 0, 0);
+    number("answer", length);
+    if (length < 20) return;
+    number("type", *(unsigned short *)(room + 4));
+    number("answer flags", *(unsigned short *)(room + 6));
+    number("error", *(int *)(room + 16));
+    // (答えの番号はソケットのもので、機械で違う)
+    for (sword byte = 20; byte < length; byte++) number("byte", room[byte]);
+}
+
+static void route_tables(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int route = (int)call3(CALL_SOCKET, 16, 3, 0);
+    static const unsigned short kinds[] = {18, 26, 34};
+    for (word i = 0; i < sizeof kinds / sizeof *kinds; i++) route_listing(route, kinds[i]);
+    static const unsigned short changes[][2] = {{16, 5}, {17, 1}, {19, 1}, {20, 5}, {21, 1}, {24, 0x605}, {25, 1}, {20, 4}, {20, 0}, {2, 5}, {2, 1}, {14, 5}};
+    for (word i = 0; i < sizeof changes / sizeof *changes; i++) route_refusal(route, changes[i][0], changes[i][1]);
+}
+
+// ソケットへの口の `ioctl`。ループバックを尋ね、変える命令は断られる。
+static void interface_requests(void) {
+    static const unsigned short commands[] = {0x8910, 0x8913, 0x8915, 0x8917, 0x8919, 0x891B, 0x891D, 0x8921, 0x8927, 0x8933, 0x8942, 0x8970, 0x8914, 0x891E, 0x8922, 0x8923, 0x8924, 0x8943, 0x890B, 0x890C, 0x8916, 0x8918, 0x891A, 0x891C, 0x8953, 0x8955};
+    static const char *const names[] = {"lo", "nosuch0", "lo:7"};
+    static unsigned char request[40];
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int sockets[] = {(int)call3(CALL_SOCKET, 2, 2, 0), (int)call3(CALL_SOCKET, 2, 1, 0), (int)call3(CALL_SOCKET, 1, 1, 0), (int)call3(CALL_SOCKET, 16, 3, 0), (int)call4(CALL_OPENAT, (word)-100, (word) "/dev/null", 0, 0)};
+    for (word socket = 0; socket < sizeof sockets / sizeof *sockets; socket++) {
+        for (word name = 0; name < sizeof names / sizeof *names; name++) {
+            for (word command = 0; command < sizeof commands / sizeof *commands; command++) {
+                for (word at = 0; at < sizeof request; at++) request[at] = 0xAA;
+                for (word at = 0; at < 16; at++) request[at] = 0;
+                for (word at = 0; names[name][at]; at++) request[at] = (unsigned char)names[name][at];
+                // (番号から名前は、番号 1 を尋ねる)
+                if (commands[command] == 0x8910) request[16] = 1, request[17] = request[18] = request[19] = 0;
+                number("command", commands[command]);
+                sword told = call3(SYS_ioctl, (word)sockets[socket], commands[command], (word)request);
+                number("told", told);
+                if (told == 0)
+                    for (word at = 0; at < sizeof request; at++) number("byte", request[at]);
+            }
+        }
+        // 口の並びは、ホストの他の口を含むので、初めの一つ (ループバック) だけを見る。
+        static struct { int length; const void *buffer; } list;
+        static unsigned char room[40];
+        list.length = sizeof(word) == 8 ? 40 : 32;
+        list.buffer = room;
+        number("list", call3(SYS_ioctl, (word)sockets[socket], 0x8912, (word)&list));
+        number("length", list.length);
+        for (word at = 0; at < 24; at++) number("byte", room[at]);
+        list.length = 3;
+        number("short", call3(SYS_ioctl, (word)sockets[socket], 0x8912, (word)&list));
+        number("length", list.length);
+    }
+    number("unmapped", call3(SYS_ioctl, (word)sockets[0], 0x8913, 1));
+}
+
 static void internet_names(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), one = 1;
@@ -3499,6 +3693,43 @@ static void fixed_files(void) {
     put("\n", 1);
 }
 
+// `uname` と同じ名前を書く設定と、経路の表の見出し。
+static void system_files(void) {
+    static const char *const paths[] = {"/proc/sys/kernel/ostype", "/proc/sys/kernel/hostname", "/proc/sys/kernel/osrelease", "/proc/sys/kernel/version", 0, "/proc/sys/kernel/domainname", "/proc/partitions", "/proc/net/route", "/proc/net/dev"};
+    static char names[6 * 65];
+    static char answer[256];
+    static char text[4096];
+    number("uname", call3(CALL_UNAME, (word)names, 0, 0));
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        if (!paths[i]) continue;
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+        number("mode", *(unsigned short *)(answer + 28));
+        number("owner", *(unsigned int *)(answer + 20));
+        number("size", *(unsigned int *)(answer + 40));
+        number("write", call4(CALL_OPENAT, (word)-100, (word)paths[i], 1, 0));
+        sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0);
+        number("open", fd >= 0);
+        sword length = call3(CALL_READ, (word)fd, (word)text, sizeof text);
+        if (i < 6) {
+            // 中身は機械で違うので、`uname` の同じ欄と比べる。
+            const char *name = names + 65 * i;
+            sword at = 0;
+            while (name[at] && at < length && name[at] == text[at]) at++;
+            number("same", !name[at] && at + 1 == length && text[at] == '\n');
+        }
+        // 経路の表は見出し (1 行)、口の数え上げは見出し (2 行) だけがどの機械でも同じ。
+        if (i == 7 || i == 8) {
+            sword end = 0;
+            for (word line = 6; line < i; line++) {
+                while (end < length && text[end] != '\n') end++;
+                end += end < length;
+            }
+            put(text, (word)end);
+        }
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+}
+
 // `/proc/sys` の下の、ディレクトリと設定のファイル。
 static void settings(void) {
     static const char *const paths[] = {"/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/tainted"};
@@ -3702,10 +3933,16 @@ int start(word *stack) {
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
+    else if (same(scene, "privileged")) privileged();
+    else if (same(scene, "pivot_order")) pivot_order();
+    else if (same(scene, "device_commands")) device_commands();
     else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
+    else if (same(scene, "system_files")) system_files();
+    else if (same(scene, "route_tables")) route_tables();
+    else if (same(scene, "interface_requests")) interface_requests();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

@@ -6,12 +6,13 @@ use sake::win::Reply;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake_cng_core::ncrypt::crypt::{Crypting, Direction, Gate, Given, OaepInfo, dangling_label};
 use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Opening, Signing, Verification};
-use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, SUCCESS};
+use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, NULL_REF, SUCCESS};
 
 use super::cases::NcryptCase;
 use super::{Ncrypt, ObjectHandle, put, refused_provider};
-use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, room, seed, signed_input};
+use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, room, seed, signed_input, word_at};
 
 /// 乱数の番号の始まり (bcrypt と `CryptGenRandom` の番号と重ならない)。
 const FIRST_RANDOM: u64 = 1 << 61;
@@ -34,10 +35,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Ncrypt>, refusal: Refusal, answer: Answer, out
 /// # 契約
 /// - 拒む: 開いていない提供者、[`sake_cng_core::ncrypt::NcryptKeys::create`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER、他は create の答えで、成功ならだけ鍵を書く。NULL のアルゴリズムは最後のエラーを 0 にする @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn create_persisted_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(provider), out, algorithm, name, Flags(spec), Flags(flags)): (ObjectHandle, Va, Va, Va, Flags, Flags),
@@ -69,10 +67,7 @@ pub(super) fn create_persisted_key(
 /// # 契約
 /// - 拒む: 作れない鍵は `Unsupported`
 /// - 後: [`sake_cng_core::ncrypt::NcryptKeys::finalize`] の答え。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 乱数の番号を進めた後で作れずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptFinalizeKey";
     let refusal = refusal(API, NcryptCase::UnmeasuredCreate);
@@ -86,10 +81,7 @@ pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),
 /// # 契約
 /// - 拒む: 開いていない提供者、包む鍵と追加の引数、NULL の出力先、[`sake_cng_core::ncrypt::NcryptKeys::import`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、他は import の答えで、成功ならだけ鍵を書く @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn import_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(provider), wrap, kind, parameters, out, input, length, Flags(flags)): (ObjectHandle, Va, Va, Va, Va, Va, Capacity, Flags),
@@ -120,10 +112,6 @@ pub(super) fn import_key(
 /// # 契約
 /// - 拒む: 包む鍵と追加の引数、NULL の大きさの出力先、[`sake_cng_core::ncrypt::NcryptKeys::export`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: export の答えを書く @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn export_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), wrap, kind, parameters, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Va, Va, Capacity, Va, Flags),
@@ -144,10 +132,6 @@ pub(super) fn export_key(
 /// # 契約
 /// - 拒む: NULL の大きさの出力先、[`sake_cng_core::ncrypt::NcryptKeys::sign`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: sign の答えを書く。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn sign_hash(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), padding, hash, hash_length, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Capacity, Va, Flags),
@@ -173,10 +157,7 @@ pub(super) fn sign_hash(
 /// # 契約
 /// - 拒む: [`sake_cng_core::ncrypt::NcryptKeys::verify`] の拒むものは `Unsupported`
 /// - 後: verify の答え @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn verify_signature(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), padding, hash, hash_length, signature, signature_length, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Capacity, Flags),
@@ -191,5 +172,78 @@ pub(super) fn verify_signature(
     let signature = bytes_at(ctx, unmeasured, signature, signature_length)?;
     let request = Verification { padding, flags, hash: &hash, signature: &signature };
     let status = ctx.dll().keys.verify(handle, request).ok_or(unmeasured.end())?;
+    Ok(Reply::Return(status))
+}
+
+/// `NCryptEncrypt` と `NCryptDecrypt` の引数 (鍵、入力、大きさ、padding info、出力先、大きさ、要る大きさの出力先、旗)。
+type CryptArguments = (ObjectHandle, Va, Capacity, Va, Va, Capacity, Va, Flags);
+
+/// `NCryptEncrypt(鍵, 入力, 大きさ, padding info, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
+///
+/// # 契約
+/// - 後: [`crypt`] @test(sake::guests ncryptcrypt::the_default_host_matches_windows)
+pub(super) fn encrypt(ctx: &mut Ctx<'_, '_, Ncrypt>, arguments: CryptArguments) -> Result<Reply, End> {
+    crypt(ctx, Direction::Encrypt, arguments)
+}
+
+/// `NCryptDecrypt(鍵, 入力, 大きさ, padding info, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
+///
+/// # 契約
+/// - 後: [`crypt`] @test(sake::guests ncryptcrypt::the_default_host_matches_windows)
+pub(super) fn decrypt(ctx: &mut Ctx<'_, '_, Ncrypt>, arguments: CryptArguments) -> Result<Reply, End> {
+    crypt(ctx, Direction::Decrypt, arguments)
+}
+
+/// 暗号化と復号の共通の道。
+///
+/// # 契約
+/// - 拒む: 読めないもの、[`sake_cng_core::ncrypt::NcryptKeys::crypt`] の拒むもの、測っていない旗と padding info の組、書けない出力先は
+///   `Unsupported`
+/// - 後: [`sake_cng_core::ncrypt::crypt`] の順の答えを書く。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptcrypt::the_default_host_matches_windows)
+fn crypt(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    direction: Direction,
+    (ObjectHandle(handle), input, input_length, padding, out, length, result, Flags(flags)): CryptArguments,
+) -> Result<Reply, End> {
+    let api = match direction {
+        Direction::Encrypt => "NCryptEncrypt",
+        Direction::Decrypt => "NCryptDecrypt",
+    };
+    let unmeasured = refusal(api, NcryptCase::UnmeasuredCrypt);
+    let info = match ctx.dll().keys.gate(Flagged { handle, flags }, padding.get() != 0) {
+        Gate::Refused { status, on_key } => return on_key_status(ctx, status, on_key),
+        Gate::Unmeasured => return Err(unmeasured.end()),
+        Gate::Unread if padding.get() == 0 => Given::Null,
+        Gate::Unread => Given::Unread,
+        Gate::Oaep => {
+            let name = Va::new(word_at(ctx, unmeasured, padding)?);
+            let label = Va::new(word_at(ctx, unmeasured, Va::new(padding.get().wrapping_add(4)))?);
+            let size = Capacity(word_at(ctx, unmeasured, Va::new(padding.get().wrapping_add(8)))?);
+            if label.get() == 0 && size.0 != 0 {
+                let status = dangling_label(flags).ok_or(unmeasured.end())?;
+                return on_key_status(ctx, status, true);
+            }
+            let hash = name_at(ctx, unmeasured, name)?;
+            Given::Oaep(OaepInfo { hash, label: bytes_at(ctx, unmeasured, label, size)? })
+        }
+    };
+    if result.get() == 0 || input.get() == 0 {
+        return on_key_status(ctx, NULL_REF, true);
+    }
+    let input = bytes_at(ctx, unmeasured, input, input_length)?;
+    let seed = match direction {
+        Direction::Encrypt => seed(unmeasured, FIRST_RANDOM, &mut ctx.dll_mut().randoms)?,
+        Direction::Decrypt => [0; 32],
+    };
+    let request = Crypting { direction, flags, input: &input, info: &info, room: room(out, length) };
+    let answer = ctx.dll().keys.crypt(handle, request, seed).ok_or(unmeasured.end())?;
+    answered(ctx, unmeasured, answer, (out, result))
+}
+
+/// 何も書かない答え。`on_key` (鍵のハンドル) なら最後のエラーを 0 にする。
+fn on_key_status(ctx: &mut Ctx<'_, '_, Ncrypt>, status: u32, on_key: bool) -> Result<Reply, End> {
+    if on_key {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     Ok(Reply::Return(status))
 }

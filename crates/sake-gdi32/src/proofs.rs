@@ -56,19 +56,6 @@ fn gdi_restore_index() {
     }
 }
 
-/// CreateBitmap・SetBitmapBits の白黒の行の幅: 偶数バイトで、幅のビットを収める最小の 16 ビットの倍数。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_mono_stride() {
-    let width: u32 = kani::any();
-    kani::assume(width <= u32::MAX - 15);
-    let stride = u64::from(super::device::mono_stride(width));
-    let bits = u64::from(width);
-    assert_eq!(stride % 2, 0);
-    assert!(stride * 8 >= bits);
-    assert!(stride * 8 < bits + 16);
-}
-
 /// TextOutA の長さの道: 負の長さ・既定のフォントの長さ 0・それ以外を、全ての u32 の長さで分ける。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -271,27 +258,6 @@ fn gdi_system_brush_handles() {
     let handle = system_brush_handle(left).0;
     assert!(handle >= SYSTEM_BRUSH_BASE && handle < FIRST_HANDLE && SYSTEM_BRUSH_BASE > STOCK_BASE);
     assert_eq!(handle == system_brush_handle(right).0, left == right);
-}
-
-/// 枠の四つの辺は、幅と高さが 2 以上の矩形で、枠の点をちょうど一度ずつ持つ。
-#[kani::proof]
-#[kani::unwind(5)]
-fn gdi_look_edges_do_not_overlap() {
-    let (left, top, width, height): (i32, i32, i32, i32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    let (x, y): (i32, i32) = (kani::any(), kani::any());
-    kani::assume(width >= 2 && height >= 2);
-    let (left, top, x, y) = (i64::from(left), i64::from(top), i64::from(x), i64::from(y));
-    let (right, bottom) = (left + i64::from(width), top + i64::from(height));
-    let edges = super::look::edges(super::surface::Area { left, top, right, bottom });
-    let mut holding = 0;
-    for edge in edges {
-        if x >= edge.left && x < edge.right && y >= edge.top && y < edge.bottom {
-            holding += 1;
-        }
-    }
-    let inside = x >= left && x < right && y >= top && y < bottom;
-    let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
-    assert_eq!(holding, u32::from(border));
 }
 
 /// 任意の画素の値 (5 ビットと 8 ビットの成分) で、混ぜた各成分が割合の和の切り捨て (5 ビットの半分ずつは、それぞれの半分の切り捨ての和) で、成分の外のビットが 0 であること。

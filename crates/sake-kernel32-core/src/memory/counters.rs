@@ -46,7 +46,6 @@ impl Usage {
     ///
     /// # 契約
     /// - 後: 最大を `before` 以上にし、減った量を返した量に足す @test(returned_pages_stay_in_the_peak_and_the_faults)
-    /// - 変える: self
     pub fn note(&mut self, Shrink { before, after }: Shrink) {
         self.peak = self.peak.max(before);
         self.returned = self.returned.saturating_add(before.saturating_sub(after));
@@ -104,8 +103,6 @@ pub const fn versions(width: Width) -> [usize; 3] {
 /// - 拒む: 初めの版より短ければ `None`
 /// - 後: `cb` に収まる一番新しい版。先頭は版の長さ、次はページフォルトの数。プールの欄は 0、頁ファイルと専有の量は作業セットと同じ、
 ///   共有の確定は 0 @test(the_newest_version_that_fits_is_written)
-///
-/// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
 #[must_use]
 pub fn bytes(counters: Counters, width: Width, cb: u32) -> Option<Vec<u8>> {
     let mut length = None;

@@ -34,8 +34,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 1 から 10 に止めて丸めた太さ @test(sake-gl shape::tests::lines_take_their_course)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn thick(&self) -> u32 {
         unsigned((self.groups.line.width.clamp(1.0, 10.0) + 0.5).floor())
     }
@@ -65,19 +63,27 @@ impl Painter<'_> {
         self.has(Cap::LineSmooth) && (self.is_dressed() || (!self.is_flat() && !self.has(Cap::Fog) && !self.has(Cap::DepthTest)))
     }
 
+    /// 線の準備の傾きを文脈に残す。
+    ///
+    /// # 契約
+    /// - 後: 右の画素への変わり方だけが替わる @test(sake-gl shape::tests::lines_take_their_course)
+    const fn keep(&mut self, seam: Option<&Seam>) {
+        if let Some(seam) = seam {
+            self.slopes.across = seam.slope();
+        }
+    }
+
     /// 頂点 `ends` を結ぶ線を描く。`fresh` なら破線を始めから数える。奥行きに `lift` を足す。
     ///
     /// # 契約
     /// - 後: glClipPlane の面で切ってから、塗り方と状態で決まる道の線 @test(sake-gl shape::tests::lines_take_their_course)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの線でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], bool, f32))]
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
         let Some(cut) = within_planes(ends) else { return };
         if self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
-            let seam = self.is_dressed().then(|| Seam::new(&cut, &self.window, None, self.has(Cap::Fog)));
+            let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), &self.window, None, self.has(Cap::Fog), self.slopes.up));
+            self.keep(seam.as_ref());
             // テクスチャを貼る平らな線は、終わりの端の色。
             let ends = cut.map(|corner| End::new(&if self.is_flat() { Corner { color: last.color, ..corner } } else { corner }, scales));
             self.thread(ends, fresh, seam);
@@ -111,7 +117,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 破線が切れていれば真で、数えない @test(sake-gl shape::tests::lines_take_their_course)
-    /// - 変える: self
     fn is_dashed_on(&mut self) -> bool {
         if !self.has(Cap::LineStipple) {
             return true;
@@ -125,12 +130,9 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く。横切る向きに隠れた画素も、色と破線を進める @test(sake-gl shape::tests::hidden_pixels_move_the_line_forward) @test(sake-gl shape::tests::lines_take_their_course) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの線でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32, Rounding))]
     pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32, plain: Rounding) {
-        let ([from, to], thick, whole) = (ends, self.thick(), ends);
+        let ([from, to], thick) = (ends, self.thick());
         let mixed = from.color != to.color;
         let ([left, top, near, w], [_, _, far, v]) = (from.clip, to.clip);
         let level = thick == 1 && !mixed && w == 1.0 && v == 1.0 && near == far && (-1.0..=1.0).contains(&near);
@@ -157,7 +159,8 @@ impl Painter<'_> {
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
         let begun = stroke.run(0).at;
-        let seam = self.is_dressed().then(|| Seam::new(&whole, &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog)));
+        let seam = self.is_dressed().then(|| Seam::new(&[from, to], &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog), self.slopes.up));
+        self.keep(seam.as_ref());
         for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
             let run = stroke.run(at);
             // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。
@@ -176,9 +179,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 切る前の終わりの端の色の [`GdiLine`] の画素。太い線は、一画素ごとに横切る向きに太さの数の画素 @test(sake-gl shape::tests::lines_take_their_course)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2]))]
     fn gdi_line(&mut self, ends: [Corner; 2]) {
         let Some(cut) = within_view(ends) else { return };
@@ -213,8 +213,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-    ///
-    /// 篩型で絞らない: どの値でも
     pub(super) fn scales(&self) -> [f32; 4] {
         Scales::drawn(self.format).get()
     }

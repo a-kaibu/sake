@@ -3,6 +3,7 @@
 //! Windows の quartz は、映す先のウィンドウの子として、自分のスレッドに枠の無いウィンドウを作り、再生する間そこへ絵を
 //! 描く。壊すときに親の活性とフォーカスが一度映すウィンドウへ移って戻る (Windows 実機 guest/mcivideo.golden)。
 
+use crate::seq::Words;
 use std::rc::Rc;
 
 use kome::ThreadId;
@@ -35,8 +36,6 @@ const DEFAULT_IME: u32 = 0x0001_0003;
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (読むだけ)
 #[must_use]
 pub fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
     user.window(target.0).map(|window| window.client().size())
@@ -47,7 +46,6 @@ pub fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
 /// # 契約
 /// - 拒む: `target` が無ければ内部の不変条件の違反、ウィンドウの番号が尽きれば `Limit`
 /// - 後: `target` の子の並びの終わりに、見える様式のウィンドウが一つ増え、メッセージは送られない @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で番号が尽きる
 pub fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
     let area = ctx.dll().window(target.0).ok_or(state("映す先のウィンドウが無い"))?.client();
@@ -65,7 +63,6 @@ pub fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Resul
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 画面に見えていれば、いちばん上の親の面の中のウィンドウの所が絵の画素 (絵の大きさはウィンドウのクライアントの大きさ) で、ホストへ見せた。見えなければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を伸ばした後で、親が無いと分かる (内部の不変条件の違反)
 pub fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
     let (user, surfaces, env) = super::needs::surfaces(ctx);
@@ -98,8 +95,6 @@ struct Standing {
 /// # 契約
 /// - 拒む: 呼んだスレッドのでないウィンドウ、親の無いウィンドウ、子の子のウィンドウ (Windows で測っていない) なら `End`。ウィンドウか親が無ければ内部の不変条件の違反
 /// - 後: 親と見え方と長方形 @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
     let user = ctx.dll();
     let window = user.window(target.0).ok_or(state("映す先のウィンドウが無い"))?;
@@ -121,8 +116,6 @@ fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
 /// # 契約
 /// - 拒む: 親が見えなければ `End`
 /// - 後: 親が見えている @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn in_shown_parent(open: bool) -> Result<(), End> {
     if open { Ok(()) } else { Err(unsupported(API, User32Case::MovieInHiddenParent)) }
 }
@@ -132,8 +125,6 @@ fn in_shown_parent(open: bool) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
 /// - 後: 段を送り、最後のエラーが 0 で、答えが 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 fn succeed(ctx: &mut Ctx<'_, '_, User>, mut steps: Vec<Step>) -> Result<Reply, End> {
     steps.push(Step::Succeed);
     let thread = ctx.thread();
@@ -145,10 +136,6 @@ fn succeed(ctx: &mut Ctx<'_, '_, User>, mut steps: Vec<Step>) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`standing`] の拒むもの、見えない親の中の見える映す先なら `End`
 /// - 後: 隠れた映す先には何も送らない。見える映す先は、WM_ERASEBKGND と [`child::conceal_steps`] の列で隠す。最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
@@ -166,10 +153,6 @@ pub fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`standing`] の拒むもの、見えない親なら `End`
 /// - 後: 見える映す先には何も送らない。隠れた映す先は、 [`child::reveal_steps`] の列で見せる。最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
@@ -183,11 +166,7 @@ pub fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`standing`] の拒むもの、見えない親、親が前面で活性でフォーカスを持つのでないとき (Windows で測っていない) なら `End`。映すウィンドウが無ければ内部の不変条件の違反
 /// - 後: 映すウィンドウが家族から外れる。映す先が見えていれば映す先へ WM_ERASEBKGND、続けて親へ [`handover`] の段を送り、親の活性とフォーカスは元に戻る。最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 映すウィンドウを外した後で列を始める途中で止まる
 /// - 順序: 映すウィンドウを外してから送る
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
@@ -215,10 +194,8 @@ pub fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<
 ///
 /// # 契約
 /// - 後: 親へ WM_NCACTIVATE (0)・WM_ACTIVATE (0)・WM_ACTIVATEAPP (0)・WM_KILLFOCUS・WM_IME_SETCONTEXT (0)・IME のウィンドウの後ろの WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP (1)・WM_NCACTIVATE (1)・WM_ACTIVATE (1)・WM_IME_SETCONTEXT (1)・WM_SETFOCUS。相手のウィンドウはどれも `screen` @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 fn handover(parent: Hwnd, screen: Hwnd, owner: u32) -> Vec<Step> {
-    let values = |message, wparam, lparam| Step::Send(Send::values(parent, message, wparam, lparam));
+    let values = |message, wparam, lparam| Step::Send(Send::values(parent, Words { message, wparam, lparam }));
     let pos = |message, lparam| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
     vec![
         Step::Effect(Effect::Partner(Some(screen))),

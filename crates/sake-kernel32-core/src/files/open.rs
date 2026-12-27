@@ -67,9 +67,6 @@ pub const TRUNCATE_EXISTING: u32 = 5;
 ///
 /// # 契約
 /// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_BACKUP_SEMANTICS・FILE_FLAG_DELETE_ON_CLOSE・FILE_FLAG_OPEN_REPARSE_POINT の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @test(sake::guests reparse::the_default_host_matches_windows) @kani(create_file_hint_flags)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn plain_attributes(flags: u32) -> bool {
     flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | BACKUP_SEMANTICS | DELETE_ON_CLOSE | OPEN_REPARSE_POINT) == 0
@@ -80,8 +77,6 @@ pub const fn plain_attributes(flags: u32) -> bool {
 /// # 契約
 /// - 拒む: 測っていない権利は `None`: 書く位置を選べない FILE_APPEND_DATA だけのもの、実行・中のものを消す・許される限りの権利
 /// - 後: GENERIC_READ・FILE_READ_DATA なら読め、GENERIC_WRITE・FILE_WRITE_DATA なら書け、DELETE か `vanishes` なら消せ、GENERIC_WRITE・FILE_WRITE_ATTRIBUTES なら属性と時刻を変えられる。GENERIC_ALL は全て。READ_CONTROL か GENERIC_READ・WRITE・ALL なら記述子を読め、WRITE_DAC・WRITE_OWNER は GENERIC_ALL か名指しで持つ (guest/handlesec.golden の access) @test(sake::guests handlesec::the_default_host_matches_windows) @test(sake::guests fileinfo::the_default_host_matches_windows) @test(sake::guests filerights::the_default_host_matches_windows) @kani(create_file_rights)
-///
-/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn rights(access: u32, vanishes: bool) -> Option<Access> {
     const KNOWN: u32 = GENERIC_READ | GENERIC_WRITE | GENERIC_ALL | FILE_READ_DATA | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES | DELETE | SILENT_RIGHTS | WRITE_DAC | WRITE_OWNER;
@@ -116,8 +111,6 @@ pub struct Asked {
 ///
 /// # 契約
 /// - 後: 前からあるファイルが READONLY を持つか、無いファイルを READONLY を渡して作るなら真。在るファイルは渡した属性を見ない (CREATE_ALWAYS で置き換えても開ける、guest/closedel.golden の over.how=2)。CREATE_NEW で在るファイルは、在ることを先に答えるので偽 @test(sake::guests closedel::the_default_host_matches_windows) @kani(create_file_vanishing_readonly)
-///
-/// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn undeletable(marks: Option<Marks>, missing: bool, asked: Asked) -> bool {
     let Asked { how, flags } = asked;
@@ -130,8 +123,6 @@ pub const fn undeletable(marks: Option<Marks>, missing: bool, asked: Asked) -> b
 ///
 /// # 契約
 /// - 後: CREATE_NEW なら偽 (在ることを先に答える @test(sake::guests d3dfiles::the_default_host_matches_windows))。READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
-///
-/// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn refused(marks: Option<Marks>, write: bool, asked: Asked) -> bool {
     let Asked { how, flags } = asked;
@@ -151,8 +142,6 @@ pub const fn refused(marks: Option<Marks>, write: bool, asked: Asked) -> bool {
 /// # 契約
 /// - 拒む: 前からあるファイルを CREATE_ALWAYS・TRUNCATE_EXISTING の他で開いたなら `None` (変えない)
 /// - 後: 前に無ければ `Attributes::created(flags)`、CREATE_ALWAYS なら前の印の `recreated(flags)`、TRUNCATE_EXISTING なら前の印の `archived` @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows) @kani(create_file_replaces_attributes)
-///
-/// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn marks_after(before: Option<Marks>, existed: bool, asked: Asked) -> Option<Attributes> {
     let Asked { how, flags } = asked;

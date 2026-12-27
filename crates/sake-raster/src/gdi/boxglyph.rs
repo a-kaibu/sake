@@ -125,8 +125,6 @@ impl Scale {
     /// - 拒む: upm かセルが正でなければ `None`
     /// - 後: 負の高さは em、正の高さはセルの大きさ @test(a_negative_height_asks_for_the_em_and_a_positive_one_for_the_cell)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 表の値はどれでも (拒むか比を作るだけ)
     pub fn new(face: Face, asked: Asked) -> Option<Scale> {
         let upm = i64::from(face.upm);
         // 上がりと下がりとセル: OS/2 なら usWinAscent・usWinDescent、無ければ head の yMax・-yMin と hhea の差。
@@ -190,8 +188,6 @@ impl Scale {
     /// - 拒む: 値があふれれば `None`
     /// - 後: 高さは上がりと下がりの和 @test(the_height_is_the_ascent_and_descent)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 太さはどの値でも (写すだけ)
     pub fn metrics(&self, weight: u32) -> Option<[i64; 9]> {
         let (face, line) = (&self.face, self.face.line);
         let ascent = self.px(self.ascent);
@@ -225,8 +221,6 @@ impl Scale {
     /// - 拒む: あふれれば `None`
     /// - 後: 太字は advance が 0 でない文字だけ 1 広い @test(bold_widens_every_advance_but_the_empty_one)
     #[must_use]
-    ///
-    /// 篩型で絞らない: advance はどの値でも (比を掛けるだけ)
     pub fn width(&self, advance: u16) -> Option<i64> {
         let w = self.px(i64::from(advance));
         if advance > 0 && self.asked.bold {
@@ -242,8 +236,6 @@ impl Scale {
     /// - 拒む: 斜体で点の無い輪郭は `None`
     /// - 後: 斜体でなければ境界の矩形の横、斜体ならずらした点の範囲 @test(an_upright_reach_is_the_scaled_bounds)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 点はどの値でも (比を掛けるだけ)
     pub fn reach(&self, glyph: Contours<'_>) -> Option<Option<Reach>> {
         let (x0, y0, x1, y1) = (i64::from(glyph.bounds.0), i64::from(glyph.bounds.1), i64::from(glyph.bounds.2), i64::from(glyph.bounds.3));
         if y1 < self.descent.wrapping_neg() || y0 > self.ascent {
@@ -270,8 +262,6 @@ impl Scale {
     /// - 拒む: あふれれば `None`
     /// - 後: 3 つの和は、黒い部分が 1 以上なら進みと同じ。太字は黒い部分が 1 広い @test(the_three_widths_add_up_to_the_advance)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 値はどれでも (引き算をするだけ)
     pub fn abc(&self, width: i64, columns: Columns) -> Option<Abc> {
         let Columns { left: a, right } = columns;
         let b = right.checked_sub(a)?.max(1).checked_add(i64::from(self.asked.bold))?;
@@ -283,8 +273,6 @@ impl Scale {
     /// # 契約
     /// - 後: (下行の限界、上行の限界) @test(the_height_is_the_ascent_and_descent)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 表を引くだけ
     pub fn clip_rows(&self) -> (i64, i64) {
         (self.px(self.descent).wrapping_neg(), self.px(self.ascent))
     }
@@ -294,8 +282,6 @@ impl Scale {
     /// # 契約
     /// - 後: 灯す画素の集合 (走査変換できなければ `None`) @test(an_upright_box_lights_the_pixels_whose_centres_it_holds)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (走査するだけ)
     pub fn pixels(&self, boxes: &Boxes) -> Option<Vec<(i64, i64)>> {
         Some(pixels_mono(self, &boxes.0)?.into_keys().collect())
     }
@@ -307,8 +293,6 @@ impl Scale {
     /// - 拒む: 走査変換できないグリフ、行が全部範囲の外、大きさがあふれるなら `None`
     /// - 後: 画素が無ければ黒い箱 1x1 でビットマップ無し。他は灯る画素の数だけビットが立つ @test(the_bitmap_holds_one_bit_for_each_lit_pixel)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (走査して詰めるだけ)
     pub fn bitmap(&self, boxes: &Boxes) -> Option<Bitmap> {
         let v = pixels_mono(self, &boxes.0)?;
         let Some(&(x, y)) = v.keys().next() else {
@@ -373,8 +357,6 @@ impl Boxes {
     /// # 契約
     /// - 後: 矩形でない輪郭があれば `None` @test(only_clockwise_rectangles_are_boxes)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 点はどの値でも (形を見るだけ)
     pub fn new(contours: &[Vec<(i16, i16)>]) -> Option<Boxes> {
         let mut out = Vec::new();
         for c in contours {
@@ -395,10 +377,7 @@ impl Boxes {
 ///
 /// # 契約
 /// - 前: k は正
-/// - 拒む: なし
 /// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn samples(z: &Scale, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>> {
     if z.asked.italic {
         return slanted(z, rs, k);
@@ -458,10 +437,7 @@ fn samples(z: &Scale, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordere
 ///
 /// # 契約
 /// - 前: k は正
-/// - 拒む: なし
 /// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn slanted(z: &Scale, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>> {
     let mut lit = sake_ordered::BTreeSet::new();
     let mut paras = Vec::new();
@@ -566,10 +542,7 @@ fn slanted(z: &Scale, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordere
 /// グリフの画素とその値 (mono なら 1): 太字の合成は各画素に左の隣の値を足す (ただし 1 まで)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 灯る画素と値の写し @test(sake::guests gdidraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn pixels_mono(z: &Scale, rs: &[(i64, i64, i64, i64)]) -> Option<sake_ordered::BTreeMap<(i64, i64), i64>> {
     let mut v = sake_ordered::BTreeMap::new();
     for (i, j) in samples(z, rs, 1)? {

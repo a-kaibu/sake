@@ -7,6 +7,7 @@
 //! - どちらも MF_BYPOSITION の他の旗を見ない (guest/menuflag.golden)。SetMenuItemBitmaps は区切りにも付く。引数は印の無いときの絵、印のあるときの絵の順。
 //! - IsMenu は NULL も含めてメニューでない値に FALSE と ERROR_INVALID_MENU_HANDLE。
 
+use super::item::Mask;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
@@ -24,10 +25,10 @@ use crate::menu::{Menus, is_bar};
 
 /// 印とメニューの判定の関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "CheckMenuRadioItem", check_menu_radio_item, FirstUse::CALLED),
+    row!(User32, "CheckMenuRadioItem", portable check_menu_radio_item, FirstUse::CALLED),
     row!(User32, "GetMenuCheckMarkDimensions", get_menu_check_mark_dimensions, FirstUse::CALLED),
     row!(User32, "IsMenu", is_menu, FirstUse::CALLED),
-    row!(User32, "SetMenuItemBitmaps", set_menu_item_bitmaps, FirstUse::CALLED),
+    row!(User32, "SetMenuItemBitmaps", portable set_menu_item_bitmaps, FirstUse::CALLED),
 ];
 
 /// 印の絵の幅 (下位) と高さ (上位)。96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK は、どちらも 15。
@@ -37,18 +38,14 @@ const MARK_SIZE: u32 = 15 << 16 | 15;
 ///
 /// # 契約
 /// - 後: 選んだ項目は種類に MFT_RADIOCHECK、状態に MFS_CHECKED が付く。他は状態の MFS_CHECKED だけが外れる @kani(menu_radio_marks) @test(sake::guests menuradio::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と状態はどの値でも (ビットを替えるだけ)
 const fn radio_marked(kind: Kind, state: ItemState, chosen: bool) -> (Kind, ItemState) {
-    if chosen { (kind.with_radio(), state.replaced(MFS_CHECKED, MFS_CHECKED)) } else { (kind, state.replaced(MFS_CHECKED, 0)) }
+    if chosen { (kind.with_radio(), state.replaced(Mask(MFS_CHECKED), MFS_CHECKED)) } else { (kind, state.replaced(Mask(MFS_CHECKED), 0)) }
 }
 
 /// 丸の印を付けられる項目か。
 ///
 /// # 契約
 /// - 後: 在る、区切りでない項目なら真 @test(sake::guests menuflag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
 fn markable(menus: &Menus, menu: u32, index: usize) -> bool {
     menus.item(menu, index).is_some_and(|item| !item.kind.has(MFT_SEPARATOR))
 }
@@ -57,8 +54,6 @@ fn markable(menus: &Menus, menu: u32, index: usize) -> bool {
 ///
 /// # 契約
 /// - 後: 範囲のうち在る番号を小さい順に [`Menus::find_command`] で探した区切りでない項目のうち、最も小さい番号の項目と同じメニューのもの (番号、持つメニュー、位置) @test(sake::guests menuradio::the_default_host_matches_windows) @test(radio_ranges_stay_in_the_menu_of_the_lowest_id)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn by_command(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32, usize)> {
     let mut found: Vec<(u32, u32, usize)> = Vec::new();
     for id in menus.ids(menu).into_iter().filter(|id| (first..=last).contains(id)) {
@@ -75,8 +70,6 @@ fn by_command(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32,
 ///
 /// # 契約
 /// - 後: 範囲のうち在る位置の区切りでない項目 (位置、`menu`、位置) @test(sake::guests menuradio::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (在る項目だけを数える)
 fn by_position(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32, usize)> {
     let count = menus.get(menu).map(|menu| menu.items.len()).absent(Absent::NotFound, 0);
     let mut found = Vec::new();
@@ -92,8 +85,6 @@ fn by_position(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32
 ///
 /// # 契約
 /// - 後: 位置なら [`by_position`]、番号なら [`by_command`] の項目 (番号か位置、持つメニュー、位置) @test(radio_ranges_stay_in_the_menu_of_the_lowest_id)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn radio_items(menus: &Menus, menu: u32, (first, last): (u32, u32), positions: bool) -> Vec<(u32, u32, usize)> {
     if positions { by_position(menus, menu, first, last) } else { by_command(menus, menu, first, last) }
 }
@@ -101,10 +92,6 @@ pub(super) fn radio_items(menus: &Menus, menu: u32, (first, last): (u32, u32), p
 /// # 契約
 /// - 拒む: ウィンドウのメニューの行の項目、kome の失敗なら `End`
 /// - 後: 範囲の項目 ([`radio_items`]。MF_BYPOSITION の他の旗は見ない) を [`radio_marked`] のとおりにし、選んだ項目に印を付けたら TRUE、範囲に選んだ項目が無ければ FALSE (最後のエラーは変えない)。範囲に項目が無ければ ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuradio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, MenuItem, MenuItem, Flags)) -> Result<Reply, End>)]
 fn check_menu_radio_item(ctx: &mut Ctx<'_, '_, User>, (menu, first, last, check, flags): (Hmenu, MenuItem, MenuItem, MenuItem, Flags)) -> Result<Reply, End> {
     const API: &str = "CheckMenuRadioItem";
@@ -132,10 +119,7 @@ fn check_menu_radio_item(ctx: &mut Ctx<'_, '_, User>, (menu, first, last, check,
 /// # 契約
 /// - 拒む: ウィンドウのメニューの行の項目、kome の失敗なら `End`
 /// - 後: 番号か位置の項目 (区切りも) の印の絵を、印の無いとき `unchecked`・印のあるとき `checked` にして TRUE (最後のエラーは変えない)。無い項目は ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuradio::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。項目は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, Hbitmap, Hbitmap)) -> Result<Reply, End>)]
 fn set_menu_item_bitmaps(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, unchecked, checked): (Hmenu, MenuItem, Flags, Hbitmap, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "SetMenuItemBitmaps";
@@ -151,21 +135,13 @@ fn set_menu_item_bitmaps(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, unchec
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 生きているメニューなら TRUE (最後のエラーは変えない)、他 (NULL も) は ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuradio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
 fn is_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu.0).is_some() { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE) }
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 下位に幅、上位に高さの 15 (最後のエラーは変えない) @kani(user_menu_mark_size) @test(sake::guests menuradio::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 const fn get_menu_check_mark_dimensions(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(MARK_SIZE))

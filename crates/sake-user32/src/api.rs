@@ -12,7 +12,7 @@ use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::send::send_input;
-use super::input::api::{get_async_key_state, get_key_state, show_window, translate_message};
+use super::input::api::{get_async_key_state, get_key_state, show_window, show_window_async, translate_message};
 use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
@@ -29,15 +29,15 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 60] = [
+pub static APIS: [Api; 61] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "UnregisterClassA", unregister_class_a),
-    row!(User32, "UnregisterClassW", unregister_class_w),
+    row!(User32, "UnregisterClassA", portable unregister_class_a),
+    row!(User32, "UnregisterClassW", portable unregister_class_w),
     row!(User32, "GetClassInfoA", get_class_info_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CreateWindowExA", create_window_ex_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CreateWindowExW", create_window_ex_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "DestroyWindow", destroy_window),
+    row!(User32, "CreateWindowExA", portable create_window_ex_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "CreateWindowExW", portable create_window_ex_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "DestroyWindow", portable destroy_window),
     row!(User32, "DefWindowProcA", def_window_proc_a),
     row!(User32, "DefWindowProcW", def_window_proc_w),
     row!(User32, "SendMessageA", send_message_a),
@@ -55,38 +55,39 @@ pub static APIS: [Api; 60] = [
     row!(User32, "PostThreadMessageA", post_thread_message_a),
     row!(User32, "GetMessageA", get_message_a),
     row!(User32, "DispatchMessageA", dispatch_message_a),
-    row!(User32, "PostQuitMessage", post_quit_message),
+    row!(User32, "PostQuitMessage", portable post_quit_message),
     row!(User32, "SetTimer", set_timer),
     row!(User32, "KillTimer", kill_timer),
-    row!(User32, "FillRect", fill_rect, crate::frame::FirstUse::CALLED),
-    row!(User32, "FrameRect", frame_rect),
+    row!(User32, "FillRect", portable fill_rect, crate::frame::FirstUse::CALLED),
+    row!(User32, "FrameRect", portable frame_rect),
     row!(User32, "InvertRect", invert_rect),
-    row!(User32, "DrawFocusRect", draw_focus_rect),
-    row!(User32, "ShowWindow", show_window),
-    row!(User32, "SetForegroundWindow", set_foreground_window),
+    row!(User32, "DrawFocusRect", portable draw_focus_rect),
+    row!(User32, "ShowWindow", portable show_window),
+    row!(User32, "ShowWindowAsync", portable show_window_async),
+    row!(User32, "SetForegroundWindow", portable set_foreground_window),
     row!(User32, "GetForegroundWindow", get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
-    row!(User32, "SetFocus", set_focus),
-    row!(User32, "GetFocus", get_focus),
-    row!(User32, "GetActiveWindow", get_active_window),
+    row!(User32, "SetFocus", portable set_focus),
+    row!(User32, "GetFocus", portable get_focus),
+    row!(User32, "GetActiveWindow", portable get_active_window),
     row!(User32, "SetCursorPos", set_cursor_pos, crate::frame::FirstUse::CALLED),
     row!(User32, "ClipCursor", clip_cursor),
-    row!(User32, "GetCursorPos", get_cursor_pos),
+    row!(User32, "GetCursorPos", portable get_cursor_pos),
     row!(User32, "GetCursorInfo", get_cursor_info),
     row!(User32, "SendInput", send_input, crate::frame::FirstUse::CALLED),
-    row!(User32, "GetKeyState", get_key_state),
+    row!(User32, "GetKeyState", portable get_key_state),
     row!(User32, "GetAsyncKeyState", get_async_key_state),
     row!(User32, "TranslateMessage", translate_message),
     row!(User32, "WindowFromDC", window_from_dc),
-    row!(User32, "GetDC", get_dc, crate::frame::FirstUse::BOTH),
-    row!(User32, "ReleaseDC", release_dc, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetWindowDC", get_window_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDC", portable get_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "ReleaseDC", portable release_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetWindowDC", portable get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", begin_paint),
     row!(User32, "EndPaint", end_paint),
-    row!(User32, "InvalidateRect", invalidate_rect),
-    row!(User32, "RedrawWindow", redraw_window),
+    row!(User32, "InvalidateRect", portable invalidate_rect),
+    row!(User32, "RedrawWindow", portable redraw_window),
     row!(User32, "GetUpdateRect", get_update_rect),
-    row!(User32, "UpdateWindow", update_window),
+    row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", register_class_ex_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),
     row!(User32, "GetClassInfoExW", get_class_info_ex_w),
@@ -147,7 +148,7 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) ->
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<&Window, Reply>, End>)]
 pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
-        return Ok(Err(super::imewnd::missing(ctx, hwnd, value)?));
+        return Ok(Err(super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(value))?));
     }
     ctx.dll().window(hwnd).map(Ok).ok_or(state("確かめたウィンドウが無い"))
 }
@@ -181,10 +182,6 @@ pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg)
 /// # 契約
 /// - 拒む: [`unregister_class`] の拒むもの
 /// - 後: [`unregister_class`] の A 版 @test(sake::guests wclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
     unregister_class(ctx, "UnregisterClassA", Encoding::Ansi, args)
@@ -193,10 +190,6 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Res
 /// # 契約
 /// - 拒む: [`unregister_class`] の拒むもの
 /// - 後: [`unregister_class`] の W 版 @test(sake::guests wclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
 fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
     unregister_class(ctx, "UnregisterClassW", Encoding::Wide, args)
@@ -207,15 +200,11 @@ fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Res
 /// # 契約
 /// - 拒む: 名前を読めないか、CS_CLASSDC の DC を分け合うクラスなら `End`
 /// - 後: 名前が無ければ ERROR_CLASS_DOES_NOT_EXIST、アトムが無ければ ERROR_INVALID_HANDLE、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE @test(sake::guests wclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Va, Hinstance)) -> Result<Reply, End>)]
 fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (asked, instance): (Va, Hinstance)) -> Result<Reply, End> {
     let (found, missing) = match class_name(ctx, api, encoding, asked.get())? {
         Ok(Ok(text)) => (ctx.dll().find_class(&class_key(text), instance.0), WinError::CLASS_DOES_NOT_EXIST),
-        Ok(Err(atom)) => (ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom), WinError::INVALID_HANDLE),
+        Ok(Err(atom)) => (ctx.dll().atom_class(atom, instance.0), WinError::INVALID_HANDLE),
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return ctx.fail(missing, FALSE) };
@@ -235,10 +224,6 @@ fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
 /// # 契約
 /// - 拒む: 当たるゲストのクラスが無く、riched32 が登録した同じ名前の全体のクラスが在れば (全体のクラスを引く使い方は測っていない) `Unsupported`
 /// - 後: 当たるゲストのクラスのアトム、無ければ `None` @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数はアトムとモジュールの値をそのまま渡すだけ
 pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
     let found = ctx.dll().find_class(key, instance);
     if found.is_none() && super::richedit::present(ctx, key).is_some() {
@@ -250,10 +235,7 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 /// # 契約
 /// - 拒む: W で登録したクラス、アトムで問うた NULL のモジュール、[`super::sysclass::fields`] の拒むシステムのクラス、実行ファイルでないモジュールに問うた RichEdit と版 6 のコモンコントロールのクラス、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが何でもシステムのクラスを引き ([`super::derived::class::describe`]・[`super::sysclass::fields`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。ゲストのクラスは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
@@ -265,7 +247,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
     let found = match &asked {
         Ok(key) => ctx.dll().find_class(key, instance),
         Err(_) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
-        Err(atom) => ctx.dll().local.classes.get(atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Err(atom) => ctx.dll().atom_class(*atom, instance),
     };
     let guest = found.and_then(|atom| ctx.dll().local.classes.get(&atom)).filter(|class| class.instance != 0);
     let (fields, atom) = match (guest, asked) {
@@ -277,7 +259,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
             if class.menu_name.is_some() {
                 return Err(unsupported(API, User32Case::ClassMenuNameInfo));
             }
-            ([class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
+            ([class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
         }
         (None, Err(_)) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
         (None, Ok(key)) => {
@@ -308,8 +290,6 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
 ///
 /// # 契約
 /// - 後: プロセスを DPI を知るものにして TRUE。最後のエラーは変えない (guest/sendtimeout.golden の dpi) @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 fn set_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     ctx.dll_mut().local.dpi_aware = true;
     Ok(Reply::Return(TRUE))
@@ -319,7 +299,6 @@ fn set_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, E
 ///
 /// # 契約
 /// - 後: [`set_process_dpi_aware`] を呼んでいれば TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn is_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(ctx.dll().local.dpi_aware)))
 }

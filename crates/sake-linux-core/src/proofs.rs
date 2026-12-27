@@ -1,8 +1,10 @@
 //! ソケットの引数と、シグナルの設定の判断の証明。番号や番地はゲストが決めるので、どの値でも成り立つことを確かめる。
 
 use crate::errno::Errno;
+use crate::ioctl::for_a_device;
+use crate::privileged::{Unshared, swap_flags, unmount_follows, unshared};
 use crate::signal::Signal;
-use crate::signals::{Action, AltStack, Cause, Change, Fate, Handlers, Queue, Signals};
+use crate::signals::{Action, AltStack, Cause, Change, Fate, ProcessSignals, Queue, Signals};
 use crate::socket::{Asked, Kind, Name, Peer, accepting, binding, known_flags, made, message, peer};
 
 /// SOCK_NONBLOCK と SOCK_CLOEXEC。
@@ -148,13 +150,13 @@ struct Installed {
     new: Action,
     /// 動作を替えられたか。
     accepted: bool,
-    handlers: Handlers,
+    handlers: ProcessSignals,
     signals: Signals,
 }
 
 fn installed() -> Installed {
     let (number, signal) = signal();
-    let (mut handlers, mut signals) = (Handlers::default(), Signals::default());
+    let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
     let (new, blocked): (Action, u64) = (action(), kani::any());
     let accepted = handlers.action(number, Some(new)).is_ok();
     signals.block(Change::Replace, blocked);
@@ -231,7 +233,7 @@ fn delivering_a_signal() {
 #[kani::unwind(2)]
 fn surrendering_a_signal() {
     let (number, signal) = signal();
-    let (mut handlers, signals) = (Handlers::default(), Signals::default());
+    let (mut handlers, signals) = (ProcessSignals::default(), Signals::default());
     let installed = handlers.action(number, Some(action())).is_ok();
     handlers.surrender(signal);
     assert_eq!(handlers.action(number, None).map(|replaced| replaced.old.handler), Ok(0));
@@ -243,7 +245,7 @@ fn surrendering_a_signal() {
 #[kani::proof]
 #[kani::unwind(2)]
 fn child_notices() {
-    let mut handlers = Handlers::default();
+    let mut handlers = ProcessSignals::default();
     let new = action();
     assert!(handlers.action(17, Some(new)).is_ok());
     assert_eq!(handlers.hears_stops(), new.handler != 1 && new.flags & 1 == 0);
@@ -268,14 +270,44 @@ fn executing_clears_handlers() {
 #[kani::unwind(3)]
 fn taking_a_stop() {
     let (number, signal) = signal();
-    let (mut handlers, mut signals) = (Handlers::default(), Signals::default());
+    let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
     let blocked: u64 = kani::any();
     signals.block(Change::Replace, blocked);
     let handled: bool = kani::any();
     let handler = if handled { 2 } else { 0 };
     let installed = handlers.action(number, Some(Action { handler, ..Action::default() })).is_ok();
-    signals.post(&handlers, signal, Cause::Kernel, Queue::Process);
+    signals.post(&mut handlers, signal, Cause::Kernel, Queue::Process);
     let waits = signals.blocked() & signal.bit() != 0;
     let stops = matches!(number, 19..=22) && (!handled || !installed) && !waits;
-    assert_eq!(signals.take_stop(&handlers), stops.then_some(signal));
+    assert_eq!(signals.take_stop(&mut handlers), stops.then_some(signal));
+}
+
+/// 特権の要る呼び出しの旗は、どの値でも知らないビットがあれば断り、`umount2` は `UMOUNT_NOFOLLOW` だけでリンクをたどらないこと。
+#[kani::proof]
+fn privileged_flags() {
+    let flags: u32 = kani::any();
+    assert_eq!(unmount_follows(flags), if flags >= 16 { Err(Errno::Invalid) } else { Ok(flags & 8 == 0) });
+    assert_eq!(swap_flags(flags), if flags >= 0x8_0000 { Err(Errno::Invalid) } else { Ok(()) });
+}
+
+/// どの `unshare` の旗でも、成功するのは名前空間を作らない旗だけのときであること。
+#[kani::proof]
+fn unsharing() {
+    let flags: u32 = kani::any();
+    let known: u32 = 0x7E02_0000 | 0x80 | 0xF00 | 0x5_0000;
+    match unshared(flags) {
+        Unshared::Done => assert_eq!(flags & !(0xF00 | 0x5_0000), 0),
+        Unshared::UserNamespace => assert!(flags & !known == 0 && flags & 0x1000_0000 != 0),
+        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1000_0000 == 0 && flags & 0x6E02_0080 != 0),
+        Unshared::Refused(error) => assert!(error == Errno::Invalid && flags & !known != 0),
+    }
+}
+
+/// どの命令の番号でも、装置の命令かは 2 バイト目の組だけで決まり、端末の命令 (0x54) とソケットの命令 (0x89) は含まないこと。
+#[kani::proof]
+fn device_commands() {
+    let command: u32 = kani::any();
+    let told = for_a_device(command);
+    assert_eq!(told, for_a_device(command & 0xFF00));
+    assert!(!told || !matches!(command >> 8 & 0xFF, 0x54 | 0x89));
 }

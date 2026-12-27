@@ -2,21 +2,32 @@
 //!
 //! 部品は点でなく名指しで押す (macOS のアクセシビリティの操作と同じく、重なりや字の幅によらない)。
 
-use sake_scene::{Element, Id, Kind as Role, Reach, Scene, Text};
+use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
-use super::views::{Kind, Screen};
+use super::views::{Kind, Look, Screen, Style, Toggle};
 
 /// 部品の木の深さの上限。
 const DEPTH: u32 = 64;
+
+/// ボタンの状態の印。
+const fn mark(toggle: Toggle) -> Check {
+    match toggle {
+        Toggle::Two(false) => Check::Off,
+        Toggle::Two(true) => Check::On,
+        Toggle::Three(check) => check,
+    }
+}
 
 /// 部品 `at` の要素。
 fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
     let view = screen.views.get(&at)?;
     let (kind, name, reach) = match &view.kind {
         Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
-        Kind::Field { value, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
-        Kind::Label { value } => (Role::Label, Text::new(value), Reach::Inert),
-        Kind::Button { title, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
+        Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
+        Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
+        Kind::Button { title, look: Look::Push, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
+        Kind::Button { title, look: Look::CheckBox, toggle, .. } => (Role::CheckBox { check: mark(*toggle) }, Text::new(title), Reach::Press),
+        Kind::Button { title, look: Look::Radio, toggle, .. } => (Role::RadioButton { check: mark(*toggle) }, Text::new(title), Reach::Press),
     };
     let children = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };
     Some(Element { id: Id(view.serial), kind, name, reach, focused: screen.focus == Some(at), menu: Vec::new(), children })
@@ -26,8 +37,6 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
 ///
 /// # 契約
 /// - 後: 出ている窓ごとに、中身の部品の下の部品を足した順に並べる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-///
-/// 篩型で絞らない: どの状態でも
 #[must_use]
 pub fn scene(screen: &Screen) -> Scene {
     let mut shown: Vec<_> = screen.windows.values().filter(|window| window.visible).collect();

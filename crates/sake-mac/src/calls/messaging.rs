@@ -121,8 +121,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// - 拒む: 知らない番号と、扱わない使い方は `Unsupported` @test(sake-mac::messaging an_unknown_selector_aborts)
     /// - 後: 受け手に無いセレクタは objc4 と同じ行を書いて SIGABRT @test(sake-mac::messaging an_unknown_selector_aborts)
     /// - 後: 呼び出しごとのレジスタ (`sake_mac_core::objc::library::Call`) @test(sake-mac::messaging messages_run_as_the_methods_say)
-    /// - 変える: cpu, self
-    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
     pub(super) fn objc_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
         let unknown = End::Unsupported(Unsupported::Call(number));
         let call = Call::from_number(number).ok_or(unknown)?;

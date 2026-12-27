@@ -45,8 +45,8 @@ use sake::win::kernel32::codepage::wide;
 pub static APIS: [Api; 4] = [
     api!(Gdi32, "TextOutA", text_out_a),
     api!(Gdi32, "TextOutW", text_out_w),
-    api!(Gdi32, "ExtTextOutA", ext_text_out_a),
-    api!(Gdi32, "ExtTextOutW", ext_text_out_w),
+    api!(Gdi32, "ExtTextOutA", portable ext_text_out_a),
+    api!(Gdi32, "ExtTextOutW", portable ext_text_out_w),
 ];
 
 pub(crate) mod ext;
@@ -69,8 +69,6 @@ fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
 ///
 /// # 契約
 /// - 後: 右揃えは幅、中央は幅の半分 (奇数の幅は大きい方)、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
@@ -86,14 +84,7 @@ const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i6
     (x, y)
 }
 
-/// 文字の画素の決め方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Smoothing {
-    /// フォントの品質の通り。
-    Font,
-    /// 品質によらず、白黒の画素 (使えないコントロールの文字は、白黒の面に描いてから色を付けて写される)。
-    Never,
-}
+pub use sake_gdi32_core::look::Smoothing;
 
 /// 背景の形が不透明のときに、文字の後ろを塗る範囲。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -164,9 +155,6 @@ impl Text {
 /// # 契約
 /// - 拒む: A の関数の ASCII (0x20 から 0x7E) でないバイトは `NonAsciiChar`、W の関数の面に無い文字は Windows がつないだ別のフォントから描くので `LinkedFontGlyph`
 /// - 後: 文字ごとの番号。面に無い ASCII の文字と、番号で渡した面に無い番号は 0 @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textoutw::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
 fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>, End> {
     match text {
         Text::Ansi(bytes) => {
@@ -186,9 +174,6 @@ fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>,
 /// # 契約
 /// - 拒む: A の関数の [`system_codes`] の拒むバイト、W の関数の制御文字 (0x00-0x1F・0x7F) は `ControlCharacter`、サロゲートは `UnmeasuredCharacter`
 /// - 後: 文字ごとの符号位置か番号 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
     match text {
         Text::Ansi(bytes) => Ok(system_codes(api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
@@ -212,9 +197,6 @@ fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, t
 /// # 契約
 /// - 拒む: メモリのフォントでも機械のフォントでもないフォントは `DrawNonMemoryFont`、[`memory_glyphs`]・[`system_letters`]・[`memory_line`]・[`system::line`] の拒むもの、和の溢れなら `End`
 /// - 後: 選んだフォントの並び @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
     if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
@@ -233,9 +215,6 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32,
 /// # 契約
 /// - 拒む: 24 ビットと 32 ビットの他の画素は測っていないので `SystemTextDepth`
 /// - 後: [`cleartype::mix`] で混ぜた色の生の画素 (32 ビットの上の 8 ビットは 0) @test(sake::guests textsys::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 画素の値はどの値でも (色にして混ぜるだけ)
 fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Levels) -> Result<u32, End> {
     let refuse = || unsupported(api, Gdi32Case::SystemTextDepth);
     let depth = pixels.layout().depth();
@@ -252,10 +231,7 @@ fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Level
 /// # 契約
 /// - 拒む: 色が表せない、画素を読み書きできない、[`blended`] の拒むものなら `End`
 /// - 後: 印の画素を色で書くか混ぜる。他の画素は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (clip で切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, &Region, &Marks, (i64, i64), Rgb) -> Result<(), End>)]
 fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Region, marks: &Marks, (ox, oy): (i64, i64), color: Rgb) -> Result<(), End> {
     let raw = solid_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
@@ -288,10 +264,7 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 /// # 契約
 /// - 拒む: 画素を読み書きできない、色が表せない、拡大のある装置、[`laid`]・[`blended`] の拒むものなら `End`
 /// - 後: 渡した矩形があれば背景の色で塗り、不透明なら文字の範囲も切る矩形の中で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら [`advance`] で位置を移す。既定の 1x1 のビットマップなら [`unseen::pass`] @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った後で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &Text, &Opts) -> Result<(), End>)]
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), text: &Text, opts: &Opts) -> Result<(), End> {
     let (attributes, position, dx0, dy0, dx1, dy1) = {
@@ -371,10 +344,6 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// # 契約
 /// - 拒む: DC が無いか、[`texts::remember`] の拒むものなら `End`
 /// - 後: 描けた所があれば [`texts::remember`] @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (覚えるだけ)
 fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
     let Some(around) = texts::around(drawn) else {
         return Ok(());
@@ -400,8 +369,6 @@ fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pix
 /// - 拒む: 移した位置が 32 ビットに収まらなければ `PositionOutOfRange`
 /// - 前: `(x, line)` は揃えた後の文字列の左端と、揃える前の縦の位置
 /// - 後: 左揃えは終わりのペンへ、右揃えは始まりのペンへ移し、中央は動かさない @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
-/// - 変える: gdi
-/// - 失敗: 何も変えない
 fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end: (i64, i64)) -> Result<(), End> {
     let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
     if let Some(state) = gdi.dc_state_mut(Hgdi(dc)) {
@@ -420,9 +387,6 @@ fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end
 /// # 契約
 /// - 拒む: [`laid`] の拒むものなら `End`
 /// - 後: 文字の進みの和と、行の高さと上の高さ @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 pub(crate) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8]) -> Result<(i64, i64, i64), End> {
     let line = laid(gdi, api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), Depth::Rgb32, Smoothing::Font)?;
     Ok((line.end.0, line.height, line.ascent))
@@ -433,10 +397,6 @@ pub(crate) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8]) -> 
 /// # 契約
 /// - 拒む: [`laid`]・[`ink`] の拒むものなら `End`
 /// - 後: 文字の画素だけを書く @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (clip で切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, &Target, (i64, i64), &[u8], (Rgb, Smoothing)) -> Result<(), End>)]
 pub(crate) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, target: &Target, at: (i64, i64), text: &[u8], (color, smoothing): (Rgb, Smoothing)) -> Result<(), End> {
     let line = laid(ctx.dll(), api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), target.pixels.layout().depth(), smoothing)?;
@@ -466,8 +426,6 @@ pub(crate) enum TextLength {
 /// TextOutA の長さの道を決める。`stock_memory_dc` はビットマップを選んだメモリ DC が SYSTEM_FONT か
 /// DEFAULT_GUI_FONT を選んでいるか。
 ///
-/// 篩型で絞らない: 長さはゲストが渡す 32 ビットの全ての値をとる
-///
 /// # 契約
 /// - 後: 上位のビットが立てば Negative、長さ 0 で `stock_memory_dc` なら Skip、他は Draw @test(sake::guests gditextzero::the_default_host_matches_windows)
 pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
@@ -490,10 +448,7 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 /// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
 /// - 拒む: 埋め込みビットマップの大きさの機械のフォントは [`super::strike_draw::text_out`] の拒むもの。他は上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE (埋め込みビットマップの大きさの機械のフォントは像の点を置く)。成功で最後のエラーは、空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
 fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "TextOutA";
@@ -526,10 +481,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
 /// # 契約
 /// - 拒む: 負の長さ、読めない文字列、[`draw_text`] の拒むものなら `End`
 /// - 後: 長さ 0 は DC を見ずに TRUE で、最後のエラーは変えない。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE で、最後のエラーは 0 @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
 fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "TextOutW";

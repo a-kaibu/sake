@@ -3,6 +3,7 @@
 //! 装置は工場の参照を一つと、元にした Direct3D 11 の装置の参照を持つ (guest/d2ddevice.golden の device.dxgi.held と released.dxgi.refs)。
 //! 描画先が自分で作る装置は、Direct3D 11 の装置を持たない。
 
+use sake_d2d1_core::places::Halves;
 use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, factory, refuse};
@@ -53,10 +54,8 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 上限の下の語は `low`、上の語は `high` @kani(d2d_device_texture_memory) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     pub(super) fn limit(&mut self, low: u32, high: u32) {
-        self.memory = u64::from(high) << 32 | u64::from(low);
+        self.memory = Halves { low, high }.joined();
     }
 
     /// テクスチャのメモリの上限。
@@ -69,8 +68,6 @@ impl Device {
 ///
 /// # 契約
 /// - 後: スレッドの使い方が 0 か 1 で、度合いが 0 から 3 なら `true`。選択肢では変わらない @kani(d2d_device_properties) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(super) const fn known_device([threading, level, _options]: [u32; 3]) -> bool {
     threading <= LAST_THREADING && level <= LAST_LEVEL
 }
@@ -80,10 +77,6 @@ pub(super) const fn known_device([threading, level, _options]: [u32; 3]) -> bool
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 記述が無いか [`known_device`] なら `None`。知らない記述は `out` に NULL を書いた E_INVALIDARG、読めなければ access violation @test(sake::guests d2ddevice::the_default_host_matches_windows) @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Va) -> Result<Option<Reply>, End>)]
 pub(super) fn turned_down(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, properties: Va, out: Va) -> Result<Option<Reply>, End> {
     if properties.get() == 0 {
@@ -102,10 +95,6 @@ pub(super) fn turned_down(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, proper
 /// - 前: `maker` は工場のポインタ @caller
 /// - 拒む: Direct3D 11 の装置のポインタでなければ `End`
 /// - 後: S_OK。D3D11_CREATE_DEVICE_BGRA_SUPPORT の無い装置は E_INVALIDARG で NULL を書く @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 装置を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, ComObject, Va) -> Result<Reply, End>)]
 fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: ComObject, out: Va) -> Result<Reply, End> {
     let Some(source) = needs::shared_device(ctx, api, dxgi)? else {
@@ -121,10 +110,6 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: Com
 /// # 契約
 /// - 拒む: NULL の装置か出力先、Direct3D 11 の装置でないポインタなら `End`
 /// - 後: 新しい工場の装置を作って S_OK。工場の参照を持つのは装置だけ。知らない記述と、BGRA の旗の無い装置は E_INVALIDARG で NULL を書く @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn create_device_alone(ctx: &mut Ctx<'_, '_, D2d1>, (dxgi, properties, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D2D1CreateDevice";
@@ -143,10 +128,6 @@ fn create_device_alone(ctx: &mut Ctx<'_, '_, D2d1>, (dxgi, properties, out): (Co
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の装置か出力先、Direct3D 11 の装置でないポインタなら `End`
 /// - 後: 工場の装置を作って S_OK。BGRA の旗の無い装置は E_INVALIDARG で NULL を書く @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, dxgi, out): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateDevice";
@@ -168,10 +149,6 @@ pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Res
 /// # 契約
 /// - 拒む: 装置のポインタでなければ `End`
 /// - 後: 上限は渡した 64 ビットの数 (0 も断らない) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, LowHalf, HighHalf)) -> Result<Reply, End>)]
 pub(super) fn set_maximum_texture_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, low, high): (ComObject, LowHalf, HighHalf)) -> Result<Reply, End> {
     device(ctx.dll_mut(), "ID2D1Device::SetMaximumTextureMemory", this.0)?.limit(low.0, high.0);
@@ -183,10 +160,6 @@ pub(super) fn set_maximum_texture_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, low
 /// # 契約
 /// - 拒む: 装置のポインタでなければ `End`
 /// - 後: 上限の 64 ビットの数。初めは 128 MiB @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_maximum_texture_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return64(device(ctx.dll_mut(), "ID2D1Device::GetMaximumTextureMemory", this.0)?.limited()))
@@ -197,10 +170,6 @@ pub(super) fn get_maximum_texture_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (
 /// # 契約
 /// - 拒む: 装置のポインタでなければ `End`
 /// - 後: ゲストに見える状態は何も変わらない (捨てるのは、使い回すために残した GPU の資源だけで、装置はそれを持たない) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Millis)) -> Result<Reply, End>)]
 pub(super) fn clear_resources(ctx: &mut Ctx<'_, '_, D2d1>, (this, _idle): (ComObject, Millis)) -> Result<Reply, End> {
     device(ctx.dll_mut(), "ID2D1Device::ClearResources", this.0)?;

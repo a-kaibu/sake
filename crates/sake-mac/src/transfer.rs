@@ -51,8 +51,6 @@ pub(crate) const fn sink(outside: Option<u32>, offset: Option<i64>, writes: bool
 ///
 /// # 契約
 /// - 後: 0 から 4 が、始まり・今の位置・終わり・穴・データ @test(sake-mac transfer::tests::only_five_origins_are_known)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 pub(crate) const fn whence(number: i32) -> Option<Whence> {
     match number {
         0 => Some(Whence::Start),

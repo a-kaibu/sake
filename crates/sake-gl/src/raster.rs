@@ -1,5 +1,6 @@
 //! ラスタの位置 (glRasterPos と glBitmap の動かす、画像を描く所。kikizake の opengl の other-calls-*・bitmap-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::enable::Cap;
 use crate::number::narrow;
@@ -28,6 +29,9 @@ pub struct Raster {
     /// 目の座標の奥行き。
     #[save(6)]
     pub eye: f32,
+    /// 光の無い色の、成分の倍率を往復させる前の値。テクスチャを貼る画像はこの値に倍率を掛ける (往復した値に掛けると単位の下の桁がずれる)。
+    #[save(7, absent = None)]
+    pub given: Option<[f32; 4]>,
 }
 
 impl Raster {
@@ -35,20 +39,16 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 同じ高さで読めば同じ座標 @test(positions_keep_their_distance_from_the_top)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
-        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0 }
+        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0, given: None }
     }
 
     /// 切り取りの座標 `clip` の点へ動かした位置。`viewport` は高さ `height` の面の窓。
     ///
     /// # 契約
     /// - 後: 使える位置。描く座標は倍精度で計算した窓の座標、読める座標は滑らかな形の座標から数を引いて縦を 1/256 だけ下げたもの @test(positions_come_from_the_clip_coordinates)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub(crate) fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
         let window = Window::new(viewport, height);
@@ -61,8 +61,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 縦は面の下からの長さ @test(positions_keep_their_distance_from_the_top)
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[must_use]
     pub fn window(&self, height: u32) -> [f64; 3] {
         let [x, down, z] = self.place;
@@ -73,8 +71,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 縦は面の下からの長さ @test(positions_keep_their_distance_from_the_top)
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[must_use]
     pub fn shown(&self, height: u32) -> [f32; 4] {
         let [x, down, z, w] = self.single;
@@ -85,9 +81,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 縦だけが、面の下から 0 になる @test(positions_keep_their_distance_from_the_top)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub fn lower(&mut self, height: u32) {
         let down = f64::from(height);
@@ -101,9 +94,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 横と縦だけが `by` だけ動く。使えない位置は使えないまま @test(positions_move_in_single_precision)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの数でも
     #[flux_rs::spec(fn(&mut Self, [f32; 2]))]
     pub fn advance(&mut self, [right, up]: [f32; 2]) {
         let [x, down, z] = self.place;
@@ -112,12 +102,19 @@ impl Raster {
         self.single = [((x + BIAS) + right) - BIAS, ((down + BIAS) - up) - BIAS, z, w];
     }
 
+    /// テクスチャを貼る画像の色。
+    ///
+    /// # 契約
+    /// - 後: 往復させる前の値があればその値、無ければ読める色 @test(sake::guests gldecal::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn worn_color(&self) -> [f32; 4] {
+        self.given.absent(Absent::Unset, self.color)
+    }
+
     /// 色 `color` に、この位置の霧を掛けた色。
     ///
     /// # 契約
     /// - 後: 霧が切れていれば同じ色 @test(images_take_the_fog_of_the_position)
-    ///
-    /// 篩型で絞らない: どの色でも
     #[must_use]
     pub(crate) fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
         if groups.enables.has(Cap::Fog) { groups.fog.over(color, groups.fog.factor(self.eye), indexed) } else { color }

@@ -1,0 +1,10 @@
+dwfallsame: start
+factory=0x00000000
+collection=0x00000000
+ja as 1
+fr-FR as 0
+ as 1
+scales=0x00000000
+wrong=0x00000000
+odds=0x00000000
+dwfallsame: done

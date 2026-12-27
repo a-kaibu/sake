@@ -231,3 +231,15 @@
 - ファイルは先に開いて読むので、無いファイルは面が NULL でも D3DXERR_INVALIDDATA (最後のエラー 2)、在るファイルで面が NULL なら D3DERR_INVALIDCALL。資源も先に引く。空のファイルは D3DERR_INVALIDCALL で最後のエラー 6。
 - 面をロックできると、最後のエラーは 126 (ERROR_MOD_NOT_FOUND)。`D3DXLoadSurfaceFromMemory` も同じ。
 - 透明度がどの画素も 0 の 32 bit の BMP は X8R8G8B8、透明度の桁がどの画素も 0 の 16 bit の TGA は X1R5G5B5 として読み、情報の形式もそうなる (画素を読まない `D3DXGetImageInfoFromFile*` の TGA は A1R5G5B5)。32 bit の TGA は A8R8G8B8 のまま。
+
+## 立方体と立体のテクスチャをファイルから (guest/d3dxtexcube.golden)
+
+- `D3DXCreateCubeTextureFromFileInMemory{,Ex}` に立方体でない画像を渡すと、情報を書いてから E_FAIL。装置は呼ばない。立体は平面の画像と立方体の DDS (面 0) から奥行き 1 で作れる。
+- 立方体は六つの面を順に、面ごとにファイルの段を書く。全部の面を書いた後で、ファイルに無い下の段を面ごとに作る (GetType と GetLevelCount は一度だけ)。
+- 立方体の面を画像から書くときは、面の端をつながず折り返す (平面のテクスチャはつなぐ)。下の段を作るときは平面と同じ。
+- 立体の下の段は、上の段の GetDesc、LockBox、AddRef、下の段の GetDesc、LockBox、AddRef の順に呼ぶ (面の段より GetDesc が少ない)。
+- 立体のフィルタは縦の外側、奥行き、横の順に和を取る。ちょうど半分の BOX は八つの画素を順に足して倍精度で丸める。
+- 立体のディザは面の番号で列がずれる: 偶数の行は面の番号だけ右、奇数の行は幅と面の番号だけ左。
+- ディザの無い LINEAR・TRIANGLE・半分でない BOX で立体の大きさを変えると、実機の丸めの順を決め切れないので止める (POINT・NONE・ディザ・半分の BOX は一致する)。
+- ディザの無い TRIANGLE・半分でない BOX で立方体の面を縮めると、アルファの丸めが 1 ずれる場合があり順を決め切れないので止める。LINEAR・拡大・ディザは一致する。指定したフィルタでも面の端はつながず折り返す。
+- ファイル名と資源の版 (`FromFile{,Ex}{A,W}` と `FromResource{,Ex}{A,W}`) は、平面の版と同じ開き方と失敗の答えで、その後はメモリの版と同じに作る (guest/d3dxcubepath.golden)。

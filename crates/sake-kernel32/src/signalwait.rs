@@ -12,9 +12,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::{WAIT_FAILED, WinError};
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::wait::{aim, start};
+use crate::wait::{aim, start};
 use crate::{event, semaphore};
-use sake::win::kernel32::mutex;
 use sake::win::{Core, Reply};
 
 /// 関数の表。
@@ -63,7 +62,7 @@ fn hand(ctx: &mut Ctx<'_, '_, Kernel32>, signaled: Signaled) -> Result<Result<()
             Ok(()) => Ok(semaphore::raise(ctx, signal.object, 1)?.map(drop)),
             Err(error) => Ok(Err(error)),
         },
-        Signaled::Object(Object::Mutex(held)) => mutex::give(ctx, held.key),
+        Signaled::Object(Object::Mutex(held)) => crate::mutex::give(ctx, held.key),
         Signaled::Object(
             Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_)
             | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Key(..) | Object::Desktop | Object::Station,

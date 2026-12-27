@@ -85,8 +85,6 @@ impl Codes {
     ///
     /// # 契約
     /// - 後: 積は共通のビット、和はどれかのビット @test(sake_ddraw_core::transformed::tests::codes_gather_every_vertex)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn with(self, codes: u32) -> Self {
         Self { all: self.all & codes, any: self.any | codes }
@@ -106,8 +104,6 @@ pub struct Depth {
 ///
 /// # 契約
 /// - 後: rhw は 1 / w、深度は z × rhw @test(sake_ddraw_core::transformed::tests::depth_divides_by_w)
-///
-/// 篩型で絞らない: 座標はどの値でも (割れなければ None で返す全関数)
 #[must_use]
 pub fn depth_of([_, _, z, w]: [f32; 4]) -> Option<Depth> {
     if !w.is_finite() || w == 0.0 {

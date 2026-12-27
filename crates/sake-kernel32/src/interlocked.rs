@@ -43,8 +43,6 @@ impl Change {
     ///
     /// # 契約
     /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values) @kani(interlocked_compared)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
     const fn after(self, old: u32) -> u32 {
         match self {
             Change::Add(amount) => old.wrapping_add(amount),
@@ -70,10 +68,6 @@ enum Answer {
 /// # 契約
 /// - 拒む: 書けなければ呼び出し元のスレッドの書くアクセス違反の返事 (読めない番地でも書く触れ方)
 /// - 後: `target` へ [`Change::after`] の値を書き、`answer` が `New` なら書いた値、`Old` なら前の値を返す。最後のエラーは変えない (guest/krkrboot.golden・guest/intercmp.golden) @test(the_krkrboot_scenario_translated_matches_windows) @test(sake::guests intercmp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Change, Answer) -> Result<Reply, End>)]
 fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: Change, answer: Answer) -> Result<Reply, End> {
     Ok(match ctx.modify_or_raise(Va::new(target), move |old| change.after(old))? {
@@ -88,10 +82,7 @@ fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: Change, answer
 /// # 契約
 /// - 拒む: 書けなければ書くアクセス違反の返事
 /// - 後: 1 を足して (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の increment・increment.wrap・increment.odd) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> Result<Reply, End> {
     exchange(ctx, target.get(), Change::Add(1), Answer::New)
@@ -100,10 +91,7 @@ fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> R
 /// # 契約
 /// - 拒む: 書けなければ書くアクセス違反の返事
 /// - 後: 1 を引いて (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の decrement・decrement.wrap) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> Result<Reply, End> {
     exchange(ctx, target.get(), Change::Add(1u32.wrapping_neg()), Answer::New)
@@ -112,10 +100,7 @@ fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> R
 /// # 契約
 /// - 拒む: 書けなければ書くアクセス違反の返事
 /// - 後: `value` を書いて前の値を返す (guest/krkrboot.golden の exchange・exchange.odd) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number)) -> Result<Reply, End>)]
 fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (Va, Number)) -> Result<Reply, End> {
     exchange(ctx, target.get(), Change::Set(value.0), Answer::Old)
@@ -124,10 +109,7 @@ fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (Va, N
 /// # 契約
 /// - 拒む: 書けなければ書くアクセス違反の返事
 /// - 後: `value` を足して (32 ビットで回る) 前の値を返す (guest/intercmp.golden の add.*) @test(sake::guests intercmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number)) -> Result<Reply, End>)]
 fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (Va, Number)) -> Result<Reply, End> {
     exchange(ctx, target.get(), Change::Add(value.0), Answer::Old)
@@ -136,10 +118,7 @@ fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (V
 /// # 契約
 /// - 拒む: 書けなければ書くアクセス違反の返事
 /// - 後: 前の値が `comparand` なら `value` を書き、違えば書き換えず、どちらも前の値を返す (guest/intercmp.golden の compare.*・guest/cmpxchg.golden) @test(sake::guests intercmp::the_default_host_matches_windows) @test(sake::guests cmpxchg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number)) -> Result<Reply, End>)]
 fn interlocked_compare_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value, comparand): (Va, Number, Number)) -> Result<Reply, End> {
     exchange(ctx, target.get(), Change::Compare { value: value.0, comparand: comparand.0 }, Answer::Old)
@@ -165,10 +144,6 @@ const fn empty_slist_header() -> [u8; SLIST_HEADER] {
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の返事
 /// - 後: 頭の 8 バイトを 0 にする (前後は変えない)。8 の倍数でない番地も同じ。最後のエラーは変えない (guest/sysmisc.golden の slist.aligned・slist.off4) @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn initialize_slist_head(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> Result<Reply, End> {
     if let Err(reply) = ctx.write_or_raise(head, &empty_slist_header())? {

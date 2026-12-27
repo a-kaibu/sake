@@ -27,8 +27,6 @@ pub struct Written {
 ///
 /// # 契約
 /// - 後: `number` 番目のビットだけの値 (8 以上なら 0) @kani(d3dx_written_registers)
-///
-/// 篩型で絞らない: 番号はどの値でも (範囲の外は 0)
 pub fn bit(number: u8) -> u8 {
     1_u8.unbounded_shl(u32::from(number))
 }
@@ -42,8 +40,6 @@ impl Written {
     /// # 契約
     /// - 拒む: 定数でない登録なら `UnmeasuredSource`、二つの誤りが重なれば `UnmeasuredErrors`
     /// - 後: 他の命令の後なら `ConstantLate`、同じ定数の二度めなら `ConstantTwice`、他は `None` で宣言した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn define(&mut self, register: Register) -> Result<Option<Fault>, Refusal> {
         if register.bank != Bank::Constant {
             return Err(Refusal::UnmeasuredSource);
@@ -65,8 +61,6 @@ impl Written {
     /// # 契約
     /// - 拒む: テクスチャでない登録なら `UnmeasuredSource`、二つの誤りが重なれば `UnmeasuredErrors`
     /// - 後: 計算の命令の後なら `TextureLate`、同じ番号の二度めなら `TextureTwice`、大きい番号の後なら `TextureOrder`、他は `None`。どれでも宣言した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn sample(&mut self, register: Register) -> Result<Option<Fault>, Refusal> {
         if register.bank != Bank::Texture {
             return Err(Refusal::UnmeasuredSource);
@@ -91,7 +85,6 @@ impl Written {
     /// # 契約
     /// - 拒む: 読まない印も書いていないなら `UnmeasuredErrors` (知らせの `*` がどちらを指すかを測っていない)
     /// - 後: v と c と tex したテクスチャはいつでも読める。読む印を書いていなければ `Uninitialized` @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub fn read(self, register: Register, wanted: Channels) -> Result<Option<Fault>, Refusal> {
         let missing = Channels::ALL.without(self.holds(register));
         if missing.without(missing.without(wanted)) == Channels::NONE {
@@ -122,8 +115,6 @@ impl Written {
     /// # 契約
     /// - 拒む: v か、tex していないテクスチャへの書き込みなら `UnmeasuredSource`
     /// - 後: 命令の数が一つ増え、一時登録の印は `mask` を足したもの。定数への書き込みは `DestinationBank` @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_written_registers)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, Register, Channels) -> Result<Option<Fault>, Refusal>)]
     pub fn write(&mut self, register: Register, mask: Channels) -> Result<Option<Fault>, Refusal> {
         let fault = match register.bank {
@@ -144,7 +135,6 @@ impl Written {
     /// # 契約
     /// - 拒む: 二つの誤りが重なれば `UnmeasuredErrors`
     /// - 後: 出力 r0 に書いていない印があれば `OutputMissing`、計算の命令が 8 を超えれば `TooManyArithmetic`、他は `None` @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub(super) fn finish(self) -> Result<Option<Fault>, Refusal> {
         let missing = Channels::ALL.without(self.holds(Register { bank: Bank::Temporary, number: 0 }));
         match (missing != Channels::NONE, self.arithmetic > MOST_ARITHMETIC) {

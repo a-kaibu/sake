@@ -33,10 +33,9 @@ pub const WHOLE: u32 = 4096;
 ///
 /// # 契約
 /// - 後: どちらも 16 の倍数で、数が 4096 以下なら真 @test(sake::guests d3d11slots::the_default_host_matches_windows) @kani(d3d11_constant_ranges)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn fits([first, count]: [u32; 2]) -> bool {
+pub const fn fits(range: [u32; 2]) -> bool {
+    let [first, count] = range;
     first.is_multiple_of(16) && count.is_multiple_of(16) && count <= WHOLE
 }
 
@@ -150,8 +149,6 @@ pub enum Fit {
 /// # 契約
 /// - 拒む: 見え方の番が資源に無ければ `None`
 /// - 後: 次元と寸法と枚と標本の数、書くのを止めた深さの順に調べた最初の理由 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 見え方の並びはどれでも (比べるだけ)
 #[must_use]
 pub fn fit<I: Copy + PartialEq, M>(parts: &[(View<I>, &Resource<M>)]) -> Option<Fit> {
     let mut sizes = Vec::new();
@@ -471,8 +468,6 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// # 契約
     /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
     /// - 後: [`Pipeline::place`] の答え。断っても数え落とさない @test(sake::guests d3d11views::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows) @test(sake::guests d3d11random::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 口と物の組はどれでも (重なりはここで確かめる)
     ///
     /// # Errors
     /// 見え方でない物の付いた書く口。

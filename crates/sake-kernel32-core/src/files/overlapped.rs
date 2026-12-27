@@ -1,0 +1,55 @@
+//! 位置を渡す読み書きの、始まりと範囲の計算。
+
+#[cfg(kani)]
+mod proofs;
+
+/// 位置の代わりに渡す、ファイルの今の位置を使う印 (FILE_USE_FILE_POINTER_POSITION)。
+const CURRENT_POSITION: u64 = 0xFFFF_FFFF_FFFF_FFFE;
+
+/// 位置の代わりに渡す、ファイルの終わりへ書く印 (FILE_WRITE_TO_END_OF_FILE)。
+const END_OF_FILE: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+
+/// 読み書きの向きと、ファイルの開き方。
+#[derive(Clone, Copy, Debug)]
+pub struct Asked {
+    /// 読み込み。
+    pub reading: bool,
+    /// FILE_FLAG_OVERLAPPED で開いたファイル。
+    pub asynchronous: bool,
+}
+
+/// 開いたファイルの今の位置と長さ。
+#[derive(Clone, Copy, Debug)]
+pub struct Cursor {
+    /// 今の位置。
+    pub position: u64,
+    /// 長さ。
+    pub length: u64,
+}
+
+/// 渡された位置 `offset` の読み書きの始まり。
+///
+/// # 契約
+/// - 拒む: 最上位のビットの立つ位置は、書き込みの END_OF_FILE と FILE_FLAG_OVERLAPPED でないファイルの CURRENT_POSITION の他は `None` @kani(overlapped_offsets) @test(sake::guests asyncio::the_default_host_matches_windows)
+/// - 後: END_OF_FILE は長さ、CURRENT_POSITION は今の位置、他は `offset` のまま @kani(overlapped_offsets)
+#[must_use]
+pub const fn start_of(offset: u64, asked: Asked, file: Cursor) -> Option<u64> {
+    match offset {
+        END_OF_FILE if !asked.reading => Some(file.length),
+        CURRENT_POSITION if !asked.asynchronous => Some(file.position),
+        0..=0x7FFF_FFFF_FFFF_FFFF => Some(offset),
+        _ => None,
+    }
+}
+
+/// `at` から `len` バイトの終わりが、ファイルの位置に収まるか。
+///
+/// # 契約
+/// - 後: 終わりが符号つきの 64 ビットに収まるか @kani(overlapped_ranges_fit)
+#[must_use]
+pub fn fits(at: u64, len: u32) -> bool {
+    match at.checked_add(u64::from(len)) {
+        Some(end) => end <= i64::MAX.cast_unsigned(),
+        None => false,
+    }
+}

@@ -17,16 +17,16 @@ use crate::end::End;
 
 /// スレッドかプロセスの、始まりと終わりの時刻と、使った CPU の時間。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Lifespan {
+pub struct Lifespan {
     /// 始まった時刻 (1601 年からの 100 ナノ秒)。
     #[save(1)]
-    pub(super) created: u64,
+    pub created: u64,
     /// 終わった時刻 (まだなら 0)。
     #[save(2)]
-    pub(super) exited: u64,
+    pub exited: u64,
     /// 使った CPU の時間 (ナノ秒)。
     #[save(3)]
-    pub(super) spent: u64,
+    pub spent: u64,
 }
 
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
@@ -73,11 +73,11 @@ impl<T, O: Copy> Record<T, O> {
 
 /// その ID のスレッドの記録が無い (記録を問う操作が拒んだ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct NotRecorded;
+pub struct NotRecorded;
 
 /// スレッドの記録と、次に渡すスレッド ID と、作りかけで取りやめたスレッド。
 #[derive(Debug, Save)]
-pub(super) struct Records<T: Ord, O> {
+pub struct Records<T: Ord, O> {
     #[save(1)]
     by_id: BTreeMap<u32, Record<T, O>>,
     #[save(2)]
@@ -102,9 +102,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 前に渡した ID の 4 後の ID を返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.next_id
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self) -> u32)]
     pub(super) const fn mint(&mut self) -> u32 {
         let id = self.next_id;
@@ -117,9 +114,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
     /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Records::confine`] の置いた割り当て (無ければ [`Placement::START`])、優先度 0、設定は `habits`、始まりは時刻 `now` で、時間を守る仕事には入っていない。最初の記録ならプロセスの始まりも `now` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id, self.life
-    ///
-    /// 篩型で絞らない: 番号と時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T, O, Habits, u64))]
     pub(super) fn open(&mut self, id: u32, thread: T, exit: O, habits: Habits, now: u64) {
         if self.life.created == 0 {
@@ -132,7 +126,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: `thread` を取りやめたスレッドとして覚える @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
-    /// - 変える: self.discarded
     pub(super) fn discard(&mut self, thread: T) {
         self.discarded.insert(thread);
     }
@@ -141,13 +134,13 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 取りやめたスレッドなら忘れて真、そうでなければ偽 @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
-    /// - 変える: self.discarded
     pub(super) fn take_discarded(&mut self, thread: T) -> bool {
         self.discarded.remove(&thread)
     }
 
     /// `id` の記録の、動いている kome のスレッド。
-    pub(super) fn thread(&self, id: u32) -> Option<T> {
+    #[must_use]
+    pub fn thread(&self, id: u32) -> Option<T> {
         self.by_id.get(&id).and_then(|record| record.thread)
     }
 
@@ -156,9 +149,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があれば終了の資源、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(super) fn exit(&self, id: u32) -> Option<O> {
+    #[must_use]
+    pub fn exit(&self, id: u32) -> Option<O> {
         self.by_id.get(&id).map(|record| record.exit)
     }
 
@@ -167,9 +159,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `NotRecorded`
     /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
+    pub fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }
 
@@ -178,11 +168,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があれば走らせる CPU、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Placement>)]
-    pub(super) fn placement(&mut self, id: u32) -> Option<&mut Placement> {
+    pub fn placement(&mut self, id: u32) -> Option<&mut Placement> {
         self.by_id.get_mut(&id).map(|record| &mut record.placement)
     }
 
@@ -190,7 +177,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 最後に [`Records::confine`] で置いた割り当て (置いていなければ [`Placement::START`]) @test(sake::guests kernmisc::the_default_host_matches_windows)
-    pub(super) const fn fresh(&self) -> Placement {
+    #[must_use]
+    pub const fn fresh(&self) -> Placement {
         self.fresh
     }
 
@@ -198,7 +186,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 新しいスレッドと、記録のある全てのスレッドの割り当てのマスクを `mask` にする (望みの CPU は外れたものだけ [`Placement::confine`] の決めた CPU へ移る) @test(sake::guests kernmisc::the_default_host_matches_windows)
-    /// - 変える: self.fresh, self.by_id
     pub(super) fn confine(&mut self, mask: Mask) {
         self.fresh.confine(mask);
         for record in self.by_id.values_mut() {
@@ -211,11 +198,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があればその設定、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Habits>)]
-    pub(super) fn habits(&mut self, id: u32) -> Option<&mut Habits> {
+    pub fn habits(&mut self, id: u32) -> Option<&mut Habits> {
         self.by_id.get_mut(&id).map(|record| &mut record.habits)
     }
 
@@ -223,11 +207,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 全ての記録の優先度の上げ方は `disabled` @test(sake::guests procthr::the_default_host_matches_windows)
-    /// - 変える: self.by_id
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, bool))]
-    pub(super) fn set_boosts_disabled(&mut self, disabled: bool) {
+    pub fn set_boosts_disabled(&mut self, disabled: bool) {
         for record in self.by_id.values_mut() {
             record.habits.set_boost_disabled(disabled);
         }
@@ -238,9 +219,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 最後に [`Records::set_priority`] で置いた優先度 (置いていなければ 0) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(super) fn priority(&self, id: u32) -> Option<Priority> {
+    #[must_use]
+    pub fn priority(&self, id: u32) -> Option<Priority> {
         self.by_id.get(&id).map(|record| record.priority)
     }
 
@@ -249,12 +229,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: `id` の優先度は `priority` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Option<()>)]
-    pub(super) fn set_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
+    pub fn set_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
         self.by_id.get_mut(&id)?.priority = priority;
         Some(())
     }
@@ -264,8 +240,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 最後に [`Records::describe`] で置いた単位 (置いていなければ空) @test(sake::guests threadname::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn description(&self, id: u32) -> Option<&[u16]> {
         self.by_id.get(&id).map(|record| record.description.as_slice())
     }
@@ -275,8 +249,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: `id` の説明は `units` @test(sake::guests threadname::the_default_host_matches_windows)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
     pub(super) fn describe(&mut self, id: u32, units: Vec<u16>) -> Option<()> {
         self.by_id.get_mut(&id)?.description = units;
         Some(())
@@ -287,10 +259,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: `id` とプロセスの使った時間が `nanos` 増える @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id, self.life
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と時間はどの値でも (足し算は端で止まる)
     #[flux_rs::spec(fn(&mut Self, u32, u64) -> Option<()>)]
     pub(super) fn charge(&mut self, id: u32, nanos: u64) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
@@ -304,8 +272,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があれば始まりと終わりの時刻と付けた時間の和、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn life(&self, id: u32) -> Option<Lifespan> {
         self.by_id.get(&id).map(|record| record.life)
     }
@@ -323,10 +289,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 優先度は `priority` で、入る前の優先度を覚える (既に入っていれば始めのもの) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Option<()>)]
     pub(super) fn lend_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
@@ -340,10 +302,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 仕事に入っていれば、その間に置いた優先度によらず、入る前の優先度に戻る @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<()>)]
     pub(super) fn return_priority(&mut self, id: u32) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
@@ -356,12 +314,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: ハンドルの数を 1 増やす @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<()>)]
-    pub(super) fn open_handle(&mut self, id: u32) -> Option<()> {
+    pub fn open_handle(&mut self, id: u32) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
         record.handles = record.handles.saturating_add(1);
         Some(())
@@ -372,12 +326,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無いか、開いたハンドルが無ければ `NotRecorded`
     /// - 後: ハンドルの数を 1 減らし、スレッドが終わっていてハンドルが無くなれば記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<O>, NotRecorded>)]
-    pub(super) fn close(&mut self, id: u32) -> Result<Option<O>, NotRecorded> {
+    pub fn close(&mut self, id: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).ok_or(NotRecorded)?;
         record.handles = record.handles.checked_sub(1).ok_or(NotRecorded)?;
         Ok(self.sweep(id))
@@ -388,10 +338,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無いか、もう終わっていれば `NotRecorded`
     /// - 後: 終了コードと時刻を覚え、仕事に入ったままなら優先度を入る前のものに戻し (guest/avrtset.golden の ended)、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn finish(&mut self, id: u32, code: u32, now: u64) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
@@ -411,19 +357,25 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 記録が無い。次に渡す ID と取りやめたスレッドは変えない @test(sake::guests process::the_default_host_matches_windows)
-    /// - 変える: self.by_id
     pub(super) fn clear(&mut self) {
         self.by_id.clear();
     }
 }
 
 impl Core {
+    /// このプロセスの始まった時刻 (FILETIME)。
+    ///
+    /// # 契約
+    /// - 後: 最初のスレッドの始まりの時刻 @test(sake::guests wtsquery::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn process_created(&self) -> u64 {
+        self.records.process_life().created
+    }
+
     /// 番号 `id` のスレッドが動いているか。
     ///
     /// # 契約
     /// - 後: 記録があり、終わっていなければ真 @test(sake::guests avrtset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn thread_runs(&self, id: u32) -> bool {
         self.records.thread(id).is_some()
@@ -434,10 +386,6 @@ impl Core {
     /// # 契約
     /// - 拒む: 記録が無ければ内部の不変条件の違反
     /// - 後: 優先度は `priority` で、入る前の優先度を覚える @test(sake::guests avrtset::the_default_host_matches_windows)
-    /// - 変える: self.records
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Result<(), End>)]
     pub fn lend_priority(&mut self, id: u32, priority: Priority) -> Result<(), End> {
         self.records.lend_priority(id, priority).ok_or(state("仕事に入るスレッドの記録が無い"))
@@ -448,10 +396,6 @@ impl Core {
     /// # 契約
     /// - 拒む: 記録が無ければ内部の不変条件の違反
     /// - 後: 入る前の優先度に戻る @test(sake::guests avrtset::the_default_host_matches_windows)
-    /// - 変える: self.records
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
     pub fn return_priority(&mut self, id: u32) -> Result<(), End> {
         self.records.return_priority(id).ok_or(state("仕事から抜けるスレッドの記録が無い"))

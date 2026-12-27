@@ -63,7 +63,7 @@ pub enum Device {
     Absent,
     /// ベンチの台本に答える。
     Bench,
-    /// 時刻を決めた入力の台本 (`sake::trace::text::inputs` の読むテキスト)。
+    /// 時刻を決めた入力の台本 (`sake_trace::text::inputs` の読むテキスト)。
     Script(PathBuf),
     /// 体験版の場面の台本 (`sake::host::scenes::Scenes` の読むテキスト)。着いた画面と報告を `shots` に置く。
     Scenes {
@@ -234,7 +234,6 @@ impl Flags {
     /// # 契約
     /// - 拒む: 知らないか値の無い選択肢、読めない値なら、その理由 @test(the_command_line_is_read_and_refused_with_reasons)
     /// - 後: 選択肢なら覚えて `None`、選択肢でなければその引数 @test(the_command_line_is_read_and_refused_with_reasons)
-    /// - 変える: self, args
     /// - 失敗: 変えうる args — 読めない値を取った後で断る
     fn read(&mut self, arg: String, args: &mut impl Iterator<Item = String>) -> Result<Option<PathBuf>, String> {
         let mut value = |name: &str| args.next().ok_or(format!("{name} の値がありません"));

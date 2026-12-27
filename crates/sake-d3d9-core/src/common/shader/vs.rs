@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::num::TryFromIntError;
+use sake_num::{Absent, OrAbsent};
 use super::{DEF, Fault, Value, instructions, lane};
 
 /// 定数のレジスターの数。
@@ -287,7 +289,11 @@ impl Machine<'_> {
             Register::Constant(index) => self.constants.get(index).copied(),
             Register::Relative(offset) => {
                 // a0.x は切り下げた値。定数の外を読むときの答えは測っていない。
-                let at = self.address + u16::try_from(offset).map_or(f32::NAN, f32::from);
+                let offset = match u16::try_from(offset) {
+                    Ok(offset) => f32::from(offset),
+                    Err(TryFromIntError { .. }) => f32::NAN,
+                };
+                let at = self.address + offset;
                 (0..CONSTANTS).find(|index| u16::try_from(*index).is_ok_and(|index| f32::from(index) == at)).and_then(|index| self.constants.get(index).copied())
             }
         }
@@ -354,7 +360,7 @@ fn pairwise(a: Value, b: Value, of: fn(f32, f32) -> f32) -> Value {
 /// 先頭の `width` 成分の内積。左の成分から順に丸めて足す。
 fn dot(a: Value, b: Value, width: usize) -> f32 {
     let mut terms = pairwise(a, b, lane::mul).into_iter().take(width);
-    let first = terms.next().unwrap_or(0.0);
+    let first = terms.next().absent(Absent::PastEnd, 0.0);
     terms.fold(first, lane::add)
 }
 
@@ -408,8 +414,6 @@ impl Program {
     /// # 契約
     /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、測っていない語なら [`Fault::Unmeasured`]
     /// - 後: oPos を書き、宣言した入力だけを読む命令の列 @test(sake_d3d9_core::common::shader::vs::rejects_what_windows_rejects)
-    ///
-    /// 篩型で絞らない: どの語の列でも (受けないものは拒む)
     pub fn parse(words: &[u32], inputs: u32) -> Result<Program, Fault> {
         let (version, body) = words.split_first().ok_or(Fault::Invalid)?;
         if !VERSIONS.contains(version) {
@@ -446,8 +450,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 命令の書き先の成分の和 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn written(&self) -> Outputs {
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], address: 0.0, inputs: &[[0.0; 4]; INPUTS], constants: &[[0.0; 4]; CONSTANTS], outputs: Outputs::default() };
@@ -465,8 +467,6 @@ impl Program {
     /// # 契約
     /// - 拒む: 定数の外を読むなら [`Fault::Unmeasured`]
     /// - 後: 命令を順に実行した出力 @test(sake_d3d9_core::common::shader::vs::mov_follows_the_mask_swizzle_and_sign)
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn run(&self, inputs: &[Value; INPUTS], constants: &[Value; CONSTANTS]) -> Result<Outputs, Fault> {
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], address: 0.0, inputs, constants, outputs: Outputs::default() };
         for instruction in &self.code {
@@ -670,7 +670,7 @@ fn source(word: u32, inputs: u32) -> Result<Source, Fault> {
     let register = match ((word >> 28) & 7, relative) {
         (0, false) if index < TEMPS => Register::Temp(index),
         (1, false) if index < INPUTS => {
-            if inputs.checked_shr(word & 0x7FF).unwrap_or(0) & 1 == 0 {
+            if inputs.checked_shr(word & 0x7FF).absent(Absent::OutOfRange, 0) & 1 == 0 {
                 return Err(Fault::Invalid);
             }
             Register::Input(index)

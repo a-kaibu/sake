@@ -14,6 +14,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_shell32_core::execute::{Command, command_line, measured_file};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -42,9 +43,6 @@ const SHOW_NORMAL: u32 = 1;
 const MAX_TEXT: usize = 32_767;
 /// 管理者に上げる動詞。
 const RUNAS: &[u8] = b"runas";
-/// 起こせる名前の終わり (大文字小文字を区別しない)。
-const EXE: &[u8] = b".exe";
-
 /// 読んだ SHELLEXECUTEINFOA の動詞。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Verb {
@@ -59,8 +57,6 @@ pub(crate) enum Verb {
 ///
 /// # 契約
 /// - 後: 欄 0・1・2・6・7・8 から 13 が上の値なら真 @kani(shell_execute_shape)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 pub(crate) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
     fields[0] == INFO_SIZE
         && fields[1] == MEASURED_MASK
@@ -80,8 +76,6 @@ pub(crate) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
 /// # 契約
 /// - 拒む: NULL でも `runas` でもなければ `None` @kani(shell_execute_verb)
 /// - 後: NULL は [`Verb::Default`]、ちょうど `runas` は [`Verb::RunAs`] @kani(shell_execute_verb)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 pub(crate) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
     match verb {
         None => Some(Verb::Default),
@@ -90,49 +84,15 @@ pub(crate) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
     }
 }
 
-/// 測った名前の形か: ドライブと `\` で始まり (`X:\`)、`.exe` (大文字小文字を区別しない) で終わる。
-///
-/// # 契約
-/// - 後: 長さが 7 以上で、0 番目が英字、1 番目が `:`、2 番目が `\`、最後の 4 バイトが大文字小文字を区別せず `.exe` なら真 @kani(shell_execute_file)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-pub(crate) fn measured_file(file: &[u8]) -> bool {
-    let [drive, b':', b'\\', ..] = file else {
-        return false;
-    };
-    let Some(tail) = file.len().checked_sub(EXE.len()).and_then(|start| file.get(start..)) else {
-        return false;
-    };
-    file.len() > EXE.len().saturating_add(2) && drive.is_ascii_alphabetic() && tail.eq_ignore_ascii_case(EXE)
-}
-
-/// 子のコマンド行: 引用符つきの名前、空白一つ、引数 (guest/runas.golden の child.quoted・child.tail)。
-///
-/// # 契約
-/// - 後: `"` + `file` + `"` + ` ` + `parameters` @kani(shell_execute_command)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-pub(crate) fn command_line(file: &[u8], parameters: &[u8]) -> Vec<u8> {
-    let mut line = Vec::with_capacity(file.len().saturating_add(parameters.len()).saturating_add(3));
-    line.push(b'"');
-    line.extend_from_slice(file);
-    line.extend_from_slice(b"\" ");
-    line.extend_from_slice(parameters);
-    line
-}
-
 /// `ShellExecuteExA(SHELLEXECUTEINFOA)`。
 ///
 /// # 契約
 /// - 拒む: 読めない SHELLEXECUTEINFOA か文字列、測っていない形 ([`measured_shape`]・[`verb_of`]・[`measured_file`])、有るファイルの NULL の引数、
-///   動詞 NULL の無いファイル (どれも測っていない) は `Unsupported`。[`sake::win::kernel32::child::shell_launch`] の拒むもの
+///   動詞 NULL の無いファイル (どれも測っていない) は `Unsupported`。[`sake_kernel32::child::shell_launch`] の拒むもの
 /// - 後: 有るファイルは読み込みを出してスレッドを止め、読み終えたら子を起こして hInstApp 0x2A・hProcess を書き TRUE と最後の
 ///   エラー 0 (runas は管理者に上げた子)。無いファイルの runas は hInstApp 2・hProcess NULL を書いて FALSE と
 ///   ERROR_FILE_NOT_FOUND (guest/runas.golden) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
 fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ShellExecuteExA";
@@ -157,7 +117,7 @@ fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<
         return Err(unsupported(API, Shell32Case::UnmeasuredFile));
     }
     // 引数の無い呼び出しは、無いファイル (guest/runas.golden の missing) だけを測った。
-    let command = if parameters_at == 0 { None } else { Some(command_line(&file, &read_text(ctx, parameters_at)?)) };
+    let command = if parameters_at == 0 { None } else { Some(command_line(&Command { file: &file, parameters: &read_text(ctx, parameters_at)? })) };
     if let Some(reply) = super::needs::launch(ctx, &file, command.as_deref(), info, verb == Verb::RunAs)? {
         return Ok(reply);
     }

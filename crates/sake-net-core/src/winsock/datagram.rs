@@ -8,6 +8,7 @@
 //!   0.0.0.0 なら 127.0.0.1。
 //! - 宛先に誰もいなければ、送り手の受け口に「届かなかった」が伝文と同じ列に並び、読むと WSAECONNRESET になる。
 //!   相手を決めた受け口が相手でない所から受けた伝文は、知らせずに捨てる。
+//! - 外への通信を引き受けていれば ([`super::outside`])、機械の外への伝文は呼ぶ側が運ぶ。
 //! - 受け口は、読んでいない中身が [`ROOM`] より少ない間は伝文を積む。空の伝文は [`EMPTIES`] 個まで。
 //! - 「届かなかった」は [`FAILURES`] 個までたまる。実機の上限は ICMP の送る速さで決まり、測るたびに 100 から 200 だった。
 
@@ -68,6 +69,9 @@ pub(super) struct Mailbox {
     /// 最後の `connect` が失敗した (`select` の例外の集合に入る)。
     #[save(4)]
     refused: bool,
+    /// 機械の外へ送ったことがある (返事が来うる)。
+    #[save(5, absent = false)]
+    outside: bool,
 }
 
 impl Mailbox {
@@ -84,7 +88,7 @@ impl Mailbox {
     }
 
     /// 伝文を積む。入らなければ捨てる。
-    fn deliver(&mut self, from: Endpoint, data: &[u8]) {
+    pub(super) fn deliver(&mut self, from: Endpoint, data: &[u8]) {
         let empties = self.count(|entry| matches!(entry, Entry::Data { bytes, .. } if bytes.is_empty()));
         if self.peer.is_none_or(|peer| peer == from) && self.held() < ROOM && empties < EMPTIES {
             self.queue.push_back(Entry::Data { from, bytes: data.to_vec() });
@@ -96,6 +100,18 @@ impl Mailbox {
         if self.count(|entry| matches!(entry, Entry::Failed { .. })) < FAILURES {
             self.queue.push_back(Entry::Failed { to });
         }
+    }
+
+    /// 外へ送った伝文が届かなかった。知らせは `connect` した相手についてだけ受ける。
+    pub(super) fn bounced(&mut self) {
+        if let Some(peer) = self.peer {
+            self.fail(peer);
+        }
+    }
+
+    /// 外からの返事が来うるか。
+    pub(super) const fn awaits_outside(&self) -> bool {
+        self.outside
     }
 
     /// `FIONREAD` の答え。[`ROOM`] を超える分は数えない。空の伝文か知らせだけがあれば 1。
@@ -156,8 +172,26 @@ impl<O: Copy + Ord> Machine<O> {
     /// 番号 `number` のソケットの番地。相手を決めた間、0.0.0.0 は 127.0.0.1。
     pub(super) fn local(&self, number: u64) -> Endpoint {
         let bound = self.ports.endpoint(number);
-        let connected = self.mailboxes.get(&number).is_some_and(|mailbox| mailbox.peer.is_some());
-        if connected && bound.address == ANY { Endpoint { address: LOOPBACK, ..bound } } else { bound }
+        match self.mailboxes.get(&number).and_then(|mailbox| mailbox.peer) {
+            Some(peer) if bound.address == ANY => Endpoint { address: self.source_to(peer.address), ..bound },
+            Some(_) | None => bound,
+        }
+    }
+
+    /// 0.0.0.0 に持ったソケットが `to` へ送るときの番地。
+    const fn source_to(&self, to: [u8; 4]) -> [u8; 4] {
+        match (unreachable(to), self.outside.source) {
+            (Some(Denied::NetworkUnreachable), Some(source)) => source,
+            _ => LOOPBACK,
+        }
+    }
+
+    /// `to` を断る理由。外への通信を引き受けていれば、外は断らない。
+    const fn denied(&self, to: [u8; 4]) -> Option<Denied> {
+        match unreachable(to) {
+            Some(Denied::NetworkUnreachable) if self.outside.source.is_some() => None,
+            denied => denied,
+        }
     }
 
     /// UDP のソケットの相手を決めるか、0.0.0.0:0 なら外す。
@@ -166,21 +200,19 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 拒む: 外していない相手の無いソケットと、0.0.0.0 の番地は `AddressNotAvailable`、255.255.255.255 は `Forbidden`、
     ///   自分の機械の外は `NetworkUnreachable`
     /// - 後: 番地を持たなければ持つ。積んだ伝文は残る @test(sake-net-core winsock::datagram::tests::a_connected_socket_hears_only_its_peer)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 番地を持ち、例外の印が付く
-    ///
-    /// 篩型で絞らない: どの持ち主と宛先でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
     pub fn datagram_connect(&mut self, owner: O, to: Endpoint) -> Result<(), Denied> {
         let number = self.numbered(owner);
         self.automatically_bound(number)?;
+        let self_denied = self.denied(to.address);
         let mailbox = self.opened(number);
         let answer = if to == Endpoint::default() && mailbox.peer.is_some() {
             mailbox.peer = None;
             Ok(())
-        } else if let Some(denied) = unreachable(to.address) {
+        } else if let Some(denied) = self_denied {
             Err(denied)
         } else {
             mailbox.peer = Some(to);
@@ -197,10 +229,7 @@ impl<O: Copy + Ord> Machine<O> {
     ///   `MessageTooLong`、宛先は [`Self::datagram_connect`] と同じ理由
     /// - 後: 届くか、送り手に「届かなかった」が並ぶか、相手の受け口が捨てる
     ///   @test(sake-net-core winsock::datagram::tests::a_datagram_is_delivered_or_reported)
-    /// - 変える: self
     /// - 失敗: 変えない self
-    ///
-    /// 篩型で絞らない: どの持ち主と宛先と中身でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -213,11 +242,17 @@ impl<O: Copy + Ord> Machine<O> {
         if data.len() > LARGEST {
             return Err(Denied::MessageTooLong);
         }
-        if let Some(denied) = unreachable(to.address) {
+        if let Some(denied) = self.denied(to.address) {
             return Err(denied);
         }
         let number = self.numbered(owner);
         self.automatically_bound(number)?;
+        if unreachable(to.address) == Some(Denied::NetworkUnreachable) {
+            let connected = self.mailboxes.get(&number).and_then(|mailbox| mailbox.peer) == Some(to);
+            self.opened(number).outside = true;
+            self.outside.letters.push(super::outside::Posted { sender: number, to, connected, data: data.to_vec() });
+            return Ok(data.len());
+        }
         let bound = self.ports.endpoint(number);
         let from = if bound.address == ANY { Endpoint { address: LOOPBACK, ..bound } } else { bound };
         let holders = self.ports.datagram_holders(to.port);
@@ -234,8 +269,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: 番地が無ければ `Invalid`、受ける向きを閉じていれば `Shutdown`、何も無ければ `WouldBlock`
     /// - 後: 送った順 @test(sake-net-core winsock::datagram::tests::a_datagram_is_delivered_or_reported)
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -266,9 +299,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: 閉じた向きは開かない @test(sake-net-core winsock::datagram::tests::a_shut_direction_stays_shut)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     pub fn datagram_shutdown(&mut self, owner: O, how: How) {
         let number = self.numbered(owner);
         let mailbox = self.opened(number);

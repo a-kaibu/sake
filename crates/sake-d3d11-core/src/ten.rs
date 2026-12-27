@@ -50,8 +50,6 @@ impl Profile {
     /// # 契約
     /// - 拒む: 測っていない段 (9 の段) は `None`
     /// - 後: 0xA000 は 10.0、0xA100 は 10.1 @test(tests::only_the_two_direct3d_10_levels_have_profiles)
-    ///
-    /// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn of(level: u32) -> Option<Profile> {
         match level {
@@ -67,8 +65,6 @@ impl Profile {
 /// # 契約
 /// - 拒む: 実機の拒む旗は `Bad`、測っていない旗は `Unmeasured`
 /// - 後: 受ける旗は共有と、テクスチャのミップの生成と立方体 @test(tests::the_flags_of_a_resource)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 const fn flags(misc: u32, shape: Shape) -> Result<u32, Refused> {
     let flags = match shape {
         Shape::Buffer => Unmeasured::BufferFlags,
@@ -92,8 +88,6 @@ const fn flags(misc: u32, shape: Shape) -> Result<u32, Refused> {
 /// # 契約
 /// - 拒む: 順番の無いアクセスは `Bad`、D3D10 の知らない結び先は `Unmeasured`
 /// - 後: 受ける結び先はそのまま @test(tests::unordered_access_is_refused)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 const fn binding(bind: u32, unmeasured: Unmeasured) -> Result<(), Refused> {
     if bind & BIND_UNORDERED != 0 {
         Err(Refused::Bad)
@@ -109,8 +103,6 @@ const fn binding(bind: u32, unmeasured: Unmeasured) -> Result<(), Refused> {
 /// # 契約
 /// - 拒む: BC6H と BC7、描く先の R9G9B9E5、10.0 の B5G6R5 より後の番号は `Bad`
 /// - 後: 他の形は D3D11 の確かめ方に任せる @test(sake::guests d3d10fmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と旗はどの値でも (全ての語で定まる)
 const fn formatted(format: u32, bind: u32, profile: Profile) -> Result<(), Refused> {
     let refused = (format >= BC6H && format <= BC7)
         || (format == SHARED_EXPONENT && bind & BIND_TARGET != 0)
@@ -122,8 +114,6 @@ const fn formatted(format: u32, bind: u32, profile: Profile) -> Result<(), Refus
 ///
 /// # 契約
 /// - 後: 説明の末尾の語と資源の旗が `misc` @test(tests::a_shared_resource_keeps_its_flag)
-///
-/// 篩型で絞らない: 旗はどの値でも (写すだけ)
 fn flagged(mut made: Resource<()>, misc: u32) -> Resource<()> {
     let at = match made.shape {
         Shape::Buffer => made.desc.get_mut(4),
@@ -141,8 +131,6 @@ fn flagged(mut made: Resource<()>, misc: u32) -> Resource<()> {
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`
 /// - 後: D3D11 の同じバッファ (歩幅 0) @test(sake::guests d3d10res::the_default_host_matches_windows) @test(tests::a_buffer_is_the_direct3d_11_buffer)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn buffer(desc: [u32; 5]) -> Result<Resource<()>, Refused> {
@@ -157,8 +145,6 @@ pub fn buffer(desc: [u32; 5]) -> Result<Resource<()>, Refused> {
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: 幅は 8192、枚は 512 まで @test(sake::guests d3d10lim::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -178,8 +164,6 @@ pub fn linear(desc: [u32; 8], profile: Profile) -> Result<Resource<()>, Refused>
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: 10.0 の立方体は 6 枚だけ、10.1 は 6 枚より多ければ 6 の倍数でなくても受ける @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(tests::cube_arrays_need_ten_one)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -214,8 +198,6 @@ pub fn plane(desc: [u32; 11], profile: Profile) -> Result<Resource<()>, Refused>
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: D3D11 の同じテクスチャ @test(sake::guests d3d10lim::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn volume(desc: [u32; 9], profile: Profile) -> Result<Resource<()>, Refused> {
@@ -230,8 +212,6 @@ pub fn volume(desc: [u32; 9], profile: Profile) -> Result<Resource<()>, Refused>
 ///
 /// # 契約
 /// - 後: ミップの生成・共有・立方体はそのまま、鍵の排他と GDI は D3D10 の値 @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(tests::direct3d_11_flags_turn_into_direct3d_10_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn flags_seen(misc: u32) -> u32 {
     let keyed = if misc & KEYED_11 == 0 { 0 } else { KEYED_10 };
@@ -256,8 +236,6 @@ pub fn described<M>(resource: &Resource<M>) -> Vec<u32> {
 ///
 /// # 契約
 /// - 後: 10.0 の装置は 4.0、10.1 の装置は 4.1 @test(sake::guests d3d10objects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn shader_model(level: u32) -> (u32, u32) {
     match Profile::of(level) {
@@ -270,8 +248,6 @@ pub const fn shader_model(level: u32) -> (u32, u32) {
 ///
 /// # 契約
 /// - 後: 10.0 は 16、ほかは 32 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn vertex_slots(level: u32) -> u32 {
     match Profile::of(level) {
@@ -284,11 +260,20 @@ pub const fn vertex_slots(level: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 0x5E から 0x63 なら真 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (範囲を比べるだけ)
 #[must_use]
 pub const fn after_ten(format: u32) -> bool {
     format >= BC6H && format <= BC7
+}
+
+/// ある水準の装置が形に許す使い道。
+#[derive(Clone, Copy, Debug)]
+pub struct Support {
+    /// DXGI_FORMAT の番号。
+    pub format: u32,
+    /// 装置の機能の水準。
+    pub level: u32,
+    /// D3D11 の装置の答える使い道の旗。
+    pub uses: u32,
 }
 
 /// 機能の段 `level` の D3D10 の装置の CheckFormatSupport の旗。`support` は D3D11 の装置の旗。
@@ -298,10 +283,9 @@ pub const fn after_ten(format: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 上の規則の旗。D3D10 に無い形は 0 @test(sake::guests d3d10pipe::the_default_host_matches_windows) @test(tests::ten_formats_never_gain_uses)
-///
-/// 篩型で絞らない: 番号と旗はどの値でも (表を引いて落とすだけ)
 #[must_use]
-pub const fn format_support(format: u32, level: u32, support: u32) -> u32 {
+pub const fn format_support(asked: Support) -> u32 {
+    let Support { format, level, uses: support } = asked;
     if after_ten(format) {
         return 0;
     }

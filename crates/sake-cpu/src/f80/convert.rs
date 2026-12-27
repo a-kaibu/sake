@@ -75,8 +75,6 @@ impl F80 {
     /// # 契約
     /// - 後: IEEE の単精度 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
     pub fn from_f32_bits(bits: u32) -> Rounded {
         from_ieee(u64::from(bits), &SINGLE)
     }
@@ -86,8 +84,6 @@ impl F80 {
     /// # 契約
     /// - 後: IEEE の倍精度 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE @test(conversions) @test(f64_round_trips)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
     pub fn from_f64_bits(bits: u64) -> Rounded {
         from_ieee(bits, &DOUBLE)
     }
@@ -97,8 +93,6 @@ impl F80 {
     /// # 契約
     /// - 後: 方向 `rounding` で IEEE の単精度へ正しく丸めたビット、起きた例外、切り上げたか @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
     pub fn to_f32_bits(self, rounding: Rounding) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = to_ieee(self, &SINGLE, rounding);
         (u32::clamped(bits), raised, up)
@@ -109,8 +103,6 @@ impl F80 {
     /// # 契約
     /// - 後: 方向 `rounding` で IEEE の倍精度へ正しく丸めたビット、起きた例外、切り上げたか @test(conversions) @test(f64_round_trips)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
     pub fn to_f64_bits(self, rounding: Rounding) -> (u64, Exceptions, bool) {
         to_ieee(self, &DOUBLE, rounding)
     }
@@ -120,8 +112,6 @@ impl F80 {
     /// # 契約
     /// - 後: [`F80::to_f32_bits`] の値と、[`Exceptions::storing`] の例外 @test(x87_unmasked_exceptions_match_the_real_cpu)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
     pub fn store_f32(self, control: u16) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = self.to_f32_bits(Rounding::from_control(control));
         (bits, raised.storing(bits & 0x7FFF_FFFF != 0 && bits & 0x7F80_0000 == 0, control), up)
@@ -132,8 +122,6 @@ impl F80 {
     /// # 契約
     /// - 後: [`F80::to_f64_bits`] の値と、[`Exceptions::storing`] の例外 @test(x87_unmasked_exceptions_match_the_real_cpu)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
     pub fn store_f64(self, control: u16) -> (u64, Exceptions, bool) {
         let (bits, raised, up) = self.to_f64_bits(Rounding::from_control(control));
         (bits, raised.storing(bits << 1 != 0 && bits & 0x7FF0_0000_0000_0000 == 0, control), up)
@@ -144,8 +132,6 @@ impl F80 {
     /// # 契約
     /// - 後: `value` と等しい 80 ビットの値 (常に正確。0 は +0) @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 整数からの変換はビットの並べ替えで、値は篩型に載らない
     pub fn from_i64(value: i64) -> F80 {
         if value == 0 {
             return F80::ZERO;
@@ -162,8 +148,6 @@ impl F80 {
     /// # 契約
     /// - 後: 方向 `rounding` で幅 `integer` の符号つき整数へ丸めた値、起きた例外、切り上げたか。表せない値・NaN・無限大・受け付けない形は無効な演算で、整数の不定値 (幅の最小の値) @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 整数への変換はビットの並べ替えと丸めで、値は篩型に載らない
     pub fn to_int(self, integer: Integer, rounding: Rounding) -> (i64, Exceptions, bool) {
         let (indefinite, limit) = integer.range();
         match self.class() {

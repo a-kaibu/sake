@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use crate::unit::Uses;
 use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::describe::{DEPTH, Refused, SHADER, TARGET, UNORDERED, Unmeasured};
@@ -73,8 +74,6 @@ impl Role {
     ///
     /// # 契約
     /// - 後: 種類の D3D11_BIND_FLAG と D3D11_FORMAT_SUPPORT @test(sake::guests d3d11make::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     const fn needs(self) -> (u32, u32) {
         match self {
             Role::Shader => (BIND_SHADER, SHADER),
@@ -89,8 +88,6 @@ impl Role {
     /// # 契約
     /// - 拒む: 種類に無い次元は `None`
     /// - 後: D3D11_SRV_DIMENSION・D3D11_RTV_DIMENSION・D3D11_DSV_DIMENSION・D3D11_UAV_DIMENSION の番号 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_view_dimensions)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub const fn number(self, dimension: Dimension) -> Option<u32> {
         match (self, dimension) {
@@ -120,8 +117,6 @@ impl Role {
     /// # 契約
     /// - 拒む: 名前の無い番号は `None`
     /// - 後: [`Role::number`] の逆 @kani(d3d11_view_dimensions)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
     #[must_use]
     pub fn dimension(self, number: u32) -> Option<Dimension> {
         [
@@ -218,8 +213,6 @@ pub struct Wanted {
 /// # 契約
 /// - 拒む: 0 個か、終わりが `all` を超えれば `None`
 /// - 後: 最初の番号と、数え直した数 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_view_ranges)
-///
-/// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn part(all: u32, Wanted { first, count }: Wanted) -> Option<(u32, u32)> {
     let Some(rest) = all.checked_sub(first) else {
@@ -234,8 +227,6 @@ pub const fn part(all: u32, Wanted { first, count }: Wanted) -> Option<(u32, u32
 /// # 契約
 /// - 拒む: 0 個か、終わりが `array` を超えれば `None`
 /// - 後: 最初の枚と枚の数 (6 の倍数) @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
 fn cubes(array: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let rest = array.checked_sub(first)?;
     let count = if count == u32::MAX { rest.checked_div(6)? } else { count };
@@ -265,8 +256,6 @@ const fn natural<M>(role: Role, resource: &Resource<M>) -> Dimension {
 /// # 契約
 /// - 拒む: 資源に合わない次元、資源の外の番は `None`。標本が二つ以上の資源は標本の次元だけ (標本の次元は標本が一つの資源も見られる) @test(sake::guests d3d11planes::the_default_host_matches_windows)
 /// - 後: シェーダの見え方は段の範囲、他は一つの段。並びは枚の範囲 @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (外は拒む)
 fn range<M>(role: Role, resource: &Resource<M>, dimension: Dimension, asked: [u32; 4]) -> Option<Range> {
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
@@ -296,8 +285,6 @@ fn range<M>(role: Role, resource: &Resource<M>, dimension: Dimension, asked: [u3
 /// - 前: `resource` はバッファ @caller
 /// - 拒む: 実機の拒む組は `Bad`、R9G9B9E5_SHAREDEXP は `Unmeasured`
 /// - 後: 説明を渡さないのは、構造の並びのバッファの全ての要素だけ。構造の並びは形 0 で、順番の無い見え方の旗は末尾に足すか数えるかのどちらかまで。生の見え方は R32_TYPELESS で 4 語の倍数から、他は型のある形。1 つ以上の要素がバッファに収まる @test(sake::guests d3d11buffers::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn elements<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 6]>) -> Result<View<R>, Refused> {
     let [size, .., stride] = resource.desc[..] else {
         return Err(Refused::Bad);
@@ -336,8 +323,6 @@ fn elements<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 
 ///
 /// # 契約
 /// - 後: 版0の語は先頭の 6 語 (描く先は 5 語と 0)。面の番号は 2D の一枚と枚の並びの次元の語で、他の次元は 0 @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::the_plane_is_the_word_after_the_older_ones)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn split(role: Role, desc: [u32; 7]) -> ([u32; 6], u32) {
     let [format, number, w0, w1, w2, w3, w4] = desc;
@@ -357,8 +342,6 @@ pub fn split(role: Role, desc: [u32; 7]) -> ([u32; 6], u32) {
 /// # 契約
 /// - 拒む: 10.0 の装置の立方体の並び (測っていない) は `Unmeasured`、D3D10 に無い次元は `Bad`
 /// - 後: 深さは旗 0 の 6 語 @test(tests::direct3d_10_descriptions_become_direct3d_11_ones) @test(sake::guests d3d10view::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -381,8 +364,6 @@ pub fn ten_desc(role: Role, desc: [u32; 6], profile: Profile) -> Result<[u32; 6]
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`
 /// - 後: 説明が無ければ資源の全体、形 0 は資源の形。型の無い資源は仲間の型のある形だけ (32 ビットの形の順番の無い見え方は R32 の形も)、他は同じ形だけを受ける @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn check<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 6]>) -> Result<View<R>, Refused> {
@@ -403,7 +384,7 @@ pub fn check<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32;
     let format = if format == 0 { resource.format } else { format };
     let word = role == Role::Unordered && matches!(format, R32_FLOAT | R32_UINT | R32_SINT) && WORDS.contains(&resource.format);
     let cast = if typeless(resource.format) { word || (family(format) == resource.format && !typeless(format)) } else { format == resource.format };
-    if resource.bind & bind == 0 || !cast || !serves(format, bits) || flags & !3 != 0 {
+    if resource.bind & bind == 0 || !cast || !serves(format, Uses(bits)) || flags & !3 != 0 {
         return Err(Refused::Bad);
     }
     let dimension = dimension.ok_or(Refused::Bad)?;
@@ -417,8 +398,6 @@ impl<R: PartialEq> View<R> {
     /// # 契約
     /// - 拒む: 種類に無い次元なら `None`
     /// - 後: 形・次元の番号・(深さなら旗)・段・枚の語 @test(sake::guests d3d11make::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub fn described(&self) -> Option<Vec<u32>> {
         let Range { mips: (mip, mips), slices: (slice, slices) } = self.range;
@@ -446,8 +425,6 @@ impl<R: PartialEq> View<R> {
     /// # 契約
     /// - 拒む: 種類に無い次元なら `None`
     /// - 後: [`View::described`] の語から、深さなら旗を除く @test(sake::guests d3d10view::the_default_host_matches_windows) @test(tests::the_direct3d_10_depth_description_has_no_flags)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub fn described_ten(&self) -> Option<Vec<u32>> {
         let mut words = self.described()?;
@@ -461,8 +438,6 @@ impl<R: PartialEq> View<R> {
     ///
     /// # 契約
     /// - 後: 順番の無い見え方、BUFFEREX の次元、旗のある深さ、構造の並びは答えない @test(sake::guests d3d10view::the_default_host_matches_windows) @test(tests::only_direct3d_10_views_answer_direct3d_10)
-    ///
-    /// 篩型で絞らない: どの値でも (全ての値で定まる)
     #[must_use]
     pub const fn legacy(&self, structured: bool) -> bool {
         !structured && !matches!(self.role, Role::Unordered) && !matches!(self.dimension, Dimension::Extended) && !self.read_only()
@@ -473,8 +448,6 @@ impl<R: PartialEq> View<R> {
     /// # 契約
     /// - 拒む: 種類に無い次元なら `None`
     /// - 後: [`View::described`] の語と、一枚か枚の並びなら面の番号 @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::the_later_description_adds_the_plane)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub fn described_later(&self) -> Option<Vec<u32>> {
         let mut words = self.described()?;

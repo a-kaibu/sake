@@ -5,9 +5,11 @@ use crate::frame::FirstUse;
 
 use super::control::control_proc;
 use super::derived::{button_proc, combo_box_proc, edit_proc, list_box_proc, progress_proc, rich_edit_20_proc, rich_edit_proc, static_proc};
+use super::inherited::listview::listview_proc;
 use super::inherited::tab::tab_proc;
 use super::msg::peek_message;
 use super::page::{page_close, page_load, page_open};
+use super::dialog::finish_dialog;
 
 sake::win::leaf::leaf!(Sakeuser32);
 
@@ -17,8 +19,8 @@ static TABLES: &[&[Api]] = &[&APIS];
 /// ゲストの kernelbase.dll の PeekMessageA の遅い道、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
 /// ウィンドウも受ける RichEditProc・RichEdit20AProc・ListBoxProc・ButtonProc・StaticProc・EditProc・ComboBoxProc・ProgressProc・TabProc と、一行の Edit の
 /// 手続きを GetWindowLongA で読んだときの EditProcA)、WebBrowser の部品 (guest/crt/sakeweb.c) が HTML の描画をランタイムの側へ任せる口
-/// (PageOpen・PageLoad・PageClose)。
-static APIS: [Api; 15] = [
+/// (PageOpen・PageLoad・PageClose)、comctl32 のプロパティシートが閉じるモーダルのダイアログに印を付ける口 (FinishDialog)。
+static APIS: [Api; 17] = [
     row!(Sakeuser32, "PeekMessageHost", peek_message, FirstUse::CALLED),
     row!(Sakeuser32, "ControlProc", control_proc, FirstUse::BOTH),
     row!(Sakeuser32, "RichEditProc", rich_edit_proc, FirstUse::BOTH),
@@ -30,8 +32,10 @@ static APIS: [Api; 15] = [
     row!(Sakeuser32, "ComboBoxProc", combo_box_proc, FirstUse::BOTH),
     row!(Sakeuser32, "ProgressProc", progress_proc, FirstUse::BOTH),
     row!(Sakeuser32, "TabProc", tab_proc, FirstUse::BOTH),
+    row!(Sakeuser32, "ListViewProc", listview_proc, FirstUse::BOTH),
     row!(Sakeuser32, "EditProcA", control_proc, FirstUse::UNMEASURED),
     row!(Sakeuser32, "PageOpen", page_open),
+    row!(Sakeuser32, "FinishDialog", finish_dialog),
     row!(Sakeuser32, "PageLoad", page_load),
     row!(Sakeuser32, "PageClose", page_close),
 ];

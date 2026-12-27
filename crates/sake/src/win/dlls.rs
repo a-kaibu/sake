@@ -52,7 +52,7 @@ macro_rules! dlls {
             $(pub(in crate::win) $own_at: $own_state,)*
         }
 
-        by_name!(Own { $($own = $own_at;)* });
+        by_name!(Own { $($own = $own_at;)* } retired { Sake });
 
         $(impl DllState for $own_state {
             type Lent = Within;
@@ -94,8 +94,6 @@ impl Save for Dll {
 
 dlls! {
     own {
-        /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
-        Sake = "sake", crt: crt::Crt;
         /// プロセス・スレッド・メモリ・ファイル。
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// COM の初期化とストリーム。
@@ -104,6 +102,8 @@ dlls! {
         Ntdll = "ntdll", ntdll: ntdll::Ntdll;
     }
     leaf {
+        /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
+        Sake = "sake";
         /// GDI。
         Gdi32 = "gdi32";
         /// ウィンドウ・メッセージ・入力・資源。
@@ -226,6 +226,8 @@ dlls! {
         Windowscodecs = "windowscodecs";
         /// HTTP。
         Winhttp = "winhttp";
+        /// ファイルの署名の検証。
+        Wintrust = "wintrust";
         /// 端末のセッション。
         Wtsapi32 = "wtsapi32";
         /// X3DAudio 1.7。

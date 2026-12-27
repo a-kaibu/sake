@@ -57,8 +57,9 @@ use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
 use sake::run::{Arguments, CodePage, FontList, Options, Outcome, PopupMenus, Program, Reference, Screen, Speakers, Stdin, join_arguments};
-use sake_windows::run_program;
-use sake::trace::{self, Keep, ReplayError, text};
+use sake_windows::run_networked;
+use sake_trace::{Keep, ReplayError, text};
+use sake_trace as trace;
 
 #[global_allocator]
 static ALLOCATOR: sake_prof::alloc::Counting = sake_prof::alloc::Counting;
@@ -349,7 +350,8 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             let outcome = match record {
                 None => {
                     let mut host = host;
-                    run_program(&mut host, &mut Reference, program, options)
+                    let mut outside = net::Outside::new(net::operating_system, net::operating_system_names);
+                    run_networked(&mut host, &mut Reference, program, options, (net::source_address(), &mut outside))
                 }
                 Some(path) => {
                     let (outcome, recorded, _) = sake_windows::trace::record(host, &mut Reference, program, options);

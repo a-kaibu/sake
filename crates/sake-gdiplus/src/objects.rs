@@ -3,8 +3,6 @@
 //! 渡した物は種類ごとの表に持ち、ポインタの番号は種類をまたいで一つの数えから作る。だから、種類の違うポインタを渡しても別の物とは
 //! 取り違えず、[`GdiplusCase::UnknownObject`] で止まる。消した物の番号は二度と渡さない。
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -33,11 +31,8 @@ use crate::status::{Answer, Status};
 
 /// 平面の点。
 pub(super) use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::numbering::next_handle;
 
-/// 最初に渡すポインタの番号 (GDI+ のポインタは 8 の倍数)。
-const FIRST: u32 = 0x0200_0000;
-/// 番号の間隔。
-const STRIDE: u32 = 8;
 /// 写しを作る関数が一度に受け取る点の数の上限 (256 MiB)。これより多い点の写しを GDI+ が確保できるかは、そのときの空きで決まる。
 const MOST_POINTS: usize = 0x0200_0000;
 
@@ -159,26 +154,10 @@ objects! {
     Font => fonts,
 }
 
-/// `made` 個の物を渡した後で、次に渡すポインタ。
-///
-/// # 契約
-/// - 拒む: 番号が 32 ビットを超えれば `None`
-/// - 後: 0 でない 8 の倍数で、`made` ごとに違う @kani(gdiplus_matrix_handles_differ)
-///
-/// 篩型で絞らない: 数はどの値でも (掛けて足すだけ)
-const fn next_handle(made: u32) -> Option<u32> {
-    match made.checked_mul(STRIDE) {
-        Some(offset) => FIRST.checked_add(offset),
-        None => None,
-    }
-}
-
 /// GDI+ が起きていなければ、その状態。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 起動の数が 0 なら GdiplusNotInitialized、他は `None` @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: なし
 pub(super) fn stopped(ctx: &Ctx<'_, '_, Gdiplus>) -> Option<Status> {
     if ctx.dll().running == 0 { Some(Status::NotInitialized) } else { None }
 }
@@ -186,11 +165,7 @@ pub(super) fn stopped(ctx: &Ctx<'_, '_, Gdiplus>) -> Option<Status> {
 /// 新しい物を `out` へ渡す関数の始めの確かめ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 起きていなければ GdiplusNotInitialized、起きていて `out` が NULL なら InvalidParameter、他は `None` @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(super) fn refused_output(ctx: &Ctx<'_, '_, Gdiplus>, out: Va) -> Option<Status> {
     refused_pointers(ctx, &[out])
 }
@@ -198,11 +173,7 @@ pub(super) fn refused_output(ctx: &Ctx<'_, '_, Gdiplus>, out: Va) -> Option<Stat
 /// NULL を受け取らないポインタ `pointers` の確かめ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 起きていなければ GdiplusNotInitialized、起きていてどれかが NULL なら InvalidParameter、他は `None` @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(super) fn refused_pointers(ctx: &Ctx<'_, '_, Gdiplus>, pointers: &[Va]) -> Option<Status> {
     stopped(ctx).or(if pointers.iter().any(|pointer| pointer.get() == 0) { Some(Status::InvalidParameter) } else { None })
 }
@@ -212,10 +183,6 @@ pub(super) fn refused_pointers(ctx: &Ctx<'_, '_, Gdiplus>, pointers: &[Va]) -> O
 /// # 契約
 /// - 拒む: この種類として渡していないか、もう消したポインタなら `UnknownObject` の `End`
 /// - 後: NULL なら InvalidParameter、他はその物の写し @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(super) fn held_object<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<T, Status>, End> {
     if handle == 0 {
         return Ok(Err(Status::InvalidParameter));
@@ -231,10 +198,6 @@ pub(super) fn held_object<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static s
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他は [`held_object`] の答え @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(super) fn held_for_output<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out: Va) -> Result<Result<T, Status>, End> {
     if out.get() == 0 { Ok(Err(Status::InvalidParameter)) } else { held_object(ctx, api, handle) }
 }
@@ -244,10 +207,6 @@ pub(super) fn held_for_output<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'stat
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut` の `End`
 /// - 後: まだ渡していないポインタ @kani(gdiplus_matrix_handles_differ)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
 fn upcoming(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<(u32, u32), End> {
     let made = ctx.dll().objects.made;
     match (next_handle(made), made.checked_add(1)) {
@@ -261,10 +220,6 @@ fn upcoming(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<(u32, u32),
 /// # 契約
 /// - 拒む: [`upcoming`] の拒むもの
 /// - 後: 新しい物のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
 #[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, T) -> Result<u32, End>)]
 pub(super) fn adopt<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, object: T) -> Result<u32, End> {
     let (handle, next) = upcoming(ctx, api)?;
@@ -279,8 +234,6 @@ pub(super) fn adopt<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str
 /// # 契約
 /// - 拒む: [`upcoming`] の拒むもの
 /// - 後: ポインタを書いて Ok。書けなければ access violation で、物は作らない @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
 pub(super) fn give_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, object: T, out: Va) -> Result<Reply, End> {
     let (handle, next) = upcoming(ctx, api)?;
     if let Err(reply) = ctx.write_or_raise(out, &handle.to_le_bytes())? {
@@ -297,9 +250,6 @@ pub(super) fn give_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'stat
 /// # 契約
 /// - 拒む: まだ渡していなければ `None`
 /// - 後: 前に渡したポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
 pub(super) fn held_generic(ctx: &Ctx<'_, '_, Gdiplus>, which: Generic) -> Option<u32> {
     ctx.dll().objects.generics.get(&which).copied()
 }
@@ -308,9 +258,6 @@ pub(super) fn held_generic(ctx: &Ctx<'_, '_, Gdiplus>, which: Generic) -> Option
 ///
 /// # 契約
 /// - 後: 渡した共有の並べ方のポインタなら真 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(super) fn is_generic(ctx: &Ctx<'_, '_, Gdiplus>, handle: u32) -> bool {
     ctx.dll().objects.generics.values().any(|generic| *generic == handle)
 }
@@ -320,10 +267,6 @@ pub(super) fn is_generic(ctx: &Ctx<'_, '_, Gdiplus>, handle: u32) -> bool {
 /// # 契約
 /// - 拒む: [`adopt`] の拒むもの
 /// - 後: 作ったときの値の共有の並べ方のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Generic) -> Result<u32, End>)]
 pub(super) fn adopt_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generic) -> Result<u32, End> {
     let handle = adopt(ctx, api, Format::shared(which))?;
@@ -336,8 +279,6 @@ pub(super) fn adopt_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, w
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: NULL を書いて `status`。書けなければ access violation @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — NULL を書く途中で止まる
 pub(super) fn give_nothing(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, out: Va) -> Result<Reply, End> {
     Ok(Reply::after(ctx.write_or_raise(out, &[0; 4])?, status.reply()))
 }
@@ -347,10 +288,6 @@ pub(super) fn give_nothing(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, out: 
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: NULL なら InvalidParameter、他はその物 @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<&mut T, Status>, End>)]
 pub(super) fn held_mut<'ctx, T: Object>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<&'ctx mut T, Status>, End> {
     if handle == 0 {
@@ -366,10 +303,7 @@ pub(super) fn held_mut<'ctx, T: Object>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, api
 ///
 /// # 契約
 /// - 後: 両方に書いて Ok。書けなければ access violation @test(sake::guests gdipgfx::the_default_host_matches_windows) @test(sake::guests gdipcodec::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一つ目を書いた後で止まる
-///
-/// 篩型で絞らない: ポインタはどの値でも
 pub(super) fn tell_pair(ctx: &mut Ctx<'_, '_, Gdiplus>, [first, second]: [(Va, u32); 2]) -> Result<Reply, End> {
     if let Err(reply) = ctx.write_or_raise(first.0, &first.1.to_le_bytes())? {
         return Ok(reply);
@@ -382,10 +316,6 @@ pub(super) fn tell_pair(ctx: &mut Ctx<'_, '_, Gdiplus>, [first, second]: [(Va, u
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの、`ask` の `End`
 /// - 後: 物か `out` が NULL なら InvalidParameter、他は答えを書いて Ok。書けなければ access violation @test(sake::guests gdipcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, u32, Va, F) -> Result<Reply, End>)]
 pub(super) fn tell<T: Object, F: FnOnce(&T) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out: Va, ask: F) -> Result<Reply, End> {
     if handle == 0 || out.get() == 0 {
@@ -401,10 +331,6 @@ pub(super) fn tell<T: Object, F: FnOnce(&T) -> Result<u32, End>>(ctx: &mut Ctx<'
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: NULL なら InvalidParameter、他は消して Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, u32) -> Result<Reply, End>)]
 pub(super) fn discard_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Reply, End> {
     if let Err(status) = held_mut::<T>(ctx, api, handle)? {
@@ -419,10 +345,7 @@ pub(super) fn discard_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
 /// # 契約
 /// - 拒む: 組が [`MOST_POINTS`] より多ければ `ManyPoints`、kome の失敗なら `End`
 /// - 後: 触れられない値があれば access violation の答え、他は組の並び @test(sake::guests gdippath::the_default_host_matches_windows) @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地と数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, usize)) -> Result<Result<Vec<[u32; _]>, Reply>, End>)]
 pub(super) fn read_rows<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rows, count): (Va, usize)) -> Result<Result<Vec<[u32; N]>, Reply>, End> {
     if count > MOST_POINTS {
@@ -449,10 +372,7 @@ pub(super) fn read_rows<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
 /// # 契約
 /// - 拒む: [`read_rows`] の拒むもの
 /// - 後: 触れられない点があれば access violation の答え、他は点の並び @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地と数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, usize), fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End>)]
 pub(super) fn read_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, points: (Va, usize), real: fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End> {
     let rows = read_rows(ctx, api, points)?;

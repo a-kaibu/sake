@@ -35,8 +35,6 @@ const fn env_bytes(layout: Layout) -> usize {
 ///
 /// # 契約
 /// - 後: 制御語、状態語、タグ語の後に、保護モードの形なら FIP、FOP (FCS の語の上位 16 ビット。16 ビットの形では 0)、FDP、0 (FDS)、実モードの形なら FIP の下位 16 ビット、FIP の上位 (ビット 12 から) と FOP、FDP の下位 16 ビット、FDP の上位 (ビット 12 から) @test(real_mode_environments_hold_linear_addresses) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 配列の要素ごとの値は篩型に載せられない (語ごとの意味は契約の本文の通り)
 fn words(fpu: &Fpu, layout: Layout) -> [u32; 7] {
     let opcode = u32::from(fpu.last_opcode & 0x7FF);
     let (ip, data) = (fpu.last_ip, fpu.last_data);
@@ -52,8 +50,6 @@ fn words(fpu: &Fpu, layout: Layout) -> [u32; 7] {
 ///
 /// # 契約
 /// - 後: 先頭に形 `layout` の環境を書いた像 (32 ビットの形は予約の上位 16 ビットが 1、16 ビットの形は各語の下位 16 ビット) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: どの状態の x87 も像に写し、配列のバイトごとの値は篩型に載せられない
 fn environment(fpu: &Fpu, layout: Layout) -> [u8; IMAGE_BYTES] {
     let mut out = [0u8; IMAGE_BYTES];
     for (at, word) in words(fpu, layout).into_iter().enumerate() {
@@ -107,7 +103,6 @@ pub(crate) fn image(fpu: &Fpu, layout: Layout) -> ([u8; IMAGE_BYTES], usize) {
 /// # 契約
 /// - 前: `bytes` は形 `layout` の環境のバイト数以上 @flux
 /// - 後: 制御語・状態語・タグ語・FIP・FDP を読み込み、FOP は保護モードの 16 ビットの形なら 0 にし、他は読む (保護モードの 16 ビットの形の FIP・FDP は上位 16 ビットを 0 にする) @test(x87_instructions_match_the_real_cpu) @test(real_mode_environments_hold_linear_addresses)
-/// - 変える: fpu.control, fpu.empty, fpu.last_data, fpu.last_ip, fpu.last_opcode, fpu.status, fpu.top
 #[flux_rs::spec(fn(fpu: &mut Fpu, bytes: &[u8][@len], layout: Layout[@l])
     requires len >= if l == Layout::Bits32 || l == Layout::Real32 { 28 } else { 14 })]
 fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
@@ -135,9 +130,6 @@ fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
 ///
 /// # 契約
 /// - 後: 環境と ST(0) から ST(7) の値を読み込む (タグ語の空きは環境のまま) @test(x87_instructions_match_the_real_cpu)
-/// - 変える: fpu
-///
-/// 篩型で絞らない: 像の 108 バイトはどの並びも読み込む
 #[flux_rs::spec(fn(&mut Fpu, &[u8; _], Layout))]
 pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layout) {
     let start = env_bytes(layout);
@@ -158,7 +150,6 @@ pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layou
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: FNSTENV: 命令の前の環境を形 `layout` で `mem` へ書く書き込みを返し、全ての例外を隠す @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: self.fpu
     pub(super) fn store_env(&mut self, mem: MemRef, layout: Layout) -> Done {
         let env = environment(&self.old.fpu, layout);
         let control = self.old.fpu.control();
@@ -170,7 +161,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FLDENV: `mem` の形 `layout` の環境を読み込む @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: self.bus, self.fpu
     /// - 失敗: 変えうる self.bus — Bus の失敗の理由 (読む前に抜ける)
     pub(super) fn load_env(&mut self, mem: MemRef, layout: Layout) -> Result<Done, Exit> {
         let addr = address_of(self.old, mem);
@@ -191,7 +181,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: FNSAVE: 命令の前の状態の像を形 `layout` で `mem` へ書く書き込み (書くときに作る) を返し、FNINIT する @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: self.fpu
     pub(super) fn save(&mut self, mem: MemRef, layout: Layout) -> Done {
         self.fpu().init();
         Done::saved(Saved::X87 { addr: address_of(self.old, mem), layout })
@@ -200,7 +189,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FRSTOR: `mem` の形 `layout` の環境と ST(0) から ST(7) の値を読み込む (タグ語の空きは環境のまま) @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: self.bus, self.fpu
     /// - 失敗: 変えうる self.bus — Bus の失敗の理由 (読む前に抜ける)
     pub(super) fn restore(&mut self, mem: MemRef, layout: Layout) -> Result<Done, Exit> {
         let addr = address_of(self.old, mem);

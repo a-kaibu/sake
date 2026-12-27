@@ -1,5 +1,6 @@
 //! GetWindowInfo の枠の幅と、クラスの名前の写し方の証明。Windows 実機との照合は guest/wininfo.c と guest/infostyle.c の縦断試験。
 
+use sake_user32_core::template::Styles;
 use super::{borders, fitted};
 use crate::frame::{FrameEra, insets};
 
@@ -15,7 +16,7 @@ fn user_info_borders() {
     assert_eq!(border, borders(era, style, ex_style ^ 0x200));
     let raised = style & 0x00C0_0000 >= 0x0040_0000 && style & 0x00C0_0000 != 0x0080_0000 || style & 0x0004_0000 != 0;
     let ex_style = if raised { 0x100 } else { 0 } | (ex_style & 0x200);
-    if let Ok(insets) = insets("GetWindowInfo", era, style, ex_style, false) {
+    if let Ok(insets) = insets("GetWindowInfo", era, Styles { style, ex_style }, false) {
         let edge = if ex_style & 0x200 == 0 { 0 } else { 2 };
         assert_eq!(insets.border.cast_unsigned(), borders(era, style, ex_style));
         assert_eq!(insets.edge, edge);

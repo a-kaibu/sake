@@ -47,7 +47,11 @@ static HRESULT WINAPI tr_copy(void *this, const WICRECT *rect, UINT w, UINT h, G
     number(turn); put(","); number(stride); put(","); number(size);
     if (to == NULL) put(",null");
     else if (to >= pixels && to < pixels + sizeof pixels) { put(",+"); number((DWORD)(to - pixels)); }
-    else put(",temp");
+    else {
+        put(",temp");
+        /* wicsource.h の my_copy と同じ印。 */
+        if (rect != NULL && ((DWORD)rect->w * bits + 7) / 8 > stride) put(",overrun");
+    }
     for (row = 0; to != NULL && rect != NULL && row < (DWORD)rect->h && row < 64 && (DWORD)rect->w < 256; row++) {
         for (i = 0; i < ((DWORD)rect->w * bits + 7) / 8; i++) {
             if (stride < 0x1000 && row * stride + i < 2048) {

@@ -15,8 +15,6 @@ const fn multiply(value: i64, gain: i64) -> i64 {
 /// # 契約
 /// - 前: db は 0 以下、単位は百分の一 dB
 /// - 後: 振幅比 10^(db/2000) の Q31 近似。-10000 以下は無音 @test(attenuation_matches_decibels)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn gain(db: i32) -> i64 {
     if db <= -10_000 {
         return 0;
@@ -45,8 +43,6 @@ fn amplitude(attenuation: i32) -> f64 {
 /// # 契約
 /// - 前: volume は -10000..=0
 /// - 後: 0 は 0、他は -9640 から -10 の 10 の倍数で、大きい volume ほど小さくならない @test(primary_volume_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn primary_volume(volume: i32) -> i32 {
     if volume >= 0 {
@@ -80,9 +76,6 @@ fn scale(sample: i16, gain: i64) -> i16 {
 /// # 契約
 /// - 前: 8 ビット符号なし又は 16 ビット符号付きリトルエンディアンの PCM。モノラル又は左右順のステレオでフレーム単位に整列済み。volume は -10000..=0、pan は -10000..=10000
 /// - 後: 音量に加え、正のパンは左を、負のパンは右を減衰する。モノラルはパンを無視する。無音の値は 8 ビットで 128、16 ビットで 0 @test(stereo_applies_volume_and_pan)
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut [u8], u16, u16, i32, i32))]
 pub fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan: i32) {
     let pan = if channels == 1 { 0 } else { pan };

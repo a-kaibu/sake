@@ -28,8 +28,6 @@ pub enum Part {
 ///
 /// # 契約
 /// - 後: `.` は `Here`、`..` は `Up`、他は `Name` @kani(path_part_bounds)
-///
-/// 篩型で絞らない: 部分はどの長さでも (比べるだけ)
 #[must_use]
 pub const fn part_of(part: &[u16]) -> Part {
     match part {
@@ -43,8 +41,6 @@ pub const fn part_of(part: &[u16]) -> Part {
 ///
 /// # 契約
 /// - 後: `from` から [`step`] で歩いた頭のうち `\` の初めのもの、無ければ長さ @kani(path_part_bounds)
-///
-/// 篩型で絞らない: 位置はどの値でも (歩くだけ)
 #[must_use]
 pub fn part_end(form: Form, s: &[u16], from: usize) -> usize {
     let mut place = from;
@@ -58,8 +54,6 @@ pub fn part_end(form: Form, s: &[u16], from: usize) -> usize {
 ///
 /// # 契約
 /// - 後: バッファの初めの `n` 単位 (書いた分より長ければ書いた分) @kani(path_step_back_bounds)
-///
-/// 篩型で絞らない: 長さはどの値でも (書いた分に限る)
 fn written(buffer: &Buffer, n: usize) -> &[u16] {
     buffer.units().get(..n).absent(Absent::PastEnd, buffer.units())
 }
@@ -68,8 +62,6 @@ fn written(buffer: &Buffer, n: usize) -> &[u16] {
 ///
 /// # 契約
 /// - 後: どれかの形なら真 @kani(path_bare_root_forms) @test(sake::guests pathpfxw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[must_use]
 pub fn bare_root(form: Form, s: &[u16]) -> bool {
     match s {
@@ -83,8 +75,6 @@ pub fn bare_root(form: Form, s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 終わりの字の頭が `\` ならそれを外す。`up` ならさらに最後の `\` の前まで (無ければ 0) @kani(path_step_back_bounds)
-///
-/// 篩型で絞らない: 長さはどの値でも (書いた分に限る)
 #[must_use]
 pub fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
     let last = |n: usize| heads_of(form.walk(), written(buffer, n), 0, n, BACKSLASH).0;
@@ -99,8 +89,6 @@ pub fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
 ///
 /// # 契約
 /// - 後: W の `\\?\X:` は `X:` から、`\\?\UNC\` は `\\` とその後ろ。他はそのまま @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathpfxw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 fn plain(form: Form, path: &[u16]) -> Vec<u16> {
     if prefixed_disk(form, path) {
         return path.get(4..).absent_default(Absent::PastEnd).to_vec();
@@ -116,15 +104,12 @@ fn plain(form: Form, path: &[u16]) -> Vec<u16> {
 /// PathCanonicalize: `path` の `.` と `..` を畳んで `out` の初めから書く。書ければ真。
 ///
 /// # 契約
-/// - 変える: out
 /// - 前: `out` は空か、出力の先の今の中身 @caller
 /// - 後: 部分を順に写す。`.` は前の `\` を外し、`..` は前の部分も外す。[`bare_root`] ではどちらも後ろの `\` ごと飛ばす
 ///   (A の `\\?` で始まらない `\\名前` の `..` は `\\` まで戻って後ろの `\` を飛ばす)。終わりの `.` は、前が `*` でなければ落とす。空になれば `\`、`X:` だけ
 ///   (A は ASCII の英字だけ) なら `X:\`。256 単位より長い部分があれば先頭を 0 にして偽、MAX_PATH に収まらない
 ///   部分は収まる所まで書いてから先頭を 0 にして偽
 ///   (収まらない `\` は、W は偽、A は書かずに続ける) @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows) @kani(path_step_back_bounds)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> bool)]
 #[must_use]
 pub fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
@@ -198,8 +183,6 @@ pub fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
 ///
 /// # 契約
 /// - 後: `left` の最後の字が `\` ならそのまま、他は `\` を足して `right` を続ける @kani(path_combine_joins)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[must_use]
 pub fn joined(form: Form, left: &[u16], right: &[u16]) -> Vec<u16> {
     let mut whole = left.to_vec();
@@ -215,8 +198,6 @@ pub fn joined(form: Form, left: &[u16], right: &[u16]) -> Vec<u16> {
 ///
 /// # 契約
 /// - 後: `\` と根のドライブの文字の `X:` で始まらなければ真 @kani(path_combine_joins) @test(sake::guests pathpfxw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[must_use]
 pub fn below(form: Form, s: &[u16]) -> bool {
     !(at(s, 0) == BACKSLASH || root_drive_at(form, s))
@@ -225,12 +206,9 @@ pub fn below(form: Form, s: &[u16]) -> bool {
 /// PathCombine: `left` の下の `right` を `out` の初めから書く。書ければ真。
 ///
 /// # 契約
-/// - 変える: out
 /// - 前: `out` は空か、出力の先の今の中身 @caller
 /// - 後: 片方が空なら他方、`right` が相対なら `\` でつなぎ、`\` 一つで始まれば `left` の根 (無ければ先頭を 0 にして偽) につなぎ、
 ///   他は `right` だけを、[`canonicalize`] で畳む @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows) @kani(path_combine_joins)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
 #[must_use]
 pub fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer) -> bool {
@@ -258,8 +236,6 @@ pub fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer) -> boo
 ///
 /// # 契約
 /// - 後: UNC (W は `\\?\` で始まる名前も) はそのまま、他は初めの `\` を全て外したもの @kani(path_append_names) @test(sake::guests pathjoin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (先頭を外すだけ)
 #[must_use]
 pub fn appended(form: Form, more: &[u16]) -> &[u16] {
     if is_unc(form, more) || (form.prefixes() && starts(more, b"\\\\?\\", false)) {
@@ -272,11 +248,8 @@ pub fn appended(form: Form, more: &[u16]) -> &[u16] {
 /// PathAppend: `left` の下の `more` を `out` の初めから書く。書ければ真。
 ///
 /// # 契約
-/// - 変える: out
 /// - 前: `out` は `left` と終わりの 0 @caller
 /// - 後: [`appended`] を [`combine`] する @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows) @kani(path_append_names)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
 #[must_use]
 pub fn append(form: Form, left: &[u16], more: &[u16], out: &mut Buffer) -> bool {

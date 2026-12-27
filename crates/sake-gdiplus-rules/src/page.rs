@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::Point;
 use crate::grid::first_pixel;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -50,8 +51,6 @@ impl Unit {
     /// # 契約
     /// - 拒む: 1 から 6 の他 (0 の World も) は `None`
     /// - 後: [`Unit::number`] の逆 @kani(gdiplus_page_units)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[must_use]
     pub const fn of(raw: u32) -> Option<Unit> {
         match raw {
@@ -140,8 +139,6 @@ impl Page {
     ///
     /// # 契約
     /// - 後: 横か縦の両端の [`first_pixel`] が、始まりの方が小さくなければ真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長方形はゲストの値でどの値でも
     #[must_use]
     pub fn misses(self, [x, y, width, height]: [Real; 4]) -> bool {
         let dots = self.dots();
@@ -206,5 +203,60 @@ impl Length {
     }
 }
 
+/// 均等な拡大の下の移動。
+#[derive(Clone, Copy, Debug)]
+pub struct Shift {
+    /// 倍率。
+    pub zoom: Real,
+    /// 移動。
+    pub by: Point,
+}
+
+impl Shift {
+    /// 長さ 1 が `dots` 画素の面で、移動が横も縦も整数の画素になるか。
+    ///
+    /// # 契約
+    /// - 後: 両方向の `移動 * dots` が、それを切り下げた値と等しければ真
+    #[must_use]
+    pub fn whole_pixels(self, dots: Real) -> bool {
+        [self.by.x, self.by.y].iter().all(|moved| {
+            let pixels = *moved * dots;
+            Real::from_int(pixels.floored()).equals(pixels)
+        })
+    }
+
+    /// 長方形 (左, 上, 幅, 高さ) の左上に、倍率で割った移動を足したもの。
+    ///
+    /// # 契約
+    /// - 後: 幅と高さは変わらない
+    #[must_use]
+    pub fn moved(self, [x, y, width, height]: [Real; 4]) -> [Real; 4] {
+        [x + self.by.x / self.zoom, y + self.by.y / self.zoom, width, height]
+    }
+}
+
 #[cfg(test)]
 mod tests;
+
+/// ページの長さ 1 の画素の数と、変換の倍率。
+#[derive(Clone, Copy, Debug)]
+pub struct Zoomed {
+    /// ページの長さ 1 の画素の数。
+    pub page: Real,
+    /// 変換の倍率。
+    pub zoom: Real,
+}
+
+impl Zoomed {
+    /// 世界の長さ 1 の画素の数。
+    #[must_use]
+    pub fn dots(self) -> Real {
+        self.page * self.zoom
+    }
+}
+
+/// LOGFONT の高さの欄に書く、em の画素の数 `em` の値 (負の整数)。
+#[must_use]
+pub fn logfont_height(em: Real) -> u32 {
+    em.to_int().wrapping_neg()
+}

@@ -12,7 +12,7 @@ use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
 use sake_shader::dxbc::intact;
 
-use sake_d3d12_core::compiler::{HEAD, Placed, chunk_end, head, head_fits};
+use sake_d3d12_core::compiler::{HEAD, Placed, Span, Total, chunk_end, head, head_fits};
 
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
@@ -23,10 +23,7 @@ use sake_shader::container::{Chunk, Container};
 /// # 契約
 /// - 拒む: 止める失敗なら `End`
 /// - 後: 構造の壊れた入れ物と NULL は D3DERR_INVALIDCALL、検査和の違う入れ物は E_FAIL の答え、読めなければ access violation、正しければ区画の並び。頭・位置・区画の頭・検査和の順に、要る所だけを読む @test(sake::guests d3dbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, u32) -> Result<Result<Container, Reply>, End>)]
 pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> Result<Result<Container, Reply>, End> {
     const BROKEN: Reply = Reply::Return(INVALID_CALL);
@@ -45,14 +42,14 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
             Ok(at) => at,
             Err(reply) => return Ok(Err(reply)),
         };
-        if !head_fits(at, size) {
+        if !head_fits(at, Total(size)) {
             return Ok(Err(BROKEN));
         }
         let [tag, length] = match ctx.read_or_raise::<[u32; 2]>(Va::new(Placed { data: data.get() }.at(at)))? {
             Ok(words) => words,
             Err(reply) => return Ok(Err(reply)),
         };
-        let end = if at == next { chunk_end(at, length, size) } else { None };
+        let end = if at == next { chunk_end(Span { at, size: length }, Total(size)) } else { None };
         let Some(end) = end else { return Ok(Err(BROKEN)) };
         chunks.push(Chunk { tag: tag.to_le_bytes(), body: at.wrapping_add(8), size: length });
         next = end;
@@ -72,10 +69,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
 /// # 契約
 /// - 拒む: 大きさのあふれる区画なら [`D3dcompilerCase::WrappedChunk`] の `End`
 /// - 後: 中身のバイト列。読めなければ (入れ物を 1 バイト超える中身がページの外にあるとき) access violation の答え @test(sake::guests d3dbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 区画は確かめた入れ物のもの (大きさのあふれるものだけを拒む)
 #[flux_rs::spec(fn(&Container, &mut Ctx<D3dcompiler>, &str, Chunk) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn content(container: &Container, ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, chunk: Chunk) -> Result<Result<Vec<u8>, Reply>, End> {
     if chunk.size > container.total {

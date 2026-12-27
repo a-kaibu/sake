@@ -3,6 +3,7 @@
 //! 標準出力はプロセスの標準出力へ書くので、`sake` コマンドとして動かして確かめる。
 
 use std::io::Write;
+use std::net::{TcpListener, UdpSocket};
 use std::process::{Command, Stdio};
 
 use sake_testkit::{AUDIO, AUDIO_EXIT, GUESTS, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
@@ -439,4 +440,26 @@ fn a_gui_stage_passes_each_line_through_the_application() {
     drop(dir);
     let said = String::from_utf8_lossy(&output.stderr);
     assert_eq!((output.status.code(), String::from_utf8_lossy(&output.stdout).as_ref()), (Some(0), "HELLO\nSAKE PIPE\n"), "{said}");
+}
+
+/// `sake run` のゲストは、機械の外の相手と TCP と UDP で本当に話す。相手はこのプロセスが、この機械の外向きの番地で待つ。
+#[test]
+fn run_talks_to_a_server_outside() {
+    // (経路を引くだけで、何も送らない。文書用の番地 192.0.2.1 は既定の経路に乗る)
+    let route = UdpSocket::bind("0.0.0.0:0").unwrap();
+    route.connect("192.0.2.1:9").unwrap();
+    let address = route.local_addr().unwrap().ip();
+    let stream = TcpListener::bind((address, 0)).unwrap();
+    let datagram = UdpSocket::bind((address, 0)).unwrap();
+    let ports = [stream.local_addr().unwrap().port(), datagram.local_addr().unwrap().port()];
+    let server = sake_testkit::outside::answer_winfetch(stream, datagram);
+    let dir = sake_harness::Scratch::new("outside").unwrap();
+    std::fs::write(dir.join("winfetch.exe"), sake_testkit::WINFETCH).unwrap();
+    let [address, tcp, udp] = [address.to_string(), ports[0].to_string(), ports[1].to_string()];
+    let exe = dir.join("winfetch.exe");
+    let out = exits(&["run".as_ref(), exe.as_os_str(), "--".as_ref(), address.as_ref(), tcp.as_ref(), udp.as_ref()], 0).unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout).replace('\r', "");
+    assert_eq!(stdout, sake_testkit::outside::WINFETCH_SAID, "{}", String::from_utf8_lossy(&out.stderr));
+    let (asked, letter) = server.join().unwrap().unwrap();
+    assert_eq!((asked.as_slice(), letter.as_slice()), sake_testkit::outside::WINFETCH_ASKED);
 }

@@ -35,8 +35,6 @@ impl Round {
     ///
     /// # 契約
     /// - 後: OpenType の仕様の周期・位相・しきい値を 26.6 にした値 @test(the_super_round_reads_its_parts)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (下の 8 ビットだけを読む)
     pub const fn superior(code: i64, slanted: bool) -> Round {
         // 周期の元: 1 画素 (S45ROUND は √2/2 画素) の 2.14。
         let base: i64 = if slanted { 0x2D41 } else { 0x4000 };
@@ -63,8 +61,6 @@ impl Round {
     /// # 契約
     /// - 拒む: 溢れるか周期が 0 なら `None`
     /// - 後: 大きさを丸めて元の符号を付けた値 @test(the_rounding_keeps_the_sign) @kani(gdi_bytecode_rounding)
-    ///
-    /// 篩型で絞らない: 距離はどの値でも (溢れは断る)
     pub fn of(self, distance: i64) -> Option<i64> {
         let size = distance.checked_abs()?;
         let down = |value: i64, step: i64| floor_div(value, step).checked_mul(step);

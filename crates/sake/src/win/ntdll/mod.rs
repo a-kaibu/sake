@@ -35,8 +35,8 @@ static APIS: [Api; 5] = [
     api!(Ntdll, "NtReadFile", nt_read_file),
     api!(Ntdll, "NtWriteFile", nt_write_file),
     api!(Ntdll, "NtSetInformationFile", nt_set_information_file),
-    api!(Ntdll, "RtlNtStatusToDosError", rtl_nt_status_to_dos_error),
-    api!(Ntdll, "RtlGetNtVersionNumbers", rtl_get_nt_version_numbers),
+    api!(Ntdll, "RtlNtStatusToDosError", portable rtl_nt_status_to_dos_error),
+    api!(Ntdll, "RtlGetNtVersionNumbers", portable rtl_get_nt_version_numbers),
 ];
 
 /// FILE_INFORMATION_CLASS の FileBasicInformation。
@@ -47,10 +47,7 @@ const BASIC_INFORMATION: u32 = 4;
 /// # 契約
 /// - 拒む: FileBasicInformation の他の種類は `Unsupported`。[`kernel32::marks::nt_set_basic`] の拒むもの
 /// - 後: [`kernel32::marks::nt_set_basic`] の答え @test(sake::guests ntbasic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 時刻を変えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn nt_set_information_file(ctx: &mut Ctx<'_, '_, Ntdll>, (handle, block, info, length, class): (Handle, Va, Va, DataLength, Number)) -> Result<Reply, End> {
     const API: &str = "NtSetInformationFile";
     if class.0 != BASIC_INFORMATION {
@@ -77,8 +74,6 @@ fn nt_write_file(ctx: &mut Ctx<'_, '_, Ntdll>, args: Transferred) -> Result<Repl
 /// # 契約
 /// - 拒む: イベント・APC・ByteOffset・Key のどれかを渡す呼び出しは Windows で測っていない。[`kernel32::file::nt_transfer`] の拒むもの
 /// - 後: [`kernel32::file::nt_transfer`] の答え @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 転送の途中で止まる
 fn transfer(ctx: &mut Ctx<'_, '_, Ntdll>, api: &'static str, (handle, event, apc, apc_context, block, buffer, len, offset, key): Transferred, buffer_access: Access) -> Result<Reply, End> {
     if event.0 != 0 || [apc, apc_context, offset, key].iter().any(|given| given.get() != 0) {
         return Err(unsupported(api, NtdllCase::AsynchronousTransfer));
@@ -104,10 +99,6 @@ const FREE_BUILD: u32 = 0xF000_0000;
 /// # 契約
 /// - 拒む: 書けない番地は例外
 /// - 後: NULL でない入れ物に [`NT_VERSION`] (ビルドの番号は上の 4 ビットに [`FREE_BUILD`]) を書く。最後のエラーは変えない @test(sake::guests ntversion::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ntdll>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn rtl_get_nt_version_numbers(ctx: &mut Ctx<'_, '_, Ntdll>, (major, minor, build): (Va, Va, Va)) -> Result<Reply, End> {
     let [major_number, minor_number, build_number] = NT_VERSION;

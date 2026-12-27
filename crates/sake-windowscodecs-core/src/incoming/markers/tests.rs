@@ -41,9 +41,18 @@ fn drive(data: &[u8], fail: Option<usize>, resume: bool) -> (String, Marked) {
         }
         match markers.step(&answer) {
             Marked::Ask(next) => ask = next,
-            done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => return (stream.trace(), done),
+            done @ (Marked::Done | Marked::Failed(_) | Marked::Unmeasured) => return (stream.trace(), done),
         }
     }
+}
+
+/// 読み手の項目の呼び順。一つ目だけが移った位置を受け取り、どれも大きさ `end` の流れの終わりへ戻る。
+fn pieces(end: usize, places: &[(u32, u32)]) -> String {
+    let taken = places.iter().enumerate().map(|(index, (at, len))| {
+        let unused = if index == 0 { "" } else { "n" };
+        format!("s1:0 s0:{at}{unused} r{len} s0:{end}n")
+    });
+    taken.collect::<Vec<_>>().join(" ")
 }
 
 #[test]
@@ -51,19 +60,12 @@ fn a_jfif_and_a_comment_are_read_in_the_order_of_windows() {
     let data = file(5);
     let (trace, done) = run(&data, None);
     let end = data.len();
-    let pieces = |places: &[(u32, u32)]| {
-        let taken = places.iter().enumerate().map(|(index, (at, len))| {
-            let unused = if index == 0 { "" } else { "n" };
-            format!("s1:0 s0:{at}{unused} r{len} s0:{end}n")
-        });
-        taken.collect::<Vec<_>>().join(" ")
-    };
-    let jfif = pieces(&[(4, 2), (2, 24), (6, 5), (11, 9), (20, 6)]);
-    let comment = pieces(&[(28, 2), (26, 9), (28, 2), (30, 5)]);
+    let jfif = pieces(end, &[(4, 2), (2, 24), (6, 5), (11, 9), (20, 6)]);
+    let comment = pieces(end, &[(28, 2), (26, 9), (28, 2), (30, 5)]);
     let left = format!("s0:{end}n");
     let expected = format!("s0:0 r{end} s1:0 s1:0 s1:0 {jfif} {left} s1:0 {comment} {left}");
     assert_eq!(trace, expected);
-    assert_eq!(done, Marked::Done(true));
+    assert_eq!(done, Marked::Done);
 }
 
 #[test]
@@ -71,17 +73,24 @@ fn a_long_header_is_read_as_it_is_passed() {
     let data = file(9000);
     let (trace, done) = run(&data, None);
     assert!(trace.starts_with("s0:0 r4096 s1:0 r4096 r4096 s1:0 s1:0 s1:0 s0:4 r2"), "{trace}");
-    assert_eq!(done, Marked::Done(true));
+    assert_eq!(done, Marked::Done);
 }
 
 #[test]
 fn failures_follow_windows() {
     let data = file(5);
     let end = data.len();
+    let mut stream = Fake::new(&data);
+    let Some((mut markers, mut ask)) = Markers::new(&found(&data, 0)) else { panic!("測った並び") };
+    assert!(!markers.made_readers());
+    while let Marked::Ask(next) = markers.step(&stream.answer(&ask)) {
+        ask = next;
+    }
+    assert!(markers.made_readers());
     assert_eq!(run(&data, Some(1)).1, Marked::Failed(BAD_IMAGE));
     // 塊を読み越えた後の位置の失敗は、その塊の読み手を作らないだけである。
     let (trace, done) = run(&data, Some(2));
-    assert_eq!(done, Marked::Done(true));
+    assert_eq!(done, Marked::Done);
     assert!(trace.contains("s0:28 r2"), "{trace}");
     assert!(!trace.contains("s0:4 r2"), "{trace}");
     for (fail, tail) in [
@@ -97,11 +106,81 @@ fn failures_follow_windows() {
     }
 }
 
+/// 名乗りが `name` で中身が `body` の APP1 を持つ、走査の見出しまでの JPEG。
+fn with_app1(name: &[u8], body: &[u8]) -> Vec<u8> {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe1];
+    data.extend_from_slice(&u16::try_from(name.len().saturating_add(body.len()).saturating_add(2)).unwrap().to_be_bytes());
+    data.extend_from_slice(name);
+    data.extend_from_slice(body);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    data
+}
+
+#[test]
+fn an_exif_segment_is_read_by_its_plan() {
+    // 項目の無い IFD。
+    let data = with_app1(b"Exif\0\0", b"II*\0\x08\0\0\0\0\0\0\0\0\0");
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 24), (6, 6), (12, 8), (20, 2), (22, 4), (20, 2), (22, 4)]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Done);
+    // TIFF の中身が無ければ、四つ目の項目は読まず、読み手を終える戻りの後で断る。
+    let data = with_app1(b"Exif\0\0", b"");
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 10), (6, 6)]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Failed(0x8898_2f72));
+}
+
+#[test]
+fn failures_in_photoshop_fields_are_passed_over() {
+    // 解像度の項目 (中身 16 バイト) 一つの Photoshop の塊。
+    let mut data = vec![0xff, 0xd8, 0xff, 0xed, 0, 44];
+    data.extend_from_slice(b"Photoshop 3.0\x008BIM\x03\xed\0\0\0\0\0\x10");
+    data.extend_from_slice(&[7; 16]);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let (whole, done) = run(&data, None);
+    assert_eq!(done, Marked::Done);
+    let calls = whole.split(' ').count();
+    // 失敗は、欄の読みより前の呼び出しと読み手を終える戻りだけが断りになる。
+    let refused: Vec<bool> = (0..calls).map(|fail| matches!(run(&data, Some(fail)).1, Marked::Failed(_))).collect();
+    let passed = refused.iter().filter(|&&refused| !refused).count();
+    assert!(passed > 30, "{passed}: {refused:?}");
+    assert_eq!(refused.last(), Some(&true));
+}
+
+#[test]
+fn an_xmp_segment_is_read_twice() {
+    let packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/></rdf:RDF>";
+    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", packet);
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, u32::try_from(packet.len()).unwrap())]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Done);
+}
+
+#[test]
+fn a_long_xmp_packet_is_read_in_two_parts() {
+    let mut packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>".to_vec();
+    packet.resize(5000, b' ');
+    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", &packet);
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, 4092), (4127, 908)]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Done);
+}
+
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
         &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],
-        b"\xff\xd8\xff\xed\0\x0cPhotoshop \xff\xda\0\x02",
+        b"\xff\xd8\xff\xed\0\x10Photoshop 9.9\0\xff\xda\0\x02",
+        b"\xff\xd8\xff\xe1\0\x1fhttp://ns.adobe.com/xap/1.0/\0\xff\xda\0\x02",
+        b"\xff\xd8\xff\xed\0\x10Photoshop 3.0\0\xff\xed\0\x10Photoshop 3.0\0\xff\xda\0\x02",
         &[0xff, 0xd8, 0xff, 0xe0, 0, 7, b'J', b'F', b'I', b'F', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xe1, 0, 7, b'E', b'x', b'i', b'f', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xfe, 0, 2, 0xff, 0xda, 0, 2],
@@ -119,12 +198,12 @@ fn unknown_segments_are_read_whole() {
     data.extend_from_slice(&[0xff, 0xda, 0, 2]);
     let (trace, done) = run(&data, None);
     assert!(trace.contains("s0:4 r2 ") && trace.contains("s0:2n r33 ") && trace.contains("s0:2n r42 "), "{trace}");
-    assert_eq!(done, Marked::Done(true));
+    assert_eq!(done, Marked::Done);
 }
 
 #[test]
 fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
-    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new() };
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None };
     assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
@@ -151,7 +230,7 @@ fn an_app14_segment_reads_the_header_again() {
     let (trace, done) = run(&data, None);
     let start = format!("s0:0 r{end} s1:0 s0:0 r{end} s1:0 s1:0 s0:4 r2 s0:{end}n s1:0 s0:2n r16 ");
     assert!(trace.starts_with(&start), "{trace}");
-    assert_eq!(done, Marked::Done(true));
+    assert_eq!(done, Marked::Done);
     // 読み直しの移動と読みの失敗は測っていない。
     for fail in [3, 4] {
         assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{fail}");
@@ -173,13 +252,13 @@ fn app2_and_app13_are_read_as_they_are_passed() {
         let (trace, done) = run(&data, None);
         let start = format!("s0:0 r22 s1:0 {probe} s1:0 s1:0 s0:4 r2 s0:22n s1:0 s0:2n r16 ");
         assert!(trace.starts_with(&start), "{marker}: {trace}");
-        assert_eq!(done, Marked::Done(true));
+        assert_eq!(done, Marked::Done);
         // 先の読みの失敗は測っていない (移動と読み戻しの失敗も同じ)。
         for fail in (0..calls).map(|call| 3_usize.saturating_add(call)) {
             assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
         }
     }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new() }.probed(0, 0), None);
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None }.probed(0, 0), None);
     let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
     // 10 バイトに満たない先の読みは測っていない。
     let cut = only(0xed);
@@ -188,7 +267,7 @@ fn app2_and_app13_are_read_as_they_are_passed() {
     let done = loop {
         match markers.step(&stream.answer(&ask)) {
             Marked::Ask(next) => ask = next,
-            done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => break done,
+            done @ (Marked::Done | Marked::Failed(_) | Marked::Unmeasured) => break done,
         }
     };
     assert_eq!(done, Marked::Unmeasured);
@@ -199,7 +278,7 @@ fn a_single_icc_segment_is_read_like_any_app2() {
     let mut data = only(0xe2);
     let other = run(&data, None).0;
     data[6..18].copy_from_slice(b"ICC_PROFILE\0");
-    assert_eq!(run(&data, None), (other, Marked::Done(true)));
+    assert_eq!(run(&data, None), (other, Marked::Done));
 }
 
 /// 番号と総数が `numbers` の、中身の無い ICC の塊を並べた JPEG。
@@ -221,7 +300,7 @@ fn split_profiles_are_read_by_one_reader() {
     let (trace, done) = run(&data, None);
     let reader = "s1:0 s1:0 s0:4 r2 s0:42n s1:0 s0:22 r2 s0:42n s1:0 s0:2n r18 s0:20n r15 s0:42n s1:0 s0:2n r18 s0:20n r18 s0:42n s0:42n";
     assert!(trace.ends_with(reader), "{trace}");
-    assert_eq!(done, Marked::Done(true));
+    assert_eq!(done, Marked::Done);
     // 二つ目の範囲の移動と読みの失敗は測っていない。
     let calls = trace.split(' ').count();
     let unmeasured = (0..calls).filter(|fail| run(&data, Some(*fail)).1 == Marked::Unmeasured).count();
@@ -252,6 +331,14 @@ fn segment() -> impl Strategy<Value = Vec<u8>> {
         }),
         (0xe3u8..0xf0, body()).prop_map(move |(marker, body)| framed(marker, body)),
         body().prop_map(move |body| framed(0xfe, body)),
+        proptest::collection::vec(any::<u8>(), 0..20).prop_map(move |data| {
+            let mut body = b"Photoshop 3.0\x008BIM\x03\xed\0\0".to_vec();
+            body.extend_from_slice(&u32::try_from(data.len()).unwrap_or(0).to_be_bytes());
+            let odd = data.len() & 1;
+            body.extend(data);
+            body.resize(body.len().saturating_add(odd), 0);
+            framed(0xed, body)
+        }),
         (1u8..4, 1u8..4, body()).prop_map(move |(number, total, rest)| {
             let mut profile = PROFILE.to_vec();
             profile.extend_from_slice(&[number, total]);
@@ -272,7 +359,14 @@ proptest! {
         let straight = run(&data, fail);
         prop_assert_eq!(&drive(&data, fail, true), &straight);
         if fail.is_none() && Markers::new(&found(&data, 0)).is_some() {
-            prop_assert_eq!(straight.1, Marked::Done(!segments.is_empty()));
+            prop_assert_eq!(straight.1, Marked::Done);
+        }
+        let mut stream = Fake::new(&data);
+        if let Some((mut markers, mut ask)) = Markers::new(&found(&data, 0)) {
+            while let Marked::Ask(next) = markers.step(&stream.answer(&ask)) {
+                ask = next;
+            }
+            prop_assert_eq!(markers.made_readers(), !segments.is_empty());
         }
     }
 }

@@ -3,14 +3,18 @@
 //!
 //! 溜め方と確保の失敗と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
 
-use sake_core::host::{Clock, Console, Written};
+use sake_core::host::{Clock, Console, WallClock, Written};
 use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
+use sake_mac_core::foundation::string;
 use sake_mac_core::heap::Heap;
 use sake_mac_core::number::{self, Number, Value};
-use sake_mac_core::stdio::{BUFFER, Buffer, Function};
+use sake_mac_core::message::{line, message};
+use sake_mac_core::thread::{Key, Keys};
+use sake_mac_core::time::Moment;
+use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
@@ -58,6 +62,12 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     sorts: Vec<sorting::Sorting>,
+    /// `pthread_key_create` の鍵と値。
+    keys: Keys,
+    /// `rand` の最後の数。まだ呼んでいなければ 0。
+    random: u32,
+    /// `strerror` が文を返す入れ物の番地。まだ呼んでいなければ 0。
+    described: u64,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
@@ -79,6 +89,9 @@ impl Libc {
         Libc { streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, ..Libc::default() }
     }
 }
+
+/// `strerror` の文の入れ物の大きさ (`NL_TEXTMAX`)。
+const DESCRIPTION: u64 = 2048;
 
 /// 基数の引数 (`int`)。
 const fn base(register: u64) -> i32 {
@@ -109,6 +122,13 @@ enum Done {
     },
 }
 
+/// 可変長引数の読み始め。
+struct Call<'s> {
+    cpu: &'s Cpu,
+    registers: &'static [Reg],
+    objects: Option<&'s Messaging>,
+}
+
 /// 呼び出しの引数。整数はレジスタの残りの次にスタック、小数は XMM の次にスタック (System V)。
 struct Variadic<'c, 'a, 's, R, S, H, I> {
     service: &'c mut Service<'a, R, S, H, I>,
@@ -116,6 +136,8 @@ struct Variadic<'c, 'a, 's, R, S, H, I> {
     registers: &'static [Reg],
     vectors: usize,
     stack: u64,
+    /// `%@` のオブジェクトを読む所 (C の関数の書式には無い)。
+    objects: Option<&'s Messaging>,
     /// 引数を読む途中の失敗 (書式の側には、読めなかったことだけを伝える)。
     failed: Option<Stop>,
 }
@@ -168,6 +190,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Arguments for Variadic<'
         let read = self.service.string(at, most);
         self.kept(read)
     }
+
+    fn object(&mut self, at: u64) -> Option<Vec<u8>> {
+        let messaging = self.objects?;
+        let units = self.service.units(messaging, at);
+        let units = self.kept(units)?;
+        string::utf8(&units)
+    }
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -177,8 +206,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// - 拒む: 知らない番号と、確かめていない形は `Unsupported` @test(sake-mac::stdio what_was_not_measured_stops)
     /// - 後: 溜めて書くバイト列・戻り値・errno は macOS と同じ @test(sake-mac::stdio printing_matches_the_model)
     /// - 後: 確保の失敗と `abort` は macOS と同じ @test(sake-mac::dynamic every_dynamic_file_ends_as_on_macos)
-    /// - 変える: cpu, self
-    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
     pub(super) fn library_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
         let function = Function::from_number(number).ok_or(End::Unsupported(Unsupported::Call(number)))?;
         self.files.set_now(stamp(self.host.wall()));
@@ -255,6 +282,96 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(())
     }
 
+    /// `__assert_rtn`: 標準エラー出力に書いてから `abort` する。`function` が -1 なら関数の名前を書かない。
+    fn assertion(&mut self, function: u64, file: u64, line: u64, expression: u64) -> Result<Done, Stop> {
+        let (expression, file) = (self.whole(expression)?, self.whole(file)?);
+        let function = if function == u64::MAX { None } else { Some(self.whole(function)?) };
+        let [a, b, c, d, ..] = line.to_le_bytes();
+        let message = sake_mac_core::stdio::assertion(Assertion { expression: &expression, function: function.as_deref(), file: &file, line: i32::from_le_bytes([a, b, c, d]) });
+        self.print(Target::Standard(2), &message)?;
+        self.flush_all()?;
+        Ok(Done::Abort)
+    }
+
+    /// `pthread_key_create(key, destructor)`。鍵を作り切った後は EAGAIN。
+    ///
+    /// (後始末の関数は、そのスレッドが `pthread_exit` などで終わるときに呼ぶもので、`exit` では呼ばない)
+    fn create_key(&mut self, at: u64) -> Result<u64, Stop> {
+        let Some(key) = self.libc.keys.create() else { return Ok(u64::from(errno(Refusal::WouldBlock))) };
+        let data = key.0.to_le_bytes();
+        if self.memory.copy_out(self.files, at, &data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(0)
+    }
+
+    /// `rand()`。
+    fn random(&mut self) -> u64 {
+        // (`srand` をしていないときの始まりは 1)
+        self.libc.random = sake_mac_core::random::next(self.libc.random.max(1));
+        u64::from(self.libc.random)
+    }
+
+    /// `strerror(number)`: どの番号の文も、同じ一つの入れ物に返す。表に無い番号は errno に EINVAL を残す。
+    fn describe(&mut self, number: u64) -> Result<u64, Stop> {
+        let [a, b, c, d, ..] = number.to_le_bytes();
+        let message = message(i32::from_le_bytes([a, b, c, d]));
+        if self.libc.described == 0 {
+            self.libc.described = self.allocate(DESCRIPTION)?;
+        }
+        let at = self.libc.described;
+        self.store(at, &[&message.text[..], b"\0"].concat())?;
+        if message.unknown {
+            self.set_errno(errno(Refusal::Invalid))?;
+        }
+        Ok(at)
+    }
+
+    /// `perror(prefix)`: `errno` の文を標準エラー出力に書く。
+    fn complain(&mut self, prefix: u64) -> Result<u64, Stop> {
+        let held = self.take(LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE)), 4)?;
+        let &[a, b, c, d] = held.as_slice() else { return Err(Stop::Unmeasured(Case::Address)) };
+        let prefix = if prefix == 0 { None } else { Some(self.whole(prefix)?) };
+        let text = line(prefix.as_deref(), &message(i32::from_le_bytes([a, b, c, d])));
+        self.print(Target::Standard(2), &text)?;
+        Ok(0)
+    }
+
+    /// 今の時刻。
+    fn moment(&mut self) -> Moment {
+        sake_mac_core::time::moment(self.host.wall().utc.saturating_sub(WallClock::EPOCH_1970))
+    }
+
+    /// `time(at)`
+    fn time(&mut self, at: u64) -> Result<u64, Stop> {
+        let seconds = self.moment().seconds;
+        if at != 0 {
+            self.store(at, &seconds.to_le_bytes())?;
+        }
+        Ok(seconds)
+    }
+
+    /// `gettimeofday(timeval, timezone)`
+    fn time_of_day(&mut self, value: u64, zone: u64) -> Result<u64, Stop> {
+        let Moment { seconds, microseconds } = self.moment();
+        if value != 0 {
+            self.store(value, &[&seconds.to_le_bytes()[..], &microseconds.to_le_bytes()].concat())?;
+        }
+        // (macOS のカーネルは地域を持たず、どちらの欄も 0)
+        if zone != 0 {
+            self.store(zone, &[0; 8])?;
+        }
+        Ok(0)
+    }
+
+    /// ゲストの `at` へ `data` を全て書く。
+    fn store(&mut self, at: u64, data: &[u8]) -> Result<(), Stop> {
+        if self.memory.copy_out(self.files, at, data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(())
+    }
+
     /// ゲストの `errno` へ書く。
     fn set_errno(&mut self, value: u8) -> Result<(), Stop> {
         let at = LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE));
@@ -309,11 +426,24 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if text.len() >= BUFFER {
             return Err(Stop::Unmeasured(Case::Buffering));
         }
+        let call = Call { cpu, registers, objects: None };
+        self.variadic(call, |arguments| format::format(&text, arguments))
+    }
+
+    /// `+[NSString stringWithFormat:]` の結果。可変長引数は R10・R8・R9 の次がスタック。
+    pub(super) fn format_string<'s>(&mut self, cpu: &'s Cpu, text: &[u8], messaging: &'s Messaging) -> Result<Vec<u8>, Stop> {
+        let call = Call { cpu, registers: &[Reg::R10, Reg::R8, Reg::R9], objects: Some(messaging) };
+        self.variadic(call, |arguments| format::foundation(text, arguments))
+    }
+
+    /// `call` の可変長引数を読み口にして `write` で書く。
+    fn variadic<'s, T>(&mut self, call: Call<'s>, write: impl for<'c, 'a> FnOnce(&mut Variadic<'c, 'a, 's, R, S, H, I>) -> Result<T, Unformatted>) -> Result<T, Stop> {
+        let Call { cpu, registers, objects } = call;
         // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
         let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, failed: None };
-        let rendered = format::format(&text, &mut arguments);
-        rendered.map_err(|refused| match (arguments.failed, refused) {
+        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, objects, failed: None };
+        let written = write(&mut arguments);
+        written.map_err(|refused| match (arguments.failed, refused) {
             (Some(stop), _) => stop,
             (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
             (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),
@@ -465,6 +595,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if let Function::Sort | Function::Sorted = function {
             return if function == Function::Sort { self.sort_start(first, second, third, fourth) } else { self.sort_next(first) };
         }
+        if function == Function::Assert {
+            return self.assertion(first, second, third, fourth);
+        }
         let value = match function {
             Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
@@ -558,6 +691,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Ungetc => self.unget(first, second),
             // (上で返している)
             Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
+            Function::Assert => Err(Stop::End(crate::end::state("assert の呼び出し"))),
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Fgetc => self.get(first),
             Function::Fgets => self.line(first, second, third),
@@ -566,6 +700,16 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Ftell => self.tell(first),
             Function::Feof => self.indicator(first, |stream| stream.ended),
             Function::Ferror => self.indicator(first, |stream| stream.failed),
+            Function::Clearerr => self.clear_indicators(first),
+            Function::KeyCreate => self.create_key(first),
+            Function::SetSpecific => Ok(if self.libc.keys.set(Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
+            // (作っていない鍵の場所には、何も置かれていない)
+            Function::GetSpecific => Ok(self.libc.keys.get(Key(first)).absent(Absent::NotFound, 0)),
+            Function::Rand => Ok(self.random()),
+            Function::Strerror => self.describe(first),
+            Function::Perror => self.complain(first),
+            Function::Time => self.time(first),
+            Function::Gettimeofday => self.time_of_day(first, second),
         }?;
         Ok(Done::Value(value))
     }

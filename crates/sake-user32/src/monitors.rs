@@ -34,10 +34,10 @@ use sake::win::Reply;
 pub static APIS: [Api; 6] = [
     row!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::frame::FirstUse::BOTH),
     row!(User32, "GetMonitorInfoA", get_monitor_info_a),
-    row!(User32, "GetMonitorInfoW", get_monitor_info_w),
+    row!(User32, "GetMonitorInfoW", portable get_monitor_info_w),
     row!(User32, "MonitorFromPoint", monitor_from_point),
-    row!(User32, "MonitorFromRect", monitor_from_rect),
-    row!(User32, "MonitorFromWindow", monitor_from_window),
+    row!(User32, "MonitorFromRect", portable monitor_from_rect),
+    row!(User32, "MonitorFromWindow", portable monitor_from_window),
 ];
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。
@@ -74,8 +74,6 @@ enum InfoForm {
 /// # 契約
 /// - 拒む: 40 でも、A 版の 72 でも、W 版の 104 でもなければ `None` (ERROR_INVALID_PARAMETER)
 /// - 後: 40 は装置名なし、A 版の 72 と W 版の 104 は装置名つき @test(the_monitors_scenario_translated_matches_windows) @test(sake::guests monitorw::the_default_host_matches_windows) @kani(user_monitor_info_form)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 const fn info_form(encoding: Encoding, size: u32) -> Option<InfoForm> {
     match (encoding, size) {
         (Encoding::Ansi | Encoding::Wide, INFO_SIZE) => Some(InfoForm::Plain),
@@ -89,8 +87,6 @@ const fn info_form(encoding: Encoding, size: u32) -> Option<InfoForm> {
 /// # 契約
 /// - 拒む: 0・1・2 の他なら `None`
 /// - 後: 0 は Null、1 と 2 は Screen @test(the_monitors_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn default_of(flags: u32) -> Option<Default> {
     match flags {
         0 => Some(Default::Null),
@@ -125,8 +121,6 @@ pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
 ///
 /// # 契約
 /// - 後: 見つかったか旗が Screen なら画面、他は NULL @test(the_monitors_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn chosen(found: bool, default: Default) -> u32 {
     match (found, default) {
         (true, Default::Null | Default::Screen) | (false, Default::Screen) => PRIMARY,
@@ -137,10 +131,7 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// # 契約
 /// - 拒む: DC を渡されたら `End` (呼び返しへ渡す DC を測っていない)。kome の失敗なら `End`
 /// - 後: 画面と範囲 (NULL なら画面全体) の重なりが空でなければ、呼び返しを (画面、NULL、重なりの RECT、データ) で呼んでその答えを返す。空なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲を読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     const API: &str = "EnumDisplayMonitors";
@@ -166,10 +157,7 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (H
 /// # 契約
 /// - 拒む: [`get_monitor_info`] の拒む引数なら `End`
 /// - 後: A 版の [`get_monitor_info`] @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_monitor_info`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmonitor, Va)) -> Result<Reply, End>)]
 fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Result<Reply, End> {
     get_monitor_info(ctx, "GetMonitorInfoA", Encoding::Ansi, args)
@@ -178,10 +166,7 @@ fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Resu
 /// # 契約
 /// - 拒む: [`get_monitor_info`] の拒む引数なら `End`
 /// - 後: W 版の [`get_monitor_info`] @test(sake::guests monitorw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_monitor_info`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmonitor, Va)) -> Result<Reply, End>)]
 fn get_monitor_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Result<Reply, End> {
     get_monitor_info(ctx, "GetMonitorInfoW", Encoding::Wide, args)
@@ -190,10 +175,6 @@ fn get_monitor_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Resu
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が [`info_form`] の受ける値でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (装置名つきの形なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーか中身を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hmonitor, Va)) -> Result<Reply, End>)]
 fn get_monitor_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (monitor, info): (Hmonitor, Va)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -229,10 +210,6 @@ fn get_monitor_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は [`chosen`] (最後のエラーは変えない) @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply, End> {
     match default_of(flags) {
@@ -244,10 +221,6 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点が画面にあるかと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
     let found = desktop_rect(ctx.dll().desktop.screen()).contains(Point { x: x.0, y: y.0 });
@@ -257,10 +230,6 @@ fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
 fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (Va, Flags)) -> Result<Reply, End> {
     if default_of(flags.0).is_none() {
@@ -278,10 +247,6 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (Va, Flags)) ->
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ (無い窓でも) ERROR_INVALID_FLAGS で NULL。NULL の窓は旗から [`answer`] (見つからない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は窓の矩形が [`on_screen`] かと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     if default_of(flags.0).is_none() {
@@ -291,7 +256,7 @@ fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)
         return answer(ctx, false, flags.0);
     }
     let Some(window) = ctx.dll().window(hwnd.0) else {
-        return super::imewnd::missing(ctx, hwnd.0, 0);
+        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
     };
     let found = on_screen(desktop_rect(ctx.dll().desktop.screen()), window.window);
     answer(ctx, found, flags.0)

@@ -13,9 +13,6 @@ impl Dc {
 /// # 契約
 /// - 拒む: 0 と範囲外の深さは None
 /// - 後: 正なら 1 始まり、負なら末尾から数えた保存位置 @test(saved_states_restore_bitmap_owner)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
     let n = usize::try_from(level.unsigned_abs()).ok()?;
     if n == 0 || n > depth {
@@ -38,9 +35,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None` で何も変えない
     /// - 後: DC なら状態を積んで深さを返す @test(sake::guests gditext::the_default_host_matches_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi) -> Option<u32>)]
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
@@ -56,9 +50,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
     /// - 後: 戻せれば状態を戻して `Some(true)`。模様を並べる原点は、保存する前に失っていても、戻したブラシの原点になる。フォントは [`ChosenFont::choose`] で戻す @test(sake::guests brushorg::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, i32) -> Option<bool>)]
     pub fn restore_dc(&mut self, handle: Hgdi, level: i32) -> Option<bool> {
         let Some(Object::Dc(dc)) = self.objects.get(&handle) else { return None };
@@ -102,7 +93,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: メモリ DC でないか、選べないビットマップなら何も変えず None
     /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)。違うビットマップなら模様を並べる原点を (0, 0) に戻す @test(sake::guests brushorg::the_default_host_matches_windows)
-    /// - 変える: self.objects
     pub(super) fn select_bitmap(&mut self, dc: Hgdi, bitmap: Hgdi) -> Option<Hgdi> {
         if !self.available_bitmap(bitmap, dc) {
             return None;
@@ -123,7 +113,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: メモリ DC でない DC へのビットマップ、[`Gdi::select_bitmap`] の拒むビットマップ、他の種類のもの、消したフォント、DC でないハンドルなら何も変えず None
     /// - 後: 選んで、前に選んでいたものを返す。選んだまま消したビットマップを外したときは、作ったときのビットマップを返す @test(sake::guests gdirandom::the_default_host_matches_windows) @test(random_calls_follow_the_model)
-    /// - 変える: self.objects
     pub(super) fn pick(&mut self, dc: Hgdi, object: Hgdi) -> Option<Hgdi> {
         let choose: fn(&mut DcState, Hgdi) -> Hgdi = match self.get(object)? {
             Object::Bitmap(..) => {
@@ -148,7 +137,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 標準でないビットマップなら、選んでいる DC を `owner` にする。ビットマップでなければ何もしない @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
     pub(super) fn set_owner(&mut self, handle: Hgdi, owner: Option<Hgdi>) {
         if !self.is_stock(handle) && let Some(Object::Bitmap(_, slot)) = self.objects.get_mut(&handle) {
             *slot = owner;

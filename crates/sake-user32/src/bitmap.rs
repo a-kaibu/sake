@@ -13,6 +13,7 @@ use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
+use crate::Encoding;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, unsupported};
 use sake::win::error::WinError;
@@ -24,8 +25,9 @@ use sake::guest::{Va, host_len};
 use sake::pe::Key;
 
 /// 資源のビットマップの関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     row!(User32, "LoadBitmapA", load_bitmap_a),
+    row!(User32, "LoadBitmapW", load_bitmap_w),
 ];
 
 /// RT_BITMAP。
@@ -54,9 +56,6 @@ struct SystemBitmap {
 ///
 /// # 契約
 /// - 後: チェックボックスの絵は日本語版、タイトルバーのボタンは英語版の Windows 実機の画素 @test(sake::guests oembmp::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: どの番号でも答える (知らなければ `None`)
 #[flux_rs::spec(fn(u32) -> Option<SystemBitmap>)]
 fn system_bitmap(name: u32) -> Option<SystemBitmap> {
     let (size, pixels) = match name {
@@ -74,9 +73,6 @@ fn system_bitmap(name: u32) -> Option<SystemBitmap> {
 ///
 /// # 契約
 /// - 後: 表の画素を順に色と上の 8 ビットに分けたもの @test(sake::guests oembmp::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&[u32]) -> Pixels)]
 fn measured(table: &[u32]) -> Pixels {
     let color = |value: &u32| {
@@ -94,9 +90,6 @@ fn measured(table: &[u32]) -> Pixels {
 ///
 /// # 契約
 /// - 後: 日本語版 Windows 実機の画素 (上の 8 ビットは 0) @test(sake::wizard wizfont_matches_japanese_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn() -> Pixels)]
 fn check_boxes() -> Pixels {
     let color = |&index: &u8| {
@@ -109,44 +102,63 @@ fn check_boxes() -> Pixels {
 /// # 契約
 /// - 拒む: hinst が NULL で画素を測っていない番号か名前 (OBM_CHECKBOXES と、タイトルバーのボタンでない系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
 /// - 後: hinst が NULL の OBM_CHECKBOXES とタイトルバーのボタンは、呼ぶたびに新しいビットマップ (最後のエラーは変えない) @test(sake::wizard wizfont_matches_japanese_windows) @test(sake::guests oembmp::the_default_host_matches_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前・中身を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
-    const API: &str = "LoadBitmapA";
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_bitmap(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
+    let api = match encoding {
+        Encoding::Ansi => "LoadBitmapA",
+        Encoding::Wide => "LoadBitmapW",
+    };
     if hinst.0 == 0 {
         let Some(SystemBitmap { size: (width, height), pixels }) = system_bitmap(name.get()) else {
-            return Err(unsupported(API, User32Case::NullInstanceSystemImage));
+            return Err(unsupported(api, User32Case::NullInstanceSystemImage));
         };
         return Ok(Reply::Return(super::needs::packed_bitmap(ctx, width, height, pixels)?));
     }
-    let (module, key) = match super::rescursor::resource_key(ctx, API, (hinst, name))? {
+    let (module, key) = match super::rescursor::encoded_resource_key(ctx, api, encoding, (hinst, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
     match ctx.core().resources_of(module) {
         Ok(Some(resources)) if resources.has_kind(&Key::Id(RT_BITMAP)) => {}
-        Ok(Some(_)) => return Err(unsupported(API, User32Case::ModuleWithoutBitmaps)),
-        Ok(None) => return Err(unsupported(API, User32Case::ModuleWithoutResources)),
-        Err(_) => return Err(unsupported(API, User32Case::NotImageHandle)),
+        Ok(Some(_)) => return Err(unsupported(api, User32Case::ModuleWithoutBitmaps)),
+        Ok(None) => return Err(unsupported(api, User32Case::ModuleWithoutResources)),
+        Err(_) => return Err(unsupported(api, User32Case::NotImageHandle)),
     }
-    let Some(data) = super::rescursor::single(ctx.core(), API, module, RT_BITMAP, &key)? else {
+    let Some(data) = super::rescursor::single(ctx.core(), api, module, RT_BITMAP, &key)? else {
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     let start = module.wrapping_add(data.rva);
-    let head = read_at(ctx, API, start, HEAD)?;
+    let head = read_at(ctx, api, start, HEAD)?;
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
         Header::TopDown(_) => return Ok(Reply::Return(0)),
-        Header::Unmeasured(case) => return Err(unsupported(API, case)),
+        Header::Unmeasured(why) => return Err(unsupported(api, sake_gdi32::cases::Gdi32Case::from(why))),
     };
-    let total = layout.bits_at.checked_add(layout.bits_len).ok_or(unsupported(API, User32Case::UnreadableBitmapResource))?;
-    let bytes = read_at(ctx, API, start, total)?;
-    let pixels = packed::decode(&layout, &bytes).ok_or(unsupported(API, User32Case::BitmapIndexOutsideColors))?;
+    let total = layout.bits_at.checked_add(layout.bits_len).ok_or(unsupported(api, User32Case::UnreadableBitmapResource))?;
+    let bytes = read_at(ctx, api, start, total)?;
+    let pixels = packed::decode(&layout, &bytes).ok_or(unsupported(api, User32Case::BitmapIndexOutsideColors))?;
     let handle = super::needs::packed_bitmap(ctx, layout.width, layout.height, pixels)?;
     Ok(Reply::Return(handle))
+}
+
+/// LoadBitmapA。
+///
+/// # 契約
+/// - 拒む: [`load_bitmap`] の拒むもの
+/// - 後: ANSI の名前のビットマップ @test(sake::guests loadbitmap::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
+    load_bitmap(ctx, Encoding::Ansi, args)
+}
+
+/// LoadBitmapW。
+///
+/// # 契約
+/// - 拒む: [`load_bitmap`] の拒むもの
+/// - 後: UTF-16 の名前のビットマップ @test(sake::guests loadbitmapw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_bitmap_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
+    load_bitmap(ctx, Encoding::Wide, args)
 }
 
 /// ゲストのメモリの `at` からの `len` バイト (資源の中身とその後)。
@@ -154,10 +166,6 @@ fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) ->
 /// # 契約
 /// - 拒む: 読めなければ `Unsupported`
 /// - 後: 読んだバイト @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地や長さはどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 fn read_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32, len: u32) -> Result<Vec<u8>, End> {
     let Ok(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), host_len(len)).or_fault()? else {

@@ -5,6 +5,8 @@
 //! 活性を箱へ移して既定の押しボタンにフォーカスを置く。閉じるときは持ち主を動かして (WM_ENABLE (1)) 活性とフォーカスを返し、箱を
 //! 隠して壊す。
 
+use crate::seq::Words;
+use sake_user32_core::template::Styles;
 use sake_geom::{Point, Size};
 use sake_user32_core::insets::{fits, placed, shifted};
 use sake_num::{Absent, OrAbsent};
@@ -69,9 +71,6 @@ const SWP_RETURNING: u32 = SWP_ZORDER;
 /// # 契約
 /// - 拒む: 改行 (LF と CR LF) と水平タブの他の制御文字、幅を引けない字なら `End`
 /// - 後: 1 字ごとの [`Glyph`] @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (測るだけ)
 fn glyphs(ctx: &Ctx<'_, '_, User>, dc: Hgdi, bytes: &[u8]) -> Result<Vec<Glyph>, End> {
     let mut found = Vec::with_capacity(bytes.len());
     let mut rest = bytes.iter().peekable();
@@ -96,7 +95,6 @@ fn glyphs(ctx: &Ctx<'_, '_, User>, dc: Hgdi, bytes: &[u8]) -> Result<Vec<Glyph>,
 /// # 契約
 /// - 拒む: `measure` の拒むもの、DC を作れなければ `Limit(Objects)`
 /// - 後: `measure` の答え。DC は残さない @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `measure` の失敗
 pub(super) fn measured<T>(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, measure: impl FnOnce(&mut Ctx<'_, '_, User>, Hgdi) -> Result<T, End>) -> Result<T, End> {
     let dc = needs::buffer(ctx, (1, 1))?;
@@ -111,10 +109,7 @@ pub(super) fn measured<T>(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, measure: impl
 /// # 契約
 /// - 拒む: [`glyphs`] の拒むもの、折れない文字があれば `End`
 /// - 後: 行の並び (空の本文は空) @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測るための DC を作った後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (測るだけ)
 fn lines_of(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>, Vec<Line>), End> {
     measured(ctx, font, |ctx, dc| {
         let (glyphs, lines, _) = folded(ctx, dc, text)?;
@@ -127,10 +122,6 @@ fn lines_of(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, text: &[u8]) -> Result<(Vec
 /// # 契約
 /// - 拒む: 幅を測れない字、折り返せない本文
 /// - 後: [`core::wrap`] の行。タブの間隔は平均の幅の 8 倍 @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 幅を測る途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (測るだけ)
 fn folded(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>, Vec<Line>, i32), End> {
     let glyphs = glyphs(ctx, dc, text)?;
     let average = needs::text_cell(ctx, API, dc.0)?.1;
@@ -151,9 +142,6 @@ fn read(ctx: &mut Ctx<'_, '_, User>, addr: Va) -> Result<Vec<u8>, End> {
 /// # 契約
 /// - 拒む: 無い、止まっている、他のスレッドの持ち主なら `DialogOwner`
 /// - 後: 0 なら `None`、他は一番上の親 @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
     if owner == 0 {
         return Ok(None);
@@ -188,11 +176,8 @@ fn child(ctx: &mut Ctx<'_, '_, User>, instance: u32, parent: Hwnd, class: System
 /// # 契約
 /// - 拒む: 測っていない旗、日本語版のコードページ、持ち主 ([`owner_of`])、本文が NULL、読めないか長すぎる文字列、作業の領域より大きい箱なら `End`
 /// - 後: 箱を作って見せ、モーダルの輪に入る。閉じた押しボタンの番号を返す @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントか窓を作った後で止まる
 /// - 順序: 文字列を読む → 寸法を決める → 箱と子を作る → 持ち主を止める → 活性を移す → 描く → 輪
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
     let flags = flags.0;
     let kind = core::kind(flags).ok_or(unsupported(API, User32Case::MessageBoxFlags))?;
@@ -219,7 +204,7 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let count = i32::try_from(lines.len()).map_err(|_| state("行の数"))?;
     let layout = core::layout(widest, count, caption_width, kind.count()).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
 
-    let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, STYLE & 0xFFFF_0000, crate::frame::WS_EX_WINDOWEDGE, false)?;
+    let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, Styles { style: STYLE & 0xFFFF_0000, ex_style: crate::frame::WS_EX_WINDOWEDGE }, false)?;
     let outer = insets.outer(Size { width: layout.width, height: layout.height });
     let screen = ctx.dll().desktop.screen();
     let work = crate::spi::work_area(screen).ok_or(state("作業の領域"))?;
@@ -260,7 +245,6 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
 ///
 /// # 契約
 /// - 後: 列を始め、終われば輪へ @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwnd, buttons: &[Hwnd], text: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -271,10 +255,10 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
             window.ime_status_open = false;
         }
         steps.extend([
-            Step::Send(Send::values(owner, family::WM_CANCELMODE, 0, 0)),
+            Step::Send(Send::values(owner, Words { message: family::WM_CANCELMODE, wparam: 0, lparam: 0 })),
             Step::Unfocus,
             Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }),
-            Step::Send(Send::values(owner, family::WM_ENABLE, FALSE, 0)),
+            Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: FALSE, lparam: 0 })),
         ]);
     }
     let previous = ctx.dll().desktop.activation.active().filter(|active| ctx.dll().window(active.0).is_some_and(|window| window.thread == thread));
@@ -299,11 +283,8 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
 /// # 契約
 /// - 拒む: 箱でないウィンドウなら内部の不変条件の違反
 /// - 後: 終わっていなければ答えを覚えて列を始め、終わっていれば何もしない @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 /// - 順序: WM_ENABLE (1) → WM_WINDOWPOSCHANGING → WM_NCACTIVATE (0) → WM_ACTIVATE (1) → 隠す
-///
-/// 篩型で絞らない: 答えはどの値でも (覚えるだけ)
 pub(crate) fn close(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, answer: u32) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let modal = dialog::modal_mut(ctx.dll_mut(), hwnd)?;
@@ -331,10 +312,7 @@ pub(crate) fn close(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, answer: u32) -> Res
 /// # 契約
 /// - 拒む: Alt と組のキー、ボタンのアクセスキーの文字、Ctrl・Shift の付かない移動の他の測っていない形なら `End`
 /// - 後: Enter はフォーカスのボタンの、Esc は IDCANCEL の WM_COMMAND を箱へ送り、Tab と矢印は既定とフォーカスを隣のボタンへ移し、他は宛先へ配る。戻れば輪の次 @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送り始めた後で止まる
-///
-/// 篩型で絞らない: メッセージはどの値でも (場合を分けるだけ)
 pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
     if matches!(message.message, WM_SYSKEYDOWN | WM_SYSKEYUP | WM_SYSCHAR) {
         return Err(unsupported(API, User32Case::ModalKeyboard));
@@ -356,7 +334,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
         Some(Family::Child { id, .. }) => Some(id),
         Some(Family::Top | Family::Owned { .. }) | None => None,
     };
-    let command = |id, from: u32| Step::Send(Send::values(hwnd, crate::accel::WM_COMMAND, id, from));
+    let command = |id, from: u32| Step::Send(Send::values(hwnd, Words { message: crate::accel::WM_COMMAND, wparam: id, lparam: from }));
     let steps = match action {
         Press::Letter => return Err(unsupported(API, User32Case::ModalKeyboard)),
         Press::Pass => return dialog::modal::dispatch_to(ctx, thread, hwnd, message),
@@ -380,10 +358,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
 ///
 /// # 契約
 /// - 後: WM_COMMAND (BN_CLICKED) はボタンの番号の答えで、WM_CLOSE は Esc の答えで閉じる (無ければ閉じない)。背景は上が白で下の帯が 3D の面の色。本文の色は白 @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: メッセージの番号と引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: Kind, message: u32, wparam: u32) -> Result<Option<Reply>, End> {
     match message {
         crate::accel::WM_COMMAND => {
@@ -436,10 +411,6 @@ const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// # 契約
 /// - 拒む: [`glyphs`] の拒むもの
 /// - 後: 全体を `brush` で塗り、箱と同じ折り方の行を上から 13 画素ずつ描く @test(sake::guests msgbox::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵の途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (測って描くだけ)
 pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text: &[u8], brush: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("本文の Static が無い"))?;
     let (width, height) = window.client().size();
@@ -490,8 +461,6 @@ pub static APIS: [sake::win::api::Api; 1] = [row!(User32, "MessageBoxA", message
 ///
 /// # 契約
 /// - 後: 次が LF である CR だけを除いた並び @test(sake::guests msgbox::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn without_returns(text: &[u8]) -> Vec<u8> {
     let mut letters = Vec::with_capacity(text.len());
     let mut bytes = text.iter().peekable();

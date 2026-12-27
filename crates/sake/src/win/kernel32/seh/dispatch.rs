@@ -1,6 +1,7 @@
 //! 例外の配送 (KiUserExceptionDispatcher と RtlDispatchException): 連なりの登録を内側から確かめて
 //! ハンドラを呼び、その答えで続けるか、次へ進むか、プロセスを終える。底の登録は [`super::bottom`]。
 
+use sake_kernel32_core::thread::frames::{Arguments, Clear, Frames, Sizes};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::win::abi::{self, Guest};
@@ -25,13 +26,10 @@ pub(super) enum Next {
 ///
 /// # 契約
 /// - 後: 答えた登録が入れ子の一番外なら入れ子の印を消す。続けるなら (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION)、探し続けるなら (スタックが壊れていれば未処理) 次の登録、入れ子なら印を立てて一番外の登録を覚えて次の登録、他の答えは STATUS_INVALID_DISPOSITION @test(sake::guests seh::the_default_host_matches_windows) @test(each_disposition_leads_where_windows_goes)
-/// - 変える: block.nested, record.flags
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&mut Block, &mut ExceptionRecord, Disposition, u32) -> Next)]
 pub(super) const fn after_exception(block: &mut Block, record: &mut ExceptionRecord, disposition: Disposition, next: u32) -> Next {
     if block.nested == block.current {
-        record.flags &= !EXCEPTION_NESTED_CALL;
+        record.flags = Clear { flags: record.flags, mask: EXCEPTION_NESTED_CALL }.apply();
         block.nested = 0;
     }
     match disposition {
@@ -54,8 +52,6 @@ pub(super) const fn after_exception(block: &mut Block, record: &mut ExceptionRec
 ///
 /// # 契約
 /// - 後: `limit <= reg`、`reg + 8 <= base`、`reg` が 4 の倍数のとき真 @test(each_disposition_leads_where_windows_goes)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
 pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
     reg >= limit && reg.is_multiple_of(4) && match reg.checked_add(8) {
         Some(end) => end <= base,
@@ -77,7 +73,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 共有の利用者データの例外、スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
         if let Detail::Access(touched) = exception.detail
@@ -99,10 +94,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いて連なりの先頭から配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, ExceptionRecord, &[u8; 716]) -> Result<(), End>)]
     pub(super) fn dispatch(&mut self, env: &mut Env<'_>, thread: ThreadId, sp: u32, record: ExceptionRecord, context: &[u8; 716]) -> Result<(), End> {
         self.dispatch_as(env, thread, (Kind::Exception, sp), record, context)
@@ -113,15 +105,10 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いてベクタ化されたハンドラから配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, (Kind, u32), ExceptionRecord, &[u8; 716]) -> Result<(), End>)]
     pub(super) fn dispatch_as(&mut self, env: &mut Env<'_>, thread: ThreadId, (kind, sp): (Kind, u32), record: ExceptionRecord, context: &[u8; 716]) -> Result<(), End> {
-        let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
-        let rec = ctx.wrapping_sub(RECORD_BYTES);
-        let at = rec.wrapping_sub(BLOCK_BYTES);
+        let Frames { context: ctx, record: rec, block: at } = Sizes { context: CONTEXT_BYTES, record: RECORD_BYTES, block: BLOCK_BYTES }.below(sp);
         let mut block = Block::new(kind, rec, ctx, 0);
         block.origin = sp;
         let pieces: [(u32, &[u8]); 3] = [(ctx, context.as_slice()), (rec, &record.bytes()), (at, &block.bytes(at))];
@@ -137,10 +124,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 連なりの先頭 (FS:[0]) から探す @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 配送の状態を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord) -> Result<(), End>)]
     pub(super) fn search_chain(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord) -> Result<(), End> {
         let head = self.exception_list(env, thread)?;
@@ -176,10 +160,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スタックの外、4 バイトの境でない、または二つの語を読めなければ `None`
     /// - 後: 登録の二つの語 (次の登録、ハンドラ) と、三つ目の語 (スタックの外か読めなければ 0。底の登録はスタックの終わりにある) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, (u32, u32)) -> Result<Option<[u32; 3]>, End>)]
     pub(super) fn registration(&self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
         let (limit, base) = limits;
@@ -207,10 +188,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: メモリを扱えなければ `End`
     /// - 後: スタックの範囲の外で、含むイメージがあればその印が許し、実行を許すページなら真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, (u32, u32)) -> Result<bool, End>)]
     pub(super) fn valid_handler(&self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
         let (limit, base) = limits;
@@ -241,10 +219,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 連なりの終わり、スタックの外の登録、または呼べないハンドラなら (底に届かない) プロセスを例外の番号で終える。底の登録は底の扱い、入れ子の登録はその答えで進み、他はそのハンドラを呼ぶ @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 配送の状態を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
     fn search(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, start: u32) -> Result<(), End> {
         let (mut block, mut record) = (block, record);
@@ -305,10 +280,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: CONTEXT を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 番号 `code`、続けられない印、元の記録を指し、元のアドレスの記録を新しく配る @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &Block, &ExceptionRecord, u32) -> Result<(), End>)]
     pub(super) fn raise_nested(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, record: &ExceptionRecord, code: u32) -> Result<(), End> {
         let context = abi::read_value::<[u8; 716]>(self.core.process, env, Va::new(block.context)).or_fault()?.map_err(|_| state("配送の CONTEXT を読めない"))?;
@@ -331,10 +303,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 入れ子の登録を積み、配送の状態の下に戻り先と四つの引数を置いて、EBP を入れ子の登録のすぐ上の枠 ([`Block::call`])、ECX をハンドラ、EDX を入れ子の登録のハンドラ、他を 0 にし、方向のフラグを消してハンドラへ移る。置けなければプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, u32, Nested) -> Result<(), End>)]
     pub(super) fn call_handler(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, handler: u32, nested: Nested) -> Result<(), End> {
         let mut block = block;
@@ -361,7 +330,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &Block, u32, (&[u32], &[(Reg, u32)])) -> Result<(), End>)]
     pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, (args, regs): (&[u32], &[(Reg, u32)])) -> Result<(), End> {
         let count = u32::try_from(args.len()).map_err(|_| state("引数の数"))?;
-        let esp = at.wrapping_sub(count.wrapping_mul(4));
+        let esp = Arguments { top: at, count }.esp();
         let words: Vec<u8> = crate::guest::le_bytes(args);
         let record_at = block.record;
         let pieces: [(u32, &[u8]); 2] = [(at, &block.bytes(at)), (esp, words.as_slice())];
@@ -376,7 +345,7 @@ impl Windows {
         }
         cpu.set_reg(Reg::Esp, esp);
         cpu.eip = target;
-        cpu.flags = sake_cpu::Flags::from_bits(cpu.flags.bits() & !sake_cpu::Flags::DF);
+        cpu.flags = sake_cpu::Flags::from_bits(Clear { flags: cpu.flags.bits(), mask: sake_cpu::Flags::DF }.apply());
         env.kernel.continue_thread(thread)?;
         Ok(())
     }
@@ -388,10 +357,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、境界の入口が尽きた、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える。MXCSR の予約のビットが立っていれば、同じ CONTEXT でアクセス違反を配る @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
         let read = abi::read_value::<[u8; 716]>(self.core.process, env, Va::new(context)).or_fault()?;
@@ -414,10 +380,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn exception_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -467,10 +430,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Nested) -> Result<(), End>)]
     pub(in crate::win) fn nested_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32, nested: Nested) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;

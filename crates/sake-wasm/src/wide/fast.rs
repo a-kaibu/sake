@@ -93,9 +93,6 @@ pub(super) const fn store(size: Size, memarg: MemArg) -> Instruction<'static> {
 /// # 契約
 /// - 前: `addr` と `Store` の値は i64 の局所変数で、TLB と REGION の局所変数は読んである @caller
 /// - 後: 印が最後のバイトの頁に合えば、領域の中を直に読み書きして `$done` へ抜ける命令を足す @test(x64_accesses_take_the_fast_path)
-/// - 変える: code.bytes, code.depth
-///
-/// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任
 #[flux_rs::spec(fn(&mut Body, Access, u32) -> ())]
 pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
     let (tag, done) = match access {

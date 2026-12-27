@@ -10,14 +10,21 @@ const D3D_SDK: u32 = 32;
 /// D3DX_SDK_VERSION (d3dx9_35)。
 const D3DX_SDK: u32 = 35;
 
+/// D3DXCheckVersion に渡す版。
+#[derive(Clone, Copy, Debug)]
+pub struct Versions {
+    /// Direct3D の版。
+    pub d3d: u32,
+    /// D3DX の版。
+    pub d3dx: u32,
+}
+
 /// D3DXCheckVersion が真を返すか。
 ///
 /// # 契約
 /// - 後: Direct3D の版が 32 (最上位の旗は問わない) で D3DX の版が 35 なら真 @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 版はどの値でも (比べるだけ)
 #[must_use]
-pub const fn sdk_matches(d3d: u32, d3dx: u32) -> bool {
+pub const fn sdk_matches(Versions { d3d, d3dx }: Versions) -> bool {
     d3d & 0x7FFF_FFFF == D3D_SDK && d3dx == D3DX_SDK
 }
 
@@ -119,8 +126,6 @@ const fn read(caps: &[u32; CAPS_WORDS], kind: Kind) -> Read {
 ///
 /// # 契約
 /// - 後: 版と 2.0 の能力で決まる名前 @test(sake::guests d3dxprofile::the_default_host_matches_windows) @test(only_the_listed_words_decide_the_name)
-///
-/// 篩型で絞らない: どの D3DCAPS9 でも (読むだけ)
 #[must_use]
 pub const fn profile(caps: &[u32; CAPS_WORDS], kind: Kind) -> Option<Profile> {
     let Read { version, flags, dynamic, temps } = read(caps, kind);

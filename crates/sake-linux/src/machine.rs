@@ -96,16 +96,12 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 後: 実行できる命令の組だけのビット @test(the_first_stack_is_the_one_linux_makes)
-    ///
-    /// 篩型で絞らない: 旗の組だけを返す
     fn features(&self) -> u64;
 
     /// `/proc/cpuinfo` に出す CPU。
     ///
     /// # 契約
     /// - 後: [`Machine::features`] と同じ機能を持つ CPU @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 決まった表を返すだけ
     fn processor(&self) -> Processor;
 
     /// 実行ファイルを始める CPU の状態。`pointer` はスタックポインタ。
@@ -113,8 +109,6 @@ pub trait Machine {
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
     /// - 後: `entry` から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
     #[flux_rs::spec(fn(u64, u64) -> Result<Self::Cpu, End>)]
     fn start(entry: u64, pointer: u64) -> Result<Self::Cpu, End>;
 
@@ -123,11 +117,17 @@ pub trait Machine {
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
     /// - 後: スタックポインタは `pointer` で、他は変わらない @test(processes_behave_like_linux)
-    /// - 変える: cpu
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
     #[flux_rs::spec(fn(&mut Self::Cpu, u64) -> Result<(), End>)]
     fn set_pointer(cpu: &mut Self::Cpu, pointer: u64) -> Result<(), End>;
+
+    /// `clone` の子のスレッドの局所の場所を `value` (`tls` の引数) にする。
+    ///
+    /// # 契約
+    /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、kome の失敗なら `End`
+    /// - 後: i386 は `value` の番地の user_desc の記述子、Arm64 は TPIDR_EL0 が `value` @test(threads_behave_like_linux)
+    /// - 失敗: 変えうる memory — スタックを伸ばした後で断る
+    #[flux_rs::spec(fn(&mut Self::Cpu, &mut ProcessMemory<Self::Region>, u64) -> Result<(), Failure>)]
+    fn set_thread_local(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, value: u64) -> Result<(), Failure>;
 
     /// 次に実行する命令の番地。
     fn pc(cpu: &Self::Cpu) -> u64;
@@ -137,10 +137,7 @@ pub trait Machine {
     /// # 契約
     /// - 拒む: 実行器かメモリの経路の障害、kome の失敗、扱わない命令なら `End`
     /// - 後: 止まった理由と、実行した命令の数 @test(the_step_limit_stops_an_endless_program)
-    /// - 変える: cpu, host, memory, self
     /// - 失敗: 変えうる cpu, host, memory, self — 実行した後で止まる
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<H>(&mut Self, &mut Self::Cpu, &mut ProcessMemory<Self::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End>;
 
@@ -149,10 +146,7 @@ pub trait Machine {
     /// # 契約
     /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、kome の失敗なら `End`
     /// - 後: この CPU だけのものなら成功の答え、他は `None` @test(thread_areas_match_linux)
-    /// - 変える: cpu, memory
     /// - 失敗: 変えうる cpu, memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self::Cpu, &mut ProcessMemory<Self::Region>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
 
@@ -160,7 +154,6 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 後: 次に配る SIGSEGV の枠は、この番地と触れ方を書く @test(handlers_run_like_linux)
-    /// - 変える: cpu, memory
     fn faulted(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, at: u64, access: kome::Access) -> Result<(), End>;
 
     /// 枠を置いて、`caught` の関数から続ける。`cause` はシグナルの原因で、`None` は直前の命令の例外。
@@ -168,7 +161,6 @@ pub trait Machine {
     /// # 契約
     /// - 拒む: kome の失敗と資源の上限なら `End`
     /// - 後: 置けたなら、CPU は Linux が関数へ入るときの状態 @test(handlers_run_like_linux)
-    /// - 変える: cpu, memory
     /// - 失敗: 変えうる cpu, memory — 枠の一部を書いた後で置けない
     fn deliver(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End>;
 
@@ -180,7 +172,6 @@ pub trait Machine {
     /// # 契約
     /// - 拒む: kome の失敗と資源の上限、扱わないセグメントなら `End`
     /// - 後: CPU の状態は枠のもの @test(handlers_run_like_linux)
-    /// - 変える: cpu, memory
     /// - 失敗: 変えうる cpu, memory — 一部を戻した後で断る
     fn resumed(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, form: Return) -> Result<Resumed, End>;
 
@@ -188,16 +179,12 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 後: 次に実行するのは、同じ番号と引数のシステムコールの命令 @test(handlers_run_like_linux)
-    /// - 変える: cpu
     fn restart(cpu: &mut Self::Cpu);
 
     /// システムコールの答えを戻す。
     ///
     /// # 契約
     /// - 後: 答えのレジスタは `value`、他はシステムコールの前のまま @test(sort_orders_like_linux)
-    /// - 変える: cpu
-    ///
-    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(&mut Self::Cpu, u64))]
     fn answer(cpu: &mut Self::Cpu, value: u64);
 
@@ -205,6 +192,5 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 後: 戻る命令が変える状態だけが変わる @test(empty_selectors_come_back_from_a_system_call_as_zero)
-    /// - 変える: cpu
     fn returned(cpu: &mut Self::Cpu);
 }

@@ -22,10 +22,7 @@ pub trait Input {
     /// # 契約
     /// - 拒む: ホストが読めなければその理由
     /// - 後: まだ読んでいないバイトの先頭からの並び。入力が終わっていれば空 @test(reading_consumes_the_input_in_order)
-    /// - 変える: self
     /// - 失敗: 変えうる self — ホストの読み込みが途中で止まる @test(a_failing_input_stops_the_run)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError>;
 
@@ -34,8 +31,6 @@ pub trait Input {
     /// # 契約
     /// - 拒む: ホストが読めなければその理由
     /// - 後: 待ち終えたときの様子。`limit` が無ければ `Nothing` ではない @test(polling_waits_for_the_input)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — ホストの読み込みが途中で止まる
     fn wait(&mut self, limit: Option<Span>) -> Result<Arrival, StorageError>;
 
     /// 届いたバイトの先頭の `count` バイトを読み終えた。
@@ -43,9 +38,6 @@ pub trait Input {
     /// # 契約
     /// - 前: `count` は直前の [`Input::arrived`] の長さ以下 @caller
     /// - 後: 次の [`Input::arrived`] は、その後から始まる @test(reading_consumes_the_input_in_order)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize);
 
@@ -54,8 +46,6 @@ pub trait Input {
     /// # 契約
     /// - 拒む: ホストが読めなければその理由
     /// - 後: 偽なら続きが届きうる。真なら、届いた分を読み終えた後は `Ended` @test(a_whole_input_is_closed_from_the_start)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — ホストの読み込みが途中で止まる
     fn closed(&mut self) -> Result<bool, StorageError>;
 
     /// `out` を乱数で埋める。
@@ -63,10 +53,7 @@ pub trait Input {
     /// # 契約
     /// - 拒む: ホストが乱数を作れなければその理由
     /// - 後: `out` の全てが乱数 @test(sake-cli::bin/sake input::tests::random_bytes_differ)
-    /// - 変える: self, out
     /// - 失敗: 変えうる self, out — 途中まで埋めて止まる
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
     fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError>;
 }
@@ -76,8 +63,6 @@ pub trait Input {
 pub struct Whole<'a>(pub &'a [u8]);
 
 impl Input for Whole<'_> {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
         Ok(self.0)
@@ -91,15 +76,11 @@ impl Input for Whole<'_> {
         Ok(true)
     }
 
-    ///
-    /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize) {
         self.0 = self.0.get(count..).absent(Absent::PastEnd, &[]);
     }
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
     fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
         out.fill(7);

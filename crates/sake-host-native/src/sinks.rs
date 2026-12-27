@@ -9,7 +9,6 @@ impl Browser for NativeHost {
     // 変わらない (受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 後: 何もしない (端末の実ホストには HTML の表示先が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
     fn page(&mut self, _page: Page) {}
 }
 
@@ -18,6 +17,5 @@ impl Speaker for NativeHost {
     // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
 }

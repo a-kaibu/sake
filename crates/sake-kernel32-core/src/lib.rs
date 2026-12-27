@@ -7,6 +7,11 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod atoms;
+pub mod console;
+pub mod ctype;
+pub mod locale;
+pub mod boundary;
 pub mod clock;
 pub mod codepage;
 pub mod critical;
@@ -15,8 +20,10 @@ pub mod environ;
 pub mod files;
 pub mod language;
 pub mod resources;
+pub mod sessions;
 pub mod sortkey;
 pub mod memory;
+pub mod modules;
 pub mod pipe;
 pub mod processor;
 pub mod process;
@@ -25,4 +32,5 @@ pub mod thread;
 pub mod ticks;
 pub mod version;
 pub mod wait;
+pub mod word;
 pub mod zone;

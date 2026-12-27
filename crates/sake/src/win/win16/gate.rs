@@ -1,5 +1,6 @@
 //! 16 ビットの入口・割り込み・例外で止まった後の処理。
 
+use sake_win16::far::{self, FarPointer, Linear, LowWord, Moved, low_word, popped, pushed, pushed_even, with_low_word};
 use sake_save::Save;
 use kome::ThreadId;
 use sake_cpu::Reg;
@@ -180,7 +181,7 @@ const PROCEDURE_RETURN: u32 = 0xFFFC;
 
 /// API の入口の一つ。
 #[derive(Clone, Debug, Save)]
-pub(in crate::win) enum Entry {
+pub enum Entry {
     /// 実装している関数。
     #[save(1)]
     Api(#[save(1)] &'static Api16),
@@ -207,7 +208,7 @@ impl Windows {
         let [low, high, selector_low, selector_high] = far.to_le_bytes();
         let descriptor = self.descriptor(u16::from_le_bytes([selector_low, selector_high]))?;
         let offset = u32::from(u16::from_le_bytes([low, high]));
-        (offset <= descriptor.last).then(|| Va::new(descriptor.base.wrapping_add(offset)))
+        (offset <= descriptor.last).then(|| Va::new(far::linear(Linear { base: descriptor.base, offset })))
     }
 
     /// 16 ビットの形で走ったスレッドの CPU の状態を覚える。
@@ -240,7 +241,7 @@ impl Windows {
             return self.procedure_returned(env, thread);
         }
         let cpu = self.task(thread)?.cpu;
-        let eip = cpu.segments.cs.base.wrapping_add(cpu.cpu.eip);
+        let eip = far::linear(Linear { base: cpu.segments.cs.base, offset: cpu.cpu.eip });
         match stop {
             Stop::Gate(offset) => self.entered16(loans, env, thread, offset),
             Stop::Interrupt(0x21) => {
@@ -299,10 +300,10 @@ impl Windows {
         };
         // 引数は書いた順に積むので、最後の引数が戻り先のすぐ上にある。
         let cpu = self.task(thread)?.cpu;
-        let sp = cpu.cpu.reg(Reg::Esp) & 0xFFFF;
+        let sp = low_word(cpu.cpu.reg(Reg::Esp));
         let bytes: usize = api.params.iter().map(|param| param.len()).sum();
         let mut frame = vec![0u8; bytes.saturating_add(4)];
-        let at = Va::new(cpu.segments.ss.base.wrapping_add(sp));
+        let at = Va::new(far::linear(Linear { base: cpu.segments.ss.base, offset: sp }));
         if let Err(fault) = abi::read_into(self.core.process, env, at, &mut frame).or_fault()? {
             return self.fault16(env, thread, access_violation(at.get(), fault));
         }
@@ -319,7 +320,7 @@ impl Windows {
         args.reverse();
         let [a, b, c, d] = *ret;
         let (ip, cs) = (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]));
-        let after = sp.wrapping_add(u32::try_from(frame.len()).map_err(|_| state("引数の長さ"))?) & 0xFFFF;
+        let after = popped(Moved { sp, bytes: u32::try_from(frame.len()).map_err(|_| state("引数の長さ"))? });
         // 戻り先は、関数の処理の前に読み込む (関数が別の所を呼び戻しても、戻る所はこの呼び出しのもの)。
         let segment = loaded(SegReg::Cs, cs, self.descriptor(cs));
         let Ok(segment) = segment else { return self.fault16(env, thread, violation(at.get(), u32::from(cs), Touch::Execute)) };
@@ -327,7 +328,7 @@ impl Windows {
         task.cpu.segments.cs = segment;
         task.cpu.cpu.eip = u32::from(ip);
         task.cpu.cpu.set_reg(Reg::Esp, after);
-        let call = Call16 { thread, args, rest: Va::new(cpu.segments.ss.base.wrapping_add(after)) };
+        let call = Call16 { thread, args, rest: Va::new(far::linear(Linear { base: cpu.segments.ss.base, offset: after })) };
         let reply = match api.call {
             Call::Own(handler) => (handler.0)(self, env, &call)?,
             Call::Thunk { dll, name, .. } => Reply16::Flat(match super::thunk::styled(self, api, &call.args) {
@@ -462,7 +463,7 @@ impl Windows {
         let Narrow { hwnd, message, word, last, copies, answer, keep } = match kind {
             ProcedureKind::Window | ProcedureKind::Dialog => message::narrow_call(self, env, [a, b, c, d])?,
         };
-        let mut sp = cpu.cpu.reg(Reg::Esp) & 0xFFFF;
+        let mut sp = low_word(cpu.cpu.reg(Reg::Esp));
         let base = cpu.segments.ss.base;
         let ss = cpu.segments.ss.selector;
         let mut scratch = Vec::new();
@@ -473,11 +474,11 @@ impl Windows {
                 let far: u32 = *fars.get(of).ok_or(state("写しの中の番地"))?;
                 bytes.get_mut(at..at.saturating_add(4)).ok_or(state("写しの中の番地"))?.copy_from_slice(&far.to_le_bytes());
             }
-            sp = sp.wrapping_sub(u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))?) & 0xFFFE;
-            let at = Va::new(base.wrapping_add(sp));
+            sp = pushed_even(Moved { sp, bytes: u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))? });
+            let at = Va::new(far::linear(Linear { base, offset: sp }));
             abi::write_bytes(self.core.process, env, at, &bytes).or_fault()?.map_err(|_| outside())?;
             scratch.push(at);
-            fars.push(u32::from(ss) << 16 | sp);
+            fars.push(FarPointer { selector: ss, offset: u16::try_from(sp).map_err(|_| state("16 ビットのスタックの位置"))? }.to_u32());
         }
         // 引数は書いた順に積み、最後に戻り先を積む。長い値は上位が高い番地。
         let gate = self.win16.running()?.gate.get();
@@ -485,18 +486,18 @@ impl Windows {
             Last::Value(value) => value,
             Last::Copy => fars.last().copied().ok_or(state("写しの番地"))?,
         };
-        let back = u32::from(gate) << 16 | PROCEDURE_RETURN;
+        let back = FarPointer { selector: gate, offset: u16::try_from(PROCEDURE_RETURN).map_err(|_| state("手続きの戻り先"))? }.to_u32();
         let stack = [&back.to_le_bytes()[..], &last.to_le_bytes(), &word.to_le_bytes(), &message.to_le_bytes(), &hwnd.to_le_bytes()].concat();
-        sp = sp.wrapping_sub(u32::try_from(stack.len()).map_err(|_| state("引数の長さ"))?) & 0xFFFF;
-        abi::write_bytes(self.core.process, env, Va::new(base.wrapping_add(sp)), &stack).or_fault()?.map_err(|_| outside())?;
-        let selector = u16::try_from(far >> 16).map_err(|_| state("手続きのセレクター"))?;
+        sp = pushed(Moved { sp, bytes: u32::try_from(stack.len()).map_err(|_| state("引数の長さ"))? });
+        abi::write_bytes(self.core.process, env, Va::new(far::linear(Linear { base, offset: sp })), &stack).or_fault()?.map_err(|_| outside())?;
+        let FarPointer { selector, offset } = FarPointer::from_u32(far);
         let segment = loaded(SegReg::Cs, selector, self.descriptor(selector));
         let Ok(segment) = segment else { return self.raise(env, thread, violation(ret, far, Touch::Execute)) };
         let task = self.task(thread)?;
         let data = task.data;
         task.levels.push(Level::Procedure { answer, keep, scratch, frame, cpu: Box::new(cpu), kind });
         task.cpu.segments.cs = segment;
-        task.cpu.cpu.eip = far & 0xFFFF;
+        task.cpu.cpu.eip = u32::from(offset);
         task.cpu.cpu.set_reg(Reg::Esp, sp);
         // 公開した関数の頭は、AX で受け取った自動データを DS へ入れる。
         task.cpu.cpu.set_reg(Reg::Eax, u32::from(data));
@@ -545,8 +546,9 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     fn returned16(&mut self, env: &mut Env<'_>, thread: ThreadId, value: u32) -> Result<(), End> {
         let cpu = &mut self.task(thread)?.cpu.cpu;
-        for (reg, half) in [(Reg::Eax, value & 0xFFFF), (Reg::Edx, value >> 16)] {
-            let value = cpu.reg(reg) & 0xFFFF_0000 | half;
+        let FarPointer { selector: high, offset: low } = FarPointer::from_u32(value);
+        for (reg, word) in [(Reg::Eax, low), (Reg::Edx, high)] {
+            let value = with_low_word(LowWord { register: cpu.reg(reg), word });
             cpu.set_reg(reg, value);
         }
         env.kernel.continue_thread(thread)?;

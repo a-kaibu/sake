@@ -9,8 +9,6 @@ const LIMIT: u32 = 1_000_000;
 ///
 /// # 契約
 /// - 後: ISO 3309 の CRC-32 @test(crc_of_iend)
-///
-/// 篩型で絞らない: どのバイト列でも
 pub(super) fn crc(data: &[u8]) -> u32 {
     !data.iter().fold(u32::MAX, |crc, byte| {
         (0..8).fold(crc ^ u32::from(*byte), |crc, _| crc.unbounded_shr(1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg()))
@@ -33,8 +31,6 @@ fn chunk(data: &[u8], at: usize) -> Option<([u8; 4], &[u8], bool, usize)> {
 /// # 契約
 /// - 拒む: IHDR が無いか値がおかしい、IDAT の見出しの前に IEND・知らない大事な塊・壊れた PLTE がある、パレットの形式に PLTE が無ければ `None`
 /// - 後: 色の種類・深さ・tRNS で決まる形式 @test(sake::guests d3dximage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Option<Info> {
     let (kind, head, sound, mut at) = chunk(data, 8)?;
     let &[w0, w1, w2, w3, h0, h1, h2, h3, depth, color, compression, filter, interlace] = head else { return None };

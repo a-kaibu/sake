@@ -5,7 +5,7 @@ use crate::cases::WinmmCase;
 use sake::win::error::WinError;
 
 use super::chunk::{Chunk, Find};
-use super::file::File;
+use sake_winmm_core::mmio::File;
 
 /// mmio の関数の答え。
 pub(super) const DONE: u32 = 0;
@@ -82,8 +82,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 下の 2 ビットの 0 は読み、1 は書き、他は両方。0x70 の欄の 1 は共有しない、2 は読みだけ、3 は書きだけ、他は両方を許す @kani(winmm_mmio_opening) @test(sake::guests mmioname::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     pub(super) const fn of(flags: u32) -> Opening {
         const GENERIC_READ: u32 = 0x8000_0000;
         const GENERIC_WRITE: u32 = 0x4000_0000;
@@ -289,8 +287,6 @@ impl Answer {
     ///
     /// # 契約
     /// - 後: 一つ目の語が `value` で、状態は変えない @kani(winmm_mmio_replay)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     pub(super) const fn one(value: u32) -> Answer {
         Answer { words: [value, 0, 0, 0, 0], file: None }
     }
@@ -299,8 +295,6 @@ impl Answer {
     ///
     /// # 契約
     /// - 後: 一つ目の語 @kani(winmm_mmio_replay)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     pub(super) const fn value(&self) -> u32 {
         let [value, ..] = self.words;
         value
@@ -467,8 +461,6 @@ impl Operation {
 ///
 /// # 契約
 /// - 後: 番地は `by` だけ先、0 のバイトはそのまま @kani(winmm_mmio_spans)
-///
-/// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
 pub(super) const fn advanced(from: Source, by: u32) -> Source {
     match from {
         Source::Guest(at) => Source::Guest(at.wrapping_add(by)),
@@ -480,8 +472,6 @@ pub(super) const fn advanced(from: Source, by: u32) -> Source {
 ///
 /// # 契約
 /// - 後: 番地は値、0 のバイトは 0 のバイトの番地 @kani(winmm_mmio_spans)
-///
-/// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
 pub(super) const fn source_from(from: Source, by: u32) -> First {
     match advanced(from, by) {
         Source::Guest(at) => First::Value(at),

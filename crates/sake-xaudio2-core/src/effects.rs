@@ -10,6 +10,7 @@
 //! 効果が無いか IXAPO を持たなければ、そこで XAUDIO2_E_INVALID_CALL で、前の列は残る。LockForProcess が失敗すれば、開いた効果を
 //! その効果も含めて逆の順に外し、前の列も外して、その返り値で失敗する (声に効果は残らない)。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::collections::VecDeque;
 use std::num::NonZeroU32;
 
@@ -350,7 +351,7 @@ impl Change {
     fn opening(&mut self, at: u32, take: Take, answer: Answer) -> Result<Stage, Unmeasured> {
         let take = match (take, answer) {
             (Take::Look(Look::Find) | Take::Effect, Answer::Missing) => return Err(Unmeasured::Vanished),
-            (Take::Look(look), answer) => looked(look, answer)?.map_or(Take::Effect, Take::Look),
+            (Take::Look(look), answer) => looked(look, answer)?.map(Take::Look).absent(Absent::NotFound, Take::Effect),
             (Take::Effect, Answer::Found(xapo)) => Take::Parameters(xapo),
             (Take::Parameters(xapo), Answer::Found(parameters)) => Take::Lock(Opened { xapo, parameters: Some(parameters) }),
             (Take::Parameters(xapo), Answer::Missing) => Take::Lock(Opened { xapo, parameters: None }),

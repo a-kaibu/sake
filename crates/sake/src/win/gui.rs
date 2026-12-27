@@ -117,8 +117,6 @@ pub fn is_raster(font: &MachineFont<'_>) -> bool {
 /// # 契約
 /// - 拒む: 読めないファイルがあれば `Unsupported::MachineFont` (ファイルの名前)
 /// - 後: 点の文字のファイル ([`is_raster`]) を除く、与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units) @test(sake::saves a_missing_file_or_font_refuses_the_save)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub fn machine_fonts(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
     let mut files = Vec::new();
     for font in fonts.iter().filter(|font| !is_raster(font)) {

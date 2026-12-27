@@ -66,8 +66,6 @@ static FORMATS: [(u32, Samples); 0x86] = [
 /// # 契約
 /// - 拒む: 表の外の番号は測っていないので `None`
 /// - 後: 表の値 @test(sake::guests d3d11device::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn entry(format: u32) -> Option<(u32, Samples)> {
     FORMATS.get(usize::try_from(format).ok()?).copied()
@@ -77,8 +75,6 @@ pub fn entry(format: u32) -> Option<(u32, Samples)> {
 ///
 /// # 契約
 /// - 後: 表の値、表の外は 0 @test(sake::guests d3d11device::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn support(format: u32) -> u32 {
     entry(format).map(|(support, _)| support).absent(Absent::NotFound, 0)
@@ -88,8 +84,6 @@ pub fn support(format: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 表の値、表の外は `Unknown` @test(sake::guests d3d11formats::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn samples(format: u32) -> Samples {
     entry(format).map(|(_, samples)| samples).absent(Absent::NotFound, Samples::Unknown)
@@ -109,8 +103,6 @@ pub enum NoLevels {
 /// # 契約
 /// - 拒む: 形が無ければ `Format`、数が 0 か [`MOST_ASKED`] より多ければ `Count`
 /// - 後: 受ける数 (16 までの 2 の冪、標本が 1 つだけの形なら 1) は 1、他は 0 @test(sake::guests d3d11formats::the_default_host_matches_windows) @kani(d3d11_sample_counts)
-///
-/// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
 pub const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevels> {
     match (samples, count) {
         (Samples::Unknown, _) => Err(NoLevels::Format),
@@ -124,15 +116,25 @@ pub const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevels> {
 /// D3D11_CHECK_MULTISAMPLE_QUALITY_LEVELS_TILED_RESOURCE。
 const TILED: u32 = 1;
 
-/// 版 1 の問い (ID3D11Device2::CheckMultisampleQualityLevels1) の、形の番号 `format`・標本 `count` 個・旗 `flags` の質の段の数。
+/// 旗の付いた多標本の問い。
+#[derive(Clone, Copy, Debug)]
+pub struct Sampled {
+    /// DXGI_FORMAT の番号。
+    pub format: u32,
+    /// 標本の数。
+    pub count: u32,
+    /// D3D11_CHECK_MULTISAMPLE_QUALITY_LEVELS_FLAG。
+    pub flags: u32,
+}
+
+/// 版 1 の問い (ID3D11Device2::CheckMultisampleQualityLevels1) の、問い `asked` の質の段の数。
 ///
 /// # 契約
 /// - 拒む: 測っていない旗なら外側が `None`。内側は [`quality`] の拒むもの
 /// - 後: 旗が 0 なら [`quality`] と同じ。旗があれば標本が 1 か 4 のときだけ [`quality`] の数で他は 0、タイルの旗はタイルにできない形も 0 @test(sake::guests d3d11later::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub fn flagged_quality(format: u32, count: u32, flags: u32) -> Option<Result<u32, NoLevels>> {
+pub fn flagged_quality(asked: Sampled) -> Option<Result<u32, NoLevels>> {
+    let Sampled { format, count, flags } = asked;
     if flags > 3 {
         return None;
     }

@@ -11,6 +11,7 @@
 //! - フォーカスを失うボタンは、その場の描き直しの他に、更新の領域に入る (消去は求めない)。BM_SETSTYLE は様式を替え、lParam が 0 で
 //!   なければ消去と共に描き直しを求める (次の WM_PAINT が WM_ERASEBKGND を自分へ送る)。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -54,8 +55,6 @@ const API: &str = "ControlProc";
 /// # 契約
 /// - 拒む: 押しボタンでなければ内部の不変条件の違反
 /// - 後: 既定の印と様式の BS_DEFPUSHBUTTON が `default` @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 pub(crate) fn set_default(user: &mut User, hwnd: Hwnd, default: bool) -> Result<(), End> {
     let Some(window) = user.window(hwnd.0) else {
         return Ok(());
@@ -85,8 +84,6 @@ fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool, Option<Hold>), End> {
 ///
 /// # 契約
 /// - 後: 符号つき 16 ビットの x と y が共に 0 以上で大きさより小さければ真 @kani(user_button_point)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
 pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
@@ -98,8 +95,6 @@ pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
 ///
 /// # 契約
 /// - 後: 印 (1)・押した形 (4)・フォーカス (8)・捕まえ方 (キーは 0x20、マウスは 0x60) の和 @kani(user_button_state) @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印を受け取って定数の和を返すだけ (証明 user_button_state)
 #[must_use]
 pub(super) const fn state_word(checked: bool, pressed: bool, focus: bool, hold: Option<Hold>) -> u32 {
     let held = match hold {
@@ -115,22 +110,21 @@ pub(super) const fn state_word(checked: bool, pressed: bool, focus: bool, hold: 
 /// # 契約
 /// - 拒む: 親の無いボタンなら内部の不変条件の違反
 /// - 後: 押した形なら BM_SETSTATE (0)、自動のチェックボックスなら BM_SETCHECK。捕まえをやめる段と WM_CAPTURECHANGED。押した形なら WM_COMMAND の段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<Vec<Step>, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("親の無いボタン"));
     };
     let mut steps = Vec::new();
     if pressed {
-        steps.push(Step::tell(hwnd, BM_SETSTATE, 0, 0));
+        steps.push(Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: 0, lparam: 0 }));
         if let Kind::CheckBox { automatic: true, checked } = kind {
-            steps.push(Step::tell(hwnd, BM_SETCHECK, u32::from(!*checked), 0));
+            steps.push(Step::tell(hwnd, Words { message: BM_SETCHECK, wparam: u32::from(!*checked), lparam: 0 }));
         }
     }
     steps.push(Step::Effect(Effect::Release(hwnd)));
-    steps.push(Step::tell(hwnd, WM_CAPTURECHANGED, 0, 0));
+    steps.push(Step::tell(hwnd, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: 0 }));
     if pressed {
-        steps.push(Step::Send(Send::values(parent, WM_COMMAND, id & 0xFFFF, hwnd.0)));
+        steps.push(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: hwnd.0 })));
     }
     Ok(steps)
 }
@@ -140,10 +134,6 @@ fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<
 /// # 契約
 /// - 拒む: 押しボタンでないか、BS_PUSHBUTTON と BS_DEFPUSHBUTTON の他の様式なら `End`
 /// - 後: 様式の下位 16 ビットが `style` になり、`redraw` なら消去と共に描き直しを求める段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 様式はどの値でも (測った二つの他は拒む)
 #[flux_rs::spec(fn(&mut User, Hwnd, u32, bool) -> Result<Vec<Step>, End>)]
 fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<Step>, End> {
     let (kind, _, _) = button(user, hwnd)?;
@@ -160,14 +150,11 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
 /// # 契約
 /// - 拒む: 見えないか使えないボタン、他のウィンドウが捕まえている間のボタン、捕まえている間の測っていないキーなら `End`
 /// - 後: モジュールの説明の順の列。関わらないものは空 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
 fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Vec<Step>, End> {
     let (kind, pressed, hold) = button(user, hwnd)?;
     let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client().size());
     if message == WM_MOUSEMOVE {
-        return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, BM_SETSTATE, u32::from(inside), 0)] } else { Vec::new() });
+        return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(inside), lparam: 0 })] } else { Vec::new() });
     }
     if !family::shown(user, hwnd) {
         return Err(unsupported(API, User32Case::HiddenButtonClick));
@@ -176,7 +163,7 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     if disabled || user.desktop.capture.is_some_and(|other| other != hwnd) {
         return Err(unsupported(API, User32Case::DisabledButtonPress));
     }
-    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, BM_SETSTATE, u32::from(down), 0)];
+    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(down), lparam: 0 })];
     match (message, hold, wparam == VK_SPACE) {
         (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None, _) => Ok(press(Hold::Mouse, inside)),
         (WM_KEYDOWN, None, true) => Ok(press(Hold::Key, true)),
@@ -191,10 +178,6 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
 /// # 契約
 /// - 拒む: BST_CHECKED より大きい BM_SETCHECK、[`restyle`] と [`input_steps`] の拒むもの、見えないボタンの BM_CLICK なら `End`。ボタンでなければ内部の不変条件の違反
 /// - 後: モジュールの説明の順の列。BM_GETCHECK は印、BM_GETSTATE は [`state_word`] @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始めた後で描く途中で止まる
-///
-/// 篩型で絞らない: メッセージの番号と引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -240,7 +223,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             if !family::shown(ctx.dll(), hwnd) {
                 return Err(unsupported(API, User32Case::HiddenButtonClick));
             }
-            vec![Step::tell(hwnd, WM_LBUTTONDOWN, 0, 0), Step::tell(hwnd, WM_LBUTTONUP, 0, 0)]
+            vec![Step::tell(hwnd, Words { message: WM_LBUTTONDOWN, wparam: 0, lparam: 0 }), Step::tell(hwnd, Words { message: WM_LBUTTONUP, wparam: 0, lparam: 0 })]
         }
         _ => input_steps(ctx.dll(), hwnd, message, (wparam, lparam))?,
     };

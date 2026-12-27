@@ -34,8 +34,6 @@ const NOOP: u32 = 4;
 ///
 /// # 契約
 /// - 後: 1 から 19 のうち 12 と 13 を除いた番号なら真。アルファの欄は 3・4・9・10・16・17 も除く @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn factor(value: u32, alpha: bool) -> bool {
     matches!(value, 1..=11 | 14..=19) && !(alpha && matches!(value, 3 | 4 | 9 | 10 | 16 | 17))
@@ -47,8 +45,6 @@ pub const fn factor(value: u32, alpha: bool) -> bool {
 /// - 拒む: 混ぜるときの誤った係数か演算、15 より大きい書く色と論理の演算、混ぜることと論理の演算の両方は `Bad`
 /// - 後: 論理の演算をする描く先は係数を既定にした値で旗は 1 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 混ぜない描く先は {0, 0, ONE, ZERO, ADD, ONE, ZERO, ADD, NOOP, 書く色}、混ぜる描く先は旗を 1 にした値 @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 const fn target(desc: Target) -> Result<Target, Refused> {
     let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, bitwise, mask] = desc;
     if mask > 15 {
@@ -69,8 +65,6 @@ const fn target(desc: Target) -> Result<Target, Refused> {
 /// # 契約
 /// - 拒む: [`target`] の拒むものと、描く先ごとに分けるときの論理の演算は `Bad`
 /// - 後: 二つの旗は 0 か 1。描く先ごとに分けないなら全ての描く先が一つ目と同じ @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn blended(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec<u32>, Refused> {
     let apart = independent != 0;
     if apart && targets.iter().any(|[_, logic, ..]| *logic != 0) {
@@ -88,8 +82,6 @@ fn blended(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec
 ///
 /// # 契約
 /// - 後: 1 から 8 なら真 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn comparison(value: u32) -> bool {
     matches!(value, 1..=8)
@@ -100,8 +92,6 @@ pub const fn comparison(value: u32) -> bool {
 /// # 契約
 /// - 拒む: 使う欄の誤った番号は `Bad`
 /// - 後: 深さを使わなければ {0, 1, LESS} でステンシルの深さの失敗の操作は KEEP、ステンシルを使わなければ {0, 0xFFFF, KEEP・KEEP・KEEP・ALWAYS の二組} @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -133,8 +123,6 @@ pub fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
 /// - 拒む: 誤った塗り方か裏の消し方か、0・1・4・8・16 でない強いる標本の数は `Bad`
 /// - 後: 真偽の欄は 0 か 1 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
@@ -156,11 +144,10 @@ pub fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
 /// - 拒む: [`raster`] の拒むものと、0 か 1 でない保守的な塗り方
 /// - 後: 直した 11 語で、保守的なら 12 語目が 1 @test(sake::guests d3d11later::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
-pub fn raster2([fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced, conservative]: [u32; 12]) -> Result<Vec<u32>, Refused> {
+pub fn raster2(words: [u32; 12]) -> Result<Vec<u32>, Refused> {
+    let [fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced, conservative] = words;
     let mut desc = raster([fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced])?;
     match conservative {
         0 => {}
@@ -174,8 +161,6 @@ pub fn raster2([fill, cull, front, bias, clamp, slope, clip, scissor, multisampl
 ///
 /// # 契約
 /// - 後: 点と線の 8 通りと非等方を、そのまま・比べる・最小・最大の 4 組に並べた番号なら真 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn filter(value: u32) -> bool {
     value < 0x200 && matches!(value & 0x7F, 0 | 1 | 4 | 5 | 0x10 | 0x11 | 0x14 | 0x15 | 0x55)
@@ -186,8 +171,6 @@ pub const fn filter(value: u32) -> bool {
 /// # 契約
 /// - 拒む: 使う欄の誤った番号は `Bad`
 /// - 後: 非等方でなければ非等方の度は 0、比べなければ比べ方は 1、縁を使わなければ縁の色は 0 @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -208,8 +191,6 @@ pub fn sampler(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
 ///
 /// # 契約
 /// - 後: 論理の演算の無い、同じ混ぜ方 @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
 const fn widened(desc: [u32; 8]) -> Target {
     let [enable, from, to, op, from_alpha, to_alpha, op_alpha, mask] = desc;
     [enable, 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, mask]
@@ -235,8 +216,6 @@ fn padded<const N: usize>(mut desc: [u32; N]) -> [u32; N] {
 /// - 拒む: [`target`] の拒むもの
 /// - 後: 論理の演算の無い [`blend1`] と同じ答え @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn blend(desc: &[u32; 66]) -> Result<Vec<u32>, Refused> {
@@ -249,8 +228,6 @@ pub fn blend(desc: &[u32; 66]) -> Result<Vec<u32>, Refused> {
 /// - 拒む: [`target`] の拒むもの
 /// - 後: 二つの旗は 0 か 1。描く先ごとに分けないなら全ての描く先が一つ目と同じ @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn blend1(desc: &[u32; 82]) -> Result<Vec<u32>, Refused> {
@@ -262,8 +239,6 @@ pub fn blend1(desc: &[u32; 82]) -> Result<Vec<u32>, Refused> {
 /// # 契約
 /// - 拒む: [`target`] の拒むもの
 /// - 後: 有効か書く色が描く先で異なれば分ける。有効でない描く先は混ぜ方が決まった値 @test(sake::guests d3d10state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -282,8 +257,6 @@ pub fn blend10(desc: &[u32; 17]) -> Result<Vec<u32>, Refused> {
 ///
 /// # 契約
 /// - 後: 書く色は描く先ごとの 1 バイト @test(sake::guests d3d10state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
 #[must_use]
 pub fn described10(desc: &[u32]) -> [u32; 17] {
     let targets: [Target; 8] = core::array::from_fn(|at| slot::<10>(desc, at));
@@ -300,8 +273,6 @@ pub fn described10(desc: &[u32]) -> [u32; 17] {
 ///
 /// # 契約
 /// - 後: 描く先ごとに 8 語 @test(sake::guests d3d10state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
 #[must_use]
 pub fn described101(desc: &[u32]) -> Vec<u32> {
     let [coverage, apart] = [0, 1].map(|at: usize| desc.get(at).copied().absent(Absent::PastEnd, 0));

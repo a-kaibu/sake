@@ -52,8 +52,6 @@ impl Kept {
     ///
     /// # 契約
     /// - 拒む: 知らない番号を持つ並びは `None` @test(sake::guests gluquad::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストのメモリのどの値でも
     fn read([normals, textured, orientation, style, on_error]: [u32; 5]) -> Option<Kept> {
         let quadric = Quadric { normals: Normals::from_number(normals)?, textured: textured != 0, orientation: Orientation::from_number(orientation)?, style: DrawStyle::from_number(style)? };
         Some(Kept { quadric, on_error })
@@ -63,8 +61,6 @@ impl Kept {
     ///
     /// # 契約
     /// - 後: [`Kept::read`] で読み戻せるバイトの並び @test(sake::guests gluquad::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn bytes(self) -> [u8; 20] {
         let Quadric { normals, textured, orientation, style } = self.quadric;
         let words = [normals.number(), u32::from(textured), orientation.number(), style.number(), self.on_error];
@@ -79,8 +75,6 @@ impl Kept {
 /// # 契約
 /// - 拒む: 確保できないか書けなければ `End`
 /// - 後: 初めの設定の GLUquadric の番地 (確保できなければ 0) @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn new(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     let Some(at) = ctx.heap_alloc(20)? else { return Ok(Reply::Return(0)) };
@@ -91,7 +85,6 @@ fn new(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: ヒープのブロックでない番地は `End`
 /// - 後: いつも 0。ブロックをヒープに返す (NULL は何もしない) @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えない
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
 fn delete(ctx: &mut Ctx<'_, '_, Opengl32>, (quad,): (Va,)) -> Result<Reply, End> {
@@ -121,8 +114,6 @@ fn kept(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, quad: Va) -> Result<
 ///
 /// # 契約
 /// - 後: 呼び出しか 0 @test(sake::guests gluquad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 fn report(on_error: u32, code: u32) -> Reply {
     if on_error == 0 { Reply::Return(0) } else { Reply::Call(Callback { target: on_error, args: vec![Arg::Value(code)], then: Resume::Value(0) }) }
 }
@@ -132,8 +123,6 @@ fn report(on_error: u32, code: u32) -> Reply {
 /// # 契約
 /// - 拒む: [`kept`] と同じ
 /// - 後: いつも 0 @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn set(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, quad: Va, change: impl FnOnce(Kept) -> Option<Kept>) -> Result<Reply, End> {
     let old = match kept(ctx, api, quad)? {
         Ok(old) => old,
@@ -148,8 +137,6 @@ fn set(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, quad: Va, change: imp
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: 描き方を覚える @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va, GlEnum)) -> Result<Reply, End>)]
 fn set_style(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, style): (Va, GlEnum)) -> Result<Reply, End> {
     set(ctx, "gluQuadricDrawStyle", quad, |mut kept| {
@@ -161,8 +148,6 @@ fn set_style(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, style): (Va, GlEnum)) -> Re
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: 法線の作り方を覚える @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va, GlEnum)) -> Result<Reply, End>)]
 fn set_normals(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, normals): (Va, GlEnum)) -> Result<Reply, End> {
     set(ctx, "gluQuadricNormals", quad, |mut kept| {
@@ -174,8 +159,6 @@ fn set_normals(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, normals): (Va, GlEnum)) -
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: 法線の向きを覚える @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va, GlEnum)) -> Result<Reply, End>)]
 fn set_orientation(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, orientation): (Va, GlEnum)) -> Result<Reply, End> {
     set(ctx, "gluQuadricOrientation", quad, |mut kept| {
@@ -187,8 +170,6 @@ fn set_orientation(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, orientation): (Va, Gl
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: GLboolean (下の 8 ビット) を覚える @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va, GlEnum)) -> Result<Reply, End>)]
 fn set_texture(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, textured): (Va, GlEnum)) -> Result<Reply, End> {
     set(ctx, "gluQuadricTexture", quad, |mut kept| {
@@ -200,8 +181,6 @@ fn set_texture(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, textured): (Va, GlEnum)) 
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: GLU_ERROR の関数を覚える。他の種類は GLU_INVALID_ENUM @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va, GlEnum, Va)) -> Result<Reply, End>)]
 fn set_callback(ctx: &mut Ctx<'_, '_, Opengl32>, (quad, which, callback): (Va, GlEnum, Va)) -> Result<Reply, End> {
     set(ctx, "gluQuadricCallback", quad, |mut kept| {
@@ -248,8 +227,6 @@ impl Sink for Issue<'_, '_, '_> {
 /// # 契約
 /// - 拒む: [`kept`] と同じ。法線の値の無い描き方と、描く先の画素を読み書きできないときは `End`
 /// - 後: 0 か、範囲の外の引数を知らせる呼び出し @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 fn drawn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, quad: Va, shape: Shape) -> Result<Reply, End> {
     let Kept { quadric, on_error } = match kept(ctx, api, quad)? {
         Ok(kept) => kept,
@@ -267,8 +244,6 @@ fn drawn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, quad: Va, shape: Sh
 /// # 契約
 /// - 拒む: [`drawn`] と同じ
 /// - 後: 球 @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Then<(Va,), Then<[f64; 1], (GlInt, GlInt)>>) -> Result<Reply, End>)]
 fn sphere(ctx: &mut Ctx<'_, '_, Opengl32>, Then((quad,), Then([radius], (slices, stacks))): Then<(Va,), Then<[f64; 1], (GlInt, GlInt)>>) -> Result<Reply, End> {
     drawn(ctx, "gluSphere", quad, Shape::Sphere(Sphere { radius, slices: slices.0, stacks: stacks.0 }))
@@ -277,8 +252,6 @@ fn sphere(ctx: &mut Ctx<'_, '_, Opengl32>, Then((quad,), Then([radius], (slices,
 /// # 契約
 /// - 拒む: [`drawn`] と同じ
 /// - 後: 円柱 @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Then<(Va,), Then<[f64; 3], (GlInt, GlInt)>>) -> Result<Reply, End>)]
 fn cylinder(ctx: &mut Ctx<'_, '_, Opengl32>, Then((quad,), Then([base, top, height], (slices, stacks))): Then<(Va,), Then<[f64; 3], (GlInt, GlInt)>>) -> Result<Reply, End> {
     drawn(ctx, "gluCylinder", quad, Shape::Cylinder(Cylinder { base, top, height, slices: slices.0, stacks: stacks.0 }))
@@ -287,8 +260,6 @@ fn cylinder(ctx: &mut Ctx<'_, '_, Opengl32>, Then((quad,), Then([base, top, heig
 /// # 契約
 /// - 拒む: [`drawn`] と同じ
 /// - 後: 一周の円盤 @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Then<(Va,), Then<[f64; 2], (GlInt, GlInt)>>) -> Result<Reply, End>)]
 fn disk(ctx: &mut Ctx<'_, '_, Opengl32>, Then((quad,), Then([inner, outer], (slices, loops))): Then<(Va,), Then<[f64; 2], (GlInt, GlInt)>>) -> Result<Reply, End> {
     drawn(ctx, "gluDisk", quad, Shape::Disk(Disk { inner, outer, slices: slices.0, loops: loops.0, start: 0.0, sweep: 360.0 }))
@@ -300,8 +271,6 @@ type Partial = Then<(Va,), Then<[f64; 2], Then<(GlInt, GlInt), [f64; 2]>>>;
 /// # 契約
 /// - 拒む: [`drawn`] と同じ
 /// - 後: 円盤の一部 @test(sake::guests gluquad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Partial) -> Result<Reply, End>)]
 fn partial_disk(ctx: &mut Ctx<'_, '_, Opengl32>, Then((quad,), Then([inner, outer], Then((slices, loops), [start, sweep]))): Partial) -> Result<Reply, End> {
     drawn(ctx, "gluPartialDisk", quad, Shape::Disk(Disk { inner, outer, slices: slices.0, loops: loops.0, start, sweep }))

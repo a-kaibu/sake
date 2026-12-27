@@ -1,5 +1,6 @@
 //! 描画先とビットマップの画素。画素は形式のバイトの並びのまま持ち、読み書きは画素の範囲を [`Area`] で受ける。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
@@ -40,7 +41,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 持っていた画素。自身は画素が無い @kani(d2d_images_are_taken)
-    /// - 変える: self
     #[must_use]
     pub fn take(&mut self) -> Image {
         core::mem::replace(self, Image::empty())
@@ -60,8 +60,6 @@ impl Image {
     /// # 契約
     /// - 拒む: バイト数が [`HUGE`] より大きければ `None`
     /// - 後: 全てのバイトが 0 (透けを見ない形式では黒) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (大き過ぎれば `None`)
     pub fn new(pixels: [u32; 2], format: Format) -> Option<Image> {
         let [width, height] = pixels.map(host_len);
         let len = width.checked_mul(height)?.checked_mul(format.bytes()).filter(|len| *len <= HUGE)?;
@@ -72,8 +70,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 作ったときの大きさ @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
     #[must_use]
     pub const fn pixels(&self) -> [u32; 2] {
         self.pixels
@@ -104,22 +100,18 @@ impl Image {
     /// # 契約
     /// - 拒む: 一つでも画素の外なら `None`
     /// - 後: 形式のままのバイト @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は `None`)
     #[must_use]
-    pub fn row(&self, x: u32, y: u32, count: u32) -> Option<&[u8]> {
-        self.data.get(self.span(x, y, count)?)
+    pub fn row(&self, at: Point<u32>, count: u32) -> Option<&[u8]> {
+        self.data.get(self.span(at.x, at.y, count)?)
     }
 
-    /// 位置 (`x`, `y`) からの画素に、形式のままのバイト `bytes` を書く。
+    /// 位置 `at` からの画素に、形式のままのバイト `bytes` を書く。
     ///
     /// # 契約
     /// - 後: `bytes` の画素の分が変わる。画素の外へ出るか、画素の途中で終わるなら何も変えない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は書かない)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, &[u8]))]
-    pub fn put_row(&mut self, x: u32, y: u32, bytes: &[u8]) {
+    #[flux_rs::spec(fn(&mut Self, Point<u32>, &[u8]))]
+    pub fn put_row(&mut self, at: Point<u32>, bytes: &[u8]) {
+        let Point { x, y } = at;
         let count = bytes.len().checked_div(self.format.bytes()).and_then(|count| u32::try_from(count).ok());
         let Some(span) = count.and_then(|count| self.span(x, y, count)) else { return };
         if let Some(held) = Rc::make_mut(&mut self.data).get_mut(span).filter(|held| held.len() == bytes.len()) {
@@ -132,12 +124,10 @@ impl Image {
     /// # 契約
     /// - 拒む: 画素の外か、色を 1 バイトずつ持たない形式なら `None`
     /// - 後: 青、緑、赤、透け。透けを見ない形式の透けは 255 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は `None`)
     #[must_use]
-    pub fn color(&self, x: u32, y: u32) -> Option<Pixel> {
+    pub fn color(&self, at: Point<u32>) -> Option<Pixel> {
         let order = self.format.order()?;
-        let held = self.row(x, y, 1)?;
+        let held = self.row(at, 1)?;
         let [blue, green, red, alpha] = order.map(|at| held.get(at).copied().absent(Absent::PastEnd, 0));
         Some([blue, green, red, if self.format.alpha == IGNORED { 255 } else { alpha }])
     }
@@ -146,11 +136,9 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 形式の並びで書く。画素の外か、色を 1 バイトずつ持たない形式なら何も変えない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置と色はどの値でも (外は書かない)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, [u8; 4]))]
-    pub fn paint(&mut self, x: u32, y: u32, color: Pixel) {
+    #[flux_rs::spec(fn(&mut Self, Point<u32>, [u8; 4]))]
+    pub fn paint(&mut self, at: Point<u32>, color: Pixel) {
+        let Point { x, y } = at;
         let Some(order) = self.format.order() else { return };
         let Some(held) = self.span(x, y, 1).and_then(|span| Rc::make_mut(&mut self.data).get_mut(span)) else { return };
         for (at, value) in order.into_iter().zip(color) {
@@ -168,7 +156,7 @@ impl Image {
     pub fn crop(&self, area: Area) -> Image {
         let (Size { width, .. }, size) = (area.sides(), self.format.bytes());
         let blank = vec![0; host_len(width).saturating_mul(size)];
-        let rows = (area.top..area.bottom).flat_map(|y| self.row(area.left, y, width).absent(Absent::PastEnd, &blank));
+        let rows = (area.top..area.bottom).flat_map(|y| self.row(Point { x: area.left, y }, width).absent(Absent::PastEnd, &blank));
         Image { pixels: area.sides().into(), format: self.format, data: Rc::new(rows.copied().collect()) }
     }
 
@@ -176,17 +164,15 @@ impl Image {
     ///
     /// # 契約
     /// - 後: `from` とここの画素の両方にある所だけが、行ごとに `from` のバイトになる @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置と範囲はどの値でも (外は写さない)
-    #[flux_rs::spec(fn(&mut Self, [u32; 2], &Image, Area))]
-    pub fn copy(&mut self, [x, y]: [u32; 2], from: &Image, area: Area) {
+    #[flux_rs::spec(fn(&mut Self, Point<u32>, &Image, Area))]
+    pub fn copy(&mut self, to: Point<u32>, from: &Image, area: Area) {
+        let Point { x, y } = to;
         let [width, height] = self.pixels;
         let Size { width: across, height: down } = area.intersect(Area::whole(from.pixels.into())).sides();
         let count = across.min(width.saturating_sub(x));
         for row in 0..down.min(height.saturating_sub(y)) {
-            if let Some(bytes) = from.row(area.left, area.top.saturating_add(row), count) {
-                self.put_row(x, y.saturating_add(row), bytes);
+            if let Some(bytes) = from.row(Point { x: area.left, y: area.top.saturating_add(row) }, count) {
+                self.put_row(Point { x, y: y.saturating_add(row) }, bytes);
             }
         }
     }

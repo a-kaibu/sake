@@ -5,7 +5,7 @@ use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
 use sake_win64::message;
 use sake_win64::call::{self, Arg, Copy};
-use sake_win64::types::{Direction, Lost};
+use sake_win64::types::{Direction, Lost, function};
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, XmmReg};
@@ -16,7 +16,7 @@ use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
 use crate::guest::Va;
-use crate::win::api::Api;
+use crate::win::api::{Api, Widths};
 use crate::pe::{Import, Symbol};
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Frame, GateTarget, TEB_LAST_ERROR, Windows, access_violation, state, violation};
@@ -94,14 +94,32 @@ pub(super) enum After {
     /// 両方の幅の引数を受ける関数が戻った。EDX:EAX を RAX にする。
     #[save(3)]
     Portable,
+    /// 両方の幅の引数を受ける関数の行が戻った ([`portable_answer`] の値を RAX にする)。
+    #[save(4)]
+    PortableRow(#[save(1)] &'static Api),
+}
+
+/// 両方の幅の引数を受ける関数の行 `spec` が `returned` で戻ったときの RAX。32 ビットのプログラムも呼ぶ行は、型情報の表の答えの種類の通りに
+/// 広げる (ハンドルと符号つきの整数は符号を広げる)。x64 だけの行と表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
+///
+/// # 契約
+/// - 拒む: 答えが小数か形の変わる値を指す番地なら `None`
+/// - 後: 上の通り @test(sake::win64 every_listed_function_is_called)
+fn portable_answer(spec: &Api, returned: call::Returned) -> Option<u64> {
+    let listed = match spec.widths {
+        Widths::Both => function(spec.module.name(), spec.name).and_then(|function| function.answer),
+        Widths::Narrow | Widths::Wide => None,
+    };
+    match listed {
+        Some(value) => call::answer(Some(value), returned),
+        None => Some(call::joined(returned)),
+    }
 }
 
 /// 関数 `api` の値が写せないときの、止まる理由。
 ///
 /// # 契約
 /// - 後: 関数の名前と理由 @test(sake::win64 what_does_not_fit_is_named)
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 pub(super) const fn lost(api: &'static str, lost: Lost) -> End {
     End::Unsupported(Unsupported::Wide { api, lost })
 }
@@ -111,8 +129,6 @@ pub(super) const fn lost(api: &'static str, lost: Lost) -> End {
 /// # 契約
 /// - 拒む: 4 GiB から先なら [`Unsupported::WideAddress`] @test(sake::win64 an_exception_in_x64_code_ends_the_process)
 /// - 後: 同じ番地
-///
-/// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
 pub(super) fn near(rip: u64, addr: u64) -> Result<u32, End> {
     u32::try_from(addr).map_err(|_| End::Unsupported(Unsupported::WideAddress { rip, addr }))
 }
@@ -142,8 +158,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: x64 の形のスレッドでなければ `End`
     /// - 後: その状態 @test(sake::win64 every_listed_function_is_called)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut WideTask, End>)]
     pub(super) fn task_wide(&mut self, thread: ThreadId) -> Result<&mut WideTask, End> {
         self.win64.tasks.as_mut().and_then(|tasks| tasks.get_mut(&thread)).ok_or(state("x64 のスレッドの状態が無い"))
@@ -168,7 +182,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 以後のスレッドは 32 ビットの形で走る @test(sake::win64 an_exception_in_x64_code_ends_the_process)
-    /// - 変える: self.win64
     #[flux_rs::spec(fn(&mut Self, ThreadId))]
     pub(in crate::win) fn leave_wide(&mut self, thread: ThreadId) {
         if let Some(task) = self.win64.tasks.as_mut().and_then(|tasks| tasks.get_mut(&thread)).filter(|task| task.inside()) {
@@ -182,10 +195,6 @@ impl Windows {
     /// - 前: `thread` は x64 の形で走って止まったスレッド @caller
     /// - 拒む: 表に無い関数、写せない引数、扱わない命令、配れない例外なら `End`
     /// - 後: 関数の入口なら引数の幅を変えて 32 ビットの関数を呼ぶ。スレッドの戻り先なら EAX を終了コードにして終える。RDTSC なら kome の時刻を返す @test(sake::win64 every_listed_function_is_called) @test(sake::win64 what_is_not_listed_is_named)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 関数を呼ぶ途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (64 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Exit, Option<kome::MemFault>) -> Result<(), End>)]
     pub(crate) fn stopped64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, exit: Exit, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
         let cpu = self.task_wide(thread)?.cpu;
@@ -214,10 +223,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 表に無い関数、写せない引数、呼べない 32 ビットの関数なら `End`
     /// - 後: 関数なら呼び、手続きの戻り先なら呼んだ関数の続きへ、スレッドの戻り先なら終え、入口でない番地なら access violation @test(sake::win64 every_listed_function_is_called) @test(sake::win64 what_is_not_listed_is_named)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 関数を呼ぶ途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, &Cpu, u32) -> Result<(), End>)]
     fn entered64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
         match self.target_at(addr).cloned() {
@@ -260,10 +265,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 写せない引数、呼べない 32 ビットの関数、スレッドを続けられなければ `End`
     /// - 後: 幅で形の変わる構造体は写しの番地を渡す。引数の場所を読めなければ access violation @test(sake::win64 every_listed_function_is_called) @test(sake::win64 what_does_not_fit_is_named)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, Box<Wide>) -> Result<(), End>)]
     fn call_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, wide: Box<Wide>) -> Result<(), End> {
         let process = self.core.process;
@@ -336,10 +338,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 引数を置けないか、スレッドを続けられなければ `End`
     /// - 後: 引数の値をそのまま持つ呼び出しになる。引数の場所を読めなければ access violation @test(sake::guests x64prng::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, &Api) -> Result<(), End>)]
     fn call_portable(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, spec: &'static Api) -> Result<(), End> {
         let count = usize::from(spec.args);
@@ -353,7 +352,7 @@ impl Windows {
         let esp = self.leave_for_flat(env, thread)?;
         let mut words = vec![ret];
         words.extend(call::slot_words(&values));
-        self.task_wide(thread)?.levels.push(Level::Flat { after: After::Portable, esp });
+        self.task_wide(thread)?.levels.push(Level::Flat { after: After::PortableRow(spec), esp });
         self.enter_flat(env, thread, entry, (esp, &words))
     }
 
@@ -362,7 +361,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 32 ビットの関数を呼んでいないか、写せない答えか、スレッドを続けられなければ `End`
     /// - 後: RAX は広げた答え。出力の構造体は、関数が書いた答えのときだけ写す。戻り先を読めないか出力へ書けなければ access violation @test(sake::win64 every_listed_function_is_called)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 構造体を写した後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     pub(in crate::win) fn resume_wide(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
@@ -378,6 +376,7 @@ impl Windows {
         let (wide, copies) = match after {
             After::Api { wide, copies } => (wide, copies),
             After::Portable => return self.return_to_wide(env, thread, (rip, rsp), Some(call::joined(call::Returned { eax, edx }))),
+            After::PortableRow(spec) => return self.return_to_wide(env, thread, (rip, rsp), portable_answer(spec, call::Returned { eax, edx })),
             After::Start { entry } => {
                 if let Some((start, parameter)) = entry {
                     let cpu = &mut self.task_wide(thread)?.cpu;
@@ -429,10 +428,7 @@ impl Windows {
 /// # 契約
 /// - 拒む: どちらかに触れられないか、kome の失敗なら `End`
 /// - 後: `to` の語は `from` の語 @test(sake::guests x64call::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, Va) -> Result<(), End>)]
 pub(super) fn copy_word(process: ProcessId, env: &mut Env<'_>, from: Va, to: Va) -> Result<(), End> {
     abi::batch(process, env, |memory| {

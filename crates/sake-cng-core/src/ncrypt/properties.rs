@@ -25,6 +25,8 @@ const NULL_WITH_SIZE: u32 = 0x8007_06F7;
 /// NTE_BAD_DATA。
 const BAD_DATA: u32 = 0x8009_0005;
 
+/// NCRYPT_ALLOW_DECRYPT_FLAG。
+const DECRYPTING: u32 = 1;
 /// 鍵の使い道の全て (NCRYPT_ALLOW_ALL_USAGES)。
 const ALL_USAGES: u32 = 0x00FF_FFFF;
 /// NCRYPT_ALLOW_SIGNING_FLAG。
@@ -87,6 +89,11 @@ impl Settings {
     /// 署名に使える鍵か。
     pub(super) const fn may_sign(&self) -> bool {
         self.usage & SIGNING != 0
+    }
+
+    /// 復号に使えるか。
+    pub(super) const fn may_decrypt(&self) -> bool {
+        self.usage & DECRYPTING != 0
     }
 
     /// 秘密の部分を書き出せるか。
@@ -394,7 +401,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 鍵でないハンドル (提供者は [`provider_property`])、測っていない旗と値は `None`
     /// - 後: 値は大きさが足りなければ NTE_BUFFER_TOO_SMALL と要る大きさ @test(properties_match_a_model) @test(sake::guests ncryptprop::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn property(&mut self, handle: u32, query: Query) -> Option<Reading> {
         let (algorithm, bits) = shape(self.live.get(&handle)?)?;
         let property = match asked(query)? {
@@ -424,7 +430,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 鍵でないハンドル、測っていない使い方は `None`
     /// - 後: 受けた値は次の [`NcryptKeys::property`] に現れる。断った長さも覚える @test(properties_match_a_model) @test(sake::guests ncryptprop::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn set_property(&mut self, handle: u32, change: Change) -> Option<Reading> {
         let slot = self.live.get(&handle)?;
         let (algorithm, _) = shape(slot)?;
