@@ -2,58 +2,12 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::listview::scroll::View;
+use crate::listview::testing::{marked, run, states};
 
-/// 親が何も拒まないときの、手順を行った後の状態。
-fn apply(states: &mut [u32], plans: Vec<super::super::Plan>) {
-    for plan in plans {
-        for change in plan.release.into_iter().chain([plan.target]) {
-            let at = usize::try_from(change.item).unwrap();
-            states[at] = change.applied(states[at]);
-        }
-    }
-}
-
-fn run(states: &[u32], single: bool, phases: &[Phase]) -> Vec<u32> {
-    let mut after = states.to_vec();
-    for &phase in phases {
-        match phase {
-            Phase::Change(target) => apply(&mut after, vec![super::super::Plan { target, release: None }]),
-            Phase::Clear => {
-                let plans = set_state(&after, Target::All, Wanted { mask: SELECTED, bits: 0 }, single).unwrap();
-                apply(&mut after, plans);
-            }
-            Phase::Release { item, then } => {
-                apply(&mut after, vec![super::super::Plan { target: Change { item, mask: FOCUSED, bits: 0 }, release: None }]);
-                after = run(&after, single, &released(then));
-            }
-            Phase::Follow(then) => {
-                let plans = follow(&after, then, single).unwrap();
-                apply(&mut after, plans);
-            }
-        }
-    }
-    after
-}
-
-fn marked(states: &[u32], bit: u32) -> Vec<usize> {
-    states.iter().enumerate().filter(|&(_, &state)| state & bit != 0).map(|(at, _)| at).collect()
-}
-
-/// フォーカスが一つ以下の一覧 (一つしか選べないなら選びも一つ以下)。
+/// 一覧と起点。
 fn listing() -> impl Strategy<Value = (Vec<u32>, Option<u32>, bool)> {
-    (proptest::collection::vec(any::<bool>(), 1..8), any::<Option<prop::sample::Index>>(), any::<Option<prop::sample::Index>>(), any::<bool>()).prop_map(|(selected, focus, mark, single)| {
-        let count = selected.len();
-        let focus = focus.map(|at| at.index(count));
-        let mut left = true;
-        let states = selected
-            .iter()
-            .enumerate()
-            .map(|(at, &chosen)| {
-                let chosen = chosen && (!single || core::mem::take(&mut left));
-                let held = if focus == Some(at) { FOCUSED } else { 0 };
-                held | if chosen { SELECTED } else { 0 }
-            })
-            .collect();
+    (states(), any::<Option<prop::sample::Index>>()).prop_map(|((states, single), mark)| {
+        let count = states.len();
         (states, mark.map(|at| u32::try_from(at.index(count)).unwrap()), single)
     })
 }
@@ -131,5 +85,22 @@ proptest! {
             prop_assert_eq!(marked(&after, SELECTED), between);
             prop_assert_eq!(pressed.mark, mark);
         }
+    }
+
+    #[test]
+    fn a_released_select_clears_before_selecting(item in 0u32..8, refocus in any::<bool>()) {
+        let then = Follow::Select { item, refocus, clear: true };
+        prop_assert_eq!(released(then), vec![Phase::Clear, Phase::Follow(Follow::Select { item, refocus, clear: false })]);
+        prop_assert_eq!(released(Follow::Focus(item)), vec![Phase::Follow(Follow::Focus(item))]);
+    }
+
+    #[test]
+    fn a_marked_follow_sets_the_selection_and_then_the_focus((states, single) in states(), at in any::<prop::sample::Index>(), chosen in any::<bool>()) {
+        let item = u32::try_from(at.index(states.len())).unwrap();
+        let bits = if chosen { SELECTED } else { 0 };
+        let plans = follow(&states, Follow::Marked { item, bits }, single).unwrap();
+        prop_assert_eq!(plans.len(), 2);
+        prop_assert_eq!(plans[0].target, Change { item, mask: SELECTED, bits });
+        prop_assert_eq!(plans[1].target, Change { item, mask: FOCUSED, bits: FOCUSED });
     }
 }

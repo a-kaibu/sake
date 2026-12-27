@@ -7,6 +7,8 @@
 
 use sake_num::Clamped;
 
+use super::scroll::Width;
+
 #[cfg(test)]
 mod tests;
 
@@ -48,4 +50,24 @@ impl Label {
     pub fn hit(self, x: i32) -> bool {
         u32::try_from(x).is_ok_and(|x| x >= LEFT && x < self.right())
     }
+}
+
+/// 文字の無い所の横の位置 `x` の副項目: 初めの列の中は 0、全ての列の右は -1。他の列は測っていないので `None`。
+///
+/// # 契約
+/// - 拒む: 二つ目より後の列の中と負の位置は `None`
+/// - 後: 初めの列は 0、列の合計より右は -1 @test(a_miss_names_the_first_column_or_none) @test(sake::guests listclick::the_default_host_matches_windows)
+#[must_use]
+pub fn missed(x: i32, widths: &[Width]) -> Option<i32> {
+    let Ok(x) = u32::try_from(x) else {
+        return None;
+    };
+    let mut total = 0u32;
+    for width in widths {
+        total = total.saturating_add(width.0);
+    }
+    if x >= total {
+        return Some(-1);
+    }
+    widths.first().filter(|first| x < first.0).map(|_| 0)
 }

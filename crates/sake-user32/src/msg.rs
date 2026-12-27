@@ -495,6 +495,9 @@ pub enum Dispatcher {
     /// 開いたメニューの追跡の輪。
     #[save(3)]
     Menu,
+    /// ボタンが離れるのを待つ一覧の輪。
+    #[save(4)]
+    Press(#[save(1)] Hwnd),
 }
 
 impl Dispatcher {
@@ -507,6 +510,7 @@ impl Dispatcher {
             Dispatcher::Guest(_) => Then::Result,
             Dispatcher::Dialog(hwnd) => UserThen::Dialog { hwnd, step: DialogStep::Dispatched }.then(),
             Dispatcher::Menu => UserThen::MenuLoop.then(),
+            Dispatcher::Press(hwnd) => UserThen::PressLoop(hwnd).then(),
         }
     }
 
@@ -517,7 +521,7 @@ impl Dispatcher {
     const fn encoding(self) -> Encoding {
         match self {
             Dispatcher::Guest(encoding) => encoding,
-            Dispatcher::Dialog(_) | Dispatcher::Menu => Encoding::Ansi,
+            Dispatcher::Dialog(_) | Dispatcher::Menu | Dispatcher::Press(_) => Encoding::Ansi,
         }
     }
 }

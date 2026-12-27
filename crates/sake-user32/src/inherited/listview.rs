@@ -20,6 +20,8 @@ use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, Change, Plan, Target, Wanted};
 use sake_user32_core::listview::scroll::{Height, RowHeight, View, Width};
 use sake_user32_core::listview::label::{self, Label};
+use sake_user32_core::listview::mouse::{self, Button, Clicked, Focusing};
+use sake_geom::Point;
 use sake_gdi32::Hgdi;
 
 use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed, Swallow};
@@ -29,12 +31,16 @@ use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
-use super::super::input::{WM_KEYDOWN, WM_KEYUP};
+use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP};
+use super::super::message::{Filter, Message, Target as Wanting};
+use super::super::msg::Dispatcher;
+use super::super::retrieve::{How, Out, Retrieve};
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::seq::{self, Check, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Param, Send, Step, Words};
+use kome::ThreadId;
 use super::{Inherited, Holder, application, holder, text_at};
 use super::tab::cut;
 
@@ -85,13 +91,31 @@ const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
 const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
 const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;
 const NM_RETURN: u32 = 0xFFFF_FFFC;
-/// LVKF_*。
-const LVKF_CONTROL: u32 = 0x0002;
-const LVKF_SHIFT: u32 = 0x0004;
+const NM_CLICK: u32 = 0xFFFF_FFFE;
+const NM_DBLCLK: u32 = 0xFFFF_FFFD;
+const NM_RCLICK: u32 = 0xFFFF_FFFB;
+const NM_RDBLCLK: u32 = 0xFFFF_FFFA;
+const NM_SETFOCUS: u32 = 0xFFFF_FFF9;
+const NM_KILLFOCUS: u32 = 0xFFFF_FFF8;
+const NM_RELEASEDCAPTURE: u32 = 0xFFFF_FFF0;
+const WM_SETFOCUS: u32 = 0x0007;
+const WM_KILLFOCUS: u32 = 0x0008;
+const WM_CONTEXTMENU: u32 = 0x007B;
+const WM_MOUSEMOVE: u32 = 0x0200;
+const WM_LBUTTONDBLCLK: u32 = 0x0203;
+const WM_RBUTTONDOWN: u32 = 0x0204;
+const WM_RBUTTONUP: u32 = 0x0205;
+const WM_RBUTTONDBLCLK: u32 = 0x0206;
+/// 他のボタンのメッセージの終わり (WM_MOUSEWHEEL の手前)。
+const WM_MBUTTONDBLCLK: u32 = 0x0209;
+const WM_CAPTURECHANGED: u32 = 0x0215;
+const WM_IME_SETCONTEXT: u32 = 0x0281;
+const WM_IME_NOTIFY: u32 = 0x0282;
 /// DLGC_WANTARROWS と DLGC_WANTCHARS。
 const DLGC_WANTS: u32 = 0x0081;
 /// 仮想キー。
 const VK_RETURN: u32 = 0x0D;
+const VK_ESCAPE: u32 = 0x1B;
 
 /// LVIF_*。
 const LVIF_TEXT: u32 = 0x0001;
@@ -174,6 +198,43 @@ pub struct ListView {
     /// 行の高さ (画素)。
     #[save(11, absent = 16)]
     line: u32,
+    /// ボタンが離れるのを待っている押し方。
+    #[save(12, absent = None)]
+    pressing: Option<Pressing>,
+}
+
+/// ボタンが離れるのを待つ一覧。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+struct Pressing {
+    /// 押した所の画面の座標。
+    #[save(2)]
+    x: i32,
+    /// 押した所の画面の座標。
+    #[save(3)]
+    y: i32,
+    /// 離れた後の段。
+    #[save(4)]
+    rest: Vec<Step>,
+}
+
+/// 押されたボタン。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Mouse {
+    /// クライアントの座標。
+    #[save(1)]
+    x: i16,
+    /// クライアントの座標。
+    #[save(2)]
+    y: i16,
+    /// 右のボタンか。
+    #[save(3)]
+    right: bool,
+    /// ダブルクリックか。
+    #[save(4)]
+    double: bool,
+    /// Shift と Ctrl。
+    #[save(5)]
+    held: Held,
 }
 
 impl ListView {
@@ -255,6 +316,31 @@ pub enum Note {
     /// LVN_ITEMACTIVATE。
     #[save(9)]
     Activate(#[save(1)] Held),
+    /// NMHDR だけの知らせ。
+    #[save(10)]
+    Plain(#[save(1)] u32),
+    /// マウスの知らせ (NMITEMACTIVATE)。
+    #[save(11)]
+    Clicked {
+        /// 知らせの番号。
+        #[save(1)]
+        code: u32,
+        /// 項目 (無ければ -1)。
+        #[save(2)]
+        item: u32,
+        /// 副項目 (ラベルの外の列の外は -1)。
+        #[save(3)]
+        subitem: i16,
+        /// 押した所。
+        #[save(4)]
+        x: i16,
+        /// 押した所。
+        #[save(5)]
+        y: i16,
+        /// LVKF_*。
+        #[save(6)]
+        flags: u32,
+    },
 }
 
 /// 親に文字を問う NMLVDISPINFO の中身。
@@ -381,6 +467,34 @@ pub enum Act {
     /// キーの動きの後で、項目を見えるようにする。
     #[save(17)]
     Show(#[save(1)] u32),
+    /// マウスを捕まえて放し、WM_CAPTURECHANGED と NM_RELEASEDCAPTURE を送る。
+    #[save(18)]
+    Grab(#[save(1)] Mouse),
+    /// 押した所の手順を行う。
+    #[save(19)]
+    Click(#[save(1)] Mouse),
+    /// ボタンが離れるまで捕まえる。
+    #[save(20)]
+    Capture,
+    /// 捕まえを放して WM_CAPTURECHANGED を送る。
+    #[save(21)]
+    Uncapture,
+    /// フォーカスを取る。
+    #[save(22)]
+    TakeFocus,
+    /// フォーカスが `item` に残っていれば、その選びを外す。
+    #[save(23)]
+    Settle(#[save(1)] u32),
+    /// NM_RCLICK の答えを受けた。0 なら WM_CONTEXTMENU を自分へ送る。
+    #[save(24)]
+    Context {
+        /// 画面の座標。
+        #[save(1)]
+        x: i32,
+        /// 画面の座標。
+        #[save(2)]
+        y: i32,
+    },
 }
 
 /// CreateWindowExA で作る SysListView32。
@@ -436,10 +550,16 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
             return Ok(block);
         }
         Note::Return => return Ok(le_bytes(&[hwnd.0, list.id, NM_RETURN])),
+        Note::Plain(code) => return Ok(le_bytes(&[hwnd.0, list.id, code])),
+        // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。
+        Note::Clicked { code, item, subitem, x, y, flags } => {
+            let [subitem, x, y] = [subitem, x, y].map(|value| i32::from(value).cast_unsigned());
+            return Ok(le_bytes(&[hwnd.0, list.id, code, item, subitem, 0, 0, 0, x, y, 0, flags]));
+        }
         Note::Activate(held) => {
             // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。ptAction はキーなら (-1, -1)。
             let focused = model::next(&list.states(), None, model::FOCUSED).absent(Absent::NotFound, NONE);
-            let flags = if held.control { LVKF_CONTROL } else { 0 } | if held.shift { LVKF_SHIFT } else { 0 };
+            let flags = mouse::key_flags(held);
             return Ok(le_bytes(&[hwnd.0, list.id, LVN_ITEMACTIVATE, focused, 0, 0, 0, 0, NONE, NONE, 0, flags]));
         }
         Note::Changing(_) | Note::Changed { .. } | Note::Edited { .. } | Note::Inserted(_) | Note::Deleting(_) | Note::DeletingAll => {}
@@ -455,7 +575,7 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
         Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
         Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
         Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
-        Note::Key(_) | Note::Return | Note::Activate(_) => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
+        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
     };
     Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
 }
@@ -706,6 +826,171 @@ fn read_item(ctx: &mut Ctx<'_, '_, User>, addr: u32) -> Result<Result<[u32; ITEM
     ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(addr))
 }
 
+/// 捕まえを失った一覧へ送る WM_CAPTURECHANGED。
+const fn uncaptured(hwnd: Hwnd) -> Step {
+    Step::Send(Send::values(hwnd, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: 0 }))
+}
+
+/// ボタンを押すメッセージ: 押した所の手順を行い、要るなら離れるのを待つ。
+fn button_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Reply, End> {
+    if state_of(ctx.dll_mut(), hwnd)?.pressing.is_some() {
+        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
+    }
+    let at = mouse::position(lparam);
+    let mouse = Mouse {
+        x: at.x,
+        y: at.y,
+        right: matches!(message, WM_RBUTTONDOWN | WM_RBUTTONDBLCLK),
+        double: matches!(message, WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK),
+        held: mouse::keys_held(wparam),
+    };
+    let thread = ctx.thread();
+    seq::run(ctx, thread, vec![then(hwnd, Act::Grab(mouse))], Done::Press(hwnd))
+}
+
+/// 押した所の手順と、離れた後の段。
+fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<Step>, End> {
+    let Mouse { x: at_x, y: at_y, right, double, held } = mouse;
+    let (x, y) = (i32::from(at_x), i32::from(at_y));
+    let refused = || unsupported(API, User32Case::ListItemForm);
+    let item = hit_item(ctx, hwnd, (x, y))?;
+    let thread = ctx.at().thread;
+    let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
+    let height = height_of(ctx.dll(), hwnd)?;
+    let corner = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client();
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let view = viewed(list, height);
+    // 下の端で一部だけ見える行を押したときに先頭の行が動くかは測っていない。
+    if item.is_some_and(|at| mouse::partly_seen(at, view)) {
+        return Err(refused());
+    }
+    let states = list.states();
+    let button = if right { Button::Right } else { Button::Left };
+    let found = mouse::click(Listing { states: &states, mark: list.mark, single: list.single, view }, Clicked { item, button, double, held, focused }).ok_or_else(refused)?;
+    list.mark = found.mark;
+    let (index, subitem) = if let Some(index) = item {
+        (index, 0)
+    } else {
+        let mut widths = Vec::new();
+        for column in &list.columns {
+            widths.push(Width(column.width));
+        }
+        (NONE, i16::try_from(label::missed(x, &widths).ok_or_else(refused)?).map_err(|_| refused())?)
+    };
+    let flags = mouse::key_flags(held);
+    let mut tail = Vec::new();
+    for phase in found.after {
+        tail.push(step_of(hwnd, phase));
+    }
+    if let Some(old) = found.settle {
+        tail.push(then(hwnd, Act::Settle(old)));
+    }
+    if found.focus == Focusing::After {
+        tail.push(then(hwnd, Act::TakeFocus));
+    }
+    let screen = mouse::on_screen(Point { x: corner.left, y: corner.top }, Point { x: at_x, y: at_y });
+    if found.tells {
+        let code = match (right, double) {
+            (false, false) => NM_CLICK,
+            (false, true) => NM_DBLCLK,
+            (true, false) => NM_RCLICK,
+            (true, true) => NM_RDBLCLK,
+        };
+        let note = Note::Clicked { code, item: index, subitem, x: at_x, y: at_y, flags };
+        let menu = right && !double;
+        tail.push(notify(list, hwnd, note, if menu { Check::Answer } else { Check::Nothing }));
+        if menu {
+            tail.push(then(hwnd, Act::Context { x: screen.x, y: screen.y }));
+        }
+        if double && !right && item.is_some() {
+            tail.push(notify(list, hwnd, Note::Clicked { code: LVN_ITEMACTIVATE, item: index, subitem, x: at_x, y: at_y, flags }, Check::Nothing));
+        }
+    }
+    let mut steps = Vec::new();
+    if found.focus == Focusing::Before {
+        steps.push(then(hwnd, Act::TakeFocus));
+    }
+    for phase in found.before {
+        steps.push(step_of(hwnd, phase));
+    }
+    if found.waits {
+        list.pressing = Some(Pressing { x: screen.x, y: screen.y, rest: tail });
+        steps.push(then(hwnd, Act::Capture));
+    } else {
+        steps.append(&mut tail);
+    }
+    Ok(steps)
+}
+
+/// SetFocus(一覧) の段。活性でない隠れたウィンドウの中の一覧は、先にそのウィンドウを活性にする。
+fn take_focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let thread = ctx.at().thread;
+    if ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(hwnd) {
+        return Ok(Vec::new());
+    }
+    let (top, disabled) = crate::family::ascend(ctx.dll(), hwnd, |_, window| window.style & crate::family::WS_DISABLED != 0);
+    if disabled {
+        return Err(unsupported(API, User32Case::FocusDisabled));
+    }
+    let mut steps = if ctx.dll().desktop.activation.active() == Some(top) { Vec::new() } else { crate::input::focus::activation(ctx, top, None)? };
+    steps.push(Step::Focus(hwnd));
+    Ok(steps)
+}
+
+/// ボタンが離れるのを待つ一覧の、取り出しへ進む。待つものが無ければ 0。
+///
+/// # 契約
+/// - 拒む: 取り出しの拒むもの
+/// - 後: 待つ押し方があれば取り出し、無ければ 0 を返す @test(sake::guests listclick::the_default_host_matches_windows)
+pub(crate) fn awaiting(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let waits = matches!(ctx.dll().inherited.get(&hwnd), Some(Inherited::List(list)) if list.pressing.is_some());
+    if !waits {
+        return Ok(Reply::Return(0));
+    }
+    let filter = Filter { target: Wanting::Any, range: None };
+    crate::retrieve::retrieve_with(ctx, thread, Retrieve::new(Out::Press(hwnd), filter, How::Get))
+}
+
+/// ボタンが離れるのを待つ間に取り出した `message`。
+///
+/// # 契約
+/// - 拒む: 捕まえを失う、押した所からの移動 (ドラッグ)、他のボタン、Esc
+/// - 後: 左か右のボタンが離れれば捕まえを放して残りの段を行い 0、他は宛先へ配って待ち続ける @test(sake::guests listclick::the_default_host_matches_windows)
+pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
+    if !matches!(ctx.dll().inherited.get(&hwnd), Some(Inherited::List(list)) if list.pressing.is_some()) {
+        return Ok(Reply::Return(0));
+    }
+    if ctx.dll().desktop.capture != Some(hwnd) {
+        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
+    }
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let Some(pressing) = list.pressing.as_ref() else {
+        return Ok(Reply::Return(0));
+    };
+    // 待つボタンでなくても、離れたメッセージで輪は終わり、そのメッセージは配らない。
+    if message.hwnd == hwnd.0 && matches!(message.message, WM_LBUTTONUP | WM_RBUTTONUP) {
+        let Some(mut pressing) = list.pressing.take() else {
+            return Ok(Reply::Return(0));
+        };
+        let mut steps = vec![then(hwnd, Act::Uncapture)];
+        steps.append(&mut pressing.rest);
+        return seq::run(ctx, thread, steps, Done::Value(0));
+    }
+    let moved = message.message == WM_MOUSEMOVE && (message.pt.x, message.pt.y) != (pressing.x, pressing.y);
+    let pressed = (WM_LBUTTONDOWN..=WM_MBUTTONDBLCLK).contains(&message.message);
+    let escaped = message.message == WM_KEYDOWN && message.wparam == VK_ESCAPE;
+    if moved || pressed || escaped {
+        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
+    }
+    if message.message == WM_MOUSEMOVE {
+        return awaiting(ctx, thread, hwnd);
+    }
+    match crate::msg::dispatch(ctx, message, Dispatcher::Press(hwnd))? {
+        Reply::Return(_) => awaiting(ctx, thread, hwnd),
+        reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
+    }
+}
+
 /// SysListView32 の手続き (sakeuser32.dll の ListViewProc)。
 ///
 /// # 契約
@@ -734,7 +1019,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             ctx.dll_mut().inherited.remove(&holder.hwnd);
             Ok(Reply::Return(0))
         }
-        WM_SIZE | WM_KEYUP => Ok(Reply::Return(0)),
+        WM_SIZE | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED => Ok(Reply::Return(0)),
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
+        WM_SETFOCUS | WM_KILLFOCUS => {
+            let code = if message.0 == WM_SETFOCUS { NM_SETFOCUS } else { NM_KILLFOCUS };
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
+            seq::answering(ctx, steps, 0)
+        }
+        WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_SETFONT => set_font(ctx, hwnd, wparam.0),
         WM_GETFONT => Ok(Reply::Return(font_of(ctx, hwnd)?.0)),
         LVM_GETITEMCOUNT => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.count()?)),
@@ -1140,6 +1433,39 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             vec![notify(list, hwnd, Note::Changing(change), Check::Answer), then(hwnd, Act::Unfocus { change, then: follow })]
         }
         Act::Unfocus { change, then: follow } => unfocused(hwnd, change, follow, answer),
+        Act::Grab(mouse) => {
+            ctx.dll_mut().desktop.capture = Some(hwnd);
+            let (user, _, env) = ctx.parts();
+            crate::input::capture::release(user, env, hwnd)?;
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            vec![uncaptured(hwnd), notify(list, hwnd, Note::Plain(NM_RELEASEDCAPTURE), Check::Nothing), then(hwnd, Act::Click(mouse))]
+        }
+        Act::Click(mouse) => clicked(ctx, hwnd, mouse)?,
+        Act::Capture => {
+            ctx.dll_mut().desktop.capture = Some(hwnd);
+            Vec::new()
+        }
+        Act::Uncapture => {
+            let (user, _, env) = ctx.parts();
+            crate::input::capture::release(user, env, hwnd)?;
+            vec![uncaptured(hwnd)]
+        }
+        Act::TakeFocus => take_focus(ctx, hwnd)?,
+        Act::Settle(item) => {
+            if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
+                vec![then(hwnd, Act::Start { plan: Plan { target: Change { item, mask: model::SELECTED, bits: 0 }, release: None }, counts: false })]
+            } else {
+                Vec::new()
+            }
+        }
+        Act::Context { x, y } => {
+            if answer == 0 {
+                let packed = crate::input::point_lparam(Point { x, y });
+                vec![Step::Send(Send::values(hwnd, Words { message: WM_CONTEXTMENU, wparam: hwnd.0, lparam: packed }))]
+            } else {
+                Vec::new()
+            }
+        }
         Act::Follow(follow) => {
             let states = list.states();
             let plans = keys::follow(&states, follow, list.single).ok_or(sake::win::state("移る先の項目が無い"))?;

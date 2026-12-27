@@ -186,7 +186,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         } else if (msg == WM_NOTIFYFORMAT || msg == WM_PARENTNOTIFY || msg == WM_COMMAND || msg == 0x0129u || msg == 0x007Bu) {
             put("  msg");
             field("msg", msg);
-            field("wparam", msg == WM_NOTIFYFORMAT ? 0u : wparam);
+            /* WM_CONTEXTMENU の wParam はハンドルなので、一覧かどうかを書く。 */
+            field("wparam", msg == WM_NOTIFYFORMAT ? 0u : msg == 0x007Bu ? (DWORD)((HWND)wparam == list) : wparam);
             field("lparam", msg == WM_NOTIFYFORMAT ? (DWORD)lparam : 0u);
             put("\r\n");
         }
@@ -304,6 +305,12 @@ static int row_y(int row) {
     return (value.top + value.bottom) / 2;
 }
 
+/* フォーカスを親に返してから壊す。 */
+static void shut(HWND parent) {
+    SetFocus(parent);
+    DestroyWindow(list);
+}
+
 static void clicks(const char *name, HWND parent, DWORD style) {
     int y0, y1, y2, y4;
     put("== ");
@@ -337,7 +344,7 @@ static void clicks(const char *name, HWND parent, DWORD style) {
     veto = 1;
     mouse("veto.click", 0x0201u, 0x0202u, 8, y4, 0);
     veto = 0;
-    DestroyWindow(list);
+    shut(parent);
 }
 
 /* 範囲で選んだ一覧の、選んでいる項目を押す。 */
@@ -360,7 +367,7 @@ static void chosen(const char *name, HWND parent) {
     mouse("shift.click.third", 0x0201u, 0x0202u, 8, y0, 4);
     mouse("right.chosen", 0x0204u, 0x0205u, 8, y1, 0);
     mouse("ctrl.click.chosen", 0x0201u, 0x0202u, 8, y3, 8);
-    DestroyWindow(list);
+    shut(parent);
 }
 
 /* フォーカスの無い新しい一覧を、初めに押す。 */
@@ -371,7 +378,7 @@ static void fresh(const char *name, HWND parent, UINT down, UINT up, int x, int 
     SetFocus(parent);
     open(parent, LVS_REPORT, 150, 5);
     mouse(name, down, up, x, y, held);
-    DestroyWindow(list);
+    shut(parent);
 }
 
 /* 親が NM_RCLICK に 1 を返す。 */
@@ -385,7 +392,35 @@ static void refused(const char *name, HWND parent) {
     rclick_answer = 1;
     mouse("right", 0x0204u, 0x0205u, 8, 8, 0);
     rclick_answer = 0;
-    DestroyWindow(list);
+    shut(parent);
+}
+
+/* 列に残ったボタンのメッセージを取り出して書く。 */
+static void drain(void) {
+    MSG msg;
+    while (PeekMessageA(&msg, list, 0x0201u, 0x0209u, PM_REMOVE)) {
+        line("  left", msg.message);
+    }
+}
+
+/* 選んでいないがフォーカスのある項目を押す。続けて、押したボタンと違うボタンが先に離れる押し方をする。 */
+static void others(const char *name, HWND parent) {
+    int y1;
+    put("== ");
+    put(name);
+    put("\r\n");
+    open(parent, LVS_REPORT, 150, 5);
+    logging = FALSE;
+    y1 = row_y(1);
+    logging = TRUE;
+    mouse("click.first", 0x0201u, 0x0202u, 8, y1, 0);
+    mouse("click.below", 0x0201u, 0x0202u, 8, 140, 0);
+    mouse("click.focused", 0x0201u, 0x0202u, 8, y1, 0);
+    drain();
+    PostMessageA(list, 0x0205u, 0, 0);
+    mouse("left.ends.right", 0x0201u, 0x0202u, 8, y1, 0);
+    drain();
+    shut(parent);
 }
 
 void entry(void) {
@@ -415,6 +450,7 @@ void entry(void) {
     fresh("fresh.right", parent, 0x0204u, 0x0205u, 8, 24, 0);
     fresh("fresh.double", parent, 0x0203u, 0x0202u, 8, 24, 0);
     refused("rclick.refused", parent);
+    others("others", parent);
     put("listclick: end\r\n");
     ExitProcess(42);
 }

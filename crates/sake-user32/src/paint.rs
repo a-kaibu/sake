@@ -665,6 +665,7 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSend
         PaintSender::Dispatch(Dispatcher::Guest(_)) => Done::Value(result),
         PaintSender::Dispatch(Dispatcher::Dialog(dialog)) => Done::Modal(dialog),
         PaintSender::Dispatch(Dispatcher::Menu) => Done::Menu,
+        PaintSender::Dispatch(Dispatcher::Press(hwnd)) => Done::Press(hwnd),
     };
     let thread = ctx.at().thread;
     seq::run(ctx, thread, erase_step(ctx.dll(), hwnd).into_iter().collect(), done)

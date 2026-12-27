@@ -123,6 +123,9 @@ pub enum Out {
     /// 開いたメニューの追跡の輪 ([`super::menu::tracking`])。
     #[save(3)]
     Menu,
+    /// ボタンが離れるのを待つ一覧の輪 ([`super::inherited::listview`])。
+    #[save(4)]
+    Press(#[save(1)] Hwnd),
 }
 
 /// 取り出しの途中。
@@ -218,6 +221,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
             return super::dialog::modal::deliver(ctx, thread, hwnd, message);
         }
         Out::Menu => return super::menu::tracking::deliver(ctx, thread, message),
+        Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {

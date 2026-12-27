@@ -8724,6 +8724,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 `sake_user32_core::listview::Change`, 2 `sake_user32_core::listview::keys::Follow`, },
   16 { 1 `sake_user32_core::listview::keys::Follow`, },
   17 { 1 u32, },
+  18 { 1 `sake_user32::inherited::listview::Mouse`, },
+  19 { 1 `sake_user32::inherited::listview::Mouse`, },
+  20 {},
+  21 {},
+  22 {},
+  23 { 1 u32, },
+  24 { 1 i32, 2 i32, },
 >;
 `sake_user32::inherited::listview::Ask` = {
   1 u32,
@@ -8748,6 +8755,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_user32_core::listview::keys::Swallow`,
   10? u32,
   11? u32,
+  12? { 1? `sake_user32::inherited::listview::Pressing`, },
+};
+`sake_user32::inherited::listview::Mouse` = {
+  1 i16,
+  2 i16,
+  3 bool,
+  4 bool,
+  5 `sake_user32_core::listview::keys::Held`,
 };
 `sake_user32::inherited::listview::Note` = <
   1 { 1 `sake_user32_core::listview::Change`, },
@@ -8759,7 +8774,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 u32, },
   8 {},
   9 { 1 `sake_user32_core::listview::keys::Held`, },
+  10 { 1 u32, },
+  11 { 1 u32, 2 u32, 3 i16, 4 i16, 5 i16, 6 u32, },
 >;
+`sake_user32::inherited::listview::Pressing` = {
+  2 i32,
+  3 i32,
+  4 list `sake_user32::seq::step::Step`,
+};
 `sake_user32::inherited::listview::Row` = {
   1 list { 1? packed u8, },
   2 u32,
@@ -8995,6 +9017,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_kernel32_core::encoding::Encoding`, },
   2 { 1 u32, },
   3 {},
+  4 { 1 u32, },
 >;
 `sake_user32::msgwait::Caller` = <
   1 {},
@@ -9104,6 +9127,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 u32, },
   3 {},
+  4 { 1 u32, },
 >;
 `sake_user32::retrieve::Retrieve` = {
   1 `sake_user32::retrieve::Out`,
@@ -9287,6 +9311,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 { 1 u32, },
   14 {},
   15 { 1 u32, },
+  16 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },
@@ -9339,6 +9364,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 `sake_user32::hook::HookAfter`, },
   15 {},
   16 { 1 u32, },
+  17 { 1 u32, },
 >;
 `sake_user32::then::Wait` = <
   1 {},
@@ -9434,6 +9460,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::listview::keys::Follow` = <
   1 { 1 u32, },
   2 { 1 u32, 2 bool, 3 bool, },
+  3 { 1 u32, 2 u32, },
 >;
 `sake_user32_core::listview::keys::Held` = {
   1 bool,

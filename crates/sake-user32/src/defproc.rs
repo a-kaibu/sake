@@ -409,6 +409,8 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_MOUSEACTIVATE if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
         WM_MOUSEACTIVATE if lparam.0 & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
         WM_MOUSEACTIVATE => Err(unsupported(api, User32Case::MouseActivateOffClient)),
+        // 子は WM_CONTEXTMENU を親へそのまま渡す (Windows 実機 guest/listclick.golden の right)。
+        WM_CONTEXTMENU if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
         WM_SETCURSOR => super::setcursor::default_set_cursor(ctx, api, handle, wparam.0, lparam.0),
         WM_RBUTTONUP => {
             let client = point(lparam.0);

@@ -17,6 +17,9 @@ use sake_save::Save;
 
 pub mod keys;
 pub mod label;
+pub mod mouse;
+#[cfg(test)]
+mod testing;
 pub mod scroll;
 #[cfg(test)]
 mod tests;

@@ -176,6 +176,9 @@ pub enum UserThen {
         #[save(1)]
         out: Va,
     },
+    /// ボタンが離れるのを待つ一覧の輪が配ったメッセージの戻り。
+    #[save(17)]
+    PressLoop(#[save(1)] Hwnd),
 }
 
 impl UserThen {
@@ -203,6 +206,7 @@ impl Continues for User {
             UserThen::DefDlg { hwnd, message, wparam, lparam, wide } => super::dialog::def_dlg_returned(ctx, wide, hwnd, message, wparam, lparam, result),
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
+            UserThen::PressLoop(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),
