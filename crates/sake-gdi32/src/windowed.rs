@@ -312,7 +312,7 @@ impl WindowSurfaces {
     /// - 後: 見えるウィンドウと、様式の書き換えで隠して DC の範囲を作り直していないウィンドウの、クライアントの面の並び。他は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
     #[must_use]
     pub fn layout(&self, pane: Pane) -> Layout {
-        self.rect(pane).filter(|_| self.drawable(pane.window())).and_then(layout_of).unwrap_or(Layout::EMPTY)
+        self.rect(pane).filter(|_| self.drawable(pane.window())).and_then(layout_of).absent(Absent::NotFound, Layout::EMPTY)
     }
 
     /// ウィンドウ `window` のクライアント域の大きさ。見えていないウィンドウでも答える。
@@ -343,7 +343,7 @@ impl WindowSurfaces {
     #[must_use]
     pub fn area(&self, pane: Pane) -> Area {
         let bounds = self.layout(pane).bounds();
-        self.screen_area(pane).map_or(bounds, |screen| bounds.intersect(screen))
+        self.screen_area(pane).map(|screen| bounds.intersect(screen)).absent(Absent::NotFound, bounds)
     }
 
     /// 画面の全体を、ウィンドウ `hwnd` のクライアントの座標にしたもの。
@@ -365,7 +365,7 @@ impl WindowSurfaces {
     /// - 後: `region` と、画面をクライアントの座標にしたものの重なり。無いウィンドウは `region` のまま @test(sake::guests fulldraw::the_default_host_matches_windows)
     #[must_use]
     pub fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
-        self.screen_area(Pane::Client(hwnd)).map_or_else(|| region.clone(), |screen| region.intersect(screen))
+        self.screen_area(Pane::Client(hwnd)).map(|screen| region.intersect(screen)).absent_with(Absent::NotFound, || region.clone())
     }
 
     /// 部分 `pane` の左上の画面の座標。
@@ -530,7 +530,7 @@ impl WindowSurfaces {
     pub fn cover<F: FnMut(usize, usize, &mut [u8])>(&mut self, hwnd: Hwnd, draw: F) -> Option<()> {
         let (root, shared) = self.shared(hwnd)?;
         let window = self.windows.get_mut(&root)?;
-        let shared = shared.unwrap_or_else(|| Shared::whole(window.client.size()));
+        let shared = shared.absent_with(Absent::Declined, || Shared::whole(window.client.size()));
         window.canvas.lend(|canvas| shared.rows(canvas, draw));
         window.drawn = true;
         Some(())

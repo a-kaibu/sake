@@ -1,5 +1,6 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::Point;
 use sake::guest::Va;
 use sake::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};
@@ -178,7 +179,7 @@ pub(super) struct ScanLines {
 ///
 /// 篩型で絞らない: 走査線の番号はどの値でも (あふれは止める)
 pub(super) fn scan_lines((ys, height): (u32, u32), (start, lines): (u32, u32)) -> ScanLines {
-    let image_end = ys.cast_signed().checked_add(height.cast_signed()).and_then(|end| u32::try_from(end).ok()).unwrap_or(0);
+    let image_end = ys.cast_signed().checked_add(height.cast_signed()).and_then(|end| u32::try_from(end).ok()).absent(Absent::OutOfRange, 0);
     let end = start.saturating_add(lines).min(image_end);
     ScanLines { answer: end.saturating_sub(start), first: ys.max(start), end: ys.saturating_add(height).min(end) }
 }
@@ -228,7 +229,7 @@ impl SourceDib {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<SourceDib, End>)]
 fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<SourceDib, End> {
     let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), INFO_HEADER).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    let [bits_low, bits_high] = [14, 15].map(|at: usize| header.get(at).copied().unwrap_or(0));
+    let &[bits_low, bits_high] = header.get(14..).and_then(<[u8]>::first_chunk).ok_or(state("DIB の見出しの長さ"))?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
     }

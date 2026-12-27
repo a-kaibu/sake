@@ -171,9 +171,10 @@ impl Device {
     /// 篩型で絞らない: 番号はどの値でも (ビットマップの外は 0)
     #[cfg(any(test, kani))]
     pub(super) fn spare_of(&self, index: usize) -> u8 {
+        use sake_num::{Absent, OrAbsent};
         match &self.spare {
             Spare::Zero => 0,
-            Spare::Kept(tops) => tops.get(index).copied().unwrap_or(0),
+            Spare::Kept(tops) => tops.get(index).copied().absent(Absent::PastEnd, 0),
         }
     }
 }

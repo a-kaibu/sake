@@ -9,6 +9,7 @@ mod dibits;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{DataLength, Hbitmap, Hdc, Index, Number};
 use crate::cases::Gdi32Case;
@@ -300,7 +301,7 @@ fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表に無ければ 0)
 pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
-    let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
+    let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().absent(Absent::NotFound, 0);
     caps_on(screen, index, value)
 }
 
@@ -346,9 +347,8 @@ fn mono_bits(device: &Device) -> Vec<u8> {
             let white = device.pixels.get(index).is_some_and(|p| *p == WHITE);
             if white {
                 let at = sake::guest::host_len(y.saturating_mul(row_bytes).saturating_add(x / 8));
-                let bit = 7u32.saturating_sub(x % 8);
                 if let Some(byte) = bytes.get_mut(at) {
-                    *byte |= 1u8.checked_shl(bit).unwrap_or(0);
+                    *byte |= 0x80u8.rotate_right(x % 8);
                 }
             }
         }
@@ -385,7 +385,7 @@ pub fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, pixels
     if u64::try_from(pixels.colors.len()).ok() != Some(u64::from(width).saturating_mul(u64::from(height))) {
         return Err(state("詰めた DIB の画素の数"));
     }
-    let device = Device { width, height, format: Format::Screen, pixels: pixels.colors, spare: pixels.spare.map_or(Spare::Zero, Spare::Kept) };
+    let device = Device { width, height, format: Format::Screen, pixels: pixels.colors, spare: pixels.spare.map(Spare::Kept).absent(Absent::Omitted, Spare::Zero) };
     let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(device), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(handle.0)
 }
@@ -431,7 +431,7 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
     };
     let total = bytes.len();
     let want = if count.0.cast_signed() < 0 { total } else { usize::clamped(count.0).min(total) };
-    if bits.get() != 0 && want > 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits, bytes.get(..want).unwrap_or(&[])).or_none()?.is_none() {
+    if bits.get() != 0 && want > 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits, bytes.get(..want).ok_or(state("ビットマップの画素の長さ"))?).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
     Ok(Reply::Return(u32::clamped(want)))
@@ -498,8 +498,7 @@ pub(super) fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
             let at = sake::guest::host_len(y.saturating_mul(row_bytes).saturating_add(x / 8));
             // 書かれなかったバイトの画素はそのまま。
             let Some(byte) = bytes.get(at) else { continue };
-            let bit = 7u32.saturating_sub(x % 8);
-            let white = byte.checked_shr(bit).unwrap_or(0) & 1 == 1;
+            let white = byte & 0x80u8.rotate_right(x % 8) != 0;
             let index = sake::guest::host_len(y.saturating_mul(device.width).saturating_add(x));
             if let Some(pixel) = device.pixels.get_mut(index) {
                 *pixel = if white { WHITE } else { BLACK };

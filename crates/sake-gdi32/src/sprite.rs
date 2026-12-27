@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -91,7 +92,7 @@ pub struct Sliced {
 /// 篩型で絞らない: 幅と列はどの値でも (外は拒む)
 #[must_use]
 #[flux_rs::spec(fn((i64, i64), i64, i64) -> Option<i64>)]
-const fn column((left, right): (i64, i64), width: i64, x: i64) -> Option<i64> {
+fn column((left, right): (i64, i64), width: i64, x: i64) -> Option<i64> {
     if x < 0 || x >= width {
         return None;
     }
@@ -115,7 +116,7 @@ const fn column((left, right): (i64, i64), width: i64, x: i64) -> Option<i64> {
 /// 篩型で絞らない: 幅はどの値でも (飽和する)
 #[must_use]
 #[flux_rs::spec(fn(i64, i64, i64) -> i64)]
-const fn middle(x: i64, size: i64, drawn: i64) -> i64 {
+fn middle(x: i64, size: i64, drawn: i64) -> i64 {
     quotient(x.saturating_mul(2).saturating_add(1).saturating_mul(size), drawn.saturating_mul(2))
 }
 
@@ -127,11 +128,8 @@ const fn middle(x: i64, size: i64, drawn: i64) -> i64 {
 /// 篩型で絞らない: 値はどれでも (割れなければ 0)
 #[must_use]
 #[flux_rs::spec(fn(i64, i64) -> i64)]
-const fn quotient(value: i64, by: i64) -> i64 {
-    match value.checked_div(by) {
-        Some(quotient) => quotient,
-        None => 0,
-    }
+fn quotient(value: i64, by: i64) -> i64 {
+    value.checked_div(by).absent(Absent::DividedByZero, 0)
 }
 
 /// 先に不透明度を掛けた画素 `source` を、さらに `share` / 255 倍に薄めた画素。
