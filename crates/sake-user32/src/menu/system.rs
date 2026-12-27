@@ -20,7 +20,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::args::Hwnd;
 use crate::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
-use crate::menu::state::{HIGH_FLAGS, MF_BYPOSITION, find};
+use sake_user32_core::menu::{At, HIGH_FLAGS, MF_BYPOSITION};
 use sake_user32_core::menu::system::insert_system_menu;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
@@ -152,7 +152,7 @@ fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags):
     if ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, by_position) else {
+    let Some((owner, index)) = ctx.dll().menus.locate(menu.0, At { item: item.0, by_position }) else {
         return Ok(Reply::Return(FALSE));
     };
     let menus = &mut ctx.dll_mut().menus;

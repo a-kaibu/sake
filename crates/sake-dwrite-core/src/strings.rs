@@ -220,4 +220,4 @@ pub fn get_string(strings: Strings<'_>, args: (ComObject, Index, Va, DataLength)
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

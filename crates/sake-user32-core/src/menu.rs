@@ -1,9 +1,11 @@
 //! メニューの表。項目の欄と書き換えは [`item`]、ハンドルの番号は `handle`、表の上の操作は `tree`・[`whole`]・[`system`]。
 
 pub mod bar;
+pub mod calls;
 mod handle;
 pub mod item;
 mod kind;
+pub mod radio;
 pub mod system;
 #[cfg(test)]
 mod tests;
@@ -15,6 +17,7 @@ mod proofs;
 use core::num::NonZeroU32;
 
 use sake_ordered::BTreeMap;
+use sake_winapi::args::Flags;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
@@ -67,6 +70,31 @@ pub struct Menus {
 /// 探す項目の番号。
 #[derive(Clone, Copy, Debug)]
 pub struct CommandId(pub u32);
+
+/// 番号か位置で指す項目。
+#[derive(Clone, Copy, Debug)]
+pub struct At {
+    /// 番号か位置。
+    pub item: u32,
+    /// 位置で指すか。
+    pub by_position: bool,
+}
+
+impl At {
+    /// メニューの関数の旗 `flags` (MF_BYPOSITION) で指す項目 `item`。
+    ///
+    /// # 契約
+    /// - 後: MF_BYPOSITION があれば位置 @test(the_menu_functions_agree_with_the_table)
+    #[must_use]
+    pub const fn flagged(item: u32, flags: Flags) -> Self {
+        Self { item, by_position: flags.0 & MF_BYPOSITION != 0 }
+    }
+}
+
+/// 位置で項目を探す旗 (MF_BYPOSITION)。
+pub const MF_BYPOSITION: u32 = 0x0400;
+/// メニューの関数が断る旗のビット (上位の 16 ビット。Windows 実機 guest/menuflag.golden)。
+pub const HIGH_FLAGS: u32 = 0xFFFF_0000;
 
 /// 辿って着く先のメニュー。
 #[derive(Clone, Copy, Debug)]
