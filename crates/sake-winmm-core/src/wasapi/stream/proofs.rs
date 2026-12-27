@@ -9,7 +9,7 @@ fn wasapi_buffer_frames() {
     let length: u64 = kani::any();
     kani::assume(length < 1 << 40);
     let frames = frames_for(length);
-    let least = u64::from(LEAST_FRAMES);
+    let least = LEAST_FRAMES;
     assert!(frames >= least);
     let (scaled, exact) = (frames * 10_000, length * 48);
     assert!(frames == least || (scaled <= exact + 5_000 && exact < scaled + 5_000));

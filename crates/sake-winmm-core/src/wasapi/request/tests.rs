@@ -15,11 +15,16 @@ fn flags_follow_the_measured_table() {
     assert_eq!(flags(2), Flagged::Refused(0x8889_0021));
     assert_eq!(flags(0x0002_0000), Flagged::Unmeasured);
     assert_eq!(flags(0x0010_0000), Flagged::Unmeasured);
-    assert_eq!(flags(0x0001_0001), Flagged::Refused(0x8007_0057));
-    assert_eq!(flags(0x0040_0008), Flagged::Refused(0x8889_0021));
-    assert_eq!(flags(0x0102_0000), Flagged::Refused(0x8007_0057));
-    assert_eq!(flags(0x0102_0001), Flagged::Refused(0x8889_0021));
-    assert_eq!(flags(0x8800_0001), Flagged::Refused(0x8889_0021));
+    let order = [
+        (0x0001_0001, 0x8007_0057),
+        (0x0040_0008, 0x8889_0021),
+        (0x0102_0000, 0x8007_0057),
+        (0x0102_0001, 0x8889_0021),
+        (0x8800_0001, 0x8889_0021),
+    ];
+    for (given, code) in order {
+        assert_eq!(flags(given), Flagged::Refused(code));
+    }
 }
 
 proptest::proptest! {

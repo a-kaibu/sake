@@ -14,7 +14,7 @@ use super::format::{Layout, RATE};
 /// 装置が一度に取る時間 (ナノ秒)。
 const PERIOD_NANOS: u64 = 10_000_000;
 /// 区画の最も少ないフレームの数 (guest/wasapiclient.golden の length)。
-const LEAST_FRAMES: u32 = 1056;
+const LEAST_FRAMES: u64 = 1056;
 /// 一秒の、100 ナノ秒の数。
 const UNITS: u64 = 10_000_000;
 /// 溜まりの一つのサンプルのバイト数 (16 ビット)。
@@ -28,8 +28,7 @@ const KEPT_SAMPLE: usize = 2;
 #[must_use]
 pub const fn frames_for(length: u64) -> u64 {
     let frames = length.saturating_mul(48).saturating_add(5_000).wrapping_div(10_000);
-    let least = LEAST_FRAMES as u64;
-    if frames < least { least } else { frames }
+    if frames < LEAST_FRAMES { LEAST_FRAMES } else { frames }
 }
 
 const _: () = assert!(UNITS == 10_000 * 1_000 && RATE == 48 * 1_000);
