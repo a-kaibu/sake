@@ -9013,6 +9013,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dquery"
+about = "Direct2D の装置と装置の文脈に尋ねる値のゲスト (`guest/d2dquery.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dlayer"
 about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
 golden = true

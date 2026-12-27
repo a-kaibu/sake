@@ -11,6 +11,7 @@ use super::form::Format;
 use super::object::{Object, Thing, create, given, hand_over, thing};
 use super::target::{Place, Target, change, target};
 use sake::end::End;
+use sake_d2d1_core::query::Controls;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -20,8 +21,6 @@ use sake::win::ole32::com::S_OK;
 
 /// 測った選択肢 (D2D1_DEVICE_CONTEXT_OPTIONS) の全ての印。
 const KNOWN_OPTIONS: u32 = 3;
-/// 初めの描き方 (D2D1_RENDERING_CONTROLS): 決めていない精度と、1024 x 1024 画素の升。
-const CONTROLS: [u32; 3] = [0, 1024, 1024];
 
 /// ID2D1Device::CreateDeviceContext。
 ///
@@ -74,12 +73,12 @@ pub(super) fn get_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
-/// - 後: 決めていない精度と、1024 x 1024 画素の升を書く @test(sake::guests d2dcontext::the_default_host_matches_windows)
+/// - 後: 描き方の三つの数を書く。初めは決めていない精度と、1024 x 1024 画素の升 @test(sake::guests d2dcontext::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_rendering_controls(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::GetRenderingControls";
-    target(ctx.dll(), API, this.0)?;
-    answer(ctx, API, out, &CONTROLS)
+    let Controls { precision, width, height } = target(ctx.dll(), API, this.0)?.controls;
+    answer(ctx, API, out, &[precision, width, height])
 }
 
 /// ID2D1DeviceContext::SetPrimitiveBlend。
