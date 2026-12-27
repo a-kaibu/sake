@@ -13994,3 +13994,38 @@ golden = true
 exit = 0
 machine = "x64"
 codepage = 1252
+
+[[guest]]
+name = "crackurl"
+about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl2"
+about = "wininet: InternetCrackUrlA のフラグと小さいバッファ (`guest/crackurl2.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl3"
+about = "wininet: InternetCrackUrlA の求め方の組合せ・長さ・拒む引数 (`guest/crackurl3.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl4"
+about = "wininet: InternetCrackUrlW (`guest/crackurl4.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl5"
+about = "wininet: InternetCrackUrlA のフラグと小さいバッファの続き (`guest/crackurl5.c`)。"
+golden = true
+exit = 0
+codepage = 1252
