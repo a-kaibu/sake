@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_geom::{Point, Size};
 use sake_scene::Selector;
 
-use super::{Client, Server};
+use super::{Client, Server, Unsupported};
 
 const SCREEN: Size<u16> = Size { width: 640, height: 480 };
 
@@ -123,7 +123,7 @@ fn text_goes_away_with_what_shows_it() {
 #[test]
 fn a_closed_connection_takes_its_windows() {
     let (mut server, client) = running();
-    server.disconnect(client);
+    server.disconnect(client).unwrap();
     assert!(server.scene().windows.is_empty());
     let other = server.connect().unwrap();
     assert_eq!(other, client, "空いた番号を使う");
@@ -194,4 +194,78 @@ fn an_inverting_fill_keeps_the_text_under_it() {
         }
         assert_eq!(server.scene().to_string().contains("\"Hello\""), stays, "function {function}");
     }
+}
+
+/// pixmap (番号 `BASE + 4`、200x100) を作る。
+fn with_pixmap(server: &mut Server, client: Client) -> u32 {
+    let pixmap = BASE + 4;
+    server.receive(client, &request(53, 24, &words(&[pixmap, WINDOW, pair(200, 100)]))).unwrap().unwrap();
+    pixmap
+}
+
+#[test]
+fn a_picture_copied_over_text_hides_it() {
+    let (mut server, client) = running();
+    let pixmap = with_pixmap(&mut server, client);
+    let copy = request(62, 0, &words(&[pixmap, WINDOW, GC, 0, 0, pair(200, 30)]));
+    server.receive(client, &copy).unwrap().unwrap();
+    let tree = server.scene().to_string();
+    assert!(!tree.contains("\"Hello\"") && tree.contains("\"OK\""), "{tree}");
+}
+
+#[test]
+fn pixels_that_cannot_be_computed_are_not_read() {
+    let (mut server, client) = running();
+    let pixmap = with_pixmap(&mut server, client);
+    let read = request(73, 2, &words(&[pixmap, 0, pair(1, 1), u32::MAX]));
+    server.receive(client, &read).unwrap().unwrap();
+    // 一つの面ずつの画像 (XYPixmap) は画素にしないので、置いた所は読めない。
+    let mut planes = words(&[pixmap, GC, pair(1, 1), 0, pair(24 << 8, 0)]);
+    planes.extend([0; 24 * 4]);
+    server.receive(client, &request(72, 1, &planes)).unwrap().unwrap();
+    assert_eq!(server.receive(client, &read).unwrap(), Err(Unsupported::Argument(73)));
+}
+
+const GRAB: u8 = 36;
+const UNGRAB: u8 = 37;
+const FOCUS: u8 = 43;
+
+fn greeting() -> [u8; 12] {
+    [b'l', 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+/// 掴んでいる間、他の接続は接続の始めも要求も待ち、放すと順に実行される。掴んだ接続が閉じても放される。
+#[test]
+fn a_grab_holds_the_other_connections() {
+    for leave in [false, true] {
+        let (mut server, grabber) = greeted();
+        let other = server.connect().unwrap();
+        server.receive(other, &greeting()).unwrap().unwrap();
+        server.take(other);
+        server.receive(grabber, &request(GRAB, 0, &[])).unwrap().unwrap();
+        let late = server.connect().unwrap();
+        server.receive(late, &greeting()).unwrap().unwrap();
+        server.receive(other, &request(FOCUS, 0, &[])).unwrap().unwrap();
+        assert!(server.take(other).is_empty() && server.take(late).is_empty());
+        if leave {
+            server.disconnect(grabber).unwrap();
+        } else {
+            server.receive(grabber, &request(UNGRAB, 0, &[])).unwrap().unwrap();
+        }
+        assert_eq!(server.take(other).len(), 32);
+        assert!(!server.take(late).is_empty());
+    }
+}
+
+/// 掴まれている間に閉じた接続の窓は、放されてから消える。閉じる前に届いた要求は実行する。
+#[test]
+fn a_connection_closed_during_a_grab_is_cleared_after_it() {
+    let (mut server, client) = running();
+    let grabber = server.connect().unwrap();
+    server.receive(grabber, &greeting()).unwrap().unwrap();
+    server.receive(grabber, &request(GRAB, 0, &[])).unwrap().unwrap();
+    server.disconnect(client).unwrap();
+    assert!(server.scene().to_string().contains("\"Demo\""));
+    server.receive(grabber, &request(UNGRAB, 0, &[])).unwrap().unwrap();
+    assert!(!server.scene().to_string().contains("\"Demo\""));
 }

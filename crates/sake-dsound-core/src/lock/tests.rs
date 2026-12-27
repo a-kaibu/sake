@@ -10,7 +10,7 @@ proptest! {
     /// 二つの部分を並べると、`offset` から折り返して `bytes` 個の番地になる。
     #[test]
     fn parts_cover_the_range_around_the_end(size in 0..200u32, offset in 0..250u32, bytes in 0..250u32) {
-        let found = split(size, offset, bytes);
+        let found = split(size, Held { at: offset, len: bytes });
         if size == 0 || offset >= size || bytes == 0 || bytes > size {
             prop_assert_eq!(found, None);
             return Ok(());

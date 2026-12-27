@@ -2,9 +2,14 @@
 
 use proptest::prelude::*;
 
-use super::{acceptable, pattern};
+use super::{Transformed, acceptable, pattern};
 
 proptest! {
+    #[test]
+    fn a_transform_type_keeps_its_number(number in 0..6_u32) {
+        prop_assert_eq!(Transformed::of(number).map(Transformed::number), (number < 3).then_some(number));
+    }
+
     #[test]
     fn only_a_listed_dash_style_has_a_pattern(style in any::<u32>()) {
         prop_assert_eq!(pattern(style).is_some(), style < 5);

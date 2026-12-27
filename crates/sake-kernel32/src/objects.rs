@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Room;
 use sake::win::cases::Kernel32Case;
 use sake::win::abi;
 use sake::win::abi::Guest;
@@ -223,7 +224,7 @@ fn place(text: &[u16]) -> Result<Place, WinError> {
         return Err(WinError::BAD_PATHNAME);
     }
     let (global, rest) = follow(text);
-    let dropped = text.len().saturating_sub(rest.len());
+    let dropped = Room { capacity: text.len(), used: rest.len() }.left();
     if dropped != 0 && (rest.is_empty() || rest.first() == Some(&BACKSLASH)) {
         return Err(WinError::INVALID_NAME);
     }

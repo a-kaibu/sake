@@ -30,7 +30,7 @@ fn vertex() -> Recipe {
 fn recipe(stage: Stage, steps: Vec<Step>) -> Recipe {
     Recipe {
         stage, steps, temps: 2, arrays: Vec::new(), inputs: 3, outputs: 1, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None,
-        table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false,
+        table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(),
     }
 }
 

@@ -20,7 +20,7 @@ proptest! {
             2..=8 | 11..=13 => Ok(Operation::Other),
             _ => Err(Errno::NoCall),
         };
-        prop_assert_eq!(operation(op, bitset), wanted);
+        prop_assert_eq!(operation(Asked { op, bitset }), wanted);
     }
 
     /// 選ぶ位置は候補の中で、待ち始めた順は先頭を選ぶ。同じ種は同じ順を選ぶ。

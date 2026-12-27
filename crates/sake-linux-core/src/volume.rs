@@ -144,12 +144,21 @@ fn put(out: &mut Vec<u8>, value: u64, width: usize) -> Result<(), Errno> {
     Ok(())
 }
 
-/// `/proc/<番号>/mounts` の内容。`blocks` と `files` は根の木のもの。
+/// 根の木の入れ物の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    /// 塊の数。
+    pub blocks: u64,
+    /// 置けるファイルの数。
+    pub files: u64,
+}
+
+/// `/proc/<番号>/mounts` の内容。
 ///
 /// # 契約
 /// - 後: 根の木と `/proc` と `/dev` の三行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
-pub fn mounts(blocks: u64, files: u64) -> Vec<u8> {
+pub fn mounts(Room { blocks, files }: Room) -> Vec<u8> {
     let kibibytes = blocks.saturating_mul(BLOCK / 1024);
     format!("tmpfs / tmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\n").into_bytes()
 }

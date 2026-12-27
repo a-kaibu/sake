@@ -48,11 +48,11 @@ proptest! {
         let mut halves = whole;
         let mut one_by_one = whole;
         let end = after(start, first.saturating_add(rest));
-        whole.advance(end, active);
-        halves.advance(after(start, first), active);
-        halves.advance(end, active);
+        whole.advance(Passed { now: end, active });
+        halves.advance(Passed { now: after(start, first), active });
+        halves.advance(Passed { now: end, active });
         for period in 1..=first.saturating_add(rest) {
-            one_by_one.advance(after(start, period), active);
+            one_by_one.advance(Passed { now: after(start, period), active });
         }
         prop_assert_eq!(whole, halves);
         prop_assert_eq!(whole, one_by_one);
@@ -61,7 +61,7 @@ proptest! {
         }
         // (何も動かなければ減っていく)
         let busy = whole;
-        whole.advance(end.saturating_add(PERIOD), 0);
+        whole.advance(Passed { now: end.saturating_add(PERIOD), active: 0 });
         for (idle, before) in whole.levels().iter().zip(busy.levels()) {
             prop_assert!(*idle <= before);
         }
@@ -86,11 +86,11 @@ proptest! {
             assert_eq!(part.len(), 2);
             whole.parse::<u64>().unwrap().saturating_mul(100).saturating_add(part.parse::<u64>().unwrap())
         };
-        let text = String::from_utf8(uptime(up, busy)).unwrap();
+        let text = String::from_utf8(uptime(Ran { uptime: up, busy })).unwrap();
         let words: Vec<_> = text.split_whitespace().map(seconds).collect();
         prop_assert_eq!(words, vec![up / 10_000_000, up.saturating_sub(busy) / 10_000_000]);
 
-        let text = String::from_utf8(loadavg(loads, 2, 5, 9)).unwrap();
+        let text = String::from_utf8(loadavg(loads, Tasks { runnable: 2, total: 5, last: 9 })).unwrap();
         let words: Vec<_> = text.split_whitespace().collect();
         for (word, level) in words.iter().zip(loads) {
             // (2048 分の 1 の値を 100 分の 1 にした誤差は 1 以内)

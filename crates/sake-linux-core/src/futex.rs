@@ -52,12 +52,21 @@ pub enum Deadline {
 /// 全ての印 (FUTEX_BITSET_MATCH_ANY)。印の無い命令の印。
 const ANY: u32 = u32::MAX;
 
-/// futex(2) の命令 `op` と、WAIT_BITSET・WAKE_BITSET の見る印 `bitset` の確かめ。印の無い命令の印は全て。
+/// futex(2) の引数のうち、命令を決めるもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 命令と旗。
+    pub op: u32,
+    /// WAIT_BITSET・WAKE_BITSET の見る印。
+    pub bitset: u32,
+}
+
+/// futex(2) の命令の確かめ。印の無い命令の印は全て。
 ///
 /// # 契約
 /// - 拒む: 無い命令と、実時間の時計を測れない命令の旗は ENOSYS、印の 0 は EINVAL
 /// - 後: 命令の表の通り @test(sake-linux-core futex::tests::operations_follow_the_table)
-pub const fn operation(op: u32, bitset: u32) -> Result<Operation, Errno> {
+pub const fn operation(Asked { op, bitset }: Asked) -> Result<Operation, Errno> {
     let private = op & PRIVATE != 0;
     let command = op & !(PRIVATE | REALTIME);
     if op & REALTIME != 0 && !matches!(command, WAIT | WAIT_BITSET | WAIT_REQUEUE_PI | LOCK_PI2) {

@@ -64,6 +64,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
+use sake_gdi32_core::paint::{Along, Points, cell_step, dither_index, hatch_line, pixel_index, runs, signed_area, tile_row, top_down, words};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
@@ -216,8 +217,8 @@ pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
 /// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
-    let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
-    let layout = Layout::new(Size { width: device.width.cast_signed(), height }, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
+    let size = top_down(Size { width: device.width, height: device.height }).ok_or(state("装置のビットマップの高さ"))?;
+    let layout = Layout::new(size, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
     Ok(Pixels::Device { bitmap, layout, format: device.format })
 }
 
@@ -276,8 +277,7 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, 
     if !clipped(ctx.dll(), dc, bounds).contains(Point { x: left, y: top }) {
         return Ok(Some((bitmap, None)));
     }
-    let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());
-    Ok(Some((bitmap, index)))
+    Ok(Some((bitmap, pixel_index(Point { x: left, y: top }, device.width))))
 }
 
 /// ROP の値の三項の番号。
@@ -286,11 +286,10 @@ const fn rop_code(rop: u32) -> u8 {
     code
 }
 
-/// 論理の点と大きさの装置の矩形。負の幅・高さは、点の反対の側に同じ大きさの矩形を取る (guest/patworld.golden)。
+/// 論理の点と大きさの装置の矩形 ([`signed_area`])。
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
-    let (width, height) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    let Point { x: left, y: top } = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    Ok(Area::at(Point { x: left.saturating_add(width.min(0)), y: top.saturating_add(height.min(0)) }, Size { width: width.saturating_abs(), height: height.saturating_abs() }))
+    let at = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
+    Ok(signed_area(at, Size { width: width.cast_signed(), height: height.cast_signed() }))
 }
 
 /// 点を写すだけで写像の下でも描ける描画。
@@ -380,38 +379,18 @@ impl Laid<'_> {
     fn at(&self, x: u32, y: u32) -> u32 {
         match self.pattern {
             Pattern::Solid(value) => *value,
-            // 装置の座標に据えつけで、ブラシの原点は効かない。
-            Pattern::Dither(cells) => cells.get(host_len((y % 8).wrapping_mul(8).wrapping_add(x % 8))).copied().absent(Absent::PastEnd, 0),
+            Pattern::Dither(cells) => cells.get(dither_index(Point { x, y })).copied().absent(Absent::PastEnd, 0),
             Pattern::Hatch { fore, back, style, origin } => {
-                // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
-                let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
-                let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
-                let line = match *style {
-                    0 => y == 3,
-                    1 => x == 4,
-                    2 => x == y,
-                    3 => x.wrapping_add(y) == 7,
-                    4 => x == 4 || y == 3,
-                    _ => x == y || x.wrapping_add(y) == 7,
-                };
-                if line { *fore } else { *back }
+                if hatch_line(*style, Point { x, y }, Point { x: origin[0], y: origin[1] }) { *fore } else { *back }
             }
             Pattern::Tile { cells, size: [width, height], origin: [_, top], depth } => {
                 let step = cell_step(*depth);
-                let row = host_len(tile::wrap(y, tile::Axis { origin: *top, size: *height })).wrapping_mul(host_len(*width));
-                let at = self.lead.wrapping_add(x.wrapping_sub(self.left).wrapping_mul(step));
+                let row = tile_row(y, *top, Size { width: *width, height: *height });
+                let at = Along { lead: self.lead, left: self.left, step }.at(x);
                 tile::pixel(cells.get(row..).absent_default(Absent::PastEnd), at, tile::Run { size: *width, step: tile::Step(step) })
             }
         }
     }
-}
-
-/// 模様の一画素のバイト数 (8 ビットより浅い面は、一画素を 1 と数える)。
-///
-/// # 契約
-/// - 後: 24 ビットなら 3、16 ビットなら 2 のように、形式の幅のバイト数。8 ビット以下は 1 @test(sake::guests patphase::the_default_host_matches_windows)
-fn cell_step(depth: Depth) -> u32 {
-    u32::from(depth.bits() / 8).max(1)
 }
 
 /// ブラシの色の、DIB の形式での模様。中空のブラシなら `None` (何も描かない。Windows 実機 guest/hollowfill.golden)。
@@ -462,7 +441,7 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
 fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
     match pixels {
         Pixels::Guest(dib) => {
-            let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
+            let at = band.address(dib.bits.get()).ok_or(state("DIB の位置"))?;
             abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
         Pixels::Window { pane, .. } => {
@@ -472,8 +451,9 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
-            let mut raws = Vec::with_capacity(range.len() / 4);
-            device.raws(range.start / 4..range.end / 4, &mut raws).ok_or(state("装置のビットマップの外の帯"))?;
+            let cells = words(range);
+            let mut raws = Vec::with_capacity(cells.len());
+            device.raws(cells, &mut raws).ok_or(state("装置のビットマップの外の帯"))?;
             bytes.extend(raws.iter().flat_map(|raw| raw.to_le_bytes()));
             Ok(bytes)
         }
@@ -483,8 +463,7 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
 
 /// 帯の面の中のバイトの範囲。
 fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
-    let start = host_len(band.offset);
-    Ok(start..start.checked_add(host_len(band.len)).ok_or(state("帯の長さ"))?)
+    band.range().ok_or(state("帯の長さ"))
 }
 
 /// 帯を書き戻す。
@@ -492,7 +471,7 @@ fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
 fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
     match pixels {
         Pixels::Guest(dib) => {
-            let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
+            let at = band.address(dib.bits.get()).ok_or(state("DIB の位置"))?;
             if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
         Pixels::Window { pane, .. } => {
@@ -505,7 +484,8 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
         Pixels::Device { bitmap, format, .. } => {
             let range = band_range(band)?;
             let device = ctx.dll_mut().device_mut(*bitmap).ok_or(state("装置のビットマップが無い"))?;
-            let slots = device.pixels.get_mut(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
+            let cells = words(range);
+            let slots = device.pixels.get_mut(cells.clone()).ok_or(state("装置のビットマップの外の帯"))?;
             for (slot, &[blue, green, red, _]) in slots.iter_mut().zip(bytes.as_chunks::<4>().0) {
                 let color = Rgb { red, green, blue };
                 // 白黒のビットマップへ書けるのは白か黒だけ (ブラシは丸めてあり、色の転送元は BitBlt が拒む)。
@@ -514,7 +494,7 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
                 }
                 *slot = color;
             }
-            device.write_spare(range.start / 4, bytes);
+            device.write_spare(cells.start, bytes);
             Ok(())
         }
         Pixels::Nowhere { .. } => Err(state("既定のビットマップの帯への書き込み")),
@@ -544,19 +524,13 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
 fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: u8) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_range(band_of(pixels, area)?)?;
-    let cells = band.start / 4..band.end / 4;
-    let width = host_len(pixels.layout().width());
-    let col = |value: i64| usize::try_from(value).map_err(|_| state("面の外の画素"));
-    let (stride, columns) = if area.top.checked_add(1) == Some(area.bottom) { (cells.len(), 0..cells.len()) } else { (width, col(area.left)?..col(area.right)?) };
-    if stride == 0 || columns.start >= columns.end || columns.end > stride || !cells.len().is_multiple_of(stride) {
-        return Err(state("帯の外の画素"));
-    }
+    let cells = words(band);
+    let rows = runs(cells.clone(), host_len(pixels.layout().width()), area).ok_or(state("帯の外の画素"))?;
     if !matches!(gdi.bitmap(bitmap), Some(super::Bitmap::Device(device)) if device.pixels.get(cells.clone()).is_some()) {
         return Err(state("装置のビットマップか、その中の帯が無い"));
     }
     let Some(device) = gdi.device_mut(bitmap) else { return Ok(()) };
-    for row in cells.step_by(stride) {
-        let run = row.saturating_add(columns.start)..row.saturating_add(columns.end);
+    for run in rows {
         if let Some(slots) = device.pixels.get_mut(run.clone()) {
             slots.fill(color);
         }
@@ -652,7 +626,7 @@ pub(crate) fn read_rect_bottom_first(ctx: &mut Ctx<'_, '_, Gdi>, rect: Va) -> Re
         Ok(bytes) => i32::from_le_bytes(bytes),
         Err(reply) => return Ok(Err(reply)),
     };
-    Ok(ctx.read_or_raise::<[u8; 12]>(rect)?.map(|bytes| [0, 4, 8].map(|at| sake::win::api::le_i32_at(&bytes, at / 4))).map(|[left, top, right]| [left, top, right, bottom]))
+    Ok(ctx.read_or_raise::<[u8; 12]>(rect)?.map(|bytes| [0, 1, 2].map(|word| sake::win::api::le_i32_at(&bytes, word))).map(|[left, top, right]| [left, top, right, bottom]))
 }
 
 /// RECT を読んで左右・上下を正規化する。
@@ -677,7 +651,7 @@ fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32
 /// 点の列の `index` 番目を論理の座標のまま読む。読めなければ `None`。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<Option<[i32; 2]>, End>)]
 fn readable_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result<Option<[i32; 2]>, End> {
-    let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
+    let addr = Points(points).at(index).ok_or(state("点の場所"))?;
     let Ok(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8) else { return Ok(None) };
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;

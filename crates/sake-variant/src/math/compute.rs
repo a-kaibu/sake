@@ -222,13 +222,22 @@ fn decimal(sum: Sum, left: &Amount, right: &Amount) -> Result<Decimal, Refused> 
     }
 }
 
-/// 計算の種類 `grade` の、整数 `left` と `right` の商か余り `sum`。
+/// 割り算の整数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Division {
+    /// 割られる数。
+    pub left: i64,
+    /// 割る数。
+    pub right: i64,
+}
+
+/// 計算の種類 `grade` の、`of` の商か余り `sum`。
 ///
 /// # 契約
 /// - 拒む: 0 で割れば DISP_E_DIVBYZERO、VT_I4 か VT_I8 の答えが入らなければ DISP_E_OVERFLOW
-/// - 後: 商は 0 の向きへ切り捨て、余りは `left` の符号。VT_I2 に入らなければ VT_I4 @kani(oleaut_whole_quotients) @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varmod::the_default_host_matches_windows)
-pub fn divided(sum: Sum, grade: Grade, left: i64, right: i64) -> Result<Made, Refused> {
-    let (left, right) = (i128::from(left), i128::from(right));
+/// - 後: 商は 0 の向きへ切り捨て、余りは割られる数の符号。VT_I2 に入らなければ VT_I4 @kani(oleaut_whole_quotients) @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varmod::the_default_host_matches_windows)
+pub fn divided(sum: Sum, grade: Grade, of: Division) -> Result<Made, Refused> {
+    let (left, right) = (i128::from(of.left), i128::from(of.right));
     let value = if sum == Sum::Rest { left.checked_rem(right) } else { left.checked_div(right) };
     whole(grade, value.ok_or(Refused::DivideByZero)?).ok_or(Refused::Overflow)
 }

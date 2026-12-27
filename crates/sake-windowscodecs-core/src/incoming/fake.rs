@@ -38,7 +38,11 @@ impl<'d> Fake<'d> {
                 self.at = usize::try_from(at).unwrap();
                 self.log.push(format!("s0:{at}n"));
             }
-            Ask::Query { .. } | Ask::AddRef | Ask::Release | Ask::Stat => panic!("{ask:?}"),
+            Ask::Stat => {
+                answer.value = u64::try_from(self.data.len()).unwrap();
+                self.log.push("stat1".to_owned());
+            }
+            Ask::Query { .. } | Ask::AddRef | Ask::Release => panic!("{ask:?}"),
         }
         answer
     }

@@ -35,7 +35,7 @@ use sake::win::ole32::com::{Interface, Slot, guid};
 use sake::win::state;
 
 /// IID_IWICMetadataQueryReader。
-pub(super) const IID_READER: [u8; 16] = guid(0x3098_9668, 0xE1C9, 0x4597, [0xB3, 0x95, 0x45, 0x8E, 0xED, 0xB8, 0x08, 0xDF]);
+pub(super) const IID_READER: [u8; 16] = guid(0x30989668_E1C9_4597_B395_458EEDB808DF);
 
 /// IWICMetadataQueryReader。並びは wincodec.h の宣言の順。
 pub static IWICMETADATAQUERYREADER: Interface = Interface {

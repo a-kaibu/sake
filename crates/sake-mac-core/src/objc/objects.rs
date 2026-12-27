@@ -13,6 +13,15 @@ pub struct Objects {
     pooled: Vec<u64>,
 }
 
+/// 送り先のオブジェクト。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Receiver {
+    /// 番地。
+    pub at: u64,
+    /// クラス。
+    pub class: u64,
+}
+
 impl Objects {
     /// クラス `class` のオブジェクトを `at` に作った。参照は一つ。
     ///
@@ -32,11 +41,11 @@ impl Objects {
         }
     }
 
-    /// 参照を一つ減らす。無くなれば真で、呼ぶ側は `dealloc` を送る。`class` はオブジェクトのクラス。
+    /// 参照を一つ減らす。無くなれば真で、呼ぶ側は `dealloc` を送る。
     ///
     /// # 契約
     /// - 後: 最後の参照なら一度だけ真で、片付けている状態になる @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    pub fn release(&mut self, at: u64, class: u64) -> bool {
+    pub fn release(&mut self, Receiver { at, class }: Receiver) -> bool {
         let Some(count) = self.counts.get_mut(&at) else { return false };
         *count = count.saturating_sub(1);
         if *count > 0 {

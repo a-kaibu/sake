@@ -6,6 +6,9 @@
 //! 呼び出しは変えない。lstrcmpiA は NORM_IGNORECASE の順で -1・0・1 を返し、NULL の列は空の列より前 (両方 NULL は 0) で
 //! 最後のエラーを ERROR_INVALID_PARAMETER にする。W 版は同じ文字の A 版と同じ答え (guest/cmpw.golden)。
 
+use sake_kernel32_core::counts::Word as Halves;
+use sake_kernel32_core::thread::frames::Clear;
+use sake_kernel32_core::thread::frames::Select;
 use sake_kernel32_core::sortkey::ready::Sorting;
 use sake::win::args::{DataLength, Flags, LocaleNumber};
 use sake::win::cases::Kernel32Case;
@@ -328,7 +331,7 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: En
 /// # 契約
 /// - 後: 主言語が英語 9・日本語 0x11・不変 0x7F で、上の 16 ビットが 0 のとき true @test(sake::guests thrlocale::the_default_host_matches_windows)
 const fn sorts_as_default(lcid: u32) -> bool {
-    lcid >> 16 == 0 && matches!(lcid & 0x3FF, 0x09 | 0x11 | 0x7F)
+    Halves(lcid).high() == 0 && matches!((Select { flags: lcid, keep: 0x3FF, set: 0 }).apply(), 0x09 | 0x11 | 0x7F)
 }
 
 /// `LCMapStringA(地域, 旗, 元, 元の長さ, 先, 先の大きさ)`: LCMAP_SORTKEY のキーと、大文字・小文字の写し ([`map_bytes`])。
@@ -346,7 +349,7 @@ fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, sour
     if locale.0 != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
-    let rules = Rules::of(flags.0 & !LCMAP_SORTKEY, page(ctx.core().code_page)).ok_or(unsupported(API, Kernel32Case::OtherMapFlags))?;
+    let rules = Rules::of(Clear { flags: flags.0, mask: LCMAP_SORTKEY }.apply(), page(ctx.core().code_page)).ok_or(unsupported(API, Kernel32Case::OtherMapFlags))?;
     let bytes = text_for(ctx, API, source.get(), source_len.0)?;
     let key = sort_key(&bytes, rules).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     let length = u32::try_from(key.len()).map_err(|_| state("キーの長さ"))?;

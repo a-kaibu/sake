@@ -26,7 +26,7 @@ proptest! {
             source.paint(Point { x, y }, [value, value.wrapping_add(1), value.wrapping_add(2), 255]);
         }
         let drawing = Drawing { image: source.clone(), scale: [Real::ONE; 2], opacity: Real::ONE, linear, opaque: false };
-        let canvas = Canvas { pixels: [SIDE; 2], area: Area::whole([SIDE; 2].into()), matrix: IDENTITY, smooth: false };
+        let canvas = Canvas { pixels: [SIDE; 2], area: Area::whole([SIDE; 2].into()), matrix: IDENTITY, world: IDENTITY, scale: IDENTITY, smooth: false };
         let taken = drawing.taken(None, None).ok_or_else(|| TestCaseError::fail("taken"))?;
         let placed = canvas.place(taken.place).map_err(|_| TestCaseError::fail("refused"))?.ok_or_else(|| TestCaseError::fail("empty"))?;
         let picture = drawing.picture(&canvas, &placed, &taken).map_err(|_| TestCaseError::fail("refused"))?;

@@ -2,6 +2,7 @@
 //! 移し、消し、ディレクトリを作る。どれも対応する kernel32 の関数と同じ扱い (開いているファイルの共有、属性、時刻、
 //! 変化の通知) をする。規則は guest/shfileop.golden。
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake_kernel32_core::counts::Cells;
 use sake::end::End;
 use sake::host::{Change, HostPath, ListedKind};
@@ -56,7 +57,7 @@ pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, 
             return Ok(Ok(names));
         }
         names.push(units);
-        at = at.wrapping_add(u32::try_from(bytes).map_err(|_| unsupported(api, Kernel32Case::NameOverMaxPath))?);
+        at = Offset { base: at, offset: u32::try_from(bytes).map_err(|_| unsupported(api, Kernel32Case::NameOverMaxPath))? }.address();
     }
 }
 

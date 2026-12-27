@@ -50,6 +50,26 @@ impl Rail {
         self.lines.last().map(Stretch::end).absent(Absent::Empty, self.start)
     }
 
+    /// 始めの線が直線なら、始めの点を `by` だけずらす。ずらしたら `true`。
+    fn stretch_start(&mut self, by: Way) -> bool {
+        let straight = matches!(self.lines.first(), Some(Stretch::Line(_)));
+        if straight {
+            self.start = self.start + by;
+        }
+        straight
+    }
+
+    /// 終わりの線が直線なら、終わりの点を `by` だけずらす。ずらしたら `true`。
+    fn stretch_end(&mut self, by: Way) -> bool {
+        match self.lines.last_mut() {
+            Some(Stretch::Line(to)) => {
+                *to = *to + by;
+                true
+            }
+            Some(Stretch::Curve(_)) | None => false,
+        }
+    }
+
     /// 点の並び `points` への直線を足す。
     #[flux_rs::spec(fn(&mut Self, &[Way]))]
     fn line(&mut self, points: &[Way]) {
@@ -120,6 +140,22 @@ impl Rails {
     #[must_use]
     pub fn ends(&self) -> [Way; 2] {
         [self.left.end(), self.right.end()]
+    }
+
+    /// 始めの端が角で始めの線が直線なら、端の角を別の点にせず、両方の縁の始めの点を `by` だけ伸ばす。
+    ///
+    /// # 契約
+    /// - 後: 両方の縁を伸ばしたら `true` @test(sake::guests d2dfixed::the_default_host_matches_windows)
+    pub fn square_start(&mut self, by: Way) -> bool {
+        self.left.stretch_start(by) && self.right.stretch_start(by)
+    }
+
+    /// 終わりの端が角で終わりの線が直線なら、両方の縁の終わりの点を `by` だけ伸ばす。
+    ///
+    /// # 契約
+    /// - 後: 両方の縁を伸ばしたら `true` @test(sake::guests d2dfixed::the_default_host_matches_windows)
+    pub fn square_end(&mut self, by: Way) -> bool {
+        self.left.stretch_end(by) && self.right.stretch_end(by)
     }
 
     /// 始めの端の線 `start` と、終わりの端の線 `finish` でつないだ輪郭。

@@ -1978,6 +1978,7 @@ dependencies = [
  "sake-dst",
  "sake-dst-unix",
  "sake-files",
+ "sake-geom",
  "sake-guestbuild",
  "sake-guestmem",
  "sake-host-fake",
@@ -2003,6 +2004,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-macho",
  "sake-num",
  "sake-ordered",
@@ -2213,6 +2215,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-save",
  "sake-variant",
