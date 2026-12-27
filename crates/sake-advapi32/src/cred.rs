@@ -12,7 +12,7 @@ use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::Number;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_advapi32_core::marshal::{Credential, Kind, session_types, unmarshal};
+use sake_advapi32_core::marshal::{Array, CERT_SIZE, Credential, Kind, session_types, unmarshal};
 
 use crate::cases::Advapi32Case;
 use crate::{Advapi32, needs};
@@ -33,8 +33,6 @@ pub static APIS: [Api; 8] = [
 const LONGEST: usize = 32_767;
 /// 読むバイトの並びの大きさの上限。
 const LARGEST: u32 = 16 << 20;
-/// CERT_CREDENTIAL_INFO の大きさ (cbSize と SHA-1 の値)。
-const CERT_SIZE: u32 = 24;
 
 /// 名前の文字の幅。
 #[derive(Clone, Copy)]
@@ -161,22 +159,9 @@ fn marshal(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (ki
 /// - 拒む: [`block`] と同じ
 /// - 後: 証明書は大きさと値、利用者の名前は名前の番地と名前、バイトの並びは大きさと番地と中身 @test(sake::guests credmarshal::the_default_host_matches_windows)
 fn structure(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, credential: &Credential) -> Result<Result<u32, Reply>, End> {
-    let (head, body): (usize, Vec<u8>) = match credential {
-        Credential::Cert(hash) => (4, hash.to_vec()),
-        Credential::UsernameTarget(user) | Credential::PackedUsername(user) => (4, le_bytes(&[user.as_slice(), &[0]].concat())),
-        Credential::BinaryBlob(bytes) | Credential::SystemBlob(bytes) => (8, bytes.clone()),
-    };
-    let at = block(ctx, api, body.len().saturating_add(head))?;
-    let inner = at.wrapping_add(sake_num::len32(head).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?);
-    let head = match credential {
-        Credential::Cert(_) => CERT_SIZE.to_le_bytes().to_vec(),
-        Credential::UsernameTarget(_) | Credential::PackedUsername(_) => inner.to_le_bytes().to_vec(),
-        Credential::BinaryBlob(bytes) | Credential::SystemBlob(bytes) => {
-            let size = sake_num::len32(bytes.len()).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
-            [size.to_le_bytes(), inner.to_le_bytes()].concat()
-        }
-    };
-    Ok(match ctx.write_or_raise(Va::new(at), &[head, body].concat())? {
+    let at = block(ctx, api, credential.stored_length())?;
+    let bytes = credential.stored(at).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
+    Ok(match ctx.write_or_raise(Va::new(at), &bytes)? {
         Ok(()) => Ok(at),
         Err(reply) => Err(reply),
     })
@@ -267,8 +252,8 @@ fn cred_get_session_types(ctx: &mut Ctx<'_, '_, Advapi32>, (count, out): (Number
     if out.get() == 0 {
         return ctx.fail(WinError::code::<1780>(), FALSE);
     }
-    for chunk in session_types(count.0) {
-        if let Err(reply) = ctx.write_or_raise(out.wrapping_add(chunk.at), &chunk.bytes)? {
+    for chunk in session_types(count.0, Array(out.get())) {
+        if let Err(reply) = ctx.write_or_raise(Va::new(chunk.at), &chunk.bytes)? {
             return Ok(reply);
         }
     }

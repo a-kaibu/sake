@@ -175,6 +175,15 @@ mod messaging {
         assert_eq!(execute("radio", false), recorded("radio"));
     }
 
+    /// スイッチの状態は、macOS の記録の初めの部分と同じ。
+    #[test]
+    fn a_switch_keeps_state_as_on_macos() {
+        let (end, out) = execute("switch", false);
+        let (_, record) = recorded("appkit-switch");
+        assert_eq!(end, End::Exited(0));
+        assert!(record.starts_with(&out) && out.len() > 200, "{out}");
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {

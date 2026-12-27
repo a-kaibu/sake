@@ -87,6 +87,15 @@ impl Codec {
         blocks(width).saturating_mul(self.block_bytes())
     }
 
+    /// 高さ `height` の段の塊の行の数。
+    ///
+    /// # 契約
+    /// - 後: 高さを 4 で割って切り上げ、0 は 1 @test(sizes_count_whole_blocks)
+    #[must_use]
+    pub const fn rows(self, height: u32) -> u32 {
+        blocks(height)
+    }
+
     /// `size` の段のバイト数。
     ///
     /// # 契約

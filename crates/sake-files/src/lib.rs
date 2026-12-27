@@ -25,6 +25,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod attributes;
 mod bound;
 mod contents;
 mod counter;
@@ -55,6 +56,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use attributes::{Carrier, Placing};
 pub use datagram::Arrival;
 pub use remote::{Dialer, RemoteSocket, Wire};
 pub use sake_net_core::inet::outbound::{Letter, Outbound, Stalled};
@@ -177,6 +179,8 @@ pub enum Refusal {
     FileTooLarge,
     /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
     Running,
+    /// 求めた拡張属性が無い (`ENODATA`)。
+    NoData,
 }
 
 /// 本物の答えをまだ確かめていない使い方。
@@ -192,6 +196,8 @@ pub enum Case {
     InetOperation,
     /// 特権を持つ利用者。
     Superuser,
+    /// POSIX の ACL を置く。
+    AccessList,
     /// 読む側が全て閉じたパイプへの書き込み。
     NoReader,
     /// パイプの入れ物より多い書き込み。

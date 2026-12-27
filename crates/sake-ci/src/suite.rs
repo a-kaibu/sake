@@ -340,6 +340,18 @@ fn guest_words(line: &str, names: &BTreeSet<String>) -> Vec<String> {
     found
 }
 
+/// 試験の土台のソース `file` の変更に関わる試験の全て。変えた行が表にある関数の中だけか、宣言を足しただけなら、その関数を通る試験。表に無い
+/// 関数 (新しい trait の実装は呼び手を変えずに効く) か、関数の外の行を変えたら、ファイルを通る試験 (無ければ crate の全て)。
+fn supported(map: &Map, file: &File, package: &str) -> BTreeSet<Test> {
+    let touched = if ends(&file.path, &["rs"]) { code::touched(file) } else { Touched { outside: true, ..Touched::default() } };
+    let through: Vec<BTreeSet<Test>> = touched.functions.iter().map(|name| map.through(&file.path, name)).collect();
+    if !touched.outside && through.iter().all(|tests| !tests.is_empty()) {
+        return through.into_iter().flatten().collect();
+    }
+    let own = map.through_file(&file.path);
+    if own.is_empty() { map.through_folder(&format!("crates/{package}/")) } else { own }
+}
+
 /// `groups` の組を小さい順に見て、合わせて [`SWEPT`] 本に収まる組の、既定のホストのゲストの全て。
 fn swept(groups: &[BTreeSet<Test>]) -> BTreeSet<Test> {
     let mut hosted: Vec<BTreeSet<&Test>> = groups.iter().map(|group| group.iter().filter(|test| test.binary == GUESTS && test.name.ends_with(DEFAULT_HOST)).collect()).collect();
@@ -372,10 +384,9 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         }
         // 足したファイルは、今ある試験が通らない: 読み込む行や呼ぶ所を変えれば、そちらで選ぶ。通る関数の無いファイルから crate の全てに
         // 広げると、新しいモジュールを一つ足した PR が全ての試験を走らせる (PR 1636 の sake-testkit/src/outside.rs)。
-        if SUPPORT.contains(&package) && file.old.is_some() {
-            // 表に無い新しい関数の呼び手を落とさないように、関数でなくファイルで選ぶ。
-            let own = map.through_file(&file.path);
-            selection.chosen.known.extend(if own.is_empty() { map.through_folder(&format!("crates/{package}/")) } else { own });
+        // 土台の src だけ。build.rs の作る表は `guests::TOOLS` が標本で確かめる。
+        if SUPPORT.contains(&package) && inside.starts_with("src/") && file.old.is_some() {
+            selection.chosen.known.extend(supported(map, file, package));
         }
         if inside.starts_with("src/") {
             if !ends(&file.path, &["rs"]) {
@@ -640,6 +651,10 @@ mod tests {
         let rows: Vec<(&str, &[&str])> = names.iter().map(|name| (name.as_str(), std::slice::from_ref(&write))).collect();
         let changed = edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some("fn write() {\n    2;\n}\n"));
         assert_eq!(picked(vec![changed], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
+        // 宣言を足しただけなら、どの試験の結果も変わらない。表に無い関数を足したら、ファイルを通る全て。
+        let grown = |more: &str| edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some(&format!("fn write() {{\n    1;\n}}\n{more}")));
+        assert_eq!(picked(vec![grown("pub struct Added;\n")], &map(&rows)).map(|picked| picked.len()), Ok(0));
+        assert_eq!(picked(vec![grown("fn flush() {\n    2;\n}\n")], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
         // 足したファイルは、今ある試験が通らない。
         let added = edit("crates/sake-host-fake/src/outside.rs", None, Some("pub fn answer() {}\n"));
         assert_eq!(picked(vec![added], &map(&rows)).map(|picked| picked.len()), Ok(0));

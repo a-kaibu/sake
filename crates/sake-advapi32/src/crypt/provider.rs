@@ -2,6 +2,7 @@
 //!
 //! 答えの表は guest/crypta.golden・guest/cryptw.golden (Windows 実機)。
 
+use sake_advapi32_core::random::{Drawn, Stream};
 use sake::win::portable::WordOut;
 use super::{Advapi32, Bad, Held, hand_out};
 use sake::win::ctx::Capacity;
@@ -14,7 +15,6 @@ use sake::win::api::{FALSE, TRUE, unsupported};
 use crate::cases::Advapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sha1::{Digest, Sha1};
 
 /// PROV_RSA_FULL。
 const PROV_RSA_FULL: u32 = 1;
@@ -132,34 +132,9 @@ pub(super) fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, con
     acquire(ctx, API, name, (out, container, kind, flags))
 }
 
-/// 乱数の塊 (SHA-1 の値)。
-type Block = [u8; 20];
-
-/// 乱数の `serial` 番目の塊。
-///
-/// # 契約
-/// - 後: 番号の SHA-1 (番号ごとに違い、同じ番号ならいつも同じ) @test(random_blocks_differ)
-fn block(serial: u64) -> Block {
-    Sha1::digest(serial.to_le_bytes()).into()
-}
-
-/// `first` 番目の塊から並べた `length` バイトの乱数と、使った塊の数。
-///
-/// # 契約
-/// - 後: [`block`] の並びの初めの `length` バイトと、使った塊の数 @test(random_blocks_differ)
-pub(crate) fn random_bytes(length: usize, first: u64) -> (Vec<u8>, u64) {
-    let mut bytes = vec![0u8; length];
-    let mut taken = 0u64;
-    for chunk in bytes.chunks_mut(size_of::<Block>()) {
-        chunk.iter_mut().zip(block(first.wrapping_add(taken))).for_each(|(byte, random)| *byte = random);
-        taken = taken.wrapping_add(1);
-    }
-    (bytes, taken)
-}
-
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者と、書けない受け取り先なら `End`
-/// - 後: `length` バイトの乱数 ([`block`] の並び) を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない)。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptw::the_default_host_matches_windows)
+/// - 後: `length` バイトの乱数 ([`Stream::CryptoApi`] の並び) を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない)。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 書く途中で止まる。乱数の番号は書けた後で進める
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Capacity, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, length, buffer): (Hcrypt, Capacity, Va)) -> Result<Reply, End> {
@@ -183,23 +158,10 @@ pub(super) fn gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (buffer, length): (Va,
 /// 乱数の並びの次を `buffer` へ `length` バイト書いて TRUE。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Capacity, Va) -> Result<Reply, End>)]
 fn fill(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, length: Capacity, buffer: Va) -> Result<Reply, End> {
-    let serial = ctx.dll().crypt.randoms;
-    let (bytes, taken) = random_bytes(sake::guest::host_len(length.0), serial);
+    let Drawn { bytes, used } = Stream::CryptoApi.draw(ctx.dll().crypt.randoms, sake::guest::host_len(length.0));
     if abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.is_err() {
         return Err(unsupported(api, Advapi32Case::UnwritableRandom));
     }
-    ctx.dll_mut().crypt.randoms = serial.wrapping_add(taken);
+    ctx.dll_mut().crypt.randoms = used;
     Ok(Reply::Return(TRUE))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::block;
-
-    #[test]
-    fn random_blocks_differ() {
-        let blocks: sake_ordered::BTreeSet<super::Block> = (0..1000).map(block).collect();
-        assert_eq!(blocks.len(), 1000);
-        assert_eq!(block(7), block(7));
-    }
 }

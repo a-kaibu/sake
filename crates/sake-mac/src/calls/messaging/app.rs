@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
 use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
 use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
@@ -46,7 +46,8 @@ const fn look(kind: u64) -> Option<Look> {
     match kind {
         3 => Some(Look::CheckBox),
         4 => Some(Look::Radio),
-        0..=2 | 5..=7 => Some(Look::Push),
+        1 | 2 | 6 => Some(Look::Toggle),
+        0 | 5 | 7 => Some(Look::Push),
         _ => None,
     }
 }
@@ -212,9 +213,9 @@ const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
         (Flag::Editable, Kind::Field { style, .. }) => Ok(style.editable),
         (Flag::Selectable, Kind::Field { style, .. }) => Ok(style.selectable()),
         (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
-        // (`isFlipped` を測ったのは素の部品だけ)
+        // (`isFlipped` を測ったのは素の部品だけで、スイッチの真偽は測っていない)
         (Flag::Flipped, Kind::View) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Switch { .. }) => Err(receiver()),
     }
 }
 
@@ -257,7 +258,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Click::Sends(Sends::To(Target(target), Action(action))) => Some(Message { receiver: target, selector: action, argument: this }),
                     Click::Sends(Sends::Nothing) => None,
                     // (相手の無い動作が辿る応答の連なりは測っていない)
-                    Click::Sends(Sends::Chain) => return Err(argument()),
+                    Click::Sends(Sends::Chain) | Click::Mixed => return Err(argument()),
                     Click::NotButton => return Err(receiver()),
                 };
                 send(cpu, message);
@@ -438,6 +439,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Kind::View
                 } else if isa == app(messaging)?.class(Class::TextField)? {
                     Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() }
+                } else if isa == app(messaging)?.class(Class::Switch)? {
+                    Kind::Switch { switch: Switch::default(), wiring: Wiring::default() }
                 } else if isa == app(messaging)?.class(Class::Button)? {
                     Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, toggle: Toggle::Two(false), look: Look::Push }
                 } else {
@@ -475,6 +478,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let units = match Self::kind(messaging, this)? {
                     Kind::Field { value, .. } => value.clone(),
                     Kind::Button { toggle, .. } => written(*toggle).to_vec(),
+                    Kind::Switch { switch, .. } => switch.written(),
                     Kind::View => return Err(receiver()),
                 };
                 self.made(messaging, units)
@@ -482,18 +486,22 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::ButtonTitle => {
                 let units = match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } => title.clone(),
-                    Kind::View | Kind::Field { .. } => return Err(receiver()),
+                    Kind::View | Kind::Field { .. } | Kind::Switch { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
             View::Is(flag) => Ok(u64::from(answer(flag, Self::kind(messaging, this)?)?)),
-            View::State => Ok(Self::toggle(messaging, this)?.value().cast_unsigned()),
+            View::State => match Self::kind(messaging, this)? {
+                Kind::Switch { switch, .. } => Ok(switch.state().cast_unsigned()),
+                Kind::Button { toggle, .. } => Ok(toggle.value().cast_unsigned()),
+                Kind::View | Kind::Field { .. } => Err(receiver()),
+            },
             View::AllowsMixed => Ok(u64::from(matches!(Self::toggle(messaging, this)?, Toggle::Three(_)))),
             View::Font => {
                 let set = match Self::kind(messaging, this)? {
                     Kind::Field { ink, .. } => ink.font,
                     Kind::Button { .. } => None,
-                    Kind::View => return Err(receiver()),
+                    Kind::View | Kind::Switch { .. } => return Err(receiver()),
                 };
                 match set {
                     Some(at) => Ok(at),
@@ -503,7 +511,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::TextColor => {
                 let set = match Self::kind(messaging, this)? {
                     Kind::Field { ink, .. } => ink.color,
-                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                    Kind::View | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
                 };
                 match set {
                     Some(at) => Ok(at),
@@ -521,7 +529,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn toggle(messaging: &mut Messaging, at: u64) -> Result<Toggle, Stop> {
         match Self::kind(messaging, at)? {
             Kind::Button { toggle, .. } => Ok(*toggle),
-            Kind::View | Kind::Field { .. } => Err(receiver()),
+            Kind::View | Kind::Field { .. } | Kind::Switch { .. } => Err(receiver()),
         }
     }
 
@@ -613,7 +621,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let units = self.units(messaging, value)?;
                 match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } => *title = units,
-                    Kind::View | Kind::Field { .. } => return Err(receiver()),
+                    Kind::View | Kind::Field { .. } | Kind::Switch { .. } => return Err(receiver()),
                 }
             }
             Setting::Button(setting) => {
@@ -632,6 +640,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                             }
                             true
                         }
+                        Kind::Switch { wiring, .. } => match setting {
+                            ButtonSetting::Target => {
+                                wiring.target = value;
+                                true
+                            }
+                            ButtonSetting::Action => {
+                                wiring.action = value;
+                                true
+                            }
+                            ButtonSetting::Bezel | ButtonSetting::State | ButtonSetting::Mixed | ButtonSetting::Type => false,
+                        },
                         Kind::View | Kind::Field { .. } => false,
                     },
                 };
@@ -669,7 +688,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                         FieldSetting::Font => ink.font = Some(value),
                         FieldSetting::TextColor => ink.color = Some(value),
                     },
-                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                    Kind::View | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
                 }
             }
         }

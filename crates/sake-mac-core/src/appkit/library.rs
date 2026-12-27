@@ -356,11 +356,13 @@ pub enum Class {
     FontManager,
     /// `NSColor`
     Color,
+    /// `NSSwitch`
+    Switch,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    const ALL: [Self; 12] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color];
+    const ALL: [Self; 13] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch];
 
     const fn name(self) -> &'static [u8] {
         match self {
@@ -376,6 +378,7 @@ impl Class {
             Self::Font => b"NSFont",
             Self::FontManager => b"NSFontManager",
             Self::Color => b"NSColor",
+            Self::Switch => b"NSSwitch",
         }
     }
 
@@ -385,7 +388,7 @@ impl Class {
             Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control => Some(Self::View),
-            Self::TextField | Self::Button => Some(Self::Control),
+            Self::TextField | Self::Button | Self::Switch => Some(Self::Control),
         }
     }
 
@@ -402,6 +405,7 @@ impl Class {
             Self::Font => Some([b"_OBJC_CLASS_$_NSFont", b"_OBJC_METACLASS_$_NSFont"]),
             Self::FontManager => Some([b"_OBJC_CLASS_$_NSFontManager", b"_OBJC_METACLASS_$_NSFontManager"]),
             Self::Color => Some([b"_OBJC_CLASS_$_NSColor", b"_OBJC_METACLASS_$_NSColor"]),
+            Self::Switch => Some([b"_OBJC_CLASS_$_NSSwitch", b"_OBJC_METACLASS_$_NSSwitch"]),
             Self::Notification | Self::Array => None,
         }
     }
@@ -628,6 +632,13 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"state", assembly.ask(Method::View(View::State))),
         (b"allowsMixedState", assembly.ask(Method::View(View::AllowsMixed))),
     ]);
+    let switch = methods([
+        (b"performClick:", click),
+        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
+        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
+        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
+        (b"state", assembly.ask(Method::View(View::State))),
+    ]);
     let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
     let made = assembly.ask_with_fourth(Method::Factory(Factory::Button));
     let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
@@ -679,6 +690,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Font => (&font, &[&font_class]),
             Class::FontManager => (&manager, &[&manager_class]),
             Class::Color => (&color, &[&color_class]),
+            Class::Switch => (&switch, &[]),
             Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();

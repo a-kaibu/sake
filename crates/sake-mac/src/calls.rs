@@ -116,6 +116,8 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::TooLong => 63,
         Refusal::NotEmpty => 66,
         Refusal::NotSupported => 45,
+        // (macOS の、無い属性は ENOATTR)
+        Refusal::NoData => 93,
         Refusal::Overflow => 84,
     }
 }
