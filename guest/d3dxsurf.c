@@ -40,6 +40,43 @@ static void last(HRESULT hr) {
     contents();
 }
 
+static HRESULT WINAPI update_surface(void *self, void *from, const long *rect, void *to, const long *point) {
+    DWORD list[3];
+    (void)self;
+    list[0] = level_of(to);
+    list[1] = rect ? (DWORD)rect[0] : D;
+    list[2] = point ? (DWORD)point[0] : D;
+    said("UpdateSurface", level_of(from), list, 3);
+    return 0;
+}
+static HRESULT WINAPI stretch_rect(void *self, void *from, const long *from_rect, void *to, const long *to_rect, DWORD filter) {
+    DWORD list[4];
+    (void)self;
+    list[0] = level_of(to);
+    list[1] = from_rect ? (DWORD)from_rect[0] : D;
+    list[2] = to_rect ? (DWORD)to_rect[0] : D;
+    list[3] = filter;
+    said("StretchRect", level_of(from), list, 4);
+    return 0;
+}
+
+/* 置き場 `from_pool` の面から置き場 `to_pool` の面へ。 */
+static void pooled(const char *name, DWORD from_pool, DWORD to_pool, DWORD to_side, DWORD to_format, DWORD filter) {
+    struct texture *from, *to;
+    void *texture = NULL;
+    void *other = NULL;
+    HRESULT hr;
+    put(name);
+    put("\r\n");
+    make_texture(device, 4, 4, 1, 0, A8R8G8B8, from_pool, &other, NULL);
+    from = other;
+    make_texture(device, to_side, to_side, 1, 0, to_format, to_pool, &texture, NULL);
+    to = texture;
+    SetLastError(0);
+    hr = D3DXLoadSurfaceFromSurface(&to->surface[0], NULL, NULL, &from->surface[0], NULL, NULL, filter, 0);
+    last(hr);
+}
+
 static void loaded(const char *name, DWORD width, DWORD height, DWORD format, const long *to_rect, DWORD to_width, DWORD to_height, DWORD to_format, const long *from_rect, DWORD filter, DWORD key) {
     struct texture *from, *to;
     void *texture = NULL;
@@ -95,6 +132,13 @@ static void cases(void) {
     SetLastError(0);
     hr = D3DXLoadSurfaceFromSurface(NULL, NULL, NULL, NULL, NULL, NULL, 1, 0);
     last(hr);
+    pooled("default to default", POOL_DEFAULT, POOL_DEFAULT, 4, A8R8G8B8, 1);
+    pooled("default to default shrink", POOL_DEFAULT, POOL_DEFAULT, 2, A8R8G8B8, 1);
+    pooled("default to default 565", POOL_DEFAULT, POOL_DEFAULT, 4, R5G6B5, 1);
+    pooled("system to default", POOL_SYSTEMMEM, POOL_DEFAULT, 4, A8R8G8B8, 1);
+    pooled("default to system", POOL_DEFAULT, POOL_SYSTEMMEM, 4, A8R8G8B8, 1);
+    pooled("system to system", POOL_SYSTEMMEM, POOL_SYSTEMMEM, 4, A8R8G8B8, 1);
+    pooled("managed to default", POOL_MANAGED, POOL_DEFAULT, 4, A8R8G8B8, 1);
     buffer("buffer 16", 16);
     buffer("buffer 0", 0);
     buffer("buffer huge", 0x7FFFFFF0u);
@@ -110,6 +154,8 @@ void entry(void) {
     objects();
     surface_table[3] = (void *)surf_device;
     surface_table[10] = (void *)surf_type;
+    table[30] = (void *)update_surface;
+    table[34] = (void *)stretch_rect;
     cases();
     put("d3dxsurf: end\r\n");
     ExitProcess(42);
