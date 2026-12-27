@@ -378,6 +378,30 @@ void entry(void) {
     run_show("show maximized", "sr.exe", 3);
     run_show("show no activate", "sr.exe", 4);
     run_show("show default", "sr.exe", 10);
+    run_a("relative name with missing directory", NULL, "sr.dir\\..\\sr.exe", "/c", "sr.nowhere");
+    run_a("relative directory", NULL, "sr.exe", "/c", "sr.dir");
+    {
+        EXECUTEINFO info;
+        unsigned char *bytes = (unsigned char *)&info;
+        DWORD i;
+        for (i = 0; i < sizeof info; i++) {
+            bytes[i] = 0;
+        }
+        info.size = sizeof info;
+        info.mask = TRIAL_MASK;
+        info.show = 1;
+        info.file = full;
+        info.parameters = "/c";
+        info.directory = work;
+        put("ex with directory\r\n");
+        line(" returned", (DWORD)ShellExecuteExA(&info));
+        line(" instance", (DWORD)(SIZE_T)info.instance);
+        if (info.process != NULL) {
+            collect();
+            WaitForSingleObject(info.process, 30000);
+            CloseHandle(info.process);
+        }
+    }
     run_w("wide full name", "open", full, "/c wide");
     run_w("wide missing", NULL, "srnone.exe", NULL);
     run_ex("wide ex", 1, full, "/c ex");
