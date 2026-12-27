@@ -22,6 +22,7 @@ use crate::objects;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
 use sake::win::kernel32::codepage::wide;
+use sake_gdiplus_rules::page::logfont_height;
 use sake_kernel32::path::encode_units;
 
 /// 普通の太さ (FW_NORMAL)。
@@ -257,7 +258,7 @@ pub(super) fn tell_logfont(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (f
     let face = write(face, ctx.core().code_page).ok_or(unsupported(api, GdiplusCase::UnmeasuredFaceName))?;
     let weight = if font.style & BOLD == 0 { NORMAL_WEIGHT } else { BOLD_WEIGHT };
     let marks = [mark(font.style, ITALIC), mark(font.style, UNDERLINE), mark(font.style, STRIKEOUT), charset];
-    let mut bytes = le_bytes(&[em.to_int().wrapping_neg(), 0, 0, 0, weight, u32::from_le_bytes(marks), 0]);
+    let mut bytes = le_bytes(&[logfont_height(em), 0, 0, 0, weight, u32::from_le_bytes(marks), 0]);
     bytes.extend(face);
     Ok(Reply::after(ctx.write_or_raise(out, &bytes)?, Status::Ok.reply()))
 }
