@@ -1,0 +1,88 @@
+//! epoll の引数と `struct epoll_event` の並び。
+
+use crate::errno::Errno;
+use crate::robust::Width;
+
+/// `EPOLL_CTL_ADD`・`DEL`・`MOD`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// 足す。
+    Add,
+    /// 解く。
+    Delete,
+    /// 替える。
+    Modify,
+}
+
+/// `epoll_ctl` の操作。
+///
+/// # 契約
+/// - 後: 知らない番号は `None` @test(sake-linux-core epoll::tests::events_are_laid_out_as_linux_does)
+#[must_use]
+pub const fn change(number: u32) -> Option<Change> {
+    match number {
+        1 => Some(Change::Add),
+        2 => Some(Change::Delete),
+        3 => Some(Change::Modify),
+        _ => None,
+    }
+}
+
+/// `struct epoll_event` のバイト数。x86 では詰めて 12、他では `data` を 8 の境に置いて 16。
+///
+/// # 契約
+/// - 後: 語の幅で決まる @test(sake-linux-core epoll::tests::events_are_laid_out_as_linux_does)
+#[must_use]
+pub const fn size(word: Width) -> usize {
+    match word {
+        Width::Narrow => 12,
+        Width::Long => 16,
+    }
+}
+
+/// 起きたことと、呼んだ側の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Event {
+    /// `EPOLL*` の旗。
+    pub events: u32,
+    /// 呼んだ側の値。
+    pub data: u64,
+}
+
+/// `bytes` を `struct epoll_event` として読む。
+///
+/// # 契約
+/// - 拒む: 長さが足りなければ EFAULT
+/// - 後: 旗と値 @test(sake-linux-core epoll::tests::events_are_laid_out_as_linux_does)
+pub fn read(bytes: &[u8], word: Width) -> Result<Event, Errno> {
+    let data = bytes.get(..size(word)).and_then(<[u8]>::last_chunk::<8>);
+    match (bytes.first_chunk::<4>(), data) {
+        (Some(events), Some(data)) => Ok(Event { events: u32::from_le_bytes(*events), data: u64::from_le_bytes(*data) }),
+        (Some(_) | None, Some(_) | None) => Err(Errno::BadAddress),
+    }
+}
+
+/// `event` を並びにする。
+///
+/// # 契約
+/// - 後: 長さは [`size`] で、[`read`] で読み戻せる @test(sake-linux-core epoll::tests::events_are_laid_out_as_linux_does)
+#[must_use]
+pub fn write(Event { events, data }: Event, word: Width) -> Vec<u8> {
+    let mut bytes = events.to_le_bytes().to_vec();
+    bytes.resize(size(word).saturating_sub(8), 0);
+    bytes.extend_from_slice(&data.to_le_bytes());
+    bytes
+}
+
+/// `epoll_wait` の `maxevents`。
+///
+/// # 契約
+/// - 拒む: 正でないか、並びが `int` のバイト数を超えれば EINVAL
+/// - 後: 返せる数 @test(sake-linux-core epoll::tests::events_are_laid_out_as_linux_does)
+pub fn most(wanted: u32, word: Width) -> Result<usize, Errno> {
+    let limit = i32::MAX.unsigned_abs().checked_div(u32::try_from(size(word)).map_err(|_| Errno::Invalid)?).ok_or(Errno::Invalid)?;
+    if wanted == 0 || wanted > limit { Err(Errno::Invalid) } else { usize::try_from(wanted).map_err(|_| Errno::Invalid) }
+}
+
+#[cfg(test)]
+mod tests;

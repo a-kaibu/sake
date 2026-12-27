@@ -490,6 +490,8 @@ width_shaped! {
     OverlappedAt,
     /// プログラムの関数の番地。呼ぶ形は幅で違う。
     CodeAt,
+    /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
+    FlashInfoIn,
 }
 
 impl SecurityIn {

@@ -35,6 +35,7 @@ pub mod cpuinfo;
 pub mod dirent;
 #[cfg(test)]
 mod little;
+pub mod epoll;
 pub mod errno;
 pub mod futex;
 pub mod groups;

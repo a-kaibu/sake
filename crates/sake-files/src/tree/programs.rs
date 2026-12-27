@@ -287,6 +287,7 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Socket(id))) => Ok(format!("socket:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Counter)) => Ok(b"anon_inode:[eventfd]".to_vec()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Watcher)) => Ok(b"anon_inode:[eventpoll]".to_vec()),
             Magic::Descriptor(Held::Node { node, description }) => {
                 if self.is_directory(node)? {
                     let mut path = self.way(node, true)?;
