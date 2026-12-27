@@ -475,7 +475,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 505
+calculations = 483
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -905,7 +905,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 9
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
