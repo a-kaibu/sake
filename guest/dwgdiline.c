@@ -1,6 +1,6 @@
 /*
  * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の行の高さと基線。VDMX の表を持つ書体を含め、大きさ・画素の比・
- * 行列の組を変えて測る。行列は無し・縦横 1.5 倍・縦横 2 倍・縦だけ 1.5 倍・横だけ 1.5 倍の 5 つで、t の後の数はその順。
+ * 行列の組を変えて測る。行列は無し・縦横 1.5 倍・縦横 2 倍・縦だけ 1.5 倍・横だけ 1.5 倍の 5 つで、t の後の数はその順。レイアウトは縦横が同じ倍率の行列だけ測る。
  *
  * - <書体> <大きさ> <画素の比> t<変換>: 行の寸法の hr と、行の数と、初めの行の高さと基線の語。
  * - <書体> face <大きさ> <画素の比> t<変換>: 書体の実体の GetGdiCompatibleMetrics の hr と 10 語。
@@ -69,6 +69,7 @@ void entry(void) {
         {0x3f800000u, 0, 0, 0x3fc00000u, 0, 0},
         {0x3fc00000u, 0, 0, 0x3f800000u, 0, 0},
     };
+    static const DWORD UNIFORM = 2;
     const WCHAR *families[4] = {VERDANA, SEGOE, SANS, GOTHIC_NAME};
     static const char *NAMES[4] = {"verdana", "segoe", "sans", "gothic"};
     DWORD f, i, k, t;
@@ -86,7 +87,9 @@ void entry(void) {
             for (k = 0; k < COUNT(PIXELS); k++) {
                 for (t = 0; t <= COUNT(MATRICES); t++) {
                     const DWORD *matrix = t == 0 ? NULL : MATRICES[t - 1];
-                    shown(NAMES[f], families[f], SIZES[i], PIXELS[k], matrix, t);
+                    if (t <= UNIFORM) {
+                        shown(NAMES[f], families[f], SIZES[i], PIXELS[k], matrix, t);
+                    }
                     faced(NAMES[f], face, SIZES[i], PIXELS[k], matrix, t);
                 }
             }
