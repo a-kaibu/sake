@@ -259,8 +259,6 @@ pub struct Window {
     pub cues_hidden: bool,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
     pub shutdown_reason: bool,
-    /// プロパティ (SetPropA)。
-    pub props: Vec<props::Prop>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -385,6 +383,8 @@ pub struct User {
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// ウィンドウごとのメニューの行。
     pub bars: sake_user32_core::windowmenu::WindowMenus,
+    /// ウィンドウごとのプロパティ。
+    pub props: sake_user32_core::props::WindowProps,
     /// ウィンドウの役割 (ゲストのクラスでないもの)。
     pub roles: roles::Roles,
     /// スレッドごとの IME の状態。
@@ -524,8 +524,9 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し (`ime_windows` の始末)、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    pub fn forget(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し (`ime_windows` の始末)、クラスのウィンドウの数を減らして、外したウィンドウのプロパティを返す (呼び出し側がアトムを手放す) @test(the_gui_scenario_matches_windows)
+    #[must_use]
+    pub fn forget(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Vec<sake_user32_core::props::Prop>> {
         let window = self.close(surfaces, hwnd)?;
         if let Family::Child { parent, .. } = window.family
             && let Some(entry) = self.windows.get_mut(parent)
@@ -561,7 +562,7 @@ impl User {
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
         }
-        Some(window)
+        Some(self.props.forget(hwnd))
     }
 
     /// スレッドが終わった。そのウィンドウ (メッセージは送らない) とタイマを消し、列を返す
@@ -571,7 +572,7 @@ impl User {
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
     /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.long_highs, self.flashes, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
-    pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
+    pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<sake_user32_core::props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
         for (hwnd, window) in &self.windows {
@@ -584,9 +585,7 @@ impl User {
             self.creating.remove(&hwnd);
             self.dialogs.remove(&hwnd);
             self.message_boxes.remove(&hwnd);
-            if let Some(window) = self.forget(surfaces, hwnd) {
-                props.extend(window.props);
-            }
+            props.extend(self.forget(surfaces, hwnd).into_iter().flatten());
         }
         self.openings.remove(&thread);
         self.ime.exited(thread);

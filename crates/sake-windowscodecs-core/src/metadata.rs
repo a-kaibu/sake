@@ -1,0 +1,5 @@
+//! IWICMetadataQueryReader と、その名前の IEnumString。
+//!
+//! 全て Windows 実機 (guest/wicmeta.golden) で測った。
+
+pub mod calls;

@@ -32,6 +32,13 @@ proptest! {
     }
 
     #[test]
+    fn an_answered_key_swallows_one_character_once(vk in 0u32..48, held in held()) {
+        let swallow = Swallow::default().pressed(vk, held).answered(vk, held);
+        let taken = core::iter::successors(swallow.taken(), |left| left.taken()).count();
+        prop_assert_eq!(taken, 1);
+    }
+
+    #[test]
     fn only_the_moving_keys_and_space_change_states(vk in 0u32..256) {
         let moving = [0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28].contains(&vk);
         prop_assert_eq!(Key::of(vk).is_some(), moving);

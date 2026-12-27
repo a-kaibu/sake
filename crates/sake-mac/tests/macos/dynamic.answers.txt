@@ -547,6 +547,27 @@ end
 case flush_closed
 run exit 18
 end
+case std_flags
+run exit 0 303b303b303b303b
+end
+case std_err_closed
+run exit 8 313b303b303b
+end
+case std_err_close
+run exit 19 68690a6f75740a
+end
+case std_out_close
+run exit 19 6f75740a
+end
+case std_out_close_closed
+run exit 8
+end
+case std_out_failed
+run exit 19
+end
+case std_out_cleared
+run exit 9
+end
 case malloc
 run exit 1 61
 end

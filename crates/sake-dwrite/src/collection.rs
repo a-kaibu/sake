@@ -1,5 +1,6 @@
 //! システムの書体の集まり (IDWriteFontCollection から IDWriteFontCollection3) と、それを返す工場の方法。
 
+use sake::win::portable::WordOut;
 use sake_num::{Absent, OrAbsent as _};
 use super::api::{answered, created, made, works};
 use super::cases::DwriteCase;
@@ -97,8 +98,8 @@ const fn left_by_check(first: bool, machine: CodePage) -> Option<WinError> {
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: [`system_collection`] の集まり。プロセスで初めての形式か集まりなら最後のエラーが 0、更新を確かめる呼び出し (`check` が 0 でない) なら最後のエラーは [`left_by_check`]。初めて更新を確かめた工場は、それまでの集まりを分け合うのをやめる @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwfirstlist::the_default_host_matches_windows) @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32), Asked) -> Result<Reply, End>)]
-fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check): (u32, Va, u32), asked: Asked) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, WordOut, u32), Asked) -> Result<Reply, End>)]
+fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check): (u32, WordOut, u32), asked: Asked) -> Result<Reply, End> {
     if let Err(reply) = begun(ctx, api, this, out)? {
         return Ok(reply);
     }
@@ -131,8 +132,8 @@ pub(super) const fn model_of(number: u32) -> Model {
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Bool32)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, check): (ComObject, Va, Bool32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut, Bool32)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, check): (ComObject, WordOut, Bool32)) -> Result<Reply, End> {
     gathered(ctx, "IDWriteFactory::GetSystemFontCollection", (this.0, out, check.0), Asked::USUAL)
 }
 
@@ -141,8 +142,8 @@ pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, o
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, Va, Bool32)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, out, check): (ComObject, Bool32, Va, Bool32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, WordOut, Bool32)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, out, check): (ComObject, Bool32, WordOut, Bool32)) -> Result<Reply, End> {
     gathered(ctx, "IDWriteFactory3::GetSystemFontCollection", (this.0, out, check.0), Asked { remote: remote.0 != 0, model: Model::Shapes })
 }
 
@@ -151,8 +152,8 @@ pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End> {
     gathered(ctx, "IDWriteFactory6::GetSystemFontCollection", (this.0, out, 0), Asked { remote: remote.0 != 0, model: model_of(model.0) })
 }
 
@@ -161,8 +162,8 @@ pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End> {
     gathered(ctx, "IDWriteFactory7::GetSystemFontCollection", (this.0, out, 0), Asked { remote: remote.0 != 0, model: model_of(model.0) })
 }
 
@@ -208,11 +209,11 @@ pub(super) fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this
 /// # 契約
 /// - 拒む: 集まりでないポインタなら `End`。書けない出力先なら access violation
 /// - 後: まず出力先を NULL にする。並びの中の番号なら新しい家族を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFamily";
     let rows = families(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     let Some(row) = at(rows, index.0) else { return Ok(Reply::Return(E_FAIL)) };
@@ -268,8 +269,8 @@ pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
 /// # 契約
 /// - 拒む: 家族か集まりをゲストが多く放して忘れていれば `End`。書けない出力先なら access violation
 /// - 後: 集まりと家族の参照を一つずつ持つ、参照 1 の書体のポインタ @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Va, (Home, Look)) -> Result<Reply, End>)]
-pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: Va, (home, look): (Home, Look)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, WordOut, (Home, Look)) -> Result<Reply, End>)]
+pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: WordOut, (home, look): (Home, Look)) -> Result<Reply, End> {
     referenced(ctx, api, home.collection)?;
     referenced(ctx, api, home.family)?;
     made(ctx, out, Kind::Font { home, look })
@@ -280,11 +281,11 @@ pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: V
 /// # 契約
 /// - 拒む: 集まりでないポインタか、書体の実体でない `face` か、集まりに無い実体なら `End`。NULL の `face` と書けない出力先は access violation
 /// - 後: 実体と鍵の同じ書体を、新しい家族と共に作って書く。他の工場の実体も受ける。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face, out): (ComObject, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFromFontFace";
     let rows = families(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     if let Err(reply) = ctx.read_or_raise::<u32>(face)? {
