@@ -3,10 +3,25 @@
 use sake_ordered::BTreeSet;
 
 use super::item::{Fields, Item};
+use super::At;
 use super::{CommandId, Menus, NotMenu, Target};
 use crate::cases::User32Case;
 
 impl Menus {
+    /// 番号か位置で指された項目を持つメニューと、その中の位置。
+    ///
+    /// # 契約
+    /// - 拒む: 無い番号・範囲の外 (負も) の位置・メニューでないハンドルは `None`
+    /// - 後: 番号なら [`Menus::find_command`] の項目、位置ならその位置の項目 @test(the_menu_functions_agree_with_the_table) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
+    #[must_use]
+    pub fn locate(&self, menu: u32, at: At) -> Option<(u32, usize)> {
+        if !at.by_position {
+            return self.find_command(menu, CommandId(at.item)).ok().flatten();
+        }
+        let index = sake_num::host_len(at.item);
+        self.item(menu, index).map(|_| (menu, index))
+    }
+
     /// メニュー `handle` から番号 `id` の項目を探す (MF_BYCOMMAND)。位置の順に見て、サブメニューの項目はその中を先に
     /// 探す (guest/menustate.golden の dup の行: ポップアップの中の項目が、後の最上段の同じ番号の項目より先)。サブメニューの項目
     /// そのものは、同じメニューの後の項目に見つからないときの控えで、控えが並べば最後のもの (guest/menuinfo.golden の dup・twice・nest の行)。
