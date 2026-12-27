@@ -383,13 +383,17 @@ fn object<A: Arguments>(out: &mut Vec<u8>, spec: &Spec, arguments: &mut A) -> Re
 /// 変換の足した `out` の `from` からを、Foundation の読む文字の UTF-8 にする。
 fn decode(out: &mut Vec<u8>, from: usize, spec: &Spec, conversion: u8) -> Result<(), Unformatted> {
     let bytes = out.split_off(from);
-    let text: String = if conversion == b'c' && spec.bare {
-        bytes.into_iter().filter(|byte| *byte != 0).map(char::from).collect()
-    } else if conversion == b'c' && bytes.contains(&0) {
+    if conversion == b'c' && !spec.bare && bytes.contains(&0) {
         return Err(Unformatted::Directive);
-    } else {
-        bytes.into_iter().map(mac_roman::decode).collect()
-    };
+    }
+    let mut text = String::new();
+    for byte in bytes {
+        if conversion != b'c' || !spec.bare {
+            text.push(mac_roman::decode(byte));
+        } else if byte != 0 {
+            text.push(char::from(byte));
+        }
+    }
     out.extend_from_slice(text.as_bytes());
     Ok(())
 }
