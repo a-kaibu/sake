@@ -6,6 +6,9 @@ use sake_win64::types::{Kind, Lost};
 #[cfg(test)]
 mod tests;
 
+/// 既定の処理が中身に大きさを書くメッセージ。
+const WM_UAHMEASUREMENUITEM: u32 = 0x0094;
+
 /// LPARAM の指す物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointee {
@@ -80,8 +83,9 @@ pub fn pointee(raw: Raw) -> Pointee {
     match lparam(Sent { message: raw.message, wparam }) {
         Lparam::Plain => Pointee::Same,
         Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Pointee::Same,
-        Lparam::Pointed(Kind::Struct(name)) if name == "UAHMEASUREMENUITEM" => Pointee::Unpassable,
-        Lparam::Unknown => Pointee::Unpassable,
+        // 受けた側が中身を書くので、写しを渡せない。
+        Lparam::Pointed(_) if raw.message == WM_UAHMEASUREMENUITEM => Pointee::Unpassable,
         Lparam::Pointed(kind) => Pointee::Copied(Shape(kind)),
+        Lparam::Unknown => Pointee::Unpassable,
     }
 }
