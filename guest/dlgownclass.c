@@ -22,7 +22,8 @@ IMPORT int WINAPI GetClassNameA(HWND hwnd, char *out, int size);
 #define WM_INITDIALOG 0x0110u
 
 /* DLGTEMPLATE (旧い形)。WORD の列で作る。 */
-static WORD template_[256];
+/* 項目の 4 バイトの境界は番地で数えるので、テンプレートも 4 バイトの境界に置く。 */
+static __attribute__((aligned(4))) WORD template_[256];
 static int used;
 static HWND dialog;
 
