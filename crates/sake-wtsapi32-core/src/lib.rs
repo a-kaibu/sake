@@ -1,6 +1,16 @@
-//! wtsapi32 の関数が止める、扱わない使い方。
+//! wtsapi32 (端末のセッション) の処理。
+//!
+//! この crate は `sake` を引かない。表の行と、状態を借りるビューと、頼み (ヒープ) を運ぶ殻は `sake-services` の wtsapi32 にある。
 
-sake::cases! {
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod ask;
+pub mod server;
+pub mod session;
+
+sake_core::cases! {
     /// wtsapi32 の、扱わない使い方。
     Wtsapi32Case {
         OtherThreadsWindow = "他のスレッドのウィンドウ",
