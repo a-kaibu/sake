@@ -154,6 +154,14 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                     info->item.text = asked;
                 }
             }
+            /* LVN_INCREMENTALSEARCH は NMLVFINDITEM (NMHDR の後に始まりの位置と LVFINDINFO)。 */
+            if (code == 0xFFFFFF5Eu) {
+                const DWORD *words = (const DWORD *)((const Notify *)lparam + 1);
+                field("start", words[0]);
+                field("flags", words[1]);
+                put(" string=");
+                put((const char *)words[2]);
+            }
             put("\r\n");
             if (code == 0xFFFFFF65u) {
                 return keyed;
@@ -226,6 +234,7 @@ static void quiet_state(int index, UINT bits, UINT mask) {
 }
 
 IMPORT void WINAPI Sleep(DWORD ms);
+IMPORT UINT WINAPI GetDoubleClickTime(void);
 
 static char found[64];
 
@@ -412,6 +421,80 @@ static void words(HWND parent, DWORD style) {
     DestroyWindow(list);
 }
 
+/* c と打ち、間に message を送ってから h と打つ。探す字は LVN_INCREMENTALSEARCH に出る。 */
+static void between(const char *name, HWND parent, UINT message, WPARAM wparam) {
+    begin(name, parent, LVS_REPORT);
+    typed("c", 'c');
+    put("between:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, message, wparam, 1));
+    states();
+    typed("h", 'h');
+    DestroyWindow(list);
+}
+
+static void later(const char *name, HWND parent, DWORD wait) {
+    begin(name, parent, LVS_REPORT);
+    posted("c", 'c', 0);
+    posted("h", 'h', wait);
+    DestroyWindow(list);
+}
+
+static void more(HWND parent) {
+    static const WPARAM keys[] = {0x28, 0x26, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0x20, 0x0D, 0x1B, 0x09, 0x08, 0x2E, 0x2D, 0x71, 0x10, 0x11, 0x14, 0x43};
+    static char names[] = "keydown.00";
+    static unsigned char state[256];
+    int at;
+    for (at = 0; at < (int)(sizeof(keys) / sizeof(keys[0])); at++) {
+        names[8] = "0123456789ABCDEF"[keys[at] >> 4];
+        names[9] = "0123456789ABCDEF"[keys[at] & 15];
+        between(names, parent, 0x0100u, keys[at]);
+    }
+    between("keyup", parent, 0x0101u, 0x28);
+    between("char.backspace", parent, 0x0102u, 0x08);
+    between("char.linefeed", parent, 0x0102u, 0x0A);
+    between("char.ctrl.a", parent, 0x0102u, 0x01);
+    between("char.delete", parent, 0x0102u, 0x7F);
+    between("kill.focus", parent, 0x0008u, 0);
+    between("set.focus", parent, 0x0007u, 0);
+    between("set.redraw", parent, 0x000Bu, 1);
+
+    begin("alt", parent, LVS_REPORT);
+    GetKeyboardState(state);
+    state[0x12] = 0x80;
+    SetKeyboardState(state);
+    typed("alt.c", 'c');
+    state[0x11] = 0x80;
+    SetKeyboardState(state);
+    typed("ctrl.alt.d", 'd');
+    state[0x11] = 0;
+    state[0x12] = 0;
+    SetKeyboardState(state);
+    DestroyWindow(list);
+
+    begin("space.first", parent, LVS_REPORT);
+    typed("space", ' ');
+    typed("a", 'a');
+    DestroyWindow(list);
+
+    begin("space.late", parent, LVS_REPORT);
+    posted("a", 'a', 0);
+    posted("space", ' ', 3000);
+    DestroyWindow(list);
+
+    begin("sent.late", parent, LVS_REPORT);
+    typed("c", 'c');
+    Sleep(3000);
+    typed("h", 'h');
+    DestroyWindow(list);
+
+    later("wait.700", parent, 700);
+    later("wait.900", parent, 900);
+    later("wait.1100", parent, 1100);
+    later("wait.1500", parent, 1500);
+    later("wait.2200", parent, 2200);
+    line("double.click", GetDoubleClickTime());
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -434,6 +517,7 @@ void entry(void) {
     parent = CreateWindowExA(0, "SakeTypeParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
     words(parent, LVS_REPORT);
     words(parent, LVS_REPORT | LVS_SINGLESEL);
+    more(parent);
 
     begin("timeout", parent, LVS_REPORT);
     posted("c", 'c', 0);
