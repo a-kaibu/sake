@@ -140,7 +140,6 @@ void entry(void) {
         line(" count", count(FLAGS[i]));
     }
 
-    sized(0);
     sized(124);
     sized(188);
     sized(200);
