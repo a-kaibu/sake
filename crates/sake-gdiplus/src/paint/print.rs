@@ -34,7 +34,11 @@ use crate::objects::Point;
 use sake_gdiplus_rules::paint::area::ROUGH;
 use sake_gdiplus_rules::stroke::stroke;
 use sake_gdiplus_rules::paint::brush::Stretch;
-use crate::paint::{Canvas, Clip, Store, canvas_of, close, cover_with, open};
+use crate::paint::{Canvas, Clip, Store, canvas_of, close, cover_with, open, remix};
+use sake_gdiplus_rules::paint::cover::Strip;
+use sake_gdiplus_rules::paint::mix::{Deep, deep};
+use sake_gdiplus_rules::paint::row::Scattered;
+use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
 use crate::pen::{PIXEL, Pen};
 use sake_gdiplus_rules::paint::mix::{Blend, Mixer, Tones, low_word, recast};
 use crate::status::{Answer, Status};
@@ -149,6 +153,35 @@ impl Pigment {
         u64::from(u32::from_le_bytes([blue, green, red, u8::MAX]))
     }
 
+    /// 16 ビットの色の並び `format` の行 `row` に、濃さ `depths` の筆の色を散らして書く。行の始めの画素の番地は `address`、位置は `corner`。
+    ///
+    /// # 契約
+    /// - 拒む: 行が短ければ `None`
+    /// - 後: SourceCopy なら塗る画素だけを置き換える [`scatter_copy`]、他は重ねる [`scatter_row`] の値 @test(sake::guests gdiptf::the_default_host_matches_windows)
+    /// - 変える: row
+    /// - 失敗: 変えうる row — 短い行の終わりまで書く
+    ///
+    /// 篩型で絞らない: 位置と番地はどの値でも
+    fn scatter(&self, format: PixelFormat, copy: bool, row: &mut [u8], (depths, blanks): (&[Depth], bool), (address, (column, line)): (u32, (u32, u32))) -> Option<()> {
+        let mut colors = Vec::with_capacity(depths.len());
+        let mut counts = Vec::with_capacity(depths.len());
+        for depth in depths {
+            let (color, count) = match depth {
+                Depth::Whole => (self.thinned(u8::MAX), 1),
+                Depth::Of16(0) => (0, u32::from(blanks)),
+                Depth::Of16(count) => (self.thinned(self.inks.get(usize::from(*count)).copied()?), 1),
+                Depth::Each(_) => return None,
+            };
+            colors.push(color);
+            counts.push(count);
+        }
+        if copy {
+            scatter_copy(format, row, (&colors, &Strip { first: 0, counts }), Scattered { origin: [0, 0], column, line })
+        } else {
+            scatter_row(format, false, row, &colors, (address, (column, line)))
+        }
+    }
+
     /// 画素の並び `row` の始めの画素から、濃さ `depths` を順に重ねる。
     ///
     /// # 契約
@@ -160,12 +193,15 @@ impl Pigment {
     /// 篩型で絞らない: 濃さはどの値でも
     #[flux_rs::spec(fn(&Self, PixelFormat, &mut Mixer, &mut [u8], (&[Depth], bool)) -> Option<()>)]
     fn lay(&self, format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (depths, blanks): (&[Depth], bool)) -> Option<()> {
+        // 48 ビットの色の絵は描く前に全体を直してあり、塗らない画素はもう直さない
+        let settled = format == PixelFormat::Rgb48;
+        let kept = |mixer: &Mixer<'_>, value| if settled || mixer.copies() { value } else { returned(format, value) };
         for (index, depth) in (0_u32..).zip(depths) {
             let value = pixel(format, row, index)?;
             let laid = match depth {
                 Depth::Whole => mixer.over(Some(self.thinned(u8::MAX)), value)?,
                 Depth::Of16(0) if blanks => mixer.over(Some(0), value)?,
-                Depth::Of16(0) => returned(format, value),
+                Depth::Of16(0) => kept(mixer, value),
                 Depth::Of16(count) => mixer.over(Some(self.thinned(self.inks.get(usize::from(*count)).copied()?)), value)?,
                 Depth::Each(levels) => self.tinted(format, value, *levels),
             };
@@ -201,7 +237,12 @@ impl Print {
             let (at, _) = plane.place(touched.start, y);
             let mut bytes = vec![0; plane.span(span.count())];
             store.read(memory, at, &mut bytes)?;
-            pigment.lay(plane.format, mixer, &mut bytes, (depths, blanks));
+            if deep(plane.format) == Deep::Coarse {
+                // 16 ビットの色の絵は、塗りと同じに散らして書く。表の原点は絵の左上 (guest/gdiptf.golden)
+                pigment.scatter(plane.format, mixer.copies(), &mut bytes, (depths, blanks), (at.get(), (touched.start, y)));
+            } else {
+                pigment.lay(plane.format, mixer, &mut bytes, (depths, blanks));
+            }
             store.write(memory, at, &bytes)?;
         }
         Ok(())
@@ -211,7 +252,7 @@ impl Print {
 /// 描く先 `held` に文字 `letters` を描く。
 ///
 /// # 契約
-/// - 拒む: [`canvas_of`] と [`sheet::sole_sheet`] の拒むもの、32 ビットの色の並びでない絵なら `PrintedFormat`、kome の失敗なら `End`
+/// - 拒む: [`canvas_of`] と [`sheet::sole_sheet`] の拒むもの、番号の絵か 64 ビットの絵への文字と、32 ビットでない色の並びの絵への色ごとの濃さの文字か光の強さで混ぜる文字なら `PrintedFormat`、kome の失敗なら `End`
 /// - 後: 絵が無ければその状態。絵を貸し出していれば GenericError、他は描いて Ok。画素に触れられなければ access violation の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -225,18 +266,25 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
         Ok(open) => open,
         Err(reply) => return Ok(reply),
     };
-    if !matches!(plane.format, PixelFormat::Rgb32 | PixelFormat::Argb32 | PixelFormat::Pargb32) {
-        return Err(unsupported(api, GdiplusCase::PrintedFormat));
-    }
     let Some(pigment) = Pigment::of(letters.color, canvas.held.contrast) else { return Ok(Status::InvalidParameter.reply()) };
     let gamma = matches!(canvas.held.quality, 2 | 3);
     let compose = Compose::of(canvas.held.mode);
     if gamma && compose == Compose::Copy {
         return Err(unsupported(api, GdiplusCase::UnmeasuredCopy));
     }
+    // 番号の絵と 64 ビットの絵への文字は Windows と合わせられていない。他の 32 ビットでない絵への、色ごとの濃さの文字と光の強さで混ぜる文字は測っていない
+    let thirty_two = matches!(plane.format, PixelFormat::Rgb32 | PixelFormat::Argb32 | PixelFormat::Pargb32);
+    let ported = thirty_two || matches!(deep(plane.format), Deep::Coarse) || matches!(plane.format, PixelFormat::Rgb24 | PixelFormat::Rgb48);
+    if !ported || !thirty_two && (gamma || letters.figure.rows.iter().any(|row| row.depths.iter().any(|depth| matches!(depth, Depth::Each(_))))) {
+        return Err(unsupported(api, GdiplusCase::PrintedFormat));
+    }
     let mut mixer = Mixer::new(plane.format, gamma, &palette).composing(compose);
     let areas = canvas.areas();
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
+        // 48 ビットの色の絵は、塗りと同じに、絵の全体を混ぜる色へ直して書き戻す (guest/gdiptf.golden)
+        if plane.format == PixelFormat::Rgb48 && !areas.is_empty() {
+            remix(memory, (&plane, &mut store), &mut mixer)?;
+        }
         for area in &areas {
             letters.run(memory, (&plane, &mut store), &pigment, &mut mixer, area)?;
         }

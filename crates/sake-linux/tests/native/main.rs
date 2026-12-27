@@ -96,7 +96,7 @@ fn programs_run_under_the_same_limits_on_every_machine() {
 #[test]
 fn handlers_run_like_linux() {
     let placed = place(linux::CAUGHT).unwrap();
-    for scene in ["segmentation", "arithmetic", "state", "nested", "pipe", "overflow", "broken", "ended", "interrupted", "held", "forgotten"] {
+    for scene in ["segmentation", "arithmetic", "state", "nested", "pipe", "overflow", "broken", "ended", "interrupted", "held", "forgotten", "futex", "futex_signals"] {
         placed.compare(&[scene], &[]).unwrap();
     }
     // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。

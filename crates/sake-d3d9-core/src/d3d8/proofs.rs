@@ -1,7 +1,9 @@
 //! 状態の番号と、面の形と Lock の範囲の証明: 初めの値の語の数、塊の種類の覚える状態、画素の並び、旗、収まる範囲、面の記述。Windows 実機との照合は guest/d3d8state.c と d3d8lock.c の縦断試験。
 
-use super::image::{LockFlags, Manner, Shape, Span, packing, takes_flags};
+use super::image::{Area, LockFlags, Manner, Shape, Span, packing, takes_flags};
+use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
+use super::update::level_part;
 use sake_raster::geom::Rect;
 
 /// 初めの値の語の数は状態の種類で決まり、描画の状態と段の状態は数の中の番号だけにある。
@@ -102,4 +104,39 @@ fn d3d8_descriptions() {
         assert_eq!((words[0], words[1], words[2], words[3]), (21, 2, shape.usage, shape.pool));
         assert_eq!((words[5], words[6], words[7]), (shape.width, shape.height, shape.depth));
     }
+}
+
+/// 値だけの語の数は、宣言の定数が 60 語まで、コードの注釈が 32767 語まで。引数の印のある語の後ろは 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_token_lengths() {
+    let token: u32 = kani::any();
+    let declared = declaration_tail(token);
+    assert!(declared <= 60 && declared % 4 == 0);
+    assert!(declared == 0 || token >> 29 == 4);
+    let tail = code_tail(token);
+    assert!(tail <= 0x7FFF);
+    assert!(tail == 0 || token < 0x8000_0000);
+    assert!(tail == 0 || token & 0xFFFF == 0xFFFE || tail == 5);
+}
+
+/// 書き換えた所の段の矩形は段の中にあり、元の矩形の全ての画素の行き先を含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_dirty_levels() {
+    let (width, height): (u16, u16) = (kani::any(), kani::any());
+    let level = u32::from(kani::any::<u8>() % 16);
+    let (left, right, x): (u16, u16, u16) = (kani::any(), kani::any(), kani::any());
+    kani::assume(left <= x && x < right && right <= width && height > 0);
+    // 段の幅が半分の切り捨てなので、端の画素の行き先は段の外にもなる。
+    let at = u32::from(x) >> level;
+    let shape = Shape { width: (u32::from(width) >> level).max(1), height: (u32::from(height) >> level).max(1), depth: 1, format: 21, usage: 0, pool: 0, samples: 0 };
+    let rect = Rect { left: u32::from(left), top: 0, right: u32::from(right), bottom: u32::from(height) };
+    let part = Area { rect, front: 0, back: 1 };
+    let Some(made) = level_part(part, level, shape) else { panic!("16 ビットの座標は収まる") };
+    assert!((made.front, made.back) == (0, 1));
+    let made = made.rect;
+    assert!(made.right <= shape.width * 4 && made.bottom <= shape.height);
+    assert!(made.left <= made.right);
+    assert!(at >= shape.width || (made.left <= at * 4 && at * 4 < made.right));
 }

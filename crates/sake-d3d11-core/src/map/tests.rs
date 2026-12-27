@@ -1,5 +1,6 @@
 //! 写し方の表と、面としての説明。
 
+use crate::map::MapTarget;
 use super::{Access, allowed, described, mapping, openable};
 use crate::describe::{buffer, linear, plane, volume};
 use crate::resource::{Shape, Usage};
@@ -10,7 +11,7 @@ const ACCESS: [u32; 4] = [0, 0x1_0000, 0x2_0000, 0x3_0000];
 /// 使い方ごとの、写せる写し方 (READ 1・WRITE 2・READ_WRITE 3・WRITE_DISCARD 4・WRITE_NO_OVERWRITE 5)。
 #[test]
 fn each_usage_maps_its_kinds() {
-    let kinds = |usage: Usage, cpu: u32| (0..8).filter(|kind| allowed(Shape::Buffer, usage, cpu, *kind)).collect::<Vec<u32>>();
+    let kinds = |usage: Usage, cpu: u32| (0..8).filter(|kind| allowed(MapTarget { shape: Shape::Buffer, usage, cpu }, *kind)).collect::<Vec<u32>>();
     assert_eq!(ACCESS.map(|cpu| kinds(Usage::Staging, cpu)), [vec![], vec![2], vec![1], vec![1, 2, 3]]);
     assert_eq!(ACCESS.map(|cpu| kinds(Usage::Dynamic, cpu)), [const { [4, 5] }; 4].map(Vec::from));
     for usage in [Usage::Default, Usage::Immutable] {
@@ -22,7 +23,7 @@ fn each_usage_maps_its_kinds() {
 #[test]
 fn only_buffers_map_without_overwriting() {
     for shape in [Shape::Line, Shape::Plane, Shape::Volume] {
-        assert!(allowed(shape, Usage::Dynamic, 0x1_0000, 4) && !allowed(shape, Usage::Dynamic, 0x1_0000, 5));
+        assert!(allowed(MapTarget { shape, usage: Usage::Dynamic, cpu: 0x1_0000 }, 4) && !allowed(MapTarget { shape, usage: Usage::Dynamic, cpu: 0x1_0000 }, 5));
     }
 }
 

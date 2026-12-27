@@ -714,6 +714,115 @@ static void timers(void) {
     line("kept", (word)call3(CALL_ALARM, 0, 0, 0));
 }
 
+// futex の待ちと起こし。番号は i386 の futex と clock_gettime。
+enum { CALL_FUTEX = 240, CALL_CLOCK = 265 };
+enum { WAIT = 0, WAKE = 1, WAIT_BITSET = 9, WAKE_BITSET = 10, OWN = 128, REAL = 256 };
+
+// 引数が 6 つのシステムコール (6 番目は ebp)。
+sword six(word number, word first, word second, word third, word fourth, word fifth, word sixth);
+__asm__(".globl six\nsix:\n push %ebp\n push %edi\n push %esi\n push %ebx\n mov 20(%esp), %eax\n mov 24(%esp), %ebx\n mov 28(%esp), %ecx\n mov 32(%esp), %edx\n mov 36(%esp), %esi\n mov 40(%esp), %edi\n mov 44(%esp), %ebp\n int $0x80\n pop %ebx\n pop %esi\n pop %edi\n pop %ebp\n ret\n");
+
+static sword futex(volatile u32 *at, word op, word value, struct timespec *time, word bits) {
+    return six(CALL_FUTEX, (word)at, op, value, (word)time, 0, bits);
+}
+
+// 待つ子。待ちの答えの符号を替えた値を終了コードにする。
+static sword waiter_of(volatile u32 *at, word op, word bits) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        leave((int)-futex(at, op, *at, 0, bits));
+    }
+    return pid;
+}
+
+// 合わせて `wanted` 人を起こすまで繰り返し、起こした数を返す (子が待ち始める前に起こすと 0)。
+static sword wake(volatile u32 *at, word op, word wanted, word bits) {
+    sword total = 0;
+    for (;;) {
+        sword woken = futex(at, op, wanted - total, 0, bits);
+        if (woken < 0) return woken;
+        total += woken;
+        if (total >= (sword)(wanted ? wanted : 1)) return total;
+        sleep_for(1);
+    }
+}
+
+static volatile u32 own = 5;
+
+static void futexes(void) {
+    struct timespec soon = {0, 10000000}, none = {0, 0}, past = {0, 1}, later;
+    line("different", (word)futex(&own, WAIT | OWN, 6, 0, 0));
+    line("timed out", (word)futex(&own, WAIT | OWN, 5, &soon, 0));
+    line("no time", (word)futex(&own, WAIT, 5, &none, 0));
+    line("past", (word)futex(&own, WAIT_BITSET | OWN, 5, &past, 1));
+    line("past real", (word)futex(&own, WAIT_BITSET | OWN | REAL, 5, &past, 1));
+    if (call3(CALL_CLOCK, 1, (word)&later, 0)) leave(120);
+    later.seconds += 1;
+    line("until", (word)futex(&own, WAIT_BITSET | OWN, 5, &later, 1));
+    line("nobody", (word)futex(&own, WAKE | OWN, 100, 0, 0));
+    volatile u32 *shared = (volatile u32 *)map(0, 4096, 3, 0x21, (word)-1);
+    // 自分だけの命令の列と、旗の無い命令の列は別。
+    sword child = waiter_of(shared, WAIT, 0);
+    sleep_for(100);
+    line("other queue", (word)futex(shared, WAKE | OWN, 100, 0, 0));
+    line("woke", (word)wake(shared, WAKE, 1, 0));
+    reap(child);
+    // 印の重なる待ち手だけを起こす。
+    sword first = waiter_of(shared, WAIT_BITSET, 1);
+    sword second = waiter_of(shared + 1, WAIT_BITSET, 2);
+    sleep_for(100);
+    line("no bit", (word)futex(shared, WAKE_BITSET, 100, 0, 4));
+    line("second", (word)wake(shared + 1, WAKE_BITSET, 1, 6));
+    reap(second);
+    // 0 人を頼んでも 1 人は起こす。
+    line("zero", (word)wake(shared, WAKE, 0, 0));
+    reap(first);
+    // 頼んだ数まで起こす。
+    sword children[3];
+    for (int i = 0; i < 3; i++) children[i] = waiter_of(shared, WAIT, 0);
+    line("two", (word)wake(shared, WAKE, 2, 0));
+    line("rest", (word)wake(shared, WAKE, 1, 0));
+    for (int i = 0; i < 3; i++) reap(children[i]);
+    // 写した後の自分だけのメモリは、同じ番地でも別の列。
+    child = call3(CALL_FORK, 0, 0, 0);
+    if (child == 0) {
+        sleep_for(100);
+        leave((int)futex(&own, WAKE, 100, 0, 0));
+    }
+    struct timespec while_ = {0, 300000000};
+    line("copied", (word)futex(&own, WAIT, 5, &while_, 0));
+    reap(child);
+    // 終わった待ち手は列に残らない。
+    child = waiter_of(shared, WAIT, 0);
+    sleep_for(100);
+    line("killed", (word)call3(CALL_KILL, (word)child, 9, 0));
+    reap(child);
+    line("left", (word)futex(shared, WAKE, 100, 0, 0));
+}
+
+static void on_wake_signal(void) {}
+
+// 待ちをシグナルが中断する。期限の無い待ちは SA_RESTART ならやり直す。
+static void futex_signals(void) {
+    volatile u32 *shared = (volatile u32 *)map(0, 4096, 3, 0x21, (word)-1);
+    static const u32 flags[] = {0, SA_RESTART};
+    for (int i = 0; i < 2; i++) {
+        act(SIG_USR, (word)on_wake_signal, flags[i], 0);
+        for (int timed = 0; timed < 2; timed++) {
+            sword child = call3(CALL_FORK, 0, 0, 0);
+            if (child == 0) {
+                struct timespec long_ = {2, 0};
+                leave((int)-futex(shared, WAIT, 0, timed ? &long_ : 0, 0));
+            }
+            sleep_for(100);
+            line("sent", (word)call3(CALL_KILL, (word)child, SIG_USR, 0));
+            sleep_for(100);
+            line("woke", (word)futex(shared, WAKE, 1, 0, 0));
+            reap(child);
+        }
+    }
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -738,6 +847,8 @@ int start(word *stack) {
     else if (same(scene, "waiter")) waiter();
     else if (same(scene, "replaced")) replaced();
     else if (same(scene, "timers")) timers();
+    else if (same(scene, "futex")) futexes();
+    else if (same(scene, "futex_signals")) futex_signals();
     else return 2;
     return 0;
 }

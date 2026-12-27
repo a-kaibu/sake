@@ -9,7 +9,7 @@ use sake::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
 use super::block::lowest_free;
 use super::device::Device;
 use super::image::{get_words, put_words};
-use super::shading::{CODE_END, DECLARATION_END, Fault, VERTEX_CONSTANTS, check_pixel_code, parse_vertex_code, code_tail, declaration_tail, parse_declaration};
+use sake_d3d9_core::d3d8::shading::{CODE_END, DECLARATION_END, Fault, VERTEX_CONSTANTS, check_pixel_code, parse_vertex_code, code_tail, declaration_tail, parse_declaration};
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -99,7 +99,7 @@ fn accepted<T>(api: &'static str, checked: Result<T, Fault>) -> Result<Option<T>
     match checked {
         Ok(value) => Ok(Some(value)),
         Err(Fault::Invalid) => Ok(None),
-        Err(Fault::Unmeasured(case)) => Err(unsupported(api, case)),
+        Err(Fault::Unmeasured) => Err(unsupported(api, D3d8Case::ShaderToken)),
     }
 }
 
