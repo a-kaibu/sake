@@ -3,6 +3,7 @@
 //! 色の並びを 0 から 1 の整った並びに直し、線の長さから決めた 2 の冪の数の色の表にして、隣の二色を 256 段の重みで混ぜる
 //! (guest/d2dpaint.golden の gradient の行の全ての画素で確かめた)。
 
+use crate::color::Route;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -86,13 +87,24 @@ pub(super) enum Path {
     Radial(Option<radial::Rings>),
 }
 
+/// 色の混ぜ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mix {
+    /// 渡した値のまま混ぜ、混ぜた色を `route` で変換してから透けを掛ける。変換しないものが D2D1_GAMMA_2_2。
+    Encoded(Route),
+    /// 光の強さに直して混ぜる (D2D1_GAMMA_1_0)。
+    Linear,
+    /// 透けを掛けてから混ぜる (D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED)。`route` は透けを外した色に掛ける。
+    Premultiplied(Route),
+}
+
 /// 線形グラデーションのブラシの値。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Gradient {
     /// 色の並び。
     pub stops: Vec<Stop>,
-    /// 色を混ぜる空間 (D2D1_GAMMA)。
-    pub gamma: u32,
+    /// 色の混ぜ方。
+    pub mix: Mix,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
     pub extend: u32,
     /// 色の変わる向きの始めの点。
@@ -192,8 +204,8 @@ impl Ramp {
     }
 
     fn over(gradient: Gradient, look: &Look, canvas: &Canvas, extent: Extent) -> Result<Ramp, Refusal> {
-        let Gradient { stops, gamma, extend, start, end } = gradient;
-        let even = Even::prepared(stops, gamma)?;
+        let Gradient { stops, mix, extend, start, end } = gradient;
+        let even = Even::prepared(stops, mix)?;
         let (opacity, upright) = (share(look.opacity), extent.upright);
         let [[x, y], [far, low]] = [start, end];
         let ends = if x.equals(far) && y.equals(low) { None } else { Some(axis(product(look.matrix, canvas.matrix), start, end)) };
@@ -201,12 +213,12 @@ impl Ramp {
             let length = table_length(length, extend);
             coefficients(from, to, length, extend).map(|path| (path, length))
         });
-        let one = || if extend == CLAMP { vec![pixel(even.middle(), gamma)] } else { even.pieces(1, gamma) };
+        let one = || if extend == CLAMP { vec![pixel(even.middle(), mix)] } else { even.pieces(1, mix) };
         let Some((path, length)) = found else { return Ok(Ramp { texels: one(), length: 1, extend, opacity, upright, path: Path::Still }) };
         let texels = match (extend, length.checked_sub(2)) {
             (CLAMP, None) => one(),
-            (CLAMP, Some(inner)) => core::iter::once(pixel(even.before, gamma)).chain(even.pieces(inner, gamma)).chain([pixel(even.after, gamma)]).collect(),
-            (_, _) => even.pieces(length, gamma),
+            (CLAMP, Some(inner)) => core::iter::once(pixel(even.before, mix)).chain(even.pieces(inner, mix)).chain([pixel(even.after, mix)]).collect(),
+            (_, _) => even.pieces(length, mix),
         };
         Ok(Ramp { texels, length, extend, opacity, upright, path: Path::new(path, (length, extend), extent)? })
     }

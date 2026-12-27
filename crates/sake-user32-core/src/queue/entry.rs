@@ -11,14 +11,14 @@ use sake_input_core::key::Vk;
 use sake_num::Clamped as _;
 use sake_winapi::args::Hwnd;
 
-use super::{KeyboardFocus, Queue};
+use super::Queue;
 use crate::changes::{QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT};
 use crate::input::{Click, Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use crate::keys;
 use crate::mapping::point_word;
 use crate::message::signed;
 
-impl<S, F: KeyboardFocus> Queue<S, F> {
+impl<S> Queue<S> {
     /// 入力のメッセージ (届いた順)。
     ///
     /// # 契約
@@ -33,7 +33,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 ([`bits`]) を立てる @test(the_input_scenario_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, Queued))]
+    #[flux_rs::spec(fn(&mut Queue<S>, Queued))]
     pub fn push_input(&mut self, entry: Queued) {
         let message = entry.message;
         if message.message == WM_MOUSEMOVE
@@ -64,7 +64,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: フォーカスがあれば、全てのキーの入力の宛先がそのウィンドウ @test(sake::guests ctlinput::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>))]
+    #[flux_rs::spec(fn(&mut Queue<S>))]
     pub fn aim_keys(&mut self) {
         let Some(focus) = self.focus.hwnd() else { return };
         for queued in &mut self.input {
@@ -108,7 +108,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: その番号の入力が無くなる @test(the_input_scenario_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, u64))]
+    #[flux_rs::spec(fn(&mut Queue<S>, u64))]
     pub fn remove_input(&mut self, serial: u64) {
         self.input.retain(|queued| queued.serial != serial);
     }
@@ -147,7 +147,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: `hwnd` 宛ての投函と入力が無くなる @test(the_gui_scenario_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, u32))]
+    #[flux_rs::spec(fn(&mut Queue<S>, u32))]
     pub fn forget_window(&mut self, hwnd: u32) {
         self.posted.retain(|message| message.hwnd != hwnd);
         self.input.retain(|queued| queued.message.hwnd != hwnd);

@@ -6,12 +6,14 @@ use core::num::NonZeroU64;
 use kome::{AddrWidth, InstanceId, Instant, Kernel, Limits, PageSize, Start, ThreadId};
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{FIRST_THREAD_TIMER, Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Taking, Timer, Timers, earliest, expired, following, take};
+use super::{FIRST_THREAD_TIMER, Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Taking, Timer, TimerTable, earliest, expired, following};
 
 #[derive(Clone, Debug)]
 enum Op {
     Set { thread: usize, hwnd: u32, id: u64, millis: u32 },
     Kill { thread: usize, hwnd: u32, id: u64 },
+    ForgetWindow(u32),
+    ForgetThread(usize),
     Advance(u64),
     Take { thread: usize, hwnd: Option<u32>, remove: bool },
 }
@@ -21,6 +23,8 @@ fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         (0usize..2, 0u32..3, id.clone(), 0u32..60).prop_map(|(thread, hwnd, id, millis)| Op::Set { thread, hwnd, id, millis }),
         (0usize..2, 0u32..3, id).prop_map(|(thread, hwnd, id)| Op::Kill { thread, hwnd, id }),
+        (0u32..3).prop_map(Op::ForgetWindow),
+        (0usize..2).prop_map(Op::ForgetThread),
         (0u64..80_000_000).prop_map(Op::Advance),
         (0usize..2, prop::option::of(0u32..3), proptest::bool::ANY).prop_map(|(thread, hwnd, remove)| Op::Take { thread, hwnd, remove }),
     ]
@@ -38,19 +42,6 @@ fn threads() -> [ThreadId; 2] {
     std::array::from_fn(|_| kernel.create_thread(process, Start::Ready).unwrap().0)
 }
 
-#[derive(Default)]
-struct Table {
-    list: Vec<Timer>,
-    next_thread: u32,
-    next_order: u64,
-}
-
-impl Table {
-    fn timers(&mut self) -> Timers<'_> {
-        Timers { list: &mut self.list, next_thread: &mut self.next_thread, next_order: &mut self.next_order }
-    }
-}
-
 struct Model {
     key: Key,
     period: u64,
@@ -62,10 +53,10 @@ struct Model {
 #[test]
 fn running_out_of_thread_timer_numbers() {
     let [thread, _] = threads();
-    let mut table = Table { next_thread: 1, ..Table::default() };
+    let mut table = TimerTable { next_thread: 1, ..TimerTable::default() };
     let key = Key { thread, hwnd: 0, id: 0 };
-    assert_eq!(table.timers().set(key, Setting { millis: 1, proc_addr: 0 }, Instant::ZERO), None);
-    assert!(table.list.is_empty());
+    assert_eq!(table.set(key, Setting { millis: 1, proc_addr: 0 }, Instant::ZERO), None);
+    assert!(table.is_empty());
     assert_eq!(table.next_order, 1);
 }
 
@@ -76,7 +67,7 @@ proptest! {
     #[test]
     fn timers_agree_with_a_model(ops in prop::collection::vec(op(), 1..60)) {
         let threads = threads();
-        let mut table = Table::default();
+        let mut table = TimerTable::default();
         let mut model: Vec<Model> = Vec::new();
         let mut now = 0u64;
         let mut orders = 0u64;
@@ -86,7 +77,7 @@ proptest! {
                 Op::Set { thread, hwnd, id, millis } => {
                     let key = Key { thread: threads[thread], hwnd, id };
                     let proc_addr = u32::try_from(step).unwrap();
-                    let got = table.timers().set(key, Setting { millis, proc_addr }, Instant::from_nanos(now));
+                    let got = table.set(key, Setting { millis, proc_addr }, Instant::from_nanos(now));
                     let period = u64::from(millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM)).saturating_mul(1_000_000);
                     let due = now.saturating_add(period);
                     if let Some(timer) = model.iter_mut().find(|timer| timer.key == key && (hwnd != 0 || id != 0)) {
@@ -108,15 +99,23 @@ proptest! {
                 Op::Kill { thread, hwnd, id } => {
                     let key = Key { thread: threads[thread], hwnd, id };
                     let had = model.iter().any(|timer| timer.key == key);
-                    prop_assert_eq!(table.timers().kill(key), had);
+                    prop_assert_eq!(table.kill(key), had);
                     model.retain(|timer| timer.key != key);
+                }
+                Op::ForgetWindow(hwnd) => {
+                    table.forget_window(hwnd);
+                    model.retain(|timer| timer.key.hwnd != hwnd);
+                }
+                Op::ForgetThread(thread) => {
+                    table.forget_thread(threads[thread]);
+                    model.retain(|timer| timer.key.thread != threads[thread]);
                 }
                 Op::Advance(nanos) => now = now.saturating_add(nanos),
                 Op::Take { thread, hwnd, remove } => {
                     let thread = threads[thread];
                     let accepts = |window: u32| hwnd.is_none_or(|wanted| wanted == window);
                     let soonest = model.iter().filter(|timer| timer.key.thread == thread && accepts(timer.key.hwnd)).map(|timer| timer.due).min();
-                    prop_assert_eq!(earliest(&table.list, thread, accepts).map(Instant::nanos), soonest);
+                    prop_assert_eq!(earliest(&table, thread, accepts).map(Instant::nanos), soonest);
                     let want = model
                         .iter_mut()
                         .filter(|timer| timer.key.thread == thread && timer.due <= now && accepts(timer.key.hwnd))
@@ -126,7 +125,7 @@ proptest! {
                         asked.set(asked.get().saturating_add(1));
                         grid(at)
                     };
-                    let got = take(&mut table.list, &Taking { thread, remove, now: Instant::from_nanos(now), accepts, interrupt });
+                    let got = table.take(&Taking { thread, remove, now: Instant::from_nanos(now), accepts, interrupt });
                     match want {
                         Some(want) => {
                             let got = got.unwrap();
@@ -142,8 +141,8 @@ proptest! {
                     }
                 }
             }
-            prop_assert_eq!(table.list.len(), model.len());
-            for (timer, want) in table.list.iter().zip(&model) {
+            prop_assert_eq!(table.len(), model.len());
+            for (timer, want) in table.iter().zip(&model) {
                 prop_assert_eq!((timer.due.nanos(), timer.order), (want.due, want.order));
             }
         }
@@ -171,11 +170,11 @@ proptest! {
     #[test]
     fn an_expired_timer_is_the_one_asked_for(millis in 0u32..100, later in 0u64..200_000_000) {
         let thread = threads()[0];
-        let mut table = Table::default();
-        table.timers().set(Key { thread, hwnd: 1, id: 2 }, Setting { millis, proc_addr: 0 }, Instant::from_nanos(0));
-        let fires = table.list.first().map(Timer::fires).unwrap();
+        let mut table = TimerTable::default();
+        table.set(Key { thread, hwnd: 1, id: 2 }, Setting { millis, proc_addr: 0 }, Instant::from_nanos(0));
+        let fires = table.first().map(Timer::fires).unwrap();
         let now = Instant::from_nanos(later);
-        prop_assert_eq!(expired(&table.list, Key { thread, hwnd: 1, id: 2 }, now), (fires <= now).then_some(fires));
-        prop_assert_eq!(expired(&table.list, Key { thread, hwnd: 1, id: 3 }, now), None);
+        prop_assert_eq!(expired(&table, Key { thread, hwnd: 1, id: 2 }, now), (fires <= now).then_some(fires));
+        prop_assert_eq!(expired(&table, Key { thread, hwnd: 1, id: 3 }, now), None);
     }
 }

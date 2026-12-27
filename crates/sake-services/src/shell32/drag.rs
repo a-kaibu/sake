@@ -21,7 +21,7 @@ use sake::win::Reply;
 
 /// ファイルを落とす関数。
 pub static APIS: [Api; 5] = [
-    api!(Shell32, "DragAcceptFiles", drag_accept_files, loads ShellMalloc),
+    api!(Shell32, "DragAcceptFiles", portable drag_accept_files, loads ShellMalloc),
     api!(Shell32, "DragQueryFileA", portable query::drag_query_file_a, loads ShellMalloc),
     api!(Shell32, "DragQueryFileW", portable query::drag_query_file_w, loads ShellMalloc),
     api!(Shell32, "DragQueryPoint", portable query::drag_query_point, loads ShellMalloc),

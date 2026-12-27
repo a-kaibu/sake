@@ -13,11 +13,14 @@ use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_row_a, def_window_proc_row_w};
 use super::input::send::send_input;
 use super::input::api::{get_async_key_state, get_key_state, show_window, show_window_async, translate_message};
-use super::input::focus::{get_active_window, get_focus, set_focus};
+use super::input::focus::{get_active_window, keyboard, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
-use super::timers::{kill_timer, set_timer};
+use super::timers::timing;
+use super::imewnd::Known;
+use super::seq::Step;
+use sake_user32_core::timers::calls::{kill_timer, set_timer};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
@@ -55,8 +58,8 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetMessageA", portable get_message_a),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
     row!(User32, "PostQuitMessage", portable post_quit_message),
-    row!(User32, "SetTimer", address_answer set_timer),
-    row!(User32, "KillTimer", portable kill_timer),
+    row!(User32, "SetTimer", address_answer pure(timing) set_timer::<Step, Known<'_>>),
+    row!(User32, "KillTimer", pure(timing) kill_timer::<Step, Known<'_>>),
     row!(User32, "FillRect", portable fill_rect, crate::frame::FirstUse::CALLED),
     row!(User32, "FrameRect", portable frame_rect),
     row!(User32, "InvertRect", invert_rect),
@@ -67,7 +70,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetForegroundWindow", get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
     row!(User32, "SetFocus", portable set_focus),
-    row!(User32, "GetFocus", portable get_focus),
+    row!(User32, "GetFocus", pure(keyboard) sake_user32_core::focus::get_focus),
     row!(User32, "GetActiveWindow", portable get_active_window),
     row!(User32, "SetCursorPos", set_cursor_pos, crate::frame::FirstUse::CALLED),
     row!(User32, "ClipCursor", clip_cursor),

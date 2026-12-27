@@ -277,22 +277,6 @@ fn user_window_proc_target() {
     }
 }
 
-/// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは
-/// 作った番号で呼ばれる)。任意のハンドルと番号。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_timer_reply() {
-    let hwnd: u32 = kani::any();
-    let id: u64 = kani::any();
-    let got = crate::timers::timer_reply(hwnd, id);
-    if hwnd != 0 && id == 0 {
-        assert!(got == 1);
-    } else {
-        assert!(got == id);
-    }
-    assert!(hwnd == 0 || got != 0);
-}
-
 /// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、
 /// 拡張の様式が WS_EX_TOOLWINDOW (と WS_EX_WINDOWEDGE) だけのとき。任意の様式。
 #[kani::proof]

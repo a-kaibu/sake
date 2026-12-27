@@ -120,6 +120,8 @@ pub(super) struct Lower<'a> {
     eager: bool,
     /// `precise` の付いた値に流れ込む変数と関数。
     precise: Rc<Precise>,
+    /// 容器を使う相手。
+    reader: crate::Reader,
 }
 
 /// 誤りか警告。
