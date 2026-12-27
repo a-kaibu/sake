@@ -30,6 +30,8 @@ const TOO_SMALL: u32 = 0x8007_007a;
 const MEASURED_LAST: u32 = 40;
 /// 値の大きさの下限 (DWORD)。
 const VALUE_SIZE: u32 = 4;
+/// 読む値のバイト数。
+const VALUE_BYTES: usize = 4;
 /// DWMWA_WINDOW_CORNER_PREFERENCE。
 const CORNER_PREFERENCE: u32 = 33;
 /// 角の丸め方として受け付ける最大の値。
@@ -75,7 +77,7 @@ fn set_window_attribute(ctx: &mut Ctx<'_, '_, Dwmapi>, (hwnd, attribute, value, 
     if attribute.0 > MEASURED_LAST {
         return Err(unsupported(API, DwmapiCase::UnmeasuredAttribute));
     }
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), value, VALUE_SIZE as usize).or_unsupported(API, DwmapiCase::UnreadableValue)?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), value, VALUE_BYTES).or_unsupported(API, DwmapiCase::UnreadableValue)?;
     let value = match bytes[..] {
         [a, b, c, d] => u32::from_le_bytes([a, b, c, d]),
         _ => return Err(unsupported(API, DwmapiCase::UnreadableValue)),
