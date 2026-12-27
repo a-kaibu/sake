@@ -17,6 +17,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake::win::portable::SecurityIn;
 use sake_advapi32_core::inherit::Node;
 use sake::win::kernel32::{Kernel32, notify};
 use crate::secured::Doing;
@@ -51,8 +52,8 @@ use sake::win::kernel32::folders::{SYSTEM_WOW64, WINDOWS, file_removed};
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 13] = [
-    api!(Kernel32, "CreateDirectoryA", create_directory_a),
-    api!(Kernel32, "CreateDirectoryW", create_directory_w),
+    api!(Kernel32, "CreateDirectoryA", portable create_directory_a),
+    api!(Kernel32, "CreateDirectoryW", portable create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", portable remove_directory_w),
     api!(Kernel32, "DeleteFileA", portable delete_file_a),
@@ -418,10 +419,10 @@ pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: Hos
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, SecurityIn)) -> Result<Reply, End>)]
+fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, SecurityIn)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    crate::folders::security::plain_security(ctx, API, security.get())?;
+    crate::folders::security::plain_security(ctx, API, security)?;
     change(ctx, API, name.get(), Chars::Ansi, Change::CreateDirectory)
 }
 
@@ -432,10 +433,10 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, SecurityIn)) -> Result<Reply, End>)]
+fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, SecurityIn)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    crate::folders::security::plain_security(ctx, API, security.get())?;
+    crate::folders::security::plain_security(ctx, API, security)?;
     change(ctx, API, name.get(), Chars::Wide, Change::CreateDirectory)
 }
 

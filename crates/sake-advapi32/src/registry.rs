@@ -42,7 +42,7 @@ use sake::win::handles::key::{KeyId, KeyRights, MAXIMUM_ALLOWED};
 use sake::win::{Reply, state};
 use sake::win::args::{Hkey, AccessMask, Options, Reserved};
 use sake::win::ctx::Ctx;
-use sake::win::portable::HandleOut;
+use sake::win::portable::{HandleOut, SecurityIn};
 use sake_kernel32::folders::Chars;
 use crate::Advapi32;
 use sake::end::End;
@@ -55,7 +55,7 @@ pub static APIS: [Api; 16] = [
     api!(Advapi32, "RegOpenKeyExA", portable reg_open_key_ex_a),
     api!(Advapi32, "RegOpenKeyExW", portable reg_open_key_ex_w),
     api!(Advapi32, "RegCreateKeyExA", reg_create_key_ex_a),
-    api!(Advapi32, "RegCreateKeyExW", reg_create_key_ex_w),
+    api!(Advapi32, "RegCreateKeyExW", portable reg_create_key_ex_w),
     api!(Advapi32, "RegCreateKeyA", reg_create_key_a),
     api!(Advapi32, "RegCreateKeyW", reg_create_key_w),
     api!(Advapi32, "RegCloseKey", portable reg_close_key),
@@ -361,15 +361,15 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &[
 /// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを (無ければ途中も) 作って `access` の権利で開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, class, options, access, security, result, disposition): (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, Va, Options, AccessMask, SecurityIn, HandleOut, Va)) -> Result<Reply, End>)]
+fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, class, options, access, security, result, disposition): (Hkey, Va, Reserved, Va, Options, AccessMask, SecurityIn, HandleOut, Va)) -> Result<Reply, End> {
     if reserved.0 != 0 || options.0 != 0 {
         return Err(unsupported(api, Advapi32Case::NonzeroReservedOrOptions));
     }
     if !read_name(ctx, api, chars, class)?.is_empty() {
         return Err(unsupported(api, Advapi32Case::ClassName));
     }
-    if security.get() != 0 {
+    if !security.is_null() {
         return Err(unsupported(api, Advapi32Case::SecurityAttributes));
     }
     if access.0 & (KEY_WOW64_64KEY | KEY_WOW64_32KEY) != 0 {
@@ -384,7 +384,7 @@ fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
     };
     let now = now(ctx);
     let (at, created) = create_path(&mut ctx.dll_mut().registry, api, from, &name, now)?;
-    hand_out(ctx, api, at, access, HandleOut::narrow(result))?;
+    hand_out(ctx, api, at, access, result)?;
     put(ctx, api, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?;
     Ok(Reply::Return(SUCCESS))
 }
@@ -393,8 +393,8 @@ fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
 /// - 拒む: [`create_key_ex`] の拒むもの
 /// - 後: [`create_key_ex`] の A 版の答え @test(sake::guests registry::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End>)]
-fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Options, AccessMask, SecurityIn, HandleOut, Va)) -> Result<Reply, End>)]
+fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Options, AccessMask, SecurityIn, HandleOut, Va)) -> Result<Reply, End> {
     create_key_ex(ctx, "RegCreateKeyExA", Chars::Ansi, args)
 }
 
@@ -402,8 +402,8 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserve
 /// - 拒む: [`create_key_ex`] の拒むもの
 /// - 後: [`create_key_ex`] の W 版の答え @test(sake::guests regw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End>)]
-fn reg_create_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Options, AccessMask, SecurityIn, HandleOut, Va)) -> Result<Reply, End>)]
+fn reg_create_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Options, AccessMask, SecurityIn, HandleOut, Va)) -> Result<Reply, End> {
     create_key_ex(ctx, "RegCreateKeyExW", Chars::Wide, args)
 }
 

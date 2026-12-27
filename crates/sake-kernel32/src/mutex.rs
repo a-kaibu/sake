@@ -13,9 +13,9 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::SecurityIn;
 use sake_kernel32_core::wait::mutex::{Gave, Mutex, Refused};
 use kome::{Deadline, Resource, SignalMode, SignalOp, SignalSpec, WaitMode, WaitOutcome, WaitStart};
-use sake::guest::Va;
 use sake::win::args::{AccessMask, Ansi, Bool32, Flags, TextIn, Wide};
 use sake::win::api::{Api, FALSE, TRUE, api, pseudo};
 use sake::win::kernel32::Kernel32;
@@ -33,7 +33,7 @@ use sake::win::kernel32::mutex::{MutexKey, hold_again, signal_of, taken, took};
 /// mutex の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "CreateMutexA", create_mutex_a),
-    api!(Kernel32, "CreateMutexW", create_mutex_w),
+    api!(Kernel32, "CreateMutexW", portable create_mutex_w),
     api!(Kernel32, "CreateMutexExA", create_mutex_ex_a),
     api!(Kernel32, "CreateMutexExW", create_mutex_ex_w),
     api!(Kernel32, "OpenMutexA", open_mutex_a),
@@ -69,8 +69,8 @@ pub(super) fn make(ctx: &mut Ctx<'_, '_, Kernel32>, held: bool) -> Result<Option
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
     crate::named::create_whole(ctx, "CreateMutexA", (security, name.into()), Recipe::Mutex { held: owned.0 != 0 })
 }
 
@@ -83,8 +83,8 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va,
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
     crate::named::create_whole(ctx, "CreateMutexW", (security, name.into()), Recipe::Mutex { held: owned.0 != 0 })
 }
 
@@ -108,8 +108,8 @@ const fn flagged(flags: u32) -> Option<Recipe> {
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_mutex_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_mutex_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (SecurityIn, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
     let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
     crate::named::create(ctx, "CreateMutexExA", (security, name.into()), recipe, access)
 }
@@ -123,8 +123,8 @@ fn create_mutex_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, ac
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_mutex_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_mutex_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (SecurityIn, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
     let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
     crate::named::create(ctx, "CreateMutexExW", (security, name.into()), recipe, access)
 }
