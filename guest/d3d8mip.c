@@ -84,7 +84,6 @@ static DWORD shrunk(DWORD i) {
 }
 
 void entry(void) {
-    static const DWORD unsettled[] = {33, 59, 75, 211, 213, 217, 235};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8mip");
@@ -95,9 +94,7 @@ void entry(void) {
         call0(DEVICE8_BEGIN_SCENE);
         hr |= shrunk(i);
         call0(DEVICE8_END_SCENE);
-        if (is_settled(unsettled, COUNT(unsettled), i)) {
-            picture("mip", i, hr);
-        }
+        picture("mip", i, hr);
         SLOT(CALL0, target, SURFACE8_RELEASE)(target);
     }
     put("d3d8mip: end\r\n");
