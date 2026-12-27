@@ -6,7 +6,7 @@ mod tests;
 use sake_vector::real::Real;
 
 /// 固定小数点 16.16 の 1。
-const ONE: u64 = 0x1_0000;
+const ONE: i64 = 0x1_0000;
 
 /// 一つの向きの、元の `source` 画素を `dest` 画素に伸び縮みさせた対応。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,21 +18,17 @@ pub struct Stretched {
 }
 
 impl Stretched {
-    /// 描く先の端から `offset` 番目の画素が写す、最近傍の元の画素。一画素の進みは `source / dest` を 16.16 の固定小数点に
-    /// 四捨五入した値で、`offset` 倍に半分を足して整数部を取る。描く先か元の外なら `None` (guest/gdipdi.golden)。
-    #[must_use]
-    pub fn nearest(self, offset: i64) -> Option<u32> {
-        let offset = u64::try_from(offset).ok().filter(|offset| *offset < u64::from(self.dest))?;
-        let twice = u64::from(self.source).saturating_mul(2 * ONE).saturating_add(u64::from(self.dest));
-        let step = twice.checked_div(u64::from(self.dest).saturating_mul(2))?;
-        let at = offset.saturating_mul(step).saturating_add(ONE / 2) / ONE;
-        u32::try_from(at).ok().filter(|at| *at < self.source)
-    }
-
     /// 伸び縮みがあるか。
     #[must_use]
     pub const fn scales(self) -> bool {
         self.source != self.dest
+    }
+
+    /// 描く先の画素 `pixel` まで進んだ元の位置 (16.16 の固定小数点) を、`source × pixel / dest` の 65536 倍に四捨五入した値。
+    fn scaled(self, pixel: i64) -> Option<i64> {
+        let dest = i128::from(self.dest);
+        let twice = i128::from(pixel).checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE).checked_mul(2)?)?.checked_add(dest)?;
+        i64::try_from(twice.checked_div_euclid(dest.checked_mul(2)?)?).ok()
     }
 }
 
@@ -46,10 +42,66 @@ pub struct Span {
 }
 
 impl Span {
-    /// 描く先の画素 `pixel` が写す元の画素。始まりより前と、外は `None`。
+    /// 描く先の画素 `pixel` の、元の位置 (16.16 の固定小数点)。描く先の外は `None`。
+    ///
+    /// 位置は画面の画素の番号に一画素の進み (`source / dest` を四捨五入した値) を掛け、始まりの画素の分を引く。始まりの分だけは
+    /// 掛けてから丸めるので、始まりが右にあるほど、丸めた進みとの差が現れる (guest/gdipdk.golden)。
+    fn position(self, pixel: u32) -> Option<i64> {
+        let corner = i64::from(self.corner);
+        let offset = i64::from(pixel).checked_sub(corner)?;
+        if offset < 0 || offset >= i64::from(self.stretched.dest) {
+            return None;
+        }
+        let step = self.stretched.scaled(1)?;
+        corner.checked_add(offset)?.checked_mul(step)?.checked_sub(self.stretched.scaled(corner)?)
+    }
+
+    /// 描く先の画素 `pixel` が写す、最近傍の元の画素。位置に半分を足した整数部。描く先か元の外は `None`。
     #[must_use]
-    pub fn source_of(self, pixel: u32) -> Option<u32> {
-        self.stretched.nearest(i64::from(pixel).saturating_sub(i64::from(self.corner)))
+    pub fn nearest(self, pixel: u32) -> Option<u32> {
+        let at = self.position(pixel)?.checked_add(ONE / 2)?.div_euclid(ONE);
+        u32::try_from(at).ok().filter(|at| *at < self.stretched.source)
+    }
+
+    /// 描く先の画素 `pixel` が混ぜる、隣り合う二つの元の画素と右側の重み。描く先の外は `None`。
+    #[must_use]
+    pub fn blend(self, pixel: u32) -> Option<Blend> {
+        let position = self.position(pixel)?;
+        let [_, weight, ..] = position.to_le_bytes();
+        Some(Blend { first: position.div_euclid(ONE), weight })
+    }
+}
+
+/// 隣り合う二つの画素の色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pair {
+    /// 手前の画素の色。
+    pub first: u32,
+    /// 次の画素の色。
+    pub next: u32,
+}
+
+/// 一つの向きで混ぜる二つの元の画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Blend {
+    /// 手前の画素の番号。元の外 (-1 など) もある。
+    pub first: i64,
+    /// 次の画素の重み (256 分のいくつ)。
+    pub weight: u8,
+}
+
+impl Blend {
+    /// 二つの色を、成分ごとに重みで混ぜて四捨五入した色。
+    #[must_use]
+    pub fn mix(self, Pair { first, next }: Pair) -> u32 {
+        let weight = u32::from(self.weight);
+        let mut mixed = first.to_le_bytes();
+        for (to, next) in mixed.iter_mut().zip(next.to_le_bytes()) {
+            let sum = u32::from(*to).saturating_mul(256_u32.saturating_sub(weight)).saturating_add(u32::from(next).saturating_mul(weight)).saturating_add(128);
+            let [_, value, ..] = sum.to_le_bytes();
+            *to = value;
+        }
+        u32::from_le_bytes(mixed)
     }
 }
 

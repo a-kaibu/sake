@@ -611,6 +611,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdk"
+about = "GDI+ の双線形の伸び縮みと、始まりの位置を変えた最近傍"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
