@@ -4,6 +4,7 @@ use sake_save::Save;
 
 use super::refusal::Refusal;
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 

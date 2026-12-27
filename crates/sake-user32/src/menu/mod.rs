@@ -549,18 +549,18 @@ const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 拒む: メニューでない、範囲の外の位置、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
 ///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Reply, End>)]
-pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, Option<&crate::defproc::Copied>) -> Result<Reply, End>)]
+pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32, copied: Option<&crate::defproc::Copied>) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DefWindowProcA";
-    let mut words = match ctx.read_or_raise::<[u32; MEASURE_WORDS]>(Va::new(lparam))? {
+    let mut words = match crate::defproc::words::<MEASURE_WORDS>(ctx, lparam, copied)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
     let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, User32Case::UahMeasureNotMenu))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, User32Case::UahMeasureOutOfRange))?;
     measured(&mut words, MenuFont::of(ctx.core().code_page).text_width(item.name())?);
-    let bytes: Vec<u8> = sake::guest::le_bytes(&words);
+    let bytes = crate::defproc::Copied::written(copied, sake::guest::le_bytes(&words))?;
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
         Ok(()) => ctx.fail(WinError::SUCCESS, 0),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),

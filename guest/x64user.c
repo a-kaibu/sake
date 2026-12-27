@@ -326,6 +326,10 @@ static void messages(void) {
     line("sent_wparam_low", (DWORD)sent_wparam);
     line("sent_lparam_high", (DWORD)((unsigned long long)sent_lparam >> 32));
     line("sent_lparam_low", (DWORD)sent_lparam);
+    /* 持ち主の定めるメッセージは、どの値でも既定の処理が 0 を返す。 */
+    line("default_app", (DWORD)DefWindowProcW(window, 0x8001, (WPARAM)0x700000008ull, (LPARAM)0x90000000aull));
+    /* 題名は、既定の処理が覚える。 */
+    line("default_text", (DWORD)DefWindowProcW(window, 0x000c, 0, (LPARAM)TITLE));
     line("timer_gone", KillTimer(window, (void *)7));
 }
 

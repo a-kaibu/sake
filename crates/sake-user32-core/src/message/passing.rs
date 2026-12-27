@@ -34,6 +34,16 @@ impl Shape {
         self.0.sizes().map(|(_, wide)| wide)
     }
 
+    /// 32 ビットの形の `narrow` を、64 ビットの形の `wide` へ書き戻す。欄の間は変えない。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが違えば [`Lost`] @test(a_structure_that_changes_its_shape_is_copied)
+    /// - 後: 欄は広げた値 @test(a_structure_that_changes_its_shape_is_copied)
+    /// - 失敗: 変えうる wide — 広げられない欄の前は書いてある
+    pub fn widened(self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
+        self.0.widened(narrow, wide)
+    }
+
     /// 64 ビットの形の `bytes` を 32 ビットの形にする。
     ///
     /// # 契約
@@ -65,6 +75,31 @@ pub fn read_by_user32(raw: Raw) -> Result<Raw, Unshaped> {
     Ok(Raw { wparam: words.wparam, lparam: words.lparam, ..raw })
 }
 
+/// メッセージ `raw` の LPARAM が指す、幅で形の変わる構造体の形。0 と、変わらないものと、知らないメッセージは `None`。
+///
+/// # 契約
+/// - 後: 上の通り @test(a_structure_that_changes_its_shape_is_copied)
+#[must_use]
+pub fn shape(raw: Raw) -> Option<Shape> {
+    match known(raw) {
+        Some(Lparam::Pointed(kind)) if kind.sizes().is_some_and(|(narrow, wide)| narrow != wide) => Some(Shape(kind)),
+        Some(Lparam::Plain | Lparam::Pointed(_) | Lparam::Unknown) | None => None,
+    }
+}
+
+/// 0 でない LPARAM の形。
+fn known(raw: Raw) -> Option<Lparam> {
+    if raw.lparam == 0 {
+        return None;
+    }
+    // 形を決める WPARAM は下の 32 ビット。
+    let wparam = match raw.wparam.to_le_bytes().first_chunk::<4>() {
+        Some(low) => u32::from_le_bytes(*low),
+        None => 0,
+    };
+    Some(lparam(Sent { message: raw.message, wparam }))
+}
+
 /// メッセージ `raw` の LPARAM が指す物。
 ///
 /// # 契約
@@ -72,20 +107,11 @@ pub fn read_by_user32(raw: Raw) -> Result<Raw, Unshaped> {
 ///   [`Pointee::Unpassable`])、形を知らないメッセージは [`Pointee::Unpassable`] @test(a_structure_that_changes_its_shape_is_copied)
 #[must_use]
 pub fn pointee(raw: Raw) -> Pointee {
-    if raw.lparam == 0 {
-        return Pointee::Same;
-    }
-    // 形を決める WPARAM は下の 32 ビット。
-    let wparam = match raw.wparam.to_le_bytes().first_chunk::<4>() {
-        Some(low) => u32::from_le_bytes(*low),
-        None => 0,
-    };
-    match lparam(Sent { message: raw.message, wparam }) {
-        Lparam::Plain => Pointee::Same,
-        Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Pointee::Same,
+    match shape(raw) {
         // 受けた側が中身を書くので、写しを渡せない。
-        Lparam::Pointed(_) if raw.message == WM_UAHMEASUREMENUITEM => Pointee::Unpassable,
-        Lparam::Pointed(kind) => Pointee::Copied(Shape(kind)),
-        Lparam::Unknown => Pointee::Unpassable,
+        Some(_) if raw.message == WM_UAHMEASUREMENUITEM => Pointee::Unpassable,
+        Some(shape) => Pointee::Copied(shape),
+        None if known(raw) == Some(Lparam::Unknown) => Pointee::Unpassable,
+        None => Pointee::Same,
     }
 }
