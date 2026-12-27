@@ -76,10 +76,6 @@ pub struct Combo {
 /// # 契約
 /// - 拒む: 題名があるか、測った様式でなければ `End`
 /// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Reply, End> {
     let [_, _, _, _, _, _, _, _, style, title, _, _] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
@@ -105,8 +101,6 @@ fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> 
 ///
 /// # 契約
 /// - 後: 上の答え @test(sake::guests qlieconf6::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub(crate) fn themed(user: &User, hwnd: Hwnd) -> bool {
     matches!(user.inherited.get(&hwnd), Some(Inherited::Combo(combo)) if combo.themed)
@@ -116,8 +110,6 @@ pub(crate) fn themed(user: &User, hwnd: Hwnd) -> bool {
 ///
 /// # 契約
 /// - 後: 範囲の中なら `index` を選んでそれを答え、範囲の外なら -1 で選びはそのまま @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_combo_choose)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
 pub(super) const fn choose(count: u32, selected: Option<u32>, index: u32) -> (u32, Option<u32>) {
     if index < count { (index, Some(index)) } else { (CB_ERR, selected) }
@@ -128,8 +120,6 @@ pub(super) const fn choose(count: u32, selected: Option<u32>, index: u32) -> (u3
 /// # 契約
 /// - 拒む: WM_CREATE を受けていないウィンドウなら `End`
 /// - 後: その状態 @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
     match user.inherited.get_mut(&holder.hwnd) {
         Some(Inherited::Combo(combo)) => Ok(combo),
@@ -147,10 +137,6 @@ fn count(combo: &Combo) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`holder`] の拒むウィンドウ、測っていないメッセージ、CB_SETCURSEL の -1 なら `End`
 /// - 後: 作成・枠・位置のメッセージは DefWindowProcA と同じ (WM_NCCREATE は先に WS_VSCROLL を外し、WM_CREATE は [`create`])、他は上の決まりの答え @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを読むか列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
@@ -244,8 +230,6 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
 /// # 契約
 /// - 拒む: 測っていない様式なら `End`。ウィンドウの番号が尽きれば `Limit`
 /// - 後: 空の状態を覚え、上の列を始めて 1 @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を覚えた後で列を始める途中で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, style, .. } = holder;
     if !measured_style(style, MEASURED) {

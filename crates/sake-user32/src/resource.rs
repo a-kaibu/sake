@@ -49,8 +49,6 @@ const LR_LOADFROMFILE: u32 = 0x0010;
 ///
 /// # 契約
 /// - 後: IMAGE_ICON で 16x16、旗が LR_SHARED だけなら真 @kani(user_shared_small_icon) @test(sake::guests bgiwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) -> bool {
     kind == IMAGE_ICON && width == SMALL_ICON && height == SMALL_ICON && flags == LR_SHARED
 }
@@ -60,10 +58,6 @@ const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) 
 /// # 契約
 /// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュールの [`is_shared_small_icon`] でない像と無い名前、[`super::rescursor::load_icon`] の拒むもの、どのモジュールでもないハンドルは `Unsupported`
 /// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND 。あるモジュールの共有の 16x16 のアイコンは [`super::rescursor::load_icon`] @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
 fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadImageA";
@@ -117,10 +111,6 @@ impl StringApi {
 /// # 契約
 /// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
 /// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::guests loadstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
 fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LoadStringA";
@@ -158,10 +148,7 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinsta
 /// # 契約
 /// - 拒む: 負の長さ、長さ 0 のポインター返却、無効なハンドル、資源の無いモジュール、複数の言語のある塊、壊れた塊、書けない受け取り先は `Unsupported` @test(sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest)
 /// - 後: hinst が NULL なら実行ファイル。指定した UTF-16 を最大 cch - 1 単位と終端 0 だけ写し、書いた単位数 (終端を除く) を返す。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
 fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LoadStringW";
@@ -181,8 +168,6 @@ fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinsta
 ///
 /// # 契約
 /// - 後: `len` と `room - 1` の小さい方 @test(wide_store_checks_the_written_range_before_mutating)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn wide_count(len: usize, room: NonZeroU32) -> u32 {
     u32::clamped(len).min(room.get().saturating_sub(1))
 }
@@ -192,8 +177,6 @@ fn wide_count(len: usize, room: NonZeroU32) -> u32 {
 ///
 /// # 契約
 /// - 後: `wide_count` 個の単位と終端 0 の UTF-16LE のバイトと、終端を除く個数 @test(wide_store_checks_the_written_range_before_mutating)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
     let count = wide_count(units.len(), room);
     let mut bytes: Vec<u8> = units.iter().take(host_len(count)).flat_map(|unit| unit.to_le_bytes()).collect();
@@ -206,10 +189,6 @@ fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
 /// # 契約
 /// - 拒む: モジュールか文字列の資源の種類が無い、塊に複数の言語がある、塊が読めないか壊れている
 /// - 後: 番号の下位 16 ビットによる塊と、その中の文字列の区別を保つ @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 資源を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(StringApi, &mut Ctx<User>, u32, u32) -> Result<Option<Vec<u16>>, End>)]
 fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
     let name = api.name();
@@ -237,10 +216,6 @@ fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: 
 /// - 前: `data` の RVA と大きさは読み込まれた `module` の PE イメージ内に収まる @caller
 /// - 拒む: 塊が大きすぎる、読めない、A は対象まで、W は 16 個すべての境界を順に読めないなら `Unsupported`
 /// - 後: 塊の `index` 番目の UTF-16。空の欄は空の配列 @test(sake::guests loadstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 塊を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(StringApi, &mut Ctx<User>, u32, sake::pe::Data, u32) -> Result<Vec<u16>, End>)]
 fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: sake::pe::Data, index: u32) -> Result<Vec<u16>, End> {
     let name = api.name();
@@ -272,8 +247,6 @@ fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: 
 /// # 契約
 /// - 拒む: `slots` 欄までの長さや本文が範囲外、または `index` がその範囲外なら `None`
 /// - 後: `index` 番目にある文字列の範囲、空の欄も含む @test(checked_entries_distinguish_empty_from_truncated)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn block_entry(mut units: &[u16], index: u32, slots: u32) -> Option<&[u16]> {
     let mut found = None;
     for slot in 0..slots {

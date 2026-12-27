@@ -2,6 +2,7 @@
 //!
 //! 引数・名前・同じ名前の二つ目以降の答えは Windows 実機 guest/npname.golden、つながりは guest/npstate.golden。
 
+use sake::win::portable::SecurityIn;
 use sake_kernel32_core::pipe::rights::Ways;
 use sake_kernel32_core::pipe::make::{Asked, FIRST, LOCAL, MESSAGE, OVERLAPPED, Refused, refused, tells_existing};
 use sake::win::args::{AccessMask, DataLength, Flags, Millis, Number};
@@ -44,7 +45,7 @@ fn overlong(units: &[u16]) -> bool {
 }
 
 /// CreateNamedPipe の引数。
-type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va);
+type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn);
 
 /// `CreateNamedPipeA(名前, 開き方, 作り, 数, 書く側の大きさ, 読む側の大きさ, 待つ時間, SECURITY_ATTRIBUTES)`。
 ///
@@ -55,8 +56,8 @@ type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va);
 /// - 失敗: 変えうる ctx — [`create`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End>)]
-fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End>)]
+fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End> {
     create(ctx, "CreateNamedPipeA", Chars::Ansi, args)
 }
 
@@ -69,8 +70,8 @@ fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 /// - 失敗: 変えうる ctx — [`create`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End>)]
-fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End>)]
+fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End> {
     create(ctx, "CreateNamedPipeW", Chars::Wide, args)
 }
 
@@ -93,7 +94,7 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
         };
         return ctx.fail(error, INVALID_HANDLE_VALUE);
     }
-    let inherit = security.get() != 0 && sake::win::security::attributes(ctx.process(), ctx.env(), api, security.get())?;
+    let inherit = !security.is_null() && sake::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
     if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }

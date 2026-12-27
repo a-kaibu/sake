@@ -33,8 +33,6 @@ const API: &str = "DialogBoxParamA";
 ///
 /// # 契約
 /// - 後: 題名の欄のあるウィンドウなら真 (Windows 実機 guest/dlgsplash.golden の枠だけのダイアログは受けない) @test(sake::guests dlgsplash::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(crate) fn framed_by_dwm(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).is_some_and(|window| crate::frame::captioned(window.style))
 }
@@ -44,7 +42,6 @@ pub(crate) fn framed_by_dwm(user: &User, hwnd: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: 投函か取り出しの拒むもの
 /// - 後: 投函して [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函した後で止まる
 pub(crate) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     if framed_by_dwm(ctx.dll(), hwnd) {
@@ -60,8 +57,6 @@ pub(crate) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、取り出しの拒むもの
 /// - 後: EndDialog が済んでいればダイアログ (EndDialog が何も送らずに活性から外してある) を壊してその値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 壊すか取り出す途中で止まる
 pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let ended = modal(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogDestroyedWhileCreating))?.ended;
     if let Some(value) = ended {
@@ -77,7 +72,6 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
 /// # 契約
 /// - 拒む: WM_QUIT、キー、ダイアログそのものの上の左ボタン、既定が DM_GETDEFID のボタンから移っている間の、押しボタンでない子の上の左ボタン なら `End` (測っていない)
 /// - 後: 子の上の左ボタンはモジュールの説明の順で渡し、他は宛先の手続きへ送る。戻れば [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送り始めた後で止まる
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
     if message.message == WM_QUIT {
@@ -106,10 +100,7 @@ pub(crate) const WM_ENTERIDLE: u32 = 0x0121;
 ///
 /// # 契約
 /// - 後: 持ち主があって送っていなければ、覚えて送り、戻れば [`next`] @test(sake::guests dlgfront::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 覚えた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn idle(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Option<Reply>, End> {
     if ctx.dll().message_boxes.contains_key(&hwnd) {
         return Ok(None);
@@ -134,7 +125,6 @@ pub(crate) fn dispatch_to(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
 /// # 契約
 /// - 拒む: ダイアログそのものなら `DialogBackgroundPress`、DM_GETDEFID のボタンが既定でない間の、押しボタンでない子なら `PushButtonDefaultChange`
 /// - 後: 押しボタンなら他の押しボタンの既定を外して `target` を既定にする段 (替わるものは描き直しの要るものになる)、他の子なら DM_GETDEFID、その後で子への `message` @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<Step>, User32Case> {
     if target == hwnd {
         return Err(User32Case::DialogBackgroundPress);

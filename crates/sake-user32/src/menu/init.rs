@@ -19,8 +19,6 @@ use crate::{Hwnd, User, Window};
 ///
 /// # 契約
 /// - 後: 題名の欄があってメニューが生きていれば 1、他は 0 @kani(user_menu_init_answer) @test(sake::guests formbar::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[must_use]
 pub(super) const fn answer(style: u32, alive: bool) -> u32 {
     if captioned(style) && alive { 1 } else { 0 }
@@ -31,8 +29,6 @@ pub(super) const fn answer(style: u32, alive: bool) -> u32 {
 /// # 契約
 /// - 拒む: 答えがウィンドウのメニューの [`answer`] でなければ `End` (手続きが既定の処理と違う答えを返した)
 /// - 後: 何も変えない @test(sake::guests formbar::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (比べるだけ)
 pub(crate) fn check_init(user: &User, hwnd: Hwnd, result: u32) -> Result<(), End> {
     let expected = user.window(hwnd.0).and_then(|window| Some(answer(window.style, user.menus.get(window.menu.as_ref()?.handle).is_some())));
     if expected.is_none_or(|expected| expected == result) { Ok(()) } else { Err(unsupported(LAYOUT, User32Case::MenuInitAnswer)) }
@@ -44,10 +40,6 @@ pub(crate) fn check_init(user: &User, hwnd: Hwnd, result: u32) -> Result<(), End
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: UAHMENU の最初の語のメニューの [`answer`] (無いウィンドウは 0)。壊されたメニューなら最後のエラーを 0 にする。読めなければ access violation @test(sake::guests formbar::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 並べた印を忘れた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(crate) fn init_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Result<Reply, End> {
     let handle = match ctx.read_or_raise::<u32>(Va::new(lparam))? {
@@ -69,8 +61,6 @@ pub(crate) fn init_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) ->
 ///
 /// # 契約
 /// - 後: `hwnd` への上の段 (答えは [`answer`]) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests formmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(crate) const fn init_step(hwnd: Hwnd) -> Step {
     Step::Send(Send { hwnd, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(hwnd), check: Check::MenuInit(hwnd) })
 }
@@ -80,8 +70,6 @@ pub(crate) const fn init_step(hwnd: Hwnd) -> Step {
 ///
 /// # 契約
 /// - 後: メニューがあって項目があれば真。壊されたメニューも、行に残した項目があれば真 @test(sake::guests vclform::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn has_row(user: &User, window: &Window) -> bool {
     window.menu.as_ref().is_some_and(|menu| user.menus.bar(menu.handle).is_some_and(|found| !found.items.is_empty()))
 }

@@ -11,10 +11,12 @@ use std::time::{Duration, Instant};
 use sake_files::{Endpoint, Failure, Outbound, Stalled, Unreached};
 use sake_linux::input::Input;
 
+mod names;
 mod resolver;
 mod talk;
 mod windows;
 
+pub(crate) use names::operating_system_names;
 pub(crate) use resolver::{Alias, resolver};
 pub(crate) use talk::source_address;
 pub(crate) use windows::Outside;

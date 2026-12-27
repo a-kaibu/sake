@@ -38,8 +38,6 @@ pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 ///
 /// # 契約
 /// - 後: WS_CAPTION の二つのビットと WS_SYSMENU が共に立っていれば真 @kani(user_shows_icon) @test(sake::guests hidfocus::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 pub(super) const fn shows_icon(style: u32) -> bool {
     super::frame::captioned(style) && style & super::frame::WS_SYSMENU != 0
 }
@@ -107,8 +105,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 0・1・2 の他なら `None`
     /// - 後: 0 は ICON_SMALL、1 は ICON_BIG、2 は ICON_SMALL2 @kani(user_icon_kind)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(u32) -> Option<Kind>)]
     pub(super) const fn of(word: u32) -> Option<Kind> {
         match word {
@@ -122,10 +118,7 @@ impl Kind {
     /// WM_GETICON の wParam。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: [`Kind::of`] の逆 @kani(user_icon_kind)
-    ///
-    /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn word(self) -> u32 {
         match self {
@@ -140,8 +133,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 最後の ICON_BIG なら `None`
     /// - 後: 順の次の種類 @kani(user_icon_kind)
-    ///
-    /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
     #[flux_rs::spec(fn(Self) -> Option<Kind>)]
     pub(super) const fn next(self) -> Option<Kind> {
         match self {
@@ -166,8 +157,6 @@ impl Icons {
     ///
     /// # 契約
     /// - 後: [`Icons::with`] で置いたもの @kani(user_icons_set)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
     #[flux_rs::spec(fn(Self) -> Small)]
     const fn small(self) -> Small {
         match (self.small, self.made) {
@@ -181,8 +170,6 @@ impl Icons {
     ///
     /// # 契約
     /// - 後: 小さいアイコンだけが替わる @kani(user_icons_set)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[flux_rs::spec(fn(Self, Small) -> Icons)]
     const fn with(self, small: Small) -> Icons {
         let (small, made) = match small {
@@ -197,8 +184,6 @@ impl Icons {
     ///
     /// # 契約
     /// - 後: 尋ねた印 @test(sake::guests fullwin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn asked(&self) -> bool {
@@ -208,12 +193,7 @@ impl Icons {
     /// WM_GETICON の答え (無ければ 0)。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: ICON_BIG は大きいアイコン、ICON_SMALL は置いた小さいアイコン、ICON_SMALL2 は置いたか作った小さいアイコン。無ければ 0 @kani(user_icons_set)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
     #[flux_rs::spec(fn(Self, Kind) -> u32)]
     pub(super) const fn get(self, kind: Kind) -> u32 {
         let icon = match (kind, self.small()) {
@@ -230,12 +210,7 @@ impl Icons {
     /// WM_SETICON で大きい (`big`) か小さいアイコンを `icon` にした後の覚えと、小さいアイコンを作るか。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 置いた種類だけが `icon` になり、尋ねた印は消える。小さいアイコンが無くて大きいアイコンが在るとき、大きいアイコンを同じものに替えただけなら前に作ったもののまま、他は (小さいアイコンを前から無いのに NULL にしたときも) 大きいアイコンから作る (guest/bigicon.golden の small.null.twice)。大きいアイコンが無ければ作ったものは消える @kani(user_icons_set)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Self, bool, Option<NonZeroU32>) -> (Icons, Making))]
     pub(super) fn set(self, big: bool, icon: Option<NonZeroU32>) -> (Icons, Making) {
         let after = if big { icon } else { self.big };
@@ -256,12 +231,7 @@ impl Icons {
     /// 大きいアイコンから作った小さいアイコンを置いた覚え。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 小さいアイコンだけが作った `made` になる @kani(user_icons_set)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[flux_rs::spec(fn(Self, NonZeroU32) -> Icons)]
     pub(super) const fn made(self, made: NonZeroU32) -> Icons {
         self.with(Small::Made(made))
@@ -279,12 +249,7 @@ pub(super) fn made(user: &User, handle: super::cursor::Hcursor) -> bool {
 /// ウィンドウ `handle` の題名の欄のアイコンを尋ねる段 ([`Step::AskIcons`]) の中身。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 題名の欄の無いウィンドウと無いウィンドウは段が無い (guest/ownedpop.golden の pos.top、guest/oncecapframe.golden の bare)。前の WM_SETICON から既に尋ねたウィンドウと、システムメニューの無いウィンドウと、題名の欄にアイコンの無い道具のウィンドウ ([`super::frame::tool_window`]) は、プロセスで最初なら最後のエラーを 0 にするだけ (guest/vclform.golden・oncecapframe.golden)。他は (枠を描き直すたびに尋ねるダイアログの枠のウィンドウ [`super::frame::modal_window`] を除いて) 尋ねた印を付け、プロセスで最初なら最後のエラーを 0 にし、WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に 0 でない答えまで送る ([`answered`]) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests oncecapframe::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     let loaded = user.local.caption_icons_loaded;
@@ -300,10 +265,7 @@ pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
 /// 種類 `kind` のアイコンを尋ねる段。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 答えを [`answered`] で見る WM_GETICON (`kind`、0) @test(sake::guests seticon::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, Kind) -> Step)]
 const fn ask(hwnd: Hwnd, kind: Kind) -> Step {
     Step::Send(Send { hwnd, message: WM_GETICON, wparam: Param::Value(kind.word()), lparam: Param::Value(0), check: Check::Icon { hwnd, kind } })
@@ -314,9 +276,6 @@ const fn ask(hwnd: Hwnd, kind: Kind) -> Step {
 /// # 契約
 /// - 拒む: 0 でない答えか、最後の種類なら `None`
 /// - 後: 次の種類を尋ねる段。0 でない答えなら、次の WM_SETICON まで尋ねない印を付ける @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests wizscroll::the_default_host_matches_windows)
-/// - 変える: user
-///
-/// 篩型で絞らない: 答えはどの値でも (0 と比べるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd, Kind, u32) -> Option<Step>)]
 pub(super) fn answered(user: &mut User, hwnd: Hwnd, kind: Kind, answer: u32) -> Option<Step> {
     if answer != 0 {
@@ -331,10 +290,7 @@ pub(super) fn answered(user: &mut User, hwnd: Hwnd, kind: Kind, answer: u32) -> 
 /// プロセスで最初に題名の欄を用意する ([`Step::LoadCaption`]) か。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: プロセスで最初の一度だけ真 (最後のエラーを 0 にする) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 pub(super) const fn load_caption(user: &mut User) -> bool {
     !core::mem::replace(&mut user.local.caption_icons_loaded, true)
 }
@@ -344,10 +300,6 @@ pub(super) const fn load_caption(user: &mut User) -> bool {
 /// # 契約
 /// - 拒む: ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の種類なら `End`
 /// - 後: 覚えの答え ([`Icons::get`])。クラスのアイコンは答えない (guest/menuicon.golden・seticon.golden) @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (種類を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn get_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let kind = Kind::of(wparam).ok_or(unsupported(api, User32Case::OtherGetIcon))?;
@@ -360,10 +312,7 @@ pub(super) fn get_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: Hwnd,
 /// # 契約
 /// - 拒む: ICON_SMALL・ICON_BIG の他の種類か、見えるウィンドウの小さいアイコンを替えるか大きいアイコンを無くすか (Windows で測っていない)、[`super::icons::copied`] の拒むハンドルか、ハンドルが尽きれば `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 覚えを替え ([`Icons::set`])、前のその種類のアイコンを返す。作るなら新しいハンドルの小さいアイコンを覚え、元が標準のアイコンなら ERROR_INVALID_HANDLE、資源のアイコンなら 0 を最後のエラーにする。元がアイコンでなければ作らない。題名の欄が見えていて大きいアイコンが替われば、最後に WM_NCUAHDRAWCAPTION を送る @test(sake::guests iconvis::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを取った後で止まる
-///
-/// 篩型で絞らない: 語はどの値でも (種類を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let kind = match Kind::of(wparam) {
@@ -423,10 +372,6 @@ pub(super) enum StyleAnswer {
 /// # 契約
 /// - 拒む: 様式と拡張様式の他の番号で値が変わるか、除いたのでない題名の欄の無いウィンドウの様式の、全画面の装置の除くもの以外のビットが変わるか、題名の欄が無くてメニューのあるウィンドウの拡張様式が変わるか、題名の欄があるか除いた、メニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
 /// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests d3d8full::the_default_host_matches_windows) @kani(user_style_change_asks)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<StyleAnswer, User32Case> {
     let same = old == new;
     if index != GWL_EXSTYLE && index != GWL_STYLE {
@@ -448,10 +393,6 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
 /// # 契約
 /// - 拒む: [`style_change_answer`] の拒む形なら `End`
 /// - 後: 上の答え。STYLESTRUCT を読めなければアクセス違反 @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
@@ -474,12 +415,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
 /// DragAcceptFiles の拡張様式: `accept` なら WS_EX_ACCEPTFILES を立て、違えば下ろす。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 他のビットはそのままで WS_EX_ACCEPTFILES だけを `accept` にした様式 @kani(user_accept_files_style)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 様式はどのビットでも (1 ビットを替えるだけ)
 pub(super) const fn accept_files_style(old: u32, accept: bool) -> u32 {
     if accept { old | WS_EX_ACCEPTFILES } else { old & !WS_EX_ACCEPTFILES }
 }
@@ -490,10 +426,6 @@ pub(super) const fn accept_files_style(old: u32, accept: bool) -> u32 {
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
 /// - 後: ウィンドウが無ければ `None`。他は上の列を始める答え (返る値は 0) @test(sake::guests dragaccept::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウを探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, bool) -> Result<Option<Reply>, End>)]
 pub fn accept_files(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, accept: bool) -> Result<Option<Reply>, End> {
     let at = ctx.at();

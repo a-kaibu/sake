@@ -2,7 +2,7 @@
 //! 記録・再生・縮小し (`--fonts` の機械のフォントも実行するものの一部)、`--bench` でクリックを待つゲストを進め、`--compat` で互換設定を対象にだけ当てる。
 //! 標準出力はプロセスの標準出力へ書くので、`sake` コマンドとして動かして確かめる。
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{TcpListener, UdpSocket};
 use std::process::{Command, Stdio};
 
@@ -452,23 +452,14 @@ fn run_talks_to_a_server_outside() {
     let stream = TcpListener::bind((address, 0)).unwrap();
     let datagram = UdpSocket::bind((address, 0)).unwrap();
     let ports = [stream.local_addr().unwrap().port(), datagram.local_addr().unwrap().port()];
-    let server = std::thread::spawn(move || {
-        let (mut peer, _) = stream.accept().unwrap();
-        let mut asked = Vec::new();
-        peer.read_to_end(&mut asked).unwrap();
-        peer.write_all(b"pong").unwrap();
-        drop(peer);
-        let mut letter = [0; 64];
-        let (length, from) = datagram.recv_from(&mut letter).unwrap();
-        datagram.send_to(b"answer", from).unwrap();
-        (asked, letter[..length].to_vec())
-    });
+    let server = sake_testkit::outside::answer_winfetch(stream, datagram);
     let dir = sake_harness::Scratch::new("outside").unwrap();
     std::fs::write(dir.join("winfetch.exe"), sake_testkit::WINFETCH).unwrap();
     let [address, tcp, udp] = [address.to_string(), ports[0].to_string(), ports[1].to_string()];
     let exe = dir.join("winfetch.exe");
     let out = exits(&["run".as_ref(), exe.as_os_str(), "--".as_ref(), address.as_ref(), tcp.as_ref(), udp.as_ref()], 0).unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout).replace('\r', "");
-    assert_eq!(stdout, "connect=0\nsend=5\nshutdown=0\nstream pong\nsendto=8\nrecvfrom=6\ndatagram answer\n", "{}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(server.join().unwrap(), (b"ping\n".to_vec(), b"question".to_vec()));
+    assert_eq!(stdout, sake_testkit::outside::WINFETCH_SAID, "{}", String::from_utf8_lossy(&out.stderr));
+    let (asked, letter) = server.join().unwrap().unwrap();
+    assert_eq!((asked.as_slice(), letter.as_slice()), sake_testkit::outside::WINFETCH_ASKED);
 }

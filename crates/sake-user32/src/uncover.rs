@@ -10,7 +10,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 更新の領域はクライアントの全体、消去を求める @test(sake::guests bootdlg::the_default_host_matches_windows)
-    /// - 変える: self.erase, self.update
     pub(super) fn renew(&mut self) {
         let (width, height) = self.client().size();
         self.update.replace(Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })));
@@ -21,7 +20,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: `rect` のクライアントの中の部分を更新の領域に足し、空でなければ消去を求める @test(sake::guests mcivideo::the_default_host_matches_windows)
-    /// - 変える: self.erase, self.update
     pub(super) fn uncover(&mut self, rect: Rect) {
         let area = self.local(rect).intersect(self.local(self.client()));
         self.update.add(area);
@@ -33,7 +31,6 @@ impl Window {
     /// # 契約
     /// - 拒む: 更新の領域が `rect` の外にもあれば偽で、何も変えない
     /// - 後: 更新の領域が `rect` に収まるか元から空なら、空にして真 @test(sake::guests childshow::the_default_host_matches_windows)
-    /// - 変える: self.erase, self.update
     pub(super) fn release(&mut self, rect: Rect) -> bool {
         let Some(bounds) = self.update.bounds() else { return true };
         if bounds.intersect(self.local(rect)) != bounds {
@@ -57,8 +54,6 @@ impl Window {
 ///
 /// # 契約
 /// - 後: 画面の点が `rect` の中にあるのは、点から `origin` を引いた点が範囲の中にあるとき @kani(user_uncover_local)
-///
-/// 篩型で絞らない: 座標はどの値でも (64 ビットで引く)
 pub(super) fn local(rect: Rect, (left, top): (i32, i32)) -> Area {
     let side = |value: i32, origin: i32| i64::from(value).saturating_sub(i64::from(origin));
     Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }

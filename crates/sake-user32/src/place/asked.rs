@@ -20,8 +20,6 @@ use crate::{Hwnd, Role, User};
 /// # 契約
 /// - 拒む: 旗の足した SWP_NOMOVE・SWP_NOSIZE の他が変わっていれば `None` @kani(user_kept_by_procedure)
 /// - 後: 左上を保つか、大きさを保つか @kani(user_kept_by_procedure)
-///
-/// 篩型で絞らない: 旗はどのビットでも (比べるだけ)
 pub(crate) const fn kept_by_procedure(sent: u32, asked: u32) -> Option<Kept> {
     if asked & !(SWP_NOMOVE | SWP_NOSIZE) != sent & !(SWP_NOMOVE | SWP_NOSIZE) || asked & sent != sent {
         return None;
@@ -42,8 +40,6 @@ pub(crate) struct Kept {
 ///
 /// # 契約
 /// - 後: WM_WINDOWPOSCHANGING を送り、戻ったら [`requested`] の列へ続く段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
 pub(crate) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: HWND_TOP, rect: given, flags }), Check::Requested(hwnd))
 }
@@ -53,8 +49,6 @@ pub(crate) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
 ///
 /// # 契約
 /// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn discards(user: &User, hwnd: Hwnd) -> bool {
     let derived = user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))));
@@ -66,10 +60,7 @@ fn discards(user: &User, hwnd: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: 移す先を覚えていないウィンドウ、長方形の変わる見える最上位のウィンドウ、見える子の [`crate::child::shift::covers_old`] の拒む移す先、[`kept_by_procedure`] の拒む書き換え、旗の他を書き換えた WINDOWPOS なら `End`
 /// - 後: 旗 0 の子は WM_WINDOWPOSCHANGED の前に並びの上へ出して WM_CHILDACTIVATE を送る。手続きがウィンドウを壊していれば移す先を忘れて空。他は、WM_GETMINMAXINFO の答えに収めた移す先と、保つものに従って移す先の長方形を決めて覚え、[`relocation`] の決める列 (変わらなければ移す先を忘れる、位置だけなら運ぶ、大きさが変われば WM_NCCALCSIZE) と、見える子なら描き直しと、WM_WINDOWPOSCHANGED、変わったときはメニューの行の WM_UAHINITMENU と、最上位のウィンドウならまだのアイコンを尋ねる段と、フォーカスのあるウィンドウなら最後のエラーを 0 にする段 (guest/childnest.golden の child.moved) を返す @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (短ければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, &[u8], &[u8]) -> Result<Vec<Step>, End>)]
 pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], asked: &[u8]) -> Result<Vec<Step>, End> {
     const API: &str = "SetWindowPos";
