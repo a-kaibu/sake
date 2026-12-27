@@ -211,7 +211,7 @@ impl Solid {
     ///
     /// # 契約
     /// - 後: 行の高さの中の点を灯し、背景は灯りのある列まで広げる @test(a_bitmap_widens_the_back_to_its_ink) @test(sake::guests textstrike::the_default_host_matches_windows)
-    pub fn bitmap(&mut self, pen: Point<i64>, bitmap: Bitmap, dots: impl Iterator<Item = Point<i64>>) {
+    pub fn bitmap(&mut self, pen: Point<i64>, bitmap: Bitmap, dots: &[Point<i64>]) {
         let from = pen.x.saturating_add(bitmap.left);
         let top = self.setting.ascent.saturating_sub(bitmap.top);
         let inked = pen.x.saturating_add(bitmap.inked_from);
@@ -258,11 +258,11 @@ impl Blend {
     ///
     /// # 契約
     /// - 後: 行の高さの中の画素を、色ごとの濃さの最大までの和を [`cleartype::folded`] にした濃さにする @test(overlapping_images_fold_their_levels) @test(sake::guests textsys::the_default_host_matches_windows)
-    pub fn image(&mut self, pen: Point<i64>, columns: Range<i64>, lit: impl Iterator<Item = (Point<i64>, Levels)>) {
-        for (dot, levels) in lit {
-            let down = dot.y.saturating_add(self.setting.ascent);
+    pub fn image(&mut self, pen: Point<i64>, columns: Range<i64>, lit: &[((i64, i64), Levels)]) {
+        for &((column, row), levels) in lit {
+            let down = row.saturating_add(self.setting.ascent);
             if (0..self.setting.height).contains(&down) {
-                let laid = self.blended.entry((pen.x.saturating_add(dot.x), pen.y.saturating_add(down))).or_default();
+                let laid = self.blended.entry((pen.x.saturating_add(column), pen.y.saturating_add(down))).or_default();
                 for (laid, level) in laid.iter_mut().zip(levels) {
                     *laid = laid.saturating_add(level).min(cleartype::FULL);
                 }

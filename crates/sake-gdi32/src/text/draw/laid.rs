@@ -98,8 +98,15 @@ fn dotted_line(glyphs: &[Dots], pens: &typeset::Pens, setting: Setting) -> Laid 
     for (glyph, &pen) in glyphs.iter().zip(pens.at()) {
         let (before, width) = glyph.inked();
         let bitmap = Bitmap { left: i64::from(glyph.left), top: i64::from(glyph.top), inked_from: i64::from(before), inked_width: i64::from(width) };
-        let lit = (0..glyph.height).flat_map(|row| (0..glyph.width).map(move |column| sake_font::strike::Dot { x: column, y: row })).filter(|&dot| glyph.lit(dot));
-        solid.bitmap(pen, bitmap, lit.map(|dot| Point { x: i64::from(dot.x), y: i64::from(dot.y) }));
+        let mut lit = Vec::new();
+        for row in 0..glyph.height {
+            for column in 0..glyph.width {
+                if glyph.lit(sake_font::strike::Dot { x: column, y: row }) {
+                    lit.push(Point { x: i64::from(column), y: i64::from(row) });
+                }
+            }
+        }
+        solid.bitmap(pen, bitmap, &lit);
     }
     solid.finish(pens)
 }
@@ -112,7 +119,7 @@ fn blended_line(glyphs: &[cleartype::Image], pens: &typeset::Pens, setting: Sett
     let mut blend = Blend::new(pens, setting);
     for (image, &pen) in glyphs.iter().zip(pens.at()) {
         let (from, to) = image.columns();
-        blend.image(pen, from..to, image.lit().into_iter().map(|((column, row), levels)| (Point { x: column, y: row }, levels)));
+        blend.image(pen, from..to, &image.lit());
     }
     blend.finish(pens)
 }

@@ -104,7 +104,7 @@ proptest! {
     fn a_bitmap_widens_the_back_to_its_ink(pens in pens(), setting in setting(), pen in point(), left in -20i64..20, top in -20i64..20, inked_from in -20i64..20, inked_width in 0i64..20, dots in proptest::collection::vec(point(), 0..20)) {
         let bitmap = Bitmap { left, top, inked_from, inked_width };
         let mut solid = Solid::new(&pens, setting);
-        solid.bitmap(pen, bitmap, dots.iter().copied());
+        solid.bitmap(pen, bitmap, &dots);
         let expected: BTreeSet<(i64, i64)> = dots.iter().filter_map(|dot| {
             let down = setting.ascent.saturating_sub(top).saturating_add(dot.y);
             (0..setting.height).contains(&down).then(|| (pen.x.saturating_add(left).saturating_add(dot.x), pen.y.saturating_add(down)))
@@ -124,7 +124,8 @@ proptest! {
         let mut expected: BTreeMap<(i64, i64), Levels> = BTreeMap::new();
         let (mut left, mut right) = (-1i64, pens.end.x.saturating_add(1));
         for (pen, from, to, lit) in &images {
-            blend.image(*pen, *from..*to, lit.iter().copied());
+            let drawn: Vec<((i64, i64), Levels)> = lit.iter().map(|(dot, levels)| ((dot.x, dot.y), *levels)).collect();
+            blend.image(*pen, *from..*to, &drawn);
             for (dot, levels) in lit {
                 let down = dot.y.saturating_add(setting.ascent);
                 if (0..setting.height).contains(&down) {
