@@ -297,9 +297,10 @@ impl Texture<'_> {
     /// # 契約
     /// - 後: 縮める画素か他の画素を線形で読み、整数で混ぜる形式なら [`WHOLE`] を掛けた値、他は割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     fn nearest(&self, level: &Level<'_>, [u, v]: [f64; 2]) -> Weighted {
-        // 立方体の点の標本は、1/64 テクセルへ丸めずに切り捨てる (D3D8.CUBE.POINT)。
-        let nearest = |at: f64| floor_i32(if self.around.is_some() { at } else { (at * 64.0).round() / 64.0 });
-        let (column, row) = (nearest(u * f64::from(level.width)), nearest(v * f64::from(level.height)));
+        let snapped = |at: f64| floor_i32((at * 64.0).round() / 64.0);
+        let down = v * f64::from(level.height);
+        // 立方体の点の標本は、横だけを 1/64 テクセルへ丸め、縦は丸めずに切り捨てる (D3D8.CUBE.POINT)。
+        let (column, row) = (snapped(u * f64::from(level.width)), if self.around.is_some() { floor_i32(down) } else { snapped(down) });
         // どちらの標本も点なら、段の混ぜは割合でする。
         let is_mixed = self.filter != Filter::Point || self.mips.is_some_and(|mips| mips.filter != Filter::Point);
         if is_mixed && self.format.sums_whole() { Weighted::Whole(self.whole(level, column, row).map(|value| u32::from(value).saturating_mul(WHOLE))) } else { Weighted::Real(self.real(level, column, row)) }

@@ -134,11 +134,7 @@ void entry(void) {
         shown(number++, across[2], level);
         shown(number++, tied, level);
         shown(number++, zero, level);
-        /* 12 は実機と一つの画素が違う (docs/measured/d3d8.md の表)。 */
-        if (number != 12) {
-            shown(number, across[0], deep);
-        }
-        number++;
+        shown(number++, across[0], deep);
     }
     /* 小さい段: 点と線形の段の選び。 */
     stage(0, 16, 1);
