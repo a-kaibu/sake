@@ -41,6 +41,7 @@ mod target;
 mod present;
 pub mod vtables;
 mod window;
+mod layer;
 mod layout;
 mod text;
 mod wic;

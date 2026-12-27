@@ -8848,6 +8848,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dlayer"
+about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dbbrushfill"
 about = "Direct2D のビットマップのブラシで塗った画素のゲスト (`guest/d2dbbrushfill.c`)。"
 golden = true
