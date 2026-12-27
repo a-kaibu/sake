@@ -829,7 +829,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     return Err(receiver());
                 }
                 let (info, repeats) = (cpu.reg(Reg::R8), yes(cpu.reg(Reg::R9)));
-                let interval = timers::interval(double(cpu, 0)?).ok_or_else(argument)?;
+                let interval = timers::interval(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument)?;
                 let now = self.host.now().nanos();
                 let at = self.instance(messaging, Class::Timer)?;
                 app(messaging)?.timers.make(Making { at, interval, info, target: value, selector: fourth, repeats, now });
@@ -856,7 +856,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             TimerMethod::IsValid => u64::from(app(messaging)?.timers.get(this).ok_or_else(receiver)?.valid()),
             TimerMethod::Interval => {
                 let seconds = app(messaging)?.timers.get(this).ok_or_else(receiver)?.seconds();
-                return return_double(cpu, seconds.to_bits());
+                return xmm::set_double(cpu, seconds.to_bits()).ok_or_else(argument);
             }
             // (止めたタイマーの `userInfo` は測っていない)
             TimerMethod::UserInfo => app(messaging)?.timers.get(this).filter(|timer| timer.valid()).ok_or_else(receiver)?.plan.info,
