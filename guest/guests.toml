@@ -2355,6 +2355,19 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "istextunicode"
+about = "IsTextUnicode の判定のゲスト (`guest/istextunicode.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "istextunicodeja"
+about = "IsTextUnicode を ANSI コードページ 932 で呼ぶゲスト (`guest/istextunicodeja.c`)。"
+golden = true
+safeseh = false
+codepage = 932
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9972,6 +9985,12 @@ machine = "x64"
 [[guest]]
 name = "x64evtrace"
 about = "x64 の ETW の提供者の関数のゲスト (`guest/x64evtrace.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64istextunicode"
+about = "x64 の IsTextUnicode のゲスト (`guest/x64istextunicode.c`)。"
 golden = true
 machine = "x64"
 
