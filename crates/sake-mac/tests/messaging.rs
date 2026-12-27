@@ -170,6 +170,14 @@ mod messaging {
         assert!(out.lines().count() > 80, "{out}");
     }
 
+    /// 回る形の進み具合の表示の持ち物は、macOS の記録から読み上げと大きさを除いたものと同じ。
+    #[test]
+    fn a_spinning_indicator_keeps_state_as_on_macos() {
+        let record = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-spinner.stdout")).unwrap();
+        let kept: String = record.lines().filter_map(|line| line.split_once(" stopped-shown ").map(|(head, _)| format!("{head}\n"))).collect();
+        assert_eq!(execute("spinner", false), (End::Exited(0), hex(kept.as_bytes())));
+    }
+
     /// `NSTimer` の鳴る順と持ち物は、macOS の記録から鳴った時刻を除いたものと同じ。
     #[test]
     fn timers_ring_as_on_macos() {
