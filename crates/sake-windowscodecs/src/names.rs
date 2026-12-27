@@ -5,7 +5,6 @@
 //! - 塊の名前は `/名前`、同じ種類の二つ目からは `/[1]名前`。値の名前は `/言葉`・`/{str=…}`・`/{ushort=…}`・`/{}`。
 //! - 読めない塊に当たれば、数は書かずにその答えで止まり、そこから先へは進めない。
 
-use sake_save::Save;
 use sake_image::{Entry, Name, Place};
 
 use super::Windowscodecs;
@@ -19,7 +18,7 @@ use duplicated::enumerations;
 use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
 use super::objects::{Halt, Object, add_ref, made, object, object_mut, query_interface, release, retain, settled, write};
-use super::reader::{Source, Stir, asked, placed, stirred};
+use super::reader::{Stir, asked, placed, stirred};
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::Grid;
 use sake::end::End;

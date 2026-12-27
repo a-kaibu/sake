@@ -7,7 +7,6 @@
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
