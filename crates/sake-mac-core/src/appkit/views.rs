@@ -6,7 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_scene::Check;
 
-use super::range::{Amount, Bar, Ends, Slider};
+use super::range::{Amount, Bar, Ends, Level, LevelStyle, Slider};
 
 /// 部品の種類と、種類ごとの持ち物。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +58,11 @@ pub enum Kind {
         /// `startAnimation:` の後で、`stopAnimation:` の前。
         animating: bool,
     },
+    /// `NSLevelIndicator`。
+    Level {
+        /// 形と値。
+        level: Level,
+    },
 }
 
 /// 範囲を持つ部品の持ち物を変える操作。
@@ -75,6 +80,8 @@ pub enum Tuning {
     OnlyTicks(bool),
     /// `setIndeterminate:`
     Indeterminate(bool),
+    /// `setLevelIndicatorStyle:`
+    Style(LevelStyle),
     /// `incrementBy:`
     Increment(Amount),
     /// `startAnimation:` と `stopAnimation:`
@@ -563,7 +570,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => false,
+            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 
@@ -623,7 +630,7 @@ impl Screen {
                 *look = next;
                 true
             }
-            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => false,
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 
@@ -641,7 +648,7 @@ impl Screen {
                     Tuning::High(high) => slider.with_ends(Ends { high, ..slider.ends() }),
                     Tuning::Ticks(ticks) => slider.with_ticks(ticks),
                     Tuning::OnlyTicks(only) => slider.with_only_ticks(only),
-                    Tuning::Indeterminate(_) | Tuning::Increment(_) | Tuning::Animate(_) => None,
+                    Tuning::Indeterminate(_) | Tuning::Style(_) | Tuning::Increment(_) | Tuning::Animate(_) => None,
                 };
                 next.map(|next| *slider = next).is_some()
             }
@@ -664,7 +671,26 @@ impl Screen {
                     *animating = on;
                     true
                 }
-                Tuning::Ticks(_) | Tuning::OnlyTicks(_) => false,
+                Tuning::Ticks(_) | Tuning::OnlyTicks(_) | Tuning::Style(_) => false,
+            },
+            Some(Kind::Level { level }) => match tuning {
+                Tuning::Value(value) => {
+                    level.value = value;
+                    true
+                }
+                Tuning::Low(low) => {
+                    level.ends.low = low;
+                    true
+                }
+                Tuning::High(high) => {
+                    level.ends.high = high;
+                    true
+                }
+                Tuning::Style(style) => {
+                    level.style = style;
+                    true
+                }
+                Tuning::Ticks(_) | Tuning::OnlyTicks(_) | Tuning::Indeterminate(_) | Tuning::Increment(_) | Tuning::Animate(_) => false,
             },
             Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
         }
@@ -674,7 +700,7 @@ impl Screen {
     fn button(&self, at: u64) -> Option<(Look, Toggle, Wiring)> {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Button { look, toggle, wiring, .. }) => Some((*look, *toggle, *wiring)),
-            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => None,
+            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
         }
     }
 
@@ -721,7 +747,7 @@ impl Screen {
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => Err(Refused::NotPressable),
         }
     }
 
@@ -729,7 +755,7 @@ impl Screen {
     fn wiring(&self, at: u64) -> Wiring {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Button { wiring, .. } | Kind::Switch { wiring, .. } | Kind::Slider { wiring, .. }) => *wiring,
-            Some(Kind::View | Kind::Field { .. } | Kind::Bar { .. }) | None => Wiring::default(),
+            Some(Kind::View | Kind::Field { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => Wiring::default(),
         }
     }
 
@@ -776,7 +802,7 @@ impl Screen {
                 let wiring = *wiring;
                 Ok(Pressed::from_sends(wiring.sends(), wiring, at))
             }
-            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Bar { .. } => Err(Refused::NotEditable),
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -797,7 +823,7 @@ impl Screen {
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(Refused::NoFocus),
         }
     }
 

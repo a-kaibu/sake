@@ -36,12 +36,12 @@ proptest! {
     }
 
     #[test]
-    fn sizes_and_channels_are_kept(size in any::<f64>(), channels in [0.0_f64..=1.0, 0.0_f64..=1.0, 0.0_f64..=1.0, 0.0_f64..=1.0]) {
+    fn sizes_and_channels_are_kept(size in any::<f64>(), channels in [-2.0_f64..=2.0, -2.0_f64..=2.0, -2.0_f64..=2.0, -2.0_f64..=2.0]) {
         let kept = Points::new(size).map(Points::bits);
         prop_assert_eq!(kept, (size.is_finite() && size > 0.0).then(|| size.to_bits()));
         let color = Srgb::new(channels).unwrap();
         let [red, green, blue, alpha] = channels.map(f64::to_bits);
         prop_assert_eq!([Channel::Red, Channel::Green, Channel::Blue, Channel::Alpha].map(|channel| color.bits(channel)), [red, green, blue, alpha]);
-        prop_assert_eq!(Srgb::new([1.5, 0.0, 0.0, 0.0]), None);
+        prop_assert_eq!(Srgb::new([f64::NAN, 0.0, 0.0, 0.0]), None);
     }
 }

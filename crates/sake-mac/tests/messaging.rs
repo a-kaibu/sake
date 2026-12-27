@@ -170,6 +170,18 @@ mod messaging {
         assert_eq!(execute("fonts", false), recorded("fonts"));
     }
 
+    /// `NSLevelIndicator` は、値を範囲に入れずに持つ。
+    #[test]
+    fn a_level_keeps_values_as_on_macos() {
+        assert_eq!(execute("level", false), recorded("appkit-level"));
+    }
+
+    /// Arial の名前と特徴の変換、`colorWithRed:` の成分は、macOS と同じ。
+    #[test]
+    fn arial_and_red_green_blue_answer_as_on_macos() {
+        assert_eq!(execute("arial", false), recorded("appkit-arial"));
+    }
+
     /// ラジオボタンは、同じ上の部品の下の同じ動作の組で、印が付くとほかが消える。
     #[test]
     fn radio_groups_move_as_on_macos() {

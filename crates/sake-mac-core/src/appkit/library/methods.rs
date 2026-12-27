@@ -22,7 +22,7 @@ pub enum TimerMethod {
     Add,
 }
 
-/// `NSSlider` と `NSProgressIndicator` の値のメソッド。
+/// `NSSlider`・`NSProgressIndicator`・`NSLevelIndicator` の値のメソッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Range {
     /// `-setDoubleValue:`
@@ -55,6 +55,10 @@ pub enum Range {
     Start,
     /// `-stopAnimation:`
     Stop,
+    /// `-setLevelIndicatorStyle:`
+    SetStyle,
+    /// `-levelIndicatorStyle`
+    Style,
 }
 
 /// `NSFont` のメソッド。

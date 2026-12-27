@@ -41,7 +41,7 @@ pub enum Method {
     Manager(Manager),
     /// `NSColor` のメソッド。
     Color(ColorMethod),
-    /// `NSSlider` と `NSProgressIndicator` の値のメソッド。
+    /// `NSSlider`・`NSProgressIndicator`・`NSLevelIndicator` の値のメソッド。
     Range(Range),
     /// `NSTimer` と `NSRunLoop` のメソッド。
     Timer(TimerMethod),
@@ -49,7 +49,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 89] = [
+    pub const ALL: [Self; 91] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -131,6 +131,8 @@ impl Method {
         Self::Range(Range::Increment),
         Self::Range(Range::Start),
         Self::Range(Range::Stop),
+        Self::Range(Range::SetStyle),
+        Self::Range(Range::Style),
         Self::Timer(TimerMethod::Make),
         Self::Timer(TimerMethod::Schedule),
         Self::Timer(TimerMethod::IsValid),
@@ -200,6 +202,8 @@ pub enum Class {
     Slider,
     /// `NSProgressIndicator`
     ProgressIndicator,
+    /// `NSLevelIndicator`
+    LevelIndicator,
     /// `NSTimer` (Foundation)
     Timer,
     /// `NSRunLoop` (Foundation)
@@ -208,7 +212,7 @@ pub enum Class {
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    const ALL: [Self; 17] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop];
+    const ALL: [Self; 18] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator];
 
     const fn name(self) -> &'static [u8] {
         match self {
@@ -227,6 +231,7 @@ impl Class {
             Self::Switch => b"NSSwitch",
             Self::Slider => b"NSSlider",
             Self::ProgressIndicator => b"NSProgressIndicator",
+            Self::LevelIndicator => b"NSLevelIndicator",
             Self::Timer => b"NSTimer",
             Self::RunLoop => b"NSRunLoop",
         }
@@ -238,7 +243,7 @@ impl Class {
             Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control | Self::ProgressIndicator => Some(Self::View),
-            Self::TextField | Self::Button | Self::Switch | Self::Slider => Some(Self::Control),
+            Self::TextField | Self::Button | Self::Switch | Self::Slider | Self::LevelIndicator => Some(Self::Control),
         }
     }
 
@@ -258,6 +263,7 @@ impl Class {
             Self::Switch => Some([b"_OBJC_CLASS_$_NSSwitch", b"_OBJC_METACLASS_$_NSSwitch"]),
             Self::Slider => Some([b"_OBJC_CLASS_$_NSSlider", b"_OBJC_METACLASS_$_NSSlider"]),
             Self::ProgressIndicator => Some([b"_OBJC_CLASS_$_NSProgressIndicator", b"_OBJC_METACLASS_$_NSProgressIndicator"]),
+            Self::LevelIndicator => Some([b"_OBJC_CLASS_$_NSLevelIndicator", b"_OBJC_METACLASS_$_NSLevelIndicator"]),
             Self::Timer => Some([b"_OBJC_CLASS_$_NSTimer", b"_OBJC_METACLASS_$_NSTimer"]),
             Self::RunLoop => Some([b"_OBJC_CLASS_$_NSRunLoop", b"_OBJC_METACLASS_$_NSRunLoop"]),
             Self::Notification | Self::Array => None,
@@ -536,6 +542,17 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
         (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
     ]);
+    let level = methods([
+        (b"doubleValue", range(&mut assembly, Range::Value)),
+        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
+        (b"intValue", range(&mut assembly, Range::Whole)),
+        (b"minValue", range(&mut assembly, Range::Low)),
+        (b"maxValue", range(&mut assembly, Range::High)),
+        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
+        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
+        (b"levelIndicatorStyle", range(&mut assembly, Range::Style)),
+        (b"setLevelIndicatorStyle:", range(&mut assembly, Range::SetStyle)),
+    ]);
     let indicator = methods([
         (b"doubleValue", range(&mut assembly, Range::Value)),
         (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
@@ -569,7 +586,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"blueComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Blue)))),
         (b"alphaComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Alpha)))),
     ]);
-    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
+    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb))), (b"colorWithRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
@@ -602,6 +619,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Switch => (&switch, &[]),
             Class::Slider => (&slider, &[]),
             Class::ProgressIndicator => (&indicator, &[]),
+            Class::LevelIndicator => (&level, &[]),
             Class::Timer => (&timer, &[&timer_class]),
             Class::RunLoop => (&run_loop, &[&run_loop_class]),
             Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
