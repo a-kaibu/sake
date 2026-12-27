@@ -20,7 +20,7 @@ pub use self::approx::{reciprocal, reciprocal_root};
 mod arithmetic;
 pub use self::arithmetic::{add, mul, div, sqrt};
 mod convert;
-pub use self::convert::{compare, min_max, convert, from_int, IntWidth, to_int};
+pub use self::convert::{compare, min_max, convert, from_int, integral, IntWidth, to_int};
 mod unpacked;
 use self::unpacked::{Operand, Unpacked, unpack, indefinite, infinity, finish, denormals, pair, with_denormals};
 
