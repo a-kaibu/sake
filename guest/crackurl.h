@@ -30,8 +30,13 @@ __attribute__((unused)) static void show(const char *p, int n) {
         else { one[0] = (char)ch; put(one); }
     }
 }
-/* want: 部分ごとに 0=求めない、1=ポインタ、2=バッファ。フラグのあるときのポインタは関数の中の写しを指すので、位置は書かず中身を
- * 長さの分だけ書く。 */
+/* ポインタの所属は整数の番地で調べる。別の物を指すポインタ同士を比較・減算しない。 */
+static inline int points_into(const void *pointer, const void *start, SIZE_T size) {
+    SIZE_T address = (SIZE_T)pointer, base = (SIZE_T)start;
+    return address >= base && address - base < size;
+}
+/* want: 部分ごとに 0=求めない、1=ポインタ、2=バッファ。ICU_DECODE/ICU_ESCAPE は呼び出し側のバッファが必要。
+ * 混ぜて求めたときに URL やバッファの外を指す答えは中身の寿命が定められていないので、所属だけを記録する。 */
 __attribute__((unused)) static void crack(const char *url, DWORD length, DWORD flags, const char *want, DWORD room) {
     URL u;
     for (int i = 0; i < 6; i++) for (int j = 0; j < 300; j++) buf[i][j] = (char)0xee;
@@ -57,9 +62,11 @@ __attribute__((unused)) static void crack(const char *url, DWORD length, DWORD f
     for (int i = 0; i < 6; i++) {
         put(" "); num(*l[i]);
         if (*p[i] == 0) continue;
-        if (*p[i] >= copy && *p[i] < copy + 400) { put("@"); num((DWORD)(*p[i] - copy)); continue; }
+        if (points_into(*p[i], copy, sizeof copy)) { put("@"); num((DWORD)((SIZE_T)*p[i] - (SIZE_T)copy)); continue; }
         if (*p[i] != buf[i]) {
-            put("{"); show(*p[i], (int)*l[i]); put("}");
+            int transforms = flags == 0x10000000u || flags == 0x80000000u || flags == 0x90000000u;
+            if (ok && transforms && want[i] == '1' && !points_into(*p[i], buf, sizeof buf)) put("{external}");
+            else put("{unexpected}");
             continue;
         }
         int last = 0;
