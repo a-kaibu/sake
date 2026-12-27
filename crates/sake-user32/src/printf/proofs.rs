@@ -50,7 +50,7 @@ fn printf_units() {
     let (small, large) = (source(encoding, size, false), source(encoding, size, true));
     match size {
         Size::Short => assert!(small == Encoding::Ansi && large == Encoding::Ansi),
-        Size::Long | Size::Quad => assert!(small == Encoding::Wide && large == Encoding::Wide),
+        Size::Long | Size::Pointer | Size::Quad => assert!(small == Encoding::Wide && large == Encoding::Wide),
         Size::Plain => assert!(small == encoding && large != encoding),
         Size::Native => assert!(small == encoding && large == Encoding::Wide),
     }

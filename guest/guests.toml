@@ -8039,6 +8039,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64wsprintf"
+about = "x64 の wsprintfA・wsprintfW・wvsprintfA のゲスト (`guest/x64wsprintf.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "printfint"
 about = "wsprintf の整数の印・幅・精度の全ての組と、知らない文字を確かめるゲスト (`guest/printfint.c`、体験版 0b71)。"
 golden = true
