@@ -42,6 +42,14 @@ impl Converting {
         })
     }
 
+    /// 文字列の欄の指す先。外側の `None` は写せないこと、内側の `None` は NULL。
+    fn pointed(self, source: Option<&Option<Vec<u8>>>, required: bool, from: Strings, to: Strings) -> Option<Option<Vec<u8>>> {
+        if let Some(Some(text)) = source {
+            return Some(Some(self.convert(text, from, to)?));
+        }
+        if required { None } else { Some(None) }
+    }
+
     /// `view` を版 `from` から版 `to` へ写したレコード。文字列が直せないか、要る文字列が NULL なら `None`。
     ///
     /// # 契約
@@ -56,18 +64,22 @@ impl Converting {
         let mut data = view.data.clone();
         data.resize(usize::from(shape.length).max(shape.used()), 0);
         let mut pointers = Vec::new();
-        let (mut texts, mut buffers) = (view.texts.iter(), view.buffers.iter());
+        let mut text = 0;
+        let mut buffer = 0;
         for slot in &shape.slots {
-            let (at, pointee) = match *slot {
-                Slot::Bytes { .. } => continue,
-                Slot::Text { at, required, .. } => match texts.next() {
-                    Some(Some(text)) => (at, Some(self.convert(text, from, to)?)),
-                    Some(None) | None if required => return None,
-                    Some(None) | None => (at, None),
-                },
-                Slot::Buffer { at, length } => (at, buffers.next().and_then(Clone::clone).filter(|_| length != 0)),
-            };
-            pointers.push((at, pointee));
+            match *slot {
+                Slot::Bytes { .. } => {}
+                Slot::Text { at, required, .. } => {
+                    let source = view.texts.get(text);
+                    text = text.saturating_add(1);
+                    pointers.push((at, self.pointed(source, required, from, to)?));
+                }
+                Slot::Buffer { at, length } => {
+                    let source = view.buffers.get(buffer);
+                    buffer = buffer.saturating_add(1);
+                    pointers.push((at, taken(source, length)));
+                }
+            }
         }
         // TLSA の詰め物 (3 バイト目と 6 から 8 バイト目) は 0。
         if view.kind == 52 {
@@ -86,6 +98,17 @@ impl Converting {
         let owns = if shape.pointers { OWNS_DATA } else { 0 };
         let flags = view.flags & KEPT | to.number() << 3 | owns;
         Some(Copied { kind: view.kind, length: shape.length, flags, ttl: view.ttl, reserved: view.reserved, name, data: Data { bytes: data, pointers } })
+    }
+}
+
+/// バイトの欄の指す先。長さ 0 は NULL。
+fn taken(source: Option<&Option<Vec<u8>>>, length: usize) -> Option<Vec<u8>> {
+    if length == 0 {
+        return None;
+    }
+    match source {
+        Some(bytes) => bytes.clone(),
+        None => None,
     }
 }
 

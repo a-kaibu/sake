@@ -224,6 +224,11 @@ pub fn leftovers(equal: &[Vec<bool>], seconds: usize) -> (Vec<usize>, Vec<usize>
             alone.push(first);
         }
     }
-    let rest = taken.iter().enumerate().filter(|(_, taken)| !**taken).map(|(second, _)| second).collect();
+    let mut rest = Vec::new();
+    for (second, taken) in taken.iter().enumerate() {
+        if !*taken {
+            rest.push(second);
+        }
+    }
     (alone, rest)
 }
