@@ -18,7 +18,7 @@ pub struct Memory<'a> {
 }
 
 /// ポインタ `this` の形式。
-fn found(table: &dyn Table, this: ComObject) -> Result<&Format, Halt> {
+pub(super) fn found(table: &dyn Table, this: ComObject) -> Result<&Format, Halt> {
     table.format(this).ok_or_else(not_object)
 }
 

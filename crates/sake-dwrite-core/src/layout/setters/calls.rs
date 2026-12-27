@@ -8,28 +8,13 @@ use sake_winapi::step::Halt;
 use super::super::calls::{Layouts, layout, not_object};
 use super::super::range::TextRange;
 use super::super::state::Style;
-use super::{E_INVALIDARG, Finish, Plan, S_OK, Sets, Touch, extent_written, styled};
+use super::{E_INVALIDARG, S_OK, styled};
 use crate::cases::DwriteCase;
 use crate::locales::tagged;
 use crate::real;
 use crate::strings::STRING_LIMIT;
 use crate::tags::lower;
-
-/// 一つの方法の型と、その頼み方。
-macro_rules! method {
-    ($(#[$doc:meta])* $name:ident($args:ty) = $plan:ident) => {
-        $(#[$doc])*
-        pub enum $name {}
-
-        impl Sets for $name {
-            type Args = $args;
-
-            fn plan(layouts: &mut Layouts<'_>, args: $args) -> Result<Plan, Halt> {
-                $plan(layouts, args)
-            }
-        }
-    };
-}
+use crate::touching::{Finish, Plan, Touch, extent_written, method};
 
 type Number = (ComObject, EnumNumber, TextRange);
 type Flag = (ComObject, Bool32, TextRange);
@@ -37,23 +22,23 @@ type Object = (ComObject, ComObject, TextRange);
 type Name = (ComObject, Va, TextRange);
 type Given = (ComObject, Index, WordOut, Va);
 
-method!(/** IDWriteTextLayout::SetFontWeight。 */ SetWeight(Number) = weight);
-method!(/** IDWriteTextLayout::SetFontStyle。 */ SetStyle(Number) = slant);
-method!(/** IDWriteTextLayout::SetFontStretch。 */ SetStretch(Number) = stretch);
-method!(/** IDWriteTextLayout::SetFontSize。 */ SetSize((ComObject, SingleBits, TextRange)) = size);
-method!(/** IDWriteTextLayout::SetUnderline。 */ SetUnderline(Flag) = underline);
-method!(/** IDWriteTextLayout::SetStrikethrough。 */ SetStrikethrough(Flag) = strikethrough);
-method!(/** IDWriteTextLayout::SetFontCollection。 */ SetCollection(Object) = collection);
-method!(/** IDWriteTextLayout::SetDrawingEffect。 */ SetEffect(Object) = effect);
-method!(/** IDWriteTextLayout::SetInlineObject。 */ SetInline(Object) = inline);
-method!(/** IDWriteTextLayout::SetTypography。 */ SetTypography(Object) = typography);
-method!(/** IDWriteTextLayout::SetFontFamilyName。 */ SetFamilyName(Name) = family);
-method!(/** IDWriteTextLayout::SetLocaleName。 */ SetLocaleName(Name) = locale);
-method!(/** IDWriteTextLayout1::SetCharacterSpacing。 */ SetSpacing((ComObject, SingleBits, SingleBits, SingleBits, TextRange)) = spacing);
-method!(/** IDWriteTextLayout::GetFontCollection。 */ GetCollection(Given) = collection_given);
-method!(/** IDWriteTextLayout::GetDrawingEffect。 */ GetEffect(Given) = effect_given);
-method!(/** IDWriteTextLayout::GetInlineObject。 */ GetInline(Given) = inline_given);
-method!(/** IDWriteTextLayout::GetTypography。 */ GetTypography(Given) = typography_given);
+method!(/** IDWriteTextLayout::SetFontWeight。 */ SetWeight<Layouts>(Number) = weight);
+method!(/** IDWriteTextLayout::SetFontStyle。 */ SetStyle<Layouts>(Number) = slant);
+method!(/** IDWriteTextLayout::SetFontStretch。 */ SetStretch<Layouts>(Number) = stretch);
+method!(/** IDWriteTextLayout::SetFontSize。 */ SetSize<Layouts>((ComObject, SingleBits, TextRange)) = size);
+method!(/** IDWriteTextLayout::SetUnderline。 */ SetUnderline<Layouts>(Flag) = underline);
+method!(/** IDWriteTextLayout::SetStrikethrough。 */ SetStrikethrough<Layouts>(Flag) = strikethrough);
+method!(/** IDWriteTextLayout::SetFontCollection。 */ SetCollection<Layouts>(Object) = collection);
+method!(/** IDWriteTextLayout::SetDrawingEffect。 */ SetEffect<Layouts>(Object) = effect);
+method!(/** IDWriteTextLayout::SetInlineObject。 */ SetInline<Layouts>(Object) = inline);
+method!(/** IDWriteTextLayout::SetTypography。 */ SetTypography<Layouts>(Object) = typography);
+method!(/** IDWriteTextLayout::SetFontFamilyName。 */ SetFamilyName<Layouts>(Name) = family);
+method!(/** IDWriteTextLayout::SetLocaleName。 */ SetLocaleName<Layouts>(Name) = locale);
+method!(/** IDWriteTextLayout1::SetCharacterSpacing。 */ SetSpacing<Layouts>((ComObject, SingleBits, SingleBits, SingleBits, TextRange)) = spacing);
+method!(/** IDWriteTextLayout::GetFontCollection。 */ GetCollection<Layouts>(Given) = collection_given);
+method!(/** IDWriteTextLayout::GetDrawingEffect。 */ GetEffect<Layouts>(Given) = effect_given);
+method!(/** IDWriteTextLayout::GetInlineObject。 */ GetInline<Layouts>(Given) = inline_given);
+method!(/** IDWriteTextLayout::GetTypography。 */ GetTypography<Layouts>(Given) = typography_given);
 
 /// 1 から 999 の太さを据える。
 fn weight(layouts: &mut Layouts<'_>, (this, value, range): Number) -> Result<Plan, Halt> {
@@ -148,7 +133,7 @@ fn collection_given(layouts: &Layouts<'_>, (this, Index(position), out, range): 
     let span = layout(layouts, this)?.styles.at(position);
     let (collection, extent) = (span.value.collection, span.words());
     let touches = if collection == 0 { Vec::new() } else { vec![Touch::Hold(collection)] };
-    Ok(Plan::new(touches, Finish::Collection { out, collection, range, extent }))
+    Ok(Plan::new(touches, Finish::Written { out, value: collection, range, extent }))
 }
 
 /// 位置のゲストのオブジェクトと範囲を書いてから、参照を増やす。
@@ -156,7 +141,7 @@ fn object_given(layouts: &mut Layouts<'_>, (this, Index(position), out, range): 
     let span = layout(layouts, this)?.styles.at(position);
     let (object, extent) = (chosen(span.value), span.words());
     layouts.guest.write(out.at(), &out.encoded(object))?;
-    extent_written(layouts, range, extent)?;
+    extent_written(&mut layouts.guest, range, extent)?;
     let touches = if object == 0 { Vec::new() } else { vec![Touch::AddRef(object)] };
     Ok(Plan::new(touches, Finish::Answer(S_OK)))
 }

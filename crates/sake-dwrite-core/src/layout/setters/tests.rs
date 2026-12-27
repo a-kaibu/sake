@@ -2,13 +2,15 @@ use proptest::prelude::*;
 use sake_winapi::args::{Bool32, ComObject, EnumNumber, Index, SingleBits};
 use sake_winapi::guest::Va;
 use sake_winapi::portable::{Portable as _, WordOut};
-use sake_winapi::step::{Answer, Halt, Operation as _, Step};
+use sake_winapi::step::{Answer, Operation as _};
 use sake_winapi::word::Word;
 
 use super::calls::{GetCollection, GetEffect, SetCollection, SetEffect, SetFamilyName, SetLocaleName, SetSize, SetWeight};
 use super::super::range::TextRange;
 use super::super::tests::{layouts, memory, one};
-use super::{Plan, Touch, Touching, differences};
+use super::differences;
+use crate::touching::tests::asked;
+use crate::touching::{Touch, Touching};
 use crate::layout::grips::{Grip, gripped, released_grips};
 use crate::strings::tests::word;
 
@@ -22,21 +24,6 @@ fn range(first: u32, length: u32) -> TextRange {
 
 fn out() -> WordOut {
     WordOut::from_slot(u64::from(OUT), Word::Narrow).unwrap()
-}
-
-/// 頼みを全て受けて、頼んだ参照と答えを返す。
-fn asked(mut step: Result<Step<Touch, Plan>, Halt>, mut resume: impl FnMut(Plan) -> Result<Step<Touch, Plan>, Halt>) -> (Vec<Touch>, Result<Answer, Halt>) {
-    let mut touches = Vec::new();
-    loop {
-        match step {
-            Ok(Step::Ask(touch, plan)) => {
-                touches.push(touch);
-                step = resume(plan);
-            }
-            Ok(Step::Done(answer)) => return (touches, Ok(answer)),
-            Err(halt) => return (touches, Err(halt)),
-        }
-    }
 }
 
 macro_rules! call {
