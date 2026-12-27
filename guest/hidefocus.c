@@ -1,6 +1,6 @@
 /*
  * 見えるウィンドウの中の、フォーカスのある押しボタンを隠して見せるゲスト (7-Zip の 7zG.exe の展開の窓の「後ろで」のボタン)。
- * (user32 の SetFocus・ShowWindow)。
+ * (user32 の SetFocus・ShowWindow)。後半は 7zG.exe と同じく見えるモーダルのダイアログの中で隠す。
  *
  * 枠の無いポップアップを見せ、その中に WS_VISIBLE のコントロールと隠れたコントロールを作り、隠し、見せ、壊す。親の手続きが受ける
  * メッセージを入れ子の深さをつけて全て書く (guest/winlog.h)。DC とブラシのハンドルは実行ごとに変わるので、色を問うメッセージは
@@ -67,6 +67,50 @@ static void show(const char *name, HWND window, int command) {
     drain();
 }
 
+typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
+IMPORT LRESULT WINAPI DialogBoxParamA(HINSTANCE instance, LPCSTR name, HWND owner, DLGPROC proc, LPARAM param);
+IMPORT BOOL WINAPI EndDialog(HWND hwnd, LRESULT result);
+IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
+
+#define WM_INITDIALOG 0x0110u
+#define WM_TIMER 0x0113u
+
+static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    name_first(hwnd);
+    if (msg == WM_INITDIALOG) {
+        SetTimer(hwnd, 1, 500, NULL);
+        return TRUE;
+    }
+    if (msg == WM_TIMER) {
+        HWND button = GetDlgItem(hwnd, 1);
+        KillTimer(hwnd, 1);
+        watch(1, button, "first");
+        watch(2, GetDlgItem(hwnd, 2), "second");
+        put_window("focus", GetFocus());
+        put("\r\n");
+        logging = 1;
+        show("dialog.hide", button, SW_HIDE);
+        put_window("focus", GetFocus());
+        put("\r\n");
+        logging = 0;
+        EndDialog(hwnd, 2);
+        return TRUE;
+    }
+    if (logging && !unlogged(msg, lparam)) {
+        if (msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC) {
+            indent();
+            put_window("dialog", hwnd);
+            put_value(" msg", msg);
+            put_value(" control", (DWORD)GetDlgCtrlID((HWND)lparam));
+            put("\r\n");
+        } else {
+            enter(hwnd, msg, wparam, lparam);
+            leave(hwnd, msg, lparam, 0);
+        }
+    }
+    return FALSE;
+}
+
 void entry(void) {
     WNDCLASSA wc;
     HWND button;
@@ -107,6 +151,8 @@ void entry(void) {
     logging = 0;
     DestroyWindow(parent);
     (void)other;
+    put_value("dialog", (DWORD)DialogBoxParamA(module, "HIDEDLG", NULL, dialog_proc, 0));
+    put("\r\n");
     put("hidefocus: end\r\n");
     ExitProcess(42);
 }

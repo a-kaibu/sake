@@ -126,6 +126,9 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     if matches!(command.0, SW_HIDE | SW_SHOW) && let Some((was, steps)) = crate::control::hide::change(ctx.dll(), hwnd, command.0 == SW_SHOW).or_else(|| crate::control::hide::change_shown(ctx.dll(), hwnd, command.0 == SW_SHOW)) {
         return seq::run(ctx, at.thread, steps, Done::Value(if was { WAS_VISIBLE } else { FALSE }));
     }
+    if command.0 == SW_HIDE && let Some(steps) = crate::control::hide::hide_focused(ctx.dll(), hwnd) {
+        return seq::run(ctx, at.thread, steps, Done::Value(WAS_VISIBLE));
+    }
     if command.0 == SW_SHOW && let Some(control) = crate::control::own_control(ctx.dll(), hwnd)
         && let Some(steps) = crate::control::hide::show_steps(ctx.dll(), control)
     {
