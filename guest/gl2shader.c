@@ -68,7 +68,7 @@ static void texts(void) {
     }
     {
         static const char *const PARTS[] = {"#version 110\nvoid ", "main() { gl_Frag", "Color = vec4(1.0); }junk"};
-        static const int LENGTHS[] = {-1, -1, 22};
+        static const int LENGTHS[] = {-1, -1, 20};
         DWORD shader = create_shader(FRAGMENT_SHADER);
         source_of(shader, 3, PARTS, LENGTHS);
         value("source in parts", 0);
@@ -94,7 +94,7 @@ static void programs(DWORD vertex, DWORD fragment) {
     program_is("empty link status", program, LINK_STATUS);
     use_program(program);
     value("use unlinked", 0);
-    integer("current program", CURRENT_PROGRAM);
+    integer_is("current is unlinked", CURRENT_PROGRAM, program);
     attach_shader(program, vertex);
     value("attach vertex", 0);
     attach_shader(program, vertex);
