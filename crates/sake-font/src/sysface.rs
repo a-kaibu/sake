@@ -6,10 +6,9 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer, variant};
-use super::bytecode::{Compatible, Machine, Ppem, Program, Raster, Set};
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
-use super::strike::{StrikeError, Strikes};
+use super::strike::Strikes;
 use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_offset, instructions, outline, tables_at};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
@@ -726,128 +725,9 @@ impl FontFile {
         }
         Some(plain)
     }
-
-    /// 面 `face` の prep が、em が `ppem` 画素の大きさのグリフの命令を止めるか。
-    ///
-    /// # 契約
-    /// - 拒む: 目録か表を読めないか、fpgm と prep を実行できなければ `None`
-    /// - 後: INSTCTRL がグリフの命令を止めれば真 @test(the_fonts_of_windows_turn_their_programs_off_below_9_pixels)
-    #[must_use]
-    pub fn inhibits_instructions(&self, face: &Face, ppem: u16) -> Option<bool> {
-        let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
-        Some(self.machine(face, size, Set::Whole, Raster::Bilevel)?.inhibits_glyph_programs())
-    }
-
-    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
-    ///
-    /// # 契約
-    /// - 拒む: 目録を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
-    /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
-    #[must_use]
-    pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
-        let Written { left, contours, code } = self.program(face, glyph)?;
-        let sides = self.sides(face, glyph, left)?;
-        let mut machine = self.machine(face, size, Set::Drawn, Raster::Bilevel)?;
-        let contours = machine.fit(&contours, sides, code)?;
-        Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
-    }
-
-    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの ClearType の描画の命令を実行した輪郭と、細い所の標本の補い方。
-    /// 送り幅は白黒の描画の幅 ([`FontFile::instructed_advance`]) で、輪郭は送り幅の始まりを横の 0 に置く。
-    ///
-    /// # 契約
-    /// - 拒む: [`FontFile::hinted`] と [`FontFile::instructed_advance`] の拒むものなら `None`
-    /// - 後: ClearType の実行の輪郭と、白黒の描画の送り幅 @test(sake::guests shellglyphs::the_default_host_matches_windows)
-    #[must_use]
-    pub fn cleartype_hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
-        let record = self.record(face, glyph)?;
-        let left = if record.starts_with(&[0xFF, 0xFF]) { composite(record)?.left } else { self.program(face, glyph)?.left };
-        let [start, end] = self.sides(face, glyph, left)?;
-        let advance = self.instructed_advance(face, glyph, size)?;
-        let linear = Compatible::linear(end.checked_sub(start)?, size, face.upm)?;
-        let mut machine = self.machine(face, size, Set::Whole, Raster::ClearType(Compatible::of(linear, advance)?))?;
-        let mut contours = self.fitted_glyph(face, &mut machine, glyph, 0)?;
-        let [origin, _] = machine.ends_of_advance()?;
-        for point in contours.iter_mut().flatten() {
-            point.x = point.x.checked_sub(origin)?;
-        }
-        Some(Hinted { contours, dropout: machine.dropout()?, advance: i32::from(advance) })
-    }
-
-    /// 面 `face` の、命令の集まり `set` を実行する em が `size` 画素の大きさの機械。
-    fn machine(&self, face: &Face, size: Ppem, set: Set, raster: Raster) -> Option<Machine<'_>> {
-        let tables = tables_at(&self.bytes, face.directory)?;
-        // 命令と CVT の表は無くてもよく、無ければ空と同じ (OpenType の仕様の Optional Tables)。
-        let part = |tag| tables.get(tag).map(|table| table.bytes).absent(Absent::NotFound, &[][..]);
-        let (functions, prepare, controls) = (part(*b"fpgm"), part(*b"prep"), part(*b"cvt "));
-        let maxp = tables.get(*b"maxp")?.bytes;
-        let limit = |at: usize| Some(u16::from_be_bytes(*maxp.get(at..)?.first_chunk()?));
-        let program = Program { functions, prepare, controls, twilight: limit(16)?, storage: limit(18)?, set };
-        Machine::prepared(program, face.upm, size, raster)
-    }
-
-    /// 面 `face` のグリフ `glyph` の、em が `ppem` 画素の大きさの命令が決める送り幅の画素の数 (GDI の白黒の描画の幅)。
-    ///
-    /// 表 hdmx の記録、次に表 LTSH がその大きさから比例すると書くグリフは比例、どちらも無ければ命令を実行する (記録は LTSH より先:
-    /// 50 画素の Segoe UI の「'」「H」「X」は比例と 1 画素違う記録の値になる)。
-    ///
-    /// Windows 実機 (guest/dwgdiseg.golden)。ビットマップは MS PGothic の一部のかなで比例の幅と違う。
-    ///
-    /// # 契約
-    /// - 拒む: 表か輪郭を読めないか、命令を実行できなければ `None`
-    /// - 後: hdmx・LTSH・埋め込みのビットマップ・命令の順で決まる送り幅 @test(the_instructed_advances_agree_with_the_device_table) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
-    #[must_use]
-    pub fn instructed_advance(&self, face: &Face, glyph: u16, size: Ppem) -> Option<u16> {
-        let ppem = u16::try_from(size.tall).ok()?;
-        if let Some(width) = self.device_advance(face, glyph, u32::from(ppem)) {
-            return Some(u16::from(width));
-        }
-        if self.linear_from(face, glyph).is_some_and(|from| u16::from(from) <= ppem) {
-            let advance = u64::from(*face.advances.get(usize::from(glyph)).or_else(|| face.advances.last())?);
-            let twice = advance.checked_mul(u64::from(ppem))?.checked_mul(2)?.checked_add(u64::from(face.upm))?;
-            return u16::try_from(twice.checked_div(u64::from(face.upm).checked_mul(2)?)?).ok();
-        }
-        if let Some(strikes) = face.bitmaps.and_then(|index| self.strikes.get(index)) {
-            match strikes.dots(u32::from(ppem), glyph) {
-                Ok(dots) => return Some(u16::from(dots.advance)),
-                Err(StrikeError::NoStrike | StrikeError::NoGlyph) => {}
-                Err(StrikeError::Unreadable) => return None,
-            }
-        }
-        let mut machine = self.machine(face, size, Set::Whole, Raster::Bilevel)?;
-        self.fitted_glyph(face, &mut machine, glyph, 0)?;
-        u16::try_from(machine.advance()?).ok()
-    }
-
-    /// グリフ `glyph` の命令を `machine` で実行した輪郭。複合のグリフは部品を先に実行して置き、全体の命令を実行する。
-    fn fitted_glyph<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16, depth: usize) -> Option<Vec<Vec<Point>>> {
-        let bytes = self.record(face, glyph)?;
-        if bytes.get(..2).is_some_and(|count| count == [0xFF, 0xFF]) {
-            return self.fitted_composite(face, machine, glyph, depth);
-        }
-        let Written { left, contours, code } = self.program(face, glyph)?;
-        let sides = self.sides(face, glyph, left)?;
-        machine.fit(&contours, sides, code)
-    }
-
-    /// 複合のグリフ。USE_MY_METRICS の部品があれば、送り幅の両端はその部品の実行の後の値。
-    fn fitted_composite<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16, depth: usize) -> Option<Vec<Vec<Point>>> {
-        (depth < 8).then_some(())?;
-        let bytes = self.record(face, glyph)?;
-        let composite = composite(bytes)?;
-        let mut contours = Vec::new();
-        let mut metrics = None;
-        for part in &composite.parts {
-            let fitted = self.fitted_glyph(face, machine, part.glyph, depth.checked_add(1)?)?;
-            if part.own_metrics {
-                metrics = Some(machine.ends_of_advance()?);
-            }
-            contours.extend(machine.placed(fitted, part)?);
-        }
-        let sides = self.sides(face, glyph, composite.left)?;
-        machine.join(&contours, sides, metrics, composite.code)
-    }
 }
+
+mod hinted;
 
 #[cfg(test)]
 pub mod tests;

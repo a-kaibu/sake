@@ -17,10 +17,8 @@ use std::ops::Range;
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::end::End;
-use crate::run::CodePage;
-use crate::win::cases::Kernel32Case;
-use crate::win::kernel32::codepage::{ansi, wide};
+use crate::cases::Kernel32Case;
+use crate::codepage::{CodePage, ansi, wide};
 
 use super::{Environment, Text};
 
@@ -28,8 +26,8 @@ use super::{Environment, Text};
 ///
 /// # 契約
 /// - 拒む: [`substituted`] の拒む文字
-/// - 後: [`substituted`] の規則でバイトの名前を引く @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
-pub fn expanded(environment: &Environment, source: &[u8], code_page: CodePage) -> Result<Result<Vec<u8>, Kernel32Case>, End> {
+/// - 後: [`substituted`] の規則でバイトの名前を引く @test(environment_names_expand_once) @test(units_expand_like_bytes)
+pub fn expanded(environment: &Environment, source: &[u8], code_page: CodePage) -> Result<Result<Vec<u8>, Kernel32Case>, &'static str> {
     let text = substituted(source, |name| Ok(environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes)))?;
     Ok(text.map(|expanded| expanded.text))
 }
@@ -48,8 +46,8 @@ pub struct Expanded<T> {
 ///
 /// # 契約
 /// - 拒む: 値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字は `Err` の使い方
-/// - 後: 値のある `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(environment_names_expand_once)
-pub fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(&[T]) -> Result<Option<Vec<T>>, End>) -> Result<Result<Expanded<T>, Kernel32Case>, End> {
+/// - 後: 値のある `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(environment_names_expand_once) @test(units_expand_like_bytes)
+pub fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(&[T]) -> Result<Option<Vec<T>>, &'static str>) -> Result<Result<Expanded<T>, Kernel32Case>, &'static str> {
     let percent = T::from(b'%');
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
@@ -93,7 +91,11 @@ pub fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(
 
 /// 環境 `environment` で UTF-16 の `units` の `%名前%` を展開する。既定の ANSI コードページで変換できない文字があれば
 /// `Ok(Err)`。
-pub(in crate::win) fn expanded_units(environment: &Environment, units: &[u16], code_page: CodePage) -> Result<Result<Vec<u16>, Kernel32Case>, End> {
+///
+/// # 契約
+/// - 拒む: [`expanded`] の拒むもの
+/// - 後: ANSI のバイトにして [`expanded`] し、UTF-16 に戻す @test(units_expand_like_bytes)
+pub fn expanded_units(environment: &Environment, units: &[u16], code_page: CodePage) -> Result<Result<Vec<u16>, Kernel32Case>, &'static str> {
     let Some(source) = ansi(units, code_page) else { return Ok(Err(Kernel32Case::ExpandUntranslatable)) };
     Ok(match expanded(environment, &source, code_page)? {
         Ok(text) => wide(&text, code_page).ok_or(Kernel32Case::ExpandUntranslatable),
@@ -102,29 +104,4 @@ pub(in crate::win) fn expanded_units(environment: &Environment, units: &[u16], c
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Environment, Text, expanded};
-    use crate::run::CodePage;
-    use crate::win::cases::Kernel32Case;
-
-    /// 書いた変数は一度だけ展開し (値は展開し直さない形を拒む)、無い変数・空の名前・閉じない % はそのまま残す。
-    #[test]
-    fn environment_names_expand_once() {
-        let mut environment = Environment::default();
-        let text = |bytes: &[u8]| Text::from_bytes(bytes.to_vec(), CodePage::Western).unwrap();
-        for (name, value) in [("SAKEGUEST_VALUE", "xyz"), ("PCT", "1%")] {
-            environment.set(text(name.as_bytes()), Some(text(value.as_bytes())), CodePage::Western).unwrap();
-        }
-        let cases: [(&[u8], Result<&[u8], Kernel32Case>); 6] = [
-            (b"a%sakeguest_value%b", Ok(b"axyzb")),
-            (b"a%NONE%b", Ok(b"a%NONE%b")),
-            (b"a%%b", Ok(b"a%%b")),
-            (b"a%SAKEGUEST_VALUE", Ok(b"a%SAKEGUEST_VALUE")),
-            (b"%PCT%", Err(Kernel32Case::ExpandPercentInValue)),
-            (b"%NONE%x%SAKEGUEST_VALUE%", Err(Kernel32Case::ExpandAfterKeptName)),
-        ];
-        for (text, want) in cases {
-            assert_eq!(expanded(&environment, text, CodePage::Western).unwrap(), want.map(<[u8]>::to_vec), "{}", String::from_utf8_lossy(text));
-        }
-    }
-}
+mod tests;

@@ -1,9 +1,7 @@
 //! `GdipDrawImage`・`GdipDrawImageI`・`GdipDrawImageRect`・`GdipDrawImageRectI`・`GdipDrawImageRectRect`・`GdipDrawImageRectRectI`。
 //!
-//! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を扱う
-//! (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden)。
-
-use std::ops::Range;
+//! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。指定する位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を、
+//! 移動と正の拡大の変換の下でも扱う (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden)。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -11,20 +9,21 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpImage};
 use sake::win::ctx::Ctx;
-use sake::win::env::abi::Batch;
-use sake_cpu::exec::MemFault;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
-use sake_gdiplus_rules::paint::mix::{low_word, recast};
-use sake_gdiplus_rules::paint::sample::{Blend, Pair, Span, Stretched, whole_rect};
+use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole_rect};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
-use sake_gdiplus_rules::pixel::spot::pixel;
 use sake_vector::real::Real;
+
+mod placed;
+
+pub(super) use placed::Placed;
+use placed::Sampling;
 
 use crate::Gdiplus;
 use crate::attributes::{Adjust, Attributes};
 use crate::cases::GdiplusCase;
 use crate::graphics::{Graphics, Target};
-use crate::image::sheet::{self, Placed as _, Plane};
+use crate::image::sheet;
 use crate::objects;
 use crate::paint::ink::Ink;
 use crate::paint::{canvas_of, cover_ink};
@@ -49,99 +48,6 @@ const NEAREST: u32 = 5;
 /// 双線形の補間 (`InterpolationModeBilinear`。既定と low quality もこの番号になる)。
 const BILINEAR: u32 = 3;
 
-/// 元の画素の拾い方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Sampling {
-    /// 一番近い画素を写す。
-    Nearest,
-    /// 囲む四つの画素を混ぜる。
-    Bilinear,
-}
-
-/// 整数の位置に、伸び縮みさせて置く絵。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Placed {
-    /// 元の画素。
-    plane: Plane,
-    /// 横の対応。
-    across: Span,
-    /// 縦の対応。
-    down: Span,
-    /// 画素の拾い方。
-    sampling: Sampling,
-    /// 元の画素の色の変え方。
-    adjust: Option<Box<Adjust>>,
-}
-
-impl Placed {
-    /// 元の行 `index` のバイト。絵の外の行は空。
-    ///
-    /// # 契約
-    /// - 拒む: 元の画素に触れられなければ `MemFault`
-    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, Option<i64>) -> Result<Vec<u8>, MemFault>)]
-    fn row(&self, memory: &mut Batch<'_, '_>, index: Option<i64>) -> Result<Vec<u8>, MemFault> {
-        let Some(index) = index.and_then(|index| u32::try_from(index).ok()).filter(|index| *index < self.plane.height) else { return Ok(Vec::new()) };
-        let mut bytes = vec![0; self.plane.span(self.plane.width)];
-        let (at, _) = self.plane.place(0, index);
-        memory.read(at, &mut bytes)?;
-        Ok(bytes)
-    }
-
-    /// 行のバイト `row` の画素 `column` の、不透明度を掛けた色。色の行列があれば、掛けていない色を変えてから掛ける。絵の外は 0。
-    fn color(&self, row: &[u8], column: Option<i64>) -> u32 {
-        let value = column.and_then(|column| u32::try_from(column).ok()).filter(|column| *column < self.plane.width).and_then(|column| pixel(self.plane.format, row, column));
-        let Some(value) = value else { return 0 };
-        match &self.adjust {
-            None => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
-            Some(adjust) => {
-                let straight = adjust.apply(low_word(recast(self.plane.format, PixelFormat::Argb32, value)));
-                low_word(recast(PixelFormat::Argb32, PixelFormat::Pargb32, u64::from(straight)))
-            }
-        }
-    }
-
-    /// 行 `y` の画素 `columns` の、不透明度を掛けた色。絵の外は 0。
-    ///
-    /// # 契約
-    /// - 拒む: 元の画素に触れられなければ `MemFault`
-    /// - 後: 画素ごとの、拾い方どおりの色 @test(sake::guests gdipdk::the_default_host_matches_windows)
-    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
-    pub(super) fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
-        match self.sampling {
-            Sampling::Nearest => {
-                // 縦だけは、元の範囲の外の行を読まない。横は範囲の外の列も読む。
-                let row = self.row(memory, self.down.nearest_row(y).filter(|row| self.down.covers(*row)))?;
-                Ok(columns.map(|x| self.color(&row, self.across.nearest(x))).collect())
-            }
-            Sampling::Bilinear => {
-                let Some(down) = self.down.blend(y) else { return Ok(columns.map(|_| 0).collect()) };
-                let [above, below] = neighbors(down);
-                let rows = [self.row(memory, above)?, self.row(memory, below)?];
-                let mixed = |across: Blend| {
-                    let [first, next] = rows.each_ref().map(|row| {
-                        let [first, next] = neighbors(across).map(|column| self.color(row, column));
-                        across.mix(Pair { first, next })
-                    });
-                    down.mix(Pair { first, next })
-                };
-                Ok(columns
-                    .map(|x| match self.across.blend(x) {
-                        Some(across) => mixed(across),
-                        None => 0,
-                    })
-                    .collect())
-            }
-        }
-    }
-}
-
-/// 混ぜる二つの画素の番号。
-const fn neighbors(blend: Blend) -> [Option<i64>; 2] {
-    [Some(blend.first), blend.first.checked_add(1)]
-}
-
 /// 絵を置く位置と大きさと、元の範囲。大きさが無ければ絵の大きさ、元の範囲が無ければ絵の全体。
 #[derive(Clone, Copy, Debug)]
 struct Place {
@@ -159,7 +65,7 @@ struct Place {
 ///
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無いファイルの絵なら `ImageDpi`、描く先が DC かウィンドウなら `PaintedDevice`、
-///   光の強さで混ぜるなら `DrawnGamma`、変換か長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
+///   光の強さで混ぜるなら `DrawnGamma`、変換に回転や傾きや反転があるか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   番号の絵や 48・64・555 の色の絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
@@ -205,14 +111,16 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if matches!(held.quality, 2 | 3) {
         return Err(unsupported(api, GdiplusCase::DrawnGamma));
     }
-    if !held.placing().is_identity() || !held.page.dots().equals(Real::ONE) {
+    if !held.page.dots().equals(Real::ONE) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let across = Stretched { source: extent[0], dest: wide };
-    let down = Stretched { source: extent[1], dest: tall };
-    // 同じ大きさなら、どの指定でも画素をそのまま写す。
+    let Some([along, upright]) = laid(&held.placing(), Boxed { x: left, y: top, width, height }) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+    let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
+    let down = Span::new(upright, Taken { origin: origin[1], length: extent[1] });
+    let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+    // 同じ大きさで整数の位置なら、どの指定でも画素をそのまま写す。
     let sampling = match held.interpolation {
-        _ if !across.scales() && !down.scales() => Sampling::Nearest,
+        _ if across.copies() && down.copies() => Sampling::Nearest,
         NEAREST => Sampling::Nearest,
         BILINEAR => Sampling::Bilinear,
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
@@ -220,8 +128,12 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
-    let area = reach([left, top, width, height].map(Real::from_int), ROUGH, canvas.size);
-    let ink = Ink::Image(Placed { plane, across: Span { corner: left, origin: origin[0], stretched: across }, down: Span { corner: top, origin: origin[1], stretched: down }, sampling, adjust: adjust.map(Box::new) });
+    let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+    if wide <= 0 || tall <= 0 {
+        return Ok(Status::Ok.reply());
+    }
+    let area = reach([left, top, wide, tall].map(Real::from_int), ROUGH, canvas.size);
+    let ink = Ink::Image(Placed { plane, across, down, sampling, adjust: adjust.map(Box::new) });
     Ok(match cover_ink(ctx, api, &canvas, &ink, area)? {
         Ok(status) => status.reply(),
         Err(raised) => raised,

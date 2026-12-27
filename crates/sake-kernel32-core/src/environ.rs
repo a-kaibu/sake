@@ -1,40 +1,18 @@
-//! 環境変数の展開の計算。
+//! 環境変数の並びと展開。
+//!
+//! kernel32 の `GetEnvironmentVariableA`・`SetEnvironmentVariableA`・`GetEnvironmentStringsA`・
+//! `GetEnvironmentStrings`・`FreeEnvironmentStringsA`・`GetEnvironmentStringsW`・`FreeEnvironmentStringsW`・
+//! `ExpandEnvironmentStringsA`)。
+//!
+//! 環境はプロセスが持つ「名前=値」の並びで、初めは空。名前は大文字と小文字を区別せずに比べ、並びは
+//! Windows と同じく名前の大文字にした順に保つ。`GetEnvironmentStringsA` は呼ぶたびに今の並びの写しを
+//! 新しい領域に置き (各項目を 0 で終え、最後にもう一つ 0)、`FreeEnvironmentStringsA` がそれを返す
+//! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
+//! 置く (guest/envw.golden)。
 
-use std::ops::Range;
+mod cut;
+pub mod expand;
+mod store;
 
-/// 展開した文字のうち、`room` 単位の入れ物に書く分の終わり。一文字ずつ入るだけ書くが、変数の値 (`values` はその範囲) は
-/// 全体が入らなければ一文字も書かず、そこで打ち切る (Windows 実機の ExpandEnvironmentStringsW)。
-///
-/// # 契約
-/// - 後: `room` 以下で、どの値の途中でもない一番後ろの位置 @test(the_cut_never_splits_a_value)
-#[must_use]
-pub fn whole_before(room: usize, values: &[Range<usize>]) -> usize {
-    match values.iter().find(|value| value.start < room && room < value.end) {
-        Some(value) => value.start,
-        None => room,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::whole_before;
-    use proptest::prelude::*;
-
-    proptest! {
-        /// 切れ目は入れ物の大きさ以下で値の途中に無く、それより後ろで大きさ以下の位置はどれも値の途中にある。
-        #[test]
-        fn the_cut_never_splits_a_value(pieces in prop::collection::vec((0_usize..5, 0_usize..5), 0..6), room in 0_usize..60) {
-            let mut at = 0_usize;
-            let values: Vec<_> = pieces.iter().map(|&(gap, len)| {
-                let start = at.saturating_add(gap);
-                at = start.saturating_add(len);
-                start..at
-            }).collect();
-            let inside = |place: usize| values.iter().any(|value| value.start < place && place < value.end);
-            let cut = whole_before(room, &values);
-            prop_assert!(cut <= room);
-            prop_assert!(!inside(cut));
-            prop_assert!((cut..=room).skip(1).all(inside));
-        }
-    }
-}
+pub use cut::whole_before;
+pub use store::{Entry, Environment, Form, Placed, Text};
