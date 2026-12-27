@@ -15,7 +15,6 @@ typedef DWORD(WINAPI *PICK_BLOCK)(void *object, DWORD frames, void **out);
 #define QUALITY 0x08000000u
 
 static const GUID PCM = {1, 0, 0x10, {0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71}};
-static const GUID FLOATING = {3, 0, 0x10, {0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71}};
 static FORMAT format;
 
 static const FORMAT *plain(unsigned short tag, DWORD rate, unsigned short channels, unsigned short bits) {
