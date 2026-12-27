@@ -2,6 +2,7 @@
 //!
 //! どのメソッドを呼ぶかと参照の数の判断は sake-mac-core の `objc`。
 
+use kome::Instant;
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
@@ -92,6 +93,11 @@ impl Messaging {
     /// 今の画面の木。
     pub(crate) fn scene(&self) -> Scene {
         self.app.as_ref().map(app::App::scene).absent_default(Absent::Omitted)
+    }
+
+    /// 次に鳴るタイマーの時刻。
+    pub(crate) fn deadline(&self) -> Option<Instant> {
+        self.app.as_ref()?.deadline().map(Instant::from_nanos)
     }
 
     /// 番号 `serial` の部品を押す。

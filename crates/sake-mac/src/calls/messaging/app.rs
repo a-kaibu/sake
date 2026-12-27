@@ -3,11 +3,13 @@
 //! どのメソッドも、作り方を測ったクラスそのもののオブジェクトだけが受ける (下のクラスは名前を付けて止まる)。
 
 use sake_core::host::{Clock, Console};
+use kome::Instant;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
-use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, View, Window};
+use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, TimerMethod, View, Window};
+use sake_mac_core::appkit::timers::{self, Making, Rung, Timers};
 use sake_mac_core::appkit::range::{Amount, Bar, Slider};
 use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
 use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
@@ -73,6 +75,9 @@ pub(super) struct App {
     interactive: bool,
     /// 操作で送ることになった、まだ送っていないメッセージ。
     pressed: VecDeque<Queued>,
+    timers: Timers,
+    /// 動作を送ったタイマー。次に `run` が聞くのは、その動作が戻った後。
+    firing: Option<u64>,
 }
 
 /// 操作で送ることになったもの。
@@ -97,12 +102,17 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
     pub(super) const fn interact(&mut self) {
         self.interactive = true;
+    }
+
+    /// 次に鳴るタイマーの時刻。
+    pub(super) fn deadline(&self) -> Option<u64> {
+        self.timers.deadline()
     }
 
     /// 今の画面の木。
@@ -159,6 +169,7 @@ impl App {
         }
         self.screen.views.remove(&at);
         self.arrays.remove(&at);
+        self.timers.forget(at);
         self.colors.remove(&at);
         Ok(())
     }
@@ -314,6 +325,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 return return_double(cpu, color.bits(channel));
             }
             Method::Font(method) => self.font_call(messaging, cpu, method)?,
+            Method::Timer(method) => return self.timer_call(messaging, cpu, method),
             Method::Range(Range::Value) => return Self::range_number(messaging, cpu, Number::Value),
             Method::Range(Range::Low) => return Self::range_number(messaging, cpu, Number::Low),
             Method::Range(Range::High) => return Self::range_number(messaging, cpu, Number::High),
@@ -782,6 +794,97 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 次に送るメッセージをレジスタに置く。
+    /// 鳴る時の来たタイマーがあれば、その動作を送る。
+    fn ring(&mut self, messaging: &mut Messaging, cpu: &mut Cpu) -> Result<bool, Stop> {
+        let now = self.host.now().nanos();
+        let state = app(messaging)?;
+        let Some(at) = state.timers.due(now) else { return Ok(false) };
+        let Some(timer) = state.timers.get(at) else { return Ok(false) };
+        state.firing = Some(at);
+        send(cpu, Some(Message { receiver: timer.plan.target, selector: timer.plan.selector, argument: at }));
+        Ok(true)
+    }
+
+    /// タイマー `at` の動作が戻った。
+    fn rang(&mut self, messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        let now = self.host.now().nanos();
+        if app(messaging)?.timers.fired(Rung { at, now }) {
+            Self::let_go(messaging, at)?;
+        }
+        Ok(())
+    }
+
+    /// 実行ループが止めたタイマー `at` と、その相手と `userInfo` を手放す。
+    fn let_go(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        let plan = app(messaging)?.timers.get(at).ok_or_else(receiver)?.plan;
+        for held in [at, plan.target, plan.info] {
+            messaging.objects.autorelease(held);
+        }
+        Ok(())
+    }
+
+    /// タイマー `at` を実行ループに足す。
+    fn schedule(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        if app(messaging)?.timers.add(at).ok_or_else(argument)? {
+            let plan = app(messaging)?.timers.get(at).ok_or_else(argument)?.plan;
+            for held in [at, plan.target, plan.info] {
+                messaging.objects.retain(held);
+            }
+        }
+        Ok(())
+    }
+
+    /// `NSTimer` と `NSRunLoop` のメソッド。
+    fn timer_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: TimerMethod) -> Result<(), Stop> {
+        let (this, value, fourth) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx), cpu.reg(Reg::R10));
+        let answer = match method {
+            TimerMethod::Make | TimerMethod::Schedule => {
+                if this != app(messaging)?.class(Class::Timer)? {
+                    return Err(receiver());
+                }
+                let (info, repeats) = (cpu.reg(Reg::R8), yes(cpu.reg(Reg::R9)));
+                let interval = timers::interval(double(cpu, 0)?).ok_or_else(argument)?;
+                let now = self.host.now().nanos();
+                let at = self.instance(messaging, Class::Timer)?;
+                app(messaging)?.timers.make(Making { at, interval, info, target: value, selector: fourth, repeats, now });
+                if method == TimerMethod::Schedule {
+                    Self::schedule(messaging, at)?;
+                }
+                at
+            }
+            TimerMethod::MainLoop => {
+                if this != app(messaging)?.class(Class::RunLoop)? {
+                    return Err(receiver());
+                }
+                app(messaging)?.page.run_loop
+            }
+            TimerMethod::Add => {
+                let state = app(messaging)?;
+                // (測ったモードは、既定と共通の二つ)
+                if this != state.page.run_loop || !state.page.modes.contains(&fourth) {
+                    return Err(receiver());
+                }
+                Self::schedule(messaging, value)?;
+                0
+            }
+            TimerMethod::IsValid => u64::from(app(messaging)?.timers.get(this).ok_or_else(receiver)?.valid()),
+            TimerMethod::Interval => {
+                let seconds = app(messaging)?.timers.get(this).ok_or_else(receiver)?.seconds();
+                return return_double(cpu, seconds.to_bits());
+            }
+            // (止めたタイマーの `userInfo` は測っていない)
+            TimerMethod::UserInfo => app(messaging)?.timers.get(this).filter(|timer| timer.valid()).ok_or_else(receiver)?.plan.info,
+            TimerMethod::Invalidate => {
+                if app(messaging)?.timers.invalidate(this).ok_or_else(receiver)? {
+                    Self::let_go(messaging, this)?;
+                }
+                0
+            }
+        };
+        cpu.set_reg(Reg::Rax, answer);
+        Ok(())
+    }
+
     /// `queued` を送るメッセージ。相手の無い動作を受けるものが無ければ `None` (何も起きない)。
     ///
     /// 応答の連なりは、窓の入力先から窓まで、`NSApp`、そのデリゲートの順 (macOS の記録 `guest/mac/golden/appkit-chain.stdout`)。
@@ -818,19 +921,33 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Next::Launch => state.lifecycle.launch(),
             };
             told = false;
+            if let Some(fired) = app(messaging)?.firing.take() {
+                self.rang(messaging, fired)?;
+            }
             let Some(notice) = notice else {
                 if next != Next::Run {
                     send(cpu, None);
                     return Ok(());
                 }
                 // (`run` は起動の後は操作を待つ。操作する呼ぶ側がいなければ、送ってくるものは無い)
-                while let Some(queued) = app(messaging)?.pressed.pop_front() {
-                    if let Some(message) = self.receiving(messaging, queued)? {
-                        send(cpu, Some(message));
+                loop {
+                    while let Some(queued) = app(messaging)?.pressed.pop_front() {
+                        if let Some(message) = self.receiving(messaging, queued)? {
+                            send(cpu, Some(message));
+                            return Ok(());
+                        }
+                    }
+                    if self.ring(messaging, cpu)? {
                         return Ok(());
                     }
-                }
-                return if app(messaging)?.interactive { Err(Stop::Wait) } else { Err(unhandled(end::Messaging::Events)) };
+                    let state = app(messaging)?;
+                    if state.interactive {
+                        return Err(Stop::Wait);
+                    }
+                    // (操作する呼ぶ側がいなければ、次に起きるのはタイマーだけ)
+                    let until = state.timers.deadline().ok_or_else(|| unhandled(end::Messaging::Events))?;
+                    self.host.sleep_until(Instant::from_nanos(until));
+                };
             };
             // (`applicationShouldTerminate:` の答えに従う動きは測っていない)
             if next == Next::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {

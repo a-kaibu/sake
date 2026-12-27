@@ -2,6 +2,7 @@
 //!
 //! プロセスはスレッドが一つ。`Kernel` は呼ぶ側の [`Spaces`] が持つので、他の実行と一つのカーネルを分け合える。
 
+use kome::Instant;
 use kome::{AddrWidth, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Console, Control, Work};
@@ -214,6 +215,12 @@ impl Process {
     #[must_use]
     pub fn scene(&self) -> Scene {
         self.libc.messaging().map(Messaging::scene).absent_default(Absent::Omitted)
+    }
+
+    /// 操作を待っている間に、次に起こすものがある時刻 (タイマー)。
+    #[must_use]
+    pub fn deadline(&self) -> Option<Instant> {
+        self.libc.messaging().and_then(Messaging::deadline)
     }
 
     /// 画面の木の番号 `serial` の部品を押す。
