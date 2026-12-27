@@ -43,6 +43,16 @@ IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL initial, LPC
 IMPORT BOOL WINAPI SetEvent(HANDLE event);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
+
+typedef struct {
+    DWORD size;
+    char *reserved, *desktop, *title;
+    DWORD x, y, width, height, columns, rows, fill, flags;
+    unsigned short show, reserved_count;
+    unsigned char *reserved_bytes;
+    HANDLE input, output, error;
+} STARTUP;
+IMPORT void WINAPI GetStartupInfoA(STARTUP *info);
 IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 
 #define MARK 1234u
@@ -133,6 +143,12 @@ static void child(void) {
         /* ドライブの根でなければ、今のディレクトリは終わりの \ を持たない。 */
         line(" child in exe directory", (DWORD)(cwd[k] == 0 && base[k] == '\\' && base[k + 1] == 0));
     }
+    {
+        static STARTUP start;
+        GetStartupInfoA(&start);
+        line(" child startup flags", start.flags);
+        line(" child startup show", start.show);
+    }
     CloseHandle(out);
     SetEvent(done);
     ExitProcess(7);
@@ -167,6 +183,18 @@ static void run_a(const char *title, const char *verb, const char *file, const c
     put("\r\n");
     SetLastError(MARK);
     instance = ShellExecuteA(NULL, verb, file, parameters, directory, 1);
+    result(instance);
+    if ((SIZE_T)instance > 32) {
+        collect();
+    }
+}
+
+static void run_show(const char *title, const char *file, int show) {
+    HANDLE instance;
+    put(title);
+    put("\r\n");
+    SetLastError(MARK);
+    instance = ShellExecuteA(NULL, NULL, file, "/c", NULL, show);
     result(instance);
     if ((SIZE_T)instance > 32) {
         collect();
@@ -346,6 +374,10 @@ void entry(void) {
         ResetEvent(done);
         DeleteFileA(listed);
     }
+    run_show("show hidden", "sr.exe", 0);
+    run_show("show maximized", "sr.exe", 3);
+    run_show("show no activate", "sr.exe", 4);
+    run_show("show default", "sr.exe", 10);
     run_w("wide full name", "open", full, "/c wide");
     run_w("wide missing", NULL, "srnone.exe", NULL);
     run_ex("wide ex", 1, full, "/c ex");
