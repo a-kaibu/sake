@@ -308,7 +308,7 @@ impl Samples {
     /// # 契約
     /// - 後: 灯りのある画素ごとに、三色の窓の 5 行の数を [`WEIGHTS`] で重み付けして [`level`] に丸め、[`folded`] で写した濃さ @test(a_full_pixel_colors_its_neighbours)
     pub fn levels(&self) -> Image {
-        self.shaded(|sums| folded(sums.map(level)))
+        self.shaded(|counts| counts, |sums| folded(sums.map(level)))
     }
 
     /// 画素ごとの三色の、0 から 255 の濃さ (DirectWrite の NATURAL_SYMMETRIC の濃さの表)。
@@ -316,7 +316,7 @@ impl Samples {
     /// # 契約
     /// - 後: 三色の窓の 5 行の数を [`WEIGHTS`] で重み付けした和 (満点は 216) に 255 / 216 を掛けて丸めた濃さ @test(a_full_pixel_colors_its_neighbours)
     pub fn alphas(&self) -> Image {
-        self.shaded(|sums| {
+        self.shaded(|counts| counts, |sums| {
             sums.map(|sum| {
                 let [alpha, ..] = (sum.saturating_mul(510).saturating_add(216) / 432).min(255).to_le_bytes();
                 alpha
@@ -324,8 +324,22 @@ impl Samples {
         })
     }
 
-    /// 画素ごとに、三色の窓の 5 行の重み付きの和を `shade` で濃さにした像。
-    fn shaded<F: Fn([u32; 3]) -> Levels>(&self, shade: F) -> Image {
+    /// 画素ごとの三色の、0 から 255 の濃さで、行ごとの三色の窓の数を `tone` で 0 から 255 にしてから重み付けするもの (中間の ClearType の強さ)。
+    ///
+    /// # 契約
+    /// - 後: 行の `tone` の値を [`WEIGHTS`] で重み付けした和の 6 / 255 の切り捨て (216 段) を、255 / 216 を掛けて丸めた濃さ @test(toned_full_rows_match_the_alphas)
+    pub fn toned<F: Fn([u32; 3]) -> [u32; 3]>(&self, tone: F) -> Image {
+        self.shaded(tone, |sums| {
+            sums.map(|sum| {
+                let steps = sum.saturating_mul(6) / 255;
+                let [alpha, ..] = (steps.saturating_mul(255).saturating_add(108) / 216).min(255).to_le_bytes();
+                alpha
+            })
+        })
+    }
+
+    /// 画素ごとに、三色の窓の 5 行の数を `tone` で直した重み付きの和を `shade` で濃さにした像。
+    fn shaded<T: Fn([u32; 3]) -> [u32; 3], F: Fn([u32; 3]) -> Levels>(&self, tone: T, shade: F) -> Image {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
@@ -333,7 +347,7 @@ impl Samples {
                 let mut sums = [0u32; 3];
                 for (row, weight) in rows.chunks(width).zip(WEIGHTS) {
                     let cell = |at: Option<usize>| at.and_then(|at| row.get(at)).copied().absent_default(Absent::PastEnd);
-                    let counts = Six::windows(cell(at.checked_sub(1)), cell(Some(at)), cell(at.checked_add(1)));
+                    let counts = tone(Six::windows(cell(at.checked_sub(1)), cell(Some(at)), cell(at.checked_add(1))));
                     for (sum, count) in sums.iter_mut().zip(counts) {
                         *sum = sum.saturating_add(count.saturating_mul(weight));
                     }
