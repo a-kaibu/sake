@@ -364,7 +364,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 
 [component.sake-dst]
 about = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする。製品のコードは依存しない"
@@ -630,7 +629,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 calculations = 7
 
 [component.sake-input-core]
@@ -643,7 +641,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
@@ -819,7 +816,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-msacm32-core]
 about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
@@ -831,7 +827,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-net-core]
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
@@ -1386,7 +1381,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-wow]
 about = "16 ビットのプログラムの関数 (KERNEL・USER・GDI・WIN87EM) を、引数の幅を変えて 32 ビットの関数で行う層。状態は sake の持つ 16 ビットの状態を借りる"

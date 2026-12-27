@@ -302,7 +302,8 @@ impl Fields {
     /// # 契約
     /// - 後: 並びの順の欄 @test(sake::guests acmstream::the_default_host_matches_windows)
     #[must_use]
-    pub const fn new([kind, rate, average, block]: [u32; 4]) -> Fields {
+    pub const fn new(words: [u32; 4]) -> Fields {
+        let [kind, rate, average, block] = words;
         let [tag_low, tag_high, channels_low, channels_high] = kind.to_le_bytes();
         let [align_low, align_high, bits_low, bits_high] = block.to_le_bytes();
         Fields {
