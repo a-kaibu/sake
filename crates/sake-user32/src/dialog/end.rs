@@ -18,8 +18,6 @@ use super::{Mode, modal, modal_mut, owner};
 ///
 /// # 契約
 /// - 後: 持ち主のあるモードレスのダイアログだけ持ち主 @test(sake::guests dlgownedless::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn modeless_owner(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
     if modal(user, hwnd)?.mode != Mode::Modeless {
         return None;
@@ -46,8 +44,6 @@ struct Returning {
 /// # 契約
 /// - 後: ダイアログを非活性にし (WM_NCACTIVATE 0・WM_ACTIVATE 0、lParam は持ち主)、持ち主を活性にして WM_NCACTIVATE と WM_ACTIVATE 1 を送る段。
 ///   持ち主の DefWindowProcA がフォーカスを持ち主へ移す (Windows 実機 guest/dlgownedless.golden・dlgfront.golden) @test(sake::guests dlgownedless::the_default_host_matches_windows) @test(sake::guests dlgfront::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
 fn hand_back(dialog: Hwnd, owner: Hwnd, with: Returning) -> Vec<Step> {
     let send = |hwnd, message, wparam, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing });
     let moved = |hwnd, after, flags| Step::Send(Send { hwnd, message: crate::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags }), check: Check::Nothing });
@@ -66,8 +62,6 @@ fn hand_back(dialog: Hwnd, owner: Hwnd, with: Returning) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: 日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_SUCCESS @test(sake::guests dlgownedless::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: コードページはどちらでも (比べるだけ)
 const fn handed_back_error(code_page: CodePage) -> WinError {
     match code_page {
         CodePage::Japanese => WinError::FILE_NOT_FOUND,
@@ -85,10 +79,6 @@ const SWP_OWNER_RAISED: u32 = 0x0003;
 /// # 契約
 /// - 拒む: ダイアログでないウィンドウか、持ち主のある見えるダイアログなら `End`
 /// - 後: 値を覚え (二度目は上書き)、開くときに止めた持ち主があれば (一度だけ) 動かして WM_ENABLE (真) を送り、(見えればフォーカスをダイアログへ戻してから) SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送り、見えれば隠して WM_WINDOWPOSCHANGED を送って TRUE (最後のエラーは、見えるダイアログでは 0、隠れたダイアログでは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Lresult)) -> Result<Reply, End>)]
 pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lresult)) -> Result<Reply, End> {
     const API: &str = "EndDialog";

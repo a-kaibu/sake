@@ -34,8 +34,6 @@ pub(crate) struct Standing {
 ///
 /// # 契約
 /// - 後: 組が無いか、組を残して動かしたなら真 @kani(user_raised_front) @test(sake::guests reframeshown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(crate) const fn raised_front(standing: Standing, alone: bool) -> bool {
     alone || !standing.grouped
 }
@@ -74,8 +72,6 @@ enum Kin {
 ///
 /// # 契約
 /// - 後: 最前面のものは 0 から 2、他は 3 から 5。その中では、動かしたもの・同じ組のもの・他の順 @kani(user_stack_layers) @test(topmost_windows_stay_in_front)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(bool, Kin) -> u8{v: v < 6})]
 const fn layer(topmost: bool, kin: Kin) -> u8 {
     match (topmost, kin) {
@@ -109,9 +105,6 @@ impl Stack {
     ///
     /// # 契約
     /// - 後: `hwnd` が無く、他は今の順のまま @test(sake::guests enumthread::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (無ければ何もしない)
     #[flux_rs::spec(fn(&mut Stack, Hwnd))]
     pub(crate) fn remove(&mut self, hwnd: Hwnd) {
         self.0.retain(|entry| *entry != hwnd);
@@ -122,8 +115,6 @@ impl Stack {
 ///
 /// # 契約
 /// - 後: 前にいたものは 0 で動かず、その下に動かしたもの・同じ組のもの・他の順 @kani(user_stack_held) @test(a_background_lift_stops_at_the_shown_window)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(bool, Kin) -> u8{v: v < 4})]
 const fn held_layer(above: bool, kin: Kin) -> u8 {
     match (above, kin) {
@@ -140,8 +131,6 @@ impl User {
     /// # 契約
     /// - 拒む: 最上位のウィンドウが無ければ `None`
     /// - 後: 番号の最も小さい最上位のウィンドウ @test(sake::guests zorder::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(crate) fn ime_owner(&self, thread: kome::ThreadId) -> Option<Hwnd> {
         self.windows.iter().find(|(_, window)| window.thread == thread && top_level(window)).map(|(first, _)| *first)
     }
@@ -153,8 +142,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: [`restack::plan`] の答え @test(sake::guests zorder::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub(crate) fn restack_plan(&self, target: Hwnd, place: Place<Hwnd>) -> Result<Plan<Hwnd>, Unmeasured> {
         let thread = self.windows.get(&target).map(|window| window.thread);
         let desk = Desk {
@@ -170,9 +157,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 重なりの順・沈んだもの・IME のウィンドウの下のウィンドウは [`User::restack_plan`] の通り。動かせなければ何も変えない @test(sake::guests zorder::the_default_host_matches_windows)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub(crate) fn restack(&mut self, target: Hwnd, place: Place<Hwnd>) -> Result<(), Unmeasured> {
         let plan = self.restack_plan(target, place)?;
         if self.desktop.front.is_some_and(|front| plan.order.first() != Some(&front)) {
@@ -188,8 +172,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 辿った先と、`through` が `hwnd` か途中か辿った先なら真 @test(a_lifted_window_brings_its_owner_and_siblings)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     fn eldest_owner(&self, hwnd: Hwnd, through: Hwnd) -> (Hwnd, bool) {
         let mut at = hwnd;
         let mut passed = at == through;
@@ -204,8 +186,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 組ごと動かすなら、持ち主を辿って `hwnd` に着けば [`Kin::Moved`]、辿った先が同じなら [`Kin::Relative`]。他の動かし方では `hwnd` だけが [`Kin::Moved`] @test(a_lifted_window_brings_its_owner_and_siblings)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     fn kin(&self, other: Hwnd, hwnd: Hwnd, lift: Lift) -> Kin {
         match lift {
             Lift::Created | Lift::Alone => if other == hwnd { Kin::Moved } else { Kin::Stranger },
@@ -250,9 +230,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: [`User::fronted`] の [`Lift::Group`] で、隠れた持ち主の下に置いた印は消える @test(sake::guests enumthread::the_default_host_matches_windows)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(crate) fn raise(&mut self, hwnd: Hwnd) {
         if self.desktop.under_owner == Some(hwnd) {
@@ -265,9 +242,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: [`User::raise`] の後、次に前へ出すまで [`User::listing`] は隠れた持ち主の下に置く @test(sake::wizard wizlong_matches_japanese_windows)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(crate) fn raise_shown(&mut self, hwnd: Hwnd) {
         self.raise(hwnd);
@@ -278,8 +252,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: スレッドの最上位のウィンドウで最初に作られた (番号の最も小さい) ものか、持ち主が `hwnd` のウィンドウがあれば組があり、覚えた先頭が `hwnd` なら先頭 @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub(crate) fn standing(&self, hwnd: Hwnd) -> Standing {
         let thread = self.windows.get(&hwnd).map(|window| window.thread);
         let eldest = self.windows.iter().find(|(_, window)| Some(window.thread) == thread && top_level(window)).map(|(first, _)| *first);
@@ -290,9 +262,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 重なりの順は [`layer`] の段の順で、同じ段の中は今の順のまま。最前面の様式でなければ、[`raised_front`] なら先頭は `hwnd`、他は先頭を持たない (先頭は組の他のウィンドウ)。子なら何も変えない @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::guests reframeshown::the_default_host_matches_windows)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd, Lift))]
     pub(crate) fn fronted(&mut self, hwnd: Hwnd, lift: Lift) {
         if self.windows.get(&hwnd).is_some_and(|window| !top_level(window)) {
@@ -323,9 +292,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 上の規則。最前面の様式なら前面にいるときと同じ。子なら何も変えない @test(sake::guests raiseback::the_default_host_matches_windows) @test(sake::guests enumthread::the_default_host_matches_windows) @test(a_background_lift_stops_at_the_shown_window)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd, Lift))]
     pub(crate) fn lifted(&mut self, hwnd: Hwnd, lift: Lift) {
         let Some(window) = self.windows.get(&hwnd).filter(|window| top_level(window)) else { return };
@@ -359,9 +325,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: `hwnd` は前面でない活性のウィンドウ、重なりの先頭は [`User::fronted`] の通り @test(sake::guests widewin::the_default_host_matches_windows)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(crate) fn activate_hidden(&mut self, hwnd: Hwnd) {
         self.activate(hwnd, true);
@@ -373,9 +336,6 @@ impl User {
 ///
 /// # 契約
 /// - 後: 表に入り、[`Deed::Window`] をしたことになり、重なりの順は [`User::lifted`] の通り @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表に入れるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Window))]
 pub(crate) fn enter(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, window: Window) {
     let (user, surfaces, _) = super::needs::surfaces(ctx);

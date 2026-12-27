@@ -55,8 +55,6 @@ const SHOWN_FORM: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_MINIMIZEB
 /// # 契約
 /// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、見える WS_OVERLAPPEDWINDOW でも、WS_VISIBLE を除いて [`is_captioned_popup`] でも、最小化のボタンだけの見えるフォーム ([`SHOWN_FORM`]) でもなければ `None` (Windows で測っていない)
 /// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::wizard wizedit_matches_japanese_windows) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -77,8 +75,6 @@ const PICTURED: [u32; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 ///
 /// # 契約
 /// - 後: 0 は灰色で選べない区切り (GetMenuState 0x803)。SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は Windows の絵のついた項目 (0x20000000)、他は印の無い項目 (guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_system_menu_items)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(crate) fn system_item(id: u32) -> Item {
     if id == 0 {
         return Item::new(Fields { kind: Some(Kind::SEPARATOR), ..Fields::default() });
@@ -89,10 +85,6 @@ pub(crate) fn system_item(id: u32) -> Item {
 /// # 契約
 /// - 拒む: NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL。TRUE (元に戻す) なら、作ったメニューを壊して NULL で、最後のエラーは変えない (次の呼び出しは新しいメニューを作る) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、ハンドルが尽きた途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
@@ -123,9 +115,6 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
 ///
 /// # 契約
 /// - 後: ウィンドウのシステムメニューは作る前と同じで、作ったメニューは無い。作っていなければ何も変えない。答えは 0 @test(sake::guests sysmenurevert::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Reply)]
 fn revert_system_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
     if let Some(menu) = ctx.dll_mut().windows.get_mut(hwnd).and_then(|window| window.system_menu.take()) {
@@ -151,8 +140,6 @@ impl Menus {
     /// # 契約
     /// - 拒む: GetSystemMenu で作ったメニューでなければ `None`
     /// - 後: それを位置 0 に持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn system_bar_of(&self, menu: NonZeroU32) -> Option<NonZeroU32> {
         self.systems.iter().find(|made| made.menu == menu).map(|made| made.bar)
     }
@@ -161,9 +148,6 @@ impl Menus {
     ///
     /// # 契約
     /// - 後: GetSystemMenu で作った `menu` とそれを持つメニューが無い。作ったものでなければ何も変えない @test(a_window_takes_its_system_menu_with_it)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, NonZeroU32))]
     pub(crate) fn destroy_system(&mut self, menu: NonZeroU32) {
         if let Some(bar) = self.system_bar_of(menu) {
@@ -178,10 +162,7 @@ impl Menus {
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 新しいシステムメニューと、それを持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
-/// - 変える: menus
 /// - 失敗: 変えうる menus — 項目のメニューを作った後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Menus) -> Option<MadeSystemMenu>)]
 pub(super) fn insert_system_menu(menus: &mut Menus) -> Option<MadeSystemMenu> {
     let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
@@ -199,10 +180,6 @@ pub(super) fn insert_system_menu(menus: &mut Menus) -> Option<MadeSystemMenu> {
 /// # 契約
 /// - 拒む: 無いウィンドウ、GetSystemMenu をまだ呼んでいない、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: GetSystemMenu で作ったものがあればそれ、無ければ初めのシステムメニュー (最初に要るときに作る) @test(sake::guests accelkeys::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルが尽きた途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd) -> Result<u32, End>)]
 pub(crate) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let window = ctx.dll().windows.get(&hwnd).ok_or(unsupported(api, User32Case::UnmeasuredMissingWindow))?;
@@ -235,8 +212,6 @@ enum Submenu {
 /// # 契約
 /// - 拒む: 上位の 16 ビットの旗があれば `None`
 /// - 後: MF_BYPOSITION があれば真 (他の旗は見ない) @kani(user_removed_menu_index) @test(sake::guests menuodd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn placed(flags: u32) -> Option<bool> {
     if flags & HIGH_FLAGS != 0 { None } else { Some(flags & MF_BYPOSITION != 0) }
 }
@@ -246,10 +221,7 @@ const fn placed(flags: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 上位の 16 ビットの旗があれば、メニューを確かめる前に ERROR_INVALID_FLAGS で FALSE。他は (MF_BYPOSITION の他の旗は見ない) 番号 (サブメニューの中も探す) か位置の項目を外して TRUE (最後のエラーは変えず、何も送らない)。サブメニューは `submenu` のとおり。最上段の項目を外したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる (行の高さは次に並べるまで同じ)。無い番号と範囲の外 (負も) の位置は FALSE (最後のエラーは変えない)、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuodd::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), Submenu) -> Result<Reply, End>)]
 fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), submenu: Submenu) -> Result<Reply, End> {
     let Some(by_position) = placed(flags.0) else {
@@ -273,10 +245,7 @@ fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags):
 /// # 契約
 /// - 拒む: [`take_out`] の拒むもの
 /// - 後: サブメニューも (入れ子まで) 壊す [`take_out`] @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`take_out`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
 fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     take_out(ctx, "DeleteMenu", args, Submenu::Destroyed)
@@ -285,10 +254,7 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> R
 /// # 契約
 /// - 拒む: [`take_out`] の拒むもの
 /// - 後: サブメニューを壊さない [`take_out`] @test(sake::guests formmenu::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`take_out`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
 fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     take_out(ctx, "RemoveMenu", args, Submenu::Kept)
@@ -298,9 +264,6 @@ fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> R
 ///
 /// # 契約
 /// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::guests killmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32))]
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
     for (_, window) in ctx.dll_mut().windows.iter_mut() {

@@ -40,8 +40,6 @@ pub(crate) enum Target {
 /// # 契約
 /// - 拒む: 題名の欄が無いかメニューが無いかポップアップでない、描き直しを求めない、活性でない、縮むか動かないなら、その場合 @kani(user_visible_move_case)
 /// - 後: 測った形
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(crate) const fn visible_move_case(style: u32, menu: bool, repaint: bool, presence: Presence, target: Target) -> Result<VisibleMove, User32Case> {
     if style & crate::frame::WS_CAPTION != crate::frame::WS_CAPTION || style & (crate::frame::WS_POPUP | WS_CHILD) != crate::frame::WS_POPUP || !menu {
         return Err(User32Case::MoveVisibleOtherWindow);
@@ -61,8 +59,6 @@ pub(crate) const fn visible_move_case(style: u32, menu: bool, repaint: bool, pre
 ///
 /// # 契約
 /// - 後: 左上が違い、幅と高さがどちらも前以上で、大きさが違えば真 @kani(user_client_grows)
-///
-/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(crate) fn client_grows(old: Rect, new: Rect) -> bool {
     let ((width, height), (wide, tall)) = (old.size(), new.size());
     (old.left, old.top) != (new.left, new.top) && wide >= width && tall >= height && (wide, tall) != (width, height)
@@ -79,11 +75,7 @@ pub(crate) fn client_grows(old: Rect, new: Rect) -> bool {
 /// # 契約
 /// - 拒む: [`visible_move_case`] の拒む形、大きさが変わると全体を描き直すクラス (CS_HREDRAW・CS_VREDRAW)、子のあるウィンドウなら `End`
 /// - 後: 移す先を覚えて上の列を始め、TRUE。同じ長方形なら WM_WINDOWPOSCHANGING の後に移す先を忘れる @test(sake::guests fullwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], bool) -> Result<Reply, End>)]
 pub(crate) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], repaint: bool) -> Result<Reply, End> {
     const API: &str = "MoveWindow";

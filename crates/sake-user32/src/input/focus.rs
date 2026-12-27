@@ -34,8 +34,6 @@ enum Way {
 ///
 /// # 契約
 /// - 後: もうフォーカスがあれば `Kept`、他は `top` が活性なら `Within`、活性でなければ `Activate` @kani(user_focus_way) @test(sake::guests hidfocus::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> Way {
     if current == Some(target) {
         Way::Kept
@@ -49,10 +47,7 @@ fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
 /// - 後: NULL なら [`seq::release`] @test(sake::guests nullfocus::the_default_host_matches_windows)。もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -92,10 +87,6 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
 /// # 契約
 /// - 拒む: `top` か他のウィンドウが見えるか、他のアプリが前面か、[`take_activation`] の拒むものなら `End`
 /// - 後: 上の列を始め、終われば `then` @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<Hwnd>, Done) -> Result<Reply, End>)]
 pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>, then: Done) -> Result<Reply, End> {
     const API: &str = "SetFocus";
@@ -143,8 +134,6 @@ pub(crate) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, En
 ///
 /// # 契約
 /// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_active_word)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 pub(crate) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
     match active {
         Some(hwnd) if own => hwnd.0,
@@ -153,10 +142,7 @@ pub(crate) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 pub(crate) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let active = ctx.dll().desktop.activation.active();

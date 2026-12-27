@@ -44,8 +44,6 @@ const HEADERS: usize = 22;
 /// - 拒む: 動くカーソル、測っていない種類、一つでない像、[`dib_shape`] の拒む像なら扱わない使い方
 /// - 後: 見出しか、項目の言う像の範囲に足りない中身と、初めの語が 0 でない中身は `None` (guest/curfile.golden の four・no_image・one_short・not_cursor)。
 ///   他は項目の熱点 (アイコンなら [`ICON_HOT`]) と、項目の位置と大きさの DIB の形 @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests curfile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     if file.starts_with(ANIMATED) {
         return Err(User32Case::AnimatedCursorFile);
@@ -73,10 +71,6 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
 /// # 契約
 /// - 拒む: [`cursor_path`] の拒む名前、ディレクトリ・アクセスの拒否・4 GiB を超える・読み込みを出せないファイル (Windows で測っていない) なら `End`
 /// - 後: 無いファイルと、途中の無い道筋は ERROR_FILE_NOT_FOUND、共有できないファイルは ERROR_SHARING_VIOLATION、空のファイルは ERROR_FILE_INVALID で NULL。あるファイルは読み込みを出してスレッドを止め、読み終えたら [`settled`] で答える。読めない名前は access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書くかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Result<Reply, End> {
     let path = match cursor_path(ctx, API, name.get())? {
@@ -97,11 +91,8 @@ fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: 表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、[`parse`] の拒む中身、尽きたハンドルは `Unsupported`
 /// - 後: 新しいカーソルのハンドル。カーソルでない中身は NULL。どちらも最後のエラーは 0 @test(sake::guests curfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを置いた後で止まる
 /// - 順序: カーソルを置いてからファイルを閉じる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
 pub(crate) fn settled(ctx: &mut Ctx<'_, '_, User>, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいるカーソルのファイルが表に無い"))?;

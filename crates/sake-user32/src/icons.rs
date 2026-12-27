@@ -72,8 +72,6 @@ impl Kind {
 ///
 /// # 契約
 /// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn shared_handles() -> Vec<(Kind, u32)> {
     let mut entries = Vec::new();
     for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
@@ -91,8 +89,6 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 /// # 契約
 /// - 拒む: 共有のハンドルの無い番号なら `None`
 /// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     let mut handle = FIRST_SHARED;
     for entry in shared_handles() {
@@ -108,8 +104,6 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
 ///
 /// # 契約
 /// - 後: LoadCursorA(NULL, `id`) の返すハンドル @test(sake::guests setcurdef::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn system_cursor(id: u32) -> u32 {
     handle_of(Kind::Cursor, id).map(|handle| handle.0).absent(Absent::NotFound, 0)
 }
@@ -152,8 +146,6 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 ///
 /// # 契約
 /// - 後: 0 でない共有のハンドル @test(sake::guests dxsound::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルは表の値 (引くだけ)
 #[must_use]
 pub fn application_icon() -> u32 {
     handle_of(Kind::Icon, 32512).map(|handle| handle.0).absent(Absent::NotFound, 0)
@@ -164,10 +156,6 @@ pub fn application_icon() -> u32 {
 /// # 契約
 /// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
 /// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Kind, u32, u32) -> Result<Reply, End>)]
 fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     let api = kind.api(encoding);
@@ -203,10 +191,6 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
 /// # 契約
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
     load(ctx, Encoding::Ansi, Kind::Icon, module.0, name.get())
@@ -215,10 +199,6 @@ fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> 
 /// # 契約
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のアイコン @test(sake::guests loadiconw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
     load(ctx, Encoding::Wide, Kind::Icon, module.0, name.get())
@@ -227,10 +207,6 @@ fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> 
 /// # 契約
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
     load(ctx, Encoding::Ansi, Kind::Cursor, module.0, name.get())
@@ -239,10 +215,6 @@ fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -
 /// # 契約
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のカーソル @test(sake::guests loadiconw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
     load(ctx, Encoding::Wide, Kind::Cursor, module.0, name.get())
@@ -270,10 +242,7 @@ pub(super) enum Standing {
 /// ハンドル `handle` の種類。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: ハンドルを振った関数の種類。どの表にも無ければ [`Standing::Nothing`] @test(sake::guests iconown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> Standing)]
 pub(super) fn standing(user: &User, handle: Hcursor) -> Standing {
     let cursors = &user.cursors;
@@ -311,8 +280,6 @@ pub(super) enum Copied {
 /// # 契約
 /// - 拒む: クラスが使ううちに DestroyIcon したアイコンと、CreateIconIndirect のアイコン (Windows で測っていない) ならその場合
 /// - 後: 標準のアイコンと ExtractIconA の資源のアイコン (guest/dxutwin.golden) は ERROR_INVALID_HANDLE、LoadIconA の資源のアイコンは 0、CreateIcon のアイコンは変えない。アイコンでない (壊したアイコンも) なら [`Copied::Nothing`] @test(sake::guests iconown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> Result<Copied, User32Case>)]
 pub(super) fn copied(user: &User, source: Hcursor) -> Result<Copied, User32Case> {
     Ok(match standing(user, source) {
@@ -330,8 +297,6 @@ pub(super) fn copied(user: &User, source: Hcursor) -> Result<Copied, User32Case>
 ///
 /// # 契約
 /// - 後: [`standing`] が [`Standing::Nothing`] なら真 @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> bool)]
 pub(super) fn is_nothing(user: &User, handle: Hcursor) -> bool {
     standing(user, handle) == Standing::Nothing
@@ -351,8 +316,6 @@ pub(super) enum Sized {
 /// # 契約
 /// - 拒む: 負の高さ (Windows で測っていない) なら `None`
 /// - 後: 0 の幅か高さは ERROR_INVALID_PARAMETER の NULL、負の幅は最後のエラーを変えずに NULL、他はその大きさ @kani(user_icon_sized)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(i32, i32) -> Option<Sized>)]
 pub(super) const fn sized(width: i32, height: i32) -> Option<Sized> {
     if height < 0 {
@@ -370,10 +333,7 @@ pub(super) const fn sized(width: i32, height: i32) -> Option<Sized> {
 /// # 契約
 /// - 拒む: 白黒 (面が 1、画素が 1 ビット) の他の形、負の高さ ([`sized`])、ハンドルが尽きたなら `End`
 /// - 後: AND と XOR の面を読んでアイコンを作り、ハンドルを返す (最後のエラーは変えない)。大きさが悪ければ [`sized`] の NULL。面を読めなければ access violation @test(sake::guests iconown::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Extent, Extent, Number, Number, Va, Va)) -> Result<Reply, End>)]
 fn create_icon(ctx: &mut Ctx<'_, '_, User>, (_instance, width, height, planes, bits, and, xor): (Hinstance, Extent, Extent, Number, Number, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateIcon";
@@ -398,10 +358,7 @@ fn create_icon(ctx: &mut Ctx<'_, '_, User>, (_instance, width, height, planes, b
 /// # 契約
 /// - 拒む: [`super::class::icon::icon_usage`] の拒む使われ方か、`held` でクラスが使わないか、その後にウィンドウを作っていない (Windows で測っていない) ならその場合
 /// - 後: クラスが使わなければ消して TRUE。クラスが使えば消して FALSE で、クラスが小さいアイコンを作った後なら、次のウィンドウを作った後の `held` が TRUE @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 何も変えない @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hcursor, bool) -> Result<Reply, User32Case>)]
 fn destroy_created(user: &mut User, handle: Hcursor, held: bool) -> Result<Reply, User32Case> {
     let usage = super::class::icon::icon_usage(user, handle)?;
@@ -420,8 +377,6 @@ fn destroy_created(user: &mut User, handle: Hcursor, held: bool) -> Result<Reply
 /// # 契約
 /// - 拒む: 一度 DestroyIcon したアイコンで、小さいアイコンを作ったクラスが使わないか、その後にウィンドウを作っていない (Windows で測っていない) ならその場合
 /// - 後: クラスが使わなければ TRUE、使えば FALSE。覚えておくのは、小さいアイコンを作ったクラスが使う最初の DestroyIcon だけ。次のウィンドウの後の二度目は TRUE @kani(user_icon_destroyed)
-///
-/// 篩型で絞らない: 使われ方はどれでも (表を引くだけ)
 #[flux_rs::spec(fn(Usage, Option<bool>) -> Result<(bool, bool), User32Case>)]
 pub(super) const fn destroyed(usage: Usage, held: Option<bool>) -> Result<(bool, bool), User32Case> {
     match (usage, held) {
@@ -435,10 +390,6 @@ pub(super) const fn destroyed(usage: Usage, held: Option<bool>) -> Result<(bool,
 /// # 契約
 /// - 拒む: 共有のカーソルか今のカーソルと、大きいアイコンから作った小さいアイコンのハンドル、[`super::class::icon::icon_usage`] の拒むもの、クラスが使ううちに壊してからウィンドウを作っていないアイコンなら `End`
 /// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE、CreateIcon のアイコンは消して TRUE (どちらも最後のエラーは変えない)。クラスの大きいアイコンなら、消して FALSE (最後のエラーは変えない)。ただしクラスが小さいアイコンを作った後なら、次のウィンドウを作った後の DestroyIcon がもう一度 TRUE @test(sake::guests iconclass::the_default_host_matches_windows)。作ったカーソルは消して TRUE @test(sake::guests iconmade::the_default_host_matches_windows)。NULL とハンドルでない値は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconown::the_default_host_matches_windows) @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
     const API: &str = "DestroyIcon";

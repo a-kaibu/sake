@@ -53,7 +53,6 @@ pub(super) const fn shown_flags(behind: bool) -> u32 {
 /// # 契約
 /// - 拒む: [`crate::input::focus::activate_hidden`] の拒むもの、フォーカスを移さない見えるテンプレート (測っていない)
 /// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, asked: bool, visible: bool) -> Result<Reply, End> {
     if asked {
@@ -74,8 +73,6 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
 ///
 /// # 契約
 /// - 後: 日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_INVALID_HANDLE @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: コードページはどちらでも (比べるだけ)
 const fn activation_error(code_page: CodePage) -> WinError {
     match code_page {
         CodePage::Japanese => WinError::FILE_NOT_FOUND,
@@ -90,7 +87,6 @@ const fn activation_error(code_page: CodePage) -> WinError {
 /// # 契約
 /// - 拒む: WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
@@ -114,7 +110,6 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// # 契約
 /// - 拒む: 持ち主があるか、ダイアログが活性でないか、フォーカスが最初の WS_TABSTOP の子にもゲストの子孫にも無ければ `End` (測っていない)
 /// - 後: モジュールの説明の列を始め、終われば [`super::modal::begin`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
@@ -173,10 +168,6 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
 /// # 契約
 /// - 拒む: [`fronting::plan`] の扱わない重なりなら `End`
 /// - 後: 上の列を始め、終われば [`start`] @test(sake::guests dlgfront::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner, first): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
     let user = ctx.dll();
@@ -198,8 +189,6 @@ fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner,
 ///
 /// # 契約
 /// - 後: 見せて描く段の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgshown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どのダイアログでも (表を引くだけ)
 fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let children = family::visible_descendants(user, hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
@@ -218,8 +207,6 @@ fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: 上の順の段 @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
 pub(crate) fn painted(hwnd: Hwnd, children: &[Hwnd], moved: Option<Step>) -> Vec<Step> {
     let send = |message, wparam, check| Step::Send(Send { hwnd, message, wparam, lparam: Param::Value(0), check });
     let mut steps = vec![send(WM_NCPAINT, Param::Value(1), Check::Nothing), send(WM_ERASEBKGND, Param::Dc, Check::Erase(hwnd))];

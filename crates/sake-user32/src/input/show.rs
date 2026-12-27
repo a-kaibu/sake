@@ -28,8 +28,6 @@ const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 /// # 契約
 /// - 拒む: 並べ直すのに前面 (`behind` が偽) なら測っていないので、その場合 @kani(user_shown_flags)
 /// - 後: 上の旗 @kani(user_shown_flags) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 真偽の組だけ
 const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, User32Case> {
     let shown = if restyled || !behind { SWP_SHOWN | SWP_SHOWN_FOREGROUND } else { SWP_SHOWN };
     match (sorted, behind) {
@@ -48,10 +46,6 @@ const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, 
 /// - 前: `handle` は呼んだスレッドの、隠れた活性のウィンドウ @caller
 /// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、[`shown_flags`] の拒む組なら `End`
 /// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::Local::unsorted`]) なら、並べ直したことにする @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
@@ -88,10 +82,6 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: WS_VISIBLE を立て、Z 順の先頭へ置く。更新の領域は変えない @test(sake::guests bgiwin::the_default_host_matches_windows)
-/// - 変える: user, surfaces
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(crate) fn reveal_unpainted(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
@@ -104,10 +94,7 @@ pub(crate) fn reveal_unpainted(user: &mut User, surfaces: &mut WindowSurfaces, h
 /// # 契約
 /// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
 /// - 後: [`reveal_family`] @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
-/// - 変える: user, surfaces
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     if super::super::family::has_shown_guest_child(user, hwnd) {
@@ -126,10 +113,7 @@ pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd)
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求める (重なりの順は呼ぶ側が決める) @test(sake::guests formshow::the_default_host_matches_windows) @test(the_gui_scenario_matches_windows)
-/// - 変える: user, surfaces
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
@@ -142,7 +126,6 @@ pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None` で何も変えない
 /// - 後: WS_VISIBLE を下ろし、更新の領域・消去の求め・枠の描き直しの求めを空にする @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
-/// - 変える: user, surfaces
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd, Reach) -> Option<()>)]
 pub(super) fn put_out(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, reach: Reach) -> Option<()> {
     let window = user.set_visible(surfaces, hwnd, reach)?;
@@ -158,10 +141,6 @@ pub(super) fn put_out(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: WS_VISIBLE を下ろし、更新の領域と消去の求めを空にする (重なりの順は変わらない) @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
-/// - 変える: user, surfaces
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd, Reach) -> Result<(), End>)]
 pub(super) fn conceal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, reach: Reach) -> Result<(), End> {
     put_out(user, surfaces, hwnd, reach).ok_or(state("隠すウィンドウが無い"))?;

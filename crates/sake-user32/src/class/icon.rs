@@ -36,8 +36,6 @@ impl Small {
     ///
     /// # 契約
     /// - 後: 作れれば `Made` とその最後のエラー、作れなければ `Missing` のままで ERROR_INVALID_CURSOR_HANDLE @kani(user_class_small_icon) @test(sake::guests iconclass::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(Copied) -> (Small, Option<WinError>))]
     const fn first(copied: Copied) -> (Small, Option<WinError>) {
         match copied {
@@ -69,8 +67,6 @@ impl ClassIcons {
     ///
     /// # 契約
     /// - 後: 0 の `small` は渡されなかったもの @kani(user_class_icons_registered)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[must_use]
     #[flux_rs::spec(fn(u32, u32) -> ClassIcons)]
     pub const fn registered(big: u32, small: u32) -> ClassIcons {
@@ -83,8 +79,6 @@ impl ClassIcons {
 /// # 契約
 /// - 拒む: アイコンでない `small`、カーソルか作った小さいアイコンか半ば壊した `big` (Windows で測っていない) ならその場合
 /// - 後: `big` が 0 か生きているアイコンなら真、どの種類でもなければ偽 @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, u32, u32) -> Result<bool, User32Case>)]
 pub(crate) fn registrable(user: &User, big: u32, small: u32) -> Result<bool, User32Case> {
     if small != 0 && icons::copied(user, Hcursor(small))? == Copied::Nothing {
@@ -105,8 +99,6 @@ pub(crate) fn registrable(user: &User, big: u32, small: u32) -> Result<bool, Use
 /// # 契約
 /// - 拒む: 大きいアイコンの種類を [`icons::copied`] が拒むならその場合
 /// - 後: 大きいアイコンの無いクラスは `None`。他はその大きいアイコンと、後の小さいアイコンと、書く最後のエラー (書かなければ `None`)。小さいアイコンが在ればそのまま、まだなら大きいアイコンから作る @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, u16) -> Result<Option<(Hcursor, Small, Option<WinError>)>, User32Case>)]
 fn small_for_window(user: &User, atom: u16) -> Result<Option<(Hcursor, Small, Option<WinError>)>, User32Case> {
     let Some(class) = user.local.classes.get(&atom).filter(|class| class.icons.big != 0) else { return Ok(None) };
@@ -123,10 +115,7 @@ fn small_for_window(user: &User, atom: u16) -> Result<Option<(Hcursor, Small, Op
 /// # 契約
 /// - 拒む: 大きいアイコンの種類を [`icons::copied`] が拒むなら `End`
 /// - 後: 作った・作れなかったときに書く最後のエラー (書かなければ `None`)。大きいアイコンが無いか、小さいアイコンが在れば何も作らない @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests iconerr::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 何も変えない @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &str, u16) -> Result<Option<WinError>, End>)]
 pub(crate) fn window_begins(user: &mut User, api: &'static str, atom: u16) -> Result<Option<WinError>, End> {
     let next = small_for_window(user, atom).map_err(|case| unsupported(api, case))?;
@@ -188,7 +177,6 @@ fn replaced(user: &User, before: ClassIcons, slot: Slot, value: u32) -> Result<(
 /// # 契約
 /// - 拒む: 無いクラスか、[`replaced`] の拒むものならその場合
 /// - 後: 前の大きいアイコンか渡されていた小さいアイコン (無ければ 0) と、書く最後のエラー (書かなければ `None`)。クラスの組は [`replaced`] のもの @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
-/// - 変える: user
 /// - 失敗: 何も変えない @test(sake::guests iconclass::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, u16, Slot, u32) -> Result<(u32, Option<WinError>), User32Case>)]
 pub(crate) fn replace(user: &mut User, atom: u16, slot: Slot, value: u32) -> Result<(u32, Option<WinError>), User32Case> {
@@ -221,8 +209,6 @@ pub(crate) enum Usage {
 /// # 契約
 /// - 拒む: 二つより多いクラスか、小さいアイコンを渡して登録したクラスが使う (Windows で測っていない) ならその場合
 /// - 後: 今のプロセスのクラスでの使われ方 @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> Result<Usage, User32Case>)]
 pub(crate) fn icon_usage(user: &User, icon: Hcursor) -> Result<Usage, User32Case> {
     let mut usage = Usage::Free;
