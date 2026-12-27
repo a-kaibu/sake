@@ -85,14 +85,13 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
     let Some(side) = Side::of(bar) else { return super::control::scrollbar::set_info(ctx, api, (Hwnd(hwnd), bar), (info, redraw != 0)) };
     let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
     super::paint::own(ctx, api, hwnd)?;
-    let [size, mask, min, max, page, pos, _] = match ctx.read_or_raise::<[u32; 7]>(Va::new(info))? {
-        Ok(words) => words,
+    let super::control::scrollbar::Info { size, mask, given } = match super::control::scrollbar::read_info(ctx, info)? {
+        Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
     if size != SIZE {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
-    let given = Range { min: min.cast_signed(), max: max.cast_signed(), page, pos: pos.cast_signed() };
     let window = ctx.dll().window(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
     let creating = matches!(window.life, super::Life::Unborn | super::Life::Creating) && window.border == super::Border::Raw;
     if creating || !super::frame::captioned(window.style) && window.style & WS_CHILD != 0 && !window.visible() {

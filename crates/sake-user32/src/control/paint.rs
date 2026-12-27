@@ -79,9 +79,8 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
         Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
         Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
-        Kind::ScrollBar { .. } => Err(User32Case::UnmeasuredControlFace),
         Kind::FrameStatic if framed(style).is_some() => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
-        Kind::FrameStatic => Err(User32Case::VisibleControlRepaint),
+        Kind::FrameStatic | Kind::ScrollBar { .. } => Err(User32Case::VisibleControlRepaint),
     }
 }
 

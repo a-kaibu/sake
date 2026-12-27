@@ -8,7 +8,7 @@ pub mod press;
 mod tests;
 
 use sake_geom::{Point, Rect, Size};
-use sake_num::{Ratio, mul_div};
+use sake_num::{Absent, Clamped as _, OrAbsent as _, Ratio, mul_div};
 
 use crate::scroll::Range;
 use glyph::Toward;
@@ -121,7 +121,7 @@ pub fn thumb(shape: Shape, range: Range) -> Option<Span> {
     let arrow = shape.arrow();
     let track = shape.length().saturating_sub(arrow.saturating_mul(2));
     let count = range.max.saturating_sub(range.min).saturating_add(1);
-    let page = i32::try_from(range.page).unwrap_or_default();
+    let page = i32::clamped(range.page);
     let movable = if page > 0 { count.saturating_sub(page) } else { count.saturating_sub(1) };
     let length = match page {
         0 => PLAIN_THUMB,
@@ -140,13 +140,25 @@ pub fn thumb(shape: Shape, range: Range) -> Option<Span> {
     Some(Span { from, to: from.saturating_add(length) })
 }
 
+/// つまみを点 `pt` で掴んだときの、つまみの始めから点までの長さ。つまみが無ければ 0。
+#[must_use]
+pub fn grab(shape: Shape, range: Range, pt: Point<i32>) -> i32 {
+    thumb(shape, range).map(|span| shape.along(pt).saturating_sub(span.from)).absent(Absent::NotFound, 0)
+}
+
+/// 始めから `grab` の所を掴んだつまみを、点 `pt` まで動かした棒の位置 (nTrackPos)。
+#[must_use]
+pub fn dragged_to(shape: Shape, range: Range, (pt, grab): (Point<i32>, i32)) -> i32 {
+    dragged(shape, range, shape.along(pt).saturating_sub(grab))
+}
+
 /// つまみを `from` の位置へ動かした棒の位置 (nTrackPos)。
 #[must_use]
 pub fn dragged(shape: Shape, range: Range, from: i32) -> i32 {
     let arrow = shape.arrow();
     let Some(span) = thumb(shape, range) else { return range.pos };
     let free = shape.length().saturating_sub(arrow.saturating_mul(2)).saturating_sub(span.to.saturating_sub(span.from));
-    let page = i32::try_from(range.page).unwrap_or_default();
+    let page = i32::clamped(range.page);
     let movable = range.max.saturating_sub(range.min).saturating_add(1).saturating_sub(page.max(1));
     if free <= 0 || movable <= 0 {
         return range.min;

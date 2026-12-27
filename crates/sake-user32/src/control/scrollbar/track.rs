@@ -14,12 +14,11 @@ use sake_geom::{Point, Rect};
 use sake_user32_core::keys::VK_LBUTTON;
 use sake_user32_core::listview::mouse::position;
 use sake_user32_core::scrollctl::press::{END, Held, POSITION, Press, TRACKING, code, word};
-use sake_user32_core::scrollctl::{Part, Shape, dragged, hit, pressed_arrow, pressed_page, resting_arrow, thumb};
+use sake_user32_core::scrollctl::{Part, Shape, dragged_to, grab, hit, pressed_arrow, pressed_page, resting_arrow};
 
 use super::{bar, keep, ops, paint_steps};
-use crate::message::{Filter, Message, Target as Wanting};
+use crate::message::Message;
 use crate::msg::Dispatcher;
-use crate::retrieve::{How, Out, Retrieve};
 use crate::seq::{self, Done, Send, Step, Words};
 use crate::{Family, User, needs};
 
@@ -54,7 +53,7 @@ fn redraw_part(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (shape, held): (Shape, H
         return direct(ctx, hwnd, &[Op::Invert(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) })]);
     }
     let fills = if down { pressed_arrow(shape, part) } else { resting_arrow(shape, part, false) };
-    let brush = Hgdi(needs::track_brush(ctx));
+    let brush = Hgdi(super::track_brush(ctx));
     direct(ctx, hwnd, &ops(fills, brush))
 }
 
@@ -80,7 +79,7 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
     let Some(part) = hit(shape, held.range, pt).filter(|_| !disabled) else { return Ok(Reply::Return(0)) };
     let thread = ctx.thread();
     let pos = held.range.pos;
-    let grab = thumb(shape, held.range).map_or(0, |span| shape.along(pt).saturating_sub(span.from));
+    let grab = grab(shape, held.range, pt);
     let pressed = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.keys.down(VK_LBUTTON));
     if part == Part::Thumb && !pressed {
         let mut steps = vec![tell(ctx.dll(), hwnd, shape.vertical, (TRACKING, pos))?, tell(ctx.dll(), hwnd, shape.vertical, (POSITION, pos))?];
@@ -119,8 +118,7 @@ pub(crate) fn awaiting(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
     if !bar(ctx.dll(), hwnd).is_some_and(|(_, held)| held.press.is_some()) {
         return Ok(Reply::Return(0));
     }
-    let filter = Filter { target: Wanting::Any, range: None };
-    crate::retrieve::retrieve_with(ctx, thread, Retrieve::new(Out::Press(hwnd), filter, How::Get))
+    crate::control::pressing::next(ctx, thread, hwnd)
 }
 
 /// ボタンが離れた: 押した形を戻し、知らせを終える。
@@ -141,12 +139,12 @@ fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, he
 /// 指す点が動いた: つまみは位置を変えて知らせ、矢印と溝は指す点が外なら押した形を戻す。
 fn moved(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), (press, pt): (Press, Point<i32>)) -> Result<Reply, End> {
     if press.part == Part::Thumb {
-        let track = dragged(shape, held.range, shape.along(pt).saturating_sub(press.grab));
+        let track = dragged_to(shape, held.range, (pt, press.grab));
         if track == press.track {
             return awaiting(ctx, thread, hwnd);
         }
         keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { track, ..press }), ..held })?;
-        let brush = needs::track_brush(ctx);
+        let brush = super::track_brush(ctx);
         let dc = super::super::paint::control_dc(ctx, hwnd, false)?;
         super::draw(ctx, hwnd, dc, brush)?;
         needs::discard_dc(ctx, dc);

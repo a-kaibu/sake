@@ -54,6 +54,14 @@ pub(super) fn plan(class: &ItemClass, Styles { style, ex_style }: Styles) -> Res
     Ok(Plan { class: SystemClass::ScrollBar, style, ex_style, kind: Kind::ScrollBar { vertical: style & SBS_VERT != 0, held: Box::new(Held::NEW) } })
 }
 
+/// DefWindowProc が WM_CTLCOLORSCROLLBAR に返す、点の模様のブラシ。
+///
+/// # 契約
+/// - 後: いつも同じハンドル @test(sake::guests scrollctl::the_default_host_matches_windows)
+pub(crate) fn track_brush(ctx: &mut Ctx<'_, '_, User>) -> u32 {
+    ctx.under_mut().track_brush().0
+}
+
 /// 棒 `hwnd` の向きと大きさと覚え。
 fn bar(user: &User, hwnd: Hwnd) -> Option<(Shape, Held)> {
     let Role::Control(control) = user.roles.of(hwnd) else { return None };
@@ -205,6 +213,24 @@ pub(crate) fn set_pos(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: (Hwnd,
     place(ctx, (at.0, held), range, (redraw, held.range.pos.cast_unsigned()))
 }
 
+/// SCROLLINFO の大きさと mask と範囲。
+pub(crate) struct Info {
+    /// cbSize。
+    pub(crate) size: u32,
+    /// fMask。
+    pub(crate) mask: u32,
+    /// nMin・nMax・nPage・nPos。
+    pub(crate) given: Range,
+}
+
+/// 番地 `info` の SCROLLINFO を読む。
+///
+/// # 契約
+/// - 後: 読めなければ access violation の答え @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests scrollctl::the_default_host_matches_windows)
+pub(crate) fn read_info(ctx: &mut Ctx<'_, '_, User>, info: u32) -> Result<Result<Info, Reply>, End> {
+    Ok(ctx.read_or_raise::<[u32; 7]>(Va::new(info))?.map(|[size, mask, min, max, page, pos, _]| Info { size, mask, given: Range { min: min.cast_signed(), max: max.cast_signed(), page, pos: pos.cast_signed() } }))
+}
+
 /// SB_CTL の SetScrollInfo (SIF_ALL)。
 ///
 /// # 契約
@@ -212,14 +238,14 @@ pub(crate) fn set_pos(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: (Hwnd,
 /// - 後: 範囲・ページ・位置を置いて位置を返す。読めない SCROLLINFO は access violation @test(sake::guests scrollctl::the_default_host_matches_windows)
 pub(crate) fn set_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: (Hwnd, u32), (info, redraw): (u32, bool)) -> Result<Reply, End> {
     let (_, held) = named(ctx, api, at)?;
-    let [size, mask, min, max, page, pos, _] = match ctx.read_or_raise::<[u32; 7]>(Va::new(info))? {
-        Ok(words) => words,
+    let Info { size, mask, given } = match read_info(ctx, info)? {
+        Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
     if size != SIZE || mask != SIF_ALL {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
-    let range = (Range { min: min.cast_signed(), max: max.cast_signed(), page, pos: pos.cast_signed() }).fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
+    let range = given.fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
     place(ctx, (at.0, held), range, (redraw, range.pos.cast_unsigned()))
 }
 

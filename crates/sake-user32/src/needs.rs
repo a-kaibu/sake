@@ -574,14 +574,6 @@ pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
     ctx.under_mut().system_brush(index, super::syscolor::system_color(index)).0
 }
 
-/// DefWindowProc が WM_CTLCOLORSCROLLBAR に返す、点の模様のブラシ。
-///
-/// # 契約
-/// - 後: いつも同じハンドル @test(sake::guests scrollctl::the_default_host_matches_windows)
-pub(super) fn track_brush(ctx: &mut Ctx<'_, '_, User>) -> u32 {
-    ctx.under_mut().track_brush().0
-}
-
 /// 幅と高さ `size` の、描きためるメモリ DC ([`sake_gdi32::Gdi::buffer`])。
 ///
 /// # 契約

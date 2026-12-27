@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_geom::{Point, Rect, Size};
 
 use super::glyph::{self, Toward};
-use super::{Part, Shape, dragged, fills, hit, pressed_arrow, pressed_page, thumb};
+use super::{Part, Shape, Span, dragged, dragged_to, fills, grab, hit, pressed_arrow, pressed_page, resting_arrow, thumb};
 use super::press::{END, POSITION, code, word};
 use crate::scroll::Range;
 
@@ -77,6 +77,32 @@ proptest! {
             let inside = run.left >= 0 && run.top >= 0 && run.right <= width && run.bottom <= height;
             prop_assert!(inside);
         }
+    }
+
+    #[test]
+    fn a_band_covers_the_thickness(shape in shapes(), from in 0i32..300, to in 0i32..300) {
+        let band = shape.band(Span { from, to });
+        let across = if shape.vertical { band.right - band.left } else { band.bottom - band.top };
+        prop_assert_eq!(across, shape.thickness());
+        let along = (shape.along(Point { x: band.left, y: band.top }), shape.along(Point { x: band.right, y: band.bottom }));
+        prop_assert_eq!(along, (from, to));
+    }
+
+    #[test]
+    fn a_grabbed_thumb_stays_where_it_is(shape in shapes(), range in ranges(), x in -50i32..400, y in -50i32..400) {
+        let pt = Point { x, y };
+        let held = grab(shape, range, pt);
+        let at = thumb(shape, range).map_or(shape.along(pt), |span| span.from);
+        prop_assert_eq!(dragged_to(shape, range, (pt, held)), dragged(shape, range, at));
+    }
+
+    #[test]
+    fn only_the_arrows_have_a_resting_box(shape in shapes(), part in parts(), disabled: bool) {
+        let arrow = matches!(part, Part::Less | Part::More);
+        let drawn = !resting_arrow(shape, part, disabled).is_empty();
+        prop_assert!(arrow || !drawn);
+        let whole = shape.arrow() < 3 || shape.thickness() < 3 || drawn == arrow;
+        prop_assert!(whole);
     }
 }
 

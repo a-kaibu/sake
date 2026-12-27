@@ -53,7 +53,7 @@ pub(crate) const fn color_of(message: u32) -> Option<Color> {
 pub(crate) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: u32, dc: u32) -> Option<u32> {
     if message == 0x0137 {
         super::super::needs::set_dc_colors(ctx, Hgdi(dc), system_color(Color::Face3d.index()), system_color(20));
-        return Some(super::super::needs::track_brush(ctx));
+        return Some(crate::control::scrollbar::track_brush(ctx));
     }
     let back = color_of(message)?.index();
     super::super::needs::set_dc_colors(ctx, Hgdi(dc), system_color(Color::WindowText.index()), system_color(back));

@@ -417,18 +417,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, text_owner, wparam.0, lparam.0),
         WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, text_owner).map(Reply::Return),
-        WM_SETFONT => {
-            if lparam.0 != 0 && super::family::shown(ctx.dll(), handle) {
-                return Err(unsupported(API, User32Case::VisibleControlRepaint));
-            }
-            if kind.takes_font() {
-                set_font(ctx, handle, wparam.0)?;
-            }
-            if let Kind::ComboBox { .. } = kind {
-                set_font(ctx, text_owner, wparam.0)?;
-            }
-            Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
-        }
+        WM_SETFONT => self::owned::font_message(ctx, (handle, text_owner), &kind, (wparam.0, lparam.0)),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。

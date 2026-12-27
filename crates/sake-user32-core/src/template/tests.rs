@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, framing, parse};
+use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, framing, parse, unframed};
 
 /// 体験版 206195984562 (WinRAR の自己解凍書庫) の RT_DIALOG STARTDLG (言語 1041) の 448 バイト。
 const STARTDLG: [&str; 14] = [
