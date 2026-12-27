@@ -47,18 +47,18 @@ struct Refusal {
 
 /// DWMWA_CAPTION_BUTTON_BOUNDS より後の、値を置けない番号の一つ (子と無いウィンドウで最後のエラーが違う)。
 const BOUNDS_ONLY: u32 = 15;
-/// 最上位でないウィンドウのうち、ハンドルを見る前に断る番号の答え。`None` は E_HANDLE。
+/// 最上位でないウィンドウの答え。ハンドルを見る前に断らない番号は E_HANDLE。
 ///
 /// # 契約
 /// - 後: 測った番号ごとの答え @test(sake::guests dwmattr::the_default_host_matches_windows)
-const fn refusal_without_window(attribute: u32, target: WindowTarget) -> Option<Refusal> {
+const fn refusal_without_window(attribute: u32, target: WindowTarget) -> Refusal {
     let (result, error) = match attribute {
         BOUNDS_ONLY if matches!(target, WindowTarget::Missing) => (E_INVALIDARG, Some(WinError::INVALID_PARAMETER)),
         0 | 8 | BOUNDS_ONLY | 18 | 21..=32 | 37 => (E_INVALIDARG, None),
         5 | 9 | 40 => (TOO_SMALL, Some(WinError::INSUFFICIENT_BUFFER)),
-        _ => return None,
+        _ => (E_HANDLE, Some(WinError::INVALID_HANDLE)),
     };
-    Some(Refusal { result, error })
+    Refusal { result, error }
 }
 
 /// 番号 `attribute` を最上位のウィンドウに値 `value` で置くときの答え。`None` は S_OK。
@@ -103,10 +103,7 @@ fn set_window_attribute(ctx: &mut Ctx<'_, '_, Dwmapi>, (hwnd, attribute, value, 
         }
         // デスクトップで測ったのはダークモードの枠 (20) だけ。
         WindowTarget::Desktop if attribute.0 != DARK_MODE => return Err(unsupported(API, DwmapiCase::UnmeasuredAttribute)),
-        WindowTarget::Desktop | WindowTarget::Child | WindowTarget::Missing => Some(match refusal_without_window(attribute.0, target) {
-            Some(refused) => refused,
-            None => Refusal { result: E_HANDLE, error: Some(WinError::INVALID_HANDLE) },
-        }),
+        WindowTarget::Desktop | WindowTarget::Child | WindowTarget::Missing => Some(refusal_without_window(attribute.0, target)),
     };
     let Some(Refusal { result, error }) = refused else { return Ok(Reply::Return(S_OK)) };
     if let Some(error) = error {
