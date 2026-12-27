@@ -1,0 +1,53 @@
+//! シグナルの原因。
+
+/// シグナルの原因 (siginfo に書くもの)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// プロセスが送った (SI_USER)。
+    Sent {
+        /// 送ったプロセス。
+        process: u32,
+        /// 送った利用者。
+        user: u32,
+    },
+    /// プロセスがスレッドを指して送った (SI_TKILL)。
+    Directed {
+        /// 送ったプロセス。
+        process: u32,
+        /// 送った利用者。
+        user: u32,
+    },
+    /// カーネルが送った (SI_KERNEL。タイマーの SIGALRM)。
+    Kernel,
+    /// 子が終わった (SIGCHLD)。
+    Child {
+        /// si_code (CLD_EXITED か CLD_KILLED)。
+        code: u32,
+        /// 子のプロセス。
+        process: u32,
+        /// 子の利用者。
+        user: u32,
+        /// 終了コードか、終わらせたシグナルの番号。
+        status: u32,
+        /// 子が利用者の命令に使った時間 (clock_t の刻み)。
+        ticks: u32,
+    },
+    /// 命令の失敗。
+    Fault {
+        /// si_code。
+        code: u32,
+        /// si_addr。
+        address: u64,
+    },
+    /// POSIX のタイマーが鳴った (SI_TIMER)。
+    Timer {
+        /// タイマーの番号。
+        id: u32,
+        /// タイマーを掛け直した番号。
+        sequence: u32,
+        /// si_value。
+        value: u64,
+        /// si_overrun。配るときに数える。
+        overrun: u32,
+    },
+}

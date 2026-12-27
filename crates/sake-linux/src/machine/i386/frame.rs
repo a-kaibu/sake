@@ -179,6 +179,8 @@ fn info(number: u8, cause: Cause) -> Vec<u8> {
         Cause::Kernel => (0x80, [0; 5]),
         Cause::Child { code, process, user, status, ticks } => (code, [process, user, status, ticks, 0]),
         Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
+        // (SI_TIMER は -2)
+        Cause::Timer { id, value, overrun, .. } => (2_u32.wrapping_neg(), [id, overrun, low32(value), 0, 0]),
     };
     let mut out = bytes(&[number.into(), 0, code]);
     out.extend(bytes(&fields));
