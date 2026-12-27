@@ -20,4 +20,4 @@ jobs:
           cd out; code=0; timeout 200 ./$1.exe > $2.txt || code=$?
           echo "@@BEGIN $2 exit=$code"; gzip -9 -c $2.txt | base64 -w 1000; echo "@@END $2 $(sha256sum < $2.txt)"
           X
-          for i in 1 2 3; do bash one.sh wasapiconvert wasapiconvert.$i; done
+          for i in 1 2; do bash one.sh wasapiconvert wasapiconvert.$i; done
