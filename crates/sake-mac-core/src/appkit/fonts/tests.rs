@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use super::{Channel, Face, Points, Srgb, Trait};
 
 fn face() -> impl Strategy<Value = Face> {
-    prop::sample::select(Face::all().collect::<Vec<_>>())
+    prop::sample::select(Face::ALL.to_vec())
 }
 
 proptest! {

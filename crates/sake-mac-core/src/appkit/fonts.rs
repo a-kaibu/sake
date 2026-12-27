@@ -58,11 +58,28 @@ impl Face {
     }
 
     /// 測った全ての書体。
-    pub fn all() -> impl Iterator<Item = Self> {
-        [Family::System, Family::Helvetica, Family::Times, Family::Menlo, Family::Courier].into_iter().flat_map(|family| {
-            [(false, false), (true, false), (false, true), (true, true)].into_iter().map(move |(bold, italic)| Self { family, bold, italic })
-        })
-    }
+    pub const ALL: [Self; 20] = [
+        Self { family: Family::System, bold: false, italic: false },
+        Self { family: Family::System, bold: true, italic: false },
+        Self { family: Family::System, bold: false, italic: true },
+        Self { family: Family::System, bold: true, italic: true },
+        Self { family: Family::Helvetica, bold: false, italic: false },
+        Self { family: Family::Helvetica, bold: true, italic: false },
+        Self { family: Family::Helvetica, bold: false, italic: true },
+        Self { family: Family::Helvetica, bold: true, italic: true },
+        Self { family: Family::Times, bold: false, italic: false },
+        Self { family: Family::Times, bold: true, italic: false },
+        Self { family: Family::Times, bold: false, italic: true },
+        Self { family: Family::Times, bold: true, italic: true },
+        Self { family: Family::Menlo, bold: false, italic: false },
+        Self { family: Family::Menlo, bold: true, italic: false },
+        Self { family: Family::Menlo, bold: false, italic: true },
+        Self { family: Family::Menlo, bold: true, italic: true },
+        Self { family: Family::Courier, bold: false, italic: false },
+        Self { family: Family::Courier, bold: true, italic: false },
+        Self { family: Family::Courier, bold: false, italic: true },
+        Self { family: Family::Courier, bold: true, italic: true },
+    ];
 
     /// `+fontWithName:size:` の名前の書体。名前は書体の `fontName` で、システムのフォントは細字だけ。家族の名前は、
     /// 測った Times New Roman が細字になる。
@@ -77,7 +94,7 @@ impl Face {
         if is(times.family_name()) {
             return Some(times);
         }
-        Self::all().filter(|face| face.family != Family::System || *face == Self::SYSTEM).find(|face| is(face.name()))
+        Self::ALL.into_iter().filter(|face| face.family != Family::System || *face == Self::SYSTEM).find(|face| is(face.name()))
     }
 
     /// `fontName`。
