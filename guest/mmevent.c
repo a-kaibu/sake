@@ -219,6 +219,10 @@ void entry(void) {
     periodic("periodic.both", SET | PULSE);
     once("set.wide", SET | 0x40, TRUE);
     once("pulse.wide", PULSE | 0x80, TRUE);
+    for (i = 0; i < 8; i++) {
+        static const DWORD OTHER[] = {0x400, 0x800, 0x1000, 0x10000, 0x80000000u, 0x12, 0x201, 0xffffffffu};
+        flags_alone(OTHER[i]);
+    }
     handles("null", NULL);
     handles("bogus", (HANDLE)0x1234);
     closed = CreateEventA(NULL, FALSE, FALSE, NULL);
