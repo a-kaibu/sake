@@ -133,6 +133,27 @@ void entry(void) {
         ask("\\\\server\\share\\dir", 1, 0, wide, 1);
         ask("C:\\Windows", 1, 0, wide, 1);
     }
+    /* 調べる順と、ドライブの文字の形。 */
+    for (wide = 0; wide < 2; wide++) {
+        ask(NULL, 0, sizeof buffer, wide, 0);
+        ask("Windows", 0, sizeof buffer, wide, 0);
+        ask("", 3, sizeof buffer, wide, 0);
+        ask("Q:", 0, sizeof buffer, wide, 0);
+        ask("C", 1, sizeof buffer, wide, 0);
+        ask("CC:\\x", 1, sizeof buffer, wide, 0);
+        ask("@:\\x", 1, sizeof buffer, wide, 0);
+        ask("[:\\x", 1, sizeof buffer, wide, 0);
+        ask("z:", 1, sizeof buffer, wide, 0);
+        ask("\xc0:\\x", 1, sizeof buffer, wide, 0);
+        ask(" C:\\x", 1, sizeof buffer, wide, 0);
+    }
+    /* 大きさの出力が無いとき。 */
+    SetLastError(0x1234);
+    line("no size", WNetGetUniversalNameA("C:\\Windows", 1, buffer, NULL));
+    line(" error", GetLastError());
+    SetLastError(0x1234);
+    line("no size unc", WNetGetUniversalNameW(L"\\\\server\\share", 1, buffer, NULL));
+    line(" error", GetLastError());
     put("finished\r\n");
     ExitProcess(42);
 }
