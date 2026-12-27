@@ -19,6 +19,7 @@
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
 
+use sake_kernel32_core::memory::heap::{Growth, Tail};
 use sake_geom::Span;
 use sake_save::Save;
 use crate::win::args::{DataLength, Flags, HeapHandle};
@@ -31,7 +32,7 @@ use crate::win::api::{TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
-use crate::guest::{PAGE, PageLen, Va, align_up, host_len};
+use crate::guest::{PAGE, PageLen, Va, host_len};
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
@@ -194,15 +195,13 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Block) -> Result<Option<u32>, End>)]
 fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Result<Option<u32>, End> {
     let reserved = ctx.dll().heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?.reserved;
-    let Some(len) = block.capacity().checked_add(align(needs::word(ctx)).bytes()).and_then(|need| align_up(need, sake_mem::guest::To(PAGE))) else { return Ok(None) };
-    if reserved.end.saturating_sub(reserved.committed) < len {
-        return Ok(None);
-    }
+    let growth = Growth { end: reserved.end, committed: reserved.committed, capacity: block.capacity(), align: align(needs::word(ctx)).bytes(), page: PAGE };
+    let Some(len) = growth.len() else { return Ok(None) };
     if needs::commit_reserved(ctx, reserved.committed, len)?.is_err() {
         return Ok(None);
     }
     let made = ctx.dll_mut().heaps.made.get_mut(&handle).ok_or(crate::win::state("作ったヒープでない"))?;
-    made.reserved.committed = reserved.committed.saturating_add(len);
+    made.reserved.committed = growth.after(len);
     made.heap.release(Span { start: reserved.committed, len });
     Ok(made.heap.take(block))
 }
@@ -353,7 +352,8 @@ pub fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, Resi
         moved
     };
     if zeroed && size > old.size() {
-        zero(ctx, target.saturating_add(old.size()), size.saturating_sub(old.size()))?;
+        let tail = Tail { target, old: old.size(), size }.zeroed();
+        zero(ctx, tail.start, tail.len)?;
     }
     Ok(Some(target))
 }
