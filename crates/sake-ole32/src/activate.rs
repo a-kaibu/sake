@@ -31,6 +31,8 @@ use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, S_OK, com_out};
 
 mod class;
 pub(crate) use class::{Class, Context};
+#[cfg(kani)]
+use class::QuartzClass;
 use class::{Found, Refusal, refusal};
 
 #[cfg(kani)]

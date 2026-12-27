@@ -24,6 +24,8 @@ use sake::win::ole32::Ole32;
 use sake::end::End;
 
 mod imalloc;
+#[cfg(kani)]
+use imalloc::is_malloc;
 use imalloc::{malloc_ref, malloc_release, malloc_alloc, malloc_realloc, malloc_free, malloc_get_size, malloc_did_alloc, malloc_heap_minimize};
 
 #[cfg(kani)]
