@@ -26,7 +26,7 @@ use sake::win::{Reply, state};
 
 mod opening;
 
-use opening::{from_filename, from_memory, from_region, from_stream};
+use opening::{from_filename, from_region, from_stream};
 
 /// IWICStream (IStream の並びの後に、wincodec.h の宣言の順)。
 pub static IWICSTREAM: Interface = Interface {
@@ -49,7 +49,7 @@ pub static IWICSTREAM: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICStream::Clone", pure(streams) calls::clone_stream)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStream", from_stream)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromFilename", from_filename)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromMemory", from_memory)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromMemory", pure(opening) calls::initialize_from_memory)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStreamRegion", from_region)),
     ],
 };
@@ -137,6 +137,23 @@ fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, o
 pub(super) const fn joined(low: u32, high: u32) -> u64 {
     let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
+}
+
+fn opening<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::Opening<'a> {
+    let (windowscodecs, ..) = ctx.layers();
+    calls::Opening { flows: windowscodecs }
+}
+
+impl calls::Flows for Windowscodecs {
+    fn flow(&self, at: u32) -> Option<Flow> {
+        let Some(Object::Stream(number)) = self.objects.kind_ref(at) else { return None };
+        self.flows.counted_value(*number)
+    }
+
+    fn set(&mut self, at: u32, flow: Flow) -> bool {
+        let Some(&Object::Stream(number)) = self.objects.kind_ref(at) else { return false };
+        self.flows.counted_put(number, flow).is_ok()
+    }
 }
 
 fn streams<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
