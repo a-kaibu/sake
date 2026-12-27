@@ -150,10 +150,10 @@ static inline int is_settled(const DWORD *list, DWORD count, DWORD number) {
     DWORD i;
     for (i = 0; i < count; i++) {
         if (list[i] == number) {
-            return 1;
+            return 0;
         }
     }
-    return 0;
+    return 1;
 }
 
 #endif
