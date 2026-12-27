@@ -55,25 +55,46 @@ static void sweep(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
             word("d", peek(depth, 3, 3, &hr));
         }
         put("\r\n");
-        /* 深度 1 の頂点が色と深度を書くか。深度のテストがあるときと無いとき。 */
+        ((CALL1)SLOT(device, 2))(device);
+    }
+    target->vtbl->delete_attached_surface(target, 0, depth);
+    depth->vtbl->release(depth);
+    target->vtbl->release(target);
+}
+
+/*
+ * 深度 1 の頂点が色を書くか (深度のテストがあるときと無いとき) と、深度が右へ増えて x=4 で 1 に届く三角形の x=2 から 6 の画素の色。
+ */
+static void beyond(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
+    SURFACE *target = make(dd, 0x6040u, NULL);
+    SURFACE *depth = make(dd, 0x24000u, format);
+    void *device = NULL;
+    HRESULT hr;
+    DWORD i;
+    if (target == NULL || depth == NULL) {
+        return;
+    }
+    target->vtbl->add_attached_surface(target, depth);
+    if (((CREATE_DEVICE)SLOT(d3d, 4))(d3d, &GUID_HAL, target, &device) == 0) {
+        state(device, D3DRENDERSTATE_CULLMODE, 1);
+        state(device, D3DRENDERSTATE_ZENABLE, 1);
+        state(device, D3DRENDERSTATE_ZFUNC, CMP_ALWAYS);
         put("  far");
+        word("bits", format->bit_count);
+        word("zmask", format->green_mask);
         clear(device, 3, 0, HALF_F, 0);
         draw(device, ONE_F, 0xffff0000u);
         word("pixel", peek(target, 3, 3, &hr) & 0xffffffu);
-        word("depth", peek(depth, 3, 3, &hr));
         state(device, D3DRENDERSTATE_ZENABLE, 0);
         clear(device, 3, 0, HALF_F, 0);
         draw(device, ONE_F, 0xffff0000u);
         word("off", peek(target, 3, 3, &hr) & 0xffffffu);
-        put("\r\n");
-        /* 深度が 0.5 から右へ増え、x=4 で 1 を超える三角形の、x=2 から 6 の画素。 */
         state(device, D3DRENDERSTATE_ZENABLE, 1);
-        put("  slope");
+        put(" slope");
         clear(device, 3, 0, HALF_F, 0);
         slope(device);
         for (i = 2; i <= 6; i++) {
             word("p", peek(target, i, 3, &hr) & 0xffffffu);
-            word("d", peek(depth, i, 3, &hr));
         }
         put("\r\n");
         ((CALL1)SLOT(device, 2))(device);
@@ -105,6 +126,9 @@ static void formats(DD *dd, void *d3d) {
         if (depths[i].bit_count == 32) {
             with(dd, d3d, &GUID_HAL, 0x4000u, &depths[i]);
             sweep(dd, d3d, &depths[i]);
+        }
+        if (depths[i].bit_count != 24) {
+            beyond(dd, d3d, &depths[i]);
         }
     }
 }

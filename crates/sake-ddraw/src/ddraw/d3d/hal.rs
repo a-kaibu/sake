@@ -135,7 +135,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
         pitch: host_len(band.plane.pitch()),
         format: sake_raster::fixed3d::Format::of(22).ok_or(state("描画先の形式"))?,
         pixels: &mut band.bytes,
-        depths: depths.as_mut().zip(zbuffer).map(|(pixels, (_, form))| Depths { grain: form.grain(), pitch: host_len(plane.width()), pixels }),
+        depths: depths.as_mut().zip(zbuffer).map(|(pixels, (_, form))| Depths { grain: form.grain(), pitch: host_len(plane.width()), pixels, stops_at_far: true }),
     };
     let layout = Layout::of(fvf).ok_or_else(refused)?;
     if made.draw(&mut onto, layout, shape, (&corners, &order)) != Some(true) {
