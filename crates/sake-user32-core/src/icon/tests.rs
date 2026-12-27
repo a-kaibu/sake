@@ -98,7 +98,6 @@ proptest! {
                 let expected = quad.map(|[blue, green, red, _]| u32::from_le_bytes([*blue, *green, *red, 0]));
                 prop_assert_eq!(colors.first().copied(), expected);
             }
-            Face::Solid(colors) => prop_assert!(false, "色の表の DIB がアルファを持つ {}", colors.len()),
         }
     }
 

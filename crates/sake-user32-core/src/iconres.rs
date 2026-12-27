@@ -16,7 +16,6 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::User32Case;
-use crate::icon::Face;
 
 pub use dib::{Header, header};
 pub use scale::{Desired, made};
@@ -48,7 +47,18 @@ pub struct Made {
     /// AND の面 (上の行から、2 バイトの境)。
     pub and: Vec<u8>,
     /// XOR の面。
-    pub xor: Face,
+    pub xor: Plane,
+}
+
+/// 作った像の XOR の面 (上の行から)。
+#[derive(Debug, PartialEq, Eq)]
+pub enum Plane {
+    /// 白黒 (2 バイトの境)。
+    Mono(Vec<u8>),
+    /// 画素ごとの 0x00RRGGBB。
+    Color(Vec<u32>),
+    /// 画素ごとの 0xAARRGGBB。
+    Alpha(Vec<u32>),
 }
 
 /// 作った像を置く表。
@@ -104,7 +114,7 @@ fn create(mut view: View<'_>, call: Call) -> Result<Answer, Halt> {
     let monochrome = call.flags & MONOCHROME != 0;
     let made = made(&dib, header, call.desired, monochrome).map_err(refused)?;
     let hot = if call.icon { (made.size.0 / 2, made.size.1 / 2) } else { scale::moved(hot, header.side, made.size) };
-    let stretched = !matches!(made.xor, Face::Mono(_)) && made.size != (header.side, header.side);
+    let stretched = !matches!(made.xor, Plane::Mono(_)) && made.size != (header.side, header.side);
     let hot = (hot.0.cast_signed(), hot.1.cast_signed());
     let handle = view.icons.keep(call.icon, Made { hot, ..made }).ok_or(refused(User32Case::CursorHandlesExhausted))?;
     // 色の面を伸縮すると、最後のエラーが ERROR_INVALID_HANDLE になる。

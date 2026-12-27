@@ -4,9 +4,9 @@ use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::gdi::iconfit::{Pixel, fitted, masked, picked};
 
-use super::{Header, Made, SIDE_LIMIT};
+use super::{Header, Made, Plane, SIDE_LIMIT};
 use crate::cases::User32Case;
-use crate::icon::{Face, packed_plane};
+use crate::icon::packed_plane;
 
 /// 求める幅と高さ (0 は 32)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,17 +119,17 @@ pub fn made(dib: &[u8], header: Header, Desired(desired): Desired, monochrome: b
     let to = Size { width: len_of(size.width), height: len_of(size.height) };
     let and = packed(&masked(&bits_of(and, header.and_row(), header.side), from, to), size);
     let xor = if header.bits == 1 {
-        Face::Mono(packed(&masked(&bits_of(xor, header.xor_row(), header.side), from, to), size))
+        Plane::Mono(packed(&masked(&bits_of(xor, header.xor_row(), header.side), from, to), size))
     } else {
         let pixels = pixels_of(colors, xor, header);
         let scaled = if header.bits == 32 { fitted(&pixels, from, to) } else { picked(&pixels, from, to) };
         let words = |pixels: Vec<Pixel>| pixels.into_iter().map(u32::from_le_bytes).collect();
         if header.bits == 32 {
-            Face::Solid(words(scaled))
+            Plane::Alpha(words(scaled))
         } else if monochrome {
-            Face::Color(words(scaled.into_iter().map(black_or_white).collect()))
+            Plane::Color(words(scaled.into_iter().map(black_or_white).collect()))
         } else {
-            Face::Color(words(scaled))
+            Plane::Color(words(scaled))
         }
     };
     Ok(Made { hot: (0, 0), size: (size.width, size.height), and, xor })

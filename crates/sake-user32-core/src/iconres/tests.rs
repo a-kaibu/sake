@@ -7,8 +7,8 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Number};
 use sake_winapi::guest::{Guest, Va};
 
-use super::{Desired, Header, Icons, Made, View, create_icon_from_resource, create_icon_from_resource_ex, header, made};
-use crate::icon::{Face, plane_len};
+use super::{Desired, Header, Icons, Made, Plane, View, create_icon_from_resource, create_icon_from_resource_ex, header, made};
+use crate::icon::plane_len;
 
 proptest! {
     #[test]
@@ -40,9 +40,9 @@ proptest! {
         prop_assert_eq!(made.and.len(), plane_len(Size { width: size.0, height: size.1 }));
         let pixels = usize::try_from(size.0.saturating_mul(size.1))?;
         match made.xor {
-            Face::Mono(plane) => prop_assert_eq!((bits, plane.len()), (1, made.and.len())),
-            Face::Color(colors) => prop_assert_eq!(colors.len(), pixels),
-            Face::Solid(colors) => prop_assert_eq!((bits, colors.len()), (32, pixels)),
+            Plane::Mono(plane) => prop_assert_eq!((bits, plane.len()), (1, made.and.len())),
+            Plane::Color(colors) => prop_assert_eq!(colors.len(), pixels),
+            Plane::Alpha(colors) => prop_assert_eq!((bits, colors.len()), (32, pixels)),
         }
     }
 

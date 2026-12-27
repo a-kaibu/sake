@@ -210,17 +210,11 @@ pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<C
         DibRefusal::Shape => User32Case::CursorImageForm,
         DibRefusal::Short => User32Case::ShortCursorImage,
     })?;
-    let xor = xor_of(faces.xor);
-    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: faces.and, xor, odd: false })
-}
-
-/// 読んだ XOR の面のカーソルの形。
-pub(super) fn xor_of(face: Face) -> Xor {
-    match face {
+    let xor = match faces.xor {
         Face::Mono(plane) => Xor::Mono(plane),
         Face::Color(colors) => Xor::Color(colors),
-        Face::Solid(colors) => Xor::Solid(colors),
-    }
+    };
+    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: faces.and, xor, odd: false })
 }
 
 /// LoadCursorA(モジュール, 名前) の資源のディレクトリのあるモジュール。

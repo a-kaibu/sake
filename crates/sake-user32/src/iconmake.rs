@@ -6,9 +6,8 @@
 use sake_num::{Absent, OrAbsent};
 use super::User;
 use super::cursor::{Cursor, Cursors, Xor};
-use super::rescursor::xor_of;
 use sake::win::step::Guest as Caller;
-use sake_user32_core::iconres::{Icons, Made, View, create_icon_from_resource, create_icon_from_resource_ex};
+use sake_user32_core::iconres::{Icons, Made, Plane, View, create_icon_from_resource, create_icon_from_resource_ex};
 use sake_user32_core::icon::{packed_plane, plane_len};
 use super::picture::Picture;
 use crate::cases::User32Case;
@@ -32,7 +31,12 @@ pub static APIS: [Api; 3] = [
 
 impl Icons for Cursors {
     fn keep(&mut self, icon: bool, made: Made) -> Option<u32> {
-        let cursor = Cursor { hot: made.hot, size: made.size, and: made.and, xor: xor_of(made.xor), odd: false };
+        let xor = match made.xor {
+            Plane::Mono(plane) => Xor::Mono(plane),
+            Plane::Color(colors) => Xor::Color(colors),
+            Plane::Alpha(colors) => Xor::Solid(colors),
+        };
+        let cursor = Cursor { hot: made.hot, size: made.size, and: made.and, xor, odd: false };
         let handle = if icon { self.create_icon(Picture::Indirect(cursor)) } else { self.insert(cursor) };
         handle.map(|handle| handle.0)
     }
