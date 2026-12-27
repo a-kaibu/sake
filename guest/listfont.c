@@ -13,8 +13,6 @@ IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT void *WINAPI SelectObject(HDC dc, void *object);
 IMPORT void *WINAPI GetStockObject(int index);
 IMPORT BOOL WINAPI DeleteObject(void *object);
-IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
-IMPORT int WINAPI GetTextFaceA(HDC dc, int count, char *face);
 IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, POINT *size);
 IMPORT void *WINAPI CreateFontA(int h, int w, int esc, int orient, int weight, DWORD italic, DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality, DWORD pitch, const char *face);
 
@@ -137,8 +135,6 @@ static void sweep(const char *name, int x, int y, int dx, int dy, int count) {
 }
 
 static void measure(void) {
-    static DWORD words[20];
-    static char face[64];
     HDC dc = GetDC(list);
     void *font = (void *)SendMessageA(list, 0x0031u, 0, 0);
     void *old = NULL;
@@ -147,16 +143,6 @@ static void measure(void) {
     if (font != NULL) {
         old = SelectObject(dc, font);
     }
-    GetTextFaceA(dc, 64, face);
-    put("face=");
-    put(face);
-    put("\r\n");
-    GetTextMetricsA(dc, words);
-    /* tmHeight, tmAscent, tmDescent, tmInternalLeading, tmExternalLeading, tmAveCharWidth。 */
-    for (at = 0; at < 6; at++) {
-        field("tm", words[at]);
-    }
-    put("\r\n");
     for (at = 0; at < 6; at++) {
         POINT size = {0, 0};
         int len = 0;
@@ -209,6 +195,18 @@ static void with_font(const char *name, HWND parent, int height, const char *fac
     }
 }
 
+/* フォントを足してから 0 に戻す。 */
+static void reset(HWND parent) {
+    void *font = CreateFontA(-32, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "Segoe UI");
+    put("== reset\r\n");
+    open(parent, 150);
+    SendMessageA(list, 0x0030u, (WPARAM)font, 0);
+    SendMessageA(list, 0x0030u, 0, 0);
+    probe();
+    DestroyWindow(list);
+    DeleteObject(font);
+}
+
 static void stock(const char *name, HWND parent, int index) {
     put("== ");
     put(name);
@@ -241,15 +239,11 @@ void entry(void) {
     parent = CreateWindowExA(0, "SakeFontParent", "parent", 0x00CF0000u, 0, 0, 400, 300, NULL, NULL, module, NULL);
     with_font("default", parent, 150, NULL, 0);
     stock("system", parent, 13);
-    stock("default.gui", parent, 17);
     with_font("shell.dlg", parent, 150, "MS Shell Dlg", -11);
-    with_font("shell.dlg2", parent, 150, "MS Shell Dlg 2", -11);
     with_font("segoe.9", parent, 150, "Segoe UI", -12);
     with_font("segoe.24", parent, 150, "Segoe UI", -32);
-    with_font("tahoma.8", parent, 150, "Tahoma", -11);
-    with_font("tahoma.cell20", parent, 150, "Tahoma", 20);
     with_font("gothic.9", parent, 150, "MS UI Gothic", -12);
-    with_font("arial.small", parent, 150, "Arial", -7);
+    reset(parent);
     put("listfont: end\r\n");
     ExitProcess(42);
 }
