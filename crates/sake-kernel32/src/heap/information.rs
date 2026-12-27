@@ -3,7 +3,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::args::{Flags, HeapHandle};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -12,7 +11,8 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::{Ctx, FromArg};
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::heap::check;
+use sake::win::kernel32::heap::with_arena;
+use sake_kernel32_core::memory::heaps::Target;
 
 /// ヒープの情報の関数。
 pub static APIS: [Api; 1] = [api!(Kernel32, "HeapSetInformation", heap_set_information)];
@@ -61,7 +61,7 @@ const LOW_FRAGMENTATION: u32 = 2;
 /// 他の種類は TRUE。sake のヒープは低断片化の切り替えで確保の答えを変えない。
 ///
 /// # 契約
-/// - 拒む: HeapEnableTerminationOnCorruption・HeapOptimizeResources 以外で [`check`] の拒むヒープ、HeapOptimizeResources の NULL でない値の置き場 (Windows で測っていない) は `End`
+/// - 拒む: HeapEnableTerminationOnCorruption・HeapOptimizeResources 以外で ヒープでないハンドル、HeapOptimizeResources の NULL でない値の置き場 (Windows で測っていない) は `End`
 /// - 後: 上の答え。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
 fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, InfoLength(length)): (Va, HeapClass, Va, InfoLength)) -> Result<Reply, End> {
     const API: &str = "HeapSetInformation";
@@ -71,7 +71,7 @@ fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, Info
         Step::Unmeasured => return Err(unsupported(API, Kernel32Case::HeapOptimizeWithInformation)),
         Step::Heap(after) => after,
     };
-    check(ctx, API, HeapHandle(heap.get()), Flags(0))?;
+    with_arena(ctx, API, |arena| arena.heaps.which(Target { heap: heap.get(), flags: 0 }))?;
     match after {
         AfterHeap::Done => Ok(Reply::Return(TRUE)),
         AfterHeap::TooShort => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
