@@ -16,48 +16,15 @@
 
 use crate::end::End;
 use crate::win::leaf::Loans;
-use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
-use crate::win::cases::Kernel32Case;
-use crate::win::ctx::{Ctx, FromArg};
+use crate::win::ctx::Ctx;
 use crate::win::{Env, Reply, Windows};
 use kome::ThreadId;
-use sake_kernel32_core::thread::fls::{Cleanup, Index, Named};
+use sake_kernel32_core::thread::fls::Cleanup;
 
-/// ゲストが渡した番号 (確かめる前)。
-pub struct Raw(u32);
-
-impl Raw {
-    /// ゲストが渡した値。
-    #[must_use]
-    pub const fn get(&self) -> u32 {
-        self.0
-    }
-}
-
-impl FromArg for Raw {
-    fn from_arg(raw: u32) -> Self {
-        Raw(raw)
-    }
-}
-
-crate::portable_low!(Raw);
 
 /// 番号と、スレッドごとの値。
 pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
-
-/// 番号 `raw` の欄 (範囲の外は `None`)。
-///
-/// # 契約
-/// - 拒む: 番号 0 (Windows で測っていない) は `End`
-/// - 後: 1 から 4079 の番号 @test(sake::guests fls::the_default_host_matches_windows)
-pub fn named(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
-    match Index::named(raw) {
-        Named::Zero => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
-        Named::Slot(index) => Ok(Some(index)),
-        Named::Outside => Ok(None),
-    }
-}
 
 /// 呼ぶ後始末の並び。
 #[must_use]

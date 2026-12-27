@@ -39,8 +39,6 @@ pub(super) enum Part {
 /// # 契約
 /// - 拒む: 数字で始まらないか 0 なら `None`
 /// - 後: 二桁までの十進の番号
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<(u32, &[u16])>)]
 fn number(text: &[u16]) -> Option<(u32, &[u16])> {
     let digit = |unit: &u16| u8::try_from(*unit).ok().and_then(|unit| char::from(unit).to_digit(10));
@@ -57,8 +55,6 @@ fn number(text: &[u16]) -> Option<(u32, &[u16])> {
 /// # 契約
 /// - 拒む: 測っていない書式なら `None`
 /// - 後: `!` で囲んだ書式、無ければ [`Form::Text`] で全てが残り
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<(Form, &[u16])>)]
 fn form(text: &[u16]) -> Option<(Form, &[u16])> {
     const MARK: u16 = 0x21;
@@ -84,8 +80,6 @@ fn form(text: &[u16]) -> Option<(Form, &[u16])> {
 /// # 契約
 /// - 拒む: 測っていない `%` の後の字か書式か、タブの他の制御文字があれば `None`
 /// - 後: 前から順の部品。`%0` から後ろは無い @test(texts_split_into_the_measured_parts)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<Part>>)]
 pub(super) fn parts(mut text: &[u16]) -> Option<Vec<Part>> {
     const PERCENT: u16 = 0x25;
@@ -119,8 +113,6 @@ pub(super) fn parts(mut text: &[u16]) -> Option<Vec<Part>> {
 /// # 契約
 /// - 拒む: [`parts`] の拒む文か、`%0` のある文なら `None`
 /// - 後: `!書式!` を除いた文 @test(texts_split_into_the_measured_parts) @test(sake::guests fmtinsert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<u16>>)]
 pub(super) fn ignored(text: &[u16]) -> Option<Vec<u16>> {
     const END: [u16; 2] = [0x25, 0x30];
@@ -140,8 +132,6 @@ pub(super) fn ignored(text: &[u16]) -> Option<Vec<u16>> {
 /// # 契約
 /// - 拒む: 文字列の書き方なら `None`
 /// - 後: 先頭の 0 の無い十進か小文字の十六進 @test(numbers_are_written_in_each_form) @test(sake::guests fmtinsert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(Form, u32) -> Option<String>)]
 pub(super) fn written(form: Form, value: u32) -> Option<String> {
     Some(match form {

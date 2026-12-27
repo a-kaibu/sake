@@ -8,17 +8,13 @@
 use sake_save::Save;
 use std::collections::VecDeque;
 
-use kome::{ThreadId, WaitOutcome};
+use kome::ThreadId;
 
 use crate::end::End;
 use crate::svc::files::{FileKey, Files, Hold, Span};
-use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::notice;
-use crate::win::kernel32::notice::{Notice, finished};
-use crate::win::kernel32::overlapped::Status;
 use crate::win::env::Env;
-use crate::win::{Core, Pending, Reply, state};
+use crate::win::{Core, Pending};
 
 /// 錠が外れるのを待つスレッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -55,7 +51,7 @@ impl LockWaits {
     ///
     /// # 契約
     /// - 後: 並んだ順に、前に掛けたものも踏まえて掛けられる錠を全て `files` に掛け、列から外して返す。他は列に残る @test(freed_locks_go_to_the_waiting_in_line)
-    fn grant(&mut self, files: &mut Files) -> Vec<Waiting> {
+    pub fn grant(&mut self, files: &mut Files) -> Vec<Waiting> {
         let mut granted = Vec::new();
         self.0.retain(|waiting| {
             let got = files.lock(waiting.key, waiting.span, waiting.hold);
@@ -81,39 +77,10 @@ impl LockWaits {
     ///
     /// # 契約
     /// - 後: `key` のハンドルの待ちが列にあるか @test(an_ended_thread_leaves_the_lock_line)
-    pub(in crate::win) fn waits_on(&self, key: FileKey) -> bool {
+    #[must_use]
+    pub fn waits_on(&self, key: FileKey) -> bool {
         self.0.iter().any(|waiting| waiting.key == key)
     }
-}
-
-/// 錠の待ちが解けた (錠は [`freed`] が掛けてある)。
-///
-/// # 契約
-/// - 拒む: 合図の他で解ければ内部の不変条件の違反
-/// - 後: [`finished`] の答えを返し、待つ間保持したイベントを放す @test(sake::guests overlap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 結果を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice, WaitOutcome) -> Result<Reply, End>)]
-pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, outcome: WaitOutcome) -> Result<Reply, End> {
-    if !matches!(outcome, WaitOutcome::Signaled { .. }) {
-        return Err(state("錠の待ちが合図の他で解けた"));
-    }
-    let reply = finished(ctx, Some(notice), Status::Success, 0)?;
-    notice::left(ctx, notice)?;
-    Ok(reply)
-}
-
-/// 錠が外れた (UnlockFile・UnlockFileEx・ハンドルを閉じた・スレッドが終わった): 待っている錠のうち掛けられるものを掛けて、そのスレッドを起こす。
-///
-/// # 契約
-/// - 拒む: 待つスレッドの合図が無いか送れなければ `End`
-/// - 後: 掛けられた錠のファイルの要求を終え、並んだ順にスレッドを起こす @test(sake::guests overlap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Kernel32, &mut Core, &mut Env) -> Result<(), End>)]
-pub fn freed(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'_>) -> Result<(), End> {
-    for granted in dll.lock_waits.grant(&mut core.files) {
-        core.files.end(granted.key, 0, None, env.host);
-        super::park::wake(&dll.parking, env, (core.process, granted.thread))?;
-    }
-    Ok(())
 }
 
 /// 待ち `pending` のまま終わったスレッド `thread` の後始末: 錠の列から外し、待つ間保持していた OVERLAPPED のイベントを放す。

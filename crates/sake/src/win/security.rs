@@ -17,10 +17,7 @@ use crate::win::Env;
 /// # 契約
 /// - 拒む: 読めない属性、NULL でない記述子、0 と 1 の他の継承の印は `Unsupported`
 /// - 後: 継承の印 (他は NULL の属性と同じに扱ってよい) @test(sake::guests filesec::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, SecurityIn) -> Result<bool, End>)]
 pub fn attributes(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, security: SecurityIn) -> Result<bool, End> {
     // 32 ビットは {nLength, lpSecurityDescriptor, bInheritHandle} が 4 バイトずつ、x64 は記述子が 8 バイト目から 8 バイト、継承の印が 16 バイト目。

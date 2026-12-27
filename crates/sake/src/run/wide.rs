@@ -18,10 +18,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: メモリの経路か kome の障害なら `End`
     /// - 後: x64 の命令を予算まで実行し、入口か例外で止まったら [`Windows::stopped64`] に渡す。実行した命令の数を返す @test(sake::win64 every_listed_function_is_called)
-    /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, Cpu) -> Result<u64, End>)]
     pub(super) fn slice64(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: Cpu) -> Result<u64, End> {
         let thread = permit.thread();

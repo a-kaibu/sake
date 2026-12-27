@@ -40,10 +40,7 @@ pub static APIS: [Api; 9] = [
 /// # 契約
 /// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: 相手がつながるまで待って TRUE。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、段階の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "ConnectNamedPipe";
@@ -62,7 +59,6 @@ fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (Ha
 /// # 契約
 /// - 拒む: [`notice::begun`]・[`notice::placed`] の拒むもの
 /// - 後: 結果を書く所。触れられない OVERLAPPED とイベントでないハンドルはその返事 @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`notice::placed`] に従う
 fn overlapping(ctx: &mut Ctx<'_, '_, Kernel32>, overlapped: Va) -> Result<Result<Option<Notice>, Reply>, End> {
     if overlapped.get() == 0 {
@@ -83,10 +79,7 @@ fn overlapping(ctx: &mut Ctx<'_, '_, Kernel32>, overlapped: Va) -> Result<Result
 /// # 契約
 /// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: 読まれていないものを捨てて相手を切って TRUE。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、段階の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn disconnect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     match end_of(ctx, "DisconnectNamedPipe", handle.0, WinError::INVALID_FUNCTION)? {
@@ -100,10 +93,7 @@ fn disconnect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) 
 /// # 契約
 /// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: NULL でない所へ値を書いて TRUE。ファイルと NUL は ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE、書くだけのサーバーの端は ERROR_ACCESS_DENIED、サーバーが切った端は ERROR_PIPE_NOT_CONNECTED で FALSE @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, input, most): (Handle, Flags, Va, Va, Va)) -> Result<Reply, End> {
     look(ctx, "GetNamedPipeInfo", handle.0, Asked::Info([flags.0, out.get(), input.get(), most.get()]))
@@ -117,10 +107,7 @@ type StateArgs = (Handle, Va, Va, Va, Va, Va, DataLength);
 /// # 契約
 /// - 拒む: [`handle_state`] の拒むもの
 /// - 後: [`handle_state`] と同じ @test(sake::guests npmessage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`handle_state`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     handle_state(ctx, "GetNamedPipeHandleStateA", args)
@@ -131,10 +118,7 @@ fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle,
 /// # 契約
 /// - 拒む: [`handle_state`] の拒むもの
 /// - 後: [`handle_state`] と同じ @test(sake::guests npopen::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`handle_state`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_named_pipe_handle_state_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     handle_state(ctx, "GetNamedPipeHandleStateW", args)
@@ -145,10 +129,7 @@ fn get_named_pipe_handle_state_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle,
 /// # 契約
 /// - 拒む: 利用者の名前を求めるものは `Unsupported`。[`end_of`]・[`start`] の拒むもの
 /// - 後: NULL でない所へ値を書いて TRUE。同じ計算機の端に集める数か時間を求めれば ERROR_INVALID_PARAMETER、他は [`get_named_pipe_info`] と同じ断り @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, mode, instances, collect, timeout, user, _size): StateArgs) -> Result<Reply, End> {
     if user.get() != 0 {
         return Err(unsupported(api, Kernel32Case::PipeUserName));
@@ -164,10 +145,6 @@ fn handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, mod
 /// # 契約
 /// - 拒む: 権利の無い端とつながりの無い端は `Unsupported` (断る順を測っていない)。[`end_of`] の拒むもの
 /// - 後: 端なら ERROR_INVALID_PARAMETER、他は [`end_of`] のエラーで FALSE @test(sake::guests npmessage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Rights) -> Result<Reply, End>)]
 fn collected(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, rights: Rights) -> Result<Reply, End> {
     let error = match end_of(ctx, api, handle, WinError::INVALID_PARAMETER)? {
@@ -183,10 +160,7 @@ fn collected(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, ri
 /// # 契約
 /// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: `at` に答えを書いて TRUE。READ_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED で FALSE @test(sake::guests npstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Asked) -> Result<Reply, End>)]
 fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, at: Asked) -> Result<Reply, End> {
     let end = match end_of(ctx, api, handle, WinError::INVALID_PARAMETER)? {
@@ -204,11 +178,8 @@ fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, at: Ask
 /// # 契約
 /// - 拒む: [`collected`]・[`end_of`]・[`start`] の拒むもの
 /// - 後: 読み方と待ち方を変えて TRUE (NULL ならハンドルも見ずに TRUE)。NUL は ERROR_INVALID_FUNCTION、ファイルは ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE。知らないビットとバイトのパイプのメッセージの読み方は ERROR_INVALID_PARAMETER、WRITE_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED、読み書きの済んでいない端を待たなくすれば ERROR_PIPE_BUSY で FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
 /// - 順序: 知らないビット → ハンドル → 権利 → つながり → 読み方
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
 fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, collect, timeout): (Handle, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "SetNamedPipeHandleState";
@@ -245,10 +216,7 @@ fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, c
 /// # 契約
 /// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: 書いてから返事を一つ読んで TRUE。返事に読み残しがあれば ERROR_MORE_DATA、ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、読み書きの両方の権利の無い端は ERROR_ACCESS_DENIED、触れないバッファはその誤り、段階か読み方の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "TransactNamedPipe";
@@ -277,10 +245,7 @@ fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len,
 /// # 契約
 /// - 拒む: [`opener_id`] の拒むもの
 /// - 後: サーバーの端を作ったプロセスの番号 ([`opener_id`]) @test(sake::guests procmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`opener_id`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_named_pipe_server_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
     opener_id(ctx, "GetNamedPipeServerProcessId", handle.0, out, Side::Server)
@@ -291,10 +256,7 @@ fn get_named_pipe_server_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, ou
 /// # 契約
 /// - 拒む: [`opener_id`] の拒むもの
 /// - 後: クライアントの端をつないだプロセスの番号 ([`opener_id`]) @test(sake::guests procmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`opener_id`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_named_pipe_client_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
     opener_id(ctx, "GetNamedPipeClientProcessId", handle.0, out, Side::Client)
@@ -305,10 +267,6 @@ fn get_named_pipe_client_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, ou
 /// # 契約
 /// - 拒む: コンソール・ソケット・レジストリのキーのハンドル、番号を覚えていないつながり、サーバーの番号でない問い合わせの NULL の出力先とパイプの端でないハンドルの NULL の出力先は `Unsupported`
 /// - 後: 番号を書いて TRUE (最後のエラーは変えない)。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、サーバーが切ったクライアントの端は ERROR_PIPE_NOT_CONNECTED、クライアントの居ないつながりのクライアントの番号は ERROR_NOT_FOUND、サーバーの番号の NULL の出力先は ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests procmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番号か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Va, Side) -> Result<Reply, End>)]
 fn opener_id(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, out: Va, side: Side) -> Result<Reply, End> {
     let found = end_of(ctx, api, handle, WinError::INVALID_FUNCTION)?;

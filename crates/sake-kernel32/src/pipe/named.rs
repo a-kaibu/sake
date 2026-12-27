@@ -38,8 +38,6 @@ const LONGEST_MEASURED: usize = 300;
 ///
 /// # 契約
 /// - 後: 259 より長く、`\\?\` で始まらないか @test(sake::guests npopen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (長さと頭を比べるだけ)
 fn overlong(units: &[u16]) -> bool {
     units.len() > MAX_PATH_CHARS && !exact(units)
 }
@@ -52,10 +50,7 @@ type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Securi
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] と同じ (名前は既定の ANSI コードページ) @test(sake::guests npname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End>)]
 fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End> {
     create(ctx, "CreateNamedPipeA", Chars::Ansi, args)
@@ -66,10 +61,7 @@ fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: CreateNamedPipeA と同じ (名前は UTF-16) @test(sake::guests npopen::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End>)]
 fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags, Number, DataLength, DataLength, Millis, SecurityIn)) -> Result<Reply, End> {
     create(ctx, "CreateNamedPipeW", Chars::Wide, args)
@@ -80,11 +72,7 @@ fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 /// # 契約
 /// - 拒む: [`sake::win::security::attributes`] の拒む SECURITY_ATTRIBUTES、FILE_FLAG_OVERLAPPED の端、300 より長い名前、[`place`] と文字にできない名前は `Unsupported`。ハンドルが尽きれば `End`
 /// - 後: 相手を待つパイプを作ってサーバーの端のハンドルを返す。最後のエラーは、新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS (向きの他の作りと数は最初のパイプのまま)。[`refused`] の引数と [`Pipes::room_for`] の断る名前はそのエラー、NULL・空・259 より長い `\\?\` でない名前と装置の下の名前は ERROR_PATH_NOT_FOUND、無い装置は ERROR_FILE_NOT_FOUND、他の名前は ERROR_INVALID_NAME で INVALID_HANDLE_VALUE @test(sake::guests npname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — パイプを作った後でハンドルが尽きるか、最後のエラーを書く途中で止まる
 /// - 順序: 引数 → 名前 → 数 → 向き
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NewPipe) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Reply, End> {
     if let Some(refused) = refused(Asked { open: open.0, mode: mode.0, most: most.0 }) {
@@ -142,10 +130,6 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
 /// # 契約
 /// - 拒む: NULL の名前と、測った長さ (300) を超える名前と、文字にできない名前は `Unsupported`
 /// - 後: 名前の単位。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Result<Vec<u16>, Reply>, End> {
     if name.get() == 0 {
@@ -176,8 +160,6 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va,
 /// # 契約
 /// - 拒む: [`place`] の拒む名前
 /// - 後: [`place`] の答え @test(sake::guests npname::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (読み取るだけ)
 pub(super) fn placed(units: &[u16]) -> Result<Place, Kernel32Case> {
     match place(units) {
         Ok(place) => Ok(place),
@@ -191,10 +173,6 @@ pub(super) fn placed(units: &[u16]) -> Result<Place, Kernel32Case> {
 /// # 契約
 /// - 拒む: ゲストのメモリを扱えなければ `End` (読めない番地は偽)
 /// - 後: 読めて、二つの区切りで始まるか @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Chars) -> Result<bool, End>)]
 fn doubled(ctx: &mut Ctx<'_, '_, Kernel32>, name: Va, chars: Chars) -> Result<bool, End> {
     let mut head = [0; 4];
@@ -213,10 +191,6 @@ fn doubled(ctx: &mut Ctx<'_, '_, Kernel32>, name: Va, chars: Chars) -> Result<bo
 /// # 契約
 /// - 拒む: [`read`] の拒む名前
 /// - 後: `\\.\pipe\` か `\\localhost\pipe\` の下ならその名前 (259 より長く `\\?\` でなければ ERROR_PATH_NOT_FOUND)、他は `None`。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Option<Result<FoldedPath, WinError>>, Reply>, End>)]
 fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Result<Option<Result<FoldedPath, WinError>>, Reply>, End> {
     if !doubled(ctx, name, chars)? {
@@ -238,8 +212,6 @@ fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Ch
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `End`
 /// - 後: `inherit` の継承の印を付けたハンドル。最後のエラーは `error` @test(sake::guests npname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを作った後で最後のエラーを書く途中で止まる
 fn given(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, inherit: bool, error: WinError) -> Result<Reply, End> {
     let handle = crate::pipe::end_handle(ctx, end, inherit)?;
     ctx.set_last_error(error)?;
@@ -254,10 +226,6 @@ const MEASURED_FLAGS: u32 = 0x0200_0000 | 0x001F_0000 | 0x80;
 /// # 契約
 /// - 拒む: FILE_FLAG_OVERLAPPED と、測っていない旗と権利は `Unsupported`。ハンドルが尽きれば `End`
 /// - 後: 相手を待っている最初のパイプにつながった端のハンドル (共有は見ない)。開き方が合わなければ ERROR_INVALID_PARAMETER、他は [`Pipes::free`] のエラーで INVALID_HANDLE_VALUE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — つながった後でハンドルが尽きるか、待っているスレッドを起こす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, bool, Number, Flags)) -> Result<Option<Reply>, End>)]
 pub(crate) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, inherit, how, flags): (Va, AccessMask, bool, Number, Flags)) -> Result<Option<Reply>, End> {
     let name = match piped(ctx, api, name, chars)? {
@@ -296,10 +264,6 @@ const NORMAL: u32 = 0x80;
 /// # 契約
 /// - 拒む: [`piped`] の拒む名前。待っているスレッドを起こせなければ `End`
 /// - 後: 相手を待っている最初のパイプにつないですぐ閉じ (サーバーの端は、相手が閉じた段階になる)、FILE_ATTRIBUTE_NORMAL。名前が無いか、待っているパイプが無ければ [`Pipes::free`] のエラー @test(sake::guests npopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — つないだ後で待っているスレッドを起こす途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Option<Result<u32, WinError>>, End>)]
 pub(crate) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Option<Result<u32, WinError>>, End> {
     // 読めない名前の答えは、ファイルの名前として読むときに出す。

@@ -12,18 +12,9 @@
 //! 写像は [`backed`] にある。
 
 use sake_save::Save;
-use kome::{BackingId, Prot};
+use kome::Prot;
 
-use crate::end::{End, or_limit};
 pub use crate::guest::{PAGE, align_up};
-use crate::host::FoldedPath;
-use crate::win::Answered;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::objects::{Closed, ObjectName, Shared};
-use crate::win::state;
 
 /// 写像の鍵 (プロセスの中で写像を一つに決める番号)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -89,8 +80,6 @@ impl ViewKind {
     ///
     /// # 契約
     /// - 後: NOACCESS 1、READONLY 2、READWRITE 4、WRITECOPY 8、EXECUTE_READ 0x20、EXECUTE_READWRITE 0x40、EXECUTE_WRITECOPY 0x80 (guest/filemap2.golden の rw.*・xrw.*) @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap2::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
     #[must_use]
     pub const fn value(self) -> u32 {
         match self {
@@ -140,83 +129,8 @@ pub enum SectionRights {
     ReadWrite,
 }
 
-/// 同じ名前のオブジェクト `shared` がもうあるときの写像の作成の答え。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
-/// - 後: 写像ならその新しいハンドルと ERROR_ALREADY_EXISTS、他は 0 と ERROR_INVALID_HANDLE (guest/filemap.golden の named.*) @test(sake::guests filemap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを入れた後で登録が無いと分かれば止まる
-pub fn existing_name(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared) -> Result<Answered, End> {
-    match shared {
-        Shared::Section(key) => Ok(Answered { value: section_handle(ctx, key, SectionRights::All)?.0, error: WinError::ALREADY_EXISTS }),
-        Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_) => Ok(Answered { value: 0, error: WinError::INVALID_HANDLE }),
-    }
-}
-
-/// 中身の入った実体 `backing` を、大きさ `len` の新しい写像として表と名前空間に入れ、そのハンドルを返す。
-///
-/// # 契約
-/// - 前: `backing` は呼び出し元のプロセスが参照を持つ、`len` をページへ切り上げた大きさの実体。`name` の名前のオブジェクトは無い @caller
-/// - 拒む: 鍵かハンドルが尽きれば `End`
-/// - 後: 新しい写像とそのハンドル @test(sake::guests filemap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写像を入れた後でハンドルが尽きれば止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (写像の大きさを覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, BackingId, u32, (SectionProtect, bool), Option<ObjectName>, Option<FoldedPath>) -> Result<Handle, End>)]
-pub fn publish(ctx: &mut Ctx<'_, '_, Kernel32>, backing: BackingId, len: u32, (protect, reserve): (SectionProtect, bool), name: Option<ObjectName>, file: Option<FoldedPath>) -> Result<Handle, End> {
-    let process = ctx.process();
-    let key = ctx.dll_mut().mappings.insert(backing, process, len, protect, reserve, file)?;
-    let handle = ctx.parts().1.handles.insert(Object::Section(key, SectionRights::All)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().objects.insert(Shared::Section(key), name)?;
-    Ok(handle)
-}
-
-/// 写像 `key` の新しいハンドルを権利 `rights` で作り、名前空間のハンドルの数を一つ増やす。
-///
-/// # 契約
-/// - 前: `key` は名前空間に登録した写像 @caller
-/// - 拒む: 実体の参照かハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
-/// - 後: 新しいハンドル。呼び出し元のプロセスは写像の実体の参照を持つ (初めて開いたプロセスなら一つ得る) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照かハンドルを得た後で止まる
-pub fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: SectionRights) -> Result<Handle, End> {
-    let process = ctx.process();
-    let section = ctx.dll().mappings.get(key).ok_or(state("開く写像が無い"))?;
-    if !section.holders.contains(&process) {
-        let backing = section.backing;
-        or_limit(ctx.env().kernel.retain_backing(process, backing))?.map_err(End::Limit)?;
-        ctx.dll_mut().mappings.get_mut(key).ok_or(state("開く写像が無い"))?.holders.insert(process);
-    }
-    let handle = ctx.parts().1.handles.insert(Object::Section(key, rights)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().objects.opened(Shared::Section(key))?;
-    Ok(handle)
-}
-
-/// 写像のハンドルを閉じた (CloseHandle) ことを数え、最後のハンドルなら名前を消す。見え方も無ければ写像の実体を放す。
-///
-/// # 契約
-/// - 前: ハンドルは表から外した @caller
-/// - 拒む: 登録が無いか、実体を放せなければ `End`
-/// - 後: 名前空間のハンドルの数が一つ減る。最後のハンドルなら名前が消え、見え方も無ければ写像を表から外して実体の参照を放した (guest/filemap2.golden の views_only.*) @test(sake::guests filemap2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数えた後で実体を放す途中で止まる
-pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey) -> Result<(), End> {
-    match ctx.dll_mut().objects.closed(Shared::Section(key))? {
-        Closed::Open => Ok(()),
-        Closed::Last => {
-            if let Some(unused) = ctx.dll_mut().mappings.handles_closed(key)? {
-                release(ctx.env(), unused)?;
-            }
-            Ok(())
-        }
-    }
-}
-
-mod table;
+pub mod table;
 pub(in crate::win) use self::table::{Mappings, release};
 
 pub mod backed;
-pub(in crate::win) use self::backed::{SectionReads, settled, written};
-pub use self::backed::{follow_move, held};
+pub(in crate::win) use self::backed::{SectionReads, written};

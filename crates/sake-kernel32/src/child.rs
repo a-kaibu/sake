@@ -66,10 +66,7 @@ pub(crate) struct Given {
 ///   `Unsupported`。kome の失敗は `End`
 /// - 後: 無いファイルか無いディレクトリなら `None` (何もしない)。他は読み込みを出して起動の内容を覚え、スレッドを止める答え
 ///   @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, Given) -> Result<Option<Reply>, End>)]
 pub(crate) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, given: Given) -> Result<Option<Reply>, End> {
     let Given { elevated, handover } = given;
@@ -103,8 +100,6 @@ const USE_STD_HANDLES: u32 = 0x100;
 /// # 契約
 /// - 拒む: cb が 68 でないか、旗が STARTF_USESTDHANDLES の他、他の欄が 0 でない、旗の無い標準ハンドル、継承を偽にした旗は `None`
 /// - 後: 旗があれば標準入力・出力・エラー、無ければ無し @test(sake::guests childpipe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの値でも (欄を読むだけ)
 fn handover_of(fields: &[u8; 68], inherit: bool) -> Option<Handover> {
     let mut words = [0u32; 17];
     for (word, bytes) in words.iter_mut().zip(fields.as_chunks::<4>().0) {
@@ -157,8 +152,6 @@ pub(crate) fn exe_names<T: Copy + PartialEq + From<u8>>(command: &[T]) -> Vec<(u
 /// # 契約
 /// - 拒む: 引用符の中が空なら `None` @kani(child_quoted_end)
 /// - 後: 1 より大きい終わりで、1 から終わりの前までに `"` が無く、終わりは `"` の位置かコマンド行の長さ @kani(child_quoted_end)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
 pub(crate) fn quoted_end<T: Copy + PartialEq + From<u8>>(command: &[T]) -> Option<usize> {
     let end = command.iter().skip(1).position(|&unit| unit == T::from(b'"')).map(|at| at.saturating_add(1)).absent(Absent::NotFound, command.len());
     (end > 1).then_some(end)
@@ -169,8 +162,6 @@ pub(crate) fn quoted_end<T: Copy + PartialEq + From<u8>>(command: &[T]) -> Optio
 ///
 /// # 契約
 /// - 後: `0 < end <= len`、`end - 1` のバイトが空白でもタブでもなく、`end` が終わりか空白かタブの位置なら真 @kani(child_name_ends_at)
-///
-/// 篩型で絞らない: 位置はどの値でも (範囲の外は偽)
 pub(crate) fn name_ends_at<T: Copy + PartialEq + From<u8>>(command: &[T], end: usize) -> bool {
     let Some(&last) = command.get(end.wrapping_sub(1)) else {
         return false;
@@ -238,10 +229,7 @@ pub fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<V
 /// - 後: どの名前の候補もどのディレクトリにも無ければ FALSE と ERROR_FILE_NOT_FOUND (PROCESS_INFORMATION は書かない、guest/childproc.golden の
 ///   missing)。見つかれば実行ファイル全体の読み込みを出してスレッドを止め、読み終えたら子を起こして答える
 ///   ([`sake::win::Windows::launch_settled`]) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_process_a(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -280,8 +268,6 @@ type Names<T> = (Option<Vec<T>>, Vec<T>);
 /// # 契約
 /// - 拒む: 両方 NULL なら `api` の `Unsupported`。`read` の拒むもの
 /// - 後: 名前 (NULL なら無し) とコマンド行 @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 fn names_given<T: Clone>(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,
@@ -302,8 +288,6 @@ fn names_given<T: Clone>(
 /// # 契約
 /// - 拒む: 読めない STARTUPINFO と [`handover_of`] の拒むものは `api` の `Unsupported`
 /// - 後: [`handover_of`] の答え @test(sake::guests childpipe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 fn startup_handover(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, startup: Va, inherit: bool) -> Result<Handover, End> {
     let mut fields = [0u8; 68];
     abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(api, Kernel32Case::UnreadableStartupInfo)?;
@@ -315,10 +299,7 @@ fn startup_handover(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, startup:
 /// # 契約
 /// - 拒む: `api` の測っていない道筋と、[`start_launch`] の拒むもの
 /// - 後: 有れば [`start_launch`] の答え、無ければ ERROR_FILE_NOT_FOUND で FALSE @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
 fn application_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], command: &[u16], answer: Answer, given: Given) -> Result<Reply, End> {
     let current = ctx.dll().current_dir.clone();
     let path = match resolve(name, name_page(ctx), &current) {
@@ -339,10 +320,7 @@ fn application_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: 
 /// # 契約
 /// - 拒む: `api` の測っていない道筋と、[`start_launch`] の拒むもの
 /// - 後: 見つかれば [`start_launch`] の答え @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
 fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], command: &[u16], answer: Answer, given: Given) -> Result<Option<Reply>, End> {
     for dir in search_dirs(ctx, name)? {
         let path = match resolve(name, name_page(ctx), &dir) {
@@ -362,8 +340,6 @@ fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], com
 /// # 契約
 /// - 拒む: ANSI に直すと元に戻らない名前は `api` の `Unsupported`
 /// - 後: 戻せば `units` になるバイト @test(sake::guests procw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
 fn ansi_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     let code_page = ctx.core().code_page;
     let bytes = sake::win::kernel32::codepage::ansi(units, code_page).filter(|bytes| sake::win::kernel32::codepage::wide(bytes, code_page).is_some_and(|back| back == units));
@@ -375,10 +351,7 @@ fn ansi_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> R
 /// # 契約
 /// - 拒む: CreateProcessA と同じものと、32767 単位を超えるコマンド行と、ANSI に直せない実行ファイルの名前は `Unsupported`
 /// - 後: CreateProcessA と同じで、子のコマンド行は渡した UTF-16 のまま (guest/procw.golden の beyond ansi) @test(sake::guests procw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_process_w(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -418,10 +391,7 @@ fn create_process_w(
 /// # 契約
 /// - 拒む: NULL と読めないコマンド行は `Unsupported`。[`start_launch`] の拒むもの
 /// - 後: 起こせれば 33 で最後のエラーは 0、子の STARTUPINFO は STARTF_USESHOWWINDOW と渡した表示の指定。実行ファイルがどこにも無ければ ERROR_FILE_NOT_FOUND を返して最後のエラーにする @test(sake::guests procw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number)) -> Result<Reply, End>)]
 fn win_exec(ctx: &mut Ctx<'_, '_, Kernel32>, (command, show): (Va, Number)) -> Result<Reply, End> {
     const API: &str = "WinExec";
@@ -450,10 +420,7 @@ fn win_exec(ctx: &mut Ctx<'_, '_, Kernel32>, (command, show): (Va, Number)) -> R
 /// - 拒む: 道筋にできない名前、既定の ANSI コードページで読めないコマンド行は `ShellExecuteExA` の `Unsupported`。[`start_launch`] の拒むもの
 /// - 後: 無ければ `None` (何もしない)。有れば [`start_launch`] の答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える。`elevated` は
 ///   管理者に上げるか) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (道筋にして渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u8], Option<&[u8]>, Va, bool) -> Result<Option<Reply>, End>)]
 pub fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
     const API: &str = "ShellExecuteExA";
@@ -510,8 +477,6 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (H
 ///
 /// # 契約
 /// - 後: `Some(code)` なら `code`、`None` なら STILL_ACTIVE @kani(child_reported_exit_code)
-///
-/// 篩型で絞らない: 終了コードはどの値でも (そのまま返す)
 pub(crate) fn reported_exit_code(code: Option<u32>) -> u32 {
     code.absent(Absent::Unset, STILL_ACTIVE)
 }

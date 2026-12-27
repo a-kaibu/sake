@@ -493,6 +493,14 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
     IFD は読まない。
   - 失敗は、読み手が終わりに戻った後に、始まりへ戻して参照を返して断る。
   - XMP (0x2bc)、Photoshop (0x8649)、IPTC (0x83bb) を持つ IFD は、中の読み手の順を測っておらず `UnmeasuredFile` で止まる。
+- APP1 の中身が `http://ns.adobe.com/xap/1.0/` と 0 で始まる塊は XMP の読み手を持つ (guest/wicjpgxmp.golden)。以下の位置は塊の印から。
+  - 項目は (p+2, 2)、(p, min(L+2, 33))、XMP の中身 (p+33 から塊の終わり) の先頭 min(長さ, 76) バイト、中身の全体、位置を聞いて戻る。
+  - 開くのは UTF-8 の整形式の XML で、根が rdf:RDF か rdf:RDF を一つ持つ x:xmpmeta のもの。rdf:RDF の子は rdf:Description。
+    xpacket の囲み、コメント、CDATA、実体参照、末尾の 0 一つは通る。
+  - 根が RDF でないと WINCODEC_ERR の 0x88982f8f、XML 宣言があると 0x88982f63、BOM、UTF-16、整形式でないもの、二つの根、
+    二つ以上の末尾の 0 は E_INVALIDARG。これらは `UnmeasuredFile` で止まる。
+  - 中身が 4092 バイトを超えると全体を複数回に分けて読み、区切りは中身で変わる (4093 は 4092 と 1、12300 の詰め物ありは
+    4092、4461、3747)。こちらは `UnmeasuredFile` で止まる。XMP の読みと Seek の失敗は測っていない。
 - APP13 の中身が `Photoshop 3.0` か `Photoshop 2.5` と 0 で始まる塊は Photoshop の読み手を持つ (guest/wicjpgphot.golden)。
   読み越えた直後の先読みは Photoshop でない APP13 と同じ。中身が `Photoshop ` の 10 バイトだけなら中身を知らない塊。以下の位置は
   塊の印から。

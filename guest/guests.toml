@@ -2862,6 +2862,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "globalclass"
+about = "CS_GLOBALCLASS のクラスを別のモジュールから引き、作り、登録を消すゲスト (`guest/globalclass.c`)。"
+golden = true
+
+[[guest]]
 name = "classexa"
 about = "WNDCLASSEXA のクラスの登録 (RegisterClassExA の cbSize と hIconSm)を確かめるゲスト (`guest/classexa.c`)。"
 golden = true
@@ -10930,6 +10935,12 @@ codepage = 1252
 [[guest]]
 name = "wicjpgphot"
 about = "Photoshop の APP13 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgxmp"
+about = "XMP の APP1 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
 golden = true
 codepage = 1252
 

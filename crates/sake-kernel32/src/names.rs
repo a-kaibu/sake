@@ -29,20 +29,14 @@ pub fn name_page(ctx: &Ctx<'_, '_, Kernel32>) -> NamePage {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: ANSI で読むなら TRUE、OEM で読むなら FALSE。最後のエラーは変えない (guest/sysmisc.golden の fileapis.ansi) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests oemnames::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn are_file_apis_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().name_kind.answer()))
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 受け取る名前を ANSI で読む。最後のエラーは変えない @test(sake::guests oemnames::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn set_file_apis_to_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     ctx.dll_mut().name_kind = NameKind::Ansi;
@@ -50,10 +44,7 @@ fn set_file_apis_to_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 受け取る名前を OEM で読む。最後のエラーは変えない @test(sake::guests oemnames::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn set_file_apis_to_oem(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     ctx.dll_mut().name_kind = NameKind::Oem;

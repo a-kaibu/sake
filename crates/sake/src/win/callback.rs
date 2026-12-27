@@ -416,6 +416,15 @@ impl Windows {
         self.core.leaves.get(Dll::Ole32).and_then(|leaf| leaf.hooks.ole).ok_or(state("ole32 の続きを受ける葉が無い"))
     }
 
+    /// kernel32 の続き ([`crate::win::leaf::Hooks::kernel32`])。
+    ///
+    /// # 契約
+    /// - 拒む: 実行に kernel32 の葉を入れていなければ内部の不変条件の違反
+    /// - 後: kernel32 の葉の続き @test(sake::guests iocp::the_default_host_matches_windows) @test(sake::guests profile::the_default_host_matches_windows)
+    pub(in crate::win) fn kernel32_steps(&self) -> Result<crate::win::leaf::Kernel32Steps, End> {
+        self.core.leaves.get(Dll::Kernel32).and_then(|leaf| leaf.hooks.kernel32).ok_or(state("kernel32 の続きを受ける葉が無い"))
+    }
+
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。
     fn then(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
         let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
@@ -423,8 +432,8 @@ impl Windows {
         match then {
             Then::Result => Ok(Reply::Return(result)),
             Then::Unhandled => Ok(Reply::Return(kernel32::exception::unhandled(result))),
-            Then::Apcs(delivered) => kernel32::apc::returned(&mut Ctx::new(self, env, at), delivered),
-            Then::CopyProgress(job) => kernel32::copyex::returned(&mut Ctx::new(self, env, at), *job, result),
+            Then::Apcs(delivered) => (self.kernel32_steps()?.delivered)(&mut Ctx::new(self, env, at), delivered),
+            Then::CopyProgress(job) => (self.kernel32_steps()?.copied)(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),

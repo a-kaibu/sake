@@ -5,29 +5,28 @@
 //! ファイルの読み込みだけが ERROR_IO_PENDING で答える。ここでも記憶域の転送が済むまで呼んだスレッドを待たせ、済んだ結果
 //! (OVERLAPPED の欄・イベント・ファイルの合図・完了ポートの通知) を書いてから、実機と同じ答えで戻す。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use kome::{IoId, IoOutcome, ObjectId, SignalOp};
+use kome::{IoId, IoOutcome, ObjectId};
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::host::{StorageError, UNREAD};
-use crate::svc::files::{FileKey, OpenFile};
+use crate::svc::files::FileKey;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{FALSE, TRUE, unsupported};
+use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::needs;
 use crate::win::word::Word;
-use crate::win::kernel32::ports::{self, Binding, Packet};
-use crate::win::{Reply, state};
+use crate::win::kernel32::ports::Binding;
+use crate::win::state;
 
 pub use sake_kernel32_core::status::Status;
 
 /// 済んだ読み書きの結果の、最後のエラー。
-pub(in crate::win) const fn last_error(status: Status) -> Option<WinError> {
+#[must_use]
+pub const fn last_error(status: Status) -> Option<WinError> {
     match status {
         Status::Success => None,
         Status::EndOfFile => Some(WinError::HANDLE_EOF),
@@ -113,30 +112,11 @@ pub struct Overlap {
     pub settled: Option<(Status, u32)>,
 }
 
-/// 済んだ転送の、関数の答え: 成功か (TRUE) と、失敗の最後のエラー。
-///
-/// # 契約
-/// - 拒む: 成功なら `None`
-/// - 後: FILE_FLAG_OVERLAPPED のファイルの読み込みは結果によらず ERROR_IO_PENDING、他は結果の [`last_error`] @kani(overlapped_answers) @test(sake::guests asyncio::the_default_host_matches_windows)
-const fn answer(asynchronous: bool, reading: bool, status: Status) -> Option<WinError> {
-    if asynchronous && reading { Some(WinError::IO_PENDING) } else { last_error(status) }
-}
-
-/// 結んだファイルの済んだ転送を完了ポートへ知らせるか。
-///
-/// # 契約
-/// - 後: FILE_SKIP_COMPLETION_PORT_ON_SUCCESS のファイルは、すぐに成功した (ERROR_IO_PENDING で答えない) 転送を知らせない。他は知らせる @kani(overlapped_answers) @test(sake::guests iocp::the_default_host_matches_windows)
-const fn reports(quiet: bool, answered: Option<WinError>) -> bool {
-    !(quiet && answered.is_none())
-}
-
 /// 記憶域の要求の終端 `outcome` の、転送したバイト数と失敗。
 ///
 /// # 契約
 /// - 拒む: 記憶域の、アクセスの拒否の他の失敗は `Host`。知らない失敗の番号か、32 ビットに収まらない転送量なら内部の不変条件の違反
 /// - 後: 転送したバイト数と、取り消したなら `Cancelled`、拒まれたなら `Denied`、成功なら `Success` @test(short_transfers_are_continued_until_the_request_is_whole)
-///
-/// 篩型で絞らない: 転送量はどの値でも (32 ビットに収まるかを見るだけ)
 pub(in crate::win) fn ended(outcome: IoOutcome) -> Result<(u32, Status), End> {
     let (transferred, status) = match outcome {
         IoOutcome::Done { transferred } => (transferred, Status::Success),
@@ -159,40 +139,12 @@ pub(in crate::win) fn ended(outcome: IoOutcome) -> Result<(u32, Status), End> {
     Ok((u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?, status))
 }
 
-/// ゲストがファイル `key` のハンドルを一つ閉じた。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 写したハンドルが残れば何もしない。[`AsyncFile`] なら忘れて合図を放す。進んでいる転送は、結んだポートへ済んだことを知らせる @test(sake::guests iocp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 忘れた後で放せずに止まる
-pub(super) fn closed(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<(), End> {
-    if ctx.core().files.get(key).is_some_and(OpenFile::held) {
-        return Ok(());
-    }
-    let process = ctx.process();
-    if let Some(file) = ctx.parts().1.asyncs.remove(&key) {
-        ctx.env().kernel.release_object(process, file.signal)?;
-    }
-    Ok(())
-}
-
-/// 合図 `signal` を立てる (`up`) か下ろす。
-pub fn set(ctx: &mut Ctx<'_, '_, Kernel32>, signal: ObjectId, up: bool) -> Result<(), End> {
-    let process = ctx.process();
-    ctx.env().kernel.signal(process, signal, SignalOp::Set(u64::from(up)))?;
-    Ok(())
-}
-
 /// 記憶域の転送が終端した。読んだ中身をゲストへ書き、ファイルの位置と長さを進めて、結果を覚える。
 ///
 /// # 契約
 /// - 拒む: [`ended`] の拒むもの、写像の残るファイルへの書き込みの失敗、覚えていない要求、または転送量より短い中身なら `End`
 /// - 後: 読んだ中身を受け取り先へ書き (書けなければ `BadBuffer` で 0 バイト)、求めた長さが残って 1 バイトも読めなければ `EndOfFile`。ファイルの要求を一つ終える (FILE_FLAG_OVERLAPPED のファイルの位置は動かさない) @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 中身を書いた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
 pub fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
     let overlap = *ctx.dll().overlaps.get(&io).ok_or(state("終端した位置を渡す読み書きの覚えが無い"))?;
@@ -226,26 +178,6 @@ fn lost_behind_view(ctx: &Ctx<'_, '_, Kernel32>, key: FileKey) -> bool {
     ctx.core().files.get(key).is_some_and(|open| ctx.dll().mappings.largest_on(open.path()).is_some())
 }
 
-/// 転送の待ちが解けた。
-///
-/// # 契約
-/// - 拒む: 覚えの無いか終端していない要求なら内部の不変条件の違反。[`finish`] の拒むもの
-/// - 後: 要求と保持したイベントを放し、[`finish`] の答え @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 要求を放した後で止まる
-pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId) -> Result<Reply, End> {
-    let overlap = ctx.dll_mut().overlaps.remove(&io).ok_or(state("待ちの解けた位置を渡す読み書きの覚えが無い"))?;
-    let (status, done) = overlap.settled.ok_or(state("終端していない読み書きの待機が解けた"))?;
-    ctx.env().kernel.release_io(io)?;
-    ctx.parts().1.transfers.remove(&io);
-    let reply = finish(ctx, &overlap, status, done)?;
-    let process = ctx.process();
-    if let Some(event) = overlap.event {
-        ctx.env().kernel.release_object(process, event)?;
-    }
-    Ok(reply)
-}
-
 /// 転送の結果として OVERLAPPED か IO_STATUS_BLOCK に書くもの。
 #[derive(Clone, Copy, Debug)]
 pub struct Outcome {
@@ -259,8 +191,6 @@ pub struct Outcome {
 ///
 /// # 契約
 /// - 後: 先の語が `status`、次の語が `count` @test(sake::guests asyncio::the_default_host_matches_windows) @test(sake::guests x64overlap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
 #[must_use]
 pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
     [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
@@ -270,8 +200,6 @@ pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 4 か 8 @test(sake::guests x64overlap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 二つの値のどちらか
 #[must_use]
 pub const fn low_len(word: Word) -> usize {
     match word {
@@ -280,56 +208,11 @@ pub const fn low_len(word: Word) -> usize {
     }
 }
 
-/// 済んだ転送をゲストへ見せて、関数の答えを決める。
-///
-/// # 契約
-/// - 拒む: OVERLAPPED に触れられなくなっていれば `End`
-/// - 後: OVERLAPPED に結果と転送量を書き、イベント (無ければファイルの合図、[`Quiet`] で消していなければ) を立て、[`reports`] なら結んだポートへ知らせる。答えは [`answer`]: 失敗なら FALSE、成功なら転送量を `count` へ書いて最後のエラーを変えずに TRUE @test(sake::guests asyncio::the_default_host_matches_windows) @test(sake::guests iocp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 結果を書いた後で止まる
-/// - 順序: 結果を書いてから合図を立てる
-///
-/// 篩型で絞らない: 転送量はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Overlap, Status, u32) -> Result<Reply, End>)]
-pub fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status, done: u32) -> Result<Reply, End> {
-    let process = ctx.process();
-    let filled = words(needs::word(ctx), Outcome { status: status.code(), count: done });
-    if abi::write_bytes(process, ctx.env(), overlap.overlapped, &filled).or_fault()?.is_err() {
-        let api = if overlap.reading { "ReadFile" } else { "WriteFile" };
-        return Err(unsupported(api, Kernel32Case::OverlappedLost));
-    }
-    let known = ctx.core().asyncs.get(&overlap.file).copied();
-    let quiet = known.map(|known| known.quiet).absent_with(Absent::Omitted, Quiet::default);
-    if let Some(event) = overlap.event {
-        set(ctx, event, true)?;
-    } else if let Some(known) = known
-        && !quiet.handle
-    {
-        set(ctx, known.signal, true)?;
-    }
-    let answered = answer(overlap.asynchronous, overlap.reading, status);
-    if let Some(Binding { port, key }) = overlap.port
-        && reports(quiet.port, answered)
-    {
-        ports::post(ctx, port, Packet { key, overlapped: overlap.overlapped.get(), status, count: done })?;
-    }
-    if let Some(error) = answered {
-        return ctx.fail(error, FALSE);
-    }
-    if overlap.count.get() != 0
-        && let Err(reply) = ctx.write_or_raise(overlap.count, &done.to_le_bytes())?
-    {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
-}
-
 /// 転送を待ったままスレッドが終わった (要求は kome が取り消しを求める)。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 要求の覚えを消し、終端していなければファイルの要求を一つ終え、プロセスが生きていれば保持したイベントを放す @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 変える: win, env
 /// - 失敗: 変えうる win, env — 覚えを消した後で放せずに止まる
 pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, io: IoId, alive: bool) -> Result<(), End> {
     win.core.transfers.remove(&io);
@@ -345,5 +228,3 @@ pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::wi
     Ok(())
 }
 
-#[cfg(kani)]
-mod proofs;

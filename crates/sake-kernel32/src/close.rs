@@ -3,14 +3,18 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api};
-use sake::win::error::WinError;
-use sake::win::handles::Handle;
-use sake::win::Reply;
+use sake::win::cases::Kernel32Case;
+use sake::win::api::{unsupported, Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api};
+use sake::win::handles::{Handle, Object};
+use sake::win::kernel32::{Kernel32, needs};
+use sake::win::kernel32::objects::Shared;
+use sake::win::{state, Reply};
 use sake::end::End;
+use sake::svc::files::Closing;
+use crate::folders::file_removed;
+use sake::win::kernel32::stat::file_time;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::close::close;
+use sake::win::error::WinError;
 
 /// CloseHandle。
 pub static APIS: [Api; 1] = [
@@ -21,8 +25,6 @@ pub static APIS: [Api; 1] = [
 ///
 /// # 契約
 /// - 後: 0xFFFFFFFF と 0xFFFFFFFE だけが真 (guest/sysmisc.golden の close.current_process・close.current_thread) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(close_pseudo_handles)
-///
-/// 篩型で絞らない: 語はどの値でも (二つの値と比べるだけ)
 const fn current_pseudo(handle: u32) -> bool {
     handle == CURRENT_PROCESS || handle == CURRENT_THREAD
 }
@@ -36,4 +38,73 @@ pub fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Re
     let Some(object) = ctx.core().handles.get(handle) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     close(ctx, handle, object)?;
     Ok(Reply::Return(TRUE))
+}
+
+/// 開いているハンドル `handle` を表から消し、指すもの `object` を種類ごとに放す。
+///
+/// # 契約
+/// - 前: `object` は `handle` の指すもの @caller
+/// - 拒む: レジストリのキー・デスクトップ・ウィンドウステーションのハンドルと、錠を待つスレッドがいるファイル (閉じた後の待ちを Windows で測っていない) は `Unsupported`。放す途中の失敗なら `End`
+/// - 後: ハンドルは無くなり、指すもののハンドルの数が一つ減る (最後なら放す) @test(sake::guests dupself::the_default_host_matches_windows)
+/// - 順序: ハンドルを消してから指すものを放す
+pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) -> Result<(), End> {
+    let process = ctx.process();
+    if let Object::Key(..) | Object::Desktop | Object::Station = object {
+        return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
+    }
+    if let Object::File(key) = object
+        && ctx.dll().lock_waits.waits_on(key)
+    {
+        return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedLock));
+    }
+    if let Object::Pipe(end) = object
+        && ctx.dll().pipes.busy(end)
+    {
+        return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedPipe));
+    }
+    if let Object::File(key) = object
+        && ctx.core().files.vanishes_busy(key)
+    {
+        return Err(unsupported("CloseHandle", Kernel32Case::CloseVanishingBusy));
+    }
+    ctx.parts().1.handles.remove(handle);
+    match object {
+        Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(..) | Object::Socket(_) => {}
+        Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
+        Object::Pipe(end) => {
+            let process = ctx.process();
+            let (dll, _, env) = ctx.parts();
+            sake::win::kernel32::pipe::close(dll, process, env, end)?;
+        }
+        Object::Port(port) => crate::ports::close(ctx, port)?,
+        Object::Directory(key) => ctx.parts().1.files.close_directory(key),
+        Object::File(key) => {
+            let (_, core, env) = ctx.parts();
+            let Closing { written, removed } = core.files.close(key, env.host);
+            sake::win::kernel32::notify::written(core, env, written)?;
+            if let Some(path) = removed {
+                let now = file_time(ctx);
+                file_removed(ctx, &path, now)?;
+            }
+            let (dll, core, env) = ctx.parts();
+            // 閉じたハンドルの錠は外れる。
+            crate::lockex::freed(dll, core, env)?;
+            crate::overlapped::closed(ctx, key)?;
+        }
+        Object::Event(event) => crate::named::close(ctx, Shared::Event(event.object))?,
+        Object::Semaphore(semaphore) => crate::named::close(ctx, Shared::Semaphore(semaphore.object))?,
+        Object::Mutex(mutex) => crate::named::close(ctx, Shared::Mutex(mutex.key))?,
+        Object::Timer(timer) => crate::named::close(ctx, Shared::Timer(timer.object))?,
+        Object::Section(key, _) => crate::mapping::close(ctx, key)?,
+        Object::Change(watch) => crate::notify::release(ctx, watch)?,
+        Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),
+        // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
+        Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,
+        Object::ChildThread(child) => ctx.env().kernel.release_object(process, child.exit)?,
+        Object::Thread(thread) => {
+            let last = needs::records_mut(ctx).close(thread.id).or(Err(state("スレッドのハンドルの数")))?;
+            needs::release_exit(ctx, last)?;
+        }
+    }
+    Ok(())
 }

@@ -27,8 +27,6 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 ///
 /// # 契約
 /// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
 #[must_use]
 pub const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
@@ -54,11 +52,8 @@ impl Windows {
     /// - 前: `thread` は境界の入口 `addr` で止まったスレッド @caller
     /// - 拒む: スレッドの状態が無い、無い import の入口、表に無い入口、または関数の処理・戻し・例外を扱えなければ `End`
     /// - 後: 入口でない番地なら access violation。スレッドの戻り先なら [`Windows::end_thread`]。知らせの入口なら知らせる関数を呼ぶ。呼び戻しの戻り先なら続きを扱う。関数なら引数を読んで処理し、その答えを反映する @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 関数の処理の途中で止まる。止めた実行は再開しない @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: 引数を読んでから関数を処理し、その答えを反映する @test(a_built_program_calls_functions_in_order)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn gate(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         let target = self.target_at(addr).cloned();
@@ -163,10 +158,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests d2dmath::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 積んだ後でスレッドを続けられずに止まるか、例外を上げる途中で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(super) fn resume_single(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, bits: u32) -> Result<(), End> {
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -184,7 +175,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: EDX:EAX を kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] の 1 GHz で刻む数。時刻とともに減らない)、EIP を RDTSC の次 (2 バイト先) にして実行待ちへ戻す @test(sake::guests rdtsc::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — レジスタを書いた後でスレッドを続けられずに止まる @test(sake::guests rdtsc::the_default_host_matches_windows)
     pub fn time_stamp(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -197,7 +187,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、待っていない、待ちの種類と結果が合わない、または続きを扱えなければ `End`
     /// - 後: 待ちの種類ごとに結果を扱い (待機の値、眠りの 0、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
@@ -209,7 +198,7 @@ impl Windows {
         let entered = api::At { thread, eip: self.cpu(thread).ok_or(state("待機を終えるスレッドが無い"))?.eip };
         match pending {
             Pending::Wait | Pending::Sleep | Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
-                let reply = super::kernel32::wait::resumed(&mut ctx::Ctx::new(self, env, at), thread, pending, outcome)?;
+                let reply = (self.kernel32_steps()?.waited)(&mut ctx::Ctx::new(self, env, at), pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Loader { resume } => {
@@ -268,13 +257,8 @@ impl Windows {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
                     return self.reply(env, thread, frame, reply);
                 }
-                if reader == Whole::Update
-                    && let Some(reply) = super::kernel32::resupdate::resumed(&mut ctx::Ctx::new(self, env, at), io)?
-                {
-                    return self.reply(env, thread, frame, reply);
-                }
-                if reader == Whole::Profile
-                    && let Some(reply) = super::kernel32::inifile::write::resumed(&mut ctx::Ctx::new(self, env, at), io)?
+                if matches!(reader, Whole::Update | Whole::Profile)
+                    && let Some(reply) = (self.kernel32_steps()?.reread)(&mut ctx::Ctx::new(self, env, at), reader, io)?
                 {
                     return self.reply(env, thread, frame, reply);
                 }
@@ -296,11 +280,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: 待つスレッドの無い要求、読み書きを待っていないスレッド、ホストの記憶域の失敗、32 ビットに収まらない転送量、または内容が短ければ `End`
     /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量 (番地へ書く形 [`Report::Counted`] だけゲストへも書く) と最後のエラーと例外を待ちに書いて、終端したと覚える。長さを変える要求が済めば道筋の長さをその長さにする @test(short_transfers_are_continued_until_the_request_is_whole)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
     pub fn io_settled(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         let thread = *self.core.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
@@ -311,19 +292,17 @@ impl Windows {
         if let Some((Pending::Whole { io: waited, file, reader, answer: None }, frame)) = pending {
             let at = api::At { thread, eip };
             let answer = match reader {
-                Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Profile | Whole::Section | Whole::Update => (self.kernel32_steps()?.read)(&mut ctx::Ctx::new(self, env, at), reader, Finished { io: waited, file, outcome, data })?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
-                Whole::Update => super::kernel32::resupdate::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
             return Ok(());
         }
         if let Some((Pending::Overlapped { io }, _)) = pending {
-            return super::kernel32::overlapped::settled(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), io, outcome, data);
+            return (self.kernel32_steps()?.overlapped)(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), io, outcome, data);
         }
         let Some((Pending::Transfer { io: waited, direction, file, progress: Progress { done: _, report }, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
@@ -379,7 +358,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 知らないスレッド、記録が無い、または資源を手放せなければ `End`
     /// - 後: 捨てたスレッドなら何もしない。そうでなければ待ちの資源 (読み書き、クリティカルセクション、mutex) を片付け、プロセスが生きていればスタック・スレッド環境・TLS・追加の欄・通知の資源を手放し、記録に終了コードを書く @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::guests threadexit::the_default_host_matches_windows)
     pub fn thread_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
@@ -509,8 +487,6 @@ impl Windows {
     /// - 前: `last` は [`records::Records`] が記録を消したときに返した資源 @caller
     /// - 拒む: 終了の資源を手放せなければ `End`
     /// - 後: `last` があってプロセスが生きていれば、それを手放す @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 手放す途中で止まる
     pub(super) fn release_exit(&self, env: &mut Env<'_>, last: Option<ObjectId>) -> Result<(), End> {
         if let Some(exit) = last
             && env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
@@ -525,7 +501,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: どのプロセスの開いたファイルも全て閉じ、閉じていない音の流れと HTML の部品を閉じる知らせを出す。動いているプロセスは元のまま @test(a_step_limit_anywhere_returns_every_host_file) @test(sake::reclaim a_child_process_left_running_returns_its_files)
-    /// - 変える: env, self
     pub(crate) fn release_hosts(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
         self.release_host(loans, env);
         let mut resting = std::mem::take(&mut self.procs.parked);
@@ -542,7 +517,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 動いているプロセスの開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self
     fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
         for release in self.core.leaves.hooks().filter_map(|hooks| hooks.release_host) {
@@ -555,7 +529,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドが残っていれば `End` (他は全て片付けた後)
     /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(sake::guests process::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);

@@ -34,8 +34,6 @@ pub struct DllVersion {
 /// # 契約
 /// - 拒む: 20 と 32 の他の大きさは `None`
 /// - 後: 版の上、版の下、建ての番号、`platform` の 4 語。32 なら続けて dwFlags の 0 と、版の 4 語を上から詰めた ullVersion @kani(dll_version_words) @test(sake::guests shlmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
     let [major, minor, build, qfe] = version.file;
     let high = (u32::from(major)) << 16 | u32::from(minor);
@@ -53,10 +51,6 @@ fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
 /// # 契約
 /// - 拒む: kome の失敗は `End`。読み書きできない構造体はアクセス違反の答え
 /// - 後: [`words`] の語を cbSize の後ろに書いて S_OK。拒む大きさは何も書かずに E_INVALIDARG @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, Va, DllVersion) -> Result<Reply, End>)]
 pub fn answer<D: DllState>(ctx: &mut Ctx<'_, '_, D>, info: Va, version: DllVersion) -> Result<Reply, End> {
     let size = match ctx.read_or_raise::<u32>(info)? {
