@@ -10,9 +10,12 @@ pub(super) use self::clock::{wake, serve};
 mod opening;
 pub(super) use self::opening::{open, settled};
 mod commands;
+mod queries;
+use self::queries::{capabilities, place, set, status};
 use self::commands::player;
 pub(super) use self::commands::{command};
 use sake_winmm_core::movie::motion::Motion;
+use sake_winmm_core::movie::query::TimeFormat;
 use sake_save::Save;
 use kome::{IoId, ObjectId, ThreadId};
 
@@ -35,15 +38,18 @@ pub(super) const MPEGVIDEO: &str = "mpegvideo";
 /// MM_MCINOTIFY。
 pub(super) const MM_MCINOTIFY: u32 = 0x03B9;
 
-/// MCI_CLOSE・MCI_PLAY・MCI_STOP・MCI_PAUSE・MCI_STATUS・MCI_WINDOW・MCI_PUT・MCI_RESUME。
+/// MCI の命令の番号。
 const MCI_CLOSE: u32 = 0x0804;
 const MCI_PLAY: u32 = 0x0806;
 const MCI_STOP: u32 = 0x0808;
-const MCI_STATUS: u32 = 0x0814;
 const MCI_PAUSE: u32 = 0x0809;
-const MCI_RESUME: u32 = 0x0855;
+const MCI_GETDEVCAPS: u32 = 0x080B;
+const MCI_SET: u32 = 0x080D;
+const MCI_STATUS: u32 = 0x0814;
 const MCI_WINDOW: u32 = 0x0841;
 const MCI_PUT: u32 = 0x0842;
+const MCI_WHERE: u32 = 0x0843;
+const MCI_RESUME: u32 = 0x0855;
 
 /// MCI_NOTIFY。
 const MCI_NOTIFY: u32 = 1;
@@ -51,12 +57,10 @@ const MCI_NOTIFY: u32 = 1;
 const MCI_WAIT: u32 = 2;
 /// MCI_FROM。
 const MCI_FROM: u32 = 4;
-/// MCI_STATUS_ITEM。
+/// MCI_STATUS_ITEM (MCI_GETDEVCAPS_ITEM も同じ値)。
 const STATUS_ITEM: u32 = 0x0100;
-/// MCI_STATUS_LENGTH・MCI_STATUS_POSITION・MCI_STATUS_MODE。
-const STATUS_LENGTH: u32 = 1;
-const STATUS_POSITION: u32 = 2;
-const STATUS_MODE: u32 = 4;
+/// MCI_SET_TIME_FORMAT。
+const SET_TIME_FORMAT: u32 = 0x0400;
 /// MCI_DGV_WINDOW_HWND | MCI_DGV_WINDOW_STATE | MCI_DGV_WINDOW_ENABLE_STRETCH。
 const WINDOW_FLAGS: u32 = 0x0015_0000;
 /// MCI_DGV_RECT | MCI_DGV_PUT_DESTINATION。
@@ -111,6 +115,10 @@ struct Player {
     /// 再生の途中の動画。
     movie: Movie,
     motion: Motion,
+    /// 位置と長さの単位。
+    format: TimeFormat,
+    /// 進んでいる再生の、終わりの位置を決める単位 (再生を始めたときの単位)。
+    ends: TimeFormat,
     /// 再生し終えたときに知らせるウィンドウ。
     notify: Option<Hwnd>,
     stage: Option<Stage>,

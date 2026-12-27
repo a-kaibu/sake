@@ -35,7 +35,7 @@ fn sample() -> Vec<u8> {
 
 #[test]
 fn packets_split_by_their_stream() {
-    let video = |data: &[u8], start| Some(Elementary { data: data.to_vec(), start });
+    let video = |data: &[u8], start| Some(Elementary { sounded: None, data: data.to_vec(), start });
     let stream = sample();
     let ticks = |high: u64, middle: u64, low: u64| Some(Ticks(high << 30 | middle << 15 | low));
     let split = Streams::of(&stream);
