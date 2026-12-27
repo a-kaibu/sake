@@ -26,9 +26,8 @@ use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::DataLength;
-use sake::win::portable::WordOut;
 use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
+use sake::win::{ctx::Ctx, portable::WordOut};
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
