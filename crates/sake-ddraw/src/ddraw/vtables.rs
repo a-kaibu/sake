@@ -5,9 +5,10 @@
 
 use super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::ask::{query_interface, query_interface_child, query_interface_surface};
-use super::refs::{add_ref, release};
+use super::refs::add_ref;
+use super::cover::{release, set_cooperative_level};
 use super::make::create_surface;
-use super::api::{create_clipper, create_palette, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
+use super::api::{create_clipper, create_palette, restore_all_surfaces, test_cooperative_level};
 use super::search::enum_surfaces;
 use super::modes::enum_display_modes;
 use super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, start_mode_test};

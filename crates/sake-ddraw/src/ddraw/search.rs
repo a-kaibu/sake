@@ -340,8 +340,7 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Resu
     };
     let Some((face, desc)) = given else { return Ok(Reply::Return(DD_OK)) };
     let args = vec![Arg::Value(face), Arg::Block(desc), Arg::Value(walk.context)];
-    let target = walk.target;
-    Ok(leaf::call(ctx, target, args, &super::Next::Walk(walk)))
+    Ok(leaf::call(ctx, walk.target, args, &super::cover::Next::Walk(walk.clone())))
 }
 
 /// # 契約

@@ -46,10 +46,6 @@ use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
 use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
 
-use sake::win::leaf::Continues;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use sake::end::End;
 use sake::win::args::Hwnd;
 
 /// 一つのオブジェクト。
@@ -700,27 +696,7 @@ pub struct Ddraw {
 
 pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
-/// ゲストから戻ったときの続き。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Next {
-    /// 面の列挙。
-    #[save(1)]
-    Walk(#[save(1)] search::Walk),
-    /// 画面とウィンドウの切り替え。
-    #[save(2)]
-    Cover(#[save(1)] cover::Covering),
-}
-
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues Next, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
-
-impl Continues for Ddraw {
-    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: Next, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
-        match next {
-            Next::Walk(walk) => search::enum_surfaces_returned(ctx, walk, result),
-            Next::Cover(covering) => cover::step(ctx, covering),
-        }
-    }
-}
+sake::win::leaf::leaf!(Ddraw, Ddraw, continues cover::Next, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
 /// この DLL の関数の表。win/ddraw/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

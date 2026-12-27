@@ -132,40 +132,23 @@ pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result
 ///
 /// # 契約
 /// - 前: `flags` は [`MOVE_FLAGS`] か [`SIZE_FLAGS`] か [`STAY_FLAGS`] @caller
-/// - 拒む: 無いウィンドウ、長方形を変えるときの [`reshape_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
+/// - 拒む: 無いウィンドウ、`measured` で長方形を変えるときの [`reshape_case`] の拒む形 (DirectDraw の画面を覆う列は様式によらない。guest/ddwindow.golden)、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
 /// - 後: 移す先を覚えて、このモジュールの始めに書いた列を始めて TRUE @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 順序: 移す先を覚えてから列を始める
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], u32) -> Result<Reply, End>)]
-pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], flags: u32) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let handle = Hwnd(hwnd);
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let now = window.window;
-    let [x, y, _, _] = given;
-    let [_, _, width, height] = if flags & SWP_NOSIZE == 0 { given } else { seq::position(now) };
-    let (left, top) = if flags & SWP_NOMOVE == 0 { (x, y) } else { (now.left, now.top) };
-    let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
-    if target != now {
-        reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
-    }
-    begin(ctx, handle, given, flags)
-}
-
-/// [`reshape`] の列を、測った形の確かめをせずに始める (DirectDraw の排他の協調レベルは、様式によらず同じ列で画面を覆う。guest/ddwindow.golden)。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウ、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
-/// - 後: 移す先を覚えて列を始めて TRUE @test(sake::guests ddwindow::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], u32, bool) -> Result<Reply, End>)]
+pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], flags: u32, measured: bool) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let thread = ctx.at().thread;
-    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let handle = Hwnd(hwnd);
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (now, client) = (window.window, window.client());
     let [x, y, _, _] = given;
     let [_, _, width, height] = if flags & SWP_NOSIZE == 0 { given } else { seq::position(now) };
     let (left, top) = if flags & SWP_NOMOVE == 0 { (x, y) } else { (now.left, now.top) };
     let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
+    if measured && target != now {
+        reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
+    }
     let limits = super::frame::min_max(ctx.dll().desktop.screen(), super::frame::window_insets(API, super::frame::era(API, ctx.core())?, window)?);
     if super::frame::track(target, &limits) != Some(target) {
         return Err(unsupported(API, User32Case::MoveTracked));

@@ -113,7 +113,7 @@ fn spread_window(ctx: &mut Ctx<'_, '_, User>, (handle, width, height): (Window32
     if window.thread != thread || !window.visible() {
         return Err(unsupported(API, User32Case::FullScreenWindow));
     }
-    crate::reshape::begin(ctx, Hwnd(handle.0), [0, 0, width.0.cast_signed(), height.0.cast_signed()], crate::place::MOVE_FLAGS)
+    crate::reshape::reshape(ctx, handle.0, [0, 0, width.0.cast_signed(), height.0.cast_signed()], crate::place::MOVE_FLAGS, false)
 }
 
 /// DirectDraw の排他の協調レベルのウィンドウ `hwnd` を最前面にする (`after` が HWND_TOPMOST) か、最前面をやめる (HWND_NOTOPMOST)。
@@ -133,7 +133,7 @@ fn topmost(ctx: &mut Ctx<'_, '_, User>, (handle, after): (Window32, Span)) -> Re
         return Err(unsupported(API, User32Case::FullScreenWindow));
     }
     let front = after == crate::place::HWND_TOPMOST;
-    let value = if front { window.ex_style | WS_EX_TOPMOST } else { window.ex_style & !WS_EX_TOPMOST };
+    let value = sake_user32_core::restyle::stacked_ex_style(window.ex_style, front);
     let pos = WindowPos { hwnd, after, rect: [0; 4], flags: ORDERED };
     let mut steps = vec![Step::Succeed, sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(pos), Check::Nothing), Step::Effect(Effect::ExStyle { hwnd, value })];
     if front {
