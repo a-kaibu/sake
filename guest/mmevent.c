@@ -9,6 +9,8 @@ typedef void(WINAPI *TIMECALLBACK)(UINT id, UINT msg, DWORD user, DWORD dw1, DWO
 IMPORT UINT WINAPI timeSetEvent(UINT delay, UINT resolution, void *callback, DWORD user, UINT flags);
 IMPORT UINT WINAPI timeKillEvent(UINT id);
 IMPORT BOOL WINAPI PulseEvent(HANDLE event);
+IMPORT BOOL WINAPI ResetEvent(HANDLE event);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD(WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 
 #define PERIODIC 1u
