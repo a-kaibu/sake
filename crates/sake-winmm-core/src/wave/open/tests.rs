@@ -3,7 +3,7 @@ use sake_winapi::args::{DeviceNumber, Flags, Param};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{Asked, Devices, Notify, Route, Told, WAVE_MAPPER, Waiting, WaveOutOpen};
+use super::{Asked, Devices, Notify, Route, Told, WAVE_MAPPER, WaveOutOpen};
 use crate::wave::pcm::{Pcm, WaveFormat};
 
 /// 呼び出し一つと、頼みの答え。
