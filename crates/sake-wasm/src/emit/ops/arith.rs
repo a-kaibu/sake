@@ -1,12 +1,17 @@
 //! 演算・代入・ビットの命令。
 
-use sake_cpu::alu::{Cond, Shift};
-use sake_cpu::inst::{AddrSize, Alu, BitIndex, BitOp, Count, MemRef, MulDiv, Place, Unary, Value};
-use sake_cpu::{Flags, Reg, RegRef, Width};
+use sake_cpu::alu::Cond;
+use sake_cpu::inst::{Alu, MemRef, MulDiv, Place, Unary, Value};
+use sake_cpu::{Flags, RegRef, Width};
 use wasm_encoder::Instruction;
 
-use crate::abi::{Code, DIVIDE_KIND, Import, muldiv_code, shift_code};
-use crate::emit::{Emit, Local};
+use crate::abi::{Code, DIVIDE_KIND, Import, muldiv_code};
+use crate::emit::Emit;
+
+mod bit;
+pub(super) use self::bit::{bit};
+mod shifts;
+pub(super) use self::shifts::{shift, double_shift, bit_scan, bswap};
 
 /// # 契約
 /// - 後: 二項演算 `op` (ADD から CMP) の作用を書く: 演算の import で結果とフラグを計算し、CMP 以外は `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
@@ -188,77 +193,6 @@ pub(super) fn imul(e: &mut Emit, eip: u32, width: Width, dst: RegRef, a: Place, 
 }
 
 /// # 契約
-/// - 後: シフト・回転 `op` の作用を書く: 回数 0 ならフラグも値も変えない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-#[flux_rs::spec(fn(&mut Emit, u32, Shift, Width, Place, Count) -> ())]
-pub(super) fn shift(e: &mut Emit, eip: u32, op: Shift, width: Width, dst: Place, count: Count) {
-    let a = e.read(width, dst, eip);
-    let count = e.count(count);
-    e.op(Instruction::I32Const(shift_code(op)));
-    e.width(width);
-    e.get(a);
-    e.get(count);
-    e.old_flags();
-    let changed = e.changed(Import::Shift);
-    e.write(width, dst, changed.result, eip);
-    e.apply(changed.mask, changed.value);
-    e.commit();
-}
-
-/// # 契約
-/// - 後: SHLD・SHRD の作用を書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-#[flux_rs::spec(fn(&mut Emit, u32, bool, Width, Place, RegRef, Count) -> ())]
-pub(super) fn double_shift(e: &mut Emit, eip: u32, left: bool, width: Width, dst: Place, src: RegRef, count: Count) {
-    let a = e.read(width, dst, eip);
-    let count = e.count(count);
-    e.konst(u32::from(left));
-    e.width(width);
-    e.get(a);
-    e.old_part(src);
-    e.get(count);
-    let changed = e.changed(Import::DoubleShift);
-    e.write(width, dst, changed.result, eip);
-    e.apply(changed.mask, changed.value);
-    e.commit();
-}
-
-/// # 契約
-/// - 後: BSF・BSR の作用を書く: 見つかったときだけ `dst` を書き、ZF を入れる @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-#[flux_rs::spec(fn(&mut Emit, u32, bool, Width, RegRef, Place) -> ())]
-pub(super) fn bit_scan(e: &mut Emit, eip: u32, reverse: bool, width: Width, dst: RegRef, src: Place) {
-    let value = e.read(width, src, eip);
-    e.konst(u32::from(reverse));
-    e.width(width);
-    e.get(value);
-    e.call(Import::BitScan);
-    let (flag_value, flag_mask, index, found) = (e.keep(), e.keep(), e.keep(), e.keep());
-    e.set_part_when(found, dst, index);
-    e.apply(flag_mask, flag_value);
-    e.commit();
-}
-
-/// # 契約
-/// - 後: BSWAP の作用を書く: レジスタ `reg` のバイトの順を逆にする @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-pub(super) fn bswap(e: &mut Emit, reg: Reg) {
-    // バイトの順を逆にする: 各バイトを取り出して置き直す。
-    e.old_reg(reg);
-    let value = e.keep();
-    e.konst(0);
-    for (from, to) in [(0u32, 24u32), (8, 16), (16, 8), (24, 0)] {
-        e.get(value);
-        e.konst(from);
-        e.op(Instruction::I32ShrU);
-        e.konst(0xFF);
-        e.op(Instruction::I32And);
-        e.konst(to);
-        e.op(Instruction::I32Shl);
-        e.op(Instruction::I32Or);
-    }
-    let swapped = e.keep();
-    e.set_reg(reg, swapped);
-    e.commit();
-}
-
-/// # 契約
 /// - 後: XADD の作用を書く: 和を `dst` へ、`dst` の元の値を `src` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, Place, RegRef) -> ())]
 pub(super) fn xadd(e: &mut Emit, eip: u32, width: Width, dst: Place, src: RegRef) {
@@ -321,116 +255,5 @@ pub(super) fn cmov(e: &mut Emit, eip: u32, cond: Cond, width: Width, dst: RegRef
     let value = e.read(width, src, eip);
     let holds = e.cond(cond);
     e.set_part_when(holds, dst, value);
-    e.commit();
-}
-
-/// # 契約
-/// - 後: BT・BTS・BTR・BTC の作用を書く: CF に選んだビットを入れ、書き換える形なら書き換えた値を書く。メモリが相手でレジスタのビット番号なら、符号つきの番号が指す語を読む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-#[flux_rs::spec(fn(&mut Emit, u32, BitOp, Width, Place, BitIndex) -> ())]
-pub(super) fn bit(e: &mut Emit, eip: u32, op: BitOp, width: Width, base: Place, index: BitIndex) {
-    let bits = width.bits();
-    // ビット番号 (幅で割った余り) と、読む場所。
-    let (number, base) = match (index, base) {
-        (BitIndex::Imm(imm), base) => {
-            e.konst(u32::from(imm) & bits.wrapping_sub(1));
-            (e.keep(), base)
-        }
-        (BitIndex::Reg(reg), Place::Reg(_)) => {
-            e.old_part(reg);
-            e.konst(bits.wrapping_sub(1));
-            e.op(Instruction::I32And);
-            (e.keep(), base)
-        }
-        (BitIndex::Reg(reg), Place::Mem(mem)) => {
-            // メモリが相手なら、符号つきのビット番号が指す語まで進む。
-            e.old_part(reg);
-            match width {
-                Width::W8 => e.op(Instruction::I32Extend8S),
-                Width::W16 => e.op(Instruction::I32Extend16S),
-                Width::W32 => {}
-            }
-            let index = e.keep();
-            let addr = e.address(mem, false);
-            e.get(addr);
-            e.get(index);
-            e.konst(bits.trailing_zeros());
-            e.op(Instruction::I32ShrS);
-            e.konst(width.bytes());
-            e.op(Instruction::I32Mul);
-            e.op(Instruction::I32Add);
-            // 16 ビットの番地なら、進んだ先の実効アドレスも 2^16 で回す (参照実行器と同じく、変位に足してから回す)。
-            if mem.addr == AddrSize::A16 {
-                e.segment(mem.seg);
-                e.op(Instruction::I32Sub);
-                e.wrap(mem.addr);
-                e.segment(mem.seg);
-                e.op(Instruction::I32Add);
-            }
-            e.set(addr);
-            e.get(index);
-            e.konst(bits.wrapping_sub(1));
-            e.op(Instruction::I32And);
-            let number = e.keep();
-            let value = e.load(width, addr, eip);
-            bit_finish(e, eip, op, width, Target2::Addr(addr), value, number);
-            return;
-        }
-    };
-    let value = e.read(width, base, eip);
-    let target = match base {
-        Place::Reg(reg) => Target2::Reg(reg),
-        Place::Mem(mem) => {
-            let addr = e.address(mem, false);
-            Target2::Addr(addr)
-        }
-    };
-    bit_finish(e, eip, op, width, target, value, number);
-}
-
-/// ビット命令の書き先。
-enum Target2 {
-    Reg(RegRef),
-    Addr(Local),
-}
-
-/// # 契約
-/// - 後: ビット命令の後半を書く: CF を入れ、書き換える形なら `target` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-#[flux_rs::spec(fn(&mut Emit, u32, BitOp, Width, Target2, Local, Local) -> ())]
-fn bit_finish(e: &mut Emit, eip: u32, op: BitOp, width: Width, target: Target2, value: Local, number: Local) {
-    e.konst(1);
-    e.get(number);
-    e.op(Instruction::I32Shl);
-    let mask = e.keep();
-    e.get(value);
-    e.get(mask);
-    e.op(Instruction::I32And);
-    e.konst(0);
-    e.op(Instruction::I32Ne);
-    e.call(Import::BitTest);
-    let (flag_value, flag_mask) = (e.keep(), e.keep());
-    let changed = match op {
-        BitOp::Test => None,
-        BitOp::Set | BitOp::Reset | BitOp::Complement => {
-            e.get(value);
-            e.get(mask);
-            match op {
-                BitOp::Set => e.op(Instruction::I32Or),
-                BitOp::Reset => {
-                    e.op(Instruction::I32Const(-1));
-                    e.op(Instruction::I32Xor);
-                    e.op(Instruction::I32And);
-                }
-                BitOp::Complement | BitOp::Test => e.op(Instruction::I32Xor),
-            }
-            Some(e.keep())
-        }
-    };
-    if let Some(result) = changed {
-        match target {
-            Target2::Reg(reg) => e.set_part(reg, result),
-            Target2::Addr(addr) => e.store(width, addr, result, eip),
-        }
-    }
-    e.apply(flag_mask, flag_value);
     e.commit();
 }

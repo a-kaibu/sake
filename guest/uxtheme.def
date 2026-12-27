@@ -13,3 +13,4 @@ GetBufferedPaintDC@4
 GetBufferedPaintTargetDC@4
 GetBufferedPaintTargetRect@8
 OpenThemeData@8
+SetWindowTheme@12

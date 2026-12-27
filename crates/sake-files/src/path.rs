@@ -77,7 +77,7 @@ impl<S: Store> Files<S> {
         whole(&self.rules, path.name)?;
         self.settle_descriptors()?;
         let start = match path.from {
-            From::Open(fd) if !path.name.starts_with(b"/") => match self.table.description(fd)?.target {
+            From::Open(fd) if !path.name.starts_with(b"/") => match self.table.located(fd)?.target {
                 Target::Node(id) => id,
                 Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NotDirectory.into()),
             },

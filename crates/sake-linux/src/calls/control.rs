@@ -35,6 +35,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<u64, Failure>)]
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
+        self.disk.files.opened(fd).map_err(failure)?;
         let outside = self.disk.port(descriptor).map_err(failure)?.is_some();
         let random = !outside && matches!(self.disk.files.device(fd), Ok(Some(Device::Random | Device::Urandom)));
         if let Some(asked) = interface::command(command) {
@@ -104,7 +105,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 記述子の写し、exec で閉じる印、開いたときの向きと旗、パイプの大きさを、頼まれた通りに答えるか変える @test(files_match_linux)
     #[flux_rs::spec(fn(&mut Self, i32, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn descriptor_control(&mut self, fd: i32, command: u32, value: u32) -> Result<u64, Failure> {
-        let opened = self.disk.files.opened(fd).map_err(failure)?;
+        let opened = self.disk.files.flags_of(fd).map_err(failure)?;
+        // (名前の指す所だけを開いた記述子は、記述子と旗を見る命令しか受けない)
+        if opened.access == Access::Path && !matches!(command, 0..=3 | 1030) {
+            return Err(Errno::BadDescriptor.into());
+        }
         match command {
             // F_DUPFD、F_DUPFD_CLOEXEC。
             0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed().., command == 1030).map(shown).map_err(failure),
@@ -117,7 +122,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // F_GETFL。
             3 => {
                 let access = match opened.access {
-                    Access::Read => 0,
+                    Access::Read | Access::Path => 0,
                     Access::Write => 1,
                     Access::ReadWrite => 2,
                 };

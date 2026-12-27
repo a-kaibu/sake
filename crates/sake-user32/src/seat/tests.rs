@@ -26,7 +26,7 @@ fn thread() -> kome::ThreadId {
 pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, seat: Seat::new(window, false), text: sake::text::Wide::default(), user_data: 0,
-        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, icons: super::super::caption::Icons::default(), ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(), props: Vec::new(), menu: None,
+        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(), props: Vec::new(), menu: None,
         shutdown_reason: false,
         cues_hidden: false, family, children, role: Role::Guest,
     }
@@ -216,11 +216,10 @@ fn a_made_icon_is_known_while_its_window_lives() {
     let mut user = User::new(sake::run::Screen::Xga);
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
     let made = user.cursors.make_icon().unwrap();
-    let mut owner = window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new());
-    owner.icons = owner.icons.made(core::num::NonZeroU32::new(made.0).unwrap());
-    user.open(&mut surfaces, Hwnd(2), owner);
-    let known = |user: &User, handle| crate::caption::made(user, handle);
-    assert!(known(&user, made) && !known(&user, crate::cursor::Hcursor(0)));
-    user.close(&mut surfaces, Hwnd(2));
-    assert!(!known(&user, made));
+    user.open(&mut surfaces, Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()));
+    let icons = user.caption_icons.of(Hwnd(2)).made(core::num::NonZeroU32::new(made.0).unwrap());
+    user.caption_icons.keep(Hwnd(2), icons);
+    assert!(user.caption_icons.is_made(made.0) && !user.caption_icons.is_made(0));
+    user.forget(&mut surfaces, Hwnd(2));
+    assert!(!user.caption_icons.is_made(made.0));
 }
