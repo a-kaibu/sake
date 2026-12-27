@@ -26,9 +26,6 @@ impl Border {
     ///
     /// # 契約
     /// - 後: まだ用意していなかったら真で [`Border::Ready`] になる。他は偽で変わらない @kani(user_border_stages) @test(sake::guests vclform::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの段階でも (場合を分けるだけ)
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     pub const fn prepare(&mut self) -> bool {
         let raw = matches!(self, Border::Raw);
@@ -42,9 +39,6 @@ impl Border {
     ///
     /// # 契約
     /// - 後: `unpainted` なら [`Border::Unpainted`]。他は送る印だけを消す ([`Border::painted`]) @kani(user_border_stages) @test(sake::guests childseen::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの段階でも (場合を分けるだけ)
     #[flux_rs::spec(fn(&mut Self, bool))]
     pub const fn shown(&mut self, unpainted: bool) {
         if unpainted {
@@ -58,9 +52,6 @@ impl Border {
     ///
     /// # 契約
     /// - 後: WM_NCPAINT をまだ送っていなかったら真で [`Border::Ready`] になる。他は偽で変わらない @kani(user_border_stages) @test(sake::guests vclform::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの段階でも (場合を分けるだけ)
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     pub const fn painted(&mut self) -> bool {
         let unpainted = matches!(self, Border::Unpainted);

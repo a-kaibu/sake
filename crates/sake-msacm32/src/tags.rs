@@ -1,5 +1,6 @@
 //! 形式の種類の説明 (acmFormatTagDetailsA/W)。決まりは Windows 実機 (guest/dxsound.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
+use sake_msacm32_core::host::Layout;
 use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
@@ -60,10 +61,7 @@ const fn query(flags: u32) -> Result<Query, u32> {
 /// # 契約
 /// - 後: 六つの語と、文字の欄 @kani(acm_tag_queries)
 const fn full(kind: Text) -> u32 {
-    match kind {
-        Text::Ansi => 24 + ROOM,
-        Text::Wide => 24 + ROOM * 2,
-    }
+    Layout { head: 24, letters: ROOM }.full(matches!(kind, Text::Wide))
 }
 
 /// 一つの答え: dwFormatTagIndex から cStandardFormats までの語と szFormatTag。

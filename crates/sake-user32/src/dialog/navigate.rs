@@ -92,8 +92,6 @@ pub(super) enum Key {
 ///
 /// # 契約
 /// - 後: 9 は Tab、0x0D は Enter、0x1B は Esc、0x25 (左) と 0x26 (上) は前への矢印、0x27 (右) と 0x28 (下) は次への矢印、他は [`Key::Other`] @kani(user_dialog_keys)
-///
-/// 篩型で絞らない: キーはどの値でも (表を引くだけ)
 #[must_use]
 pub(super) const fn key(vk: u32) -> Key {
     match vk {
@@ -110,8 +108,6 @@ pub(super) const fn key(vk: u32) -> Key {
 ///
 /// # 契約
 /// - 後: DLGC_WANTALLKEYS なら真。Tab は DLGC_WANTTAB、矢印は DLGC_WANTARROWS でも真 @kani(user_dialog_keys)
-///
-/// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
 #[must_use]
 pub(super) const fn wanted(code: u32, key: Key) -> bool {
     let own = match key {
@@ -136,8 +132,6 @@ pub(super) struct Stop {
 /// # 契約
 /// - 拒む: 空の並びなら 0
 /// - 後: 次か前の位置。端は反対の端へ巡る @kani(user_dialog_walks)
-///
-/// 篩型で絞らない: 位置はどの値でも (並びの外なら端へ巡る)
 #[must_use]
 fn step(at: usize, len: usize, way: Way) -> usize {
     match way {
@@ -154,8 +148,6 @@ fn step(at: usize, len: usize, way: Way) -> usize {
 /// # 契約
 /// - 拒む: 他に無ければ `at`
 /// - 後: 一周する間の初めの見えて使える WS_TABSTOP の位置 @kani(user_dialog_walks) @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
 pub(super) fn next_tab(stops: &[Stop], at: usize, way: Way) -> usize {
     let mut place = at;
@@ -173,8 +165,6 @@ pub(super) fn next_tab(stops: &[Stop], at: usize, way: Way) -> usize {
 ///
 /// # 契約
 /// - 後: 進む先が組の中ならそこ。組を出るなら、次へは組の初めの WS_GROUP の子、前へは組の終わりの子。WS_GROUP が並びに無ければ巡るだけ @kani(user_dialog_walks) @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
 fn beside(stops: &[Stop], at: usize, way: Way) -> usize {
     let leads = |place: usize| stops.get(place).is_some_and(|stop| stop.style & WS_GROUP != 0);
@@ -207,8 +197,6 @@ fn beside(stops: &[Stop], at: usize, way: Way) -> usize {
 /// # 契約
 /// - 拒む: 組に他に無ければ `at`
 /// - 後: 組を一周する間の初めの見えて使えるものの位置 @kani(user_dialog_walks) @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
 pub(super) fn next_in_group(stops: &[Stop], at: usize, way: Way) -> usize {
     let mut place = at;
@@ -334,8 +322,6 @@ pub enum Act {
 ///
 /// # 契約
 /// - 後: 答えを次の [`Step::Dialog`] へ渡す送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
 pub(super) const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer })
 }
@@ -360,8 +346,6 @@ const fn dispatch(message: Message) -> Step {
 ///
 /// # 契約
 /// - 後: 移す先の符号を聞き、[`Act::To`] へ進む段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 const fn shift_steps(shift: Shift) -> [Step; 2] {
     [ask(shift.to, WM_GETDLGCODE, 0, 0), follow(Act::To(shift))]
 }
@@ -398,7 +382,6 @@ pub(super) fn left_steps(user: &User, thread: ThreadId, dialog: Hwnd) -> Vec<Ste
 /// # 契約
 /// - 拒む: スレッドにフォーカスが無いなら `End`。[`seq::run`] の拒むもの
 /// - 後: 既定の押しボタンを移してから配り、TRUE を返す @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn clicked(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -413,10 +396,7 @@ pub(super) fn clicked(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
 /// # 契約
 /// - 拒む: 宛先がダイアログの直の子でなければ `End`。[`seq::run`] の拒むもの
 /// - 後: フォーカスのコントロールの符号を聞いてキーを扱い、TRUE を返す @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Message, u32) -> Result<Reply, End>)]
 pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message, msg: u32) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -433,10 +413,7 @@ pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
 /// # 契約
 /// - 拒む: コンボボックスの外の一行の Edit ([`crate::control::paint::plain_edit`]) でない宛先への、スペースでない文字なら `End`。[`seq::run`] の拒むもの
 /// - 後: 宛先の符号を聞き、Edit なら配り、文字を受けないボタンへのスペースなら捨てて、TRUE を返す @test(sake::guests dlgspy::the_default_host_matches_windows) @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Message, u32) -> Result<Reply, End>)]
 pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message, msg: u32) -> Result<Reply, End> {
     let target = Hwnd(message.hwnd);
@@ -465,9 +442,6 @@ fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>
 /// # 契約
 /// - 拒む: その番号の子が WS_DISABLED なら `End`
 /// - 後: ダイアログへの WM_COMMAND (番号、子か NULL) の段 @test(sake::guests dlgspy::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     let child = super::child_by_id(user, dialog, id);
     if child.and_then(|child| user.window(child.0)).is_some_and(|window| window.style & WS_DISABLED != 0) {
@@ -481,10 +455,6 @@ fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
 /// # 契約
 /// - 拒む: DM_GETDEFID の 0 でない答え、EM_SETSEL の要る移す先、ラジオボタンへの矢印、使えない番号の WM_COMMAND なら `End`
 /// - 後: モジュールの説明の順の、次の段 @test(sake::guests dlgspy::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — WM_CHAR を積む途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Act, u32) -> Result<Vec<Step>, End>)]
 pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer: u32) -> Result<Vec<Step>, End> {
     match act {
@@ -584,10 +554,6 @@ fn selectable(code: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: [`command`] と TranslateMessage の拒むもの
 /// - 後: 受けると答えたコントロールと他のキーは、TranslateMessage をして配る段。他は Enter・Esc・Tab・矢印の段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — WM_CHAR を積む途中で止まる
-///
-/// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Input, u32) -> Result<Vec<Step>, End>)]
 fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<Vec<Step>, End> {
     let Input { dialog, message, msg } = input;

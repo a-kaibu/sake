@@ -16,8 +16,9 @@
 //!
 //! ```
 //! use sake::win::portable::Portable;
-//! assert!(sake::guest::Va::from_slot(0xffff_ffff).is_ok());
-//! assert!(sake::guest::Va::from_slot(1 << 32).is_err());
+//! let width = sake::win::word::Word::Wide;
+//! assert!(sake::guest::Va::from_slot(0xffff_ffff, width).is_ok());
+//! assert!(sake::guest::Va::from_slot(1 << 32, width).is_err());
 //! ```
 //!
 //! 引数の型は、x64 の値の何を読むか ([`Class`]) を持つ。32 ビットの値 (DWORD・int・ハンドル) は下の 32 ビットだけを読み、番地は 4 GiB より
@@ -28,19 +29,20 @@
 //! 二語になるので、呼び出し規約が引数ごとの形を知る必要がある。
 
 use sake_ordered::BTreeSet;
-use sake_win64::types::{Kind, narrow_word};
+use sake_win64::types::{Kind, narrow_word, widen_word};
 pub use sake_win64::types::Lost;
 
-use super::api::{Call, MAX_ARGS};
+use super::api::{Call, Form, MAX_ARGS};
 use super::args::{
     AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExitNumber, Extent, Flags, FromArg,
     Haccel, Hbitmap, Hbrush, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
-    LocaleNumber, MenuItem, Millis, Number, Offset, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
+    LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
 use super::handles::Handle;
 use super::ctx::{Ctx, DllState, arg_byte};
 use super::leaf::Loans;
+use super::word::Word;
 use super::{Env, Reply, Windows, state};
 use crate::end::{End, Unsupported};
 use crate::guest::{Ptr, Va};
@@ -77,12 +79,12 @@ pub trait Portable: Sized {
     /// スロットの何を読むか。
     const CLASS: Class;
 
-    /// スロット `slot` を型にする。
+    /// スロット `slot` を型にする。`width` は呼んだプログラムの番地の幅 (書き戻し先の型だけが持つ)。
     ///
     /// # Errors
     ///
     /// 番地が 32 ビットに収まらない。
-    fn from_slot(slot: u64) -> Result<Self, Lost>;
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost>;
 
     /// 描く先の DC のハンドルなら、その値 ([`FromArg::drawing_dc`])。
     fn drawing_dc(&self) -> Option<u32> {
@@ -100,7 +102,7 @@ macro_rules! portable_as {
 
             ///
             /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
-            fn from_slot(slot: u64) -> Result<Self, $crate::win::portable::Lost> {
+            fn from_slot(slot: u64, _: $crate::win::word::Word) -> Result<Self, $crate::win::portable::Lost> {
                 $crate::win::portable::Class::$class.word(slot).map(<$name as $crate::win::args::FromArg>::from_arg)
             }
 
@@ -132,6 +134,8 @@ crate::portable_low!(AccessMask, Bool32, Capacity, CodePageNumber, DataLength, E
 crate::portable_low!(Hkey);
 crate::portable_low!(ValueType);
 crate::portable_low!(Reserved);
+crate::portable_low!(Options);
+crate::portable_low!(Protection);
 crate::portable_low!(Coord);
 crate::portable_low!(Hbitmap);
 crate::portable_low!(Hrgn);
@@ -159,7 +163,7 @@ impl<E> Portable for TextIn<E> {
 
     ///
     /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
-    fn from_slot(slot: u64) -> Result<Self, Lost> {
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Class::Address.word(slot).map(Self::from_arg)
     }
 }
@@ -169,7 +173,7 @@ impl<E> Portable for TextOut<E> {
 
     ///
     /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
-    fn from_slot(slot: u64) -> Result<Self, Lost> {
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Class::Address.word(slot).map(Self::from_arg)
     }
 }
@@ -179,7 +183,7 @@ impl Portable for Ptr {
 
     ///
     /// 篩型で絞らない: 値はどれでも (写すだけ)
-    fn from_slot(slot: u64) -> Result<Self, Lost> {
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(Ptr::new(slot))
     }
 }
@@ -193,7 +197,7 @@ impl Portable for SizeT {
 
     ///
     /// 篩型で絞らない: 値はどれでも (写すだけ)
-    fn from_slot(slot: u64) -> Result<Self, Lost> {
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(SizeT(slot))
     }
 }
@@ -207,7 +211,7 @@ impl Portable for LongPtr {
 
     ///
     /// 篩型で絞らない: 値はどれでも (写すだけ)
-    fn from_slot(slot: u64) -> Result<Self, Lost> {
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(LongPtr(slot))
     }
 }
@@ -221,7 +225,7 @@ pub trait PortableArgs: Sized {
     const ARGS: u8;
 
     /// スロットの並びを組にする。数が違えば `None`、値が型に収まらなければその理由。
-    fn from_slots(slots: &[u64]) -> Option<Result<Self, Lost>>;
+    fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>>;
 
     /// 組の中の描く先の DC に、`recording` に入るものがあるか。
     fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool;
@@ -236,7 +240,7 @@ impl PortableArgs for () {
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    fn from_slots(slots: &[u64]) -> Option<Result<Self, Lost>> {
+    fn from_slots(slots: &[u64], _: Word) -> Option<Result<Self, Lost>> {
         slots.is_empty().then_some(Ok(()))
     }
 
@@ -258,9 +262,9 @@ macro_rules! tuples {
 
             ///
             /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-            fn from_slots(slots: &[u64]) -> Option<Result<Self, Lost>> {
+            fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>> {
                 let [$($slot),+]: [u64; $count] = slots.try_into().ok()?;
-                Some((|| Ok(($($name::from_slot($slot)?,)+)))())
+                Some((|| Ok(($($name::from_slot($slot, width)?,)+)))())
             }
 
             fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool {
@@ -299,6 +303,138 @@ tuples! {
     14; A1 s1, A2 s2, A3 s3, A4 s4, A5 s5, A6 s6, A7 s7, A8 s8, A9 s9, A10 s10, A11 s11, A12 s12, A13 s13, A14 s14;
 }
 
+/// 書き戻し先に書くバイト (プログラムの番地の幅)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Encoded {
+    /// 32 ビットのプログラムの 4 バイト。
+    Narrow([u8; 4]),
+    /// x64 のプログラムの 8 バイト。
+    Wide([u8; 8]),
+}
+
+impl std::ops::Deref for Encoded {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Narrow(bytes) => bytes,
+            Self::Wide(bytes) => bytes,
+        }
+    }
+}
+
+/// ハンドル・番地・大きさを書き戻す引数の型を作る。書くバイトは [`Encoded`] でしか作れないので、処理の関数は幅を取り違えない。
+/// `$kind` は x64 へ広げるときの型情報の表の種類 (ハンドルは符号を、番地と大きさは 0 を広げる)。
+macro_rules! out_types {
+    ($($(#[$doc:meta])* $name:ident: $kind:ident),+ $(,)?) => {$(
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name {
+            at: Va,
+            width: Word,
+        }
+
+        impl $name {
+            /// 4 バイトの書き戻し先。`apis.tsv` で幅を変えて呼ぶ 32 ビットの行が、写しの番地を渡すのに使う。
+            #[must_use]
+            pub const fn narrow(at: Va) -> Self {
+                Self { at, width: Word::Narrow }
+            }
+
+            /// 書き戻し先の番地。
+            #[must_use]
+            pub const fn at(self) -> Va {
+                self.at
+            }
+
+            /// 32 ビットの値 `value` を書くときのバイト。
+            #[must_use]
+            pub fn encoded(self, value: u32) -> Encoded {
+                match self.width {
+                    Word::Narrow => Encoded::Narrow(value.to_le_bytes()),
+                    Word::Wide => Encoded::Wide(widen_word(Kind::$kind, value).to_le_bytes()),
+                }
+            }
+        }
+
+        impl FromArg for $name {
+            ///
+            /// 篩型で絞らない: 番地はどの値でも
+            fn from_arg(word: u32) -> Self {
+                Self::narrow(Va::new(word))
+            }
+        }
+
+        impl Portable for $name {
+            const CLASS: Class = Class::Full;
+
+            ///
+            /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
+            fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+                Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+            }
+        }
+    )+};
+}
+
+out_types! {
+    /// ハンドルの書き戻し先。
+    HandleOut: Handle,
+    /// 番地か大きさ (ポインタの幅の符号の無い値) の書き戻し先。
+    WordOut: Unsigned,
+}
+
+/// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecurityIn {
+    at: Va,
+    width: Word,
+}
+
+impl SecurityIn {
+    /// 32 ビットの形の構造体。
+    #[must_use]
+    pub const fn narrow(at: Va) -> Self {
+        Self { at, width: Word::Narrow }
+    }
+
+    /// NULL か。
+    #[must_use]
+    pub const fn is_null(self) -> bool {
+        self.at.get() == 0
+    }
+
+    /// 構造体の番地。
+    #[must_use]
+    pub const fn at(self) -> Va {
+        self.at
+    }
+
+    /// プログラムの番地の幅。
+    #[must_use]
+    pub const fn width(self) -> Word {
+        self.width
+    }
+}
+
+impl FromArg for SecurityIn {
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    fn from_arg(word: u32) -> Self {
+        Self::narrow(Va::new(word))
+    }
+}
+
+impl Portable for SecurityIn {
+    const CLASS: Class = Class::Full;
+
+    ///
+    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+    }
+}
+
 /// 両方の幅の処理の関数の引数の数 (32 ビットの呼び出しで捨てる語の数)。
 #[must_use]
 pub const fn args_of<D: DllState, A: PortableArgs, F>(_: &F) -> u8
@@ -327,7 +463,10 @@ where
     F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
 {
     let mut slots = [0; MAX_ARGS];
-    let args = call.form.slots(call.args, &mut slots).and_then(A::from_slots).ok_or(state("引数の数が表と違う"))?;
+    let args = call.form.slots(call.args, &mut slots).and_then(|slots| A::from_slots(slots, match call.form {
+        Form::Stdcall => Word::Narrow,
+        Form::Slots => Word::Wide,
+    })).ok_or(state("引数の数が表と違う"))?;
     let args = args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.name, lost }))?;
     let mut ctx = super::leaf::enter(loans, process, super::api::At { thread: call.thread, eip: call.eip })?;
     super::ctx::refuse_recording(args.any_drawing_dc(&ctx.core().recording_dcs), call.name)?;

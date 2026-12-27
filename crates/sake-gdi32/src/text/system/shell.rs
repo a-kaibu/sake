@@ -40,8 +40,6 @@ impl ShellFont {
     /// # 契約
     /// - 拒む: 測っていない高さなら `Unmeasured`
     /// - 後: その高さで実機が答えた寸法 (正の高さは em が画素の整数にならず、負の高さの寸法と一致しない) @test(sake::guests shelldlg_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 高さはどの値でも (表を引くだけ)
     pub(super) fn of(height: i32, bold: bool) -> Result<&'static ShellFont, SystemError> {
         let [plain, thick] = SHELL_FONTS.iter().find(|[plain, _]| plain.asked == height).ok_or(SystemError::Unmeasured)?;
         Ok(if bold { thick } else { plain })
@@ -52,8 +50,6 @@ impl ShellFont {
     /// # 契約
     /// - 拒む: 0x20 から 0x7E の外は Tahoma から引かないので `None`
     /// - 後: 測った送り幅 @kani(gdi_shell_letter) @test(sake::guests shelldlg_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
     pub(super) fn letter(&self, code: u32) -> Option<i32> {
         let at = code.checked_sub(0x20)?;
         self.ascii.get(sake::guest::host_len(at)).map(|&width| i32::from(width))

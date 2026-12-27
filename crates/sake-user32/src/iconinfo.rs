@@ -90,8 +90,6 @@ pub struct Planes {
 ///
 /// # 契約
 /// - 後: 白黒は AND の画素の後に XOR の画素、色のカーソルは AND の画素と色。アルファを持つカーソルの色は上の 8 ビットも持つ @test(sake::guests d3d8cursor::the_default_host_matches_windows) @test(sake::guests iconinfo::the_default_host_matches_windows) @test(a_mono_cursor_stacks_its_planes)
-///
-/// 篩型で絞らない: 面の長さは作ったときに確かめてある (写すだけ)
 fn planes_of(cursor: &Cursor) -> Planes {
     let (width, height) = cursor.size;
     let mut tall = height;
@@ -113,8 +111,6 @@ fn planes_of(cursor: &Cursor) -> Planes {
 ///
 /// # 契約
 /// - 後: 熱点 (0, 0)、32x32 の AND の画素、Windows の絵の色の面 @test(sake::guests iconinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は無い
 fn arrow() -> Planes {
     let mut plane = ARROW_MASK.concat();
     plane.resize(plane_len(ARROW_SIZE), 0xFF);
@@ -126,8 +122,6 @@ fn arrow() -> Planes {
 /// # 契約
 /// - 拒む: 始めの今のカーソル、IDC_ARROW でないシステムのカーソル、像を読んでいないアイコン、消える印のついたカーソルは、その違い @test(undrawn_pictures_are_refused)
 /// - 後: 作ったカーソルか CreateIconIndirect のアイコンか資源のカーソルか矢印ならその写し、無いハンドルなら `None` @test(sake::guests iconinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if user.cursors.doomed.contains(&handle) {
         return Err(User32Case::UncreatedOrDyingCursor);

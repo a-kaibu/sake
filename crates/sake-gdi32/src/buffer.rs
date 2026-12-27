@@ -41,8 +41,6 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: ゲストへ渡すハンドル @test(sake::guests bufpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
     #[must_use]
     pub const fn dc(&self) -> u32 {
         self.lent.handle()
@@ -73,10 +71,7 @@ impl Buffer {
 /// - 前: `depth` は 32 ビットか 1 ビット @caller
 /// - 拒む: 大きさの並びを作れなければ `api` の `Unsupported`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 画素のメモリと、そのビットマップを選んだメモリ DC (属性は作ったときのまま、ウィンドウの原点だけが `origin`) @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素のメモリを確保した後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Point<i32>, Size<i32>, Depth) -> Result<Buffer, End>)]
 pub fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: Point<i32>, Size { width, height }: Size<i32>, depth: Depth) -> Result<Buffer, End> {
     let layout = Layout::new(Size { width, height }, depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
@@ -93,10 +88,6 @@ pub fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: Point<i32>, S
 /// # 契約
 /// - 拒む: BitBlt か AlphaBlend の拒む DC と面なら `End`
 /// - 後: `area` の画素を SRCCOPY で写すか、AlphaBlend で混ぜる (AlphaBlend が失敗する混ぜ方なら写さない) @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (描く側が切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Buffer, u32, Rect<i32>, Option<u32>) -> Result<(), End>)]
 pub fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer: &Buffer, target: u32, area: Rect<i32>, blend: Option<u32>) -> Result<(), End> {
     let (x, y) = (area.left, area.top);
@@ -120,7 +111,6 @@ pub fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer: &Buffer, targ
 /// # 契約
 /// - 拒む: 画素のメモリを返せなければ `End`
 /// - 後: バッファの全てが無い @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC とビットマップを消した後で止まる
 pub fn close(ctx: &mut Ctx<'_, '_, Gdi>, buffer: Buffer) -> Result<(), End> {
     let Buffer { bits, layout: _, lent } = buffer;

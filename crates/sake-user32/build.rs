@@ -23,8 +23,8 @@ use sake_tablegen::{Done, decoded, emit, of, places, read, write};
 
 /// メニューの書体の表 (1252 と 932)。`cp932` は guest/cp932.golden の中身。
 fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
-    let [western, japanese, japanese_chars, western_pairs, japanese_pairs, kanji, rc] = ["menu.golden", "menu.ja-golden", "menuchars.ja-golden", "menupairs.golden", "menupairs.ja-golden", "menukanji.txt", "menu.rc"].map(|name| read(&guest.join(name)));
-    let sources = menu::Sources { western: &western?, japanese: &japanese?, japanese_chars: &japanese_chars?, western_pairs: &western_pairs?, japanese_pairs: &japanese_pairs?, kanji: &kanji?, rc: &rc? };
+    let [western, japanese, japanese_chars, western_pairs, japanese_pairs, kanji, rc, western_symbols, japanese_symbols] = ["menu.golden", "menu.ja-golden", "menuchars.ja-golden", "menupairs.golden", "menupairs.ja-golden", "menukanji.txt", "menu.rc", "menusym.golden", "menusym.ja-golden"].map(|name| read(&guest.join(name)));
+    let sources = menu::Sources { western: &western?, japanese: &japanese?, japanese_chars: &japanese_chars?, western_pairs: &western_pairs?, japanese_pairs: &japanese_pairs?, kanji: &kanji?, rc: &rc?, western_symbols: &western_symbols?, japanese_symbols: &japanese_symbols? };
     write(out, "menu_table.rs", &of("メニューの書体", menu::generate(&sources, &decoded(cp932)?))?)
 }
 

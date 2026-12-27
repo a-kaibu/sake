@@ -2,6 +2,7 @@
 
 use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
+use sake_kernel32_core::memory::regions::Region;
 use super::{HIGH_END, HIGH_FIRST, PAGE_GUARD, PageProtect, Pages, USER_LIMIT};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_down};
@@ -47,8 +48,8 @@ impl Windows {
         }
         let (protect, end) = match self.allocation_of(addr) {
             Some((base, allocation)) => {
-                let (protect, len) = self.same_run(env, Pages { first: page, end: base.saturating_add(allocation.len) })?;
-                (protect, page.saturating_add(len))
+                let (protect, len) = self.same_run(env, Pages { first: page, end: Region { base, len: allocation.len }.pages().end })?;
+                (protect, Region { base: page, len }.pages().end)
             }
             None => self.mapping_run(env, page, USER_LIMIT.wrapping_add(1))?,
         };

@@ -47,13 +47,15 @@ enum Closing {
 pub struct Lifecycle {
     stage: Stage,
     closing: Closing,
+    /// `run` に入った。
+    ran: bool,
 }
 
 impl Lifecycle {
     /// まだ何も知らせていない状態。
     #[must_use]
     pub const fn new() -> Self {
-        Self { stage: Stage::Fresh, closing: Closing::Open }
+        Self { stage: Stage::Fresh, closing: Closing::Open, ran: false }
     }
 
     /// 見えている最後の窓を閉じた。
@@ -64,12 +66,34 @@ impl Lifecycle {
         self.closing = Closing::Closed;
     }
 
+    /// `run` に入ったことがあるか。
+    #[must_use]
+    pub const fn ran(self) -> bool {
+        self.ran
+    }
+
+    /// `finishLaunching` が次に送るもの。起動の知らせだけで、送り終えたら `None`。
+    ///
+    /// # 契約
+    /// - 後: 起動の知らせは、`run` と合わせて一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
+    pub const fn launch(&mut self) -> Option<Notice> {
+        let (next, notice) = match self.stage {
+            Stage::Fresh => (Stage::Launching, Some(Notice::WillFinishLaunching)),
+            Stage::Launching => (Stage::Launched, Some(Notice::DidFinishLaunching)),
+            Stage::Launched => (Stage::Launched, None),
+            Stage::Terminating => (Stage::Terminating, None),
+        };
+        self.stage = next;
+        notice
+    }
+
     /// `run` が次に送るもの。`yes` は直前に送ったものの答え (BOOL)。送るものが無ければ `None`。
     ///
     /// # 契約
     /// - 後: `WillFinishLaunching`、`DidFinishLaunching` の順に一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
     /// - 後: 閉じたら一度だけ聞き、答えが真なら `Terminate` @test(sake-mac-core appkit::tests::closing_the_last_window_is_asked_once)
     pub const fn run(&mut self, yes: bool) -> Option<Notice> {
+        self.ran = true;
         if matches!(self.closing, Closing::Asked) {
             self.closing = Closing::Open;
             if yes {

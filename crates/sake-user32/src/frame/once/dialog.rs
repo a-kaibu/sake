@@ -19,7 +19,6 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 後: `prepares` の準備を済みにし、他は変えない @kani(user_metrics_control_created)
-    /// - 変える: self
     pub const fn control_created(&mut self, prepares: Prepares) {
         match prepares {
             Prepares::Nothing => {}
@@ -36,7 +35,6 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 後: 最初のダイアログの準備を済みにし、他は変えない @kani(user_metrics_focused) @test(sake::guests focusdlgfirst::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn focused(&mut self) {
         self.dialog = true;
     }
@@ -46,7 +44,6 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 後: まだで `rich` でなければ真 (呼び手が最後のエラーを 0 にする)、他は偽。どちらも済みにする @kani(user_metrics_first_dialog)
-    /// - 変える: self
     pub const fn first_dialog(&mut self, rich: bool) -> bool {
         let first = !self.dialog && !rich;
         self.dialog = true;

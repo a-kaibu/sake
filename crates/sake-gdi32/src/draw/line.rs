@@ -138,10 +138,7 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 /// - 前: `spots` は描画の全ての画素を引く順に並べたもの (面の外の画素も含む)、`canvas` は描ける面
 /// - 拒む: 背景の色を決められないか、画素を読み書きできなければ `End`
 /// - 後: 灯る画素をペンの色で、消える画素を背景が OPAQUE で CreatePen のペンのときだけ背景の色で書く。DC の位相は `phase` に従って画素の数だけ進む。PS_NULL なら何も書かない @test(sake::guests gdidash::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
-///
-/// 篩型で絞らない: ハンドルと画素はどの値でも (描く先は呼び出し側が確かめた)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
 pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
     let target = canvas.target();
@@ -220,10 +217,7 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (RecordableDc, Coo
 /// # 契約
 /// - 拒む: DC でないか、測っていないペンか、線を引けない面なら `End`
 /// - 後: 読めない点の列なら何も引かず偽。他は隣り合う点の間に終点を含まない線を引いて真。PS_NULL でない太いペンなら、つながった一つの形として塗る @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の線まで描いたところで止まる
-///
-/// 篩型で絞らない: 点の列はどの長さでも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, u32, u32), bool) -> Result<bool, End>)]
 fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc, u32, u32), onward: bool) -> Result<bool, End> {
     let sink = sink(ctx, api, dc)?;
@@ -253,8 +247,6 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc
 ///
 /// # 契約
 /// - 後: ArcTo の後なら、1 画素の実線は弧の終わりの点を切り捨てた画素、他のペンはその点。それ以外は今の位置を `lay` で写した画素 @test(sake::guests gdipath::the_default_host_matches_windows) @test(sake::guests mappoly::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&DcState, &PenDraw, &Lay) -> (i64, i64))]
 fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
     match dc.place.start() {
@@ -267,8 +259,6 @@ fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
 ///
 /// # 契約
 /// - 後: ArcTo の後なら弧の終わりの点、他は今の位置を `lay` で写した画素 @test(sake::guests gdipath::the_default_host_matches_windows) @test(sake::guests mappoly::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&DcState, &Lay) -> (i64, i64))]
 fn placed(dc: &DcState, lay: &Lay) -> Spot {
     match dc.place.start() {
@@ -281,7 +271,6 @@ fn placed(dc: &DcState, lay: &Lay) -> Spot {
 ///
 /// # 契約
 /// - 後: 足りれば `None`。負なら最後のエラーを変えずに、他は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests gdipath::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn too_few(ctx: &mut Ctx<'_, '_, Gdi>, count: DataLength, least: i32) -> Result<Option<Reply>, End> {
     let count = count.0.cast_signed();
     Ok(if count >= least {
@@ -316,10 +305,7 @@ pub(crate) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va
 /// - 前: `spots` は 28.4 の装置の座標の一つ以上の点、`canvas` は描ける面
 /// - 拒む: 点が無いか、[`nib`] か [`trace`] の拒むものは `End`
 /// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を一つの描画として順に引く @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
 fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: PenDraw, phase: Phase, spots: &[Spot]) -> Result<(), End> {
     let line = Figure::polyline(spots, false).ok_or(state("点の列"))?;
@@ -332,8 +318,6 @@ fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: 
 /// # 契約
 /// - 拒む: 2 より少ない点の折れ線があれば `None` @kani(gdi_point_counts) @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 後: 並びの順の数 @kani(gdi_point_counts)
-///
-/// 篩型で絞らない: 数はどの値でも (2 より少なければ断る)
 pub(super) fn point_counts(words: &[[u8; 4]]) -> Option<Vec<u32>> {
     let mut lengths = Vec::new();
     let mut short = false;
@@ -350,11 +334,8 @@ pub(super) fn point_counts(words: &[[u8; 4]]) -> Option<Vec<u32>> {
 /// # 契約
 /// - 拒む: DC でない、読めない点と数の並び、`connect` の拒むものは `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE、2 より少ない点の折れ線があれば何も描かずに ERROR_INVALID_PARAMETER で FALSE。点か数が NULL か折れ線が無ければ最後のエラーを変えずに FALSE。他は全ての折れ線を引いて TRUE @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りるか、前の線を書いた後で止まる
 /// - 順序: 全ての数を確かめてから、折れ線を順に引く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Number)) -> Result<Reply, End>)]
 pub(crate) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lines): (Hdc, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "PolyPolyline";
@@ -395,10 +376,7 @@ pub(crate) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lin
 /// # 契約
 /// - 拒む: DC でない、読めない点の列、`target` か `connect` の拒むものは `End`
 /// - 後: 点の数が負なら FALSE、0 なら何もせず TRUE。他は今の位置から隣り合う点をペンで結び (記録の途中ならパスへ足し)、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`connect` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
 pub(crate) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolylineTo";

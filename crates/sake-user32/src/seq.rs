@@ -278,6 +278,9 @@ pub enum Check {
     /// NMLVDISPINFO の戻った pszText を、次の [`Step::List`] へ渡す。
     #[save(23)]
     ListText,
+    /// WM_GETMINMAXINFO の答えが、送った既定のままであることを確かめる (最大化の長さと位置を替える手続きは測っていない)。
+    #[save(24)]
+    DefaultMinMax(#[save(1)] Hwnd),
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
     #[save(13)]
     Fill {
@@ -362,8 +365,6 @@ impl Send {
     /// # 契約
     /// - 後: 値の引数で、結果を確かめない送る段 @test(the_window_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn values(hwnd: Hwnd, Words { message, wparam, lparam }: Words) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
@@ -373,8 +374,6 @@ impl Send {
     /// # 契約
     /// - 後: 値の引数で、結果を確かめない送る段 (受けるのは ControlProc) @test(sake::guests dialog::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
     pub const fn control(control: OwnControl, Words { message, wparam, lparam }: Words) -> Send {
         Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
@@ -442,7 +441,6 @@ const API: &str = "メッセージの列";
 /// # 契約
 /// - 拒む: 段を処理できなければ `End`
 /// - 後: スレッドの列の積み重ねに新しい列を積み、送る段で止まるか尽きるまで処理する @test(the_gui_scenario_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
 pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
@@ -455,10 +453,7 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
 /// # 契約
 /// - 拒む: [`run`] の拒むもの
 /// - 後: 段の列を始める @test(sake::wizard wizlist_matches_japanese_windows) @test(sake::guests listview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Vec<Step>, u32) -> Result<Reply, End>)]
 pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -470,10 +465,7 @@ pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u3
 /// # 契約
 /// - 拒む: 移す先を覚えていない、答えの切れ端が短い、ウィンドウが無いなら内部の不変条件の違反
 /// - 後: 覚えた移す先と、画面の座標に直したクライアント @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を忘れた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (短ければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<&[u8]>) -> Result<(super::Rect, super::Rect), End>)]
 fn calculated(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, first: Option<&[u8]>) -> Result<(super::Rect, super::Rect), End> {
     let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
@@ -486,10 +478,7 @@ fn calculated(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, first: Option<&[u8]>) -> 
 /// # 契約
 /// - 拒む: 送っている列か送った記録が無い、確かめる値が 0、または手続きが WINDOWPOS を書き換えれば `End`
 /// - 後: 送った DC を消し、結果を確かめて (消去の印を書き) 次の段を処理する @test(the_gui_scenario_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送った記録を取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
@@ -507,6 +496,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             let text = first.and_then(super::inherited::listview::answered).ok_or(unsupported(API, User32Case::NonDefaultAnswer))?;
             if let Some(Step::List { answer, .. }) = sequence.steps.front_mut() {
                 *answer = text;
+            }
+        }
+        Check::DefaultMinMax(hwnd) => {
+            let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+            let era = crate::frame::era(API, ctx.core())?;
+            let sent = crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, era, window)?);
+            if first != Some(sent.as_slice()) {
+                return Err(unsupported(API, User32Case::MaximizeSizeChanged));
             }
         }
         Check::FramePainted(hwnd) => {
@@ -628,8 +625,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 /// # 契約
 /// - 拒む: 中身が 16 バイトに足りなければ内部の不変条件の違反
 /// - 後: 始めの 16 バイト @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの長さでも (足りなければ拒む)
 fn calc_client(contents: Option<&[u8]>) -> Result<[u8; 16], End> {
     contents.and_then(|bytes| bytes.first_chunk()).copied().ok_or(state("NCCALCSIZE_PARAMS"))
 }
@@ -724,6 +719,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 super::control::paint::quiet(ctx, hwnd)?;
                 Vec::new()
             }
+            Step::ShowAsync { hwnd, command } => super::input::quiet::later(ctx, hwnd, command)?,
             Step::Deferred(entry) => crate::defer::arrange(ctx, entry)?,
             Step::Postpone(commit) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
@@ -757,12 +753,11 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 書き換えられた中身を読む段 (枠と大きさを決める段) と送り手へ答える段は、呼んだスレッドのウィンドウだけに送るので、内部の不変条件の違反。[`super::sent::send_step`] の拒むもの
 /// - 後: 送った記録を残し、答えを待って止まる @test(sake::guests otherwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
         Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::ListText | Check::Icon { .. } | Check::MenuInit(_) => {}
-        Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
+        Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::DefaultMinMax(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }

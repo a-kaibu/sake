@@ -51,8 +51,6 @@ const WIDER_HEADER: u32 = 8;
 ///
 /// # 契約
 /// - 後: 各語のリトルエンディアンの並び @test(sake::guests rawmsg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 fn bytes_of(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
@@ -60,10 +58,6 @@ fn bytes_of(words: &[u32]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 読み書きできない入れ物 (Windows で測っていない) は `End`
 /// - 後: 大きさの誤りは ERROR_INVALID_PARAMETER、NULL の数は ERROR_NOACCESS、足りない数は機器の数を書いて ERROR_INSUFFICIENT_BUFFER で -1。NULL の入れ物は機器の数を書いて 0。他は [`DEVICES`] を書いて機器の数 @test(sake::guests rawinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetRawInputDeviceList";
@@ -87,10 +81,7 @@ fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (
 /// # 契約
 /// - 拒む: 64 個を超える登録、読めない並び、別のプロセスの受け手、[`registering`] の拒むものは `End`
 /// - 後: 大きさか数の誤り・NULL・受けられない組は ERROR_INVALID_PARAMETER、知らない旗は ERROR_INVALID_FLAGS で FALSE (何も変えない)。他は順に置くか除いて TRUE @test(sake::guests rawinput::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength, DataLength)) -> Result<Reply, End>)]
 fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size): (Va, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "RegisterRawInputDevices";
@@ -125,10 +116,6 @@ fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size
 /// # 契約
 /// - 拒む: 大きさの誤り・足りない数・読み書きできない入れ物 (Windows で測っていない) は `End`
 /// - 後: NULL の入れ物は登録の数を書いて 0。他は頁と使い道の順の登録を書いて、その数 @test(sake::guests rawinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_registered_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetRegisteredRawInputDevices";
@@ -173,8 +160,6 @@ enum Answer {
 ///
 /// # 契約
 /// - 後: 使えないハンドルは入れ物があれば大きさに 8 を足し、足りない大きさは要る大きさに 8 を足して失敗する。入れ物が無ければ要る大きさ @kani(raw_data_answers) @test(sake::guests rawmsg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (溢れは 2^32 で回る)
 const fn data_answer(needed: Option<u32>, buffer: bool, room: u32) -> Answer {
     match (needed, buffer) {
         (None, true) => Answer::Invalid(Some(room.wrapping_add(WIDER_HEADER))),
@@ -188,10 +173,6 @@ const fn data_answer(needed: Option<u32>, buffer: bool, room: u32) -> Answer {
 /// # 契約
 /// - 拒む: 読み書きできない大きさか入れ物、使えるハンドルへの RID_INPUT・RID_HEADER でない指示、別のスレッドの取り出した中身 (Windows で測っていない) は `End`
 /// - 後: 見出しの大きさの誤りは ERROR_INVALID_PARAMETER で -1。他は [`data_answer`] の答え (使えないハンドルは ERROR_INVALID_HANDLE、足りない大きさは ERROR_INSUFFICIENT_BUFFER で -1) @test(sake::guests rawmsg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (KernelHandle, Number, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size, header): (KernelHandle, Number, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetRawInputData";

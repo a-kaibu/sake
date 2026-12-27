@@ -165,7 +165,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 場所が `client` で、大きさが変わっていれば画素を並べ直した ([`Shown::reflow`])。無いウィンドウでは何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self.windows
     #[flux_rs::spec(fn(&mut Self, Hwnd, Rect<i32>))]
     pub fn place(&mut self, hwnd: Hwnd, client: Rect<i32>) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
@@ -182,7 +181,6 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウが無いか子なら偽で何も変えない
     /// - 後: 枠の層があり、長方形は `window` @test(sake::guests windc::the_default_host_matches_windows)
-    /// - 変える: self.windows
     pub fn frame(&mut self, hwnd: Hwnd, window: Rect<i32>) -> bool {
         if self.windows.get(&hwnd).is_none_or(|surface| surface.parent.is_some()) {
             return false;
@@ -198,7 +196,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 枠の層の長方形は `window`。層の無いウィンドウでは何も変えない @test(sake::guests windc::the_default_host_matches_windows)
-    /// - 変える: self.windows
     pub fn place_frame(&mut self, hwnd: Hwnd, window: Rect<i32>) {
         let Some(layer) = self.frames.get_mut(&hwnd) else { return };
         layer.place(window);
@@ -208,7 +205,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 見えるかは `reach`。無いウィンドウでは何も変えない @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self.windows
     pub fn show(&mut self, hwnd: Hwnd, reach: Reach) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.reach = reach;
@@ -219,7 +215,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 描ける所は `seen`。無いウィンドウでは何も変えない @test(sake::guests dcclip::the_default_host_matches_windows)
-    /// - 変える: self.windows
     pub fn see(&mut self, hwnd: Hwnd, seen: Option<Region>) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.seen = seen;
@@ -236,7 +231,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 様式の書き換えで隠したウィンドウは、隠れたまま、前に得た DC でも描けない。他は変わらない @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self.windows
     pub fn settle(&mut self, hwnd: Hwnd) {
         if self.keeps_dc(hwnd) {
             self.show(hwnd, Reach::StyleSettled);
@@ -383,10 +377,6 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`
     /// - 後: クライアントの画素 (上から下への 32 ビットの行) のその範囲。子はいちばん上の親の面の中の画素、面の外と、まだ描いていない面は 0 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees) @test(a_hung_drawing_is_painted_when_read)
-    /// - 変える: self.windows
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (外は 0)
     #[flux_rs::spec(fn(&mut Self, Pane, core::ops::Range<usize>) -> Option<Vec<u8>>)]
     pub fn pixels_in(&mut self, pane: Pane, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
         let hwnd = match pane {
@@ -410,10 +400,6 @@ impl WindowSurfaces {
     /// - 前: `shown` はクライアントの大きさで、四つ目のバイトは 0 @caller
     /// - 拒む: ウィンドウか先祖が無ければ `None`
     /// - 後: 面の画素は `shown` の画素。子はいちばん上の親の面の中の自分の所だけ @test(a_hung_drawing_is_painted_when_read) @test(sake::guests d3d9state::the_default_host_matches_windows)
-    /// - 変える: self.windows
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd, Shown) -> Option<()>)]
     fn hang(&mut self, hwnd: Hwnd, shown: Shown) -> Option<()> {
         let (root, shared) = self.shared(hwnd)?;
@@ -430,9 +416,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-    /// - 変える: self.windows
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
     #[flux_rs::spec(fn(&mut Self, (u32, u32), &[Hwnd]) -> Vec<u8>)]
     pub fn screen_pixels(&mut self, (width, height): (u32, u32), front_first: &[Hwnd]) -> Vec<u8> {
         let mut screen = vec![0; Shared::len((width, height))];
@@ -462,11 +445,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`、`draw` が拒めばその誤り
     /// - 後: `draw` の書いた画素に描いた印を付けた。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
-    /// - 変える: self.windows
-    /// - 失敗: 変えうる self.windows — 面を伸ばした後か、`draw` が書く途中で止まる
     /// - 順序: 面を伸ばしてから書き、描いた印を付ける
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn<E, F>(&mut Self, Hwnd, F) -> Option<Result<(), E>>)]
     pub fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
         let (root, shared) = self.shared(hwnd)?;
@@ -492,9 +471,6 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無いか、範囲が面の外なら `None`
     /// - 後: 範囲の画素は `bytes`。ウィンドウの全体ではクライアントの所はクライアントの面、他は枠の層に書く。手間は `bytes` の長さに比例する (ウィンドウの全体を作らない) @test(a_range_of_the_whole_window_changes_only_itself) @test(sake::windc a_drawing_on_the_frame_reaches_the_host)
-    /// - 変える: self.windows, self.frames
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (外は `None`)
     #[flux_rs::spec(fn(&mut Self, Pane, usize, &[u8]) -> Option<()>)]
     pub fn write(&mut self, pane: Pane, start: usize, bytes: &[u8]) -> Option<()> {
         match pane {
@@ -522,10 +498,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`
     /// - 後: 面の中に見えるクライアントの行ごとに、上から順に、クライアントの中の行・初めの列と、その画素の並びで `draw` を呼び、描いた印を付けた @test(sake::guests mcivideo::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
-    /// - 変える: self.windows
     /// - 順序: 書いてから描いた印を付ける
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, Hwnd, F) -> Option<()>)]
     pub fn cover<F: FnMut(usize, usize, &mut [u8])>(&mut self, hwnd: Hwnd, draw: F) -> Option<()> {
         let (root, shared) = self.shared(hwnd)?;
@@ -540,9 +513,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 面が空でなければ描いた印が付く。空の面とウィンドウの無い番号では何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(a_moved_form_is_shown_again)
-    /// - 変える: self.windows
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd))]
     pub fn redraw_same(&mut self, hwnd: Hwnd) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
@@ -558,9 +528,6 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウが無いか、前に見せてから描いていなければ `None`
     /// - 後: 面の画素か見せた面の写し。描いた印は無い @test(a_child_draws_on_the_surface_the_host_sees)
-    /// - 変える: self.windows
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd) -> Option<Shown>)]
     fn take_drawn(&mut self, root: Hwnd) -> Option<Shown> {
         let window = self.windows.get_mut(&root)?;
@@ -576,7 +543,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し (様式の書き換えで隠したウィンドウなら足さず)、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.windows, env
     pub fn present(&mut self, env: &mut Env<'_>, hwnd: Hwnd) {
         let Some(root) = self.root(hwnd) else { return };
         let Some(shown) = self.take_drawn(root) else { return };
@@ -600,7 +566,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 画素のある面を、番号の順にホストへの出力に足した。描いた印は変えない (まだ見せていない面は、見せるはずだった時にも見せる) @test(sake::saves the_screen_and_the_sounds_come_back)
-    /// - 変える: self.windows, env
     pub fn present_all(&mut self, env: &mut Env<'_>) {
         let windows: Vec<Hwnd> = self.windows.keys().copied().collect();
         for hwnd in windows {
@@ -622,11 +587,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
     /// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
-    /// - 変える: self.windows, env
-    /// - 失敗: 変えうる self.windows — `draw` が書く途中で止まる
     /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, &mut Env, Hwnd, F) -> Result<(), End>)]
     pub fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(&mut self, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
         self.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
@@ -640,10 +601,6 @@ impl WindowSurfaces {
     /// - 前: `shown` はクライアントの大きさで、四つ目のバイトは 0 @caller
     /// - 拒む: ウィンドウが無ければ `End`
     /// - 後: 面を `shown` にし、ホストへの出力に足した @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-    /// - 変える: self.windows, env
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Hwnd, Shown) -> Result<(), End>)]
     pub fn hang_over(&mut self, env: &mut Env<'_>, hwnd: Hwnd, shown: Shown) -> Result<(), End> {
         self.hang(hwnd, shown).ok_or(state("面を写すウィンドウが無い"))?;

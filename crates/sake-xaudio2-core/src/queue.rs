@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::collections::VecDeque;
 
 use sake_save::Save;
@@ -297,7 +298,7 @@ impl SourceQueue {
     /// 先頭のバッファの値 (GetState の pCurrentBufferContext)。空なら 0。
     #[must_use]
     pub fn current(&self) -> Context {
-        self.buffers.front().map_or(Context(0), |buffer| buffer.context)
+        self.buffers.front().map(|buffer| buffer.context).absent(Absent::Empty, Context(0))
     }
 
     /// GetState の SamplesPlayed: 終わった拍までに使った、流れの初めからの標本の数。
@@ -405,7 +406,7 @@ impl SourceQueue {
     /// `need` 標本を出すのに、残りの他に使う標本の数 (単位の区切りに切り上げる)。
     fn want(&self, need: Frames) -> u32 {
         let missing = need.0.saturating_sub(self.held);
-        missing.checked_next_multiple_of(self.grain).unwrap_or(missing)
+        missing.checked_next_multiple_of(self.grain).absent(Absent::OutOfRange, missing)
     }
 
     /// 鳴っている拍を一歩進める。

@@ -565,6 +565,10 @@ pub struct User {
     /// SetWindowLongPtr で書いた値の上の語。持つウィンドウは少ないので、ウィンドウの表と別に置く (ウィンドウを壊すと忘れる)。
     #[save(49, absent = Default::default())]
     pub(crate) long_highs: BTreeMap<Hwnd, longs::LongHighs>,
+    /// ShowWindowAsync の頼んだ、まだ行っていない見せる・隠す (持ち主のスレッドごと、古い順)。持つスレッドは少ないので、
+    /// スレッドの列と別に置く。
+    #[save(50, absent = Default::default())]
+    pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
 }
 
 impl Default for User {
@@ -574,6 +578,19 @@ impl Default for User {
 }
 
 impl User {
+    /// スレッド `thread` が次に行う見せる・隠すを外して返す。
+    ///
+    /// # 契約
+    /// - 後: 最も古いものを外して返す。無ければ `None` @test(sake::guests showasync::the_default_host_matches_windows)
+    pub(crate) fn next_show(&mut self, thread: ThreadId) -> Option<seq::Step> {
+        let shows = self.shows.get_mut(&thread)?;
+        let show = (!shows.is_empty()).then(|| shows.remove(0));
+        if shows.is_empty() {
+            self.shows.remove(&thread);
+        }
+        show
+    }
+
     /// 子のウィンドウ `hwnd` の親。
     ///
     /// # 契約
@@ -592,10 +609,7 @@ impl User {
     /// # 契約
     /// - 拒む: 0xFFFE の次は尽きて `None` (0xFFFF は返さない) @test(atoms_and_handles_are_fresh_until_they_run_out)
     /// - 後: 0xC000 から順の、前に返していないアトム @test(atoms_and_handles_are_fresh_until_they_run_out)
-    /// - 変える: self.next_atom
     /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<u16>)]
     pub fn take_atom(&mut self) -> Option<u16> {
         let (atom, next) = atoms::next_atom(self.next_atom)?;
@@ -608,7 +622,6 @@ impl User {
     /// # 契約
     /// - 拒む: 32 ビットを超えれば尽きて `None`
     /// - 後: 0x0001_0002 から 2 ずつの、前に返していない、デスクトップ ([`desktop::DESKTOP`]) でないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out) @kani(user_desktop_longs)
-    /// - 変える: self.next_hwnd
     /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
     pub fn take_hwnd(&mut self) -> Option<Hwnd> {
         let (hwnd, next) = desktop::next_window_handle(self.next_hwnd)?;
@@ -622,8 +635,6 @@ impl User {
     /// - 拒む: 無いウィンドウなら `None`
     /// - 後: 生きている (作成と破棄の途中も含む) ウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn window(&self, hwnd: u32) -> Option<&Window> {
         self.windows.get(&Hwnd(hwnd))
     }
@@ -659,7 +670,6 @@ impl User {
     /// # 契約
     /// - 拒む: 列が無いか、合う投函が無く、投函が残るか WM_QUIT が無ければ `None` で何も変えない
     /// - 後: 選び方に合う最も古い投函、無ければ列に投函が一つも無いときだけ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order) @test(sake::guests quitqueue::the_default_host_matches_windows)
-    /// - 変える: self.queues
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let queue = self.queues.get_mut(&thread)?;
@@ -686,7 +696,6 @@ impl User {
     /// # 契約
     /// - 拒む: 何も無ければ `None` で何も変えない
     /// - 後: 投函、WM_QUIT、タイマの順に一つ選ぶ。`remove` なら取り出すか期限を進める @test(taking_follows_the_windows_order)
-    /// - 変える: self.queues, self.timers
     /// - 順序: 投函と WM_QUIT を見てからタイマを見る @test(taking_follows_the_windows_order)
     pub fn take(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         self.take_posted(thread, filter, remove, now).or_else(|| self.take_timer(thread, filter, remove, now))
@@ -697,7 +706,6 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.timers, self.touches, self.long_highs, self.windows, surfaces
     pub fn forget(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         let window = self.close(surfaces, hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -743,7 +751,6 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.long_highs, self.windows, surfaces
     /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.long_highs, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
@@ -770,6 +777,7 @@ impl User {
         self.carets.remove(&thread);
         self.blinks.remove(&thread);
         self.raws.remove(&thread);
+        self.shows.remove(&thread);
         self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
     }
@@ -781,8 +789,6 @@ impl User {
 /// - 拒む: user32 が実行に入っていなければ `End`
 /// - 後: 観測を `first` で進めた @test(sake::guests metrics::the_default_host_matches_windows)。最後のエラーを読めない 16 ビットの
 ///   プログラムでは観測を進めない @test(sake::win16gui a_timer_sends_its_message_until_killed)
-/// - 変える: loans
-/// - 失敗: 何も変えない
 fn saw(loans: &mut sake::win::leaf::Loans<'_>, win: &sake::win::Windows, first: frame::FirstUse) -> Result<(), sake::end::End> {
     let desk = <Desk as sake::win::gui::Beneath>::lend(loans.gui(), win.process()).ok_or(sake::win::state("user32 の状態"))?;
     // 16 ビットのプログラムは最後のエラーを読めないので、一度だけの準備がどの関数で済んだかは結果に出ない。
@@ -797,7 +803,6 @@ fn saw(loans: &mut sake::win::leaf::Loans<'_>, win: &sake::win::Windows, first: 
 /// # 契約
 /// - 拒む: プロセスが生きていて、スレッドがクリップボードを開いているか持っていれば `End`。kome の失敗なら `End`
 /// - 後: [`User::thread_exited`] の表からの除き方、[`sent::thread_exited`] の答え方で、ウィンドウの属性の番号と列の合図を返す @test(sake::guests threadexit::the_default_host_matches_windows)
-/// - 変える: desk, win, env
 /// - 失敗: 変えうる desk, win, env — 表から除いた後で止まる
 fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::win::Env<'_>, thread: ThreadId, alive: bool) -> Result<(), sake::end::End> {
     if clipboard::thread_quits(&mut desk.user, thread) && alive {

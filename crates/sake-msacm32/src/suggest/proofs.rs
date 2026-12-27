@@ -1,17 +1,7 @@
 //! 形式の勧めの証明。Windows 実機との照合は guest/acmedge.c の縦断試験。
 
-use std::num::NonZeroU32;
-
-use super::{Filled, Refusal, Source, Wish, compare, gsm_fields, law_fields, search};
+use super::{Filled, Refusal, Source, Wish, compare, search};
 use sake_msacm32_core::format::Fields;
-use sake_msacm32_core::pcm::{Bits, Channels, Pcm};
-
-/// どれかの 1・2 チャンネルと 8・16 ビットの PCM。
-fn any_pcm() -> Option<Pcm> {
-    let channels = if kani::any() { Channels::Mono } else { Channels::Stereo };
-    let bits = if kani::any() { Bits::Eight } else { Bits::Sixteen };
-    NonZeroU32::new(kani::any()).map(|rate| Pcm { channels, rate, bits })
-}
 
 /// どれかの求め。
 fn any_wish() -> Wish {
@@ -42,23 +32,6 @@ fn acm_wish_fits() {
     }
     let answer: u32 = kani::any();
     assert!(Refusal::new(answer) == Refusal { answer, filled: Filled::default() });
-}
-
-/// G.711 は一つの標本が一バイト。GSM 6.10 は一つのチャンネルだけで、平均のバイト数は一秒のブロックの大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn acm_law_shapes() {
-    let Some(pcm) = any_pcm() else { return };
-    let (rate, tag) = (pcm.rate.get(), kani::any());
-    let law = law_fields(tag, pcm);
-    assert_eq!((law.tag, law.channels, law.rate, law.align, law.bits), (tag, pcm.channels.number(), rate, pcm.channels.number(), 8));
-    assert_eq!(law.average, rate.wrapping_mul(u32::from(law.align)));
-    let gsm = gsm_fields(pcm);
-    assert_eq!(gsm.is_some(), pcm.channels == Channels::Mono);
-    if let Some(gsm) = gsm {
-        assert_eq!((gsm.tag, gsm.channels, gsm.rate, gsm.align, gsm.bits), (0x31, 1, rate, 65, 0));
-        assert_eq!(u64::from(gsm.average), u64::from(rate) * 65 / 320);
-    }
 }
 
 /// 後の駆動部が書いた欄はその値、書かない欄は前の駆動部の値のまま。

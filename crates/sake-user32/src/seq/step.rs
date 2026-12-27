@@ -131,6 +131,16 @@ pub enum Step {
     /// 回した変更を行い、WM_WINDOWPOSCHANGED の WINDOWPOS を決めて列の終わりに回す ([`crate::defer::commit`])。
     #[save(24)]
     Commit(#[save(1)] crate::defer::Commit),
+    /// ShowWindowAsync の見せる・隠す: 取り出すときの様子で [`crate::input::quiet`] の列に展開する。
+    #[save(28)]
+    ShowAsync {
+        /// ウィンドウ。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// ShowWindow の指定 (SW_)。
+        #[save(2)]
+        command: u32,
+    },
 }
 
 impl Step {
@@ -138,8 +148,6 @@ impl Step {
     ///
     /// # 契約
     /// - 後: 値の引数の送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
     #[must_use]
     pub const fn tell(hwnd: Hwnd, words: Words) -> Step {
         Step::Send(Send::values(hwnd, words))

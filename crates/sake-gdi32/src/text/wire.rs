@@ -6,10 +6,6 @@
 ///
 /// # 契約
 /// - 後: 11 個の LONG と 9 個の BYTE の 53 バイト @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn textmetrica_bytes(longs: [i32; 11], tail: [u8; 9]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(53);
     push_longs(&mut bytes, longs);
@@ -30,10 +26,6 @@ pub(super) fn longs(values: [i64; 11]) -> Option<[i32; 11]> {
 ///
 /// # 契約
 /// - 後: 44 バイトを足す @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: bytes
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, [i32; 11]))]
 fn push_longs(bytes: &mut Vec<u8>, longs: [i32; 11]) {
     for word in longs {
@@ -46,10 +38,6 @@ fn push_longs(bytes: &mut Vec<u8>, longs: [i32; 11]) {
 ///
 /// # 契約
 /// - 後: 60 バイト @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 pub(super) fn textmetricw_bytes(longs: [i32; 11], chars: [u16; 4], tail: [u8; 5]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(60);
     push_longs(&mut bytes, longs);
@@ -65,10 +53,6 @@ pub(super) fn textmetricw_bytes(longs: [i32; 11], chars: [u16; 4], tail: [u8; 5]
 ///
 /// # 契約
 /// - 後: 2 つの LONG の 8 バイト @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(8);
     bytes.extend_from_slice(&width.to_le_bytes());
@@ -81,10 +65,6 @@ pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 欄に収まらない値があれば `None`
 /// - 後: 黒い箱の幅と高さ・原点・進みの 20 バイト @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn glyphmetrics_bytes((width, height): (i64, i64), (x, y): (i64, i64), advance: i64) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(20);
     bytes.extend(u32::try_from(width).ok()?.to_le_bytes());

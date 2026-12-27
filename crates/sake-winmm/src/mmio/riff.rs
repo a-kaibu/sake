@@ -3,7 +3,7 @@
 use crate::cases::WinmmCase;
 
 use super::chunk::{Chunk, Find, LIST, RIFF, beyond_parent, chunk_end};
-use super::file::DIRTY;
+use sake_winmm_core::mmio::DIRTY;
 use super::machine::Machine;
 use super::want::{ASCEND_OUT_OF_RANGE, CANNOT_SEEK, CANNOT_WRITE, CHUNK_NOT_FOUND, DONE, FAILED, FROM_START, INVALID_FLAG, Source, Step, Stop, Want};
 

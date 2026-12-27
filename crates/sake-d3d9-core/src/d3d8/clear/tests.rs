@@ -47,9 +47,9 @@ proptest! {
     }
 
     #[test]
-    fn rects_are_sixteen_bytes_apart(rects in any::<u32>(), index in any::<u32>()) {
-        let wide = u64::from(index).wrapping_mul(16).wrapping_add(u64::from(rects));
-        prop_assert_eq!(Listed { rects, index }.address(), u32::try_from(wide).ok());
+    fn items_follow_each_other(base in any::<u32>(), index in any::<u32>(), size in 0u32..32) {
+        let wide = u64::from(index).wrapping_mul(u64::from(size)).wrapping_add(u64::from(base));
+        prop_assert_eq!(Listed { base, index, size }.address(), u32::try_from(wide).ok());
     }
 
     #[test]

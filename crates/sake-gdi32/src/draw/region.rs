@@ -98,9 +98,6 @@ pub(crate) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, brush, w, h): (Hdc
 ///
 /// # 契約
 /// - 後: 領域の点で、左右 `w`・上下 `h` 以内に領域の外の点があるもの。どちらかが負なら空 @test(the_frame_is_the_points_near_the_outside) @test(sake::guests patshape::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 太さはどの値でも (負なら縁が無い)
 fn frame_of(region: &Region, w: i64, h: i64) -> Region {
     let Some(bounds) = region.bounds() else { return Region::default() };
     if w < 0 || h < 0 {

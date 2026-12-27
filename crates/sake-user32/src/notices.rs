@@ -47,8 +47,6 @@ pub struct Notices {
 /// # 契約
 /// - 拒む: 32 ビットを超えれば `None`
 /// - 後: 番号ごとに違う、0 でないハンドル @kani(device_notice_answers)
-///
-/// 篩型で絞らない: 番号はどの値でも (溢れは `None`)
 const fn handle_of(count: u32) -> Option<u32> {
     match count.checked_mul(STEP) {
         Some(offset) => offset.checked_add(FIRST),
@@ -61,8 +59,6 @@ const fn handle_of(count: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: ウィンドウでない受け手 (下の 2 ビットが 1 か 2)、4・8・16 の外の旗、DBT_DEVTYP_HANDLE (6) と 7 より大きい 77 でない種類 (Windows で測っていない)
 /// - 後: 受けるなら `None`、他は最後のエラー @kani(device_notice_answers) @test(sake::guests frompt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と種類はどの値でも (比べるだけ)
 const fn refusal(flags: u32, kind: u32) -> Result<Option<WinError>, InputCase> {
     if flags & !0x1F != 0 {
         return Err(InputCase::NoticeFlags);
@@ -79,10 +75,6 @@ const fn refusal(flags: u32, kind: u32) -> Result<Option<WinError>, InputCase> {
 /// # 契約
 /// - 拒む: 読めない絞り込みと [`refusal`] の拒むもの、尽きたハンドル
 /// - 後: NULL の絞り込みは ERROR_INVALID_PARAMETER、[`refusal`] の答えのあるものはそのエラーで NULL。他は新しいハンドルを返して最後のエラーを 0 にする @test(sake::guests rawinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 登録した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Flags)) -> Result<Reply, End>)]
 fn register_device_notification_w(ctx: &mut Ctx<'_, '_, User>, (_recipient, filter, flags): (Hwnd, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "RegisterDeviceNotificationW";
@@ -104,10 +96,6 @@ fn register_device_notification_w(ctx: &mut Ctx<'_, '_, User>, (_recipient, filt
 /// # 契約
 /// - 拒む: NULL でなく、渡していないか除いたハンドル (Windows で測っていない)
 /// - 後: NULL は ERROR_INVALID_HANDLE で FALSE。他は登録を除いて最後のエラーを 0 にして TRUE @test(sake::guests rawinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 除いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (DeviceNotify,)) -> Result<Reply, End>)]
 fn unregister_device_notification(ctx: &mut Ctx<'_, '_, User>, (handle,): (DeviceNotify,)) -> Result<Reply, End> {
     if handle.0 == 0 {

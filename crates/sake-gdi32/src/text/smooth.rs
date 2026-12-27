@@ -59,8 +59,6 @@ pub(crate) enum Trace {
 ///
 /// # 契約
 /// - 後: 全ての文字が U+2026 までなら [`Trace::Kept`]、仮名や漢字があれば [`Trace::Unsettled`] @kani(gdi_text_trace) @test(sake::gdi gdi::machine_font_traces_match_windows_until_kana_is_drawn)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 pub(super) fn text_trace(units: &[u16]) -> Trace {
     if units.iter().all(|unit| *unit <= 0x2026) { Trace::Kept } else { Trace::Unsettled }
 }
@@ -69,8 +67,6 @@ pub(super) fn text_trace(units: &[u16]) -> Trace {
 ///
 /// # 契約
 /// - 後: ASCII だけなら [`Trace::Kept`]、他は字がコードページで変わるので [`Trace::Unsettled`] @test(sake::guests textkeep::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 pub(super) const fn bytes_trace(bytes: &[u8]) -> Trace {
     if bytes.is_ascii() { Trace::Kept } else { Trace::Unsettled }
 }
@@ -81,8 +77,6 @@ impl Smooth {
     /// # 契約
     /// - 拒む: 測っていない品質なら [`Unsmooth::Unmeasured`]、ClearType の品質の浅い面で跡が [`Trace::Unsettled`] なら [`Unsmooth::Unsettled`]
     /// - 後: NONANTIALIASED はいつも白黒、ANTIALIASED は深い面だけ灰色、ClearType の品質は深い面か使った後なら ClearType、他は白黒 @kani(gdi_smooth_forms) @test(sake::guests textkeep::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 品質はどの値でも (場合を分けるだけ)
     #[flux_rs::spec(fn(u8, bool, Trace) -> Result<Smooth, Unsmooth>)]
     fn of(quality: u8, deep: bool, trace: Trace) -> Result<Smooth, Unsmooth> {
         if quality == NONANTIALIASED || quality == ANTIALIASED && !deep {
@@ -105,8 +99,6 @@ impl Smooth {
     /// # 契約
     /// - 拒む: 溢れれば `None`
     /// - 後: 白黒は画素の真ん中、灰色は画素の 4 つに分けた真ん中、ClearType は 6 つに分けた真ん中が、両端を含めて輪郭の中に入る画素の範囲 @kani(gdi_glyph_edges) @test(sake::guests textink::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (溢れは断る)
     #[flux_rs::spec(fn(Self, i64, i64) -> Option<(i64, i64)>)]
     pub(super) fn columns(self, least: i64, most: i64) -> Option<(i64, i64)> {
         let parts: i64 = match self {
@@ -193,8 +185,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でないか生きたフォントでなければ [`Unsmooth::Unmeasured`]、[`Smooth::of`] の拒むもの
     /// - 後: 品質と面の深さと、選んでから ClearType で使ったかで決まる [`Smooth::of`] @test(sake::guests textkeep::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Result<Smooth, Unsmooth>)]
     pub(crate) fn smooth_of(&self, dc: u32) -> Result<Smooth, Unsmooth> {
         let state = self.dc_ref(Hgdi(dc)).ok_or(Unsmooth::Unmeasured)?;
@@ -206,9 +196,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: ClearType で使えば、他のフォントを選ぶまで ClearType のまま。他は何もしない @test(sake::guests textkeep::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub(crate) fn font_used(&mut self, dc: u32) {
         self.leave(dc, Trace::Kept);
@@ -218,9 +205,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 機械のフォントなら跡 `trace`、他のフォントなら [`Gdi::font_used`] と同じ @test(sake::gdi gdi::machine_font_traces_match_windows_until_kana_is_drawn) @test(sake::guests textkeep::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Trace))]
     pub(super) fn text_used(&mut self, dc: u32, trace: Trace) {
         let trace = if super::TextDc::new(self, "font_used", dc).is_ok_and(|dc| sysfont_of(self, dc).is_some()) { trace } else { Trace::Kept };
@@ -231,9 +215,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: ClearType で使っていなければ何もしない。もう [`Trace::Kept`] なら変えない @test(sake::guests textkeep::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Trace))]
     fn leave(&mut self, dc: u32, trace: Trace) {
         let clear = self.smooth_of(dc) == Ok(Smooth::Clear);

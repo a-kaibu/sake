@@ -63,8 +63,6 @@ const RAMP_STEPS: u32 = 3 * 256;
 
 /// # 契約
 /// - 後: 白黒の行を 16 ビットにそろえたバイト数。あふれは飽和 @test(sake::guests devbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) const fn mono_stride(width: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2)
 }
@@ -74,8 +72,6 @@ pub(super) const fn mono_stride(width: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::guests devbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32; 6] {
     let (bits, row) = match format {
         Format::Screen => (SCREEN_BITS, width.saturating_mul(4)),
@@ -89,8 +85,6 @@ pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32;
 /// # 契約
 /// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
 /// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::guests devbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
     let [red, green, blue, kind] = value.to_le_bytes();
     match (format, kind) {
@@ -120,8 +114,6 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests devbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも (明るさを敷居と比べるだけ)
 pub(super) fn mono_brush(color: Rgb) -> [Rgb; 64] {
     let weighed = |part: u8, weight: u32| u32::from(part).wrapping_mul(weight);
     let light = weighed(color.red, 77).wrapping_add(weighed(color.green, 151)).wrapping_add(weighed(color.blue, 28)) / 256;
@@ -211,8 +203,6 @@ pub(super) const MONO_TABLE: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, rese
 /// # 契約
 /// - 拒む: 32 ビットの形式で 32・24・16 ビット、白黒で 32・1 ビットの他の形は `OtherDeviceBitmap`、並びを作れない大きさは `DibBadSize`
 /// - 後: 下の行から並べた画素と色表 @test(sake::guests compatbits::the_default_host_matches_windows) @test(sake::guests imagelist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットの数はどの値でも (比べるだけ)
 fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32Case> {
     let (depth, palette): (Depth, &'static [Quad]) = match (device.format, bits) {
         (Format::Screen, 32 | 24 | 16) => (Depth::Rgb32, &[]),
@@ -281,8 +271,6 @@ const DPI_TENTHS: i32 = 960;
 ///
 /// # 契約
 /// - 後: HORZRES・DESKTOPHORZRES は画面の幅、VERTRES・DESKTOPVERTRES は高さ、HORZSIZE・VERTSIZE は 96 DPI での長さ (mm、四捨五入)、他は `value` @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows) @kani(gdi_caps_follow_the_screen)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
     let (width, height) = screen.size();
     match index {
@@ -298,8 +286,6 @@ fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
 ///
 /// # 契約
 /// - 後: 測った値を [`caps_on`] で画面の大きさに合わせた値。測った番号の外は 0 @test(sake::guests dibcaps::the_default_host_matches_windows) @kani(gdi_no_system_palette)
-///
-/// 篩型で絞らない: 番号はどの値でも (表に無ければ 0)
 pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
     let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().absent(Absent::NotFound, 0);
     caps_on(screen, index, value)
@@ -308,10 +294,6 @@ pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
 /// # 契約
 /// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
 /// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Index)) -> Result<Reply, End>)]
 fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
@@ -334,10 +316,7 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Res
 ///
 /// # 契約
 /// - 前: `pixels` は幅×高さの画素 @type(Device)
-/// - 拒む: なし
 /// - 後: ビット列 @test(sake::guests devbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn mono_bits(device: &Device) -> Vec<u8> {
     let row_bytes = mono_stride(device.width);
     let mut bytes = vec![0u8; sake::guest::host_len(row_bytes.saturating_mul(device.height))];
@@ -360,8 +339,6 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 画素ごとに青・緑・赤と上の 8 ビットの 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
-///
-/// 篩型で絞らない: 整数を受け取らず、画素を並べるだけ
 fn screen_bits(device: &Device) -> Vec<u8> {
     let raws = device.every_raw();
     let mut bytes = Vec::with_capacity(raws.len().saturating_mul(4));
@@ -376,10 +353,6 @@ fn screen_bits(device: &Device) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 画素の数が幅 × 高さでなければ `End` (内部の不変条件の違反)、オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 画面と同じ 32 ビットのビットマップのハンドル @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, super::packed::Pixels) -> Result<u32, End>)]
 pub fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, pixels: super::packed::Pixels) -> Result<u32, End> {
     if u64::try_from(pixels.colors.len()).ok() != Some(u64::from(width).saturating_mul(u64::from(height))) {
@@ -395,10 +368,6 @@ pub fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, pixels
 /// # 契約
 /// - 拒む: 画素の数が幅 × 高さでないか、黒でも白でもない色なら `End` (内部の不変条件の違反)、オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 白黒のビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, Vec<Rgb>) -> Result<u32, End>)]
 pub fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, colors: Vec<Rgb>) -> Result<u32, End> {
     let whole = u64::try_from(colors.len()).ok() == Some(u64::from(width).saturating_mul(u64::from(height)));
@@ -415,10 +384,7 @@ pub fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, colors: 
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。白黒は行を 16 ビットへ揃えたビット、32 ビットは上の行から一画素 4 バイトの青・緑・赤・上の 8 ビット。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, DataLength, Va)) -> Result<Reply, End>)]
 fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetBitmapBits";
@@ -442,10 +408,7 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
 /// # 契約
 /// - 拒む: 読めないビット列なら `End`
 /// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests ddbtops::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, DataLength, Va)) -> Result<Reply, End>)]
 fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetBitmapBits";
@@ -478,9 +441,6 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
 ///
 /// # 契約
 /// - 後: 4 バイト揃った画素の青・緑・赤と上の 8 ビットを、上の行から順に写す。揃わない終わりのバイトは写さない @test(sake::guests ddbtops::the_default_host_matches_windows)
-/// - 変える: device
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Device, &[u8]))]
 pub(super) fn apply_screen_bits(device: &mut Device, bytes: &[u8]) {
     for (pixel, &[blue, green, red, _]) in device.pixels.iter_mut().zip(bytes.as_chunks::<4>().0) {

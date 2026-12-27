@@ -40,9 +40,6 @@ const WM_CREATE: u32 = 0x0001;
 /// # 契約
 /// - 拒む: モーダル、測った様式の他のテンプレート、無い・他のスレッドの・子の親、見える WS_CLIPCHILDREN の親なら `DialogChild`
 /// - 後: `parent` のウィンドウ @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, template: &Template, parent: Hwnd) -> Result<Hwnd, End> {
     let refused = || unsupported(api, User32Case::DialogChild);
     if mode != Mode::Modeless || template.style & !(super::WS_VISIBLE | DS_3DLOOK | WS_TABSTOP) != CHILD_STYLE {
@@ -61,10 +58,7 @@ pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, 
 /// # 契約
 /// - 拒む: [`parent_of`] を通らない親、[`template_font`] の拒むものなら `End`
 /// - 後: ダイアログを親の子の並びの終わりに作り、親へ WM_PARENTNOTIFY を送る答え @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
-///
-/// 篩型で絞らない: テンプレートはどれでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
     let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
@@ -103,10 +97,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
 ///
 /// # 契約
 /// - 後: `visible` なら [`reveal`] の段で見せて、ダイアログの番号を返す @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る列を始めて止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, bool) -> Result<Reply, End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
     let steps = if visible { reveal(ctx.dll(), hwnd)? } else { Vec::new() };
@@ -118,8 +109,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, vi
 /// # 契約
 /// - 拒む: [`show_steps`] の拒むもの。子でなければ内部の不変条件の違反
 /// - 後: ゲストの子を見せるのと同じ段。画面に見える親の中なら続けて UpdateWindow と同じく、親の更新の領域から子の下を除き、ダイアログと子孫へ WM_PAINT を送る @test(sake::guests dlgtemplatechild::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn reveal(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("子のダイアログの親が無い"));

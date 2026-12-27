@@ -300,8 +300,6 @@ pub(crate) enum BarStart {
 /// # 契約
 /// - 拒む: 絵を描けない実行、前面でないか捕まえられたマウスのある持ち主、二重の追跡、行の無いウィンドウ、項目でない点
 /// - 後: 持ち主がマウスを捕まえ、WM_ENTERMENULOOP からの列を始める
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
 pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart) -> Result<Reply, End> {
     let thread = ctx.thread();
     let user = ctx.dll();
@@ -335,8 +333,6 @@ pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart)
 /// # 契約
 /// - 拒む: 測っていない操作と置き方、持ち主が壊された追跡
 /// - 後: 送るメッセージがあれば送って戻りを待ち ([`Done::Menu`])、尽きれば取り出し直すか TrackPopupMenu の戻り値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
 pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let entry = tracking_mut(ctx.dll_mut(), thread)?;
@@ -494,8 +490,6 @@ pub(crate) fn idle(user: &mut User, thread: ThreadId) -> Option<Step> {
 /// # 契約
 /// - 拒む: WM_QUIT と左の他のボタン、測っていない操作
 /// - 後: キーとマウスは追跡に渡し、他は宛先の手続きへ送る。どちらも [`advance`] へ続く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, message: Message) -> Result<Reply, End> {
     tracking_mut(ctx.dll_mut(), thread)?.idled = false;
     let event = match message.message {

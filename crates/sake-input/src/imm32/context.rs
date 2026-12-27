@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use kome::ThreadId;
 
 use sake::win::args::{Himc};
@@ -105,7 +106,7 @@ fn thread_default(ctx: &mut Ctx<'_, '_, Imm32>, api: &'static str, thread: Threa
 fn window_context(ctx: &mut Ctx<'_, '_, Imm32>, api: &'static str, hwnd: Hwnd) -> Result<(u32, u32), End> {
     let thread = own_window(ctx, api, hwnd)?;
     let default = thread_default(ctx, api, thread)?;
-    let current = super::needs::association(ctx, hwnd).unwrap_or(default);
+    let current = super::needs::association(ctx, hwnd).absent(Absent::Unset, default);
     Ok((current, default))
 }
 

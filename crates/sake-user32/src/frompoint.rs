@@ -44,8 +44,6 @@ const WS_DISABLED: u32 = 0x0800_0000;
 ///
 /// # 契約
 /// - 後: 縁は `Fixed` なら [`FrameEra::captioned`]、`Sizing` なら [`FrameEra::sizing`]。上はそれに題名の欄の高さを足したもの @test(sake::guests formedge400::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (選ぶだけ)
 const fn insets(kind: Frame, era: FrameEra) -> Insets {
     frame::captioned_insets(match kind {
         Frame::Fixed => era.captioned(),
@@ -57,8 +55,6 @@ const fn insets(kind: Frame, era: FrameEra) -> Insets {
 ///
 /// # 契約
 /// - 後: `frame` の border と top @test(sake::guests formedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (写すだけ)
 const fn bounds(frame: Insets) -> Bounds {
     Bounds { border: frame.border, top: frame.top }
 }
@@ -67,8 +63,6 @@ const fn bounds(frame: Insets) -> Bounds {
 ///
 /// # 契約
 /// - 後: 左上からの x・y と、幅・高さ (回る) @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 点はどの値でも (引くだけ)
 const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
     let rect = window.window;
     ((rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)), pt.x.wrapping_sub(rect.left), pt.y.wrapping_sub(rect.top))
@@ -79,8 +73,6 @@ const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
 /// # 契約
 /// - 拒む: [`measured_frame`] の `Fixed` でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
 /// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 点はどの値でも (引くだけ)
 pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Option<u32> {
     if window.menu.is_some() || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
         return None;
@@ -94,8 +86,6 @@ pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Op
 /// # 契約
 /// - 拒む: クライアントの外で、子でも [`measured_frame`] の枠でもないウィンドウか、[`asks`] の拒む点は `NcHitTestOnFrame`。枠の太さの決まり方を測っていない版の実行ファイルなら `End`
 /// - 後: クライアントと子なら真、枠なら [`asks`] @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @test(sake::guests frompt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 点はどの値でも (比べるだけ)
 fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bool, End> {
     if window.client().contains(pt) || matches!(window.family, Family::Child { .. }) {
         return Ok(true);
@@ -110,7 +100,6 @@ fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bo
 /// # 契約
 /// - 拒む: 使えない最上位のウィンドウ (Windows で測っていない) は `DisabledTopLevelHit`
 /// - 後: 子孫を親より先に、兄弟は前から足す。点を含まないか隠れたウィンドウと使えない子は、その子孫ごと足さない @test(sake::guests frompt::the_default_host_matches_windows)
-/// - 変える: found
 /// - 失敗: 変えうる found — 途中まで足して止まる
 #[flux_rs::spec(fn(&User, Hwnd, Point, &mut Vec<Hwnd>) -> Result<(), User32Case>)]
 fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(), User32Case> {
@@ -133,7 +122,6 @@ fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(
 /// # 契約
 /// - 拒む: [`gather`] と [`window_asks`] の拒むもの。透かしたウィンドウが、手続きの中で点の下から無くなっていれば (Windows で測っていない) `End`
 /// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら [`window_asks`] に従い WM_NCHITTEST を送る答えかそのハンドル、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows) @test(sake::guests frompoint::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply, End> {
     if !super::desktop::desktop_rect(ctx.dll().desktop.screen()).contains(pt) {
         return Ok(Reply::Return(0));
@@ -166,10 +154,6 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
 /// # 契約
 /// - 拒む: [`ask`] の拒むもの
 /// - 後: [`ask`] の答え @test(sake::guests frompt::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
 fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
     ask(ctx, Point { x: x.0, y: y.0 }, None)
@@ -180,10 +164,6 @@ fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Res
 /// # 契約
 /// - 拒む: [`ask`] の拒むもの
 /// - 後: HTTRANSPARENT なら次のウィンドウを確かめる答え、他は `hwnd` @test(sake::guests frompt::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 答えはどの値でも (分けるだけ)
 pub(super) fn answered(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, pt: Point, result: u32) -> Result<Reply, End> {
     match Hit::of(result) {
         Hit::Transparent => ask(ctx, pt, Some(hwnd)),
