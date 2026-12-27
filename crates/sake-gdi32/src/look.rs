@@ -56,6 +56,7 @@ impl Op {
             Op::Opaque(area, color) => Op::Opaque(area.shift(across), *color),
             Op::Picture(area, picture) => Op::Picture(area.shift(across), *picture),
             Op::Sliced(area, sliced) => Op::Sliced(area.shift(across), *sliced),
+            Op::Veil(area, pixel) => Op::Veil(area.shift(across), *pixel),
             Op::Within(area) => Op::Within(area.shift(across)),
         }
     }

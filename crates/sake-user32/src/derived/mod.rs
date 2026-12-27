@@ -17,8 +17,6 @@ mod edges;
 mod face;
 mod field;
 mod ink;
-mod outside;
-pub(crate) use outside::fill_outside;
 pub mod paint;
 pub(super) mod bar;
 pub(super) mod list;
@@ -397,7 +395,7 @@ pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 /// - 拒む: 無いウィンドウと、親の無いものは内部の不変条件の違反
 /// - 後: 大きさがウィンドウの長方形と同じ @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizedit_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
-fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
+pub(crate) fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let window = user.window(hwnd.0).ok_or(state("枠を描くコントロールが無い"))?;
     let at = super::family::relative(user, window.family, window.window).ok_or(state("枠を描くコントロールの親が無い"))?;
     let (width, height) = window.window.size();
