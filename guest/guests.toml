@@ -2372,6 +2372,26 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "istextunicode"
+about = "IsTextUnicode の判定のゲスト (`guest/istextunicode.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "istextunicodeja"
+about = "IsTextUnicode を ANSI コードページ 932 で呼ぶゲスト (`guest/istextunicodeja.c`)。"
+golden = true
+safeseh = false
+codepage = 932
+
+[[guest]]
+name = "istextweightja"
+about = "IsTextUnicode の統計の重みを ANSI コードページ 932 で測るゲスト (`guest/istextweightja.c`)。"
+golden = true
+safeseh = false
+codepage = 932
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -7916,6 +7936,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listtype"
+about = "隠れた SysListView32 が文字を打って項目を探すときの動きを問うゲスト (`guest/listtype.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listpage"
 about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
@@ -10044,6 +10070,12 @@ machine = "x64"
 [[guest]]
 name = "x64evtrace"
 about = "x64 の ETW の提供者の関数のゲスト (`guest/x64evtrace.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64istextunicode"
+about = "x64 の IsTextUnicode のゲスト (`guest/x64istextunicode.c`)。"
 golden = true
 machine = "x64"
 

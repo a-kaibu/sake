@@ -4,7 +4,7 @@ use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::answering::{Stop, foreign, given, put, settled};
+use crate::answering::{Stop, foreign, given, settled, told_guid};
 use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 
@@ -66,9 +66,8 @@ impl State<'_> {
 /// # 契約
 /// - 拒む: デコーダーでなければ `NotWicObject` で止まる。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は入れ物の形式の GUID を書いて S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::the_decoder_answers_by_its_container)
-pub fn get_container_format(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let container = state.container(this)?;
-    settled(put(&mut state.guest, out, &container))
+pub fn get_container_format(state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    told_guid(state.container(this), state.guest, out)
 }
 
 /// IWICBitmapDecoder::GetPreview。
