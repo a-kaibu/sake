@@ -1,9 +1,10 @@
 use proptest::prelude::*;
 
 use super::super::super::fake::Fake;
-use super::super::tests::{PALETTE, control, file, image};
-use super::super::{Found, Step, Walk};
-use super::{Animation, Copy, Rows};
+use super::super::tests::{PALETTE, application, comment, control, file, image};
+use super::super::{Found, Step as Walked, Walk};
+use super::{Animation, Rows, Step, Target};
+use crate::incoming::gif::Held;
 
 /// 流れを `fake` に読ませて、作成の呼び順をたどる。
 fn created(fake: &mut Fake<'_>) -> Found {
@@ -11,54 +12,85 @@ fn created(fake: &mut Fake<'_>) -> Found {
     loop {
         let answer = fake.answer(&ask);
         match walk.step(&answer) {
-            Step::Ask(next) => ask = next,
-            Step::Found(found) => return found,
-            end @ (Step::Failed(_) | Step::Unmeasured) => panic!("{end:?}"),
+            Walked::Ask(next) => ask = next,
+            Walked::Found(found) => return found,
+            end @ (Walked::Ended | Walked::Failed(_) | Walked::Unmeasured) => panic!("{end:?}"),
         }
     }
 }
 
-/// 行 `rows` を写し終えるまで答えて、呼び順とファイルを返す。
-fn copied(fake: &mut Fake<'_>, animation: &mut Animation, rows: (u32, u32), height: u32) -> (String, Option<Vec<u8>>) {
-    fake.log.clear();
-    let mut step = animation.copy(Rows { top: rows.0, bottom: rows.1 }, height);
+/// 呼び出しに答え終えるまで進めて、呼び順と結果を返す。
+fn answered(fake: &mut Fake<'_>, animation: &mut Animation, mut step: Step) -> (String, Step) {
     for _ in 0..1000 {
-        match step {
-            Copy::Ask(ask) => step = animation.answered(&fake.answer(&ask)),
-            Copy::Ready(file) => return (fake.trace(), Some(file)),
-            Copy::Unmeasured => return (fake.trace(), None),
-        }
+        let Step::Ask(ask) = step else { return (fake.trace(), step) };
+        step = animation.answered(&fake.answer(&ask));
     }
     panic!("終わらない");
 }
 
-/// 実機の記録: 小さい絵は初めの写しで呼ばず、上へ戻る写しだけが読み直す。大きい絵の全体の写しは、二度目から読み直す。
-#[test]
-fn copies_follow_windows() {
-    let small = file((5, 4), &PALETTE, &[image(5, 4, 0, &[])]);
-    let mut fake = Fake::new(&small);
-    let mut animation = Animation::new(created(&mut fake));
-    for (rows, expected) in [((0, 1), ""), ((1, 2), ""), ((0, 4), "s0:36 r4096"), ((0, 1), "s0:36 r4096"), ((1, 2), "")] {
-        assert_eq!(copied(&mut fake, &mut animation, rows, 4).0, expected, "{rows:?}");
+/// 実機の記録の名前のファイルと、絵の大きさ。
+fn named(name: &str) -> (Vec<u8>, Vec<(u32, u32)>) {
+    let big = || image(100, 60, 0, &[]);
+    match name {
+        "one" => (file((5, 4), &PALETTE, &[image(5, 4, 0, &[])]), vec![(5, 4)]),
+        "two" => (file((5, 4), &PALETTE, &[application(), control(), image(5, 4, 0, &[]), control(), image(3, 2, 1, &[])]), vec![(5, 4), (3, 2)]),
+        "two100" => (file((100, 60), &PALETTE, &[big(), control(), big()]), vec![(100, 60), (100, 60)]),
+        "two200" => (file((100, 200), &PALETTE, &[control(), image(100, 200, 0, &[]), image(100, 200, 0, &PALETTE)]), vec![(100, 200), (100, 200)]),
+        "three" => (file((100, 60), &PALETTE, &[big(), image(100, 30, 0, &[]), comment(), image(10, 10, 0, &[])]), vec![(100, 60), (100, 30), (10, 10)]),
+        other => panic!("{other}"),
     }
-    let large = file((100, 60), &PALETTE, &[image(100, 60, 0, &[])]);
-    let mut fake = Fake::new(&large);
-    let mut animation = Animation::new(created(&mut fake));
-    let (first, made) = copied(&mut fake, &mut animation, (0, 60), 60);
-    assert_eq!(first, "r3877");
-    assert_eq!(made.unwrap(), large);
-    assert_eq!(copied(&mut fake, &mut animation, (0, 60), 60).0, "s0:36 r4096 r4096");
 }
 
-/// 読んだ小塊から作るファイルは、最初の絵だけを持つ。
+/// 実機の記録: 数え方、絵の選び方、写しを、どの順でしても流れの呼び順が合う。
+#[test]
+fn the_order_matches_windows() {
+    let mut wrong = Vec::new();
+    for line in include_str!("windows.txt").lines() {
+        let (title, ops) = line.split_once('\t').unwrap();
+        let (data, sizes) = named(title.split(' ').next().unwrap());
+        let mut fake = Fake::new(&data);
+        let mut animation = Animation::new(created(&mut fake));
+        for (at, op) in ops.split('\t').enumerate() {
+            let [kind, index, expected]: [&str; 3] = op.splitn(3, ':').collect::<Vec<_>>().try_into().unwrap();
+            let index: u32 = index.parse().unwrap();
+            fake.log.clear();
+            let step = match kind {
+                "c" => animation.count(),
+                "g" | "m" => animation.seek(index),
+                _ => {
+                    let height = sizes[usize::try_from(index).unwrap()].1;
+                    animation.copy(Target { index, height }, Rows { top: 0, bottom: height })
+                }
+            };
+            let (trace, end) = answered(&mut fake, &mut animation, step);
+            let right = match (&end, kind) {
+                (Step::Known, "c") => animation.frames() == index,
+                (Step::Known, "g") | (Step::Missing, "m") | (Step::Ready(_), "p") => true,
+                (Step::Ask(_) | Step::Known | Step::Missing | Step::Ready(_) | Step::Unmeasured, _) => false,
+            };
+            if trace != expected || !right {
+                wrong.push(format!("{title} {at} {kind}{index} {end:.40?}\n  実機 {expected}\n  sake {trace}"));
+                break;
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// 読んだ小塊から作るファイルは、写す絵だけを持つ。画素の無いファイルは知っている絵を全部持つ。
 #[test]
 fn the_first_picture_makes_a_file() {
     let two = file((5, 4), &PALETTE, &[control(), image(5, 4, 0, &PALETTE), image(5, 4, 0, &[])]);
     let mut fake = Fake::new(&two);
     let mut animation = Animation::new(created(&mut fake));
-    let made = copied(&mut fake, &mut animation, (0, 4), 4).1.unwrap();
-    let first = file((5, 4), &PALETTE, &[control(), image(5, 4, 0, &PALETTE)]);
-    assert_eq!(made, first);
+    let step = animation.copy(Target { index: 0, height: 4 }, Rows { top: 0, bottom: 4 });
+    let (_, Step::Ready(made)) = answered(&mut fake, &mut animation, step) else { panic!("写せない") };
+    assert_eq!(made, file((5, 4), &PALETTE, &[control(), image(5, 4, 0, &PALETTE)]));
+    let step = animation.count();
+    assert_eq!(answered(&mut fake, &mut animation, step).1, Step::Known);
+    assert_eq!(animation.frames(), 2);
+    assert!(animation.outline().starts_with(&two[..13]));
+    assert!(animation.outline().len() < two.len());
 }
 
 /// 窓に収まらない絵の一部の写しは、呼び順を測っていない。
@@ -67,24 +99,64 @@ fn partial_copies_of_a_large_picture_stop() {
     let large = file((100, 200), &PALETTE, &[image(100, 200, 0, &[])]);
     let mut fake = Fake::new(&large);
     let mut animation = Animation::new(created(&mut fake));
-    assert_eq!(copied(&mut fake, &mut animation, (0, 1), 200).1, None);
-    assert!(copied(&mut fake, &mut animation, (100, 200), 200).1.is_some());
-    assert_eq!(copied(&mut fake, &mut animation, (0, 1), 200).1, None);
-    assert_eq!(animation.answered(&crate::incoming::Answer::default()), Copy::Unmeasured);
+    assert_eq!(animation.copy(Target { index: 0, height: 200 }, Rows { top: 0, bottom: 1 }), Step::Unmeasured);
+    let step = animation.copy(Target { index: 0, height: 200 }, Rows { top: 100, bottom: 200 });
+    assert!(matches!(answered(&mut fake, &mut animation, step).1, Step::Ready(_)));
+    assert_eq!(animation.copy(Target { index: 0, height: 200 }, Rows { top: 0, bottom: 1 }), Step::Unmeasured);
+    assert_eq!(animation.answered(&crate::incoming::Answer::default()), Step::Unmeasured);
 }
 
 proptest! {
-    /// どの順にどの行を写しても、写せれば同じファイルができる。
+    /// どの順に数えて選んで写しても、写せれば同じ絵のファイルができる。
     #[test]
-    fn any_order_of_rows_gives_the_same_picture(rows in proptest::collection::vec((0_u32..60, 1_u32..61), 1..8)) {
-        let data = file((100, 60), &PALETTE, &[image(100, 60, 0, &[])]);
+    fn any_order_gives_the_same_pictures(ops in proptest::collection::vec((0_u32..5, 0_u32..3), 1..12)) {
+        let (data, sizes) = named("three");
         let mut fake = Fake::new(&data);
         let mut animation = Animation::new(created(&mut fake));
-        for (top, height) in rows {
-            let bottom = top.saturating_add(height).min(60);
-            if let Some(made) = copied(&mut fake, &mut animation, (top, bottom), 60).1 {
-                prop_assert_eq!(&made, &data);
+        let mut made: [Option<Vec<u8>>; 3] = [None, None, None];
+        for (kind, index) in ops {
+            let step = match kind {
+                0 => animation.count(),
+                1 => animation.seek(index),
+                _ if index < animation.frames() => {
+                    let height = sizes[usize::try_from(index).unwrap()].1;
+                    animation.copy(Target { index, height }, Rows { top: 0, bottom: height })
+                }
+                _ => continue,
+            };
+            let (_, end) = answered(&mut fake, &mut animation, step);
+            if let Step::Ready(file) = end {
+                let slot = &mut made[usize::try_from(index).unwrap()];
+                if let Some(before) = slot {
+                    prop_assert_eq!(before, &file);
+                }
+                *slot = Some(file);
             }
+            prop_assert!(animation.frames() <= 3);
         }
+    }
+
+    /// 窓の続きから読めるのは、使い終えた所より後で、窓の中か終わりの位置だけ。
+    #[test]
+    fn the_window_reaches_only_unread_bytes(from in 0_u64..100, len in 0_usize..100, used in 0_u64..300, at in 0_u64..300) {
+        let held = Held { from, window: vec![0; len], position: 0, used };
+        let end = from.saturating_add(u64::try_from(len).unwrap());
+        prop_assert_eq!(held.reaches(at), used <= at && from <= at && at <= end);
+    }
+
+    /// 画素の無いファイルは、読める GIF で、知っている数の絵を持つ。
+    #[test]
+    fn the_outline_holds_every_known_picture(walked in 0_u32..3) {
+        let (data, _) = named("three");
+        let mut fake = Fake::new(&data);
+        let mut animation = Animation::new(created(&mut fake));
+        let step = animation.seek(walked);
+        answered(&mut fake, &mut animation, step);
+        let outline = animation.outline();
+        let mut again = Fake::new(&outline);
+        let mut read = Animation::new(created(&mut again));
+        let step = read.count();
+        answered(&mut again, &mut read, step);
+        prop_assert_eq!(read.frames(), animation.frames());
     }
 }
