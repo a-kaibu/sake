@@ -103,6 +103,22 @@ static HWND create(const char *name, LPCWSTR class_name, LPCWSTR title, DWORD st
     return window;
 }
 
+static HWND early;
+static HWND late;
+
+/* 作成の途中の重なるウィンドウに子を作る (Notepad++ の主ウィンドウと同じ)。 */
+static LRESULT CALLBACK busy_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == WM_NCCREATE) {
+        early = create("early", L"SakeScintilla", L"early", WS_SCINTILLA, 3, 4, 50, 20, hwnd, 7, 0);
+        describe(early, hwnd);
+    }
+    if (msg == WM_CREATE) {
+        late = create("late", L"SakeScintilla", L"late", 0x50000000u, 5, 6, 70, 30, hwnd, 8, 0);
+        describe(late, hwnd);
+    }
+    return proc(hwnd, msg, wparam, lparam);
+}
+
 void entry(void) {
     HWND parent;
     HWND editor;
@@ -129,6 +145,16 @@ void entry(void) {
     done("destroy", (DWORD)DestroyWindow(parent));
     put_value("alive editor", (DWORD)IsWindow(editor));
     put_value(" shown", (DWORD)IsWindow(shown));
-    put("\r\nchildwinw: end\r\n");
+    put("\r\n");
+    register_class(L"SakeBusyParent", busy_proc);
+    step("busy");
+    parent = CreateWindowExW(0x10u, L"SakeBusyParent", L"busy", 0x06CF0000u, 100, 60, 640, 480, NULL, NULL,
+                             GetModuleHandleW(NULL), NULL);
+    done("busy", parent != NULL);
+    describe(early, parent);
+    describe(late, parent);
+    step("destroy.busy");
+    done("destroy.busy", (DWORD)DestroyWindow(parent));
+    put("childwinw: end\r\n");
     ExitProcess(42);
 }

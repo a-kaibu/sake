@@ -1,4 +1,4 @@
-//! ゲストのクラスの子のウィンドウ (WS_CHILD): CreateWindowExA の続き、見えない親の中の表示・並べ替え・破棄の、子だけの規則。
+//! ゲストのクラスの子のウィンドウ (WS_CHILD): CreateWindowExA と CreateWindowExW の続き、見えない親の中の表示・並べ替え・破棄の、子だけの規則。
 //!
 //! Windows 実機 (808) で測った順:
 //!
@@ -154,16 +154,16 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
     }
 }
 
-/// CreateWindowExA で、ゲストのクラスの子のウィンドウを作り始める。
+/// CreateWindowExA か CreateWindowExW (`encoding`) で、ゲストのクラスの子のウィンドウを作り始める。
 ///
 /// # 契約
 /// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
-/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
+/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
-    create_of(ctx, args, None)
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12]) -> Result<Reply, End>)]
+pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12]) -> Result<Reply, End> {
+    create_of(ctx, encoding, args, None)
 }
 
 /// [`create`] のうち、クラスを名前で引かず、登録済みのシステムのクラス `system` (アトム) で作る。
@@ -172,34 +172,34 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], Option<u16>) -> Result<Reply, End>)]
-pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
-    const API: &str = "CreateWindowExA";
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12], Option<u16>) -> Result<Reply, End>)]
+pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
+    let api = encoding.create_window();
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
     let freeing = match super::api::window_or_fail(ctx, parent, 0)? {
         Ok(parent) => parent.life == Life::Freeing,
         Err(reply) => return Ok(reply),
     };
-    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(API, case))?;
+    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
-    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
-    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
+    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(api, case))?;
+    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(api, case))?;
     let parent = Hwnd(parent);
     let atom = match system {
         Some(atom) => atom,
-        None => match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
+        None => match creation_class(ctx, encoding, class_name, instance)? {
             Ok(CreationClass::Guest(atom)) => atom,
-            Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
+            Ok(CreationClass::System(_)) => return Err(unsupported(api, User32Case::ChildClassSystem)),
             Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
             Err(reply) => return Ok(reply),
         },
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     if class.menu_name.is_some() {
-        return Err(unsupported(API, User32Case::ChildClassMenu));
+        return Err(unsupported(api, User32Case::ChildClassMenu));
     }
-    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), API, atom)?;
+    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let hidden_cues = ctx.dll().window(parent.0).is_some_and(|parent| parent.cues_hidden);
     let window = Window {
@@ -258,13 +258,14 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Op
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
+    let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
-    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
+    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported(api, case))?;
     window.life = Life::Alive;
     let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {
-        steps.extend(show_steps(ctx.dll(), hwnd, parent, "CreateWindowExA")?);
+        steps.extend(show_steps(ctx.dll(), hwnd, parent, api)?);
     }
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
