@@ -145,8 +145,8 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window, role: &c
     let style = style_bits::without_bars(window.style);
     let styles = Styles { style, ex_style: window.ex_style };
     let styles = match role {
-        crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
-        crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Dialog(_) | crate::Role::Screen => styles,
+        crate::Role::Dialog(_) => if captioned(style) { template::framing(styles) } else { template::unframed(styles) },
+        crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Screen => styles,
     };
     insets(api, era, styles, false)
 }

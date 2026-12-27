@@ -31,6 +31,7 @@ pub mod shelf;
 pub mod snap;
 pub mod sorting;
 pub mod spans;
+pub mod strings;
 pub mod tags;
 pub mod trim;
 pub mod units;

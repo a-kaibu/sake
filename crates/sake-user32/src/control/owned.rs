@@ -1,8 +1,11 @@
 //! ウィンドウの役のうち、コントロールの持つもの (フォントと状態) の読み書き。
 
 use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
+use crate::cases::User32Case;
 use crate::{Hwnd, Life, Role, User};
 use super::{Control, Kind};
 
@@ -11,6 +14,24 @@ use super::{Control, Kind};
 pub(crate) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
     ctx.dll_mut().control_mut(hwnd).ok_or(state("フォントを覚えるコントロールが無い"))?.font = font;
     Ok(())
+}
+
+/// WM_SETFONT: 覚える種類はフォントを覚える (コンボボックスは中の Edit `owner` にも)。
+///
+/// # 契約
+/// - 拒む: 見えるコントロールの描き直し (lparam が 0 でない) は `VisibleControlRepaint`
+/// - 後: Edit は 1、他は 0 @test(sake::guests dialog::the_default_host_matches_windows)
+pub(super) fn font_message(ctx: &mut Ctx<'_, '_, User>, (hwnd, owner): (Hwnd, Hwnd), kind: &Kind, (font, redraw): (u32, u32)) -> Result<Reply, End> {
+    if redraw != 0 && ctx.dll().windows.shown(hwnd) {
+        return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
+    }
+    if kind.takes_font() {
+        set_font(ctx, hwnd, font)?;
+    }
+    if matches!(kind, Kind::ComboBox { .. }) {
+        set_font(ctx, owner, font)?;
+    }
+    Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
 }
 
 /// ウィンドウの役 `role` が文字を自分で持つ Edit の仲間 (Edit・ComboBox・RICHEDIT) か。

@@ -56,7 +56,7 @@ impl User {
     /// - 後: そのスレッドの選び方に合うタイマと点滅の最も近い期限 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
-        let caret = super::control::caret::due(self, thread, filter);
+        let caret = super::control::pressing::system_due(self, thread, filter);
         let timer = earliest(&self.timers, thread, |hwnd| filter.accepts(Hwnd(hwnd), WM_TIMER));
         match (caret, timer) {
             (Some(caret), Some(timer)) => Some(caret.min(timer)),

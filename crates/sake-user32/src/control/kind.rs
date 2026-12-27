@@ -88,6 +88,13 @@ pub enum Kind {
     },
     /// 親が WM_DRAWITEM で描く押しボタン (BS_OWNERDRAW)。
     OwnerButton,
+    /// システムの ScrollBar ([`super::scrollbar`])。
+    ScrollBar {
+        /// 縦の棒 (SBS_VERT) か。
+        vertical: bool,
+        /// 範囲と押しの覚え。
+        held: Box<sake_user32_core::scrollctl::press::Held>,
+    },
 }
 
 impl Kind {
@@ -118,7 +125,7 @@ impl Kind {
             return Mouse::Takes;
         }
         match self {
-            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton => Mouse::Takes,
+            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton | Self::ScrollBar { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
@@ -167,6 +174,7 @@ impl Kind {
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
+            Self::ScrollBar { .. } => 1,
             Self::Progress { .. } | Self::ThemedProgress { .. } => 0,
             Self::RichEdit { .. } => return None,
         })

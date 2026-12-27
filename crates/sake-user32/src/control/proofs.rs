@@ -4,7 +4,7 @@
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_system_class_atoms_differ() {
-    let all = [SystemClass::Dialog, SystemClass::Button, SystemClass::Edit, SystemClass::Static, SystemClass::ComboBox, SystemClass::Progress];
+    let all = [SystemClass::Dialog, SystemClass::Button, SystemClass::Edit, SystemClass::Static, SystemClass::ComboBox, SystemClass::Progress, SystemClass::ScrollBar];
     let a: usize = kani::any();
     let b: usize = kani::any();
     kani::assume(a < all.len() && b < all.len() && a != b);
