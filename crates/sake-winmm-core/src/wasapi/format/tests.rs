@@ -78,3 +78,13 @@ fn converted_formats_follow_the_measured_table() {
     assert_eq!(read(1, 2, 2, 16), Some(Converted::Refused(0x8889_0008)));
     assert_eq!(read(1, 2, 44_101, 16), Some(Converted::Unmeasured));
 }
+
+proptest! {
+    /// どんな欄でも、受けるのはチャンネルと周波数が 0 でなく、区画の大きさを数えられる形だけ。
+    #[test]
+    fn an_accepted_conversion_has_a_measured_rate(plain in any::<[u8; PLAIN_LEN]>()) {
+        if let Some(Converted::Accepted { layout, rate }) = Shape::read(&plain, None).map(Shape::converted) {
+            prop_assert!((1..=2).contains(&layout.channels) && crate::wasapi::convert::least(rate, crate::wasapi::convert::Quality::Fast).is_some());
+        }
+    }
+}

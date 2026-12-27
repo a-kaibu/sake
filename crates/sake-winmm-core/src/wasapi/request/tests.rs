@@ -9,7 +9,7 @@ fn flags_follow_the_measured_table() {
     assert_eq!(flags(0), plain);
     assert_eq!(flags(0x7000_0000), plain);
     assert_eq!(flags(0x000C_0000), Flagged::Accepted { evented: true, converting: None });
-    assert_eq!(flags(0x880C_0000), Flagged::Accepted { evented: true, converting: Some(Quality::Fast) });
+    assert_eq!(flags(0x880C_0000), Flagged::Accepted { evented: true, converting: Some(Quality::Default) });
     assert_eq!(flags(0x0800_0000), Flagged::Refused(0x8007_0057));
     assert_eq!(flags(0x0001_0000), Flagged::Refused(0x8007_0057));
     assert_eq!(flags(2), Flagged::Refused(0x8889_0021));
