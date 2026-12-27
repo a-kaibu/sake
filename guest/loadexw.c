@@ -57,7 +57,6 @@ static const char *const names[] = {
     "shcore",
     "shcore.dll",
     "dwmapi.dll",
-    "dbghelp.dll",
     "imm32.dll",
     "msimg32.dll",
     "version.dll",
