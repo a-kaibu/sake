@@ -331,7 +331,7 @@ impl Kernel32 {
     /// - 後: 上のとおり @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richctl::the_default_host_matches_windows)
     pub(in crate::win) fn unloaded_is_absent(&self, stem: &str) -> bool {
         let unmeasured = self.unmeasured_loads();
-        unmeasured.is_empty() || CLASS_DLLS.iter().any(|class| {
+        unmeasured.is_empty() || super::together::absent_after(&unmeasured, stem) || CLASS_DLLS.iter().any(|class| {
             self.class_set(class).is_some_and(|set| {
                 set.absent.contains(&stem)
                     && unmeasured.iter().all(|loaded| *loaded == class.name || class.always_loads(loaded) || set.extra.contains(loaded) || set.imports.contains(loaded))

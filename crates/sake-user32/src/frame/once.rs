@@ -269,7 +269,7 @@ impl MetricsOnce {
 /// - 拒む: 測った範囲の外の番号、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
-pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
+pub(crate) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";
     let index = index.0.cast_signed();
     let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);

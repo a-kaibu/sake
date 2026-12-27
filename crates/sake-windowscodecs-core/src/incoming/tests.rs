@@ -94,6 +94,7 @@ fn from(data: &[u8], start: u64, fault: Fault) -> (String, Result<u64, u32>) {
             Next::Jpeg(found) => return (folded(&log), Ok(found.size)),
             Next::Gif { found, .. } => return (folded(&log), Ok(found.at)),
             Next::Unmeasured => return (folded(&log), Ok(1)),
+            Next::Animated { loaded, .. } => return (folded(&log), Ok(loaded.first.at)),
         }
     }
 }

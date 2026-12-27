@@ -19,7 +19,6 @@ use sake::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 mod out;
-mod record;
 
 pub use out::Out;
 use super::hit::{Fate, Hit};
@@ -541,9 +540,8 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     }
     let double = double_click(ctx, thread, &entry, hit);
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
-    queue.remove_input(serial);
+    queue.take_input(&entry, double.is_some());
     let message = double.absent(Absent::Declined, entry.message);
-    record::pressed(queue, &entry, double);
     let raw = if let Kind::Raw(raw) = entry.kind { Some((crate::message::words("GetMessageA", entry.message)?.lparam, raw)) } else { None };
     match fate {
         Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),

@@ -245,7 +245,7 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
                     Kind::Child(Child::Deferred(deferred)) => for mapped in deferred.maps {
                         ctx.free_pages(mapped.memory)?;
                     },
-                    Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_) | Child::List(_) | Child::Linkage(_) | Child::Instance(..) | Child::ContextState(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
+                    Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_) | Child::List(_) | Child::Linkage(_) | Child::Instance(..) | Child::ContextState(_) | Child::Opened(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
                 }
                 ctx.dll_mut().farewells.extend(guests);
             }

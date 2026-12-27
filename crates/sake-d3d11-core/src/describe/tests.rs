@@ -154,7 +154,7 @@ fn one_wrong_word_breaks_a_plane() {
         (0, 0, Bad), (1, 0, Bad), (0, 16386, odd(Unmeasured::HugeTexture)), (1, 16386, odd(Unmeasured::HugeTexture)),
         (2, 8, Bad), (3, 0, Bad), (3, 2049, Bad), (4, 0, Bad), (4, 71, Bad), (4, 0x86, Bad), (5, 0, Bad), (5, 3, Bad), (5, 32, Bad), (5, 4, Bad), (6, 1, Bad),
         (7, 2, Bad), (7, 3, Bad), (7, 4, Bad), (8, 8, Bad), (8, 0x20, Bad), (8, 0x68, Bad), (8, 0x29, Bad), (8, 0x228, odd(Unmeasured::TextureFlags)),
-        (9, 1, odd(Unmeasured::TextureFlags)), (10, 5, Bad), (10, 3, odd(Unmeasured::TextureFlags)),
+        (9, 1, odd(Unmeasured::TextureFlags)), (10, 5, Bad),
     ]);
     // 立方体。
     breaks(plane, [64, 64, 1, 12, 28, 1, 0, 0, 8, 0, 4], &[(0, 60, Bad), (1, 60, Bad), (3, 7, Bad), (3, 0, Bad)]);

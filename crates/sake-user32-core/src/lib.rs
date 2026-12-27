@@ -26,6 +26,7 @@ pub mod color;
 #[cfg(test)]
 mod corners;
 pub mod dialog;
+pub mod dpi;
 pub mod drawtext;
 pub mod edge;
 pub mod field;

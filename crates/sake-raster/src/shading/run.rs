@@ -11,14 +11,14 @@ use self::machine::Frame;
 
 mod lanes;
 
-pub(super) use self::lanes::{operands, unsigned_high, signed_high, inner, moved_to, word};
+pub(super) use self::lanes::{operands, unsigned_high, signed_high, inner, moved_to, word, field_mask};
 use self::lanes::{each, pair, truth, select, unary, binary};
 
 use sake_num::{Absent, OrAbsent as _, host_len};
 
 use super::compute::Bank;
 use super::math;
-use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space};
+use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space, Atomic};
 mod access;
 
 /// 一度に進める数。

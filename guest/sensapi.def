@@ -1,0 +1,3 @@
+LIBRARY sensapi.dll
+EXPORTS
+IsNetworkAlive@4

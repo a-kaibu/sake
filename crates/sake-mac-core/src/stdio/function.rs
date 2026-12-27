@@ -111,6 +111,8 @@ pub enum Function {
     Timegm,
     /// `strftime`
     Strftime,
+    /// `strptime`
+    Strptime,
     /// `dirname`
     Dirname,
     /// `fma`
@@ -149,7 +151,7 @@ pub enum Function {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 69] = [
+    pub const ALL: [Function; 70] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -202,6 +204,7 @@ impl Function {
         Function::Gmtime,
         Function::Timegm,
         Function::Strftime,
+        Function::Strptime,
         Function::Dirname,
         Function::Fma,
         Function::Fmod,

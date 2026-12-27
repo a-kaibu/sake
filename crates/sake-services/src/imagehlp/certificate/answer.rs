@@ -23,6 +23,9 @@ use crate::imagehlp::cases::ImagehlpCase;
 /// - 後: 像でなければ ERROR_INVALID_PARAMETER。他は呼び出しの答え @test(sake::guests imagecert::the_default_host_matches_windows) @test(sake::guests imagecerttail::the_default_host_matches_windows)
 pub(super) fn answer(ctx: &mut Ctx<'_, '_, Imagehlp>, api: &'static Api, file: FileKey, call: Call, bytes: &[u8]) -> Result<Reply, End> {
     let name = api.name;
+    if let Call::Digest { level, sink, handle } = call {
+        return crate::imagehlp::digest::begin(ctx, bytes, level, sink, handle);
+    }
     let Some(image) = Image::open(bytes) else { return refused(ctx) };
     match call {
         Call::Header { index, out } => {
@@ -98,6 +101,7 @@ pub(super) fn answer(ctx: &mut Ctx<'_, '_, Imagehlp>, api: &'static Api, file: F
             }
             Removed::Refused(None) => refused(ctx),
         },
+        Call::Digest { .. } => Err(state("像を開いた後の署名の対象")),
     }
 }
 

@@ -4159,6 +4159,41 @@ static void fixed_files(void) {
     put("\n", 1);
 }
 
+// `mountinfo` の並ぶ所: 装置の番号が `statx` の答えと合う。所の数と番号は機械で違う。
+static void mount_table(void) {
+    static const char *const points[] = {"/", "/proc", "/dev"};
+    static char table[65536];
+    static unsigned char answer[256];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/mountinfo", 0, 0);
+    number("open", fd >= 0);
+    word used = 0;
+    sword got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(table + used), sizeof table - 1 - used)) > 0) used += (word)got;
+    table[used] = 0;
+    number("end", got);
+    for (word i = 0; i < sizeof points / sizeof *points; i++) {
+        sword found = 0, major = -1, minor = -1;
+        for (const char *line = table; *line;) {
+            const char *at = line;
+            for (int spaces = 0; spaces < 2; at++) spaces += *at == ' ';
+            sword first = 0, second = 0;
+            while (*at != ':') first = first * 10 + (*at++ - '0');
+            for (at++; *at != ' '; at++) second = second * 10 + (*at - '0');
+            for (at++; *at != ' '; at++) {}
+            const char *point = points[i];
+            for (at++; *point && *at == *point; at++) point++;
+            // (重ねて繋いだ所は、後の行が見える)
+            if (!*point && *at == ' ') found = 1, major = first, minor = second;
+            while (*line++ != '\n') {}
+        }
+        number("listed", found);
+        number("statx", call5(CALL_STATX, (word)-100, (word)points[i], 0, 0x7ff, (word)answer));
+        number("major", *(unsigned *)(answer + 136) == (unsigned)major);
+        number("minor", *(unsigned *)(answer + 140) == (unsigned)minor);
+        number("directory", (*(unsigned short *)(answer + 28) & 0xf000) == 0x4000);
+    }
+}
+
 // `uname` と同じ名前を書く設定と、経路の表の見出し。
 struct mapped_line { word start, end, offset, inode, column; char rights[5], name[128]; int found; };
 
@@ -4589,6 +4624,7 @@ int start(word *stack) {
     else if (same(scene, "events")) event_polls();
     else if (same(scene, "maps")) mapped_files();
     else if (same(scene, "paths")) path_opens();
+    else if (same(scene, "mount_table")) mount_table();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();

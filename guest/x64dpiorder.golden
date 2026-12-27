@@ -1,0 +1,70 @@
+dpiorder: start
+set.aware=0x00000001 error=0x000004d2
+thread
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+early
+ window.context
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+kept
+ window.context
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
+set.process 0xfffffffc
+ result=0x00000000 error=0x00000005
+set.process 0xffffffff
+ result=0x00000000 error=0x00000005
+set.thread=0xffffffff
+0xffffffff
+ previous=0x80006011 error=0x000004d2
+thread
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ restore=0x00006010 error=0x000004d2
+set.thread=0x80006010
+0x80006010
+ previous=0x80006011 error=0x000004d2
+thread
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ restore=0x80006011 error=0x000004d2
+set.thread=0x80006011
+0x80006011
+ previous=0x80006011 error=0x000004d2
+thread
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ restore=0x80006011 error=0x000004d2
+set.thread.stay=0x80006011 error=0x000004d2
+set.thread.back=0x00006010 error=0x00000000
+thread
+ value=0x00006011 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000001 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+process.aware=0x00000001 error=0x000004d2
+process.dpi=0x00000060 error=0x000004d2
+late
+ window.context
+ value=0x00006010 error=0x000004d2
+ valid=0x00000001 error=0x000004d2
+ awareness=0x00000000 error=0x000004d2
+ dpi=0x00000060 error=0x000004d2
+ window.dpi=0x00000060 error=0x000004d2
