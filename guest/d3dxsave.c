@@ -24,7 +24,7 @@ static void answered(HRESULT hr, void *out) {
         const BYTE *bytes = (const BYTE *)((POINTER_OF)table[3])(out);
         DWORD size = ((SIZE_OF)table[4])(out), i;
         line("size", size);
-        for (i = 0; i < size && i < 1024; i++) {
+        for (i = 0; i < size && i < 2048; i++) {
             static const char digits[] = "0123456789abcdef";
             char two[3];
             two[0] = digits[bytes[i] >> 4];
@@ -94,6 +94,14 @@ static void cases(void) {
         put(" ");
         texture_case("texture", 4, 4, 0, A8R8G8B8, files[f]);
     }
+    surface_case("tga 565 wide", 7, 5, R5G6B5, TGA, NULL);
+    surface_case("tga 1555 wide", 6, 5, 25, TGA, NULL);
+    surface_case("tga 4444 wide", 5, 6, A4R4G4B4, TGA, NULL);
+    surface_case("tga 1010102 wide", 7, 5, 31, TGA, NULL);
+    surface_case("bmp wide", 5, 3, R5G6B5, BMP, NULL);
+    texture_case("dds mips 565", 8, 4, 0, R5G6B5, DDS);
+    texture_case("dds mips dxt1", 8, 8, 0, DXT1, DDS);
+    texture_case("tga mips 565", 8, 4, 0, R5G6B5, TGA);
     surface_case("jpg", 3, 2, A8R8G8B8, JPG, NULL);
     surface_case("png", 3, 2, A8R8G8B8, PNG, NULL);
     surface_case("ppm", 3, 2, A8R8G8B8, PPM, NULL);
