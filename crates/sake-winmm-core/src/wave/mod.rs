@@ -2,6 +2,7 @@
 //! ([`status`])、waveOut の出力装置の列 ([`queue`])。
 
 pub mod clip;
+pub mod header;
 pub mod pcm;
 pub mod play;
 pub mod queue;

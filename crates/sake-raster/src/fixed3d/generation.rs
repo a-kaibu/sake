@@ -20,14 +20,14 @@ pub(super) const STEPS: i32 = 32;
 /// 線形の標本の座標 `at` (テクセルの単位) の、前のテクセルの番号と、次のテクセルの重み ([`STEPS`] が全て)。
 ///
 /// # 契約
-/// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値。Direct3D 7 は先に 1/65536 テクセルへ丸める @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
+/// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値。Direct3D 8 は引き算を単精度でし、Direct3D 7 は先に 1/65536 テクセルへ丸める @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows) @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
 pub(super) fn step(at: f64, generation: Generation) -> (i32, i32) {
-    let at = at - 0.5;
     if generation == Generation::Seven {
         const FINE: i32 = 2048;
-        let fixed = floor_i32((at * f64::from(STEPS * FINE)).round_ties_even());
+        let fixed = floor_i32(((at - 0.5) * f64::from(STEPS * FINE)).round_ties_even());
         return (fixed.div_euclid(STEPS * FINE), fixed.rem_euclid(STEPS * FINE) / FINE);
     }
+    let at = f64::from(crate::single::narrow(at) - 0.5);
     let whole = at.floor();
     (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
 }

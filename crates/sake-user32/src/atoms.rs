@@ -4,12 +4,11 @@
 //! - RegisterWindowMessageA は 0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別
 //!   しない名前に同じ番号を返す。空の名前は最後のエラーを変えずに 0。番号は user32 の表 (クラスのアトムと同じ表) から取る。
 
-use sake_save::Save;
+use crate::User;
 use crate::cases::User32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::ctx::Ctx;
 use sake::guest::Va;
-use crate::User;
 use super::{Encoding, class_key};
 use sake::end::End;
 use sake::win::api::{Api, At, unsupported};
@@ -25,45 +24,6 @@ pub static APIS: [Api; 4] = [
 
 /// 測った最も長い登録したメッセージの名前。
 const MESSAGE_NAME_MAX: usize = 255;
-
-/// 登録したメッセージかクリップボードの形式。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Registered {
-    /// 番号。
-    #[save(1)]
-    atom: u16,
-    /// 最初に登録したときの名前。
-    #[save(2)]
-    name: Vec<u8>,
-}
-
-/// 登録した番号 `atom` の名前。
-///
-/// # 契約
-/// - 拒む: 登録していない番号なら `None`
-/// - 後: 最初に登録したときの名前 @test(sake::guests clipboard::the_default_host_matches_windows)
-pub(super) fn registered_name(user: &User, atom: u32) -> Option<&[u8]> {
-    for registered in user.messages.values() {
-        if u32::from(registered.atom) == atom {
-            return Some(&registered.name);
-        }
-    }
-    None
-}
-
-/// user32 の表 (クラスと登録したメッセージの番号) の次の番号と、その次に覚える値。`next` は覚えた値 (0 はまだ一つも取っていない)。
-///
-/// # 契約
-/// - 前: `next` は 0 か [`super::FIRST_ATOM`] 以上 @caller
-/// - 拒む: 0xFFFF まで取り終えれば `None` @kani(user_next_atom)
-/// - 後: 最初は [`super::FIRST_ATOM`]、次からは前の番号の次。覚える値はその番号の次 @kani(user_next_atom) @test(sake::guests msgwide::the_default_host_matches_windows)
-pub(super) const fn next_atom(next: u16) -> Option<(u16, u16)> {
-    let atom = if next == 0 { super::FIRST_ATOM } else { next };
-    match atom.checked_add(1) {
-        Some(following) => Some((atom, following)),
-        None => None,
-    }
-}
 
 /// RegisterWindowMessageA。
 ///
@@ -157,13 +117,12 @@ pub(super) fn message_number(api: &'static str, ctx: &mut Ctx<'_, '_, User>, tex
         return Err(unsupported(api, User32Case::NameOver255BytesOrNonAscii));
     }
     let key = class_key(text.clone());
-    if let Some(registered) = ctx.dll().messages.get(&key) {
-        return Ok(u32::from(registered.atom));
+    if let Some(atom) = ctx.dll().atoms.message(&key) {
+        return Ok(u32::from(atom));
     }
     if ctx.dll().local.classes.values().any(|class| *class.key == *key) {
         return Err(unsupported(api, User32Case::ClassNameSameAsWindow));
     }
-    let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().messages.insert(key, Registered { atom, name: text });
+    let atom = ctx.dll_mut().atoms.register(key, text).ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(u32::from(atom))
 }

@@ -1,11 +1,14 @@
 //! 装置の状態から、共通の描画 ([`sake_raster::fixed3d`]) の手順を組む。
 
-use super::draw::{Held, Refusal, Scene};
+mod textures;
+
+use self::textures::{is_unmeasured_shape, sampled};
+use super::draw::{Refusal, Scene};
 use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use super::update::Layout as Kind;
 use sake_num::{Absent, Clamped, OrAbsent, host_len};
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Side, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use sake_raster::fixed3d::{AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Fog, FogMode, Generation, Haze, Layout, Light, Lighting, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。
@@ -49,70 +52,6 @@ fn real(state: &State, key: Key, at: usize) -> f32 {
 fn matrix(state: &State, index: u32) -> Matrix {
     std::array::from_fn(|at| real(state, Key::Transform(index), at))
 }
-
-/// 段 `stage` に据えたテクスチャ `held` の標本の元。`colors` は今のパレット。
-///
-/// # 契約
-/// - 拒む: 画素を測っていない種類・段・取り方なら `None`
-/// - 後: 状態の取り方で標本するテクスチャ @test(sake::guests d3d8scene::the_default_host_matches_windows)
-fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]) -> Option<Texture<'a>> {
-    let word = |index: u32| state.word(Key::Stage(stage, index), 0);
-    let faces = match held.layout {
-        Kind::Flat => 1,
-        Kind::Cube => FACES,
-        Kind::Volume => return None,
-    };
-    let each = held.levels.len().checked_div(faces)?;
-    let first = host_len(held.lod).min(each.saturating_sub(1));
-    let mut sides = held.levels.chunks(each.max(1)).map(|face| {
-        let mut levels = face.get(first..)?.iter().copied();
-        Some(Side { level: levels.next()??, smaller: levels.collect::<Option<Vec<_>>>()? })
-    });
-    let Side { level: largest, smaller: levels } = sides.next()??;
-    let around = match held.layout {
-        Kind::Cube => Some(Box::new(<[Side<'a>; 5]>::try_from(sides.collect::<Option<Vec<_>>>()?).ok()?)),
-        Kind::Flat | Kind::Volume => None,
-    };
-    let filter = Filter::eight(FilterCodes { mag: word(16), min: word(17), most: word(21) });
-    let mips = match word(18) {
-        0 => None,
-        code @ (1 | 2) => Some(Mips {
-            filter: Filter::eight(FilterCodes { mag: word(17), min: word(17), most: word(21) }),
-            blends: code == 2,
-            bias: real(state, Key::Stage(stage, 19), 0),
-            least: narrow(f64::from(word(20))),
-            last: u8::try_from(levels.len()).ok()?,
-        }),
-        _ => return None,
-    };
-    Some(Texture {
-        level: largest,
-        smaller: if mips.is_some() { levels } else { Vec::new() },
-        format: Format::of(held.format)?,
-        palette: colors,
-        // 立方体は D3DTSS_ADDRESSU・V を読まず、面の端で止める (D3D8.CUBE.EDGE)。
-        address: if around.is_some() { [Address::Clamp; 2] } else { [Address::of(word(13))?, Address::of(word(14))?] },
-        border: word(15),
-        filter,
-        mips: mips.map(|mips| if matches!(filter, Filter::Anisotropic(_)) { Mips { filter, ..mips } } else { mips }),
-        around, subtexel: Generation::Eight,
-    })
-}
-
-/// 段 `stage` の立方体の標本の取り方が、測っていないものか。
-///
-/// # 契約
-/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、小さい段を線形で混ぜるなら真 @test(sake::guests d3d8cube::the_default_host_matches_windows)
-fn is_unmeasured_cube(state: &State, stage: u32) -> bool {
-    let word = |stage: u32, index: u32| state.word(Key::Stage(stage, index), 0);
-    let bumped = stage.checked_sub(1).is_some_and(|before| matches!(word(before, 1), 22 | 23));
-    // 座標の作り方は、頂点の座標 (0) と反射の向き (3) だけを測った。
-    let generated = matches!(word(stage, 11) >> 16, 1 | 2);
-    bumped || generated || word(stage, 16) == 3 || word(stage, 17) == 3 || word(stage, 18) == 2
-}
-
-/// 立方体の面の数。
-const FACES: usize = 6;
 
 /// 段 `stage` の座標の作り方。
 ///
@@ -311,9 +250,9 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
     for (index, place) in (0..used).zip(&mut stages) {
         let texture = match scene.textures.get(host_len(index)) {
             // 立方体の標本で測っていないもの: 画素シェーダー、法線と位置から作る座標、凹凸の段の次、異方性、小さい段の線形の混ぜ、成分で割る座標。
-            Some(Some(held)) if held.layout == Kind::Cube && is_unmeasured_cube(state, index) => return Err(Refusal::Texture),
-            Some(Some(held)) if held.layout == Kind::Cube && shader.is_some() => return Err(Refusal::Texture),
-            Some(Some(held)) if held.layout == Kind::Cube && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),
+            Some(Some(held)) if held.layout != Kind::Flat && is_unmeasured_shape(state, index, held) => return Err(Refusal::Texture),
+            Some(Some(held)) if held.layout != Kind::Flat && shader.is_some() => return Err(Refusal::Texture),
+            Some(Some(held)) if held.layout != Kind::Flat && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),
             Some(Some(held)) => Some(sampled(state, index, held, colors).ok_or(Refusal::Texture)?),
             Some(None) | None => None,
         };

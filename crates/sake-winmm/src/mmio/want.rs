@@ -4,7 +4,8 @@ use sake_save::Save;
 use crate::cases::WinmmCase;
 use sake::win::error::WinError;
 
-use super::chunk::{Chunk, Find};
+pub(super) use sake_winmm_core::mmio::open::{First, Opening, Source};
+use sake_winmm_core::riff::{Chunk, Find};
 use sake_winmm_core::mmio::File;
 
 /// mmio の関数の答え。
@@ -50,57 +51,6 @@ pub(super) enum Device {
     /// 呼び手の手続き。
     #[save(3)]
     Guest(#[save(1)] u32),
-}
-
-/// 書くバイトの元。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Source {
-    /// ゲストの番地から。
-    #[save(1)]
-    Guest(#[save(1)] u32),
-    /// 0 のバイト (塊の詰め物)。
-    #[save(2)]
-    Zero,
-}
-
-/// 名前のファイルの開き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Opening {
-    /// dwDesiredAccess。
-    #[save(1)]
-    pub(super) access: u32,
-    /// dwShareMode。
-    #[save(2)]
-    pub(super) share: u32,
-    /// 空のファイルを作る (CREATE_ALWAYS)。偽なら在るものを探して開く。
-    #[save(3)]
-    pub(super) create: bool,
-}
-
-impl Opening {
-    /// mmioOpen の旗 `flags` の開き方。
-    ///
-    /// # 契約
-    /// - 後: 下の 2 ビットの 0 は読み、1 は書き、他は両方。0x70 の欄の 1 は共有しない、2 は読みだけ、3 は書きだけ、他は両方を許す @kani(winmm_mmio_opening) @test(sake::guests mmioname::the_default_host_matches_windows)
-    pub(super) const fn of(flags: u32) -> Opening {
-        const GENERIC_READ: u32 = 0x8000_0000;
-        const GENERIC_WRITE: u32 = 0x4000_0000;
-        const SHARE_READ: u32 = 1;
-        const SHARE_WRITE: u32 = 2;
-        const CREATE: u32 = 0x1000;
-        let access = match flags & 3 {
-            0 => GENERIC_READ,
-            1 => GENERIC_WRITE,
-            _ => GENERIC_READ | GENERIC_WRITE,
-        };
-        let share = match flags & 0x70 {
-            0x10 => 0,
-            0x20 => SHARE_READ,
-            0x30 => SHARE_WRITE,
-            _ => SHARE_READ | SHARE_WRITE,
-        };
-        Opening { access, share, create: flags & CREATE != 0 }
-    }
 }
 
 /// kernel32 に頼むこと。名前を使うものは、開いている関数の名前を渡す。
@@ -164,20 +114,6 @@ pub(super) enum Disk {
         #[save(1)]
         handle: u32,
     },
-}
-
-/// 手続きへの知らせの一つ目の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum First {
-    /// 値。
-    #[save(1)]
-    Value(#[save(1)] u32),
-    /// 0 のバイトの番地。
-    #[save(2)]
-    Zero,
-    /// 開いている関数の名前。
-    #[save(3)]
-    Name,
 }
 
 /// 進み方が頼むこと。
@@ -457,24 +393,3 @@ impl Operation {
     }
 }
 
-/// 書く元 `from` の `by` バイト先。
-///
-/// # 契約
-/// - 後: 番地は `by` だけ先、0 のバイトはそのまま @kani(winmm_mmio_spans)
-pub(super) const fn advanced(from: Source, by: u32) -> Source {
-    match from {
-        Source::Guest(at) => Source::Guest(at.wrapping_add(by)),
-        Source::Zero => Source::Zero,
-    }
-}
-
-/// 書く元 `from` の `by` バイト先を、手続きの一つ目の引数にする。
-///
-/// # 契約
-/// - 後: 番地は値、0 のバイトは 0 のバイトの番地 @kani(winmm_mmio_spans)
-pub(super) const fn source_from(from: Source, by: u32) -> First {
-    match advanced(from, by) {
-        Source::Guest(at) => First::Value(at),
-        Source::Zero => First::Zero,
-    }
-}

@@ -1,5 +1,6 @@
 //! winmm の MCI の構造体の命令 (`mciSendCommandA`・`mciSendCommandW`)。装置は WAVE ([`super::mciwave`]) と動画 ([`super::mcimovie`])。
 
+use sake_winmm_core::flags::{WAIT, without_wait};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
@@ -53,8 +54,6 @@ const NOT_A_MESSAGE: u32 = 0x09FF;
 
 /// MCI_NOTIFY。
 const NOTIFY: u32 = 0x0001;
-/// MCI_WAIT。
-const WAIT: u32 = 0x0002;
 /// MCI_FROM。
 const FROM: u32 = 0x0004;
 /// MCI_TO。
@@ -126,7 +125,7 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static 
 /// - 後: 種類の名前か番号か拡張子が WAVE ならファイルを読んで開き ([`mciwave::open`])、動画なら [`mcimovie::open`]。知らない種類は MCIERR_INVALID_DEVICE_NAME、使っている別名は MCIERR_DUPLICATE_ALIAS @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (u32, u32, u32)) -> Result<Reply, End>)]
 fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, flags, param): (u32, u32, u32)) -> Result<Reply, End> {
-    let plain = flags & !WAIT;
+    let plain = without_wait(flags);
     if id != 0 || plain & OPEN_ELEMENT == 0 || plain & !(OPEN_ELEMENT | OPEN_ALIAS | OPEN_TYPE | OPEN_TYPE_ID) != 0 {
         return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags));
     }
@@ -230,7 +229,7 @@ fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (comma
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Result<Goal, Code>, End>)]
 fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param: u32) -> Result<Result<Goal, Code>, End> {
-    Ok(match flags & !WAIT {
+    Ok(match without_wait(flags) {
         0 => Err(Code::MissingParameter),
         SEEK_START => Ok(Goal::Start),
         SEEK_END => Ok(Goal::End),

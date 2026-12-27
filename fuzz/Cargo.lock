@@ -801,6 +801,8 @@ dependencies = [
  "flux-rs",
  "sake-d3d11-core",
  "sake-geom",
+ "sake-mem",
+ "sake-num",
  "sake-save",
  "sake-vector",
 ]

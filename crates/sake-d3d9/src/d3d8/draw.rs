@@ -1,5 +1,8 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
+mod held;
+
+use self::held::held;
 use sake_d3d9_core::d3d8::address::{Past, rebase};
 use sake_d3d9_core::d3d8::draw::Array;
 use sake_d3d9_core::d3d8::draw::Call;
@@ -11,7 +14,7 @@ use sake_raster::fixed3d::lines::{narrow, widened};
 use super::state::{Key, set_value};
 use sake_d3d9_core::common::indices;
 use sake_raster::shading::indices::Width;
-use sake_d3d9_core::d3d8::draw::{Held, Plan, Reach, Refusal, Scene, bound, index_range, is_skipped};
+use sake_d3d9_core::d3d8::draw::{Plan, Reach, Refusal, Scene, bound, index_range, is_skipped};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use super::vertex_shading::{self, Form};
 use sake::end::End;
@@ -21,7 +24,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_raster::fixed3d::{Depths, Format, Grain, Level, Shaded, Target};
+use sake_raster::fixed3d::{Depths, Format, Grain, Shaded, Target};
 use sake::win::state;
 
 /// 頂点の並び: ゲストのメモリの先頭と、頂点の間のバイト数と、読める頂点の数 (分からなければ `None`)。
@@ -162,40 +165,6 @@ fn refused(api: &'static str, refusal: Refusal) -> End {
         Refusal::Texture => D3d8Case::DrawTexture,
         Refusal::Vertex => D3d8Case::DrawVertex,
     })
-}
-
-/// 段の中身 `image` の、標本の元。
-///
-/// # 契約
-/// - 拒む: 画素が無いか、大きさが 16 ビットに収まらなければ `None`
-/// - 後: 大きさと画素 @test(sake::guests d3d8mip::the_default_host_matches_windows)
-fn level(image: &Image) -> Option<Level<'_>> {
-    let Image { shape, place, seen, .. } = image;
-    let texels = match (place, seen) {
-        (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => pixels.as_slice(),
-        (Place::Guest(_), None) | (Place::Depth(_), _) => return None,
-    };
-    let (pitch, _) = shape.rows()?;
-    Some(Level { width: u16::try_from(shape.width).ok()?, height: u16::try_from(shape.height).ok()?, pitch: host_len(pitch), texels })
-}
-
-/// 装置 `this` の使う段ごとの、据えたテクスチャ。
-///
-/// # 契約
-/// - 拒む: 装置でないか、据えた物がテクスチャでなければ `api` の `End`
-/// - 後: 段の順のテクスチャ @test(sake::guests d3d8scene::the_default_host_matches_windows)
-fn held<'a>(d3d: &'a D3d8, api: &'static str, this: u32) -> Result<Vec<Option<Held<'a>>>, End> {
-    let mut stages = Vec::new();
-    for texture in bound(&d3d.device(api, this)?.state) {
-        stages.push(if texture == 0 {
-            None
-        } else {
-            let texture = d3d.texture(api, texture)?;
-            let first = texture.first().ok_or(state("段の無いテクスチャ"))?;
-            Some(Held { layout: texture.layout, format: first.format, lod: texture.lod, levels: texture.images.iter().map(level).collect() })
-        });
-    }
-    Ok(stages)
 }
 
 /// 描く先 `target` に、読んだ頂点を描く。`depth` は深度の面の形式。

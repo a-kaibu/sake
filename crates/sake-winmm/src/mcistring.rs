@@ -20,7 +20,7 @@ use sake::win::Reply;
 use super::Winmm;
 use super::mci::{ALL, STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY, WAVEAUDIO, fail, is_wave_name, known_type, play, settle, taken, wave_kind};
 use sake_winmm_core::code::Code;
-use sake_winmm_core::unit::Unit;
+use sake_winmm_core::{layout::WideBuffer, unit::Unit};
 use super::mciwave::{self, After, Request};
 use sake_winmm_core::words::{Line, Opening, Order, Wrong};
 use super::needs;
@@ -137,7 +137,7 @@ impl Talk {
         let kept = needs::shortened(ctx, self.api.name, &text, self.chars, sake::guest::host_len(last))?;
         self.put(ctx, kept.absent(Absent::Declined, text.as_str()))?;
         if said.informs() && self.chars == Chars::Wide {
-            let end = self.at.get().wrapping_add(last.wrapping_mul(2));
+            let end = WideBuffer { at: self.at.get(), last }.last_at();
             let (_, core, env) = ctx.parts();
             abi::write_bytes(core.process, env, Va::new(end), &[0, 0]).or_fault()?.map_err(|_| unsupported(self.api.name, WinmmCase::UnwritableAnswerBuffer))?;
         }

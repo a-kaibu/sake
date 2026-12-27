@@ -4,7 +4,7 @@
 //! Direct3D 8 の装置と同じ規則で決まる。測っていない状態のある描画は `None` で止める。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
 
 use crate::devices::Rasterizer;
 use crate::states::state_default;
@@ -188,7 +188,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
             border: 0,
             filter: Filter::eight(FilterCodes { mag: scene.word(16), min: scene.word(17), most: 1 }),
             mips: None,
-            around: None,
+            body: Body::Flat,
             subtexel: Generation::Seven,
         }),
         None => None,

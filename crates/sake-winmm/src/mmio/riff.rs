@@ -2,13 +2,12 @@
 
 use crate::cases::WinmmCase;
 
-use super::chunk::{Chunk, Find, LIST, RIFF, beyond_parent, chunk_end};
+use sake_winmm_core::riff::{Chunk, Find, HEADER_LEN, LIST, RIFF};
 use sake_winmm_core::mmio::DIRTY;
 use super::machine::Machine;
 use super::want::{ASCEND_OUT_OF_RANGE, CANNOT_SEEK, CANNOT_WRITE, CHUNK_NOT_FOUND, DONE, FAILED, FROM_START, INVALID_FLAG, Source, Step, Stop, Want};
 
-/// 塊の頭 (名前と大きさ) と、RIFF・LIST の種類の長さ。
-const HEADER_LEN: u32 = 8;
+/// RIFF・LIST の種類の長さ。
 const FORM_LEN: u32 = 4;
 /// MMCKINFO の cksize・fccType・dwDataOffset・dwFlags の位置。
 const SIZE_AT: u32 = 4;
@@ -34,7 +33,7 @@ impl Machine<'_> {
         }
         let offset = self.file.position();
         self.ask(Want::Store { at: at.wrapping_add(OFFSET_AT), value: offset })?;
-        if parent.is_some_and(|parent| beyond_parent(offset, parent)) {
+        if parent.is_some_and(|parent| parent.excludes(offset)) {
             return Ok(CHUNK_NOT_FOUND);
         }
         let [id, ..] = self.ask(Want::Load { at })?.words;
@@ -45,11 +44,11 @@ impl Machine<'_> {
         } else {
             self.ask(Want::Store { at: at.wrapping_add(FORM_AT), value: 0 })?;
         }
-        let chunk = Chunk::from_words(self.ask(Want::Load { at })?.words);
-        if find.accepts(chunk.id, chunk.form) {
+        let chunk = Chunk::from(self.ask(Want::Load { at })?.words);
+        if find.accepts(&chunk) {
             return Ok(DONE);
         }
-        let end = chunk_end(offset, chunk.size).ok_or(Stop::Refuse(WinmmCase::SkippedChunkOutOfRange))?;
+        let end = Chunk { offset, ..chunk }.end().ok_or(Stop::Refuse(WinmmCase::SkippedChunkOutOfRange))?;
         if self.seek(end, FROM_START)? == FAILED {
             return Ok(CANNOT_SEEK);
         }
@@ -65,10 +64,10 @@ impl Machine<'_> {
     #[flux_rs::spec(fn(&mut Self, u32, Chunk) -> Result<u32, Stop>)]
     pub(super) fn ascend(&mut self, at: u32, chunk: Chunk) -> Step<u32> {
         if chunk.flags & DIRTY == 0 {
-            let Some(end) = chunk_end(chunk.offset, chunk.size) else { return Ok(ASCEND_OUT_OF_RANGE) };
+            let Some(end) = chunk.end() else { return Ok(ASCEND_OUT_OF_RANGE) };
             return Ok(if self.seek(end, FROM_START)? == FAILED { CANNOT_SEEK } else { DONE });
         }
-        let Some(size) = written_size(self.file.position(), chunk.offset) else { return Ok(CANNOT_WRITE) };
+        let Some(size) = chunk.written(self.file.position()) else { return Ok(CANNOT_WRITE) };
         if size & 1 != 0 && self.write(Source::Zero, 1)? != 1 {
             return Ok(CANNOT_WRITE);
         }
@@ -117,11 +116,3 @@ impl Machine<'_> {
     }
 }
 
-/// 今の位置 `position` までの、中身が `offset` から始まる塊の大きさ。
-///
-/// # 契約
-/// - 拒む: 位置が中身より前なら `None` (guest/mmiowrite.golden の tight.before.ascend)
-/// - 後: 中身の始まりからの数 @kani(winmm_mmio_spans) @test(sake::guests mmiowrite::the_default_host_matches_windows)
-pub(super) const fn written_size(position: u32, offset: u32) -> Option<u32> {
-    if position.cast_signed() < offset.cast_signed() { None } else { Some(position.wrapping_sub(offset)) }
-}

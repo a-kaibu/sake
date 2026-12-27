@@ -77,3 +77,31 @@ impl Code {
 
 #[cfg(kani)]
 mod proofs;
+
+/// 開いている MCI の装置の番号 (上の 16 ビット) が付いた番号の文 (MCIERR_DRIVER_INTERNAL の 0x116)。sake に開いた MCI の装置は無いので、
+/// 番号の装置の駆動の側は文を答えない (guest/mcierror.golden の device)。
+const DRIVER_CLOSED: u32 = 0x116;
+
+/// 番号 `error` の文を引く番号。
+///
+/// # 契約
+/// - 後: 上の 16 ビットが 0 なら番号そのもの、他は [`DRIVER_CLOSED`] @kani(mci_error_codes_stay_in_the_table)
+#[must_use]
+pub const fn table_code(error: u32) -> u32 {
+    if error >> 16 == 0 { error } else { DRIVER_CLOSED }
+}
+
+/// 文の資源の束の番号 (Windows は文を 16 個ずつの束の資源に置く)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bundle(u32);
+
+impl Bundle {
+    /// 番号 `code` の文のある束。
+    ///
+    /// # 契約
+    /// - 後: 下の 4 ビットの他が同じ番号は同じ束 @kani(mci_bundles_hold_sixteen)
+    #[must_use]
+    pub const fn of(code: u32) -> Bundle {
+        Bundle(code >> 4)
+    }
+}
