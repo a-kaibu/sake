@@ -59,6 +59,10 @@ pub enum Case {
     SocketOperation,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
+    /// 写しに渡さない指定、ファイルに穴を空ける指定、先にページを置く指定の madvise と、ファイルの内容に戻す `MADV_DONTNEED`。
+    MemoryAdvice,
+    /// 分け合う所とファイルの対応づけを伸ばすか動かす mremap と、`MREMAP_DONTUNMAP`。
+    Remapping,
     /// 下へ伸びるマッピングを自分で作る (`MAP_GROWSDOWN`)。
     GrowsDown,
     /// 標準の入出力 (パイプ) の、実行できる対応づけか `MAP_SHARED_VALIDATE`。答えがカーネルの版で変わる。

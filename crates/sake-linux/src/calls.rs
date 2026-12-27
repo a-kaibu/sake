@@ -14,6 +14,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
 use sake_linux_core::clone::{self, Cloning, Refused};
 pub use sake_linux_core::clone::Kind;
@@ -244,6 +245,12 @@ pub enum Call {
     AdviseWide,
     /// copy_file_range。
     CopyRange,
+    /// madvise。
+    MemoryAdvise,
+    /// msync。
+    MemorySync,
+    /// mremap。
+    Remap,
     /// time。
     Seconds,
     /// gettimeofday。
@@ -797,6 +804,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
+            Call::MemoryAdvise => self.memory.advise_memory(first, second, third32),
+            Call::MemorySync => self.memory.sync_memory(first, second, third32),
+            Call::Remap => self.memory.remap(Asked { old: Stretch { at: first, length: second }, length: third, flags: fourth, to: fifth }),
             Call::Name => self.name(first),
             Call::Personality => self.personality(first32),
             // (64 ビットでは、長さは三つ目の引数そのもの)

@@ -3,9 +3,10 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Kind, Shown, Status, Whence};
+use sake_files::{Access, Kind, Mounted, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_linux_core::advice::{self, Span};
+use sake_linux_core::ioctl::{self, Cloning, Kinds, Pair};
 use sake_mem::guest::len64;
 
 use super::{Failure, Service};
@@ -29,6 +30,45 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         advice::advised(length, advice)?;
         Ok(0)
+    }
+
+    /// ioctl(2) の `FICLONE` と `FICLONERANGE`。内容を分け合えるファイルシステムは無いので、いつも失敗する。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない引数は EFAULT、開いていなければ EBADF、他は [`clone_refusal`]
+    /// - 後: 何も変わらない @test(processes_behave_like_linux)
+    pub(super) fn clone_contents(&mut self, to: i32, cloning: Cloning, argument: u64) -> Result<u64, Failure> {
+        let sink = self.disk.files.opened(to).map_err(failure)?;
+        let from = match cloning {
+            // (引数は `unsigned long` で、記述子は下の 32 ビット)
+            Cloning::Whole => low32(argument).cast_signed(),
+            // `struct file_clone_range` の初めの欄は `__s64 src_fd`。
+            Cloning::Range => {
+                let range = self.given(argument, 32)?.ok_or(Errno::BadAddress)?;
+                let first = range.first_chunk().copied().ok_or(Errno::BadAddress)?;
+                low32(u64::from_le_bytes(first)).cast_signed()
+            }
+        };
+        let source = self.disk.files.opened(from).map_err(failure)?;
+        let (read, read_at) = self.placed(from)?;
+        let (write, write_at) = self.placed(to)?;
+        let kinds = match (read, write) {
+            (Some(Kind::Directory), _) | (_, Some(Kind::Directory)) => Kinds::Directory,
+            (Some(Kind::File), Some(Kind::File)) => Kinds::Files,
+            (Some(Kind::File | Kind::Link | Kind::Fifo | Kind::Socket | Kind::Device(_)) | None, Some(Kind::File | Kind::Link | Kind::Fifo | Kind::Socket | Kind::Device(_)) | None) => Kinds::Other,
+        };
+        let open = matches!(source.access, Access::Read | Access::ReadWrite) && matches!(sink.access, Access::Write | Access::ReadWrite) && !sink.status.has(Status::APPEND);
+        Err(ioctl::clone_refusal(Pair { same_mount: read_at == write_at, kinds, open }).into())
+    }
+
+    /// 記述子の指すものの種類 (木の中のものだけ) と、置かれている所。
+    fn placed(&self, fd: i32) -> Result<(Option<Kind>, Mounted), Failure> {
+        Ok(match self.disk.files.stat_open(fd).map_err(failure)? {
+            Shown::Node(stat) => (Some(stat.kind), self.disk.files.volume_open(fd).map_err(failure)?.mounted),
+            Shown::Pipe { .. } | Shown::Outside(_) => (None, Mounted::Pipes),
+            Shown::Socket { .. } => (None, Mounted::Sockets),
+            Shown::Anonymous => (None, Mounted::Anonymous),
+        })
     }
 
     /// copy_file_range(2)。
