@@ -85,7 +85,11 @@ static void paint(const char *label, HWND bar, HDC dc) {
     }
 }
 
-static HBITMAP strip(HDC dc) {
+/* 二枚目を一列ごとに違う色にすると、無効のボタンがどの色を形に数えるかが分かる。 */
+static const DWORD SHADES[12] = {0x00FFFFFFu, 0x00FEFEFEu, 0x00F0F0F0u, 0x00E3E3E3u, 0x00C0C0C0u, 0x00A0A0A0u,
+                                 0x00808080u, 0x00000000u, 0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0x00FFFF00u};
+
+static HBITMAP strip(HDC dc, int shades) {
     BITMAPINFOHEADER header = {0};
     LPVOID bits;
     DWORD *at;
@@ -103,14 +107,15 @@ static HBITMAP strip(HDC dc) {
         for (x = 0; x < 2 * ICON; x++) {
             int u = x % ICON;
             int inside = u >= 2 && u < 14 && y >= 2 && y < 14;
-            DWORD color = x < ICON ? (y < 8 ? 0x00C03020u : 0x002060C0u) : (u < 8 ? 0x00404040u : 0x00E0E0E0u);
+            DWORD color = x < ICON ? (y < 8 ? 0x00C03020u : 0x002060C0u) : (shades && inside ? SHADES[u - 2] : (u < 8 ? 0x00404040u : 0x00E0E0E0u));
             at[y * 2 * ICON + x] = inside ? color : 0x00FF00FFu;
         }
     }
     return bitmap;
 }
 
-static void scenario(const char *name, HWND parent, DWORD style, int labels, HGDIOBJ font, HDC dc, HBITMAP images) {
+static void scenario(const char *name, HWND parent, DWORD style, int labels, int shades, HGDIOBJ font, HDC dc) {
+    HBITMAP images = strip(dc, shades);
     static const unsigned short first[] = {'A', 'd', 'd', 0};
     static const unsigned short second[] = {'T', 'e', 's', 't', 0};
     TBBUTTON_ buttons[4];
@@ -150,6 +155,7 @@ static void scenario(const char *name, HWND parent, DWORD style, int labels, HGD
     }
     paint(name, bar, dc);
     DestroyWindow(bar);
+    DeleteObject(images);
 }
 
 static void run(void) {
@@ -158,7 +164,6 @@ static void run(void) {
     HWND parent;
     HDC dc;
     HBITMAP canvas;
-    HBITMAP images;
     HGDIOBJ font;
     LPVOID bits;
 
@@ -182,9 +187,8 @@ static void run(void) {
     canvas = CreateDIBSection(dc, &header, 0, &bits, NULL, 0);
     pixels = (DWORD *)bits;
     SelectObject(dc, canvas);
-    images = strip(dc);
-    scenario("flat text", parent, 0x50000B00u, 1, font, dc, images);
-    scenario("flat", parent, 0x50000B00u, 0, font, dc, images);
-    scenario("rebar child", parent, 0x50000944u, 1, font, dc, images);
-    scenario("plain", parent, 0x50000000u, 0, font, dc, images);
+    scenario("flat text", parent, 0x50000B00u, 1, 0, font, dc);
+    scenario("flat", parent, 0x50000B00u, 0, 0, font, dc);
+    scenario("shades", parent, 0x50000B00u, 0, 1, font, dc);
+    scenario("plain", parent, 0x50000000u, 0, 0, font, dc);
 }
