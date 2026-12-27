@@ -108,17 +108,58 @@ static void unload(LOADED_IMAGE *image) {
     line(" error", GetLastError());
 }
 
+static void delete_file(const char *name) {
+    SetLastError(0x1234);
+    line(" delete", (DWORD)DeleteFileA(name));
+    line(" error", GetLastError());
+}
+
+/* 読み込んでいる間の、ハンドルと、ファイルの消し方と書き込み。 */
+static void held(void) {
+    LOADED_IMAGE *a, *b, *c;
+    HANDLE writer;
+    a = load("ilplug.dll", NULL, 0);
+    if (a == NULL) {
+        return;
+    }
+    line(" file type", GetFileType(a->file));
+    line(" size", a->size_of_image == GetFileSize(a->file, NULL));
+    SetLastError(0x1234);
+    writer = CreateFileA("ilplug.dll", 0x40000000, 7, NULL, 3, 0x80, NULL);
+    line(" write open", writer != (HANDLE)-1);
+    line(" error", GetLastError());
+    if (writer != (HANDLE)-1) {
+        CloseHandle(writer);
+    }
+    delete_file("ilplug.dll");
+    /* 別の書き方の同じファイルと、別のファイル。 */
+    b = load(".\\ilplug.dll", NULL, 0);
+    line(" same struct", b == a);
+    if (b != a) {
+        unload(b);
+    }
+    c = load("il.bin", NULL, 0);
+    if (c != NULL) {
+        line(" a next c", a->links.next == &c->links);
+        line(" a previous c", a->links.previous == &c->links);
+        line(" c next a", c->links.next == &a->links);
+        line(" c previous a", c->links.previous == &a->links);
+        line(" a previous is c next", a->links.previous == c->links.next);
+        line(" a next is c previous", a->links.next == c->links.previous);
+    }
+    unload(a);
+    if (c != NULL) {
+        line(" c alone", c->links.next == c->links.previous);
+        unload(c);
+    }
+    unload(load("ilplug.dll", "nowhere", 0));
+}
+
 static void save(const char *name, const char *bytes, DWORD count) {
     DWORD written = 0;
     HANDLE file = CreateFileA(name, 0x40000000, 0, NULL, 2, 0x80, NULL);
     WriteFile(file, bytes, count, &written, NULL);
     CloseHandle(file);
-}
-
-static void delete_file(const char *name) {
-    SetLastError(0x1234);
-    line(" delete", (DWORD)DeleteFileA(name));
-    line(" error", GetLastError());
 }
 
 void entry(void) {
@@ -146,13 +187,17 @@ void entry(void) {
             line(" same view", second->mapped == mapped);
             line(" same struct", second == image);
         }
+        /* 同じ構造体なら、解くのは一度 (32bit は二度目でヒープが壊れる)。 */
         unload(second);
-        delete_file("ilplug.dll");
-        unload(image);
+        if (second != image) {
+            unload(image);
+        }
         region(" view after", mapped);
     }
     CopyFileA(self, "ilplug.dll", 0);
     unload(load("ilplug.dll", NULL, 0));
+    held();
+    CopyFileA(self, "ilplug.dll", 0);
     unload(load("ILPLUG", NULL, 0));
     unload(load("ildeep", "ildir", 0));
     unload(load("ildeep", "nowhere;ildir", 0));
