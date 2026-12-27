@@ -40,6 +40,7 @@ mod pixelformat;
 pub mod regions;
 pub(crate) mod mapping;
 mod spare;
+mod stocks;
 pub use self::spare::Spare;
 pub use sake_gdi32_core::surface;
 mod syspalette;
@@ -492,23 +493,7 @@ impl Gdi {
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
         let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
         gdi.use_stock_fonts(options.code_page);
-        gdi.bind_stock_fonts(options.code_page);
         Ok(gdi)
-    }
-
-    /// 標準のフォントを、コードページ `page` の Windows のものにする。
-    ///
-    /// # 契約
-    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests stock_matches_japanese_windows)
-    fn use_stock_fonts(&mut self, page: CodePage) {
-        match page {
-            CodePage::Western => {}
-            CodePage::Japanese => {
-                for (index, object) in japanese_stock_fonts() {
-                    self.objects.insert(stock(index), object);
-                }
-            }
-        }
     }
 
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。

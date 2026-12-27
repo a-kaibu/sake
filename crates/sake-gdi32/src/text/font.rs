@@ -309,7 +309,7 @@ impl Font {
 ///
 /// # 契約
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
-fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
+pub(crate) fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     let want: Vec<u16> = before_nul(&font.face).iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
     for registered in &gdi.memfonts {
         let have: Vec<u16> = before_nul(&registered.ttf.family).iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
@@ -623,20 +623,6 @@ pub enum BaseUnitsError {
 }
 
 impl Gdi {
-    /// 標準の画面フォント (DEFAULT_GUI_FONT) を、同じ LOGFONT で作ったフォントと同じ実体に対応づける。
-    ///
-    /// # 契約
-    /// - 後: DEFAULT_GUI_FONT の測り方は CreateFontIndirect の同じ論理フォントと同じ @test(sake::guests listfont::the_default_host_matches_windows)
-    pub(crate) fn bind_stock_fonts(&mut self, code_page: CodePage) {
-        const DEFAULT_GUI_FONT: u32 = 17;
-        let handle = crate::stock(DEFAULT_GUI_FONT);
-        let Some(Object::Font(font, _)) = self.objects.get(&handle) else { return };
-        let bound = bind(self, font, code_page);
-        if let Some(Object::Font(font, _)) = self.objects.get_mut(&handle) {
-            font.bound = bound;
-        }
-    }
-
 
     /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight` (古い DLGTEMPLATE は太さを持たず `None` で、400)、
     /// 文字集合 [`super::system::dialog_charset`]、他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*・guest/fontsubst.ja-golden の dialog.*)。
