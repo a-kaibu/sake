@@ -2,7 +2,7 @@
  * 見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus する縦断シナリオ。Castle of the Winds は起動のポップアップを開いたまま、
  * 本体の窓へフォーカスを当てる。
  *
- * 持ち主とポップアップと、ポップアップの中の子に届くメッセージ (guest/winlog.h) と、SetFocus の前後のフォーカスと活性のウィンドウを書く。
+ * 持ち主の中の子へも、同じように移す (Castle of the Winds の地図の窓)。持ち主とポップアップと、ポップアップの中の子に届くメッセージ (guest/winlog.h) と、SetFocus の前後のフォーカスと活性のウィンドウを書く。
  */
 #include "winlog.h"
 
@@ -58,6 +58,7 @@ void entry(void) {
     HWND owner;
     HWND popup;
     HWND child;
+    HWND inner;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("setfocusowner: start\r\n");
     wc.proc = naming_proc;
@@ -83,7 +84,17 @@ void entry(void) {
     state();
     logging = 1;
     focus("focus.owner", owner);
-    focus("focus.child", child);
+    logging = 0;
+    DestroyWindow(popup);
+    inner = CreateWindowExA(0, "SakeSetFocusOwner", "inner", 0x50000000u, 100, 10, 80, 40, owner, (HMENU)2, module, NULL);
+    watch(3, inner, "inner");
+    popup = CreateWindowExA(0, "SakeSetFocusOwner", "popup", 0x92800000u, 0, 1024, 0, 677, owner, NULL, module, NULL);
+    watch(1, popup, "popup");
+    ShowWindow(popup, 3);
+    drain();
+    state();
+    logging = 1;
+    focus("focus.inner", inner);
     logging = 0;
     put("setfocusowner: end\r\n");
     ExitProcess(42);
