@@ -12,6 +12,8 @@ use super::{FIRST_THREAD_TIMER, Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Taki
 enum Op {
     Set { thread: usize, hwnd: u32, id: u64, millis: u32 },
     Kill { thread: usize, hwnd: u32, id: u64 },
+    ForgetWindow(u32),
+    ForgetThread(usize),
     Advance(u64),
     Take { thread: usize, hwnd: Option<u32>, remove: bool },
 }
@@ -21,6 +23,8 @@ fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         (0usize..2, 0u32..3, id.clone(), 0u32..60).prop_map(|(thread, hwnd, id, millis)| Op::Set { thread, hwnd, id, millis }),
         (0usize..2, 0u32..3, id).prop_map(|(thread, hwnd, id)| Op::Kill { thread, hwnd, id }),
+        (0u32..3).prop_map(Op::ForgetWindow),
+        (0usize..2).prop_map(Op::ForgetThread),
         (0u64..80_000_000).prop_map(Op::Advance),
         (0usize..2, prop::option::of(0u32..3), proptest::bool::ANY).prop_map(|(thread, hwnd, remove)| Op::Take { thread, hwnd, remove }),
     ]
@@ -97,6 +101,14 @@ proptest! {
                     let had = model.iter().any(|timer| timer.key == key);
                     prop_assert_eq!(table.kill(key), had);
                     model.retain(|timer| timer.key != key);
+                }
+                Op::ForgetWindow(hwnd) => {
+                    table.forget_window(hwnd);
+                    model.retain(|timer| timer.key.hwnd != hwnd);
+                }
+                Op::ForgetThread(thread) => {
+                    table.forget_thread(threads[thread]);
+                    model.retain(|timer| timer.key.thread != threads[thread]);
                 }
                 Op::Advance(nanos) => now = now.saturating_add(nanos),
                 Op::Take { thread, hwnd, remove } => {
