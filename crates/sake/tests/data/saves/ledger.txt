@@ -2456,9 +2456,52 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_d3d12::d3dx9::from_surface::Call` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+};
+`sake_d3d12::d3dx9::from_surface::Desc` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
+`sake_d3d12::d3dx9::from_surface::Pair` = {
+  1 `sake_d3d12::d3dx9::from_surface::Desc`,
+  2 `sake_d3d12::d3dx9::from_surface::Desc`,
+};
+`sake_d3d12::d3dx9::from_surface::Step` = <
+  1 { 1 `sake_d3d12::d3dx9::from_surface::Call`, },
+  2 { 1 `sake_d3d12::d3dx9::from_surface::Call`, 2 `sake_d3d12::d3dx9::from_surface::Desc`, },
+  3 { 1 `sake_d3d12::d3dx9::from_surface::Call`, 2 `sake_d3d12::d3dx9::from_surface::Pair`, },
+  4 { 1 u32, },
+  5 {},
+  6 { 1 `sake_d3d12::d3dx9::from_surface::Call`, 2 `sake_d3d12::d3dx9::from_surface::Pair`, },
+  7 { 1 `sake_d3d12::d3dx9::from_surface::Call`, 2 `sake_d3d12::d3dx9::from_surface::Pair`, },
+  8 { 1 `sake_d3d12::d3dx9::from_surface::Call`, 2 `sake_d3d12::d3dx9::from_surface::Pair`, 3 array 4 packed u32, },
+  9 { 1 `sake_d3d12::d3dx9::from_surface::Call`, 2 `sake_d3d12::d3dx9::from_surface::Pair`, 3 array 4 packed u32, 4 `sake_d3d12::d3dx9::load::Locked`, },
+  10 { 1 `sake_d3d12::d3dx9::from_surface::Tail`, 2 u32, },
+  11 { 1 `sake_d3d12::d3dx9::from_surface::Tail`, 2 u32, 3 u32, },
+  12 { 1 `sake_d3d12::d3dx9::from_surface::Tail`, 2 u32, },
+  13 { 1 u32, 2 u32, },
+  14 { 1 u32, },
+>;
+`sake_d3d12::d3dx9::from_surface::Tail` = {
+  1 u32,
+  2 bool,
+};
+`sake_d3d12::d3dx9::load::After` = <
+  1 {},
+  2 { 1 `sake_d3d12::d3dx9::from_surface::Tail`, },
+>;
 `sake_d3d12::d3dx9::load::Job` = {
   1 `sake_d3d12::d3dx9::load::Request`,
   2 `sake_d3d12::d3dx9::load::Step`,
+  3? `sake_d3d12::d3dx9::load::After`,
 };
 `sake_d3d12::d3dx9::load::Locked` = {
   1 u32,
@@ -2468,6 +2511,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, },
   3 { 1 u32, },
+  4 {},
 >;
 `sake_d3d12::d3dx9::load::Reading` = {
   1 `sake_d3d12::d3dx9::load::Wish`,
@@ -2517,6 +2561,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 `sake_d3d12::d3dx9::file::Job`, },
   6 { 1 `sake_d3d12::d3dx9::fill::Job`, },
   7 { 1 `sake_d3d12::d3dx9::save::Job`, },
+  8 { 1 `sake_d3d12::d3dx9::from_surface::Step`, },
 >;
 `sake_d3d12::d3dx9::save::Held` = {
   1 u32,

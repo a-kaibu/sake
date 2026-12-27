@@ -93,7 +93,6 @@ fn bound(dxgi: &Dxgi, api: &'static str, context: Id, slots: &[u32]) -> Result<V
 /// # 契約
 /// - 拒む: 書けなければ `End`
 /// - 後: 見せる範囲の要素なら値の下の語を書く。結び付いていない口と範囲の外は何も変わらない @test(sake::guests d3d11compute::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &[(u32, Id, Bound)], Written) -> Result<(), End>)]
 fn apply(ctx: &mut Ctx<'_, '_, Dxgi>, targets: &[(u32, Id, Bound)], write: Written) -> Result<(), End> {
     for &(slot, resource, held) in targets {
