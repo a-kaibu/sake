@@ -110,6 +110,24 @@ static void ranges(void) {
     }
 }
 
+/* 範囲の読み込みが読んだ字の番号: 後の GetGlyphData がロックしない番号。 */
+static void probed(INT height, const WCHAR *face, UINT first, UINT last) {
+    DWORD glyph;
+    if (!created(height, face)) {
+        return;
+    }
+    hidden = 1;
+    said("PreloadGlyphs", METHOD(font, 11, PRELOAD)(font, first, last));
+    for (glyph = 0; glyph < 48; glyph++) {
+        put("probe ");
+        put_hex(glyph);
+        put("\r\n");
+        glyph_data(glyph);
+    }
+    plain_font("Release", 2);
+    hidden = 0;
+}
+
 /* テクスチャが満ちた後。升目が 64 の書体は 1 枚に 16 字。 */
 static void overflowed(void) {
     DWORD i;
@@ -136,6 +154,10 @@ void entry(void) {
     placed(-13, L"Segoe UI");
     preloads();
     ranges();
+    probed(16, L"MS Gothic", 10, 20);
+    probed(16, L"MS Gothic", 10, 40);
+    probed(16, L"MS Gothic", 100, 100);
+    probed(-20, L"Verdana", 3, 40);
     overflowed();
     put("d3dxglyph: end\r\n");
     ExitProcess(42);
