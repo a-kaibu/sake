@@ -2957,6 +2957,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credorder"
+about = "残る資格情報を CredEnumerateW が並べる順を確かめるゲスト (`guest/credorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
