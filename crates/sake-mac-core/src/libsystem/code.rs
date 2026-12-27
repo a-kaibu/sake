@@ -5,21 +5,6 @@ use crate::stdio::Function;
 
 use super::{BSD, PAGE, RUNES};
 
-/// `pthread_once`: 制御の語 (署名の後ろ) が 1 でなければ 1 にして初期化の関数を呼び、0 を返す。
-pub(super) const ONCE: (&[u8], &[u8]) = (
-    b"_pthread_once",
-    &[
-        0x83, 0x7F, 0x08, 0x01, // cmp dword [rdi+8], 1
-        0x74, 0x11, // je done
-        0xC7, 0x47, 0x08, 0x01, 0x00, 0x00, 0x00, // mov dword [rdi+8], 1
-        0x48, 0x83, 0xEC, 0x08, // sub rsp, 8
-        0xFF, 0xD6, // call rsi
-        0x48, 0x83, 0xC4, 0x08, // add rsp, 8
-        0x31, 0xC0, // done: xor eax, eax
-        0xC3,
-    ],
-);
-
 /// `___chkstk_darwin`: RAX バイト下のスタックまで頁ごとに触れる。レジスタは変えない。
 pub(super) const CHKSTK: (&[u8], &[u8]) = (
     b"___chkstk_darwin",

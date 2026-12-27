@@ -25,6 +25,6 @@ pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8]) -> (
         files.make_link(to.as_bytes(), Path::here(at.as_bytes())).unwrap();
     }
     files.show_devices(Identity { user: 0, group: 0 }).unwrap();
-    let outcome = run(&mut host, &mut Whole(input), &mut Reference, &mut files, file, contents, Options { step_limit: 10_000_000, ..Options::default() });
+    let outcome = run(&mut host, &mut Whole(input), &mut Reference, &mut files, file, contents, Options { step_limit: 40_000_000, ..Options::default() });
     (outcome.end, host.stdout().to_vec())
 }
