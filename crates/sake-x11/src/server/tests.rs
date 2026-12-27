@@ -123,7 +123,7 @@ fn text_goes_away_with_what_shows_it() {
 #[test]
 fn a_closed_connection_takes_its_windows() {
     let (mut server, client) = running();
-    server.disconnect(client);
+    server.disconnect(client).unwrap();
     assert!(server.scene().windows.is_empty());
     let other = server.connect().unwrap();
     assert_eq!(other, client, "空いた番号を使う");
@@ -224,4 +224,48 @@ fn pixels_that_cannot_be_computed_are_not_read() {
     planes.extend([0; 24 * 4]);
     server.receive(client, &request(72, 1, &planes)).unwrap().unwrap();
     assert_eq!(server.receive(client, &read).unwrap(), Err(Unsupported::Argument(73)));
+}
+
+const GRAB: u8 = 36;
+const UNGRAB: u8 = 37;
+const FOCUS: u8 = 43;
+
+fn greeting() -> [u8; 12] {
+    [b'l', 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+/// 掴んでいる間、他の接続は接続の始めも要求も待ち、放すと順に実行される。掴んだ接続が閉じても放される。
+#[test]
+fn a_grab_holds_the_other_connections() {
+    for leave in [false, true] {
+        let (mut server, grabber) = greeted();
+        let other = server.connect().unwrap();
+        server.receive(other, &greeting()).unwrap().unwrap();
+        server.take(other);
+        server.receive(grabber, &request(GRAB, 0, &[])).unwrap().unwrap();
+        let late = server.connect().unwrap();
+        server.receive(late, &greeting()).unwrap().unwrap();
+        server.receive(other, &request(FOCUS, 0, &[])).unwrap().unwrap();
+        assert!(server.take(other).is_empty() && server.take(late).is_empty());
+        if leave {
+            server.disconnect(grabber).unwrap();
+        } else {
+            server.receive(grabber, &request(UNGRAB, 0, &[])).unwrap().unwrap();
+        }
+        assert_eq!(server.take(other).len(), 32);
+        assert!(!server.take(late).is_empty());
+    }
+}
+
+/// 掴まれている間に閉じた接続の窓は、放されてから消える。閉じる前に届いた要求は実行する。
+#[test]
+fn a_connection_closed_during_a_grab_is_cleared_after_it() {
+    let (mut server, client) = running();
+    let grabber = server.connect().unwrap();
+    server.receive(grabber, &greeting()).unwrap().unwrap();
+    server.receive(grabber, &request(GRAB, 0, &[])).unwrap().unwrap();
+    server.disconnect(client).unwrap();
+    assert!(server.scene().to_string().contains("\"Demo\""));
+    server.receive(grabber, &request(UNGRAB, 0, &[])).unwrap().unwrap();
+    assert!(!server.scene().to_string().contains("\"Demo\""));
 }
