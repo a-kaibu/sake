@@ -206,3 +206,9 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - domain の種類の対象の名前は、`"*+,/:;<=>?[]|` と空白を持たず、`.` で区切った部分は 63 単位まで、全体は 253 単位まで。引くとき (CredRead・CredDelete) は空白と部分の長さを調べず、256 単位まで。
 - 利用者の名前 (2・4) は、分野は空白が無く部分が 63 単位まで、名前は 256 単位まで。`名前@分野` の分野は英数字と `-` `_` と ASCII の外の字。分野の末尾の点は除いて置く。
 - 触れない引数は、番地の先を読む前の例外を含めて ERROR_INVALID_PARAMETER。CredEnumerate と CredReadDomainCredentials は、ほかを調べる前に数と表の受け取り先へ 0 を書き、書けなければ例外になる。
+
+## LSA の問い合わせ (guest/lsaquery.golden・x64lsaquery.golden、CI の windows-2025)
+
+- LsaQueryInformationPolicy: 区分 0・9・10・11 は STATUS_INVALID_PARAMETER で受け取り先を NULL にし、13 は受け取り先に触れない。1・2・4 は 0x1 で開いたハンドルでは拒まれる。区分 16 は 0x1 で返り、中身は 0 と同じ塊の中を指す三つの番地。
+- LsaEnumerateAccountRights: 権利の無い SID の STATUS_OBJECT_NAME_NOT_FOUND は、ハンドルの権利より先に調べる。閉じた・NULL のハンドルでは受け取り先に触れない。
+- LsaLookupNames・LsaLookupSids: 参照する領域は、名前を引くときは入力に現れた順、SID を引くときは台帳のある領域 (BUILTIN と機械) が後。台帳のある領域の名前は終わりの 0 の分を持たない。引けない番号の名前は、ほかに引けた SID があれば 16 進 8 桁、無ければ空。
