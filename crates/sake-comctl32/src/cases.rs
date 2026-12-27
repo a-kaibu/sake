@@ -12,6 +12,7 @@ sake::cases! {
         StatusStyle = "記録していない様式の CreateStatusWindowW と msctls_statusbar32",
         StatusWindow = "状態の無いか親の無い msctls_statusbar32",
         StatusMessage = "msctls_statusbar32 への、記録していないメッセージと引数",
+        ScreenDc = "DC の無い帯の画面の描画",
         TooltipWindow = "状態の無いか持ち主の無い tooltips_class32",
         TooltipMessage = "tooltips_class32 への、記録していないメッセージと引数",
         ComboExStyle = "記録していない様式の ComboBoxEx32",

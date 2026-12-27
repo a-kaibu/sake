@@ -147,3 +147,31 @@ fn placing_a_window_carries_its_children() {
     assert_eq!(windows.place(&mut surfaces, Hwnd(2), far, far), None);
     assert_eq!(places(&windows), moved);
 }
+
+proptest! {
+    #[test]
+    fn a_parent_dc_child_borrows_its_parent(moves in proptest::collection::vec(moves(), 0..24)) {
+        let mut windows = Windows::default();
+        let mut surfaces = WindowSurfaces::new(Screen::Xga);
+        for step in moves {
+            play(&mut windows, &mut surfaces, step);
+        }
+        for hwnd in (0..4).map(named) {
+            let child = windows.parent_of(hwnd);
+            let clips = windows.get(&hwnd).is_some_and(|window| window.style & (crate::styles::WS_CLIPSIBLINGS | crate::styles::WS_CLIPCHILDREN) != 0);
+            prop_assert_eq!(windows.lender(hwnd), child.filter(|_| !clips));
+            prop_assert_eq!(windows.lent_part(hwnd).is_some(), child.is_some());
+            if let (Some(part), false) = (windows.lent_part(hwnd), windows.shown(hwnd)) {
+                prop_assert!(part.is_empty());
+            }
+            let whole = windows.child_area(hwnd).map(sake_gdi32_core::surface::Region::rect);
+            for parent_dc in [false, true] {
+                let reach = windows.dc_reach(hwnd, parent_dc, whole.clone());
+                let lender = windows.lender(hwnd).filter(|_| parent_dc);
+                prop_assert_eq!(reach.lender, lender);
+                prop_assert_eq!(&reach.seen, &if lender.is_some() { windows.lent_part(hwnd) } else { windows.visible_part(hwnd) });
+                prop_assert_eq!(&reach.system, &if lender.is_some() { None } else { whole.clone() });
+            }
+        }
+    }
+}

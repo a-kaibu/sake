@@ -1614,6 +1614,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - ポップアップの WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE)、持ち主の WM_WINDOWPOSCHANGING (SWP_NOACTIVATE を足す)、ポップアップの WM_WINDOWPOSCHANGED (SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE を足した今の長方形) の順で手前に出してから、活性を移す。
 
+## CS_PARENTDC の子の DC の切り抜き (guest/parentdc.golden、CI の Windows、2026-12-27)
+
+- クラスが CS_PARENTDC の子の GetDC と BeginPaint の DC は、親のクライアント全体 (子の座標) で切り抜く。親の CS_OWNDC・CS_CLASSDC・WS_CLIPCHILDREN は関わらない。
+- 子が WS_CLIPSIBLINGS か WS_CLIPCHILDREN を持てば自分のクライアントだけ。一部を無効にした BeginPaint の DC は更新する長方形。
+- Button・Static・Edit・ComboBox・ScrollBar・ListBox の子も親のクライアント全体 (GetClassInfoW の様式は Button・ComboBox が 0x8B、他が 0x88)。#32770 の子は自分だけ (様式 0x808)。
+
 ## WH_GETMESSAGE のフックの文字種、WaitForInputIdle、WINNLSGetEnableStatus (guest/hookw)
 
 - WH_GETMESSAGE のフックは、文字のメッセージの wParam を掛けた関数 (SetWindowsHookExA か W) の文字種で見る。取り出す関数の答えは
