@@ -303,7 +303,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 読めなければ access violation の答え、4 GB 以上の番地と kome の失敗なら `End`
     /// - 後: その番地 @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests x64dragdrop::the_default_host_matches_windows)
-    fn pointer_at(&mut self, at: Va, word: Word) -> Result<Result<u32, Reply>, End> {
+    pub fn pointer_at(&mut self, at: Va, word: Word) -> Result<Result<u32, Reply>, End> {
         match word {
             Word::Narrow => self.read_or_raise::<u32>(at),
             Word::Wide => match self.read_or_raise::<u64>(at)? {
