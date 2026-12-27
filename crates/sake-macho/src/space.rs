@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::bytes::{PAGE, length, long, page_after, page_of, word};
 use crate::fat::Slice;
-use crate::{Fault, Region, Rights};
+use crate::{Fault, Masks, Region, Rights};
 
 /// プロセスの番地の終わり (`VM_MAX_USER_PAGE_ADDRESS`)。
 pub const END: u64 = 0x7FFF_FFE0_0000;
@@ -132,7 +132,7 @@ impl<'a> Space<'a> {
             return Ok(());
         }
         let filled = page_after(at.checked_add(segment.bytes).ok_or(Fault::Segment)?).checked_sub(at).ok_or(Fault::Segment)?;
-        let rights = Rights::of(segment.now, segment.most);
+        let rights = Rights::of(Masks { now: segment.now, most: segment.most });
         let file = self.file;
         if filled != 0 {
             let from = usize::try_from(at).ok().and_then(|at| file.get(at..)).ok_or(Fault::Segment)?;

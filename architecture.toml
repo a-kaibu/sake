@@ -460,7 +460,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -756,7 +755,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
@@ -812,7 +810,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
@@ -847,7 +844,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -892,7 +888,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
@@ -906,7 +901,7 @@ process_globals = []
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "sake-num", "sake-variant"]
+dependencies = ["flux-rs", "sake-geom", "sake-save", "sake-num", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -914,7 +909,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-opengl32]
 about = "葉の DLL の opengl32 (OpenGL 1.1 のソフトウェアの実装と描画の文脈)"
@@ -1094,7 +1088,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
@@ -1258,7 +1251,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
