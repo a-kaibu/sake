@@ -449,6 +449,12 @@ macro_rules! width_shaped {
             pub const fn at(self) -> Va {
                 self.at
             }
+
+            /// プログラムの番地の幅。
+            #[must_use]
+            pub const fn width(self) -> Word {
+                self.width
+            }
         }
 
         impl FromArg for $name {
@@ -474,12 +480,18 @@ width_shaped! {
     HandlesIn,
     /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。
     SystemInfoOut,
+    /// STARTUPINFO の書き戻し先。番地とハンドルの欄は幅で違う。
+    StartupInfoOut,
+    /// VARIANT の番地。全体の長さは幅で違うが、種類と値の欄の位置は同じ。
+    VariantAt,
     /// CRITICAL_SECTION の番地。
     SectionAt,
     /// OVERLAPPED の番地。欄の位置は幅で違う。
     OverlappedAt,
     /// プログラムの関数の番地。呼ぶ形は幅で違う。
     CodeAt,
+    /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
+    FlashInfoIn,
 }
 
 impl SecurityIn {
@@ -487,12 +499,6 @@ impl SecurityIn {
     #[must_use]
     pub const fn is_null(self) -> bool {
         self.at.get() == 0
-    }
-
-    /// プログラムの番地の幅。
-    #[must_use]
-    pub const fn width(self) -> Word {
-        self.width
     }
 }
 
