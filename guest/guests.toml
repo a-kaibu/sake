@@ -11071,6 +11071,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamgif"
+about = "ゲストの作った流れの GIF: 作る呼び順と、写しごとの読み足し"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgcut"
 about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
 golden = true
