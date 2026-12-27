@@ -2,24 +2,29 @@
 //!
 //! つなぐのは別のスレッドで、つながった後は待たないソケットを区切りごとに回す。
 
-use std::collections::VecDeque;
-use std::io::{self, Read as _, Write as _};
-use std::net::{Shutdown, SocketAddr, TcpStream};
+use std::io;
+use std::net::{SocketAddr, TcpStream};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use sake_files::{Endpoint, Failure, Outbound, Stalled, Unreached};
 use sake_linux::input::Input;
 
+mod link;
 mod names;
+mod peer;
 mod resolver;
 mod talk;
+mod tls;
 mod windows;
 
 pub(crate) use names::operating_system_names;
 pub(crate) use resolver::{Alias, resolver};
 pub(crate) use talk::source_address;
 pub(crate) use windows::Outside;
+
+use link::Link;
+use peer::{Peer, Turn, later};
 
 /// 返事を待つ長さ (Linux の `tcp_syn_retries` の 6 回分)。
 const CONNECTING: Duration = Duration::from_secs(127);
@@ -36,42 +41,46 @@ pub(crate) fn operating_system(to: SocketAddr) -> io::Result<TcpStream> {
 }
 
 /// 返事を待っている接続。
-struct Calling<D> {
+struct Calling<D, T> {
     dialer: D,
-    answer: Receiver<io::Result<TcpStream>>,
+    answer: Receiver<T>,
 }
 
-/// つながった接続。
-struct Peer<K> {
-    socket: K,
-    stream: TcpStream,
-    /// ゲストから受けて、まだ外へ書いていない内容。
-    upward: VecDeque<u8>,
-    /// 外から受けて、まだゲストへ送っていない内容。
-    downward: VecDeque<u8>,
-    /// ゲストが送りを終えた。
-    guest_done: bool,
-    /// それを外へ伝えた。
-    shut: bool,
-    /// 外の相手が送りを終えた。
-    network_done: bool,
-    /// それをゲストへ伝えた。
-    finished: bool,
+impl<D, T: Send + 'static> Calling<D, T> {
+    /// `dialer` のために、別のスレッドで `work` を始める。
+    fn start(dialer: D, work: impl FnOnce() -> T + Send + 'static) -> Calling<D, T> {
+        let (sender, answer) = channel();
+        // (受け取る側が無くなっていれば、結果は捨てる)
+        std::thread::spawn(move || drop(sender.send(work())));
+        Calling { dialer, answer }
+    }
 }
 
-/// 一回運んだ結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Turn {
-    /// 何も運べなかった。
-    Still,
-    /// 何か運んだ。
-    Moved,
-    /// 両方の向きが終わった。
-    Closed,
-    /// 外の相手が切断した。
-    NetworkReset,
-    /// ゲストが読み残して閉じたか、閉じた後に内容が届いた。
-    GuestGone,
+/// 返事の来た接続を、相手を待たないようにして、こちらの送り元の番地を添える。
+fn settled(link: Link) -> io::Result<(Link, Endpoint)> {
+    link.socket().set_nonblocking(true)?;
+    let local = match link.socket().local_addr()? {
+        SocketAddr::V4(local) => Endpoint { address: local.ip().octets(), port: local.port() },
+        // (IPv6 の代わりの番地の先。ゲストには番地が無い)
+        SocketAddr::V6(local) => Endpoint { address: [0; 4], port: local.port() },
+    };
+    Ok((link, local))
+}
+
+/// 返事の来たものを `waiting` から取り出す。
+/// 返事をするスレッドが消えた接続には `lost` を返す。
+fn arrived<D, T>(waiting: &mut Vec<Calling<D, T>>, lost: impl Fn() -> T) -> Vec<(D, T)> {
+    let mut arrived = Vec::new();
+    let mut left = Vec::with_capacity(waiting.len());
+    for Calling { dialer, answer } in waiting.drain(..) {
+        match answer.try_recv() {
+            Ok(answered) => arrived.push((dialer, answered)),
+            Err(TryRecvError::Empty) => left.push(Calling { dialer, answer }),
+            Err(TryRecvError::Disconnected) => arrived.push((dialer, lost())),
+        }
+    }
+    *waiting = left;
+    arrived
 }
 
 /// 届かなかったわけ。
@@ -85,96 +94,6 @@ fn unreached(error: &io::Error) -> Unreached {
         Unreached::Host
     } else {
         Unreached::Network
-    }
-}
-
-/// 後でもう一度できる失敗か。
-fn later(error: &io::Error) -> bool {
-    matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted)
-}
-
-impl<K> Peer<K> {
-    /// ゲストから外へ運ぶ。
-    fn upload<O: Outbound<Socket = K>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<Turn, Stalled> {
-        let mut turn = Turn::Still;
-        if self.upward.is_empty() && !self.guest_done {
-            match wire.receive(&self.socket, piece) {
-                Ok(count) => {
-                    self.guest_done = count == 0;
-                    self.upward.extend(piece.iter().take(count));
-                    turn = Turn::Moved;
-                }
-                Err(Stalled::Later) => {}
-                Err(Stalled::Gone) => return Ok(Turn::GuestGone),
-                Err(broken @ Stalled::Broken(_)) => return Err(broken),
-            }
-        }
-        if !self.upward.is_empty() {
-            match self.stream.write(self.upward.make_contiguous()) {
-                Ok(count) => {
-                    self.upward.drain(..count);
-                    turn = Turn::Moved;
-                }
-                Err(error) if later(&error) => {}
-                Err(_) => return Ok(Turn::NetworkReset),
-            }
-        }
-        if self.upward.is_empty() && self.guest_done && !self.shut {
-            // (相手が先に切っていれば、伝える先が無い)
-            if self.stream.shutdown(Shutdown::Write).is_err() {
-                return Ok(Turn::NetworkReset);
-            }
-            self.shut = true;
-            turn = Turn::Moved;
-        }
-        Ok(turn)
-    }
-
-    /// 外からゲストへ運ぶ。
-    fn download<O: Outbound<Socket = K>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<Turn, Stalled> {
-        let mut turn = Turn::Still;
-        if self.downward.is_empty() && !self.network_done {
-            match self.stream.read(piece) {
-                Ok(count) => {
-                    self.network_done = count == 0;
-                    self.downward.extend(piece.iter().take(count));
-                    turn = Turn::Moved;
-                }
-                Err(error) if later(&error) => {}
-                Err(_) => return Ok(Turn::NetworkReset),
-            }
-        }
-        if !self.downward.is_empty() {
-            match wire.send(&self.socket, self.downward.make_contiguous()) {
-                Ok(count) => {
-                    self.downward.drain(..count);
-                    turn = Turn::Moved;
-                }
-                Err(Stalled::Later) => {}
-                Err(Stalled::Gone) => return Ok(Turn::GuestGone),
-                Err(broken @ Stalled::Broken(_)) => return Err(broken),
-            }
-        } else if self.network_done && !self.finished {
-            wire.finish(&self.socket)?;
-            self.finished = true;
-            turn = Turn::Moved;
-        }
-        Ok(turn)
-    }
-
-    fn carry<O: Outbound<Socket = K>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<Turn, Stalled> {
-        let up = self.upload(wire, piece)?;
-        if matches!(up, Turn::NetworkReset | Turn::GuestGone) {
-            return Ok(up);
-        }
-        let down = self.download(wire, piece)?;
-        if matches!(down, Turn::NetworkReset | Turn::GuestGone) {
-            return Ok(down);
-        }
-        if self.shut && self.finished {
-            return Ok(Turn::Closed);
-        }
-        Ok(if down == Turn::Still { up } else { down })
     }
 }
 
@@ -203,7 +122,9 @@ pub(crate) struct Network<C, D, K, S> {
     connect: C,
     /// ゲストに見せる代わりの番地の先。
     alias: Alias,
-    calling: Vec<Calling<D>>,
+    calling: Vec<Calling<D, io::Result<TcpStream>>>,
+    /// TLS の握手をしている接続。
+    securing: Vec<Calling<D, Result<Link, tls::Failed>>>,
     peers: Vec<Peer<K>>,
     talkers: talk::Talkers<S>,
     piece: Vec<u8>,
@@ -211,49 +132,28 @@ pub(crate) struct Network<C, D, K, S> {
 
 impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K, S: Copy + Ord> Network<C, D, K, S> {
     pub(crate) fn new(connect: C, alias: Alias) -> Network<C, D, K, S> {
-        Network { connect, alias, calling: Vec::new(), peers: Vec::new(), talkers: talk::Talkers::new(), piece: vec![0; PIECE] }
+        Network { connect, alias, calling: Vec::new(), securing: Vec::new(), peers: Vec::new(), talkers: talk::Talkers::new(), piece: vec![0; PIECE] }
     }
 
     /// 頼まれた接続を始め、返事の来たものをゲストに知らせる。何か知らせれば真。
     fn answer<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
         for (dialer, endpoint) in wire.dials() {
-            let (sender, answer) = channel();
             let connect = self.connect.clone();
             let to = self.alias.outward(endpoint);
-            // (受け取る側が無くなっていれば、接続は捨てる)
-            std::thread::spawn(move || drop(sender.send(connect(to))));
-            self.calling.push(Calling { dialer, answer });
+            self.calling.push(Calling::start(dialer, move || connect(to)));
         }
         let mut moved = false;
-        let mut waiting = Vec::with_capacity(self.calling.len());
-        for Calling { dialer, answer } in self.calling.drain(..) {
-            let answered = match answer.try_recv() {
-                Ok(answered) => answered,
-                Err(TryRecvError::Empty) => {
-                    waiting.push(Calling { dialer, answer });
-                    continue;
-                }
-                Err(TryRecvError::Disconnected) => Err(io::ErrorKind::Other.into()),
-            };
+        for (dialer, answered) in arrived(&mut self.calling, || Err(io::ErrorKind::Other.into())) {
             moved = true;
-            let ready = answered.and_then(|stream| {
-                stream.set_nonblocking(true)?;
-                match stream.local_addr()? {
-                    SocketAddr::V4(local) => Ok((stream, Endpoint { address: local.ip().octets(), port: local.port() })),
-                    // (IPv6 の代わりの番地の先。ゲストには番地が無い)
-                    SocketAddr::V6(local) => Ok((stream, Endpoint { address: [0; 4], port: local.port() })),
-                }
-            });
-            match ready {
-                Ok((stream, local)) => {
+            match answered.and_then(|stream| settled(Link::Plain(stream))) {
+                Ok((link, local)) => {
                     if let Some(socket) = wire.dialled(dialer, local)? {
-                        self.peers.push(Peer { socket, stream, upward: VecDeque::new(), downward: VecDeque::new(), guest_done: false, shut: false, network_done: false, finished: false });
+                        self.peers.push(Peer::new(socket, link));
                     }
                 }
                 Err(error) => wire.unreached(dialer, unreached(&error)),
             }
         }
-        self.calling = waiting;
         Ok(moved)
     }
 
@@ -271,7 +171,7 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K, 
                 Turn::NetworkReset => wire.reset(peer.socket),
                 Turn::GuestGone => {
                     // (読み残しのある接続は、終わりでなく切断にする)
-                    socket2::SockRef::from(&peer.stream).set_linger(Some(Duration::ZERO)).map_err(|_| Stalled::Broken("外の接続を切れない"))?;
+                    socket2::SockRef::from(peer.socket_of()).set_linger(Some(Duration::ZERO)).map_err(|_| Stalled::Broken("外の接続を切れない"))?;
                     wire.close(peer.socket);
                 }
             }
