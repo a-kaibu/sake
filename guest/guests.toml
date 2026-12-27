@@ -751,6 +751,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipng"
+about = "幅や高さが負の長方形に絵を裏返して描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
