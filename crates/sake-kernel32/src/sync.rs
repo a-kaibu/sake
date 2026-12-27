@@ -7,22 +7,24 @@
 //! セクションごとの自動で戻る合図 (待つスレッドを起こす) だけ。抜けるスレッドは待つスレッドがあれば一つを
 //! 起こし、起きたスレッドは入り直す (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
+#[cfg(kani)]
+mod proofs;
+
+use sake::win::cases::Kernel32Case;
+use kome::{WaitOutcome, Deadline, Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitStart};
+use sake::win::api::{unsupported, Api, FALSE, TRUE, api};
+use sake::win::{Reply, state, Pending, abi, access_violation};
+use sake::end::{End, or_limit};
+use sake::win::ctx::{Ctx, FromArg};
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Flags, Number};
-use sake::win::cases::Kernel32Case;
-use sake::win::{Pending, Reply, abi, access_violation, state};
 use sake::win::abi::Guest;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::end::{End, or_limit};
 use sake::guest::Va;
 use sake::win::env::Env;
-use kome::{Deadline, Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitStart};
 use sake_cpu::exec::MemFault;
-use sake::win::ctx::{Ctx, FromArg};
 use sake::win::kernel32::{Kernel32, needs};
 use sake_kernel32_core::critical::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO_FLAG, Request, SpinChange, SpinSet, Waiting, contended_spin, ex_request, given_spin, set_spin, unwaited};
-use sake::win::kernel32::sync::{unknown, woken};
 use sake_kernel32_core::critical::records::{Section, Stray};
 use sake_kernel32_core::critical::shape::{Links, RecordAt, Shape};
 
@@ -295,4 +297,23 @@ pub(crate) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Res
     let wake = wake_of(ctx, "LeaveCriticalSection", cs.get())?;
     ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(0))
+}
+
+/// 初期化していないクリティカルセクションを渡された。
+#[must_use]
+pub fn unknown(api: &'static str) -> End {
+    unsupported(api, Kernel32Case::UninitializedCriticalSection)
+}
+
+/// 起こす合図を待った結果が、合図で解けたか (期限の無い一つの合図の待機は、合図でしか解けない)。
+const fn handed(outcome: WaitOutcome) -> bool {
+    match outcome {
+        WaitOutcome::Signaled { .. } => true,
+        WaitOutcome::AllSignaled | WaitOutcome::TimedOut | WaitOutcome::Interrupted => false,
+    }
+}
+
+/// 待っていたスレッドが起こされた。ゲストへ戻り、ゲストが待つ数から抜けて入り直す。
+pub const fn woken(outcome: WaitOutcome) -> Result<Reply, End> {
+    if handed(outcome) { Ok(Reply::Return(0)) } else { Err(state("期限の無い一つの合図の待機が合図以外で解けた")) }
 }
