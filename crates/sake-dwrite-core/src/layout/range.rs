@@ -1,18 +1,19 @@
 //! DWRITE_TEXT_RANGE を値で受ける引数。
 
-use sake::win::portable::{Class, Lost, Portable};
-use sake::win::word::Word;
+use sake_winapi::portable::{Class, Lost, Portable};
+use sake_winapi::word::Word;
 
 /// 値で渡る DWRITE_TEXT_RANGE (初めと長さ)。32 ビットの呼び出しでは二語、x64 では一つのレジスタの下と上の 32 ビット。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct TextRange {
+pub struct TextRange {
     first: u32,
     length: u32,
 }
 
 impl TextRange {
     /// 初めと長さ。
-    pub(crate) const fn words(self) -> [u32; 2] {
+    #[must_use]
+    pub const fn words(self) -> [u32; 2] {
         [self.first, self.length]
     }
 }

@@ -7,7 +7,7 @@
 
 use super::Dwrite;
 use super::cases::DwriteCase;
-use super::grips::{Grip, gripped};
+use sake_dwrite_core::layout::grips::{Grip, gripped};
 use super::fonts::{FaceKey, Look};
 use super::object::{Factory, FontFace, Home, Kind};
 use sake::end::End;

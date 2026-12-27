@@ -20,7 +20,7 @@ const RANGE: u32 = 0x2100;
 type Get = fn(Layouts<'_>, (ComObject, Index, Va, Va)) -> Result<Answer, Halt>;
 
 /// レイアウト 1 を持つ表。
-struct One(Layout);
+pub(crate) struct One(pub(crate) Layout);
 
 impl Table for One {
     fn layout(&self, ComObject(this): ComObject) -> Option<&Layout> {
@@ -30,14 +30,18 @@ impl Table for One {
     fn layout_mut(&mut self, ComObject(this): ComObject) -> Option<&mut Layout> {
         (this == 1).then_some(&mut self.0)
     }
+
+    fn holds_collection(&self, ComObject(this): ComObject) -> bool {
+        this == 5
+    }
 }
 
-fn one(length: usize) -> One {
+pub(crate) fn one(length: usize) -> One {
     let format = Format::new(0, vec![65, 66], vec![101], Design { weight: 400, style: 0, stretch: 5, size: 12.0_f32.to_bits() });
     One(Layout::new((9, format), vec![65; length], [1.0_f32.to_bits(), 2.0_f32.to_bits()], None).unwrap())
 }
 
-fn memory() -> BTreeMap<u32, u8> {
+pub(crate) fn memory() -> BTreeMap<u32, u8> {
     (OUT..OUT + 0x200).map(|at| (at, 0xAA)).collect()
 }
 
@@ -45,7 +49,7 @@ fn process() -> ProcessId {
     ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
 }
 
-fn layouts<'a>(table: &'a mut One, memory: &'a mut BTreeMap<u32, u8>) -> Layouts<'a> {
+pub(crate) fn layouts<'a>(table: &'a mut One, memory: &'a mut BTreeMap<u32, u8>) -> Layouts<'a> {
     Layouts { table, guest: Guest::new(memory, process()) }
 }
 

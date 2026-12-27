@@ -43,7 +43,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetDepthStencilSurface", pure(resourcing) held::get_depth_stencil_surface::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::BeginScene", pure(resourcing) held::begin_scene::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::EndScene", pure(resourcing) held::end_scene::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DDevice8::Clear", clear)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::Clear", pure(resourcing) clear::clear::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetTransform", pure(fixing) calls::set_transform::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetTransform", pure(fixing) calls::get_transform::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::MultiplyTransform", pure(fixing) calls::multiply_transform::<Kind>)),

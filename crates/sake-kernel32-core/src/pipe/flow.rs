@@ -3,7 +3,7 @@
 
 mod tell;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use self::tell::{apply, deliver, light, report};
 
@@ -24,7 +24,7 @@ use super::table::Pipes;
 /// 知らせる先のプロセス: 合図とメモリ。
 pub trait Reach {
     /// プロセス `process` が生きているか。
-    fn alive(&self, process: ProcessId) -> bool;
+    fn alive(&mut self, process: ProcessId) -> bool;
 
     /// `process` の合図 `object` を `value` にする。
     ///
@@ -49,12 +49,9 @@ pub trait Reach {
 }
 
 /// 呼び出しを進める所の触る外の世界: 知らせる先と、パイプの表と、完了ポート。
-pub trait World: Reach {
-    /// 名前のパイプの名前の型。
-    type Name: PartialEq + Clone;
-
+pub trait World<N: PartialEq + Clone>: Reach {
     /// パイプの表。
-    fn pipes(&mut self) -> &mut Pipes<Self::Name>;
+    fn pipes(&mut self) -> &mut Pipes<N>;
 
     /// `process` の完了ポート `port` に知らせを積む。
     ///
@@ -72,7 +69,7 @@ pub trait World: Reach {
 ///
 /// # 契約
 /// - 後: 進められる呼び出しを全て済ませ、`me` の他のスレッドを済んだ順に起こす。終わったプロセスのスレッドは起こさない。サーバーが切ればクライアントの端は外れ、両方の端が無くなればつながりを忘れる @test(no_request_is_lost_or_told_twice) @test(sake::guests pipe::the_default_host_matches_windows)
-pub fn advance<W: World + ?Sized>(world: &mut W, key: LinkKey, (current, me): (ProcessId, Option<ThreadId>)) -> Result<(), Halt> {
+pub fn advance<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, key: LinkKey, (current, me): (ProcessId, Option<ThreadId>)) -> Result<(), Halt> {
     let Some(pipe) = world.pipes().links.get_mut(&key) else { return Ok(()) };
     for (ticket, done) in pipe.link.settle() {
         let Some(asker) = world.pipes().askers.remove(&ticket) else { continue };
@@ -119,7 +116,7 @@ pub fn advance<W: World + ?Sized>(world: &mut W, key: LinkKey, (current, me): (P
 ///
 /// # 契約
 /// - 後: 空きも、名前が無くなることも、待っている全てのスレッドの答えになる @test(waiters_for_a_name_wake_together)
-pub fn stir<W: World + ?Sized>(world: &mut W, name: &W::Name) -> Result<(), Halt> {
+pub fn stir<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, name: &N) -> Result<(), Halt> {
     let pipes = world.pipes();
     let Some(answer) = pipes.vacancy(name) else { return Ok(()) };
     let mut woken = Vec::new();
@@ -145,7 +142,7 @@ pub fn stir<W: World + ?Sized>(world: &mut W, name: &W::Name) -> Result<(), Halt
 ///
 /// # 契約
 /// - 後: 取り消した要求は STATUS_CANCELLED で済み、後ろに並んでいたものを進める @test(a_finished_request_is_told_where_it_asked)
-pub fn cancel<W: World + ?Sized>(world: &mut W, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, Halt> {
+pub fn cancel<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, Halt> {
     let gone = world.pipes().withdraw(end, process, which);
     for (owner, later) in &gone {
         finished(world, (current, *owner), later, Done::Refused(Status::Cancelled))?;
@@ -164,7 +161,7 @@ pub fn cancel<W: World + ?Sized>(world: &mut W, end: EndKey, (current, process):
 ///
 /// # 契約
 /// - 後: そのスレッドの待ちも答えも要求も残らない @test(no_request_is_lost_or_told_twice)
-pub fn thread_exited<W: World + ?Sized>(world: &mut W, current: ProcessId, thread: ThreadId) -> Result<(), Halt> {
+pub fn thread_exited<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, current: ProcessId, thread: ThreadId) -> Result<(), Halt> {
     for (end, process) in world.pipes().requested(thread) {
         cancel(world, end, (current, process), Which::Thread(thread))?;
     }
@@ -182,7 +179,7 @@ pub fn thread_exited<W: World + ?Sized>(world: &mut W, current: ProcessId, threa
 ///
 /// # 契約
 /// - 後: 最後のハンドルなら端を閉じ、相手の呼び出しを進めて、端の合図を放す @test(no_request_is_lost_or_told_twice)
-pub fn close<W: World + ?Sized>(world: &mut W, current: ProcessId, end: EndKey) -> Result<(), Halt> {
+pub fn close<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, current: ProcessId, end: EndKey) -> Result<(), Halt> {
     let (key, lamp) = world.pipes().closed(end).map_err(Halt::Broken)?;
     if let Some(key) = key {
         advance(world, key, (current, None))?;
@@ -201,7 +198,7 @@ pub fn close<W: World + ?Sized>(world: &mut W, current: ProcessId, end: EndKey) 
 ///
 /// # 契約
 /// - 後: 読み手がいれば、足した分を受け取らせる @test(the_input_reaches_its_reader)
-pub fn feed_input<W: World + ?Sized>(world: &mut W, current: ProcessId, bytes: &[u8]) -> Result<bool, Halt> {
+pub fn feed_input<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, current: ProcessId, bytes: &[u8]) -> Result<bool, Halt> {
     let Some(key) = world.pipes().fed(bytes) else { return Ok(false) };
     advance(world, key, (current, None))?;
     Ok(true)
@@ -215,7 +212,7 @@ pub fn feed_input<W: World + ?Sized>(world: &mut W, current: ProcessId, bytes: &
 ///
 /// # 契約
 /// - 後: 読み手は残りを読むと ERROR_BROKEN_PIPE。もう一度呼んでも何もしない @test(the_input_reaches_its_reader)
-pub fn close_input<W: World + ?Sized>(world: &mut W, current: ProcessId) -> Result<(), Halt> {
+pub fn close_input<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, current: ProcessId) -> Result<(), Halt> {
     let Some(key) = world.pipes().input_closed() else { return Ok(()) };
     advance(world, key, (current, None))
 }
