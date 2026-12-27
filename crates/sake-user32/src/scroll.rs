@@ -174,7 +174,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     remember(ctx, handle, settled.scroll, settled.style)?;
     let mut steps = if settled.style == style { Vec::new() } else {
         let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
-        steps.extend((settled.draws > 0).then_some(Step::AskIcons(handle)));
+        steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));
         steps
     };
     if let Some(error) = settled.error {
