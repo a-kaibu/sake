@@ -45,7 +45,8 @@ static LRESULT WINAPI proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam
         line("   wparam", message == 0x18 || message == 0x86 || message == 0x1C || message == 0x6 || message == 0x281 || message == 0x85 || message == 0x5 ? (DWORD)(wparam & 0xFFFFFFu) : 0);
         if (message == 0x46 || message == 0x47) {
             const DWORD *pos = (const DWORD *)lparam;
-            line("   after", pos[1] == 0 ? 0 : (pos[1] == (DWORD)(UINT_PTR)watched ? 1 : 2));
+            /* 後ろの窓は、特別な値 (-2〜1) はそのまま、ウィンドウは自分なら 0x100、他なら 0x200。 */
+            line("   after", pos[1] + 2u <= 3u ? pos[1] : (pos[1] == (DWORD)(UINT_PTR)watched ? 0x100u : 0x200u));
             line("   x", pos[2]);
             line("   y", pos[3]);
             line("   cx", pos[4]);
