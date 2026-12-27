@@ -21,7 +21,7 @@ mod wire;
 
 pub use copy::{Converting, Copied};
 pub use record::{Charset, Data, Item, Mark, Placement, Record, Section};
-pub use shape::{Comparing, MOST_STRINGS, Rule, Shape, Slot, head_length, shape};
+pub use shape::{Comparing, MOST_STRINGS, Rule, Shape, Slot, Typed, head_length, shape};
 pub use view::{Folding, Strings, Text, View, Weighted, decode, leftovers};
 
 /// ERROR_INVALID_DATA。

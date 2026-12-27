@@ -50,8 +50,7 @@ fn place(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, records: &[Planned]) 
         let next = blocks.get(index.saturating_add(1)).copied().absent(Absent::PastEnd, 0);
         let shared = record.shared.then_some(name);
         if !record.shared {
-            let offset = sake_num::len32(record.copied.name_offset()).ok_or(unsupported(api, DnsapiCase::HeapExhausted))?;
-            name = if record.copied.name.is_some() { at.wrapping_add(offset) } else { 0 };
+            name = record.copied.name_address(at);
         }
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &record.copied.block(Placement { at, next }, shared))
             .or_unsupported(api, DnsapiCase::UnwritableReceiver)?;

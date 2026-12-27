@@ -5,7 +5,7 @@ use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_net_core::dns::{Comparing, Shape, Slot, Strings, View, head_length, shape};
+use sake_net_core::dns::{Comparing, Shape, Slot, Strings, Typed, View, head_length, shape};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::dnsapi::Dnsapi;
@@ -87,7 +87,7 @@ pub(super) fn view(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, st
     let head = header(ctx, api, at)?;
     let data_at = at.wrapping_add(HEAD);
     let start = bytes(ctx, api, data_at, head_length(head.kind))?;
-    let shaped = shape(head.kind, head.length, &start).ok_or(unsupported(api, DnsapiCase::TooManyStrings))?;
+    let shaped = shape(Typed { kind: head.kind, length: head.length }, &start).ok_or(unsupported(api, DnsapiCase::TooManyStrings))?;
     let used = if shaped.comparing == Comparing::Raw { shaped.used().max(usize::from(head.length)) } else { shaped.used() };
     let data = bytes(ctx, api, data_at, used)?;
     let mut texts = Vec::new();

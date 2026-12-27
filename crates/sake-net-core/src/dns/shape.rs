@@ -65,6 +65,15 @@ pub struct Shape {
     pub pointers: bool,
 }
 
+/// レコードの型と wDataLength。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Typed {
+    /// 型。
+    pub kind: u16,
+    /// wDataLength。
+    pub length: u16,
+}
+
 /// TXT の文字列の数の上限。
 pub const MOST_STRINGS: usize = 0x1000;
 
@@ -115,13 +124,13 @@ fn fields(slots: Vec<Slot>, length: usize) -> Shape {
     made(slots, length, Comparing::Slots)
 }
 
-/// 型 `kind`、wDataLength `length`、データの先頭 `head` の形。TXT の数が多すぎれば `None`。
+/// 型と wDataLength が `typed`、データの先頭が `head` のレコードの形。TXT の数が多すぎれば `None`。
 ///
 /// # 契約
 /// - 拒む: [`MOST_STRINGS`] を超える TXT は `None`
 /// - 後: 型ごとの欄と複写の長さ @test(shapes_read_only_the_head) @test(sake::guests dnsrecords::the_default_host_matches_windows)
 #[must_use]
-pub fn shape(kind: u16, length: u16, head: &[u8]) -> Option<Shape> {
+pub fn shape(Typed { kind, length }: Typed, head: &[u8]) -> Option<Shape> {
     let source = usize::from(length);
     let shaped = match kind {
         1 => fields(vec![bytes(0, 4)], if source == 0 { 0 } else { 4 }),

@@ -131,6 +131,18 @@ impl Copied {
         self.data.name_offset()
     }
 
+    /// ブロックを番地 `at` に置いたときの持ち主の名前の番地 (名前が無ければ 0)。
+    ///
+    /// # 契約
+    /// - 後: `at` から [`Copied::name_offset`] 先 @test(copies_keep_the_header_and_convert_strings)
+    #[must_use]
+    pub fn name_address(&self, at: u32) -> u32 {
+        match self.name {
+            Some(_) => at.wrapping_add(sake_num::Clamped::clamped(self.name_offset())),
+            None => 0,
+        }
+    }
+
     /// 番地 `at` に置くバイト。`shared` は前のレコードの持ち主の名前の番地。
     ///
     /// # 契約
