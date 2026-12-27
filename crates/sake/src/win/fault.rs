@@ -49,9 +49,10 @@ pub const fn access_violation(eip: u32, fault: MemFault) -> Exception {
     Exception { code, eip, detail: Detail::Access(Violation { addr: fault.addr, access: touch(fault.access) }) }
 }
 
-/// `addr` への `access` のアクセス違反 (`eip` で起きた)。
-pub(in crate::win) const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
-    Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
+/// アクセス違反 `touched` (`eip` で起きた)。
+#[must_use]
+pub const fn violation(eip: u32, touched: Violation) -> Exception {
+    Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(touched) }
 }
 
 /// 実行器の触れ方を、例外の記録の触れ方にする。

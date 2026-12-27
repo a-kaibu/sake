@@ -3,6 +3,7 @@
 //! 808 で、DLL を一つだけ読み込む新しいプロセスと、動作の一つずつの新しいプロセスの EnumProcessModules を測った
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
+use sake_kernel32_core::counts::Without;
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 
@@ -460,12 +461,12 @@ impl Deeds {
     pub const fn unload_servers(&mut self, known: bool) {
         let servers = Deed::WmiLocator.bit() | Deed::WmiConnection.bit();
         if known {
-            self.0 &= !servers;
+            self.0 = Without { bits: self.0, mask: servers }.apply();
         } else if self.0 & servers != 0 {
             self.mark(Deed::Unmeasured);
         }
         if self.done(Deed::GraphClass) {
-            self.0 &= !Deed::GraphClass.bit();
+            self.0 = Without { bits: self.0, mask: Deed::GraphClass.bit() }.apply();
             self.mark(Deed::Unmeasured);
         }
     }
@@ -480,7 +481,7 @@ impl Deeds {
         let held = named || self.done(Deed::ImagingExtension) || self.done(Deed::ImagingPhoto) || self.done(Deed::ImagingInk);
         let leaves = self.done(Deed::ImagingClass) && !held;
         if leaves {
-            self.0 &= !(Deed::ImagingClass.bit() | Deed::ImagingGif.bit());
+            self.0 = Without { bits: self.0, mask: Deed::ImagingClass.bit() | Deed::ImagingGif.bit() }.apply();
         }
         leaves
     }

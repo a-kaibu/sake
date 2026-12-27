@@ -24,6 +24,8 @@ pub enum Mount {
     Pipes,
     /// ソケット (sockfs)。
     Sockets,
+    /// 名前の無い節 (anon_inodefs)。
+    Anonymous,
 }
 
 impl Mount {
@@ -34,6 +36,7 @@ impl Mount {
             Mount::Processes => 0x9fa0,
             Mount::Pipes => 0x5049_5045,
             Mount::Sockets => 0x534F_434B,
+            Mount::Anonymous => 0x0904_1934,
         }
     }
 
@@ -45,6 +48,7 @@ impl Mount {
             Mount::Devices => 6,
             Mount::Pipes => 14,
             Mount::Sockets => 9,
+            Mount::Anonymous => 15,
         }
     }
 
@@ -52,7 +56,7 @@ impl Mount {
     const fn flags(self) -> u64 {
         match self {
             Mount::Root | Mount::Processes | Mount::Devices => VALID | RELATIME,
-            Mount::Pipes | Mount::Sockets => VALID,
+            Mount::Pipes | Mount::Sockets | Mount::Anonymous => VALID,
         }
     }
 }

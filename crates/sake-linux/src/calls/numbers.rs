@@ -10,6 +10,10 @@ use sake_linux_core::privileged::Privileged;
 pub enum FileCall {
     /// socket。
     Socket,
+    /// eventfd2。
+    Counter,
+    /// eventfd (旗の無いもの)。
+    CounterPlain,
     /// connect。
     Connect,
     /// socketpair。
@@ -237,6 +241,8 @@ impl FileCall {
             40 => FileCall::RemoveDirectory,
             41 => FileCall::Duplicate,
             42 => FileCall::Pipe,
+            323 => FileCall::CounterPlain,
+            328 => FileCall::Counter,
             55 | 221 => FileCall::DescriptorControl,
             60 => FileCall::Mask,
             63 => FileCall::DuplicateTo,
@@ -308,6 +314,7 @@ impl FileCall {
     pub(super) const fn arm64(number: u32) -> Option<FileCall> {
         Some(match number {
             17 => FileCall::Current,
+            19 => FileCall::Counter,
             23 => FileCall::Duplicate,
             24 => FileCall::DuplicateWith,
             25 => FileCall::DescriptorControl,
@@ -374,7 +381,7 @@ impl FileCall {
     /// - 後: 名前をたどるか、内容か状態を読み書きするなら真 @test(times_match_linux)
     pub(super) const fn keeps_time(self) -> bool {
         match self {
-            FileCall::Socket | FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
+            FileCall::Socket | FileCall::Counter | FileCall::CounterPlain | FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
             FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
@@ -453,6 +460,7 @@ const fn i386(number: u32) -> Option<Call> {
         65 => Call::OwnGroup,
         66 => Call::NewSession,
         132 => Call::GroupOf,
+        136 => Call::Personality,
         147 => Call::SessionOf,
         238 => Call::ThreadKill,
         270 => Call::ThreadGroupKill,
@@ -525,6 +533,7 @@ const fn arm64(number: u32) -> Option<Call> {
         81 => Call::Sync,
         98 => Call::Futex(Shape::Long),
         116 => Call::Log,
+        92 => Call::Personality,
         93 => Call::Exit,
         94 => Call::ExitGroup,
         220 => Call::Clone,

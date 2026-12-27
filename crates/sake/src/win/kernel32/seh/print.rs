@@ -6,6 +6,8 @@
 //!
 //! 捕まえる枠は呼び出し元へ戻る所の CONTEXT と、文字列を置いたヒープのブロックの番地 (無ければ 0) で、スタックに置き、[`Block::origin`] が指す。
 
+use sake_kernel32_core::memory::regions::At;
+use sake_kernel32_core::counts::RoundDown;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::context::CONTEXT_BYTES;
@@ -67,7 +69,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Printed, &[u8; 716]) -> Result<(), End>)]
     pub(super) fn print(&mut self, env: &mut Env<'_>, thread: ThreadId, sp: u32, printed: Printed, context: &[u8; 716]) -> Result<(), End> {
-        let catch = sp.wrapping_sub(CATCH_BYTES) & !3;
+        let catch = RoundDown { value: At { base: sp, offset: CATCH_BYTES }.back(), align: 4 }.apply();
         let (record, kind) = match printed.wide {
             Some(wide) => (text_record(DBG_PRINTEXCEPTION_WIDE_C, printed.address, wide, Some(printed.ansi)), Kind::WideText),
             None => (text_record(DBG_PRINTEXCEPTION_C, printed.address, printed.ansi, None), Kind::AnsiText),

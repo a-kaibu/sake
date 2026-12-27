@@ -4,6 +4,8 @@
 //! 登録をどれも通り抜けてこの登録に着くと、ここまで巻き戻して (内側のハンドラは EXCEPTION_UNWINDING で呼ばれる)、
 //! 関数は FALSE と、例外の番号を RtlNtStatusToDosError で写したエラーで戻る (guest/enumres.golden の bad-proc・raising-proc)。
 
+use sake_kernel32_core::memory::regions::At as Displaced;
+use sake_kernel32_core::counts::RoundDown;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{At, FALSE, unsupported};
 use crate::win::ctx::Ctx;
@@ -19,7 +21,7 @@ use super::*;
 /// - 後: `esp` より下の 4 バイトの境で、二つの語が `esp` を超えない @test(a_guard_sits_below_the_stack_pointer)
 #[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) const fn guard_at(esp: u32) -> u32 {
-    (esp & !3).wrapping_sub(8)
+    Displaced { base: RoundDown { value: esp, align: 4 }.apply(), offset: 8 }.back()
 }
 
 impl Windows {
@@ -90,7 +92,7 @@ impl Windows {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
         let Ok(ret) = abi::read_value::<u32>(self.core.process, env, Va::new(esp)).or_fault()? else {
-            return self.raise(env, thread, violation(gate, esp, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: esp, access: Touch::Read }));
         };
         self.resume(env, thread, Frame { ret, esp: esp.wrapping_add(4) }, 1)
     }

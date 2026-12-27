@@ -33,7 +33,7 @@ use super::resource::{get_eviction_priority, resource_desc, resource_desc1, reso
 use super::shader::{create_geometry_shader10, create_input_layout10, create_pixel_shader10, create_vertex_shader10, create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
 use super::states::{blend_desc, blend_desc1, blend_desc10, blend_desc101, create_blend_state, create_blend_state1, create_blend_state10, create_blend_state101, create_depth_stencil_state10, create_rasterizer_state10, create_sampler_state10, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_rasterizer_state2, create_sampler_state, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
 use super::ten::{create_depth_stencil_view10, create_render_target_view10, create_shader_resource_view10, create_shader_resource_view101, view_desc10, view_resource10, create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, resource_desc10, unmap_buffer10, unmap_texture10};
-use super::view::{create_depth_stencil_view, create_render_target_view, create_render_target_view1, create_shader_resource_view, create_shader_resource_view1, create_unordered_access_view, get_resource, view_desc, view_desc1};
+use super::view::{create_depth_stencil_view, create_render_target_view, create_render_target_view1, create_shader_resource_view, create_shader_resource_view1, create_unordered_access_view, create_unordered_access_view1, get_resource, view_desc, view_desc1};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
 use sake::win::api::api;
@@ -113,7 +113,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D1", create_texture3d1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", create_rasterizer_state2)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView1", create_shader_resource_view1)),
-        Slot::Missing("ID3D11Device3::CreateUnorderedAccessView1"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateUnorderedAccessView1", create_unordered_access_view1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView1", create_render_target_view1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", create_query1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", get_immediate_context)),
@@ -340,6 +340,24 @@ pub static ID3D11UNORDEREDACCESSVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::GetResource", get_resource)),
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::GetDesc", view_desc)),
+    ],
+};
+
+/// ID3D11UnorderedAccessView1。
+pub static ID3D11UNORDEREDACCESSVIEW1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11UnorderedAccessView1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetResource", get_resource)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDesc1", view_desc1)),
     ],
 };
 
@@ -995,7 +1013,7 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 48] = [
+pub static INTERFACES: [&Interface; 49] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -1010,6 +1028,7 @@ pub static INTERFACES: [&Interface; 48] = [
     &ID3D11RENDERTARGETVIEW1,
     &ID3D11DEPTHSTENCILVIEW,
     &ID3D11UNORDEREDACCESSVIEW,
+    &ID3D11UNORDEREDACCESSVIEW1,
     &ID3D11BLENDSTATE1,
     &ID3D11RASTERIZERSTATE1,
     &ID3D11RASTERIZERSTATE2,

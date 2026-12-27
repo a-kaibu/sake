@@ -1,6 +1,7 @@
 //! RSA の公開鍵の CryptImportKey・CryptExportKey・CryptVerifySignatureA・CryptVerifySignatureW。計算は
 //! [`sake_advapi32_core::public_key`]。答えの表は guest/cryptrsa.golden (Windows 実機)。
 
+use sake::win::portable::WordOut;
 use super::digest::Algorithm;
 use super::key::refusal;
 use super::{Advapi32, AnyKey, Bad, Held, deliver, hand_out_first};
@@ -44,7 +45,7 @@ pub(super) fn crypt_import_key(
         Err(reply) => return Ok(reply),
     };
     match RsaPublic::import(&blob) {
-        Ok(key) => hand_out_first(ctx, out, Held::PublicKey { provider: provider.0, key }),
+        Ok(key) => hand_out_first(ctx, WordOut::narrow(out), Held::PublicKey { provider: provider.0, key }),
         Err(refused) => {
             let error = refusal(API, refused, Advapi32Case::OtherPublicKey)?;
             ctx.fail(error, FALSE)

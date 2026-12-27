@@ -5,6 +5,7 @@
 //! | `name` | 名前の区切りと比べ方 |
 //! | `tree` | ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す |
 //! | `table` | 開いたファイルとパイプと記述子の表 |
+//! | `counter` | 数を数える口 (Linux の eventfd) |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
 //! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
 //! | `watched` | 見張っているファイル: 見張り終えるまで保ち、変わった所を覚える |
@@ -26,6 +27,7 @@ extern crate flux_core;
 
 mod bound;
 mod contents;
+mod counter;
 mod directory;
 mod linux;
 mod listing;
@@ -61,6 +63,7 @@ pub use sake_net_core::inet::Transport;
 pub use internet::{Facts, Family};
 pub use route::RouteKind;
 pub use crate::contents::FileId;
+pub use crate::counter::Counting;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Onto, Open, Part, Whence};

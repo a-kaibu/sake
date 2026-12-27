@@ -11,8 +11,9 @@
 pub(crate) mod ansi;
 
 
+use sake::win::portable::LongPtr;
 use sake_kernel32_core::ctype::{Case, Kind, map};
-use sake::win::args::{DataLength, Flags, LocaleNumber, Number, Reserved};
+use sake::win::args::{DataLength, Flags, LocaleNumber, Number};
 use self::ansi::get_string_type_a;
 
 use sake::win::cases::Kernel32Case;
@@ -33,7 +34,7 @@ pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetStringTypeExA", portable get_string_type_a),
     api!(Kernel32, "GetStringTypeExW", portable get_string_type_ex_w),
     api!(Kernel32, "GetStringTypeW", portable get_string_type_w),
-    api!(Kernel32, "LCMapStringEx", lc_map_string_ex),
+    api!(Kernel32, "LCMapStringEx", portable lc_map_string_ex),
     api!(Kernel32, "LCMapStringW", portable lc_map_string_w),
 ];
 
@@ -50,7 +51,7 @@ const LOCALES: [u32; 5] = [0, 0x400, 0x409, 0x411, 0x800];
 /// どれも写しは 0x411 と同じで、知らない形の名前 (xx-ZZ) も誤りにならない (call.bad_name)。
 const LOCALE_NAMES: [&str; 7] = ["en-US", "ja-JP", "!x-sys-default-locale", "", "xx-ZZ", "ja", "en"];
 /// 測った並べ方のハンドル (0 の他は 1 が ERROR_INVALID_PARAMETER)。
-const BAD_SORT_HANDLE: u32 = 1;
+const BAD_SORT_HANDLE: u64 = 1;
 /// 実機で ERROR_INVALID_PARAMETER と測ったロケール。
 const BAD_LOCALES: [u32; 1] = [0x12345];
 
@@ -234,8 +235,8 @@ fn measured_locale_name(name: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 測っていない地域の名前、大きさの欄が 0 でない版の情報、1 でない並べ方のハンドルと、[`lc_map_string_w`] の拒むものは `End`
 /// - 後: NULL (利用者の既定) と測った名前は [`lc_map_string_w`] の 0x411 と同じ写しと誤り。予約は見ない。大きさの欄が 0 の版の情報は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、並べ方のハンドル 1 は 0 と ERROR_INVALID_PARAMETER @test(sake::guests lcmapex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End>)]
-fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Va, DataLength, Va, DataLength, Va, Va, LongPtr)) -> Result<Reply, End>)]
+fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (Va, Flags, Va, DataLength, Va, DataLength, Va, Va, LongPtr)) -> Result<Reply, End> {
     const API: &str = "LCMapStringEx";
     if name.get() != 0 {
         let named = match crate::library::read_wide_name(ctx, API, name)? {
@@ -246,8 +247,8 @@ fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, de
             return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleName));
         }
     }
-    if version.0 != 0 {
-        let size = match ctx.read_or_raise::<[u8; 4]>(Va::new(version.0))? {
+    if version.get() != 0 {
+        let size = match ctx.read_or_raise::<[u8; 4]>(version)? {
             Ok(bytes) => u32::from_le_bytes(bytes),
             Err(reply) => return Ok(reply),
         };

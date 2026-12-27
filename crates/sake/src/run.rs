@@ -4,6 +4,9 @@
 //! 実行権を借りて命令を実行し、止まった理由に応じて互換層を呼ぶ。実行できるスレッドが無ければ、
 //! kome の期限とホストの完了のうち早い方まで時計を進める。
 
+use sake_kernel32_core::counts::Tally;
+use sake_kernel32_core::counts::Allowance;
+use sake_kernel32_core::counts::Since;
 use std::collections::VecDeque;
 use std::num::NonZeroUsize;
 
@@ -29,23 +32,20 @@ use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
-mod flight;
+use sake_run::{flight, sample, standing};
 mod io;
 mod metered;
 mod observe;
-mod options;
-mod sample;
 mod segmented;
 mod slice;
 mod saved;
-mod standing;
 mod state;
 mod wide;
 
 pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
 pub use self::saved::{Unopened, Unsaved, saved_shape};
 pub use self::slice::{Feed, Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, PopupMenus, join_arguments};
+pub use sake_run::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, PopupMenus, join_arguments};
 use self::state::State;
 
 /// 次の出来事を待った結果。
@@ -269,7 +269,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     pub(crate) fn launch(leaves: L, host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X, L>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
             Ok(image) => Executable::Flat(Box::new(image)),
-            Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
+            Err(_) if let Some(image) = sake_win16_core::program::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
             Err(_) if let Ok(image) = pe::parse::<u64>(program.exe) => Executable::Wide(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
@@ -508,7 +508,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
     fn advance_when_due(&mut self) -> Result<(), End> {
-        if self.state.steps.saturating_sub(self.state.clock_steps) < CLOCK_STEPS {
+        if (Since { from: self.state.clock_steps, to: self.state.steps }).passed() < CLOCK_STEPS {
             return Ok(());
         }
         self.advance()
@@ -583,7 +583,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             let granted = self.kernel.grant(WORKER);
             self.leave(open);
             match granted? {
-                Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
+                Some(permit) => left = Since { from: self.slice(win, permit)?, to: left }.passed(),
                 None => match self.idled(slice.wait, self.next_refresh(refreshed))? {
                     Idle::Advanced => {}
                     Idle::Until { at, host } => {
@@ -638,7 +638,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         self.advance_when_due()?;
         let now = self.kernel.now();
         if now != before {
-            win.charge(thread, now.nanos().saturating_sub(before.nanos()))?;
+            win.charge(thread, Since { from: before.nanos(), to: now.nanos() }.passed())?;
         }
         Ok(fate)
     }
@@ -655,7 +655,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return self.slice64(win, permit, cpu);
         }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
-        let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
+        let budget = Allowance { granted: permit.budget().get(), limit: self.state.step_limit, used: self.state.steps }.allowed();
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
         let (mut env, mut loans) = self.lent_env();
         loans.gui().clock_reached(win, &mut env)?;
@@ -665,7 +665,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));
         }
-        self.state.steps = self.state.steps.saturating_add(ran.steps);
+        self.state.steps = Tally { sum: self.state.steps, more: ran.steps }.total();
         self.host.ran(self.state.drawn.with(ran.steps));
         win.set_cpu(thread, cpu)?;
         let stop = match ran.exit {

@@ -264,6 +264,14 @@ impl Varied for Spot<'_> {
         self.surface.fourth(stage, self.center)
     }
 
+    fn around(&self, stage: usize) -> [[f32; 3]; 3] {
+        let [left, top] = self.first;
+        [[left, top], [left + 1.0, top], [left, top + 1.0]].map(|place| {
+            let [u, v] = self.surface.coordinates(stage, place).map(narrow);
+            [u, v, self.surface.third(stage, place)]
+        })
+    }
+
     fn footprint(&self, stage: usize) -> Footprint {
         let [left, top] = self.first;
         let at = |place: [f32; 2]| self.surface.coordinates(stage, place);
@@ -312,6 +320,11 @@ impl Varied for Even {
     fn footprint(&self, _stage: usize) -> Footprint {
         Footprint::default()
     }
+
+    fn around(&self, stage: usize) -> [[f32; 3]; 3] {
+        let [u, v] = self.coordinates(stage).map(narrow);
+        [[u, v, self.third(stage)]; 3]
+    }
 }
 
 /// 線の画素の値。
@@ -356,6 +369,14 @@ impl Varied for Run {
 
     fn fourth(&self, stage: usize) -> f32 {
         self.values.fourth_of(stage)
+    }
+
+    fn around(&self, stage: usize) -> [[f32; 3]; 3] {
+        let [here, next] = self.pair.map(|values| {
+            let [u, v] = divided(values.coordinates_of(stage)).map(narrow);
+            [u, v, values.third_of(stage)]
+        });
+        if self.tall { [here, here, next] } else { [here, next, here] }
     }
 
     fn footprint(&self, stage: usize) -> Footprint {

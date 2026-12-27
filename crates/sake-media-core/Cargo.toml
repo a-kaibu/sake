@@ -11,6 +11,7 @@ description = "音と動画の補助の DLL の純粋な計算。ゲストの状
 flux-rs.workspace = true
 sake-cpu.workspace = true
 sake-float.workspace = true
+sake-ordered.workspace = true
 
 [dev-dependencies]
 libm.workspace = true

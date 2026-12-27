@@ -1,7 +1,7 @@
 //! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は `sake-ddraw-core` にあり、面とメモリは [`blt`] が扱う。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_ddraw_core::blt::{Asked, Onto, Paint, SourceKey, Work, needs_fx, plan};
+use sake_ddraw_core::blt::{Asked, DDBLTFAST_DESTCOLORKEY, DDBLTFAST_SRCCOLORKEY, Onto, Paint, SourceKey, Work, fast_key, needs_fx, plan};
 use sake::win::args::{ComObject, Flags, Pixel};
 use kome::ProcessId;
 
@@ -42,13 +42,11 @@ pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str
     let pixels = pixels_of(surface, api)?;
     let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
     let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
-    let (offset, plane) = surface.plane.band(top..bottom).ok_or(state("面の外の帯"))?;
-    let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
+    let (addr, plane) = surface.plane.band_from(pixels, top..bottom).ok_or(state("面の外の帯"))?;
     let Ok(bytes) = abi::read_vec(process, env, Va::new(addr), host_len(plane.bytes())).or_fault()? else {
         return Err(state("面の画素を読めない"));
     };
-    let shift = rect.top.checked_neg().ok_or(state("帯の上"))?;
-    Ok(Band { addr, plane, rect: rect.moved(Point { x: 0, y: shift }).ok_or(state("帯の中の矩形"))?, bytes })
+    Ok(Band { addr, plane, rect: rect.moved_back(Point { x: 0, y: rect.top }).ok_or(state("帯の中の矩形"))?, bytes })
 }
 
 /// 面 `id` の矩形の行の帯を読む ([`read_band`] を自分の状態とゲストのメモリを同時に借りて呼ぶ)。
@@ -420,8 +418,9 @@ fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>,
     let Some(part) = to.overlap(client) else { return Ok(None) };
     let (width, height) = client.size();
     let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    let part = part.moved(Point { x: client.left.checked_neg().ok_or(state("クライアントの左"))?, y: client.top.checked_neg().ok_or(state("クライアントの上"))? }).ok_or(state("クライアントの中の矩形"))?;
-    Ok(Some(Shown { hwnd, face, corner: Point { x: client.left, y: client.top }, part }))
+    let corner = Point { x: client.left, y: client.top };
+    let part = part.moved_back(corner).ok_or(state("クライアントの中の矩形"))?;
+    Ok(Some(Shown { hwnd, face, corner, part }))
 }
 
 /// ウィンドウの部分 `shown` を `write` で書き換え、ホストへ見せる。`write` は、面の画素を受け取る。
@@ -454,20 +453,10 @@ fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: 
     let whole = [area];
     for rect in clip.rects().absent(Absent::Unset, &whole) {
         let Some(part) = area.overlap(*rect) else { continue };
-        let part = part.moved(Point { x: 0, y: area.top.checked_neg().ok_or(state("帯の上"))? }).ok_or(state("帯の中の矩形"))?;
+        let part = part.moved_back(Point { x: 0, y: area.top }).ok_or(state("帯の中の矩形"))?;
         blit::fill(&mut band.bytes, band.plane, part, value.0).ok_or(state("確かめた塗りつぶしができない"))?;
     }
     write_band(ctx, &band)
-}
-
-/// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
-/// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
-pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u32> {
-    match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {
-        DDBLTFAST_SRCCOLORKEY => source.map(Some).ok_or(DDERR_INVALIDPARAMS),
-        DDBLTFAST_DESTCOLORKEY => Err(DDERR_INVALIDPARAMS),
-        _ => Ok(None),
-    }
 }
 
 /// # 契約
@@ -497,10 +486,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     }
     let (width, height) = from.size();
     let Some(to) = Rect::at(Point { x: x.0, y: y.0 }, Size { width, height }).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    let key = match fast_key(flags.0, origin.key) {
-        Ok(key) => key,
-        Err(hr) => return Ok(Reply::Return(hr)),
-    };
+    let Some(key) = fast_key(flags.0, origin.key) else { return Ok(Reply::Return(DDERR_INVALIDPARAMS)) };
     if target.clipper.is_some() {
         return Ok(Reply::Return(DDERR_BLTFASTCANTCLIP));
     }

@@ -169,10 +169,27 @@ mod messaging {
         assert_eq!(execute("fonts", false), recorded("fonts"));
     }
 
+    /// ラジオボタンは、同じ上の部品の下の同じ動作の組で、印が付くとほかが消える。
+    #[test]
+    fn radio_groups_move_as_on_macos() {
+        assert_eq!(execute("radio", false), recorded("radio"));
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {
         assert_eq!(execute("nested", false), (End::Unsupported(Unsupported::Messaging(Messaging::Receiver)), hex(&[])));
+    }
+
+    /// `makeFirstResponder:` で入力先にした欄は、全体が選ばれていて、打つと置き換わる (`guest/mac/golden/appkit-focus.stdout`)。
+    #[test]
+    fn typing_replaces_the_first_responder() {
+        let mut agent = Agent::start(&build("focus", false));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        assert_eq!(agent.process.type_text(&units("ab")), Ok(()));
+        let tree = agent.process.scene().to_string();
+        assert!(tree.contains("textBox1") && !tree.contains("textBox2") && tree.contains("ab"), "{tree}");
+        assert_eq!(agent.host.stdout(), b"made 1\n");
     }
 
     /// 画面を操作する呼ぶ側は、欄に打って、ボタンを名指しで押して、結果を画面の木で読む。

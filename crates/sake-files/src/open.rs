@@ -1,6 +1,7 @@
 //! 開いたものへの操作。
 
 use sake_net_core::inet::attempts::Attempt;
+use crate::counter::COUNT_LEN;
 use crate::bound::Reception;
 use sake_net_core::local::{self, Ready};
 use sake_num::{Absent, OrAbsent as _};
@@ -443,6 +444,11 @@ impl<S: Store> Files<S> {
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => Ok(self.datagram_receive(fd, out, Reception::default())?.copied),
             Target::Inet(_) => self.internet_receive(fd, out, false),
             Target::Route(_) => Ok(self.route_receive(fd, out, Reception::default())?.0),
+            Target::Counter(_) => {
+                let Some(room) = out.first_chunk_mut::<COUNT_LEN>() else { return Err(Refusal::Invalid.into()) };
+                *room = self.take_count(fd)?.to_le_bytes();
+                Ok(COUNT_LEN)
+            }
             Target::Socket(id) => Err(self.outside(match self.table.socket_state(id)?.kind {
                 SocketKind::Stream => Refusal::Invalid,
                 SocketKind::Packet => Refusal::NotConnected,
@@ -507,6 +513,10 @@ impl<S: Store> Files<S> {
             // (入り切らない書き込みは、OS の層が `internet_send` で分けて書く)
             // (問い合わせを読むのは OS の層で、書き込みもそこで受ける)
             Target::Route(_) => return Err(Failure::Unmeasured(Case::InetOperation)),
+            Target::Counter(_) => {
+                let Ok(value) = <&[u8; COUNT_LEN]>::try_from(data) else { return Err(Refusal::Invalid.into()) };
+                self.add_count(fd, u64::from_le_bytes(*value))?;
+            }
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => self.datagram_send(fd, None, data)?,
             Target::Inet(_) => {
                 if self.internet_send(fd, data)? < data.len() {
@@ -543,7 +553,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.vacancy(pipe, len, &self.rules).map(Some),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } => Ok(None),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) => Ok(None),
         }
     }
 
@@ -559,7 +569,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.lay(id, data, at, &self.rules),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.lay(pipe, data, at, &self.rules),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -577,7 +587,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().look(id, out)?),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().peek(id, out)?),
-            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -627,7 +637,7 @@ impl<S: Store> Files<S> {
         let (target, status) = (description.target, description.opened.status);
         match target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.noticed(id, status),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) => Ok(()),
         }
     }
 
@@ -695,6 +705,10 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, i64, Whence) -> Result<i64, Failure>)]
     pub fn seek(&mut self, fd: i32, offset: i64, whence: Whence) -> Answer<i64> {
         let description = self.table.description(fd)?;
+        // (数を数える口の位置は、どう動かしても 0)
+        if let Target::Counter(_) = description.target {
+            return Ok(0);
+        }
         let id = self.seekable(description.target)?;
         // (装置の位置はいつも 0)
         if let Body::Device(_) = self.tree.node(id)?.body {
@@ -768,7 +782,7 @@ impl<S: Store> Files<S> {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
                 self.cut(id, size)
             }
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) => Err(Refusal::Invalid.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::Invalid)),
         }
     }
@@ -797,6 +811,7 @@ impl<S: Store> Files<S> {
         let id = match description.target {
             Target::Node(id) => id,
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => return Err(Refusal::NotSeekable.into()),
+            Target::Counter(_) => return Err(Refusal::NoDevice.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => return Err(self.outside(Refusal::NotSeekable)),
         };
         if self.tree.node(id)?.body != Body::File {
@@ -852,7 +867,7 @@ impl<S: Store> Files<S> {
     const fn seekable(&self, target: Target) -> Answer<NodeId> {
         match target {
             Target::Node(id) => Ok(id),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) => Err(Failure::Refused(Refusal::NotSeekable)),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::NotSeekable)),
         }
     }
@@ -865,7 +880,7 @@ impl<S: Store> Files<S> {
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(None),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) => Ok(None),
         }
     }
 
@@ -886,6 +901,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().ready(id)?),
             Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false }),
+            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
                 Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read })
@@ -917,6 +933,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => self.table.socket_shown(id),
+            Target::Counter(_) => Ok(Shown::Anonymous),
         }
     }
 
@@ -1093,7 +1110,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Inet(id) => self.table.internet_kind(id),
             Target::Route(_) => Ok(SocketKind::Datagram),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => Err(Refusal::NotSocket.into()),
         }
     }
 

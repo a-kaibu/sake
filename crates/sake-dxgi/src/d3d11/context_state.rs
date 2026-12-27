@@ -22,6 +22,25 @@ use crate::dxgi::object::{Kind, face, let_go, make, place, put, read_iid};
 use crate::dxgi::{Dxgi, E_INVALIDARG, S_FALSE};
 
 impl Dxgi {
+    /// 直ちの文脈 `primary` に D3D10 の形の状態が入っているか。
+    pub(super) fn ten_current(&self, primary: Id) -> Result<bool, End> {
+        let Some(current) = self.pipeline(primary)?.state else {
+            return Ok(false);
+        };
+        let Kind::Child(Child::ContextState(stored)) = &self.object(current)?.kind else {
+            return Err(state("文脈の状態の番号の相手が状態の物でない"));
+        };
+        Ok(stored.ten)
+    }
+
+    /// 文脈 `id` の状態を、呼び出しが効くかによらず書き換える。
+    fn resident(&mut self, id: Id) -> Result<&mut Pipeline<Id>, End> {
+        let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
+            return Err(state("直ちの文脈でないオブジェクト"));
+        };
+        Ok(pipeline)
+    }
+
     /// 状態の物 `id` の中身。
     fn stored(&mut self, api: &'static str, id: Id) -> Result<&mut Stored<Id>, End> {
         let Kind::Child(Child::ContextState(stored)) = &mut self.object_mut(id)?.kind else {
@@ -53,7 +72,7 @@ type Create = (ComObject, Flags, Va, Number, Number, Va, Va, Va);
 /// ID3D11Device1::CreateDeviceContextState。
 ///
 /// # 契約
-/// - 拒む: 装置でないか、読み書きできない番地か、Direct3D 10 の装置を真似る引数の揃った呼び出し ([`D3d11Case::ContextStateTen`]) なら `End`
+/// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 選んだ段を `chosen` へ書く (作れなければ 0)。作れない引数は E_INVALIDARG、出力先が NULL なら S_FALSE、他は参照 1 の状態の物を書いて S_OK @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Create) -> Result<Reply, End>)]
@@ -78,13 +97,15 @@ pub(super) fn create_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags, le
         }
         return Ok(Reply::Return(E_INVALIDARG));
     };
-    if emulated == Emulated::Ten {
-        return Err(unsupported(API, D3d11Case::ContextStateTen));
-    }
     if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make(ctx, Kind::Child(Child::ContextState(Box::new(Stored { level, pipeline: Pipeline::default() }))), vec![device], Vec::new())?;
+    if !ctx.dll().answers_ten(device)? {
+        let second = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![device], Vec::new())?;
+        ctx.dll_mut().keep(device, second)?;
+    }
+    let stored = Stored { level, pipeline: Pipeline::default(), ten: emulated == Emulated::Ten };
+    let made = make(ctx, Kind::Child(Child::ContextState(Box::new(stored))), vec![device], Vec::new())?;
     put(ctx, API, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
@@ -92,15 +113,15 @@ pub(super) fn create_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags, le
 /// ID3D11DeviceContext1::SwapDeviceContextState。
 ///
 /// # 契約
-/// - 拒む: 文脈でないか、この装置の状態の物でないか、書けない出力先なら `End`
+/// - 拒む: 文脈でないか、この装置の状態の物でないか、D3D10 の装置の文脈 ([`D3d11Case::ContextStateOfTen`]) か、書けない出力先なら `End`
 /// - 後: 文脈の状態は `next` の状態になり、`previous` は前の状態の物で参照が一つ増える。NULL の `next` と遅延コンテキストは何も変えず、`previous` に NULL を書く @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn swap_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, next, previous): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext1::SwapDeviceContextState";
     let context = ctx.dll().context(API, this.0)?;
     let device = ctx.dll().device_of(context)?;
-    if ctx.dll().detached(context)? {
-        return Err(unsupported(API, D3d11Case::ContextStateTen));
+    if ctx.dll_mut().device_at_mut(device)?.is_ten() {
+        return Err(unsupported(API, D3d11Case::ContextStateOfTen));
     }
     if next.0 == 0 || ctx.dll().deferred(context)? {
         if previous.get() != 0 {
@@ -113,12 +134,13 @@ pub(super) fn swap_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, next, previ
         return Err(unsupported(API, D3d11Case::ContextState));
     }
     ctx.dll_mut().stored(API, next)?;
+    // 今の状態の番号は直ちの文脈が持つ。
     let current = ctx.dll().pipeline(context)?.state;
     let old = if let Some(old) = current {
         old
     } else {
         let level = ctx.dll_mut().device_at_mut(device)?.level();
-        let stored = Stored { level, pipeline: Pipeline::default() };
+        let stored = Stored { level, pipeline: Pipeline::default(), ten: false };
         let old = place(ctx.dll_mut(), Kind::Child(Child::ContextState(Box::new(stored))), vec![device], Vec::new())?;
         ctx.dll_mut().hold(old)?;
         old
@@ -130,16 +152,31 @@ pub(super) fn swap_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, next, previ
     }
     if old != next {
         ctx.dll_mut().hold(next)?;
-        let mut incoming = core::mem::take(&mut ctx.dll_mut().stored(API, next)?.pipeline);
-        incoming.state = Some(next);
-        let pipeline = ctx.dll_mut().pipeline_mut(context)?;
-        pipeline.state = Some(old);
-        pipeline.swap_state(&mut incoming);
-        incoming.state = None;
-        ctx.dll_mut().stored(API, old)?.pipeline = incoming;
+        move_state(ctx.dll_mut(), API, (device, context), (old, next))?;
         let_go(ctx, old)?;
     } else if current.is_none() {
         return Err(state("作ったばかりの状態が次の状態と同じ"));
     }
     Ok(Reply::Return(0))
+}
+
+/// 文脈の状態を物 `old` へ返し、物 `next` の状態を入れる。状態は、その形の面の呼び出しが効く文脈が持つ。
+///
+/// # 契約
+/// - 拒む: 状態の物か文脈でなければ `End`
+/// - 後: `primary` の状態の番号は `next`。`next` の状態は、D3D10 の形なら二つ目の文脈、他は直ちの文脈にある @test(sake::guests d3d11ctxten::the_default_host_matches_windows)
+fn move_state(dxgi: &mut Dxgi, api: &'static str, (device, primary): (Id, Id), (old, next): (Id, Id)) -> Result<(), End> {
+    let second = dxgi.object(device)?.held().get(1).copied().ok_or(state("装置の二つ目の文脈が無い"))?;
+    let from = if dxgi.stored(api, old)?.ten { second } else { primary };
+    let into = dxgi.stored(api, next)?;
+    let to = if into.ten { second } else { primary };
+    let mut incoming = core::mem::take(&mut into.pipeline);
+    let mut outgoing = Pipeline::default();
+    dxgi.resident(from)?.swap_state(&mut outgoing);
+    dxgi.resident(to)?.swap_state(&mut incoming);
+    dxgi.resident(second)?.state = None;
+    dxgi.resident(primary)?.state = Some(next);
+    outgoing.state = None;
+    dxgi.stored(api, old)?.pipeline = outgoing;
+    Ok(())
 }

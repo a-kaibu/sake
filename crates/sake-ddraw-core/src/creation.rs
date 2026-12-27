@@ -80,6 +80,8 @@ pub const DDSD_CKSRCBLT: u32 = 0x1_0000;
 pub const DDSD_MIPMAPCOUNT: u32 = 0x2_0000;
 /// DDSD_TEXTURESTAGE。
 pub const DDSD_TEXTURESTAGE: u32 = 0x10_0000;
+/// 面の記述の旗のうち、そのまま残るもの (DDSD_FVF)。
+pub const DDSD_KEPT: u32 = 0x20_0000;
 /// DDPF_FOURCC。
 pub const DDPF_FOURCC: u32 = 0x4;
 /// DDPF_ZBUFFER。
@@ -519,6 +521,66 @@ impl Member {
     pub const fn face_caps2(self) -> u32 {
         let Member { caps2, face } = self;
         if face == 0 { caps2 } else { caps2 & !DDSCAPS2_FACES | DDSCAPS2_CUBEMAP | face }
+    }
+}
+
+/// 記述の旗のうち、作った面や探した面の記述に指定のまま残るものを決める値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kept {
+    /// 記述の dwFlags。
+    pub flags: u32,
+    /// 記述の画素の形式の大きさの欄。
+    pub format_size: u32,
+}
+
+impl Kept {
+    /// CreateSurface の作る面に残る旗。`long` は DDSURFACEDESC2 を渡すインターフェイス。
+    ///
+    /// # 契約
+    /// - 後: `long` で形式の大きさの欄が 0 でなければ指定の DDSD_FVF、他は 0 @test(sake_ddraw_core::creation::tests::kept_flags_come_from_the_request)
+    #[must_use]
+    pub const fn created(self, long: bool) -> u32 {
+        if long && self.format_size != 0 { self.flags & DDSD_KEPT } else { 0 }
+    }
+
+    /// 形式の一覧から探した面の記述に残る旗。
+    ///
+    /// # 契約
+    /// - 後: 指定の DDSD_TEXTURESTAGE と、形式の大きさの欄が 0 でなければ指定の DDSD_FVF @test(sake_ddraw_core::creation::tests::kept_flags_come_from_the_request)
+    #[must_use]
+    pub const fn searched(self) -> u32 {
+        let kept = if self.format_size == 0 { DDSD_TEXTURESTAGE } else { DDSD_TEXTURESTAGE | DDSD_KEPT };
+        self.flags & kept
+    }
+}
+
+/// キューブマップの面の旗。
+///
+/// # 契約
+/// - 後: DDSCAPS2_CUBEMAP があれば面の旗の部分、他は 0 @test(sake_ddraw_core::creation::tests::faces_need_a_cube_map)
+#[must_use]
+pub const fn cube_faces(caps2: u32) -> u32 {
+    if caps2 & DDSCAPS2_CUBEMAP != 0 { caps2 & DDSCAPS2_FACES } else { 0 }
+}
+
+/// ミップマップの根の段の数と、面の段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Level {
+    /// 根の面の段の数。
+    pub levels: u32,
+    /// この面の段 (根は 0)。
+    pub level: u32,
+}
+
+impl Level {
+    /// この面の記述の段の数。
+    ///
+    /// # 契約
+    /// - 拒む: 段の数より深い段は `None` @test(sake_ddraw_core::creation::tests::deeper_levels_count_fewer)
+    /// - 後: 段の数から段を引いた数 @test(sake_ddraw_core::creation::tests::deeper_levels_count_fewer)
+    #[must_use]
+    pub const fn left(self) -> Option<u32> {
+        self.levels.checked_sub(self.level)
     }
 }
 

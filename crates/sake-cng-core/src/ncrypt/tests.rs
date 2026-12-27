@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 use sake_ordered::{BTreeMap, BTreeSet};
 
+use super::agreement::{Agreeing, Deriving, Parameter};
 use super::crypt::{Crypting, Direction, Gate, Given, OaepInfo, dangling_label};
 use super::named::{BAD_KEYSET, EXISTS, KeyName, Lookup, Walking, walk_refusal};
 use super::{Creation, Export, Flagged, Import, NcryptKeys, Signing, Verification, SUCCESS};
@@ -99,7 +100,7 @@ proptest! {
                     pending.insert(handle);
                 }
                 Step::Import => {
-                    let Some(Ok(handle)) = keys.import(Import { kind: Some(&wide("ECCPUBLICBLOB")), blob: Some(&blob), flags: 0 }) else { return Err(TestCaseError::fail("import")) };
+                    let Some(Ok(handle)) = keys.import(Import { kind: Some(&wide("ECCPUBLICBLOB")), blob: Some(&blob), flags: 0 }).map(|imported| imported.result) else { return Err(TestCaseError::fail("import")) };
                     prop_assert!(!handed.contains(&handle));
                     handed.push(handle);
                     live.insert(handle);
@@ -158,13 +159,13 @@ proptest! {
     #[test]
     fn any_import_is_answered(kind in kind(), blob in blob(), flags in prop_oneof![Just(0u32), Just(1), Just(8), any::<u32>()]) {
         let mut keys = NcryptKeys::default();
-        let answer = keys.import(Import { kind: Some(&wide(kind)), blob: Some(&blob), flags });
+        let answer = keys.import(Import { kind: Some(&wide(kind)), blob: Some(&blob), flags }).map(|imported| imported.result);
         match answer {
             Some(Ok(handle)) => {
                 prop_assert!(keys.holds(handle));
                 let exported = keys.export(handle, Export { kind: Some(&wide("PUBLICBLOB")), room: Some(4096), flags: 0 });
                 let Some(public) = exported.and_then(|output| output.bytes) else { return Err(TestCaseError::fail("export")) };
-                let again = keys.import(Import { kind: Some(&wide("PUBLICBLOB")), blob: Some(&public), flags: 0 });
+                let again = keys.import(Import { kind: Some(&wide("PUBLICBLOB")), blob: Some(&public), flags: 0 }).map(|imported| imported.result);
                 prop_assert!(matches!(again, Some(Ok(_))));
             }
             Some(Err(status)) => prop_assert_ne!(status, SUCCESS),
@@ -190,7 +191,7 @@ proptest! {
         let mut rsa = NcryptKeys::default();
         let Some(Ok(pending)) = rsa.create(Creation { algorithm: Some(&wide("RSA")), name: None, spec: 0, flags: 0 }) else { return Err(TestCaseError::fail("create")) };
         prop_assert_eq!(rsa.info_form(Flagged { handle: pending, flags }), InfoForm::Unread);
-        let Some(Ok(ready)) = rsa.import(Import { kind: Some(&wide("RSAPUBLICBLOB")), blob: Some(&rsa_blob()), flags: 0 }) else { return Err(TestCaseError::fail("import")) };
+        let Some(Ok(ready)) = rsa.import(Import { kind: Some(&wide("RSAPUBLICBLOB")), blob: Some(&rsa_blob()), flags: 0 }).map(|imported| imported.result) else { return Err(TestCaseError::fail("import")) };
         let expected = match flags & !0x40 {
             2 => InfoForm::Pkcs1,
             8 => InfoForm::Pss,
@@ -348,7 +349,7 @@ proptest! {
 fn imported() -> Option<(u32, NcryptKeys)> {
     let blob = Key::generate_rsa(512, [2; 32])?.export(BlobType::RsaPrivate, Some(1024))?.bytes?;
     let mut keys = NcryptKeys::default();
-    let handle = keys.import(Import { kind: Some(&wide("RSAPRIVATEBLOB")), blob: Some(&blob), flags: 0 })?.ok()?;
+    let handle = keys.import(Import { kind: Some(&wide("RSAPRIVATEBLOB")), blob: Some(&blob), flags: 0 })?.result.ok()?;
     Some((handle, keys))
 }
 
@@ -401,5 +402,69 @@ proptest! {
             prop_assert_eq!(keys.gate(Flagged { handle: junk, flags }, present), Gate::Refused { status: INVALID_HANDLE, on_key: false });
         }
         prop_assert_eq!(dangling_label(flags).is_some(), flags & !0x40 == 4);
+    }
+}
+
+/// 仕上げた ECDH P-256 の鍵二つを持つ表。
+fn agreeing(seeds: [[u8; 32]; 2]) -> Option<([u32; 2], NcryptKeys)> {
+    let mut keys = NcryptKeys::default();
+    let mut handles = [0; 2];
+    for (handle, seed) in handles.iter_mut().zip(seeds) {
+        *handle = keys.create(Creation { algorithm: Some(&wide("ECDH_P256")), name: None, spec: 0, flags: 0 })?.ok()?;
+        keys.finalize(Flagged { handle: *handle, flags: 0 }, seed)?;
+    }
+    Some((handles, keys))
+}
+
+/// `secret` から "TRUNCATE"・"HASH"・"HMAC" (`kind` の順) で作るときの引数。
+fn deriving<'a>(name: &'a [u16], parameters: &'a [Parameter], kind: usize, room: Option<usize>) -> Deriving<'a> {
+    Deriving { kdf: Some(name), parameters, flags: u32::from(kind == 2), room }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 16, ..ProptestConfig::default() })]
+
+    #[test]
+    fn both_sides_agree(first: [u8; 32], second: [u8; 32]) {
+        let built = agreeing([first, second]);
+        prop_assert!(built.is_some());
+        let Some(([a, b], mut keys)) = built else { return Ok(()) };
+        let ab = keys.agree(Agreeing { private: a, public: b, flags: 0 }).and_then(|agreed| agreed.secret);
+        let ba = keys.agree(Agreeing { private: b, public: a, flags: 0 }).and_then(|agreed| agreed.secret);
+        prop_assert!(ab.is_some() && ba.is_some() && ab != ba);
+        let (Some(ab), Some(ba)) = (ab, ba) else { return Ok(()) };
+        let name = wide("TRUNCATE");
+        let request = deriving(&name, &[], 0, Some(64));
+        let left = keys.derive(ab, true, request).and_then(|answer| answer.bytes);
+        prop_assert_eq!(left.as_ref().map(Vec::len), Some(32));
+        prop_assert_eq!(left, keys.derive(ba, true, request).and_then(|answer| answer.bytes));
+        prop_assert!(!keys.released(ab));
+        prop_assert!(keys.free(ab));
+        prop_assert!(keys.released(ab));
+        prop_assert!(!keys.free(ab));
+        prop_assert!(!keys.released(ba) && !keys.released(a));
+        let gone = keys.derive(ab, true, request).map(|answer| answer.status);
+        prop_assert_eq!(gone, Some(INVALID_HANDLE));
+    }
+
+    #[test]
+    fn derived_bytes_are_cut_to_the_room(first: [u8; 32], second: [u8; 32], kind in 0..3_usize, room in 1..80_usize) {
+        let built = agreeing([first, second]);
+        prop_assert!(built.is_some());
+        let Some(([a, b], mut keys)) = built else { return Ok(()) };
+        let secret = keys.agree(Agreeing { private: a, public: b, flags: 0 }).and_then(|agreed| agreed.secret);
+        prop_assert!(secret.is_some());
+        let Some(secret) = secret else { return Ok(()) };
+        let name = wide(["TRUNCATE", "HASH", "HMAC"].get(kind).copied().unwrap_or("HASH"));
+        let asked = keys.derive(secret, true, deriving(&name, &[], kind, None));
+        let length = asked.as_ref().and_then(|answer| answer.length);
+        prop_assert_eq!(length, Some(if kind == 0 { 32 } else { 20 }));
+        prop_assert!(asked.and_then(|answer| answer.bytes).is_none());
+        let whole = keys.derive(secret, true, deriving(&name, &[], kind, Some(80))).and_then(|answer| answer.bytes).unwrap_or_default();
+        let cut = keys.derive(secret, true, deriving(&name, &[], kind, Some(room))).and_then(|answer| answer.bytes).unwrap_or_default();
+        let kept = whole.len().min(room);
+        prop_assert_eq!(cut.len(), kept);
+        let expected = if kind == 0 { whole.get(whole.len().saturating_sub(kept)..) } else { whole.get(..kept) };
+        prop_assert_eq!(Some(cut.as_slice()), expected);
     }
 }

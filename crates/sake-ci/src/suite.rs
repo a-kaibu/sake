@@ -1,6 +1,6 @@
 //! 変更に関わる試験の選び方と、選んだ試験を走らせる nextest の引数。
 //!
-//! 全ての試験は毎朝 main で走る。PR と main の push は、変えた所に関わる試験だけを走らせる。
+//! 全ての試験は毎朝 main で走る。PR と main の毎時の run は、変えた所に関わる試験だけを走らせる。
 //!
 //! - 変えた行を囲む関数を挙げ、[`Map`] でその関数を通る試験を選ぶ。関数の外を消したか書き換えたら、そのファイルの関数を通る試験、それも無ければ
 //!   (定数の表など) 同じディレクトリの関数を通る試験を選ぶ。
@@ -74,6 +74,12 @@ const OPENS: &str = "_still_opens";
 /// 試験の土台の crate: 製品でなく、試験の見るものを作る。ここの変更はどの試験の結果も直に変えうるので、標本にしない
 /// (偽のホストを変えた PR 766 は、書き込みのコピーを数える試験を標本から落として main を壊した)。
 const SUPPORT: [&str; 7] = ["sake-dst", "sake-dst-unix", "sake-dst-windows", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
+/// ゲストを試験の既定のホストで動かす試験の名前の終わり。
+const DEFAULT_HOST: &str = "::the_default_host_matches_windows";
+/// 変えた関数を通るゲストを、標本にせず全て走らせる数の上限。ゲストは作り終えた実行ファイルで動き、361 本で 1 分 (4 コア)。窓の作成のように
+/// 多くのゲストが通る関数は、壊れ方がゲストごとに違い、標本では落とす (PR 1667 は rich20 と ctltwo を壊したまま緑で、8 本の標本はどちらも
+/// 含まなかった)。
+const SWEPT: usize = 500;
 /// 保存する型の番号の台帳。
 const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
@@ -96,7 +102,7 @@ fn kept(change: &Change) -> Result<(), String> {
 /// どちらも緑のまま main が上限を超える (crate に触れない PR 1380 が user32 の計算の上限を詰めて main を赤くした)。数え方 (sake-lint) を
 /// 変える変更は、どの crate の数も変えうる。
 ///
-/// PR だけで確かめる (`scope`)。main に入った後で落としても、その push の検査が全部飛ぶだけになる。
+/// PR だけで確かめる (`scope`)。main に入った後で落としても、その run の検査が全部飛ぶだけになる。
 ///
 /// # Errors
 ///
@@ -334,6 +340,19 @@ fn guest_words(line: &str, names: &BTreeSet<String>) -> Vec<String> {
     found
 }
 
+/// `groups` の組を小さい順に見て、合わせて [`SWEPT`] 本に収まる組の、既定のホストのゲストの全て。
+fn swept(groups: &[BTreeSet<Test>]) -> BTreeSet<Test> {
+    let mut hosted: Vec<BTreeSet<&Test>> = groups.iter().map(|group| group.iter().filter(|test| test.binary == GUESTS && test.name.ends_with(DEFAULT_HOST)).collect()).collect();
+    hosted.sort_by_key(BTreeSet::len);
+    let mut found: BTreeSet<&Test> = BTreeSet::new();
+    for group in hosted {
+        if found.union(&group).count() <= SWEPT {
+            found.extend(group);
+        }
+    }
+    found.into_iter().cloned().collect()
+}
+
 /// 変更 `change` で走らせる試験。`map` が無ければ全て。
 ///
 /// # Errors
@@ -402,6 +421,8 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     }
     let Selection { mut chosen, groups, .. } = selection;
     let weights = map.weights();
+    let swept = swept(&groups);
+    chosen.known.extend(swept);
     sample(groups, &mut chosen.known, |test| &test.binary, |test| weights.get(test).copied().unwrap_or(0));
     // 消した実行ファイルは走らせられない。
     let mut targets = BTreeMap::new();
@@ -625,6 +646,19 @@ mod tests {
         // crate の名前を変えたら、ここも変える。
         let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-dst-unix/Cargo.toml"), include_str!("../../sake-dst-windows/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
         assert!(SUPPORT.iter().zip(manifests).all(|(name, manifest)| manifest.contains(&format!("name = \"{name}\""))));
+    }
+
+    #[test]
+    fn every_guest_through_a_changed_function_runs_on_the_default_host() {
+        let through = |count: usize| {
+            let names: Vec<String> = (0..count).map(|at| format!("sake::guests g{at:03}{DEFAULT_HOST}")).collect();
+            let rows: Vec<(&str, &[&str])> = names.iter().map(|name| (name.as_str(), ["crates/sake/src/win/menu.rs|pick"].as_slice())).collect();
+            picked(vec![menu("    x\n", "    x + 1\n")], &map(&rows)).map(|picked| picked.len())
+        };
+        // (MENU の表に無い試験 `draws` が 1 本加わる。)
+        assert_eq!(through(SWEPT), Ok(SWEPT + 1));
+        // 収まらない組は標本。
+        assert_eq!(through(SWEPT + 1), Ok(SAMPLE + 1));
     }
 
     #[test]

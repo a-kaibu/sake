@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -304,6 +304,19 @@ static void held(void) {
 }
 
 #ifndef __aarch64__
+// 子は誰も書かないパイプを読んで残り、始めのプロセスは終わる。
+static void left_behind(void) {
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    if (call5(CALL_CLONE, 17, 0, 0, 0, 0) == 0) {
+        static char byte;
+        call3(CALL_READ, (word)ends[0], (word)&byte, 1);
+        text("not reached\n");
+        return;
+    }
+    text("done\n");
+}
+
 static void virtual_fork(void) {
     sword pid = call3(CALL_VFORK, 0, 0, 0);
     if (pid == 0) {
@@ -864,6 +877,21 @@ static void owners(void) {
 }
 
 // nice 値と、動ける CPU の集まり。
+// 始めの旗は起こし方で違うので、置いた後の値だけを出す。
+static void personas(void) {
+    call3(CALL_PERSONALITY, 0x40008, 0, 0);
+    number("asked", call3(CALL_PERSONALITY, -1, 0, 0));
+    number("changed", call3(CALL_PERSONALITY, 0x40000, 0, 0));
+    number("back", call3(CALL_PERSONALITY, 0x40008, 0, 0));
+    sword child = call5(CALL_CLONE, 17, 0, 0, 0, 0);
+    if (child == 0) {
+        number("child", call3(CALL_PERSONALITY, 8, 0, 0));
+        leave(0);
+    }
+    call4(CALL_WAIT4, (word)child, 0, 0, 0);
+    number("kept", call3(CALL_PERSONALITY, -1, 0, 0));
+}
+
 static void priorities(void) {
     // (試験を動かすプロセスを含まないグループにする)
     number("group", call3(CALL_SETPGID, 0, 0, 0));
@@ -2651,6 +2679,12 @@ static void internet_reuse(void) {
     asking("zero", first, 2, 0, 4);
     setting("cleared", first, 2);
     asking("not a socket", 1000, 2, 1, 4);
+    setting("keep unset", first, 9);
+    asking("keep short", first, 9, 1, 1);
+    asking("keep", first, 9, 2, 4);
+    setting("keep set", first, 9);
+    asking("keep zero", first, 9, 0, 4);
+    setting("keep cleared", first, 9);
     asking("set", first, 2, 1, 4);
     internet_bound("bound", first, 2, 0x7F000001, 47920, 16);
     internet_bound("without", second, 2, 0x7F000001, 47920, 16);
@@ -2667,12 +2701,14 @@ static void internet_reuse(void) {
         int reuse = how == 2 || how == 3;
         int server = (int)call3(CALL_SOCKET, 2, 1, 0);
         if (reuse) asking("reuse", server, 2, 1, 4);
+        if (how == 3 || how == 4) asking("keep server", server, 9, 1, 4);
         internet_bound("server", server, 2, 0x7F000001, port, 16);
         number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
         int client = (int)call3(CALL_SOCKET, 2, 1, 0);
         number("connect", dialled(client, 0x7F000001, port));
         int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
         setting("inherited", end, 2);
+        setting("inherited keep", end, 9);
         static struct internet_name mine;
         static int length;
         length = sizeof mine;
@@ -3903,6 +3939,7 @@ int start(word *stack) {
     else if (same(scene, "machine")) machine();
     else if (same(scene, "reports")) reports();
     else if (same(scene, "priorities")) priorities();
+    else if (same(scene, "personas")) personas();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();
@@ -3946,6 +3983,7 @@ int start(word *stack) {
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
+    else if (same(scene, "left_behind")) left_behind();
 #endif
     else return 2;
     return 0;

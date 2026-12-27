@@ -4,6 +4,7 @@
 //! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
 //! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
 
+use sake_kernel32_core::memory::regions::At;
 use sake_kernel32_core::thread::fls::Turn;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -11,7 +12,7 @@ use sake_ordered::BTreeMap;
 use kome::ThreadId;
 use sake_cpu::{Cpu, Reg, exec::MemFault};
 
-use crate::end::{End, Touch};
+use crate::end::{End, Touch, Violation};
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::callback::Saved;
@@ -258,7 +259,7 @@ impl Windows {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let words = self.stack_words(env, teb)?;
         let Some(from) = self.own.kernel32.fibers.current(thread) else {
-            return self.raise(env, thread, violation(frame.ret, words.fiber.wrapping_add(SAVED_FIRST), Touch::Write));
+            return self.raise(env, thread, violation(frame.ret, Violation { addr: words.fiber.wrapping_add(SAVED_FIRST), access: Touch::Write }));
         };
         let place = &self.own.kernel32.fibers.known.get(&target).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
         match switching(place.standing(thread)) {
@@ -343,7 +344,7 @@ impl Windows {
     /// - 後: 戻り先 (スレッドの終わりの入口)・引数・例外の登録の底を積み、`start` から始まる状態 @test(sake::guests fiber::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, u32, Stack) -> Result<Asleep, End>)]
     fn first_run(&self, env: &mut Env<'_>, start: u32, parameter: u32, stack: Stack) -> Result<Asleep, End> {
-        let esp = Va::new(stack.top).wrapping_add(16u32.wrapping_neg());
+        let esp = Va::new(At { base: stack.top, offset: 16 }.back());
         let bottom = esp.wrapping_add(8);
         let written = abi::batch(self.core.process, env, |memory| {
             memory.write_u32(esp, GATE_FIRST)?;

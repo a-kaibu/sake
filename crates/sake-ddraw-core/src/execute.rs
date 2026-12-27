@@ -3,8 +3,59 @@
 //! バッファの中の命令の並びを読み、描く順の仕事に直す。画面の座標の頂点 (D3DTLVERTEX) を写す PROCESSVERTICES と、三角形・線・点と、
 //! 描画の状態を扱う。ほかの命令と形は実機の答えを測っていないので、呼び手は [`Refusal`] で実行を止める。
 
+use sake_num::Clamped;
+
 /// D3DTLVERTEX の大きさ。
 pub const VERTEX: usize = 32;
+
+/// SetExecuteData の欄のうち、描く仕事の読むもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Data {
+    /// 源の頂点の始まるバイト。
+    pub vertex_offset: u32,
+    /// 作る頂点の数。
+    pub vertex_count: u32,
+    /// 命令の始まるバイト。
+    pub instruction_offset: u32,
+    /// 命令のバイト数。
+    pub instruction_length: u32,
+}
+
+/// 実行バッファの中の、[`run`] の読む部分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parts<'bytes> {
+    /// 命令の並び。
+    pub stream: &'bytes [u8],
+    /// 源の頂点から後の全部。
+    pub source: &'bytes [u8],
+    /// 作る頂点の数。
+    pub count: u16,
+}
+
+impl Data {
+    /// バッファ `bytes` の中の部分。
+    ///
+    /// # 契約
+    /// - 拒む: 命令か源の頂点の始まりがバッファの外か、頂点の数が 65535 を超えれば `None` @test(sake_ddraw_core::execute::tests::parts_stay_inside)
+    /// - 後: 命令の並びは指定のバイト数 @test(sake_ddraw_core::execute::tests::parts_stay_inside)
+    #[must_use]
+    pub fn parts(self, bytes: &[u8]) -> Option<Parts<'_>> {
+        let at = usize::clamped(self.instruction_offset);
+        let stream = bytes.get(at..at.saturating_add(usize::clamped(self.instruction_length)))?;
+        let source = bytes.get(usize::clamped(self.vertex_offset)..)?;
+        let count = u16::try_from(self.vertex_count).ok()?;
+        Some(Parts { stream, source, count })
+    }
+}
+
+/// D3DTLVERTEX の並び `bytes` の頂点の数。
+///
+/// # 契約
+/// - 後: 余りのバイトは数えない @test(sake_ddraw_core::execute::tests::vertices_are_counted_whole)
+#[must_use]
+pub fn vertex_count(bytes: &[u8]) -> u32 {
+    u32::clamped(bytes.len() / VERTEX)
+}
 
 /// 命令の番号 (D3DOPCODE)。
 const POINT: u8 = 1;

@@ -7,15 +7,19 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod blend;
 pub mod colorref;
 pub mod dash;
 pub mod extpen;
 pub mod halftone;
+pub mod letters;
 pub mod line;
 pub mod look;
+pub mod making;
 pub mod metafile;
 pub mod mono;
 pub mod packed;
+pub mod palette;
 pub mod parallelogram;
 pub mod placement;
 pub mod regions;
@@ -24,6 +28,7 @@ pub mod shared;
 pub mod sprite;
 pub mod stencil;
 pub mod stretch;
+pub mod strip;
 pub mod surface;
 pub mod tile;
 

@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Halves16;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -36,8 +37,8 @@ pub struct DllVersion {
 /// - 後: 版の上、版の下、建ての番号、`platform` の 4 語。32 なら続けて dwFlags の 0 と、版の 4 語を上から詰めた ullVersion @kani(dll_version_words) @test(sake::guests shlmisc::the_default_host_matches_windows)
 fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
     let [major, minor, build, qfe] = version.file;
-    let high = (u32::from(major)) << 16 | u32::from(minor);
-    let low = (u32::from(build)) << 16 | u32::from(qfe);
+    let high = Halves16 { high: major, low: minor }.word();
+    let low = Halves16 { high: build, low: qfe }.word();
     let words = [u32::from(major), u32::from(minor), u32::from(build), version.platform, 0, low, high];
     match size {
         SIZE => Some((words, 4)),

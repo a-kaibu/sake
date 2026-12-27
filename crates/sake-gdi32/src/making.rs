@@ -12,7 +12,10 @@ use sake::win::args::{Extent, Flags, Hdc, Number};
 use kome::Resource;
 
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, header_word};
-use super::device::{apply_mono_bits, apply_screen_bits, mono_stride};
+use super::device::{apply_mono_bits, apply_screen_bits};
+use sake_gdi32_core::making::{Extents, Fields, Lines, Row, Shape, extent, format_of, pixel_count, row_bytes, upright, whiten_table, whole_rows};
+use sake_gdi32_core::mono::Cells;
+use sake_geom::Size;
 use super::packed::{self, Header};
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Spare, Surface, device};
 use sake::end::End;
@@ -33,8 +36,6 @@ pub static APIS: [Api; 5] = [
     api!(Gdi32, "CreateDIBitmap", create_di_bitmap),
 ];
 
-/// 装置のビットマップの画素の数の上限 (4096 × 4096)。
-const MAX_PIXELS: u32 = 1 << 24;
 /// BITMAP の長さ。
 const BITMAP_LEN: usize = 24;
 /// BITMAP の bmBitsPixel の位置 (Windows が最初に読む欄)。
@@ -47,50 +48,19 @@ const UNKNOWN_USAGE: u32 = 3;
 const INFO: usize = 40;
 const INFO_MASKS: usize = 52;
 
-/// 頼まれた大きさの読み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Size {
-    /// 標準の 1x1 のビットマップ。
-    Stock,
-    /// 作れない大きさ。
-    Negative,
-    /// 幅と高さ。
-    Made(u32, u32),
-}
-
-/// 幅と高さの引数の読み方。
-///
-/// # 契約
-/// - 後: どちらかが 0 なら `Stock`、どちらかが負なら `Negative`、他は幅と高さ @kani(gdi_bitmap_size) @test(sake::guests bmpmake::the_default_host_matches_windows)
-const fn extent(width: u32, height: u32) -> Size {
-    if width == 0 || height == 0 {
-        Size::Stock
-    } else if width.cast_signed() < 0 || height.cast_signed() < 0 {
-        Size::Negative
-    } else {
-        Size::Made(width, height)
-    }
-}
-
-/// planes `planes`・ビット数 `bits` のビットマップの形式。
-///
-/// # 契約
-/// - 拒む: 測っていない組 (planes が 2 以上か、ビット数が 0・1・32 でない) なら `Err`
-/// - 後: planes とビット数がどちらも 1 以下なら白黒、1 と 32 なら 32 ビット、0 と 32 は作れず `None` @kani(gdi_bitmap_format) @test(sake::guests bmpmake::the_default_host_matches_windows)
-const fn format_of(planes: u32, bits: u32) -> Result<Option<Format>, Gdi32Case> {
-    match (planes, bits) {
-        (0 | 1, 0 | 1) => Ok(Some(Format::Mono)),
-        (1, 32) => Ok(Some(Format::Screen)),
-        (0, 32) => Ok(None),
-        _ => Err(Gdi32Case::OtherBitmapDepth),
-    }
-}
-
-/// 形式 `format` の、行の画素に要るバイト数 (16 ビットへ揃えた長さ)。
-const fn row_bytes(format: Format, width: u32) -> u32 {
+/// 装置のビットマップの形式の、画素の持ち方。
+const fn cells_kind(format: Format) -> Cells {
     match format {
-        Format::Mono => mono_stride(width),
-        Format::Screen => width.saturating_mul(4),
+        Format::Mono => Cells::Mono,
+        Format::Screen => Cells::Screen,
+    }
+}
+
+/// 画素の持ち方の、装置のビットマップの形式。
+const fn format_kind(cells: Cells) -> Format {
+    match cells {
+        Cells::Mono => Format::Mono,
+        Cells::Screen => Format::Screen,
     }
 }
 
@@ -102,10 +72,7 @@ fn insert(ctx: &mut Ctx<'_, '_, Gdi>, bitmap: Device) -> Result<Reply, End> {
 
 /// 全ての画素が 0 の装置のビットマップ。
 fn blank(api: &'static str, format: Format, width: u32, height: u32) -> Result<Device, End> {
-    let count = width.saturating_mul(height);
-    if count > MAX_PIXELS {
-        return Err(unsupported(api, Gdi32Case::TooManyPixels));
-    }
+    let count = pixel_count(Size { width, height }).ok_or(unsupported(api, Gdi32Case::TooManyPixels))?;
     Ok(Device { width, height, format, pixels: vec![device::BLACK; host_len(count)], spare: Spare::Zero })
 }
 
@@ -120,13 +87,10 @@ fn blank(api: &'static str, format: Format, width: u32, height: u32) -> Result<D
 fn from_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (format, width, height): (Format, u32, u32), (data, stride): (u32, u32)) -> Result<Reply, End> {
     let mut made = blank(api, format, width, height)?;
     if data != 0 {
-        let used = host_len(row_bytes(format, width));
-        let whole = host_len(stride.saturating_mul(height));
+        let lines = Lines { stride, used: row_bytes(cells_kind(format), width), height };
+        let whole = host_len(lines.whole());
         let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(data), whole).or_unsupported(api, Gdi32Case::UnreadablePixels)?;
-        let mut rows = Vec::with_capacity(used.saturating_mul(host_len(height)));
-        for row in bytes.chunks(host_len(stride).max(1)) {
-            rows.extend_from_slice(row.get(..used).ok_or(state("行の画素"))?);
-        }
+        let rows = lines.gather(&bytes).ok_or(state("行の画素"))?;
         match format {
             Format::Mono => apply_mono_bits(&mut made, &rows),
             Format::Screen => apply_screen_bits(&mut made, &rows),
@@ -143,26 +107,18 @@ fn from_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (format, width, heig
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Extent, Extent, Number, Number, Va)) -> Result<Reply, End>)]
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data): (Extent, Extent, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateBitmap";
-    let (width, height) = match extent(width.0.cast_unsigned(), height.0.cast_unsigned()) {
-        Size::Stock => return Ok(Reply::Return(ctx.dll().default_bitmap().0)),
-        Size::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Size::Made(width, height) => (width, height),
+    let (width, height) = match extent(Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() }) {
+        Extents::Stock => return Ok(Reply::Return(ctx.dll().default_bitmap().0)),
+        Extents::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+        Extents::Made(Size { width, height }) => (width, height),
     };
     if bits.0 == 0 && data.get() != 0 {
         return Err(unsupported(API, Gdi32Case::OtherBitmapDepth));
     }
-    match format_of(planes.0, bits.0).map_err(|case| unsupported(API, case))? {
-        Some(format) => from_rows(ctx, API, (format, width, height), (data.get(), row_bytes(format, width))),
+    match format_of(Shape { planes: planes.0, bits: bits.0 }).map_err(|_| unsupported(API, Gdi32Case::OtherBitmapDepth))? {
+        Some(cells) => from_rows(ctx, API, (format_kind(cells), width, height), (data.get(), row_bytes(cells, width))),
         None => Ok(Reply::Return(0)),
     }
-}
-
-/// BITMAP の行の幅 `stride` を受けるか。
-///
-/// # 契約
-/// - 後: 0 でない偶数で、幅 `width` の `bits` ビットの画素に足りれば真 @kani(gdi_bitmap_stride) @test(sake::guests bmpmake::the_default_host_matches_windows)
-fn whole_rows(stride: u32, width: u32, bits: u32) -> bool {
-    stride != 0 && stride.is_multiple_of(2) && u64::from(width).saturating_mul(u64::from(bits)) <= u64::from(stride).saturating_mul(8)
 }
 
 /// # 契約
@@ -177,20 +133,19 @@ fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Va,)) -> Resul
         Err(raised) => return Ok(raised),
     };
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), bitmap, BITMAP_LEN).or_unsupported(API, Gdi32Case::UnreadablePixels)?;
-    let word = |at: usize| header_word(&bytes, at);
-    let (width, height, stride, planes, data) = (word(4), word(8), word(12), word(16) & 0xFFFF, word(20));
-    let size = extent(width, height);
-    if planes == 0 || size == Size::Negative || !whole_rows(stride, width, bits) {
+    let Fields { size: Size { width, height }, stride, planes, data } = Fields::read(&bytes);
+    let size = extent(Size { width, height });
+    if planes == 0 || size == Extents::Negative || !whole_rows(Row { stride, width, bits }) {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let Size::Made(width, height) = size else {
+    let Extents::Made(Size { width, height }) = size else {
         return Ok(Reply::Return(ctx.dll().default_bitmap().0));
     };
     if bits == 0 {
         return if data == 0 { Err(unsupported(API, Gdi32Case::OtherBitmapDepth)) } else { Ok(Reply::Return(0)) };
     }
-    match format_of(planes, bits).map_err(|case| unsupported(API, case))? {
-        Some(format) => from_rows(ctx, API, (format, width, height), (data, stride)),
+    match format_of(Shape { planes, bits }).map_err(|_| unsupported(API, Gdi32Case::OtherBitmapDepth))? {
+        Some(cells) => from_rows(ctx, API, (format_kind(cells), width, height), (data, stride)),
         None => Ok(Reply::Return(0)),
     }
 }
@@ -222,10 +177,10 @@ fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
 fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, height): (Hdc, Extent, Extent)) -> Result<Reply, End> {
     let Some(format) = compatible(ctx.dll(), api, Hgdi(dc.0))? else { return Ok(Reply::Return(0)) };
-    match extent(width.0.cast_unsigned(), height.0.cast_unsigned()) {
-        Size::Stock => Ok(Reply::Return(ctx.dll().default_bitmap().0)),
-        Size::Negative => Ok(Reply::Return(0)),
-        Size::Made(width, height) => {
+    match extent(Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() }) {
+        Extents::Stock => Ok(Reply::Return(ctx.dll().default_bitmap().0)),
+        Extents::Negative => Ok(Reply::Return(0)),
+        Extents::Made(Size { width, height }) => {
             let made = blank(api, format, width, height)?;
             insert(ctx, made)
         }
@@ -246,43 +201,6 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Exte
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
 fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Extent)) -> Result<Reply, End> {
     compatible_bitmap(ctx, "CreateDiscardableBitmap", args)
-}
-
-/// 色表 `table` (4 バイトずつの青・緑・赤) のうち、白黒のビットマップで白になる番号。
-///
-/// # 契約
-/// - 後: 白に最も近い (差の二乗の和が最も小さい) 番号で、同じなら前の番号。空なら 0 @kani(gdi_mono_white) @test(sake::guests dibmono::the_default_host_matches_windows)
-pub(super) fn whitest(table: &[[u8; 4]]) -> usize {
-    let mut least = u32::MAX;
-    let mut found = 0;
-    for (index, [blue, green, red, _]) in table.iter().enumerate() {
-        let mut far = 0u32;
-        for value in [blue, green, red] {
-            far = far.wrapping_add(u32::from(!*value).wrapping_mul(u32::from(!*value)));
-        }
-        if far < least {
-            least = far;
-            found = index;
-        }
-    }
-    found
-}
-
-/// 見出しの高さの位置。
-const HEIGHT: usize = 8;
-
-/// 上から下の DIB の見出しなら、高さを正にした見出しと真。
-///
-/// # 契約
-/// - 拒む: 高さの欄に届かないか、符号を替えられない高さなら `None`
-/// - 後: 高さが負なら符号を替えた見出しと真、他は見出しのままと偽 @kani(gdi_upright_header)
-pub(crate) fn upright(mut head: Vec<u8>) -> Option<(Vec<u8>, bool)> {
-    let field = head.get_mut(HEIGHT..)?.first_chunk_mut::<4>()?;
-    let height = i32::from_le_bytes(*field);
-    if height < 0 {
-        *field = height.checked_neg()?.to_le_bytes();
-    }
-    Some((head, height < 0))
 }
 
 /// CBM_INIT の DIB を読んで、`format` の幅 × 高さの画素にする。
@@ -312,14 +230,9 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
         return Err(unsupported(api, Gdi32Case::DibPalColors));
     }
     let mut bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), host_len(layout.bits_at)).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    let start = bytes.len().saturating_sub(table);
-    if format == Format::Mono && table != 0 && let Some(entries) = bytes.get_mut(start..) {
+    if format == Format::Mono && table != 0 {
         // 白になる番号だけを白、他を黒にした色表で読む。
-        let entries = entries.as_chunks_mut::<4>().0;
-        let white = whitest(entries);
-        for (index, entry) in entries.iter_mut().enumerate() {
-            *entry = if index == white { [0xFF; 4] } else { [0; 4] };
-        }
+        whiten_table(&mut bytes, table);
     }
     bytes.extend(abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits), host_len(layout.bits_len)).or_unsupported(api, Gdi32Case::UnreadablePixels)?);
     let mut pixels = packed::decode(&layout, &bytes).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
@@ -353,10 +266,10 @@ fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, u
     if usize::try_from(header_word(&head, 0)) != Ok(INFO) {
         return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
     }
-    let (width, height) = match extent(header_word(&head, 4), header_word(&head, 8).cast_signed().unsigned_abs()) {
-        Size::Stock => return Ok(Reply::Return(ctx.dll().default_bitmap().0)),
-        Size::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Size::Made(width, height) => (width, height),
+    let (width, height) = match extent(Size { width: header_word(&head, 4), height: header_word(&head, 8).cast_signed().unsigned_abs() }) {
+        Extents::Stock => return Ok(Reply::Return(ctx.dll().default_bitmap().0)),
+        Extents::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+        Extents::Made(Size { width, height }) => (width, height),
     };
     let format = if dc.0 == 0 { Format::Mono } else { compatible(ctx.dll(), API, Hgdi(dc.0))?.ok_or(unsupported(API, Gdi32Case::NotDc))? };
     let filled = init.0 & CBM_INIT != 0;
@@ -366,6 +279,3 @@ fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, u
     let made = if filled && bits.get() != 0 { read_dib(ctx, API, [info.get(), bits.get(), usage.0], (format, width, height))? } else { blank(API, format, width, height)? };
     insert(ctx, made)
 }
-
-#[cfg(kani)]
-mod proofs;
