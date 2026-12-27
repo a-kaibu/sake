@@ -11,7 +11,7 @@ use crate::menu::item::{Fields, Marks};
 use crate::menu::{At, Menu};
 
 /// 印の絵の幅 (下位) と高さ (上位)。96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK は、どちらも 15。
-pub(super) const MARK_SIZE: u32 = 15 << 16 | 15;
+pub(in crate::menu) const MARK_SIZE: u32 = 15 << 16 | 15;
 
 /// `CreateMenu()` と `CreatePopupMenu()`。
 ///
@@ -28,7 +28,7 @@ pub fn create_menu(state: Menuing<'_>, (): ()) -> Result<Answer, Halt> {
 
 /// DestroyMenu が壊すメニューの扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Ending {
+pub(in crate::menu) enum Ending {
     /// 行に項目を残して壊す (ウィンドウのメニュー。Windows 実機 guest/formbar.golden)。
     KeepsRow,
     /// 壊して忘れる。
@@ -37,13 +37,13 @@ pub(super) enum Ending {
 
 /// 壊すメニューの立場。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Held {
+pub(in crate::menu) struct Held {
     /// ウィンドウのシステムメニューか。
-    pub(super) system: bool,
+    pub(in crate::menu) system: bool,
     /// 他のメニューのサブメニューか。
-    pub(super) submenu: bool,
+    pub(in crate::menu) submenu: bool,
     /// ウィンドウのメニューの行か。
-    pub(super) bar: bool,
+    pub(in crate::menu) bar: bool,
 }
 
 /// DestroyMenu の壊し方。
@@ -51,7 +51,7 @@ pub(super) struct Held {
 /// # 契約
 /// - 拒む: システムメニューと、他のメニューのサブメニュー (壊した後の項目の振る舞いを Windows で測っていない) @kani(user_destroyed_menu_ending)
 /// - 後: ウィンドウのメニューなら [`Ending::KeepsRow`]、他は [`Ending::Gone`] @kani(user_destroyed_menu_ending) @test(sake::guests formbar::the_default_host_matches_windows)
-pub(super) const fn ending(held: Held) -> Result<Ending, User32Case> {
+pub(in crate::menu) const fn ending(held: Held) -> Result<Ending, User32Case> {
     match (held.system, held.submenu, held.bar) {
         (true, _, _) => Err(User32Case::DestroySystemMenu),
         (false, true, _) => Err(User32Case::DestroySubmenu),
