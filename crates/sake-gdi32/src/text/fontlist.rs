@@ -58,7 +58,7 @@ use self::wide::{WideFamily, WideListed, enum_font_families_ex_w, enum_font_fami
 pub static APIS: [Api; 6] = [
     api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
     api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
-    api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
+    api!(Gdi32, "EnumFontFamiliesExW", portable enum_font_families_ex_w),
     api!(Gdi32, "EnumFontFamiliesW", enum_font_families_w),
     api!(Gdi32, "EnumFontsA", enum_fonts_a),
     api!(Gdi32, "EnumFontsW", enum_fonts_w),
@@ -187,7 +187,7 @@ enum Table {
     Fonts,
     /// EnumFontFamiliesA の `FAMILY_ROWS_932`。
     Families,
-    /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
+    /// EnumFontFamiliesExW の `WIDE_LISTS` の、この番号の列挙。
     Wide(usize),
     /// EnumFontFamiliesW と EnumFontsW の `WIDE_FAMILY_ROWS`。
     WideFamilies,
@@ -259,7 +259,7 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, las
         }
     };
     let (target, data) = walk.call();
-    let args = vec![Arg::Block(font), Arg::Block(metrics), Arg::Value(kind), Arg::Value(data)];
+    let args = vec![Arg::Record(font), Arg::Record(metrics), Arg::Value(kind), Arg::Pointer(data)];
     gdi.fonts_walking.entry(thread).or_default().push(walk);
     Ok(Reply::Call(Callback { target, args, then: GdiThen::Fonts.then() }))
 }
@@ -335,7 +335,7 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
     };
     let rows = measured(ctx.core().code_page, charset, face.get(..end).ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::Fonts, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), u64::from(data.0)), Table::Fonts, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
 
@@ -407,6 +407,6 @@ fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, pro
     };
     let rows = measured_family(ctx.core().code_page, name.as_deref()).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::Families, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), u64::from(data.0)), Table::Families, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }

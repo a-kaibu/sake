@@ -15,7 +15,7 @@ use sake_kernel32_core::ctype::upper;
 #[derive(Debug, Save)]
 pub struct FontWalk {
     proc_addr: u32,
-    data: u32,
+    data: u64,
     table: Table,
     rest: Vec<u16>,
 }
@@ -53,7 +53,7 @@ impl FontWalk {
     ///
     /// # 契約
     /// - 後: `rows` のうち機械の一覧に出す書体 ([`sake::run::FontList::shows`]) を、同じ順に渡す列挙 @test(the_supplied_list_shows_only_faces_with_files) @test(sake::guests fontenum::the_default_host_matches_windows)
-    pub(super) fn begin(gdi: &Gdi, page: CodePage, (proc_addr, data): (u32, u32), table: Table, rows: impl DoubleEndedIterator<Item = u16>) -> FontWalk {
+    pub(super) fn begin(gdi: &Gdi, page: CodePage, (proc_addr, data): (u32, u64), table: Table, rows: impl DoubleEndedIterator<Item = u16>) -> FontWalk {
         let rest = rows.rev().filter(|&index| gdi.font_list.shows(has_file(gdi, page, table, index))).collect();
         FontWalk { proc_addr, data, table, rest }
     }
@@ -72,7 +72,7 @@ impl FontWalk {
     ///
     /// # 契約
     /// - 後: 始めたときの呼び戻しの番地と lParam @test(sake::guests fontenum::the_default_host_matches_windows)
-    pub(super) const fn call(&self) -> (u32, u32) {
+    pub(super) const fn call(&self) -> (u32, u64) {
         (self.proc_addr, self.data)
     }
 }

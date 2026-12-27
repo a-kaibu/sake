@@ -50,15 +50,18 @@ IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *value, U
 IMPORT BOOL WINAPI GdiFlush(void);
 
 #define MARK 1234u
+#ifndef ROWS_MAX
+#define ROWS_MAX 32
+#endif
 
-static const WCHAR gothic[] = {0xFF2D, 0xFF33, 0x0020, 0x30B4, 0x30B7, 0x30C3, 0x30AF, 0};
-static BYTE bitmap_info[sizeof(BITMAPINFO256)];
-static DWORD outline[256];
-static BYTE *pixels;
+__attribute__((unused)) static const WCHAR gothic[] = {0xFF2D, 0xFF33, 0x0020, 0x30B4, 0x30B7, 0x30C3, 0x30AF, 0};
+__attribute__((unused)) static BYTE bitmap_info[sizeof(BITMAPINFO256)];
+__attribute__((unused)) static DWORD outline[256];
+__attribute__((unused)) static BYTE *pixels;
 static int calls;
 static int stop_after;
 
-static void put_byte(BYTE value) {
+__attribute__((unused)) static void put_byte(BYTE value) {
     static const char digits[] = "0123456789abcdef";
     char text[3];
     text[0] = digits[value >> 4];
@@ -80,7 +83,7 @@ static int CALLBACK each(const ENUMLOGFONTEXW *font, const DWORD *metrics, DWORD
     const DWORD *words = (const DWORD *)font;
     int i;
     calls++;
-    if (calls <= 32) {
+    if (calls <= ROWS_MAX) {
         put("  font=");
         for (i = 0; i < 7; i++) {
             put_hex(words[i]);
@@ -134,7 +137,7 @@ static void list(DWORD char_set, const WCHAR *face, int stop) {
     ReleaseDC(NULL, dc);
 }
 
-static void outline_metrics(HDC dc) {
+__attribute__((unused)) static void outline_metrics(HDC dc) {
     UINT need, got, i;
     BYTE *bytes = (BYTE *)outline;
     SetLastError(MARK);

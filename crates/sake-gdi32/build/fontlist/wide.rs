@@ -39,7 +39,8 @@ fn row(text: &str, asked: &str) -> Result<String, String> {
     let (font, rest) = value(text, "font")?;
     let font = words(font.trim_end_matches(','), 7)?;
     let (face, rest) = units(rest, "face", 32)?;
-    if !asked.encode_utf16().map(u32::from).eq(face.iter().copied()) {
+    // 空の名前の列挙は、どの名前の書体も受ける。
+    if !asked.is_empty() && !asked.encode_utf16().map(u32::from).eq(face.iter().copied()) {
         return Err(format!("{asked} でない書体: {text}"));
     }
     let (full, rest) = units(rest, "full", 64)?;
@@ -97,7 +98,7 @@ fn walks(output: &str, asked: &str) -> Result<Vec<Walk>, String> {
 }
 
 /// 書体 `asked` を列挙した出力 `output` の、止めない列挙ごとの表の項目。
-fn lists(asked: &str, output: &str) -> Result<Vec<String>, String> {
+fn lists(page: u16, asked: &str, output: &str) -> Result<Vec<String>, String> {
     let mut whole: Vec<Walk> = Vec::new();
     let mut stopped: Vec<Walk> = Vec::new();
     let mut entries = Vec::new();
@@ -105,7 +106,7 @@ fn lists(asked: &str, output: &str) -> Result<Vec<String>, String> {
         match (walk.result, walk.rows.is_empty()) {
             (0, false) => stopped.push(walk),
             (ANSWER, false) => whole.push(walk),
-            (1, true) => entries.push(format!("({}, \"{MISSING}\", &[])", walk.charset)),
+            (1, true) => entries.push(format!("({page}, {}, \"{MISSING}\", &[])", walk.charset)),
             (other, _) => return Err(format!("呼び戻しの答えでない答え: {other}")),
         }
     }
@@ -115,18 +116,18 @@ fn lists(asked: &str, output: &str) -> Result<Vec<String>, String> {
             return Err("呼び戻しの 0 が初めの行で止まらない".to_owned());
         }
     }
-    entries.extend(whole.iter().map(|walk| format!("({}, \"{asked}\", &[\n        {},\n    ])", walk.charset, walk.rows.join(",\n        "))));
+    entries.extend(whole.iter().map(|walk| format!("({page}, {}, \"{asked}\", &[\n        {},\n    ])", walk.charset, walk.rows.join(",\n        "))));
     Ok(entries)
 }
 
-/// `WIDE_LISTS_932` を、(列挙した書体、出力) の並びから作る。
-pub fn generate(outputs: &[(&str, &str)]) -> Result<String, String> {
+/// `WIDE_LISTS` を、(コードページ、列挙した名前、出力) の並びから作る。
+pub fn generate(outputs: &[(u16, &str, &str)]) -> Result<String, String> {
     let mut entries = Vec::new();
-    for (asked, output) in outputs {
-        entries.extend(lists(asked, output).map_err(|error| format!("{asked}: {error}"))?);
+    for (page, asked, output) in outputs {
+        entries.extend(lists(*page, asked, output).map_err(|error| format!("{asked}: {error}"))?);
     }
     Ok(format!(
-        "/// 測った W の列挙: LOGFONTW の文字集合、名前、受ける書体の順。\nstatic WIDE_LISTS_932: [(u8, &str, &[WideListed]); {}] = [\n    {},\n];\n",
+        "/// 測った W の列挙: コードページ、LOGFONTW の文字集合、名前、受ける書体の順。\nstatic WIDE_LISTS: [(u16, u8, &str, &[WideListed]); {}] = [\n    {},\n];\n",
         entries.len(),
         entries.join(",\n    ")
     ))
