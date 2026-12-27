@@ -1,5 +1,7 @@
 //! PE32+ のイメージをプロセスに置き、最初のスレッドを x64 の形で始める。
 
+use crate::guest::Va;
+use sake_kernel32_core::memory::regions::At;
 use crate::win::api::Dll;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -98,7 +100,7 @@ impl Windows {
     fn wide_userland(&self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest_wide(module, symbol)) else { return Ok(None) };
         match exports.by_name(name) {
-            Some(Export::Code(rva)) => Ok(Some(base.wrapping_add(*rva))),
+            Some(Export::Code(rva)) => Ok(Some(At { base: *base, offset: *rva }.address())),
             Some(Export::Forward(_)) => Err(state("転送する x64 の kernelbase.dll")),
             None => Ok(None),
         }
@@ -142,7 +144,7 @@ impl Windows {
 
         let First { thread, id, stack, esp } = self.first_flat(env, GateTarget::WideReturn, narrow)?;
         let room = self.wide_room(env, stack)?.map_err(End::Limit)?;
-        self.furnish(env, (thread, id, esp), room, (base.wrapping_add(entry), environment))?;
+        self.furnish(env, (thread, id, esp), room, (Va::new(At { base: base.get(), offset: entry }.address()), environment))?;
         Ok(())
     }
 }

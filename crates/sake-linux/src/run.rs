@@ -1689,6 +1689,11 @@ impl<M: Machine> Processes<M> {
                 self.load.advance(host.now().nanos(), 0);
             }
         }
+        // 始めのプロセスが終わった後に残るのは、誰にも起こされないプロセス (待ち受けるだけの常駐など) で、
+        // もう何も書かないので、結果は始めのプロセスの終わり方。
+        if let Some(end) = self.ended.take() {
+            return Ok(Progress::Over(end));
+        }
         // (止まったプロセスを続けるものは、もう居ない)
         if let Some(signal) = self.tasks.halted() {
             return Err(End::Unsupported(Unsupported::Stop(signal)));
@@ -1699,7 +1704,7 @@ impl<M: Machine> Processes<M> {
         if self.tasks.alive().is_some() {
             return Err(state("全てのプロセスが待っている"));
         }
-        self.ended.take().map(Progress::Over).ok_or(state("始めのプロセスの終わり方が無い"))
+        Err(state("始めのプロセスの終わり方が無い"))
     }
 
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。

@@ -1453,10 +1453,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
   9 { 1 { 1 text, 2 text, }, },
+  10 {},
+  11 {},
 >;
 `sake::win::win16::gate::Entry` = <
   1 { 1 { 1 text, 2 text, }, },
   2 { 1 text, 2 text, },
+  3 { 1 u32, },
 >;
 `sake::win::win16::gate::Level` = <
   1 { 1 `sake::win::win16::gate::AfterFlat`, 2 packed u32, 3 list u32, 4 u32, },
@@ -8701,6 +8704,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 {},
   10 { 1 u32, },
   11 { 1 u32, },
+  12 { 1 u32, 2 `sake_user32_core::listview::keys::Held`, },
+  13 {},
+  14 { 1 u32, 2 `sake_user32_core::listview::keys::Follow`, },
+  15 { 1 `sake_user32_core::listview::Change`, 2 `sake_user32_core::listview::keys::Follow`, },
+  16 { 1 `sake_user32_core::listview::keys::Follow`, },
 >;
 `sake_user32::inherited::listview::Ask` = {
   1 u32,
@@ -8720,6 +8728,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u32,
   5 u32,
   6 u32,
+  7? { 1? u32, },
 };
 `sake_user32::inherited::listview::Note` = <
   1 { 1 `sake_user32_core::listview::Change`, },
@@ -8728,6 +8737,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 u32, },
   5 { 1 u32, },
   6 {},
+  7 { 1 u32, },
+  8 {},
+  9 { 1 `sake_user32_core::listview::keys::Held`, },
 >;
 `sake_user32::inherited::listview::Row` = {
   1 list { 1? packed u8, },
@@ -9398,6 +9410,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::listview::Plan` = {
   1 `sake_user32_core::listview::Change`,
   2 { 1? `sake_user32_core::listview::Change`, },
+};
+`sake_user32_core::listview::keys::Follow` = <
+  1 { 1 u32, },
+  2 { 1 u32, 2 bool, 3 bool, },
+>;
+`sake_user32_core::listview::keys::Held` = {
+  1 bool,
+  2 bool,
 };
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},

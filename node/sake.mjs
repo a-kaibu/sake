@@ -2,7 +2,7 @@
 // (記憶域・時計・コンソール・ブロックの読み込みと呼び出し) を Node の機能で与える。
 //
 // 記憶域はディレクトリ `root` の中だけ。名前は大文字と小文字を区別せずに探す
-// (crates/sake/src/host/native.rs と同じ振る舞い)。要求は受けた時点で終わる。
+// (crates/sake-host-native と同じ振る舞い)。要求は受けた時点で終わる。
 //
 // 翻訳したブロックは V8 が `WebAssembly.Instance` にする。ブロックのメモリと演算の import は
 // 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。sake_node.wasm はブロックを、つなぎの module の呼び口
@@ -221,7 +221,7 @@ export class Sake {
     const instantiated = process.hrtime.bigint();
     this.exports = instance.exports;
     this.memory = instance.exports.memory;
-    // 名前 (WTF-8 の Buffer) の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ):
+    // 名前 (WTF-8 の Buffer) の大文字と小文字の違いを除いた形 (crates/sake-host/src/lib.rs の fold_name と同じ):
     // UTF-16 の各単位を Windows 実機の大文字の表 (sake_fold_unit) で写した文字列 (JavaScript の文字列は対になって
     // いないサロゲートも持てる)。
     const foldUnit = instance.exports.sake_fold_unit;

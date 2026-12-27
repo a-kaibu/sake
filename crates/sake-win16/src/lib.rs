@@ -9,6 +9,7 @@
 //! | [`heap`] | 局所ヒープの塊とハンドル |
 //! | [`layout`] | 16 ビットと 32 ビットで欄の幅だけが違う構造体 |
 //! | [`link`] | セレクターと import の番地での結び付けと、外へ見せる関数の頭の書き換え |
+//! | [`longs`] | Get/SetWindowLong の番号と、ゲートの入口の位置 |
 //! | [`math`] | 16 ビットの API の計算 |
 //! | [`message`] | ウィンドウメッセージの引数の、16 ビットと 32 ビットの形 |
 //! | [`names`] | 32 ビットのハンドルとモジュールの、16 ビットの番号 |
@@ -29,6 +30,7 @@ pub mod global;
 pub mod heap;
 pub mod layout;
 pub mod link;
+pub mod longs;
 pub mod math;
 pub mod menu;
 pub mod message;

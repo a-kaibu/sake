@@ -57,7 +57,7 @@ static TABLES: &[&[Api]] = &[&APIS];
 
 static APIS: [Api; 15] = [
     api!(Bcrypt, "BCryptCloseAlgorithmProvider", portable close_algorithm_provider),
-    api!(Bcrypt, "BCryptCreateHash", hashes::create_hash),
+    api!(Bcrypt, "BCryptCreateHash", portable hashes::create_hash),
     api!(Bcrypt, "BCryptDestroyHash", portable hashes::destroy_hash),
     api!(Bcrypt, "BCryptDestroyKey", keys::destroy_key),
     api!(Bcrypt, "BCryptExportKey", keys::export_key),

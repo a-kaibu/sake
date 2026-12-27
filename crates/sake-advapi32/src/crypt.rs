@@ -4,6 +4,7 @@
 //! 規則は Windows 実機 (guest/cryptmd5.golden・guest/crypta.golden・guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
 
+use sake::win::portable::WordOut;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -40,13 +41,13 @@ pub(crate) use provider::random_bytes;
 pub static APIS: [Api; 22] = [
     api!(Advapi32, "SystemFunction036", portable gen_random),
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
-    api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
+    api!(Advapi32, "CryptAcquireContextW", portable crypt_acquire_context_w, loads CryptProvider),
     api!(Advapi32, "CryptGenRandom", crypt_gen_random),
-    api!(Advapi32, "CryptReleaseContext", crypt_release_context),
-    api!(Advapi32, "CryptCreateHash", crypt_create_hash),
-    api!(Advapi32, "CryptHashData", crypt_hash_data),
-    api!(Advapi32, "CryptGetHashParam", crypt_get_hash_param),
-    api!(Advapi32, "CryptDestroyHash", crypt_destroy_hash),
+    api!(Advapi32, "CryptReleaseContext", portable crypt_release_context),
+    api!(Advapi32, "CryptCreateHash", portable crypt_create_hash),
+    api!(Advapi32, "CryptHashData", portable crypt_hash_data),
+    api!(Advapi32, "CryptGetHashParam", portable crypt_get_hash_param),
+    api!(Advapi32, "CryptDestroyHash", portable crypt_destroy_hash),
     api!(Advapi32, "CryptDeriveKey", crypt_derive_key),
     api!(Advapi32, "CryptEncrypt", crypt_encrypt),
     api!(Advapi32, "CryptDecrypt", crypt_decrypt),
@@ -297,12 +298,12 @@ const fn room_for(data: u32, room: u32, need: u32) -> Room {
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者なら `End`
 /// - 後: 開いている提供者と NULL でない受け取り先は `None`。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptgen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hcrypt, Va) -> Result<Option<Reply>, End>)]
-fn refused_maker(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, provider: Hcrypt, out: Va) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hcrypt, WordOut) -> Result<Option<Reply>, End>)]
+fn refused_maker(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, provider: Hcrypt, out: WordOut) -> Result<Option<Reply>, End> {
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, api).map(Some);
     }
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE).map(Some);
     }
     Ok(None)
@@ -313,17 +314,17 @@ fn refused_maker(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, provider: H
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: ハンドルを書いて TRUE。書けなければ access violation @test(sake::guests cryptmd5::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32) -> Result<Reply, End>)]
-fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, handle: u32) -> Result<Reply, End> {
-    match ctx.write_or_raise(out, &handle.to_le_bytes())? {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, WordOut, u32) -> Result<Reply, End>)]
+fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: WordOut, handle: u32) -> Result<Reply, End> {
+    match ctx.write_or_raise(out.at(), &out.encoded(handle))? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
 }
 
 /// `held` を開いて受け取り先へ書く。プロセスの最初の一度は最後のエラーを 0 にする。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, Held) -> Result<Reply, End>)]
-fn hand_out_first(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, held: Held) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, WordOut, Held) -> Result<Reply, End>)]
+fn hand_out_first(ctx: &mut Ctx<'_, '_, Advapi32>, out: WordOut, held: Held) -> Result<Reply, End> {
     let crypt = &mut ctx.dll_mut().crypt;
     let handle = crypt.open(held)?;
     if !core::mem::replace(&mut crypt.hashed, true) {
@@ -360,8 +361,8 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (Hc
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者、CALG_MD5 と CALG_SHA1 でない種類、鍵、0 でない旗なら `End`
 /// - 後: 空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
-fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Reply, End>)]
+fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Reply, End> {
     const API: &str = "CryptCreateHash";
     let Some(algorithm) = Algorithm::of(alg.0).filter(|_| key.0 == 0) else {
         return Err(unsupported(API, Advapi32Case::OtherHashAlgorithm));
