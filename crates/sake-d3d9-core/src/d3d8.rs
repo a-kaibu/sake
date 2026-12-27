@@ -3,6 +3,8 @@
 pub mod adapter;
 pub mod address;
 pub mod block;
+pub mod blocks;
+pub mod bound;
 pub mod buffer;
 pub mod cases;
 pub mod clear;

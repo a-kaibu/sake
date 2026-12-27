@@ -69,9 +69,9 @@ pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
 /// DialogBoxParamA の hWndParent から決まる持ち主 (子なら一番上の親。Windows 実機 guest/dlgowner.golden の child)。
 ///
 /// # 契約
-/// - 拒む: 測っていない持ち主 (無い・止まっている・他のスレッド) なら `DialogOwner`
+/// - 拒む: 測っていない持ち主 (無い・止まっている・別のプロセス・別のスレッドの見えるウィンドウ) なら `DialogOwner`
 /// - 後: 0 なら `None`、他は `owner` の一番上の親 (親が無ければそのもの) @test(sake::guests dlgowner::the_default_host_matches_windows)
-pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
+pub(super) fn owner_of(ctx: &mut Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
     if owner == 0 {
         return Ok(None);
     }
@@ -79,7 +79,10 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
     let refused = || unsupported("DialogBoxParamA", User32Case::DialogOwner);
     let top = top_of(ctx, Hwnd(owner));
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
-    if window.thread != thread || window.style & family::WS_DISABLED != 0 {
+    let (holder, visible, disabled) = (window.thread, window.visible(), window.style & family::WS_DISABLED != 0);
+    // 別のスレッドの持ち主は、同じプロセスの隠れたウィンドウを測った (guest/dlgacross.golden)。
+    let measured = holder == thread || !visible && ctx.env().kernel.process_of(holder).map_err(End::from)? == ctx.process();
+    if disabled || !measured {
         return Err(refused());
     }
     Ok(Some(top))

@@ -8,7 +8,8 @@ use sake_raster::gdi::arc::{Reach, Turn};
 use sake_raster::gdi::figure::Figure;
 use sake_raster::gdi::plane::{Corners, Frame};
 use super::*;
-use super::shape::{boxed, inside_rows, opposite};
+use super::shape::{boxed, opposite};
+use sake_gdi32_core::stroke::{self, inside_rows};
 use crate::Gdi;
 
 /// GDI の Rectangle: 枠をペンで、中をブラシで塗る。
@@ -45,9 +46,8 @@ fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corne
     let Some(area) = boxed(lay(ctx, API, canvas.target(), Drawn::Frame(&pen))?, corners) else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
     let target = canvas.target();
-    if pen.style & 0xF == 6 && nib(API, target, &pen)?.is_some() {
-        draw_insideframe_rectangle(ctx, API, target, area, &pen)?;
-        return Ok(());
+    if pen.style & 0xF == 6 && stroke::nib(target, &pen).map_err(|halt| stopped(API, halt))?.is_some() {
+        return drawing(ctx, API, canvas, |board| board.insideframe_rectangle(area, &pen));
     }
     let mut frame = pen_frame(ctx, API, canvas)?;
     if let Some(Tracer { nib: Some(nib), pen }) = &mut frame

@@ -9,12 +9,11 @@ use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
 use super::*;
-use crate::canvas::fake::Fake;
+use crate::canvas::fake::{Fake, dc};
 use crate::canvas::{Pixels, target};
 use crate::colorref::ColorRef;
-use crate::dash::ChosenPen;
-use crate::dc::{Attributes, Hgdi};
-use crate::state::{Bitmap, ChosenFont, DcState, Device, Format, Made, Spare, Surface};
+use crate::dc::Hgdi;
+use crate::state::{Bitmap, Device, Format, Spare};
 use crate::surface::{Area, Depth, Region};
 use crate::tools::Brush;
 
@@ -32,18 +31,6 @@ fn one(width: u32, height: u32, tile: Tile) -> Fake {
     canvas.put(BITMAP, Bitmap::Device(device(width, height, Format::Screen, pixels)));
     canvas.put_tile(TILE, tile);
     canvas
-}
-
-fn dc() -> DcState {
-    DcState::new(Made {
-        surface: Surface::Bitmap(BITMAP),
-        brush: Hgdi(1),
-        palette: Hgdi(2),
-        pen: ChosenPen::new(Hgdi(3)),
-        attributes: Attributes::new(Hgdi(4)),
-        font: ChosenFont::new(Hgdi(5)),
-        system: None,
-    })
 }
 
 fn process() -> ProcessId {
@@ -73,7 +60,7 @@ fn rect(right: u32, bottom: u32) -> Area {
 /// 8x8 の黒い絵の左上 `width` x `height` を塗った後の色。
 fn painted_with(tile: Tile, width: u32, height: u32, run: impl FnOnce(&mut Fake, &mut Guest<'_>, &Target) -> Result<(), Halt>) -> Vec<Rgb> {
     let mut canvas = one(8, 8, tile);
-    let mut found = target(&canvas, &dc()).expect("描ける DC");
+    let mut found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
     found.clip = Region::rect(rect(width, height));
     let mut memory = BTreeMap::new();
     run(&mut canvas, &mut Guest::new(&mut memory, process()), &found).expect("塗れる");
@@ -123,7 +110,7 @@ proptest! {
     #[test]
     fn paint_passes_the_callers_error_on(width in 1u32..=8, height in 1u32..=8, stop_at in 0u32..64) {
         let mut canvas = one(8, 8, checker([0; 4]));
-        let found = target(&canvas, &dc()).expect("描ける DC");
+        let found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
         let mut memory = BTreeMap::new();
         let mut calls = 0u32;
         let answer = paint(&mut canvas, &mut Guest::new(&mut memory, process()), &found.pixels, rect(width, height), |_, _, _| {
@@ -145,7 +132,7 @@ proptest! {
         let pixels = bits.iter().map(|white| if *white { WHITE } else { BLACK }).collect();
         let tile = Tile::of_device(&device(2, 2, Format::Mono, pixels));
         let canvas = one(8, 8, tile.clone());
-        let mut found = target(&canvas, &dc()).expect("描ける DC");
+        let mut found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
         found.dc.attributes.replace(crate::dc::Value::Text, text);
         found.dc.attributes.replace(crate::dc::Value::Background, back);
         let cells = tile_cells(&canvas, &tile, &Inks::of(&found.pixels), &found).expect("色を選べる");
@@ -165,7 +152,7 @@ proptest! {
         prop_assert_eq!(transferred(color, Depth::Rgb32, Depth::Rgb32, &[]), Ok(u32::from_le_bytes([blue, green, red, 0])));
         prop_assert_eq!(white_of(Depth::Indexed8, &[]), None);
         let canvas = one(1, 1, checker([0; 4]));
-        let found = target(&canvas, &dc()).expect("描ける DC");
+        let found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
         prop_assert_eq!(ink(&canvas, &found, ColorRef::new(u32::from_le_bytes([red, green, blue, 0]))), Ok(color));
         let mono = Pixels::Device { bitmap: BITMAP, layout: found.pixels.layout(), format: Format::Mono };
         let stored = u32::from_le_bytes([blue, green, red, 0]);

@@ -1,6 +1,6 @@
 //! 図形: Arc・ArcTo・AngleArc・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
 use crate::mapping::Mapped as _;
-use sake_gdi32_core::ink::{Inked, rop2};
+use sake_gdi32_core::stroke::{Mixing, inside_rows};
 use sake::win::args::{Coord, Extent, Hdc, Number};
 use super::*;
 use crate::mapping::Lay;
@@ -151,60 +151,6 @@ pub(crate) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx,
     draw_arc_shape(ctx, "Pie", dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Pie)
 }
 
-/// 走査で塗る画素に、混ぜ方 (SetROP2) をどう当てるか。
-#[derive(Clone, Copy)]
-pub(super) enum Mixing {
-    /// ブラシかペンの一方だけで塗る。[`halved`] の規則が当たる。
-    Alone,
-    /// 太いペンとブラシを一つの描画で塗る。どの画素も [`rop2`] の値になる
-    /// (widenblend プローブの 16 ビットの面で実測)。
-    Together,
-}
-
-/// 領域やパスの走査で塗る画素の値。16 ビットの面で R2_NOTCOPYPEN だけ、GDI は 2 画素の
-/// 上位側の色を 0 として混ぜるので、偶数 x ではブラシの反転、奇数 x では白になる
-/// (kikizake lines の random-34 と rop4 probe で実測)。Rectangle の中の塗りには無い規則。
-pub(super) const fn halved(target: &Target, x: u32, pattern: u32, old: u32) -> u32 {
-    let mode = target.dc.attributes.rop2();
-    if mode == 4 && matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) {
-        return if x & 1 == 0 { !pattern } else { !0 };
-    }
-    rop2(mode, Inked { pen: pattern, below: old })
-}
-
-/// 輪郭 `figure` で囲んだ中の、DC の塗り方の行ごとの区間。
-pub(super) fn inside_rows(target: &Target, figure: &Figure) -> Rows {
-    scan::polygon_rows(&[figure.outline()], target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()))
-}
-
-/// 28.4 の走査で得た行の区間を、用意済みの模様で塗る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, Vec<(i64, i64)>)], &Pattern, Mixing) -> Result<(), End>)]
-pub(super) fn fill_fixed_rows_pattern(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], pat: &Pattern, mixing: Mixing) -> Result<(), End> {
-    for (y, spans) in rows {
-        for (left, right) in spans {
-            let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
-            fill_scanned(ctx, target, area, pat, mixing)?;
-        }
-    }
-    Ok(())
-}
-
-/// 図形の走査で得た矩形を模様で塗る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, &Pattern, Mixing) -> Result<(), End>)]
-fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &Pattern, mixing: Mixing) -> Result<(), End> {
-    for &part in target.clip.intersect(area).areas() {
-        let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2())).map_err(|halt| stopped("GDI の描画", halt))?;
-        paint(ctx, &target.pixels, part, |px, py, old| {
-            let value = pat.at(Point { x: px, y: py });
-            Ok(match mixing {
-                Mixing::Alone => halved(target, px, value, old),
-                Mixing::Together => rop2(target.dc.attributes.rop2(), Inked { pen: value, below: old }),
-            })
-        })?;
-    }
-    Ok(())
-}
-
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 /// 記録の途中なら輪郭をパスへ足す。
 fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(&Frame) -> Option<Figure>) -> Result<Reply, End> {
@@ -228,9 +174,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, to
                     enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &[figure], &rows)?;
                 }
             } else if let Some(pat) = pattern(ctx.dll(), brush, target).map_err(|halt| stopped(api, halt))? {
-                for &part in inside(area).points().areas() {
-                    fill_scanned(ctx, target, part, &pat, Mixing::Alone)?;
-                }
+                drawing(ctx, api, canvas, |board| inside(area).points().areas().iter().try_for_each(|&part| board.fill_scanned(part, &pat, Mixing::Alone)))?;
             }
         }
     }

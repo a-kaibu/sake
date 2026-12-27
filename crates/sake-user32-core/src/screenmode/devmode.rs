@@ -9,7 +9,7 @@ const BARE_FIELDS: u32 = 0x0058_0000;
 /// 画面のドライバの dmSpecVersion と dmDriverVersion (どちらも 0x0401)。
 const VERSIONS: u32 = 0x0401_0401;
 /// 画面の書き換えの周波数。
-const FREQUENCY: u32 = 64;
+pub const FREQUENCY: u32 = 64;
 /// 今の設定の dmLogPixels (W だけが書く)。
 const LOG_PIXELS: u16 = 96;
 
