@@ -123,3 +123,78 @@ fn shared_reach_stays_bounded() {
     }
     assert_eq!(table.reach(value), 0xff);
 }
+
+/// 番号を付けながら控えた根は、番号を付けた後に別の順路で読んだ全ての根と一致する。
+#[test]
+fn roots_marked_during_remap_match_the_independent_root_walk() {
+    use crate::ir::{Block, Stop};
+    use crate::isa::Isa;
+    use crate::simplify::{fold, mapped_root, rebuild, remap_refs, simplify, simplify_owned};
+    use super::sweep::mapped;
+    use sake_cpu::exec::BlockLimit;
+    use sake_harness::wide::{CODE, case};
+    use sake_harness::Rng;
+    use crate::Rounding;
+
+    fn check<M: Isa>(raw: Block<M>) {
+        if !raw.well_formed() {
+            assert_eq!(simplify(&raw), raw);
+            assert_eq!(simplify_owned(raw.clone()), raw);
+            return;
+        }
+        let (nodes, map) = fold(&raw).unwrap();
+        let mut live = alloc::vec![false; nodes.len()];
+        let folded = rebuild(&raw, nodes, |value| mapped_root(&map, &mut live, value));
+        let mut expected = alloc::vec![false; folded.nodes.len()];
+        for root in folded.roots() {
+            expected[root.index()] = true;
+        }
+        assert_eq!(live, expected);
+        let mut owned = raw.clone();
+        owned.nodes.clone_from(&folded.nodes);
+        live.fill(false);
+        remap_refs(&mut owned, |value| mapped_root(&map, &mut live, value));
+        assert_eq!(owned, folded);
+        assert_eq!(live, expected);
+        let mut visited = Vec::new();
+        let mut original = raw.clone();
+        remap_refs(&mut original, |value| {
+            visited.push(value);
+            mapped(&map, value)
+        });
+        assert!(visited.into_iter().eq(raw.roots()));
+        assert_eq!(simplify(&raw), simplify_owned(raw));
+    }
+
+    for bytes in [
+        &[0x8b, 0x01, 0x83, 0xc0, 1, 0x89, 0x02, 0xc3][..],
+        &[0x66, 0x0f, 0x6f, 0x01, 0x66, 0x0f, 0x7f, 0x02, 0xc3],
+        &[0xd9, 0x00, 0xd8, 0x01, 0xd9, 0x1a, 0xc3],
+        &[0x0f, 0x6f, 0x01, 0x0f, 0x7f, 0x02, 0xc3],
+    ] {
+        let raw = crate::lift::lift_bytes(0x1000, bytes, None, BlockLimit::MAX);
+        assert!(!raw.steps.is_empty());
+        check(raw);
+    }
+    for seed in 0..256u64 {
+        let mut rng = Rng::new(seed);
+        let bytes: Vec<u8> = (0..64).map(|_| rng.byte()).collect();
+        check(crate::lift::lift_bytes(0x1000, &bytes, None, BlockLimit::MAX));
+        let x64_lift = |ram: &mut sake_harness::Flat, pc, limit| crate::x64::lift::lift(ram, pc, None, limit, Rounding::Rounded);
+        let mut x64 = case::<sake_x64::Cpu>(seed, 8, |ram, pc| {
+            let block = x64_lift(ram, pc, BlockLimit::ONE);
+            (block.steps.len() == 1).then_some(block.stop == Stop::Branch)
+        });
+        check(x64_lift(&mut x64.ram, CODE, BlockLimit::MAX));
+        let arm_lift = |ram: &mut sake_harness::Flat, pc, limit| crate::arm64::lift::lift(ram, pc, None, limit, Rounding::Rounded);
+        let mut arm = case::<sake_arm64::Cpu>(seed, 8, |ram, pc| {
+            let block = arm_lift(ram, pc, BlockLimit::ONE);
+            (block.steps.len() == 1).then_some(block.stop == Stop::Branch)
+        });
+        check(arm_lift(&mut arm.ram, CODE, BlockLimit::MAX));
+    }
+    let mut broken = crate::lift::lift_bytes(0x1000, &[0x90, 0xc3], None, BlockLimit::MAX);
+    broken.steps[0].after.eip = Value(u32::MAX);
+    assert!(!broken.well_formed());
+    check(broken);
+}
