@@ -41,6 +41,10 @@ pub mod x64;
 use self::places::{Places, Room};
 use self::writer::Writer;
 
+#[cfg(test)]
+mod state_cases;
+mod state_changes;
+use self::state_changes::Changes;
 mod target;
 pub use self::target::{Act, Data, Size, Target};
 mod far;
@@ -91,7 +95,8 @@ fn goes_to<W: Word + PartialEq + Copy>(way: Way<W>, start: W) -> bool {
 /// - 後: [`module`] と同じ @test(x64_modules_run_the_same_as_the_reference)
 fn straight<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>> {
     let last = *block.steps.last()?;
-    let sketch = Sketch::new(block, Some(last.after().next()), false)?;
+    let mut changes = None;
+    let sketch = Sketch::new(block, Some(last.after().next()), false, Some(&mut changes))?;
     let reads_flags = sketch.reads(M::Input::FLAGS);
     let needs = |input: M::Input| sketch.reads(input);
     let room = Room::new::<M>(needs).with(sketch.values);
@@ -115,6 +120,7 @@ fn straight<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>> {
 /// ブロックの本体を書く前に分かること。
 struct Sketch<'a, M: Target> {
     block: &'a Block<M>,
+    changes: Option<&'a Changes<M>>,
     times: Vec<u32>,
     /// 命令の数。
     count: u32,
@@ -136,11 +142,13 @@ impl<'a, M: Target> Sketch<'a, M> {
     /// # 契約
     /// - 拒む: 約束の成り立たないブロックか、命令が無いか、数が 32 ビットに収まらなければ `None`
     /// - 後: 作用と最後の状態と `more` に要る値を時の順に本筋で計算する見通し @test(x64_modules_run_the_same_as_the_reference)
-    fn new(block: &'a Block<M>, more: Option<Value>, full: bool) -> Option<Sketch<'a, M>> {
+    fn new(block: &'a Block<M>, more: Option<Value>, full: bool, cache: Option<&'a mut Option<Changes<M>>>) -> Option<Sketch<'a, M>> {
         let times = block.checked_times()?;
         let last = block.steps.last()?;
         let count = u32::try_from(block.steps.len()).ok()?;
-        let mut roots = uses(block, last);
+        // Build rows only after the exact original checked_times and count gates.
+        let changes = cache.map(|slot| &*slot.insert(Changes::new(block)));
+        let mut roots = cached_uses(block, last, changes, count);
         roots.extend(full.then_some(last.after().flags()));
         roots.extend(more);
         let operands = || block.effects.iter().flat_map(|effect| sake_ssa::isa::Action::operands(*effect));
@@ -149,7 +157,7 @@ impl<'a, M: Target> Sketch<'a, M> {
         // 割り算は引数を二度以上使うので、引数を式のまま書くと、続く割り算のたびに式が増えていく。
         let divided = block.nodes.iter().flat_map(|node| if let Node::Wide(_, hi, lo, divisor) = *node { [Some(hi), Some(lo), Some(divisor)] } else { [None; 3] }).flatten();
         let inline = inlined_with_uses(block, &main, operands().chain(divided), roots.iter().copied());
-        let mut reached = exits_reach(block);
+        let mut reached = exits_reach(block, changes, count);
         for (slot, main) in reached.iter_mut().zip(&main) {
             *slot |= *main;
         }
@@ -165,7 +173,7 @@ impl<'a, M: Target> Sketch<'a, M> {
         }
         let order = order(&main, &times);
         let read_slots = input_read_slots(block, &reached);
-        Some(Sketch { block, times, count, order, inline, reached, read_slots, values })
+        Some(Sketch { block, changes, times, count, order, inline, reached, read_slots, values })
     }
 
     /// 要る値の中に、入口の状態 `input` の値があるか。
@@ -183,11 +191,11 @@ impl<'a, M: Target> Sketch<'a, M> {
     /// - 拒む: 局所変数の番号が 32 ビットに収まらなければ `None`
     /// - 後: まだ何も計算していない道具 @test(x64_modules_run_the_same_as_the_reference)
     fn draw(self, room: &Room, code: Body, region: Option<&'a region::Shared<M>>) -> Option<Writer<'a, M>> {
-        let Sketch { block, times, order, inline, reached, .. } = self;
+        let Sketch { block, changes, times, order, inline, reached, .. } = self;
         let loaded = loaded_nodes(block);
         let used: Vec<bool> = reached.iter().zip(&inline).map(|(reached, inline)| *reached && !*inline).collect();
         let places = Places::new(block, &used, room)?;
-        Some(Writer { block, places, code, done: alloc_flags(block.nodes.len()), times, order, next: 0, need: Vec::new(), pending: Vec::new(), inline, loaded, region })
+        Some(Writer { block, changes, places, code, done: alloc_flags(block.nodes.len()), times, order, next: 0, need: Vec::new(), pending: Vec::new(), inline, loaded, region })
     }
 }
 
@@ -195,8 +203,11 @@ impl<'a, M: Target> Sketch<'a, M> {
 ///
 /// # 契約
 /// - 後: 入口の値のまま残る欄の他の状態の値と、フラグの書き方 (flags_write) が使う値
-pub(crate) fn uses<M: Target>(block: &Block<M>, step: &Step<M>) -> Vec<Value> {
-    let mut used: Vec<Value> = changes(block, step).into_iter().map(|(_, value)| value).collect();
+fn cached_uses<M: Target>(block: &Block<M>, step: &Step<M>, cache: Option<&Changes<M>>, completed: u32) -> Vec<Value> {
+    let mut used: Vec<Value> = match cache.and_then(|c| c.after(completed)) {
+        Some(row) => row.iter().map(|(_,value)| *value).collect(),
+        None => changes(block, step).into_iter().map(|(_, value)| value).collect(),
+    };
     match flags_write(block, step) {
         FlagsWrite::Unchanged => {}
         FlagsWrite::Lazy(lazy) => {
@@ -228,11 +239,11 @@ pub(crate) fn changes<M: Target>(block: &Block<M>, step: &Step<M>) -> Vec<(M::In
 ///
 /// # 契約
 /// - 後: 値ごとに、作用と、全ての命令の後の状態と次の番地を書くのに要る値から辿れれば真
-#[flux_rs::spec(fn<M>(&Block<M>) -> Vec<bool>)]
-fn exits_reach<M: Target>(block: &Block<M>) -> Vec<bool> {
+#[flux_rs::spec(fn<M>(&Block<M>, Option<&Changes<M>>, u32) -> Vec<bool>)]
+fn exits_reach<M: Target>(block: &Block<M>, changes: Option<&Changes<M>>, count: u32) -> Vec<bool> {
     let mut reached = alloc_flags(block.nodes.len());
     let operands = block.effects.iter().flat_map(|effect| sake_ssa::isa::Action::operands(*effect));
-    reach(block, operands.chain(block.steps.iter().flat_map(|step| uses(block, step).into_iter().chain([step.after().next()]))), &mut reached);
+    reach(block, operands.chain(state_changes::completed(count).zip(&block.steps).flat_map(|(completed,step)| cached_uses(block, step, changes, completed).into_iter().chain([step.after().next()]))), &mut reached);
     reached
 }
 

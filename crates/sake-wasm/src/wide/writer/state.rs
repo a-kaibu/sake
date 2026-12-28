@@ -5,7 +5,7 @@ use sake_ssa::ir::{Kind, Step, Value};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint};
 use wasm_encoder::{BlockType, Instruction};
 use crate::wide::places::{LAZY_OP, REGION, STATUS, TLB};
-use crate::wide::{FLAGS, Target, abi, changes};
+use crate::wide::{FLAGS, Target, abi, state_changes};
 use crate::emit::at;
 use super::{COMPUTE, Writer};
 
@@ -117,10 +117,10 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 要る値を計算し、入口から変わった欄・次の番地・フラグ (flags_write の形) を書く命令を足す
-    pub(super) fn store_state(&mut self, step: &Step<M>) {
-        self.settle(step);
+    pub(super) fn store_state(&mut self, step: &Step<M>, completed: u32) {
+        self.settle(step, completed);
         let block = self.block;
-        for (input, value) in changes(block, step) {
+        for &(input, value) in state_changes::row(block, self.changes, step, completed).iter() {
             self.op(Instruction::I32Const(0));
             self.value(value);
             self.store_slot(input);

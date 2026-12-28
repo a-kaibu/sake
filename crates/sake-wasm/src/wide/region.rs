@@ -60,9 +60,9 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
 pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>]) -> Option<Vec<u8>> {
     // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
-    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full).map(|sketch| u32::from(sketch.reads(M::Input::FLAGS))).absent(Absent::Declined, 1), |_| None);
+    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full, None).map(|sketch| u32::from(sketch.reads(M::Input::FLAGS))).absent(Absent::Declined, 1), |_| None);
     let shared = Shared::of(blocks);
-    let sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full)).collect::<Option<_>>()?;
+    let sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full, None)).collect::<Option<_>>()?;
     let reads_flags = through.first()?.0 != 0;
     let needs = |input: M::Input| if input == M::Input::FLAGS { shared.flags || reads_flags } else { shared.changed.contains(&input) || sketches.iter().any(|sketch| sketch.reads(input)) };
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
@@ -168,7 +168,7 @@ impl<M: Target> Writer<'_, M> {
     pub(super) fn region_leave(&mut self, step: Option<&Step<M>>, steps: u32, code: Code) {
         match step {
             Some(step) => {
-                self.settle(step);
+                self.settle(step, steps);
                 self.value(step.after().next());
                 self.carry(step, false);
             }
@@ -227,11 +227,8 @@ impl<M: Target> Writer<'_, M> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sake_cpu::exec::BlockLimit;
-    use sake_harness::wide::{CODE, Guest, case};
-    use sake_isa::Addr64;
+    use sake_harness::wide::Guest;
     use sake_meter::Off;
-    use sake_ssa::{Rounding, lift::Reach};
     use crate::{compiler::Passes, wide::dispatch::Arch};
 
     /// 欄ごとの直接の走査と同じ答えを、空の領域・複数のブロック・無作為な命令列でも得る。
@@ -248,14 +245,7 @@ mod tests {
             check::<M>(&[]);
             for seed in 0..64u64 {
                 let blocks: Vec<_> = (0..3u64).map(|part| {
-                    let input = case::<M::Cpu>(seed.saturating_mul(3).saturating_add(part), 8, |ram, pc| {
-                        match M::reach(M::decode(ram, Addr64::new(pc)).ok()?) {
-                            Reach::Inside => Some(false),
-                            Reach::Last => Some(true),
-                            Reach::Before(_) => None,
-                        }
-                    });
-                    let raw = M::lift(&mut input.ram.clone(), Addr64::new(CODE), None, BlockLimit::MAX, Rounding::Exact);
+                    let raw = super::super::state_cases::lifted::<M>(seed.saturating_mul(3).saturating_add(part));
                     crate::tier::optimize(raw, Passes::default(), &mut Off).block
                 }).collect();
                 check(&blocks);
