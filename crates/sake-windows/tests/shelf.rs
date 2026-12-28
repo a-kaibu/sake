@@ -159,7 +159,7 @@ fn portable_arguments_are_read_as_their_signatures_say() {
         for api in every_api(dll).filter(|api| matches!(api.widths, Widths::Both | Widths::BothAddressAnswer)) {
             let Some(function) = sake_win64::types::function(dll.name(), api.name) else { continue };
             // 型の表は、可変長引数の列を引数に数えない。
-            let mut classes = (api.classes)();
+            let mut classes = api.classes.to_vec();
             classes.pop_if(|class| *class == Class::VaList);
             if classes.len() != function.params.len() {
                 wrong.push(format!("{} の引数の数: 表は {}、型は {}", api.name, function.params.len(), classes.len()));

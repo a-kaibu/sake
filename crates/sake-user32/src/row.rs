@@ -72,7 +72,7 @@ macro_rules! row {
             }),
             deeds: ::sake::win::companions::deeds!($($deed)?),
             widths: ::sake::win::api::Widths::Narrow,
-            classes: ::std::vec::Vec::new,
+            classes: &[],
             resume: ::sake::win::step::Resumer::NONE,
         }
     };

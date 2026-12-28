@@ -34,8 +34,8 @@ use super::Winmm;
 pub static APIS: [Api; 5] = [
     api!(Winmm, "timeBeginPeriod", time_begin_period),
     api!(Winmm, "timeEndPeriod", time_end_period),
-    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured) },
-    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent) },
+    Api { widths: Widths::Narrow, classes: &[], ..api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured) },
+    Api { widths: Widths::Narrow, classes: &[], ..api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent) },
     api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
 ];
 

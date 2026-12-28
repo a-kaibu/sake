@@ -25,7 +25,7 @@ use sake::win::{Env, Reply};
 pub static APIS: [Api; 12] = [
     api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
     api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
-    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
+    Api { widths: Widths::Narrow, classes: &[], ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
     api!(Winmm, "waveOutClose", wave_out_close),
     api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
     api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),

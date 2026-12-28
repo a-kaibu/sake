@@ -91,7 +91,7 @@ pub struct Api {
     /// どの幅のプログラムの関数か。
     pub widths: Widths,
     /// x64 の呼び出しの引数を一つずつどう読むか ([`crate::win::portable::Class`])。幅を広げる表を通して呼ぶ行は空。
-    pub classes: fn() -> Vec<Class>,
+    pub classes: &'static [Class],
     /// 途中で止まる関数の続きの進め方。
     pub resume: Resumer,
 }
@@ -153,7 +153,7 @@ macro_rules! api {
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin::<_, $operation>($view, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
-            classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
+            classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::CLASSES,
             resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
     };
@@ -175,7 +175,7 @@ macro_rules! api {
         $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
     };
     ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr) => {
-        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: &[], ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
     };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
@@ -186,7 +186,7 @@ macro_rules! api {
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Narrow,
-            classes: ::std::vec::Vec::new,
+            classes: &[],
             resume: $crate::win::step::Resumer::NONE,
         }
     };
