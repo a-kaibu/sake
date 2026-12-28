@@ -19,7 +19,8 @@ use std::time::Duration;
 use sake_guestbuild::{apart, each};
 use sake_guestbuild::guests::{self, Guest, Libraries};
 use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
-use sake_guestbuild::record::{Measured, difference, matches};
+#[path = "native-guest/check.rs"]
+mod check;
 use sake_guestbuild::tool::{self, at};
 
 /// Microsoft Store の OpenGL の互換パックの番号。
@@ -203,16 +204,22 @@ impl Machine {
     }
 }
 
+/// この機械の記録を作る差分 (測っていなければ元の記録)。
+fn changes(machine: Machine, guest: &Guest) -> Result<Option<String>, String> {
+    let changes = Path::new(SOURCES).join("windows-2025").join(format!("{}.diff", guest.name));
+    if machine == Machine::Windows2025 && changes.is_file() {
+        Ok(Some(fs::read_to_string(&changes).map_err(at(&changes))?))
+    } else {
+        Ok(None)
+    }
+}
+
 /// 標準出力が記録に合うか。sake の実ホストは、一覧 (guest/<名前>.apart) の画素の差 1 を試験の照合と同じく許す。
 fn stdout_matches(machine: Machine, guest: &Guest, golden: &[u8], got: &[u8]) -> Result<bool, String> {
     if machine == Machine::Sake && let Some(list) = apart::listed(Path::new(SOURCES), &guest.name)? {
-        let text = |bytes| std::str::from_utf8(bytes).map_err(|error| format!("{}: {error}", guest.name));
-        return Ok(apart::agrees(text(got)?, text(golden)?, &list));
+        return check::apart_matches(guest, golden, got, &list);
     }
-    let changes = Path::new(SOURCES).join("windows-2025").join(format!("{}.diff", guest.name));
-    let changes = if machine == Machine::Windows2025 && changes.is_file() { Some(fs::read_to_string(&changes).map_err(at(&changes))?) } else { None };
-    let measured = changes.as_deref().map(|changes| Measured { changes, two_ways: guest.two_ways, same: &guest.same });
-    matches(golden, measured, got).map_err(|why| format!("{}: {why}", guest.name))
+    check::stdout_matches(guest, golden, got, changes(machine, guest)?.as_deref())
 }
 
 /// 記録と違えば、その差を出して `false`。
@@ -225,19 +232,12 @@ fn check(machine: Machine, guest: &Guest, ran: &Ran) -> Result<bool, String> {
     let golden = read("golden")?;
     let mut wrong = String::new();
     if !stdout_matches(machine, guest, &golden, &ran.stdout)? {
-        wrong.push_str(&format!("標準出力:\n{}標準エラー: {}\n", difference(&golden, &ran.stdout), String::from_utf8_lossy(&ran.stderr)));
+        check::stdout_wrong(&mut wrong, guest, &golden, changes(machine, guest)?.as_deref(), ran)?;
     }
     if guest.stderr {
-        let golden = read("stderr")?;
-        if golden != ran.stderr {
-            wrong.push_str(&format!("標準エラー:\n{}", difference(&golden, &ran.stderr)));
-        }
+        check::stderr_wrong(&mut wrong, &read("stderr")?, &ran.stderr);
     }
-    // sake の終了コードは、ホストの都合で下位 8 ビットに切り詰める。
-    let code = if machine == Machine::Sake { guest.exit_code() & 0xFF } else { guest.exit_code() };
-    if ran.code != Some(code) {
-        wrong.push_str(&format!("終了コード: {code} でない: {}\n", ran.code.map_or_else(|| "時間切れ".to_owned(), |code| code.to_string())));
-    }
+    check::exit_wrong(&mut wrong, machine, guest.exit_code(), ran.code);
     if wrong.is_empty() {
         println!("ok        {who} {name}");
     } else {

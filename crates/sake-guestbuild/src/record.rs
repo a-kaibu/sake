@@ -104,9 +104,68 @@ pub fn difference(golden: &[u8], got: &[u8]) -> String {
     [middle('-', &golden), middle('+', &got)].concat()
 }
 
+/// 照合する二つのバイト列で最初に違う場所。末尾を越えた側は None。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ByteDifference {
+    /// 0 から数えた場所。
+    pub offset: usize,
+    /// 記録のバイト。
+    pub expected: Option<u8>,
+    /// 出力のバイト。
+    pub observed: Option<u8>,
+}
+
+/// 比較が失敗したときだけ作る報告。照合の答えには使わない。
+pub struct Diagnostic {
+    /// 取得したままの出力が元の golden と一致したか。
+    pub original_exact: bool,
+    /// 取得したままの出力のバイト数。
+    pub raw_bytes: usize,
+    /// この機械で照合する記録のバイト数。
+    pub expected_bytes: usize,
+    /// 照合する出力 (same の置き換え後) のバイト数。
+    pub compared_bytes: usize,
+    /// 照合するバイト列で最初に違う所。
+    pub first: Option<ByteDifference>,
+    /// 照合する記録と出力の行の差。
+    pub lines: String,
+}
+
+impl std::fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "original_exact={} raw_bytes={} expected_bytes={} compared_bytes={}", self.original_exact, self.raw_bytes, self.expected_bytes, self.compared_bytes)?;
+        if self.lines.is_empty() && let Some(first) = self.first {
+            writeln!(f, "最初に違うバイト (0 から): offset={} expected={:02x?} observed={:02x?}", first.offset, first.expected, first.observed)?;
+        }
+        f.write_str(&self.lines)
+    }
+}
+
+/// 照合した記録と出力の差。改行や文字にできないバイトだけが違う場合も、差が空に見えない。
+///
+/// # Errors
+/// 差分が golden のものでない。
+pub fn diagnostic(golden: &[u8], measured: Option<Measured<'_>>, got: &[u8]) -> Result<Diagnostic, String> {
+    let (expected, compared) = match measured {
+        None => (golden.to_vec(), got.to_vec()),
+        Some(measured) => {
+            let expected = measured_there(golden, measured.changes)?;
+            let compared = rows(got).map_or_else(|| got.to_vec(), |got| got.iter().flat_map(|row| [replaced(row, measured.same).as_slice(), b"\r\n"].concat()).collect());
+            (expected, compared)
+        }
+    };
+    let first = if expected == compared {
+        None
+    } else {
+        let offset = expected.iter().zip(&compared).take_while(|(a, b)| a == b).count();
+        Some(ByteDifference { offset, expected: expected.get(offset).copied(), observed: compared.get(offset).copied() })
+    };
+    Ok(Diagnostic { original_exact: golden == got, raw_bytes: got.len(), expected_bytes: expected.len(), compared_bytes: compared.len(), first, lines: difference(&expected, &compared) })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Measured, difference, matches, measured_there};
+    use super::{ByteDifference, Measured, diagnostic, difference, matches, measured_there};
 
     const GOLDEN: &[u8] = b"one=1\r\ntwo=2\r\nthree=3\r\nfour=4\r\n";
     const CHANGES: &str = "--- a\n+++ b\n@@ -2 +2 @@\n-two=2\n+two=7\n@@ -3,0 +4,2 @@\n+more=8\n+more=9\n";
@@ -149,5 +208,52 @@ mod tests {
         assert_eq!(difference(b"a\nb\nc\n", b"a\nx\ny\nc\n"), "-2: b\n+2: x\n+3: y\n");
         assert_eq!(difference(b"a\n", b"a\n"), "");
         assert_eq!(difference(b"a\na\n", b"a\n"), "-2: a\n");
+    }
+
+    #[test]
+    fn reports_the_effective_record_even_when_the_original_matches_exactly() {
+        let measured = Measured { changes: CHANGES, two_ways: false, same: &[] };
+        let report = diagnostic(GOLDEN, Some(measured), GOLDEN).unwrap();
+        assert!(report.original_exact);
+        assert_eq!((report.raw_bytes, report.expected_bytes, report.compared_bytes), (GOLDEN.len(), NATIVE.len(), GOLDEN.len()));
+        assert_eq!(report.first, Some(ByteDifference { offset: 11, expected: Some(b'7'), observed: Some(b'2') }));
+        assert!(report.lines.contains("-2: two=7\n"));
+        assert!(report.lines.contains("+2: two=2\n"));
+        assert_eq!(matches(GOLDEN, Some(measured), GOLDEN), Ok(false));
+        let same = diagnostic(GOLDEN, Some(measured), NATIVE).unwrap();
+        assert!(!same.original_exact);
+        assert_eq!(same.first, None);
+        assert!(same.lines.is_empty());
+        assert_eq!(matches(GOLDEN, Some(measured), NATIVE), Ok(true));
+    }
+
+    #[test]
+    fn reports_exact_bytes_when_the_lossy_lines_match() {
+        for (golden, got, first) in [
+            (b"a\r\n".as_slice(), b"a\n".as_slice(), ByteDifference { offset: 1, expected: Some(b'\r'), observed: Some(b'\n') }),
+            (b"a\r\n", b"a", ByteDifference { offset: 1, expected: Some(b'\r'), observed: None }),
+            (b"a\xff\r\n", b"a\xfe\r\n", ByteDifference { offset: 1, expected: Some(0xff), observed: Some(0xfe) }),
+        ] {
+            let report = diagnostic(golden, None, got).unwrap();
+            assert_eq!(report.first, Some(first));
+            assert!(!report.original_exact);
+            assert!(report.lines.is_empty());
+            assert!(report.to_string().contains("offset=1"));
+            assert_eq!(matches(golden, None, got), Ok(false));
+        }
+    }
+
+    #[test]
+    fn diagnostic_uses_the_same_row_replacement_as_matching() {
+        let same = [["two=".to_owned(), "9".to_owned(), "7".to_owned()]];
+        let measured = Measured { changes: CHANGES, two_ways: false, same: &same };
+        let allowed = String::from_utf8(NATIVE.to_vec()).unwrap().replace("two=7", "two=9");
+        let report = diagnostic(GOLDEN, Some(measured), allowed.as_bytes()).unwrap();
+        assert_eq!(report.first, None);
+        assert_eq!(matches(GOLDEN, Some(measured), allowed.as_bytes()), Ok(true));
+        let bad = allowed.replace("more=9", "more=0");
+        let report = diagnostic(GOLDEN, Some(measured), bad.as_bytes()).unwrap();
+        assert!(!report.lines.contains("two="));
+        assert_eq!(matches(GOLDEN, Some(measured), bad.as_bytes()), Ok(false));
     }
 }
