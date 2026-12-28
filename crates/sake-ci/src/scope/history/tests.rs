@@ -164,3 +164,89 @@ fn only_the_old_cli_unknown_flag_retries_without_it() {
     assert!(read_log_with(|allow| { calls.push(allow); Err(LogError::Failed("network".into())) }).is_err());
     assert_eq!(calls, [true]);
 }
+
+#[test]
+fn actual_failed_scope_with_all_other_jobs_skipped_leaves_prior_failed_base() {
+    const SCOPE_FAILED: &str = "80eb86a0535c1f661b6c693cf5059e31eafe32e3";
+    const RECOVERABLE: &str = "5a289e3a09e597f045a9f8507783caeb39ef524b";
+    let mut requested = Vec::new();
+    let (base,again) = checked(52_192_971_702, |_| true, |path,_| {
+        requested.push(path.to_owned());
+        Ok(if path.contains("status=success") { page(&[run(52_011_645_166,OLD,"success",10,1)]) }
+            else if path.contains("status=failure") { page(&[run(52_182_155_459,SCOPE_FAILED,"failure",40,1),run(52_174_204_275,RECOVERABLE,"failure",30,1),run(52_156_887_104,NEW,"failure",20,1)]) }
+            else if path.contains("/runs/52182155459/") { jobs(&[(161_382_552_912,"failure","scope"),(161_382_715_040,"skipped","windows"),(161_382_715_364,"skipped","test")]) }
+            else if path.contains("/runs/52174204275/") { jobs(&[(161_336_208_693,"success","scope"),(161_338_092_198,"failure","windows"),(161_338_092_241,"failure","test (1)"),(161_338_092_289,"failure","test (3)")]) }
+            else { panic!("unexpected request {path}") })
+    }, |id| Ok(match id {
+        161_338_092_198 => "Windows 実機 の rawmsg が記録と違う\nCleaning up orphan processes",
+        161_338_092_241 => "Z      FAIL [ 0.070s] sake::guests x64shmkdir::the_default_host_matches_windows\nCleaning up orphan processes",
+        161_338_092_289 => "Z      FAIL [ 1.092s] sake::guests x64shmkdir::any_working_host_matches_windows\nCleaning up orphan processes",
+        _ => panic!("unexpected log {id}"),
+    }.to_owned())).unwrap();
+    assert_eq!(base.as_deref(),Some(RECOVERABLE));
+    assert_eq!(again.guests.iter().map(String::as_str).collect::<Vec<_>>(),["rawmsg"]);
+    assert_eq!(again.tests.iter().map(|test| test.name.as_str()).collect::<Vec<_>>(),["x64shmkdir::any_working_host_matches_windows","x64shmkdir::the_default_host_matches_windows"]);
+    assert_eq!(requested.len(),4);
+}
+
+#[test]
+fn failed_scope_with_selected_or_incomplete_jobs_never_skips_back() {
+    for newest in [
+        jobs(&[(1,"failure","scope"),(2,"success","windows")]),
+        jobs(&[(1,"failure","scope"),(2,"cancelled","windows")]),
+        jobs(&[(1,"failure","scope"),(2,"failure","windows")]),
+        jobs(&[(1,"failure","scope"),(2,"skipped","windows"),(3,"skipped","windows")]),
+        "2\t2\n1\tcompleted\tfailure\tscope\n2\tin_progress\tskipped\twindows".to_owned(),
+        jobs(&[(2,"skipped","windows")]),
+        page(&[]),
+    ] {
+        let (base,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
+            else if path.contains("status=failure") {page(&[run(3,NEW,"failure",30,1),run(2,NEW,"failure",20,1)])}
+            else if path.contains("/runs/3/") {newest.clone()}
+            else if path.contains("/runs/1/") {jobs(&[(1,"success","scope")])}
+            else {panic!("older failure queried")}),|_|panic!("no logs")).unwrap();
+        assert_eq!(base.as_deref(),Some(OLD));
+        assert!(again.is_empty());
+    }
+}
+
+#[test]
+fn no_admission_is_not_proven_through_a_rerun_or_missing_attempt() {
+    for first in [page(&[]), jobs(&[(1,"failure","scope"),(2,"skipped","windows")]),jobs(&[(1,"success","scope"),(2,"failure","windows")])] {
+        let (base,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
+            else if path.contains("status=failure") {page(&[run(3,NEW,"failure",30,2),run(2,NEW,"failure",20,1)])}
+            else if path.contains("/attempts/2/") {jobs(&[(3,"failure","scope"),(4,"skipped","windows")])}
+            else if path.contains("/attempts/1/") {first.clone()}
+            else if path.contains("/runs/1/") {jobs(&[(1,"success","scope")])}
+            else {panic!("older failure queried")}),|_|panic!("no logs")).unwrap();
+        assert_eq!(base.as_deref(),Some(OLD));
+        assert!(again.is_empty());
+    }
+}
+
+#[test]
+fn three_unadmitted_failures_fall_back_without_querying_a_fourth() {
+    let mut calls = 0_usize;
+    let (base,again)=checked(999,|_|true,|path,_| {
+        calls = calls.saturating_add(1);
+        Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
+            else if path.contains("status=failure") {page(&[run(5,NEW,"failure",40,1),run(4,NEW,"failure",30,1),run(3,NEW,"failure",20,1),run(2,NEW,"failure",15,1)])}
+            else if path.contains("/runs/1/") {jobs(&[(1,"success","scope")])}
+            else if path.contains("/runs/2/") {panic!("failure limit exceeded")}
+            else {jobs(&[(1,"failure","scope"),(2,"skipped","windows")])})
+    },|_|panic!("no logs")).unwrap();
+    assert_eq!(base.as_deref(),Some(OLD));
+    assert!(again.is_empty());
+    assert_eq!(calls,6);
+}
+
+#[test]
+fn older_failures_are_not_recovered_past_the_latest_success_or_same_second_id() {
+    let (base,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(3,OLD,"success",20,1)])}
+        else if path.contains("status=failure") {page(&[run(4,NEW,"failure",20,1),run(2,NEW,"failure",20,1),run(1,NEW,"failure",10,1)])}
+        else if path.contains("/runs/4/") {jobs(&[(1,"failure","scope"),(2,"skipped","windows")])}
+        else if path.contains("/runs/3/") {jobs(&[(1,"success","scope")])}
+        else {panic!("older failure queried")}),|_|panic!("no logs")).unwrap();
+    assert_eq!(base.as_deref(),Some(OLD));
+    assert!(again.is_empty());
+}
