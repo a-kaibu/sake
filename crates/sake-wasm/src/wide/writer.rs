@@ -7,7 +7,7 @@ use wasm_encoder::{BlockType, Instruction};
 
 use super::places::Places;
 use super::region::Shared;
-use super::{Act, Target, abi, fast, uses};
+use super::{Act, Target, abi, fast, cached_uses, Changes};
 use crate::abi::Code;
 use crate::body::Body;
 use crate::divide::Stack;
@@ -47,6 +47,7 @@ impl Count {
 /// ブロックの本体を書き出す途中の状態。
 pub(super) struct Writer<'a, M: Target> {
     pub(super) block: &'a Block<M>,
+    pub(super) changes: Option<&'a Changes<M>>,
     pub(super) places: Places,
     pub(super) code: Body,
     /// 本筋で計算した値。
@@ -210,7 +211,7 @@ impl<M: Target> Writer<'_, M> {
         }
         // 入口の状態なら、記憶の値がどれも (次の番地も) 正しい。
         if let Some(step) = step {
-            self.store_state(step);
+            self.store_state(step, steps);
             self.add_steps(Count::Of(steps));
         }
         self.op(Instruction::I32Const(code.number()));
@@ -224,7 +225,7 @@ impl<M: Target> Writer<'_, M> {
     /// - 後: 最後の命令 `last` の後の状態と命令の数を記憶へ書き、`env.chain(残りの実行量, 次の番地)` を末尾呼び出しする命令を足す
     #[flux_rs::spec(fn(&mut Self, &Step<M>, u32) -> ())]
     pub(super) fn depart(&mut self, last: &Step<M>, steps: u32) {
-        self.store_state(last);
+        self.store_state(last, steps);
         self.add_steps(Count::Of(steps));
         self.chain(Count::Of(steps), |writer| writer.value(last.after().next()));
     }
@@ -259,10 +260,10 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 要る値を計算する命令を足す
-    pub(super) fn settle(&mut self, step: &Step<M>) {
+    pub(super) fn settle(&mut self, step: &Step<M>, completed: u32) {
         let mut need = core::mem::take(&mut self.need);
         let mut pending = core::mem::take(&mut self.pending);
-        pending_order(self.block, uses(self.block, step).into_iter().chain([step.after().next()]), &self.done, &mut need, &mut pending);
+        pending_order(self.block, cached_uses(self.block, step, self.changes, completed).into_iter().chain([step.after().next()]), &self.done, &mut need, &mut pending);
         for at in pending.iter().copied() {
             self.compute(at);
         }
