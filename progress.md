@@ -1,12 +1,12 @@
 # sake の進み具合
 
-ソースから `sake-progress` が数えた。手で直さない。版: 2026-12-27T07:03 (UTC) の d0fc758b。
+ソースから `sake-progress` が数えた。手で直さない。版: 2026-12-27T22:36 (UTC) の 80eb86a0。
 
 | 全体 | 数 | 分母 | 割合 | |
 |---|---:|---:|---:|---|
-| Windows の関数 (32 ビット) | 2932 | 14484 | 20% | `████░░░░░░░░░░░░░░░░` |
-| 同じく x64 から呼べる | 572 | 14484 | 3% | `░░░░░░░░░░░░░░░░░░░░` |
-| COM の方法 | 3386 | 4103 | 82% | `████████████████░░░░` |
+| Windows の関数 (32 ビット) | 3082 | 14783 | 20% | `████░░░░░░░░░░░░░░░░` |
+| 同じく x64 から呼べる | 911 | 14783 | 6% | `█░░░░░░░░░░░░░░░░░░░` |
+| COM の方法 | 3619 | 4329 | 83% | `████████████████░░░░` |
 
 ## Windows の関数
 
@@ -15,34 +15,35 @@
 | DLL | 実装 | 公開 | 割合 | | x64 からも呼べる |
 |---|---:|---:|---:|---|---:|
 | ntdll | 5 | 2540 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 4 |
-| kernel32 | 606 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 224 |
-| user32 | 417 | 1034 | 40% | `████████░░░░░░░░░░░░` | 185 |
-| gdi32 | 264 | 993 | 26% | `█████░░░░░░░░░░░░░░░` | 55 |
-| advapi32 | 142 | 851 | 16% | `███░░░░░░░░░░░░░░░░░` | 31 |
-| gdiplus | 310 | 630 | 49% | `█████████░░░░░░░░░░░` | 0 |
+| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 236 |
+| user32 | 470 | 1034 | 45% | `█████████░░░░░░░░░░░` | 259 |
+| gdi32 | 264 | 993 | 26% | `█████░░░░░░░░░░░░░░░` | 118 |
+| advapi32 | 174 | 851 | 20% | `████░░░░░░░░░░░░░░░░` | 174 |
+| gdiplus | 316 | 630 | 50% | `██████████░░░░░░░░░░` | 0 |
 | rpcrt4 | 11 | 570 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| ole32 | 37 | 479 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 9 |
-| shell32 | 23 | 479 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
+| ole32 | 37 | 479 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 18 |
+| shell32 | 33 | 479 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 23 |
 | combase | 2 | 410 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
 | oleaut32 | 54 | 409 | 13% | `██░░░░░░░░░░░░░░░░░░` | 8 |
 | shlwapi | 84 | 380 | 22% | `████░░░░░░░░░░░░░░░░` | 16 |
 | opengl32 | 326 | 368 | 88% | `█████████████████░░░` | 0 |
-| dnsapi | 7 | 351 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| d3dx9_35 | 123 | 334 | 36% | `███████░░░░░░░░░░░░░` | 0 |
-| crypt32 | 14 | 310 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 10 |
+| dnsapi | 14 | 351 | 3% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
+| d3dx9_35 | 129 | 334 | 38% | `███████░░░░░░░░░░░░░` | 0 |
+| crypt32 | 14 | 310 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 14 |
+| wininet | 20 | 299 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 0 |
 | kernel.appcore | 2 | 266 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
-| winmm | 62 | 192 | 32% | `██████░░░░░░░░░░░░░░` | 0 |
+| winmm | 63 | 192 | 32% | `██████░░░░░░░░░░░░░░` | 0 |
 | ws2_32 | 30 | 181 | 16% | `███░░░░░░░░░░░░░░░░░` | 0 |
-| imagehlp | 3 | 167 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
+| imagehlp | 9 | 167 | 5% | `█░░░░░░░░░░░░░░░░░░░` | 6 |
 | wintrust | 1 | 165 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
 | ncrypt | 22 | 162 | 13% | `██░░░░░░░░░░░░░░░░░░` | 0 |
 | imm32 | 9 | 137 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 2 |
-| comctl32 | 31 | 118 | 26% | `█████░░░░░░░░░░░░░░░` | 11 |
+| comctl32 | 36 | 118 | 30% | `██████░░░░░░░░░░░░░░` | 12 |
 | windowscodecs | 107 | 117 | 91% | `██████████████████░░` | 0 |
 | shcore | 1 | 97 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
 | winhttp | 1 | 91 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| mpr | 1 | 85 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| uxtheme | 16 | 85 | 18% | `███░░░░░░░░░░░░░░░░░` | 3 |
+| mpr | 2 | 85 | 2% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
+| uxtheme | 17 | 85 | 20% | `████░░░░░░░░░░░░░░░░` | 4 |
 | wtsapi32 | 10 | 76 | 13% | `██░░░░░░░░░░░░░░░░░░` | 0 |
 | bcrypt | 15 | 60 | 25% | `█████░░░░░░░░░░░░░░░` | 7 |
 | glu32 | 23 | 52 | 44% | `████████░░░░░░░░░░░░` | 0 |
@@ -63,7 +64,7 @@
 | d3d9 | 10 | 17 | 58% | `███████████░░░░░░░░░` | 0 |
 | version | 8 | 17 | 47% | `█████████░░░░░░░░░░░` | 1 |
 | msdmo | 6 | 15 | 40% | `████████░░░░░░░░░░░░` | 0 |
-| d2d1 | 11 | 13 | 84% | `████████████████░░░░` | 0 |
+| d2d1 | 11 | 13 | 84% | `████████████████░░░░` | 1 |
 | dsound | 3 | 12 | 25% | `█████░░░░░░░░░░░░░░░` | 0 |
 | bcryptprimitives | 1 | 11 | 9% | `█░░░░░░░░░░░░░░░░░░░` | 1 |
 | xaudio2_8 | 5 | 11 | 45% | `█████████░░░░░░░░░░░` | 0 |
@@ -77,7 +78,7 @@
 | msimg32 | 3 | 5 | 60% | `████████████░░░░░░░░` | 0 |
 | xinput9_1_0 | 4 | 5 | 80% | `████████████████░░░░` | 0 |
 | x3daudio1_7 | 2 | 2 | 100% | `████████████████████` | 0 |
-| dwrite | 1 | 1 | 100% | `████████████████████` | 0 |
+| dwrite | 1 | 1 | 100% | `████████████████████` | 1 |
 
 公開する名前をまだ測っていない DLL (実装の数だけ): d3d10 2、d3d10_1 2、msvcrt 327、userenv 1
 
@@ -87,22 +88,23 @@
 
 | DLL | インターフェイス | 中身あり | 中身が無い | 割合 | |
 |---|---:|---:|---:|---:|---|
-| d2d1 | 21 | 331 | 188 | 63% | `████████████░░░░░░░░` |
-| d3d11 | 49 | 717 | 16 | 97% | `███████████████████░` |
+| d2d1 | 25 | 458 | 164 | 73% | `██████████████░░░░░░` |
+| d3d11 | 48 | 710 | 14 | 98% | `███████████████████░` |
 | d3d12 | 12 | 43 | 108 | 28% | `█████░░░░░░░░░░░░░░░` |
 | d3d8 | 10 | 225 | 0 | 100% | `████████████████████` |
 | d3d9 | 16 | 288 | 15 | 95% | `███████████████████░` |
 | d3dcompiler_47 | 5 | 45 | 0 | 100% | `████████████████████` |
-| d3dx9_35 | 2 | 29 | 16 | 64% | `████████████░░░░░░░░` |
-| ddraw | 29 | 575 | 27 | 95% | `███████████████████░` |
+| d3dx9_35 | 5 | 93 | 63 | 59% | `███████████░░░░░░░░░` |
+| ddraw | 29 | 602 | 0 | 100% | `████████████████████` |
 | dinput | 6 | 76 | 8 | 90% | `██████████████████░░` |
 | dinput8 | 6 | 74 | 18 | 80% | `████████████████░░░░` |
 | dsound | 8 | 105 | 3 | 97% | `███████████████████░` |
 | dwrite | 22 | 257 | 135 | 65% | `█████████████░░░░░░░` |
-| dxgi | 7 | 106 | 36 | 74% | `██████████████░░░░░░` |
+| dxgi | 8 | 117 | 35 | 76% | `███████████████░░░░░` |
 | ole32 | 7 | 44 | 66 | 40% | `████████░░░░░░░░░░░░` |
 | oleaut32 | 1 | 6 | 11 | 35% | `███████░░░░░░░░░░░░░` |
 | quartz | 5 | 28 | 36 | 43% | `████████░░░░░░░░░░░░` |
+| shell32 | 2 | 11 | 0 | 100% | `████████████████████` |
 | shlwapi | 1 | 14 | 0 | 100% | `████████████████████` |
 | windowscodecs | 17 | 186 | 28 | 86% | `█████████████████░░░` |
 | winmm | 8 | 49 | 6 | 89% | `█████████████████░░░` |
@@ -122,7 +124,7 @@
 | IMMDeviceEnumerator (winmm) | 6 | RegisterEndpointNotificationCallback, UnregisterEndpointNotificationCallback |
 | IPropertyStore (winmm) | 4 | GetCount, GetAt, SetValue, Commit |
 | IDWriteTextRenderer (d2d1) | 9 | DrawInlineObject |
-| ID2D1Factory2 (d2d1) | 25 | CreateWicBitmapRenderTarget, CreateDCRenderTarget, CreateDrawingStateBlock1, CreateGdiMetafile, RegisterEffectFromStream, RegisterEffectFromString, UnregisterEffect, GetRegisteredEffects, GetEffectProperties |
+| ID2D1Factory2 (d2d1) | 27 | CreateDrawingStateBlock1, CreateGdiMetafile, RegisterEffectFromStream, RegisterEffectFromString, UnregisterEffect, GetRegisteredEffects, GetEffectProperties |
 | ID2D1Multithread (d2d1) | 3 | GetMultithreadProtected, Enter, Leave |
 | ID2D1RectangleGeometry (d2d1) | 5 | GetBounds, GetWidenedBounds, StrokeContainsPoint, FillContainsPoint, CompareWithGeometry, Simplify, Tessellate, CombineWithGeometry, Outline, ComputeArea, ComputeLength, ComputePointAtLength, Widen |
 | ID2D1RoundedRectangleGeometry (d2d1) | 5 | GetBounds, GetWidenedBounds, StrokeContainsPoint, FillContainsPoint, CompareWithGeometry, Simplify, Tessellate, CombineWithGeometry, Outline, ComputeArea, ComputeLength, ComputePointAtLength, Widen |
@@ -131,15 +133,16 @@
 | ID2D1TransformedGeometry (d2d1) | 6 | GetBounds, GetWidenedBounds, StrokeContainsPoint, FillContainsPoint, CompareWithGeometry, Simplify, Tessellate, CombineWithGeometry, Outline, ComputeArea, ComputeLength, ComputePointAtLength, Widen |
 | ID2D1PathGeometry1 (d2d1) | 7 | GetBounds, GetWidenedBounds, StrokeContainsPoint, FillContainsPoint, CompareWithGeometry, Simplify, Tessellate, CombineWithGeometry, Outline, ComputeArea, ComputeLength, ComputePointAtLength, Widen, Stream, ComputePointAndSegmentAtLength |
 | ID2D1DrawingStateBlock1 (d2d1) | 8 | GetDescription1, SetDescription1 |
-| ID2D1HwndRenderTarget (d2d1) | 51 | CreateSharedBitmap, CreateBitmapBrush, CreateRadialGradientBrush, CreateLayer, CreateMesh, FillMesh, FillOpacityMask, PushLayer, PopLayer |
-| ID2D1BitmapRenderTarget (d2d1) | 49 | CreateSharedBitmap, CreateBitmapBrush, CreateRadialGradientBrush, CreateLayer, CreateMesh, FillMesh, FillOpacityMask, PushLayer, PopLayer |
+| ID2D1DCRenderTarget (d2d1) | 54 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask |
+| ID2D1HwndRenderTarget (d2d1) | 56 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask |
+| ID2D1BitmapRenderTarget (d2d1) | 53 | CreateSharedBitmap, CreateBitmapBrush, CreateMesh, FillMesh, FillOpacityMask |
 | ID2D1Bitmap (d2d1) | 13 | GetColorContext, Map, Unmap |
-| ID2D1DeviceContext (d2d1) | 60 | CreateSharedBitmap, CreateBitmapBrush, CreateRadialGradientBrush, CreateLayer, CreateMesh, FillMesh, FillOpacityMask, PushLayer, PopLayer, CreateBitmapFromWicBitmap, CreateColorContext, CreateColorContextFromFilename, CreateColorContextFromWicColorContext, CreateEffect, CreateGradientStopCollection, CreateImageBrush, CreateBitmapBrush, CreateCommandList, IsDxgiFormatSupported, IsBufferPrecisionSupported, GetImageLocalBounds, GetImageWorldBounds, GetGlyphRunWorldBounds, SetRenderingControls, DrawImage, DrawGdiMetafile, PushLayer, InvalidateEffectInputRectangle, GetEffectInvalidRectangleCount, GetEffectInvalidRectangles, GetEffectRequiredInputRectangles, FillOpacityMask, CreateFilledGeometryRealization, CreateStrokedGeometryRealization, DrawGeometryRealization, CreateInk, CreateInkStyle, CreateGradientMesh, CreateImageSourceFromWic, CreateLookupTable3D, CreateImageSourceFromDxgi, GetGradientMeshWorldBounds, DrawInk, DrawGradientMesh, DrawGdiMetafile1, CreateTransformedImageSource, CreateSpriteBatch, DrawSpriteBatch, CreateSvgGlyphStyle, DrawText1, DrawTextLayout1, DrawColorBitmapGlyphRun, DrawSvgGlyphRun, GetColorBitmapGlyphImage, GetSvgGlyphImage, CreateSvgDocument, DrawSvgDocument, CreateColorContextFromDxgiColorSpace, CreateColorContextFromSimpleColorProfile, BlendImage, GetPaintFeatureLevel, DrawPaintGlyphRun, DrawGlyphRunWithColorSupport |
+| ID2D1DeviceContext (d2d1) | 73 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask, CreateColorContext, CreateColorContextFromFilename, CreateColorContextFromWicColorContext, CreateEffect, CreateImageBrush, CreateCommandList, GetImageLocalBounds, GetImageWorldBounds, GetGlyphRunWorldBounds, DrawGdiMetafile, InvalidateEffectInputRectangle, GetEffectInvalidRectangleCount, GetEffectInvalidRectangles, GetEffectRequiredInputRectangles, FillOpacityMask, CreateFilledGeometryRealization, CreateStrokedGeometryRealization, DrawGeometryRealization, CreateInk, CreateInkStyle, CreateGradientMesh, CreateImageSourceFromWic, CreateLookupTable3D, CreateImageSourceFromDxgi, GetGradientMeshWorldBounds, DrawInk, DrawGradientMesh, DrawGdiMetafile1, CreateTransformedImageSource, CreateSpriteBatch, DrawSpriteBatch, CreateSvgGlyphStyle, DrawText1, DrawTextLayout1, DrawColorBitmapGlyphRun, DrawSvgGlyphRun, GetColorBitmapGlyphImage, GetSvgGlyphImage, CreateSvgDocument, DrawSvgDocument, CreateColorContextFromDxgiColorSpace, CreateColorContextFromSimpleColorProfile, BlendImage, GetPaintFeatureLevel, DrawPaintGlyphRun, DrawGlyphRunWithColorSupport |
 | ID2D1GdiInteropRenderTarget (d2d1) | 3 | GetDC, ReleaseDC |
-| ID2D1Device (d2d1) | 15 | CreatePrintControl, GetRenderingPriority, SetRenderingPriority, FlushDeviceContexts, GetDxgiDevice, SetMaximumColorGlyphCacheMemory, GetMaximumColorGlyphCacheMemory |
-| ID3D11Device3 (d3d11) | 60 | CreateGeometryShaderWithStreamOutput, OpenSharedResource, OpenSharedResource1, OpenSharedResourceByName, GetResourceTiling |
+| ID2D1Device (d2d1) | 19 | CreatePrintControl, FlushDeviceContexts, GetDxgiDevice |
+| ID3D11Device3 (d3d11) | 61 | CreateGeometryShaderWithStreamOutput, OpenSharedResource1, OpenSharedResourceByName, GetResourceTiling |
 | ID3D10Device1 (d3d11) | 98 | DrawAuto, CreateGeometryShaderWithStreamOutput, OpenSharedResource |
-| ID3D11DeviceContext2 (d3d11) | 136 | DrawAuto, CopyStructureCount, UpdateTileMappings, CopyTileMappings, CopyTiles, UpdateTiles, ResizeTilePool, TiledResourceBarrier |
+| ID3D11DeviceContext2 (d3d11) | 137 | DrawAuto, UpdateTileMappings, CopyTileMappings, CopyTiles, UpdateTiles, ResizeTilePool, TiledResourceBarrier |
 | ID3D12Debug6 (d3d12) | 3 | EnableDebugLayer, SetEnableGPUBasedValidation, SetEnableSynchronizedCommandQueueValidation, SetGPUBasedValidationFlags, DisableDebugLayer, SetEnableAutoName, SetForceLegacyBarrierValidation |
 | ID3D12Debug1 (d3d12) | 3 | EnableDebugLayer, SetEnableGPUBasedValidation, SetEnableSynchronizedCommandQueueValidation |
 | ID3D12Debug2 (d3d12) | 3 | SetGPUBasedValidationFlags |
@@ -156,17 +159,7 @@
 | IDirect3DSwapChain9 (d3d9) | 9 | GetFrontBufferData |
 | IDirect3DStateBlock9 (d3d9) | 5 | QueryInterface |
 | IDirect3DShaderValidator9 (d3d9) | 5 | QueryInterface |
-| ID3DXConstantTable (d3dx9_35) | 11 | SetDefaults, SetValue, SetBool, SetBoolArray, SetInt, SetIntArray, SetFloat, SetFloatArray, SetVector, SetVectorArray, SetMatrix, SetMatrixArray, SetMatrixPointerArray, SetMatrixTranspose, SetMatrixTransposeArray, SetMatrixTransposePointerArray |
-| IDirect3D (ddraw) | 6 | Initialize, CreateLight, CreateMaterial |
-| IDirect3D3 (ddraw) | 10 | EnumZBufferFormats, EvictManagedTextures |
-| IDirect3DDevice (ddraw) | 16 | GetCaps, SwapTextureHandles, GetStats, Pick, GetPickRecords, EnumTextureFormats |
-| IDirect3DDevice2 (ddraw) | 32 | SwapTextureHandles |
-| IDirect3DTexture (ddraw) | 3 | Initialize, GetHandle, PaletteChanged, Load, Unload |
-| IDirect3DTexture2 (ddraw) | 5 | PaletteChanged |
-| IDirect3DViewport3 (ddraw) | 20 | Initialize |
-| IDirect3DMaterial (ddraw) | 6 | Initialize, Reserve, Unreserve |
-| IDirect3DLight (ddraw) | 5 | Initialize |
-| IDirect3DExecuteBuffer (ddraw) | 6 | QueryInterface, Initialize, Validate, Optimize |
+| ID3DXEffect (d3dx9_35) | 16 | QueryInterface, GetFunctionDesc, GetFunction, GetFunctionByName, SetValue, GetValue, SetBool, GetBool, SetBoolArray, GetBoolArray, SetInt, GetInt, SetIntArray, GetIntArray, SetFloat, GetFloat, SetFloatArray, GetFloatArray, SetVector, GetVector, SetVectorArray, GetVectorArray, SetMatrix, GetMatrix, SetMatrixArray, GetMatrixArray, SetMatrixPointerArray, GetMatrixPointerArray, SetMatrixTranspose, GetMatrixTranspose, SetMatrixTransposeArray, GetMatrixTransposeArray, SetMatrixTransposePointerArray, GetMatrixTransposePointerArray, SetString, GetString, SetTexture, GetTexture, GetPixelShader, GetVertexShader, SetArrayRange, GetPool, SetTechnique, GetCurrentTechnique, ValidateTechnique, FindNextValidTechnique, IsParameterUsed, Begin, BeginPass, CommitChanges, EndPass, End, GetDevice, OnLostDevice, OnResetDevice, SetStateManager, GetStateManager, BeginParameterBlock, EndParameterBlock, ApplyParameterBlock, DeleteParameterBlock, CloneEffect, SetRawValue |
 | IDirectInputA (dinput) | 9 | RunControlPanel |
 | IDirectInputW (dinput) | 9 | RunControlPanel |
 | IDirectInputDeviceA (dinput) | 26 | RunControlPanel, EnumEffectsInFile, WriteEffectToFile |
@@ -190,7 +183,7 @@
 | IDXGIFactory2 (dxgi) | 23 | CreateSwapChainForCoreWindow, CreateSwapChainForComposition |
 | IDXGIOutput (dxgi) | 9 | FindClosestMatchingMode, WaitForVBlank, TakeOwnership, ReleaseOwnership, GetGammaControlCapabilities, SetGammaControl, GetGammaControl, SetDisplaySurface, GetDisplaySurfaceData, GetFrameStatistics |
 | IDXGISwapChain3 (dxgi) | 21 | GetCoreWindow, Present1, IsTemporaryMonoSupported, GetRestrictToOutput, SetBackgroundColor, GetBackgroundColor, SetRotation, GetRotation, SetSourceSize, GetSourceSize, SetMaximumFrameLatency, GetMaximumFrameLatency, GetFrameLatencyWaitableObject, SetMatrixTransform, GetMatrixTransform, GetCurrentBackBufferIndex, CheckColorSpaceSupport, SetColorSpace1, ResizeBuffers1 |
-| IDXGIResource1 (dxgi) | 11 | GetSharedHandle, CreateSubresourceSurface, CreateSharedHandle |
+| IDXGIResource1 (dxgi) | 12 | CreateSubresourceSurface, CreateSharedHandle |
 | IDXGISurface2 (dxgi) | 12 | GetDC, ReleaseDC |
 | IGraphBuilder (quartz) | 4 | AddFilter, RemoveFilter, EnumFilters, FindFilterByName, ConnectDirect, Reconnect, Disconnect, SetDefaultSyncSource, Connect, Render, AddSourceFilter, SetLogFile, Abort, ShouldOperationContinue |
 | IMediaControl (quartz) | 7 | GetTypeInfoCount, GetTypeInfo, GetIDsOfNames, Invoke, RenderFile, AddSourceFilter, get_FilterCollection, get_RegFilterCollection, StopWhenReady |
@@ -208,9 +201,9 @@
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| i386 のシステムコール | 225 | 451 | 49% |
-| Arm64 のシステムコール | 161 | - | - |
-| 実機と比べている C のプログラム | 18 | - | - |
+| i386 のシステムコール | 232 | 451 | 51% |
+| Arm64 のシステムコール | 166 | - | - |
+| 実機と比べている C のプログラム | 19 | - | - |
 
 ## Mac
 
@@ -218,11 +211,11 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| libSystem の名前 | 139 | - | - |
-| libobjc の名前 | 19 | - | - |
-| Foundation・CoreFoundation の名前 | 3 | - | - |
-| AppKit の名前 | 33 | - | - |
-| 実機と比べている Objective-C のプログラム | 23 | - | - |
+| libSystem の名前 | 186 | - | - |
+| libobjc の名前 | 21 | - | - |
+| Foundation・CoreFoundation の名前 | 8 | - | - |
+| AppKit の名前 | 63 | - | - |
+| 実機と比べている Objective-C のプログラム | 35 | - | - |
 
 ## 体験版
 
@@ -235,95 +228,79 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 
 ## 負債
 
-2026-12-26T10:59 (UTC) と今の比べ。上の五つは architecture.toml の上限の合計で、増える変更は検査で落ちる。
+2026-12-27T22:36 (UTC) と今の比べ。上の五つは architecture.toml の上限の合計で、増える変更は検査で落ちる。
 
 | 負債 | 始め | 今 |
 |---|---:|---:|
-| 状態に触る側に残る計算 | 4172 | 586 |
-| 失敗を隠しうる所 | 261 | 35 |
-| 試験も証明も無い pub fn | 1138 | 0 |
-| 取り違えやすい引数の pub fn | 398 | 85 |
-| Flux の検査を外した所 | 0 | 16 |
-| 32/64 ビットの手書きの表の行 | 521 | 35 |
-| 300 行を超えるファイル | 929 | 926 |
-| 扱わない使い方の種類 | 2337 | 2508 |
-| 断る所 | 4112 | 4565 |
-| 純粋な側の割合 (%) | 48 | 55 |
+| 状態に触る側に残る計算 | 372 | 372 |
+| 失敗を隠しうる所 | 34 | 34 |
+| 試験も証明も無い pub fn | 0 | 0 |
+| 取り違えやすい引数の pub fn | 30 | 30 |
+| Flux の検査を外した所 | 16 | 16 |
+| 300 行を超えるファイル | 291 | 291 |
+| 扱わない使い方の種類 | 2648 | 2648 |
+| 断る所 | 4539 | 4539 |
+| 純粋な側の割合 (%) | 61 | 61 |
 
-製品のコードは 478310 行 (空行・コメント・試験・証明・開発の道具を除く)。
+製品のコードは 527603 行 (空行・コメント・試験・証明・開発の道具を除く)。
 
 ```mermaid
 pie showData
   title 製品のコードの置き場 (行)
-  "純粋 (状態を引数で受ける)" : 265116
-  "ゲストの状態に触る" : 208706
-  "ホストに触る" : 4488
-```
-
-```mermaid
-xychart-beta
-  title "純粋な側の割合 (%)"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07"]
-  y-axis "数"
-  line [48, 50, 50, 50, 51, 52, 53, 55, 55]
-```
-
-```mermaid
-xychart-beta
-  title "状態に触る側に残る計算"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07"]
-  y-axis "数"
-  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586]
-```
-
-```mermaid
-xychart-beta
-  title "失敗を隠しうる所"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07"]
-  y-axis "数"
-  line [261, 261, 261, 261, 237, 64, 43, 35, 35]
-```
-
-```mermaid
-xychart-beta
-  title "300 行を超えるファイル"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07"]
-  y-axis "数"
-  line [929, 956, 958, 958, 994, 915, 916, 935, 926]
+  "純粋 (状態を引数で受ける)" : 323772
+  "ゲストの状態に触る" : 199281
+  "ホストに触る" : 4550
 ```
 
 <details><summary>crate ごとの扱わない使い方</summary>
 
 | crate | 理由の種類 | 断る所 |
 |---|---:|---:|
-| sake-user32 | 648 | 1075 |
-| sake-kernel32 | 79 | 546 |
-| sake-gdi32 | 209 | 508 |
-| sake-d3d9 | 95 | 279 |
-| sake-services | 140 | 268 |
-| sake-dxgi | 118 | 244 |
-| sake-advapi32 | 101 | 212 |
-| sake-winmm | 110 | 187 |
-| sake-ddraw | 72 | 166 |
-| sake-gdiplus | 69 | 119 |
-| sake-d3d12 | 64 | 114 |
-| sake-windowscodecs | 28 | 113 |
-| sake-display | 46 | 93 |
+| sake-user32 | 37 | 1140 |
+| sake-kernel32 | 79 | 481 |
+| sake-gdi32 | 0 | 452 |
+| sake-dxgi | 94 | 275 |
+| sake-services | 111 | 258 |
+| sake-advapi32 | 108 | 233 |
+| sake-winmm | 102 | 191 |
+| sake-d3d9 | 64 | 184 |
+| sake-comctl32 | 49 | 174 |
+| sake-ddraw | 70 | 167 |
+| sake-gdiplus | 69 | 124 |
+| sake-d3d12 | 65 | 115 |
+| sake-windowscodecs | 0 | 98 |
+| sake-display | 46 | 95 |
 | sake-ole32 | 0 | 82 |
-| sake | 5 | 80 |
-| sake-comctl32 | 27 | 71 |
-| sake-dwrite | 23 | 68 |
+| sake | 5 | 70 |
 | sake-shlwapi | 23 | 59 |
+| sake-dwrite | 0 | 58 |
 | sake-oleaut32 | 62 | 53 |
 | sake-dsound | 25 | 48 |
 | sake-media | 41 | 47 |
 | sake-input | 21 | 46 |
 | sake-msacm32 | 16 | 41 |
+| sake-opengl32 | 18 | 20 |
 | sake-quartz | 18 | 19 |
-| sake-opengl32 | 16 | 18 |
 | sake-wow | 0 | 9 |
+| sake-advapi32-core | 16 | 0 |
+| sake-crypt32-core | 2 | 0 |
+| sake-d2d1-core | 29 | 0 |
+| sake-d3d9-core | 31 | 0 |
+| sake-d3dx9-core | 25 | 0 |
+| sake-dnsapi-core | 11 | 0 |
+| sake-dwrite-core | 24 | 0 |
+| sake-gdi32-core | 209 | 0 |
 | sake-kernel32-core | 390 | 0 |
+| sake-mpr-core | 1 | 0 |
 | sake-ole32-core | 53 | 0 |
+| sake-rpcrt4-core | 3 | 0 |
+| sake-shell32-core | 3 | 0 |
+| sake-user32-core | 642 | 0 |
+| sake-version-core | 20 | 0 |
 | sake-win16-core | 9 | 0 |
+| sake-windowscodecs-core | 28 | 0 |
+| sake-wininet-core | 20 | 0 |
+| sake-winmm-core | 1 | 0 |
+| sake-wtsapi32-core | 8 | 0 |
 
 </details>
