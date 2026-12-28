@@ -42,7 +42,6 @@ jobs:
           else
             git worktree add --detach "$RUNNER_TEMP/progress"
             git -C "$RUNNER_TEMP/progress" switch --orphan progress
-            cp docs/progress-history.tsv "$RUNNER_TEMP/progress/history.tsv"
           fi
       - name: 数える
         run: |
