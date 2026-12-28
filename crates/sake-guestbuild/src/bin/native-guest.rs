@@ -16,12 +16,11 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use sake_guestbuild::each;
+use sake_guestbuild::{apart, each};
 use sake_guestbuild::guests::{self, Guest, Libraries};
 use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
 #[path = "native-guest/check.rs"]
 mod check;
-use check::{check, stdout_matches};
 use sake_guestbuild::tool::{self, at};
 
 /// Microsoft Store の OpenGL の互換パックの番号。
@@ -203,6 +202,48 @@ impl Machine {
             Self::Sake => "sake (実ホスト)",
         }
     }
+}
+
+/// この機械の記録を作る差分 (測っていなければ元の記録)。
+fn changes(machine: Machine, guest: &Guest) -> Result<Option<String>, String> {
+    let changes = Path::new(SOURCES).join("windows-2025").join(format!("{}.diff", guest.name));
+    if machine == Machine::Windows2025 && changes.is_file() {
+        Ok(Some(fs::read_to_string(&changes).map_err(at(&changes))?))
+    } else {
+        Ok(None)
+    }
+}
+
+/// 標準出力が記録に合うか。sake の実ホストは、一覧 (guest/<名前>.apart) の画素の差 1 を試験の照合と同じく許す。
+fn stdout_matches(machine: Machine, guest: &Guest, golden: &[u8], got: &[u8]) -> Result<bool, String> {
+    if machine == Machine::Sake && let Some(list) = apart::listed(Path::new(SOURCES), &guest.name)? {
+        return check::apart_matches(guest, golden, got, &list);
+    }
+    check::stdout_matches(guest, golden, got, changes(machine, guest)?.as_deref())
+}
+
+/// 記録と違えば、その差を出して `false`。
+fn check(machine: Machine, guest: &Guest, ran: &Ran) -> Result<bool, String> {
+    let (who, name) = (machine.name(), &guest.name);
+    let read = |kind: &str| {
+        let path = Path::new(SOURCES).join(format!("{name}.{kind}"));
+        fs::read(&path).map_err(at(&path))
+    };
+    let golden = read("golden")?;
+    let mut wrong = String::new();
+    if !stdout_matches(machine, guest, &golden, &ran.stdout)? {
+        check::stdout_wrong(&mut wrong, guest, &golden, changes(machine, guest)?.as_deref(), ran)?;
+    }
+    if guest.stderr {
+        check::stderr_wrong(&mut wrong, &read("stderr")?, &ran.stderr);
+    }
+    check::exit_wrong(&mut wrong, machine, guest.exit_code(), ran.code);
+    if wrong.is_empty() {
+        println!("ok        {who} {name}");
+    } else {
+        eprintln!("{who} の {name} が記録と違う\n{wrong}");
+    }
+    Ok(wrong.is_empty())
 }
 
 /// 終了コードを残すファイル。

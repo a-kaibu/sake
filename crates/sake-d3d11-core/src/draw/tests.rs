@@ -202,15 +202,15 @@ fn a_depth_state_becomes_a_test() {
 fn a_sampler_state_becomes_a_sampler() {
     let real = |value: f32| value.to_bits();
     let state = |kind: u32| sampled([kind, 1, 4, 2, real(0.5), 1, 1, real(0.1), real(0.2), real(0.3), real(0.4), real(1.0), real(3.0)]).expect("受ける説明");
-    let expected = |blends| Sampler { blends, reach: [Reach::Wrap, Reach::Border], bias: 0.5, range: [1.0, 3.0], border: [0.1, 0.2, 0.3, 0.4] };
+    let expected = |blends| Sampler { blends, reach: [Reach::Wrap, Reach::Border], bias: 0.5, range: [1.0, 3.0], border: [0.1, 0.2, 0.3, 0.4], anisotropy: 1 };
     // 縮める (0x10)・広げる (4)・段の間 (1)。
     for (kind, blends) in [(0, [false; 3]), (1, [false, false, true]), (4, [false, true, false]), (5, [false, true, true]), (0x10, [true, false, false]), (0x11, [true, false, true]), (0x14, [true, true, false]), (0x15, [true; 3]), (0x55, [true; 3])] {
         assert_eq!(sampler(Some(&state(kind))), Some(expected(blends)), "{kind:#x}");
     }
     assert_eq!([0x80, 0x100].map(|kind| sampler(Some(&state(kind)))), [None; 2]);
-    // 異方性の上限が 1 より大きい異方性の取り方は、まだ受けない。
+    // 異方性の取り方は上限を持つ。
     let sharp = sampled([0x55, 1, 4, 2, 0, 4, 1, 0, 0, 0, 0, 0, 0]).expect("受ける説明");
-    assert_eq!(sampler(Some(&sharp)), None);
+    assert_eq!(sampler(Some(&sharp)).map(|found| found.anisotropy), Some(4));
     let first = sampler(None).expect("初めの状態");
     assert_eq!((first.blends, first.reach, first.range), ([true; 3], [Reach::Clamp; 2], [f32::MIN, f32::MAX]));
 }

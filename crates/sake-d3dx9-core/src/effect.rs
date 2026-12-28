@@ -1,0 +1,150 @@
+//! コンパイル済みの効果 (D3DXCreateEffect の 2 進の形) の読み方と、ID3DXEffect の問い合わせ (guest/d3dxfx.golden)。
+//!
+//! 読むのは [`parse`]、名前と番号の引き方は [`lookup`]、ゲストに置く文字列と答えの語は [`image`]、関数の処理は [`operation`]。
+
+pub mod image;
+pub mod lookup;
+pub mod operation;
+pub mod parse;
+#[cfg(test)]
+mod tests;
+
+use sake_ordered::BTreeMap;
+
+use sake_save::Save;
+
+/// D3DXPARAMETER_CLASS の D3DXPC_OBJECT。
+pub const CLASS_OBJECT: u32 = 4;
+/// D3DXPARAMETER_CLASS の D3DXPC_STRUCT。
+pub const CLASS_STRUCT: u32 = 5;
+/// 注釈の旗 D3DX_PARAMETER_ANNOTATION。
+pub const ANNOTATION_FLAG: u32 = 4;
+
+/// 引数、要素、構造体の欄、注釈の一つ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Parameter {
+    /// 名前 (NUL を含まない)。
+    pub name: Vec<u8>,
+    /// 意味の名前。
+    pub semantic: Vec<u8>,
+    /// D3DXPARAMETER_CLASS。
+    pub class: u32,
+    /// D3DXPARAMETER_TYPE。
+    pub kind: u32,
+    /// 行。
+    pub rows: u32,
+    /// 列。
+    pub columns: u32,
+    /// 配列の要素の数 (配列でなければ 0)。
+    pub elements: u32,
+    /// 構造体の欄の数。
+    pub members: u32,
+    /// 旗。
+    pub flags: u32,
+    /// バイト数。
+    pub bytes: u32,
+    /// 配列の要素か構造体の欄。
+    pub children: Vec<u32>,
+    /// 注釈。
+    pub annotations: Vec<u32>,
+}
+
+/// パスが装置に渡すシェーダー。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub enum Shader {
+    /// 無い (状態が無いか NULL)。
+    #[default]
+    Null,
+    /// 効果の中のシェーダーの番号 ([`Table::shaders`])。
+    Code(u32),
+    /// 式や配列の添字で決まる。
+    Computed,
+}
+
+/// パス。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Pass {
+    /// 名前。
+    pub name: Vec<u8>,
+    /// 注釈。
+    pub annotations: Vec<u32>,
+    /// 頂点シェーダー。
+    pub vertex: Shader,
+    /// 画素シェーダー。
+    pub pixel: Shader,
+}
+
+/// テクニック。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Technique {
+    /// 名前。
+    pub name: Vec<u8>,
+    /// 注釈。
+    pub annotations: Vec<u32>,
+    /// パス。
+    pub passes: Vec<Pass>,
+}
+
+/// 装置に作らせるシェーダー一つ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Compiled {
+    /// 頂点シェーダーか (そうでなければ画素シェーダー)。
+    pub vertex: bool,
+    /// コード。
+    pub code: Vec<u8>,
+}
+
+/// 読んだ効果。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Table {
+    /// 引数の全て (注釈と欄を含む)。
+    pub parameters: Vec<Parameter>,
+    /// 一番上の引数。
+    pub top: Vec<u32>,
+    /// テクニック。
+    pub techniques: Vec<Technique>,
+    /// シェーダー (装置に作らせる順)。
+    pub shaders: Vec<Compiled>,
+}
+
+/// ゲストに置いた一つの効果。
+#[derive(Debug, Default, Save)]
+pub struct Effect {
+    /// 中身。
+    pub table: Table,
+    /// 文字列とシェーダーのコードを置いたブロック。
+    pub block: u32,
+    /// [`Self::block`] の中の場所。
+    pub image: image::Offsets,
+    /// ハンドルの番地を取るブロック。
+    pub handles: u32,
+    /// 装置。
+    pub device: u32,
+    /// 参照の数。
+    pub references: u32,
+    /// 装置が作ったシェーダー ([`Table::shaders`] の順)。
+    pub created: Vec<u32>,
+    /// 呼ぶもの (次に呼ぶ順の逆)。
+    pub script: Vec<operation::script::Item>,
+}
+
+/// 効果の全て。
+#[derive(Debug, Default, Save)]
+pub struct Effects {
+    /// オブジェクトの番地ごと。
+    pub each: BTreeMap<u32, Effect>,
+    /// 最後に作ったもの。
+    pub newest: u32,
+}
+
+impl Effects {
+    /// `object` を効果として覚える。
+    ///
+    /// @test(sake::guests d3dxfx::the_default_host_matches_windows)
+    pub fn adopt(&mut self, object: ComObject, effect: Effect) {
+        self.newest = object.0;
+        self.each.insert(object.0, effect);
+    }
+}
+
+use sake_winapi::args::ComObject;

@@ -10,6 +10,7 @@
 //!   計算し、テクセルが一つしか無い向きは混ぜない。段の混ぜは端数が 0 なら飛ばす (guest/d3d11texels.golden の special・grid・column・lone)。
 
 mod sheet;
+mod stretched;
 pub(in crate::shading) mod wide;
 
 pub(in crate::shading) use self::sheet::Sheet;
@@ -36,12 +37,18 @@ const STEPS: i32 = 256;
 type Four<T> = [T; PARTS];
 
 /// 混ぜる値の種類。
-pub(in crate::shading) trait Mixed: Copy {
+pub(in crate::shading) trait Mixed: Copy + Default {
     /// `self` から `other` へ `share` / 256 だけ進めた値。
     ///
     /// # 契約
     /// - 後: 冒頭の規則の混ぜ
     fn toward(self, other: Self, share: i32) -> Self;
+
+    /// 同じ重みで足す二点の、半分ずつの和。
+    ///
+    /// # 契約
+    /// - 後: 整数は半分にする時に端数を切り捨てる @test(sake::guests d3d11aniso::the_default_host_matches_windows)
+    fn halves(self, other: Self) -> Self;
 }
 
 impl Mixed for i32 {
@@ -51,6 +58,11 @@ impl Mixed for i32 {
     /// - 後: 端数 0 なら `self` @test(texels_are_mixed_in_order)
     fn toward(self, other: Self, share: i32) -> Self {
         self.saturating_add(other.saturating_sub(self).saturating_mul(share) >> 8)
+    }
+
+    /// 半分ずつの和。
+    fn halves(self, other: Self) -> Self {
+        (self >> 1).saturating_add(other >> 1)
     }
 }
 
@@ -62,6 +74,11 @@ impl Mixed for f32 {
     fn toward(self, other: Self, share: i32) -> Self {
         let step = arithmetic(arithmetic(other, self, |a, b| a - b), math::from_int(share) / 256.0, |a, b| a * b);
         arithmetic(self, step, |a, b| a + b)
+    }
+
+    /// 半分ずつの和。
+    fn halves(self, other: Self) -> Self {
+        arithmetic(arithmetic(self, 0.5, |a, b| a * b), arithmetic(other, 0.5, |a, b| a * b), |a, b| a + b)
     }
 }
 
@@ -112,6 +129,15 @@ fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @test(texels_are_mixed_in_order)
 const fn floor(value: f32) -> i32 {
     if value.is_nan() { 0 } else { trunc_i32(value.floor()) }
+}
+
+/// 標本する所: 真ん中の座標と、引き伸ばした向きの跡。
+#[derive(Clone, Copy, Debug)]
+struct Spot {
+    /// 座標。
+    at: [f32; 2],
+    /// 異方性の取り方の跡。
+    found: Option<stretched::Footprint>,
 }
 
 /// 選んだ段: 広げるか、段の番号、次の段へ混ぜる端数。
@@ -179,11 +205,20 @@ impl Texture {
         };
         let count = self.levels.iter().fold(0, |count: u16, _| count.saturating_add(1));
         let [u, v, _, _] = at;
+        let footprints = match level {
+            Level::Slopes if sampler.anisotropy > 1 => Some(stretched::footprints(at, [f32::from(first.width), f32::from(first.height)], sampler.anisotropy)),
+            Level::Slopes | Level::Given(_) => None,
+        };
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
-        for (((u, v), lod), ((red, green), (blue, alpha))) in u.iter().zip(v).zip(lods).zip(into) {
-            let chosen = sampler.choose(lod, count);
-            let value = self.lane(bytes, sampler, [*u, *v].map(f32::from_bits), chosen);
+        for (lane, (((u, v), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(lods).zip(into).enumerate() {
+            let at = [*u, *v].map(f32::from_bits);
+            let found = footprints.and_then(|found| found.get(lane).copied());
+            let chosen = sampler.choose(match found {
+                Some(found) => found.lod,
+                None => lod,
+            }, count);
+            let value = self.lane(bytes, sampler, Spot { at, found }, chosen);
             [*red, *green, *blue, *alpha] = value.map(f32::to_bits);
         }
         made
@@ -193,7 +228,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: [`Texture::sample`] の一つ @test(texels_are_mixed_in_order)
-    fn lane(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen) -> Four<f32> {
+    fn lane(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen) -> Four<f32> {
         let edge = wide::filled(self.texels.present(), sampler.border);
         match self.texels {
             Texels::Wide(kind) => self.mixed(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.wide(kind, x, y)).absent(Absent::Omitted, edge)),
@@ -219,7 +254,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の整数で混ぜる。最も近いテクセルを線形の段で混ぜるときだけ、単精度で混ぜる @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    fn bytes<F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<u8>>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<f32> {
+    fn bytes<F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<u8>>(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen, load: F) -> Four<f32> {
         if sampler.blends == [false, false, true] {
             return self.mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| f32::from(part) / 255.0));
         }
@@ -231,17 +266,24 @@ impl Texture {
     /// # 契約
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
     #[inline]
-    fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<T> {
+    fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, Spot { at, found }: Spot, chosen: Chosen, load: F) -> Four<T> {
         let blends = sampler.smooth(chosen);
         let sheet = |level: usize| {
             let surface = self.levels.get(level).or(self.levels.last()).copied().absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 });
             Sheet { bytes, surface }
         };
-        let near = sheet(chosen.level).sample(at, blends, sampler.reach, &load);
+        let level = |level: usize| {
+            let sheet = sheet(level);
+            match &found {
+                Some(found) => found.average([f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blends, sampler.reach, &load)),
+                None => sheet.sample(at, blends, sampler.reach, &load),
+            }
+        };
+        let near = level(chosen.level);
         if chosen.share == 0 {
             return near;
         }
-        toward(near, sheet(chosen.level.saturating_add(1)).sample(at, blends, sampler.reach, &load), chosen.share)
+        toward(near, level(chosen.level.saturating_add(1)), chosen.share)
     }
 }
 

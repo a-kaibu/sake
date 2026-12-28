@@ -150,7 +150,7 @@ pub fn diagnostic(golden: &[u8], measured: Option<Measured<'_>>, got: &[u8]) -> 
         None => (golden.to_vec(), got.to_vec()),
         Some(measured) => {
             let expected = measured_there(golden, measured.changes)?;
-            let compared = rows(got).map(|got| got.iter().flat_map(|row| [replaced(row, measured.same).as_slice(), b"\r\n"].concat()).collect()).unwrap_or_else(|| got.to_vec());
+            let compared = rows(got).map_or_else(|| got.to_vec(), |got| got.iter().flat_map(|row| [replaced(row, measured.same).as_slice(), b"\r\n"].concat()).collect());
             (expected, compared)
         }
     };

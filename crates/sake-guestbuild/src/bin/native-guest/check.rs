@@ -1,62 +1,63 @@
-//! 実機と記録の照合と、違った所の報告。
+//! 記録との照合に失敗したとき、比べたバイト列と終了コードの違いを組み立てる。
 
-use std::{fs, path::Path};
 use sake_guestbuild::apart;
 use sake_guestbuild::record::{Measured, diagnostic, difference, matches};
-use super::{Guest, Machine, Ran, SOURCES, at};
+use super::{Guest, Machine, Ran};
 
-/// この機械の記録を作る差分 (測っていなければ元の記録)。
-fn changes(machine: Machine, guest: &Guest) -> Result<Option<String>, String> {
-    let changes = Path::new(SOURCES).join("windows-2025").join(format!("{}.diff", guest.name));
-    if machine == Machine::Windows2025 && changes.is_file() {
-        Ok(Some(fs::read_to_string(&changes).map_err(at(&changes))?))
-    } else {
-        Ok(None)
+fn measured<'a>(guest: &'a Guest, changes: &'a str) -> Measured<'a> {
+    Measured { changes, two_ways: guest.two_ways, same: &guest.same }
+}
+
+/// 指定された画素の差だけがあるか。
+pub(super) fn apart_matches(guest: &Guest, golden: &[u8], got: &[u8], list: &str) -> Result<bool, String> {
+    let text = |bytes| std::str::from_utf8(bytes).map_err(|error| format!("{}: {error}", guest.name));
+    Ok(apart::agrees(text(got)?, text(golden)?, list))
+}
+
+/// 標準出力が記録に合うか。
+pub(super) fn stdout_matches(guest: &Guest, golden: &[u8], got: &[u8], changes: Option<&str>) -> Result<bool, String> {
+    matches(golden, changes.map(|changes| measured(guest, changes)), got).map_err(|why| format!("{}: {why}", guest.name))
+}
+
+/// 標準出力の照合に失敗したとき、実際に比べた記録との差を足す。
+pub(super) fn stdout_wrong(wrong: &mut String, guest: &Guest, golden: &[u8], changes: Option<&str>, ran: &Ran) -> Result<(), String> {
+    let diagnostic = diagnostic(golden, changes.map(|changes| measured(guest, changes)), &ran.stdout)?;
+    wrong.push_str(&format!("標準出力:\n{diagnostic}標準エラー: {}\n", String::from_utf8_lossy(&ran.stderr)));
+    Ok(())
+}
+
+/// 標準エラーが記録と違えばその差を足す。
+pub(super) fn stderr_wrong(wrong: &mut String, golden: &[u8], got: &[u8]) {
+    if golden != got {
+        wrong.push_str(&format!("標準エラー:\n{}", difference(golden, got)));
     }
 }
 
-/// 標準出力が記録に合うか。sake の実ホストは、一覧 (guest/<名前>.apart) の画素の差 1 を試験の照合と同じく許す。
-pub(super) fn stdout_matches(machine: Machine, guest: &Guest, golden: &[u8], got: &[u8]) -> Result<bool, String> {
-    if machine == Machine::Sake && let Some(list) = apart::listed(Path::new(SOURCES), &guest.name)? {
-        let text = |bytes| std::str::from_utf8(bytes).map_err(|error| format!("{}: {error}", guest.name));
-        return Ok(apart::agrees(text(got)?, text(golden)?, &list));
+/// sake の終了コードは、ホストの都合で下位 8 ビットに切り詰める。
+pub(super) fn exit_wrong(wrong: &mut String, machine: Machine, expected: u32, observed: Option<u32>) {
+    let code = if machine == Machine::Sake { expected & 0xFF } else { expected };
+    if observed != Some(code) {
+        wrong.push_str(&format!("終了コード: {code} でない: {}\n", observed.map_or_else(|| "時間切れ".to_owned(), |code| code.to_string())));
     }
-    let changes = changes(machine, guest)?;
-    let measured = changes.as_deref().map(|changes| Measured { changes, two_ways: guest.two_ways, same: &guest.same });
-    matches(golden, measured, got).map_err(|why| format!("{}: {why}", guest.name))
 }
 
-/// 記録と違えば、その差を出して `false`。
-pub(super) fn check(machine: Machine, guest: &Guest, ran: &Ran) -> Result<bool, String> {
-    let (who, name) = (machine.name(), &guest.name);
-    let read = |kind: &str| {
-        let path = Path::new(SOURCES).join(format!("{name}.{kind}"));
-        fs::read(&path).map_err(at(&path))
-    };
-    let golden = read("golden")?;
-    let mut wrong = String::new();
-    if !stdout_matches(machine, guest, &golden, &ran.stdout)? {
-        let changes = changes(machine, guest)?;
-        let measured = changes.as_deref().map(|changes| Measured { changes, two_ways: guest.two_ways, same: &guest.same });
-        let diagnostic = diagnostic(&golden, measured, &ran.stdout)?;
-        wrong.push_str(&format!("標準出力:\n{diagnostic}標準エラー: {}\n", String::from_utf8_lossy(&ran.stderr)));
-    }
-    if guest.stderr {
-        let golden = read("stderr")?;
-        if golden != ran.stderr {
-            wrong.push_str(&format!("標準エラー:\n{}", difference(&golden, &ran.stderr)));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stderr_and_exit_differences_are_not_accepted() {
+        let mut wrong = String::new();
+        stderr_wrong(&mut wrong, b"same\r\n", b"same\r\n");
+        exit_wrong(&mut wrong, Machine::Windows2025, 0x101, Some(0x101));
+        exit_wrong(&mut wrong, Machine::Sake, 0x101, Some(1));
+        assert!(wrong.is_empty());
+        stderr_wrong(&mut wrong, b"old\r\n", b"new\r\n");
+        assert!(wrong.contains("標準エラー:\n-1: old\n+1: new\n"));
+        for (machine, observed) in [(Machine::Windows2025, Some(1)), (Machine::Sake, Some(0x101)), (Machine::Windows, None)] {
+            let mut wrong = String::new();
+            exit_wrong(&mut wrong, machine, 0x101, observed);
+            assert!(!wrong.is_empty());
         }
     }
-    // sake の終了コードは、ホストの都合で下位 8 ビットに切り詰める。
-    let code = if machine == Machine::Sake { guest.exit_code() & 0xFF } else { guest.exit_code() };
-    if ran.code != Some(code) {
-        wrong.push_str(&format!("終了コード: {code} でない: {}\n", ran.code.map_or_else(|| "時間切れ".to_owned(), |code| code.to_string())));
-    }
-    if wrong.is_empty() {
-        println!("ok        {who} {name}");
-    } else {
-        eprintln!("{who} の {name} が記録と違う\n{wrong}");
-    }
-    Ok(wrong.is_empty())
 }
-
