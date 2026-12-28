@@ -40,34 +40,40 @@ pub fn write(samples: &[Sample]) -> String {
     out
 }
 
-/// 推移の表を読む。欄の数が合わない行は読まない (欄を増やす前の行)。
-#[must_use]
-pub fn read(text: &str) -> Vec<Sample> {
-    text.lines().filter(|line| *line != HEADER).filter_map(row).collect()
+/// 推移の表を読む。欄は一行目の名前で探すので、後でやめた欄がある昔の表も読める。
+///
+/// # Errors
+/// 欄の数が一行目と違う行、要る欄の無い表、数でない欄。行を黙って捨てると推移が消えるので、読めない表は誤りにする。
+pub fn read(text: &str) -> Result<Vec<Sample>, String> {
+    let mut lines = text.lines();
+    let Some(header) = lines.next() else { return Ok(Vec::new()) };
+    let names: Vec<&str> = header.split('\t').collect();
+    lines.map(|line| row(&names, line).map_err(|error| format!("推移の表の行 {line:?}: {error}"))).collect()
 }
 
-fn row(line: &str) -> Option<Sample> {
+fn row(names: &[&str], line: &str) -> Result<Sample, String> {
     let cells: Vec<&str> = line.split('\t').collect();
-    let [at, commit, calculations, unexplained, unproven, swappable, trusted, pure, shell, host, long_files, refusals, refusing_places] = cells.as_slice() else {
-        return None;
-    };
-    let number = |text: &str| text.parse::<usize>().ok();
-    Some(Sample {
-        at: (*at).to_owned(),
-        commit: (*commit).to_owned(),
+    if cells.len() != names.len() {
+        return Err(format!("欄が {} 個 (一行目は {} 個)", cells.len(), names.len()));
+    }
+    let text = |name: &str| names.iter().zip(&cells).find_map(|(one, cell)| (*one == name).then_some(*cell)).ok_or_else(|| format!("欄 {name} が無い"));
+    let number = |name: &str| text(name)?.parse::<usize>().map_err(|error| format!("欄 {name}: {error}"));
+    Ok(Sample {
+        at: text("at")?.to_owned(),
+        commit: text("commit")?.to_owned(),
         ceilings: Ceilings {
-            calculations: number(calculations)?,
-            unexplained: number(unexplained)?,
-            unproven: number(unproven)?,
-            swappable: number(swappable)?,
-            trusted: number(trusted)?,
+            calculations: number("calculations")?,
+            unexplained: number("unexplained")?,
+            unproven: number("unproven")?,
+            swappable: number("swappable")?,
+            trusted: number("trusted")?,
         },
-        pure: number(pure)?,
-        shell: number(shell)?,
-        host: number(host)?,
-        long_files: number(long_files)?,
-        refusals: number(refusals)?,
-        refusing_places: number(refusing_places)?,
+        pure: number("pure")?,
+        shell: number("shell")?,
+        host: number("host")?,
+        long_files: number("long_files")?,
+        refusals: number("refusals")?,
+        refusing_places: number("refusing_places")?,
     })
 }
 

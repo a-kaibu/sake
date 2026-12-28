@@ -63,7 +63,7 @@ fn sample() -> impl Strategy<Value = Sample> {
 proptest! {
     #[test]
     fn history_comes_back(samples in proptest::collection::vec(sample(), 0..8)) {
-        prop_assert_eq!(read(&write(&samples)), samples);
+        prop_assert_eq!(read(&write(&samples)), Ok(samples));
     }
 
     #[test]
@@ -117,4 +117,25 @@ proptest! {
         let raw = step.contains('<') && page.contains(&format!("<li>{step}</li>"));
         prop_assert!(!raw);
     }
+}
+
+#[test]
+fn a_table_with_a_retired_column_keeps_its_rows() {
+    let old = "at\tcommit\tcalculations\tunexplained\tunproven\tswappable\ttrusted\twide_rows\tpure\tshell\thost\tlong_files\trefusals\trefusing_places\n\
+               2026-12-26T10:59\t7060368e\t1\t2\t3\t4\t5\t6\t7\t8\t9\t10\t11\t12\n";
+    let rows = read(old).map(|rows| rows.iter().map(|one| (one.ceilings.trusted, one.pure, one.refusing_places)).collect::<Vec<_>>());
+    assert_eq!(rows, Ok(vec![(5, 7, 12)]));
+}
+
+#[test]
+fn an_unreadable_row_is_an_error_and_not_dropped() {
+    let table = write(&[Sample::default()]);
+    assert!(read(&format!("{table}a\tb\n")).is_err());
+    assert!(read("at\tcommit\nx\ty\n").is_err());
+}
+
+#[test]
+fn the_history_kept_in_the_tree_is_readable() {
+    let kept = include_str!("../../../docs/progress-history.tsv");
+    assert_eq!(read(kept).map(|rows| rows.len()).ok(), kept.lines().count().checked_sub(1));
 }

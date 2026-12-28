@@ -24,15 +24,23 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// 出力先の推移に、根の木の今の行を足して返す。
+/// 推移の表を読む。無いファイルは空の推移。
+fn stored(table: &Path) -> Result<Vec<Sample>, String> {
+    match table.try_exists() {
+        Ok(true) => history::read(&read(table)?),
+        Ok(false) => Ok(Vec::new()),
+        Err(error) => Err(format!("{}: {error}", table.display())),
+    }
+}
+
+/// 根の木に置いた推移 (docs/progress-history.tsv) と出力先の推移を合わせ、根の木の今の行を足して返す。
 fn record(root: &Path, out: &Path, at: &str, commit: &str) -> Result<(Vec<Sample>, tree::Tree), String> {
     std::fs::create_dir_all(out).map_err(|error| format!("{}: {error}", out.display()))?;
     let table = out.join("history.tsv");
-    let mut samples = match table.try_exists() {
-        Ok(true) => history::read(&read(&table)?),
-        Ok(false) => Vec::new(),
-        Err(error) => return Err(format!("{}: {error}", table.display())),
-    };
+    let mut samples = stored(&root.join("docs/progress-history.tsv"))?;
+    for one in stored(&table)? {
+        history::add(&mut samples, one);
+    }
     let counted = tree::count(root, at, commit)?;
     history::add(&mut samples, counted.sample.clone());
     write(&table, &history::write(&samples))?;
