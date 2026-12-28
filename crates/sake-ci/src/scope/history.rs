@@ -7,6 +7,7 @@ use sake_ci::again::Again;
 const PAGE: usize = 100;
 const PAGES: usize = 2;
 const ATTEMPTS: u64 = 4;
+const FAILURES: usize = 3;
 const REQUESTS: usize = 12;
 const LOGS: usize = 8;
 const RUNS: &str = "actions/workflows/ci.yml/runs?branch=main";
@@ -92,10 +93,10 @@ impl Run {
 }
 
 /// GitHub 側で結論を絞る。時刻が同じページ境界でも、同じ秒の候補を読み切ってから選ぶ。
-fn latest(result: &str, own: u64, ours: &impl Fn(&str) -> bool, api: &mut Api<'_>) -> Result<Option<Run>, String> {
+fn latest(result: &str, own: u64, limit: usize, ours: &impl Fn(&str) -> bool, api: &mut Api<'_>) -> Result<Vec<Run>, String> {
     let mut total_before = None;
     let mut last_created = u64::MAX;
-    let mut best: Option<Run> = None;
+    let mut best: Vec<Run> = Vec::new();
     for page in 1..=PAGES {
         let body = api(&format!("{RUNS}&status={result}&per_page={PAGE}&page={page}"), RUN_QUERY)?;
         let (total, rows) = rows(&body, page.saturating_sub(1).saturating_mul(PAGE))?;
@@ -109,7 +110,7 @@ fn latest(result: &str, own: u64, ours: &impl Fn(&str) -> bool, api: &mut Api<'_
                 return Err("hourly history: unexpected run order".to_owned());
             }
             last_created = created;
-            if best.as_ref().is_some_and(|run| run.created > created) {
+            if best.len() == limit && best.last().is_some_and(|run| run.created > created) {
                 return Ok(best);
             }
             if id == own || branch != "main" || !matches!(event, "push" | "schedule" | "workflow_dispatch")
@@ -119,8 +120,13 @@ fn latest(result: &str, own: u64, ours: &impl Fn(&str) -> bool, api: &mut Api<'_
             if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) || id == 0 || attempt == 0 {
                 return Err("hourly history: invalid run identity".to_owned());
             }
-            if ours(sha) && best.as_ref().is_none_or(|run| run.order() < (created,id)) {
-                best = Some(Run { id, sha:sha.to_owned(), created, attempt });
+            if ours(sha) {
+                if best.iter().any(|run| run.id == id) {
+                    return Err("hourly history: repeated run identity".to_owned());
+                }
+                best.push(Run { id, sha:sha.to_owned(), created, attempt });
+                best.sort_unstable_by_key(|run| std::cmp::Reverse(run.order()));
+                best.truncate(limit);
             }
         }
         if page.saturating_mul(PAGE) >= total {
@@ -173,11 +179,28 @@ fn jobs(run: &Run, failure: bool, api: &mut Api<'_>) -> Result<Option<BTreeMap<S
             }
         }
     }
-    Ok(effective.get("scope").is_some_and(|job| job.conclusion == "success").then_some(effective))
+    Ok(Some(effective))
 }
 
-fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u64) -> Result<String,String>) -> Result<Option<Again>, String> {
-    let Some(jobs) = jobs(run, failure, api)? else { return Ok(None) };
+enum Recovery {
+    Checked(Again),
+    Unadmitted,
+    Unknown,
+}
+
+fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u64) -> Result<String,String>) -> Result<Recovery, String> {
+    let Some(jobs) = jobs(run, failure, api)? else { return Ok(Recovery::Unknown) };
+    let scope = jobs.get("scope").map(|job| job.conclusion.as_str());
+    // 最初の試行で scope だけが落ち、他の全ジョブが飛ばされた run は、一度も検査を始めていない。
+    // その手前の起点を使えば、この run の変更も差分に残る。再実行や曖昧な記録は飛ばさない。
+    if failure && run.attempt == 1 && scope == Some("failure") && jobs.len() > 1
+        && jobs.iter().all(|(name, job)| name == "scope" || job.conclusion == "skipped")
+    {
+        return Ok(Recovery::Unadmitted);
+    }
+    if scope != Some("success") {
+        return Ok(Recovery::Unknown);
+    }
     let mut again = Again::default();
     let mut failed = 0_usize;
     for (name, job) in jobs {
@@ -185,22 +208,23 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
             continue;
         }
         if !failure || job.conclusion != "failure" || !(name == "flux" || name == "windows" || name == "test" || name.starts_with("test (")) {
-            return Ok(None);
+            return Ok(Recovery::Unknown);
         }
         failed = failed.saturating_add(1);
-        if failed > LOGS { return Ok(None) }
+        if failed > LOGS { return Ok(Recovery::Unknown) }
         let log = log(job.id)?;
         // 結果の途中までの記録から先へ進めない。通常の runner の終了行を確かめる。
         let ended = log.lines().any(|line| line.trim_end().ends_with("Cleaning up orphan processes"));
         if !ended || !again.read(&name, &log) {
-            return Ok(None);
+            return Ok(Recovery::Unknown);
         }
     }
     // ログの名前を後のジョブへ渡すので、制御文字の残る記録からは先へ進めない。
-    Ok(((failed != 0) == failure && !again.written().chars().any(char::is_control)).then_some(again))
+    Ok(if (failed != 0) == failure && !again.written().chars().any(char::is_control) { Recovery::Checked(again) } else { Recovery::Unknown })
 }
 
-/// 最新の失敗を復元できなければ最後の成功へ戻る。成功も確認できなければ起点を置かず全件を確認する。
+/// 検査を始めなかった失敗だけを飛ばす (最大三件)。他の失敗は復元できなければ最後の成功へ戻る。
+/// 成功も確認できなければ起点を置かず全件を確認する。
 pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut(&str,&str) -> Result<String,String>, mut log: impl FnMut(u64) -> Result<String,String>) -> Result<(Option<String>,Again),String> {
     let mut requests=0_usize;
     let mut bounded = |path: &str, query: &str| {
@@ -210,15 +234,17 @@ pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut
         }
         api(path,query)
     };
-    let passed = latest("success",own,&ours,&mut bounded)?;
-    let failed = latest("failure",own,&ours,&mut bounded)?;
-    if let Some(run) = failed.as_ref().filter(|failed| passed.as_ref().is_none_or(|passed| failed.order() > passed.order()))
-        && let Some(again) = recovered(run,true,&mut bounded,&mut log)?
-    {
-        return Ok((Some(run.sha.clone()),again));
+    let passed = latest("success",own,1,&ours,&mut bounded)?.pop();
+    let failed = latest("failure",own,FAILURES,&ours,&mut bounded)?;
+    for run in failed.into_iter().take_while(|failed| passed.as_ref().is_none_or(|passed| failed.order() > passed.order())) {
+        match recovered(&run,true,&mut bounded,&mut log)? {
+            Recovery::Checked(again) => return Ok((Some(run.sha),again)),
+            Recovery::Unadmitted => {},
+            Recovery::Unknown => break,
+        }
     }
     if let Some(run) = passed
-        && let Some(again) = recovered(&run,false,&mut bounded,&mut log)?
+        && let Recovery::Checked(again) = recovered(&run,false,&mut bounded,&mut log)?
     {
         return Ok((Some(run.sha),again));
     }
