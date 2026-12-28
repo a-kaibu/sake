@@ -20,7 +20,7 @@ use self::seen::{Seen, Slot};
 mod table;
 use self::table::{Table};
 mod sweep;
-use self::sweep::{top, mapped, fold, rebuild, remap_refs, sweep};
+use self::sweep::{top, mapped_root, fold, rebuild, remap_refs, sweep};
 
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 ///
@@ -32,8 +32,9 @@ pub fn simplify<M: Isa>(block: &Block<M>) -> Block<M> {
         return block.clone();
     }
     let Some((nodes, map)) = fold(block) else { return block.clone() };
-    let folded = rebuild(block, nodes, |value| mapped(&map, value));
-    sweep(folded, map)
+    let mut live = alloc::vec![false; nodes.len()];
+    let folded = rebuild(block, nodes, |value| mapped_root(&map, &mut live, value));
+    sweep(folded, map, live)
 }
 
 /// 所有するブロックを簡約する。作用と statepoint の領域を使い回す。
@@ -63,6 +64,7 @@ pub fn simplify_owned_recycling<M: Isa>(mut block: Block<M>, recycle: Option<&mu
     } else {
         drop(old);
     }
-    remap_refs(&mut block, &map);
-    sweep(block, map)
+    let mut live = alloc::vec![false; block.nodes.len()];
+    remap_refs(&mut block, |value| mapped_root(&map, &mut live, value));
+    sweep(block, map, live)
 }

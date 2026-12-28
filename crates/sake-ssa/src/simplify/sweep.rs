@@ -16,6 +16,15 @@ pub(super) fn mapped(map: &[Value], value: Value) -> Value {
     map.get(value.index()).copied().absent(Absent::PastEnd, value)
 }
 
+/// fold の番号に置き換えるとき、作用と statepoint の値を生きた値として控える。
+pub(super) fn mapped_root(map: &[Value], live: &mut [bool], value: Value) -> Value {
+    let root = mapped(map, value);
+    if let Some(slot) = live.get_mut(root.index()) {
+        *slot = true;
+    }
+    root
+}
+
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
 pub(super) fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
     let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), reached: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), zero: None, one: None, full: false };
@@ -56,31 +65,25 @@ pub(super) fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Valu
 }
 
 /// 作用と statepoint の値を `map` で置き換えたブロック。
-pub(super) fn rebuild<M: Isa>(block: &Block<M>, nodes: Vec<NodeOf<M>>, map: impl Fn(Value) -> Value) -> Block<M> {
-    let effects = block.effects.iter().map(|effect| effect.map(&map)).collect();
-    let steps = block.steps.iter().map(|step| Step { after: step.after.map(&map), lazy: step.lazy.map(|lazy| lazy.map(&map)), ..*step }).collect();
+pub(super) fn rebuild<M: Isa>(block: &Block<M>, nodes: Vec<NodeOf<M>>, mut map: impl FnMut(Value) -> Value) -> Block<M> {
+    let effects = block.effects.iter().map(|effect| effect.map(&mut map)).collect();
+    let steps = block.steps.iter().map(|step| Step { after: step.after.map(&mut map), lazy: step.lazy.map(|lazy| lazy.map(&mut map)), ..*step }).collect();
     Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop }
 }
 
 /// 既に確保した作用と statepoint の値を番号表で置き換える。
-pub(super) fn remap_refs<M: Isa>(block: &mut Block<M>, map: &[Value]) {
+pub(super) fn remap_refs<M: Isa>(block: &mut Block<M>, mut map: impl FnMut(Value) -> Value) {
     for effect in &mut block.effects {
-        *effect = effect.map(|value| mapped(map, value));
+        *effect = effect.map(&mut map);
     }
     for step in &mut block.steps {
-        step.after = step.after.map(|value| mapped(map, value));
-        step.lazy = step.lazy.map(|lazy| lazy.map(|value| mapped(map, value)));
+        step.after = step.after.map(&mut map);
+        step.lazy = step.lazy.map(|lazy| lazy.map(&mut map));
     }
 }
 
-/// 作用と statepoint から辿れない値を除く。
-pub(super) fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M> {
-    let mut live = alloc::vec![false; block.nodes.len()];
-    for root in block.roots() {
-        if let Some(slot) = live.get_mut(root.index()) {
-            *slot = true;
-        }
-    }
+/// 作用と statepoint から辿れない値を除く。fold の番号を付けたときに控えた根を使う。
+pub(super) fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>, mut live: Vec<bool>) -> Block<M> {
     for at in (0..block.nodes.len()).rev() {
         if !live.get(at).copied().absent(Absent::PastEnd, false) {
             continue;
@@ -121,6 +124,6 @@ pub(super) fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M
         }
         keep
     });
-    remap_refs(&mut block, &map);
+    remap_refs(&mut block, |value| mapped(&map, value));
     block
 }
