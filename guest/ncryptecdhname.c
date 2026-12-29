@@ -17,10 +17,7 @@ typedef SECURITY_STATUS(WINAPI *Open)(void **provider, const WORD *name, DWORD f
 typedef SECURITY_STATUS(WINAPI *Create)(void *provider, void **key, const WORD *algorithm, const WORD *name, DWORD spec, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Finalize)(void *key, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Import)(void *provider, void *wrap, const WORD *type, void *parameters, void **key, const unsigned char *blob, DWORD length, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *Export)(void *key, void *wrap, const WORD *type, void *parameters, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *Agree)(void *private_key, void *public_key, void **secret, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Derive)(void *secret, const WORD *kdf, void *parameters, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *Free)(void *object);
 typedef SECURITY_STATUS(WINAPI *Sign)(void *key, void *padding, const unsigned char *hash, DWORD hash_length, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *IsKey)(void *object);
 
@@ -28,9 +25,6 @@ static Open open_provider;
 static Create create_key;
 static Finalize finalize_key;
 static Import import_key;
-static Export export_key;
-static Agree agree;
-static Free free_object;
 static Sign sign_hash;
 
 #define W(name, ...) static const WORD name[] = {__VA_ARGS__, 0}
@@ -90,10 +84,10 @@ void entry(void) {
     LOAD(create_key, Create, "NCryptCreatePersistedKey");
     LOAD(finalize_key, Finalize, "NCryptFinalizeKey");
     LOAD(import_key, Import, "NCryptImportKey");
-    LOAD(export_key, Export, "NCryptExportKey");
-    LOAD(agree, Agree, "NCryptSecretAgreement");
+    (void)GetProcAddress(ncrypt, "NCryptExportKey");
+    (void)GetProcAddress(ncrypt, "NCryptSecretAgreement");
     LOAD(sign_hash, Sign, "NCryptSignHash");
-    LOAD(free_object, Free, "NCryptFreeObject");
+    (void)GetProcAddress(ncrypt, "NCryptFreeObject");
     OpenKey open_key = (OpenKey)GetProcAddress(ncrypt, "NCryptOpenKey");
     Delete delete_key = (Delete)GetProcAddress(ncrypt, "NCryptDeleteKey");
     Enum enum_keys = (Enum)GetProcAddress(ncrypt, "NCryptEnumKeys");

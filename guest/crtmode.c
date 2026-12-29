@@ -11,7 +11,7 @@
 #define ROOM 8
 #include "safecall.h"
 
-static const char TAILS[21] = "+btcnNSRTrwax, =z0-Fu";
+static const char TAILS[21] = {'+', 'b', 't', 'c', 'n', 'N', 'S', 'R', 'T', 'r', 'w', 'a', 'x', ',', ' ', '=', 'z', '0', '-', 'F', 'u'};
 
 static char tried(const char *mode) {
     begin();

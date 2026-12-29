@@ -8,11 +8,11 @@ static void ask(const char *name, const char *what, HRESULT hr) { t(MAIN, name);
 static void peer_facts(const char *name, void *peer, void *mine, const MEDIA *asked) {
     void *filter = NULL, *to = NULL, *types = NULL, *quality = NULL, *input = NULL;
     MEDIA *type = NULL;
-    MEDIA connected;
+    MEDIA connected = {0};
     DWORD info[70], way = 9, got = 0;
     WCH *id = NULL;
     BYTE label[260];
-    GUID clsid;
+    GUID clsid = {0};
     if (peer == NULL) { say("no peer"); return; }
     ask(name, ".QueryPinInfo", CALL2(peer, 8, info));
     filter = *(void **)info;
