@@ -215,6 +215,8 @@ jobs:
           key: dst
           cache-on-failure: true
       - uses: ./.github/actions/test-tools
+      - name: 機械のフォント
+        run: cargo run -q --locked -p sake-ci -- fonts
       - name: 多い種の世界
         run: cargo test --release --locked -p sake --test dst
 
@@ -237,6 +239,8 @@ jobs:
           key: dst-all
           cache-on-failure: true
       - uses: ./.github/actions/test-tools
+      - name: 機械のフォント
+        run: cargo run -q --locked -p sake-ci -- fonts
       - name: 全てのゲスト
         run: cargo test --release --locked -p sake --test dst_all -- --nocapture
 
