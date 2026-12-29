@@ -31,12 +31,11 @@ impl Memory<'_> {
         let mut buffer = [[0; WIDTH]; 64];
         while text.len() < limit {
             let mut first = [0; WIDTH];
-            let units = match self.window(at, limit.saturating_sub(text.len()), &mut buffer) {
-                Some(units) => units,
-                None => {
-                    self.read(at, &mut first)?;
-                    core::slice::from_ref(&first)
-                }
+            let units = if let Some(units) = self.window(at, limit.saturating_sub(text.len()), &mut buffer) {
+                units
+            } else {
+                self.read(at, &mut first)?;
+                core::slice::from_ref(&first)
             };
             if let Some(prefix) = units.split(|unit| *unit == [0; WIDTH]).next() {
                 append(&mut text, prefix);
