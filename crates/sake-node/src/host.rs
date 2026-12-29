@@ -378,7 +378,7 @@ impl Resume for JsHost {
     }
 }
 
-/// 移し方の番号 (node/sake.mjs の relocate): 1 写す、2 先に在るファイルを置き換える、4 中身を 0 にして写す。
+/// 移し方の番号 (node/runtime/namespace.mjs の relocate): 1 写す、2 先に在るファイルを置き換える、4 中身を 0 にして写す。
 ///
 /// # 契約
 /// - 後: 写すなら 1、0 で埋めて写すなら 5、置き換えるなら 2 を足した番号 @test(the_movecopy_scenario_on_node_matches_windows)

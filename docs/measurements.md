@@ -354,7 +354,7 @@ unkernel (pithings/unkernel `df6d726`) の Node ホストは、生成した modu
 の作成ではなく関数の初回呼び出しに出ることから、何もせずに返る入口を一度呼んでその費用をコンパイルの時間に含めている。
 同じ考え方を sake に入れた (コードは写していない)。
 
-**初回呼び出し**: node/sake.mjs の `jit_instantiate` は、Instance を作った直後に TF を立てた状態でブロックの `run` を
+**初回呼び出し**: node/runtime/jit.mjs の `jit_instantiate` は、Instance を作った直後に TF を立てた状態でブロックの `run` を
 一度呼ぶ。ブロックは入口で何もせずに Interpret で返る (emit.rs・tier.rs の入口)。V8 の遅延コンパイル (Liftoff) が
 ここで起き、`instantiate_ms` に数えられ、そのうちの時間を `first_call_ms` として別に出す。状態の記憶は呼ぶ前のものに
 書き戻し、Interpret 以外で返ったら読み込みを失敗にする。以前はこの費用が最初の `jit_call` やつなぎの呼び出しの中に
