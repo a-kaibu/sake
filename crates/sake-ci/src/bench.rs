@@ -43,6 +43,14 @@ fn allowed() -> Result<Option<&'static str>, String> {
     Ok((from("SAKE_HOURLY") == "true" || (!number.is_empty() && labelled()?)).then_some("--allow-increase"))
 }
 
+/// 計測に使う本体を Chrome の Worker にも読み込み、3 OS の翻訳実行と参照実行を照合する。
+fn browser(wasm: &str) -> Result<(), String> {
+    let directory = "target/bench/browser";
+    run(Command::new("node").args(["--test", "node/runtime/jit.test.mjs", "node/browser/files.test.mjs", "node/browser/run.test.mjs"]))?;
+    run(Command::new("cargo").args(["run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", directory, "--browser"]))?;
+    run(Command::new("node").args(["node/browser/check.mjs", wasm, directory]))
+}
+
 /// Node のホストの時間・記憶・数。
 pub fn node() -> Result<bool, String> {
     before()?;
@@ -54,7 +62,11 @@ pub fn node() -> Result<bool, String> {
         return Err(format!("シェーダーを回す所に、展開されていない配列の map がある。要素を書き下すこと:\n{}", left.join("\n")));
     }
     let gate = Command::new("node").args(["node/bench.mjs", wasm, GUESTS, "--against", BEFORE]).args(allowed()?).status();
-    Ok(gate.map_err(|error| format!("node: {error}"))?.success())
+    let passed = gate.map_err(|error| format!("node: {error}"))?.success();
+    if std::env::var_os("GITHUB_ACTIONS").is_some() || std::env::var_os("SAKE_CHROME").is_some() {
+        browser(wasm)?;
+    }
+    Ok(passed)
 }
 
 /// 偽のホストで動かした試験のゲストの数 (crates/sake-bench)。
