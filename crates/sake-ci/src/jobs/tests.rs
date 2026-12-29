@@ -125,6 +125,15 @@ fn a_changed_path_runs_its_jobs() {
 }
 
 #[test]
+fn the_llvm_installer_selects_its_consumers() {
+    let ci = JOBS.replace("actions/apt", "actions/llvm");
+    for file in ["install.rs", "action.yml"] {
+        let path = format!(".github/actions/llvm/{file}");
+        assert_eq!(on(vec![edit(&path, None, Some("b"))], &ci), "bench");
+    }
+}
+
+#[test]
 fn a_job_whose_steps_changed_runs() {
     for (old, wanted) in [(JOBS.replace("push", "pull"), ""), (JOBS.replace("valgrind", "z3"), "bench"), (JOBS.replace("run: a", "run: x"), "oracle oracle-cpu oracle-types"), (JOBS.replace("run: b", "run: x"), "shipped wasm"), (JOBS.replace("run: c", "run: x"), "kikizake stages trials")] {
         assert_eq!(on(vec![edit(CI, Some(&old), Some(JOBS))], JOBS), wanted);

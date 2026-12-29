@@ -70,7 +70,11 @@ fn bodies(text: Option<&str>) -> BTreeMap<&str, Vec<&str>> {
 fn edited(change: &Change, ci: &str) -> BTreeSet<String> {
     let file = change.file(CI);
     let old = bodies(file.map_or(Some(ci), |file: &File| file.old.as_deref()));
-    let actions: Vec<&str> = change.paths().filter_map(|path| path.strip_suffix("/action.yml")).collect();
+    // LLVM の配布物と版は action.yml から呼ぶ install.rs にある。
+    let actions: Vec<&str> = change.paths().filter_map(|path| match path {
+        ".github/actions/llvm/install.rs" => Some(".github/actions/llvm"),
+        _ => path.strip_suffix("/action.yml"),
+    }).collect();
     let uses = |line: &&str| actions.iter().any(|action| line.trim_end().ends_with(action));
     bodies(Some(ci)).into_iter().filter(|(name, body)| old.get(name) != Some(body) || body.iter().any(uses)).map(|(name, _)| name.to_owned()).collect()
 }

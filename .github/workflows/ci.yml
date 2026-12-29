@@ -289,7 +289,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
       - name: x86 の Windows ゲスト用ツール
-        # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
         uses: ./.github/actions/apt
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
