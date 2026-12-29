@@ -73,7 +73,12 @@ impl Tier<'_> {
                     Un::Clz => Instruction::I32Clz,
                 });
             }
-            Node::Select(c, a, b) => {
+            Node::Select(mut c, mut a, mut b) => {
+                // select は 0 以外を真とする。JNZ の (x == 0) ^ 1 なら二度入れ替えて x をそのまま渡す。
+                while let Some(other) = self.inverse(c) {
+                    core::mem::swap(&mut a, &mut b);
+                    c = other;
+                }
                 self.value(a);
                 self.value(b);
                 self.value(c);
@@ -113,7 +118,7 @@ impl Tier<'_> {
         }
     }
 
-    /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由
+    /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (DONE + 未計上の `steps`) と理由
     /// `code` で返る。本筋で計算していない値は、ここで計算する。周の入口の EFLAGS は、周を繰り返した後なら
     /// 局所変数から書く ([`Tier::store_loop_flags`])。
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
@@ -144,6 +149,9 @@ impl Tier<'_> {
         if let (Some(step), Code::Next) = (step, code) {
             // つながらなければ chain が Next を返す。
             crate::emit::chain(&mut self.code, local(self.block, step.after().eip), used, self.chain);
+        } else if code == Code::Short {
+            // $short は関数の末尾に一つだけあり、直後の end がこの値を返す。
+            self.op(Instruction::I32Const(code.number()));
         } else {
             self.return_code(code);
         }

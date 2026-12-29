@@ -2,20 +2,30 @@
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::Step;
-use wasm_encoder::Instruction;
+use wasm_encoder::{BlockType, Instruction};
 
-use super::{ENTRY, Tier, local};
+use super::{DONE, ENTRY, Tier, local};
 
 impl Tier<'_> {
-    /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
-    /// statepoint にして先頭へ戻る (`state` の値は本筋で計算してある)。
+    /// 周を終えてから、次の周へ移るかを決める。
+    ///
+    /// # 契約
+    /// - 前: 周の入口で残りの実行量が `count` 以上だと確かめ、本筋の値を全て計算した @caller
+    /// - 後: DONE に一周分を一度だけ足す。次の EIP が先頭で実行量が残っていれば、最後の状態を入口へ写して戻る @test(a_completed_round_is_counted_once) @test(the_last_round_counts_toward_the_budget_before_chaining) @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call)
     #[flux_rs::spec(fn(&mut Self, Step, u32) -> ())]
     pub(super) fn again(&mut self, step: Step, count: u32) {
         let state = step.after();
+        crate::plan::count_steps(self, count);
+        // ret や間接分岐で別のブロックへ進むときは、残りの実行量を比べずに出口へ。
         self.op(Instruction::LocalGet(local(self.block, state.eip)));
         self.konst(self.block.start());
         self.op(Instruction::I32Eq);
-        crate::plan::if_repeating(self, count);
+        self.op(Instruction::If(BlockType::Empty));
+        // DONE は budget を超えない。使い切れば次の周へ移らず、残り 0 で連結する。
+        self.op(Instruction::LocalGet(0));
+        self.op(Instruction::LocalGet(DONE));
+        self.op(Instruction::I64Eq);
+        self.op(Instruction::BrIf(0));
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。記憶の EFLAGS
         // は書かない (周の入口で抜けるときに store_loop_flags が局所変数から書く)。
         for (index, value) in (0u32..).zip(state.regs) {
@@ -53,7 +63,8 @@ impl Tier<'_> {
             }
         }
         self.x87_again();
-        crate::plan::next_round(self, count);
+        self.op(Instruction::Br(1));
+        self.op(Instruction::End);
     }
 
 }
