@@ -13,7 +13,7 @@ impl Selection<'_> {
         let changed = guests::changed(change, self.repo)?;
         for (name, tests) in self.guests(&changed.own) {
             if let Some(own) = changed.tests.get(&name) {
-                // own の名前は guests.rs に無い。試験の表が古くても、一覧の tests (省略時はゲストの名前) を使う。
+                // own の名前は guests.rs に無い。試験の表が古くても、一覧の tests (既定はゲストの名前) を使う。
                 for (path, _) in self.repo.under("crates/", &format!("/tests/{own}.rs")) {
                     self.chosen.fresh.extend(binaries(self.repo, path).into_iter().map(|binary| (binary, Part::Whole)));
                 }
