@@ -1,10 +1,22 @@
-//! 条件を反転できる値を見つける。
+//! 領域の分岐と select で、行き先を入れ替えて省ける否定。
 
 use sake_ssa::ir::{Bin, Block, Node, Value, Wide};
+use super::Tier;
+
+impl Tier<'_> {
+    /// 使う所に式を書く条件だけを反転する。局所変数に置いた条件の式は計算し直さない。
+    pub(super) fn inverse(&self, value: Value) -> Option<Value> {
+        if self.inline.get(value.index()) == Some(&true) {
+            inverse_operand(self.block, value)
+        } else {
+            None
+        }
+    }
+}
 
 /// (x == 0) の否定は x 自体の非零判定。比較の結果 (0 または 1) と 1 の XOR の否定は元の比較。
 /// 任意の整数の XOR は反転とみなさない。
-pub(super) fn inverse_operand(block: &Block, value: Value) -> Option<Value> {
+fn inverse_operand(block: &Block, value: Value) -> Option<Value> {
     match block.node(value)? {
         Node::Bin(Bin::Eq, a, b) => crate::plan::equal_zero(block, a, b),
         Node::Bin(Bin::Xor, a, b) => {

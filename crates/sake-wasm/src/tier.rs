@@ -33,6 +33,7 @@ pub(crate) use crate::ops::operands;
 
 mod effect;
 mod entry;
+mod inverse;
 mod lazy;
 mod layout;
 mod region;
@@ -48,7 +49,7 @@ mod prepare;
 pub use self::prepare::{Prepared, prepare};
 pub(crate) use self::prepare::{wide, prepare_recycling, optimize};
 
-/// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
+/// 局所変数: 0 は引数 `budget`、1 は完了した周の命令数の合計 (i64)、2 から周の入口の
 /// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用が二つ (`status`・`entry`)。
 const ENTRY: u32 = 2;
 const ENTRY_FLAGS: u32 = 10;
@@ -257,10 +258,11 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     tier.steps(&times)?;
     if loops {
         tier.again(last, count);
-    }
-    tier.exit(Some(last), count, Code::Next);
-    if loops {
+        // 最後の周の分も、繰り返すかを決める前に DONE へ足してある。
+        tier.exit(Some(last), 0, Code::Next);
         tier.op(Instruction::End);
+    } else {
+        tier.exit(Some(last), count, Code::Next);
     }
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);

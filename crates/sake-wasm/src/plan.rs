@@ -4,12 +4,12 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Block, Node, Value};
 use sake_ssa::isa::Isa;
-use wasm_encoder::{BlockType, Instruction};
+use wasm_encoder::Instruction;
 
 use crate::divide::Stack;
 use crate::ops::operands;
 
-/// 局所変数のうち、前の周までに実行した命令の数 (i64)。0 は引数 `budget`。
+/// 局所変数のうち、完了した周の命令数の合計 (i64)。0 は引数 `budget`。
 pub(crate) const DONE: u32 = 1;
 
 /// 等値比較の一方が 0 なら、Wasm の eqz だけで比較できる残りの値。
@@ -210,21 +210,6 @@ pub(crate) fn short_of<S: Stack>(stack: &mut S, count: u32, accumulated: bool) {
     stack.op(Instruction::I64LtU);
 }
 
-/// 周の終わり: スタックの上の i32 (次の番地が先頭か) が真で、実行量がもう一周の後にも残っていれば入る If を開く。
-///
-/// # 契約
-/// - 後: スタックの上の i32 と、`budget` が前の周までの命令の数と `count` の和より大きいことの、両方が真なら入る If を足す @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(an_x64_loop_runs_many_rounds_in_one_call)
-#[flux_rs::spec(fn<S>(&mut S, u32) -> ())]
-pub(crate) fn if_repeating<S: Stack>(stack: &mut S, count: u32) {
-    stack.op(Instruction::LocalGet(0));
-    stack.op(Instruction::LocalGet(DONE));
-    stack.op(Instruction::I64Const(i64::from(count)));
-    stack.op(Instruction::I64Add);
-    stack.op(Instruction::I64GtU);
-    stack.op(Instruction::I32And);
-    stack.op(Instruction::If(BlockType::Empty));
-}
-
 /// 実行した命令の数へ `count` を足す。
 pub(crate) fn count_steps<S: Stack>(stack: &mut S, count: u32) {
     if count == 0 {
@@ -235,19 +220,6 @@ pub(crate) fn count_steps<S: Stack>(stack: &mut S, count: u32) {
     stack.op(Instruction::I64Add);
     stack.op(Instruction::LocalSet(DONE));
 }
-
-/// 周の終わりの If の中で、実行した命令の数に `count` を足して周の先頭へ戻り、If を閉じる。
-///
-/// # 契約
-/// - 後: 前の周までの命令の数に `count` を足し、If の外の loop へ戻る命令と、If の終わりを足す @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(an_x64_loop_runs_many_rounds_in_one_call)
-#[flux_rs::spec(fn<S>(&mut S, u32) -> ())]
-pub(crate) fn next_round<S: Stack>(stack: &mut S, count: u32) {
-    count_steps(stack, count);
-    // If の中から外の loop へ。
-    stack.op(Instruction::Br(1));
-    stack.op(Instruction::End);
-}
-
 
 #[cfg(test)]
 mod tests;

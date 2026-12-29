@@ -14,7 +14,6 @@
 //! 記憶へ書き、次のブロックが読み直す。
 
 use sake_cpu::ieee::Size;
-use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Block, Step, Value};
 use wasm_encoder::{BlockType, Instruction};
 
@@ -29,8 +28,6 @@ use crate::plan::count_steps;
 use crate::ways::{self, Order, Resume, Way, flags_through, inside};
 
 mod parts;
-mod inverse;
-use self::inverse::{inverse_operand};
 
 /// 領域の全てのブロックが共に使う局所変数と、領域について分かっていること。
 #[derive(Clone, Copy, Debug)]
@@ -194,9 +191,7 @@ impl Tier<'_> {
     /// 簡約できたら逆向きの条件を積んで true、他は元の条件を積んで false。
     #[flux_rs::spec(fn(&mut Self, Value) -> bool)]
     fn inverted_condition(&mut self, value: Value) -> bool {
-        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
-            && let Some(other) = inverse_operand(self.block, value)
-        {
+        if let Some(other) = self.inverse(value) {
             self.value(other);
             return true;
         }

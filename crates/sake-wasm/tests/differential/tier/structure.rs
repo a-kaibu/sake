@@ -36,6 +36,33 @@ pub(super) fn tier_module(code: &[u8]) -> Vec<u8> {
     sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap()
 }
 
+/// 反復の判定と出口の計数・連結で、完了した一周の命令数を重ねて足さない。
+#[test]
+fn a_completed_round_is_counted_once() {
+    use wasmparser::{Operator, Parser, Payload};
+    for (bytes, count) in [
+        (&[0x49, 0x75, 0xFD][..], 2), // dec ecx; jnz 先頭
+        (&[0x40, 0xEB, 0xFD], 2),     // inc eax; jmp 先頭
+        (&[0xFF, 0xE0], 1),           // jmp eax
+        (&[0xC9, 0xC3], 2),           // leave; ret
+    ] {
+        let wasm = tier_module(bytes);
+        let mut additions = 0;
+        for payload in Parser::new(0).parse_all(&wasm) {
+            let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+            let mut length = false;
+            for op in body.get_operators_reader().unwrap() {
+                let op = op.unwrap();
+                if length && matches!(op, Operator::I64Add) {
+                    additions += 1;
+                }
+                length = matches!(op, Operator::I64Const { value } if value == count);
+            }
+        }
+        assert_eq!(additions, 1, "{bytes:02x?}");
+    }
+}
+
 /// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
 /// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と、EFLAGS の `dec` の作り方 (LAZY_OP・LAZY_A・LAZY_B) は
 /// 抜け道 (周の入口へ戻る・終わり) ごとに書く。TF で一度も走らなければ書かない。周を繰り返すときは
