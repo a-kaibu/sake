@@ -131,10 +131,27 @@ pub enum Mode {
     All,
 }
 
+/// 待つ対象の並び。二つまではヒープを使わずに持つ。
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Targets {
+    Few { len: u8, at: [Option<usize>; 2] },
+    Many(Vec<Option<usize>>),
+}
+
+impl Targets {
+    #[must_use]
+    pub fn as_slice(&self) -> &[Option<usize>] {
+        match self {
+            Targets::Few { len, at } => &at[..usize::from(*len)],
+            Targets::Many(all) => all,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Pending {
     pub me: u32,
-    pub targets: Vec<Option<usize>>,
+    pub targets: Targets,
     pub mode: Mode,
     pub alertable: bool,
 }
@@ -258,7 +275,7 @@ impl World {
         let ready = |world: &World, t: Option<usize>| t.is_some_and(|t| world.objects[t].ready(p.me));
         match p.mode {
             Mode::Any => {
-                for (i, &t) in p.targets.iter().enumerate() {
+                for (i, &t) in p.targets.as_slice().iter().enumerate() {
                     if let Some(t) = t
                         && ready(self, Some(t))
                     {
@@ -269,11 +286,11 @@ impl World {
                 Ok(None)
             }
             Mode::All => {
-                if p.targets.is_empty() || !p.targets.iter().all(|&t| ready(self, t)) {
+                if p.targets.as_slice().is_empty() || !p.targets.as_slice().iter().all(|&t| ready(self, t)) {
                     return Ok(None);
                 }
                 let mut value = WAIT_OBJECT_0;
-                for &t in p.targets.iter().flatten() {
+                for &t in p.targets.as_slice().iter().flatten() {
                     if self.take(t, p.me)? {
                         value = WAIT_ABANDONED;
                     }
@@ -306,7 +323,7 @@ impl World {
     }
 
     pub fn wait_one(&mut self, me: u32, handle: u32, millis: u32, alertable: bool) -> Result<Step, Failed> {
-        let targets = vec![self.aim(handle)?];
+        let targets = Targets::Few { len: 1, at: [self.aim(handle)?, None] };
         Ok(self.settle(Pending { me, targets, mode: Mode::Any, alertable }, millis)?)
     }
 
@@ -314,8 +331,13 @@ impl World {
         if handles.is_empty() || handles.len() > MOST_TARGETS {
             return Err(Refused::InvalidParameter.into());
         }
-        let targets = handles.iter().map(|&h| self.aim(h)).collect::<Result<Vec<_>, _>>()?;
-        if all && targets.iter().enumerate().any(|(i, t)| targets[..i].contains(t)) {
+        let targets = match *handles {
+            [a] => Targets::Few { len: 1, at: [self.aim(a)?, None] },
+            [a, b] => Targets::Few { len: 2, at: [self.aim(a)?, self.aim(b)?] },
+            _ => Targets::Many(handles.iter().map(|&h| self.aim(h)).collect::<Result<Vec<_>, _>>()?),
+        };
+        let list = targets.as_slice();
+        if all && list.iter().enumerate().any(|(i, t)| list[..i].contains(t)) {
             return Err(Refused::InvalidParameter.into());
         }
         let mode = if all { Mode::All } else { Mode::Any };

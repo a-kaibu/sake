@@ -109,7 +109,7 @@ impl verify.Model<Table, Act> for Philosophers {
         for who in 0..m.n {
             if s.blocked[who] is .Some(p) && p.mode == .All {
                 for i in 0..p.targets.len() {
-                    if p.targets[i] is .Some(o) && s.world.objects[o] is .Mutex { owner } && owner is .Held { thread, .. } && thread == p.me {
+                    if p.targets.at(i) is .Some(o) && s.world.objects[o] is .Mutex { owner } && owner is .Held { thread, .. } && thread == p.me {
                         broken.push(verify.FailureId.invariant("wait_all_atomic", .Custom("partial_hold")))
                     }
                 }

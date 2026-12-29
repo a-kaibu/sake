@@ -13,6 +13,7 @@ blood build syncw --target wasm32 --emit cdylib -o blood.wasm
 cd ../rust && cargo run --release --example run
 cargo build --release --target wasm32-unknown-unknown
 node ../run.js <wasm>
+node ../warm.js <wasm>
 ```
 
 ## 結果 (2026-12-29、4 コアの x86-64 コンテナ)
@@ -20,9 +21,10 @@ node ../run.js <wasm>
 | | Blood | Rust |
 |---|---|---|
 | 規則の行数 (空行とコメントを除く) | 280 | 299 |
-| 乱数 1,000 万回 (native) | 0.36 秒 | 0.39 秒 |
-| 同じ列 (wasm、node 22) | 0.79 秒 | 0.57 秒 |
-| wasm の大きさ (gzip) | 5.8 KB | 10.5 KB (`opt-level = "z"` で 11.2 KB) |
+| 乱数 1,000 万回 (native) | 0.31 秒 | 0.37 秒 |
+| 同じ列 (wasm、node 22、2 回目以降) | 0.39 秒 | 0.38 秒 |
+| 同じ列 (wasm、node 22、1 回目) | 0.49 秒 | 0.47 秒 |
+| wasm の大きさ (gzip) | 6.4 KB | 11.0 KB |
 | 全割り込み順の検査 (6 人、418,457 状態) | 1.9 秒 (`verify`) | 2.7 秒 (手書きの幅優先、未調整) |
 | 1 式を変えた後の検査 | 0.06 秒 | 0.13 秒 |
 | 1 式を変えた後の release ビルド | 0.39 秒 | 0.83 秒 |
@@ -30,6 +32,19 @@ node ../run.js <wasm>
 - 乱数 1,000 万回の要約値は Blood の native・Blood の wasm・Rust で同じ (13981141623649449992)。
 - 検査した状態の数と辺の数は Blood と Rust で同じ (418,457 / 1,863,314)。
 - ビルド時間はこの小ささでは差の根拠にならない。大きなコードでの速さは測っていない。
+
+## wasm の速さの差の理由と直し方
+
+対象の並びを毎回ヒープに確保していた最初の版は、wasm で Blood 0.55 秒、Rust 0.42 秒 (2 回目以降)。
+確保の回数はどちらも待ち 1 回につき 1 回だが、時間の割合は Blood が約 28%、Rust が約 8% だった。
+対象が二つまでならヒープを使わない `Targets` にすると、両方でこの確保が消え、差はほぼ無くなった。
+
+- Blood の wasm (`std.os.target_os() == 3`) は、native にある 15 段の空き塊のキャッシュを通らず、
+  毎回 `compiler/llvm/runtime/freestanding.blood` の確保と解放へ行く (`std/rt/buf.blood` の先頭の説明)。
+  解放はそのたびに塊の印を確かめる (`__blood_wasm_blk_of`)。
+- 要素は Blood が 16 バイト (添字が wasm でも `u64`)、Rust が 8 バイト。
+- `Vec.with_capacity` で先に容量を取る、`--lto full` は、測定の揺れを超える差にならなかった。
+- それぞれの要因が差の何割かは分けて測っていない。
 
 ## Windows の実測との照合
 

@@ -106,7 +106,7 @@ impl Philosophers {
             }
             if let Some(p) = &s.blocked[who]
                 && p.mode == Mode::All
-                && p.targets.iter().flatten().any(|&o| matches!(s.world.objects[o], Object::Mutex { owner: Owner::Held { thread, .. } } if thread == p.me))
+                && p.targets.as_slice().iter().flatten().any(|&o| matches!(s.world.objects[o], Object::Mutex { owner: Owner::Held { thread, .. } } if thread == p.me))
             {
                 return Some("wait_all_atomic");
             }
