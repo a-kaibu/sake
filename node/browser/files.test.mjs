@@ -117,3 +117,48 @@ test("起動ディレクトリを作り、階層ごとの一覧と再実行の�
   assert.equal(io.host_list(0, 0, 140, 40), 0n);
   assert.deepEqual(disk.changes(), []);
 });
+
+test("ハードリンクは領域を共有し、別名を消しても開いた番号は有効", () => {
+  const { disk, io, bytes, open, memory } = setup(4);
+  disk.mount([["a", encode("1234")]]);
+  bytes(0, 2).set(encode("ab"));
+  assert.equal(io.host_hard_link(0, 1, 1, 1), 0);
+  assert.equal(io.host_hard_link(0, 1, 1, 1), ALREADY_EXISTS);
+  assert.equal(io.host_identify(1, 1, 128), 0);
+  assert.equal(new DataView(memory.buffer).getUint32(136, true), 2);
+  const [token] = open("B", 3);
+  assert.equal(bytes(81, 1)[0], 1);
+  bytes(0, 1)[0] = 33;
+  assert.equal(io.host_write(token, 2n, 0, 1), 1n);
+  const [a, b] = disk.changes();
+  assert.equal(a[1], b[1]);
+  assert.equal(decode(a[1]), "12!4");
+  assert.equal(disk.change(encode("a"), 2), 0);
+  assert.equal(disk.change(encode("b"), 2), 0);
+  assert.equal(io.host_read(token, 0n, 4, 128), 4n);
+  assert.equal(decode(bytes(128, 4)), "12!4");
+  assert.equal(disk.remaining, 0);
+  io.host_close(token);
+  assert.equal(disk.remaining, 4);
+});
+
+test("コピーと移動は容量と階層を守り、予約した領域は 0 で埋まる", () => {
+  const { disk, io, bytes, open } = setup(8);
+  disk.mount([["in", encode("1234")]]);
+  const transfer = (from, to, how) => {
+    const a = encode(from);
+    const b = encode(to);
+    bytes(0, a.length).set(a);
+    bytes(80, b.length).set(b);
+    return io.host_relocate(0, a.length, 80, b.length, how);
+  };
+  assert.equal(disk.change(encode("box"), 0), 0);
+  assert.equal(transfer("in", "box\0out", 1), 4n);
+  assert.equal(transfer("in", "extra", 1), -BigInt(FAILED));
+  open("extra", 1, NOT_FOUND);
+  assert.equal(transfer("box", "box\0sub", 0), -BigInt(ACCESS_DENIED));
+  assert.equal(transfer("box", "new", 0), 0n);
+  assert.equal(transfer("in", "new\0out", 1), -BigInt(ALREADY_EXISTS));
+  assert.equal(transfer("in", "new\0out", 7), 4n);
+  assert.deepEqual(disk.changes(), [[encode("new\0out"), new Uint8Array(4)]]);
+});

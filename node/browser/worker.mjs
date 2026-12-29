@@ -96,7 +96,7 @@ self.onmessage = async ({ data: { module, image, options } }) => {
     host.streams = [];
     const result = { ...run, stdout, stderr, changes, liveBlocks: host.liveBlocks(), linkedSlots: host.linkedSlots() };
     if (result.liveBlocks || result.linkedSlots) throw new Error("前の実行のブロックが残っている");
-    self.postMessage({ result }, [stdout.buffer, stderr.buffer, ...changes.map(([, data]) => data.buffer)]);
+    self.postMessage({ result }, [stdout.buffer, stderr.buffer, ...new Set(changes.map(([, data]) => data.buffer))]);
   } catch (error) {
     self.postMessage({ error: String(error) });
   }

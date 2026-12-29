@@ -2,6 +2,8 @@
 // メモリ内で扱う。ホストへのパス変換や外への問い合わせはしない。
 import { opening, opened, identified, NOT_FOUND, PATH_NOT_FOUND, IS_DIRECTORY, ACCESS_DENIED, FAILED, NOT_DIRECTORY, ALREADY_EXISTS, NOT_EMPTY } from "../runtime/storage.mjs";
 
+import { entry, hardLink, relocate } from "./paths.mjs";
+
 const LIMIT = 64 * 1024 * 1024;
 
 export class Files {
@@ -34,17 +36,30 @@ export class Files {
   }
 
   add(key, path, data, directory = false) {
-    const name = path.subarray(path.lastIndexOf(0) + 1);
-    const parent = key.slice(0, key.lastIndexOf("\0") + 1);
-    const file = { path, name, parent, directory, data, size: data.length, id: this.nextId++, changed: false };
-    this.entries.set(key, file);
+    const file = { directory, data, size: data.length, id: this.nextId++, links: 1, handles: 0, changed: false };
+    this.entries.set(key, entry(key, path, file));
     this.remaining -= data.length;
     return file;
   }
 
+  unlink(key, file) {
+    this.entries.delete(key);
+    file.links--;
+    if (!file.links && !file.handles) this.remaining += file.data.length;
+  }
+
+  close(token) {
+    const handle = this.tokens.get(token);
+    if (!handle) return;
+    this.tokens.delete(token);
+    const { file } = handle;
+    file.handles--;
+    if (!file.links && !file.handles) this.remaining += file.data.length;
+  }
+
   // 他のファイルの伸長に備えた空きは、必要になった時点で返す。開いた番号は file を参照し続ける。
   reclaim(needed) {
-    for (const other of this.entries.values()) {
+    for (const { file: other } of this.entries.values()) {
       const spare = other.data.length - other.size;
       if (!spare) continue;
       other.data = other.data.slice(0, other.size);
@@ -80,10 +95,10 @@ export class Files {
       const key = this.host.fold(part);
       const found = this.entries.get(key);
       if (!found && change === 3) this.add(key, part.slice(), new Uint8Array(), true);
-      else if (!found?.directory) return PATH_NOT_FOUND;
+      else if (!found?.file.directory) return PATH_NOT_FOUND;
     }
     const key = this.host.fold(path);
-    const entry = this.entries.get(key);
+    const entry = this.entries.get(key)?.file;
     if (change === 0 || change === 3) {
       if (entry) return ALREADY_EXISTS;
       this.add(key, path.slice(), new Uint8Array(), true);
@@ -95,32 +110,31 @@ export class Files {
     if (entry.directory) {
       for (const child of this.entries.values()) if (child.parent === key + "\0") return NOT_EMPTY;
     }
-    for (const handle of this.tokens.values()) if (handle.file === entry) return ACCESS_DENIED;
-    this.entries.delete(key);
-    this.remaining += entry.data.length;
+    this.unlink(key, entry);
     return 0;
   }
 
   open(name, how, out) {
     if (name.length === 0) return IS_DIRECTORY;
     const last = name.lastIndexOf(0);
-    if (last >= 0 && !this.entries.get(this.host.fold(name.subarray(0, last)))?.directory) return PATH_NOT_FOUND;
+    if (last >= 0 && !this.entries.get(this.host.fold(name.subarray(0, last)))?.file.directory) return PATH_NOT_FOUND;
     const key = this.host.fold(name);
-    const existing = this.entries.get(key);
+    const existing = this.entries.get(key)?.file;
     if (existing?.directory) return IS_DIRECTORY;
     const mode = opening(how, existing !== undefined);
     if (typeof mode === "number") return mode;
     const file = existing ?? this.add(key, name.slice(), new Uint8Array());
     if (mode.truncate || !existing) this.resize(file, 0);
     const token = this.nextToken++;
+    file.handles++;
     this.tokens.set(token, { file, ...mode });
-    return opened(this.host.memory, out, token, !!existing, file.size, false);
+    return opened(this.host.memory, out, token, !!existing, file.size, file.links > 1);
   }
 
   list(path, out, cap) {
     const key = this.host.fold(path);
     if (path.length > 0) {
-      const entry = this.entries.get(key);
+      const entry = this.entries.get(key)?.file;
       if (!entry?.directory) return -BigInt(entry ? NOT_DIRECTORY : NOT_FOUND);
     }
     const parent = path.length ? key + "\0" : "";
@@ -134,7 +148,7 @@ export class Files {
     if (length > cap) return BigInt(length);
     const view = new DataView(this.host.memory.buffer, out, length);
     let at = 0;
-    for (const { name, size, directory } of children) {
+    for (const { name, file: { size, directory } } of children) {
       view.setUint32(at, name.length, true);
       this.host.bytes(out + at + 4, name.length).set(name);
       view.setUint8(at + 4 + name.length, directory ? 1 : 0);
@@ -148,11 +162,11 @@ export class Files {
     const host = this.host;
     return {
       host_open: (ptr, len, how, out) => this.open(host.bytes(ptr, len), how, out),
-      host_close: (token) => this.tokens.delete(token),
+      host_close: (token) => this.close(token),
       host_list: (ptr, len, out, cap) => this.list(host.bytes(ptr, len), out, cap),
       host_identify: (ptr, len, out) => {
-        const file = this.entries.get(host.fold(host.bytes(ptr, len)));
-        return file ? identified(host.memory, out, file.id, 1) : NOT_FOUND;
+        const file = this.entries.get(host.fold(host.bytes(ptr, len)))?.file;
+        return file ? identified(host.memory, out, file.id, file.directory ? 0 : file.links) : NOT_FOUND;
       },
       host_read: (token, offset, len, out) => {
         const entry = this.tokens.get(token);
@@ -185,14 +199,20 @@ export class Files {
         return len < 0n ? FAILED : this.resize(entry.file, Number(len));
       },
       host_change: (ptr, len, change) => this.change(host.bytes(ptr, len), change),
-      // 移動・コピー、ハードリンクは扱わない。
-      host_relocate: () => -BigInt(ACCESS_DENIED),
-      host_hard_link: () => ACCESS_DENIED,
+      host_relocate: (p, n, q, m, how) => relocate(this, host.bytes(p, n), host.bytes(q, m), how),
+      host_hard_link: (p, n, q, m) => hardLink(this, host.bytes(p, n), host.bytes(q, m)),
     };
   }
 
   // 書き込みのあったファイル。名前は Windows の対になっていないサロゲートも保つ WTF-8。
   changes() {
-    return Array.from(this.entries.values()).filter((file) => file.changed).map(({ path, data, size }) => [path, data.slice(0, size)]);
+    const images = new Map();
+    const changed = [];
+    for (const { path, file } of this.entries.values()) {
+      if (!file.changed) continue;
+      if (!images.has(file)) images.set(file, file.data.slice(0, file.size));
+      changed.push([path, images.get(file)]);
+    }
+    return changed;
   }
 }

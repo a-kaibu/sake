@@ -20,7 +20,7 @@ async function add(url, path, type = "application/octet-stream") {
 }
 await add("/", new URL("./check.html", import.meta.url), "text/html; charset=utf-8");
 await add("/sake_node.wasm", wasm, "application/wasm");
-for (const path of ["browser/page", "browser/run", "browser/worker", "browser/files", "runtime/execution", "runtime/jit", "runtime/storage"]) {
+for (const path of ["browser/page", "browser/run", "browser/worker", "browser/files", "browser/paths", "runtime/execution", "runtime/jit", "runtime/storage"]) {
   await add(`/${path}.mjs`, new URL(`../${path}.mjs`, import.meta.url), "text/javascript; charset=utf-8");
 }
 for (const name of ["headless.exe", "headless.golden", "data.txt", "compute.exe", "compute.golden", "echo.elf", "arm64-cat.elf", "plain.macho", "plain.answer"]) {
