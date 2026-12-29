@@ -1,0 +1,430 @@
+namespace syncw
+
+test "waitmany は Windows と同じ" {
+    provide { std.sys.Host } {
+        let g = Guest.new()
+        let a0 = g.w.event(false, false)
+        let a1 = g.w.event(false, false)
+        let m0 = g.w.event(true, false)
+        let m1 = g.w.event(true, true)
+        let auto = [a0, a1]
+        let manual = [m0, m1]
+
+        g.value("any.none", g.many(auto, false, 0)?)
+        g.value("any.timeout", g.many(auto, false, 20)?)
+        let _ = g.set(a1)
+        g.value("any.second", g.many(auto, false, 0)?)
+        g.line("any.second.0", g.one(a0, 0)?)
+        g.line("any.second.1", g.one(a1, 0)?)
+        let _ = g.set(a0)
+        let _ = g.set(a1)
+        g.value("any.both", g.many(auto, false, FOREVER)?)
+        g.line("any.both.0", g.one(a0, 0)?)
+        g.line("any.both.1", g.one(a1, 0)?)
+        g.value("any.manual", g.many(manual, false, FOREVER)?)
+        g.line("any.manual.1", g.one(m1, 0)?)
+        g.value("any.one", g.many([m1], false, FOREVER)?)
+
+        let _ = g.set(a0)
+        g.value("all.one", g.many(auto, true, 0)?)
+        g.value("all.one.timeout", g.many(auto, true, 20)?)
+        g.line("all.one.0", g.one(a0, 0)?)
+        let _ = g.set(a0)
+        let _ = g.set(a1)
+        g.value("all.both", g.many(auto, true, FOREVER)?)
+        g.line("all.both.0", g.one(a0, 0)?)
+        g.line("all.both.1", g.one(a1, 0)?)
+
+        let p = g.block_many(auto, false)?
+        let _ = g.set(a1)
+        g.value("any.blocked", g.resume(p)?)
+        let p = g.block_many(auto, true)?
+        let _ = g.set(a0)
+        assert g.w.attempt(p)?.is_none()
+        let _ = g.set(a1)
+        g.value("all.blocked", g.resume(p)?)
+        g.line("all.blocked.0", g.one(a0, 0)?)
+
+        g.value("count.zero", g.many([], false, 0)?)
+        g.value("count.zero.all", g.many([], true, 0)?)
+        let crowd: Vec<u32> = []
+        for i in 0..65u64 { crowd.push(g.w.event(true, i >= 63)) }
+        g.value("count.64", g.many(crowd[0..64], false, 0)?)
+        g.value("count.65", g.many(crowd[0..65], false, 0)?)
+        g.value("twice.any", g.many([m1, m1], false, 0)?)
+        g.value("twice.all", g.many([m1, m1], true, 0)?)
+        let closed = g.w.event(true, true)
+        let _ = g.close(closed)
+        g.value("closed.any", g.many([m1, closed], false, 0)?)
+        g.value("null.any", g.many([m1, 0], false, 0)?)
+
+        let semaphore = g.w.semaphore(1, 2)?
+        let mutex = g.w.mutex(.None)
+        let pair = [semaphore, mutex]
+        g.value("mixed.all", g.many(pair, true, 0)?)
+        g.line("mixed.semaphore", g.one(semaphore, 0)?)
+        g.value("mixed.mutex", g.many(pair, false, 0)?)
+        g.line("mixed.release", g.release_mutex(MAIN, mutex))
+        g.line("mixed.release.again", g.release_mutex(MAIN, mutex))
+        g.line("mixed.release.over", g.release_mutex(MAIN, mutex))
+        g.error = MARK
+
+        let thread = g.w.thread()
+        assert g.one_as(2, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        g.w.exit(2, .Some(thread))
+        g.value("thread.any", g.many([a0, thread], false, FOREVER)?)
+        g.value("abandoned.any", g.many([a0, mutex], false, 0)?)
+        g.line("abandoned.release", g.release_mutex(MAIN, mutex))
+        g.line("abandoned.release.over", g.release_mutex(MAIN, mutex))
+        g.error = MARK
+
+        let _ = g.close(thread)
+        let thread = g.w.thread()
+        assert g.one_as(3, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        g.w.exit(3, .Some(thread))
+        let pair = [m1, mutex]
+        g.value("abandoned.all", g.many(pair, true, 0)?)
+        g.value("abandoned.all.again", g.many(pair, true, 0)?)
+        g.line("abandoned.all.release", g.release_mutex(MAIN, mutex))
+        g.line("abandoned.all.release.again", g.release_mutex(MAIN, mutex))
+        g.line("abandoned.all.release.over", g.release_mutex(MAIN, mutex))
+        g.error = MARK
+
+        assert g.one(mutex, 0)? == WAIT_OBJECT_0
+        let pair = [a0, mutex]
+        g.value("owned.any", g.many(pair, false, 0)?)
+        let _ = g.set(a0)
+        g.value("owned.any.before", g.many(pair, false, 0)?)
+        g.value("owned.all.none", g.many(pair, true, 0)?)
+        let _ = g.set(a0)
+        g.value("owned.all", g.many(pair, true, 0)?)
+        g.value("owned.alone", g.many([mutex], true, FOREVER)?)
+        g.line("owned.release.0", g.release_mutex(MAIN, mutex))
+        g.line("owned.release.1", g.release_mutex(MAIN, mutex))
+        g.line("owned.release.2", g.release_mutex(MAIN, mutex))
+        g.line("owned.release.3", g.release_mutex(MAIN, mutex))
+        g.line("owned.release.over", g.release_mutex(MAIN, mutex))
+        g.error = MARK
+
+        // 別のスレッドが持っている mutex を、放されるまで待つ。
+        assert g.one_as(4, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        g.value("held.none", g.many(pair, false, 0)?)
+        let p = g.block_many(pair, false)?
+        let _ = g.release_mutex(4, mutex)
+        g.value("held.any", g.resume(p)?)
+        g.line("held.any.release", g.release_mutex(MAIN, mutex))
+        g.line("held.any.release.over", g.release_mutex(MAIN, mutex))
+        g.error = MARK
+        assert g.one_as(5, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        let pair = [m1, mutex]
+        let p = g.block_many(pair, true)?
+        let _ = g.release_mutex(5, mutex)
+        g.value("held.all", g.resume(p)?)
+        g.line("held.all.release", g.release_mutex(MAIN, mutex))
+        g.error = MARK
+
+        let section = g.w.section()
+        g.value("section.first", g.many([section, 0], false, 0)?)
+        g.value("section.second", g.many([0, section], false, 0)?)
+
+        g.matches("waitmany", ["secure", "thread.code", "priority."])?
+    }
+}
+
+/// signalwait の 1 行。呼ばれた手続きの並びも書く。
+fn Guest.row(mut g: Guest, name: str, result: u32, calls: str) {
+    g.out.push("$name result=${hex(result)} error=${hex(g.error)} calls=[$calls]")
+    g.error = MARK
+}
+
+fn Guest.joined(mut g: Guest, signal: u32, handle: u32, millis: u32, alertable: bool) -> u32 fails { RecursionOverflow } {
+    try {
+        let step = g.w.signal_and_wait(MAIN, signal, handle, millis, alertable)?
+        g.finish(step)?
+    } catch {
+        RecursionOverflow {} => fail RecursionOverflow {}
+        e => g.refuse(e)
+    }
+}
+
+/// 呼ばれた手続きの印。待ちが WAIT_IO_COMPLETION なら積んだ 'a' が呼ばれている。
+fn called(result: u32) -> str {
+    if result == WAIT_IO_COMPLETION { "a" } else { "" }
+}
+
+fn Guest.note(mut g: Guest, name: str, result: u32) { g.row(name, result, called(result)) }
+
+test "signalwait は Windows と同じ" {
+    provide { std.sys.Host } {
+        let g = Guest.new()
+        let auto = g.w.event(false, false)
+        let manual = g.w.event(true, false)
+        let mutex = g.w.mutex(.Some(MAIN))
+        let semaphore = g.w.semaphore(0, 1)?
+
+        g.note("joined event event", g.joined(auto, manual, 0, false)?)
+        g.note("joined event left", g.one(auto, 0)?)
+        g.note("joined same", g.joined(auto, auto, 0, false)?)
+        g.note("joined semaphore", g.joined(semaphore, semaphore, 0, false)?)
+        let _ = g.joined(semaphore, auto, 0, false)?
+        g.error = MARK
+        g.note("joined semaphore full", g.joined(semaphore, auto, 0, false)?)
+        g.note("joined mutex", g.joined(mutex, auto, 0, false)?)
+        g.note("joined mutex not owned", g.joined(mutex, auto, 0, false)?)
+        g.note("joined thread", g.joined(CURRENT_THREAD, auto, 0, false)?)
+        g.note("joined null", g.joined(0, auto, 0, false)?)
+        g.note("joined wait null", g.joined(auto, 0, 0, false)?)
+        g.note("joined wait null left", g.one(auto, 0)?)
+        g.note("joined wait self", g.joined(auto, CURRENT_THREAD, 0, false)?)
+        g.note("joined wait self left", g.one(auto, 0)?)
+        g.w.queued.push(MAIN)
+        g.note("joined alertable", g.joined(auto, manual, 1000, true)?)
+        g.note("joined alertable left", g.one(auto, 0)?)
+        g.w.queued.push(MAIN)
+        g.note("joined not alertable", g.joined(auto, manual, 0, false)?)
+        g.note("joined drained", g.one_as(MAIN, CURRENT_THREAD, 0, true)?)
+        let _ = g.reset(auto)
+        assert g.one(mutex, 0)? == WAIT_OBJECT_0
+        let thread = g.w.thread()
+        let owner = g.block_one(2, mutex)?
+        g.error = MARK
+        let step = g.w.signal_and_wait(MAIN, mutex, thread, FOREVER, false)?
+        let mine = match step {
+            .Done(_) => fail Stuck {}
+            .Blocked(p) => p.clone_pending()
+        }
+        let got = g.resume(owner)?
+        let _ = g.release_mutex(2, mutex)
+        g.w.exit(2, .Some(thread))
+        g.row("joined handed", g.resume(mine)?, "$got")
+        let _ = g.close(thread)
+        let _ = g.close(mutex)
+        let _ = g.close(semaphore)
+
+        let silent = g.w.event(false, false)
+        let silent = g.w.alias(Slot { object: g.w.objects.len() - 1, changes: false })
+        let _ = g.w.event(false, false)
+        let deaf = g.w.alias(Slot { object: g.w.objects.len() - 1, waits: false })
+        let _ = g.w.semaphore(0, 1)?
+        let stuck = g.w.alias(Slot { object: g.w.objects.len() - 1, changes: false })
+        let full = g.w.semaphore(1, 1)?
+        let _ = g.w.mutex(.Some(MAIN))
+        let plain = g.w.alias(Slot { object: g.w.objects.len() - 1, changes: false })
+        g.error = MARK
+        g.note("order silent", g.joined(silent, auto, 0, false)?)
+        g.note("order silent semaphore", g.joined(stuck, auto, 0, false)?)
+        g.note("order limited mutex", g.joined(plain, auto, 0, false)?)
+        g.note("order process", g.joined(CURRENT_PROCESS, auto, 0, false)?)
+        g.note("order deaf", g.joined(auto, deaf, 0, false)?)
+        g.note("order deaf left", g.one(auto, 0)?)
+        g.note("order silent null", g.joined(silent, 0, 0, false)?)
+        g.note("order null deaf", g.joined(0, deaf, 0, false)?)
+        g.note("order thread deaf", g.joined(CURRENT_THREAD, deaf, 0, false)?)
+        g.note("order full deaf", g.joined(full, deaf, 0, false)?)
+        g.note("order full null", g.joined(full, 0, 0, false)?)
+        g.note("order self", g.joined(auto, CURRENT_PROCESS, 20, false)?)
+        g.note("order self left", g.one(auto, 0)?)
+        g.w.queued.push(MAIN)
+        g.note("order alertable full", g.joined(full, auto, 0, true)?)
+        g.note("order alertable taken", g.joined(auto, auto, 0, true)?)
+        g.note("order alertable left", g.joined(auto, auto, 0, true)?)
+
+        g.matches("signalwait", ["order timer", "order out"])?
+    }
+}
+
+fn Guest.released(mut g: Guest, name: str, handle: u32, add: i32) {
+    g.error = MARK
+    let previous: u32 = 0x5555
+    let done: u32 = try {
+        previous = g.w.release_semaphore(handle, add)?
+        1
+    } catch {
+        e => {
+            g.error = e.code()
+            0
+        }
+    }
+    g.out.push("$name=${hex(done)} previous=${hex(previous)} error=${hex(g.error)}")
+}
+
+fn Guest.refused_create(mut g: Guest, name: str, first: i32, most: i32) {
+    g.error = MARK
+    let made: u32 = try {
+        let _ = g.w.semaphore(first, most)?
+        1
+    } catch {
+        e => {
+            g.error = e.code()
+            0
+        }
+    }
+    g.value(name, made)
+}
+
+test "semaphore は Windows と同じ" {
+    provide { std.sys.Host } {
+        let g = Guest.new()
+        let semaphore = g.w.semaphore(1, 2)?
+        g.line("wait.first", g.one(semaphore, 0)?)
+        g.line("wait.empty", g.one(semaphore, 0)?)
+        g.released("release", semaphore, 1)
+        g.released("release.full", semaphore, 1)
+        g.released("release.over", semaphore, 1)
+        g.released("release.zero", semaphore, 0)
+        g.released("release.negative", semaphore, -1)
+        let event = g.w.event(false, false)
+        g.released("release.event", event, 1)
+        g.line("wait.again", g.one(semaphore, 0)?)
+        g.line("wait.last", g.one(semaphore, 0)?)
+        g.line("wait.none", g.one(semaphore, 0)?)
+        g.refused_create("create.zero_max", 0, 0)
+        g.refused_create("create.over", 3, 2)
+        g.refused_create("create.negative", -1, 2)
+
+        // 音のスレッドがセマフォを待ち、主のスレッドが放して起こす。
+        let woken = g.w.event(false, false)
+        let thread = g.w.thread()
+        let audio = g.block_one(2, semaphore)?
+        g.line("woken.before", g.one(woken, 0)?)
+        g.released("release.thread", semaphore, 1)
+        let waited = g.resume(audio)?
+        let _ = g.set(woken)
+        g.w.exit(2, .Some(thread))
+        g.line("woken", g.one(woken, FOREVER)?)
+        g.line("joined", g.one(thread, FOREVER)?)
+        g.line("thread.wait", waited)
+        g.line("close", g.close(semaphore))
+
+        g.matches("semaphore", ["create=", "create.error", "create.empty", "priority.", "thread.pseudo", "thread.priority"])?
+    }
+}
+
+fn Guest.tagged(mut g: Guest, tag: str, value: u32) {
+    g.out.push("$tag ${hex(value)} ${hex(g.error)}")
+    g.error = MARK
+}
+
+test "resetevent は Windows と同じ" {
+    provide { std.sys.Host } {
+        let g = Guest.new()
+        let manual = g.w.event(true, true)
+        g.tagged("manual.wait", g.one(manual, 0)?)
+        g.tagged("manual.wait.again", g.one(manual, 0)?)
+        g.tagged("manual.reset", g.reset(manual))
+        g.tagged("manual.wait.reset", g.one(manual, 0)?)
+        g.tagged("manual.reset.again", g.reset(manual))
+        g.tagged("manual.set", g.set(manual))
+        g.tagged("manual.wait.set", g.one(manual, 0)?)
+        let auto = g.w.event(false, false)
+        g.error = MARK
+        g.tagged("auto.set", g.set(auto))
+        g.tagged("auto.reset", g.reset(auto))
+        g.tagged("auto.wait", g.one(auto, 0)?)
+        g.tagged("auto.set.again", g.set(auto))
+        g.tagged("auto.wait.set", g.one(auto, 0)?)
+        g.tagged("auto.wait.consumed", g.one(auto, 0)?)
+        let closed = g.w.event(true, false)
+        let _ = g.close(closed)
+        g.error = MARK
+        g.tagged("closed.reset", g.reset(closed))
+        let mutex = g.w.mutex(.None)
+        g.error = MARK
+        g.tagged("mutex.reset", g.reset(mutex))
+        g.matches("resetevent", [])?
+    }
+}
+
+fn Guest.plain(mut g: Guest, name: str, done: u32) {
+    g.value(name, done)
+}
+
+test "mutex は Windows と同じ" {
+    provide { std.sys.Host } {
+        let g = Guest.new()
+        let mutex = g.w.mutex(.None)
+        g.value("wait.free", g.one(mutex, 0)?)
+        g.value("wait.again", g.one(mutex, FOREVER)?)
+        g.plain("release.first", g.release_mutex(MAIN, mutex))
+        g.plain("release.second", g.release_mutex(MAIN, mutex))
+        g.plain("release.unowned", g.release_mutex(MAIN, mutex))
+        g.value("close", g.close(mutex))
+
+        // 初めから持つ mutex を別のスレッドが待つ。
+        let mutex = g.w.mutex(.Some(MAIN))
+        let ready = g.w.event(false, false)
+        let thread = g.w.thread()
+        let tried = g.one_as(2, mutex, 50, false)?
+        let other = g.release_mutex(2, mutex)
+        let other_error = g.error
+        g.error = MARK
+        let _ = g.set(ready)
+        let waiting = g.block_one(2, mutex)?
+        assert g.one(ready, FOREVER)? == WAIT_OBJECT_0
+        g.line("contend.blocked", g.one(thread, 200)?)
+        g.line("contend.try", tried)
+        g.line("contend.release", other)
+        g.line("contend.release_error", other_error)
+        g.plain("contend.release.main", g.release_mutex(MAIN, mutex))
+        let got = g.resume(waiting)?
+        let after = g.release_mutex(2, mutex)
+        g.w.exit(2, .Some(thread))
+        g.line("contend.thread", g.one(thread, FOREVER)?)
+        g.line("contend.got", got)
+        g.line("contend.release_after", after)
+        g.value("contend.wait.free", g.one(mutex, 0)?)
+        let _ = g.release_mutex(MAIN, mutex)
+        g.error = MARK
+
+        // 二度持ったまま終わる。
+        let mutex = g.w.mutex(.None)
+        let thread = g.w.thread()
+        assert g.one_as(3, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        assert g.one_as(3, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        g.w.exit(3, .Some(thread))
+        g.line("abandon.thread", g.one(thread, FOREVER)?)
+        g.value("abandon.wait", g.one(mutex, 0)?)
+        g.value("abandon.wait.again", g.one(mutex, 0)?)
+        g.plain("abandon.release.first", g.release_mutex(MAIN, mutex))
+        g.plain("abandon.release.second", g.release_mutex(MAIN, mutex))
+        g.plain("abandon.release.unowned", g.release_mutex(MAIN, mutex))
+
+        // 待っている間に捨てられる。
+        let thread = g.w.thread()
+        assert g.one_as(4, mutex, FOREVER, false)? == WAIT_OBJECT_0
+        let waiting = g.block_one(MAIN, mutex)?
+        g.w.exit(4, .Some(thread))
+        g.value("abandon.waited", g.resume(waiting)?)
+        g.line("abandon.late.thread", g.one(thread, FOREVER)?)
+        g.plain("abandon.waited.release", g.release_mutex(MAIN, mutex))
+
+        // 二つのスレッドが mutex の中で数える: 読んでから書くまでに相手を割り込ませる。
+        let mutex = g.w.mutex(.None)
+        let threads = [g.w.thread(), g.w.thread()]
+        let total: u32 = 0
+        for _ in 0..500u64 {
+            assert g.one_as(5, mutex, FOREVER, false)? == WAIT_OBJECT_0
+            let seen = total
+            let waiting = g.block_one(6, mutex)?
+            total = seen + 1
+            let _ = g.release_mutex(5, mutex)
+            assert g.resume(waiting)? == WAIT_OBJECT_0
+            total += 1
+            let _ = g.release_mutex(6, mutex)
+        }
+        g.w.exit(5, .Some(threads[0]))
+        g.w.exit(6, .Some(threads[1]))
+        g.line("count.thread0", g.one(threads[0], FOREVER)?)
+        g.line("count.thread1", g.one(threads[1], FOREVER)?)
+        g.line("count.total", total)
+        g.value("count.wait.free", g.one(mutex, 0)?)
+        let _ = g.release_mutex(MAIN, mutex)
+        g.error = MARK
+
+        let event = g.w.event(false, false)
+        g.plain("wrong.release_event", g.release_mutex(MAIN, event))
+        g.plain("wrong.set_mutex", g.set(mutex))
+        g.plain("wrong.release_closed", g.release_mutex(MAIN, 0x00FF_FFF0))
+        g.matches("mutex", ["create.", "contend.code"])?
+    }
+}

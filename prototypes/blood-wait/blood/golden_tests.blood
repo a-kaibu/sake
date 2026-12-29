@@ -1,0 +1,147 @@
+namespace syncw
+
+// sake の guest/*.c と同じ順に呼び、Windows 実機の出力 (golden/*.golden) と行ごとに比べる。
+// 待ちと同期でない行 (優先度・作成・終了コード・タイマ・コンソール) は `skipped` に名指しする。
+
+const MARK: u32 = 1234
+const FOREVER: u32 = 0xFFFF_FFFF
+const MAIN: u32 = 1
+
+/// 場面の書き方の誤り: 止まるはずの待ちが済んだか、起きるはずの待ちが起きない。
+struct Stuck {}
+
+struct Guest {
+    w: World
+    error: u32 = 1234
+    out: Vec<str> = []
+}
+
+fn Guest.new() -> Guest { Guest { w: World.new() } }
+
+fn hex(v: u32) -> str {
+    let digits = "0123456789abcdef"
+    let text = "0x".clone()
+    for i in 0..8u64 {
+        let shift: u32 = 28 - 4 * i.to_u32()
+        let d = ((v >> shift) & 15).to_u64()
+        text.push(digits[d..d + 1])
+    }
+    text
+}
+
+fn Guest.line(mut g: Guest, name: str, value: u32) { g.out.push("$name=${hex(value)}") }
+
+fn Guest.value(mut g: Guest, name: str, value: u32) {
+    g.out.push("$name=${hex(value)} error=${hex(g.error)}")
+    g.error = MARK
+}
+
+/// 待ちを断られたときは最後のエラーを置いて `.None`。
+fn Guest.refuse(mut g: Guest, r: Refused) -> u32 {
+    g.error = r.code()
+    WAIT_FAILED
+}
+
+/// 他のスレッドが何もしない場面の待ち: 止まれば期限切れ。
+fn Guest.finish(mut g: Guest, move step: Step) -> u32 fails { RecursionOverflow } {
+    match step {
+        .Done(v) => v
+        .Blocked(p) => g.w.expire(p)?
+    }
+}
+
+fn Guest.one_as(mut g: Guest, me: u32, handle: u32, millis: u32, alertable: bool) -> u32 fails { RecursionOverflow } {
+    try {
+        let step = g.w.wait_one(me, handle, millis, alertable)?
+        g.finish(step)?
+    } catch {
+        RecursionOverflow {} => fail RecursionOverflow {}
+        e => g.refuse(e)
+    }
+}
+
+fn Guest.one(mut g: Guest, handle: u32, millis: u32) -> u32 fails { RecursionOverflow } {
+    g.one_as(MAIN, handle, millis, false)?
+}
+
+fn Guest.many(mut g: Guest, handles: [u32], all: bool, millis: u32) -> u32 fails { RecursionOverflow } {
+    try {
+        let step = g.w.wait_many(MAIN, handles, all, millis, false)?
+        g.finish(step)?
+    } catch {
+        RecursionOverflow {} => fail RecursionOverflow {}
+        e => g.refuse(e)
+    }
+}
+
+/// 期限の無い待ちで止まる場面。続きを返す。
+fn Guest.block_many(mut g: Guest, handles: [u32], all: bool) -> Pending fails { Refused, RecursionOverflow, Stuck } {
+    let step = g.w.wait_many(MAIN, handles, all, FOREVER, false)?
+    match step {
+        .Done(_) => fail Stuck {}
+        .Blocked(p) => p.clone_pending()
+    }
+}
+
+fn Guest.block_one(mut g: Guest, me: u32, handle: u32) -> Pending fails { Refused, RecursionOverflow, Stuck } {
+    let step = g.w.wait_one(me, handle, FOREVER, false)?
+    match step {
+        .Done(_) => fail Stuck {}
+        .Blocked(p) => p.clone_pending()
+    }
+}
+
+/// 起こされた待ちの値。起こせなければ試験の誤り。
+fn Guest.resume(mut g: Guest, p: Pending) -> u32 fails { RecursionOverflow, Stuck } {
+    let .Some(v) = g.w.attempt(p)? else { fail Stuck {} }
+    v
+}
+
+fn Guest.bool(mut g: Guest, done: Result<(), Refused>) -> u32 {
+    match done {
+        .Ok(_) => 1
+        .Err(r) => {
+            g.error = r.code()
+            0
+        }
+    }
+}
+
+fn Guest.set(mut g: Guest, h: u32) -> u32 {
+    let done = try g.w.set_event(h, true)
+    g.bool(done)
+}
+
+fn Guest.reset(mut g: Guest, h: u32) -> u32 {
+    let done = try g.w.set_event(h, false)
+    g.bool(done)
+}
+
+fn Guest.release_mutex(mut g: Guest, me: u32, h: u32) -> u32 {
+    let done = try g.w.release_mutex(h, me)
+    g.bool(done)
+}
+
+fn Guest.close(mut g: Guest, h: u32) -> u32 {
+    let done = try g.w.close(h)
+    g.bool(done)
+}
+
+/// Windows の出力から、`skipped` で始まる行を除いたものと、同じ順で一致する。
+fn Guest.matches(g: Guest, file: str, skipped: [str]) needs { std.sys.Fs, std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text("golden/$file.golden")?
+    let want: Vec<str> = []
+    for line in text.lines() {
+        let out = line.trim()
+        if out.starts_with("$file:") { continue }
+        let skip = false
+        for i in 0..skipped.len() {
+            if out.starts_with(skipped[i]) { skip = true }
+        }
+        if !skip { want.push(out.clone()) }
+    }
+    for i in 0..std.num.min(want.len(), g.out.len()) {
+        std.test.assert_eq("$file の ${i} 行目", g.out[i], want[i])
+    }
+    std.test.assert_eq("$file の行数", g.out.len(), want.len())
+}

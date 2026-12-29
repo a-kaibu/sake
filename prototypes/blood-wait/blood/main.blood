@@ -1,0 +1,9 @@
+namespace syncw
+
+fn main() -> u8 needs { std.sys.Stdio, std.sys.Clock } {
+    let began = std.sys.Clock.now()
+    let sum = run(10_000_000, 1227)
+    let took = std.sys.Clock.now() - began
+    std.sys.Stdio.eprintln("sum=$sum clock=$took")
+    0
+}

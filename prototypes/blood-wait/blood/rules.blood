@@ -1,0 +1,89 @@
+namespace syncw
+
+// 一つの物の規則: 取れるか、取った後、合図した後。
+
+/// `me` が待たずに取れるか。
+pub fn Object.ready(o: Object, me: u32) -> bool {
+    match o {
+        .Event { set, .. } => set
+        .Semaphore { count, .. } => count > 0
+        .Mutex { owner } => match owner {
+            .Free { .. } => true
+            .Held { thread, .. } => thread == me
+        }
+        .Thread { exited } => exited
+        .Section => false
+    }
+}
+
+/// 取った結果。
+@derive(Copy)
+pub struct Taken {
+    pub after: Object
+    pub abandoned: bool
+}
+
+/// `me` が取った後。2^32 回重ねて持つ mutex は `.None`。
+pub fn Object.taken(o: Object, me: u32) -> Option<Taken> {
+    match o {
+        .Event { manual, set } => .Some(Taken { after: Object.Event { manual, set: set && manual }, abandoned: false })
+        .Semaphore { count, most } => .Some(Taken { after: Object.Semaphore { count: count - 1, most }, abandoned: false })
+        .Mutex { owner } => match owner {
+            .Free { abandoned } => .Some(Taken { after: Object.Mutex { owner: Owner.Held { thread: me, depth: 1 } }, abandoned })
+            .Held { depth, .. } => {
+                if depth == std.u32.MAX { return .None }
+                .Some(Taken { after: Object.Mutex { owner: Owner.Held { thread: me, depth: Depth(depth + 1) } }, abandoned: false })
+            }
+        }
+        .Thread { exited } => .Some(Taken { after: Object.Thread { exited }, abandoned: false })
+        .Section => .None
+    }
+}
+
+/// `me` が一度放した後の持ち主。
+pub fn Owner.released(owner: Owner, me: u32) -> Owner fails { Refused } {
+    match owner {
+        .Held { thread, depth } if thread == me => {
+            if depth == 1 { Owner.Free { abandoned: false } } else { Owner.Held { thread, depth: Depth(depth - 1) } }
+        }
+        _ => fail .NotOwner
+    }
+}
+
+pub fn World.set_event(mut w: World, handle: u32, set: bool) -> () fails { Refused } {
+    let .Some(slot) = w.slot(handle) else { fail .InvalidHandle }
+    let .Event { manual, .. } = w.objects[slot.object] else { fail .InvalidHandle }
+    if !slot.changes { fail .AccessDenied }
+    w.objects[slot.object] = Object.Event { manual, set }
+}
+
+/// 前の数を返す。
+pub fn World.release_semaphore(mut w: World, handle: u32, add: i32) -> u32 fails { Refused } {
+    if add <= 0 { fail .InvalidParameter }
+    let .Some(slot) = w.slot(handle) else { fail .InvalidHandle }
+    let .Semaphore { count, most } = w.objects[slot.object] else { fail .InvalidHandle }
+    if !slot.changes { fail .AccessDenied }
+    let more = add.to_u32()
+    if more > most - count { fail .TooManyPosts }
+    w.objects[slot.object] = Object.Semaphore { count: count + more, most }
+    count
+}
+
+pub fn World.release_mutex(mut w: World, handle: u32, me: u32) -> () fails { Refused } {
+    let .Some(slot) = w.slot(handle) else { fail .InvalidHandle }
+    let .Mutex { owner } = w.objects[slot.object] else { fail .InvalidHandle }
+    let next = owner.released(me)?
+    w.objects[slot.object] = Object.Mutex { owner: next }
+}
+
+/// スレッド `me` が終わる。持っていた mutex は捨てられ、スレッドの物 `object` は合図される。
+pub fn World.exit(mut w: World, me: u32, handle: Option<u32>) {
+    for i in 0..w.objects.len() {
+        if w.objects[i] is .Mutex { owner } && owner is .Held { thread, .. } && thread == me {
+            w.objects[i] = Object.Mutex { owner: Owner.Free { abandoned: true } }
+        }
+    }
+    if handle is .Some(h) && w.slot(h) is .Some(slot) {
+        w.objects[slot.object] = Object.Thread { exited: true }
+    }
+}

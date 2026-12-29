@@ -1,0 +1,31 @@
+semaphore: start
+create=0x00000001
+create.error=0x00000000
+wait.first=0x00000000
+wait.empty=0x00000102
+release=0x00000001 previous=0x00000000 error=0x000004d2
+release.full=0x00000001 previous=0x00000001 error=0x000004d2
+release.over=0x00000000 previous=0x00005555 error=0x0000012a
+release.zero=0x00000000 previous=0x00005555 error=0x00000057
+release.negative=0x00000000 previous=0x00005555 error=0x00000057
+release.event=0x00000000 previous=0x00005555 error=0x00000006
+wait.again=0x00000000
+wait.last=0x00000000
+wait.none=0x00000102
+create.zero_max=0x00000000 error=0x00000057
+create.over=0x00000000 error=0x00000057
+create.negative=0x00000000 error=0x00000057
+create.empty=0x00000001 error=0x00000000
+priority.bad=0x00000000
+priority.bad.error=0x00000057
+priority.event=0x00000000
+priority.event.error=0x00000006
+thread.pseudo=0xfffffffe
+thread.priority=0x00000001
+woken.before=0x00000102
+release.thread=0x00000001 previous=0x00000000 error=0x000004d2
+woken=0x00000000
+joined=0x00000000
+thread.wait=0x00000000
+close=0x00000001
+semaphore: exit
