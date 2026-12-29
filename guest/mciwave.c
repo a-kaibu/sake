@@ -25,7 +25,6 @@ IMPORT BOOL WINAPI DeleteFileA(const char *name);
  * (1 秒の音は、play の後 1.2 秒待って stop すると実機でも SUCCESSFUL)。 */
 #define LONG_FRAMES 80000
 
-static WORD heard;
 static DWORD notices;
 
 static void answer(const char *name, DWORD got) {
@@ -193,7 +192,6 @@ static void statuses(void) {
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (msg == 0x3B9) {
-        heard = (WORD)wparam;
         notices++;
         put(" notify=");
         put_hex((DWORD)wparam);

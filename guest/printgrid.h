@@ -14,7 +14,7 @@ int _fltused = 0;
 IMPORT int SNPRINT(UNIT *text, size_t count, const UNIT *format, ...);
 IMPORT int SPRINT_S(UNIT *text, size_t size, const UNIT *format, ...);
 
-static const char ALPHABET[13] = "%-0 5.*lhIwdq";
+static const char ALPHABET[13] = {'%', '-', '0', ' ', '5', '.', '*', 'l', 'h', 'I', 'w', 'd', 'q'};
 
 static void add_result(int answer) {
     DWORD at;
