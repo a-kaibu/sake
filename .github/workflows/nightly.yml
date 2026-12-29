@@ -253,6 +253,7 @@ jobs:
     timeout-minutes: 45
     env:
       SAKE_DST_SEEDS: "1000"
+      SAKE_DST_TIMING: "1"
       SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -263,7 +264,7 @@ jobs:
           cache-on-failure: true
       - uses: ./.github/actions/test-tools
       - name: 多い種の世界
-        run: cargo test --release --locked -p sake-linux -p sake-mac --test dst
+        run: cargo test --release --locked -p sake-linux -p sake-mac --test dst -- --nocapture
 
   report:
     name: report

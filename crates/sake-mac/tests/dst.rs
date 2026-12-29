@@ -80,8 +80,24 @@ proptest! {
 fn holds(part: usize) -> Result<(), String> {
     let all = sake_testkit::mac::dynamic_files()?;
     let seeds = sake_dst::seeds(SEEDS)?;
-    for (name, exe, _) in all.iter().skip(part).step_by(PARTS) {
-        explore(seeds.clone(), Invariance::Schedule, |plan| execute(exe, plan)).map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))?;
+    let trace = std::env::var_os("SAKE_DST_TIMING").is_some();
+    for (index, (name, exe, _)) in all.iter().enumerate().skip(part).step_by(PARTS) {
+        let timing = trace.then(std::time::Instant::now);
+        let max_steps = std::cell::Cell::new(0);
+        if timing.is_some() {
+            eprintln!("dst mac start {index} {name}");
+        }
+        let result = explore(seeds.clone(), Invariance::Schedule, |plan| {
+            let ran = execute(exe, plan)?;
+            if trace {
+                max_steps.set(max_steps.get().max(ran.steps));
+            }
+            Ok(ran)
+        });
+        if let Some(start) = timing {
+            eprintln!("dst mac end {index} {name} elapsed_ms={} max_steps={}", start.elapsed().as_millis(), max_steps.get());
+        }
+        result.map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))?;
     }
     Ok(())
 }
