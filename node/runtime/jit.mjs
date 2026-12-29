@@ -8,11 +8,8 @@
 // (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。一つの実行が
 // 32 ビットと 64 ビットの実行器を持つとき、実行器は使う前に jit_use で自分の組に替える。
 
-const SCRATCH = 64;
-const RUNNING = 96;
 const LINK_SLOTS = 4096;
 const LINK_TAGS = 1024;
-const SCRATCH_LEN = 32;
 // 中継ぎの module: import は表 env.callers (funcref、1 欄)、export は jit_call(module i32, state i32, budget i64) -> i32
 // = callers[0](module, state, budget) (call_indirect)。sake_node.wasm の import jit_call と同じ型。
 const TRAMPOLINE = new Uint8Array([
@@ -71,37 +68,26 @@ export class Jit {
   }
 
   // ブロックの import は受け口の module (crates/sake-wasm/src/adapter.rs) の export。受け口は
-  // sake_node.wasm の export を直に呼ぶので、演算と 1・2・4 バイトのメモリのアクセスは
-  // JavaScript を通らない。それ以外の長さの読み書きだけが load_block・store_block に来る。
+  // 全ての長さのメモリのアクセスも受け口が Wasm の記憶の間で直接受け渡す。
   makeNarrowSide() {
     const exports = this.exports;
     const state = new WebAssembly.Memory({ initial: 1 });
-    // state は固定の 1 ページ。伸びる guest の側だけ、呼び出しごとにビューを作る。
-    const scratch = new Uint8Array(state.buffer, SCRATCH, SCRATCH_LEN);
-    const running = new Int32Array(state.buffer, RUNNING, 1);
-    const block = (load) => (addr, len) => {
-      if (len > SCRATCH_LEN) return -1;
-      if (!load) this.bytes(exports.sake_jit_scratch(), len).set(scratch.subarray(0, len));
-      const status = exports.sake_jit_memory(load ? 1 : 0, addr, len, running[0]);
-      if (load && status === 0) scratch.set(this.bytes(exports.sake_jit_scratch(), len));
-      return status;
-    };
     const len = exports.sake_jit_adapter();
     const adapter = new WebAssembly.Module(this.bytes(exports.sake_output(), len));
     const chainLen = exports.sake_jit_chain();
     const chain = new WebAssembly.Module(this.bytes(exports.sake_output(), chainLen));
-    return this.makeSide(state, adapter, chain, { load_block: block(true), store_block: block(false) }, 1);
+    return this.makeSide(state, adapter, chain, 1);
   }
 
-  // 番地の幅ごとの一組。`adapter` は受け口の module、`chain` はつなぎの module、`blocks` は受け口が env から import する関数、
+  // 番地の幅ごとの一組。`adapter` は受け口の module、`chain` はつなぎの module、
   // `tagWords` は欄の印の 4 バイトの語の数 (32 ビットなら 1、64 ビットなら 2)。
-  makeSide(state, adapterModule, chainModule, blocks, tagWords) {
+  makeSide(state, adapterModule, chainModule, tagWords) {
     const guest = this.memory;
     const links = new WebAssembly.Table({ element: "anyfunc", initial: LINK_SLOTS, maximum: LINK_SLOTS });
     const adapter = new WebAssembly.Instance(adapterModule, {
       // 受け口の sake.jit_* は sake_node.wasm の export の sake_jit_* (演算ごとの口、jit_load・jit_store・jit_high)。
       sake: Object.fromEntries(Object.entries(this.exports).filter(([name]) => name.startsWith("sake_jit_")).map(([name, f]) => [name.slice("sake_".length), f])),
-      env: { state, guest, ...blocks },
+      env: { state, guest },
     });
     // つなぎの表を import するのはつなぎの module (crates/sake-wasm/src/chain.rs) だけ。ブロックはその
     // chain を import する (表を import する Instance が多いと、V8 の Instance と Table.set が重くなる)。
@@ -230,7 +216,7 @@ export class Jit {
       jit_wide: (adapterPtr, adapterLen, chainPtr, chainLen) => {
         try {
           const [adapter, chain] = [[adapterPtr, adapterLen], [chainPtr, chainLen]].map(([ptr, len]) => new WebAssembly.Module(this.bytes(ptr, len)));
-          const side = this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, {}, 2);
+          const side = this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, 2);
           this.useSide(side);
           return this.sides.push(side) - 1;
         } catch {

@@ -21,14 +21,13 @@ const _: () = assert!(SCRATCH == 64);
 #[derive(Default)]
 pub(super) struct Data {
     pub(super) ram: Vec<u8>,
-    pub(super) state: Option<Memory>,
-    /// 長さが 1・2・4 でない読み書きの数 (load_block・store_block)。
+    /// 長さが 1・2・4 でない読み書きの数 (jit_memory)。
     pub(super) blocks: u32,
     /// 演算の口が演算した回数。
     pub(super) computed: u64,
     /// 直前の演算の二語目 (jit_high の答え。Node のホストと同じもの)。
     pub(super) high: i64,
-    /// jit_store が受けた、書いたブロックの先頭 (状態の記憶の RUNNING)。
+    /// jit_store と jit_memory が受けた、書いたブロックの先頭 (状態の記憶の RUNNING)。
     pub(super) running: Vec<i32>,
 }
 
@@ -111,24 +110,17 @@ pub(super) fn window(len: usize) -> core::ops::Range<usize> {
     SCRATCH_AT..SCRATCH_AT.wrapping_add(len)
 }
 
-/// 状態の記憶の受け渡しの領域 `len` バイト。
-pub(super) fn scratch(caller: &Caller<'_, Data>, len: usize) -> Vec<u8> {
-    let state = caller.data().state.unwrap();
-    state.data(caller)[window(len)].to_vec()
-}
-
-pub(super) fn put_scratch(caller: &mut Caller<'_, Data>, bytes: &[u8]) {
-    let state = caller.data().state.unwrap();
-    state.data_mut(caller)[window(bytes.len())].copy_from_slice(bytes);
-}
+// 状態の記憶とホストの記憶は別。受け渡しの位置も意図して異なる。
+const HOST_AT: u32 = 0x1234;
 
 pub(super) fn instance() -> (Store<Data>, Instance, Memory) {
     let engine = Engine::default();
     let mut store = Store::new(&engine, Data { ram: vec![0; 0x100], ..Data::default() });
     let memory = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
-    store.data_mut().state = Some(memory);
+    let guest = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
     let mut linker = Linker::<Data>::new(&engine);
     linker.define("env", "state", memory).unwrap();
+    linker.define("env", "guest", guest).unwrap();
     for import in adapter::ARITH {
         let (params, _) = import.arity();
         let ty = FuncType::new(vec![ValType::I32; usize::from(params)], [ValType::I64]);
@@ -183,36 +175,28 @@ pub(super) fn instance() -> (Store<Data>, Instance, Memory) {
         })
         .unwrap();
     linker
-        .func_wrap("env", "load_block", |mut caller: Caller<'_, Data>, addr: i32, len: i32| -> i32 {
+        .func_wrap("sake", "jit_memory", move |mut caller: Caller<'_, Data>, load: i32, addr: i32, len: i32, running: i32| -> i32 {
             caller.data_mut().blocks = caller.data().blocks.wrapping_add(1);
-            if !(0..=32).contains(&len) {
-                return -1;
-            }
-            match range(addr, len) {
-                None => 1,
-                Some(at) => {
-                    let bytes = caller.data().ram[at].to_vec();
-                    put_scratch(&mut caller, &bytes);
-                    0
-                }
-            }
-        })
-        .unwrap();
-    linker
-        .func_wrap("env", "store_block", |mut caller: Caller<'_, Data>, addr: i32, len: i32| -> i32 {
-            caller.data_mut().blocks = caller.data().blocks.wrapping_add(1);
-            if !(0..=32).contains(&len) {
-                return -1;
-            }
+            assert!((0..=32).contains(&len));
+            let start = usize::try_from(HOST_AT).unwrap();
             let at = range(addr, len);
+            if load == 1 {
+                let Some(at) = at else { return 1 };
+                let bytes = caller.data().ram[at].to_vec();
+                guest.write(&mut caller, start, &bytes).unwrap();
+                return 0;
+            }
+            assert_eq!(load, 0);
+            caller.data_mut().running.push(running);
             if let Some(at) = at.clone() {
-                let bytes = scratch(&caller, at.len());
+                let mut bytes = vec![0; at.len()];
+                guest.read(&caller, start, &mut bytes).unwrap();
                 caller.data_mut().ram[at].copy_from_slice(&bytes);
             }
             stored(at.is_some(), addr, len)
         })
         .unwrap();
-    let bytes = adapter::module();
+    let bytes = adapter::module(HOST_AT);
     wasmparser::Validator::new().validate_all(&bytes).unwrap();
     let module = Module::new(&engine, &bytes).unwrap();
     let instance = linker.instantiate_and_start(&mut store, &module).unwrap();

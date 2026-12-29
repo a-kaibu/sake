@@ -2,8 +2,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use wasm_encoder::{BlockType, Function, Instruction, MemArg, ValType};
-use crate::abi::{Import, RUNNING, SCRATCH};
-use super::{HIGH, LOAD, LOAD_BLOCK, STORE, STORE_BLOCK, arith_function, fields, words};
+use crate::abi::{Import, RUNNING, SCRATCH, SCRATCH_BYTES};
+use super::{HIGH, LOAD, MEMORY, STORE, arith_function, fields, words};
 
 /// 受け渡しの領域の先頭への、揃え `align` の記憶の番地。
 pub(super) fn scratch(align: u32) -> MemArg {
@@ -52,14 +52,41 @@ pub(super) fn word_path(body: &mut Function) {
     body.instruction(&Instruction::LocalGet(1));
 }
 
-/// 1・2・4 バイトでない長さの道: `call(addr, len)` の答えを局所変数 `local` に置き、負なら止める。
-/// 1・2・4 バイトの道の `if` を閉じる。
-#[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
-pub(super) fn otherwise_block(body: &mut Function, call: u32, local: u32) {
+/// 受け渡しの領域のうち、命令が扱うバイトだけを写す。0 は状態の記憶、1 はホストの記憶。
+fn copy(body: &mut Function, host_at: u32, load: bool) {
+    let (to, from, dst_mem, src_mem) = if load { (SCRATCH, host_at, 0, 1) } else { (host_at, SCRATCH, 1, 0) };
+    body.instruction(&Instruction::I32Const(to.cast_signed()));
+    body.instruction(&Instruction::I32Const(from.cast_signed()));
+    body.instruction(&Instruction::LocalGet(1));
+    body.instruction(&Instruction::MemoryCopy { src_mem, dst_mem });
+}
+
+/// 1・2・4 バイト以外もホストの Wasm を直に呼ぶ。書く前に長さを調べ、読み出しが成功したときだけ状態に写す。
+fn otherwise_block(body: &mut Function, host_at: u32, local: u32, load: bool) {
     body.instruction(&Instruction::Else);
+    body.instruction(&Instruction::LocalGet(1));
+    body.instruction(&Instruction::I32Const(SCRATCH_BYTES.cast_signed()));
+    body.instruction(&Instruction::I32GtU);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    body.instruction(&Instruction::Unreachable);
+    body.instruction(&Instruction::End);
+    if !load {
+        copy(body, host_at, false);
+    }
+    body.instruction(&Instruction::I32Const(i32::from(load)));
     body.instruction(&Instruction::LocalGet(0));
     body.instruction(&Instruction::LocalGet(1));
-    body.instruction(&Instruction::Call(call));
+    body.instruction(&Instruction::I32Const(0));
+    body.instruction(&Instruction::I32Load(crate::emit::at(RUNNING, 2)));
+    body.instruction(&Instruction::Call(MEMORY));
+    if load {
+        body.instruction(&Instruction::LocalTee(local));
+        body.instruction(&Instruction::I32Eqz);
+        body.instruction(&Instruction::If(BlockType::Empty));
+        copy(body, host_at, true);
+        body.instruction(&Instruction::End);
+        body.instruction(&Instruction::LocalGet(local));
+    }
     body.instruction(&Instruction::End);
     trap_if_negative(body, local, false);
 }
@@ -67,8 +94,8 @@ pub(super) fn otherwise_block(body: &mut Function, call: u32, local: u32) {
 /// `load(addr, len) -> status`。局所変数 2 は jit_load の答え (i64)。
 ///
 /// # 契約
-/// - 後: `load(addr, len) -> status` の本体: 1・2・4 バイトは jit_load の答えを受け渡しの領域へ置き、他の長さは load_block を呼ぶ。約束に合わない答えは trap @test(memory_matches_ram)
-pub(super) fn load(body: &mut Function) {
+/// - 後: `load(addr, len) -> status` の本体: 1・2・4 バイトは jit_load の答えを受け渡しの領域へ置き、他の長さは jit_memory で読み成功時だけ写す。約束に合わない答えは trap @test(memory_matches_ram)
+pub(super) fn load(body: &mut Function, host_at: u32) {
     word_path(body);
     body.instruction(&Instruction::Call(LOAD));
     trap_if_negative(body, 2, true);
@@ -95,14 +122,14 @@ pub(super) fn load(body: &mut Function) {
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::I32Const(0));
     body.instruction(&Instruction::End);
-    otherwise_block(body, LOAD_BLOCK, 3);
+    otherwise_block(body, host_at, 3, true);
 }
 
 /// `store(addr, len) -> status`。局所変数 2 は jit_store の答え (i32)。
 ///
 /// # 契約
-/// - 後: `store(addr, len) -> status` の本体: 1・2・4 バイトは受け渡しの領域の値と RUNNING で jit_store を呼び、他の長さは store_block を呼ぶ。約束に合わない答えは trap @test(memory_matches_ram)
-pub(super) fn store(body: &mut Function) {
+/// - 後: `store(addr, len) -> status` の本体: 1・2・4 バイトは受け渡しの領域の値と RUNNING で jit_store を呼び、他の長さは jit_memory で書く。約束に合わない答えは trap @test(memory_matches_ram)
+pub(super) fn store(body: &mut Function, host_at: u32) {
     word_path(body);
     for (len, load) in [(1, Instruction::I32Load8U(scratch(0))), (2, Instruction::I32Load16U(scratch(1)))] {
         len_is(body, len);
@@ -118,7 +145,7 @@ pub(super) fn store(body: &mut Function) {
     body.instruction(&Instruction::I32Const(0));
     body.instruction(&Instruction::I32Load(crate::emit::at(RUNNING, 2)));
     body.instruction(&Instruction::Call(STORE));
-    otherwise_block(body, STORE_BLOCK, 2);
+    otherwise_block(body, host_at, 2, false);
 }
 
 /// 演算の import: 演算の口を引数のまま呼び、二語の演算なら二語目も受ける。引数の後の局所変数は
