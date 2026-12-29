@@ -3,9 +3,10 @@
 use core::time::Duration;
 use kome::Instant;
 use sake_core::host::Clock as _;
-use super::{Behavior, Contents, End, Executable, FakeHost, I386, IDENTITY, Options, Reference, WallClock, Whole, home, image, run};
+use super::{Behavior, End, FakeHost, Options, WallClock, Whole, image, start_with};
 
 /// clock_gettime64 と clock_getres_time64 の結果を順に標準出力へ書く。
+#[cfg(test)]
 fn readings(wall: WallClock) -> Vec<u8> {
     // sub esp, 16; mov ecx, esp
     let mut code = vec![0x83, 0xEC, 16, 0x89, 0xE1];
@@ -21,11 +22,9 @@ fn readings(wall: WallClock) -> Vec<u8> {
     code.extend([0xB8, 1, 0, 0, 0, 0x31, 0xDB, 0xCD, 0x80]);
     let mut host = FakeHost::new(Behavior { wall, ..Behavior::default() });
     host.sleep_until(Instant::from_nanos(1_007_999_999));
-    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity: IDENTITY };
-    let mut disk = home(IDENTITY, host.wall(), Executable { name: c"guest", contents: &image(&code) }).unwrap();
-    let outcome = run(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, Options::default());
+    let (outcome, out) = start_with(host, &image(&code), &[c"guest"], &mut Whole(b""), Options::default());
     assert_eq!(outcome.end, End::Exited(0));
-    host.stdout().to_vec()
+    out
 }
 
 /// 壁時計は秒の上位 32 ビットも保ち、1970 年より前は 0。どちらでも単調な時計は同じ。
