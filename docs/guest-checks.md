@@ -19,7 +19,7 @@ cargo run -q --locked -p sake-guestbuild --bin native-guest -- windows headless
 
 実行結果は `target/windows-headless.txt` と `.err` に残る。記録は `guest/headless.golden`、標準エラーがあるものは同名の `.stderr`、終了コードは一覧の `exit`（既定は 42）を使う。CI の Windows に固有の差を確かめるときだけ `windows windows-2025 headless` を渡す。
 
-同じ記録を偽のホストで確かめる。専用の試験を持つ `own = true` では `tests`（省略時はゲスト名）が試験の名前になる。それ以外の例も併記する。
+同じ記録を偽のホストで確かめる。専用の試験を持つ `own = true` では `tests`（既定はゲスト名）が試験の名前になる。それ以外の例も併記する。
 
 ```sh
 cargo test --locked -p sake --test headless the_default_host_matches_windows
