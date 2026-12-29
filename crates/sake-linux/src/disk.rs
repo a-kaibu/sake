@@ -7,6 +7,7 @@ use std::ffi::CStr;
 use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_linux_core::epoll::Fed;
+use sake_linux_core::time::Moment;
 use sake_files::store::{InMemory, Store};
 use sake_files::{Access, Answer, Files, Process, Reading, Rules, Start, Time};
 
@@ -21,26 +22,13 @@ const MASK: u16 = 0o022;
 /// 記述子の数の上限 (RLIMIT_NOFILE の既定)。
 pub(crate) const DESCRIPTORS: u32 = 1024;
 
-/// カーネルが粗い時計を進める間 (CONFIG_HZ = 250 の一刻み) のナノ秒。
-pub(crate) const TICK: u64 = 4_000_000;
-/// [`WallClock`] の一つのナノ秒。
-const WALL_UNIT: u64 = 100;
-
-/// 粗い時計の指す、壁時計の時刻。
-///
-/// # 契約
-/// - 後: `wall` 以前の、一番近い刻みの時刻 @test(sake-linux disk::tests::files_keep_the_time_of_the_last_tick)
-pub(crate) const fn coarse(wall: WallClock) -> WallClock {
-    WallClock { utc: wall.utc.saturating_sub(wall.utc % (TICK / WALL_UNIT)), bias: wall.bias }
-}
-
 /// ファイルに残す、壁時計の時刻。Linux は粗い時計の時刻を残すので、同じ刻みの中の操作は同じ時刻になる。
 ///
 /// # 契約
 /// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの、粗い時計の時刻。それより前なら 0 @test(times_match_linux) @test(sake-linux disk::tests::files_keep_the_time_of_the_last_tick)
-pub(crate) const fn stamp(wall: WallClock) -> Time {
-    let ticks = coarse(wall).utc.saturating_sub(WallClock::EPOCH_1970);
-    Time { seconds: (ticks / 10_000_000).cast_signed(), nanos: low32((ticks % 10_000_000).wrapping_mul(100)) }
+pub(crate) fn stamp(wall: WallClock) -> Time {
+    let at = Moment::from(wall.since_unix_epoch()).coarse();
+    Time { seconds: at.seconds.cast_signed(), nanos: low32(at.nanos) }
 }
 
 /// プロセスの外へつながる記述子。

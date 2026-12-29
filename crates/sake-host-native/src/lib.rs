@@ -535,12 +535,12 @@ impl Clock for NativeHost {
         if let Time::Virtual(time) = self.time {
             return time.wall();
         }
-        // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
-        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
-        let utc = u64::clamped(since).saturating_add(WallClock::EPOCH_1970);
-        // jiff の秒のずれは地方時 - UTC。Bias は UTC - 地方時の分。
-        let offset = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
-        WallClock { utc, bias: offset.saturating_neg() / 60 }
+        let since = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(elapsed) => elapsed,
+            Err(_) => std::time::Duration::ZERO,
+        };
+        let local_minus_utc = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
+        WallClock::from_unix_time(since, local_minus_utc.saturating_neg() / 60)
     }
 
     /// # 契約

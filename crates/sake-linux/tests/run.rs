@@ -20,6 +20,8 @@ use sake_testkit::linux;
 mod pieces;
 use self::pieces::Pieces;
 
+#[path = "run/clock.rs"]
+mod clock;
 #[path = "run/watched.rs"]
 mod watched;
 

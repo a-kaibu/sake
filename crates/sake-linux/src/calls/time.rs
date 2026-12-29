@@ -6,11 +6,10 @@ use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::time::{Moment, moment};
+use sake_linux_core::time::{Moment, TICK, moment};
 
 use crate::abi::Abi;
 use crate::calls::Service;
-use crate::disk::{TICK, coarse};
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
@@ -63,9 +62,8 @@ impl Shape {
 ///
 /// # 契約
 /// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの秒とナノ秒。それより前なら 0 @test(sake-linux calls::time::tests::the_wall_clock_counts_from_1970)
-pub(crate) const fn since_1970(wall: WallClock) -> Moment {
-    let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
-    Moment { seconds: ticks / 10_000_000, nanos: (ticks % 10_000_000).wrapping_mul(100) }
+pub(crate) fn since_1970(wall: WallClock) -> Moment {
+    wall.since_unix_epoch().into()
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -81,14 +79,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // CLOCK_REALTIME と、うるう秒の無いもの (ずれを知らされていなければ同じ)。
             0 | 11 => since_1970(self.host.wall()),
             // CLOCK_REALTIME_COARSE。
-            5 => since_1970(coarse(self.host.wall())),
+            5 => since_1970(self.host.wall()).coarse(),
             // CLOCK_MONOTONIC と、その調整の無いもの、止まっている間も進むもの。
             1 | 4 | 7 => moment(self.host.now().nanos()),
             // CLOCK_MONOTONIC_COARSE。
-            6 => {
-                let now = self.host.now().nanos();
-                moment(now.saturating_sub(now % TICK))
-            }
+            6 => moment(self.host.now().nanos()).coarse(),
             // 使った CPU の時間と、最上位のビットの立つ、他のプロセスか記述子の時計。
             2 | 3 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
             // 目覚ましの付く時計 (8・9) は、電池で動く時計のある機械だけにある。

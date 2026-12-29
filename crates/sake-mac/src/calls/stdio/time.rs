@@ -1,6 +1,6 @@
 //! 時刻と暦の関数。
 
-use sake_core::host::{Clock, Console, WallClock};
+use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::calendar::{self, Request, Tm, Zoned};
@@ -18,8 +18,8 @@ const OVERFLOW: u8 = 84;
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// 今の時刻。
-    pub(super) fn moment(&mut self) -> Moment {
-        sake_mac_core::time::moment(self.host.wall().utc.saturating_sub(WallClock::EPOCH_1970))
+    pub(in crate::calls) fn moment(&mut self) -> Moment {
+        Moment::from_unix_time(self.host.wall().since_unix_epoch())
     }
 
     /// `time(at)`
