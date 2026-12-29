@@ -65,7 +65,7 @@ fn a_completed_round_is_counted_once() {
 
 /// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
 /// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と、EFLAGS の `dec` の作り方 (LAZY_OP・LAZY_A・LAZY_B) は
-/// 抜け道 (周の入口へ戻る・終わり) ごとに書く。TF で一度も走らなければ書かない。周を繰り返すときは
+/// 周の終わりで共用する出口に一度だけ書く。TF や実行量不足で一度も走らなければ書かない。周を繰り返すときは
 /// 記憶へ書かない (局所変数に持つ)。
 #[test]
 pub(super) fn registers_the_loop_keeps_are_not_written_back() {
@@ -75,10 +75,10 @@ pub(super) fn registers_the_loop_keeps_are_not_written_back() {
         assert_eq!(accesses(&wasm, slot(kept)).1, 0, "{kept:?}");
     }
     for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx)] {
-        assert_eq!(accesses(&wasm, changed).1, 2, "{changed}");
+        assert_eq!(accesses(&wasm, changed).1, 1, "{changed}");
     }
     for lazy in [sake_wasm::abi::LAZY_OP, sake_wasm::abi::LAZY_A, sake_wasm::abi::LAZY_B] {
-        assert_eq!(accesses(&wasm, lazy).1, 2, "{lazy}");
+        assert_eq!(accesses(&wasm, lazy).1, 1, "{lazy}");
     }
 }
 
@@ -110,5 +110,31 @@ pub(super) fn an_access_compares_its_page_once() {
     let none = count(&[0xEB, 0x10]);
     for access in [&[0x8Bu8, 0x46, 0x08][..], &[0x66, 0x8B, 0x46, 0x08], &[0x8A, 0x46, 0x08], &[0x89, 0x47, 0x04], &[0xF2, 0x0F, 0x11, 0x07]] {
         assert_eq!(count(&[access, &[0xEB, 0x10]].concat()), none + 1, "{access:x?}");
+    }
+}
+
+/// 直接分岐の行き先は反復中には要らない。次の番地を作る select は、戻る br の後の出口にだけ置く。
+#[test]
+fn a_loop_selects_its_next_address_only_on_exit() {
+    use wasmparser::{Operator, Parser, Payload};
+    for bytes in [
+        &[0x49, 0x75, 0xFD][..], // dec ecx; jnz
+        &[0x49, 0x74, 0xFD], // dec ecx; jz
+        &[0x39, 0xC8, 0x72, 0xFC], // cmp eax,ecx; jb
+    ] {
+        let wasm = tier_module(bytes);
+        let (mut back, mut choices) = (false, 0usize);
+        for payload in Parser::new(0).parse_all(&wasm) {
+            let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+            for op in body.get_operators_reader().unwrap() {
+                let op = op.unwrap();
+                back |= matches!(op, Operator::Br { .. });
+                if matches!(op, Operator::Select) {
+                    assert!(back, "{bytes:02x?}");
+                    choices += 1;
+                }
+            }
+        }
+        assert_eq!(choices, 1, "{bytes:02x?}");
     }
 }

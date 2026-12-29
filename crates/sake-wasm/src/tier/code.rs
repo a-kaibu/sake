@@ -73,12 +73,8 @@ impl Tier<'_> {
                     Un::Clz => Instruction::I32Clz,
                 });
             }
-            Node::Select(mut c, mut a, mut b) => {
-                // select は 0 以外を真とする。JNZ の (x == 0) ^ 1 なら二度入れ替えて x をそのまま渡す。
-                while let Some(other) = self.inverse(c) {
-                    core::mem::swap(&mut a, &mut b);
-                    c = other;
-                }
+            Node::Select(c, a, b) => {
+                let (c, a, b) = self.selected(c, a, b);
                 self.value(a);
                 self.value(b);
                 self.value(c);
@@ -147,6 +143,13 @@ impl Tier<'_> {
             crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, used);
         }
         if let (Some(step), Code::Next) = (step, code) {
+            if steps == 0 && let Some(partial) = self.partial {
+                // 周の共通の出口。端数が残れば関数のラベルへ Short を渡し、他は連結する。
+                self.op(Instruction::I32Const(Code::Short.number()));
+                self.op(Instruction::LocalGet(partial));
+                self.op(Instruction::BrIf(self.code.depth()));
+                self.op(Instruction::Drop);
+            }
             // つながらなければ chain が Next を返す。
             crate::emit::chain(&mut self.code, local(self.block, step.after().eip), used, self.chain);
         } else if code == Code::Short {
@@ -173,11 +176,16 @@ impl Tier<'_> {
             self.exit_if(None, 0, Code::Interpret);
             return;
         }
+        self.leave_before_start(Code::Interpret);
+    }
+
+    /// まだ一周も走っていなければ、入口の番地だけを戻して返せる。
+    pub(super) fn leave_before_start(&mut self, code: Code) {
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.konst(0);
         self.konst(self.block.start());
         self.op(Instruction::I32Store(at_state(abi::EIP)));
-        self.return_code(Code::Interpret);
+        self.return_code(code);
         self.op(Instruction::End);
     }
 
