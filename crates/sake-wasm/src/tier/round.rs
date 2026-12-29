@@ -17,13 +17,14 @@ pub(super) fn direct(block: &Block, eip: Value) -> bool {
 
 impl Tier<'_> {
     /// 条件分岐なら、反復するときだけ入る if を開く。無条件の直接分岐なら開かない。
+    #[flux_rs::spec(fn(&mut Self, Value) -> bool)]
     fn if_returning(&mut self, eip: Value) -> bool {
         let Some(Node::Select(c, a, b)) = self.block.node(eip) else { return false };
         let (test, yes, _) = self.selected(c, a, b);
         self.value(test);
         // 条件の式が残れば計算した値を保存し、出口の select は同じ値を使う。
-        if let Some(slot) = self.inline.get_mut(test.index()) && *slot {
-            *slot = false;
+        let save = if let Some(slot) = self.inline.get_mut(test.index()) { core::mem::take(slot) } else { false };
+        if save {
             self.op(Instruction::LocalTee(local(self.block, test)));
         }
         if self.block.node(yes) != Some(Node::Const(self.block.start())) {

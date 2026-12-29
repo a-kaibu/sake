@@ -130,12 +130,12 @@ impl<'a> Sketch<'a> {
         let eip = last.after().eip;
         // state_uses は固定長の配列で、追加の根も高々三つ。順番と重複を保ったまま、局所の反復子を再利用する。
         let state = state_uses(block, &last);
-        let roots = || state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
+        let roots = |terminal: Option<Value>| state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
             .chain(last.after().regs.contains(&eip).then_some(eip))
-            .chain(leaves)
+            .chain(terminal)
             .chain(full.then_some(last.after().flags));
         let mut main = alloc_flags(block.nodes.len());
-        reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots()), &mut main);
+        reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots(leaves)), &mut main);
         // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
         let mmx = mmx::Plan::new(block);
         let x87 = x87::plan(block, loops, mmx.any, form);
@@ -147,16 +147,15 @@ impl<'a> Sketch<'a> {
                 && state.into_iter().flatten().filter(|(value, _)| *value == eip).count() == 1;
             let effects = block.effects.iter().flat_map(placed);
             if defer {
-                let forced = roots().filter(|value| *value != eip).chain(effects);
-                inlined_with_uses(block, &main, forced, core::iter::once(eip))
+                inlined_with_uses(block, &main, roots(None).chain(effects), core::iter::once(eip))
             } else {
-                inlined(block, &main, roots().chain(effects))
+                inlined(block, &main, roots(leaves).chain(effects))
             }
         } else {
             // 終端は value() で読む。途中の抜け道で使う根も数え、同じ式を何度も書かない。
             // 作用へ局所変数の番号で渡す値は、従来どおり局所変数に置く。
             let uses = fault_uses(block);
-            inlined_with_counts(block, &main, block.effects.iter().flat_map(placed), roots(), uses)
+            inlined_with_counts(block, &main, block.effects.iter().flat_map(placed), roots(leaves), uses)
         };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);
