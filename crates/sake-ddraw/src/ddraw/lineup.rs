@@ -84,6 +84,7 @@ const fn same_bytes(left: &[u8], right: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::vtables::IDIRECT3DEXECUTEBUFFER;
 
     /// 新しい版は古い版の初めの部分ではなく、別の物の表や、足りない表は並ばない。
     #[test]
@@ -92,7 +93,8 @@ mod tests {
         assert!(!continues(&IDIRECTDRAWSURFACE4, &IDIRECTDRAWSURFACE3));
         assert!(!continues(&IDIRECTDRAWSURFACE1, &IDIRECTDRAW7));
         assert!(!continues(&IDIRECTDRAW, &IDIRECTDRAW7));
-        assert!(matches(&IDIRECT3D, &IDIRECT3DTEXTURE, 4) && !matches(&IDIRECT3D, &IDIRECT3DTEXTURE, 5));
+        assert!(matches(&IDIRECT3D, &IDIRECT3DTEXTURE, 3) && !matches(&IDIRECT3D, &IDIRECT3DTEXTURE, 4));
+        assert!(matches(&IDIRECT3DTEXTURE, &IDIRECT3DEXECUTEBUFFER, 4) && !matches(&IDIRECT3DTEXTURE, &IDIRECT3DEXECUTEBUFFER, 5));
         assert!(!same_bytes(b"", b"") && !same_bytes(b"ab", b"ac") && same_bytes(b"ab", b"ab"));
         assert_eq!(tail("A::B", "A"), b"::B");
         assert_eq!(tail("A", "Long"), b"");
