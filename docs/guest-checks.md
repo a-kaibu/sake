@@ -1,0 +1,72 @@
+# 実機の記録とゲストの照合
+
+リポジトリの頂で動かす。まず次の二つで、ゲストをビルドせずに、記録の不足と照合する試験の選び漏れを切り分けられる。
+
+```sh
+cargo test --locked -p sake-guestbuild --test records -- --nocapture
+cargo test --locked -p sake-ci --test fixtures
+```
+
+前者は Windows の登録・記録・資源、macOS の出力と終了コードの組、Linux の C の源と作る ELF の一覧を点検する。後者は実際のファイルを使い、共有画像だけを変えた場合を含め、変更ごとに CI がどの照合を選ぶか確かめる。実機を動かした結果は、下の手順で別に確かめる。
+
+## Windows
+
+LLVM の道具が PATH に無ければ、`SAKE_LLVM_BIN` にそのディレクトリを設定する。Windows で一件だけ動かすには、`guest/guests.toml` の `golden = true` の名前を渡す。
+
+```sh
+cargo run -q --locked -p sake-guestbuild --bin native-guest -- windows headless
+```
+
+実行結果は `target/windows-headless.txt` と `.err` に残る。記録は `guest/headless.golden`、標準エラーがあるものは同名の `.stderr`、終了コードは一覧の `exit`（既定は 42）を使う。CI の Windows に固有の差を確かめるときだけ `windows windows-2025 headless` を渡す。
+
+同じ記録を偽のホストで確かめる。専用の試験を持つ `own = true` では `tests`（省略時はゲスト名）が試験の名前になる。それ以外の例も併記する。
+
+```sh
+cargo test --locked -p sake --test headless the_default_host_matches_windows
+cargo test --locked -p sake --test guests loadbitmap::the_default_host_matches_windows
+```
+
+実ホストは `cargo build --locked --release -p sake-cli` と `cargo run -q --locked -p sake-ci -- fonts` で実行ファイルとフォントを用意し、上の `windows headless` を `sake headless` に替える。結果は `target/sake-headless.txt` と `.err` に残る。
+
+画像などは `guest/` 直下の `.rc` に `番号 種類 "ディレクトリ/名前.拡張子"` の形で書く。別のゲストの `.rc` を `#include "名前.rc"` で取り込む場合も、共有の画像だけが変われば使うゲストを作り直す。作り直しの試験は `cargo test --locked -p sake-guestbuild --test kept a_shared_resource` で動かせる。
+
+## macOS
+
+`guest/mac/golden/` は kikizake の `mac/objc/golden/` の写し。同じ実行の `.stdout`（空でも残す）と `.exit`（十進の終了コード、SIGABRT なら 134）を組で扱う。Objective-C の例は clang と ld64.lld で作って sake 上で照合する。
+
+```sh
+cargo test --locked -p sake-mac --test messaging messages_run_as_the_methods_say
+```
+
+静的リンクした Mach-O の記録は別に `crates/sake-macho/tests/macos/` の `loads.txt` と `answers.txt` にある。
+
+## Linux
+
+x86-64 の Linux で 32 ビット実行と `setarch i386 -R` が使える環境では、同じ ELF を Linux と sake の参照実行器・翻訳した実行器で動かし、標準出力、標準エラー、終わり方を比べる。
+
+```sh
+cargo test --locked -p sake-linux --test native cat_copies_like_linux
+```
+
+C のゲストを増やすときは `crates/sake-guestbuild/src/linux.rs` に CPU と出力名を加える。Rust のゲストも含めて走らせるには、その機械に合う組を使う。
+
+```sh
+# x86-64
+rustup target add i686-unknown-linux-musl
+cargo test --locked -p sake-linux --test native --test files
+# arm64
+rustup target add aarch64-unknown-linux-musl
+cargo test --locked -p sake-linux --test arm64 --test files
+```
+
+## Node の V8 で切り分ける
+
+Node と `wasm32-unknown-unknown` が必要。Windows は headless、macOS は上の Mach-O の記録（対応外の四つは止まる理由）、Linux は参照実行器の結果と照合する。
+
+```sh
+cargo test --locked -p sake-node --test node the_node_host_matches_windows_with_v8_compiled_blocks
+cargo test --locked -p sake-node --test mac every_mac_program_on_node_ends_as_on_macos
+cargo test --locked -p sake-node --test linux every_linux_program_on_node_ends_as_the_reference
+```
+
+記録に差が出たら、実機の OS の版・CPU・言語設定と、使った入力・コマンド・終了コードを残し、同じ条件で再度測る。出力は改行や空のファイルも含め、実機で得たバイト列を保存する。これらの照合コマンドが記録を上書きすることはない。
