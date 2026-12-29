@@ -36,8 +36,6 @@ env:
   SAKE_HOURLY: ${{ github.event_name == 'push' || github.event.schedule == '7 * * * *' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # ゲストは clang・lld-link・llvm-dlltool でビルドする (crates/sake-guestbuild)。
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
   scope:
@@ -107,7 +105,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -135,7 +133,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -229,7 +227,7 @@ jobs:
           # 変更前 (main との分かれ目) を作業木に出して、同じ機械で交互に測る。
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: bench-${{ matrix.part }}
@@ -272,7 +270,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -295,7 +293,7 @@ jobs:
         uses: ./.github/actions/apt
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
-          packages: clang lld mingw-w64-i686-dev
+          packages: mingw-w64-i686-dev
       - run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
       - name: 機械のフォント
         run: sake-ci fonts
@@ -383,12 +381,14 @@ jobs:
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         if: needs.scope.outputs.oracle-cpu == 'true'
         run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+      - uses: ./.github/actions/llvm
+        if: needs.scope.outputs.oracle-types == 'true'
       - name: mingw-w64 のヘッダ
         if: needs.scope.outputs.oracle-types == 'true'
         uses: ./.github/actions/apt
         with:
           has: /usr/x86_64-w64-mingw32/include/windows.h
-          packages: clang mingw-w64-i686-dev mingw-w64-x86-64-dev
+          packages: mingw-w64-i686-dev mingw-w64-x86-64-dev
       - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
         if: needs.scope.outputs.oracle-types == 'true'
         run: cargo run -q --release --locked --manifest-path checks/win32-types/Cargo.toml -- check
@@ -409,7 +409,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -531,7 +531,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -561,8 +561,6 @@ jobs:
     runs-on: windows-2025
     # 全ての記録 (約 2200) を比べると 30 分ほどかかる。時間切れの run は通らないので変更の起点が進まず、次の run もまた全てになる。
     timeout-minutes: 50
-    env:
-      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:
       run:
         shell: bash
@@ -589,6 +587,7 @@ jobs:
             echo "TMP=$root\\tmp"
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -623,8 +622,6 @@ jobs:
       actions: read
     runs-on: windows-2025
     timeout-minutes: 30
-    env:
-      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:
       run:
         shell: bash
@@ -652,6 +649,7 @@ jobs:
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:

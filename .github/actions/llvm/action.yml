@@ -1,0 +1,11 @@
+name: llvm
+description: ゲストを作る LLVM 23.1.7 を用意し、SAKE_LLVM_BIN と PATH に設定する
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
+      run: |
+        rustc --edition=2024 "$GITHUB_ACTION_PATH/install.rs" -o "$RUNNER_TEMP/sake-llvm$EXE"
+        "$RUNNER_TEMP/sake-llvm$EXE" "$RUNNER_TEMP" --github

@@ -17,7 +17,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
   build:
@@ -33,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       # 依存の crate は、main の CI の clippy が残した途中結果を使う。
       - uses: ./.github/actions/restore

@@ -27,7 +27,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 # 同時に使う枠を絞る: 独立のジョブは一本の列にし、組に分けるジョブは max-parallel で抑える (枠 20 は PR と共用)。
 jobs:
@@ -167,12 +166,10 @@ jobs:
     name: ship
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - name: wasm-opt
         uses: ./.github/actions/apt
         with:
@@ -206,7 +203,6 @@ jobs:
     env:
       SAKE_DST_SEEDS: "1000"
       SAKE_DST_SECONDS: "30"
-      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -230,7 +226,6 @@ jobs:
     env:
       SAKE_DST_EVERY: "1"
       SAKE_DST_SEEDS: "4"
-      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -254,7 +249,6 @@ jobs:
     env:
       SAKE_DST_SEEDS: "1000"
       SAKE_DST_TIMING: "1"
-      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
