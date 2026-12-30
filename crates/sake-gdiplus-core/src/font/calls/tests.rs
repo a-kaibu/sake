@@ -188,7 +188,7 @@ proptest! {
     #[test]
     fn names_ignore_case(name in "[a-zA-Z ]{0,8}", other in "[a-zA-Z ]{0,8}") {
         let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-        prop_assert!(same_name(&units(&name), &units(&name.to_uppercase())));
+        prop_assert!(same_name(&units(&name), &units(&name.to_ascii_uppercase())));
         prop_assert_eq!(same_name(&units(&name), &units(&other)), name.eq_ignore_ascii_case(&other));
     }
 
