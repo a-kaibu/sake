@@ -4,13 +4,14 @@
 //! - 流れの状態だけで答える方法は [`sake_windowscodecs_core::stream`]。Stat は旗を見ず、名前はいつも NULL。
 //! - 初期化は一度だけ。断られた初期化は数えない。
 
+use sake_windowscodecs_core::object::releasing;
 use super::Windowscodecs;
 use super::objects::Object;
 use sake_windowscodecs_core::stream::calls;
 use sake_windowscodecs_core::stream::io;
 use sake_windowscodecs_core::stream::laying as layings;
 use super::flow::Flow;
-use super::objects::{release, counting};
+use super::objects::{releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
@@ -29,7 +30,7 @@ pub static IWICSTREAM: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Read", step(transferring) io::Read)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Write", step(transferring) io::Write)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Seek", step(transferring) io::Seek)),

@@ -35,7 +35,6 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, S_OK};
 use sake::win::ole32::shared::Dropped;
-use sake::win::series::{self, Method};
 
 
 mod lifetime;
@@ -46,7 +45,7 @@ pub(super) use unknown::{counting, creating};
 pub(crate) use sake_windowscodecs_core::object::{Face, Object};
 use sake_windowscodecs_core::object::faces;
 pub(super) use sake_windowscodecs_core::source::Facts;
-pub(super) use lifetime::{drop_reference, face_of, hand_out, made, release, retain, shown};
+pub(super) use lifetime::{drop_reference, face_of, hand_out, made, releasing, retain, shown};
 
 
 

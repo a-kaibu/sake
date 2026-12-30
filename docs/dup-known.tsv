@@ -42,3 +42,4 @@ exact	crates/sake-gdiplus-core/src/brush/calls/sharing.rs#Delete::resume crates/
 exact	crates/sake-gdiplus-core/src/image/lock.rs#LockBits::resume crates/sake-gdiplus-core/src/image/pixel.rs#PutPixel::resume crates/sake-gdiplus-core/src/image/pixel.rs#SetPalette::resume	分け合う画素の続きは sole::finish の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
 exact	crates/sake-gdiplus-core/src/image/create.rs#Create::resume crates/sake-gdiplus-core/src/image/create.rs#CreateFromGraphics::resume	確保の続きは made の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
 fragment	crates/sake-gdiplus-core/src/brush/calls/make.rs#cut crates/sake-gdiplus-core/src/image/sole.rs#begin	絵のポインタを calls::keyed で引いて NULL の答えを返す 4 行は共通の入り口を呼ぶだけで、続きは筆の切り出しと画素の分割で別。意図した写し
+exact	crates/sake-windowscodecs/src/objects/lifetime.rs#Wanted::received crates/sake-windowscodecs/src/scaler.rs#Wanted::received	Carry は頼みの型ごとに実装する。中身は Invoke への委譲 1 行だけで、返す型が方法ごとの Supplied なので一つにまとめられない
