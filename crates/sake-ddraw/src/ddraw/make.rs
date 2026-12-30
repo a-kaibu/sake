@@ -165,11 +165,9 @@ fn insert(ctx: &mut Ctx<'_, '_, Ddraw>, surface: Surface) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: DirectDraw でなければ `End`。場所が尽きれば `Limit`
 /// - 後: まだ連鎖にも組にも入っていない面 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 画素を確保した後で止まる
 fn fresh(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, version: SurfaceVersion) -> Result<Surface, End> {
     let pixels = backing(ctx, plane)?;
-    let owner = owned_by(ctx, API, this)?;
-    Ok(Surface::new(owner, plan.traits(), plane, Some(pixels), version))
+    Ok(Surface::new(owned_by(ctx, API, this)?, plan.traits(), plane, Some(pixels), version))
 }
 
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
