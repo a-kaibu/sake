@@ -34,6 +34,25 @@ pub struct Label {
     pub icon: u32,
 }
 
+/// 幅 `icon` の像 (無ければ 0) の後ろの、文字の左端。
+///
+/// # 契約
+/// - 後: 2 に像の幅を足す @test(the_text_starts_after_the_image)
+#[must_use]
+pub const fn text_start(icon: u32) -> u32 {
+    LEFT.saturating_add(icon)
+}
+
+/// 一字ずつ測った幅の和。
+///
+/// # 契約
+/// - 拒む: 和が 32 ビットの符号付きの数に収まらなければ `None`
+/// - 後: 幅の和 @test(letter_widths_add_up)
+#[must_use]
+pub fn text_width(letters: &[i32]) -> Option<i32> {
+    letters.iter().try_fold(0_i32, |total, &letter| total.checked_add(letter))
+}
+
 /// 項目の行の上の点が当たる部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
@@ -50,7 +69,7 @@ impl Label {
     /// - 後: 2 に像の幅を足す @test(a_selection_ends_after_the_text_within_the_column) @test(sake::guests listimages::the_default_host_matches_windows)
     #[must_use]
     pub const fn start(self) -> u32 {
-        LEFT.saturating_add(self.icon)
+        text_start(self.icon)
     }
 
     /// LVIR_SELECTBOUNDS の右端。

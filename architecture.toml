@@ -101,8 +101,8 @@ test_only = true
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "zlib-rs", "sake-num"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "zlib-rs"]
+optional = ["kome", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -326,7 +326,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-trusted = 1
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -654,16 +653,27 @@ real_time = []
 thread_locals = []
 process_globals = []
 
-[component.sake-input]
-about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core", "sake-num", "sake-ordered"]
+[component.sake-imm32-core]
+about = "imm32 の入力文脈の処理。ゲストの実行には触れない"
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-user32-core", "sake-winapi"]
+optional = ["proptest", "sake-mem"]
 unsafe = false
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 7
+
+[component.sake-input]
+about = "入力の装置の葉の DLL"
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-user32-core", "sake-imm32-core", "sake-input-core", "sake-num", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+calculations = 6
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
@@ -1279,7 +1289,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 232
+calculations = 211
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
