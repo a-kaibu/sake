@@ -2,6 +2,8 @@ use proptest::option;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
 use super::{context, detached, device, pipeline, pipeline_mut, ten_current};
+use super::profile;
+use crate::ten::Profile;
 use crate::cases::D3d11CoreCase;
 use crate::object::Kind;
 use sake_winapi::step::Halt;
@@ -40,4 +42,9 @@ fn only_a_device_answers_as_a_device() {
     let other = table(Kind::Output);
     assert!(device(&device_table, THIS).is_ok());
     assert_eq!(device(&other, THIS).err(), Some(Halt::Refused(D3d11CoreCase::NotDevice.into())));
+}
+
+#[test]
+fn a_direct3d_11_device_is_emulated() {
+    assert_eq!(profile(&table(a_device()), THIS).ok(), Some(Profile::Emulated));
 }

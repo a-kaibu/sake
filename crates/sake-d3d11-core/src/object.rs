@@ -19,6 +19,7 @@ pub mod making;
 pub mod device;
 pub mod parts;
 pub mod resources;
+pub mod viewing;
 pub mod viewports;
 #[cfg(test)]
 mod testing;

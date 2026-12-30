@@ -27,8 +27,10 @@ pub enum Which {
 pub struct Making {
     /// 相手。
     pub which: Which,
-    /// 面。
+    /// 初めに番地を作る面。
     pub face: Face,
+    /// 答えにする別の面。無ければ `face` の番地を答える。
+    pub then: Option<Face>,
 }
 
 impl Ask for Making {

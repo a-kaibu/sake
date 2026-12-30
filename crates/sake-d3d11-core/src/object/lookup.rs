@@ -12,6 +12,7 @@ use crate::cases::D3d11CoreCase;
 use crate::faces::Face;
 use crate::lives::{Id, Object, Objects};
 use crate::pipeline::Pipeline;
+use crate::ten::Profile;
 
 pub(super) const fn missing(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
@@ -32,6 +33,19 @@ pub fn device(objects: &Objects<Kind>, this: u32) -> Result<(Id, &Device), Halt>
         return Err(Halt::Refused(D3d11CoreCase::NotDevice.into()));
     };
     Ok((id, device))
+}
+
+/// 面 `this` の装置の D3D10 の段階。
+///
+/// # 契約
+/// - 拒む: 装置でないか、9 の段 (測っていない)
+/// - 後: D3D10 の装置は 10.0 か 10.1、D3D11 の装置の面は `Emulated` @test(sake_d3d11_core::object::lookup::tests::a_direct3d_11_device_is_emulated) @test(sake::guests d3d10lim::the_default_host_matches_windows)
+pub fn profile(objects: &Objects<Kind>, this: u32) -> Result<Profile, Halt> {
+    let (_, device) = device(objects, this)?;
+    if !device.is_ten() {
+        return Ok(Profile::Emulated);
+    }
+    Profile::of(device.level()).ok_or_else(|| Halt::Refused(D3d11CoreCase::FeatureLevel.into()))
 }
 
 /// 面 `this` (文脈か ID3D10Device) の文脈の番号。
