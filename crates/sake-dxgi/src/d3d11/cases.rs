@@ -5,7 +5,6 @@ sake::cases! {
     D3d11Case {
         BadPointer = "読み書きできない番地",
         BufferBind = "口の種類の旗の無いバッファ",
-        BufferFlags = "測っていないバッファの旗",
         ClassLinkage = "シェーダのクラスの結び付き",
         ContextState = "装置の状態の物でないポインタ",
         ContextStateOfTen = "Direct3D 10 の装置で作った状態の物の入れ替え",
@@ -24,8 +23,6 @@ sake::cases! {
         FeatureLevel = "測っていない能力の段",
         Format = "番号 0x85 より大きい形",
         HalfRange = "定数の見せる範囲の、最初と数の片方だけの NULL",
-        HugeTexture = "一辺が 16385 より長いテクスチャ",
-        LayoutElements = "測っていない頂点の並び (同じ意味が二つ・同じ口で違う進み方・32 より多い要素)",
         MapFlags = "STAGING の資源の、待たない写し",
         ResolveShape = "2D でない資源の ResolveSubresource",
         MipFlag = "縮小した段を作る旗の無い資源の GenerateMips",
@@ -47,7 +44,6 @@ sake::cases! {
         QueryFlags = "旗のある問い合わせ",
         SampleFlags = "測っていない旗の質の段の問い",
         ReadOnlyDepth = "書くのを止めた深さの見え方",
-        SharedExponent = "R9G9B9E5_SHAREDEXP のバッファの見え方 (実機の描画器が落ちる)",
         ShaderCode = "答えを確かめていない命令のあるシェーダで描く",
         ShaderModel = "5.0 より新しい版のシェーダ",
         SharedKind = "NT ハンドルの共有の資源のハンドル",
@@ -57,10 +53,8 @@ sake::cases! {
         DispatchSize = "どれかの向きが 65535 より多い Dispatch",
         DispatchArguments = "旗の無いバッファや 4 の倍数でない位置やバッファの外からの DispatchIndirect",
         TargetCount = "8 より多い描く先",
-        TextureFlags = "測っていないテクスチャの旗",
         SubresourceClosed = "番地を渡さない Map で開いていない番の WriteToSubresource か ReadFromSubresource (実機は落ちる)",
         UpdateTarget = "DEFAULT でないか、標本が二つ以上の資源の更新",
-        VideoFormat = "画素の単位の無い形のテクスチャ",
         ViewportCount = "16 より多い描く範囲か切り抜き",
     }
 }

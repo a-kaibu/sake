@@ -5,9 +5,10 @@ use super::drivetype::drive_type;
 use super::information::{Room, refusal, room, writes};
 use super::place::{Place, Spelling, Target, spelling};
 use super::{Form, VOLUME, clears_bytes, free_refusal};
-use crate::folders::Chars;
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, QUESTION, separator};
-use sake::win::error::WinError;
+use super::{Chars, Kind, refused_open};
+use sake_host::StorageError;
+use crate::path::{BACKSLASH, COLON, DOT, QUESTION, separator};
+use sake_winapi::error::WinError;
 
 /// 空き ≤ 全体、セクタとクラスタの大きさは 2 の冪、バイトの値は u64 に収まり、クラスタの数から決まる。どのクラスタの数でも溢れない。
 #[kani::proof]
@@ -127,4 +128,27 @@ fn volume_information_writes() {
     assert_eq!(wide.label, wide.serial);
     assert!(!wide.label || label == Room::Enough);
     assert!(!wide.system || (system == Room::Enough && wide.serial));
+}
+
+/// 記憶域の全ての失敗のうち、ディレクトリ・無い・途中が無いの三つだけに答え、ファイルとは決して答えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn refused_opens() {
+    let error = match kani::any::<u8>() % 8 {
+        0 => StorageError::IsDirectory,
+        1 => StorageError::NotFound,
+        2 => StorageError::PathNotFound,
+        3 => StorageError::AccessDenied,
+        4 => StorageError::AlreadyExists,
+        5 => StorageError::NotEmpty,
+        6 => StorageError::NotDirectory,
+        _ => StorageError::Failed,
+    };
+    let answer = refused_open(error);
+    assert_eq!(answer.is_some(), matches!(error, StorageError::IsDirectory | StorageError::NotFound | StorageError::PathNotFound));
+    match answer {
+        Some(Ok(kind)) => assert!(kind == Kind::Directory && error == StorageError::IsDirectory),
+        Some(Err(missing)) => assert_eq!(missing == WinError::FILE_NOT_FOUND, error == StorageError::NotFound),
+        None => {}
+    }
 }

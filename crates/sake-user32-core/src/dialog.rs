@@ -8,6 +8,7 @@ mod fake;
 pub mod keyboard;
 pub mod navigate;
 pub mod number;
+pub mod open;
 pub mod press;
 pub mod proc;
 pub mod relay;

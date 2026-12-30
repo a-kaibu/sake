@@ -3,6 +3,7 @@
 pub mod atoms;
 pub mod collation;
 pub mod directories;
+pub mod volumes;
 pub mod memory_status;
 pub mod conversions;
 pub mod images;

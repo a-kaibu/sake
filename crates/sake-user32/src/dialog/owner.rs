@@ -4,10 +4,9 @@
 //! EndDialog が WS_DISABLED を外して WM_ENABLE (1) を送る。見える持ち主は guest/dlgfront.golden。hWndParent が子なら、その一番上の親が持ち主になる。
 
 use crate::seq::Words;
-use sake_save::Save;
 use kome::ThreadId;
 
-use sake_user32_core::template::Template;
+use sake_user32_core::dialog::open::Opening;
 use super::super::seq::{self, Done, Effect, Send, Step};
 use super::super::{Family, Hwnd, User, family};
 use sake::end::End;
@@ -15,25 +14,6 @@ use sake::win::api::{FALSE, TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
-
-/// 作る前のダイアログ (持ち主を止めるメッセージを先に送る)。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Opening {
-    /// インスタンス。
-    pub(super) instance: u32,
-    /// テンプレート。
-    pub(super) template: Template,
-    /// 持ち主 (親の無いウィンドウ)。
-    pub(super) owner: Option<Hwnd>,
-    /// ダイアログの手続き。
-    pub(super) dlgproc: u32,
-    /// WM_INITDIALOG の引数。
-    pub(super) param: u32,
-    /// 開き方。
-    pub(super) mode: super::Mode,
-    /// W 版の関数で開いた。
-    pub(super) wide: bool,
-}
 
 /// 持ち主があれば止めてから、ダイアログを作る。
 ///

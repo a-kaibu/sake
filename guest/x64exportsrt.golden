@@ -2564,4 +2564,10 @@ dnsapi.dll functions=0x0000015f names=0x0000015f
  Util_IsIp6Running
  Util_IsRunningOnXboxOne
  WriteDnsNrptRulesToRegistry
+msimg32.dll functions=0x00000005 names=0x00000005
+ AlphaBlend
+ DllInitialize
+ GradientFill
+ TransparentBlt
+ vSetDdrawflag
 x64exportsrt: end
