@@ -20,8 +20,10 @@ use sake_user32_core::shift::{Scrolled, scrolled, Stride, copy_within};
 
 use crate::cases::User32Case;
 use crate::desktop::desktop_rect;
-use crate::paint::{own, update_sides};
-use crate::validate::{Change, change};
+use crate::paint::own;
+use sake_user32_core::invalidate::update_sides;
+use crate::validate::change;
+use sake_user32_core::invalidate::Change;
 use crate::{Hwnd, Rect, User, family, imewnd, needs};
 
 /// 関数の表。
