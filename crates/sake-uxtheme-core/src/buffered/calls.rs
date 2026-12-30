@@ -240,12 +240,10 @@ impl<S: Surface + 'static> Operation for End<S> {
 /// # Errors
 ///
 /// 無い。
-pub const fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
+pub fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     view.themes.called();
-    view.buffered.inits = Some(match view.buffered.inits {
-        Some(inits) => entered(inits),
-        None => entered(0),
-    });
+    let before = view.buffered.inits.absent(Absent::Omitted, 0);
+    view.buffered.inits = Some(entered(before));
     Ok(cleared(S_OK))
 }
 
