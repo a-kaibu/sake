@@ -16,11 +16,8 @@ use super::store::{self, Memory};
 use super::view::View;
 use sake_d3d11_core::view::Dimension;
 use super::Kind as Child;
-use super::command::{Command, submit};
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength, Index, Number, Offset};
 use sake_d3d11_core::vertices::{Arguments, Indirect, Instance, Instances, Numbered};
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
@@ -167,23 +164,6 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
         elements.push(Element { register: place.register, stream, offset: usize::try_from(place.offset).map_err(|_| refused())?, field });
     }
     Ok((elements, streams, indices))
-}
-
-/// 結び付けた物で三角形を描く。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、答えを確かめていない結び付きなら `End`
-/// - 後: 描く先の中身は、前の中身に描く命令を溜めたもの。頂点が無いか、頂点シェーダも描く先も深さも無ければ何も変わらない @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, ComObject, Call) -> Result<Reply, End>)]
-fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, Call { count, order, instances }: Call) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this.0)?;
-    if ctx.dll().detached(context)? {
-        return Ok(Reply::Return(0));
-    }
-    let command = Command::Draw { pipeline: Box::new(ctx.dll().pipeline(context)?.clone()), count, order, instances };
-    submit(ctx, api, context, command)?;
-    Ok(Reply::Return(0))
 }
 
 /// 文脈 `context` に結び付けた物で三角形を描く。
