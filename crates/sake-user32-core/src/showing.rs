@@ -15,7 +15,6 @@
 #[cfg(test)]
 mod tests;
 mod word;
-
 use crate::restack::{self, Unmeasured};
 
 /// ShowWindow の指定。
