@@ -39,6 +39,12 @@ pub trait Dated: Blocks {
     fn this_year(&mut self) -> u32;
 }
 
+/// 加えて、並べ方の表を読んだかの覚えを持つ口。文字列を地域の順で比べる関数が使う。
+pub trait Collated: Dated {
+    /// プロセスで最初の比べる呼び出しなら真。以後は偽。
+    fn first_compare(&mut self) -> bool;
+}
+
 /// この大きさ (バイト) のブロックを順に取る。0 で埋めて渡し、一つでも取れなければ取った分を返して `None`。呼んだプログラムは
 /// それぞれをヒープのブロックとして返せる。
 #[derive(Clone, Debug, PartialEq, Eq)]

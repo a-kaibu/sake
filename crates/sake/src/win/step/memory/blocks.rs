@@ -1,7 +1,7 @@
 //! 呼び出しの文脈は、処理の関数のメモリとヒープの口 ([`Blocks`]) である。
 
 use sake_kernel32_core::memory::heaps::Which;
-use sake_winapi::alloc::{Blocks, Dated};
+use sake_winapi::alloc::{Blocks, Collated, Dated};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Memory;
 use sake_winapi::step::Halt;
@@ -54,5 +54,11 @@ impl<D: DllState> Dated for Ctx<'_, '_, D> {
         let wall = self.env().host.wall();
         let (year, _, _) = sake_kernel32_core::clock::today(wall.utc, wall.bias);
         sake_cpu::alu::low32(year)
+    }
+}
+
+impl<D: DllState> Collated for Ctx<'_, '_, D> {
+    fn first_compare(&mut self) -> bool {
+        sake_kernel32_core::compare::first_compare(&mut self.base::<crate::win::kernel32::Kernel32>().dll_mut().sorting)
     }
 }
