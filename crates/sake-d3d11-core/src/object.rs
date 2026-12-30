@@ -10,11 +10,13 @@ use crate::watches::Watches;
 
 pub mod asking;
 pub mod binding;
+pub mod capabilities;
 pub mod child;
 pub mod commands;
 pub mod context;
 pub mod creating;
 pub mod describing;
+pub mod factory;
 pub mod lookup;
 pub mod linking;
 pub mod making;
