@@ -131,7 +131,7 @@ pub static IDIRECT3DSURFACE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DSurface9::GetDesc", pure(calling) get_surface_desc)),
         Slot::Api(api!(D3d9, "IDirect3DSurface9::LockRect", pure(calling) lock_surface)),
         Slot::Api(api!(D3d9, "IDirect3DSurface9::UnlockRect", pure(calling) unlock_surface)),
-        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetDC", get_surface_dc)),
-        Slot::Api(api!(D3d9, "IDirect3DSurface9::ReleaseDC", release_surface_dc)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetDC", step(calling) GetSurfaceDc)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::ReleaseDC", step(calling) ReleaseSurfaceDc)),
     ],
 };

@@ -23,6 +23,7 @@ pub mod image;
 pub mod inquiry;
 pub mod indices;
 pub mod layout;
+pub mod lending;
 pub mod level;
 pub mod locking;
 pub mod lookup;

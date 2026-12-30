@@ -18,7 +18,7 @@ use sake::win::api::unsupported;
 use super::images::{Pixels, draw_bits, draw_pixels};
 use super::blit::{blit_frame, copy_pixels};
 use super::paint::{accumulate, checked, clear};
-use super::query::{ask, ask_both};
+use super::query::ask;
 use super::shapes::{draw_rectangle, end_shape, raster_at};
 use super::teximages::{copy_part, copy_whole, load, replace};
 
@@ -76,10 +76,10 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         return Err(unsupported("glEnd", Opengl32Case::ProgramDraw));
     }
     match order {
-        Order::Set(command) => {
+        Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Calls(Err(_)) | Order::Raise(_) | Order::Refuse(_) => {
             let thread = ctx.thread();
             if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
-                context.run(shared, command);
+                context.apply_order(shared, order);
             }
         }
         Order::RasterAt(place) => return Ok(raster_at(ctx, *place)),
@@ -101,36 +101,12 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::Blit(blit) => return blit_frame(ctx, *blit),
         Order::DrawPixels(picture, kept) => return draw_pixels(ctx, *picture, &Pixels::Kept(kept)),
         Order::DrawBits(bitmap, kept) => return draw_bits(ctx, *bitmap, &Pixels::Kept(kept)),
-        Order::Stipple(pattern) => {
-            ask(ctx, |context| context.outside().map(|()| context.groups.stipple = *pattern));
-        }
-        Order::PixelMap(name, table) => {
-            ask(ctx, |context| context.outside().map(|()| context.maps.fill(*name, table)));
-        }
         Order::LoadTexture(new, kind, kept) => return load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
         Order::PutTexture(old, kind, kept) => return replace(ctx, *old, *kind, &Pixels::Kept(kept)),
         Order::ColorTable(new, kind, kept) => return palette::load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
         Order::ColorSubTable(old, kind, kept) => return palette::replace(ctx, *old, *kind, &Pixels::Kept(kept)),
         Order::CopyTexture(new, corner) => return copy_whole(ctx, *new, *corner),
         Order::CopyTexturePart(old, corner) => return copy_part(ctx, *old, *corner),
-        Order::Prioritize(names, priorities) => {
-            ask_both(ctx, |context, shared| context.outside().map(|()| context.textures.prioritize(shared, names, priorities)));
-        }
-        Order::UseProgram(name) => {
-            let thread = ctx.thread();
-            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
-                context.use_program(shared, *name);
-            }
-        }
-        Order::Uniform(put) => {
-            let thread = ctx.thread();
-            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
-                context.place_uniform(shared, put);
-            }
-        }
-        Order::ListBase(base) => {
-            ask(ctx, |context| context.outside().map(|()| context.groups.list_base = *base));
-        }
         Order::Call(name) => {
             ask(ctx, |context| Ok(context.calling_base()));
             call(ctx, *name)?;
@@ -140,21 +116,6 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
             for name in names {
                 call(ctx, Places::bytes(base).at(*name))?;
             }
-        }
-        Order::Calls(Err(error)) => {
-            let thread = ctx.thread();
-            if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
-                context.replace_error(*error);
-            }
-        }
-        Order::Raise(error) => {
-            let thread = ctx.thread();
-            if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
-                context.replay(*error);
-            }
-        }
-        Order::Refuse(error) => {
-            checked(ctx, |_| Err::<(), _>(*error));
         }
     }
     Ok(Reply::Return(0))

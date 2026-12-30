@@ -9,6 +9,7 @@ pub mod keyboard;
 pub mod navigate;
 pub mod number;
 pub mod press;
+pub mod proc;
 pub mod relay;
 pub mod state;
 pub mod tab;
