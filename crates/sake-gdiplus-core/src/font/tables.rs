@@ -154,22 +154,6 @@ impl Tables<'_> {
         Ok(Ok(()))
     }
 
-    /// 族 `handle` の寸法と、最後のエラーに入れる値。
-    ///
-    /// # 契約
-    /// - 拒む: 知らないポインタは `UnknownObject`
-    /// - 後: NULL なら InvalidParameter、他は族の寸法。ファイルから加えた族を初めて使うなら、最後のエラーを 0 にする @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
-    pub fn use_cells(&mut self, handle: u32) -> Result<Result<(Cells, Option<WinError>), Status>, Halt> {
-        Ok(match held_mut(self.families, handle)? {
-            Ok(Family::Given(given)) => {
-                let first = std::mem::replace(&mut given.unread, false);
-                Ok((given.cells, first.then_some(WinError::SUCCESS)))
-            }
-            Ok(Family::Machine(listed)) => Ok((listed.cells, None)),
-            Err(status) => Err(status),
-        })
-    }
-
     /// 集まり `collection` から名前 `name` の族を探し、借りを一つ増やす。
     ///
     /// # 契約
@@ -285,4 +269,20 @@ impl Tables<'_> {
         }
         Ok(())
     }
+}
+
+/// 族 `handle` の寸法と、最後のエラーに入れる値。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: NULL なら InvalidParameter、他は族の寸法。ファイルから加えた族を初めて使うなら、最後のエラーを 0 にする @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
+pub fn use_cells(families: &mut BTreeMap<u32, Family>, handle: u32) -> Result<Result<(Cells, Option<WinError>), Status>, Halt> {
+    Ok(match held_mut(families, handle)? {
+        Ok(Family::Given(given)) => {
+            let first = std::mem::replace(&mut given.unread, false);
+            Ok((given.cells, first.then_some(WinError::SUCCESS)))
+        }
+        Ok(Family::Machine(listed)) => Ok((listed.cells, None)),
+        Err(status) => Err(status),
+    })
 }

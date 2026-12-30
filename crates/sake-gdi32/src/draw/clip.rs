@@ -13,6 +13,12 @@ pub(crate) fn clipping<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Clipping<'a> {
     Clipping { table: gdi, guest: sake::win::step::Guest::new(env, process) }
 }
 
+impl sake_gdi32_core::letter::Screen for Gdi {
+    fn system_fonts(&self) -> &[crate::text::sysface::FontFile] {
+        &self.system
+    }
+}
+
 impl clipping::Table for Gdi {
     fn dc(&self, dc: Hgdi) -> Option<&DcState> {
         self.dc_ref(dc)

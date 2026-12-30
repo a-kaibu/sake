@@ -1,8 +1,8 @@
 //! 行への割り付けと、下線と取り消し線。
 
 use crate::cases::GdiplusCase;
-use crate::objects::Point;
-use sake_gdiplus_core::paint::print::Rule;
+use sake_gdiplus_rules::Point;
+use crate::paint::print::Rule;
 use crate::text::Laid;
 use crate::text::NO_WRAP;
 use crate::text::Sign;

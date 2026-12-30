@@ -78,6 +78,12 @@ impl Regions for NoGdi {
     }
 }
 
+impl sake_gdi32_core::letter::Screen for NoGdi {
+    fn system_fonts(&self) -> &[sake_font::sysface::FontFile] {
+        &[]
+    }
+}
+
 impl Table for NoGdi {
     fn dc(&self, _: Hgdi) -> Option<&DcState> {
         None
@@ -97,7 +103,7 @@ impl Table for NoGdi {
 }
 
 /// 絵 1 (2 四方、番地 BASE) を描く元、絵 2 (4 四方、番地 BASE + 64) を描く先にする。描く先 1 は絵 2。
-struct World {
+pub(crate) struct World {
     pixels: BTreeSet<u32>,
     made: u32,
     graphics: BTreeMap<u32, Graphics>,
@@ -111,7 +117,7 @@ struct World {
 }
 
 impl World {
-    fn new(color: u32) -> World {
+    pub(crate) fn new(color: u32) -> World {
         let plane = |side: u32, at: u32| Plane { format: PixelFormat::Argb32, width: side, height: side, stride: side.wrapping_mul(4), scan0: at };
         let mut sheets = Sheets::default();
         let source = sheets.add(plane(2, BASE), Palette::default(), true).expect("番号");
@@ -134,7 +140,7 @@ impl World {
         }
     }
 
-    fn state(&mut self) -> State<'_> {
+    pub(crate) fn state(&mut self) -> State<'_> {
         let image = images::State { running: true, pixels: &mut self.pixels, made: &mut self.made, graphics: &self.graphics, images: &mut self.images, sheets: &mut self.sheets, guest: self.memory.guest() };
         State { image, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, gdi: &mut self.gdi }
     }
