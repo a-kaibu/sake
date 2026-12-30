@@ -15,7 +15,7 @@ use crate::needs::asked;
 /// 種類を答える関数。
 pub static APIS: [Api; 2] = [
     api!(Shlwapi, "DllGetVersion", dll_get_version),
-    api!(Shlwapi, "IsOS", pure(asked) is_os),
+    api!(Shlwapi, "IsOS", narrow pure(asked) is_os),
 ];
 
 /// shlwapi.dll の版 (808 の Windows 11)。
