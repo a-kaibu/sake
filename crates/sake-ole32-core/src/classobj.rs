@@ -1,8 +1,12 @@
-//! 登録したクラスのオブジェクトの表と、オブジェクトの関数を呼んだ続きの形。関数は `sake-ole32` の `classobj`。
+//! 登録したクラスのオブジェクトの表と、オブジェクトの関数を呼んだ続きの形。測った決まりと処理は [`calls`]。
 
 use kome::ThreadId;
-use crate::classes::{Clsid, Table};
 use sake_save::Save;
+use sake_winapi::guest::Va;
+
+use crate::classes::{Clsid, Table};
+
+pub mod calls;
 
 /// CLSCTX_LOCAL_SERVER。
 const LOCAL_SERVER: u32 = 4;
@@ -30,13 +34,22 @@ impl Classes {
     }
 }
 
-/// 取り出したクラスのオブジェクトで作るインスタンス。
+/// 求める口と、置く場所。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Instance {
     /// 求める IID の番地。
-    pub iid: u32,
+    pub iid: Va,
     /// 出力先。
-    pub out: u32,
+    pub out: Va,
+}
+
+/// 取り出したクラスのオブジェクトの使い道。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
+pub enum Wanted {
+    /// 求められた口を渡す (CoGetClassObject)。
+    Object(Instance),
+    /// IClassFactory でインスタンスを作る (CoCreateInstance)。
+    Instance(Instance),
 }
 
 /// 取り消しを終えた後。
@@ -61,17 +74,13 @@ pub struct Revocation {
 
 /// オブジェクトの関数が戻った後の続き。
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
-pub enum Step {
+pub enum Next {
     /// 取り出すオブジェクトを AddRef した。
     Held {
         /// クラスのオブジェクト。
         object: u32,
-        /// 求める IID の番地 (インスタンスを作るときは使わない)。
-        iid: u32,
-        /// CoGetClassObject の出力先 (インスタンスを作るときは使わない)。
-        out: u32,
-        /// 作るインスタンス。
-        instance: Option<Instance>,
+        /// 取り出した後にすること。
+        wanted: Wanted,
     },
     /// QueryInterface を頼んだ。
     Asked {
@@ -114,13 +123,17 @@ pub enum Step {
     Unasked(Box<Revocation>),
     /// 登録の参照を Release した。
     Dropped(Box<Revocation>),
-    /// 終わるアパートメントのドラッグして落とす先を Release した。
+    /// 登録を AddRef した。S_OK を返す。
+    Registered,
+    /// 終わるアパートメントのドラッグして落とす先と受け渡しの控えを Release した。
     Disconnected {
         /// まだ Release していない先 (後ろから呼ぶ)。
         rest: Vec<u32>,
         /// 最後の CoUninitialize か。
         last: bool,
     },
+    /// 手放したエラーの情報を Release した。0 を返す。
+    LetGo,
 }
 
 #[cfg(test)]

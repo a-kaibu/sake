@@ -1,7 +1,7 @@
 //! CoCreateInstance の、オブジェクトを作る前に決まる答え (`refusal`・`Context::of`・`Refusal::answer`) の性質。Windows 実機との照合は guest/comdsound.c。
 
-use super::{Context, QuartzClass, Refusal, refusal};
-use sake::win::error::WinError;
+use super::{Asked, Context, QuartzClass, Refusal, refusal};
+use sake_winapi::error::WinError;
 
 /// 全ての引数で: 測った文脈だけを受け、初期化していないスレッドは必ず CO_E_NOTINITIALIZED、作ってよいのは拒む理由が
 /// 一つも無いときだけ、拒む理由が重なる組は答えずに止まる。
@@ -9,7 +9,7 @@ use sake::win::error::WinError;
 #[kani::unwind(1)]
 fn ole32_activation() {
     let (initialized, null_out, word, aggregated): (bool, bool, u32, bool) = kani::any();
-    let answer = refusal(initialized, null_out, word, aggregated);
+    let answer = refusal(Asked { initialized, null_out, context: word, aggregated });
     let Some(context) = Context::of(word) else {
         assert!(!matches!(word, 0 | 1 | 2 | 4 | 5 | 0x17));
         assert!(answer.is_err());

@@ -22,16 +22,7 @@ pub struct Class {
     pub make: Maker,
 }
 
-/// クラスの集約の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aggregation {
-    /// CLASS_E_NOAGGREGATION で断る。
-    Refused,
-    /// 外側を見ずに、集約しない物を作る。
-    Ignored,
-    /// 測っていない。
-    Unmeasured,
-}
+pub use sake_ole32_core::activate::Aggregation;
 
 /// 裏のスレッドの一回分。自分のスレッドでなければ `None`。
 type Serve = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<Option<Reply>, End>;

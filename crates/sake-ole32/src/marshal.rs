@@ -82,17 +82,7 @@ fn home(ctx: &Ctx<'_, '_, Ole32>, api: &'static str) -> Result<Result<Home, u32>
             Apartment::Multi => Home::Multi,
         }));
     }
-    if multi_apartment(ctx) { Err(unsupported(api, Ole32Case::MarshalImplicitMta)) } else { Ok(Err(CO_E_NOTINITIALIZED)) }
-}
-
-/// 複数のスレッドのアパートメントに入っているスレッドがあるか。
-fn multi_apartment(ctx: &Ctx<'_, '_, Ole32>) -> bool {
-    for entered in ctx.dll().co_init.entered.values() {
-        if entered.apartment == Apartment::Multi {
-            return true;
-        }
-    }
-    false
+    if ctx.dll().co_init.has_multi() { Err(unsupported(api, Ole32Case::MarshalImplicitMta)) } else { Ok(Err(CO_E_NOTINITIALIZED)) }
 }
 
 /// 流れが ole32 の流れであること。
@@ -229,22 +219,5 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Ole32>, step: Step, result: u32, co
             let gone = ctx.dll_mut().marshals.consume(mark);
             release_all(ctx, gone, result)
         }
-    }
-}
-
-/// 呼んだスレッドの CoUninitialize で終わるアパートメントの控えを消して、返す参照のポインタを返す。
-///
-/// # 契約
-/// - 後: 一本のアパートメントはそのスレッドの控え、複数は残る複数のスレッドが無いときだけ消す @test(sake::guests comarshal::the_default_host_matches_windows)
-pub(crate) fn apartment_ends(ctx: &mut Ctx<'_, '_, Ole32>, apartment: Option<Apartment>) -> Vec<u32> {
-    let thread = ctx.thread();
-    let home = match apartment {
-        Some(Apartment::Single) => Some(Home::Single(thread)),
-        Some(Apartment::Multi) if !multi_apartment(ctx) => Some(Home::Multi),
-        Some(Apartment::Multi) | None => None,
-    };
-    match home {
-        Some(home) => ctx.dll_mut().marshals.end(home),
-        None => Vec::new(),
     }
 }

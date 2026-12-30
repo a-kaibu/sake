@@ -14,6 +14,7 @@ mod columns;
 mod invoke;
 mod keep;
 mod memory;
+mod ported;
 mod stacked;
 mod wait;
 
@@ -35,6 +36,7 @@ use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub use stacked::begin_stacked;
 pub use memory::unfaulted;
+pub use ported::{Port, begin_ported, proceed_ported};
 pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{Broken, End};
@@ -188,17 +190,18 @@ impl Resume {
     }
 }
 
-/// 関数が答えるか、頼みがその場で済まなくなるまで進める。
-fn driven<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
+/// 頼みの運び手 `carry` で、関数が答えるか、頼みがその場で済まなくなるまで進める。
+fn driven<D: SetsLastError, O: Operation>(
     ctx: &mut Ctx<'_, '_, D>,
     view: impl for<'a> Fn(&'a mut Ctx<'_, '_, D>) -> O::State<'a>,
+    mut carry: impl FnMut(O::Ask, &mut Ctx<'_, '_, D>, Keep<O::Next>) -> Result<Carried<<O::Ask as Ask>::Reply, O::Next>, End>,
     api: &'static Api,
     mut step: Result<Step<O::Ask, O::Next>, Halt>,
 ) -> Result<Reply, End> {
     loop {
         match step {
             Ok(Step::Done(answer)) => return answered(ctx, answer),
-            Ok(Step::Ask(ask, next)) => match ask.carry(ctx, Keep { api, next })? {
+            Ok(Step::Ask(ask, next)) => match carry(ask, ctx, Keep { api, next })? {
                 Carried::Now(reply, Keep { next, .. }) => step = O::resume(view(ctx), next, reply),
                 Carried::Later(reply) => return Ok(reply),
             },
@@ -256,7 +259,7 @@ pub fn begin<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     alone(
         |ctx: &mut Ctx<'_, '_, D>, args| {
             let step = O::start(view(ctx), args);
-            driven::<D, O>(ctx, &view, call.api, step)
+            driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
         },
         (loans, process),
         call,
@@ -282,5 +285,5 @@ pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     let reply = <O::Ask as Carry<D>>::received(arrived)?;
     let mut ctx = super::leaf::enter::<D>(loans, process, at)?;
     let step = O::resume(view(&mut ctx), next, reply);
-    driven::<D, O>(&mut ctx, &view, api, step)
+    driven::<D, O>(&mut ctx, &view, Carry::carry, api, step)
 }
