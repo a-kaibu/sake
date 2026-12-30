@@ -3,11 +3,11 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use super::call::{LastError, Query, Reading, asked};
-use super::{MAX_NAME, MODIFIED_SIZE, PROVIDER_IMPLEMENTATION, PROVIDER_VERSION, Property, RSA_SUPPORTED, Settings, UI_POLICY_SIZE};
+use super::{MAX_NAME, MODIFIED_SIZE, PROVIDER_IMPLEMENTATION, PROVIDER_VERSION, Property, RSA_SUPPORTED, Settings};
 use crate::ncrypt::named::{MACHINE, algorithm_name};
 use crate::ncrypt::{NOT_FOUND_PROPERTY, NcryptKeys, Slot};
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, NOT_SUPPORTED};
-use crate::{Algorithm, Curve, Key, word};
+use crate::{Algorithm, Curve, Key, Pointers, word};
 
 /// 値を持つか持たないかの答え。
 enum Held {
@@ -20,6 +20,21 @@ enum Held {
 /// 32 ビットの値。
 fn number(value: u32) -> Held {
     Held::Value(value.to_le_bytes().to_vec())
+}
+
+/// "UI Policy" が無いときに返す大きさ (NCRYPT_UI_POLICY: 二つの DWORD と三つの番地)。
+const fn ui_policy_size(pointers: Pointers) -> usize {
+    match pointers {
+        Pointers::Four => 20,
+        Pointers::Eight => 32,
+    }
+}
+
+/// ハンドルの値。番地の幅の大きさ。
+fn handle_value(handle: u32, pointers: Pointers) -> Held {
+    let mut value = Vec::new();
+    pointers.put(&mut value, handle);
+    Held::Value(value)
 }
 
 /// 終わりの 0 の付いた UTF-16 の値。
@@ -60,7 +75,7 @@ const fn signature_length(algorithm: Algorithm, bits: u32) -> Option<u32> {
 }
 
 /// 鍵のプロパティ `property` の値。
-fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Settings) -> Option<Held> {
+fn key_value(property: Property, algorithm: Algorithm, bits: u32, (settings, pointers): (&Settings, Pointers)) -> Option<Held> {
     let length = settings.length.absent(Absent::Unset, bits);
     let held = match property {
         Property::Length => number(length),
@@ -87,10 +102,10 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Set
             Some(length) => number(length),
             None => Held::Failed(INVALID_HANDLE, 4),
         },
-        Property::Provider => number(settings.provider?),
+        Property::Provider => handle_value(settings.provider?, pointers),
         Property::KeyType => number(0),
         Property::Window => match &settings.window {
-            Some(window) if window.len() == 4 => Held::Value(window.clone()),
+            Some(window) if window.len() == pointers.size() => Held::Value(window.clone()),
             Some(_) => return None,
             None => Held::Failed(NOT_FOUND_PROPERTY, 0),
         },
@@ -98,7 +113,7 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Set
             Some(context) => Held::Value(context.clone()),
             None => Held::Failed(NOT_FOUND_PROPERTY, 0),
         },
-        Property::UiPolicy => Held::Failed(NOT_FOUND_PROPERTY, UI_POLICY_SIZE),
+        Property::UiPolicy => Held::Failed(NOT_FOUND_PROPERTY, ui_policy_size(pointers)),
         Property::Modified => Held::Failed(NOT_FOUND_PROPERTY, MODIFIED_SIZE),
         Property::Security => Held::Failed(BAD_FLAGS, 0),
         Property::CurveName => match algorithm {
@@ -154,7 +169,7 @@ impl NcryptKeys {
         let held = match (property, named) {
             (Property::Name, Some(named)) => Held::Value(named.name.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect()),
             (Property::KeyType, Some(named)) if named.identity.machine => number(MACHINE),
-            _ => key_value(property, algorithm, bits, &settings)?,
+            _ => key_value(property, algorithm, bits, (&settings, query.pointers))?,
         };
         let mut reading = match held {
             Held::Value(value) => Reading::value(value, query.room),

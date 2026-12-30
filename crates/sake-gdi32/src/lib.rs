@@ -14,6 +14,7 @@ pub use sake_gdi32_core::tools::Brush;
 pub use sake_gdi32_core::colorref;
 pub mod api;
 pub mod buffer;
+pub use sake_gdi32_core::dc::Lent;
 mod charset;
 mod colorspace;
 mod dc;
@@ -99,27 +100,6 @@ const DEFAULT_BITMAP: u32 = 21;
 const DEFAULT_PALETTE: u32 = 15;
 /// DC の作成時に選ばれているフォントの番号 (SYSTEM_FONT。メモリ DC と画面の DC、guest/fontselect.golden)。
 const SYSTEM_FONT: u32 = 13;
-
-/// 他の DLL の面の画素を描く先にする、貸したメモリ DC ([`Gdi::lend`])。写せないので、返せるのは一度だけ。
-#[derive(Debug, PartialEq, Eq, Save)]
-pub struct Lent {
-    /// DC。
-    dc: Hgdi,
-    /// 初めに選んだ、面の画素のビットマップ。
-    bitmap: Hgdi,
-}
-
-impl Lent {
-    /// ゲストへ渡すハンドル。
-    ///
-    /// # 契約
-    /// - 後: 貸した DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn handle(&self) -> u32 {
-        self.dc.0
-    }
-}
-
 
 /// TRANSPARENT。
 const TRANSPARENT: u32 = 1;
@@ -457,7 +437,7 @@ impl Gdi {
             self.remove(bitmap);
             return None;
         };
-        Some(Lent { dc, bitmap })
+        Some(Lent::new(dc, bitmap))
     }
 
     /// 貸した DC とその面のビットマップを消す (ReleaseDC)。画素のメモリは面のものなので返さない。
@@ -465,8 +445,8 @@ impl Gdi {
     /// # 契約
     /// - 後: 貸した DC と面のビットマップが無い。ゲストが DC に選び直した他のビットマップは残る @test(sake::guests dddc::the_default_host_matches_windows)
     pub fn take_back(&mut self, lent: &Lent) {
-        self.retire_dc(lent.dc);
-        self.remove(lent.bitmap);
+        self.retire_dc(lent.dc());
+        self.remove(lent.bitmap());
     }
 
     /// 画面の DC か。

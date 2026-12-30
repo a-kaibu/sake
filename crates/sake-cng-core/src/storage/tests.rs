@@ -1,10 +1,22 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeSet;
 
+use crate::{Placed, Pointers};
 use super::{ALGORITHMS, BAD_FLAGS, Enumeration, INVALID_HANDLE, NOT_FOUND, NOT_SUPPORTED, PROVIDERS, SUCCESS, StorageProviders, flags_accepted, listed, listing, open_status, provider_listing, supported_status};
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
+}
+
+fn pointers() -> impl Strategy<Value = Pointers> {
+    prop_oneof![Just(Pointers::Four), Just(Pointers::Eight)]
+}
+
+/// `bytes` の `at` にある番地の欄。
+fn pointer(bytes: &[u8], at: usize, pointers: Pointers) -> u64 {
+    let mut full = [0; 8];
+    full[..pointers.size()].copy_from_slice(&bytes[at..at.saturating_add(pointers.size())]);
+    u64::from_le_bytes(full)
 }
 
 fn flags() -> impl Strategy<Value = u32> {
@@ -35,13 +47,12 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
     /// 提供者の並びは、置いた番地から数えた名前の番地と NULL のコメントと、その名前。
     #[test]
-    fn a_provider_listing_reads_back_from_its_base(base in 0u32..0xFFFF_0000) {
-        let bytes = provider_listing(base).unwrap();
+    fn a_provider_listing_reads_back_from_its_base(base in 0u32..0xFFFF_0000, pointers in pointers()) {
+        let bytes = provider_listing(Placed { base, pointers }).unwrap();
         for (number, name) in PROVIDERS.iter().enumerate() {
-            let head = number.saturating_mul(8);
-            let word = |at: usize| u32::from_le_bytes(bytes[at..at.saturating_add(4)].try_into().unwrap());
-            prop_assert_eq!(word(head.saturating_add(4)), 0);
-            let start = usize::try_from(word(head).checked_sub(base).unwrap()).unwrap();
+            let head = number.saturating_mul(pointers.size().saturating_mul(2));
+            prop_assert_eq!(pointer(&bytes, head.saturating_add(pointers.size()), pointers), 0);
+            let start = usize::try_from(pointer(&bytes, head, pointers).checked_sub(u64::from(base)).unwrap()).unwrap();
             let expected: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
             prop_assert_eq!(&bytes[start..start.saturating_add(expected.len())], &expected[..]);
         }
@@ -90,9 +101,9 @@ proptest! {
     }
 
     #[test]
-    fn a_listing_reads_back_from_its_base(operations in 0..0x100_u32, base in prop_oneof![0x1000..0x8000_0000_u32, (u32::MAX.saturating_sub(2000))..u32::MAX]) {
+    fn a_listing_reads_back_from_its_base(operations in 0..0x100_u32, base in prop_oneof![0x1000..0x8000_0000_u32, (u32::MAX.saturating_sub(2000))..u32::MAX], pointers in pointers()) {
         let Ok(rows) = listed(Enumeration { operations, flags: 0 }) else { return Ok(()) };
-        let Some(bytes) = listing(&rows, base) else {
+        let Some(bytes) = listing(&rows, Placed { base, pointers }) else {
             prop_assert!(u64::from(base).saturating_add(2000) > u64::from(u32::MAX));
             return Ok(());
         };
@@ -101,10 +112,10 @@ proptest! {
             u32::from_le_bytes(four)
         };
         for (index, row) in rows.iter().enumerate() {
-            let entry = index.saturating_mul(16);
-            let field = |number: usize| word(entry.saturating_add(number.saturating_mul(4)));
-            prop_assert_eq!((field(1), field(2), field(3)), (row.class, row.operations, 0));
-            let start = field(0).checked_sub(base).and_then(|at| usize::try_from(at).ok()).expect("並びの中");
+            let entry = index.saturating_mul(if pointers == Pointers::Four { 16 } else { 24 });
+            let field = |number: usize| word(entry.saturating_add(pointers.size()).saturating_add(number.saturating_mul(4)));
+            prop_assert_eq!((field(0), field(1), field(2)), (row.class, row.operations, 0));
+            let start = pointer(&bytes, entry, pointers).checked_sub(u64::from(base)).and_then(|at| usize::try_from(at).ok()).expect("並びの中");
             let (pairs, _) = bytes.get(start..).expect("名前の始まり").as_chunks::<2>();
             let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|unit| *unit != 0).collect();
             prop_assert_eq!(units, wide(row.name));
