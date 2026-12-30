@@ -21,6 +21,8 @@ use sake_guestbuild::guests::{self, Guest, Libraries};
 use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
 #[path = "native-guest/check.rs"]
 mod check;
+#[path = "native-guest/launch.rs"]
+mod launch;
 use sake_guestbuild::tool::{self, at};
 
 /// Microsoft Store の OpenGL の互換パックの番号。
@@ -118,7 +120,7 @@ struct Ran {
 }
 
 /// `command` を、標準入力に `stdin` を渡し、出力を `target/<名前>.txt` と `.err` に書かせて動かす。
-fn run(mut command: Command, stdin: Stdio, text: Option<&str>, name: &str) -> Result<Ran, String> {
+fn run(mut command: Command, stdin: Stdio, text: Option<&str>, name: &str) -> Result<Option<u32>, String> {
     let (stdout, stderr) = (Path::new(OUTPUTS).join(format!("{name}.txt")), Path::new(OUTPUTS).join(format!("{name}.err")));
     command.stdin(stdin).stdout(File::create(&stdout).map_err(at(&stdout))?).stderr(File::create(&stderr).map_err(at(&stderr))?);
     let failed = |error: std::io::Error| format!("{name}: 動かせない: {error}");
@@ -140,35 +142,29 @@ fn run(mut command: Command, stdin: Stdio, text: Option<&str>, name: &str) -> Re
         Ok(status) => status.map_err(failed)?.code().map(|code| u32::from_ne_bytes(code.to_ne_bytes())),
         Err(_) => None,
     };
-    Ok(Ran { code, stdout: fs::read(&stdout).map_err(at(&stdout))?, stderr: fs::read(&stderr).map_err(at(&stderr))? })
+    Ok(code)
+}
+
+/// 照合をする親だけが、子の残した出力を読む。
+fn output(name: &str, code: Option<u32>) -> Result<Ran, String> {
+    let read = |kind| {
+        let file = Path::new(OUTPUTS).join(format!("{name}.{kind}"));
+        fs::read(&file).map_err(at(&file))
+    };
+    Ok(Ran { code, stdout: read("txt")?, stderr: read("err")? })
 }
 
 /// `dir` の中のゲストの実行ファイルの絶対の道筋。
-fn placed(dir: &Path, guest: &Guest) -> Result<PathBuf, String> {
-    let exe = dir.join(guest.file_name());
+fn placed(dir: &Path, file: &str) -> Result<PathBuf, String> {
+    let exe = dir.join(file);
     std::path::absolute(&exe).map_err(at(&exe))
-}
-
-/// ゲストをこの Windows で動かす。
-///
-/// 標準入力の記録 (guest/nuldevice.golden の null.write など) は、読み書きできる NUL で取った。`Stdio::null()` は読むだけの NUL を渡し、
-/// 書くと ERROR_ACCESS_DENIED になるので、自分で開く。
-fn native(dir: &Path, guest: &Guest) -> Result<Ran, String> {
-    let exe = placed(dir, guest)?;
-    let mut command = Command::new(&exe);
-    if let Some(dir) = exe.parent() {
-        command.current_dir(dir);
-    }
-    command.args(&guest.arguments);
-    let stdin = if guest.stdin.is_some() { Stdio::piped() } else { File::options().read(true).write(true).open("NUL").map_err(at(Path::new("NUL")))?.into() };
-    run(command, stdin, guest.stdin.as_deref(), &format!("windows-{}", guest.name))
 }
 
 /// ゲストを sake の実ホストで動かす。機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル。書体の一覧は、比べる記録と同じく
 /// 実機で測った全て。
 fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     let mut command = Command::new("target/release/sake");
-    command.arg("run").arg(placed(dir, guest)?).args(["--fonts", "target/fonts", "--measured-font-list", "--codepage", &guest.codepage.to_string()]);
+    command.arg("run").arg(placed(dir, &guest.file_name())?).args(["--fonts", "target/fonts", "--measured-font-list", "--codepage", &guest.codepage.to_string()]);
     if guest.undrawn_menus {
         command.arg("--undrawn-menus");
     }
@@ -183,7 +179,8 @@ fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     if !guest.arguments.is_empty() {
         command.arg("--").args(&guest.arguments);
     }
-    run(command, Stdio::null(), None, &format!("sake-{}", guest.name))
+    let name = format!("sake-{}", guest.name);
+    output(&name, run(command, Stdio::null(), None, &name)?)
 }
 
 /// 動かした所。
@@ -251,17 +248,7 @@ fn code_file(name: &str) -> PathBuf {
     Path::new(OUTPUTS).join(format!("windows-{name}.code"))
 }
 
-/// `guest`。動かしたゲストの終了コード (時間切れなら空) を [`code_file`] に書く。出力は [`run`] が残す。
-fn guest(dir: &str, name: &str) -> Result<bool, String> {
-    let guests = guests::read(Path::new(SOURCES))?;
-    let guest = guests.iter().find(|guest| guest.name == name).ok_or_else(|| format!("{SOURCES}/guests.toml にゲスト {name} が無い"))?;
-    let ran = native(Path::new(dir), guest)?;
-    let file = code_file(name);
-    fs::write(&file, ran.code.map_or_else(String::new, |code| code.to_string())).map_err(at(&file))?;
-    Ok(true)
-}
-
-/// ゲストの起こし手 (guest/native/starter.c)。この道具の子孫でないプロセスで、一行ごとに `native-guest guest` を起こし、終わると一行を返す。
+/// ゲストの起こし手 (guest/native/starter.c)。この道具の子孫でないプロセスで、一行ごとに子を起こし、終わると一行を返す。
 struct Starter {
     lines: ChildStdin,
     ends: BufReader<ChildStdout>,
@@ -287,15 +274,13 @@ impl Starter {
             fs::remove_file(&file).map_err(at(&file))?;
         }
         let failed = |error: std::io::Error| format!("{name}: 起こし手と話せない: {error}");
-        writeln!(self.lines, "\"{}\" guest {dir} {name}", self.tool.display()).map_err(failed)?;
+        writeln!(self.lines, "\"{}\" {} {dir} {name}", self.tool.display(), launch::mode(guest)).map_err(failed)?;
         if self.ends.read_line(&mut String::new()).map_err(failed)? == 0 {
             return Err(format!("{name}: 起こし手が終わった"));
         }
         let code = fs::read_to_string(&file).map_err(at(&file))?;
         let code = if code.is_empty() { None } else { Some(code.parse().map_err(|error| format!("{}: {error}", file.display()))?) };
-        let output = |kind| Path::new(OUTPUTS).join(format!("windows-{name}.{kind}"));
-        let (stdout, stderr) = (output("txt"), output("err"));
-        Ok(Ran { code, stdout: fs::read(&stdout).map_err(at(&stdout))?, stderr: fs::read(&stderr).map_err(at(&stderr))? })
+        output(&format!("windows-{name}"), code)
     }
 }
 
@@ -502,7 +487,8 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["windows", "windows-2025", names @ ..] => windows(Machine::Windows2025, names),
         ["windows", names @ ..] => windows(Machine::Windows, names),
         ["sake", names @ ..] => sake(names),
-        ["guest", dir, name] => guest(dir, name),
+        ["guest", dir, name] => launch::guest(dir, name),
+        ["prepared", dir, name] => launch::prepared(dir, name),
         _ => Err(USAGE.to_owned()),
     }
 }

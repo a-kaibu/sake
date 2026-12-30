@@ -30,6 +30,8 @@ cargo test --locked -p sake --test guests loadbitmap::the_default_host_matches_w
 
 画像などは `guest/` 直下の `.rc` に `番号 種類 "ディレクトリ/名前.拡張子"` の形で書く。別のゲストの `.rc` を `#include "名前.rc"` で取り込む場合も、共有の画像だけが変われば使うゲストを作り直す。作り直しの試験は `cargo test --locked -p sake-guestbuild --test kept a_shared_resource` で動かせる。
 
+全件を動かすときは `windows ALL` を使う。親が登録一覧を検査し、実行順に合わせてファイルを置く。各ゲストは独立した子プロセスで起動する。実行ファイルが既定名で引数も標準入力の指定もなければ、子は親が置いたファイルを名前だけで起動する。別名・引数・標準入力の指定がある場合と、単独の `guest` コマンドでは、子も一覧を読む。親から起動したときは、いずれも親が出力と終了コードを照合する。
+
 ## macOS
 
 `guest/mac/golden/` は kikizake の `mac/objc/golden/` の写し。同じ実行の `.stdout`（空でも残す）と `.exit`（十進の終了コード、SIGABRT なら 134）を組で扱う。Objective-C の例は clang と ld64.lld で作って sake 上で照合する。
