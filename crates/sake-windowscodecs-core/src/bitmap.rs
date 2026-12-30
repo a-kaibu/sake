@@ -6,6 +6,7 @@ use sake_save::Save;
 use crate::lock::Locks;
 use crate::refusal::Refusal;
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 
