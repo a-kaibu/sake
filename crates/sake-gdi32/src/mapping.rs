@@ -98,8 +98,6 @@ impl Lay {
 pub(crate) trait Mapped {
     /// 平行移動だけの写像のずれ。
     fn shift(&self, api: &'static str) -> Result<Shift, End>;
-    /// 一点の画素の写し方。
-    fn pixel_lay(&self, api: &'static str, bits: Bits) -> Result<Lay, End>;
 }
 
 impl Mapped for DcState {
@@ -110,24 +108,6 @@ impl Mapped for DcState {
     /// - 後: 装置の点 = 論理の点 - ウィンドウの原点 + ビューポートの原点 @test(sake::guests gdixform::the_default_host_matches_windows)
     fn shift(&self, api: &'static str) -> Result<Shift, End> {
         self.place().map().shift().map(Shift).ok_or(unsupported(api, Gdi32Case::MappedDrawing))
-    }
-
-    /// 一点の画素 (SetPixel・GetPixel) の写し方。
-    ///
-    /// # 契約
-    /// - 拒む: 世界の変換のある DC と、回転か傾けのある写像は `Unsupported`
-    /// - 後: 平行移動だけならそのずれ、伸縮と裏返しは LPtoDP と同じ丸め @test(sake::guests mappoly::the_default_host_matches_windows)
-    fn pixel_lay(&self, api: &'static str, bits: Bits) -> Result<Lay, End> {
-        let map = self.place().map();
-        if let Some(by) = map.shift() {
-            return Ok(Lay::Shift(Shift(by)));
-        }
-        if !map.upright() || map.worldly() {
-            return Err(unsupported(api, Gdi32Case::MappedDrawing));
-        }
-        let mut settled = *map;
-        settled.settle();
-        Ok(Lay::Mapped(settled, bits))
     }
 }
 

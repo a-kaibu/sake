@@ -60,7 +60,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 use sake::win::abi::{self, Guest};
 pub(super) use super::api::dc_ref_of;
-use sake_gdi32_core::paint::{Points, pixel_index, signed_area};
+use sake_gdi32_core::paint::{Points, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::Mode;
@@ -75,8 +75,6 @@ use sake::end::End;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::{Reply, state};
 
-/// CLR_INVALID。
-const CLR_INVALID: u32 = 0xFFFF_FFFF;
 /// PATCOPY の番号。
 pub(super) const PATCOPY: u8 = 0xF0;
 /// FillRect のブラシのうち、システムの色の番号 (COLOR_* + 1) として扱われる値の上限。
@@ -133,23 +131,6 @@ pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
     let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
     let Surface::Bitmap(bitmap) = dc.surface() else { return false };
     !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(_))) && gdi.dib_of(dc).is_none()
-}
-
-/// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
-///
-/// # 契約
-/// - 拒む: DC が装置のビットマップを選んでいないか、[`undrawable`] の設定なら `None`
-/// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
-fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, y: u32) -> Result<Option<(Hgdi, Option<usize>)>, End> {
-    let Some(dc) = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none()) else { return Ok(None) };
-    let Some(bitmap) = dc.bitmap() else { return Ok(None) };
-    let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Ok(None) };
-    let bounds = Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(device.width), height: i64::from(device.height) });
-    let Point { x: left, y: top } = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    if !canvas::clipped(&ctx.dll().windows, dc, bounds).contains(Point { x: left, y: top }) {
-        return Ok(Some((bitmap, None)));
-    }
-    Ok(Some((bitmap, pixel_index(Point { x: left, y: top }, device.width))))
 }
 
 /// ROP の値の三項の番号。
