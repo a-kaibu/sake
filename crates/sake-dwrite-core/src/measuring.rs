@@ -18,11 +18,12 @@ use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::cases::DwriteCase;
 use crate::compose::{composed, conflicts, is_analysed};
+use crate::drawing;
 use crate::layout::measured::{GET_METRICS, Item, Measured, Words};
 use crate::layout::state::Layout;
 
 pub use operations::{Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1};
-pub use types::{Asked, Measurer, Measuring, Phase, Table, Then, Want};
+pub use types::{Asked, Measurer, Measuring, Passed, Phase, Table, Then, Want};
 pub use types::Got;
 use steps::{Call, held_of, inline_objects, signed, steps, unmeasured};
 
@@ -37,7 +38,7 @@ fn refused(case: DwriteCase) -> Halt {
     Halt::Refused(case.into())
 }
 
-fn layout_of(table: &dyn Table, this: u32) -> Result<&Layout, Halt> {
+pub(crate) fn layout_of(table: &dyn Table, this: u32) -> Result<&Layout, Halt> {
     table.layout(ComObject(this)).ok_or_else(|| refused(DwriteCase::NotObject))
 }
 
@@ -58,13 +59,14 @@ fn begin(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, H
 fn next(measurer: &mut Measurer<'_>, mut measuring: Measuring) -> Result<Step<Want, Then>, Halt> {
     let Some(call) = measuring.rest.pop() else { return advanced(measurer, measuring) };
     measuring.waiting = call;
-    let (object, slot, blocks): (u32, u32, &'static [usize]) = match call {
+    let (object, slot, blocks): (u32, u32, &[usize]) = match call {
         Call::AddRef(object) => (object, ADD_REF, &[]),
         Call::Metrics(object) | Call::SignMetrics(object) => (object, GET_METRICS, &[16]),
         Call::Breaks(object) => (object, GET_BREAK_CONDITIONS, &[4, 4]),
         Call::Release(object) => (object, RELEASE, &[]),
     };
-    Ok(Step::Ask(Want::Call { object, slot, blocks }, Then::Called(Box::new(measuring))))
+    let args = blocks.iter().map(|size| Passed::Block(vec![0; *size])).collect();
+    Ok(Step::Ask(Want::Call { object, slot, args }, Then::Called(Box::new(measuring))))
 }
 
 /// 段の終わり: 切り詰める印を読み直し、測った値をレイアウトに据えて、前の参照を放し、頼みに答える。
@@ -131,14 +133,19 @@ fn answered(mut measurer: Measurer<'_>, mut measuring: Measuring, result: u32, c
     next(&mut measurer, measuring)
 }
 
-/// 測り終えた (測るもののない) レイアウトの頼みに答える。描画は殻に頼み、寸法はプロセスで初めての準備をしてから書く。
+/// 測り終えた (測るもののない) レイアウトの頼みに、プロセスで初めての準備をしてから答える。
 fn finish(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, Halt> {
-    if let Asked::Draw { this, context, renderer, origin } = asked {
-        return Ok(Step::Ask(Want::Draw { this, context, renderer, origin }, Then::Done));
-    }
     let layout = layout_of(measurer.table, asked.this())?;
     if is_analysed(layout) && !conflicts(layout) {
         return Ok(Step::Ask(Want::Shaping, Then::Answering(asked)));
+    }
+    answer(measurer.again(), asked)
+}
+
+/// 頼みに答える: 描画は描き始め、寸法は書く。
+fn answer(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, Halt> {
+    if let Asked::Draw { this, context, renderer, origin } = asked {
+        return drawing::begin(measurer, (this, context, renderer, origin));
     }
     answers::written(&mut measurer, asked)
 }
@@ -147,9 +154,13 @@ fn finish(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, 
 fn resumed(mut measurer: Measurer<'_>, then: Then, got: Got) -> Result<Step<Want, Then>, Halt> {
     match (then, got) {
         (Then::Called(measuring), Got::Returned { result, contents }) => answered(measurer, *measuring, result, &contents),
+        (Then::Painting(drawing), Got::Returned { result, contents }) => drawing::answered(*drawing, result, &contents),
+        (Then::Released(answer), Got::Returned { .. }) => Ok(Step::Done(Answer::new(answer))),
         (Then::Signing(measuring), Got::Done) => trimmed(&mut measurer, *measuring),
-        (Then::Answering(asked), Got::Done) => answers::written(&mut measurer, asked),
-        (Then::Done, Got::Done) => Ok(Step::Done(Answer::new(0))),
-        (Then::Called(_), Got::Done) | (Then::Signing(_) | Then::Answering(_) | Then::Done, Got::Returned { .. }) => Err(refused(DwriteCase::Unmeasured)),
+        (Then::Answering(asked), Got::Done) => answer(measurer, asked),
+        (Then::Facing(painting), Got::Made(face)) => drawing::face_made(measurer, *painting, face),
+        (Then::Shelved(painting), Got::Made(shelf)) => drawing::shelved(measurer, *painting, shelf),
+        (Then::Returned { answer, release }, Got::Done) => Ok(drawing::returned(answer, release)),
+        (Then::Called(_) | Then::Painting(_) | Then::Released(_) | Then::Signing(_) | Then::Answering(_) | Then::Facing(_) | Then::Shelved(_) | Then::Returned { .. }, _) => Err(refused(DwriteCase::Unmeasured)),
     }
 }

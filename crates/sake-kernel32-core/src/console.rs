@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 pub mod calls;
+pub mod control;
 
 use sake_save::Save;
 

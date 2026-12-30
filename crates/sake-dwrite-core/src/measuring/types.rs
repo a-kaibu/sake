@@ -6,8 +6,9 @@ use sake_winapi::guest::Guest;
 use sake_winapi::step::Ask;
 
 use super::steps::Call;
+use crate::drawing::{Drawing, Painting};
 use crate::fallback::{Fallbacks, Tongue};
-use crate::fonts::Collections;
+use crate::fonts::{Collections, Look};
 use crate::justify::Page;
 use crate::layout;
 use crate::layout::measured::Measured;
@@ -39,7 +40,7 @@ pub struct Measurer<'a> {
 
 impl Measurer<'_> {
     /// 組むのに読むもの。
-    pub(super) fn setting(&self) -> Setting<'_> {
+    pub(crate) fn setting(&self) -> Setting<'_> {
         Setting { table: &*self.table, fallbacks: self.fallbacks, user: self.user, machine: self.machine, files: self.files, page: self.page }
     }
 
@@ -141,30 +142,47 @@ pub struct Measuring {
 }
 
 /// 殻への頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Want {
-    /// オブジェクト `object` の方法 `slot` を、大きさ `blocks` の出力先を渡して呼ぶ。
+    /// オブジェクト `object` の方法 `slot` を、`this` の後に引数 `args` を渡して呼ぶ。
     Call {
         /// オブジェクト。
         object: u32,
         /// 仮想関数の番号。
         slot: u32,
-        /// 出力先の大きさ。
-        blocks: &'static [usize],
+        /// 引数。
+        args: Vec<Passed>,
     },
     /// 一対一に置けないレイアウトを置く準備 (プロセスで初めてなら最後のエラーを 0 にする)。
     Shaping,
-    /// 測り終えたレイアウトを描く。
-    Draw {
-        /// レイアウト。
-        this: u32,
-        /// 描き手へ渡す値。
-        context: u32,
-        /// 描き手。
-        renderer: u32,
-        /// 原点の単精度の語。
-        origin: [u32; 2],
+    /// 工場 `factory` の、書体 `look` の実体の新しい参照。
+    Face {
+        /// 工場。
+        factory: u32,
+        /// 書体。
+        look: Look,
     },
+    /// ゲストのメモリの `size` バイトの新しい区画。
+    Surface {
+        /// 大きさ。
+        size: u32,
+    },
+    /// 描く間に借りた書体の実体と区画を返す。
+    Return {
+        /// 実体。
+        faces: Vec<u32>,
+        /// 区画。
+        shelf: u32,
+    },
+}
+
+/// 呼び出しの引数一つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Passed {
+    /// 値。
+    Value(u32),
+    /// 中身を置いた区画の番地 (戻った後に読み戻す)。
+    Block(Vec<u8>),
 }
 
 /// 頼みの答え。
@@ -177,6 +195,8 @@ pub enum Got {
         /// 中身。
         contents: Vec<Vec<u8>>,
     },
+    /// 作ったポインタか区画の番地。
+    Made(u32),
     /// 済んだ。
     Done,
 }
@@ -186,7 +206,7 @@ impl Ask for Want {
 }
 
 /// 頼みが済んだ後。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub enum Then {
     /// 呼び出しの答えで測りを進める。
     Called(Box<Measuring>),
@@ -194,6 +214,19 @@ pub enum Then {
     Signing(Box<Measuring>),
     /// 寸法を書く。
     Answering(Asked),
-    /// S_OK を返す。
-    Done,
+    /// 次の書体の実体を頼む。
+    Facing(Box<Painting>),
+    /// 区画に中身を書いて描き始める。
+    Shelved(Box<Painting>),
+    /// 描き手の答えで次を呼ぶ。
+    Painting(Box<Drawing>),
+    /// 借りたものを返した。
+    Returned {
+        /// 方法の答え。
+        answer: u32,
+        /// 放す IDWriteTextRenderer1。
+        release: Option<u32>,
+    },
+    /// IDWriteTextRenderer1 を放した。
+    Released(u32),
 }
