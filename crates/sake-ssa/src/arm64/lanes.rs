@@ -1,7 +1,7 @@
 //! 要素ごとの整数の命令の持ち上げ。意味は参照実行器 (sake-arm64 の `exec/vector.rs` と `simd`) と同じ。
 
 use sake_arm64::Vreg;
-use sake_arm64::inst::{AddSub, Lane, LaneOp, LaneUnary, LongOp, Second, Shape, Vector};
+use sake_arm64::inst::{AddSub, Lane, LaneOp, LaneUnary, Second, Shape, Vector};
 use sake_cpu::inst::sse::Shift;
 
 use crate::ir::V128;
@@ -10,10 +10,11 @@ use crate::ir::vector::{Half, VectorBin};
 use super::exec::ArmExec;
 use super::vector::{doubled, width};
 
+mod bitwise;
 mod lanewise;
 mod widen;
 
-/// 持ち上げる命令か。要素ごとに違う量のシフト・多項式の積・先頭のビットの数え上げ・逆数の見積もりは参照実行器が動かす。
+/// 持ち上げる命令か。要素ごとに違う量のシフト・符号を混ぜた飽和の足し算・逆数の見積もりは参照実行器が動かす。
 ///
 /// # 契約
 /// - 後: [`ArmExec::vector`] が拒まない命令なら真 @test(the_arm64_reach_is_where_the_lifter_ends)
@@ -21,10 +22,11 @@ mod widen;
 pub(super) const fn lifted(inst: Vector) -> bool {
     match inst {
         Vector::Lanes { op, .. } | Vector::Pairs { op, .. } | Vector::Across { op, .. } => match op {
-            LaneOp::PolyMul | LaneOp::Shift { .. } => false,
+            LaneOp::Shift { .. } => false,
             LaneOp::Add
             | LaneOp::Sub
             | LaneOp::Mul
+            | LaneOp::PolyMul
             | LaneOp::MulAdd
             | LaneOp::MulSub
             | LaneOp::HalvingAdd { .. }
@@ -42,14 +44,11 @@ pub(super) const fn lifted(inst: Vector) -> bool {
             | LaneOp::DoubleMulHigh { .. } => true,
         },
         Vector::Unary { op, .. } => match op {
-            LaneUnary::LeadingSigns | LaneUnary::LeadingZeros | LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => false,
-            LaneUnary::Ones | LaneUnary::Not | LaneUnary::ReverseBits | LaneUnary::Abs { .. } | LaneUnary::Neg { .. } | LaneUnary::Compare(_) => true,
+            LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => false,
+            LaneUnary::LeadingSigns | LaneUnary::LeadingZeros | LaneUnary::Ones | LaneUnary::Not | LaneUnary::ReverseBits | LaneUnary::Abs { .. } | LaneUnary::Neg { .. } | LaneUnary::Compare(_) => true,
         },
-        Vector::Long { op, .. } => match op {
-            LongOp::PolyMul => false,
-            LongOp::AddSub(_) | LongOp::Difference | LongOp::DifferenceAdd | LongOp::Mul | LongOp::MulAccumulate(_) | LongOp::DoubleMul | LongOp::DoubleMulAccumulate(_) => true,
-        },
-        Vector::Logic { .. }
+        Vector::Long { .. }
+        | Vector::Logic { .. }
         | Vector::AcrossLong { .. }
         | Vector::PairsLong { .. }
         | Vector::Shift { .. }

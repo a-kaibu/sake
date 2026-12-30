@@ -92,6 +92,26 @@ fn program(words: &[u32]) -> Flat {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
+    /// ベクトルの CLZ・CLS・PMUL・PMULL の全ての幅の持ち上げは、簡約の後も参照実行器と同じ値になる。
+    #[test]
+    fn arm64_vector_bit_operations_match_the_reference(old in any::<u128>(), n in any::<u128>(), m in any::<u128>()) {
+        // v0 へ、v1 (と v2) から。CLZ と CLS は B・H・S、PMUL は B、PMULL は B から H。Q のビットは両方。
+        let counts = [0x2E20_4820u32, 0x0E20_4820].into_iter().flat_map(|word| (0..3).map(move |size| word | size << 22));
+        let products = [0x2E22_9C20, 0x0E22_E020];
+        for word in counts.chain(products).flat_map(|word| [word, word | 1 << 30]) {
+            let ram = program(&[word]);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1, "{:#010x}", word);
+            let mut cpu = Cpu::new(CODE);
+            for (index, value) in [old, n, m].into_iter().enumerate() {
+                cpu.set_vector(Vreg::new(u8::try_from(index).unwrap()), value);
+            }
+            let entry = cpu;
+            step(&mut cpu, &mut ram.clone()).unwrap();
+            prop_assert_eq!(eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu, "{:#010x}", word);
+        }
+    }
+
     /// CRC32 と CRC32C の全ての幅の持ち上げは、簡約の後も参照実行器と同じ値になる。
     #[test]
     fn arm64_crc32_matches_the_reference(crc in any::<u64>(), value in any::<u64>()) {
