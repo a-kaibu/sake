@@ -1567,6 +1567,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-core",
+ "sake-gdi32-core",
  "sake-geom",
  "sake-num",
  "sake-ordered",
