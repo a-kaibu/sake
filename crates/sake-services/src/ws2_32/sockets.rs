@@ -1,6 +1,5 @@
 //! ws2_32 のその場で答えの出るソケットの関数の表と、状態を借りる所。処理は [`sake_net_core::sockets`]。
 
-use kome::SignalOp;
 use sake::win::api::{Api, api};
 use sake::win::companions::{Deed, Deeds};
 use sake::win::ctx::Ctx;
@@ -13,7 +12,7 @@ use sake_net_core::sockets::bound::{Naming, bind, getpeername, getsockname, list
 use sake_net_core::sockets::make::{Making, Marks, closesocket, socket};
 use sake_net_core::sockets::options::{Options, getsockopt, ioctlsocket, setsockopt};
 
-use crate::ws2_32::{Ws2_32, guest, only_32_bit};
+use crate::ws2_32::{Calling, Ringing as _, Ws2_32, calling, guest, only_32_bit};
 
 /// その場で答えの出るソケットの関数。
 pub static APIS: [Api; 12] = [
@@ -72,24 +71,13 @@ fn making<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Making<'a, Made<'a>> {
     Making { winsock, marks: Made(deeds) }
 }
 
-/// ソケットの状態を借り直し、止まっているスレッドを起こせる、呼び出しの全て。
-struct Calling<'a, 'w, 'e>(&'a mut Ctx<'w, 'e, Ws2_32>);
-
-/// shutdown が借りる状態。
-const fn calling<'a, 'w, 'e>(ctx: &'a mut Ctx<'w, 'e, Ws2_32>) -> Calling<'a, 'w, 'e> {
-    Calling(ctx)
-}
-
 impl Live for Calling<'_, '_, '_> {
     fn winsock(&mut self) -> Winsock<'_> {
         winsock(self.0)
     }
 
     fn changed(&mut self) -> Result<(), Halt> {
-        let ctx = &mut *self.0;
-        for bell in ctx.beside().dll().bells() {
-            ctx.env().kernel.signal(bell.process, bell.object, SignalOp::Set(1))?;
-        }
-        Ok(())
+        let bells = self.0.beside().dll().bells();
+        self.ring(bells)
     }
 }

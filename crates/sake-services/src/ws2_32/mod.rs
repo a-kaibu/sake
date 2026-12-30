@@ -14,10 +14,11 @@ pub mod startup;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
-use kome::{ObjectId, ThreadId};
+use kome::{ObjectId, SignalOp, ThreadId};
+use sake::win::leaf::Bell;
 use sake::win::api::{Api, Widths};
 use sake::win::ctx::Ctx;
-use sake::win::step::Guest;
+use sake::win::step::{Guest, Halt};
 
 use sake_net_core::address::calls::Texts;
 
@@ -64,6 +65,29 @@ const fn only_32_bit(api: Api) -> Api {
 fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Guest<'a> {
     let process = ctx.process();
     Guest::new(ctx.env(), process)
+}
+
+/// ソケットの状態を借り直し、スレッドを起こせる、呼び出しの全て。
+struct Calling<'a, 'w, 'e>(&'a mut Ctx<'w, 'e, Ws2_32>);
+
+/// 呼び出しの全てを借りる。
+const fn calling<'a, 'w, 'e>(ctx: &'a mut Ctx<'w, 'e, Ws2_32>) -> Calling<'a, 'w, 'e> {
+    Calling(ctx)
+}
+
+/// 鈴を鳴らせる呼び出し。
+trait Ringing {
+    /// 鈴 `bells` を鳴らす。
+    fn ring(&mut self, bells: Vec<Bell>) -> Result<(), Halt>;
+}
+
+impl Ringing for Calling<'_, '_, '_> {
+    fn ring(&mut self, bells: Vec<Bell>) -> Result<(), Halt> {
+        for bell in bells {
+            self.0.env().kernel.signal(bell.process, bell.object, SignalOp::Set(1))?;
+        }
+        Ok(())
+    }
 }
 
 /// 状態を借りない関数のビュー。
