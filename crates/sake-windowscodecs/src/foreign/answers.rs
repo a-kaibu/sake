@@ -5,10 +5,10 @@ use super::*;
 /// 絵の源の方法の、ゲストの作った源の上の物の分。
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Call {
-    /// CopyPalette。
-    Palette(u32),
     /// CopyPixels (矩形、行の幅、大きさ、置き場)。
     Pixels(Va, u32, u32, u32),
+    /// CopyPalette。
+    Palette(u32),
 }
 
 /// `this` がゲストの作った源の上の物なら、方法 `call` の答え。他の物なら `None`。
