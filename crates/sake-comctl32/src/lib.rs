@@ -29,6 +29,7 @@ mod scaledown;
 mod subclass;
 mod toolbar;
 mod tooltip;
+mod tree;
 
 /// comctl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -61,6 +62,8 @@ pub struct Comctl32 {
     comboexes: sake_ordered::BTreeMap<u32, comboex::Held>,
     /// tooltips_class32 の状態 (ウィンドウごと)。
     tooltips: sake_ordered::BTreeMap<u32, sake_comctl32_core::tooltip::ToolTip>,
+    /// SysTreeView32 の状態 (ウィンドウごと)。
+    trees: sake_comctl32_core::tree::control::Trees,
 }
 
 /// 呼んだゲストの手続きの続き。

@@ -11,7 +11,7 @@ use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, 
 const CLIENT: Client = Client { width: 183, height: 100 };
 
 fn content(name: &str, param: u32) -> Content {
-    Content { text: Text::Held(name.as_bytes().to_vec()), image: 0, selected_image: 0, children: Declared::Counted, param }
+    Content { text: Text::Held(name.as_bytes().to_vec()), image: 0, selected_image: 0, children: Declared::Counted, param, width: 30 }
 }
 
 /// guest/treeview.c の fill の木。項目の番号は lParam と同じ順に振られる。
@@ -130,6 +130,28 @@ fn insert_positions_follow_the_record() {
     assert_eq!(tree.insert(None, After::Sorted, content("bean", 10)), Ok(ItemId(10)));
     assert_eq!(tree.insert(None, After::Item(ItemId(2)), content("after", 11)), Ok(ItemId(11)));
     assert_eq!(tree.roots(), [10, 9, 1, 2, 11, 3].map(ItemId));
+}
+
+#[test]
+fn edges_follow_the_record() {
+    let mut tree = filled();
+    let flow = tree.fold(ItemId(1), Fold::Collapse, Action::Message);
+    assert_eq!(quiet(&mut tree, flow), (vec![], 0));
+    press(&mut tree, 0x26);
+    assert_eq!(tree.caret(), Some(ItemId(1)));
+    let flow = tree.select(Some(ItemId(7)), Action::Message);
+    let told = quiet(&mut tree, flow).0;
+    let expanded = [1, 5].map(|item| [Notice::Expanding(ItemId(item), Fold::Expand), Notice::Expanded(ItemId(item), Fold::Expand)]).concat();
+    assert_eq!(told.first(), Some(&Notice::Changing { new: Some(ItemId(7)), action: Action::Message }));
+    assert_eq!(told.get(1..5), Some(expanded.as_slice()));
+    assert_eq!(told.last(), Some(&Notice::Changed { old: Some(ItemId(1)), action: Action::Message }));
+    // 次の兄弟の無い項目は親、親の無い項目は前の兄弟が受け継ぐ。
+    assert_eq!(tree.heir(ItemId(7)), Some(ItemId(5)));
+    assert_eq!(tree.heir(ItemId(3)), Some(ItemId(2)));
+    assert_eq!(tree.heir(ItemId(2)), Some(ItemId(3)));
+    let hollow = tree.insert(None, After::Last, Content { children: Declared::Yes, ..content("hollow", 9) }).expect("足せる");
+    let flow = tree.fold(hollow, Fold::Expand, Action::Message);
+    assert_eq!(quiet(&mut tree, flow), (vec![Notice::Expanding(hollow, Fold::Expand)], 0));
 }
 
 #[test]

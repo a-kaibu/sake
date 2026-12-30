@@ -22,7 +22,7 @@ use sake_save::Save;
 use sake_windowscodecs_core::turned::{self, Piece, Plan, Slab, Space, Way};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
-use super::format::{format_of, guid_of};
+use super::format::format_of;
 use super::source::Buffer;
 use super::objects::{Halt, Object, given, object, object_mut, write};
 use sake_windowscodecs_core::rect::{self, clipped};
@@ -172,19 +172,6 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start) -> Result<Reply
     asked(ctx, start.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(start))
 }
 
-/// 向きの変換の GetResolution: 出力先を確かめ、縦横を入れ替えるなら出力先も入れ替えて源に尋ねる。
-///
-/// # 契約
-/// - 拒む: 出力先の NULL は E_INVALIDARG
-/// - 後: 源の GetResolution の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 表を読むために借りる
-fn resolved(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, swaps: bool, (across, down): (Va, Va)) -> Result<Reply, Halt> {
-    given(across)?;
-    given(down)?;
-    let (across, down) = if swaps { (down, across) } else { (across, down) };
-    passed(ctx, source, GET_RESOLUTION, vec![Arg::Value(across.get()), Arg::Value(down.get())])
-}
-
 /// 源がほかのインターフェイスに答えないこと。
 ///
 /// # 契約
@@ -194,15 +181,3 @@ fn alone(api: &'static str, result: u32) -> Result<(), Halt> {
     if failed(result) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::ForeignInterface).into()) }
 }
 
-/// 切り抜きと向きの変換の GetSize。
-///
-/// # 契約
-/// - 拒む: 出力先の NULL は E_INVALIDARG、書けなければ access violation
-/// - 後: 初期化のときの大きさ @test(sake::guests wicguest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Size, Va, Va) -> Result<(), Halt>)]
-fn told_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, size: Size, width: Va, height: Va) -> Result<(), Halt> {
-    given(width)?;
-    given(height)?;
-    write(ctx, width, &size.width.to_le_bytes())?;
-    write(ctx, height, &size.height.to_le_bytes())
-}

@@ -4,7 +4,8 @@
 
 use kome::ThreadId;
 use sake_kernel32_core::encoding::Encoding;
-use sake_winapi::args::{Hwnd, Lresult};
+use sake_winapi::args::{Hwnd, Lresult, MessageNumber};
+use sake_winapi::portable::MessageWparam;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Ask;
 
@@ -65,6 +66,16 @@ pub enum TitleAsk {
 
 impl Ask for TitleAsk {
     type Reply = Lresult;
+}
+
+/// A 版と W 版の間で、wParam が `wparam` の `message` の中身が変わるか。ASCII の字の WM_CHAR は、どの ANSI コードページと
+/// UTF-16 の間でも同じ値のままなので変わらない (guest/treeview.golden の typing)。
+///
+/// # 契約
+/// - 後: ASCII の WM_CHAR は偽、他は [`carries_text`] @test(ascii_characters_convert_to_themselves)
+#[must_use]
+pub const fn converts(message: MessageNumber, wparam: MessageWparam) -> bool {
+    carries_text(message.0) && !(message.0 == 0x0102 && wparam.0 < 0x80)
 }
 
 /// 文字か文字列 (か、その長さ) を運び、Windows が A 版と W 版の間で変えるメッセージか。

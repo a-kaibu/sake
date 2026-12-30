@@ -12,7 +12,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_num::{host_len, len64};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::spot::{pixel, set_pixel};
-use crate::paint::mix::{deep_over, low_word, recast};
+use sake_num::low_word;
+use crate::paint::mix::{deep_over, recast};
 
 /// 散らす表 (1/8 段)。
 const SPREAD: [[u8; 4]; 4] = [[0, 4, 1, 5], [6, 2, 7, 3], [1, 5, 0, 4], [7, 3, 6, 2]];
