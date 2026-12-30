@@ -90,7 +90,7 @@ fn choose_whole(user: &mut User, hwnd: Hwnd, value: bool) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: 空の文字の全体 (0, -1) と、文字の終わりから後ろの空の選択の他 (Windows で測っていない) は `UnmeasuredRichEditMessage`
-/// - 後: 選択の終わりの位置を UTF-16 の単位で返し、最後のエラーは、フォーカスがあれば ERROR_INVALID_HANDLE、無ければ ERROR_ACCESS_DENIED。空の文字の全体は、932 なら終わりの段落の印も数えて 2 @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
+/// - 後: 選択の終わりの位置を UTF-16 の単位で返し、最後のエラーは、フォーカスがあれば ERROR_INVALID_HANDLE、無ければ ERROR_ACCESS_DENIED。空の文字の全体は、932 なら終わりの段落の印も数えて 2 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32, to: u32) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
@@ -105,7 +105,7 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32, to: u32
 ///
 /// # 契約
 /// - 拒む: 元に戻せる足し方、NULL の文字、空の文字の全体を選んだ所へ空でない文字を足すこと、CR LF でない CR か LF、上限を超える長さは `UnmeasuredRichEditMessage`
-/// - 後: 足したバイトの数を返し、最後のエラーは ERROR_INVALID_HANDLE。選択は文字の終わり。見えていれば後の WM_PAINT で描く @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
+/// - 後: 足したバイトの数を返し、最後のエラーは ERROR_INVALID_HANDLE。選択は文字の終わり。見えていれば後の WM_PAINT で描く @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredRichEditMessage);
@@ -137,7 +137,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
 ///
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、0xFFFF より後ろの位置 (Windows で測っていない) なら `UnmeasuredRichEditMessage`
-/// - 後: 文字の終わりの位置を書き、始めを下位・終わりを上位の語に持つ値 @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests richja::the_default_host_matches_windows)
+/// - 後: 文字の終わりの位置を書き、始めを下位・終わりを上位の語に持つ値 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 片方を書いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn selected(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: (u32, u32)) -> Result<Reply, End> {
@@ -154,7 +154,7 @@ pub(super) fn selected(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: (u32, u32))
 ///
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、CHARFORMATA でない cbSize、[`richedit::format_bytes`] の拒む書式なら `UnmeasuredRichEditMessage`
-/// - 後: 書式を名前の終わりの 0 まで書いて有効な欄の印を返し、最後のエラーは変えない @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
+/// - 後: 書式を名前の終わりの 0 まで書いて有効な欄の印を返し、最後のエラーは変えない @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredRichEditMessage);
@@ -178,7 +178,7 @@ pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Resul
 ///
 /// # 契約
 /// - 拒む: 選択 (SCF_SELECTION) の太さだけを、今と同じ太くないものにするのでなければ (Windows で測っていない) `UnmeasuredRichEditMessage`
-/// - 後: 1 を返し、最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
+/// - 後: 1 を返し、最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, addr: u32) -> Result<Reply, End> {
     tail(ctx, hwnd)?;
@@ -197,7 +197,7 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
 ///
 /// # 契約
 /// - 拒む: 消したフォントなら `UnmeasuredRichEditMessage`、RICHEDIT でなければ内部の不変条件の違反
-/// - 後: WM_SETFONT のフォント (無ければ System) @test(sake::guests sfxrich_matches_japanese_windows)
+/// - 後: WM_SETFONT のフォント (無ければ System) @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
 fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End> {
     let font = Hgdi(paint::control(ctx.dll(), hwnd)?.1.font);
     needs::logfont(ctx, font).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))
@@ -207,7 +207,7 @@ fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End
 ///
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、寸法を引けなければ `End`、幅か高さに収まらない (折り返すか巻く) 行は `RichEditTextFlows`
-/// - 後: 上の余白から行の高さごとに並べた行と、置き方 @test(sake::guests sfxrich_matches_japanese_windows)
+/// - 後: 上の余白から行の高さごとに並べた行と、置き方 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
 fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
     let text = tail(ctx, hwnd)?;
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client().size();
@@ -235,7 +235,7 @@ fn with_page<T>(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, work: impl FnOnce(&mut 
 ///
 /// # 契約
 /// - 拒む: [`page`] の拒むもの
-/// - 後: 行の数 @test(sake::guests sfxrich_matches_japanese_windows)
+/// - 後: 行の数 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn line_count(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let count = with_page(ctx, hwnd, |_, _, page| Ok(page.placed.len()))?;
@@ -246,7 +246,7 @@ pub(super) fn line_count(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Repl
 ///
 /// # 契約
 /// - 拒む: [`page`] の拒むもの、キャレットの行を問う -1 (Windows で測っていない)
-/// - 後: 行の始め。無い行は -1 @test(sake::guests sfxrich_matches_japanese_windows)
+/// - 後: 行の始め。無い行は -1 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn line_index(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, line: u32) -> Result<Reply, End> {
@@ -262,7 +262,7 @@ pub(super) fn line_index(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, line: u32) -> 
 ///
 /// # 契約
 /// - 拒む: [`page`] の拒むもの (巻くものを含む)
-/// - 後: 巻いていないので 0 @test(sake::guests sfxrich_matches_japanese_windows)
+/// - 後: 巻いていないので 0 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn first_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     with_page(ctx, hwnd, |_, _, _| Ok(Reply::Return(0)))
@@ -272,7 +272,7 @@ pub(super) fn first_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Repl
 ///
 /// # 契約
 /// - 拒む: [`page`] の拒むもの、文字の終わりより後ろの位置 (Windows で測っていない)
-/// - 後: クライアントの座標を書いて 0。二バイトの文字の途中は次の文字の所 @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests richja::the_default_host_matches_windows)
+/// - 後: クライアントの座標を書いて 0。二バイトの文字の途中は次の文字の所 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn position(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32, index: u32) -> Result<Reply, End> {

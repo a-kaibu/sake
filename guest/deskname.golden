@@ -41,6 +41,7 @@ dpi.error=0x000004d2
 dpi.x=0x00000060
 dpi.y=0x00000060
 dpi.bad=0x80070006
+dpi.bad.error=0x00000006
 dpi.bad.x=0x00000007
 dpi.bad.y=0x00000007
 deskname: exit

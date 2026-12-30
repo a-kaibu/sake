@@ -34,7 +34,7 @@ proptest! {
         words.extend(END);
         world.put(FROM, &words);
         let Ok(Step::Ask(made, out)) = start(&mut world, DEVICE) else { panic!("作る頼み") };
-        world.objects.extend(World::with([(DECLARATION, made.kind)]).objects.into_iter().filter(|(at, _)| *at == DECLARATION));
+        world.objects.extend(World::with([(DECLARATION, made.kind.ready())]).objects.into_iter().filter(|(at, _)| *at == DECLARATION));
         prop_assert!(matches!(Creating::<CreateVertexDeclaration>::resume(world.lent(), out, DECLARATION), Ok(Step::Done(done)) if done == Answer::new(D3D_OK)));
         prop_assert_eq!(world.word(OUT), DECLARATION);
         prop_assert_eq!(get_declaration(world.lent(), (ComObject(DECLARATION), Va::new(OUT), Va::new(COUNT))), answer(D3D_OK));

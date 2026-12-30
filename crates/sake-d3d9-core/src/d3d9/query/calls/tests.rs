@@ -35,7 +35,7 @@ fn a_query_is_made_only_when_it_can_be() {
     let asked = create(&mut world, DEVICE, 9, AT).expect("作れる種類");
     let Step::Ask(made, out) = asked else { panic!("作る頼み") };
     assert_eq!((made.device, out), (DEVICE, Va::new(AT)));
-    assert!(matches!(made.kind, Kind::Query(query) if query.asked() == Asked::Occlusion && query.device() == DEVICE));
+    assert!(matches!(made.kind.ready(), Kind::Query(query) if query.asked() == Asked::Occlusion && query.device() == DEVICE));
     assert!(matches!(Creating::<CreateQuery>::resume(world.lent(), out, 0x55), Ok(Step::Done(done)) if done == Answer::new(D3D_OK)));
     assert_eq!(world.word(AT), 0x55);
     assert!(matches!(Creating::<CreateQuery>::resume(world.lent(), Va::new(NOWHERE), 0x55), Err(halt) if halt == refused(D3d9Case::UnwritableOut)));

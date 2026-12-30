@@ -75,6 +75,10 @@ width_shaped! {
     VariantAt,
     /// IO_STATUS_BLOCK の番地。欄の幅が違う。
     IoStatusAt,
+    /// DMO_MEDIA_TYPE の番地。持ち主と書式の番地の欄の幅で、後ろの欄の場所と全体の長さが違う。
+    MediaTypeAt,
+    /// WINHTTP_CURRENT_USER_IE_PROXY_CONFIG の書き戻し先。番地の欄の幅が違う。
+    IeProxyOut,
     /// SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX の書き戻し先。中の番地の幅の欄がある。
     ProcessorInfoAt,
     /// CRITICAL_SECTION の番地。

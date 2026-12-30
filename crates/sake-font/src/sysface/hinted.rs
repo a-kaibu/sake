@@ -44,7 +44,7 @@ impl FontFile {
     ///
     /// # 契約
     /// - 拒む: 目録を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
-    /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
+    /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows)
     #[must_use]
     pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let Written { left, contours, code } = self.program(face, glyph)?;

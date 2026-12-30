@@ -111,7 +111,7 @@ impl Items {
     ///
     /// # 契約
     /// - 拒む: 無い番号は `None`
-    /// - 後: その項目 @test(sake::wizard wizlist_matches_japanese_windows)
+    /// - 後: その項目 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, u32) -> Option<&Entry>)]
     fn entry(&self, index: u32) -> Option<&Entry> {
         self.entries.get(usize::try_from(index).ok()?)
@@ -121,7 +121,7 @@ impl Items {
     ///
     /// # 契約
     /// - 拒む: 無い番号と、31 ビットに収まらない高さは `None`
-    /// - 後: 前の項目の高さの和と、それに自分の高さを足した所 @test(sake::wizard wizlist_matches_japanese_windows)
+    /// - 後: 前の項目の高さの和と、それに自分の高さを足した所 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, u32) -> Option<(i32, i32)>)]
     fn span(&self, index: u32) -> Option<(i32, i32)> {
         let at = usize::try_from(index).ok()?;
@@ -135,7 +135,7 @@ impl Items {
 ///
 /// # 契約
 /// - 拒む: 31 ビットに収まらない和は `None`
-/// - 後: 高さの和 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 高さの和 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&[Entry]) -> Option<i32>)]
 fn tall(entries: &[Entry]) -> Option<i32> {
     entries.iter().try_fold(0i32, |sum, entry| sum.checked_add(i32::try_from(entry.height).ok()?))
@@ -145,7 +145,7 @@ fn tall(entries: &[Entry]) -> Option<i32> {
 ///
 /// # 契約
 /// - 拒む: 測った様式でなければ `None`
-/// - 後: フォントも項目も無い一覧 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: フォントも項目も無い一覧 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Creation) -> Option<Derived>)]
 pub(super) fn created(creation: Creation) -> Option<Derived> {
     (creation.style == MEASURED_STYLE && MEASURED_EX_STYLES.contains(&creation.ex_style)).then(|| Derived::ListBox(Items::default()))
@@ -188,7 +188,7 @@ pub(super) const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージと、測っていない無い番号は `None`
-/// - 後: 数、選んだ番号 (無ければ -1)、文字のバイト数 (無い番号は -1)、データ (0)、高さ (項目の無い一覧の 0 は 16) @test(sake::wizard wizlist_matches_japanese_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
+/// - 後: 数、選んだ番号 (無ければ -1)、文字のバイト数 (無い番号は -1)、データ (0)、高さ (項目の無い一覧の 0 は 16) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(&Items, u32, u32, u32) -> Option<u32>)]
 fn asked(items: &Items, message: u32, wparam: u32, lparam: u32) -> Option<u32> {
@@ -207,7 +207,7 @@ fn asked(items: &Items, message: u32, wparam: u32, lparam: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反
-/// - 後: `change` を呼んだ状態 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: `change` を呼んだ状態 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 fn change<F: FnOnce(&mut Items)>(user: &mut User, hwnd: Hwnd, change: F) -> Result<(), End> {
     let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else { return Err(state("一覧の状態が無い")) };
     let Derived::ListBox(items) = derived.as_mut() else { return Err(state("一覧でないコントロール")) };
@@ -218,7 +218,7 @@ fn change<F: FnOnce(&mut Items)>(user: &mut User, hwnd: Hwnd, change: F) -> Resu
 /// 測っていない一覧のメッセージを断る。
 ///
 /// # 契約
-/// - 後: UnmeasuredDerivedMessage @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: UnmeasuredDerivedMessage @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 fn unmeasured() -> End {
     unsupported(LIST_BOX_PROC, User32Case::UnmeasuredDerivedMessage)
 }
@@ -227,7 +227,7 @@ fn unmeasured() -> End {
 ///
 /// # 契約
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反、測っていないメッセージ、見えていて項目を足すか空にすること、入り切らない項目なら `End`
-/// - 後: [`answer`] と [`asked`] の答えと、このファイルの頭の規則。WM_SIZE は、要らない棒を一つ外し ([`without_bar`])、枠を変える列の中の WM_SIZE が残りを外す。WM_NCCALCSIZE は既定の処理の後で、WM_SETFONT はフォントを覚えた後で、最後のエラーを 0 にする。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: [`answer`] と [`asked`] の答えと、このファイルの頭の規則。WM_SIZE は、要らない棒を一つ外し ([`without_bar`])、枠を変える列の中の WM_SIZE が残りを外す。WM_NCCALCSIZE は既定の処理の後で、WM_SETFONT はフォントを覚えた後で、最後のエラーを 0 にする。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     let list = items(ctx.dll(), hwnd)?;
@@ -286,7 +286,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
 ///
 /// # 契約
 /// - 拒む: 台帳の外のページなら `End`
-/// - 後: 書いて `value`。書けなければ access violation @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 書いて `value`。書けなければ access violation @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, &[u8], u32) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(Va::new(to), bytes)? {
@@ -299,7 +299,7 @@ fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u32) -> Resu
 ///
 /// # 契約
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反、31 ビットに収まらない高さは `End`
-/// - 後: 高さの和がクライアントの高さ以下なら真 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 高さの和がクライアントの高さ以下なら真 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 fn fits(user: &User, hwnd: Hwnd) -> Result<bool, End> {
     let room = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().1;
     Ok(tall(&items(user, hwnd)?.entries).ok_or_else(unmeasured)?.cast_unsigned() <= room)
@@ -309,7 +309,7 @@ fn fits(user: &User, hwnd: Hwnd) -> Result<bool, End> {
 ///
 /// # 契約
 /// - 拒む: 見えている一覧、数え切れない項目、長すぎる文字なら `End`
-/// - 後: 項目を足し、最後のエラーを 0 にし、親に高さを尋ねる列を始めて番号を返す。読めなければ access violation @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 項目を足し、最後のエラーを 0 にし、親に高さを尋ねる列を始めて番号を返す。読めなければ access violation @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 項目を足した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -> Result<Reply, End> {
@@ -330,7 +330,7 @@ fn add(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -> Result<Reply, End>
 ///
 /// # 契約
 /// - 拒む: 子でない一覧は内部の不変条件の違反
-/// - 後: 項目ごとの WM_DELETEITEM の段 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 項目ごとの WM_DELETEITEM の段 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 fn deletions(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let count = u32::try_from(items(user, hwnd)?.entries.len()).map_err(|_| unmeasured())?;
     (0..count).rev().map(|item| note::step(user, Note::Delete { list: hwnd, item })).collect()
@@ -340,7 +340,7 @@ fn deletions(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
 ///
 /// # 契約
 /// - 拒む: 項目のある見えている一覧なら `End`
-/// - 後: 項目が無ければ何も変えずに 0。あれば空にし、[`deletions`] の列を始めて 0 を返し、最後のエラーは ERROR_NO_SCROLLBARS @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 項目が無ければ何も変えずに 0。あれば空にし、[`deletions`] の列を始めて 0 を返し、最後のエラーは ERROR_NO_SCROLLBARS @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 空にした後で止まる
 fn reset(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     if items(ctx.dll(), hwnd)?.entries.is_empty() {

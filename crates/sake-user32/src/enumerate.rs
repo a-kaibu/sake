@@ -151,7 +151,7 @@ pub(super) enum Reach {
 ///
 /// # 契約
 /// - 拒む: 作成か破棄の途中のウィンドウか ComboBox があるか、見えるウィンドウがあって子孫も渡すなら `api` の `Unsupported`。見えるウィンドウがあってウィンドウを持つスレッドが二つ以上なら、呼び返しが IME のウィンドウまで進むと `Unsupported`
-/// - 後: このプロセスのウィンドウを新しい順に ([`Reach::Descendants`] なら、それぞれの子孫も親が先の深さ優先で) 呼び返しへ渡す (無ければ呼ばずに TRUE)。見えるウィンドウがあれば重なりの順 ([`User::listing`]) に渡し、ウィンドウを持つスレッドが一つだけなら IME のウィンドウ ([`super::imewnd::listed`]) を終わりに渡す。最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: このプロセスのウィンドウを新しい順に ([`Reach::Descendants`] なら、それぞれの子孫も親が先の深さ優先で) 呼び返しへ渡す (無ければ呼ばずに TRUE)。見えるウィンドウがあれば重なりの順 ([`User::listing`]) に渡し、ウィンドウを持つスレッドが一つだけなら IME のウィンドウ ([`super::imewnd::listed`]) を終わりに渡す。最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列挙を外した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Param), Reach) -> Result<Reply, End>)]
 pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, Param), reach: Reach) -> Result<Reply, End> {
@@ -208,7 +208,7 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (Va, Param)) -> Result<Reply
 ///
 /// # 契約
 /// - 拒む: スレッドの番号 0 (Windows で測っていない)、[`listed_top`] と [`refuse_lists`] の拒むもの。ハンドルが尽きれば `Limit`
-/// - 後: 上の規則 @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 後: 上の規則 @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, Va, Param)) -> Result<Reply, End>)]
 fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (ThreadNumber, Va, Param)) -> Result<Reply, End> {
     const API: &str = "EnumThreadWindows";

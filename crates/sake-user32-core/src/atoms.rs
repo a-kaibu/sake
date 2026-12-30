@@ -1,5 +1,6 @@
 //! user32 の表の番号: ウィンドウのクラスのアトムと、登録したメッセージ・クリップボードの形式の番号。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -101,8 +101,8 @@ pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS
 ///
 /// # 契約
 /// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] と、枠の無い様式か [`tool_window`] の WS_EX_TOOLWINDOW 以外の拡張の様式など) は `api` の `End`
-/// - 後: 96 DPI で題名つきは [`FrameEra::captioned`] (版 6.0 からは 8、前は 3)、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
+/// - 後: 96 DPI で題名つきは [`FrameEra::captioned`] (版 6.0 からは 8、前は 3)、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(sake::translated guest::frame::the_translated_run_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::frame::the_translated_run_matches_windows)
 pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> Result<Insets, End> {
     let Styles { style, ex_style } = styles;
     if style & !(KNOWN_STYLES | self::styles::CLASS_STYLES) != 0 {
@@ -139,8 +139,8 @@ pub fn era(api: &'static str, core: &sake::win::Core) -> Result<FrameEra, End> {
 ///
 /// # 契約
 /// - 拒む: スクロールバーの様式を除いて [`insets`] の拒む様式は `api` の `End`
-/// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
-/// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
+/// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(sake::translated guest::frame::the_translated_run_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::frame::the_translated_run_matches_windows)
 pub fn window_insets(api: &'static str, era: FrameEra, window: &Window, role: &crate::Role) -> Result<Insets, End> {
     let style = style_bits::without_bars(window.style);
     let styles = Styles { style, ex_style: window.ex_style };
@@ -171,7 +171,7 @@ fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply,
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 書ければ `value`、書けなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 後: 書ければ `value`、書けなければ access violation @test(sake::translated guest::frame::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, At, u32, Rect, u32) -> Result<Reply, End>)]
 pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: Rect, value: u32) -> Result<Reply, End> {
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &rect.bytes()).or_fault()? {
@@ -361,7 +361,7 @@ pub struct Given {
 /// # 契約
 /// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、作業の領域を測っていない画面の重なるウィンドウの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT は [`Cascade::place`] で決めて WM_GETMINMAXINFO を送る @test(sake::guests cwdefault::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::frame::the_translated_run_matches_windows)
 pub fn placement(api: &'static str, styles: Styles, Given { x, y, cx, cy }: Given, desk: Desk) -> Result<Placement, End> {
     let Styles { style, ex_style } = styles;
     let overlapped = style & WS_POPUP == 0;

@@ -85,7 +85,7 @@ pub(crate) fn forget_window(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Option<(
 /// 壊したウィンドウのプロパティのうち、名前で付けたものの分だけグローバルのアトムの参照の数を減らす。
 ///
 /// # 契約
-/// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Atoms, &[Prop]))]
 pub(crate) fn release_props(atoms: &mut Atoms, props: &[Prop]) {
     for prop in props {

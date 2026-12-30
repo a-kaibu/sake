@@ -26,7 +26,7 @@ fn only_accepted_words_make_a_shader() {
     assert!(matches!(start::<false>(&mut world, DEVICE, CODE), Ok(Step::Done(done)) if done == Answer::new(INVALIDCALL)));
     assert_eq!(world.word(OUT), 7);
     let Ok(Step::Ask(made, out)) = start::<true>(&mut world, DEVICE, CODE) else { panic!("作る頼み") };
-    assert!(matches!(made.kind, Kind::Shader(shader) if shader.words() == PIXEL.as_slice()));
+    assert!(matches!(made.kind.ready(), Kind::Shader(shader) if shader.words() == PIXEL.as_slice()));
     assert!(matches!(Creating::<CreateShader<true>>::resume(world.lent(), out, SHADER), Ok(Step::Done(done)) if done == Answer::new(D3D_OK)));
     assert_eq!(world.word(OUT), SHADER);
     world.put(CODE, &[0xFFFE_0101]);

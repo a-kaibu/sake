@@ -414,7 +414,7 @@ impl Picked {
         for (binary, part) in &self.fresh {
             terms.entry(binary).or_default().push(match part {
                 Part::Function(name) => format!("test(/(^|::){name}$/)"),
-                Part::Module(name) => format!("test(/^{name}::/)"),
+                Part::Module(name) => format!(r"test(/^(\w+::)?{name}::/)"),
                 Part::Whole => "all()".to_owned(),
             });
         }
@@ -653,7 +653,7 @@ mod tests {
             [
                 "--filterset=binary_id(=sake-unit::unit) and (test(=win::menu::tests::draws))",
                 "--filterset=binary_id(=sake-cli::bin/sake) and (test(=linux::waits))",
-                "--filterset=binary_id(=sake::guests) and (test(/^new::/))",
+                "--filterset=binary_id(=sake::guests) and (test(/^(\\w+::)?new::/))",
                 "--filterset=binary_id(=sake::menu) and (test(=menu::picks))",
                 "--filterset=binary_id(=sake::more) and (all())"
             ]

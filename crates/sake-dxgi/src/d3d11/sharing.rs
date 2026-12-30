@@ -1,5 +1,6 @@
 //! 共有の資源: IDXGIResource::GetSharedHandle と ID3D11Device::OpenSharedResource。
 
+pub(crate) use sake_d3d11_core::object::parts::Opened;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -7,10 +8,7 @@ use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Handle};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, S_OK};
-use sake_d3d11_core::faces::Shape;
-use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::resource::{MISC_SHARED_NT, MISC_SHARING, MISC_STRUCTURED, Shape as Dimensions};
-use sake_save::Save;
 
 use super::Kind as Child;
 use super::vtables;
@@ -20,54 +18,6 @@ use crate::dxgi::{Dxgi, E_INVALIDARG, E_NOINTERFACE, S_FALSE};
 
 /// 手放された資源のハンドルを開いた答え (guest/d3d11handle.golden の all.gone)。
 const GONE: u32 = 0x8876_0873;
-
-/// 開いた共有の資源。中身は元の資源のもの。
-#[derive(Clone, Copy, Debug, Save)]
-pub(crate) struct Opened {
-    /// 中身を持つ資源。
-    root: Id,
-    /// 次元。
-    dimensions: Dimensions,
-    /// 番が一つか。
-    single: bool,
-    /// 構造の並びのバッファか。
-    structured: bool,
-}
-
-impl Opened {
-    /// 中身を持つ資源の番号。
-    pub(crate) const fn root(self) -> Id {
-        self.root
-    }
-
-    /// QueryInterface の答えを決める形。
-    ///
-    /// # 契約
-    /// - 後: 元の資源と同じ形 @test(sake::guests d3d11handle::the_default_host_matches_windows)
-    pub(crate) const fn shape(self) -> Shape {
-        match self.dimensions {
-            Dimensions::Buffer => Shape::Buffer { structured: self.structured },
-            Dimensions::Line if self.single => Shape::Line,
-            Dimensions::Line => Shape::Lines,
-            Dimensions::Plane if self.single => Shape::Plane,
-            Dimensions::Plane => Shape::Planes,
-            Dimensions::Volume => Shape::Volume,
-        }
-    }
-
-    /// 主な面の仮想関数の表。
-    ///
-    /// # 契約
-    /// - 後: 次元の表 @test(sake::guests d3d11handle::the_default_host_matches_windows)
-    pub(crate) const fn interface(self) -> &'static Interface {
-        match self.dimensions {
-            Dimensions::Buffer => &vtables::ID3D11BUFFER,
-            Dimensions::Line => &vtables::ID3D11TEXTURE1D,
-            Dimensions::Plane => &vtables::ID3D11TEXTURE2D1,
-            Dimensions::Volume => &vtables::ID3D11TEXTURE3D1,
-        }
-    }
-}
 
 /// IDXGIResource::GetSharedHandle。
 ///
@@ -125,4 +75,17 @@ pub(crate) fn open_shared_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shared, i
     }
     let id = place(ctx.dll_mut(), Kind::Child(Child::Opened(opened)), vec![device], vec![root])?;
     hand_out(ctx, API, id, (iid, out))
+}
+
+/// 主な面の仮想関数の表。
+///
+/// # 契約
+/// - 後: 次元の表 @test(sake::guests d3d11handle::the_default_host_matches_windows)
+pub(crate) const fn opened_interface(opened: Opened) -> &'static Interface {
+    match opened.dimensions {
+        Dimensions::Buffer => &vtables::ID3D11BUFFER,
+        Dimensions::Line => &vtables::ID3D11TEXTURE1D,
+        Dimensions::Plane => &vtables::ID3D11TEXTURE2D1,
+        Dimensions::Volume => &vtables::ID3D11TEXTURE3D1,
+    }
 }

@@ -45,7 +45,7 @@ fn buffer(count: usize) -> Vec<u8> {
 ///
 /// # 契約
 /// - 拒む: 負の数 (実機は行を読む途中で落ちる。読む番地は測っていない)、ハンドルが尽きれば `Halt`
-/// - 後: 数が 0 と 32768 からは NULL と ERROR_INVALID_PARAMETER (行は読まない)。他は行を読んで新しい表のハンドルを返し、最後のエラーは変えない。読めない行は access violation @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: 数が 0 と 32768 からは NULL と ERROR_INVALID_PARAMETER (行は読まない)。他は行を読んで新しい表のハンドルを返し、最後のエラーは変えない。読めない行は access violation @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests japan::accelmake::the_japanese_host_matches_windows)
 pub fn create_accelerator_table_a(mut state: Accelerating<'_>, (rows, count): (Va, DataLength)) -> Result<Answer, Halt> {
     if count.0.cast_signed() < 0 {
         return Err(refused(User32Case::NegativeAcceleratorCount));
@@ -101,7 +101,7 @@ fn copy(mut state: Accelerating<'_>, text: KeyText, (table, entries, count): (Ha
 ///
 /// # 契約
 /// - 拒む: 触れられないことの外のゲストのメモリの失敗は `Halt`
-/// - 後: 表でない値は 0 と ERROR_INVALID_ACCEL_HANDLE。入れ物が NULL なら (数に関わらず) 行の数。負の数と書けない入れ物は 0 と ERROR_NOACCESS。他は min(数, 行の数) の行を [`written_row`] の形で書いてその数を返す @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: 表でない値は 0 と ERROR_INVALID_ACCEL_HANDLE。入れ物が NULL なら (数に関わらず) 行の数。負の数と書けない入れ物は 0 と ERROR_NOACCESS。他は min(数, 行の数) の行を [`written_row`] の形で書いてその数を返す @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests japan::accelmake::the_japanese_host_matches_windows)
 pub fn copy_accelerator_table_a(state: Accelerating<'_>, args: (Haccel, Va, DataLength)) -> Result<Answer, Halt> {
     let text = KeyText::Ansi(state.pages);
     copy(state, text, args)

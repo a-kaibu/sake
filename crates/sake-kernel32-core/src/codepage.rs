@@ -249,7 +249,7 @@ pub fn widen(bytes: &[u8], code_page: CodePage, invalid: Invalid) -> Option<Vec<
 ///
 /// # 契約
 /// - 拒む: 1252 の表に無い、仮名でも漢字 (U+4E00 から U+9FFF) でもない文字があれば `None` (932 は拒まない)
-/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応で、仮名と漢字は既定の文字 `?` (guest/dxmenuja.golden の text) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
+/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応で、仮名と漢字は既定の文字 `?` (guest/dxmenuja.golden の text) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests japan::loadstr::the_japanese_host_matches_windows)
 #[must_use]
 pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
@@ -261,7 +261,7 @@ pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// UTF-16 の文字列を 932 のバイトにする。
 ///
 /// # 契約
-/// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests loadstr_matches_japanese_windows)
+/// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests japan::loadstr::the_japanese_host_matches_windows)
 #[must_use]
 pub fn cp932_bytes(units: &[u16]) -> Vec<u8> {
     let [default, _] = CP932_INFO.default_char;

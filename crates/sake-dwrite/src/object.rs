@@ -1,6 +1,7 @@
 //! DirectWrite のオブジェクトの種類と面。参照の数は [`sake::win::ole32::shared::SharedObjects`] が数える。
 
 use sake_save::Save;
+pub(super) use sake_dwrite_core::unknown::ids::Face;
 use sake_dwrite_core::factory::system::Gathered;
 pub(super) use sake_dwrite_core::collections::Model;
 pub(super) use sake_dwrite_core::giving::Home;
@@ -10,21 +11,6 @@ use super::layout::state::Layout;
 use super::params::Params;
 use super::{fontvtables, layoutvtables, vtables};
 use sake::win::ole32::com::Interface;
-
-/// オブジェクトのポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub(super) enum Face {
-    /// 自分のインターフェイス (全ての版で一つのポインタ)。
-    Main,
-    /// 別のポインタの IDWriteTextFormat (レイアウト)。
-    Format,
-    /// 別のポインタの IUnknown (工場・形式・家族・文字列・ファイルの読み手)。
-    Unknown,
-    /// 別のポインタの IDWriteFontList (家族)。
-    List,
-    /// 別のポインタの IDWriteFontFaceReference (書体の実体)。
-    Reference,
-}
 
 /// 書体の実体。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

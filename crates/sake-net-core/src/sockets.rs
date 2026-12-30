@@ -12,6 +12,7 @@ pub mod free;
 pub mod halting;
 pub mod listed;
 pub mod make;
+pub mod name;
 pub mod options;
 pub mod select;
 pub mod stream;

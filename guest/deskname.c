@@ -152,7 +152,9 @@ void entry(void) {
     line("dpi.x", x);
     line("dpi.y", y);
     x = y = 7;
+    SetLastError(MARK);
     line("dpi.bad", dpi(NULL, 0, &x, &y));
+    line("dpi.bad.error", GetLastError());
     line("dpi.bad.x", x);
     line("dpi.bad.y", y);
     put("deskname: exit\r\n");

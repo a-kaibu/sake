@@ -3,8 +3,7 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, Number, SingleBits};
 use super::Kind as Child;
-use super::store::Memory;
-use sake_d3d11_core::resource::{self, MISC_CLAMP, Shape, level_floor, purpose};
+use sake_d3d11_core::resource::{MISC_CLAMP, Shape, level_floor, purpose};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -17,8 +16,7 @@ use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
 
-/// 中身のある所を持つ資源。
-pub(crate) type Resource = resource::Resource<Memory>;
+pub(crate) use sake_d3d11_core::object::parts::Resource;
 
 impl Dxgi {
     /// 中身を持つ資源の番号。開いた共有の資源は元の資源。
