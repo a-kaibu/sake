@@ -5,25 +5,22 @@ use sake::win::portable::{MessageWparam, ProcedureLparam};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::args::{Bool32, DataLength, Lparam, MessageNumber, Number, Wparam};
+use sake::win::args::{DataLength, Lparam, MessageNumber, Number, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
-use sake::win::{Reply, state};
-use sake_num::{Absent, OrAbsent};
-use sake_user32_core::tabbing::{self, Found, Start, Way};
-use sake_user32_core::template::Styles;
+use sake::win::Reply;
 use super::super::{Hwnd, Rect};
-use super::{SYSTEM_BASE_UNITS, Units, base, child_by_id, modal, to_pixels};
-
-/// WS_EX_CONTROLPARENT。
-const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
+use super::checks::dialog_items;
+use super::{Units, base, child_by_id, modal, to_pixels};
+pub(super) use sake_user32_core::dialog::tab::Hidden;
+use sake_user32_core::dialog::tab;
 
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 10] = [
-    row!(User32, "GetDlgItem", portable get_dlg_item),
-    row!(User32, "GetNextDlgTabItem", get_next_dlg_tab_item),
+    row!(User32, "GetDlgItem", pure(dialog_items) tab::get_dlg_item),
+    row!(User32, "GetNextDlgTabItem", pure(dialog_items) tab::get_next_dlg_tab_item),
     row!(User32, "SetDlgItemTextA", portable set_dlg_item_text_a),
     row!(User32, "GetDlgItemTextA", portable get_dlg_item_text_a),
     row!(User32, "SendDlgItemMessageA", send_dlg_item_message_a),
@@ -31,103 +28,17 @@ pub static APIS: [Api; 10] = [
     row!(User32, "GetDlgItemTextW", get_dlg_item_text_w),
     row!(User32, "SendDlgItemMessageW", send_dlg_item_message_w),
     row!(User32, "MapDialogRect", map_dialog_rect),
-    row!(User32, "GetDialogBaseUnits", get_dialog_base_units, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDialogBaseUnits", pure(dialog_items) tab::get_dialog_base_units, crate::frame::FirstUse::BOTH),
 ];
-
-/// # 契約
-/// - 拒む: 最後のエラーを書く kome の失敗なら `End`
-/// - 後: 番号 `id` の子。無ければ ERROR_CONTROL_ID_NOT_FOUND、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number)) -> Result<Reply, End>)]
-fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Result<Reply, End> {
-    match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => Ok(Reply::Return(child.0)),
-        Err(reply) => Ok(reply),
-    }
-}
 
 /// ダイアログ `dialog` の並び: 並びの順の子。中を並べる親は、その子を代わりに並べる。
 pub(super) fn listed(user: &User, dialog: Hwnd, api: &'static str) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
     collected(user, dialog, api, Hidden::Leaf)
 }
 
-/// 隠れた WS_EX_CONTROLPARENT の子の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Hidden {
-    /// 中を並べず、自身を並べる (Tab キーの移り先)。
-    Leaf,
-    /// 中を代わりに並べる (既定の押しボタンを探す一周。隠れたプロパティシートのページの中のボタンも問う。guest/sheettabs.golden)。
-    Descend,
-}
-
 /// [`listed`] の、隠れた親の扱いを選ぶ形。
 pub(super) fn collected(user: &User, dialog: Hwnd, api: &'static str, hidden: Hidden) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
-    let children = |hwnd: Hwnd| user.window(hwnd.0).map(|window| window.children.iter().rev().copied().collect::<Vec<_>>()).absent_default(Absent::NotFound);
-    let (mut found, mut stops) = (Vec::new(), Vec::new());
-    let mut rest = children(dialog);
-    while let Some(child) = rest.pop() {
-        let Some(window) = user.window(child.0) else { continue };
-        match tabbing::node(Styles { style: window.style, ex_style: window.ex_style }) {
-            tabbing::Node::Parent => rest.extend(children(child)),
-            tabbing::Node::Leaf { .. } if hidden == Hidden::Descend && !window.visible() && window.ex_style & WS_EX_CONTROLPARENT != 0 => {
-                rest.extend(children(child));
-            }
-            tabbing::Node::Leaf { stop } => {
-                found.push(child);
-                stops.push(stop);
-            }
-            tabbing::Node::DisabledParent => return Err(unsupported(api, User32Case::DialogDisabledParent)),
-        }
-    }
-    Ok((found, stops))
-}
-
-/// `hwnd` が `ancestor` の子孫か。
-fn under(user: &User, hwnd: Hwnd, ancestor: Hwnd) -> bool {
-    let mut at = hwnd;
-    while let Some(parent) = user.parent_of(at) {
-        if parent == ancestor {
-            return true;
-        }
-        at = parent;
-    }
-    false
-}
-
-/// GetNextDlgTabItem。決まりは [`sake_user32_core::tabbing`]。
-///
-/// # 契約
-/// - 拒む: 使えない WS_EX_CONTROLPARENT の子、並びに無い起点で WS_TABSTOP の無いダイアログなら `End`
-/// - 後: 次か前の WS_TABSTOP のコントロール (最後のエラーは変えない)。ダイアログの子孫でない起点は NULL。無いウィンドウは
-///   ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dlgnext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Bool32)) -> Result<Reply, End>)]
-fn get_next_dlg_tab_item(ctx: &mut Ctx<'_, '_, User>, (dialog, control, previous): (Hwnd, Hwnd, Bool32)) -> Result<Reply, End> {
-    const API: &str = "GetNextDlgTabItem";
-    if let Err(reply) = super::super::api::window_or_fail(ctx, dialog.0, 0)? {
-        return Ok(reply);
-    }
-    if control.0 != 0 && let Err(reply) = super::super::api::window_or_fail(ctx, control.0, 0)? {
-        return Ok(reply);
-    }
-    let user = ctx.dll();
-    if control.0 != 0 && control != dialog && !under(user, control, dialog) {
-        return Ok(Reply::Return(0));
-    }
-    let (found, stops) = listed(user, dialog, API)?;
-    let start = if control.0 == 0 || control == dialog {
-        Start::Dialog
-    } else {
-        match found.iter().position(|one| *one == control) {
-            Some(at) => Start::Listed(at),
-            None => Start::Unlisted,
-        }
-    };
-    let way = if previous.0 == 0 { Way::Next } else { Way::Previous };
-    let answer = match tabbing::walk(&stops, start, way).ok_or(unsupported(API, User32Case::DialogNoTabStop))? {
-        Found::Nothing => 0,
-        Found::Start => control.0,
-        Found::At(at) => found.get(at).map(|one| one.0).ok_or(state("並びの外の答え"))?,
-    };
-    Ok(Reply::Return(answer))
+    tab::collected(&user.windows, dialog, hidden).map_err(|case| unsupported(api, case))
 }
 
 /// 親 `hwnd` の番号 `id` の子。無ければ最後のエラーを書いて `value` を返す答え。
@@ -246,10 +157,4 @@ fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Res
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 後: 系の書体の基準の単位 0x00100008 (縦 16、横 8。Windows 実機 guest/dialog.golden の base.units) @test(sake::guests dialog::the_default_host_matches_windows)
-const fn get_dialog_base_units(_: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(SYSTEM_BASE_UNITS))
 }

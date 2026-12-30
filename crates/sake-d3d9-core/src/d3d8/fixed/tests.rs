@@ -1,8 +1,5 @@
 //! 固定の計算の状態の方法を、装置 1 つの世界で動かす。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Bool32, ComObject, Index};
@@ -108,13 +105,11 @@ impl World {
     }
 
     pub(crate) fn lent(&mut self) -> Devices<'_, Thing> {
-        Devices { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Devices { objects: &mut self.objects, guest: Guest::sole(&mut self.env) }
     }
 
     pub(crate) fn put(&mut self, at: u32, words: &[u32]) {
-        for (at, byte) in (at..).zip(words.iter().flat_map(|word| word.to_le_bytes())) {
-            self.env.insert(at, byte);
-        }
+        crate::testing::put(&mut self.env, at, words);
     }
 
     pub(crate) fn read<const N: usize>(&mut self, at: u32) -> [u32; N] {

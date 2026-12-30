@@ -1,8 +1,6 @@
 //! 試験で共通の、一続きの領域だけがある偽のゲストのメモリ。
 
-use std::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
+use kome::ProcessId;
 use sake_winapi::guest::{Access, Cause, Guest, MemFault, Memory, Va};
 use sake_winapi::step::Halt;
 
@@ -24,7 +22,7 @@ impl Mapped {
     }
 
     pub(crate) fn guest(&mut self) -> Guest<'_> {
-        Guest::new(self, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
+        Guest::sole(self)
     }
 
     /// `at` からの `len` バイトの範囲。外なら `None`。

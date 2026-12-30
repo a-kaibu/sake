@@ -1,10 +1,8 @@
 //! 関数を、番地の表をゲストのメモリにして呼ぶ性質。
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::Size;
 use sake_ordered::BTreeMap;
-use std::num::NonZeroU32;
 
 use super::*;
 use crate::format::Number;
@@ -30,7 +28,7 @@ impl Host {
     }
 
     fn glsl(&mut self) -> Glsl<'_> {
-        Glsl { current: Some((&mut self.context, &mut self.shared)), guest: Guest::new(&mut self.memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Glsl { current: Some((&mut self.context, &mut self.shared)), guest: Guest::sole(&mut self.memory) }
     }
 
     fn word(&self, at: u32) -> u32 {
