@@ -1,6 +1,4 @@
-use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::ValueType;
@@ -16,7 +14,7 @@ const IID: u32 = 0x1000;
 const OUT: u32 = 0x3000;
 
 fn state(memory: &mut BTreeMap<u32, u8>) -> Factories<'_> {
-    Factories { guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    Factories { guest: Guest::sole(memory) }
 }
 
 fn memory(iid: [u8; 16]) -> BTreeMap<u32, u8> {

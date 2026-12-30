@@ -8,9 +8,12 @@
 
 use sake_save::Save;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 準備の要る仕事。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Work {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Work {
     /// 投げて失敗する: 知らない種類の工場、知らない方法か知らない地域の数字の置き換え。
     Throw,
     /// 値の範囲を確かめた後の CreateTextFormat (地域の誤りも含む) と、システムの書体の集まりを作る。
@@ -33,7 +36,7 @@ pub(super) enum Work {
 
 /// 済ませた準備。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct First {
+pub struct First {
     /// 投げる仕組み。
     throw: bool,
     /// 形式。
@@ -60,7 +63,7 @@ impl First {
     /// # 契約
     /// - 後: その仕事の準備が済んでいなければ真。`work` の準備と、形式なら投げる仕組み、モニターなら描画の設定、書体の表なら設計の寸法の準備も済む @kani(dwrite_first_works) @test(sake::guests dwfirst::the_default_host_matches_windows) @test(sake::guests dwfirstmon::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows) @test(sake::guests dwfirstdraw::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Work) -> bool)]
-    pub(super) const fn does(&mut self, work: Work) -> bool {
+    pub const fn does(&mut self, work: Work) -> bool {
         match work {
             Work::Throw => !core::mem::replace(&mut self.throw, true),
             Work::Format => {

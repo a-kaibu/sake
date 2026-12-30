@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
@@ -19,12 +17,8 @@ fn memory() -> BTreeMap<u32, u8> {
     (OUT..OUT + 0x40).map(|at| (at, 0xAA)).collect()
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn fonts<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Fonts<'a> {
-    Fonts { subject: Subject::Face, table, guest: Guest::new(memory, process()), machine: &WESTERN }
+    Fonts { subject: Subject::Face, table, guest: Guest::sole(memory), machine: &WESTERN }
 }
 
 proptest! {

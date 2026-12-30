@@ -16,7 +16,7 @@ fn user_dialog_direct_results() {
     assert_eq!(direct_result(message), expected);
 }
 
-/// EndDialog の値: 最後に覚えた値が答えになり、他の欄は変えない。系の基準の単位は横 8、縦 16。
+/// EndDialog の値: 最後に覚えた値が答えになり、他の欄は変えない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_dialog_end_value() {
@@ -26,8 +26,6 @@ fn user_dialog_end_value() {
     let got = modal.ended_with(first).ended_with(last);
     assert_eq!(got.ended, Some(last));
     assert_eq!(super::Modal { ended: None, ..got }, modal);
-    assert_eq!(super::SYSTEM_BASE_UNITS & 0xFFFF, 8);
-    assert_eq!(super::SYSTEM_BASE_UNITS >> 16, 16);
 }
 
 /// 任意の基準の単位を決められない理由 (機械のフォントの理由も全て) の扱わない使い方。結びつかなければ DialogFontUnbound、

@@ -1,6 +1,4 @@
-use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_image::Palette;
 use sake_ordered::BTreeMap;
@@ -51,7 +49,7 @@ impl World {
     }
 
     fn call(&mut self, call: impl FnOnce(State<'_>) -> Result<Answer, Halt>) -> Result<u32, Halt> {
-        let guest = Guest::new(&mut self.memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+        let guest = Guest::sole(&mut self.memory);
         call(State { palettes: &mut self.palettes, guest }).map(|answer| answer.value)
     }
 
