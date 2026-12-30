@@ -20,14 +20,12 @@ use sake_gdi32::surface::Depth;
 use sake_gdi32::{Hgdi, Surface, draw};
 use sake::win::kernel32::vm::Origin;
 use sake::win::state;
-use sake::win::api::unsupported;
-use sake_gl::cases::GlCase;
 use sake_user32::desk::Desk;
 
 use super::Opengl32;
 use sake_gl::surface::{DcHandle, WindowHandle};
 
-use super::answers::{Aim, Target};
+use sake_gl::surface::{Aim, Target};
 
 /// 枠を含むウィンドウの全体の DC (GetWindowDC)。OpenGL がこの DC に描くときの原点と大きさは実機で測っていない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,15 +53,6 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Result<Aim, Whole
             Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map(sake_gdi32::Bitmap::size).absent(Absent::NotFound, (1, 1)) }
         }
     })
-}
-
-/// 関数 `api` に渡った DC `dc` が何か。
-///
-/// # 契約
-/// - 拒む: ウィンドウの全体の DC は [`GlCase::WholeWindowDc`]
-/// - 後: [`target`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi) -> Result<Aim, End> {
-    target(ctx, dc).map_err(|WholeWindow| unsupported(api, GlCase::WholeWindowDc))
 }
 
 /// 形式 `format` の面の画素を、DC `dc` の描く先に置くときの値 (gdi32)。

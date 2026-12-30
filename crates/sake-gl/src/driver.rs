@@ -16,6 +16,8 @@ use crate::shared::Shared;
 use crate::surface::{Aim, Seen, Target, Usage};
 
 pub mod address;
+pub mod surfacing;
+pub mod swap;
 pub mod calls;
 mod contexts;
 mod formats;
@@ -137,6 +139,12 @@ impl Driver {
         if self.surfaces.get(&target).is_some_and(|frame| !frame.pixels(Plane::Back).is_empty()) {
             self.hints.entry(target).or_default().push(rect);
         }
+    }
+
+    /// 描く先 `target` に、次の入れ替えの知らせがあるか。
+    #[must_use]
+    pub fn hinted(&self, target: Target) -> bool {
+        self.hints.contains_key(&target)
     }
 
     /// 描く先 `target` の知らせを取り出す。

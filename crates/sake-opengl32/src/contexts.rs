@@ -3,6 +3,7 @@
 use core::fmt::Debug;
 
 use sake_gl::driver::calls::{self, AimOf, Aimed, CreateContext, MakeCurrent, Wgl};
+use sake_gl::driver::surfacing::{Surfaced, Surfacing};
 use sake_save::Save;
 
 use sake::end::End;
@@ -45,5 +46,27 @@ impl Carry<Opengl32> for AimOf {
 
     fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {
         Err(state("DC を尋ねる頼みは、その場で済む"))
+    }
+}
+
+impl Carry<Opengl32> for Surfacing {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
+        let replied = match self {
+            Surfacing::Aim(dc) => Surfaced::Aim(needs::target(ctx, dc).ok()),
+            Surfacing::Read { api, dc, rows } => Surfaced::Rows(needs::target_rows(ctx, api, dc, rows)?),
+            Surfacing::Write { api, dc, first, rows } => {
+                needs::put_target_rows(ctx, api, dc, first, &rows)?;
+                Surfaced::Written
+            }
+            Surfacing::Fail(error) => {
+                ctx.set_last_error(error)?;
+                Surfaced::Written
+            }
+        };
+        Ok(Carried::Now(replied, keep))
+    }
+
+    fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {
+        Err(state("面の頼みは、その場で済む"))
     }
 }
