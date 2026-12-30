@@ -1,17 +1,14 @@
 //! 木を辿る問い合わせの性質。
 
 use proptest::prelude::*;
-use sake_gdi32_core::windowed::WindowSurfaces;
-use sake_geom::{Point, Rect};
-use sake_host::screen::Screen;
-use sake_text::Wide;
 use sake_winapi::args::{Flags, Hwnd};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{TopWindows, Tree, get_ancestor, get_top_window, is_child};
+use super::{TopWindows, Tree, get_ancestor, get_top_window, is_child, parent_answer, parent_word};
 use crate::stray::{ComboLists, ImeNumbers, Strays};
-use crate::testing::thread_of;
-use crate::window::{DESKTOP, Family, Life, NewWindow};
+use crate::restyle::WS_POPUP;
+use crate::testing::windows_in;
+use crate::window::{DESKTOP, Family};
 use crate::windows::Windows;
 
 /// 開く一覧も IME のウィンドウも無く、重なりの順の先頭が `Some` の状態。
@@ -42,19 +39,11 @@ fn handle(i: usize) -> Hwnd {
 
 /// `i` 番目のウィンドウは、`parents[i]` が `Some(p)` なら p (i より前) の子、他は最上位。
 fn forest(parents: &[Option<usize>]) -> Windows {
-    let mut windows = Windows::default();
-    let mut surfaces = WindowSurfaces::new(Screen::Xga);
-    let at = Rect { left: 0, top: 0, right: 1, bottom: 1 }.wrapped(Point { x: 0, y: 0 });
-    for (i, parent) in parents.iter().enumerate() {
-        let family = match parent {
-            Some(p) => Family::Child { parent: handle(*p), id: 0 },
-            None => Family::Top,
-        };
+    windows_in(parents.iter().enumerate().map(|(i, parent)| {
+        let family = parent.map_or(Family::Top, |p| Family::Child { parent: handle(p), id: 0 });
         let children = parents.iter().enumerate().filter(|(_, p)| **p == Some(i)).map(|(child, _)| handle(child)).collect();
-        let new = NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: false, text: Wide::default(), life: Life::Alive, family, children };
-        windows.open(&mut surfaces, handle(i), new);
-    }
-    windows
+        (handle(i), 1, family, children)
+    }))
 }
 
 fn trees() -> impl Strategy<Value = Vec<Option<usize>>> {
@@ -81,6 +70,17 @@ fn tree<'a>(windows: &'a Windows, fixed: &'a Fixed) -> Tree<'a> {
 }
 
 proptest! {
+    /// 親の語は子の親か持ち主。GetParent は重なるウィンドウの持ち主を答えない。
+    #[test]
+    fn the_parent_word_names_the_parent_or_the_owner(up in 1u32.., style in any::<u32>()) {
+        let child = Family::Child { parent: Hwnd(up), id: 0 };
+        let owned = Family::Owned { owner: Hwnd(up) };
+        prop_assert_eq!((parent_word(child), parent_answer(child, style)), (up, up));
+        prop_assert_eq!((parent_word(Family::Top), parent_answer(Family::Top, style)), (0, 0));
+        prop_assert_eq!(parent_word(owned), up);
+        prop_assert_eq!(parent_answer(owned, style), if style & WS_POPUP == 0 { 0 } else { up });
+    }
+
     /// GA_PARENT は親かデスクトップ、GA_ROOT と GA_ROOTOWNER (持ち主が無いとき) は先祖の一番上。
     #[test]
     fn ancestors_stop_where_the_chain_of_parents_ends(parents in trees(), pick in any::<prop::sample::Index>()) {
