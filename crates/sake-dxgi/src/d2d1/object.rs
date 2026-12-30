@@ -23,7 +23,7 @@ use sake_vector::real::Real;
 mod unknown;
 mod lookup;
 pub(super) use unknown::{answering, wanted_iid, query_interface, add_ref, release};
-pub(super) use lookup::{stranger, given, made, thing, maker, create, hand_over};
+pub(super) use lookup::{stranger, given, made, thing, create};
 
 /// 図形の集まり。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -146,17 +146,6 @@ impl Thing {
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Vec::new(),
         }
-    }
-}
-
-impl Group {
-    /// 並びの `at` 番目の図形のポインタ。
-    ///
-    /// # 契約
-    /// - 拒む: 並びの後なら `None`
-    /// - 後: 並びの図形のポインタ @kani(d2d_group_sources)
-    pub(super) fn source(&self, at: u32) -> Option<u32> {
-        usize::try_from(at).ok().and_then(|at| self.sources.get(at)).copied()
     }
 }
 

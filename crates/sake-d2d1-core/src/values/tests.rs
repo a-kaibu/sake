@@ -7,7 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
-use crate::tests::{process, put, words};
+use crate::tests::{put, words};
 
 /// 番地 1 は単色、2 は線形、3 は円形、4 はレイヤー。9 は色の並び。
 struct Held {
@@ -20,6 +20,16 @@ struct Held {
     radius: [Real; 2],
     size: [Real; 2],
     refs: u32,
+}
+
+impl References for Held {
+    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
+        if at != 9 {
+            return Err(Halt::Refused(D2d1Case::NotObject.into()));
+        }
+        self.refs = self.refs.wrapping_add(1);
+        Ok(())
+    }
 }
 
 impl Brushes for Held {
@@ -42,14 +52,6 @@ impl Brushes for Held {
     fn layer(&self, at: u32) -> Option<[Real; 2]> {
         (at == 4).then_some(self.size)
     }
-
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
-        if at != 9 {
-            return Err(Halt::Refused(D2d1Case::NotObject.into()));
-        }
-        self.refs = self.refs.wrapping_add(1);
-        Ok(())
-    }
 }
 
 struct World {
@@ -65,7 +67,7 @@ fn world() -> World {
 
 impl World {
     fn values(&mut self) -> Values<'_> {
-        Values { brushes: &mut self.held, guest: Guest::new(&mut self.memory, process()) }
+        Values { brushes: &mut self.held, guest: Guest::sole(&mut self.memory) }
     }
 
     fn put(&mut self, at: u32, words: &[u32]) {

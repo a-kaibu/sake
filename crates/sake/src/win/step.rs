@@ -12,6 +12,7 @@ mod alloc;
 mod called;
 mod columns;
 mod invoke;
+mod keep;
 mod memory;
 mod stacked;
 mod wait;
@@ -33,7 +34,7 @@ use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub use stacked::begin_stacked;
-pub(in crate::win) use memory::touched;
+pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{End, Unsupported};
 
@@ -272,7 +273,7 @@ pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     Resume { api, next }: Resume,
     arrived: Arrived<'_>,
 ) -> Result<Reply, End> {
-    let next = next.take::<O::Next>().ok_or(state("別の関数の続き"))?;
+    let next = next.take::<O::Next>().ok_or_else(|| state("別の関数の続き"))?;
     let reply = <O::Ask as Carry<D>>::received(arrived)?;
     let mut ctx = super::leaf::enter::<D>(loans, process, at)?;
     let step = O::resume(view(&mut ctx), next, reply);

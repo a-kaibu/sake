@@ -91,10 +91,10 @@ pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) ->
             crate::lockex::freed(dll, core, env)?;
             crate::overlapped::closed(ctx, key)?;
         }
-        Object::Event(event) => crate::named::close(ctx, Shared::Event(event.object))?,
-        Object::Semaphore(semaphore) => crate::named::close(ctx, Shared::Semaphore(semaphore.object))?,
-        Object::Mutex(mutex) => crate::named::close(ctx, Shared::Mutex(mutex.key))?,
-        Object::Timer(timer) => crate::named::close(ctx, Shared::Timer(timer.object))?,
+        Object::Event(event) => sake::win::kernel32::namespace::close(ctx, Shared::Event(event.object))?,
+        Object::Semaphore(semaphore) => sake::win::kernel32::namespace::close(ctx, Shared::Semaphore(semaphore.object))?,
+        Object::Mutex(mutex) => sake::win::kernel32::namespace::close(ctx, Shared::Mutex(mutex.key))?,
+        Object::Timer(timer) => sake::win::kernel32::namespace::close(ctx, Shared::Timer(timer.object))?,
         Object::Section(key, _) => crate::mapping::close(ctx, key)?,
         Object::Change(watch) => crate::notify::release(ctx, watch)?,
         Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),

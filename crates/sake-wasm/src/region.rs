@@ -11,6 +11,8 @@
 //! - 周が無ければ、入口に近いブロックを [`FORWARD_MOST`] 命令まで。関数の途中 (呼び出しの戻り先) ごとに領域ができて
 //!   同じブロックが何度も入るので、大きくすると翻訳の量が増えるだけで速くならない (docs/measurements.md)。
 //!
+//! 64 ビットの領域は、入口より低い番地の呼び出し先を通って入口へ戻る周もまとめる ([`loops`])。
+//!
 //! 入口でないブロックへ戻る周 (内側の周) の先頭は入れない。その先頭が自分の領域の入口になる。
 
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
@@ -21,6 +23,9 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::lift::{Ending, Outline, outline};
 
 use crate::translate::touches_empty;
+
+mod loops;
+pub(crate) use self::loops::loop_selection;
 
 /// ブロックを領域にまとめるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,33 +71,6 @@ impl<A: PartialEq> Selection<A> {
         starts.retain(|start| continuation.as_ref().is_none_or(|plan| plan.target != *start));
         starts
     }
-}
-
-/// [`chosen`] の領域のうち、入口を回るループのブロックの先頭: 入口と、直接の分岐で入口へ戻れるもの。
-///
-/// 戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが変える欄の全てを
-/// 書くので、ループの外へ出る所も遅くなる。
-///
-/// # 契約
-/// - 後: 先頭はアドレスの順に並び、`entry` から始まる。どれも領域の中の分岐で `entry` へ戻れる @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop)
-pub(crate) fn loop_starts<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Vec<A> {
-    let mut seen: Vec<Outline<A>> = Vec::new();
-    let starts = chosen::<A, P, _>(entry, gate, |at| {
-        let part = outline(at)?;
-        seen.push(part);
-        Some(part)
-    })
-    .direct_starts();
-    let mut back = vec![entry];
-    // 一回で一つ以上増えなければ、もう戻れるブロックは無い。
-    for _ in 0..starts.len() {
-        for part in &seen {
-            if starts.contains(&part.start) && !back.contains(&part.start) && part.targets().any(|target| back.contains(&target)) {
-                back.push(part.start);
-            }
-        }
-    }
-    starts.into_iter().filter(|start| back.contains(start)).collect()
 }
 
 /// 32 ビットの、入口 `eip` の領域。引数は [`sake_ssa::lift::lift`] と同じ。

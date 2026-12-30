@@ -12,7 +12,7 @@ use sake::guest::{Va, host_len, le_bytes};
 use sake::win::Reply;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 
 #[cfg(kani)]

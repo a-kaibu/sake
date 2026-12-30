@@ -12,8 +12,7 @@ mod proofs;
 use sake::win::portable::SecurityIn;
 use sake::win::kernel32::needs;
 use sake_kernel32_core::wait::timer::{Head, Reasoned, TimerFlags, cycle_period};
-use kome::{ObjectId, SignalMode, SignalSpec};
-use sake::end::{End, or_limit};
+use sake::end::End;
 use sake::guest::Va;
 use sake::win::{Reply, abi, state};
 use sake::win::abi::Guest;
@@ -24,10 +23,9 @@ use sake::win::error::WinError;
 use sake::win::fault::access_violation;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::cycles::Grid;
 use crate::named::{Recipe, mode};
 use sake::win::kernel32::rights::Kind;
-use sake::win::kernel32::waitable::{Setting, Waitable, attached, set, timer_of};
+use sake::win::kernel32::waitable::{Setting, set, timer_of};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 9] = [
@@ -56,24 +54,6 @@ const fn cancel_reply(armed: bool) -> u32 {
     }
 }
 
-/// 止まって合図の無いタイマを作る (呼び出したプロセスの、ハンドルの分とタイマの分の合図の保持を一つずつ持つ)。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 待ちで `mode` に減る合図のタイマで、期限を `grid` に合わせる。kome の資源が尽きれば None (作りかけは放す) @test(sake::guests waittimer::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作りかけを放してから止まる
-pub(super) fn make(ctx: &mut Ctx<'_, '_, Kernel32>, mode: SignalMode, grid: Grid) -> Result<Option<ObjectId>, End> {
-    let owner = ctx.process();
-    let kernel = &mut *ctx.env().kernel;
-    let Ok(object) = or_limit(kernel.create_object(owner, SignalSpec::new(mode, 1)))? else { return Ok(None) };
-    let Some(timer) = attached(kernel, owner, object)? else {
-        kernel.release_object(owner, object)?;
-        return Ok(None);
-    };
-    ctx.dll_mut().waitables.table.insert(object, Waitable { timer, owner, at: None, grid, routine: None });
-    Ok(Some(object))
-}
-
 /// `CreateWaitableTimerA`。
 ///
 /// # 契約
@@ -82,7 +62,7 @@ pub(super) fn make(ctx: &mut Ctx<'_, '_, Kernel32>, mode: SignalMode, grid: Grid
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
 fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    crate::named::create_whole(ctx, "CreateWaitableTimerA", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), grid: Grid::Interrupts })
+    crate::named::create_whole(ctx, "CreateWaitableTimerA", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), fine: false })
 }
 
 /// `CreateWaitableTimerW`。
@@ -93,7 +73,7 @@ fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, n
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
 fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    crate::named::create_whole(ctx, "CreateWaitableTimerW", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), grid: Grid::Interrupts })
+    crate::named::create_whole(ctx, "CreateWaitableTimerW", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), fine: false })
 }
 
 /// CreateWaitableTimerEx の旗 `flags` の、初めの状態。
@@ -104,7 +84,7 @@ fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, n
 const fn flagged(flags: u32) -> Option<Recipe> {
     match TimerFlags::of(flags) {
         None => None,
-        Some(TimerFlags { manual, fine }) => Some(Recipe::Timer { mode: mode(manual), grid: if fine { Grid::Fine } else { Grid::Interrupts } }),
+        Some(TimerFlags { manual, fine }) => Some(Recipe::Timer { mode: mode(manual), fine }),
     }
 }
 

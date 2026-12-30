@@ -5,12 +5,12 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{ComObject, DataLength, EnumNumber};
 use sake::win::ctx::Ctx;
-use sake_d2d1_core::stops::{Asked, Made, Rejected, State, StopCollections, described};
+use sake::win::step::Guest;
+use sake_d2d1_core::stops::{Asked, Listed, Made, Rejected, State, StopCollections, described};
 use sake_save::Save;
-use sake_vector::real::Real;
 
 use crate::d2d1::D2d1;
-use crate::d2d1::factory::{E_INVALIDARG, answer, length, reals, refuse};
+use crate::d2d1::factory::{E_INVALIDARG, refuse};
 use crate::d2d1::object::{Object, Thing, given, stranger, thing};
 use crate::d2d1::target::{keep, target};
 
@@ -36,6 +36,19 @@ impl StopCollections for D2d1 {
     fn made(&self, at: u32) -> Option<Made> {
         if let Some(Object::Owned(_, Thing::Stops(stops))) = self.objects.kind_ref(at) { Some(stops.made) } else { None }
     }
+
+    fn listed(&self, at: u32) -> Option<(&[[u32; 5]], u32)> {
+        let Some(Object::Owned(_, Thing::Stops(stops))) = self.objects.kind_ref(at) else { return None };
+        Some((&stops.stops, stops.extend))
+    }
+}
+
+/// 色を読む方法の借りる状態。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Listed)]
+pub(in crate::d2d1) fn listed_stops<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Listed<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Listed { collections: dll, guest: Guest::new(env, process) }
 }
 
 /// 値を読む方法の借りる状態。
@@ -133,56 +146,4 @@ pub(in crate::d2d1) fn create_in_context(ctx: &mut Ctx<'_, '_, D2d1>, (this, fro
         Err(raised) => return Ok(raised),
     };
     keep(ctx, API, this.0, Thing::Stops(Stops { stops, made: Made::Context(held), extend: extend.0 }), out)
-}
-
-/// ID2D1GradientStopCollection::GetGradientStopCount。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 色の数 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetGradientStopCount";
-    Ok(Reply::Return(length(stops(ctx.dll(), API, this.0)?.stops.len())?))
-}
-
-/// ID2D1GradientStopCollection::GetGradientStops。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: 初めの `count` 色を順に書く。持つ色より後の欄は変えない @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetGradientStops";
-    let held = &stops(ctx.dll(), API, this.0)?.stops;
-    let words: Vec<u32> = held.iter().take(sake::guest::host_len(count.0)).flatten().copied().collect();
-    answer(ctx, API, out, &words)
-}
-
-/// ID2D1GradientStopCollection::GetExtendMode。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 範囲の外の塗り方 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_extend_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetExtendMode";
-    Ok(Reply::Return(stops(ctx.dll(), API, this.0)?.extend))
-}
-
-/// ID2D1GradientStopCollection1::GetGradientStops1。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: 初めの `count` 色を [`Made::shown`] で順に書く @test(sake::guests d2dstops1::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_gradient_stops1(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection1::GetGradientStops1";
-    let held = stops(ctx.dll(), API, this.0)?;
-    let mut words = Vec::new();
-    for [at, red, green, blue, alpha] in held.stops.iter().take(sake::guest::host_len(count.0)) {
-        words.push(*at);
-        words.extend(held.made.shown(reals([*red, *green, *blue, *alpha])).map(Real::bits));
-    }
-    answer(ctx, API, out, &words)
 }

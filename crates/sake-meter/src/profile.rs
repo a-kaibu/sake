@@ -33,6 +33,11 @@ use crate::jit::{BlockExit, Tier};
 use crate::{Frame, Guest};
 
 pub mod timeline;
+mod read;
+pub use read::{ReadError, word};
+use read::{read_meta, read_row, read_block, read_stat, read_missing};
+mod names;
+pub use names::Names;
 
 /// 形式の版の行。
 pub const HEADER: &str = "sake-prof 2";
@@ -115,21 +120,6 @@ pub struct Profile {
     pub missing: Vec<Missing>,
     /// 時系列の出来事 (起きた順)。
     pub timeline: Vec<Timed>,
-}
-
-/// 読めない記録の理由。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReadError {
-    /// 行の番号 (1 から)。
-    pub line: usize,
-    /// 理由。
-    pub why: &'static str,
-}
-
-impl core::fmt::Display for ReadError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{} 行目: {}", self.line, self.why)
-    }
 }
 
 impl Profile {
@@ -216,100 +206,6 @@ impl Profile {
     }
 }
 
-/// 全体の行を読む。
-fn read_meta(line: &str) -> Option<Meta> {
-    let rest = line.strip_prefix("meta ")?;
-    let mut fields = BTreeMap::new();
-    for field in rest.split(' ') {
-        let (key, value) = field.split_once('=')?;
-        if fields.insert(key, value.parse::<u64>().ok()?).is_some() {
-            return None;
-        }
-    }
-    let take = |fields: &mut BTreeMap<&str, u64>, key: &str| fields.remove(key);
-    let meta = Meta {
-        unbalanced: take(&mut fields, "unbalanced")?,
-        clock_reads: take(&mut fields, "clock_reads")?,
-        read_cost_ns: take(&mut fields, "read_cost_ns")?,
-        sampling: NonZeroU64::new(take(&mut fields, "sampling")?),
-        dropped: take(&mut fields, "dropped")?,
-    };
-    fields.is_empty().then_some(meta)
-}
-
-/// 節の行を読む。
-fn read_row(line: &str) -> Option<Row> {
-    let rest = line.strip_prefix("row ")?;
-    let (values, stack) = rest.split_once('\t')?;
-    let mut numbers = values.split(' ').map(|value| value.parse::<u64>().ok());
-    let mut next = || numbers.next().flatten();
-    let row = Row {
-        self_ns: next()?,
-        calls: next()?,
-        steps: next()?,
-        alloc_bytes: next()?,
-        allocs: next()?,
-        stack: if stack.is_empty() { Vec::new() } else { stack.split(SEPARATOR).map(str::to_owned).collect() },
-    };
-    if numbers.next().is_some() || row.stack.iter().any(String::is_empty) {
-        return None;
-    }
-    Some(row)
-}
-
-/// ブロックの行を読む。
-fn read_block(line: &str) -> Option<BlockRow> {
-    let (values, place) = line.strip_prefix("block ")?.split_once('\t')?;
-    let mut fields = values.split(' ');
-    let entry = u64::from_str_radix(fields.next()?.strip_prefix("0x")?, 16).ok()?;
-    let mut letters = fields.next()?.chars();
-    let tier = Tier::from_letter(letters.next()?)?;
-    if letters.next().is_some() {
-        return None;
-    }
-    let calls = fields.next()?.parse().ok()?;
-    let steps = fields.next()?.parse().ok()?;
-    let mut exits = [0u64; 6];
-    let mut parts = fields.next()?.split(',');
-    for slot in &mut exits {
-        *slot = parts.next()?.parse().ok()?;
-    }
-    if parts.next().is_some() || fields.next().is_some() || place.is_empty() {
-        return None;
-    }
-    Some(BlockRow { entry, tier, calls, steps, exits, place: place.to_owned() })
-}
-
-/// 数の行を読む。
-fn read_stat(line: &str) -> Option<(String, u64)> {
-    let mut fields = line.strip_prefix("stat ")?.split(' ');
-    let key = fields.next().filter(|key| !key.is_empty())?.to_owned();
-    let value = fields.next()?.parse().ok()?;
-    fields.next().is_none().then_some((key, value))
-}
-
-/// 実装していない import の行を読む。
-fn read_missing(line: &str) -> Option<Missing> {
-    let mut fields = line.strip_prefix("missing ")?.split('\t');
-    let called = match fields.next()? {
-        "0" => false,
-        "1" => true,
-        _ => return None,
-    };
-    let module = fields.next().filter(|name| !name.is_empty())?.to_owned();
-    let symbol = fields.next().filter(|name| !name.is_empty())?.to_owned();
-    fields.next().is_none().then_some(Missing { module, symbol, called })
-}
-
-/// 空白を含まない一語にした名前 (空白・区切りを `_` にする)。
-///
-/// # 契約
-/// - 後: 空白・`;`・タブ・改行を `_` にした名前。空なら `_` @test(any_profile_is_read_back_as_written)
-#[must_use]
-pub fn word(name: &str) -> String {
-    clean(&name.replace(' ', "_"))
-}
-
 /// 書き出しで区切りに使う文字 (`;`・タブ・改行) を `_` にした名前。
 ///
 /// # 契約
@@ -320,69 +216,3 @@ pub fn clean(name: &str) -> String {
     if cleaned.is_empty() { "_".to_owned() } else { cleaned }
 }
 
-/// ゲストのイメージと関数の名前。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Names {
-    /// 基底から、(名前, バイト数)。
-    modules: BTreeMap<u32, (String, u32)>,
-    /// アドレスから名前。
-    symbols: BTreeMap<u32, String>,
-}
-
-impl Names {
-    /// イメージを覚える。
-    ///
-    /// # 契約
-    /// - 後: 番地 `at` にあるイメージの名前と大きさを覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
-    #[flux_rs::spec(fn(&mut Names, &str, Range<u32>))]
-    pub fn module(&mut self, name: &str, at: Range<u32>) {
-        self.modules.insert(at.start, (name.to_owned(), at.end.saturating_sub(at.start)));
-    }
-
-    /// 関数の名前を覚える。
-    ///
-    /// # 契約
-    /// - 後: アドレス `addr` の名前を覚える (同じアドレスなら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
-    #[flux_rs::spec(fn(&mut Names, u32, &str))]
-    pub fn symbol(&mut self, addr: u32, name: &str) {
-        self.symbols.insert(addr, name.to_owned());
-    }
-
-    /// アドレスを含むイメージの中の位置 (`名前+0x位置`)。どのイメージにも無ければ `0x番地`。
-    ///
-    /// # 契約
-    /// - 後: `addr` を含むイメージがあれば `名前+0x位置`、無ければ `0x番地` @test(guest_frames_are_named_by_module_and_symbol)
-    #[must_use]
-    pub fn place(&self, addr: u64) -> String {
-        let known = u32::try_from(addr).ok().and_then(|addr| self.modules.range(..=addr).next_back().map(|(base, named)| (addr.wrapping_sub(*base), named)));
-        match known {
-            Some((at, (name, size))) if at < *size => format!("{name}+{at:#x}"),
-            Some(_) | None => format!("{addr:#010x}"),
-        }
-    }
-
-    /// 枠の名前 (種類の印と名前)。
-    ///
-    /// # 契約
-    /// - 後: 種類の印 (`[段]`・`[API]`・`[入口]`・`[kome]`・`[ゲスト]`・`[参照実行]`) と名前。ゲストの関数は export の名前があれば `イメージ!名前`、無ければイメージの中の位置 @test(frame_names_are_distinct_and_read_back) @test(guest_frames_are_named_by_module_and_symbol)
-    #[must_use]
-    pub fn label(&self, frame: Frame) -> String {
-        let name = match frame {
-            Frame::Phase(phase) => format!("[段] {}", phase.name()),
-            Frame::Api { module, name } => format!("[API] {module}!{name}"),
-            Frame::Gate(gate) => format!("[入口] {}", gate.name()),
-            Frame::Kome(op) => format!("[kome] {}", op.name()),
-            Frame::Guest(Guest::Entry(addr)) => match self.symbols.get(&addr) {
-                Some(symbol) => {
-                    let module = self.modules.range(..=addr).next_back().map(|(_, (name, _))| name.as_str()).absent(Absent::NotFound, "?");
-                    format!("[ゲスト] {module}!{symbol}")
-                }
-                None => format!("[ゲスト] {}", self.place(addr.into())),
-            },
-            Frame::Guest(Guest::Called(ret)) => format!("[ゲスト] ?({} から間接)", self.place(ret.into())),
-            Frame::Guest(Guest::Page(page)) => format!("[ゲスト] 頁 {}", self.place(page.into())),
-            Frame::Fallback(why) => format!("[参照実行] {}", why.name()),
-        };
-        clean(&name)
-    }
-}

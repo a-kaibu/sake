@@ -7,16 +7,13 @@
 //! - 装置に据えたテクスチャと頂点バッファと描く先は、参照が 0 になると装置の参照を返すが、外すまで残る (guest/d3d9state.golden・
 //!   guest/d3d9view.golden)。状態のブロックの覚える資源も同じ (guest/d3d9block.golden)。
 //!
-//! どのオブジェクトも、見せる参照が 0 でない間だけ持ち主の参照を一つ持つ ([`retain`] と [`drop_reference`])。装置の持つ面・据えた資源・
+//! どのオブジェクトも、見せる参照が 0 でない間だけ持ち主の参照を一つ持つ ([`retain`] と Release)。装置の持つ面・据えた資源・
 //! ブロックの覚える資源は、参照の数に現れない留め ([`pin`]) で残る。参照も留めも無くなると消える。数え方と消す順は
 //! [`sake_d3d9_core::common::lives`] が決め、ここは表を渡して、消えたものをゲストに返す。
 
-use sake::win::args::ComObject;
 use kome::Resource;
 
 use super::super::D3d9;
-use super::super::image::Image;
-use super::{Kind, Private, Surface, VolumeLevel};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -25,10 +22,8 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use crate::counts::Counted;
-pub(in crate::d3d9) use crate::counts::{drop_reference, pin, retain, unpin};
+pub(in crate::d3d9) use crate::counts::{pin, retain, unpin};
 use sake_d3d9_core::common::lives::{Counts, Link, Objects, Refused, Remains};
-use sake_d3d9_core::common::table::{Counting, Table};
-use sake_d3d9_core::d3d9::state::objects_in;
 
 impl Objects for D3d9 {
     type Memory = Va;
@@ -46,38 +41,6 @@ impl Objects for D3d9 {
     }
 }
 
-impl Counting<Private> for Kind {
-    fn part_of(&self) -> Option<u32> {
-        match self {
-            Kind::Surface(Surface::Level { texture, .. }) | Kind::Volume(VolumeLevel { texture, .. }) => Some(*texture),
-            Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Back { .. } | Surface::Own { .. }) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => None,
-        }
-    }
-
-    fn remains(self, this: u32, table: &mut Table<Self, Private>) -> Result<Remains<Va>, Refused> {
-        let mut remains = Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() };
-        match self {
-            Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Volume(_) | Kind::Declaration(_) | Kind::Shader(_) => {}
-            Kind::Device(device) => remains.pinned = device.pinned(),
-            Kind::StateBlock(block) => remains.pinned = objects_in(&block.values),
-            Kind::Query(query) => forget_query(table, query.device(), this)?,
-            Kind::SwapChain(chain) => {
-                remains.pinned = chain.backs.all();
-                for back in &remains.pinned {
-                    leave_chain(table, *back)?;
-                }
-            }
-            Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) => remains.memory = returned(image.memory(), Image::drawn_on(&image))?,
-            Kind::Texture(texture) => {
-                remains.memory = returned(texture.memory, texture.drawn_on())?;
-                remains.parts = texture.surfaces();
-            }
-            Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => remains.memory = Some(buffer.base),
-        }
-        Ok(remains)
-    }
-}
-
 impl Counted for D3d9 {
     fn stopped(api: &'static str, refused: Refused) -> End {
         match refused {
@@ -90,74 +53,10 @@ impl Counted for D3d9 {
     }
 }
 
-/// 消える面の中身の領域 `memory`。DC を貸したまま (`lent`) なら消せない。
-const fn returned(memory: Option<Va>, lent: bool) -> Result<Option<Va>, Refused> {
-    if lent { Err(Refused::Lent) } else { Ok(memory) }
-}
-
-/// 装置 `device` の、画素を数えているクエリから、消える `query` を外す。
-#[flux_rs::spec(fn(&mut Table<Kind, Private>, u32, u32) -> Result<(), Refused>)]
-fn forget_query(table: &mut Table<Kind, Private>, device: u32, query: u32) -> Result<(), Refused> {
-    match table.get_mut(&device).map(|object| &mut object.kind) {
-        Some(Kind::Device(device)) => {
-            device.counting.remove(&query);
-            Ok(())
-        }
-        _ => Err(Refused::Broken("クエリの装置が無い")),
-    }
-}
-
-/// 裏の面 `back` から、消えるスワップチェーンの番地を外す。据えたままの面は残る。
-#[flux_rs::spec(fn(&mut Table<Kind, Private>, u32) -> Result<(), Refused>)]
-fn leave_chain(table: &mut Table<Kind, Private>, back: u32) -> Result<(), Refused> {
-    match table.get_mut(&back).map(|object| &mut object.kind) {
-        Some(Kind::Surface(Surface::Back { chain, .. })) => {
-            *chain = None;
-            Ok(())
-        }
-        _ => Err(Refused::Broken("スワップチェーンの裏の面が面でない")),
-    }
-}
-
 /// 在るオブジェクト `object` の参照を増やして `out` に書く。
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     retain(ctx.dll_mut(), api, object)?;
     crate::d3d9::image::put_words(ctx, api, out, &[object])?;
     Ok(Reply::Return(crate::d3d9::D3D_OK))
-}
-
-/// 持たせたデータ `given` を手放す。
-///
-/// # 契約
-/// - 前: `given` はもうどのオブジェクトも持たない @caller
-/// - 拒む: オブジェクトを消せなければ `End`
-/// - 後: オブジェクトなら、その参照が一つ減った @test(sake::guests d3d9own::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Private) -> Result<(), End>)]
-pub(in crate::d3d9) fn release_private(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, given: Private) -> Result<(), End> {
-    match given {
-        Private::Bytes(_) => Ok(()),
-        Private::Object(object) => drop_reference(ctx, api, object).map(|_| ()),
-    }
-}
-
-/// どのインターフェイスでも同じ AddRef — 増やした後の参照の数を返す。
-///
-/// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を一つ増やした後の数 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 装置の参照を増やした後で面の参照があふれる
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
-}
-
-/// どのインターフェイスでも同じ Release — 手放した後の参照の数を返す。
-///
-/// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
-/// - 後: 参照を一つ減らした後の数。0 ならオブジェクトは無い (装置の持つ面は残る) @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d3d9) fn release(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this.0)?))
 }

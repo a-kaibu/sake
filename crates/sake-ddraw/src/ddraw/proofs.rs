@@ -24,20 +24,6 @@ pub(super) fn any_surface() -> SurfaceVersion {
     }
 }
 
-/// 最初の表示の装置の説明は、どのコードページでも終わりにだけ 0 を持つ空でない文字列で、1252 では ASCII。全てのコードページ。
-#[kani::proof]
-#[kani::unwind(48)]
-fn ddraw_primary_description() {
-    let western: bool = kani::any();
-    let page = if western { sake::run::CodePage::Western } else { sake::run::CodePage::Japanese };
-    let text = super::api::primary_description(page);
-    let at: usize = kani::any();
-    kani::assume(at < text.len());
-    assert!(text.len() > 1);
-    assert_eq!(text[at] == 0, at + 1 == text.len());
-    assert!(!western || text[at].is_ascii());
-}
-
 /// 主面への転送が DDERR_INVALIDRECT で拒む矩形は、画素を一つも含まない矩形だけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -99,52 +85,6 @@ fn ddraw_copies_hold_nothing() {
     assert_eq!(sake_ddraw_core::sizes::dropped(sake_ddraw_core::sizes::Refs(refs), owner.refs), Some(refs));
 }
 
-/// 装置を指す GUID は二つだけ: 列挙が渡す GUID (guest/ddenumex.golden の guid の四つの語) と全て 0。どのビットを変えても指さなくなる。
-#[kani::proof]
-#[kani::unwind(17)]
-fn ddraw_two_guids_name_the_display() {
-    let words: [u32; 4] = kani::any();
-    let [first, second, third, fourth] = words.map(u32::to_le_bytes);
-    let mut guid = [0; 16];
-    guid[..4].copy_from_slice(&first);
-    guid[4..8].copy_from_slice(&second);
-    guid[8..12].copy_from_slice(&third);
-    guid[12..].copy_from_slice(&fourth);
-    let listed = words == [0x6768_5559, 0x11d0_3106, 0xaa00_71b9, 0x9f2f_3400];
-    assert_eq!(super::drivers::names_display(&guid), listed || words == [0; 4]);
-}
-
-/// DirectDrawEnumerateExA の旗: 三つの旗だけを受け、モニターに付いた装置を渡すかは DDENUM_ATTACHEDSECONDARYDEVICES (1) だけで決まる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_enumerate_flags() {
-    let flags: u32 = kani::any();
-    assert_eq!(super::drivers::lists_attached(flags), if flags < 8 { Some(flags & 1 != 0) } else { None });
-}
-
-/// 本体は版ごとに一つの番地を持つ: 作った版は本体の番地、後から足した版は足した番地で、足しても先の版の番地は変わらず、足していない版は番地を持たない。
-#[kani::proof]
-#[kani::unwind(4)]
-fn ddraw_older_faces_are_apart() {
-    use super::faces::Faces;
-    let (made, second, third, asked) = (any_draw(), any_draw(), any_draw(), any_draw());
-    let (core, at, later): (u32, u32, u32) = kani::any();
-    kani::assume(made != second && made != third && second != third);
-    let mut faces = Faces::new(made);
-    assert!(faces.add(second, at).is_ok());
-    assert!(faces.add(third, later).is_ok());
-    let expected = if asked == made {
-        Some(core)
-    } else if asked == second {
-        Some(at)
-    } else if asked == third {
-        Some(later)
-    } else {
-        None
-    };
-    assert_eq!(faces.find(core, asked), expected);
-}
-
 /// 出力先へ書くのは、集約でなく出力先が NULL でないときだけ。受けるのは旗も集約も無く出力先があるときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -160,32 +100,6 @@ fn ddraw_clipper_refusals() {
         None
     };
     assert_eq!(super::api::clipper_refusal(flags, out, outer), expected);
-}
-
-/// 版と記述: 全ての版で、GetCaps の語の数と記述の大きさは DDSCAPS2 の版かどうかで一緒に決まり、作る面・付いている面を渡すときの版の記述も同じ形になる。
-/// 記述の大きさから戻した形は元の形で、ほかの大きさは形にならない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_faces_join() {
-    use super::query::DescForm;
-    use super::surface::form_of;
-    let surface = any_surface();
-    let later = matches!(surface, SurfaceVersion::Fourth | SurfaceVersion::Seventh);
-    assert_eq!((surface.form().size(), surface.caps_words()), if later { (0x7c, 4) } else { (0x6c, 1) });
-    assert_eq!(surface.attached().form(), surface.form());
-    assert_eq!(surface.attached(), if later { surface } else { SurfaceVersion::First });
-    let (draw, made) = match kani::any::<u8>() {
-        0 => (DrawVersion::First, SurfaceVersion::First),
-        1 => (DrawVersion::Second, SurfaceVersion::First),
-        2 => (DrawVersion::Fourth, SurfaceVersion::Fourth),
-        _other => (DrawVersion::Seventh, SurfaceVersion::Seventh),
-    };
-    assert_eq!(draw.surface(), made);
-    let size: u32 = kani::any();
-    match form_of(size) {
-        Some(form) => assert_eq!(form.size(), size),
-        None => assert!(size != DescForm::First.size() && size != DescForm::Second.size()),
-    }
 }
 
 /// HAL の装置の caps: 任意の列挙の値で、D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) だけを立て、他のビットは変えない。

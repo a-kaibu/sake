@@ -12,6 +12,7 @@ mod blocks;
 mod color;
 mod fdsa;
 mod find;
+mod heap;
 mod identity;
 mod memstream;
 mod path;
@@ -24,11 +25,11 @@ mod url;
 #[derive(Debug, Default, Save)]
 pub struct Shlwapi {
     /// IsOS に問うた、一度だけの準備をする種類。
-    asked: identity::Asked,
+    asked: sake_shlwapi_core::identity::Asked,
     /// SHAllocShared のハンドルと、ブロックの持ち主。
-    shared: sake_ordered::BTreeMap<u32, blocks::Owner>,
+    shared: sake_ordered::BTreeMap<u32, sake_shlwapi_core::blocks::calls::Owner>,
     /// SHCreateMemStream の流れ。
-    memory: memstream::MemStreams,
+    memory: sake_shlwapi_core::memstream::streams::MemStreams,
 }
 
 sake::win::leaf::leaf!(Shlwapi, Shlwapi, over Desk, interfaces &memstream::INTERFACES);
@@ -43,7 +44,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &identity::APIS,
     &memstream::APIS,
     &path::APIS,
-    &path::join::APIS,
     &search::APIS,
     &spec::APIS,
     &url::APIS,

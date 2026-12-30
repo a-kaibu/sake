@@ -65,6 +65,15 @@ pub enum Wanted {
         /// 書体。
         look: Look,
     },
+    /// 工場の、書体 `look` の実体。鍵の同じ実体が生きていればそれ。
+    Face {
+        /// 書体を引いた集まり。
+        collection: u32,
+        /// 書体。
+        look: Look,
+    },
+    /// プロセスで一つの、書体のファイルの読み手。
+    Loader,
 }
 
 impl Ask for Wanted {
@@ -82,6 +91,10 @@ pub trait Table: collections::Table {
     fn font_in(&self, this: ComObject) -> Option<(Look, Home)>;
     /// 番地 `face` の書体の実体の鍵。
     fn face_key(&self, face: u32) -> Option<FaceKey>;
+    /// ポインタ `this` の書体の実体のファイルのポインタ。
+    fn face_file(&self, this: ComObject) -> Option<u32>;
+    /// ポインタ `this` が書体のファイルか。
+    fn holds_file(&self, this: ComObject) -> bool;
 }
 
 /// 方法が借りる、オブジェクトの表と呼び出し元のメモリと機械の書体。

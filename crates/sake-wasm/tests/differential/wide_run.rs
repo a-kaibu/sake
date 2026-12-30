@@ -106,10 +106,8 @@ const FORKED_LOOP: [u8; 16] = [
 fn a_wide_loop_of_many_blocks_is_one_module() {
     let mut pair = program(jit(0, Limits::DEFAULT), &FORKED_LOOP, true);
     pair.cpu.set_reg(Reg::Rcx, 1000);
-    let ran = pair.run("領域", None, 100_000);
+    let ran = pair.stays_in_one_module("領域", 100_000);
     assert!(matches!(ran.exit, Exit::Trap(_)), "{ran:?}");
-    let stats = pair.jit.stats();
-    assert!(pair.jit.blocks() == 1 && stats.translated == 1 && stats.calls < 3, "{} {stats:?}", pair.jit.blocks());
 }
 
 /// ループから出る先のブロックは、ループの module に入れず、別に置く。

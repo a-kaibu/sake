@@ -105,6 +105,22 @@ pub trait Ask {
     type Reply;
 }
 
+/// 呼んだスレッドの最後のエラーの欄へ、呼んだ側の渡した番号をそのまま書く頼み (`WSASetLastError`)。番号は [`WinError`] の種類に限らない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeepError(pub u32);
+
+impl Ask for KeepError {
+    type Reply = ();
+}
+
+/// 呼んだスレッドの最後のエラーの番号を読む頼み (`WSAGetLastError`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LastError;
+
+impl Ask for LastError {
+    type Reply = u32;
+}
+
 /// 一手の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step<A, N> {

@@ -96,23 +96,6 @@ impl D3d9 {
         Ok((kind.com_kind(), buffer))
     }
 
-    /// 状態のブロック `this`。
-    pub(in crate::d3d9) fn block(&self, api: &'static str, this: u32) -> Result<&Block, End> {
-        let Kind::StateBlock(block) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotStateBlock));
-        };
-        Ok(block)
-    }
-
-    /// [`D3d9::block`] の書き換えられる形。
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Block, End>)]
-    pub(in crate::d3d9) fn block_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Block, End> {
-        let Kind::StateBlock(block) = self.kind_mut(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotStateBlock));
-        };
-        Ok(block)
-    }
-
     /// スワップチェーン `this`。
     pub(in crate::d3d9) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::SwapChain(chain) = self.kind(api, this)? else {
@@ -128,60 +111,6 @@ impl D3d9 {
             return Err(unsupported(api, D3d9Case::NotSwapChain));
         };
         Ok(chain)
-    }
-
-    /// クエリ `this`。
-    ///
-    /// # 契約
-    /// - 拒む: クエリでなければ `api` の `End`
-    /// - 後: 読み出しの借用
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Query, End>)]
-    pub(in crate::d3d9) fn query(&self, api: &'static str, this: u32) -> Result<&Query, End> {
-        let Kind::Query(query) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotQuery));
-        };
-        Ok(query)
-    }
-
-    /// 書き換えられるクエリ `this`。
-    ///
-    /// # 契約
-    /// - 拒む: クエリでなければ `api` の `End`
-    /// - 後: 書き換えの借用
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Query, End>)]
-    pub(in crate::d3d9) fn query_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Query, End> {
-        let Kind::Query(query) = self.kind_mut(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotQuery));
-        };
-        Ok(query)
-    }
-
-    /// 頂点の宣言 `this`。
-    pub(in crate::d3d9) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
-        let Kind::Declaration(declaration) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotDeclaration));
-        };
-        Ok(declaration)
-    }
-
-    /// オブジェクト `this` を作った装置。
-    ///
-    /// # 契約
-    /// - 拒む: 装置の作ったオブジェクトでなければ `End`
-    /// - 後: 装置の番地。段の面ならテクスチャを作った装置 @test(sake::guests d3d9own::the_default_host_matches_windows)
-    pub(in crate::d3d9) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
-        match self.kind(api, self.keeper(this))? {
-            Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
-            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
-        }
-    }
-
-    /// 頂点かピクセルのシェーダー `this`。
-    pub(in crate::d3d9) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
-        let Kind::Shader(shader) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotShader));
-        };
-        Ok(shader)
     }
 
     /// 検査 `this` の書き換えられる状態。

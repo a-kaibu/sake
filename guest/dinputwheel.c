@@ -118,6 +118,8 @@ static void require_front(void) {
 
 static void send(LONG dx, LONG dy, DWORD data, DWORD flags) {
     INPUT input;
+    /* Acquire の直後に送った動きは数え損ねることがある (dinput5.c の send と同じ)。送る前に待つ。 */
+    settle();
     require_front();
     input.type = INPUT_MOUSE;
     input.u.mi.dx = dx;

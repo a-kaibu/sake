@@ -104,7 +104,7 @@ impl Headers {
         }
         let first = count_at.checked_add(4).ok_or(small)?;
         let directories_at = optional.checked_add(first).ok_or(small)?;
-        let directories = crate::directory_entries(directory_count, first, field)?;
+        let directories = crate::header::directory_entries(directory_count, first, field)?;
         let (section_align, file_align) = (field(32)?, field(36)?);
         if !section_align.is_power_of_two() || !file_align.is_power_of_two() {
             return Err(PeError::Malformed(Defect::Alignment));

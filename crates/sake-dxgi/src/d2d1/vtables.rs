@@ -26,13 +26,16 @@ pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET,
     ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
 };
-use super::factory::get_factory;
-use super::layout::{current_transform, draw_strikethrough, draw_underline, pixels_per_dip, query_renderer, renderer_glyph_run, snapping_disabled};
+use super::layout::{draw_strikethrough, draw_underline, query_renderer, renderer_glyph_run};
 use super::object::{add_ref, query_interface, release};
-use super::style::{get_description, get_text_rendering_params, set_block_params, set_description};
+use super::style::{get_text_rendering_params, set_block_params};
+use super::figures::figures;
+use sake_d2d1_core::figures::{get_description, set_description};
 use sake::win::api::api;
 use sake_d2d1_core::interfaces::{Class, Face};
 use sake::win::ole32::com::{Interface, Slot};
+use crate::d2d1::held::held;
+use sake_d2d1_core::held as held_calls;
 
 /// DrawText と DrawTextLayout がレイアウトに渡す描き手 (IDWritePixelSnapping の後に IDWriteTextRenderer の方法が並ぶ)。
 pub static IDWRITETEXTRENDERER: Interface = Interface {
@@ -42,9 +45,9 @@ pub static IDWRITETEXTRENDERER: Interface = Interface {
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::QueryInterface", query_renderer)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::Release", portable release)),
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::IsPixelSnappingDisabled", snapping_disabled)),
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetCurrentTransform", current_transform)),
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetPixelsPerDip", pixels_per_dip)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::IsPixelSnappingDisabled", narrow pure(held) held_calls::snapping_disabled)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetCurrentTransform", narrow pure(held) held_calls::current_transform)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetPixelsPerDip", narrow pure(held) held_calls::pixels_per_dip)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawGlyphRun", renderer_glyph_run)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawUnderline", draw_underline)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawStrikethrough", draw_strikethrough)),
@@ -74,9 +77,9 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", get_description)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", set_description)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", narrow pure(held) held_calls::get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", narrow pure(figures) get_description)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", narrow pure(figures) set_description)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetTextRenderingParams", set_block_params)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", get_text_rendering_params)),
         Slot::Missing("ID2D1DrawingStateBlock1::GetDescription1"),

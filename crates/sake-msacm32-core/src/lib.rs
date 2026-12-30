@@ -9,6 +9,9 @@
 extern crate flux_core;
 
 pub mod adpcm;
+pub mod builtin;
+pub mod cases;
 pub mod format;
 pub mod host;
 pub mod pcm;
+pub mod script;

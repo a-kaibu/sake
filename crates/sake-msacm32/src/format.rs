@@ -4,7 +4,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::unsupported;
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use sake_msacm32_core::format::{Fields, Format, Head};
 

@@ -6,6 +6,7 @@ use sake::win::portable::SecurityIn;
 use sake_user32::User;
 use sake::end::End;
 use sake::pe::Key;
+use sake_kernel32::folders::{Chars, Named};
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
 use sake_ole32::malloc;
@@ -40,20 +41,18 @@ pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bo
     sake_user32::caption::accept_files(&mut ctx.on::<User>(), hwnd, accept)
 }
 
-/// 実行ファイルの最初のアイコンの組から、共有でないアイコンを作る (user32 のアイコンの表)。最初は、名前の組、番号の組の順の先頭
+/// 実行ファイルの最初のアイコンの組の名前 (資源のディレクトリの無い実行ファイルは `None`)。最初は、名前の組、番号の組の順の先頭
 /// (EnumResourceNames の順)。
 ///
 /// # 契約
-/// - 拒む: 実行ファイルにアイコンの組が無ければ `Err` の [`Shell32Case::ExtractIconNone`]、ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
-/// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<u32, Shell32Case>)]
-pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32Case> {
+/// - 拒む: 資源はあるがアイコンの組の無い実行ファイルは [`Shell32Case::ExtractIconNone`]
+/// - 後: 最初の組の名前 @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<Option<Key>, Shell32Case>)]
+pub(super) fn first_group(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<Option<Key>, Shell32Case> {
     const RT_GROUP_ICON: Key = Key::Id(14);
-    let (_, desk, core, _) = ctx.layers();
-    let module = core.image_base;
-    let Ok(Some(resources)) = core.resources_of(module) else {
-        return Err(Shell32Case::ExtractIconNone);
+    let (_, _, core, _) = ctx.layers();
+    let Ok(Some(resources)) = core.resources_of(core.image_base) else {
+        return Ok(None);
     };
     // 名前の組が番号の組より先 (資源の表の並び)。
     let mut first = None;
@@ -67,8 +66,30 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
         }
         first = first.or(Some(name));
     }
-    let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
-    sake_user32::picture::extract_resource(&mut desk.user, module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    first.cloned().map(Some).ok_or(Shell32Case::ExtractIconNone)
+}
+
+/// 実行ファイルのアイコンの組 `group` から、共有でないアイコンを作る (user32 のアイコンの表)。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
+/// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, Key) -> Result<u32, Shell32Case>)]
+pub(super) fn icon_of(ctx: &mut Ctx<'_, '_, Shell32>, group: Key) -> Result<u32, Shell32Case> {
+    let (_, desk, core, _) = ctx.layers();
+    sake_user32::picture::extract_resource(&mut desk.user, core.image_base, group).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+}
+
+/// ANSI の名前 `name` を読み、今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前なら `End`
+/// - 後: 道筋 @test(sake::guests exticon::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる (ゲストのメモリは読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Named, End>)]
+pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Named, End> {
+    sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。
@@ -149,6 +170,12 @@ pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, 
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u16]) -> Result<sake::win::error::WinError, End>)]
 pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
     sake_kernel32::folders::tree::create_directory_units(&mut ctx.base(), api, units)
+}
+
+/// このスレッドが COM を初期化しているか (ole32 の状態)。
+pub(super) fn com_initialized(ctx: &mut Ctx<'_, '_, Shell32>) -> bool {
+    let thread = ctx.thread();
+    ctx.base::<sake::win::ole32::Ole32>().dll_mut().co_init.initialized(thread)
 }
 
 /// ウィンドウ `hwnd` が user32 に在るか。

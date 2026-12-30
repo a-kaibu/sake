@@ -89,10 +89,50 @@ IMPORT BOOL WINAPI SetCaretPos(int x, int y);
 IMPORT BOOL WINAPI DestroyCaret(void);
 IMPORT short WINAPI GetKeyState(int key);
 IMPORT BOOL WINAPI GetKeyboardState(unsigned char *state);
+IMPORT BOOL WINAPI GetKeyboardLayoutNameA(char *name);
+IMPORT UINT WINAPI MapVirtualKeyA(UINT code, UINT kind);
+IMPORT UINT WINAPI MapVirtualKeyExA(UINT code, UINT kind, void *layout);
+IMPORT UINT WINAPI MapVirtualKeyExW(UINT code, UINT kind, void *layout);
+IMPORT int WINAPI ToAsciiEx(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags, void *layout);
+IMPORT int WINAPI ToUnicode(UINT key, UINT scan, const unsigned char *state, WCHAR *out_chars, int room, UINT flags);
+IMPORT int WINAPI ToUnicodeEx(UINT key, UINT scan, const unsigned char *state, WCHAR *out_chars, int room, UINT flags, void *layout);
+IMPORT int WINAPI GetKeyboardType(int kind);
+IMPORT short WINAPI VkKeyScanA(char c);
+IMPORT short WINAPI VkKeyScanW(WCHAR c);
+IMPORT short WINAPI VkKeyScanExA(char c, void *layout);
+IMPORT short WINAPI VkKeyScanExW(WCHAR c, void *layout);
+IMPORT int WINAPI GetKeyNameTextA(long lparam, char *text, int room);
+IMPORT int WINAPI GetKeyNameTextW(long lparam, WCHAR *text, int room);
+IMPORT int WINAPI GetKeyboardLayoutList(int count, void **list);
+IMPORT void *WINAPI ActivateKeyboardLayout(void *layout, UINT flags);
 IMPORT void * WINAPI GetKeyboardLayout(DWORD thread);
 IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
 IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
+IMPORT BOOL WINAPI OemToCharA(const char *from, char *to);
+IMPORT BOOL WINAPI CharToOemA(const char *from, char *to);
+IMPORT BOOL WINAPI OemToCharBuffA(const char *from, char *to, DWORD length);
+IMPORT BOOL WINAPI CharToOemBuffA(const char *from, char *to, DWORD length);
+IMPORT char *WINAPI CharLowerA(char *text);
+IMPORT DWORD WINAPI CharLowerBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharLowerW(WCHAR *text);
+IMPORT DWORD WINAPI CharLowerBuffW(WCHAR *text, DWORD length);
+IMPORT char *WINAPI CharUpperA(char *text);
+IMPORT DWORD WINAPI CharUpperBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharUpperW(WCHAR *text);
+IMPORT DWORD WINAPI CharUpperBuffW(WCHAR *text, DWORD length);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
+IMPORT BOOL WINAPI IsCharAlphaA(char c);
+IMPORT BOOL WINAPI IsCharAlphaNumericA(char c);
+IMPORT BOOL WINAPI IsCharAlphaNumericW(WCHAR c);
+IMPORT BOOL WINAPI IsCharUpperW(WCHAR c);
+IMPORT BOOL WINAPI IsCharLowerW(WCHAR c);
+IMPORT BOOL WINAPI IsCharUpperA(char c);
+IMPORT BOOL WINAPI IsCharLowerA(char c);
+IMPORT BOOL WINAPI SetRect(RECT *rect, int left, int top, int right, int bottom);
+IMPORT BOOL WINAPI CopyRect(RECT *to, const RECT *from);
+IMPORT BOOL WINAPI IsRectEmpty(const RECT *rect);
+IMPORT BOOL WINAPI UnionRect(RECT *to, const RECT *first, const RECT *second);
+IMPORT BOOL WINAPI SubtractRect(RECT *to, const RECT *first, const RECT *second);
 IMPORT UINT WINAPI GetDoubleClickTime(void);
 IMPORT UINT WINAPI GetCaretBlinkTime(void);
 IMPORT LONG WINAPI GetMessageTime(void);
@@ -175,6 +215,21 @@ static const WCHAR TITLE[] = {'w', 'i', 'n', 0};
 /* 0x402 と WM_TIMER は、届いた値を覚える。 */
 static WPARAM sent_wparam;
 static LPARAM sent_lparam;
+
+IMPORT BOOL WINAPI SetPropA(HWND window, const char *name, HANDLE data);
+IMPORT BOOL WINAPI SetPropW(HWND window, const WCHAR *name, HANDLE data);
+IMPORT HANDLE WINAPI GetPropA(HWND window, const char *name);
+IMPORT HANDLE WINAPI GetPropW(HWND window, const WCHAR *name);
+IMPORT HANDLE WINAPI RemovePropA(HWND window, const char *name);
+IMPORT HANDLE WINAPI RemovePropW(HWND window, const WCHAR *name);
+typedef BOOL (WINAPI *PROPENUMPROCA)(HWND window, const char *name, HANDLE data);
+typedef BOOL (WINAPI *PROPENUMPROCW)(HWND window, const WCHAR *name, HANDLE data);
+typedef BOOL (WINAPI *PROPENUMPROCEXA)(HWND window, const char *name, HANDLE data, LPARAM param);
+typedef BOOL (WINAPI *PROPENUMPROCEXW)(HWND window, const WCHAR *name, HANDLE data, LPARAM param);
+IMPORT int WINAPI EnumPropsA(HWND window, PROPENUMPROCA proc);
+IMPORT int WINAPI EnumPropsW(HWND window, PROPENUMPROCW proc);
+IMPORT int WINAPI EnumPropsExA(HWND window, PROPENUMPROCEXA proc, LPARAM param);
+IMPORT int WINAPI EnumPropsExW(HWND window, PROPENUMPROCEXW proc, LPARAM param);
 
 static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lparam) {
     if (message == 0x402 || message == 0x113) {
@@ -329,6 +384,19 @@ static void keys(void) {
     line("to_ascii", (DWORD)ToAscii(0x41, 0x1e, state_table, chars, 0));
     line("char", chars[0]);
     line("alpha", IsCharAlphaW('a') * 2 + IsCharAlphaW('1'));
+    line("alpha_a", IsCharAlphaA('a') * 2 + IsCharAlphaA('1'));
+    line("alnum", IsCharAlphaNumericA('1') * 2 + IsCharAlphaNumericW('_'));
+    line("upper", IsCharUpperA('A') * 8 + IsCharUpperW('a') * 4 + IsCharLowerA('a') * 2 + IsCharLowerW('A'));
+    RECT first, second, out;
+    line("set_rect", SetRect(&first, 1, 2, 30, 40));
+    line("copy_rect", CopyRect(&second, &first));
+    line("copied_bottom", second.bottom);
+    SetRect(&second, 10, 0, 50, 20);
+    line("union_rect", UnionRect(&out, &first, &second));
+    line("union_right", out.right);
+    line("subtract_rect", SubtractRect(&out, &first, &second));
+    line("subtract_bottom", out.bottom);
+    line("rect_empty", IsRectEmpty(&out));
     line("double_click", GetDoubleClickTime());
     line("caret_blink", GetCaretBlinkTime());
 }
@@ -457,6 +525,120 @@ static void monitors(void) {
 }
 
 /* ほかの三つの登録の関数も、64 ビットの構造体を読む。 */
+/* 一バイトの写し (大文字と小文字、OEM と ANSI)。 */
+static void copies(void) {
+    char text[4] = {'a', 'B', 'c', 0};
+    char other[4] = {0, 0, 0, 0};
+    WCHAR wide[4] = {'a', 'B', 'c', 0};
+    line("char_upper_a", CharUpperA(text) == text && text[0] == 'A' && text[2] == 'C');
+    line("char_lower_a", CharLowerA(text) == text && text[0] == 'a' && text[1] == 'b');
+    line("char_upper_buff_a", CharUpperBuffA(text, 3));
+    line("char_lower_buff_a", CharLowerBuffA(text, 3));
+    line("char_upper_w", CharUpperW(wide) == wide && wide[0] == 'A' && wide[2] == 'C');
+    line("char_lower_w", CharLowerW(wide) == wide && wide[0] == 'a' && wide[1] == 'b');
+    line("char_upper_buff_w", CharUpperBuffW(wide, 3));
+    line("char_lower_buff_w", CharLowerBuffW(wide, 3));
+    line("oem_to_char", OemToCharA(text, other) && other[0] == 'a' && other[2] == 'c');
+    line("char_to_oem", CharToOemA(text, other) && other[1] == 'b');
+    line("oem_to_char_buff", OemToCharBuffA(text, other, 3) && other[2] == 'c');
+    line("char_to_oem_buff", CharToOemBuffA(text, other, 3) && other[0] == 'a');
+}
+
+/* 米国の配列の関数。 */
+static void layouts(void) {
+    static unsigned char state[256];
+    char name[9] = {0};
+    char text[32] = {0};
+    WCHAR wide[32] = {0};
+    unsigned short chars[2] = {0, 0};
+    void *list[1] = {NULL};
+    void *layout = GetKeyboardLayout(0);
+    line("layout_name", GetKeyboardLayoutNameA(name) && name[7] == '9');
+    line("map_a", MapVirtualKeyA(0x41, 0));
+    line("map_ex_a", MapVirtualKeyExA(0x41, 0, layout));
+    line("map_ex_w", MapVirtualKeyExW(0x41, 2, layout));
+    line("to_ascii_ex", (DWORD)ToAsciiEx(0x41, 0x1e, state, chars, 0, layout));
+    line("to_unicode", (DWORD)ToUnicode(0x41, 0x1e, state, wide, 4, 0));
+    line("to_unicode_char", wide[0]);
+    line("to_unicode_ex", (DWORD)ToUnicodeEx(0x41, 0x1e, state, wide, 4, 0, layout));
+    line("type", (DWORD)GetKeyboardType(2));
+    line("vk_a", (DWORD)(unsigned short)VkKeyScanA('A'));
+    line("vk_w", (DWORD)(unsigned short)VkKeyScanW('a'));
+    line("vk_ex_a", (DWORD)(unsigned short)VkKeyScanExA('a', layout));
+    line("vk_ex_w", (DWORD)(unsigned short)VkKeyScanExW('1', layout));
+    line("name_a", (DWORD)GetKeyNameTextA(0x001e0000, text, 32));
+    line("name_a_char", (DWORD)text[0]);
+    line("name_w", (DWORD)GetKeyNameTextW(0x001c0000, wide, 32));
+    line("name_w_char", wide[0]);
+    line("list", (DWORD)GetKeyboardLayoutList(1, list));
+    line("list_value", list[0] == layout);
+    line("activate", ActivateKeyboardLayout(layout, 0) == layout);
+}
+
+/* ウィンドウのプロパティ。 */
+static DWORD walked;
+
+static BOOL WINAPI walk_a(HWND h, const char *name, HANDLE data) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (name[0] == 'o' ? 1 : 0);
+    return TRUE;
+}
+
+static BOOL WINAPI walk_w(HWND h, const WCHAR *name, HANDLE data) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (name[0] == 't' ? 1 : 0);
+    return TRUE;
+}
+
+static BOOL WINAPI walk_ex_a(HWND h, const char *name, HANDLE data, LPARAM param) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (param == 0x100000003LL ? 1 : 0);
+    return FALSE;
+}
+
+static BOOL WINAPI walk_ex_w(HWND h, const WCHAR *name, HANDLE data, LPARAM param) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (param == 0x100000003LL ? 1 : 0);
+    return TRUE;
+}
+
+static void properties(void) {
+    HWND own = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 0, 0, 100, 100, NULL, NULL, GetModuleHandleW(NULL), NULL);
+    static const WCHAR two[] = {'t', 'w', 'o', 0};
+    line("set_prop_a", SetPropA(own, "one", (HANDLE)2));
+    line("set_prop_w", SetPropW(own, two, (HANDLE)4));
+    line("get_prop_a", (DWORD)(QWORD)GetPropA(own, "ONE"));
+    line("get_prop_w", (DWORD)(QWORD)GetPropW(own, two));
+    walked = 0;
+    line("enum_a", (DWORD)EnumPropsA(own, walk_a));
+    line("walked_a", walked);
+    walked = 0;
+    line("enum_w", (DWORD)EnumPropsW(own, walk_w));
+    line("walked_w", walked);
+    walked = 0;
+    line("enum_ex_a", (DWORD)EnumPropsExA(own, walk_ex_a, 0x100000003LL));
+    line("walked_ex_a", walked);
+    walked = 0;
+    line("enum_ex_w", (DWORD)EnumPropsExW(own, walk_ex_w, 0x100000003LL));
+    line("walked_ex_w", walked);
+    line("remove_prop_a", (DWORD)(QWORD)RemovePropA(own, "one"));
+    line("remove_prop_w", (DWORD)(QWORD)RemovePropW(own, two));
+    line("gone", GetPropA(own, "one") == NULL);
+    DestroyWindow(own);
+}
+
 static void classes(HINSTANCE instance) {
     static const WCHAR wide_name[] = {'s', 'a', 'k', 'e', '_', 'w', 0};
     WNDCLASSW w = {0};
@@ -493,6 +675,9 @@ void entry(void) {
     menus();
     clipboard();
     monitors();
+    copies();
+    layouts();
+    properties();
     DestroyWindow(window);
     ExitProcess(42);
 }

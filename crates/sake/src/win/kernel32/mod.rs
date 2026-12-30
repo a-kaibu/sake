@@ -1,6 +1,8 @@
 //! kernel32 の関数と、その状態。
 
 pub mod atoms;
+pub mod collation;
+pub mod namespace;
 mod memcounters;
 pub(super) mod profile;
 pub use sake_kernel32_core::cases;
@@ -60,7 +62,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::win::handles::Handle;
-use sake_kernel32_core::critical::records::{Records, Section};
+use sake_kernel32_core::critical::records::Critical;
 
 /// kernel32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Save)]
@@ -79,10 +81,8 @@ pub struct Kernel32 {
     pub settings: settings::Settings,
     /// ファイルの検索のハンドル。
     pub finds: find::Finds,
-    /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
-    pub sections: BTreeMap<u32, Section>,
-    /// 待たせたセクションの記録の置き場の使い方。
-    pub section_records: Records,
+    /// クリティカルセクションの状態。
+    pub critical: Critical,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     pub parking: park::Parking,
     /// パイプ (システム全体)。
@@ -180,8 +180,7 @@ impl Default for Kernel32 {
             current_dir: crate::host::HostPath::new(Vec::new()),
             settings: settings::Settings::START,
             finds: find::Finds::default(),
-            sections: BTreeMap::new(),
-            section_records: Records::default(),
+            critical: Critical::default(),
             parking: park::Parking::default(),
             pipes: pipe::Pipes::default(),
             null_position: 0,

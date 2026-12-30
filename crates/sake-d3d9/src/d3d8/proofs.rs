@@ -8,7 +8,7 @@ use super::factory::accepts;
 use super::image::Shape;
 use sake_d3d9_core::d3d8::render::stage_key;
 use sake_d3d9_core::d3d8::state::Fixed;
-use super::settle::{settled_count};
+use sake_d3d9_core::d3d8::settle::{Backs, settled_count};
 use sake_d3d9_core::common::{Answer, is_transform};
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。
@@ -38,7 +38,7 @@ fn d3d8_versions() {
 #[kani::unwind(1)]
 fn d3d8_back_counts() {
     let (asked, swap): (u32, u32) = (kani::any(), kani::any());
-    let Some(count) = settled_count(asked, swap) else {
+    let Some(count) = settled_count(Backs { asked, swap }) else {
         assert!(swap == 0 || swap > 4);
         return;
     };

@@ -6,6 +6,7 @@ use sake_save::Save;
 mod argv;
 mod change;
 pub mod cases;
+mod com;
 pub(super) mod malloc;
 mod needs;
 pub(super) mod folder;
@@ -14,12 +15,17 @@ pub(super) mod itemlist;
 pub(super) mod drag;
 pub(super) mod execute;
 pub(super) mod fileinfo;
+pub(super) mod item;
 mod store;
 mod sysicons;
 pub(super) mod icon;
 pub(super) mod prepare;
 pub(super) mod directory;
 pub(super) mod operation;
+
+use sake::win::ctx::DllState as _;
+use sake::win::leaf::{Reads, enter};
+use sake::win::state;
 
 /// shell32 の状態。他に触れるのはプロセスの核と他の DLL への口 (`needs.rs`) だけ。
 #[derive(Debug, Default, Save)]
@@ -36,11 +42,26 @@ pub struct Shell32 {
     pub(crate) namespace: sake_shell32_core::change::Namespace,
     /// ウィンドウのプロパティの保管所。
     pub(crate) stores: sake_shell32_core::store::Stores,
+    /// ExtractIconA がファイルを読んでいる要求。
+    reads: sake_ordered::BTreeSet<kome::IoId>,
+    /// 道筋から作った項目。
+    pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Item>,
 }
 
-static INTERFACES: [&sake::win::ole32::com::Interface; 2] = [&store::IPROPERTYSTORE, &store::IUNKNOWN];
+static INTERFACES: [&sake::win::ole32::com::Interface; 4] = [&store::IPROPERTYSTORE, &store::IUNKNOWN, &item::ISHELLITEM, &item::IUNKNOWN];
 
-sake::win::leaf::leaf!(Shell32, Shell32, over Desk, interfaces &INTERFACES);
+sake::win::leaf::leaf!(Shell32, Shell32, over Desk, reads READS, interfaces &INTERFACES);
+
+/// ファイルの読み込みの続き。
+const READS: Reads = Reads {
+    settled: |loans, process, at, finished| icon::settled(&mut enter(loans, process, at)?, finished),
+    resumed: None,
+    forget: |loans, win, io| {
+        let (shell32, _, _) = Shell32::lend(loans, win.process()).ok_or(state("shell32 の状態"))?;
+        shell32.reads.remove(&io);
+        Ok(())
+    },
+};
 
 /// この DLL の関数の表。src/shell32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -54,6 +75,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &drag::APIS,
     &execute::APIS,
     &store::APIS,
+    &item::APIS,
     &fileinfo::APIS,
     &icon::APIS,
     &prepare::APIS,

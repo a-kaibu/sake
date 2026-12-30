@@ -2653,6 +2653,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shellitem"
+about = "道筋から作る IShellItem (SHCreateItemFromParsingName) のゲスト (`guest/shellitem.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -3423,6 +3430,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64immctx"
+about = "x64 の imm32 のゲスト (`guest/x64immctx.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "x64immstatus"
+about = "x64 の imm32 のゲスト (`guest/x64immstatus.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "immctx"
 about = "IME の入力文脈を外す (ImmGetContext・ImmAssociateContext)を確かめるゲスト (`guest/immctx.c`)。"
 golden = true
@@ -3475,6 +3495,13 @@ name = "verlangids"
 about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64version"
+about = "x64 の version の全ての関数のゲスト (`guest/x64version.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "verlang"
@@ -6906,8 +6933,6 @@ name = "richja"
 about = "見えるダイアログの RichEdit 1.0 が日本語の書体で一行の記録を描く所・行の高さ・キャレットのゲスト (`guest/richja.c`、体験版 2061)。"
 golden = true
 codepage = 932
-# 点滅を観測し始めたときの点灯状態が二通り。4 回分の配達前後を一組で照合する。
-two_ways = true
 
 [[guest]]
 name = "sfxfile"
@@ -7279,9 +7304,21 @@ about = "別のプロセスの起こしたディレクトリの変化の通知�
 golden = true
 
 [[guest]]
+name = "x64wtsquery"
+about = "x64 の wtsapi32 のゲスト (`guest/x64wtsquery.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wtsquery"
 about = "端末のセッションを尋ねる関数 (wtsapi32 と kernel32 の WTSGetActiveConsoleSessionId・ProcessIdToSessionId)を確かめるゲスト (`guest/wtsquery.c`)。"
 golden = true
+
+[[guest]]
+name = "x64wtsnotif"
+about = "x64 の wtsapi32 のゲスト (`guest/x64wtsnotif.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "wtsnotif"
@@ -7887,6 +7924,18 @@ golden = true
 name = "userenv"
 about = "userenv の GetUserProfileDirectoryW のゲスト (`guest/userenv.c`、rg.exe)。"
 golden = true
+
+[[guest]]
+name = "usertoken"
+about = "GetUserProfileDirectoryW に読めるトークンでない物を渡した答えのゲスト (`guest/usertoken.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "exticon"
+about = "資源の無い実行ファイル、アイコンの無い中身のファイル、ディレクトリからの ExtractIconA のゲスト (`guest/exticon.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "sleepex"
@@ -11341,6 +11390,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64uuid"
+about = "x64 の rpcrt4 の UUID と文字列の関数のゲスト (`guest/x64uuid.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "uuidfirst"
 about = "rpcrt4: 最初の UuidFromStringA が起こす初期化のゲスト (`guest/uuidfirst.c`)。"
 golden = true
@@ -11781,7 +11837,6 @@ name = "pathwrite"
 about = "固定のドライブの道筋を書く前に用意する SHPathPrepareForWriteA (`guest/pathwrite.c`、体験版 c02c の Inno Setup の子)。"
 exit = 42
 golden = true
-same = [["lower=", "error=0x00000003 exists=0x00000000", "error=0x000000ea exists=0x00000000"]]
 
 [[guest]]
 name = "shdir"
@@ -14259,6 +14314,12 @@ machine = "x64"
 name = "loaddwm"
 about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
 golden = true
+
+[[guest]]
+name = "x64psapi"
+about = "x64 の psapi のゲスト (`guest/x64psapi.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "procmem"

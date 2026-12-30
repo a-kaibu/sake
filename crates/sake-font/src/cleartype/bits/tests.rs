@@ -76,7 +76,7 @@ const FOLDED: &str = "\
 
 #[test]
 fn every_level_goes_to_the_nearest_shade() {
-    let shades: sake_ordered::BTreeSet<[u8; 3]> = (0..super::PAIRED).map(super::shade).collect();
+    let shades: sake_ordered::BTreeSet<[u8; 3]> = (0..super::shades::PAIRED).map(super::shades::shade).collect();
     assert_eq!(shades.len(), 115);
     let digits = |text: &str| <[u8; 3]>::try_from(text.bytes().map(|digit| digit - b'0').collect::<Vec<u8>>()).unwrap();
     for pair in FOLDED.split_whitespace() {
@@ -88,7 +88,7 @@ fn every_level_goes_to_the_nearest_shade() {
         let distance = |shade: &[u8; 3]| shade.iter().zip(levels).map(|(one, other)| i32::from(*one).abs_diff(i32::from(other)).pow(2)).sum::<u32>();
         let nearest = shades.iter().min_by_key(|shade| (distance(shade), **shade)).unwrap();
         assert_eq!(super::folded(levels), *nearest);
-        assert_eq!(super::listed(levels), shades.contains(&levels));
+        assert_eq!(super::shades::listed(levels), shades.contains(&levels));
     }
 }
 
@@ -122,7 +122,7 @@ proptest! {
 proptest! {
     #[test]
     fn toned_full_rows_match_the_alphas(cells in proptest::collection::vec(0_u8..64, 15)) {
-        let image = Samples { left: 0, right: 3, top: 0, width: 3, cells: cells.into_iter().map(super::Six).collect() };
+        let image = Samples { left: 0, right: 3, top: 0, width: 3, cells: cells.into_iter().map(super::six::Six).collect() };
         prop_assert_eq!(image.toned(|counts| counts.map(|count| count.wrapping_mul(85).div_ceil(2))), image.alphas());
     }
 }

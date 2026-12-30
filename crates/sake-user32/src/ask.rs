@@ -19,7 +19,7 @@ pub static APIS: [Api; 6] = [
 
 const fn nothing(_: &Ctx<'_, '_, User>) {}
 
-fn memory<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Guest<'a> {
+pub(crate) fn memory<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Guest<'a> {
     let process = ctx.process();
     let (_, _, _, env) = ctx.layers();
     Guest::new(env, process)

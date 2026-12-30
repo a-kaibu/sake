@@ -1,0 +1,2 @@
+// guest/x64version.c の資源。
+#include "verinfow.rc"

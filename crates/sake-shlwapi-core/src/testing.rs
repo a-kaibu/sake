@@ -2,7 +2,10 @@
 
 use kome::{AddrWidth, InstanceId, Kernel, Limits, PageSize, ProcessId};
 use sake_ordered::BTreeMap;
-use sake_winapi::guest::Va;
+use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::guest::{Guest, Va};
+
+use crate::view::Texts;
 
 /// ゲストのメモリを読み書きする 32 ビットのプロセス。
 pub(crate) fn process() -> ProcessId {
@@ -13,4 +16,9 @@ pub(crate) fn process() -> ProcessId {
 /// 番地 `at` に `bytes` を置いたメモリに足す。
 pub(crate) fn place(memory: &mut BTreeMap<u32, u8>, at: Va, bytes: &[u8]) {
     memory.extend((at.get()..).zip(bytes.iter().copied()));
+}
+
+/// 欧文のコードページの、文字列を読む処理の借りるもの。
+pub(crate) fn texts(memory: &mut BTreeMap<u32, u8>) -> Texts<'_> {
+    Texts { guest: Guest::new(memory, process()), code_page: CodePage::Western }
 }

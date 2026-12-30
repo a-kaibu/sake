@@ -1,5 +1,7 @@
 //! 書体の家族と一覧と、オブジェクトを渡す頼みの運び方。
 
+use super::held::factory_of;
+use super::font::faced;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -43,6 +45,17 @@ impl Table for Dwrite {
         }
     }
 
+    fn face_file(&self, this: ComObject) -> Option<u32> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::FontFace { face, .. } => Some(face.file),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
+    }
+
+    fn holds_file(&self, this: ComObject) -> bool {
+        matches!(self.objects.kind_ref(this.0), Some(Kind::File { .. }))
+    }
+
     fn face_key(&self, face: u32) -> Option<FaceKey> {
         match self.objects.kind_ref(face)? {
             Kind::FontFace { face, .. } => Some(face.look.key()),
@@ -56,6 +69,16 @@ pub(super) fn givers<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Givers<'a> {
     let (process, machine) = (ctx.process(), machine(ctx.core().code_page));
     let (dwrite, _, _, env) = ctx.layers();
     Givers { table: dwrite, guest: Guest::new(env, process), machine }
+}
+
+/// プロセスで一つの、書体のファイルの読み手。無ければ作る (DLL 自身の参照を一つ持つ)。
+fn loader(ctx: &mut Ctx<'_, '_, Dwrite>) -> Result<u32, End> {
+    if let Some(loader) = ctx.dll().loader {
+        return Ok(loader);
+    }
+    let loader = created(ctx, Face::Main, Kind::Loader)?;
+    ctx.dll_mut().loader = Some(loader);
+    Ok(loader)
 }
 
 /// 集まりと家族の参照を一つずつ足して、`kind` の書体か一覧を作る。
@@ -82,6 +105,15 @@ impl Carry<Dwrite> for Wanted {
                 let font = homed(ctx, home, Kind::Font { home, look })?;
                 dropped(ctx, API, family)?;
                 font
+            }
+            Self::Face { collection, look } => {
+                let factory = factory_of(ctx, API, collection)?;
+                faced(ctx, API, factory, look)?
+            }
+            Self::Loader => {
+                let loader = loader(ctx)?;
+                referenced(ctx, API, loader)?;
+                loader
             }
         };
         Ok(Carried::Now(address, keep))

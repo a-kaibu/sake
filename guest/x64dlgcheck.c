@@ -1,5 +1,6 @@
 /*
- * x64 のアプリがダイアログの項目のチェックを置いて読む関数 (CheckDlgButton・CheckRadioButton・IsDlgButtonChecked) の縦断シナリオ。
+ * x64 のアプリがダイアログの項目を取り (GetDlgItem・GetNextDlgTabItem)、チェックを置いて読み (CheckDlgButton・CheckRadioButton・
+ * IsDlgButtonChecked)、単位を問い矩形を画素にする (GetDialogBaseUnits・MapDialogRect) 縦断シナリオ。
  * 項目はダイアログでない、ゲストのクラスの親の子のチェックボックス。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。出力には、実行のたびに変わる値 (ハンドル) を含めない。
@@ -24,8 +25,12 @@ IMPORT void *WINAPI GetModuleHandleA(const char *name);
 IMPORT BOOL WINAPI CheckDlgButton(HWND hwnd, int id, DWORD check);
 IMPORT BOOL WINAPI CheckRadioButton(HWND hwnd, int first, int last, int check);
 IMPORT DWORD WINAPI IsDlgButtonChecked(HWND hwnd, int id);
+IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
+IMPORT HWND WINAPI GetNextDlgTabItem(HWND dialog, HWND control, BOOL previous);
+IMPORT DWORD WINAPI GetDialogBaseUnits(void);
+IMPORT BOOL WINAPI MapDialogRect(HWND dialog, int *rect);
 
-enum { FIRST = 21, SECOND = 22, THIRD = 23, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, BS_AUTOCHECKBOX = 3 };
+enum { FIRST = 21, SECOND = 22, THIRD = 23, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, BS_AUTOCHECKBOX = 3, WS_TABSTOP = 0x00010000 };
 
 /* 戻り値と、呼んだ後の最後のエラー。 */
 static void told(const char *name, DWORD value) {
@@ -33,6 +38,25 @@ static void told(const char *name, DWORD value) {
     line(name, value);
     line("  error", error);
     SetLastError(0x4d2);
+}
+
+/* 項目の番号 (FIRST〜THIRD)。項目でなければ 0。 */
+static DWORD number(HWND top, HWND control) {
+    int id;
+    for (id = FIRST; id <= THIRD; id++) {
+        if (control == GetDlgItem(top, id)) {
+            return (DWORD)id;
+        }
+    }
+    return 0;
+}
+
+/* タブ順の次と前の項目。 */
+static void tabs(HWND top) {
+    told("next.dialog", number(top, GetNextDlgTabItem(top, NULL, 0)));
+    told("next.first", number(top, GetNextDlgTabItem(top, GetDlgItem(top, FIRST), 0)));
+    told("previous.first", number(top, GetNextDlgTabItem(top, GetDlgItem(top, FIRST), 1)));
+    told("item.missing", GetDlgItem(top, 99) != NULL);
 }
 
 static void states(HWND top) {
@@ -44,6 +68,7 @@ static void states(HWND top) {
 void entry(void) {
     HWND top;
     int id;
+    int rect[4] = {4, 8, 16, 32};
     WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     wc.style = 0;
@@ -59,7 +84,7 @@ void entry(void) {
     RegisterClassA(&wc);
     top = CreateWindowExA(0, "sake.x64dlgcheck", "", 0, 0, 0, 100, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
     for (id = FIRST; id <= THIRD; id++) {
-        CreateWindowExA(0, "Button", "", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 0, (id - FIRST) * 12, 80, 12, top, (void *)(unsigned long long)id, GetModuleHandleA(NULL), NULL);
+        CreateWindowExA(0, "Button", "", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 0, (id - FIRST) * 12, 80, 12, top, (void *)(unsigned long long)id, GetModuleHandleA(NULL), NULL);
     }
     SetLastError(0x4d2);
     told("check", (DWORD)CheckDlgButton(top, FIRST, 1));
@@ -68,5 +93,9 @@ void entry(void) {
     states(top);
     told("check.missing", (DWORD)CheckDlgButton(top, 99, 1));
     told("is.missing", IsDlgButtonChecked(top, 99));
+    tabs(top);
+    told("units", GetDialogBaseUnits());
+    told("map.missing", (DWORD)MapDialogRect(NULL, rect));
+    line("  left", (DWORD)rect[0]);
     ExitProcess(42);
 }

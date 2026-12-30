@@ -1,11 +1,13 @@
 //! プロセスのモジュールの一覧 (K32EnumProcessModules。guest/procmods.golden)。
 
+use sake_winapi::word::Word;
+
 /// 一覧の入れ物に入れる数と、全てに要るバイト数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Listing {
     /// 丸ごと収まるハンドルの数。
     pub kept: u32,
-    /// 全てのハンドルのバイト数 (32 ビットの呼び手の 4 バイトずつ)。
+    /// 全てのハンドルのバイト数 (呼び手の番地の幅ずつ)。
     pub needed: u32,
 }
 
@@ -13,15 +15,18 @@ pub struct Listing {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Room(pub u32);
 
-/// `room` バイトの入れ物に `many` 個のハンドルを書くときの数。
+/// 番地の幅 `width` の呼び手の、`room` バイトの入れ物に `many` 個のハンドルを書くときの数。
 ///
 /// # 契約
-/// - 後: 収まる数は 4 バイトずつ収まる数と `many` の小さい方、要るバイト数は `many` の 4 倍 @kani(module_listing)
+/// - 後: 収まる数は番地の幅ずつ収まる数と `many` の小さい方、要るバイト数は `many` の番地の幅倍 @kani(module_listing)
 #[must_use]
-#[flux_rs::spec(fn(Room, u32) -> Listing)]
-pub const fn listing(room: Room, many: u32) -> Listing {
-    let whole = room.0 / 4;
-    Listing { kept: if whole < many { whole } else { many }, needed: many.saturating_mul(4) }
+#[flux_rs::spec(fn(Room, u32, Word) -> Listing)]
+pub const fn listing(room: Room, many: u32, width: Word) -> Listing {
+    let (whole, each) = match width {
+        Word::Narrow => (room.0 / 4, 4),
+        Word::Wide => (room.0 / 8, 8),
+    };
+    Listing { kept: if whole < many { whole } else { many }, needed: many.saturating_mul(each) }
 }
 
 #[cfg(kani)]

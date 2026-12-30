@@ -2,8 +2,11 @@
 //!
 //! 実機 (guest/d3d8cursor.golden): 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
+mod calls;
 #[cfg(test)]
 mod tests;
+
+pub use self::calls::{Capture, CursorHandle, Fronted, GetFrontBuffer, Reclothe, Reveal, SetCursorPosition, SetCursorProperties, ShowCursor, Warp};
 
 use sake_num::host_len;
 use sake_raster::geom::Point;

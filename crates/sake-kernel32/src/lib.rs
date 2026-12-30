@@ -43,7 +43,6 @@ pub mod notify;
 pub mod objects;
 pub mod open;
 pub mod overlapped;
-mod park;
 pub mod path;
 pub mod pipe;
 pub mod ports;

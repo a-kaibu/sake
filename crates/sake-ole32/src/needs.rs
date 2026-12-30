@@ -24,7 +24,7 @@ pub(crate) fn automation_present(ctx: &Ctx<'_, '_, Ole32>) -> bool {
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<global::Contents, End>)]
 pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<global::Contents, End> {
-    global::contents(&ctx.base(), api, handle)
+    global::contents(&mut ctx.base(), api, handle)
 }
 
 /// 流れのための空の動かせるブロック。

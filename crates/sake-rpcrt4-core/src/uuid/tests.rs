@@ -4,6 +4,7 @@ use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Operation, Step};
 
 use super::*;
@@ -53,7 +54,7 @@ proptest! {
         put(&mut memory, ID, &id);
         let mut uuids = Uuids::default();
         let state = text::Printing { guest: Guest::sole(&mut memory), uuids: &mut uuids };
-        let args = (Va::new(ID), Va::new(OUT));
+        let args = (Va::new(ID), WordOut::narrow(Va::new(OUT)));
         let (ask, next) = if wide { asked(ToStringW::start(state, args))? } else { asked(ToStringA::start(state, args))? };
         prop_assert!(ask.first);
         let state = text::Printing { guest: Guest::sole(&mut memory), uuids: &mut uuids };
@@ -158,7 +159,7 @@ proptest! {
     fn freeing_clears_the_variable(block in prop_oneof![Just(0_u32), 1_u32..], ours in any::<bool>()) {
         let mut memory = memory();
         put(&mut memory, OUT, &block.to_le_bytes());
-        let step = StringFree::start(Guest::sole(&mut memory), (Va::new(OUT),));
+        let step = StringFree::start(Guest::sole(&mut memory), (WordOut::narrow(Va::new(OUT)),));
         if block == 0 {
             prop_assert_eq!(done(step)?, Answer::new(RPC_S_OK));
         } else {

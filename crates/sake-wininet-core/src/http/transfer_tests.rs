@@ -146,7 +146,7 @@ impl Parts<'_> {
     fn lend(&mut self) -> Sending<'_> {
         let world = &mut *self.0;
         Sending {
-            wire: Wire { guest: Guest::new(&mut world.memory, process()), handles: &mut world.handles },
+            wire: Wire { guest: Guest::sole(&mut world.memory), handles: &mut world.handles },
             exchanges: &mut world.exchanges,
             line: Line { net: &mut world.net, process: process(), now: world.now, changed: false },
         }

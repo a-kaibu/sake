@@ -12,8 +12,11 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::D2d1Case;
 
+mod listed;
 #[cfg(test)]
 mod tests;
+
+pub use listed::{Listed, get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1};
 
 /// D2D1_COLOR_SPACE_SRGB。
 const SRGB: u32 = 1;
@@ -152,6 +155,8 @@ impl Made {
 pub trait StopCollections {
     /// 番地 `at` の並びの作り方。並びでなければ `None`。
     fn made(&self, at: u32) -> Option<Made>;
+    /// 番地 `at` の並びの色 (位置と赤、緑、青、透けの語) と、外の塗り方。
+    fn listed(&self, at: u32) -> Option<(&[[u32; 5]], u32)>;
 }
 
 /// 値を読む方法の借りる状態。

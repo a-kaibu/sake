@@ -1,63 +1,33 @@
-//! Edit の自動補完 (shlwapi の `SHAutoComplete`)。
-//!
-//! Windows 実機 (808、guest/comboedit.golden の autocomplete): COM を初期化していないスレッドで、ダイアログの CBS_DROPDOWN の
-//! ComboBox の中の Edit に SHAutoComplete(Edit, SHACF_FILESYS_ONLY) を呼ぶと (体験版 206195984562 の WinRAR の自己解凍書庫の
-//! 手順)、E_OUTOFMEMORY (0x8007000E) を返し、最後のエラーを 298 (ERROR_TOO_MANY_POSTS) にする。ダイアログの手続きには何も
-//! 送らず、Edit の手続き (GWL_WNDPROC) は替えず、新しい DLL (browseui・ieframe・shdocvw・propsys・windows.storage・oleaut32・
-//! clbcatq) も読み込まない (二度の実行で同じ)。自動補完のオブジェクトは COM で作るので、作れずに何も付けない。
+//! Edit の自動補完 (`SHAutoComplete`) の表。処理は `sake_shlwapi_core::autocomplete` にある。
+
+use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::Flags;
-use crate::cases::ShlwapiCase;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
+use sake::win::api::{Api, Widths, api};
 use sake::win::args::Hwnd;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use sake_shlwapi_core::autocomplete::{AutoComplete, Found, Probe};
 
-use super::Shlwapi;
-use super::needs;
+use super::{Shlwapi, needs};
 
 /// Edit の自動補完の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shlwapi, "SHAutoComplete", sh_auto_complete, loads Unmeasured),
+    Api { widths: Widths::Narrow, ..api!(Shlwapi, "SHAutoComplete", step(needs::stateless) AutoComplete, loads Unmeasured) },
 ];
 
-/// SHACF_FILESYS_ONLY。
-const SHACF_FILESYS_ONLY: u32 = 0x0000_0010;
-/// E_OUTOFMEMORY。
-const E_OUTOFMEMORY: u32 = 0x8007_000E;
-
-/// 旗 `flags`、このスレッドの Edit か (`edit`)、COM を初期化したか (`com`) から、何も付けない答え。
-///
-/// # 契約
-/// - 拒む: SHACF_FILESYS_ONLY の他の旗、Edit でないウィンドウ、COM を初期化したスレッドは `Err` の使い方 (この順に確かめる)
-/// - 後: 測った形なら E_OUTOFMEMORY @kani(autocomplete_refusals) @test(sake::guests comboedit::the_default_host_matches_windows)
-pub(super) const fn unattached(flags: u32, edit: bool, com: bool) -> Result<u32, ShlwapiCase> {
-    if flags != SHACF_FILESYS_ONLY {
-        return Err(ShlwapiCase::UnmeasuredAutoCompleteFlags);
+impl Carry<Shlwapi> for Probe {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Shlwapi>, keep: Keep<N>) -> Result<Carried<Found, N>, End> {
+        let Probe(hwnd) = self;
+        let at = ctx.at();
+        let edit = needs::own_edit(ctx, Hwnd(hwnd.0), at.thread);
+        let com = needs::com_initialized(ctx, at.thread);
+        Ok(Carried::Now(Found { edit, com }, keep))
     }
-    if !edit {
-        return Err(ShlwapiCase::UnmeasuredAutoCompleteWindow);
-    }
-    if com {
-        return Err(ShlwapiCase::AutoCompleteWithCom);
-    }
-    Ok(E_OUTOFMEMORY)
-}
 
-#[cfg(kani)]
-mod proofs;
-
-/// # 契約
-/// - 拒む: COM を初期化したスレッド、SHACF_FILESYS_ONLY の他の旗、このスレッドの Edit のコントロールでないウィンドウは `Unsupported`
-/// - 後: 何も付けずに E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする @test(sake::guests comboedit::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Hwnd, Flags)) -> Result<Reply, End>)]
-fn sh_auto_complete(ctx: &mut Ctx<'_, '_, Shlwapi>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
-    const API: &str = "SHAutoComplete";
-    let at = ctx.at();
-    let edit = needs::own_edit(ctx, Hwnd(hwnd.0), at.thread);
-    let com = needs::com_initialized(ctx, at.thread);
-    let answer = unattached(flags.0, edit, com).map_err(|case| unsupported(API, case))?;
-    ctx.fail(WinError::TOO_MANY_POSTS, answer)
+    fn received(_: Arrived<'_>) -> Result<Found, End> {
+        Err(state("その場で済む頼みに、戻りが届いた"))
+    }
 }

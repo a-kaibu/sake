@@ -11,10 +11,18 @@ pub mod argv;
 pub mod change;
 pub mod dropfiles;
 pub mod execute;
+pub mod extract;
 pub mod fileinfo;
 pub mod fileop;
 pub mod folders;
+pub mod item;
 pub mod itemlist;
 pub mod mkdir;
+pub mod objects;
 pub mod store;
 pub mod sysicons;
+
+/// 単位の列が、大文字小文字を区別せず ASCII の `word` か。
+pub(crate) fn is_word(units: &[u16], word: &str) -> bool {
+    units.len() == word.len() && units.iter().zip(word.bytes()).all(|(&found, byte)| u8::try_from(found).is_ok_and(|found| found.eq_ignore_ascii_case(&byte)))
+}

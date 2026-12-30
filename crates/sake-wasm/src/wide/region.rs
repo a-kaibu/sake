@@ -6,10 +6,15 @@
 //! ブロックごとの約束は一つのブロックの module と同じ: 入口で命令の分の実行量を確かめ、無ければそのブロックの入口の状態で
 //! [`Code::Short`] で返る。途中で抜けるときは、その命令の前か後の状態を局所変数へ移し、一つだけの出口が記憶へ書く。
 //!
+//! 呼び出しを含むループは、復帰の番地が呼び出しの次と同じときだけ、復帰から継続先のブロックへ領域の中で移る
+//! ([`crate::region::Continuation`])。継続先の行き先が入口と領域の外だけなら末尾へ書いて前への `br` で移り、他は印を立てて
+//! `loop` の頭から移る。
+//!
 //! 走っている間、状態の記憶の [`abi::NEXT`] は領域の入口の番地のままである。ホストはそこから領域の全ての命令の範囲を引くので、
 //! 領域のどのブロックの書き換えも見つかる。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_isa::Addr64;
 use sake_ordered::BTreeSet;
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
@@ -17,14 +22,15 @@ use sake_ssa::ir::{Block, Step, Value};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
-use super::places::{CODE, LAZY_OP, Room, STATUS, lazy, next};
+use super::places::{CODE, LAZY_OP, RESUME, Room, STATUS, lazy, next};
 use super::writer::{Count, Writer};
 use super::{Sketch, Target, abi, changes};
 use crate::abi::Code;
 use crate::body::Body;
 use crate::emit::at;
 use crate::plan::{count_steps, short_of};
-use crate::ways::{self, Branches, Exit, Order, Way, flags_through};
+use crate::region::Continuation;
+use crate::ways::{self, Branches, Exit, Order, Resume, Way, flags_through, inside};
 
 /// 領域の全てのブロックについて分かっていること。
 #[derive(Debug)]
@@ -52,30 +58,57 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
     blocks.iter().flat_map(|block| block.steps.iter().flat_map(move |step| changes(block, step).into_iter().map(|(input, _)| M::slot(input)))).collect()
 }
 
-/// 先頭のアドレスの順に並んだブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。
+/// 入口から始まるブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。
 ///
 /// # 契約
-/// - 前: `blocks` の最初が入口で、先頭は昇順 @caller
+/// - 前: `blocks` の最初が入口 @caller
 /// - 拒む: module にできないブロックがあるか、ブロックが無ければ `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
-pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>]) -> Option<Vec<u8>> {
+pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>) -> Option<Vec<u8>> {
+    // 継続先のブロックの番号。
+    let resume_at = continuation.and_then(|plan| blocks.iter().position(|block| block.start().long() == plan.target.get())).filter(|at| *at != 0);
+    let returns = |block: &Block<M>| continuation.is_some_and(|plan| plan.returns.iter().any(|start| start.get() == block.start().long()));
     // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
-    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full, None).map(|sketch| u32::from(sketch.reads(M::Input::FLAGS))).absent(Absent::Declined, 1), |_| None);
+    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full, None).map(|sketch| u32::from(sketch.reads(M::Input::FLAGS))).absent(Absent::Declined, 1), |block| resume_at.filter(|_| returns(block)));
     let shared = Shared::of(blocks);
-    let sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full, None)).collect::<Option<_>>()?;
+    let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full, None)).collect::<Option<_>>()?;
     let reads_flags = through.first()?.0 != 0;
     let needs = |input: M::Input| if input == M::Input::FLAGS { shared.flags || reads_flags } else { shared.changed.contains(&input) || sketches.iter().any(|sketch| sketch.reads(input)) };
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
     let room = sketches.iter().fold(Room::new::<M>(needs), |room, sketch| room.with(sketch.values));
     let memory = blocks.iter().any(|block| !block.effects.is_empty());
     let mut code = Body::with_capacity(blocks.iter().map(|block| block.nodes.len()).sum::<usize>().saturating_mul(16));
-    for (index, ((sketch, way), (_, full))) in sketches.into_iter().zip(ways).zip(&through).enumerate() {
+    // 継続先から、入口の他の領域の中のブロックへの分岐が無ければ、末尾へ書いても全ての分岐を前への `br` で書ける。
+    let order = Order {
+        tail: resume_at.filter(|at| ways.get(*at).is_some_and(|way| way.targets().all(|target| inside(blocks, *at, target).is_none_or(|to| to == 0)))),
+    };
+    if let Some(tail) = order.tail {
+        if tail >= sketches.len() {
+            return None;
+        }
+        let sketch = sketches.remove(tail);
+        sketches.push(sketch);
+    }
+    let resume = match resume_at {
+        Some(at) => Some(Resume { target: blocks.get(at)?.start(), label: ways::level(blocks.len(), at, order), local: order.tail.is_none().then_some(RESUME) }),
+        None => None,
+    };
+    for (emitted, sketch) in sketches.into_iter().enumerate() {
+        let index = order.original(emitted, blocks.len());
+        let (way, (_, full)) = (ways.get(index)?, through.get(index)?);
         let (block, count) = (sketch.block, sketch.count);
         let mut writer = sketch.draw(&room, code, Some(&shared))?;
-        if index == 0 {
+        if emitted == 0 {
             writer.begin(memory, &entries);
             writer.region_entry(&shared, reads_flags);
             ways::open(&mut writer, blocks.len());
+            if let Some(Resume { local: Some(local), label, .. }) = resume {
+                writer.op(Instruction::LocalGet(local));
+                writer.op(Instruction::I32Const(0));
+                writer.op(Instruction::LocalSet(local));
+                let to = ways::label(&writer, label);
+                writer.op(Instruction::BrIf(to));
+            }
         } else {
             writer.op(Instruction::End);
         }
@@ -85,7 +118,7 @@ pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], w
         writer.exit(None, 0, Code::Short);
         writer.op(Instruction::End);
         writer.steps()?;
-        let branches = Branches::of(blocks, index, *way, Order { tail: None });
+        let branches = Branches::of(blocks, index, *way, order);
         match *way {
             Way::To(_) => {}
             Way::Fork(value, _, _) => writer.truth(value),
@@ -93,8 +126,8 @@ pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], w
         }
         writer.carry(block.steps.last()?, *full);
         count_steps(&mut writer, count);
-        ways::go(&mut writer, *way, branches, Exit { next: next::<M>(), status: STATUS, inverted: false, resume: None });
-        if index.checked_add(1) == Some(blocks.len()) {
+        ways::go(&mut writer, *way, branches, Exit { next: next::<M>(), status: STATUS, inverted: false, resume: resume.filter(|_| returns(block)) });
+        if emitted.checked_add(1) == Some(blocks.len()) {
             writer.region_exit(&shared);
         }
         code = writer.code;

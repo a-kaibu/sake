@@ -1,5 +1,6 @@
 //! WSAStartup の版の決め方 (ws2_32)。Windows 実機 (guest/wsastart.golden) で測った。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

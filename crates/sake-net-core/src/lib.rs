@@ -9,10 +9,12 @@
 extern crate flux_core;
 
 pub mod address;
+pub mod cases;
 pub mod dns;
 pub mod inet;
 pub mod local;
 pub mod names;
 pub mod socket;
+pub mod sockets;
 pub mod startup;
 pub mod winsock;

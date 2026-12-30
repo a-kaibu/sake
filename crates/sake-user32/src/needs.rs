@@ -247,15 +247,6 @@ pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().atoms().find(name)
 }
 
-/// 大域のアトムの表 (kernel32) のアトムの名前。
-///
-/// # 契約
-/// - 拒む: 生きている名前のアトムでなければ `None`
-/// - 後: 最初に足した綴り @test(sake::guests propwide::the_default_host_matches_windows)
-pub(super) fn atom_name(ctx: &Ctx<'_, '_, User>, atom: u16) -> Option<Vec<u16>> {
-    ctx.view().atoms().name(atom).map(<[u16]>::to_vec)
-}
-
 /// 大域のアトムの表 (kernel32) のアトムの参照を一つ減らす。
 ///
 /// # 契約
@@ -488,7 +479,7 @@ pub(super) fn global_bytes(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handl
     let at = ctx.at();
     let (win, env) = ctx.whole();
     let mut kernel = Ctx::new(win, env, at);
-    let (start, size) = global::block_contents(&kernel, api, handle)?;
+    let (start, size) = global::block_contents(&mut kernel, api, handle)?;
     let len = usize::try_from(size).map_err(|_| sake::win::state("ブロックの大きさ"))?;
     let bytes = abi::read_vec(kernel.process(), kernel.env(), sake::guest::Va::new(start), len).or_fault()?.map_err(|_| sake::win::state("Global のブロックを読めない"))?;
     Ok((start, bytes))
@@ -502,7 +493,7 @@ pub(super) fn global_bytes(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handl
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<bool, End>)]
 pub(super) fn global_moveable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<bool, End> {
-    global::is_moveable(&ctx.base(), api, handle)
+    global::is_moveable(&mut ctx.base(), api, handle)
 }
 
 /// `len` バイトの動かせる Global のブロックを取る。

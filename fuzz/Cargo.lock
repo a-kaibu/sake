@@ -740,6 +740,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-win64",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -751,13 +752,19 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
 name = "sake-comdlg32-core"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -864,6 +871,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake-core",
+ "sake-hlsl",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -899,12 +907,14 @@ dependencies = [
  "libm",
  "sake-core",
  "sake-gdi32-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
  "sake-tablegen",
+ "sake-user32-core",
  "sake-winapi",
 ]
 
@@ -953,10 +963,12 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -976,6 +988,7 @@ dependencies = [
  "sake-user32",
  "sake-usp10-core",
  "sake-uxtheme-core",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1039,10 +1052,12 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-core",
  "sake-font",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
@@ -1154,6 +1169,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-gdiplus-core",
  "sake-gdiplus-rules",
  "sake-geom",
  "sake-kernel32",
@@ -1166,6 +1182,19 @@ dependencies = [
  "sake-tablegen",
  "sake-user32",
  "sake-vector",
+]
+
+[[package]]
+name = "sake-gdiplus-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-core",
+ "sake-gdiplus-rules",
+ "sake-num",
+ "sake-ordered",
+ "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1197,6 +1226,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",
@@ -1326,6 +1356,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-user32-core",
+ "sake-xinput-core",
 ]
 
 [[package]]
@@ -1474,7 +1505,6 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
 ]
 
@@ -1483,8 +1513,11 @@ name = "sake-msacm32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
+ "sake-mem",
  "sake-num",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -1492,10 +1525,13 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1783,9 +1819,13 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ole32-core",
+ "sake-ordered",
+ "sake-save",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -1891,8 +1931,10 @@ name = "sake-uxtheme-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2167,6 +2209,16 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-xinput-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

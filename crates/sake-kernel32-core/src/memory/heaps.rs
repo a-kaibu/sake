@@ -27,6 +27,7 @@ use crate::cases::Kernel32Case;
 
 pub mod arena;
 pub mod calls;
+pub mod global;
 pub mod walk;
 
 #[cfg(test)]

@@ -40,8 +40,7 @@
 持ち主・見る所・旗は 0、固定のドライブ C:。3 回とも同じ、終了コード 42。
 
 - 無い道筋は、最後の一つだけが無くても 0x80070003 で、何も作らない。最後のエラーは 3 だが、プロセスで最初の呼び出しだけは 0。
-  CI の Windows Server 2025 では、二度目からの最後のエラーが ERROR_MORE_DATA (0xEA) (guest/windows-2025/pathwrite.diff)。C:\Windows の下の無い名前だけは、実行によって 3 のままのこともある (2 回の
-  うち 1 回)。
+  CI の Windows Server 2025 では、二度目からの最後のエラーが機械と実行によって 3 か ERROR_MORE_DATA (0xEA) になる (guest/pathwrite.c はどちらも 3 と書く)。
 - 在るフォルダー (根も、終わりの `\` のあるものも) は 0 で、最後のエラーは 0x57。
 
 ## ShellExecuteExA (guest/runas.golden、808、2026-12-21、体験版 c02c)
@@ -100,3 +99,24 @@
 - SHGetSpecialFolderLocation(CSIDL_NETWORK) は S_OK で項目が 1 つ。SHGetPathFromIDListW は FALSE で空の文字列。
 - 番号は拡張子で決まり、知らない拡張子は同じ絵。FILE_ATTRIBUTE_DIRECTORY があれば名前によらずフォルダー。
 - 一覧の絵は Windows の版ごとに違う。こたの決定 (2026-12-27) で、この一覧の絵だけは sake の自前の簡単な絵にする。番号・大きさ・答え・最後のエラーは実機に合わせる。
+
+## 道筋から作る項目 (guest/shellitem.golden、CI の windows-2025)
+
+- 項目が固定のドライブ C: にあるときの値。CI の D: では、フォルダーが SFGAO_REMOVABLE を持ち、隠しのフォルダーの親が隠しの属性を答え、最後のエラーが 0 になる実行があった。PC の他の項目を作ると (IID を断るときも) 最後のエラーは ERROR_MORE_DATA。
+- COM を初期化していなければ CO_E_NOTINITIALIZED。NULL の名前は E_INVALIDARG。空の名前と `::{20D04FE0-…}` は PC の項目。
+- `/` を含む名前は E_INVALIDARG で最後のエラー 1008、`.`・`..` の部分と `*`、ファイルの下の名前は E_INVALIDARG で ERROR_MORE_DATA。末尾の `\` と名前の末尾の `.` は除く。大文字と小文字は区別せず、表示は記憶域の名前。
+- 無いファイルは 0x80070002 で最後のエラー 2、途中が無ければ 3。ドライブの無い名前は現在のディレクトリとはつながず、同じ答え。無いドライブは 0x8007000F。
+- 表示名は、登録のある種類の拡張子を隠す (測った一覧は `item/names.rs`)。フォルダーは隠さない。ドライブは "Windows (C:)"。
+- 属性は拡張子の種類 (ブラウザの文書、ショートカット、圧縮フォルダー) と印で決まる。読み取り専用とシステムはファイルだけに効く。
+- 親はフォルダー、ドライブ、PC、デスクトップの順で、デスクトップの親は MK_E_NOOBJECT。
+- Compare は同じ項目が 0 と S_OK。違う項目の SICHINT_TEST_FILESYSPATH_IF_NOT_EQUAL は、大文字の道筋の順で S_FALSE。
+
+
+## ExtractIconA の失敗する呼び方 (guest/exticon.golden、CI の windows-2025)
+
+番号 0・1・-1 で同じ答え。
+
+- 資源の無い実行ファイル自身: 0 と 0x714 (ERROR_RESOURCE_DATA_NOT_FOUND)。
+- 空のファイル、文章のファイル、"MZ" の 2 バイトだけのファイル: 0 と 0。
+- ディレクトリ ("."): 0 と 5 (ERROR_ACCESS_DENIED)。
+- 16x16 のアイコンのファイル (名前が .txt でも): 番号 0 は 32x32 (32bpp) のアイコンと最後のエラー 6、番号 1 は 0 と 0、番号 -1 は 1 と 0。sake は絵のファイルをまだ受けず、実行を止める。

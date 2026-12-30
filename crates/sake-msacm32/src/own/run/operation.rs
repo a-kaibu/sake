@@ -3,7 +3,7 @@
 use sake_save::Save;
 use super::super::flow::{Beginning, Begun, Head};
 use super::super::manage::Suggestion;
-use super::super::script::Whom;
+use sake_msacm32_core::script::Whom;
 use super::super::Buffers;
 use sake::win::leaf::Departure;
 use crate::needs::Text;

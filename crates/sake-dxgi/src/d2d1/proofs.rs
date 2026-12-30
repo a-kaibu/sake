@@ -6,7 +6,7 @@ use super::brush::{Linear, Look, Stops};
 use super::brush::radial::RadialBrush;
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
-use super::factory::{DPI, PLAIN_STATE, raw, reals};
+use super::factory::{DPI, PLAIN_STATE, reals};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
@@ -164,25 +164,11 @@ fn d2d_stroke_styles() {
 #[kani::unwind(49)]
 fn d2d_values_are_kept() {
     let (four, six): ([u32; 4], [u32; 6]) = (kani::any(), kani::any());
-    assert!(raw(reals(four)) == four);
-    assert!(raw(reals(six)) == six);
+    assert!(reals(four).map(Real::bits) == four);
+    assert!(reals(six).map(Real::bits) == six);
     let one = Real::ONE.bits();
     assert!(PLAIN_STATE == [0, 0, 0, 0, 0, 0, one, 0, 0, one, 0, 0]);
     assert!(DPI == Real::of(96.0));
-}
-
-/// 二つの図形の並びの全ての番号: 並びの後は無い。
-#[kani::proof]
-#[kani::unwind(4)]
-fn d2d_group_sources() {
-    let (mode, at, sources): (u32, u32, [u32; 2]) = (kani::any(), kani::any(), kani::any());
-    let group = Group { mode, sources: sources.to_vec() };
-    let expected = match at {
-        0 => Some(sources[0]),
-        1 => Some(sources[1]),
-        _ => None,
-    };
-    assert!(group.source(at) == expected);
 }
 
 /// 物の持つ参照。描画先のキューまで解く後始末の分岐が証明を大きくするので、物は放さない。
@@ -269,16 +255,13 @@ fn d2d_device_properties() {
     assert!(known_device([threading, level, other]) == answer);
 }
 
-/// 全ての二つの語: 置いた上限の下と上の語がそのまま返る。初めは 128 MiB。工場と元の装置は変わらない。
+/// 全ての工場: 初めの装置の上限は 128 MiB で、元の装置は渡したもの。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d2d_device_texture_memory() {
-    let [factory, low, high]: [u32; 3] = kani::any();
-    let mut device = Device::new(factory, None);
-    assert!(device.limited() == 128 << 20);
-    device.limit(low, high);
-    assert!(u32::try_from(device.limited() >> 32) == Ok(high));
-    assert!(u32::try_from(device.limited() & u64::from(u32::MAX)) == Ok(low));
+    let factory: u32 = kani::any();
+    let device = Device::new(factory, None);
+    assert!(device.memory == 128 << 20);
     assert!(device.factory == factory && device.source.is_none());
 }
 

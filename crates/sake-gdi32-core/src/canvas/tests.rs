@@ -1,8 +1,5 @@
 //! 描く先の置き場所と領域、帯の書いた画素が読み返せること。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
@@ -48,10 +45,6 @@ fn dc(surface: Surface) -> DcState {
     })
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn rect(left: u32, top: u32, right: u32, bottom: u32) -> Area {
     Area { left: left.into(), top: top.into(), right: right.into(), bottom: bottom.into() }
 }
@@ -59,7 +52,7 @@ fn rect(left: u32, top: u32, right: u32, bottom: u32) -> Area {
 /// 帯を書いて読み返す。
 fn round(canvas: &mut Fake, memory: &mut BTreeMap<u32, u8>, pixels: &Pixels, area: Area, fill: u8) -> Result<(), TestCaseError> {
     let band = band_of(pixels, area).expect("面の中の帯");
-    let mut guest = Guest::new(memory, process());
+    let mut guest = Guest::sole(memory);
     let mut bytes = read(canvas, &mut guest, pixels, band).expect("読める帯");
     bytes.iter_mut().enumerate().for_each(|(at, byte)| *byte = fill.wrapping_add(u8::try_from(at % 251).expect("251 より小さい")));
     write(canvas, &mut guest, pixels, band, &bytes).expect("書ける帯");
@@ -97,7 +90,7 @@ proptest! {
         round(&mut canvas, &mut memory, &found.pixels, rect(0, 0, width, height), fill)?;
         let band = band_of(&found.pixels, rect(0, 0, width, height)).expect("帯");
         let mut none = BTreeMap::new();
-        let lost = read(&mut canvas, &mut Guest::new(&mut none, process()), &found.pixels, band);
+        let lost = read(&mut canvas, &mut Guest::sole(&mut none), &found.pixels, band);
         prop_assert!(matches!(lost, Err(Halt::Broken(_))));
     }
 

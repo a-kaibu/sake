@@ -16,7 +16,6 @@ pub(crate) mod cases;
 pub(crate) mod keyboard;
 mod maximize;
 pub(crate) mod focus;
-pub(crate) mod keynames;
 pub(super) mod late;
 /// カーソルの位置と囲い。
 pub(crate) mod cursor;
@@ -744,12 +743,4 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
     queue.receive(steps);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
-}
-
-/// スレッド `thread` の Windows のスレッドの番号が `id` か。
-///
-/// # 契約
-/// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::guests keyboard::the_default_host_matches_windows)
-pub(super) fn own_thread_is(core: &sake::win::Core, thread: ThreadId, id: u32) -> bool {
-    core.thread_id(thread) == Some(id)
 }

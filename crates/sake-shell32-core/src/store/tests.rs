@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
-use super::{APP_USER_MODEL, Alias, E_FAIL, Key, Kind, Opened, S_OK, Stores, Target, Value};
+use crate::objects::Alias;
+use super::{APP_USER_MODEL, E_FAIL, Key, Kind, Opened, S_OK, Stores, Target, Value};
 
 fn keys() -> impl Strategy<Value = Key> {
     prop_oneof![2..=5_u32, 8..=9_u32].prop_map(|id| Key::of(APP_USER_MODEL, id).unwrap())
@@ -46,18 +47,18 @@ proptest! {
         let mut stores = Stores::default();
         stores.open(Opened { object: 1, window: 7 });
         for expected in 0..more {
-            prop_assert_eq!(stores.add_reference(1), Some(expected.wrapping_add(2)));
+            prop_assert_eq!(stores.objects.add_reference(1), Some(expected.wrapping_add(2)));
         }
-        stores.name_unknown(Alias { object: 1, pointer: 2 }).unwrap();
-        prop_assert_eq!(stores.unknown_of(1), Some(2));
+        stores.objects.name_unknown(Alias { object: 1, pointer: 2 }).unwrap();
+        prop_assert_eq!(stores.objects.unknown_of(1), Some(2));
         prop_assert_eq!(stores.window_of(1), Some(7));
-        prop_assert_eq!(stores.object_of(2), Some(1));
+        prop_assert_eq!(stores.objects.object_of(2), Some(1));
         for left in (0..=more).rev() {
             let freed = if left == 0 { vec![1, 2] } else { Vec::new() };
-            prop_assert_eq!(stores.release(1), Some((left, freed)));
+            prop_assert_eq!(stores.objects.release(1), Some((left, freed)));
         }
-        prop_assert_eq!(stores.object_of(1), None);
-        prop_assert_eq!(stores.object_of(2), None);
+        prop_assert_eq!(stores.objects.object_of(1), None);
+        prop_assert_eq!(stores.objects.object_of(2), None);
     }
 
     /// 壊したウィンドウには書けず、値は読めず、前に読んだ並びは残る。
