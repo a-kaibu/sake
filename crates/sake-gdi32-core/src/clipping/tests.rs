@@ -5,13 +5,9 @@ use std::num::NonZeroU32;
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_raster::color::Rgb;
 
 use super::*;
 use crate::canvas::fake::Fake;
-use crate::dash::ChosenPen;
-use crate::dc::Attributes;
-use crate::state::{Bitmap, ChosenFont, Device, Format, Made, Spare, Surface};
 
 const DC: u32 = 5;
 const AT: u32 = 0x1000;
@@ -21,10 +17,7 @@ const SIDE: i32 = 8;
 /// 8x8 のビットマップを選んだ DC と、空の領域一つ。
 fn canvas() -> (Fake, Hrgn) {
     let mut canvas = Fake::default();
-    let black = Rgb { red: 0, green: 0, blue: 0 };
-    canvas.put(BITMAP, Bitmap::Device(Device { width: 8, height: 8, format: Format::Screen, pixels: vec![black; 64], spare: Spare::Zero }));
-    let surface = Surface::Bitmap(BITMAP);
-    canvas.put_state(Hgdi(DC), DcState::new(Made { surface, brush: Hgdi(1), palette: Hgdi(2), pen: ChosenPen::new(Hgdi(3)), attributes: Attributes::new(Hgdi(8)), font: ChosenFont::new(Hgdi(4)), system: None }));
+    canvas.memory_dc((Hgdi(DC), BITMAP), 8);
     let region = canvas.add_region(Region::rect(Area { left: 0, top: 0, right: 0, bottom: 0 }).into()).expect("領域");
     (canvas, Hrgn(region.0))
 }
