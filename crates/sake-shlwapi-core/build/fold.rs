@@ -2,7 +2,7 @@
 //!
 //! 元は、英語版の CI と日本語版の 808 の出力 (日本語版は名前の終わりが `ja.txt`): 大小を区別しない仲間 (guest/strfold0.golden から
 //! strfold7.golden・strfoldja.txt)、区別する仲間 (guest/strsame.golden・strsameja.txt)、字の働き (guest/strkind.golden・
-//! strkindja.txt)。表の形は crates/sake-shlwapi/src/find.rs と同じ。
+//! strkindja.txt)。表の形は crates/sake-shlwapi-core/src/find.rs と同じ。
 //!
 //! 表は実機の出力だけから作り、推測で埋めない。順でない行、仲間が自分より大きい行、知らない印、乱択で違いの出た出力があれば、
 //! ビルドを失敗させる。

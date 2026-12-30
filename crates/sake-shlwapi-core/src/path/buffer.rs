@@ -52,7 +52,7 @@ impl Buffer {
     /// 文字列 `text` (終わりの 0 を含めない) のバッファ。
     ///
     /// # 契約
-    /// - 後: 中身は `text` と終わりの 0 @test(sake win::shlwapi::path::tests::the_rules_match_the_windows_grids)
+    /// - 後: 中身は `text` と終わりの 0 @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids)
     #[must_use]
     pub fn new(text: &[u16]) -> Self {
         let mut units = Vec::with_capacity(text.len().saturating_add(1));
@@ -73,7 +73,7 @@ impl Buffer {
     /// 今の中身 (書いた所まで)。
     ///
     /// # 契約
-    /// - 後: 初めの文字列と終わりの 0 の長さ以上の単位の列 @test(sake win::shlwapi::path::tests::the_rules_match_the_windows_grids)
+    /// - 後: 初めの文字列と終わりの 0 の長さ以上の単位の列 @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids)
     #[must_use]
     pub fn units(&self) -> &[u16] {
         &self.units
@@ -83,7 +83,7 @@ impl Buffer {
     ///
     /// # 契約
     /// - 前: `at` は今の長さ以下 @caller
-    /// - 後: `at` の単位は `unit` (今の長さなら一つ伸びる) @test(sake win::shlwapi::path::tests::the_rules_match_the_windows_grids)
+    /// - 後: `at` の単位は `unit` (今の長さなら一つ伸びる) @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids)
     #[flux_rs::spec(fn(&mut Self, usize, u16))]
     pub(super) fn set(&mut self, at: usize, unit: u16) {
         if let Some(slot) = self.units.get_mut(at) {
@@ -97,7 +97,7 @@ impl Buffer {
     ///
     /// # 契約
     /// - 前: `at` は今の長さ以下 @caller
-    /// - 後: `at` から `units` が並ぶ @test(sake win::shlwapi::path::tests::the_rules_match_the_windows_grids)
+    /// - 後: `at` から `units` が並ぶ @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids)
     #[flux_rs::spec(fn(&mut Self, usize, &[u16]))]
     pub(super) fn put(&mut self, at: usize, units: &[u16]) {
         let mut place = at;

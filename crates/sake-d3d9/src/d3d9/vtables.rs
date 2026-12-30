@@ -3,14 +3,17 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::bind::{get_indices, get_pixel_shader, get_stream_source, get_stream_source_freq, get_texture, get_vertex_shader, set_indices, set_pixel_shader, set_stream_source, set_stream_source_freq, set_texture, set_vertex_shader};
-use super::block::{apply, begin_state_block, capture, create_state_block, end_state_block};
 use super::buffer::{buffer_desc, buffer_type, create_index_buffer, create_vertex_buffer, index_buffer_desc, lock_buffer, unlock_buffer};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, get_chain_device, get_chain_display_mode, get_present_parameters, get_swap_chain};
 use super::clear::clear;
 use super::copy::{color_fill, update_surface};
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
+use sake_d3d9_core::d3d9::setting::fixed::{LightEnable, Material, MultiplyTransform, SetLight, SetTransform, SetWords, get_light, get_light_enable, get_transform, get_words as get_state};
+use sake_d3d9_core::d3d9::setting::pipeline::{CurrentPalette, Scissor, SetClipPlane, SetCurrentTexturePalette, SetNPatchMode, SetViewport, ViewportKey, get_clip_plane, get_clip_status, get_gamma_ramp, get_n_patch_mode, get_palette_entries, get_software_vertex_processing, set_clip_status, set_gamma_ramp, set_palette_entries, set_software_vertex_processing};
+use sake_d3d9_core::d3d9::setting::bind::{SetIndices, SetStreamSource, SetStreamSourceFreq, SetTexture, get_indices, get_stream_source, get_stream_source_freq, get_texture};
+use sake_d3d9_core::d3d9::setting::blocks::{Apply, Capture, CreateStateBlock, EndStateBlock, begin_state_block};
+use sake_d3d9_core::d3d9::setting::shaders::{SetShader, get_shader};
 use sake_d3d9_core::d3d9::declaration::calls::{CreateVertexDeclaration, get_declaration};
 use sake_d3d9_core::d3d9::setting::constants::{PixelBools, PixelFloats, PixelInts, SetConstants, VertexBools, VertexFloats, VertexInts, get_constants};
 use sake_d3d9_core::d3d9::setting::numbered::{SetRenderState, SetSamplerState, SetTextureStageState, get_render_state, get_sampler_state, get_texture_stage_state};
@@ -26,8 +29,6 @@ use super::device::{create_device, get_creation_parameters, get_device_caps, get
 use super::reset::{reset, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
-use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_n_patch_mode, get_palette_entries, get_scissor_rect, get_software_vertex_processing, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_n_patch_mode, set_palette_entries, set_scissor_rect, set_software_vertex_processing, set_transform, set_viewport};
-use super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::level::{generate_mip_sub_levels, get_auto_gen_filter_type, get_lod, set_auto_gen_filter_type, set_lod};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
@@ -213,8 +214,8 @@ pub static IDIRECT3DSTATEBLOCK9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DStateBlock9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DStateBlock9::Release", step(calling) Releasing<LetGo>)),
         Slot::Api(api!(D3d9, "IDirect3DStateBlock9::GetDevice", pure(calling) get_device)),
-        Slot::Api(api!(D3d9, "IDirect3DStateBlock9::Capture", capture)),
-        Slot::Api(api!(D3d9, "IDirect3DStateBlock9::Apply", apply)),
+        Slot::Api(api!(D3d9, "IDirect3DStateBlock9::Capture", step(calling) Releasing<Capture>)),
+        Slot::Api(api!(D3d9, "IDirect3DStateBlock9::Apply", step(calling) Releasing<Apply>)),
     ],
 };
 

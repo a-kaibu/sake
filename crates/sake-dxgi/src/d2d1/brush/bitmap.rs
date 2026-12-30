@@ -14,7 +14,7 @@ use super::look;
 use crate::d2d1::D2d1;
 use crate::d2d1::cases::D2d1Case;
 use crate::d2d1::factory::{E_INVALIDARG, refuse};
-use crate::d2d1::object::{Object, Thing, given, hand_over, release, stranger, thing};
+use crate::d2d1::object::{Object, Thing, given, release, stranger, thing};
 use crate::d2d1::target::{WRONG_DOMAIN, keep, target};
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
@@ -145,20 +145,4 @@ pub(in crate::d2d1) fn set_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, held): (Co
     let brush = ctx.dll_mut().bitmap_brush_mut(this.0).ok_or_else(|| stranger(API))?;
     let old = core::mem::replace(&mut brush.bitmap, held.0);
     if old == 0 { Ok(Reply::Return(0)) } else { release(ctx, (ComObject(old),)) }
-}
-
-/// ID2D1BitmapBrush::GetBitmap。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: ビットマップの参照を一つ増やしてポインタを書く。無ければ NULL を書く @test(sake::guests d2dbbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1BitmapBrush::GetBitmap";
-    given(API, &[out])?;
-    let held = ctx.dll_mut().bitmap_brush_mut(this.0).ok_or_else(|| stranger(API))?.bitmap;
-    if held == 0 {
-        return Ok(Reply::after(ctx.write_or_raise(out, &held.to_le_bytes())?, Reply::Return(0)));
-    }
-    hand_over(ctx, API, held, out, Reply::Return(0))
 }

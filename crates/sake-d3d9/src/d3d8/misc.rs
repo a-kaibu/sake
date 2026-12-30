@@ -7,7 +7,7 @@ use sake_d3d9_core::d3d8::misc::Odds;
 
 use super::D3d8;
 use super::object::Kind;
-use super::screen::display_mode;
+use super::device::display_mode;
 
 /// 装置の細かい方法の借りる状態。
 pub(super) fn odds<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Odds<'a, Kind> {

@@ -11,7 +11,8 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
-pub(in crate::win) use self::maps::{Maps, ended};
+pub(in crate::win) use self::maps::Maps;
+pub use self::maps::ended;
 use crate::win::args::{DataLength, Number, Protection as Wanted};
 use kome::{BackingOffset, GuestRange, MapSource, Prot, ProcessId, Resource};
 use sake_kernel32_core::memory::alloc::{AllocKind, Kind, alloc_kind};
