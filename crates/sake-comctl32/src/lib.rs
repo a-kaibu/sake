@@ -46,7 +46,7 @@ pub struct Comctl32 {
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
     bench: (i32, i32),
     /// 手続きを重ねたウィンドウ。
-    subclassed: sake_ordered::BTreeMap<sake::win::args::Hwnd, subclass::Subclassed>,
+    subclassed: sake_ordered::BTreeMap<sake::win::args::Hwnd, sake_comctl32_core::subclass::calls::Subclassed>,
     /// 開いているプロパティシート (ウィンドウごと)。
     sheets: sake_ordered::BTreeMap<u32, propsheet::Open>,
     /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
@@ -72,8 +72,6 @@ pub enum Next {
     Released(u32),
     /// PropertySheetA の呼んだゲストか user32 の関数が戻った ([`propsheet::resumed`])。
     Sheet(propsheet::Stage),
-    /// 重ねた手続きが戻った ([`subclass::returned`])。
-    Subclass(subclass::Returning),
     /// ToolbarWindow32 の手続きが呼んだ user32 の関数が戻った ([`toolbar::resumed`])。
     Toolbar(toolbar::Stage),
     /// ReBarWindow32 の手続きが呼んだ user32 の関数が戻った ([`rebar::resumed`])。
@@ -95,7 +93,6 @@ impl Continues for Comctl32 {
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
             Next::Released(page) => sheet::released(ctx, page),
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
-            Next::Subclass(returning) => subclass::returned(ctx, returning, result, contents),
             Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
             Next::Rebar(stage) => rebar::resumed(ctx, stage, result),
             Next::Status(stage) => status::resumed(ctx, stage, result),
