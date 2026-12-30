@@ -9,8 +9,8 @@
 use alloc::string::String;
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::ir::{Bin, Block, Kind, Node, NodeOf, Value, Wide};
-use crate::isa::{Entry, Isa, Statepoint, Word, amount};
+use crate::ir::{Bin, Block, Kind, LazyKind, Node, NodeOf, Value, Wide};
+use crate::isa::{Entry, FlagRecipe, Isa, LazyFlags, Statepoint, Word, amount};
 
 use super::{Shape, comparable};
 
@@ -194,6 +194,17 @@ pub fn linear_equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, 
     comparable(a, b).map_err(Linear::Shape)?;
     if !a.effects.is_empty() || !b.effects.is_empty() {
         return Err(Linear::Effects);
+    }
+    // 遅延したシフトの回数は変数で、変数の量のシフトは線形でないので問いにしない (ビット列の問いが確かめる)。
+    for step in a.steps.iter().chain(&b.steps) {
+        if let Some(lazy) = step.lazy {
+            let kind = match lazy.op.recipe() {
+                FlagRecipe::X86(kind, _) | FlagRecipe::Arm64(kind, _) => kind,
+            };
+            if matches!(kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar) {
+                return Err(Linear::NonLinear(lazy.a));
+            }
+        }
     }
     let mut out = String::from("(set-logic QF_LIA)\n");
     for input in M::Input::all() {

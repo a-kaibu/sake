@@ -9,14 +9,14 @@ use sake_cpu::Flags;
 use sake_cpu::alu::Cond;
 use sake_cpu::inst::{Alu, Unary};
 
-use crate::build::{Breadth, Builder};
+use crate::build::{Breadth, Builder, Shift3};
 use crate::ir::{Bin, Lazy, LazyKind, LazyOp, Value};
 use crate::isa::{Isa, Word};
 
-mod carry;
 mod control;
+mod formula;
 
-pub(crate) use self::carry::carry_bit;
+pub(crate) use self::formula::{carry_bit, lazy_result, materialize_lazy, truncated};
 
 /// CF の由来: 遅延した演算 (CF を決めるもの) か、値そのもの (入口の EFLAGS や実体化した値)。
 #[derive(Clone, Copy, Debug)]
@@ -39,60 +39,6 @@ pub(crate) enum Rep<B> {
         /// CF の由来。
         carry: Carry<B>,
     },
-}
-
-/// 幅に切る (一語の幅ならそのまま)。
-pub(crate) fn truncated<M: Isa, B: Breadth>(b: &mut Builder<M>, width: B, x: Value) -> Value {
-    if width.fills::<M::Word>() { x } else { b.bin_c(Bin::And, x, width.cover()) }
-}
-
-/// 遅延した演算の、幅に切った結果 (論理演算は `a` が結果)。
-pub(crate) fn lazy_result<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Lazy<LazyOp<B>>) -> Value {
-    let width = lazy.op.width;
-    match lazy.op.kind {
-        LazyKind::Logic => truncated::<M, B>(b, width, lazy.a),
-        LazyKind::Add => {
-            // 足し算・引き算の下位のビットは、幅を越える上位のビットに寄らない (切ってから演算する必要はない)。
-            let sum = b.bin(Bin::Add, lazy.a, lazy.b);
-            truncated::<M, B>(b, width, sum)
-        }
-        LazyKind::Sub => {
-            let diff = b.bin(Bin::Sub, lazy.a, lazy.b);
-            truncated::<M, B>(b, width, diff)
-        }
-        LazyKind::Adc => {
-            let cin = b.flag(lazy.prior, Flags::CF);
-            let sum = b.bin(Bin::Add, lazy.a, lazy.b);
-            let sum = b.bin(Bin::Add, sum, cin);
-            truncated::<M, B>(b, width, sum)
-        }
-        LazyKind::Sbb => {
-            let cin = b.flag(lazy.prior, Flags::CF);
-            let diff = b.bin(Bin::Sub, lazy.a, lazy.b);
-            let diff = b.bin(Bin::Sub, diff, cin);
-            truncated::<M, B>(b, width, diff)
-        }
-    }
-}
-
-/// 遅延した形のフラグを値にする: 演算の状態フラグの式を作り、決めないビットは前の値から合わせる。
-pub(crate) fn materialize_lazy<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Lazy<LazyOp<B>>) -> Value {
-    let zero = b.c(M::Word::from(0));
-    let (_, status) = match lazy.op.kind {
-        LazyKind::Add => b.add(lazy.op.width, lazy.a, lazy.b, zero),
-        LazyKind::Sub => b.sub(lazy.op.width, lazy.a, lazy.b, zero),
-        LazyKind::Logic => b.logic(lazy.op.width, lazy.a),
-        LazyKind::Adc => {
-            let cin = b.flag(lazy.prior, Flags::CF);
-            b.add(lazy.op.width, lazy.a, lazy.b, cin)
-        }
-        LazyKind::Sbb => {
-            let cin = b.flag(lazy.prior, Flags::CF);
-            b.sub(lazy.op.width, lazy.a, lazy.b, cin)
-        }
-    };
-    let base = lazy.prior;
-    b.with(base, M::Word::from(lazy.op.defines()), status)
 }
 
 /// 一つの命令の途中のフラグ。
@@ -285,6 +231,31 @@ impl<B: Breadth> Status<B> {
             Unary::Dec => (LazyKind::Sub, b.carried(Bin::Sub, width, x, one, zero).2),
         };
         self.set_lazy::<M>(b, LazyOp { kind, width, keeps_carry: true }, (x, one));
+        result
+    }
+
+    /// シフト `op` の結果を作り、フラグを遅延した形で入れる。
+    ///
+    /// # 契約
+    /// - 前: `x` は幅に収まり、回数 `count` は 0 でない (0 ならフラグを変えないので遅延の形にできない) @caller
+    /// - 後: 参照実行器と同じ結果とフラグ @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    pub(crate) fn shift_lazy<M: Isa>(&mut self, b: &mut Builder<M>, op: Shift3, width: B, x: Value, count: Value) -> Value {
+        let (kind, result) = match op {
+            Shift3::Shl => {
+                let shifted = b.bin(Bin::Shl, x, count);
+                (LazyKind::Shl, truncated::<M, B>(b, width, shifted))
+            }
+            Shift3::Shr => {
+                let shifted = b.bin(Bin::Shr, x, count);
+                (LazyKind::Shr, truncated::<M, B>(b, width, shifted))
+            }
+            Shift3::Sar => {
+                let wide = b.sign_extend(width, x);
+                let shifted = b.bin(Bin::Sar, wide, count);
+                (LazyKind::Sar, truncated::<M, B>(b, width, shifted))
+            }
+        };
+        self.set_lazy::<M>(b, LazyOp { kind, width, keeps_carry: false }, (x, count));
         result
     }
 }

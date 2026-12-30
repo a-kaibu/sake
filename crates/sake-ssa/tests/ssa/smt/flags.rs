@@ -84,12 +84,22 @@ fn wide_recipes<M: Isa<Word = u64>>(queries: &mut Vec<String>, state: M::State, 
 fn all_lazy_flag_recipes_match_the_reference_in_smt() {
     let mut queries = Vec::new();
     for op in LazyOp::ALL {
+        // シフトは引数が幅に収まり回数が 0 でないのが契約 (0 ならフラグを変えないので遅延の形にならない)。
+        let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
         for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff, 1, 3), (u32::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
+            let b = if shift { b % 31 + 1 } else { b };
+            let a = if shift { a & op.width.mask() } else { a };
             let lazy = x86_block(op, a, b, prior, 2);
             let mut eager = lazy.clone();
             eager.steps[0].lazy = None;
             eager.nodes[3] = Node::Const(op.flags(u64::from(a), u64::from(b), prior));
-            x86_query(&mut queries, &lazy, &eager);
+            if shift {
+                // 変数の回数のシフトは線形の問いに書けないので、ビット列の問いだけ。
+                queries.push(equivalence(&lazy, &eager).unwrap());
+                queries.push(outcome(&lazy, &eager).unwrap());
+            } else {
+                x86_query(&mut queries, &lazy, &eager);
+            }
         }
     }
     let x64_ops = (1..=40).map(|code| <x64::X64 as Isa>::LazyOp::from_code(code).unwrap());
