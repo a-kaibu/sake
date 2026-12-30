@@ -120,13 +120,11 @@ pub struct Hooks {
     pub waits: Option<Waits>,
     /// 終わるプロセスの片付け (ゲストの DLL への知らせの後)。
     pub departing: Option<Departing>,
-    /// ole32 の呼んだオブジェクトの関数の戻り。
-    pub ole: Option<OleSteps>,
     /// kernel32 の続き。
     pub kernel32: Option<Kernel32Steps>,
 }
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, ole: None, kernel32: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, kernel32: None };
 }

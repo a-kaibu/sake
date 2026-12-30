@@ -1,4 +1,4 @@
-//! CoMarshalInterface の参照の数え方と、流れに書く OBJREF の形。関数は `sake-ole32` の `marshal`。
+//! CoMarshalInterface の参照の数え方と、流れに書く OBJREF の形。関数は [`calls`]。
 //!
 //! 全て Windows 実機 (guest/comarshal.golden) で測った。
 //! - 進程内の受け渡しは、同じアパートメントなら元のポインタを返す。参照は、同じオブジェクトの受け渡しを一つの控えでまとめて持つ。
@@ -12,13 +12,12 @@ use kome::ThreadId;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
+pub mod calls;
 mod objref;
-mod step;
 #[cfg(test)]
 mod tests;
 
 pub use objref::{HEAD, HEAD_BYTES, Mark, OBJREF, Objref, Proxy, REST_BYTES, proxy, table_marshal};
-pub use step::{Job, Step};
 
 /// 控えを持つアパートメント。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
