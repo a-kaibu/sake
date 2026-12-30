@@ -171,6 +171,8 @@ pub fn write() -> Result<bool, String> {
         },
     };
     let mut text = format!("base={}\nready={heavy}\nchecked={light}\ntest-node={node}\nagain={}\n", base.unwrap_or_default(), again.written());
+    let windows = sake_ci::guests::windows::matrix(&selected.guests.native, &repo, event == "pull_request")?;
+    text.push_str(&format!("windows-groups={windows}\n"));
     for (name, value) in plan(change.as_ref(), &selected, &read(std::path::Path::new(CI))?) {
         text.push_str(&format!("{name}={value}\n"));
     }

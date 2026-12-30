@@ -1,8 +1,8 @@
 //! 確かめるゲストだけを作って動かし、出力・標準エラー・終了コードを Windows 実機の記録 (guest/<名前>.golden) と比べる道具。
 //! リポジトリの頂で動かす。
 //!
-//! - `native-guest windows [windows-2025] ALL|<名前>...`: この Windows で動かす。`windows-2025` は CI の仮想機で、測った違い
-//!   (guest/windows-2025) を当てた記録と比べる。
+//! - `native-guest windows [windows-2025] [--part] ALL|<名前>...`: この Windows で動かす。`windows-2025` は CI の仮想機で、測った違い
+//!   (guest/windows-2025) を当てた記録と比べる。`--part` は全件を分けた一組で、全件と同じく最初の照合で違えば失敗にする。
 //! - `native-guest sake ALL|<名前>...`: sake の実ホスト (target/release/sake) で動かす。いつも元の記録と比べる。
 //! - `native-guest guest <ディレクトリ> <名前>`: 作ってあるゲストを一つ動かし、出力をファイルに残す。[`Starter`] が起こす。
 //!
@@ -18,9 +18,11 @@ use std::time::Duration;
 
 use sake_guestbuild::{apart, each};
 use sake_guestbuild::guests::{self, Guest, Libraries};
-use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
+use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, initial_input, native_run, needed, recheck_set, uses_the_desktop};
 #[path = "native-guest/check.rs"]
 mod check;
+#[path = "native-guest/launch.rs"]
+mod launch;
 use sake_guestbuild::tool::{self, at};
 
 /// Microsoft Store の OpenGL の互換パックの番号。
@@ -47,7 +49,7 @@ const DEFAULT_TIMER: u32 = 156_250;
 const STEADY: usize = 10;
 const TIMER_POLLS: usize = 900;
 
-const USAGE: &str = "使い方: native-guest windows [windows-2025] ALL|<名前>... | native-guest sake ALL|<名前>... | native-guest guest <ディレクトリ> <名前>";
+const USAGE: &str = "使い方: native-guest windows [windows-2025] [--part] ALL|<名前>... | native-guest sake ALL|<名前>... | native-guest guest <ディレクトリ> <名前>";
 
 /// `from/<name>` を `dir` へ `to` の名前で写す。
 fn put(from: &str, name: &str, dir: &Path, to: &str) -> Result<(), String> {
@@ -118,7 +120,7 @@ struct Ran {
 }
 
 /// `command` を、標準入力に `stdin` を渡し、出力を `target/<名前>.txt` と `.err` に書かせて動かす。
-fn run(mut command: Command, stdin: Stdio, text: Option<&str>, name: &str) -> Result<Ran, String> {
+fn run(mut command: Command, stdin: Stdio, text: Option<&str>, name: &str) -> Result<Option<u32>, String> {
     let (stdout, stderr) = (Path::new(OUTPUTS).join(format!("{name}.txt")), Path::new(OUTPUTS).join(format!("{name}.err")));
     command.stdin(stdin).stdout(File::create(&stdout).map_err(at(&stdout))?).stderr(File::create(&stderr).map_err(at(&stderr))?);
     let failed = |error: std::io::Error| format!("{name}: 動かせない: {error}");
@@ -140,35 +142,29 @@ fn run(mut command: Command, stdin: Stdio, text: Option<&str>, name: &str) -> Re
         Ok(status) => status.map_err(failed)?.code().map(|code| u32::from_ne_bytes(code.to_ne_bytes())),
         Err(_) => None,
     };
-    Ok(Ran { code, stdout: fs::read(&stdout).map_err(at(&stdout))?, stderr: fs::read(&stderr).map_err(at(&stderr))? })
+    Ok(code)
+}
+
+/// 照合をする親だけが、子の残した出力を読む。
+fn output(name: &str, code: Option<u32>) -> Result<Ran, String> {
+    let read = |kind| {
+        let file = Path::new(OUTPUTS).join(format!("{name}.{kind}"));
+        fs::read(&file).map_err(at(&file))
+    };
+    Ok(Ran { code, stdout: read("txt")?, stderr: read("err")? })
 }
 
 /// `dir` の中のゲストの実行ファイルの絶対の道筋。
-fn placed(dir: &Path, guest: &Guest) -> Result<PathBuf, String> {
-    let exe = dir.join(guest.file_name());
+fn placed(dir: &Path, file: &str) -> Result<PathBuf, String> {
+    let exe = dir.join(file);
     std::path::absolute(&exe).map_err(at(&exe))
-}
-
-/// ゲストをこの Windows で動かす。
-///
-/// 標準入力の記録 (guest/nuldevice.golden の null.write など) は、読み書きできる NUL で取った。`Stdio::null()` は読むだけの NUL を渡し、
-/// 書くと ERROR_ACCESS_DENIED になるので、自分で開く。
-fn native(dir: &Path, guest: &Guest) -> Result<Ran, String> {
-    let exe = placed(dir, guest)?;
-    let mut command = Command::new(&exe);
-    if let Some(dir) = exe.parent() {
-        command.current_dir(dir);
-    }
-    command.args(&guest.arguments);
-    let stdin = if guest.stdin.is_some() { Stdio::piped() } else { File::options().read(true).write(true).open("NUL").map_err(at(Path::new("NUL")))?.into() };
-    run(command, stdin, guest.stdin.as_deref(), &format!("windows-{}", guest.name))
 }
 
 /// ゲストを sake の実ホストで動かす。機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル。書体の一覧は、比べる記録と同じく
 /// 実機で測った全て。
 fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     let mut command = Command::new("target/release/sake");
-    command.arg("run").arg(placed(dir, guest)?).args(["--fonts", "target/fonts", "--measured-font-list", "--codepage", &guest.codepage.to_string()]);
+    command.arg("run").arg(placed(dir, &guest.file_name())?).args(["--fonts", "target/fonts", "--measured-font-list", "--codepage", &guest.codepage.to_string()]);
     if guest.undrawn_menus {
         command.arg("--undrawn-menus");
     }
@@ -183,7 +179,8 @@ fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     if !guest.arguments.is_empty() {
         command.arg("--").args(&guest.arguments);
     }
-    run(command, Stdio::null(), None, &format!("sake-{}", guest.name))
+    let name = format!("sake-{}", guest.name);
+    output(&name, run(command, Stdio::null(), None, &name)?)
 }
 
 /// 動かした所。
@@ -251,17 +248,7 @@ fn code_file(name: &str) -> PathBuf {
     Path::new(OUTPUTS).join(format!("windows-{name}.code"))
 }
 
-/// `guest`。動かしたゲストの終了コード (時間切れなら空) を [`code_file`] に書く。出力は [`run`] が残す。
-fn guest(dir: &str, name: &str) -> Result<bool, String> {
-    let guests = guests::read(Path::new(SOURCES))?;
-    let guest = guests.iter().find(|guest| guest.name == name).ok_or_else(|| format!("{SOURCES}/guests.toml にゲスト {name} が無い"))?;
-    let ran = native(Path::new(dir), guest)?;
-    let file = code_file(name);
-    fs::write(&file, ran.code.map_or_else(String::new, |code| code.to_string())).map_err(at(&file))?;
-    Ok(true)
-}
-
-/// ゲストの起こし手 (guest/native/starter.c)。この道具の子孫でないプロセスで、一行ごとに `native-guest guest` を起こし、終わると一行を返す。
+/// ゲストの起こし手 (guest/native/starter.c)。この道具の子孫でないプロセスで、一行ごとに子を起こし、終わると一行を返す。
 struct Starter {
     lines: ChildStdin,
     ends: BufReader<ChildStdout>,
@@ -287,15 +274,13 @@ impl Starter {
             fs::remove_file(&file).map_err(at(&file))?;
         }
         let failed = |error: std::io::Error| format!("{name}: 起こし手と話せない: {error}");
-        writeln!(self.lines, "\"{}\" guest {dir} {name}", self.tool.display()).map_err(failed)?;
+        writeln!(self.lines, "\"{}\" {} {dir} {name}", self.tool.display(), launch::mode(guest)).map_err(failed)?;
         if self.ends.read_line(&mut String::new()).map_err(failed)? == 0 {
             return Err(format!("{name}: 起こし手が終わった"));
         }
         let code = fs::read_to_string(&file).map_err(at(&file))?;
         let code = if code.is_empty() { None } else { Some(code.parse().map_err(|error| format!("{}: {error}", file.display()))?) };
-        let output = |kind| Path::new(OUTPUTS).join(format!("windows-{name}.{kind}"));
-        let (stdout, stderr) = (output("txt"), output("err"));
-        Ok(Ran { code, stdout: fs::read(&stdout).map_err(at(&stdout))?, stderr: fs::read(&stderr).map_err(at(&stderr))? })
+        output(&format!("windows-{name}"), code)
     }
 }
 
@@ -377,7 +362,7 @@ impl Native<'_> {
     fn compare<'g>(&mut self, run: &[&'g Guest], chosen: &[&str]) -> Result<Vec<&'g str>, String> {
         let mut differed = Vec::new();
         for guest in run {
-            let wanted = Ime::of(&guest.name, self.workshop.guests.iter().map(|guest| guest.name.as_str()));
+            let wanted = Ime::of(&guest.name, self.workshop.guests.iter().map(|guest| guest.name.as_str()), self.machine == Machine::Windows2025);
             if wanted.is_some() && wanted != self.ime {
                 self.ime = wanted;
                 wanted.map_or(Ok(()), |ime| self.settings.set_ime(ime))?;
@@ -391,17 +376,17 @@ impl Native<'_> {
         Ok(differed)
     }
 
-    /// 選んだゲストを確かめ、最後まで記録と違ったものを返す。
+    /// 選んだゲストを確かめ、最後まで記録と違ったものを返す。全件を分けた組 (`part`) では確かめ直さず最初の差を返す。
     ///
-    /// まず、初めに入力を送る二つだけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも前に動いていたものは、
+    /// 初めの入力を再現する。変更による抜き取りで記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも前に動いていたものは、
     /// 一覧で直前のゲストを動かした後で確かめ直す (前のゲストの残した状態が出力に出る。[`recheck_set`])。
-    fn near<'g>(&mut self, chosen: &[&'g str]) -> Result<Vec<&'g str>, String> {
+    fn near<'g>(&mut self, chosen: &[&'g str], part: bool) -> Result<Vec<&'g str>, String> {
         let place = Path::new(PLACE);
         let workshop = self.workshop;
         let early = !chosen.iter().any(|name| FIRST_INPUTS.contains(name));
-        let first = if early { workshop.build(Path::new(FIRST_PLACE), &FIRST_INPUTS, Before::Nothing)? } else { Vec::new() };
+        let inputs = initial_input(workshop.guests.iter().map(|guest| guest.name.as_str()), chosen.first().copied().filter(|_| part));
+        let first = if early { workshop.build(Path::new(FIRST_PLACE), &inputs, Before::Nothing)? } else { Vec::new() };
         let starter = &mut self.starter;
-        // 二つは、選んだゲストを作る間に動かし終える (作るのも動かすのも 10 秒ほどかかる)。
         let mut run = thread::scope(|scope| {
             let running = scope.spawn(|| first.iter().try_for_each(|guest| starter.run(FIRST_PLACE, guest).map(drop)));
             let run = workshop.build(place, chosen, Before::Input);
@@ -413,7 +398,7 @@ impl Native<'_> {
         let (mut wrong, mut again) = (Vec::new(), Vec::new());
         for name in chosen.iter().filter(|name| differed.contains(name)) {
             let count = |before| workshop.build(place, &[name], before).map(|run| run.len());
-            if count(Before::All)? > count(Before::Input)? { again.push(*name) } else { wrong.push(*name) }
+            if !part && count(Before::All)? > count(Before::Input)? { again.push(*name) } else { wrong.push(*name) }
         }
         if !again.is_empty() {
             println!("直前のゲストを動かしてから確かめ直す: {}", again.join(" "));
@@ -428,16 +413,16 @@ impl Native<'_> {
 
 /// `windows`。
 fn windows(machine: Machine, names: &[&str]) -> Result<bool, String> {
+    let part = names.strip_prefix(&["--part"]);
     let workshop = Workshop::open()?;
-    let (compat, chosen): (Vec<&str>, Vec<&str>) = workshop.chosen(names)?.into_iter().partition(|name| workshop.is_compat(name));
+    let (compat, chosen): (Vec<&str>, Vec<&str>) = workshop.chosen(part.unwrap_or(names))?.into_iter().partition(|name| workshop.is_compat(name));
     let mut native = Native { machine, workshop: &workshop, settings: Settings::build(&workshop.libs)?, starter: Starter::new(&workshop.libs)?, ime: None };
-    let plain = workshop.guests.iter().filter(|guest| !guest.compat).count();
-    let mut fine = if chosen.len() == plain {
+    let mut fine = if chosen.len() == workshop.guests.iter().filter(|guest| !guest.compat).count() {
         let mut run = workshop.build(Path::new(PLACE), &chosen, Before::All)?;
         run.retain(|guest| !guest.compat);
         native.compare(&run, &chosen)?.is_empty()
     } else {
-        chosen.is_empty() || native.near(&chosen)?.is_empty()
+        chosen.is_empty() || native.near(&chosen, part.is_some())?.is_empty()
     };
     if !compat.is_empty() {
         if machine == Machine::Windows2025 {
@@ -502,7 +487,8 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["windows", "windows-2025", names @ ..] => windows(Machine::Windows2025, names),
         ["windows", names @ ..] => windows(Machine::Windows, names),
         ["sake", names @ ..] => sake(names),
-        ["guest", dir, name] => guest(dir, name),
+        ["guest", dir, name] => launch::guest(dir, name),
+        ["prepared", dir, name] => launch::prepared(dir, name),
         _ => Err(USAGE.to_owned()),
     }
 }

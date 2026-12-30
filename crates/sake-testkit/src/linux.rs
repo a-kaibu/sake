@@ -40,8 +40,8 @@ pub const XWINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-xwind
 /// アクセシビリティ (AT-SPI) で部品を知らせる GUI アプリ (guest/linux/atspi.c)。
 pub const ATSPI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-atspi.elf"));
 
-/// [`DYNAMIC`] の PT_INTERP に書いてある名前の場所取り。試験は、[`LOADER`] を置いた所の名前に書き換える。
-pub const LOADER_PLACE: &str = "/sake-loader-place-------------------------------------------------------------------------------";
+pub use sake_guestbuild::linux::LOADER_PLACE;
+
 /// `exe` の PT_INTERP の場所取り ([`LOADER_PLACE`]) を、`name` に書き換えたもの。場所取りが無いか、`name` が入らなければ `None`。
 #[must_use]
 pub fn interpreted(exe: &[u8], name: &str) -> Option<Vec<u8>> {
