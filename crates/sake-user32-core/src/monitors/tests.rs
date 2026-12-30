@@ -11,7 +11,7 @@ use sake_winapi::args::{Flags, Hmonitor, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{PRIMARY, View, get_monitor_info_a, get_monitor_info_w, monitor_from_rect, monitor_from_window};
+use super::{PRIMARY, View, chosen_for, get_monitor_info_a, get_monitor_info_w, monitor_from_rect, monitor_from_window};
 use crate::stray::{ComboLists, ImeNumbers, Strays};
 use crate::testing::windows_of;
 use crate::windows::Windows;
@@ -67,6 +67,13 @@ fn value(answer: Result<Answer, Halt>) -> Option<u32> {
 }
 
 proptest! {
+    /// 旗 1・2 は見つからなくても画面、0 は見つかったときだけ、他の旗は無い。
+    #[test]
+    fn the_flags_decide_when_nothing_is_found(found in any::<bool>(), flags in prop_oneof![0u32..4, any::<u32>()]) {
+        let expected = (flags <= 2).then_some(if found || flags != 0 { PRIMARY } else { 0 });
+        prop_assert_eq!(chosen_for(found, flags), expected);
+    }
+
     /// 受ける大きさ (40、A の 72、W の 104) にだけ書き、装置名つきの後ろは書かない。
     #[test]
     fn the_info_is_written_for_the_measured_sizes(size in prop_oneof![Just(40u32), Just(72), Just(104), 0u32..128], wide in any::<bool>()) {

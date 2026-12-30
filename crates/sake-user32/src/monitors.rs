@@ -21,7 +21,8 @@ use sake::win::callback::{Arg, Callback, Then};
 use sake::win::error::WinError;
 use sake::win::Reply;
 
-pub(super) use sake_user32_core::monitors::{PRIMARY, clipped, on_screen};
+pub use sake_user32_core::monitors::PRIMARY;
+pub(super) use sake_user32_core::monitors::{clipped, on_screen};
 
 /// 画面の関数。
 pub static APIS: [Api; 6] = [
