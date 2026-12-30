@@ -5,11 +5,9 @@ pub(crate) mod codecs;
 pub(crate) mod file;
 pub(crate) mod load;
 pub(super) mod lock;
-pub(super) mod part;
 pub(super) mod pixel;
 pub(super) mod sheet;
 pub(super) mod section;
-pub(super) mod turn;
 
 use sake::end::End;
 use sake::win::api::{Api, api};
