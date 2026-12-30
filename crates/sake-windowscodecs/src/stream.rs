@@ -8,23 +8,18 @@ use super::Windowscodecs;
 use super::objects::Object;
 use sake_windowscodecs_core::stream::calls;
 use sake_windowscodecs_core::stream::io;
-use super::file::{Purpose, opened};
-use super::flow::{self, Flow, Tap};
-use super::needs;
-use super::objects::{release, settled, counting};
+use sake_windowscodecs_core::stream::laying as layings;
+use super::flow::Flow;
+use super::objects::{release, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::{Dll, api};
-use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
-use sake::win::Reply;
 
 mod opening;
 mod transfer;
 
-use opening::{from_filename, from_region, from_stream};
+use opening::laying;
 use transfer::transferring;
 
 /// IWICStream (IStream の並びの後に、wincodec.h の宣言の順)。
@@ -46,10 +41,10 @@ pub static IWICSTREAM: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICStream::UnlockRegion", pure(streams) calls::lock_region)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Stat", step(transferring) io::Stat)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Clone", pure(streams) calls::clone_stream)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStream", from_stream)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromFilename", from_filename)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStream", step(laying) layings::InitializeFromIStream)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromFilename", step(laying) layings::InitializeFromFilename)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromMemory", pure(opening) calls::initialize_from_memory)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStreamRegion", from_region)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStreamRegion", step(laying) layings::InitializeFromIStreamRegion)),
     ],
 };
 
