@@ -1,9 +1,13 @@
 //! テクスチャの頼みと、呼び出しの続き。
 
-use super::*;
+use sake_save::Save;
+use sake_winapi::guest::Va;
+
+use crate::calls::texfile::Ask;
+use crate::texture::Kind;
 
 /// 呼び出し元の頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Goal {
     /// D3DXCheckTextureRequirements: 直した値を書く先 (NULL なら書かない)。
     Check {
@@ -26,7 +30,7 @@ pub enum Goal {
     /// ファイルからのテクスチャ。できたら画素を書く。
     File {
         /// 呼び出し元の頼み。
-        ask: file::Ask,
+        ask: Ask,
     },
 }
 
@@ -115,6 +119,19 @@ pub enum Step {
     Created,
     /// キューブと立体を MANAGED で作る前の QueryInterface(IDirect3DDevice9Ex)。
     ExtendedFirst,
+    /// 能力から直した値を使う前に、最後のエラーを置いた。
+    Noted {
+        /// 直した幅。
+        width: u32,
+        /// 直した高さ。
+        height: u32,
+        /// 直した奥行き。
+        depth: u32,
+        /// 直した段。
+        mips: u32,
+        /// 使う形式。
+        format: u32,
+    },
     /// ファイルからのテクスチャの CreateTexture。
     CreatedForFile {
         /// 幅。
@@ -146,7 +163,7 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 同じ形 @test(sake::guests d3dxcube::the_default_host_matches_windows)
-    pub(super) const fn kind(self) -> Kind {
+    pub(in crate::calls) const fn kind(self) -> Kind {
         match self {
             Shape::Flat => Kind::Flat,
             Shape::Cube => Kind::Cube,
@@ -156,7 +173,7 @@ impl Shape {
 }
 
 /// 方法を呼んで待つ間の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Job {
     /// 呼び出し元の頼み。
     pub(super) goal: Goal,

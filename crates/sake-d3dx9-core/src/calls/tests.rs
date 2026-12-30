@@ -199,3 +199,26 @@ proptest! {
         prop_assert_eq!(method(&mut Guest::sole(&mut memory), 0x100, number), Ok(target));
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn an_answer_keeps_the_last_error(value in any::<u32>()) {
+        let answered = done::<()>(value);
+        prop_assert!(matches!(answered, Ok(Step::Done(answer)) if answer == Answer::new(value)));
+    }
+
+    #[test]
+    fn a_method_is_called_on_its_object(number in 0u32..16, extra in any::<u32>(), target in any::<u32>()) {
+        let mut world = World::new();
+        let table = AT.saturating_add(8);
+        let slot = table.saturating_add(number.saturating_mul(4));
+        world.env.extend((AT..).zip(table.to_le_bytes()));
+        world.env.extend((slot..).zip(target.to_le_bytes()));
+        let mut state = world.math();
+        let asked = call(&mut state, (AT, number), vec![Argument::Value(extra)], ());
+        let wanted = Need::Call(Invoke { target, args: vec![Argument::Value(AT), Argument::Value(extra)] });
+        prop_assert!(matches!(asked, Ok(Step::Ask(need, ())) if need == wanted));
+    }
+}

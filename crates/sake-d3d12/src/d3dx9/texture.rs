@@ -1,70 +1,46 @@
-//! D3DXCheckTextureRequirements と D3DXCreateTexture、そのキューブと立体の版。
-//!
-//! 装置はゲストの書いたオブジェクトかもしれないので、Windows と同じ順に仮想関数の表の方法を呼んで聞く (guest/d3dxtexture.golden)。
-//! 一つ呼ぶごとに [`Job`] を続きに入れて待つ。形式と大きさを直す規則は [`sake_d3dx9_core::texture`] にある。
+//! テクスチャを作る関数の表。処理は [`sake_d3dx9_core::calls`] にある。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{ComObject, D3dFormat, Extent as Side, Flags, ValueType};
-use sake::win::callback::Arg;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::leaf;
-use sake::win::state;
-use sake_d3dx9_core::texture::{self as rules, Extent, FORMATS, Fit, Kind, Limits, Supported};
-use sake_save::Save;
+use sake_d3dx9_core::calls::*;
 
-use super::{D3dx9, file, profile::Asked};
-
-mod types;
-mod entry;
-mod answers;
-
-pub use types::{Goal, Job, Request, Shape, Step, Unit};
-pub(in crate::d3dx9) use entry::*;
-pub(in crate::d3dx9) use answers::*;
+use super::math::api::math;
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 6] = [
-    api!(D3dx9, "D3DXCheckCubeTextureRequirements", check_cube_requirements),
-    api!(D3dx9, "D3DXCheckTextureRequirements", check_requirements),
-    api!(D3dx9, "D3DXCheckVolumeTextureRequirements", check_volume_requirements),
-    api!(D3dx9, "D3DXCreateCubeTexture", create_cube_texture),
-    api!(D3dx9, "D3DXCreateTexture", create_texture),
-    api!(D3dx9, "D3DXCreateVolumeTexture", create_volume_texture),
+pub static APIS: [Api; 36] = [
+    api!(D3dx9, "D3DXCheckCubeTextureRequirements", narrow step(math) CheckCubeTextureRequirements),
+    api!(D3dx9, "D3DXCheckTextureRequirements", narrow step(math) CheckTextureRequirements),
+    api!(D3dx9, "D3DXCheckVolumeTextureRequirements", narrow step(math) CheckVolumeTextureRequirements),
+    api!(D3dx9, "D3DXCreateCubeTexture", narrow step(math) CreateCubeTexture),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileA", narrow step(math) CubeTextureFromFile<Ansi>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileExA", narrow step(math) CubeTextureFromFileEx<Ansi>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileExW", narrow step(math) CubeTextureFromFileEx<Wide>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileInMemory", narrow step(math) CubeTextureFromFileInMemory),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileInMemoryEx", narrow step(math) CubeTextureFromFileInMemoryEx),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileW", narrow step(math) CubeTextureFromFile<Wide>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceA", narrow step(math) CubeTextureFromResource<Ansi>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceExA", narrow step(math) CubeTextureFromResourceEx<Ansi>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceExW", narrow step(math) CubeTextureFromResourceEx<Wide>),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceW", narrow step(math) CubeTextureFromResource<Wide>),
+    api!(D3dx9, "D3DXCreateTexture", narrow step(math) CreateTexture),
+    api!(D3dx9, "D3DXCreateTextureFromFileA", narrow step(math) TextureFromFile<Ansi>),
+    api!(D3dx9, "D3DXCreateTextureFromFileExA", narrow step(math) TextureFromFileEx<Ansi>),
+    api!(D3dx9, "D3DXCreateTextureFromFileExW", narrow step(math) TextureFromFileEx<Wide>),
+    api!(D3dx9, "D3DXCreateTextureFromFileInMemory", narrow step(math) TextureFromFileInMemory),
+    api!(D3dx9, "D3DXCreateTextureFromFileInMemoryEx", narrow step(math) TextureFromFileInMemoryEx),
+    api!(D3dx9, "D3DXCreateTextureFromFileW", narrow step(math) TextureFromFile<Wide>),
+    api!(D3dx9, "D3DXCreateTextureFromResourceA", narrow step(math) TextureFromResource<Ansi>),
+    api!(D3dx9, "D3DXCreateTextureFromResourceExA", narrow step(math) TextureFromResourceEx<Ansi>),
+    api!(D3dx9, "D3DXCreateTextureFromResourceExW", narrow step(math) TextureFromResourceEx<Wide>),
+    api!(D3dx9, "D3DXCreateTextureFromResourceW", narrow step(math) TextureFromResource<Wide>),
+    api!(D3dx9, "D3DXCreateVolumeTexture", narrow step(math) CreateVolumeTexture),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileA", narrow step(math) VolumeTextureFromFile<Ansi>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileExA", narrow step(math) VolumeTextureFromFileEx<Ansi>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileExW", narrow step(math) VolumeTextureFromFileEx<Wide>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileInMemory", narrow step(math) VolumeTextureFromFileInMemory),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileInMemoryEx", narrow step(math) VolumeTextureFromFileInMemoryEx),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileW", narrow step(math) VolumeTextureFromFile<Wide>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceA", narrow step(math) VolumeTextureFromResource<Ansi>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceExA", narrow step(math) VolumeTextureFromResourceEx<Ansi>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceExW", narrow step(math) VolumeTextureFromResourceEx<Wide>),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceW", narrow step(math) VolumeTextureFromResource<Wide>),
 ];
-
-/// D3DERR_INVALIDCALL。
-const INVALIDCALL: u32 = 0x8876_086C;
-/// D3DERR_NOTAVAILABLE。
-const NOTAVAILABLE: u32 = 0x8876_086A;
-/// D3DPOOL_MANAGED。Direct3D 9Ex の装置では使えない。
-const MANAGED: u32 = 1;
-/// IID_IDirect3DDevice9Ex。
-pub(super) const DEVICE9EX: [u8; 16] = [0xCE, 0x10, 0x8B, 0xB1, 0x49, 0x26, 0x5A, 0x40, 0x87, 0x0F, 0x95, 0xF7, 0x77, 0xD4, 0x31, 0x3A];
-
-/// IUnknown の表の QueryInterface の欄。
-const QUERY_INTERFACE: u32 = 0;
-/// IUnknown の表の Release の欄。
-const RELEASE: u32 = 2;
-/// IDirect3DDevice9 の表の GetDirect3D の欄。
-const GET_DIRECT3D: u32 = 6;
-/// IDirect3DDevice9 の表の GetDeviceCaps の欄。
-const GET_DEVICE_CAPS: u32 = 7;
-/// IDirect3DDevice9 の表の GetDisplayMode の欄。
-const GET_DISPLAY_MODE: u32 = 8;
-/// IDirect3DDevice9 の表の CreateTexture の欄。
-const CREATE_TEXTURE: u32 = 23;
-/// IDirect3DDevice9 の表の CreateVolumeTexture の欄。
-const CREATE_VOLUME_TEXTURE: u32 = 24;
-/// IDirect3DDevice9 の表の CreateCubeTexture の欄。
-const CREATE_CUBE_TEXTURE: u32 = 25;
-/// IDirect3D9 の表の CheckDeviceFormat の欄。
-const CHECK_DEVICE_FORMAT: u32 = 10;
-
-/// D3DCAPS9 のバイト数。
-const CAPS_BYTES: usize = 304;
-/// D3DDISPLAYMODE のバイト数。
-const MODE_BYTES: usize = 16;
