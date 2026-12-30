@@ -101,7 +101,7 @@ pub enum Done {
 /// - 拒む: 答えの要ること、扱わない使い方
 /// - 後: 手順の終わり @test(prop_the_driver_operations_end_for_any_answers) @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 失敗: 変えうる script — 途中の答えまで進む
-#[flux_rs::spec(fn(&mut Script, &Operation) -> Result<Done, Stop>)]
+#[flux_rs::spec(fn(&mut Script, &Operation) -> Result<Done, _>)]
 pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
     Ok(match operation {
         Operation::Add { whom, global, others, .. } => match manage::add(script, *whom, *global, others)? {
