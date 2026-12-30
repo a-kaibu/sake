@@ -491,6 +491,28 @@ static void typing_focus(HWND parent) {
         shown();
         close_tree(parent);
     }
+    {
+        static const UINT keys[8] = {0x0Du, 0x20u, 0x28u, 0x42u, 0x1Bu, 0x10u, 0x6Au, 0x08u};
+        for (at = 0; at < 8; at++) {
+            open(parent, 0x0007u);
+            SetFocus(tree);
+            pump();
+            SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
+            SendMessageA(tree, 0x0100u, keys[at], 1);
+            put("after.key:");
+            field("key", keys[at]);
+            put("\r\n");
+            logging = TRUE;
+            field("  answer", (DWORD)SendMessageA(tree, 0x0102u, 0x62u, 1));
+            field("again", (DWORD)SendMessageA(tree, 0x0102u, 0x61u, 1));
+            SendMessageA(tree, 0x0101u, keys[at], 1);
+            field("released", (DWORD)SendMessageA(tree, 0x0102u, 0x66u, 1));
+            put("\r\n");
+            logging = FALSE;
+            shown();
+            close_tree(parent);
+        }
+    }
 }
 
 void entry(void) {
