@@ -18,6 +18,7 @@ use crate::surface::{Aim, Seen, Target, Usage};
 pub mod calls;
 mod contexts;
 mod formats;
+pub mod pixel;
 
 #[cfg(test)]
 mod tests;
@@ -66,15 +67,25 @@ pub struct Driver {
     pub listed: bool,
     /// 描く先ごとの、次の入れ替えに知らせた四角 (glAddSwapHintRectWIN)。
     hints: BTreeMap<Target, Vec<HintRect>>,
+    /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
+    pub asked: bool,
 }
 
 impl Default for Driver {
     fn default() -> Driver {
-        Driver { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false }
+        Driver { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false }
     }
 }
 
 impl Driver {
+    /// opengl32 が載っていないときと同じ状態にする。
+    ///
+    /// # 契約
+    /// - 後: 選んだ形式と文脈は無い。SetPixelFormat を呼んだことだけが残る @test(sake::guests pixopen::the_default_host_matches_windows)
+    pub fn unload(&mut self) {
+        *self = Driver { asked: self.asked, ..Driver::default() };
+    }
+
     /// スレッド `thread` の今の文脈の状態と、その組の共にするもの。
     ///
     /// # 契約
