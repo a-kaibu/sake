@@ -27,13 +27,18 @@ pub const FIRST_INPUTS: [&str; 2] = ["input", "gui"];
 pub fn initial_input<'a>(names: impl Iterator<Item = &'a str>, first: Option<&str>) -> Vec<&'a str> {
     let mut inputs = FIRST_INPUTS.to_vec();
     if let Some(first) = first {
+        // 全件では入力より先に Direct3D・DirectDraw・窓・音声を使い始める。まっさらなデスクトップでも同じ順で初期化する。
+        let mut before = names.take_while(|name| *name != first);
+        let mut start: Vec<_> = before.by_ref().take_while(|name| !FIRST_INPUTS.contains(name)).collect();
+        start.append(&mut inputs);
         let moves = |name: &&str| matches!(*name,
             "ddwindow" | "nchit" | "sdlwindow" | "track" | "capture" | "oncedraw" | "dinputformat" | "dinputdata" | "dinputproperty" | "dinputnotify" |
             "dxutwin" | "d3d8full" | "comboface" | "sfxpress" | "richja" | "ownedform" | "dinputwheel" | "dinput5" | "dinput5data" | "rawbuffer" | "rawmsg" |
             "ctlinput" | "dlgspy" | "movequiet" | "reframeshown" | "formshow" | "formstay" | "formbare" | "inputstate" | "inputscan" | "inputextra" |
             "enumthread" | "raiseback" | "dlgstart" | "menupopup" | "menubar" | "tabinput" | "flashw" | "listdrag"
         );
-        inputs.extend(names.take_while(|name| *name != first).filter(moves).last());
+        start.extend(before.filter(moves).last());
+        return start;
     }
     inputs
 }
@@ -186,6 +191,8 @@ mod tests {
     #[test]
     fn the_last_cursor_move_before_the_part_runs_after_the_first_inputs() {
         let names = ["input", "gui", "capture", "raiseback", "dwlayobj", "minimize", "dlgstart"];
+        let full = ["d3d7jump", "ddattach"].into_iter().chain(names);
+        assert_eq!(super::initial_input(full, Some("dwlayobj")), ["d3d7jump", "ddattach", "input", "gui", "raiseback"]);
         assert_eq!(super::initial_input(names.into_iter(), Some("dwlayobj")), ["input", "gui", "raiseback"]);
         assert_eq!(super::initial_input(names.into_iter(), Some("raiseback")), ["input", "gui", "capture"]);
         assert_eq!(super::initial_input(names.into_iter(), Some("capture")), ["input", "gui"]);

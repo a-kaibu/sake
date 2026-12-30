@@ -616,7 +616,7 @@ jobs:
     # PR は実測時間で区切り、一台の中では一覧の順を守る。毎朝と main は同じデスクトップで全てを通して測る。
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: 13
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.windows-groups) }}
     timeout-minutes: 50

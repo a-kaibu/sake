@@ -6,11 +6,11 @@ use sake_guestbuild::guests::Guest;
 
 /// 5 分のうち、起動・道具・ゲストのビルド・初めの入力に半分を残す。単位はミリ秒。
 const ROOM: u64 = 150_000;
-/// 同時実行の枠 20 のうち、他のジョブに 4 以上残す。
-const MOST: usize = 16;
+/// 同時実行の枠 20 のうち、同じ PR の lint・ビルド・実ホスト照合などに 7 以上残す。
+const MOST: usize = 13;
 
 /// CI 52639591297・52647896764・52646387998 の終了時刻の差から、繰り返し数秒以上かかったものの長い側を丸めた値。
-/// 名前の無いものにも起動とビルドの分を見込む。変わるのは組の切れ目だけで、照合するかは変えない。
+/// 残りの起動・ビルド分は一覧の再検査を省いた 52653694895 から見積もる。変わるのは組の切れ目だけで、照合するかは変えない。
 fn cost(name: &str) -> u64 {
     let seconds: u64 = match name {
         "waveloop" => 100,
@@ -43,7 +43,7 @@ fn cost(name: &str) -> u64 {
         "xaudiocb" | "xaudioset" | "xaudiofilt" | "xaudiofilter" | "xaudiofiltail" | "xaudiobustail" | "xaudiosub" | "xaudiosrc" | "pipe" |
         "loadnet" | "scrollmsg" | "timekeep" | "webhost" | "webclose" | "wicmods" | "destroynest" | "dxginotify" | "d3d10mt" |
         "wininethandles" => 4,
-        _ => return 380,
+        _ => return 200,
     };
     seconds.saturating_mul(1000)
 }
