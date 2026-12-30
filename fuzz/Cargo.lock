@@ -1244,8 +1244,10 @@ name = "sake-gl"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "sake-core",
+ "sake-gdi32-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",

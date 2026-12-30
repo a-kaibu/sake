@@ -37,7 +37,7 @@ pub(super) fn submit(ctx: &mut Ctx<'_, '_, Opengl32>, order: Order) -> Result<Re
     let unknown = ctx.core().opengl == OpenGl::Generic && matches!(&order, Order::Set(command) if command.is_modern());
     let order = if unknown { Order::Raise(GlError::InvalidEnum) } else { order };
     let thread = ctx.thread();
-    match ctx.dll_mut().current_state(thread).and_then(|(context, _)| context.keep(order)) {
+    match ctx.dll_mut().driver.current_state(thread).and_then(|(context, _)| context.keep(order)) {
         Some(order) => perform(ctx, &order),
         None => Ok(Reply::Return(0)),
     }
@@ -72,13 +72,13 @@ const fn image_api(order: &Order) -> &'static str {
 /// - 後: いつも 0。引数の誤りと、glBegin と glEnd の間の誤りは、ここで記録する @test(sake::guests gllist::the_default_host_matches_windows)
 fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End> {
     let thread = ctx.thread();
-    if ctx.dll_mut().current_state(thread).is_some_and(|(context, shared)| context.program != 0 && unrun(order, context.draws_shapes(shared))) {
+    if ctx.dll_mut().driver.current_state(thread).is_some_and(|(context, shared)| context.program != 0 && unrun(order, context.draws_shapes(shared))) {
         return Err(unsupported("glEnd", Opengl32Case::ProgramDraw));
     }
     match order {
         Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Calls(Err(_)) | Order::Raise(_) | Order::Refuse(_) => {
             let thread = ctx.thread();
-            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+            if let Some((context, shared)) = ctx.dll_mut().driver.current_state(thread) {
                 context.apply_order(shared, order);
             }
         }
@@ -87,7 +87,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::End => return end_shape(ctx),
         Order::Batch(primitive, commands) => {
             let thread = ctx.thread();
-            if checked(ctx, |_| Ok(())).is_some() && let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+            if checked(ctx, |_| Ok(())).is_some() && let Some((context, shared)) = ctx.dll_mut().driver.current_state(thread) {
                 context.run(shared, &Command::Begin(*primitive));
                 for command in commands {
                     context.run(shared, command);
@@ -103,7 +103,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::DrawBits(bitmap, kept) => return draw_bits(ctx, *bitmap, &Pixels::Kept(kept)),
         Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) => {
             let thread = ctx.thread();
-            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+            if let Some((context, shared)) = ctx.dll_mut().driver.current_state(thread) {
                 context.apply_image(shared, order).map_err(|halt| ended(image_api(order), halt))?;
             }
         }
@@ -131,11 +131,11 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32) -> Result<(), End>)]
 fn call(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Result<(), End> {
     let thread = ctx.thread();
-    let Some(orders) = ctx.dll_mut().current_state(thread).and_then(|(context, shared)| context.enter_list(shared, name)) else { return Ok(()) };
+    let Some(orders) = ctx.dll_mut().driver.current_state(thread).and_then(|(context, shared)| context.enter_list(shared, name)) else { return Ok(()) };
     for order in orders.iter() {
         perform(ctx, order)?;
     }
-    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
+    if let Some((context, _)) = ctx.dll_mut().driver.current_state(thread) {
         context.leave_list();
     }
     Ok(())

@@ -13,14 +13,12 @@ extern crate flux_core;
 
 pub mod cases;
 mod comboex;
-mod creating;
 mod flat;
 pub mod host;
 pub(crate) mod imagelist;
 mod init;
 mod mouse;
 mod needs;
-mod screen;
 mod sheet;
 mod status;
 mod propsheet;
@@ -49,11 +47,11 @@ pub struct Comctl32 {
     /// 手続きを重ねたウィンドウ。
     subclassed: sake_ordered::BTreeMap<sake::win::args::Hwnd, sake_comctl32_core::subclass::calls::Subclassed>,
     /// 開いているプロパティシート (ウィンドウごと)。
-    sheets: sake_ordered::BTreeMap<u32, propsheet::Open>,
+    sheets: sake_ordered::BTreeMap<u32, sake_comctl32_core::sheet::dialog::Open>,
     /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
     system: sake_ordered::BTreeMap<u32, u32>,
     /// ToolbarWindow32 の状態 (ウィンドウごと)。
-    toolbars: sake_ordered::BTreeMap<u32, toolbar::Bar>,
+    toolbars: sake_ordered::BTreeMap<u32, sake_comctl32_core::toolbar::calls::Bar>,
     /// ReBarWindow32 の状態 (ウィンドウごと)。
     rebars: sake_ordered::BTreeMap<u32, sake_comctl32_core::rebar::Rebar>,
     /// msctls_statusbar32 の状態 (ウィンドウごと)。
@@ -71,12 +69,6 @@ pub struct Comctl32 {
 pub enum Next {
     /// ImageList_Read が IStream::Read を呼んだ ([`imagelist::read_returned`])。
     Read(Box<imagelist::Reading>),
-    /// PropertySheetA の呼んだゲストか user32 の関数が戻った ([`propsheet::resumed`])。
-    Sheet(propsheet::Stage),
-    /// ToolbarWindow32 の手続きが呼んだ user32 の関数が戻った ([`toolbar::resumed`])。
-    Toolbar(toolbar::Stage),
-    /// 画面に出した帯の描画が呼んだ user32 の関数が戻った ([`screen::resumed`])。
-    Screen(screen::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -84,9 +76,6 @@ impl Continues for Comctl32 {
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
-            Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
-            Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
-            Next::Screen(stage) => screen::resumed(ctx, stage, result),
         }
     }
 }

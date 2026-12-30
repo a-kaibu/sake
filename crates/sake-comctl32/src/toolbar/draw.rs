@@ -1,12 +1,22 @@
 //! 帯の絵を DC に描く。何を描くかは [`sake_comctl32_core::toolbar::paint`] が決める。
 
-use super::*;
+use sake::end::End;
+use sake::win::api::unsupported;
+use sake::win::ctx::Ctx;
+use sake_winapi::args::Hwnd;
+
+use crate::cases::Comctl32Case;
 use crate::imagelist::shaping;
-use sake_comctl32_core::toolbar::paint::{Draw, Ground, Shade};
+use crate::Comctl32;
+use sake_comctl32_core::toolbar::paint::{Draw, Shade};
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::Rgb;
+use sake_geom::Rect;
 use sake_gdi32::{Gdi, Hgdi};
+use sake_user32::User;
 use sake_user32::syscolor::system_color;
+
+const API: &str = "ToolbarProc";
 
 /// 版 6 の区切りの二本の線は地に重ねる: 不透明度 115 の黒と、不透明度 77 の白 (先に掛けた 0xAARRGGBB。guest/toolbarshow6.golden の
 /// 緑と青と面の色の地)。
@@ -72,77 +82,35 @@ fn shape(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, image: (u32, u32), (at, shade
     put(ctx, dc, &ops)
 }
 
-/// 面の色で塗る範囲。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Cover {
-    /// DC の切り抜きの全体。
-    Clip,
-    /// 左上から帯のウィンドウの大きさ。
-    Window,
-}
-
-/// DC `dc` を `cover` の範囲だけ面の色で塗る。
+/// DC `dc` の矩形を面の色で塗る。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ、DC でないハンドルなら `End`
+/// - 拒む: DC でないハンドルなら `End`
 /// - 後: 範囲が面の色 @test(sake::guests toolbarshow::the_default_host_matches_windows) @test(sake::guests toolbarshow6::the_default_host_matches_windows)
-pub(super) fn face(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32, cover: Cover) -> Result<(), End> {
-    let rect = match cover {
-        Cover::Clip => [i32::from(i16::MIN), i32::from(i16::MIN), i32::from(i16::MAX), i32::from(i16::MAX)],
-        Cover::Window => {
-            let window = ctx.under().user.window(hwnd).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?.window;
-            let (width, height) = window.size();
-            let edge = |length| i32::try_from(length).map_err(|_| unsupported(API, Comctl32Case::ToolbarWindow));
-            [0, 0, edge(width)?, edge(height)?]
-        }
-    };
+pub(super) fn face(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, rect: [i32; 4]) -> Result<(), End> {
     let fill = Op::Fill(area(ctx, dc, rect)?, color(Shade::Face));
     put(ctx, dc, &[fill])
 }
 
-/// WM_NCPAINT: CCS_NODIVIDER の無い帯は、非クライアントの上の 2 行に仕切り線を描く (guest/toolbarshow.golden)。
+/// 非クライアントの仕切り線の二行を描く。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ、描けない非クライアントなら `End`
-/// - 後: 仕切り線を描いて 0 @test(sake::guests toolbarshow::the_default_host_matches_windows) @test(sake::guests toolbarshow6::the_default_host_matches_windows)
+/// - 拒む: 描けない非クライアントなら `End`
+/// - 後: 上は影の色、下は明るい色 @test(sake::guests toolbarshow::the_default_host_matches_windows) @test(sake::guests toolbarshow6::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描く途中の失敗
-pub(super) fn frame(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
-    bar(ctx.dll_mut(), hwnd)?;
-    if sake_comctl32_core::toolbar::divided(window_style(ctx, hwnd)?) {
-        let window = ctx.under().user.window(hwnd).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?.window;
-        let width = i32::try_from(window.size().0).map_err(|_| unsupported(API, Comctl32Case::ToolbarWindow))?;
-        let [upper, lower] = sake_comctl32_core::toolbar::notify::divider(width);
-        let fills = [(upper, color(Shade::Shadow)), (lower, color(Shade::Highlight))];
-        sake_user32::controls::fill_outside(&mut ctx.on::<User>(), Hwnd(hwnd), &fills)?;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// 帯のクライアントの大きさ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウなら `End`
-/// - 後: 大きさ @test(sake::guests toolbarshow::the_default_host_matches_windows)
-pub(super) fn client(ctx: &Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<sake_geom::Size<i32>, End> {
-    let refuse = || unsupported(API, Comctl32Case::ToolbarMessage);
-    let (width, height) = sake_user32::screen::client_size(&ctx.under().user, Hwnd(hwnd)).ok_or_else(refuse)?;
-    Ok(sake_geom::Size { width: i32::try_from(width).map_err(|_| refuse())?, height: i32::try_from(height).map_err(|_| refuse())? })
+pub(super) fn divider(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd, [upper, lower]: [Rect<i32>; 2]) -> Result<(), End> {
+    let fills = [(upper, color(Shade::Shadow)), (lower, color(Shade::Highlight))];
+    sake_user32::controls::fill_outside(&mut ctx.on::<User>(), sake::win::args::Hwnd(hwnd.0), &fills)
 }
 
 /// DC `dc` に帯のボタンを描く。
 ///
 /// # 契約
-/// - 拒む: 記録していないボタンの状態と様式、CreateToolbarEx の Windows の画像の帯、DC でないハンドルなら `End`
+/// - 拒む: DC でないハンドル、描けない画像、文字の無いボタンの文字なら `End`
 /// - 後: 帯を DC に描く。DC に選んでいるフォントは変えない @test(sake::guests toolbarpaint::the_default_host_matches_windows) @test(sake::guests toolbarpaint6::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 前のものを描いた後で止まる
-pub(super) fn painted(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32, ground: Ground) -> Result<(), End> {
+pub(super) fn painted(ctx: &mut Ctx<'_, '_, Comctl32>, (dc, font, images): (u32, u32, u32), draws: Vec<Draw>, texts: &[Option<Vec<u8>>]) -> Result<(), End> {
     let refuse = || unsupported(API, Comctl32Case::ToolbarMessage);
-    let style = window_style(ctx, hwnd)?;
-    let client = client(ctx, hwnd)?;
-    let held = bar(ctx.dll_mut(), hwnd)?;
-    let (images, font) = (held.state.images, held.font);
-    let draws = held.state.paint(style, client, ground).ok_or_else(refuse)?;
-    let texts: Vec<Option<Vec<u8>>> = held.state.buttons.iter().map(|button| button.label.as_ref().map(|label| label.text.clone())).collect();
     let before = ctx.on::<Gdi>().dll_mut().lend_font(Hgdi(dc), font).ok_or_else(refuse)?;
     for draw in draws {
         match draw {

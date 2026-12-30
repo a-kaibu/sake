@@ -7,7 +7,7 @@ use sake_d3dx9_core::calls::*;
 use sake_save::Save;
 
 use super::shader::memory;
-use super::{D3dx9, file, fill, from_surface, load, save, texture};
+use super::{D3dx9, file, from_surface, load, save, texture};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
@@ -31,8 +31,6 @@ pub enum Asked {
     Load(load::Job),
     /// ファイルからテクスチャを作る頼み。
     File(file::Job),
-    /// テクスチャを関数で塗る頼み。
-    Fill(fill::Job),
     /// 画素を画像ファイルにする頼み。
     Save(save::Job),
     /// 面から面へ読み込む頼み。

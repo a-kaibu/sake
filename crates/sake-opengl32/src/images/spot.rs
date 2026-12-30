@@ -24,7 +24,7 @@ pub(super) struct Spot {
 pub(super) fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<Spot> {
     let thread = ctx.thread();
     fitted(ctx)?;
-    let Stage { context, shared, frame } = ctx.dll_mut().stage(thread)?;
+    let Stage { context, shared, frame } = ctx.dll_mut().driver.stage(thread)?;
     let offscreen = framebuffer::blank(context, shared);
     let frame = offscreen.as_ref().absent(Absent::Unset, frame);
     let raster = context.groups.current.raster;

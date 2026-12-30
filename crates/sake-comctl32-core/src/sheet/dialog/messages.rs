@@ -1,0 +1,94 @@
+//! プロパティシートが使うメッセージと様式の番号。
+
+/// PSH_USECALLBACK。
+pub(super) const PSH_USECALLBACK: u32 = 0x0100;
+/// PSCB_INITIALIZED。
+pub(super) const PSCB_INITIALIZED: u32 = 1;
+/// PSCB_PRECREATE。
+pub(super) const PSCB_PRECREATE: u32 = 2;
+/// WM_INITDIALOG。
+pub(super) const WM_INITDIALOG: u32 = 0x0110;
+/// WM_SETFONT。
+pub(super) const WM_SETFONT: u32 = 0x0030;
+/// WM_GETFONT。
+pub(super) const WM_GETFONT: u32 = 0x0031;
+/// WS_EX_NOPARENTNOTIFY。
+pub(super) const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
+/// PSPCB_CREATE。
+pub(super) const PSPCB_CREATE: u32 = 2;
+/// 測ったページの旗 (PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK)。
+pub(super) const PAGE_FLAGS: u32 = 0x0089;
+/// TCM_INSERTITEMA。
+pub(super) const TCM_INSERTITEMA: u32 = 0x1307;
+pub(super) const TCM_INSERTITEMW: u32 = 0x133E;
+/// TCIF_TEXT。
+pub(super) const TCIF_TEXT: u32 = 0x0001;
+/// WM_NOTIFY。
+pub(super) const WM_NOTIFY: u32 = 0x004E;
+/// PSN_SETACTIVE。
+pub(super) const PSN_SETACTIVE: u32 = 0xFFFF_FF38;
+/// PSN_QUERYINITIALFOCUS。
+pub(super) const PSN_QUERYINITIALFOCUS: u32 = 0xFFFF_FF2B;
+/// SW_SHOW。
+pub(super) const SW_SHOW: u32 = 5;
+/// WM_GETDLGCODE。
+pub(super) const WM_GETDLGCODE: u32 = 0x0087;
+/// DM_SETDEFID。
+pub(super) const DM_SETDEFID: u32 = 0x0401;
+/// DLGC_DEFPUSHBUTTON。
+pub(super) const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
+/// DLGC_UNDEFPUSHBUTTON。
+pub(super) const DLGC_UNDEFPUSHBUTTON: u32 = 0x0020;
+/// PSM_PRESSBUTTON。
+pub(super) const PSM_PRESSBUTTON: u32 = 0x0471;
+/// PSM のメッセージの番号の始めと終わり。
+pub(super) const PSM_FIRST: u32 = 0x0465;
+pub(super) const PSM_LAST: u32 = 0x04A5;
+/// PSBTN_OK。
+pub(super) const PSBTN_OK: u32 = 3;
+/// PSM_SETCURSEL。
+pub(super) const PSM_SETCURSEL: u32 = 0x0465;
+/// TCM_SETCURSEL。
+pub(super) const TCM_SETCURSEL: u32 = 0x130C;
+/// PSBTN_APPLYNOW。
+pub(super) const PSBTN_APPLYNOW: u32 = 4;
+/// PSM_CHANGED。
+pub(super) const PSM_CHANGED: u32 = 0x0468;
+/// PSM_GETCURRENTPAGEHWND。
+pub(super) const PSM_GETCURRENTPAGEHWND: u32 = 0x0476;
+/// 適用のボタンの番号。
+pub(super) const APPLY_ID: u32 = 0x3021;
+/// SWP_NOSIZE。
+pub(super) const SWP_NOSIZE: u32 = 0x0001;
+/// SWP_NOMOVE。
+pub(super) const SWP_NOMOVE: u32 = 0x0002;
+/// BM_SETSTYLE。
+pub(super) const BM_SETSTYLE: u32 = 0x00F4;
+/// WM_ERASEBKGND。
+pub(super) const WM_ERASEBKGND: u32 = 0x0014;
+/// WM_PAINT。
+pub(super) const WM_PAINT: u32 = 0x000F;
+/// WM_NCPAINT。
+pub(super) const WM_NCPAINT: u32 = 0x0085;
+/// DWLP_MSGRESULT。
+pub(super) const DWLP_MSGRESULT: u32 = 0;
+/// PSBTN_CANCEL。
+pub(super) const PSBTN_CANCEL: u32 = 5;
+/// PSN_QUERYCANCEL。
+pub(super) const PSN_QUERYCANCEL: u32 = 0xFFFF_FF2F;
+/// PSN_RESET。
+pub(super) const PSN_RESET: u32 = 0xFFFF_FF35;
+/// PSN_KILLACTIVE。
+pub(super) const PSN_KILLACTIVE: u32 = 0xFFFF_FF37;
+/// PSN_APPLY。
+pub(super) const PSN_APPLY: u32 = 0xFFFF_FF36;
+/// 適用の後にページが受ける知らせ (-211)。
+pub(super) const PSN_APPLIED: u32 = 0xFFFF_FF2D;
+/// WM_COMMAND。
+pub(super) const WM_COMMAND: u32 = 0x0111;
+/// IDOK。
+pub(super) const IDOK: u32 = 1;
+/// IDCANCEL。
+pub(super) const IDCANCEL: u32 = 2;
+/// タブのコントロールのクラス。
+pub(super) const TAB_CLASS: &[u8] = b"SysTabControl32\0";

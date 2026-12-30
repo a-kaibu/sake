@@ -10,11 +10,11 @@
 //! 合図を取ったスレッドが持ち主になる。持ったまま終わったスレッドの mutex は捨てられ (持ち主を外して
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_kernel32_core::wait::mutex::{Gave, Refused};
 use kome::{ObjectId, SignalOp};
+use sake::win::kernel32::namespace::namespace;
+use sake_kernel32_core::sync::creators::{create_mutex_a, create_mutex_w, create_mutex_ex_a, create_mutex_ex_w, open_mutex_a, open_mutex_w};
 use sake::win::api::{Api, FALSE, TRUE, api, pseudo};
 use sake::win::error::WinError;
 use sake::win::kernel32::needs::id_of;
@@ -23,99 +23,18 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::mutex::MutexKey;
-use sake::win::portable::SecurityIn;
-use sake::win::args::{AccessMask, Ansi, Bool32, Flags, TextIn, Wide};
-use crate::named::Recipe;
-use sake::win::kernel32::rights::Kind;
 use sake::win::handles::{Handle, Object};
 
 /// mutex の関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "CreateMutexA", create_mutex_a),
-    api!(Kernel32, "CreateMutexW", portable create_mutex_w),
-    api!(Kernel32, "CreateMutexExA", create_mutex_ex_a),
-    api!(Kernel32, "CreateMutexExW", create_mutex_ex_w),
-    api!(Kernel32, "OpenMutexA", open_mutex_a),
-    api!(Kernel32, "OpenMutexW", open_mutex_w),
+    api!(Kernel32, "CreateMutexA", narrow pure(namespace) create_mutex_a),
+    api!(Kernel32, "CreateMutexW", pure(namespace) create_mutex_w),
+    api!(Kernel32, "CreateMutexExA", narrow pure(namespace) create_mutex_ex_a),
+    api!(Kernel32, "CreateMutexExW", narrow pure(namespace) create_mutex_ex_w),
+    api!(Kernel32, "OpenMutexA", narrow pure(namespace) open_mutex_a),
+    api!(Kernel32, "OpenMutexW", narrow pure(namespace) open_mutex_w),
     api!(Kernel32, "ReleaseMutex", portable release_mutex),
 ];
-
-/// `CreateMutexA`。
-///
-/// # 契約
-/// - 拒む: [`named::create_whole`] の拒むもの
-/// - 後: `owned` なら呼び出したスレッドが持つ mutex の [`named::create_whole`] の答え (名前は既定の ANSI コードページ) @test(sake::guests namedmutex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    crate::named::create_whole(ctx, "CreateMutexA", (security, name.into()), Recipe::Mutex { held: owned.0 != 0 })
-}
-
-/// `CreateMutexW`。
-///
-/// # 契約
-/// - 拒む: [`named::create_whole`] の拒むもの
-/// - 後: `owned` なら呼び出したスレッドが持つ mutex の [`named::create_whole`] の答え (名前は UTF-16) @test(sake::guests mutexw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    crate::named::create_whole(ctx, "CreateMutexW", (security, name.into()), Recipe::Mutex { held: owned.0 != 0 })
-}
-
-/// CreateMutexEx の旗 `flags` の、初めの状態。
-///
-/// # 契約
-/// - 拒む: CREATE_MUTEX_INITIAL_OWNER (1) の外のビットがあれば None
-/// - 後: 1 なら作ったスレッドが持つ mutex @kani(mutex_flags) @test(sake::guests syncex::the_default_host_matches_windows)
-const fn flagged(flags: u32) -> Option<Recipe> {
-    if flags & !1 != 0 { None } else { Some(Recipe::Mutex { held: flags != 0 }) }
-}
-
-/// `CreateMutexExA`。
-///
-/// # 契約
-/// - 拒む: [`named::create`] の拒むもの
-/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] の mutex の [`named::create`] の答え (名前は既定の ANSI コードページ) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_mutex_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (SecurityIn, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    crate::named::create(ctx, "CreateMutexExA", (security, name.into()), recipe, access)
-}
-
-/// `CreateMutexExW`。
-///
-/// # 契約
-/// - 拒む: [`named::create`] の拒むもの
-/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] の mutex の [`named::create`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_mutex_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (SecurityIn, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    crate::named::create(ctx, "CreateMutexExW", (security, name.into()), recipe, access)
-}
-
-/// `OpenMutexA`。
-///
-/// # 契約
-/// - 拒む: [`named::open`] の拒むもの
-/// - 後: mutex の [`named::open`] の答え (名前は既定の ANSI コードページ) @test(sake::guests namedmutex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::open`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    crate::named::open(ctx, "OpenMutexA", Kind::Mutex, (access, inherit, name.into()))
-}
-
-/// `OpenMutexW`。
-///
-/// # 契約
-/// - 拒む: [`named::open`] の拒むもの
-/// - 後: mutex の [`named::open`] の答え (名前は UTF-16) @test(sake::guests mutexw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::open`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn open_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    crate::named::open(ctx, "OpenMutexW", Kind::Mutex, (access, inherit, name.into()))
-}
 
 /// `ReleaseMutex(mutex)`。ハンドルの権利は見ない (SYNCHRONIZE だけのハンドルでも放せる)。
 ///

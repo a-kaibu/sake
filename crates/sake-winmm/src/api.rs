@@ -1,14 +1,13 @@
 //! winmm の waveOut の関数の表と処理、通知のスレッドの一回分の処理 ([`service`])。
 
-mod playback;
-use self::playback::{wave_out_close, wave_out_pause, wave_out_restart, wave_out_reset, wave_out_get_position, wave_out_break_loop};
 mod notices;
 mod open;
-use self::notices::{announce, deliver, settle, mark_done, wake};
-pub(super) use self::notices::{serve};
-mod headers;
-use self::headers::{wave_out_prepare_header, wave_out_unprepare_header, wave_out_write};
+use self::notices::announce;
+pub(super) use self::notices::serve;
+use sake_winmm_core::wave::control::{BreakLoop, Close, Pause, Playing, Reset, Restart};
+use sake_winmm_core::wave::headers::{UnprepareHeader, Write, wave_out_prepare_header};
 use sake_winmm_core::wave::open::WaveOutOpen;
+use sake_winmm_core::wave::position::GetPosition;
 use sake::win::abi::{self, Guest};
 use kome::ProcessId;
 
@@ -19,40 +18,29 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
-use sake::win::{Env, Reply};
+use sake::win::Env;
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 12] = [
     api!(Winmm, "waveInGetNumDevs", narrow pure(counting) wave_in_get_num_devs, loads WaveDevices),
     api!(Winmm, "waveOutGetNumDevs", narrow pure(counting) wave_out_get_num_devs, loads WaveDevices),
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
-    api!(Winmm, "waveOutClose", wave_out_close),
-    api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
-    api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
-    api!(Winmm, "waveOutWrite", wave_out_write),
-    api!(Winmm, "waveOutPause", wave_out_pause),
-    api!(Winmm, "waveOutRestart", wave_out_restart),
-    api!(Winmm, "waveOutReset", wave_out_reset),
-    api!(Winmm, "waveOutBreakLoop", wave_out_break_loop),
-    api!(Winmm, "waveOutGetPosition", wave_out_get_position),
+    api!(Winmm, "waveOutClose", narrow step(playing) Close),
+    api!(Winmm, "waveOutPrepareHeader", narrow pure(playing) wave_out_prepare_header),
+    api!(Winmm, "waveOutUnprepareHeader", narrow step(playing) UnprepareHeader),
+    api!(Winmm, "waveOutWrite", narrow step(playing) Write),
+    api!(Winmm, "waveOutPause", narrow step(playing) Pause),
+    api!(Winmm, "waveOutRestart", narrow step(playing) Restart),
+    api!(Winmm, "waveOutReset", narrow step(playing) Reset),
+    api!(Winmm, "waveOutBreakLoop", narrow step(playing) BreakLoop),
+    api!(Winmm, "waveOutGetPosition", narrow step(playing) GetPosition),
 ];
 
-/// MMSYSERR_* と WAVERR_*。
+/// MMSYSERR_NOERROR と WAVERR_BADFORMAT。
 const MMSYSERR_NOERROR: u32 = 0;
-const MMSYSERR_INVALHANDLE: u32 = 5;
 const WAVERR_BADFORMAT: u32 = 32;
-const WAVERR_STILLPLAYING: u32 = 33;
-const WAVERR_UNPREPARED: u32 = 34;
-/// WAVEHDR の dwFlags。
-/// WAVEHDR の大きさと、dwFlags の位置。
-const WAVEHDR_LEN: u32 = 32;
-const FLAGS_AT: u32 = 16;
-/// MMTIME の大きさと単位。
-const MMTIME_LEN: u32 = 12;
-/// 通知のメッセージ (MM_WOM_* と WOM_* は同じ番号)。
+/// 装置を開いた通知 (MM_WOM_OPEN と WOM_OPEN は同じ番号)。
 const WOM_OPEN: u32 = 0x3BB;
-const WOM_CLOSE: u32 = 0x3BC;
-const WOM_DONE: u32 = 0x3BD;
 /// 通知のスレッドの一回の処理で、待ちが直ちに解けてやり直す回数の上限。
 pub(super) const RETRIES: u32 = 4;
 
@@ -81,10 +69,10 @@ fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Counting<'a> {
     Counting { counted: &mut winmm.counted, next: winmm.next, speakers }
 }
 
-/// 開いている装置。無ければ MMSYSERR_INVALHANDLE を返す。
-fn wave_of(winmm: &Winmm, handle: u32) -> Result<(), Reply> {
-    match winmm.waves.get(&handle) {
-        Some(wave) if !wave.closed => Ok(()),
-        Some(_) | None => Err(Reply::Return(MMSYSERR_INVALHANDLE)),
-    }
+/// 開いた装置の関数の借りる状態。
+fn playing<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Playing<'a> {
+    let process = ctx.process();
+    let (winmm, _, env) = ctx.parts();
+    let now = env.kernel.now();
+    Playing { guest: sake::win::step::Guest::new(env, process), waves: &mut winmm.waves, loudness: &mut winmm.loudness, now }
 }
