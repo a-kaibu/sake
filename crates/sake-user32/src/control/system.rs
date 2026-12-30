@@ -5,7 +5,7 @@ use sake::end::End;
 use sake::win::api::Dll;
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use crate::usage::Usage;
+use sake_user32_core::classes::Usage;
 use crate::{Class, Encoding, User};
 pub use sake_user32_core::control::SystemClass;
 
@@ -81,7 +81,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let entry = Class {
         encoding: if matches!(class, SystemClass::Toolbar | SystemClass::Rebar | SystemClass::StatusBar | SystemClass::ComboBoxEx | SystemClass::ToolTip) { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icons: crate::class::icon::ClassIcons::NONE, background, cursor: 0, menu_name: None, windows: Usage::default(),
+        style, window_extra: class.window_extra(), icons: sake_user32_core::classes::ClassIcons::NONE, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
