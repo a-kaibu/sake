@@ -7,14 +7,17 @@ use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_geom::Point;
 use sake_save::Save;
-use sake_user32_core::listview::keys::{Held, Listing};
+use sake_user32_core::listview::keys::Listing;
+use sake_user32_core::listview::act::{Act, Mouse, Press, phase_steps};
+use super::act::steps;
 use sake_user32_core::listview::label;
 use sake_user32_core::listview::mouse::{self, Button, Clicked, Focusing};
 use sake_user32_core::listview::press::{self, Pushed};
 use sake_user32_core::listview::scroll::Width;
 use sake_user32_core::listview::{self as model, Change, Plan};
 
-use super::{API, LVN_ITEMACTIVATE, Act, Note, view::height_of, view::hit_item, notify, state::state_of, step_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU};
+use sake_user32_core::listview::notice::LVN_ITEMACTIVATE;
+use super::{API, Note, view::height_of, view::hit_item, notify, state::state_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU};
 use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Send, Step, Words};
@@ -34,45 +37,6 @@ pub(super) struct Pressing {
     pub(super) right: bool,
     /// ドラッグになったときの段。ドラッグを測っていない押し方は `None`。
     pub(super) drag: Option<Vec<Step>>,
-}
-
-/// 押されたボタン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Mouse {
-    /// クライアントの座標。
-    x: i16,
-    /// クライアントの座標。
-    y: i16,
-    /// 右のボタンか。
-    right: bool,
-    /// ダブルクリックか。
-    double: bool,
-    /// Shift と Ctrl。
-    held: Held,
-}
-
-/// ボタンの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Press {
-    /// マウスを捕まえて放し、WM_CAPTURECHANGED と NM_RELEASEDCAPTURE を送る。
-    Grab(Mouse),
-    /// 押した所の手順を行う。
-    Click(Mouse),
-    /// ボタンが離れるまで捕まえる。
-    Capture,
-    /// 捕まえを放して WM_CAPTURECHANGED を送る。
-    Uncapture,
-    /// フォーカスを取る。
-    TakeFocus,
-    /// フォーカスが `item` に残っていれば、その選びを外す。
-    Settle(u32),
-    /// NM_RCLICK の答えを受けた。0 なら WM_CONTEXTMENU を自分へ送る。
-    Context {
-        /// 画面の座標。
-        x: i32,
-        /// 画面の座標。
-        y: i32,
-    },
 }
 
 /// ボタンの段 `step` を行い、続きの段を返す。`answer` は前に送った知らせの答え。
@@ -166,10 +130,7 @@ fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<
         (NONE, i16::try_from(label::missed(x, &widths).ok_or_else(refused)?).map_err(|_| refused())?)
     };
     let flags = mouse::key_flags(held);
-    let mut tail = Vec::new();
-    for phase in found.after {
-        tail.push(step_of(hwnd, phase));
-    }
+    let mut tail = steps(list, hwnd, phase_steps(found.after));
     if let Some(old) = found.settle {
         tail.push(then(hwnd, Act::Press(Press::Settle(old))));
     }
@@ -189,28 +150,23 @@ fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<
         }
     }
     let drag = found.drag.map(|phases| {
-        let mut steps = Vec::new();
-        for phase in phases {
-            steps.push(step_of(hwnd, phase));
-        }
+        let mut after = steps(list, hwnd, phase_steps(phases));
         let code = press::drag_code(right);
-        steps.push(notify(list, hwnd, Note::Dragging { code, item: index, x: at_x, y: at_y }, Check::Nothing));
-        steps
+        after.push(notify(list, hwnd, Note::Dragging { code, item: index, x: at_x, y: at_y }, Check::Nothing));
+        after
     });
-    let mut steps = Vec::new();
+    let mut out = Vec::new();
     if found.focus == Focusing::Before {
-        steps.push(then(hwnd, Act::Press(Press::TakeFocus)));
+        out.push(then(hwnd, Act::Press(Press::TakeFocus)));
     }
-    for phase in found.before {
-        steps.push(step_of(hwnd, phase));
-    }
+    out.extend(steps(list, hwnd, phase_steps(found.before)));
     if found.waits {
         list.pressing = Some(Pressing { x: screen.x, y: screen.y, rest: tail, right, drag });
-        steps.push(then(hwnd, Act::Press(Press::Capture)));
+        out.push(then(hwnd, Act::Press(Press::Capture)));
     } else {
-        steps.append(&mut tail);
+        out.append(&mut tail);
     }
-    Ok(steps)
+    Ok(out)
 }
 
 /// SetFocus(一覧) の段。活性でない隠れたウィンドウの中の一覧は、先にそのウィンドウを活性にする。

@@ -37,15 +37,15 @@ fn immediate(objects: &Objects<Kind>, id: Id) -> Result<Id, Halt> {
 }
 
 /// 命令を出す。
-type Told = Result<Step<Rebinding, Dropped>, Halt>;
+pub(super) type Told = Result<Step<Rebinding, Dropped>, Halt>;
 
 /// 文脈 `context` に命令 `commands` を出してもらう。
-const fn tell(context: Id, commands: Vec<Command>) -> Told {
+pub(super) const fn tell(context: Id, commands: Vec<Command>) -> Told {
     Ok(Step::Ask(Rebinding { context, commands, released: Vec::new() }, Dropped))
 }
 
 /// 命令を出し終えた。
-const fn told() -> Told {
+pub(super) const fn told() -> Told {
     Ok(Step::Done(Answer::new(0)))
 }
 

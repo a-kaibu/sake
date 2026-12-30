@@ -1,16 +1,15 @@
 //! SysListView32 (comctl32 5.82) の項目の状態の変え方。
 //!
 //! Windows 実機 (guest/listview.golden) で測った決まり:
-//! - 状態を一つ変えるときは、親に LVN_ITEMCHANGING (変える欄だけの新旧) を送り、親が 0 を返せば変えて、値が違うときだけ
-//!   LVN_ITEMCHANGED を送る。
+//! - 状態を一つ変えるときは、親に LVN_ITEMCHANGING (変える欄だけの新旧) を送り、親が 0 を返せば変えて、値が違うときだけ LVN_ITEMCHANGED を送る。
 //! - フォーカスを別の項目へ移すときは、移す先の CHANGING の後に、今の項目のフォーカスを外す CHANGING と CHANGED を送り、後で移す先を変える。
 //! - 一つしか選べない一覧で項目を選ぶときは、先に他の選んだ項目かフォーカスのある項目の選びを外す。選んだ状態の項目を足すときは、その前にも選んだ項目の選びを外す。
 //! - 親がフォーカスを手放すのを拒むと、フォーカスは移らず、相手の他の欄だけが変わる (知らせの欄は尋ねたまま)。
-//! - -1 (全ての項目) で選ぶときとフォーカスを外すときは全ての項目に CHANGING を送り、選びを外すときは選んだ項目だけに送る。
-//!   親が一つを拒んでも TRUE。一つしか選べない一覧の全ての選びは何もせず FALSE。
-//! - 項目を消すときは、先に選びを外し、フォーカスがあって他の項目があれば次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM を送る。
+//! - -1 (全ての項目) で選ぶときとフォーカスを外すときは全ての項目に CHANGING を送り、選びを外すときは選んだ項目だけに送る。親が一つを拒んでも TRUE。一つしか選べない一覧の全ての選びは何もせず FALSE。
+//! - 項目を消すときは先に選びを外し、フォーカスがあって他の項目があれば次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM を送る。
 
 use sake_save::Save;
+pub mod act;
 pub mod column;
 pub mod drag;
 pub mod edits;
@@ -19,6 +18,7 @@ pub mod keys;
 pub mod label;
 mod mark;
 pub mod mouse;
+pub mod notice;
 pub mod press;
 pub mod protocol;
 pub mod query;

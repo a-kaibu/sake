@@ -11,7 +11,8 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_user32_core::listview::column::{self, Content, Fitting, Sizing, WidthAsk, Widening};
 
-use super::act::Act;
+use sake_user32_core::listview::act::Act;
+use sake_user32_core::listview::notice::HDN_ITEMCHANGING;
 use super::view::measure_wide;
 use super::{API, notify_from_header, state::state_of, then};
 use crate::User;
@@ -21,10 +22,6 @@ use crate::dialog::{Shape, insert};
 use crate::seq;
 use crate::{Family, Role};
 
-/// HDN_ITEMCHANGINGW。
-pub(super) const HDN_ITEMCHANGING: u32 = 0xFFFF_FEC0;
-/// HDN_ITEMCHANGEDW。
-pub(super) const HDN_ITEMCHANGED: u32 = 0xFFFF_FEBF;
 /// 見出しの様式 (WS_CHILD | WS_VISIBLE | HDS_FULLDRAG | HDS_DRAGDROP | HDS_HIDDEN)。
 const HEADER_STYLE: u32 = 0x5000_00C8;
 

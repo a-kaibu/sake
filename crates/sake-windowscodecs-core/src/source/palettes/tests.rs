@@ -7,7 +7,7 @@ use crate::bitmap::{Bitmap, Held};
 use crate::foreign::Lazy;
 use crate::lock::Locks;
 use crate::object::Face;
-use crate::testing::guest;
+use crate::testing::holding;
 use crate::turning::Clipper;
 
 const THIS: u32 = 0x10;
@@ -40,7 +40,7 @@ proptest! {
         let pixels = if pending { Pixels::Pending(SOURCE) } else { Pixels::Held(Held { at: 4, stride: 4 }) };
         let mut objects = placed(pixels, held.then(|| palette(transparent)));
         let mut memory = BTreeMap::new();
-        let started = CopyPalette::start(State { objects: &mut objects, guest: guest(&mut memory) }, (ComObject(THIS), Va::new(OUT)));
+        let started = CopyPalette::start(holding(&mut objects, &mut memory), (ComObject(THIS), Va::new(OUT)));
         if pending {
             let asked = match started {
                 Ok(Step::Ask(Wanted::Load { this }, _)) => Some(this),
@@ -63,7 +63,7 @@ proptest! {
         let mut objects = Objects::default();
         objects.insert(Face::Bitmap, THIS, Object::GuestBitmap(Lazy { source: SOURCE }));
         let mut memory = BTreeMap::new();
-        let started = CopyPalette::start(State { objects: &mut objects, guest: guest(&mut memory) }, (ComObject(THIS), Va::new(out)));
+        let started = CopyPalette::start(holding(&mut objects, &mut memory), (ComObject(THIS), Va::new(out)));
         let asked = match started {
             Ok(Step::Ask(wanted, _)) => Some(wanted),
             _ => None,

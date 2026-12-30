@@ -1,15 +1,9 @@
 //! glu32 の関数の表。行列・投影・文字列の処理は [`sake_gl::glu::calls`]。小数の引数は x64 の番地の幅で運べないので、行は殻が持つ。
 
-use sake_gl::glu::calls::{self, ErrorString, GetString, GluAddress, Mapping, Text, WideErrorString};
+use sake_gl::glu::calls::{self, images, ErrorString, GetString, GluAddress, Mapping, Text, WideErrorString};
 use sake_gl::glu::{Camera, GluString, Lens, Region, View};
 use sake_gl::matrix::Planes;
 use sake_gl::view::View as State;
-use sake_gl::image::{Element, Image, Packing, PixelFormat};
-use sake_gl::glu::scale::{Extent as Size2, LEVEL_TYPE, Refusal, Sheet, Words, image_of, row_piece};
-use sake_gl::order::{Kept, NewLevel, Order, Row};
-use sake_gl::pixel::Store;
-use sake_gl::texture::{LARGEST, Target};
-use sake_gl::texture::upload::Size;
 
 use core::fmt::Debug;
 
@@ -19,19 +13,13 @@ use sake::guest::Va;
 use sake::win::{Reply, state};
 
 use sake::win::api::{Api, api};
-use sake::win::args::{GlEnum, GlInt};
 use sake::win::ctx::{Ctx, Then};
 use sake::win::step::{Answer, Arrived, Carried, Carry, Halt, Keep, ended};
 
 use super::Opengl32;
-use super::images::write_part;
-use super::query::ask;
+use super::contexts::wgl;
 use super::needs::place_strings;
-use super::orders::submit;
 
-mod images;
-
-use images::{build_line, build_plane, scale_image};
 use super::view::view;
 
 sake::win::leaf::leaf!(Glu32);
@@ -41,8 +29,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[&APIS, &super::quadric::APIS];
 
 /// glu32 の関数。
 pub static APIS: [Api; 12] = [
-    api!(Glu32, "gluBuild1DMipmaps", build_line),
-    api!(Glu32, "gluBuild2DMipmaps", build_plane),
+    api!(Glu32, "gluBuild1DMipmaps", narrow pure(wgl) images::build_line),
+    api!(Glu32, "gluBuild2DMipmaps", narrow pure(wgl) images::build_plane),
     api!(Glu32, "gluErrorString", narrow step(nothing) Text<ErrorString>),
     api!(Glu32, "gluErrorUnicodeStringEXT", narrow step(nothing) Text<WideErrorString>),
     api!(Glu32, "gluGetString", narrow step(nothing) Text<GetString>),
@@ -51,7 +39,7 @@ pub static APIS: [Api; 12] = [
     api!(Glu32, "gluPerspective", perspective),
     api!(Glu32, "gluPickMatrix", pick_matrix),
     api!(Glu32, "gluProject", project),
-    api!(Glu32, "gluScaleImage", scale_image),
+    api!(Glu32, "gluScaleImage", narrow pure(view) images::scale_image),
     api!(Glu32, "gluUnProject", unproject),
 ];
 

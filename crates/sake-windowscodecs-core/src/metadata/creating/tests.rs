@@ -3,44 +3,21 @@
 use std::rc::Rc;
 
 use proptest::prelude::*;
-use sake_image::{Container, File};
+use sake_image::Container;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::*;
-use crate::decoder::state::Scanned;
-use sake_ole32_core::flow::Spot;
-use crate::testing::word;
+use crate::testing::{decoding, word};
 
 /// 物と出力先。
 const THIS: u32 = 0x1000;
 const OUT: u32 = 0x4000;
-/// 1x1 の GIF。
-const GIF: &[u8] = b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;";
-
 fn decoder(container: Container) -> Objects {
-    let mut file = File::read(GIF).unwrap();
-    file.container = container;
-    let decoding = Decoding {
-        tap: Tap::Inner(0),
-        base: 0,
-        data: Rc::from(GIF),
-        file: Rc::new(file),
-        left: Spot::At(0),
-        reader: 0,
-        copied: BTreeMap::new(),
-        roomy: false,
-        shrunk: Vec::new(),
-        profiled: false,
-        asked: BTreeMap::new(),
-        handled: false,
-        scanned: Scanned::Upto(1),
-        idat: None,
-        scan: None,
-        animation: None,
-    };
+    let mut decoding = decoding();
+    Rc::make_mut(&mut decoding.file).container = container;
     let mut objects = Objects::default();
     objects.insert(Face::Decoder, THIS, Object::Decoder(Box::new(decoding)));
     objects

@@ -21,11 +21,6 @@ pub use ten_device::*;
 
 use super::context_state::create_context_state;
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
-use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
-use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresource};
-use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
-use crate::d3d11::shrink::generate_mips;
-use crate::d3d11::resolve::resolve_subresource;
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::sharing::open_shared_resource;
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
