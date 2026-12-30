@@ -24,7 +24,7 @@ mod recipe;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 作る・開く・閉じる関数の触る所。
 pub trait Namespace {
