@@ -1,19 +1,14 @@
 //! 写像の指定の解釈 (`section_spec`・`view_kind`・`open_rights`・`allowed`・`span`) の、全ての 32 ビットの値についての
 //! 性質。Windows 実機との照合は guest/filemap.c・guest/filemap2.c の縦断試験。
 
-use crate::mapping::Allowed;
-use sake::win::kernel32::mapping::SectionProtect;
-use sake::win::kernel32::mapping::SectionRights;
-use crate::mapping::SectionSpec;
-use crate::mapping::Span;
-use sake::win::kernel32::mapping::ViewKind;
-use crate::mapping::allowed;
-use crate::mapping::open_rights;
-use crate::mapping::section_spec;
-use crate::mapping::span;
-use crate::mapping::view_kind;
-use sake::guest::PAGE;
-use sake::win::error::WinError;
+use sake_winapi::error::WinError;
+
+use super::rules::{Allowed, SectionSpec, allowed, open_rights, section_spec, view_kind};
+use super::span::{Backing, Cut, Extent, Span, Truncation, Window, cut, extent, span};
+use sake_geom::Span as Range;
+use crate::memory::pages::PAGE;
+use crate::handles::SectionRights;
+use crate::sync::{SectionProtect, ViewKind};
 
 /// 扱える保護の指定は下の 8 ビットが五つの権限で上が 0・SEC_COMMIT・SEC_RESERVE だけで、PAGE_NOACCESS と 0 は
 /// INVALID_PARAMETER (guest/filemap.golden の create.noaccess・create.zero_protect)。
@@ -82,7 +77,7 @@ fn view_spans_follow_the_measured_table() {
     let size: u32 = kani::any();
     kani::assume(len != 0);
     let exact: bool = kani::any();
-    match span(len, offset, size, exact) {
+    match span(Window { len, range: Range { start: offset, len: size }, exact }) {
         Span::Valid(at, view) => {
             assert_eq!(at, offset);
             assert_eq!(at % 0x1_0000, 0);
@@ -92,5 +87,32 @@ fn view_spans_follow_the_measured_table() {
         }
         Span::Refused(error) => assert!(error == WinError::code::<1132>() || error == WinError::ACCESS_DENIED),
         Span::Unmeasured => {}
+    }
+}
+
+/// 決まった大きさは 0 でなくファイルの中に収まり、指定があれば指定どおり。
+#[kani::proof]
+#[kani::unwind(1)]
+fn backed_extents_stay_inside_the_file() {
+    let (file, asked): (u64, u64) = (kani::any(), kani::any());
+    match extent(Backing { file, asked }) {
+        Extent::Valid(len) => {
+            let len = u64::from(len);
+            assert!(len != 0 && len <= file && (asked == 0 || asked == len) && (asked != 0 || file == len));
+        }
+        Extent::Refused(_) => assert!(asked > file || (file == 0 && asked == 0)),
+        Extent::Unsupported(_) => assert!(asked <= file && file >= 1 << 32),
+    }
+}
+
+/// 写像の見せる所を失う切り詰めは必ず拒み、縮めない変更は必ず許す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn mapped_files_are_not_cut() {
+    let (held, file, len): (Option<u32>, u64, u64) = (kani::any(), kani::any(), kani::any());
+    match cut(Truncation { held, file, len }) {
+        Cut::Free => assert!(held.is_none() || len >= file),
+        Cut::Refused => assert!(len < file && held.is_some_and(|held| len < u64::from(held))),
+        Cut::Unmeasured => assert!(len < file && held.is_some_and(|held| len >= u64::from(held))),
     }
 }
