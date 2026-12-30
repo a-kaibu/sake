@@ -77,7 +77,7 @@ impl Flats<'_> {
 pub type ScrollInfo = (Hwnd, ScrollBar, Va, Bool32);
 
 /// 平らなスクロールバーの関数の頼み。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Request {
     /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか。答えは [`Told::Version6`]。
     Version6,
@@ -113,7 +113,7 @@ pub enum Probe {
 }
 
 /// 頼みの答え。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Told {
     /// 版 6 を求めるか。
     Version6(bool),
