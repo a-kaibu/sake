@@ -1,6 +1,6 @@
 # crypt32 の測定
 
-## CryptBinaryToStringA・CryptBinaryToStringW (cryptenc.golden・cryptstep.golden、CI の windows-2025、2026-12-22、masu の移植)
+## CryptBinaryToStringA・CryptBinaryToStringW (cryptenc.golden・cryptroom.golden・cryptstep.golden、CI の windows-2025、2026-12-22、masu の移植)
 
 - 書式: 0・3・9 は見出し (CERTIFICATE・NEW CERTIFICATE REQUEST・X509 CRL) の間の Base64、1・6・7 は Base64、2 はそのまま、4・8 は十六進、5 は字の列、A は番地、B は番地と字の列、C は続けて書く十六進、D は詰め物の無い BASE64URI。E から上と、STRICT などの他の旗は ERROR_INVALID_PARAMETER (87)。
 - 行の終わりは CR LF、NOCR なら LF、NOCRLF (と両方) なら無し。十六進 (4・8) は NOCRLF で一行になり、空白は一つずつ。5・A・B は NOCRLF でも列の並びのまま続く。

@@ -1,6 +1,3 @@
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::form::Format;
@@ -12,6 +9,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::*;
 use crate::cases::D2d1Case;
 use crate::state::State;
+use crate::tests::{process, put, words};
 
 /// 番地 1 にだけ描画先がある。
 #[derive(Clone)]
@@ -43,10 +41,6 @@ struct World {
     memory: BTreeMap<u32, u8>,
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn world(kind: Option<u32>, pixels: [u32; 2], dots: [u32; 2]) -> World {
     let facts = Facts { kind, format: Format { code: 87, alpha: 1 }, pixels, dots: dots.map(Real::from_bits) };
     let state = State::new([0; 12]);
@@ -59,12 +53,11 @@ impl World {
     }
 
     fn put(&mut self, at: u32, words: &[u32]) {
-        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        Guest::new(&mut self.memory, process()).write(Va::new(at), &bytes).unwrap();
+        put(&mut self.memory, at, words);
     }
 
     fn word(&mut self, at: u32) -> u32 {
-        u32::from_le_bytes(Guest::new(&mut self.memory, process()).read(Va::new(at)).unwrap())
+        words(&mut self.memory, at, 1)[0]
     }
 }
 

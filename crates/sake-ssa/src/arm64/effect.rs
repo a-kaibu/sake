@@ -17,20 +17,23 @@ pub enum Data {
     Vector(V128),
     /// 続く 128 ビットの値二つ (番地の小さい側から)。
     Pair([V128; 2]),
+    /// 0 を 64 バイト (DC ZVA の塊)。番地は 64 の倍数。
+    Zeros,
 }
 
 impl Data {
     /// バイト数。
     ///
     /// # 契約
-    /// - 後: 1・2・4・8・16・32 のどれか @flux @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    #[flux_rs::spec(fn(Self) -> u64{v: 1 <= v && v <= 32})]
+    /// - 後: 1・2・4・8・16・32・64 のどれか @flux @test(arm64_blocks_and_their_rewrites_match_the_reference)
+    #[flux_rs::spec(fn(Self) -> u64{v: 1 <= v && v <= 64})]
     #[must_use]
     pub const fn bytes(self) -> u64 {
         match self {
             Data::One(size, _) => size.span().bytes(),
             Data::Two(_) | Data::Vector(_) => Span::B16.bytes(),
             Data::Pair(_) => 32,
+            Data::Zeros => sake_arm64::exec::LINE,
         }
     }
 
@@ -38,8 +41,8 @@ impl Data {
     pub(super) fn same_kind(self, other: Data) -> bool {
         match (self, other) {
             (Data::One(a, _), Data::One(b, _)) => a == b,
-            (Data::Two(_), Data::Two(_)) | (Data::Vector(_), Data::Vector(_)) | (Data::Pair(_), Data::Pair(_)) => true,
-            (Data::One(..) | Data::Two(_) | Data::Vector(_) | Data::Pair(_), _) => false,
+            (Data::Two(_), Data::Two(_)) | (Data::Vector(_), Data::Vector(_)) | (Data::Pair(_), Data::Pair(_)) | (Data::Zeros, Data::Zeros) => true,
+            (Data::One(..) | Data::Two(_) | Data::Vector(_) | Data::Pair(_) | Data::Zeros, _) => false,
         }
     }
 }
@@ -84,6 +87,7 @@ impl Action for Effect {
             Effect::Store { addr, data: Data::One(_, value), when } => [Some(addr), Some(value), None, when],
             Effect::Store { addr, data: Data::Vector(value), when } => [Some(addr), Some(value.0), None, when],
             Effect::Store { addr, data: Data::Two([low, high]) | Data::Pair([V128(low), V128(high)]), when } => [Some(addr), Some(low), Some(high), when],
+            Effect::Store { addr, data: Data::Zeros, when } => [Some(addr), None, None, when],
             Effect::Leave { when } => [Some(when), None, None, None],
         };
         used.into_iter().flatten()
@@ -100,6 +104,7 @@ impl Action for Effect {
                     Data::Two(values) => Data::Two(values.map(&mut map)),
                     Data::Vector(value) => Data::Vector(value.map(&mut map)),
                     Data::Pair(values) => Data::Pair(values.map(|value| value.map(&mut map))),
+                    Data::Zeros => Data::Zeros,
                 };
                 Effect::Store { addr, data, when: when.map(map) }
             }
@@ -162,7 +167,7 @@ impl Action for Effect {
         match (self, at) {
             (Effect::Store { data: Data::One(size, _), .. }, 1) => Seen::Low(size.bits()),
             (Effect::Store { data: Data::Vector(_), .. }, 1) | (Effect::Store { data: Data::Pair(_), .. }, 1 | 2) => Seen::Low(u128::BITS),
-            (Effect::Leave { .. }, _) | (Effect::Store { data: Data::One(..) | Data::Vector(_), .. }, 2) | (Effect::Store { data: Data::Two(_) | Data::Pair(_), .. }, 3) => Seen::NonZero,
+            (Effect::Leave { .. }, _) | (Effect::Store { data: Data::Zeros, .. }, 1) | (Effect::Store { data: Data::One(..) | Data::Vector(_), .. }, 2) | (Effect::Store { data: Data::Two(_) | Data::Pair(_), .. }, 3) => Seen::NonZero,
             (Effect::Load { .. } | Effect::LoadVector { .. } | Effect::Store { .. }, _) => Seen::Low(u64::BITS),
         }
     }

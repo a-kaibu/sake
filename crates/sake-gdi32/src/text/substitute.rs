@@ -9,6 +9,7 @@
 //! ([`super::fontlist::lists`]、綴りの一つしか無いビットマップの書体を含む) で決める。機械に有るのにファイルを受け取っていない書体は
 //! 代わりの面にしない (名前に結ばないまま、寸法を尋ねれば拒む)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_kernel32_core::ctype::upper;
 
 include!(concat!(env!("OUT_DIR"), "/fontnames_table.rs"));
@@ -54,7 +55,7 @@ pub(super) const fn stand_in(pitch_and_family: u8) -> Option<StandIn> {
 /// - 後: 縦書きの書体の `@` を除いた名前が、書体の家族の綴り・置き換えの名前・列挙した書体のどれかと
 ///   LCMAP_UPPERCASE の写しで一致すれば真 @test(names_on_the_japanese_machine_keep_their_own_face)
 pub(super) fn installed(name: &[u16]) -> bool {
-    let want = name.strip_prefix(&[u16::from(b'@')]).unwrap_or(name);
+    let want = name.strip_prefix(&[u16::from(b'@')]).absent(Absent::Omitted, name);
     FONT_NAMES_932.iter().any(|known| known.encode_utf16().map(upper).eq(want.iter().copied())) || super::fontlist::lists(want)
 }
 

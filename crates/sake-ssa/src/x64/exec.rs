@@ -3,7 +3,7 @@
 
 use sake_cpu::Flags;
 use sake_cpu::alu::Cond;
-use sake_x64::inst::{AddrSize, Op, Place, Seg};
+use sake_x64::inst::{AddrSize, Branch, Op, Place, Seg, Stack};
 use sake_x64::{Bank, ByteHigh, Reg, RegRef, Width};
 
 use crate::build::Builder;
@@ -97,11 +97,11 @@ impl Exec<'_> {
                 self.write(Width::W8, dst, value);
             }
             Op::Cmov { cond, width, dst, src } => self.cmov(cond, width, dst, src),
-            Op::Push { width, src } => {
+            Op::Stack(Stack::Push { width, src }) => {
                 let value = self.operand(width, src);
                 self.push(width, value);
             }
-            Op::Pop { width, dst } => self.pop_to(width, dst),
+            Op::Stack(Stack::Pop { width, dst }) => self.pop_to(width, dst),
             Op::Lahf => {
                 let low = self.flags.low_byte(self.b);
                 self.set_part(Width::W8, AH, low);
@@ -118,7 +118,7 @@ impl Exec<'_> {
                 self.set_part(width, DATA, fill);
             }
             Op::Xlat { seg, addr } => self.xlat(seg, addr),
-            Op::Leave { width } => {
+            Op::Stack(Stack::Leave { width }) => {
                 let frame = self.old.get(Reg::Rbp);
                 self.next.set(Reg::Rsp, frame);
                 let rbp = self.pop(width);
@@ -130,12 +130,11 @@ impl Exec<'_> {
                 }
             }
             Op::Nop => {}
-            Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => return self.branch(op),
+            Op::Branch(Branch::Call { .. } | Branch::Jmp { .. } | Branch::Jcc { .. } | Branch::Loop { .. } | Branch::Ret { .. }) => return self.branch(op),
             Op::DoubleShift { .. }
             | Op::Popcnt { .. }
             | Op::CmpxchgPair { .. }
-            | Op::Pushf { .. }
-            | Op::Popf { .. }
+            | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. })
             | Op::Str { .. }
             | Op::X87 { .. }
             | Op::Mmx { .. }

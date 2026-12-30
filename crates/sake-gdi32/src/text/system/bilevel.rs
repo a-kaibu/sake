@@ -47,8 +47,9 @@ impl Sized<'_> {
 /// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests widefont_matches_japanese_windows)
 pub(in crate::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter]) -> Result<Line, SystemError> {
     let found = measured(files, face, logical)?;
-    let (ascent, descent) = found.rows()?;
-    let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
+    let rows = found.rows()?;
+    let height = rows.height().ok_or(SystemError::Unsized)?;
+    let sake_gdi32_core::scaling::Rows { ascent, .. } = rows;
     let (mut steps, mut pixels) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
     for &letter in letters {
         let (glyph, step) = found.lettered(letter)?;

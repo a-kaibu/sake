@@ -4,10 +4,8 @@
 
 use sake_save::Save;
 use super::D2d1;
-use self::radial::RadialBrush;
-use sake_d2d1_core::bbrush::BitmapBrush;
 use super::factory::reals;
-use super::object::{Object, Thing, given, stranger, thing};
+use super::object::{Thing, given};
 use super::target::{keep, target};
 use sake::end::End;
 use sake::guest::Va;
@@ -17,11 +15,10 @@ use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
 pub(super) use sake_vector::brush::Look;
 
-mod values;
 pub(in crate::d2d1) mod radial;
 pub(in crate::d2d1) mod bitmap;
-pub(super) use values::{set_opacity, set_transform, get_opacity, get_transform, set_color, get_color, set_start_point, get_start_point, set_end_point, get_end_point, get_gradient_stop_collection};
 pub(super) mod stops;
+pub(super) mod view;
 pub(super) use stops::{Stops, stops, create_gradient_stop_collection};
 
 /// 単色のブラシ。
@@ -62,47 +59,6 @@ pub(super) fn look(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Look,
         let matrix = [xx, xy, yx, yy, x, y];
         Look { opacity, matrix }
     }))
-}
-
-/// 方法 `api` を呼んだブラシ `this` の、濃さと変換。
-pub(super) fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
-    match thing(dll, api, this)?.1 {
-        Thing::Solid(solid) => Ok(solid.look),
-        Thing::Linear(linear) => Ok(linear.look),
-        Thing::Radial(radial) => Ok(radial.look),
-        Thing::BitmapBrush(brush) => Ok(brush.look),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
-    }
-}
-
-/// 方法 `api` を呼んだブラシ `this` の濃さと変換を `change` で変える。
-#[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
-pub(super) fn set_look<F: FnOnce(&mut Look)>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, change: F) -> Result<Reply, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Object::Owned(_, Thing::Solid(Solid { look, .. }) | Thing::Linear(Linear { look, .. }) | Thing::Radial(RadialBrush { look, .. }) | Thing::BitmapBrush(BitmapBrush { look, .. }))) => {
-            change(look);
-            Ok(Reply::Return(0))
-        }
-        _ => Err(stranger(api)),
-    }
-}
-
-/// 方法 `api` を呼んだ単色のブラシ `this`。
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Solid, End>)]
-pub(super) fn solid<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Solid, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Object::Owned(_, Thing::Solid(solid))) => Ok(solid),
-        _ => Err(stranger(api)),
-    }
-}
-
-/// 方法 `api` を呼んだ線形グラデーションのブラシ `this`。
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Linear, End>)]
-pub(super) fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Linear, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Object::Owned(_, Thing::Linear(linear))) => Ok(linear),
-        _ => Err(stranger(api)),
-    }
 }
 
 /// ID2D1RenderTarget::CreateSolidColorBrush。

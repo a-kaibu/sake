@@ -1,6 +1,6 @@
 //! 分岐と繰り返しの命令。
 
-use sake_x64::inst::{AddrSize, LoopKind, Op, Target};
+use sake_x64::inst::{AddrSize, Branch, LoopKind, Op, Stack, Target};
 use sake_x64::{Reg, RegRef, Width, canonical};
 use crate::ir::{Bin, Value};
 use crate::x64::Effect;
@@ -19,26 +19,26 @@ impl Exec<'_> {
     /// 分岐・呼び出し・復帰を持ち上げ、次の命令の番地を返す。
     pub(super) fn branch(&mut self, op: Op) -> Option<Value> {
         match op {
-            Op::Jmp { target } => self.target(target),
-            Op::Call { target } => {
+            Op::Branch(Branch::Jmp { target }) => self.target(target),
+            Op::Branch(Branch::Call { target }) => {
                 let target = self.target(target)?;
                 let back = self.b.c(self.rip);
                 self.push(Width::W64, back);
                 Some(target)
             }
-            Op::Jcc { cond, target } => {
+            Op::Branch(Branch::Jcc { cond, target }) => {
                 let to = self.target(Target::Direct(target))?;
                 let holds = self.flags.cond(self.b, cond);
                 let fall = self.b.c(self.rip);
                 Some(self.b.select(holds, to, fall))
             }
-            Op::Loop { kind, target, addr } => {
+            Op::Branch(Branch::Loop { kind, target, addr }) => {
                 let to = self.target(Target::Direct(target))?;
                 let taken = self.loop_taken(kind, addr);
                 let fall = self.b.c(self.rip);
                 Some(self.b.select(taken, to, fall))
             }
-            Op::Ret { pop } => {
+            Op::Branch(Branch::Ret { pop }) => {
                 let target = self.pop(Width::W64);
                 let target = self.checked(target);
                 let above = self.next.get(Reg::Rsp);
@@ -66,17 +66,13 @@ impl Exec<'_> {
             | Op::CmpxchgPair { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
-            | Op::Push { .. }
-            | Op::Pop { .. }
-            | Op::Pushf { .. }
-            | Op::Popf { .. }
+            | Op::Stack(Stack::Push { .. } | Stack::Pop { .. } | Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Leave { .. })
             | Op::Lahf
             | Op::Sahf
             | Op::Flag(_)
             | Op::Extend { .. }
             | Op::SignSplit { .. }
             | Op::Xlat { .. }
-            | Op::Leave { .. }
             | Op::Str { .. }
             | Op::Nop
             | Op::X87 { .. }

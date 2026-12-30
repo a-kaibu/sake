@@ -4,6 +4,9 @@
 //! 既定のフォント (SYSTEM_FONT) の規則は Windows 実機 (guest/gditext.golden)、メモリの
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
 
+use sake_num::{Absent, OrAbsent};
+use sake_gdi32_core::runs::{Linked, Pen, Plain, kept_advance, linked_width};
+use sake_gdi32_core::typeset::Spacing;
 use sake_num::Clamped;
 use super::encoding::{self, Unit};
 use sake::win::kernel32::codepage::cp932::is_lead;
@@ -76,21 +79,18 @@ fn unit_width(unit: Unit) -> Option<u32> {
 /// - 拒む: 制御文字があれば `None`
 /// - 後: 幅の和と文字の数。`cumulative` ならバイトごとの累積幅 @test(sake::guests gditext::the_default_host_matches_windows)
 pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
-    let mut width = 0u32;
-    let mut chars = 0u32;
+    let mut plain = Plain { width: 0, chars: 0 };
     let mut cumulative_by_byte = Vec::new();
     let mut units = encoding::units(bytes);
     while let Some(unit) = units.read() {
-        let w = unit_width(unit)?;
-        width = width.wrapping_add(w);
-        chars = chars.wrapping_add(1);
+        plain = plain.with(unit_width(unit)?);
         if cumulative {
             for _ in 0..unit.byte_len() {
-                cumulative_by_byte.push(i64::from(width));
+                cumulative_by_byte.push(i64::from(plain.width));
             }
         }
     }
-    Some(SystemMeasure { width, chars, cumulative_by_byte })
+    Some(SystemMeasure { width: plain.width, chars: plain.chars, cumulative_by_byte })
 }
 
 /// 文字の番号の幅 (GetCharWidth32A・GetCharABCWidthsA の番号)。測った形でなければ `None`。
@@ -156,7 +156,7 @@ fn memfont_unit_code(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::F
     let Ok(decoded) = cp932::decode(&bytes, Invalid::Fail) else {
         return Ok(None);
     };
-    let cp = u32::from(decoded.first().copied().unwrap_or(0));
+    let cp = u32::from(decoded.first().copied().absent(Absent::Empty, 0));
     if cp > 0x7f && crate::text::ttf::glyph_of(ttf, cp) == 0 {
         return Err(MemfontError::NonAscii);
     }
@@ -214,7 +214,7 @@ fn linked_invalid_width(logical: &crate::text::font::Font) -> Result<i64, Memfon
     let table = if negative { &LINKED_INVALID_NEGATIVE } else { &LINKED_INVALID_POSITIVE };
     let row = usize::try_from(height.unsigned_abs().saturating_sub(1)).map_err(|_| MemfontError::LinkedHeight)?;
     let base = table.get(row).copied().ok_or(MemfontError::LinkedHeight)?;
-    Ok(i64::from(base).saturating_add(i64::from(logical.is_bold())))
+    Ok(linked_width(Linked { base, bold: logical.is_bold() }))
 }
 
 /// メモリフォントの文字列の幅。文字の間隔を 1 文字ごとに足す。
@@ -224,7 +224,7 @@ fn linked_invalid_width(logical: &crate::text::font::Font) -> Result<i64, Memfon
 /// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 pub(super) fn measure_memfont(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
-    let mut width = 0i64;
+    let mut pen = Pen::default();
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
     let mut units = encoding::units(bytes);
     while let Some(unit) = units.read() {
@@ -232,21 +232,13 @@ pub(super) fn measure_memfont(ttf: &crate::text::ttf::Ttf, logical: &crate::text
             Some(cp) => crate::text::truetype::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
             None => linked_invalid_width(logical)?,
         };
-        let w = memfont_extra(base, extra);
-        width = width.checked_add(w).ok_or(MemfontError::Overflow)?;
+        let w = kept_advance(Spacing { width: base, extra });
+        pen = pen.plus(w).ok_or(MemfontError::Overflow)?;
         if cumulative {
             for _ in 0..unit.byte_len() {
-                cumulative_by_byte.push(width);
+                cumulative_by_byte.push(pen.0);
             }
         }
     }
-    Ok(MemfontMeasure { width, cumulative_by_byte })
-}
-
-/// 文字の間隔を足した幅: 負でも 1 を残す (幅 0 の文字は 0 のまま)。
-///
-/// # 契約
-/// - 後: 間隔を足した幅 @test(sake::guests gdifont::the_default_host_matches_windows)
-pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
-    w.saturating_add(extra).max(w.min(1))
+    Ok(MemfontMeasure { width: pen.0, cumulative_by_byte })
 }

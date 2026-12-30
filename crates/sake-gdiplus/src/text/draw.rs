@@ -207,7 +207,7 @@ impl Molds<'_> {
             let (style, down) = (self.style, self.down);
             let made = |sized: &Sized<'_>| {
                 let stamp = match style {
-                    Style::Gray => sized.gray(glyph, (right, down)),
+                    Style::Gray => sized.gray(glyph, sake_geom::Point { x: right, y: down }),
                     Style::Split | Style::Color => sized.colored(glyph, right),
                     Style::Bare | Style::Fine | Style::Solid => sized.solid(glyph),
                 };

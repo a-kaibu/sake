@@ -90,7 +90,7 @@ pub mod shift;
 pub mod hit;
 pub mod hung;
 pub mod insets;
-pub mod input;
+pub mod imedesk; pub mod input;
 pub mod keys;
 pub mod layout;
 pub mod hotkey;

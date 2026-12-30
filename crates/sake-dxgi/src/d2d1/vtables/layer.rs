@@ -1,8 +1,9 @@
 //! ID2D1Layer の仮想関数の表。
 
+use crate::d2d1::brush::view::values;
 use sake::win::api::api;
+use sake_d2d1_core::values as brush_values;
 use sake::win::ole32::com::{Interface, Slot};
-use crate::d2d1::layer::get_size;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::factory::get_factory;
 
@@ -15,6 +16,6 @@ pub static ID2D1LAYER: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Layer::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Layer::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1Layer::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1Layer::GetSize", get_size)),
+        Slot::Api(api!(D2d1, "ID2D1Layer::GetSize", narrow pure(values) brush_values::get_layer_size)),
     ],
 };

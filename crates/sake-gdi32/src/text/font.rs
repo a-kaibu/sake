@@ -33,7 +33,6 @@ use sake::win::Reply;
 use kome::Resource;
 use sake::win::ctx::Ctx;
 use crate::{Gdi, Hgdi};
-use sake::win::division::floor_div;
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 7] = [
@@ -51,7 +50,9 @@ pub const LOGFONT_LEN: u32 = 60;
 /// LOGFONTA の名前の前の部分の大きさ (高さから lfPitchAndFamily まで)。
 const HEADER_LEN: usize = 28;
 /// LOGFONTA の名前の欄の大きさ。
-pub const FACE_LEN: usize = 32;
+use sake_gdi32_core::baseunits::{Overhang, base_across, total};
+use sake_gdi32_core::faces::{Field, kept_face};
+pub use sake_gdi32_core::faces::FACE_LEN;
 
 /// 論理フォント (LOGFONTA の形)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -243,13 +244,7 @@ impl Font {
     pub fn from_logfont(bytes: &[u8; 60]) -> Font {
         let (head, face) = bytes.split_at(HEADER_LEN);
         let header = header_words(head);
-        let mut kept = [0u8; FACE_LEN];
-        for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
-            if byte == 0 {
-                break;
-            }
-            *slot = byte;
-        }
+        let kept = kept_face(face);
         Font { header, face: kept, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured }
     }
 
@@ -310,6 +305,10 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Resu
 const LOGFONTW_LEN: usize = 92;
 /// 軸の無い ENUMLOGFONTEXDVW の大きさ。
 const RECORD_LEN: usize = 356;
+/// LOGFONT の後ろの 8 バイト (設計の欄) の始まり。
+const DESIGN_AT: usize = RECORD_LEN - 8;
+/// 名前の欄の、NUL の前に置けるバイト数。
+const NAME_ROOM: usize = FACE_LEN - 1;
 /// ENUMLOGFONTEXDVW の軸の数の位置 (LOGFONTW、三つの名前、DESIGNVECTOR の印の後)。
 const AXES_AT: u32 = 352;
 /// DESIGNVECTOR の軸の数の上限。
@@ -412,7 +411,7 @@ fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (Va,)) -> Resu
                 Ok(bytes) => bytes,
                 Err(reply) => return Ok(reply),
             };
-            let (record, design) = bytes.split_at(RECORD_LEN - 8);
+            let (record, design) = bytes.split_at(DESIGN_AT);
             let stamp = design.first_chunk::<4>().map(|word| u32::from_le_bytes(*word)).absent(Absent::Omitted, DESIGN_STAMP);
             add_wide(ctx, API, record, stamp)
         }
@@ -455,9 +454,10 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
     let mut face = [0u8; FACE_LEN];
     let name = arguments.13;
     if name.get() != 0 {
-        for (offset, slot) in (0u32..).zip(face.iter_mut().take(FACE_LEN - 1)) {
+        let mut at = name;
+        for slot in face.iter_mut().take(NAME_ROOM) {
             let mut byte = [0u8; 1];
-            match abi::read_into(ctx.core().process, ctx.env(), name.wrapping_add(offset), &mut byte).or_fault()? {
+            match abi::read_into(ctx.core().process, ctx.env(), at, &mut byte).or_fault()? {
                 Ok(()) => {}
                 Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableName)),
             }
@@ -465,6 +465,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
                 break;
             }
             *slot = byte[0];
+            at = at.wrapping_add(1);
         }
     }
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(before_nul(&face), Invalid::Fail).is_err() {
@@ -526,7 +527,7 @@ pub(crate) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, font: &Font, s
         }
     };
     for (at, bytes) in writes {
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(at)), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(Field { base: out, offset: at }.address()), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;
     }
     Ok(Reply::Return(answer))
 }
@@ -624,10 +625,7 @@ impl Gdi {
     /// - 拒む: オブジェクトが尽きれば `None`
     /// - 後: 新しいフォントのハンドル @test(sake::guests dialog::the_default_host_matches_windows)
     fn named_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage, (charset, quality): (u8, u8)) -> Option<Hgdi> {
-        let mut kept = [0u8; FACE_LEN];
-        for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
-            *slot = byte;
-        }
+        let kept = kept_face(face);
         let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.absent(Absent::Omitted, 400)), u32::from_le_bytes([0, 0, 0, charset]), u32::from_le_bytes([0, 0, quality, 0])], face: kept, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
@@ -672,15 +670,14 @@ impl Gdi {
             }
             Bound::System(face) => {
                 let height = super::system::height(&self.system, face, logical).map_err(BaseUnitsError::System)?;
-                let mut width = 0i64;
+                let mut advances = Vec::with_capacity(LETTERS.len());
                 for &letter in LETTERS {
-                    let advance = super::system::advance(&self.system, face, logical, u32::from(letter)).map_err(BaseUnitsError::System)?;
-                    width = width.saturating_add(i64::from(advance));
+                    advances.push(super::system::advance(&self.system, face, logical, u32::from(letter)).map_err(BaseUnitsError::System)?);
                 }
-                (width, i64::from(height))
+                (total(&advances), i64::from(height))
             }
         };
-        let across = floor_div(floor_div(width, 26).saturating_add(1), 2);
+        let across = base_across(width);
         Ok((i32::try_from(across).map_err(|_| BaseUnitsError::Unsized)?, i32::try_from(height).map_err(|_| BaseUnitsError::Unsized)?))
     }
 
@@ -708,10 +705,10 @@ impl Gdi {
         if bearing >= 0 {
             return Ok(0);
         }
-        let half = self.base_units(font)?.0.wrapping_div(2);
+        let across = self.base_units(font)?.0;
         let ppem = logical.effective_height().unsigned_abs();
-        let over = super::system::scaled(u32::from(bearing.unsigned_abs()), ppem, upm).ok_or(BaseUnitsError::Unsized)?;
-        if over < half { Err(BaseUnitsError::Unsized) } else { Ok(half) }
+        let over = sake_gdi32_core::scaling::Em { ppem, upm }.unsigned(u32::from(bearing.unsigned_abs())).ok_or(BaseUnitsError::Unsized)?;
+        Overhang { over, across }.margin().ok_or(BaseUnitsError::Unsized)
     }
 
     /// フォント `font` を選んだ、コンボボックスの外の縁の無い一行の Edit の、左と右の余白 (画素)。
