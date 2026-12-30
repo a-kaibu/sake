@@ -20,7 +20,6 @@ pub use ten_device::*;
 use super::context_state::create_context_state;
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
 use crate::d3d11::command::{create_deferred_context, get_list_flags};
-use crate::d3d11::bind::{clear_state, flush, om_set_render_targets};
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
 use super::linkage::{instance_linkage};
 use crate::d3d11::query::set_predication;
@@ -28,7 +27,7 @@ use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresou
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
 use crate::d3d11::shrink::generate_mips;
 use crate::d3d11::resolve::resolve_subresource;
-use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10, get_text_filter_size10, om_get_render_targets10, set_text_filter_size10};
+use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10, get_text_filter_size10, set_text_filter_size10};
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::get_device;
 use super::sharing::open_shared_resource;

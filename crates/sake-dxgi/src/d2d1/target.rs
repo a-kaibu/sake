@@ -13,7 +13,6 @@ mod drawing;
 pub(super) use sake_d2d1_core::canvases::{Place, Target};
 pub(super) use drawing::renew;
 
-pub(super) use sake_d2d1_core::frames::RECREATE_TARGET;
 
 /// 描画先が持つ参照を返す、呼んだプログラムのオブジェクト。
 ///

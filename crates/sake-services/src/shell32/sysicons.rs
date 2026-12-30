@@ -4,7 +4,7 @@ use core::fmt::Debug;
 
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::{Api, Dll, Widths, api};
+use sake::win::api::{Api, Dll, api};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -13,8 +13,8 @@ use sake_shell32_core::sysicons::call::{GetFileInfoW, MakeList, View};
 
 use crate::shell32::Shell32;
 
-/// システムのイメージ一覧の関数。SHFILEINFOW の形は番地の幅で違うので、32 ビットのプログラムの呼び出しを扱う。
-pub static APIS: [Api; 1] = [Api { widths: Widths::Narrow, ..api!(Shell32, "SHGetFileInfoW", step(view) GetFileInfoW) }];
+/// システムのイメージ一覧の関数。
+pub static APIS: [Api; 1] = [api!(Shell32, "SHGetFileInfoW", step(view) GetFileInfoW)];
 
 /// 借りる状態。
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Shell32>) -> View<'a> {

@@ -4,14 +4,21 @@ use sake_save::Save;
 use sake_winapi::args::{DataLength, FileAttributes, Flags};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::FileInfoAt;
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{After, Subject, art_of_items, art_of_name, error_after, request, writes};
 use crate::change::Namespace;
 use crate::itemlist::{item_at, kind_in};
 
-/// SHFILEINFOW の大きさ。
-const INFO_SIZE: u32 = 692;
+/// 幅 `word` の SHFILEINFOW の大きさ。
+const fn info_size(word: Word) -> u32 {
+    match word {
+        Word::Narrow => 692,
+        Word::Wide => 696,
+    }
+}
 /// 名前の長さの上限 (MAX_PATH)。
 const MAX_PATH: u32 = 260;
 /// ITEMIDLIST の項目の数の上限 (sake の作るものはこれより少ない)。
@@ -20,7 +27,7 @@ const MOST_ITEMS: u32 = 64;
 sake_core::cases! {
     /// SHGetFileInfoW の、扱わない使い方。
     FileInfoCase {
-        Unmeasured = "一覧の番号を問わない旗、692 より小さい大きさ、名前を見ない呼び出しの空でない名前、項目の無い ITEMIDLIST の SHGetFileInfoW (Windows で測っていない)",
+        Unmeasured = "一覧の番号を問わない旗、SHFILEINFOW より小さい大きさ、名前を見ない呼び出しの空でない名前、項目の無い ITEMIDLIST の SHGetFileInfoW (Windows で測っていない)",
         UnreadableName = "読めないか 260 単位以上の SHGetFileInfoW の名前",
         ForeignItems = "読めないか sake が作っていない ITEMIDLIST の SHGetFileInfoW",
     }
@@ -41,7 +48,7 @@ impl Ask for MakeList {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Answering {
     /// SHFILEINFOW の番地。
-    info: u32,
+    info: FileInfoAt,
     /// 一覧の中の番号。
     index: u32,
     /// 答えた後に書く最後のエラー。
@@ -94,14 +101,14 @@ fn kinds_at(guest: &mut Guest<'_>, list: Va) -> Result<Vec<crate::itemlist::Kind
 }
 
 impl Operation for GetFileInfoW {
-    type Args = (Va, FileAttributes, Va, DataLength, Flags);
+    type Args = (Va, FileAttributes, FileInfoAt, DataLength, Flags);
     type State<'a> = View<'a>;
     type Ask = MakeList;
     type Next = Answering;
 
     fn start(mut view: View<'_>, (path, attributes, info, size, flags): Self::Args) -> Result<Step<MakeList, Answering>, Halt> {
         let unmeasured = || Halt::Refused(FileInfoCase::Unmeasured.into());
-        let asked = request(flags.0).filter(|_| size.0 >= INFO_SIZE).ok_or_else(unmeasured)?;
+        let asked = request(flags.0).filter(|_| size.0 >= info_size(info.width())).ok_or_else(unmeasured)?;
         view.namespace.load();
         let art = match asked.subject {
             Subject::Items => art_of_items(&kinds_at(&mut view.guest, path)?).ok_or_else(unmeasured)?,
@@ -118,11 +125,11 @@ impl Operation for GetFileInfoW {
             After::Success => WinError::SUCCESS,
             After::TooManyPosts => WinError::code::<0x12A>(),
         });
-        Ok(Step::Ask(MakeList { side: asked.side }, Answering { info: info.get(), index: art.number(), error }))
+        Ok(Step::Ask(MakeList { side: asked.side }, Answering { info, index: art.number(), error }))
     }
 
     fn resume(mut view: View<'_>, Answering { info, index, error }: Answering, list: u32) -> Result<Step<MakeList, Answering>, Halt> {
-        for (address, bytes) in writes(Va::new(info), index) {
+        for (address, bytes) in writes(info.at(), index, info.width()) {
             view.guest.write(address, &bytes)?;
         }
         Ok(Step::Done(Answer { value: list, error, upper: None, single: false }))

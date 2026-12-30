@@ -63,15 +63,12 @@ pub struct Comctl32 {
 sake::win::leaf::leaf!(Comctl32, Comctl32, over Desk, entries &ENTRIES);
 
 /// ウィンドウの手続きに差し替える入口。
-static ENTRIES: [sake::win::api::Api; 3] = [flat::ENTRY, subclass::ENTRY, imagelist::system::ENTRY];
+static ENTRIES: [sake::win::api::Api; 3] = [flat::ENTRY, subclass::ENTRY, imagelist::ENTRY];
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &flat::APIS,
     &imagelist::APIS,
-    &imagelist::drawing::APIS,
-    &imagelist::icons::APIS,
-    &imagelist::making::APIS,
     &init::APIS,
     &mouse::APIS,
     &propsheet::APIS,

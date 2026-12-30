@@ -11,6 +11,7 @@ use sake_winapi::step::{Ask, Halt};
 
 use super::Kind;
 use super::child::Child;
+use super::commands::Command;
 use super::lookup::{self, missing};
 use super::resources::{found, root_of};
 use crate::address::{self, Slots};
@@ -24,10 +25,14 @@ use crate::states::Class;
 
 mod getting;
 mod input;
+mod outputs;
+mod views;
 mod setting;
 mod shaders;
 mod state;
 pub use getting::{GetConstantBuffers, GetConstantBuffers1, GetConstantBuffers10, GetSamplers, GetSamplers10, GetShaderResources, GetShaderResources10, Handing};
+pub use outputs::{ClearState, Flush, SetRenderTargets, SetRenderTargetsAndViews, SetUnorderedViews};
+pub use views::{GetRenderTargets, GetRenderTargets10, GetRenderTargetsAndViews, GetUnorderedViews};
 pub use input::{GetIndexBuffer, GetIndexBuffer10, GetStreamTargets, GetStreamTargets10, GetVertexBuffers, GetVertexBuffers10, SetIndexBuffer, SetStreamTargets, SetVertexBuffers, SetVertexBuffers10};
 pub use shaders::{GetInputLayout, GetInputLayout10, GetShader, GetShader10, SetInputLayout, SetShader, SetShader10, TenStage};
 pub use state::{GetBlendState, GetBlendState10, GetDepthStencilState, GetDepthStencilState10, GetRasterState, GetRasterState10, SetBlendState, SetDepthStencilState, SetRasterState};
@@ -79,6 +84,21 @@ pub struct Binding<'a> {
 pub struct Dropping(pub Vec<Id>);
 
 impl Ask for Dropping {
+    type Reply = ();
+}
+
+/// 文脈に命令を順に出してから、外れた物の内の参照を手放す頼み。
+#[derive(Debug)]
+pub struct Rebinding {
+    /// 命令を出す文脈。
+    pub context: Id,
+    /// 順番に意味のある命令。
+    pub commands: Vec<Command>,
+    /// 口から外れた物。
+    pub released: Vec<Id>,
+}
+
+impl Ask for Rebinding {
     type Reply = ();
 }
 

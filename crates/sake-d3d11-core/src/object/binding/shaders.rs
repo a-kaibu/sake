@@ -63,9 +63,9 @@ fn shader(mut binding: Binding<'_>, stage: Stage, this: ComObject, shader: ComOb
 /// 口 `slot` の物を `out` へ書き、NULL でない `count` へ 0 を書く。
 fn handed(binding: Binding<'_>, this: ComObject, slot: Slot, (out, count): (Va, Va), shown: Shown) -> Got {
     let context = lookup::context(binding.objects, this.0)?;
-    let places = single(&binding, context, slot, out)?;
+    let places = single(&binding, context, slot, out, shown)?;
     let after = if count.get() == 0 { Vec::new() } else { vec![(count, 0u32.to_le_bytes().to_vec())] };
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// ID3D11DeviceContext の *SetShader。

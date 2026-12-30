@@ -6,6 +6,7 @@
 //! - 居場所は、尋ねた名前をそのままつないだもの。
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
+use sake_windowscodecs_core::object::releasing;
 use super::objects::creating;
 use sake_windowscodecs_core::metadata::creating as creations;
 use sake_num::{Absent, OrAbsent};
@@ -22,7 +23,7 @@ use super::decoder::{Decoding, container_guid, faulted};
 use super::frame;
 use super::loads;
 use super::needs;
-use super::objects::{Face, Halt, Object, given, made, object, release, retain, settled, shown, write, counting};
+use super::objects::{Face, Halt, Object, given, made, object, releasing, retain, settled, shown, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
@@ -56,7 +57,7 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", pure(listings) calls::get_container_format)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", pure(listings) calls::get_location)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", get_metadata_by_name)),

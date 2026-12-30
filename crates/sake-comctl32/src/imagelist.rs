@@ -10,15 +10,9 @@
 //!   ビットマップ。帯は横に 4 枚ずつ並ぶ。
 //! - 最後のエラーは、プロセスで初めて並びを作ったときだけ 0 にする。他は変えない。
 
-pub(super) mod drawing;
-pub(crate) mod shaping;
-pub(super) mod icons;
-pub(super) mod making;
-pub(super) mod system;
-#[cfg(kani)]
-mod proofs;
-
+mod ink;
 mod reading;
+pub(crate) mod shaping;
 
 use core::fmt::Debug;
 
@@ -26,8 +20,12 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_comctl32_core::layout::next_list;
-pub(super) use sake_comctl32_core::imagelist::{Blend, List};
+pub(super) use sake_comctl32_core::imagelist::List;
+use sake_comctl32_core::imagelist::drawing::{Draw, DrawEx};
+use sake_comctl32_core::imagelist::icons::ReplaceIcon;
+use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, SetBkColor, SetIconSize};
 use sake_comctl32_core::imagelist::reading::ImageListRead;
+use sake_comctl32_core::imagelist::system::SystemList;
 
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_winapi::guest::Guest;
@@ -38,20 +36,32 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
 /// 画像の並びの関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 15] = [
+    api!(Comctl32, "ImageList_Add", narrow step(lists) Making<Add>),
+    api!(Comctl32, "ImageList_AddMasked", narrow step(lists) Making<AddMasked>),
+    api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
     api!(Comctl32, "ImageList_Destroy", step(lists) Destroy),
+    api!(Comctl32, "ImageList_Draw", step(lists) Draw),
+    api!(Comctl32, "ImageList_DrawEx", narrow step(lists) DrawEx),
     api!(Comctl32, "ImageList_GetBkColor", narrow pure(lists) get_bk_color),
     api!(Comctl32, "ImageList_GetIconSize", pure(lists) get_icon_size),
     api!(Comctl32, "ImageList_GetImageCount", narrow pure(lists) get_image_count),
     api!(Comctl32, "ImageList_GetImageInfo", narrow pure(lists) get_image_info),
     api!(Comctl32, "ImageList_Read", narrow step(reading::reader) ImageListRead, loads Metrics),
+    api!(Comctl32, "ImageList_Remove", step(lists) Making<Remove>),
+    api!(Comctl32, "ImageList_ReplaceIcon", step(lists) ReplaceIcon),
+    api!(Comctl32, "ImageList_SetBkColor", narrow step(lists) Making<SetBkColor>),
+    api!(Comctl32, "ImageList_SetIconSize", step(lists) Making<SetIconSize>),
 ];
+
+/// shell32 が呼ぶ、export しない入口。引数は一覧の絵の一辺の画素の数。
+pub(crate) const ENTRY: Api = api!(Comctl32, "SystemImageList", narrow step(lists) SystemList);
 
 /// 覚えを尋ねる関数の借りるもの。
 fn lists<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Lists<'a> {
     let process = ctx.process();
     let (dll, _, env) = ctx.parts();
-    Lists { guest: Guest::new(env, process), lists: &mut dll.lists, destroyed: &mut dll.destroyed, bench: &mut dll.bench }
+    Lists { guest: Guest::new(env, process), lists: &mut dll.lists, destroyed: &mut dll.destroyed, bench: &mut dll.bench, system: &mut dll.system }
 }
 
 impl Carry<Comctl32> for DeleteBitmap {
