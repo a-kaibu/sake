@@ -9,7 +9,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::{Declaration, plain_element};
 use crate::common::D3D_OK;
-use crate::d3d9::calling::{Calling, NewChild, device, kind, read_words, refused, write_words};
+use crate::d3d9::calling::{Calling, NewChild, Wanted, device, kind, read_words, refused, write_words};
 use crate::d3d9::cases::D3d9Case;
 use crate::d3d9::form::{END, Element, element_count};
 use crate::d3d9::making::{Making, Outcome};
@@ -48,7 +48,7 @@ impl Making for CreateVertexDeclaration {
             at = at.checked_add(8).ok_or_else(|| refused(D3d9Case::UnreadableArgs))?;
         }
         let kind = Kind::Declaration(Declaration::new(this.0, elements));
-        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateVertexDeclaration", device: this.0, kind }, out))
+        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateVertexDeclaration", device: this.0, kind: Wanted::Ready(kind) }, out))
     }
 }
 

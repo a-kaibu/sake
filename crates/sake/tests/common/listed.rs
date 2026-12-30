@@ -2,8 +2,6 @@
 
 use sake_windows::Run;
 
-use super::japanese::japanese;
-
 /// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前と機械のフォント
 /// (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) で動かす。
 pub fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(), String> {
@@ -33,13 +31,6 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
     })
 }
 
-/// [`super::japanese::matches_japanese_windows`] を、記憶域の根にも実行ファイルを置いて確かめる (自分を子として起こすゲスト)。
-pub fn restarting_matches_japanese_windows(name: &str) -> Result<(), String> {
-    japanese(name, |program, golden, guest| {
-        super::scenario::matches_windows_with_files(program, golden, b"", guest.exit, sake_host_fake::Behavior::default(), &[(guest.file, guest.exe)])
-    })
-}
-
 /// 振る舞いの性質試験 (8 回動かす) を作るゲストの、一回の命令の数の上限。参照実行器は一命令に 0.2 マイクロ秒ほどかかり、
 /// CI の混んだランナーではその数倍になる。1700 万命令のゲストは、試験の上限 (.config/nextest.toml の 30 秒) をときどき超えた。
 const MOST_STEPS: u64 = 10_000_000;
@@ -58,19 +49,6 @@ fn a_guest_too_long_to_repeat_is_refused() {
     assert_eq!(short_enough(Ok(MOST_STEPS)), Ok(()));
     assert!(short_enough(Ok(MOST_STEPS + 1)).is_err());
     assert_eq!(short_enough(Err("違う".to_owned())), Err("違う".to_owned()));
-}
-
-/// [`matches_japanese_windows`] を、書体を割り当てて最後のエラーが 0 になった行のエラーを、変わらない値 (0x1234) に直した出力で確かめる。
-pub fn cached_matches_japanese_windows(name: &str) -> Result<(), String> {
-    japanese(name, |program, sake_testkit::JapaneseGolden(measured), guest| {
-        let (loaded, kept) = (" error=0 covered=", " error=4660 covered=");
-        let text = str::from_utf8(measured).map_err(|error| error.to_string())?;
-        if text.matches(loaded).count() != 7 {
-            return Err("最後のエラーが 0 になった行の数".to_owned());
-        }
-        let golden = sake_testkit::JapaneseGolden(text.replace(loaded, kept).into_bytes().leak());
-        super::scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default())
-    })
 }
 
 /// 測った一覧の全てを出すと決めない機械では、GDI+ の機械の集まりが並べる族は、受け取ったフォントのファイルに面の有る族だけで、測った行のまま同じ順に並ぶこと。

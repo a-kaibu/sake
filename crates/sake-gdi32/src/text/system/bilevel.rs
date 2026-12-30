@@ -17,7 +17,7 @@ const PROOF: u8 = 2;
 ///
 /// # 契約
 /// - 拒む: [`sized`] の拒むもの、太字か、下線か打ち消し線か、品質が PROOF でないか、em が [`MEASURED`] の大きさでなければ `Unmeasured`
-/// - 後: 面と大きさ @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 面と大きさ @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 pub(in crate::text) fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let found = sized(files, face, logical)?;
     if found.bold || logical.is_decorated() || logical.quality() != PROOF || !found.size.square().is_some_and(|ppem| MEASURED.contains(&ppem)) {
@@ -31,7 +31,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: gasp が命令を使わない大きさでないか埋め込みのビットマップの大きさなら `Unmeasured`、[`FontFile::hinted`] の拒むものなら `Undrawable`
-    /// - 後: 1/64 画素の輪郭 @test(sake::guests widefont_matches_japanese_windows)
+    /// - 後: 1/64 画素の輪郭 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
     fn fitted(&self, glyph: u16) -> Result<Hinted, SystemError> {
         if !self.size.square().is_some_and(|ppem| self.face.draws_plain_outlines(ppem)) {
             return Err(SystemError::Unmeasured);
@@ -44,7 +44,7 @@ impl Sized<'_> {
 ///
 /// # 契約
 /// - 拒む: [`measured`] の拒むもの、[`Sized::lettered`] の拒むもの、輪郭を合わせるか走査できなければ `Undrawable`
-/// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 pub(in crate::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter]) -> Result<Line, SystemError> {
     let found = measured(files, face, logical)?;
     let rows = found.rows()?;

@@ -341,7 +341,7 @@ fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
 
 /// # 契約
 /// - 拒む: [`get`] の拒むもの
-/// - 後: [`get`] の ANSI の形 @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuquery_matches_japanese_windows)
+/// - 後: [`get`] の ANSI の形 @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests japan::menuquery::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`get`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn get_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {

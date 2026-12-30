@@ -15,7 +15,7 @@ use super::*;
 ///
 /// # 契約
 /// - 拒む: 壊れた動画は `Unsupported`
-/// - 後: 復号できれば時刻を書いて 1、続きが要れば 0、終わりなら 2、絵を残したままの終わりなら 3。書けない番地は access violation @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 復号できれば時刻を書いて 1、続きが要れば 0、終わりなら 2、絵を残したままの終わりなら 3。書けない番地は access violation @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 復号した後で書けない
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va)) -> Result<Reply, End>)]
 pub(crate) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber, Va)) -> Result<Reply, End> {
@@ -33,7 +33,7 @@ pub(crate) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber
 ///
 /// # 契約
 /// - 拒む: 復号した絵が無いか、描けない画素の形なら互換層の状態の誤り
-/// - 後: RGB24 と RGB32 は下の行から 4 バイトの境へ、YUY2 は上の行から並べた画素。書けない番地は access violation @test(the_japanese_host_matches_japanese_windows)
+/// - 後: RGB24 と RGB32 は下の行から 4 バイトの境へ、YUY2 は上の行から並べた画素。書けない番地は access violation @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Number, Va)) -> Result<Reply, End>)]
 pub(crate) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): (MovieNumber, Number, Va)) -> Result<Reply, End> {
     let frame = stream(ctx, id)?.frame().ok_or(state("復号した絵の無い動画"))?;
@@ -48,7 +48,7 @@ pub(crate) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): (MovieNu
 ///
 /// # 契約
 /// - 拒む: 壊れた動画は `Unsupported`
-/// - 後: 書けば書いたバイト数と 1、続きが要れば 0、終わりなら 2。書けない番地は access violation @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 書けば書いたバイト数と 1、続きが要れば 0、終わりなら 2。書けない番地は access violation @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 復号した後で書けない
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, Capacity, Va)) -> Result<Reply, End>)]
 pub(crate) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written): (MovieNumber, Va, Capacity, Va)) -> Result<Reply, End> {
@@ -71,7 +71,7 @@ pub(crate) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written)
 ///
 /// # 契約
 /// - 拒む: 一枚の時間が 0 か、答えが 32 ビットに収まらなければ互換層の状態の誤り
-/// - 後: [`sake_quartz_core::stream::bit_rate`] の答え @test(the_japanese_host_matches_japanese_windows)
+/// - 後: [`sake_quartz_core::stream::bit_rate`] の答え @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (DataLength, Number)) -> Result<Reply, End>)]
 pub(crate) fn mpeg_bit_rate(_: &mut Ctx<'_, '_, Quartz>, (bytes, period): (DataLength, Number)) -> Result<Reply, End> {
     sake_quartz_core::stream::bit_rate(bytes.0, Moment(i64::from(period.0))).map(Reply::Return).ok_or(state("絵の一秒のビット数"))
@@ -81,7 +81,7 @@ pub(crate) fn mpeg_bit_rate(_: &mut Ctx<'_, '_, Quartz>, (bytes, period): (DataL
 ///
 /// # 契約
 /// - 拒む: 16・24・32 のどれでもなければ `None`
-/// - 後: 16 は YUY2 (上の行から)、24 は B・G・R (下の行から、行は 4 バイトの境)、32 は B・G・R・0 (下の行から) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 16 は YUY2 (上の行から)、24 は B・G・R (下の行から、行は 4 バイトの境)、32 は B・G・R・0 (下の行から) @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 pub(super) fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
     let kept = match bits {
         16 => return Some(frame.yuy2()),

@@ -1,12 +1,8 @@
-//! Direct3D 9 の規則の証明: Clear の範囲、装置の設定の語、版の番号。Windows 実機との照合は
+//! Direct3D 9 の規則の証明: 装置の設定の語、版の番号。Windows 実機との照合は
 //! guest/d3d9init.c・d3d9caps.c・d3d9pure.c の縦断試験。
 
-use super::clear::clipped;
-use sake_d3d9_core::d3d9::copy::{extent};
 use super::device::dialog_answer;
-use super::image::Shape;
 use super::texture::{Form, Numbers, Place};
-use sake_raster::geom::Rect;
 
 /// 面と段の番号はゲストの渡したままで、立方体の面は六つ、他は一つ。
 #[kani::proof]
@@ -20,23 +16,6 @@ fn d3d9_cube_places() {
     assert!(form.faces() == 6 || form.faces() == 1);
 }
 
-/// Clear の矩形は、両方に入る点だけを持つ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_clear_rects() {
-    let rect : Rect<i32> = kani::any();
-    let (width, height): (u32, u32) = (kani::any(), kani::any());
-    let (x, y): (u32, u32) = (kani::any(), kani::any());
-    let within = |left: i64, top: i64, right: i64, bottom: i64| i64::from(x) >= left && i64::from(x) < right && i64::from(y) >= top && i64::from(y) < bottom;
-    let both = within(i64::from(rect.left), i64::from(rect.top), i64::from(rect.right), i64::from(rect.bottom)) && x < width && y < height;
-    match clipped(rect, Rect { left: 0, top: 0, right: width, bottom: height }) {
-        Some(part) => {
-            assert!(part.left < part.right && part.top < part.bottom);
-            assert_eq!(within(i64::from(part.left), i64::from(part.top), i64::from(part.right), i64::from(part.bottom)), both);
-        }
-        None => assert!(!both),
-    }
-}
 /// 場面の中だけ断る。
 #[kani::proof]
 #[kani::unwind(1)]

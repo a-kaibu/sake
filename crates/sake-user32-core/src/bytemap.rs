@@ -78,7 +78,7 @@ impl Letter {
     /// UTF-16 の一つの単位の写し。
     ///
     /// # 契約
-    /// - 後: 小文字は LCMAP_LOWERCASE、大文字は LCMAP_UPPERCASE の写し @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper::the_default_host_matches_windows)
+    /// - 後: 小文字は LCMAP_LOWERCASE、大文字は LCMAP_UPPERCASE の写し @test(sake::translated guest::charlower::the_translated_run_matches_windows) @test(sake::guests charupper::the_default_host_matches_windows)
     #[must_use]
     pub fn apply(self, unit: u16) -> u16 {
         match self {
@@ -92,7 +92,7 @@ impl Letter {
 ///
 /// # 契約
 /// - 拒む: 932 の一バイトで表せない文字なら `None`
-/// - 後: 測った 932 の表のバイト @test(the_charlower_scenario_translated_matches_windows)
+/// - 後: 測った 932 の表のバイト @test(sake::translated guest::charlower::the_translated_run_matches_windows)
 fn japanese_byte(unit: u16) -> Option<u8> {
     match cp932::encode(unit, false) {
         Encoded::One(byte) => Some(byte),
@@ -104,7 +104,7 @@ fn japanese_byte(unit: u16) -> Option<u8> {
 ///
 /// # 契約
 /// - 拒む: 日本語の設定で、写した文字が一バイトで表せなければ `None`
-/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。西欧の設定で写した文字が 1252 に無ければ元のバイト (µ の大文字 U+039C、guest/charupper.golden の a1.0x000000b0)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。西欧の設定で写した文字が 1252 に無ければ元のバイト (µ の大文字 U+039C、guest/charupper.golden の a1.0x000000b0)。日本語の設定の先頭のバイトは元のバイト @test(sake::translated guest::charlower::the_translated_run_matches_windows) @test(sake::guests japan::charlower::the_japanese_host_matches_windows) @test(sake::guests japan::charupper::the_japanese_host_matches_windows)
 #[must_use]
 pub fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u8> {
     let Some(unit) = ansi_unit(pages, byte) else { return Some(byte) };
@@ -122,7 +122,7 @@ pub fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u8> {
 ///
 /// # 契約
 /// - 拒む: 小文字が一バイトで表せなければ `None`
-/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字と大文字は `letter_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests oemchar_matches_japanese_windows)
+/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字と大文字は `letter_byte` @test(sake::translated guest::oemchar::the_translated_run_matches_windows) @test(sake::translated guest::charlower::the_translated_run_matches_windows) @test(sake::guests japan::oemchar::the_japanese_host_matches_windows)
 #[must_use]
 pub fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
@@ -137,7 +137,7 @@ pub fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 /// 日本語の設定の、932 の文字列の小文字か大文字 (終わりの 0 も列の一つの文字として読む)。
 ///
 /// # 契約
-/// - 後: 終わりの 0 も含めて 932 の列として読み (変換できない組は U+30FB、先頭のバイトと終わりの 0 も一つの組)、`letter` で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 後: 終わりの 0 も含めて 932 の列として読み (変換できない組は U+30FB、先頭のバイトと終わりの 0 も一つの組)、`letter` で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests japan::charlower::the_japanese_host_matches_windows) @test(sake::guests japan::charupper::the_japanese_host_matches_windows)
 fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
     let decoded = match cp932::decode(bytes, Invalid::Replace) {
         Ok(units) => units,

@@ -60,7 +60,7 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`look::device`] の拒むもの
-/// - 後: 描く面の矩形 @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 描く面の矩形 @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を引くために借りる
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, [i32; 4]) -> Result<Area, End>)]
 pub(super) fn device(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
@@ -71,7 +71,7 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32,
 ///
 /// # 契約
 /// - 拒む: [`look::draw`] の拒むもの
-/// - 後: [`look::draw`] と同じ @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: [`look::draw`] と同じ @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, &[Op]) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, ops: &[Op]) -> Result<(), End> {
     look::draw(&mut ctx.on::<Gdi>(), api, dc, ops)

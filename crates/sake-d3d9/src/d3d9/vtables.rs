@@ -3,11 +3,12 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::buffer::{buffer_desc, buffer_type, create_index_buffer, create_vertex_buffer, index_buffer_desc, lock_buffer, unlock_buffer};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, get_chain_device, get_chain_display_mode, get_present_parameters, get_swap_chain};
-use super::clear::clear;
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
+use sake_d3d9_core::d3d9::buffers::{IndexBuffer, VertexBuffer, buffer_desc, buffer_type, index_buffer_desc, lock_buffer, unlock_buffer};
+use sake_d3d9_core::d3d9::clear::clear;
+use sake_d3d9_core::d3d9::plain::PlainSurface;
 use sake_d3d9_core::d3d9::blit::surfaces::{color_fill, get_render_target_data, stretch_rect, update_surface};
 use sake_d3d9_core::d3d9::blit::textures::update_texture;
 use sake_d3d9_core::d3d9::locking::{add_dirty_cube_rect, add_dirty_rect, get_surface_desc, lock_cube, lock_surface, lock_texture, surface_type, unlock_cube, unlock_surface, unlock_texture};
@@ -32,12 +33,13 @@ use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor};
 use super::reset::{reset, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
-use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
+use super::factory::adapters;
+use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
-use super::surface::{create_offscreen_plain_surface, get_surface_dc, release_surface_dc};
+use super::surface::{get_surface_dc, release_surface_dc};
 use super::texture::{create_cube_texture, create_texture, get_level_count, get_level_desc, get_surface_level, texture_type};
 use super::validator::{begin, end, instruction};
 use sake::win::ole32::com::{Interface, Slot};
@@ -88,18 +90,18 @@ pub static IDIRECT3D9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3D9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3D9::Release", step(calling) Releasing<LetGo>)),
         Slot::Missing("IDirect3D9::RegisterSoftwareDevice"),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterCount", get_adapter_count)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterIdentifier", get_adapter_identifier)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterModeCount", get_adapter_mode_count)),
-        Slot::Api(api!(D3d9, "IDirect3D9::EnumAdapterModes", enum_adapter_modes)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterDisplayMode", get_adapter_display_mode)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceType", check_device_type)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormat", check_device_format)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceMultiSampleType", check_device_multi_sample_type)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDepthStencilMatch", check_depth_stencil_match)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", check_device_format_conversion)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", get_adapter_caps)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", get_adapter_monitor)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterCount", pure(adapters) get_adapter_count)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterIdentifier", pure(adapters) get_adapter_identifier)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterModeCount", pure(adapters) get_adapter_mode_count)),
+        Slot::Api(api!(D3d9, "IDirect3D9::EnumAdapterModes", pure(adapters) enum_adapter_modes)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterDisplayMode", pure(adapters) get_adapter_display_mode)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceType", pure(adapters) check_device_type)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormat", pure(adapters) check_device_format)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceMultiSampleType", pure(adapters) check_device_multi_sample_type)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDepthStencilMatch", pure(adapters) check_depth_stencil_match)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", pure(adapters) check_device_format_conversion)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", pure(adapters) get_adapter_caps)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", pure(adapters) get_adapter_monitor)),
         Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", create_device)),
     ],
 };
@@ -119,10 +121,10 @@ pub static IDIRECT3DVERTEXBUFFER9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::SetPriority", pure(calling) set_priority)),
         Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetPriority", pure(calling) get_priority)),
         Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::PreLoad", pure(calling) pre_load)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetType", buffer_type)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Lock", lock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Unlock", unlock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetDesc", buffer_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetType", pure(calling) buffer_type)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Lock", pure(calling) lock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Unlock", pure(calling) unlock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetDesc", pure(calling) buffer_desc)),
     ],
 };
 
@@ -141,10 +143,10 @@ pub static IDIRECT3DINDEXBUFFER9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::SetPriority", pure(calling) set_priority)),
         Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetPriority", pure(calling) get_priority)),
         Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::PreLoad", pure(calling) pre_load)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetType", buffer_type)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Lock", lock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Unlock", unlock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetDesc", index_buffer_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetType", pure(calling) buffer_type)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Lock", pure(calling) lock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Unlock", pure(calling) unlock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetDesc", pure(calling) index_buffer_desc)),
     ],
 };
 

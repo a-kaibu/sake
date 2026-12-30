@@ -3,14 +3,16 @@
 //! 版の違うインターフェイスは同じポインタで答える (Windows 実機 guest/dwfactory.golden・dwformat.golden・dwparams.golden の query) ので、
 //! 表は最も新しい版の一つだけを置く。実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::api::{add_ref, query_interface, release};
+use super::api::owners;
+use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use super::collection::system;
 use sake_dwrite_core::factory::system::{CreateTextFormat, GetSystemFontCollection, GetSystemFontCollection3, GetSystemFontCollectionByModel};
-use super::color::{translate_color_glyph_run, translate_color_glyph_run_4};
+use super::face::colors;
+use sake_dwrite_core::color::{translate_color_glyph_run, translate_color_glyph_run_4};
 use super::factory::makers;
 use sake_dwrite_core::factory::makers::{CreateCustom, CreateMonitorRenderingParams, CreateRenderingParams, Downsampled, First, Gray, Grid};
 use sake_dwrite_core::factory::substitution::CreateNumberSubstitution;
-use super::mapchars::get_system_font_fallback;
+use sake_dwrite_core::factory::makers::GetSystemFontFallback;
 use super::params::rendering;
 use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
 use sake_dwrite_core::touching::Touching;
@@ -26,9 +28,9 @@ pub static IDWRITEFACTORY7: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFactory7",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", step(system) GetSystemFontCollection)),
         Slot::Missing("IDWriteFactory::CreateCustomFontCollection"),
         Slot::Missing("IDWriteFactory::RegisterFontCollectionLoader"),
@@ -52,9 +54,9 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory::GetEudcFontCollection"),
         Slot::Api(api!(Dwrite, "IDWriteFactory1::CreateCustomRenderingParams", step(makers) CreateCustom<Gray>)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontFallback", get_system_font_fallback)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontFallback", step(makers) GetSystemFontFallback)),
         Slot::Missing("IDWriteFactory::CreateFontFallbackBuilder"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::TranslateColorGlyphRun", translate_color_glyph_run)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::TranslateColorGlyphRun", pure(colors) translate_color_glyph_run)),
         Slot::Api(api!(Dwrite, "IDWriteFactory2::CreateCustomRenderingParams", step(makers) CreateCustom<Grid>)),
         Slot::Missing("IDWriteFactory2::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory3::CreateGlyphRunAnalysis"),
@@ -66,7 +68,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::CreateFontCollectionFromFontSet"),
         Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", step(system) GetSystemFontCollection3)),
         Slot::Missing("IDWriteFactory::GetFontDownloadQueue"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", translate_color_glyph_run_4)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", pure(colors) translate_color_glyph_run_4)),
         Slot::Missing("IDWriteFactory4::ComputeGlyphOriginsWithoutTransform"),
         Slot::Missing("IDWriteFactory::ComputeGlyphOrigins"),
         Slot::Missing("IDWriteFactory5::CreateFontSetBuilder"),
@@ -91,9 +93,9 @@ pub static IDWRITETEXTFORMAT3: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteTextFormat3",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetTextAlignment", pure(formats) set_text_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetParagraphAlignment", pure(formats) set_paragraph_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetWordWrapping", pure(formats) set_word_wrapping)),
@@ -142,9 +144,9 @@ pub static IDWRITERENDERINGPARAMS3: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteRenderingParams3",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGamma", pure(rendering) get_gamma)),
         Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetEnhancedContrast", pure(rendering) get_enhanced_contrast)),
         Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetClearTypeLevel", pure(rendering) get_clear_type_level)),
@@ -161,9 +163,9 @@ pub static IDWRITENUMBERSUBSTITUTION: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteNumberSubstitution",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::Release", step(owners) Release)),
     ],
 };
 
@@ -172,9 +174,9 @@ pub static IDWRITEFACTORY_UNKNOWN: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFactoryUnknown",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::Release", step(owners) Release)),
     ],
 };
 
@@ -183,9 +185,9 @@ pub static IDWRITETEXTFORMAT_UNKNOWN: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteTextFormatUnknown",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", step(owners) Release)),
     ],
 };
 

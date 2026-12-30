@@ -1,19 +1,13 @@
-//! 縦断シナリオ: Shift_JIS (コードページ 932) の名前のファイルとディレクトリ (`guest/sjispath.c`)。既定の ANSI
-//! コードページを 932 にした sake の標準出力と終了コードが、日本語版 Windows 実機 (`guest/sjispath.ja-golden`)
-//! と同じ。2 バイト目が 0x5C の文字は区切りにならず、終わりの先頭のバイトだけの文字は捨て、変換できない組は
-//! U+30FB (・) の名前になり、全角の英字・ギリシャ文字・キリル文字・ローマ数字の大文字と小文字は同じ名前。
+//! Shift_JIS (コードページ 932) の名前の読み方 (`guest/sjispath.c` の出力は guests.rs が日本語版 Windows 実機と比べる)。2 バイト目が 0x5C の文字は
+//! 区切りにならず、終わりの先頭のバイトだけの文字は捨て、変換できない組は U+30FB (・) の名前になり、全角の英字・ギリシャ文字・キリル文字・ローマ数字の
+//! 大文字と小文字は同じ名前。
 //!
-//! 名前の読み方の性質: 932 の任意のバイト列の名前は、読めれば区切りを含まない部分の並びになり、各々の
+//! 性質: 932 の任意のバイト列の名前は、読めれば区切りを含まない部分の並びになり、各々の
 //! 部分は MultiByteToWideChar(932, 0) の文字の列 (終わりの先頭のバイトを除いたもの) から作る。
-
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
 
 #[cfg(test)]
 mod sjispath {
     use proptest::prelude::*;
-    use sake_host_fake::Behavior;
     use sake::run::CodePage;
     use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;
@@ -22,16 +16,10 @@ mod sjispath {
     use sake::win::kernel32::path::{PathError, resolve};
     use sake_kernel32::path::encode_units;
     use sake::text::Wtf8;
-    use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
 
     /// 完全な名前のバイトと、最後の部分の位置。
     fn whole(name: &[u8], page: NamePage, current: &HostPath) -> Result<Option<(Vec<u8>, Option<usize>)>, PathError> {
         Ok(full_name(name, page, current)?.map(|full| (full.bytes, full.part)))
-    }
-
-    #[test]
-    fn the_japanese_host_matches_japanese_windows() {
-        assert_eq!(super::scenario::matches_windows(SJISPATH, SJISPATH_GOLDEN, SJISPATH_EXIT, Behavior::default()), Ok(()));
     }
 
     /// 日本語版 Windows 実機で測った名前の読み方。

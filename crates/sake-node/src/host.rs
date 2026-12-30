@@ -3,19 +3,20 @@
 
 use std::collections::VecDeque;
 
-use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::text::Wtf8;
-use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use kome::{Instant, InstanceId, IoId, IoOutcome};
+use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 use sake_drive::bench::Driver;
 use sake_drive::scenes::Scenes;
 use sake::host::virtual_time::VirtualTime;
 use sake_linux::input;
 
-use sake_num::{Absent, OrAbsent as _};
+
+use sake_node_core::clock::{Reading, Shifted};
+use sake_node_core::stdin::Stdin;
+
 use crate::imports;
 mod storage;
-use storage::storage_error;
 
 /// JavaScript の上のホスト。
 #[derive(Debug, Default)]
@@ -26,23 +27,9 @@ pub struct JsHost {
     clock: Shifted,
 }
 
-/// JavaScript の単調な時計の `since` に時刻 `from` を指し、そこから同じ速さで進む時計。初めは JavaScript の時計そのもの。
-#[derive(Clone, Copy, Debug, Default)]
-struct Shifted {
-    since: u64,
-    from: u64,
-}
-
-impl Shifted {
-    /// 今の時刻。
-    fn now(self) -> Instant {
-        Instant::from_nanos(imports::now().saturating_sub(self.since).saturating_add(self.from))
-    }
-
-    /// 時刻 `at` まで眠る。
-    fn sleep_until(self, at: Instant) {
-        imports::sleep_until(at.nanos().saturating_sub(self.from).saturating_add(self.since));
-    }
+/// JavaScript の単調な時計の、今の読み。
+fn reading() -> Reading {
+    Reading(imports::now())
 }
 
 /// 入力の機器。
@@ -57,29 +44,28 @@ enum Device {
     Scenes(Box<Scenes>, VirtualTime),
 }
 
-/// 初めに全て届いている標準入力 (まだ読んでいない残りは `at` から後ろ) と、JavaScript の乱数。
+/// 初めに全て届いている標準入力 と、JavaScript の乱数。
 #[derive(Debug)]
 pub struct JsInput {
-    bytes: Vec<u8>,
-    at: usize,
+    stdin: Stdin,
 }
 
 impl JsInput {
     /// # 契約
     /// - 後: `bytes` の始めから読む標準入力 @test(a_sort_on_node_reads_the_standard_input)
     pub const fn new(bytes: Vec<u8>) -> JsInput {
-        JsInput { bytes, at: 0 }
+        JsInput { stdin: Stdin::new(bytes) }
     }
 }
 
 impl input::Input for JsInput {
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
-        Ok(self.bytes.get(self.at..).absent(Absent::PastEnd, &[]))
+        Ok(self.stdin.rest())
     }
 
     fn wait(&mut self, _limit: Option<input::Span>) -> Result<input::Arrival, StorageError> {
-        Ok(if self.at < self.bytes.len() { input::Arrival::Bytes } else { input::Arrival::Ended })
+        Ok(if self.stdin.rest().is_empty() { input::Arrival::Ended } else { input::Arrival::Bytes })
     }
 
     fn closed(&mut self) -> Result<bool, StorageError> {
@@ -88,7 +74,7 @@ impl input::Input for JsInput {
 
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize) {
-        self.at = self.at.saturating_add(count);
+        self.stdin.consume(count);
     }
 
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
@@ -146,7 +132,7 @@ impl JsHost {
     fn time(&self) -> Instant {
         match &self.device {
             Device::Scenes(_, time) => time.now(),
-            Device::Absent | Device::Bench(_) => self.clock.now(),
+            Device::Absent | Device::Bench(_) => self.clock.at(reading()),
         }
     }
 
@@ -155,18 +141,16 @@ impl JsHost {
         match transfer {
             Transfer::Read { file, offset, len } => {
                 let mut data = vec![0; usize::try_from(*len).map_err(|_| StorageError::Failed)?];
-                let got = imports::read(file.0, *offset, &mut data);
-                let got = u64::try_from(got).map_err(|_| storage_error(got.saturating_neg()))?;
+                let got = imports::read(file.0, *offset, &mut data)?;
                 data.truncate(usize::try_from(got).map_err(|_| StorageError::Failed)?);
                 Ok((got, data))
             }
             Transfer::Write { file, offset, data } => {
-                let put = imports::write(file.0, *offset, data.bytes());
-                let put = u64::try_from(put).map_err(|_| storage_error(put.saturating_neg()))?;
+                let put = imports::write(file.0, *offset, data.bytes())?;
                 Ok((put, Vec::new()))
             }
             Transfer::Resize { file, len } => {
-                imports::resize(file.0, *len).map_err(|code| storage_error(i64::from(code)))?;
+                imports::resize(file.0, *len)?;
                 Ok((0, Vec::new()))
             }
         }
@@ -189,7 +173,7 @@ impl Clock for JsHost {
     fn sleep_until(&mut self, at: Instant) {
         match &mut self.device {
             Device::Scenes(_, time) => *time = time.slept(at),
-            Device::Absent | Device::Bench(_) => self.clock.sleep_until(at),
+            Device::Absent | Device::Bench(_) => imports::sleep_until(self.clock.reading(at).0),
         }
     }
 
@@ -257,7 +241,7 @@ impl Console for JsHost {
         if matches!(stream, Stream::Out)
             && let Device::Bench(bench) = &mut self.device
         {
-            bench.write(self.clock.now(), bytes);
+            bench.write(self.clock.at(reading()), bytes);
         }
         let number = match stream {
             Stream::Out => 0,
@@ -287,7 +271,7 @@ impl Resume for JsHost {
     fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
         match &mut self.device {
             Device::Scenes(_, time) => *time = VirtualTime::ZERO.slept(at),
-            Device::Absent | Device::Bench(_) => self.clock = Shifted { since: imports::now(), from: at.nanos() },
+            Device::Absent | Device::Bench(_) => self.clock = Shifted::starting(reading(), at),
         }
         self.runs.after(after)
     }

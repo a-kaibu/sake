@@ -8,7 +8,7 @@ use super::D2d1;
 use super::factory::{E_INVALIDARG, reals, refuse};
 use super::form::{self, LARGEST};
 use super::image::{Area, Image};
-use super::object::{Object, Thing, given, stranger, thing};
+use super::object::{Object, Thing, given, owned, stranger};
 use super::target::{RECREATE_TARGET, keep, target};
 use sake::end::End;
 use sake::guest::Va;
@@ -47,18 +47,31 @@ impl Bitmap {
 
 /// 方法 `api` を呼んだビットマップ `this`。
 pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
-    match thing(dll, api, this)?.1 {
+    held_bitmap(dll, this).map_err(|case| unsupported(api, case))
+}
+
+/// ビットマップ `this`。
+///
+/// # 契約
+/// - 拒む: ビットマップでなければ `NotObject`、面のビットマップは `SurfacePixels`
+/// - 後: その番地の物 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+fn held_bitmap(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
+    match owned(dll, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),
-        Thing::Shared(_) => Err(unsupported(api, D2d1Case::SurfacePixels)),
-        Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) => Err(stranger(api)),
+        Thing::Shared(_) => Err(D2d1Case::SurfacePixels),
+        Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) => Err(D2d1Case::NotObject),
     }
 }
 
 /// 描く源にするビットマップ `this`。CANNOT_DRAW のビットマップを描いた答えは測っていない。
-pub(super) fn source<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
-    let held = bitmap(dll, api, this)?;
+///
+/// # 契約
+/// - 拒む: [`held_bitmap`] の断る物と、CANNOT_DRAW のビットマップ (`UnmeasuredOptions`)
+/// - 後: その番地の物 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+pub(super) fn drawn_from(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
+    let held = held_bitmap(dll, this)?;
     if held.options.is_some_and(|options| options & CANNOT_DRAW != 0) {
-        return Err(unsupported(api, D2d1Case::UnmeasuredOptions));
+        return Err(D2d1Case::UnmeasuredOptions);
     }
     Ok(held)
 }

@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod breaks;
 pub mod cases;
 pub mod collections;
+pub mod color;
 pub mod compositions;
 pub mod faces;
 pub mod factory;
@@ -45,6 +46,7 @@ pub mod tags;
 pub mod touching;
 pub mod trim;
 pub mod units;
+pub mod unknown;
 pub mod wrap;
 
 #[cfg(kani)]

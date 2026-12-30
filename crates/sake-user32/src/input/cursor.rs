@@ -59,7 +59,7 @@ impl Sight {
 ///
 /// # 契約
 /// - 拒む: 数が 0 以上で今のカーソルが無ければ (測っていない) `None`
-/// - 後: 数が負なら見えず、0 以上なら今のカーソルが見える @kani(user_cursor_sight) @test(sake::guests cursorinfo_matches_japanese_windows)
+/// - 後: 数が負なら見えず、0 以上なら今のカーソルが見える @kani(user_cursor_sight) @test(sake::guests japan::cursorinfo::the_japanese_host_matches_windows)
 const fn sight(count: i32, cursor: Option<Hcursor>) -> Option<Sight> {
     match cursor {
         _ if count < 0 => Some(Sight::Hidden),
@@ -79,7 +79,7 @@ const CURSORINFO_LEN: u32 = 20;
 ///
 /// # 契約
 /// - 拒む: 見えるカーソルが無いスレッドのウィンドウの上か、kome の失敗なら `End`
-/// - 後: 20 でない cbSize は何も書かずに ERROR_INVALID_PARAMETER で FALSE、触れられない構造体は [`WinError::of_buffer`] で FALSE。他は (0, flags, hCursor, x, y) を書いて TRUE で、最後のエラーは変えない @test(sake::guests cursorinfo_matches_japanese_windows)
+/// - 後: 20 でない cbSize は何も書かずに ERROR_INVALID_PARAMETER で FALSE、触れられない構造体は [`WinError::of_buffer`] で FALSE。他は (0, flags, hCursor, x, y) を書いて TRUE で、最後のエラーは変えない @test(sake::guests japan::cursorinfo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 pub(crate) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Result<Reply, End> {
     let process = ctx.core().process;

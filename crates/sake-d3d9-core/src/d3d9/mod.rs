@@ -1,6 +1,12 @@
 //! Direct3D 9 だけの計算と状態。
 
+pub mod adapter;
 pub mod bits;
+pub mod entry;
+pub mod factory;
+pub mod plain;
+pub mod clear;
+pub mod buffers;
 pub mod blit;
 pub mod block;
 pub mod calling;

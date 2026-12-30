@@ -67,7 +67,7 @@ const HTVSCROLL: u32 = 7;
 /// 測っていない複数行の欄を断る。
 ///
 /// # 契約
-/// - 後: UnmeasuredField @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: UnmeasuredField @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 fn unmeasured() -> End {
     unsupported(API, User32Case::UnmeasuredField)
 }
@@ -76,7 +76,7 @@ fn unmeasured() -> End {
 ///
 /// # 契約
 /// - 拒む: [`memo::lines`] の拒む文字、WM_SETFONT の前の文字、升の高さが [`CELL`] でない書体なら `End`
-/// - 後: 文字と幅と行 @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 文字と幅と行 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Field, &Wide) -> Result<Sheet, End>)]
 fn sheet(ctx: &mut Ctx<'_, '_, User>, field: Field, text: &Wide) -> Result<Sheet, End> {
@@ -93,7 +93,7 @@ fn sheet(ctx: &mut Ctx<'_, '_, User>, field: Field, text: &Wide) -> Result<Sheet
 ///
 /// # 契約
 /// - 拒む: [`sheet`] の拒むもの。無いウィンドウは内部の不変条件の違反
-/// - 後: [`sheet`] の答え @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: [`sheet`] の答え @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 fn current(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Sheet, End> {
     let text = ctx.dll().window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.text.clone();
@@ -104,7 +104,7 @@ fn current(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Shee
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
-/// - 後: 1 ずつ内側の長方形 @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 1 ずつ内側の長方形 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
 pub(in crate::derived) fn inside(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("描く入力欄が無い"))?.client().size();
@@ -115,7 +115,7 @@ pub(in crate::derived) fn inside(user: &User, hwnd: Hwnd) -> Result<Area, End> {
 ///
 /// # 契約
 /// - 拒む: [`memo::format`] の拒む大きさなら `End`
-/// - 後: [`memo::format`] の答え @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: [`memo::format`] の答え @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, Field) -> Result<[i32; 4], End>)]
 fn room(user: &User, hwnd: Hwnd, field: Field) -> Result<[i32; 4], End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.client().size();
@@ -127,7 +127,7 @@ fn room(user: &User, hwnd: Hwnd, field: Field) -> Result<[i32; 4], End> {
 ///
 /// # 契約
 /// - 拒む: [`sheet`] の拒むものと、書式の長方形に入らない文字 (動かせる棒と送りを測っていない) なら `End`
-/// - 後: 文字・状態・範囲を替えた @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 文字・状態・範囲を替えた @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 範囲を置いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, Wide) -> Result<(), End>)]
 fn rewrite(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, text: Wide) -> Result<(), End> {
@@ -146,7 +146,7 @@ fn rewrite(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, text: Wide) ->
 ///
 /// # 契約
 /// - 拒む: 見える欄、選んだ文字のある欄、何も無い文字列、[`rewrite`] の拒むものなら `End`。読めなければ access violation
-/// - 後: 差し込んだ字の後ろが挿入点で、替えた印が付き、最後のエラーを 0 にして親へ EN_UPDATE と EN_CHANGE を送って 1 を返す列を始める @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 差し込んだ字の後ろが挿入点で、替えた印が付き、最後のエラーを 0 にして親へ EN_UPDATE と EN_CHANGE を送って 1 を返す列を始める @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, u32) -> Result<Reply, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, text: u32) -> Result<Reply, End> {
     let added = match super::super::super::control::messages::control_text(ctx, API, text)? {
@@ -191,7 +191,7 @@ const fn chosen(letters: u16, wparam: u32, lparam: u32) -> Option<(u16, u16)> {
 ///
 /// # 契約
 /// - 拒む: フォーカスのある欄と、[`chosen`] の拒むものなら `End`
-/// - 後: 選びを替えて 1。動けば最後のエラーを ERROR_ACCESS_DENIED にし、動かなければ変えない @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 選びを替えて 1。動けば最後のエラーを ERROR_ACCESS_DENIED にし、動かなければ変えない @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, u32, u32) -> Result<Reply, End>)]
 fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let text = &ctx.dll().window(hwnd.0).ok_or(state("選ぶ入力欄が無い"))?.text;
@@ -252,7 +252,7 @@ const fn hit(point: Point, client: Rect) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: 行の終わりの文字の位置、-1 の EM_LINELENGTH と EM_LINEFROMCHAR (Windows で測っていない) は `None`
-/// - 後: EM_GETLINECOUNT は行の数、EM_LINEINDEX は行の始め (-1 は挿入点の行、無い行は -1)、EM_LINELENGTH はその位置の行の文字の数、EM_LINEFROMCHAR は行の番号、EM_POSFROMCHAR は下の語が左端で上の語が上端 (文字の後ろは -1) @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: EM_GETLINECOUNT は行の数、EM_LINEINDEX は行の始め (-1 は挿入点の行、無い行は -1)、EM_LINELENGTH はその位置の行の文字の数、EM_LINEFROMCHAR は行の番号、EM_POSFROMCHAR は下の語が左端で上の語が上端 (文字の後ろは -1) @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Sheet, Field, u32, u32) -> Option<u32>)]
 fn placed(sheet: &Sheet, field: Field, message: u32, wparam: u32) -> Option<u32> {
     let at = usize::try_from(wparam).ok()?;
@@ -279,7 +279,7 @@ fn placed(sheet: &Sheet, field: Field, message: u32, wparam: u32) -> Option<u32>
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージ、何かある題名での作成、何も無い文字でない WM_SETTEXT、見えている間の WM_SIZE なら `End`
-/// - 後: [`answer`] と [`placed`] の答え。WM_CREATE は棒の範囲を置いて 1、WM_SETFONT は書体と余白を替えて 1 (最後のエラーは [`super::dress`])、WM_SETTEXT は文字と選びと替えた印を無くして 1 で親に知らせない。EM_LIMITTEXT (0) と EM_SETMODIFY は状態を替えて 1、EM_REPLACESEL は [`insert`]、EM_SETSEL は [`select`]、EM_GETSEL は渡された番地にも書く。WM_NCHITTEST は [`hit`]、描画とフォーカスは [`super::super::ink`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: [`answer`] と [`placed`] の答え。WM_CREATE は棒の範囲を置いて 1、WM_SETFONT は書体と余白を替えて 1 (最後のエラーは [`super::dress`])、WM_SETTEXT は文字と選びと替えた印を無くして 1 で親に知らせない。EM_LIMITTEXT (0) と EM_SETMODIFY は状態を替えて 1、EM_REPLACESEL は [`insert`]、EM_SETSEL は [`select`]、EM_GETSEL は渡された番地にも書く。WM_NCHITTEST は [`hit`]、描画とフォーカスは [`super::super::ink`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if let Some(value) = answer(field, message, wparam, lparam) {
@@ -346,7 +346,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
 ///
 /// # 契約
 /// - 拒む: 文字の無い欄と、一部だけの選びなら `End`
-/// - 後: 選びの終わりの升の左上 @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 選びの終わりの升の左上 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 pub(in crate::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Point, End> {
     let sheet = current(ctx, hwnd, field)?;
@@ -362,7 +362,7 @@ pub(in crate::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: 
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
-/// - 後: [`bar::faded`] の並び @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: [`bar::faded`] の並び @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 pub(in crate::derived) fn bars(user: &User, hwnd: Hwnd, whole: Area) -> Result<Vec<Op>, End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client().size();
     Ok(bar::faded(Area::at(sake_geom::Point { x: whole.left.saturating_add(EDGE), y: whole.top.saturating_add(EDGE) }, Size { width: i64::from(width), height: i64::from(height) })))
@@ -372,7 +372,7 @@ pub(in crate::derived) fn bars(user: &User, hwnd: Hwnd, whole: Area) -> Result<V
 ///
 /// # 契約
 /// - 拒む: [`sheet`] の拒むもの、フォーカスのある欄の一部だけの選びか、選びの中の何も無い行 (塗り方を測っていない) なら `End`
-/// - 後: 地を DC の背景の色で塗り、行を上から描いた。フォーカスがあって選んでいれば、行の後ろは、行の終わりの 1 右まで COLOR_HIGHLIGHT @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 地を DC の背景の色で塗り、行を上から描いた。フォーカスがあって選んでいれば、行の後ろは、行の終わりの 1 右まで COLOR_HIGHLIGHT @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 pub(in crate::derived) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, dc: Hgdi) -> Result<(), End> {
     let sheet = current(ctx, hwnd, field)?;
     let marked = field.active && field.marks();

@@ -1,13 +1,16 @@
 //! 装置のビットマップを作る関数の計算: 頼まれた大きさと形の読み方、行の画素の集め方、白黒で白になる色、DIB の見出しの向き。
 //!
-//! 全て Windows 実機 (guest/bmpmake.golden・guest/dibmono.golden・guest/gdifault.golden) で測った。ゲストを読み書きするのは `sake-gdi32` の
-//! `making`。
+//! 全て Windows 実機 (guest/bmpmake.golden・guest/dibmono.golden・guest/gdifault.golden) で測った。gdi32 の関数は [`calls`]。
 
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _, host_len};
 
 use crate::mono::{Cells, stride as mono_stride};
 
+pub use rows::{apply_mono_bits, apply_screen_bits, header_word};
+
+pub mod calls;
+mod rows;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

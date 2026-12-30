@@ -17,6 +17,7 @@ pub mod converting;
 pub mod decoder;
 pub mod factory;
 pub mod foreign;
+pub mod format;
 pub mod grid;
 pub mod holds;
 pub mod incoming;

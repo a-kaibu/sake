@@ -1,4 +1,4 @@
-//! 描く先を作る・消す・流し切る関数。
+//! DC・ウィンドウ・絵から描く先を作る関数。
 
 use crate::status::Answer;
 use crate::Gdiplus;
@@ -9,8 +9,6 @@ use crate::status::Status;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::EnumNumber;
-use sake::win::args::GpGraphics;
 use sake::win::args::GpImage;
 use sake::win::args::Hdc;
 use sake::win::args::Hwnd;
@@ -32,8 +30,9 @@ pub(super) fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (Hdc, Va
     }
     match needs::is_dc(ctx, dc.0) {
         Some(true) => {
-            let device = needs::program_clip(ctx, dc.0);
-            return objects::give_object(ctx, API, Graphics { device, ..Graphics::on(Target::Dc(dc.0)) }, out);
+            let mut made = Graphics::on(Target::Dc(dc.0));
+            made.device = needs::program_clip(ctx, dc.0);
+            return objects::give_object(ctx, API, made, out);
         }
         Some(false) => {}
         None => ctx.set_last_error(WinError::INVALID_HANDLE)?,
@@ -58,31 +57,6 @@ pub(super) fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): 
     let error = needs::absent_window(ctx, window.0)?;
     ctx.set_last_error(error)?;
     objects::give_nothing(ctx, Status::OutOfMemory, out)
-}
-
-/// `GdipDeleteGraphics(描く先)`。
-///
-/// # 契約
-/// - 拒む: [`objects::discard_object`] の拒むもの
-/// - 後: 描く先が NULL なら InvalidParameter、他は消して Ok。元の絵や DC は残る @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics,)) -> Result<Reply, End>)]
-pub(super) fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Result<Reply, End> {
-    objects::discard_object::<Graphics>(ctx, "GdipDeleteGraphics", graphics.0)
-}
-
-/// `GdipFlush(描く先, 待ち方)`。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] の拒むもの
-/// - 後: 描く先が NULL なら InvalidParameter、他は待ち方の番号によらず Ok。描いたものは呼ぶ前から絵にある @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
-pub(super) fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
-    let held = objects::held_object::<Graphics>(ctx, "GdipFlush", graphics.0)?;
-    Ok(match held {
-        Ok(_) => Status::Ok,
-        Err(status) => status,
-    }
-    .reply())
 }
 
 /// `GdipGetImageGraphicsContext(絵, 出力先)`。

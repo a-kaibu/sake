@@ -50,7 +50,7 @@ impl Measured {
     /// 空でない字の並びを測ったことにし、その測り方が最後のエラーを 0 にするかを返す。
     ///
     /// # 契約
-    /// - 後: `cached` (覚えた幅で答えられる並び) でないか、プロセスで初めてなら真。測った後になる @kani(gdi_extent_first) @test(sake::wizard extfirst_matches_japanese_windows)
+    /// - 後: `cached` (覚えた幅で答えられる並び) でないか、プロセスで初めてなら真。測った後になる @kani(gdi_extent_first) @test(sake::guests japan::extfirst::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, bool) -> bool)]
     pub(crate) const fn clears_error(&mut self, cached: bool) -> bool {
         let first = !self.0;
@@ -72,7 +72,7 @@ enum Ruler<'a> {
 ///
 /// # 契約
 /// - 拒む: 測っていない単位 (第一バイト 0x85-0x87 と 0xEB 以上、第二バイトの範囲の外 (0x7F は測った)、0x80・0xA0・0xFD 以上の一バイト) は `None`
-/// - 後: 対応の文字。対応の無い組と、第一バイトだけの終わりは U+30FB @test(sake::wizard wiztext_matches_japanese_windows)
+/// - 後: 対応の文字。対応の無い組と、第一バイトだけの終わりは U+30FB @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Unit) -> Option<u32>)]
 fn japanese_code(unit: Unit) -> Option<u32> {
     let first = unit.first();
@@ -109,7 +109,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 測っていない形のビットマップの書体と、文字の間隔のある DC は UnmeasuredSystemFont の `End`
-    /// - 後: 機械のフォントかビットマップの書体の測り方。他のフォントは `None` @test(sake::wizard wiztext_matches_japanese_windows)
+    /// - 後: 機械のフォントかビットマップの書体の測り方。他のフォントは `None` @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<Option<Ruler>, End>)]
     fn of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Option<Ruler<'a>>, End> {
         let ruler = if let Some((face, logical)) = sysfont_of(gdi, TextDc::new(gdi, api, dc)?) {
@@ -132,7 +132,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 機械のフォントの [`system::metrics`] の拒むもの
-    /// - 後: 高さと平均の幅 @test(sake::wizard drawcalc_matches_japanese_windows)
+    /// - 後: 高さと平均の幅 @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Gdi, &str) -> Result<(i32, i32), End>)]
     fn cell(&self, gdi: &Gdi, api: &'static str) -> Result<(i32, i32), End> {
         match *self {
@@ -148,7 +148,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 機械のフォントの [`system::japanese::japanese_scale`] の拒むもの
-    /// - 後: 機械のフォントは em の画素の数と合成の太字、ビットマップの書体は 0 と偽 @test(sake::wizard wiztext_matches_japanese_windows)
+    /// - 後: 機械のフォントは em の画素の数と合成の太字、ビットマップの書体は 0 と偽 @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Gdi, &str) -> Result<(u32, bool), End>)]
     fn scale(&self, gdi: &Gdi, api: &'static str) -> Result<(u32, bool), End> {
         match *self {
@@ -161,7 +161,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 機械のフォントの [`system::height`] の拒むもの
-    /// - 後: 高さ @test(sake::wizard wiztext_matches_japanese_windows)
+    /// - 後: 高さ @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Gdi, &str) -> Result<i32, End>)]
     fn height(&self, gdi: &Gdi, api: &'static str) -> Result<i32, End> {
         match *self {
@@ -174,7 +174,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 制御文字は ControlCharacter、測っていない文字は NonAsciiCharacter、機械のフォントの拒むもの、溢れは TooWide
-    /// - 後: 文字の幅の和 (機械のフォントは CP932 の文字か [`system_codes`] の文字、ビットマップの書体はバイト) @test(sake::wizard wiztext_matches_japanese_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
+    /// - 後: 文字の幅の和 (機械のフォントは CP932 の文字か [`system_codes`] の文字、ビットマップの書体はバイト) @test(sake::guests japan::wiztext::the_japanese_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Gdi, &str, &[u8]) -> Result<i32, End>)]
     fn width(&self, gdi: &Gdi, api: &'static str, bytes: &[u8]) -> Result<i32, End> {
         let too_wide = || unsupported(api, Gdi32Case::TooWide);
@@ -222,7 +222,7 @@ fn western_width(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font,
 ///
 /// # 契約
 /// - 拒む: 制御文字は ControlCharacter (0x7F は測った)、他の測っていないバイトは NonAsciiCharacter
-/// - 後: [`sansserif::advance`] の幅 @test(sake::wizard wiztext_matches_japanese_windows)
+/// - 後: [`sansserif::advance`] の幅 @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&str, u8) -> Result<i32, End>)]
 fn raster_width(api: &'static str, byte: u8) -> Result<i32, End> {
     let case = if byte.is_ascii_control() { Gdi32Case::ControlCharacter } else { Gdi32Case::NonAsciiCharacter };
@@ -233,7 +233,7 @@ fn raster_width(api: &'static str, byte: u8) -> Result<i32, End> {
 ///
 /// # 契約
 /// - 拒む: DC でないハンドルは NotDc、機械のフォントでもビットマップの書体でもなければ NonDefaultFont、[`Ruler::of`] と [`Ruler::cell`] の拒むもの
-/// - 後: tmHeight と tmAveCharWidth @test(sake::wizard drawcalc_matches_japanese_windows)
+/// - 後: tmHeight と tmAveCharWidth @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<(i32, i32), End>)]
 pub fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
     dc_ref_of(gdi, api, dc)?;
@@ -261,7 +261,7 @@ fn dotted<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<&'a raster::Ra
 /// 幅を測った日本語の文字 `unit` か (CP932 の半角カナか [`is_measured_pair`] の二バイトになる)。
 ///
 /// # 契約
-/// - 後: 測った文字なら真 @test(sake::wizard linkdraw_matches_japanese_windows)
+/// - 後: 測った文字なら真 @test(sake::guests japan::linkdraw::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(u16) -> bool)]
 pub(super) fn is_measured_letter(unit: u16) -> bool {
     match cp932::encode(unit, false) {
@@ -275,7 +275,7 @@ pub(super) fn is_measured_letter(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`cell`] の拒むもの、日本語版 Windows で測っていない制御文字は ControlCharacter、測っていない文字は NonAsciiCharacter
-/// - 後: 印字できる ASCII は ANSI の同じ文字の幅、制御文字は [`control::advance`]、日本語の文字は機械のフォントなら [`system::advance`]、ビットマップの書体なら結んだ書体の [`linked::advance`] @test(sake::wizard wiztext_matches_japanese_windows) @test(sake::wizard linkdraw_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 印字できる ASCII は ANSI の同じ文字の幅、制御文字は [`control::advance`]、日本語の文字は機械のフォントなら [`system::advance`]、ビットマップの書体なら結んだ書体の [`linked::advance`] @test(sake::guests japan::wiztext::the_japanese_host_matches_windows) @test(sake::guests japan::linkdraw::the_japanese_host_matches_windows) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Gdi, &str, u32, CodePage, u16) -> Result<i32, End>)]
 pub fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: u16) -> Result<i32, End> {
     let Some(ruler) = Ruler::of(gdi, api, dc)? else {
@@ -310,7 +310,7 @@ pub fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: 
 ///
 /// # 契約
 /// - 拒む: コードページに無い文字と、制御文字は `None`
-/// - 後: 高さと、文字と同じ数の幅 (GetTextExtentPoint32A の幅) @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 高さと、文字と同じ数の幅 (GetTextExtentPoint32A の幅) @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(CodePage, &[u16]) -> Option<(i32, Vec<i32>)>)]
 #[must_use]
 pub fn stock(code_page: CodePage, letters: &[u16]) -> Option<(i32, Vec<i32>)> {
@@ -404,7 +404,7 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLen
 ///
 /// # 契約
 /// - 拒む: [`text_extent`] の拒むもの
-/// - 後: [`text_extent`] の答え @test(sake::wizard wiztext_matches_japanese_windows)
+/// - 後: [`text_extent`] の答え @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`text_extent`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn get_text_extent_point_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLength, Va)) -> Result<Reply, End> {

@@ -15,10 +15,10 @@ use sake_user32_core::message::passing::{Pointee, Raw, Shape, pointee, read_by_u
 use sake_save::Save;
 use sake::win::abi::{self, Guest};
 
-use sake::win::step::{Arrived, Carried, Carry, Keep, Step, concluded};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::args::Lresult as LResultReply;
 use sake_user32_core::sending::SendAsk;
-use sake_user32_core::sending::calls::{Sending, Turn};
+use sake_user32_core::sending::calls::Sending;
 use sake_user32_core::stray::Strays;
 use core::fmt::Debug;
 
@@ -40,6 +40,14 @@ pub struct CopiedBack {
     at: u64,
     message: u32,
     wparam: u64,
+}
+
+impl CopiedBack {
+    /// 番地 `at` の、メッセージ `message` と `wparam` の構造体。
+    #[must_use]
+    pub const fn new(at: u64, message: MessageNumber, wparam: MessageWparam) -> Self {
+        Self { at, message: message.0, wparam: wparam.0 }
+    }
 }
 
 impl Passing {
@@ -152,14 +160,5 @@ impl Carry<User> for SendAsk {
 
     fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
         arrived.result().map(LResultReply)
-    }
-}
-
-/// SendMessage `turn` を、他の関数 (SendDlgItemMessage など) の中から行う。
-pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, api: &'static str, turn: impl FnOnce(Sending<'_>) -> Turn) -> Result<Reply, End> {
-    match turn(sending(ctx)) {
-        Ok(Step::Done(answer)) => concluded(ctx, api, Ok(answer)),
-        Ok(Step::Ask(ask, ())) => deliver(ctx, ask),
-        Err(halt) => concluded(ctx, api, Err(halt)),
     }
 }

@@ -141,7 +141,7 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
 
 /// # 契約
 /// - 拒む: IsDBCSLeadByteEx の扱わない使い方は `Unsupported`
-/// - 後: IsDBCSLeadByteEx(CP_ACP, byte) と同じ値で、最後のエラーを変えない (guest/krkrboot.golden の lead.differ) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: IsDBCSLeadByteEx(CP_ACP, byte) と同じ値で、最後のエラーを変えない (guest/krkrboot.golden の lead.differ) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 /// - 失敗: 変えうる state — IsDBCSLeadByteEx と同じ
 ///
 /// # Errors
