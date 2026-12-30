@@ -15818,3 +15818,8 @@ about = "D3DXCreateEffect でコンパイル済みの効果を読み、ID3DXEffe
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "d3d8clip"
+about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
+golden = true
