@@ -4,7 +4,7 @@ use sake::win::cases::Ole32Case;
 use sake::win::companions::Deed;
 use sake::win::error::WinError;
 use sake::win::leaf::{self, Aggregation};
-use crate::clsid::CLSID_WEB_BROWSER;
+use sake_ole32_core::guid::classes::CLSID_WEB_BROWSER;
 use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, guid};
 use super::{CO_E_NOTINITIALIZED, E_INVALIDARG, REGDB_E_CLASSNOTREG};
 
