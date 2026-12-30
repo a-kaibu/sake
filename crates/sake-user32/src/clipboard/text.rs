@@ -12,7 +12,7 @@
 use sake::run::CodePage;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
 use sake::win::kernel32::codepage::{CP932_INFO, encode_into, western, western_unit};
-use crate::bytemap::{Mapping, map};
+use sake_user32_core::bytemap::{Mapping, map};
 use sake_user32_core::clipboard::formats::{Source, TextFormat, terminate};
 
 /// CF_LOCALE の地域の ANSI コードページ。
