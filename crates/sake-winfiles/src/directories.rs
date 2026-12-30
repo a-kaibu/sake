@@ -9,6 +9,7 @@ use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
+use sake_kernel32_core::files::names::NamePage;
 use sake_text::Wtf8;
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
@@ -18,10 +19,12 @@ use crate::path::{PathError, current_name, current_units, encode_units, terminat
 
 #[cfg(kani)]
 mod proofs;
+mod fullnames;
 mod temp;
 #[cfg(test)]
 mod tests;
 
+pub use self::fullnames::{full_name, full_units, get_full_path_name_a, get_full_path_name_w};
 pub use self::temp::{get_temp_path_a, get_temp_path_w};
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
@@ -40,6 +43,8 @@ pub trait Directories {
     fn code_page(&self) -> CodePage;
     /// 現在のディレクトリ。
     fn current_dir(&self) -> &HostPath;
+    /// 名前のバイトを読むコードページと文字の形 (`SetFileApisToOEM` で変わる)。
+    fn name_page(&self) -> NamePage;
     /// プロセスの環境変数。
     fn environment(&self) -> &Environment;
 }

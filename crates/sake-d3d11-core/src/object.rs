@@ -14,6 +14,7 @@ pub mod commands;
 pub mod describing;
 pub mod device;
 pub mod parts;
+pub mod resources;
 #[cfg(test)]
 mod testing;
 

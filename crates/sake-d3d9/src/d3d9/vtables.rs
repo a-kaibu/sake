@@ -43,7 +43,7 @@ use sake_d3d9_core::d3d9::watching::{get_chain_display_mode, get_chain_raster_st
 use sake_d3d9_core::d3d9::inquiry::{get_back_buffer, get_chain_back_buffer, get_chain_device, get_creation_parameters, get_direct3d, get_number_of_swap_chains, get_present_parameters, get_render_target, get_swap_chain, set_dialog_box_mode, show_cursor, test_cooperative_level};
 use sake_d3d9_core::d3d9::leveling::{CubeSurface, Levelled, SurfaceLevel, VolumeSlice, get_level_count, get_level_desc, texture_type};
 use sake_d3d9_core::d3d9::texturing::{CubeTexture, FlatTexture, Textured, VolumeTexture};
-use super::validator::{begin, end, instruction};
+use sake_d3d9_core::d3d9::validator::calls::{Begin, End, Instruction, Told};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// 表の一行。失われた装置の物の方法は、処理の前に [`super::reset::gate`] が答える。
@@ -231,9 +231,9 @@ pub static IDIRECT3DSHADERVALIDATOR9: Interface = Interface {
         Slot::Missing("IDirect3DShaderValidator9::QueryInterface"),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Release", step(calling) Releasing<LetGo>)),
-        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", begin)),
-        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", instruction)),
-        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", end)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", step(calling) Told<Begin>)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", step(calling) Told<Instruction>)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", step(calling) Told<End>)),
     ],
 };
 

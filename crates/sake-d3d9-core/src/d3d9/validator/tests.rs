@@ -106,5 +106,5 @@ fn the_report_function_is_remembered() {
     let mut validator = Validator::new();
     validator.report_to(Reporter { report: 0x40_1000, context: 7 });
     assert!(validator.begin().is_some());
-    assert_eq!((validator.report(), validator.context()), (0x40_1000, 7));
+    assert_eq!((validator.reporter().report, validator.reporter().context), (0x40_1000, 7));
 }
