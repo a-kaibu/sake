@@ -29,7 +29,7 @@ pub struct Ole32 {
     /// HGLOBAL の上の流れ。
     pub streams: flow::Streams,
     /// 作ったタスクバーの一覧。
-    pub taskbars: com::Counted<()>,
+    pub taskbars: sake_ole32_core::taskbar::Lists,
     /// COM のオブジェクトの領域。
     pub com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。

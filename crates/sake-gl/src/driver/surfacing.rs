@@ -6,6 +6,8 @@ use sake_gdi32_core::dc::Hgdi;
 use sake_winapi::error::WinError;
 use sake_winapi::step::Ask;
 
+use crate::format::Format;
+use crate::frame::cells::Cells;
 use crate::surface::Aim;
 
 /// 面に触れる関数の頼み。`api` は、描く先が扱えないときの訳に付ける関数の名前。
@@ -33,6 +35,13 @@ pub enum Surfacing {
         /// 行の順の、左からの画素の値。
         rows: Vec<Vec<u32>>,
     },
+    /// 形式 `format` の面の画素を、DC の描く先に置くときの値。
+    Cells {
+        /// DC。
+        dc: Hgdi,
+        /// 面の形式。
+        format: Format,
+    },
     /// 呼んだスレッドの最後のエラーを `WinError` にする。
     Fail(WinError),
 }
@@ -44,6 +53,8 @@ pub enum Surfaced {
     Aim(Option<Aim>),
     /// 読んだ行。描く先の外の行は無い。
     Rows(Vec<Vec<u32>>),
+    /// 画素の置き方。
+    Cells(Cells),
     /// 書いた、または最後のエラーにした。
     Written,
 }

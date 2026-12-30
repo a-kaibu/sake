@@ -1,53 +1,16 @@
-//! タスクバーの一覧 (CLSID_TaskbarList) のオブジェクト。
-//!
-//! 全て Windows 実機 (guest/taskbar.golden) で測った。
-//! - IUnknown・ITaskbarList・ITaskbarList2・ITaskbarList3・ITaskbarList4 は一つのポインタで、参照の数も一つ。
-//! - QueryInterface・AddRef・Release・HrInit・SetProgressValue・SetProgressState は最後のエラーを変えない。
-//! - HrInit は何度呼んでも S_OK。進み具合の二つの方法は、HrInit の前でも、NULL や無いウィンドウでも、済んだ量が全体の量を越えていても
-//!   S_OK。進み具合を見せるのはタスクバーだけで、アプリが読み返す方法は無い。
+//! タスクバーの一覧 (CLSID_TaskbarList) の区画を作ることと、方法の表。方法の処理と測った決まりは [`sake_ole32_core::taskbar`]。
 //!
 //! 他の方法は、呼ばれたら実装していない import として止まる。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{api, unsupported};
-use sake::win::args::{ComObject, Flags, Offset};
-use sake::win::cases::Ole32Case;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::Ole32;
-use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use sake::win::args::Hwnd;
+use sake::win::ole32::com::{Interface, Slot};
+use sake::win::step::Guest;
+use sake_ole32_core::taskbar::{Release, Taskbar, add_ref, init, query_interface, set_progress_state, set_progress_value, wanted};
 
-/// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
-/// IID_ITaskbarList。
-const IID_ITASKBARLIST: [u8; 16] = guid(0x56FDF342_FD6D_11D0_958A_006097C9A090);
-/// IID_ITaskbarList2。
-const IID_ITASKBARLIST2: [u8; 16] = guid(0x602D4995_B13A_429B_A66E_1935E44F4317);
-/// IID_ITaskbarList3。
-const IID_ITASKBARLIST3: [u8; 16] = guid(0xEA1AFB91_9E28_4B86_90E9_9E9F8A5EEFAF);
-/// IID_ITaskbarList4。
-const IID_ITASKBARLIST4: [u8; 16] = guid(0xC43DC798_95D1_4BEA_9030_BB99E2983A1A);
-/// IID_IGraphBuilder (タスクバーの一覧が答えないと測った IID)。
-const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A868A9_0AD4_11CE_B03A_0020AF0BA770);
-
-/// タスクバーの一覧が IID `iid` に答えるか。
-///
-/// # 契約
-/// - 拒む: 測っていない IID は `UnmeasuredTaskbarInterface`
-/// - 後: IUnknown と ITaskbarList から ITaskbarList4 までは真、IGraphBuilder は偽 @test(sake::guests taskbar::the_default_host_matches_windows) @kani(ole32_taskbar_wanted)
-#[flux_rs::spec(fn([u8; 16]) -> Result<bool, Ole32Case>)]
-const fn wanted(iid: [u8; 16]) -> Result<bool, Ole32Case> {
-    match iid {
-        IID_IUNKNOWN | IID_ITASKBARLIST | IID_ITASKBARLIST2 | IID_ITASKBARLIST3 | IID_ITASKBARLIST4 => Ok(true),
-        IID_IGRAPHBUILDER => Ok(false),
-        _ => Err(Ole32Case::UnmeasuredTaskbarInterface),
-    }
-}
+use crate::porter::Porter;
 
 /// CoCreateInstance の作り手: 新しいタスクバーの一覧の `iid` のポインタ。
 ///
@@ -60,120 +23,15 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8
         return Ok(None);
     }
     let addr = ctx.com_object(&ITASKBARLIST4)?;
-    ctx.dll_mut().taskbars.counted_insert(addr, ());
+    ctx.dll_mut().taskbars.insert(addr);
     Ok(Some(addr))
 }
 
-/// ポインタ `this` がタスクバーの一覧であることを確かめる。
-///
-/// # 契約
-/// - 拒む: 作っていないか、参照が無くなったポインタなら `End`
-/// - 後: 何も変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<Ole32>, &str, u32) -> Result<(), End>)]
-fn check(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<(), End> {
-    ctx.dll().taskbars.counted_value(this).ok_or(unsupported(api, Ole32Case::NotTaskbarList))
-}
-
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: タスクバーの一覧でないポインタ、測っていない IID なら `End`。読めないか書けなければ access violation
-/// - 後: 答える IID なら自分のポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    let this = this.0;
-    const API: &str = "ITaskbarList::QueryInterface";
-    check(ctx, API, this)?;
-    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
-        Ok(iid) => iid,
-        Err(reply) => return Ok(reply),
-    };
-    let (addr, answer) = if wanted(iid).map_err(|case| unsupported(API, case))? {
-        ctx.dll_mut().taskbars.counted_add(this)?;
-        (this, S_OK)
-    } else {
-        (0, E_NOINTERFACE)
-    };
-    Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
-        Ok(()) => Reply::Return(answer),
-        Err(reply) => reply,
-    })
-}
-
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: タスクバーの一覧でないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 数があふれて止まる
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let this = this.0;
-    check(ctx, "ITaskbarList::AddRef", this)?;
-    Ok(Reply::Return(ctx.dll_mut().taskbars.counted_add(this)?))
-}
-
-/// IUnknown::Release。
-///
-/// # 契約
-/// - 拒む: タスクバーの一覧でないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら区画を空ける。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let this = this.0;
-    check(ctx, "ITaskbarList::Release", this)?;
-    let (refs, removed) = ctx.dll_mut().taskbars.counted_release(this)?;
-    if removed.is_some() {
-        ctx.free_com_object(this)?;
-    }
-    Ok(Reply::Return(refs))
-}
-
-/// ITaskbarList::HrInit。
-///
-/// # 契約
-/// - 拒む: タスクバーの一覧でないポインタなら `End`
-/// - 後: S_OK。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn init(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let this = this.0;
-    check(ctx, "ITaskbarList::HrInit", this)?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// ITaskbarList3::SetProgressValue(ウィンドウ, 済んだ量, 全体の量)。量は 64 ビットで、下の語が先。
-///
-/// # 契約
-/// - 拒む: タスクバーの一覧でないポインタなら `End`
-/// - 後: どのウィンドウと量でも S_OK。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Hwnd, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
-fn set_progress_value(ctx: &mut Ctx<'_, '_, Ole32>, (this, _, _, _, _, _): (ComObject, Hwnd, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
-    let this = this.0;
-    check(ctx, "ITaskbarList3::SetProgressValue", this)?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// 進み具合の状態 `flags` (TBPF_*) を測ったか。
-///
-/// # 契約
-/// - 後: 0 (TBPF_NOPROGRESS) から 4 (TBPF_ERROR) までは真 @kani(ole32_taskbar_states)
-#[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
-const fn measured_state(flags: u32) -> bool {
-    matches!(flags, 0..=4)
-}
-
-/// ITaskbarList3::SetProgressState(ウィンドウ, 状態)。
-///
-/// # 契約
-/// - 拒む: タスクバーの一覧でないポインタと、[`measured_state`] でない状態なら `End`
-/// - 後: どのウィンドウでも S_OK。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
-fn set_progress_state(ctx: &mut Ctx<'_, '_, Ole32>, (this, _, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
-    let (this, flags) = (this.0, flags.0);
-    const API: &str = "ITaskbarList3::SetProgressState";
-    check(ctx, API, this)?;
-    if measured_state(flags) { Ok(Reply::Return(S_OK)) } else { Err(unsupported(API, Ole32Case::UnmeasuredTaskbarState)) }
+/// 一覧の方法が借りる状態。
+fn taskbar<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Taskbar<'a> {
+    let process = ctx.process();
+    let (ole32, _, env) = ctx.neighbours();
+    Taskbar { guest: Guest::new(env, process), lists: &mut ole32.taskbars }
 }
 
 /// ITaskbarList4 (頭は順に IUnknown・ITaskbarList・ITaskbarList2・ITaskbarList3)。並びは shobjidl_core.h の宣言の順。
@@ -181,17 +39,17 @@ pub static ITASKBARLIST4: Interface = Interface {
     module: sake::win::api::Dll::Ole32,
     name: "ITaskbarList4",
     slots: &[
-        Slot::Api(api!(Ole32, "ITaskbarList::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "ITaskbarList::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "ITaskbarList::Release", release)),
-        Slot::Api(api!(Ole32, "ITaskbarList::HrInit", init)),
+        Slot::Api(api!(Ole32, "ITaskbarList::QueryInterface", narrow pure(taskbar) query_interface)),
+        Slot::Api(api!(Ole32, "ITaskbarList::AddRef", narrow pure(taskbar) add_ref)),
+        Slot::Api(api!(Ole32, "ITaskbarList::Release", narrow step(taskbar, via Porter) Release)),
+        Slot::Api(api!(Ole32, "ITaskbarList::HrInit", narrow pure(taskbar) init)),
         Slot::Missing("ITaskbarList::AddTab"),
         Slot::Missing("ITaskbarList::DeleteTab"),
         Slot::Missing("ITaskbarList::ActivateTab"),
         Slot::Missing("ITaskbarList::SetActiveAlt"),
         Slot::Missing("ITaskbarList2::MarkFullscreenWindow"),
-        Slot::Api(api!(Ole32, "ITaskbarList3::SetProgressValue", set_progress_value)),
-        Slot::Api(api!(Ole32, "ITaskbarList3::SetProgressState", set_progress_state)),
+        Slot::Api(api!(Ole32, "ITaskbarList3::SetProgressValue", narrow pure(taskbar) set_progress_value)),
+        Slot::Api(api!(Ole32, "ITaskbarList3::SetProgressState", narrow pure(taskbar) set_progress_state)),
         Slot::Missing("ITaskbarList3::RegisterTab"),
         Slot::Missing("ITaskbarList3::UnregisterTab"),
         Slot::Missing("ITaskbarList3::SetTabOrder"),

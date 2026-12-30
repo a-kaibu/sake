@@ -6,6 +6,7 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_save::Save;
 use sake_windowscodecs_core::factory::bitmaps as creating;
+use sake_windowscodecs_core::factory::section;
 use sake_windowscodecs_core::factory::calls::{Factories, Kind, NewObject, State};
 
 use super::*;
@@ -42,7 +43,7 @@ impl Carry<Windowscodecs> for NewObject {
 }
 
 /// ビットマップを作る行が借りる状態。
-pub(super) fn bitmaps<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> creating::State<'a> {
+pub(crate) fn bitmaps<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> creating::State<'a> {
     let process = ctx.process();
     let (windowscodecs, _, _, env) = ctx.layers();
     let Windowscodecs { objects, listed, .. } = windowscodecs;
@@ -64,5 +65,19 @@ impl Carry<Windowscodecs> for creating::Wanted {
 
     fn received(_: Arrived<'_>) -> Result<Option<u32>, End> {
         Err(state("ビットマップを作る頼みは後から届かない"))
+    }
+}
+
+impl Carry<Windowscodecs> for section::Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<section::Supplied, N>, End> {
+        let supplied = match self {
+            Self::Map { section, low, len } => section::Supplied::Mapped(crate::needs::map(ctx, "WICCreateBitmapFromSection", section, low, len)?),
+            Self::Object(object) => section::Supplied::Made(made(ctx, *object)?),
+        };
+        Ok(Carried::Now(supplied, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<section::Supplied, End> {
+        Err(state("共有メモリのビットマップの頼みは後から届かない"))
     }
 }

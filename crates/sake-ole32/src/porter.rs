@@ -15,6 +15,7 @@ use sake_ole32_core::activate::class::QuartzClass;
 use sake_ole32_core::activate::{Maker, Part};
 use sake_ole32_core::registry::{Done, Errand, StreamAsk, StreamTold};
 use sake_ole32_core::request::Request;
+use sake_ole32_core::taskbar::Free;
 use sake_save::Save;
 
 use crate::stream::ISTREAM;
@@ -22,6 +23,17 @@ use crate::{flow, needs, taskbar, wmi};
 
 /// 作り手を呼ぶ関数の名前 (作り手の扱わない使い方は、この関数のものになる)。
 const CREATE: &str = "CoCreateInstance";
+
+impl Port<Ole32, Free> for Porter {
+    fn carry<N: Save + Clone + Debug + 'static>(Free(addr): Free, ctx: &mut Ctx<'_, '_, Ole32>, _: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        ctx.free_com_object(addr)?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("区画を返す頼みは、その場で済む"))
+    }
+}
 
 /// ole32 の行の運び手。
 pub struct Porter;

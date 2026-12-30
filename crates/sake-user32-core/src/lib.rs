@@ -39,6 +39,7 @@ mod corners;
 pub mod desktop_window;
 pub mod dialog;
 pub mod dde;
+pub mod displaydevices;
 pub mod dpi;
 pub mod drawtext;
 pub mod edge;

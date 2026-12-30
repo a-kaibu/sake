@@ -6,6 +6,9 @@ use sake_gdi32_core::dc::Hgdi;
 use sake_geom::Size;
 
 use super::Driver;
+use super::calls::Wgl;
+use sake_ordered::BTreeMap;
+use sake_winapi::guest::Guest;
 use crate::enable::Mask;
 use crate::held::ContextHandle;
 use crate::hint::HintRect;
@@ -18,6 +21,11 @@ pub(super) fn thread(number: u32) -> ThreadId {
 /// 幅 `width`、高さ `height` のウィンドウの DC。
 pub(super) const fn window((width, height): (u32, u32)) -> Aim {
     Aim::Live { target: Target::Window(WindowHandle(1)), depth: 32, size: (width, height) }
+}
+
+/// 1 番のスレッドが opengl32 を呼ぶときの状態。
+pub(super) fn wgl<'a>(driver: &'a mut Driver, memory: &'a mut BTreeMap<u32, u8>) -> Wgl<'a> {
+    Wgl { driver, thread: thread(1), exact: false, loaded: true, guest: Guest::sole(memory) }
 }
 
 proptest! {
