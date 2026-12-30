@@ -1,0 +1,5 @@
+--- guest/d3d1dev.golden
++++ windows-2025/d3d1dev
+@@ -18 +18 @@
+-  reuse first=0x00000000 second=0x00000000
++  reuse first=0x00000001 second=0x00000000

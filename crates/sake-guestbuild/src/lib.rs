@@ -6,10 +6,14 @@
 pub mod apart;
 pub mod fonts;
 pub mod guests;
+mod inputs;
+pub mod linux;
 pub mod mac;
 pub mod native;
 pub mod record;
 pub mod tool;
+
+pub use inputs::resource_files;
 
 use std::env;
 use std::fs;
@@ -62,23 +66,6 @@ fn make(made: &Path, from: &[PathBuf], command: &mut Command) -> Result<(), Stri
     }
     run(command)?;
     fs::write(&note, shown).map_err(|error| format!("{}: {error}", note.display()))
-}
-
-/// clang の -MD が書く `作るもの: 材料 材料 ..` の材料。長い行は `\` で折り、名前の空白には `\` を付ける。
-fn taken(rule: &str) -> Vec<PathBuf> {
-    let whole = rule.replace("\\\r\n", " ").replace("\\\n", " ");
-    let Some((_, files)) = whole.split_once(": ") else { return Vec::new() };
-    let mut found = Vec::new();
-    let mut path = String::new();
-    for word in files.split_whitespace() {
-        if let Some(front) = word.strip_suffix('\\') {
-            path.extend([front, " "]);
-        } else {
-            path.push_str(word);
-            found.push(PathBuf::from(std::mem::take(&mut path)));
-        }
-    }
-    found
 }
 
 /// `dir` の拡張子 `extension` のファイル。
@@ -185,7 +172,7 @@ pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, language: L
     let source = dir.join(format!("{name}.c"));
     // 取り込んだファイルは、前に作ったときに clang が書いた一覧で読む (無ければ作り直す)。
     let list = out.join(format!("{name}.d"));
-    let from = fs::read_to_string(&list).map_or_else(|_| Vec::new(), |text| taken(&text));
+    let from = fs::read_to_string(&list).map_or_else(|_| Vec::new(), |text| inputs::taken(&text));
     make(&obj, &from, Command::new(tool("clang"))
         .args(machine.clang())
         .args(defines)
@@ -293,8 +280,12 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
         return Ok(None);
     }
     let res = out.join(format!("{name}.res"));
-    // .rc は他の .rc と、作った DLL を取り込む。
-    let from = [with_extension(dir, "rc")?, with_extension(out, "dll")?].concat();
+    // .rc とビルドした DLL のほか、別の .rc を経て取り込んだ画像なども .res の材料。
+    let scripts = with_extension(dir, "rc")?;
+    let read = |path: &Path| fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()));
+    let mut from = inputs::materials(dir, &rc, &scripts, read)?;
+    from.extend(with_extension(out, "dll")?);
+    from.extend(scripts);
     make(&res, &from, Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/I"]).arg(out).arg("/FO").arg(&res).arg(&rc))?;
     Ok(Some(res))
 }

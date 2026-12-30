@@ -120,6 +120,20 @@ fn shades() -> impl Strategy<Value = u32> {
     ]
 }
 
+/// Call merged_bytes with its runtime zero, just as draw.wgsl::merge_words uses frame[0].
+fn merged_words(merge: &Merge) -> [u32; 4] {
+    let [color, alpha, mask, _] = merging(merge);
+    [color, alpha, mask, 0]
+}
+
+#[test]
+fn merged_bytes_receives_zero_instead_of_the_logic_table() {
+    let mix = Mix { source: Weight::Saturated, target: Weight::Source(false), join: Join::Subtract };
+    let merge = Merge { mixes: Some([mix; 2]), factor: [0.0; 4], mask: [true, true, false, false], logic: LogicOp::of(15) };
+    assert_eq!(merging(&merge), [0x20206, 0x20206, 7, 0x1b]);
+    assert_eq!(merged_words(&merge), [0x20206, 0x20206, 7, 0]);
+}
+
 /// 一画素を混ぜて、四つの語を半精度にする。
 fn merged(runner: &mut TestRunner) -> String {
     let merge = merges().new_tree(runner).unwrap().current();
@@ -127,7 +141,7 @@ fn merged(runner: &mut TestRunner) -> String {
     for (inputs, want) in inputs.iter_mut().zip(&mut want) {
         let source: [u32; 4] = proptest::array::uniform4(shades()).new_tree(runner).unwrap().current();
         let under: [u8; 4] = any::<[u8; 4]>().new_tree(runner).unwrap().current();
-        *inputs = [source, under.map(u32::from), merging(&merge), merge.factor.map(f32::to_bits)];
+        *inputs = [source, under.map(u32::from), merged_words(&merge), merge.factor.map(f32::to_bits)];
         want[0] = merge.bytes(source.map(f32::from_bits), under).map(u32::from);
         want[1] = source.map(drawn_half);
     }

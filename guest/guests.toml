@@ -6901,6 +6901,8 @@ name = "richja"
 about = "見えるダイアログの RichEdit 1.0 が日本語の書体で一行の記録を描く所・行の高さ・キャレットのゲスト (`guest/richja.c`、体験版 2061)。"
 golden = true
 codepage = 932
+# 点滅を観測し始めたときの点灯状態が二通り。4 回分の配達前後を一組で照合する。
+two_ways = true
 
 [[guest]]
 name = "sfxfile"
@@ -7183,6 +7185,8 @@ golden = true
 name = "radio"
 about = "自分のクラスの窓の上の自動と手動のラジオボタンの画素と、印と様式とフォーカスの変わり方を確かめるゲスト (`guest/radio.c`)。"
 golden = true
+# 3 番へのフォーカス移動で、最初の WM_CTLCOLORSTATIC に入ったときの最終エラーが二通り。
+two_ways = true
 
 [[guest]]
 name = "defctl"
@@ -7926,6 +7930,8 @@ exit = 42
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
+# マウスの移動で通常の WM_MOUSEMOVE も届いた回と、生の入力だけが届いた回がある。
+two_ways = true
 
 [[guest]]
 name = "folderw"
@@ -8370,6 +8376,8 @@ about = "ダイアログのテンプレートの SysListView32 を作るゲス�
 golden = true
 exit = 42
 codepage = 1252
+# 幅の指定が成功したときに、最後のエラーを 0 にする回と保存する回がある。全ての行を二通りの実測の一方と照合する。
+two_ways = true
 
 [[guest]]
 name = "listimages"
@@ -14113,6 +14121,8 @@ golden = true
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
 golden = true
+# 新しい行列が、削除済みの先頭のハンドルを再利用する回がある。使用中の二つ目は常に別の値。
+two_ways = true
 
 [[guest]]
 name = "metricafter"
