@@ -13,7 +13,7 @@ use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
 use sake_d3d9_core::d3d9::query::Query;
 use sake_d3d9_core::d3d9::shader::Shader;
 use super::texture::{Form, Place, Texture};
-use super::validator::Validator;
+use sake_d3d9_core::d3d9::validator::Validator;
 use super::vtables;
 use sake::end::End;
 use sake::guest::Va;
