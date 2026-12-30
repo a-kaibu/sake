@@ -168,6 +168,21 @@ fn wide_lazy_flag_validity_is_visible_to_smt() {
     assert_eq!(z3(&queries), vec!["unsat"; queries.len()]);
 }
 
+/// 許された回数は最適化後も定数として残り、許されない回数は検証から拒まれる。
+fn check_shift_count<M: Isa>(queries: &mut Vec<String>, block: &Block<M>, count: M::Word, valid: bool) {
+    assert_eq!(block.well_formed(), valid);
+    assert_eq!(block.checked_times().is_some(), valid);
+    if valid {
+        let rewritten = sake_ssa::simplify::simplify_dedupe_owned_recycling(block.clone(), None).0;
+        assert!(rewritten.well_formed());
+        assert_eq!(rewritten.steps[0].lazy.and_then(|lazy| rewritten.constant(lazy.b)), Some(count));
+        queries.push(equivalence(block, &rewritten).unwrap());
+    } else {
+        assert!(equivalence(block, block).is_err());
+        assert!(linear_equivalence(block, block).is_err());
+    }
+}
+
 /// 定数の 0 でない回数だけを遅延できる。値の置き換えでその契約を失ってはいけない。
 #[test]
 fn lazy_shifts_require_a_normalized_nonzero_constant() {
@@ -178,17 +193,9 @@ fn lazy_shifts_require_a_normalized_nonzero_constant() {
             for b in [0, 1, 8, 16, 31, 32, 33, 64, u32::MAX] {
                 let block = x86_block(op, 0x8000_0081, b, Flags::CF | Flags::DF | 2, 2);
                 let valid = (1..=31).contains(&b);
-                assert_eq!(block.well_formed(), valid);
-                assert_eq!(block.checked_times().is_some(), valid);
-                if valid {
-                    let rewritten = sake_ssa::simplify::simplify_dedupe_owned_recycling(block.clone(), None).0;
-                    assert!(rewritten.well_formed());
-                    assert_eq!(rewritten.steps[0].lazy.and_then(|lazy| rewritten.constant(lazy.b)), Some(b));
-                    queries.push(equivalence(&block, &rewritten).unwrap());
-                } else {
-                    assert!(equivalence(&block, &block).is_err());
+                check_shift_count(&mut queries, &block, b, valid);
+                if !valid {
                     assert!(outcome(&block, &block).is_err());
-                    assert!(linear_equivalence(&block, &block).is_err());
                 }
             }
             let mut dynamic = x86_block(op, 0, 1, 3, 2);
@@ -201,17 +208,7 @@ fn lazy_shifts_require_a_normalized_nonzero_constant() {
             for b in [0, 1, 31, 32, 63, 64, 65, u64::MAX] {
                 let block = wide_block::<x64::X64>(x64_state(), op, 0x8000_0000_8000_0081, b, 3, 2);
                 let valid = (1..=max).contains(&b);
-                assert_eq!(block.well_formed(), valid);
-                assert_eq!(block.checked_times().is_some(), valid);
-                if valid {
-                    let rewritten = sake_ssa::simplify::simplify_dedupe_owned_recycling(block.clone(), None).0;
-                    assert!(rewritten.well_formed());
-                    assert_eq!(rewritten.steps[0].lazy.and_then(|lazy| rewritten.constant(lazy.b)), Some(b));
-                    queries.push(equivalence(&block, &rewritten).unwrap());
-                } else {
-                    assert!(equivalence(&block, &block).is_err());
-                    assert!(linear_equivalence(&block, &block).is_err());
-                }
+                check_shift_count(&mut queries, &block, b, valid);
             }
         }
     }

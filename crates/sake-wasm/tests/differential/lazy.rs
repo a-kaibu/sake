@@ -30,6 +30,12 @@ fn flags_function() -> (Store<()>, Flags) {
 /// 境目の値 (0・符号・桁あふれ・幅の境目) と、その組み合わせ。
 const EDGES: [u32; 12] = [0, 1, 2, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF];
 
+/// 実際のつなぎ関数と参照実行器の同じ引数での値を照らす。
+fn check_flags(store: &mut Store<()>, flags: &Flags, op: LazyOp, a: u32, b: u32, prior: u32) {
+    let got = flags.call(store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
+    assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
+}
+
 /// SHL/SHR/SAR の packed-state helper は元の語全域を受け、回数をマスクしてから旗を求める。
 #[test]
 fn the_flags_function_accepts_raw_shift_operands_and_counts() {
@@ -39,8 +45,7 @@ fn the_flags_function_accepts_raw_shift_operands_and_counts() {
         for a in [0u32, 0x81, 0x100, 0x8000_0081, u32::MAX] {
             for b in [0u32, 1, 8, 16, 31, 32, 33, 64, u32::MAX] {
                 for prior in PRIORS {
-                    let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
-                    assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
+                    check_flags(&mut store, &flags, op, a, b, prior);
                 }
             }
         }
@@ -59,8 +64,7 @@ fn the_flags_function_matches_lazy_apply_for_every_op() {
             let shift = matches!(op.kind, sake_ssa::ir::LazyKind::Shl | sake_ssa::ir::LazyKind::Shr | sake_ssa::ir::LazyKind::Sar);
             let b = if shift { (b % 31).wrapping_add(1) } else { b };
             let a = if shift { a & op.width.mask() } else { a };
-            let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
-            assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
+            check_flags(&mut store, &flags, op, a, b, prior);
         }
     }
     // 0 (遅延していない) と知らない番号は前の EFLAGS のまま。

@@ -14,9 +14,9 @@ use crate::ir::{Bin, Lazy, LazyKind, LazyOp, Value};
 use crate::isa::{Isa, Word};
 
 mod control;
-mod formula;
+mod rebuild;
 
-pub(crate) use self::formula::{carry_bit, lazy_result, materialize_lazy, truncated};
+pub(crate) use rebuild::{carry_bit, lazy_result, materialize_lazy, truncated};
 
 /// CF の由来: 遅延した演算 (CF を決めるもの) か、値そのもの (入口の EFLAGS や実体化した値)。
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +40,7 @@ pub(crate) enum Rep<B> {
         carry: Carry<B>,
     },
 }
+
 
 /// 一つの命令の途中のフラグ。
 pub(crate) struct Status<B> {
