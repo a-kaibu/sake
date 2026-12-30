@@ -9,6 +9,7 @@ description = "GLSL を読んで型を調べ、Direct3D のシェーダーと同
 
 [dependencies]
 sake-hlsl.workspace = true
+sake-num.workspace = true
 sake-ordered.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true

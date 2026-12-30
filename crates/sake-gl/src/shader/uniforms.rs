@@ -3,7 +3,7 @@
 
 pub mod calls;
 
-use sake_glsl::{Kind, Uniform};
+use sake_glsl::{Built, Kind, Uniform};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -103,6 +103,15 @@ impl Context {
     }
 }
 
+/// 場所 `place` の要素が有効か。一覧が無ければ、どれも有効とする。
+fn read(built: &Built, place: usize) -> bool {
+    let Some(active) = &built.active else { return true };
+    targeted(&built.uniforms, place).is_some_and(|target| {
+        let element = target.uniform.places().saturating_sub(target.left);
+        active.uniforms.iter().any(|listed| listed.name == target.uniform.name && element < listed.size.map(usize::from).absent(Absent::NotFound, 1))
+    })
+}
+
 /// 行の順なら並べ替えた、一辺が `order` の行列の列。列の使わない成分は 0。
 fn columns(words: &[u32], order: u8, rows: bool) -> Vec<[u32; 4]> {
     let order = usize::from(order);
@@ -121,7 +130,7 @@ impl Shaders {
     /// - 後: [`Shaders::place_uniform`] に渡せる番号 @test(uniforms_hold_what_was_put)
     pub(crate) fn uniform_location(&mut self, program: u32, name: &[u8]) -> Result<i32, GlError> {
         let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
-        let found = linked.built.as_ref().and_then(|built| located(&built.uniforms, name));
+        let found = linked.built.as_ref().and_then(|built| located(&built.uniforms, name).filter(|&place| read(built, place)));
         Ok(found.and_then(|at| i32::try_from(at).ok()).absent(Absent::NotFound, -1))
     }
 

@@ -39,9 +39,9 @@ static const char *const CASES[][2] = {
      "attribute vec2 pair;\nattribute vec3 triple;\n"
      "void main() { vec3 kept = middle * three + triple + vec3(small * (two + pair), 0.0); gl_Position = large * four + vec4(kept, 0.0); }\n",
      "uniform sampler2D image;\nvoid main() { gl_FragColor = texture2D(image, vec2(0.5)); }\n"},
-    /* 値の分からない添字と、回数の分からない繰り返し。 */
+    /* 値の分からない添字と、抜ける回の分からない繰り返し。 */
     {"uniform float table[5];\nuniform float chosen;\nuniform float walked[6];\nuniform float bound;\n"
-     "void main() { float sum = table[int(chosen)]; for (int i = 0; i < int(bound); i++) { sum += walked[i]; } gl_Position = gl_Vertex * sum; }\n",
+     "void main() { float sum = table[int(chosen)]; for (int i = 0; i < 6; i++) { if (float(i) >= bound) { break; } sum += walked[i]; } gl_Position = gl_Vertex * sum; }\n",
      "void main() { gl_FragColor = vec4(1.0); }\n"},
     /* 組み込みの属性と利用者の属性の順。 */
     {"attribute float own;\nvarying vec4 tone;\nvoid main() { gl_Position = gl_Vertex * own; tone = gl_Color; }\n",
@@ -158,6 +158,16 @@ void entry(void) {
                 line(ASKED[at], (DWORD)(location_of(program, ASKED[at]) == -1));
             }
         }
+        /* 名前の入り切らない大きさと、誤った引数。 */
+        program = built(CASES[3][0], CASES[3][1]);
+        one(active_uniform, program, 1, 4);
+        one(active_uniform, program, 1, 1);
+        one(active_uniform, program, 1, 0);
+        one(active_uniform, program, 1, -1);
+        one(active_uniform, program, 3, 64);
+        one(active_attrib, program, 1, 64);
+        one(active_uniform, 0, 0, 64);
+        one(active_uniform, 99, 0, 64);
     }
     wglMakeCurrent(NULL, NULL);
     put("gl2active: exit\r\n");
