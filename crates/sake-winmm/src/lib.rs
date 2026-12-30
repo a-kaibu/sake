@@ -64,7 +64,7 @@ pub struct Winmm {
     /// ミキサー ([`mixer`])。
     pub mixers: sake_winmm_core::mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
-    pub mmio: mmio::Mmio,
+    pub mmio: sake_winmm_core::mmio::table::Mmio,
     /// プロセスの音の大きさ ([`volume`])。
     loudness: sake_winmm_core::volume::Loudness,
     /// 音の終端と WASAPI ([`wasapi`])。
