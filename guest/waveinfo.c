@@ -307,6 +307,12 @@ void entry(void) {
     show(" handle", wave);
     show(" device", (HWAVEOUT)0);
     for (i = 0; i < sizeof messages / sizeof messages[0]; i++) {
+#ifdef _WIN64
+        /* x64 の Windows は、WAVEHDR を指さない引数の番号 5 の呼び出しでアクセス違反になり、そこから先を記録できないので呼ばない。 */
+        if (messages[i] == 5) {
+            continue;
+        }
+#endif
         message("message.device", (HWAVEOUT)0, messages[i]);
         message("message.handle", wave, messages[i]);
     }
