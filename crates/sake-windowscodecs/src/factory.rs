@@ -6,41 +6,32 @@
 //!   それぞれ一度ずつ (知らない形式を先に渡せば、後の CanConvert は変えない)。
 
 use sake_windowscodecs_core::object::releasing;
-use sake_image::{Format, Rect, Size};
+use sake_image::{Format};
 
 use super::{Listed, Windowscodecs};
-use super::bitmap::{self, Bitmap, Pixels};
 use super::cases::WindowscodecsCase;
-use super::foreign::create;
 use super::converter::Converter;
-use super::decoder;
-use super::file::{self, Purpose};
 use super::flow::{self, Flow};
 use super::format::format_of;
 use super::info::{informing, info_of};
 use sake_windowscodecs_core::factory::components;
-use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, releasing, retain, settled, write, counting};
+use super::objects::{Halt, Object, face_of, made, read, releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use sake_windowscodecs_core::lock::Locks;
-use sake_windowscodecs_core::rect::{Wish, cut};
 use sake_windowscodecs_core::refusal::Refusal;
-use super::transform::{Turning, guest_source};
-use super::source;
+use super::transform::{Turning};
 use sake::end::End;
 use sake::win::error::WinError;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{AccessMask, ComObject, EnumNumber, Pixel, Span};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
-mod bitmaps;
+mod supplying;
+use sake_windowscodecs_core::factory::sources;
 pub(crate) mod created;
 
 use created::factories;
 use sake_windowscodecs_core::factory::calls;
-use bitmaps::{create_bitmap_from_source, create_bitmap_from_source_rect};
 use sake_windowscodecs_core::factory::bitmaps as creating;
 
 /// 二つの工場に共通の並び (wincodec.h の宣言の順)。
@@ -50,8 +41,8 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", step(counting) sources::CreateDecoderFromFilename)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", step(counting) sources::CreateDecoderFromStream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", step(informing) components::CreateComponentInfo)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
@@ -65,8 +56,8 @@ macro_rules! factory_slots {
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", step(created::bitmaps) creating::CreateBitmap)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", create_bitmap_from_source)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", create_bitmap_from_source_rect)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", step(counting) sources::CreateBitmapFromSource)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", step(counting) sources::CreateBitmapFromSourceRect)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", step(created::bitmaps) creating::CreateBitmapFromMemory)),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHBITMAP"),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHICON"),
@@ -158,46 +149,4 @@ pub(super) fn format_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
     }
     looked_up(ctx, Listed::Everything)?;
     Err(Refusal::ComponentNotFound.into())
-}
-
-/// `this` が工場であること。
-///
-/// # 契約
-/// - 拒む: 工場でなければ `NotWicObject` で止まる
-/// - 後: `this` は工場 @test(sake::guests wicfactory::the_default_host_matches_windows)
-pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
-    if matches!(object(ctx, api, this)?, Object::Factory) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
-}
-
-/// WICDecodeMetadataCacheOnLoad。
-const ON_LOAD: u32 = 1;
-
-/// IWICImagingFactory::CreateDecoderFromStream。
-///
-/// # 契約
-/// - 拒む: 工場でない物と、WIC と ole32 の物でない流れ、読み方を測っていないファイルなら `End`。出力先に書けなければ access violation
-/// - 後: 流れか出力先の NULL は E_INVALIDARG。流れの今の位置から始まるファイルを読めれば、流れの参照を一つ持つデコーダーを書いて S_OK。読めなければ [`decoder::faulted`] の答えで、出力先と位置は変えない。作り手の好みと読む時期はどの値でも同じ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows) @kani(wic_faults_are_failures)
-/// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End>)]
-fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, cache, out): (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
-    match factory(ctx, API, this.0).and_then(|()| decoder::from_stream(ctx, API, stream.0, out, cache.0 == ON_LOAD)) {
-        Ok(reply) => Ok(reply),
-        refused => settled(refused.map(|_| ())),
-    }
-}
-
-/// IWICImagingFactory::CreateDecoderFromFilename。
-///
-/// # 契約
-/// - 拒む: 工場でない物と、読むためでないアクセス、読み方を測っていないファイルなら `End`。名前を読めなければ access violation
-/// - 後: 名前か出力先の NULL は E_INVALIDARG、開けないファイルは [`file::opened`] の答え。他は CreateDecoderFromStream と同じに読み、ファイルはデコーダーを離すまで開いたまま (ほかの読み手だけを許す) @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_faults_are_failures)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End>)]
-fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, cache, out): (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICImagingFactory::CreateDecoderFromFilename";
-    match factory(ctx, API, this.0).and(given(name)).and(given(out)) {
-        Ok(()) => file::opened(ctx, name, access.0, if cache.0 == ON_LOAD { Purpose::Loaded(out) } else { Purpose::Decoder(out) }),
-        refused => settled(refused),
-    }
 }
