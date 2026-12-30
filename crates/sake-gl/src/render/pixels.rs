@@ -7,10 +7,9 @@ use sake_save::Save;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
-use super::job::{Job, Reading, Source, bits_of, drawn, read_image};
+use super::job::{Job, Source, bits_of, drawn};
 use super::surface::Active;
 use super::{Refusal, checked, refusal};
-use crate::context::Context;
 use crate::driver::Stage;
 use crate::driver::calls::Wgl;
 use crate::frame::Bounds;
@@ -19,17 +18,16 @@ use crate::frame::clear::Buffers;
 use crate::frame::copy::{Copy, window_rows};
 use crate::frame::draw::{Brush, Stamp};
 use crate::frame::pen::writable;
-use crate::frame::read::{Overlap, Reader, Stretch};
 use crate::frame::Frame;
 use crate::framebuffer::{self};
-use crate::image::{Image, Packing, Piece, PixelFormat, read};
-use crate::memory::{Twice, span_length};
-use crate::number::{index, word};
+use crate::image::{Image, Piece, PixelFormat, read};
+use crate::memory::span_length;
 use crate::pixel::Store;
 use crate::state::Area;
 use crate::texture::upload::{Part, Spot, Whole};
-use crate::transfer::Change;
-use crate::view::View;
+
+mod reading;
+use reading::Written;
 
 /// 描く所のある行と、触れられなかった番地。
 #[derive(Clone, Debug, Default, Save)]
@@ -141,9 +139,6 @@ pub(super) fn prepare(state: &mut Wgl<'_>, job: &Job) -> Result<Prepared, Refusa
     })
 }
 
-/// 読んだ画素の、書く所ごとのバイトと、残すビットのある画素の値。
-type Written = Vec<(Piece, Vec<u8>, Vec<u8>)>;
-
 /// 描いて得たもの。
 pub(super) enum Made {
     Nothing,
@@ -206,7 +201,7 @@ pub(super) fn draw(active: &Active, Stage { context, shared, frame }: Stage<'_>)
                 }
             }
         }
-        Job::Read(reading) => return Made::Pixels(read_pixels(context, frame, *reading)),
+        Job::Read(reading) => return Made::Pixels(reading::taken(context, frame, *reading)),
         Job::Whole(new, corner) => {
             if let Ok(whole) = Whole::copied(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size) {
                 context.settle_transfer();
@@ -245,28 +240,6 @@ fn brush_pixels(Stage { context, shared, frame }: Stage<'_>, image: &Image, stor
     }
 }
 
-/// glReadPixels の書くもの。窓の中の画素だけ。
-fn read_pixels(context: &Context, frame: &Frame, reading: Reading) -> Written {
-    let Ok(image) = read_image(context, reading) else { return Vec::new() };
-    let store = context.pack;
-    let ([x, y], (wide, high)) = (reading.corner, frame.size());
-    let (columns, rows) = (Overlap::new(Stretch { origin: x, size: image.width }, wide), Overlap::new(Stretch { origin: y, size: image.height }, high));
-    let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
-    let window = columns.windows();
-    (0..if columns.count == 0 { 0 } else { rows.count })
-        .map(|row| {
-            let piece = image.piece(&store, rows.image_at(row), Span { start: columns.image, len: columns.count });
-            // 一画素が一ビットの画像は、同じバイトの他のビットを残すので、書いてよい所と値の二つを作る。
-            let fill = |byte: u8| {
-                let mut bytes = vec![byte; index(word(piece.len))];
-                reader.row(&image, &store, rows.window_at(row), window.clone(), &mut bytes, piece.bit);
-                bytes
-            };
-            (piece, fill(0), if image.packing == Packing::Bits { fill(u8::MAX) } else { Vec::new() })
-        })
-        .collect()
-}
-
 /// 描いて得たものを始末する: 読んだ画素はゲストへ書き、写しは仕事に持たせる。
 pub(super) fn finish(state: &mut Wgl<'_>, active: &mut Active, made: Made) -> Result<(), Halt> {
     match made {
@@ -277,29 +250,7 @@ pub(super) fn finish(state: &mut Wgl<'_>, active: &mut Active, made: Made) -> Re
         }
         Made::Pixels(written) => {
             let Job::Read(reading) = active.job() else { return Ok(()) };
-            let Some(image) = state.driver.current_state(state.thread).and_then(|(context, _)| read_image(context, *reading).ok()) else { return Ok(()) };
-            let out = reading.out;
-            for (piece, bytes, kept) in written {
-                let start = piece.address(out);
-                if kept.is_empty() {
-                    View { current: None, guest: state.guest.reborrow() }.put_whole(start, &bytes, image.unit(false))?;
-                } else {
-                    // 二つの値の違うビットは、画素の無いビット。
-                    write_bits(&mut state.guest, start, bytes.into_iter().zip(kept).map(|(zeros, ones)| Twice { zeros, ones }.bits()))?;
-                }
-            }
-            Ok(())
+            reading::store(state, *reading, written)
         }
     }
-}
-
-/// ゲストの `start` へ `bits` を、一バイトずつ先頭から書く。初めのバイトと、残すビットのあるバイトだけを、書く前に読む。
-fn write_bits(guest: &mut Guest<'_>, start: Va, bits: impl Iterator<Item = crate::memory::Bits>) -> Result<(), Halt> {
-    for (at, bits) in (0..).zip(bits) {
-        let kept = bits.kept;
-        let to = Va::new(crate::memory::Places::bytes(start.get()).at(at));
-        let held = if kept == 0 && at != 0 { 0 } else { u8::from_le_bytes(guest.read::<1>(to)?) };
-        guest.write(to, &[bits.over(held)])?;
-    }
-    Ok(())
 }
