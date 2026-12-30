@@ -15457,6 +15457,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2uniformget"
+about = "一様変数の値の問い合わせのゲスト (`guest/gl2uniformget.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2attribget"
 about = "汎用の頂点属性の問い合わせのゲスト (`guest/gl2attribget.c`)。"
 golden = true

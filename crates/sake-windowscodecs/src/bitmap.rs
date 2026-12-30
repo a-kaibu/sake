@@ -43,7 +43,7 @@ mod pixels;
 pub use lock::{IWICBITMAPLOCK};
 pub(crate) use lock::lock;
 pub(super) use lock::{attach, unlock};
-pub(super) use pixels::{carried, copied, discard, held, load, placed, rows};
+pub(super) use pixels::{carried, copied, discard, load, placed, rows};
 use pixels::{grid, returned};
 
 /// IWICBitmap。並びは wincodec.h の宣言の順。

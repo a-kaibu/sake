@@ -5,6 +5,7 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_save::Save;
+use sake_windowscodecs_core::factory::bitmaps as creating;
 use sake_windowscodecs_core::factory::calls::{Factories, Kind, NewObject, State};
 
 use super::*;
@@ -37,5 +38,31 @@ impl Carry<Windowscodecs> for NewObject {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("物を作る頼みは後から届かない"))
+    }
+}
+
+/// ビットマップを作る行が借りる状態。
+pub(super) fn bitmaps<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> creating::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    let Windowscodecs { objects, listed, .. } = windowscodecs;
+    creating::State { objects, listed, component: crate::info::component, guest: Guest::new(env, process) }
+}
+
+impl Carry<Windowscodecs> for creating::Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+        let reply = match self {
+            Self::Zeroed(size) => ctx.heap_alloc_zeroed(size)?,
+            Self::Loaded => {
+                crate::loads::bitmap(ctx)?;
+                Some(0)
+            }
+            Self::Object(object) => Some(made(ctx, *object)?),
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Option<u32>, End> {
+        Err(state("ビットマップを作る頼みは後から届かない"))
     }
 }
