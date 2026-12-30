@@ -15979,6 +15979,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2fixed"
+about = "GLSL の固定の名前のゲスト (`guest/gl2fixed.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2intuniform"
 about = "整数と真偽の一様変数のゲスト (`guest/gl2intuniform.c`)。"
 golden = true

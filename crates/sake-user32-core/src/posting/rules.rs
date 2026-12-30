@@ -9,16 +9,14 @@
 //!   語だけが残る。CB_DIR と LB_DIR には DDL_POSTMSGS が付く。
 //! - スレッドへの CB_GETLBTEXT と LB_GETTEXT は ERROR_INVALID_WINDOW_HANDLE のまま TRUE で、何も積まない。
 
-use sake::run::CodePage;
-use crate::cases::User32Case;
-use sake::win::error::WinError;
-use crate::Encoding;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::error::WinError;
 
-#[cfg(kani)]
-mod proofs;
+use crate::cases::User32Case;
 
 /// 投函できる最大の番号。これを超えると ERROR_INVALID_PARAMETER。
-pub(super) const LAST_MESSAGE: u32 = 0x0001_FFFF;
+pub const LAST_MESSAGE: u32 = 0x0001_FFFF;
 /// WM_DDE_FIRST (WM_DDE_INITIATE)。
 const WM_DDE_FIRST: u32 = 992;
 /// CB_DIR と LB_DIR の投函に付く DDL_POSTMSGS。
@@ -28,16 +26,27 @@ const SENT_TO_WINDOW: u64 = 0x8000_0000;
 
 /// 投函の宛先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PostTo {
+pub enum PostTo {
     /// ウィンドウ。
     Window,
     /// 呼んだスレッド (hwnd が NULL)。
     Thread,
 }
 
+/// 投函するメッセージの番号と二つの引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// 番号。
+    pub message: u32,
+    /// wParam。
+    pub wparam: u64,
+    /// lParam。
+    pub lparam: u64,
+}
+
 /// 投函の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Posting {
+pub enum Posting {
     /// この wParam で列に積む。
     Queued {
         /// 列に積む wParam。
@@ -54,7 +63,7 @@ pub(super) enum Posting {
 /// # 契約
 /// - 拒む: ハンドルや内部の構造体を渡す範囲は `PostedHandleMessage`、ポインタを先に読むメッセージの NULL でない lParam は `PostedPointer`、日本語の設定で下位の語が ASCII の一文字でない文字のメッセージは `PostedWideText`、W 版の ASCII の一文字でない文字のメッセージは `PostedWideWord` @kani(user_posting)
 /// - 後: [`LAST_MESSAGE`] を超えれば `Failed(INVALID_PARAMETER)`。積むのは wParam のまま、文字のメッセージは下位の 1 バイトか下位の語、CB_DIR と LB_DIR は DDL_POSTMSGS を付けた値。積めないメッセージはモジュールの説明の値 @test(sake::guests postsys::the_default_host_matches_windows) @kani(user_posting)
-pub(super) const fn posting(text: (Encoding, CodePage), to: PostTo, message: u32, wparam: u64, lparam: u64) -> Result<Posting, User32Case> {
+pub const fn posting(text: (Encoding, CodePage), to: PostTo, Words { message, wparam, lparam }: Words) -> Result<Posting, User32Case> {
     Ok(match message {
         0x0000 | 0x0002..=0x000B | 0x000F..=0x0013 | 0x0015..=0x0019 | 0x001C..=0x0023 | 0x0025..=0x0026 | 0x0028..=0x002A | 0x002E
         | 0x0030 | 0x0033..=0x0037 | 0x003A..=0x003B | 0x003D..=0x0045 | 0x0048 | 0x004B..=0x0052 | 0x0054..=0x0058 | 0x005B..=0x005F

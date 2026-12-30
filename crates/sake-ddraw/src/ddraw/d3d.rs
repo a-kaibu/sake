@@ -6,7 +6,6 @@
 pub(super) mod device;
 pub(super) mod early;
 pub(super) mod early_draw;
-pub(super) mod matter;
 pub(super) mod view;
 pub(crate) mod backdrop;
 mod draw;
@@ -22,7 +21,6 @@ mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::early::get_texture_early;
 pub(super) use self::device::{create_device, load, get_device_caps};
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, enum_zbuffer_formats_early};

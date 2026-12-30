@@ -8,6 +8,17 @@ use super::eval::{at_or, lane};
 use super::run::Machine;
 use super::value::{Cell, Known, Source, Sources};
 
+/// 画素の段の読む、段の間の値の名前。利用者のものは `v_` を除き、固定の名前はそのまま。
+fn passed(name: &str) -> Option<&str> {
+    name.strip_prefix("i.v_").or_else(|| name.strip_prefix("i.").filter(|own| matches!(*own, "gl_FrontColor" | "gl_TexCoord")))
+}
+
+/// 頂点の段の、段の間の値 `name` の HLSL での名前。
+pub(super) fn carried(name: &[u8]) -> String {
+    let prefix = if name.starts_with(b"gl_") { "o." } else { "o.v_" };
+    format!("{prefix}{}", String::from_utf8_lossy(name))
+}
+
 /// 関数の中だけの名前か。
 fn local(name: &str) -> bool {
     !(name.starts_with("g_") || name.starts_with("o.") || name == "o_color")
@@ -36,10 +47,10 @@ impl Machine<'_> {
         if let Some(attribute) = name.strip_prefix("i.a_") {
             return input(Source::Attribute(attribute.as_bytes().to_vec()));
         }
-        if let Some(varying) = name.strip_prefix("i.v_") {
+        if let Some(varying) = passed(name) {
             return input(Source::Varying(varying.as_bytes().to_vec()));
         }
-        if name == "i.gl_Vertex" || name == "i.gl_Color" {
+        if name == "i.gl_Vertex" || name == "i.gl_Color" || name.starts_with("i.gl_MultiTexCoord") {
             return input(Source::Attribute(name.trim_start_matches("i.").as_bytes().to_vec()));
         }
         self.env.get(&self.key(name)).cloned().absent(Absent::Unset, vec![Cell::constant(Known::Opaque); width])
@@ -58,7 +69,7 @@ impl Machine<'_> {
             let last = self.length(&name).saturating_sub(1);
             let at = known.map(|at| at.min(last)).absent(Absent::Unset, last);
             vec![Cell::input(Source::Uniform(name, at)); width]
-        } else if let Some(varying) = name.strip_prefix("i.v_") {
+        } else if let Some(varying) = passed(name) {
             vec![Cell::input(Source::Varying(varying.as_bytes().to_vec())); width]
         } else {
             let cells = self.env.get(&self.key(name)).cloned().absent(Absent::Unset, Vec::new());

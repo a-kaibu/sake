@@ -40,6 +40,9 @@ pub(crate) struct Programmed<'a> {
     varyings: Vec<Vec<f32>>,
     /// 今の図形の角の頂点の番号。
     corners: Vec<usize>,
+    /// 平らな色にする値の位置と、今の図形の色を決める頂点。
+    level: Vec<usize>,
+    provoking: usize,
     /// 今の図形の、角の重みを切り取りの座標の割る数で割った値と、割る数の逆数の平面。
     plane: Sheeted,
     /// 待っている画素。
@@ -54,7 +57,17 @@ impl<'a> Programmed<'a> {
     /// # 契約
     /// - 後: 図形も画素も持たない @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, pictures: Vec<Picture>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
-        Programmed { built, constants, pictures, varyings, corners: Vec::new(), plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+    }
+}
+
+impl<'a> Programmed<'a> {
+    /// 値の位置 `level` を、図形ごとに一つの頂点の値にするもの。
+    ///
+    /// # 契約
+    /// - 後: その位置の値は図形の中で変わらない @test(sake::guests gl2fixed::the_default_host_matches_windows)
+    pub(crate) fn flattened(self, level: Vec<usize>) -> Programmed<'a> {
+        Programmed { level, ..self }
     }
 }
 
@@ -65,7 +78,14 @@ impl Programmed<'_> {
         let weights = [first / inverse, second / inverse];
         let varyings = &self.varyings;
         let corners = self.corners.iter().map(|&corner| varyings.get(corner).map(Vec::as_slice).absent(Absent::PastEnd, &[]));
-        self.values.push(mixed(corners, weights));
+        let mut values = mixed(corners, weights);
+        for &at in &self.level {
+            let held = self.varyings.get(self.provoking).and_then(|vertex| vertex.get(at));
+            if let (Some(value), Some(&held)) = (values.get_mut(at), held) {
+                *value = held;
+            }
+        }
+        self.values.push(values);
         self.waiting.push((*fragment, keeps));
         self.waiting.len() >= BATCH
     }
@@ -105,6 +125,16 @@ impl<'a> Pen<'a> {
         for program in self.program.as_mut_slice() {
             program.corners.clear();
             program.corners.extend_from_slice(corners);
+        }
+    }
+
+    /// 次に描く図形の平らな色を、頂点 `vertex` 番のものにする。
+    ///
+    /// # 契約
+    /// - 後: プログラムで書くときだけ、頂点が替わる @test(sake::guests gl2fixed::the_default_host_matches_windows)
+    pub(crate) fn provoke(&mut self, vertex: usize) {
+        for program in self.program.as_mut_slice() {
+            program.provoking = vertex;
         }
     }
 

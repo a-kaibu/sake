@@ -146,7 +146,13 @@ impl Storing {
     pub(super) fn stored(&self, color: [f32; 4], bits: [u8; 4]) -> [u8; 4] {
         let [red, green, blue, alpha] = color;
         let [red_bits, green_bits, blue_bits, alpha_bits] = bits;
-        let one = |value: f32, bits: u8| byte(value * f32::from(largest(bits)) + self.added(bits));
+        let one = |value: f32, bits: u8| {
+            let most = f32::from(largest(bits));
+            let scaled = value * most;
+            // プログラムの色は、丸める前の積を単精度に丸めない。積の丸めで半分に届いた値は、下に置く。
+            let short = matches!(self.rounding, Rounding::Program) && value.mul_add(most, -scaled) < 0.0;
+            byte(if short { scaled.next_down() } else { scaled } + self.added(bits))
+        };
         [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
     }
 

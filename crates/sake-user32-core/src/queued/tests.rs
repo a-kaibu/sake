@@ -30,10 +30,10 @@ proptest! {
     fn a_quit_is_marked_and_wakes(code: u32) {
         let (mut queues, mut memory) = (Queues::default(), sake_ordered::BTreeMap::new());
         let first = PostQuitMessage::<()>::start(state(&mut queues, &mut memory), (Number(code),));
-        prop_assert!(matches!(first, Ok(Step::Ask(QueueAsk::Open, Quitting::Opened(kept))) if kept == code));
+        prop_assert!(matches!(first, Ok(Step::Ask(QueueAsk::Open(_), Quitting::Opened(kept))) if kept == code));
         let wake = opened(&mut queues);
         let marked = PostQuitMessage::<()>::resume(state(&mut queues, &mut memory), Quitting::Opened(code), ());
-        prop_assert!(matches!(marked, Ok(Step::Ask(QueueAsk::Wake(woken), Quitting::Woken)) if woken == wake));
+        prop_assert!(matches!(marked, Ok(Step::Ask(QueueAsk::Wake(_, woken), Quitting::Woken)) if woken == wake));
         let done = PostQuitMessage::<()>::resume(state(&mut queues, &mut memory), Quitting::Woken, ());
         prop_assert!(matches!(done, Ok(Step::Done(answer)) if answer == Answer::new(0)));
     }
@@ -63,7 +63,7 @@ proptest! {
             memory.insert(BYTES.wrapping_add(at), 0);
         }
         let asked = SetKeyboardState::<()>::start(state(&mut queues, &mut memory), (Va::new(BYTES),));
-        let Ok(Step::Ask(QueueAsk::Open, kept)) = asked else { return Err(TestCaseError::fail("列を開く頼みでない")) };
+        let Ok(Step::Ask(QueueAsk::Open(_), kept)) = asked else { return Err(TestCaseError::fail("列を開く頼みでない")) };
         let done = SetKeyboardState::<()>::resume(state(&mut queues, &mut memory), kept, ());
         prop_assert!(matches!(done, Ok(Step::Done(answer)) if answer == Answer::new(TRUE)));
         prop_assert!(queues.get(&thread_of(1)).is_some_and(|queue| queue.keys == Keys::set_from(bytes)));

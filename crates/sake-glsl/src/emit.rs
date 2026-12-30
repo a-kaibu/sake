@@ -5,6 +5,7 @@ use sake_save::Save;
 use crate::Refused;
 use crate::active::{Active, active};
 use crate::expression::spelled;
+use crate::fixed;
 use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
@@ -59,6 +60,8 @@ pub struct Linked {
     pub attributes: Vec<Vec<u8>>,
     /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
     pub positioned: bool,
+    /// 段の間に色 `gl_FrontColor` を渡すか。
+    pub fronted: bool,
     /// 有効な一様変数と属性。決めきれない式があれば無い。
     pub active: Option<Active>,
 }
@@ -199,6 +202,17 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let constants = constants(&uniforms);
     let mut between = String::from("struct Between {\n    float4 gl_Position : SV_Position;\n");
     let mut at = 0_usize;
+    // 段の間の色は一番初めに置く。平らな陰の描き方が、この位置の値を置き換える。
+    let fronted = vertex.fronted || fragment.fronted;
+    if fronted {
+        between.push_str("    float4 gl_FrontColor : VARY0;\n");
+        at = 1;
+    }
+    let coords = vertex.coords.max(fragment.coords);
+    if coords != 0 {
+        between.push_str(&format!("    float4 gl_TexCoord[{coords}] : VARY{at};\n"));
+        at = at.saturating_add(usize::from(coords));
+    }
     for variable in &passed {
         let (sized, elements) = match variable.length {
             Some(length) => (format!("[{length}]"), usize::from(length)),
@@ -218,15 +232,23 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
             own.push((variable.name.clone(), spelled("a_", &variable.name), variable.kind));
         }
     }
-    for (name, text, kind) in colored.into_iter().chain(own) {
+    let mut multi = Vec::new();
+    for (unit, used) in fixed::UNITS.iter().zip(vertex.multi) {
+        if used {
+            multi.push((unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
+        }
+    }
+    for (name, text, kind) in colored.into_iter().chain(multi).chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
     }
     inputs.push_str("};\n");
 
+    // 頂点の色は、補間の前に 0 から 1 に止める。
+    let clamped = if fronted { "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n" } else { "" };
     let prelude = prelude::definitions();
     let first = format!(
-        "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n    return o;\n}}\n",
+        "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
         code(vertex)?
     );
     let second = format!(
@@ -234,5 +256,5 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, active })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, active })
 }

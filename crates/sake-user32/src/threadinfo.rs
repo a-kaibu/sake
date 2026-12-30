@@ -23,7 +23,7 @@ use super::{Family, Hwnd};
 use sake_user32_core::lastpopup::{self, get_last_active_popup};
 use sake_user32_core::stray::Strays;
 use sake_user32_core::caret::Caret;
-use sake_user32_core::threadinfo::{self, Threads, get_gui_thread_info};
+use sake_user32_core::threadinfo::{self, Queued, Threads, get_gui_thread_info};
 
 /// スレッドの欄の関数。
 pub static APIS: [Api; 2] = [
@@ -52,11 +52,13 @@ impl User {
     }
 }
 
-impl Threads for User {
+impl Queued for User {
     fn queued(&self, thread: ThreadId) -> bool {
-        self.queues.get(&thread).is_some()
+        self.queues.queued(thread)
     }
+}
 
+impl Threads for User {
     fn caret(&self, thread: ThreadId) -> Result<Caret, User32Case> {
         if self.blinks.contains_key(&thread) {
             return Err(User32Case::ControlCaret);

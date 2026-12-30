@@ -4,7 +4,7 @@
 //! 参照は面が数える (guest/d3d6make.golden)。
 
 mod states;
-pub(in crate::ddraw) use states::{set_render_state_early, get_texture_early};
+pub(in crate::ddraw) use states::set_render_state_early;
 
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
@@ -19,7 +19,7 @@ use sake_ddraw_core::matrices::Matrices;
 use sake_ddraw_core::tracking::{Counts, Executed};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state};
 use sake_num::Clamped;
-use sake::win::args::{Index, Number, ValueType};
+use sake::win::args::{Number, ValueType};
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
 
 use super::device::{initial_viewport, made, unusable_target};
@@ -28,8 +28,8 @@ use crate::ddraw::Ddraw;
 use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::faces::{Direct3dVersion, Known, TextureVersion};
-use crate::ddraw::refs::{core_of, d3d_face, lend, new_object, retain, texture_face};
+use crate::ddraw::faces::{Direct3dVersion, Known};
+use crate::ddraw::refs::{core_of, d3d_face, lend, new_object, retain};
 use crate::ddraw::vtables::{IDIRECT3DDEVICE, IDIRECT3DDEVICE2, IDIRECT3DDEVICE3};
 use crate::ddraw::{DDSCAPS_3DDEVICE, Early, Kind, Owner, Rasterizer};
 use sake_raster::surface::plane::Format;

@@ -7,44 +7,24 @@
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::Api;
-use sake::win::portable::{MessageLparam, MessageWparam};
-use sake::win::args::{Flags, Lparam, MessageNumber, ThreadNumber, Wparam};
+use sake::win::args::{Flags, MessageNumber};
 use sake::win::ctx::Ctx;
 use sake::win::portable::MsgAt;
 
 use sake::win::args::Hwnd;
-use super::msg::{dispatch_message, get_message_a, peek_message_of, post_message, post_thread_message, sending};
+use sake_user32_core::posting::{PostMessage, PostThreadMessage};
+use super::msg::{dispatch_message, get_message_a, peek_message_of, sending};
 use super::{Encoding, User};
 
 /// W 版のメッセージの関数。
 pub static APIS: [Api; 6] = [
     row!(User32, "SendMessageW", step(sending) sake_user32_core::sending::calls::SendMessageW, crate::frame::FirstUse::SIZED),
-    row!(User32, "PostMessageW", portable post_message_w),
-    row!(User32, "PostThreadMessageW", post_thread_message_w),
+    row!(User32, "PostMessageW", step(crate::msg::queued::postal) PostMessage<true, crate::seq::Step>),
+    row!(User32, "PostThreadMessageW", narrow step(crate::msg::queued::postal) PostThreadMessage<true, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "PeekMessageW", portable peek_message_w),
     row!(User32, "GetMessageW", portable get_message_w),
     row!(User32, "DispatchMessageW", portable dispatch_message_w),
 ];
-
-/// # 契約
-/// - 拒む: [`post_message`] の拒むもの
-/// - 後: [`post_message`] の W 版 @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End>)]
-fn post_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End> {
-    post_message(ctx, (Encoding::Wide, "PostMessageW"), args)
-}
-
-/// `PostThreadMessageW(スレッドの番号, メッセージ, wParam, lParam)`。
-///
-/// # 契約
-/// - 拒む: [`post_thread_message`] の拒むもの
-/// - 後: [`post_thread_message`] の W 版 @test(sake::guests msgwide::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn post_thread_message_w(ctx: &mut Ctx<'_, '_, User>, args: (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    post_thread_message(ctx, (Encoding::Wide, "PostThreadMessageW"), args)
-}
 
 /// # 契約
 /// - 拒む: [`peek_message_of`] の拒むもの
