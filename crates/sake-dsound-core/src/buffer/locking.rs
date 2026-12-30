@@ -58,7 +58,13 @@ fn lock_primary(view: &mut Buffers<'_>, device: u32, targets: [u32; 4], flags: u
 
 /// `memory` を分け合う他のバッファ (複製元と複製先) が錠している範囲。
 fn held_elsewhere(view: &Buffers<'_>, memory: Option<(u32, u32)>, this: u32) -> Vec<lock::Held> {
-    view.objects.iter().filter(|(address, _)| **address != this).flat_map(|(_, object)| object.kind.held_on(memory).iter().copied()).collect()
+    let mut others = Vec::new();
+    for (&address, object) in view.objects.iter() {
+        if address != this {
+            others.extend_from_slice(object.kind.held_on(memory));
+        }
+    }
+    others
 }
 
 /// 出力を進めた後で、範囲を錠して番地と長さを書く。
