@@ -136,7 +136,7 @@ macro_rules! portable_address {
     };
 }
 
-crate::portable_as!(Single; SingleBits);
+crate::portable_as!(Single; SingleBits, sake_vector::real::Real);
 
 /// x64 の可変長引数の列の番地 (一つの引数は 8 バイト)。処理の関数の引数の終わりに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
