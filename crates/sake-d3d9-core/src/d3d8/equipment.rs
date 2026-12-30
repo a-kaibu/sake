@@ -182,7 +182,6 @@ pub fn equipment<K: Framed>(objects: &mut Table<K>, this: u32) -> Result<&mut De
 /// - 前: 装置の面は無く、値の持つ物の留めは外してある @caller
 /// - 拒む: 装置でないか、裏の面が無いか、留められなければ止まる
 /// - 後: 初めの裏の面が描く先、自動の深度の面が深度の面で、ビューポートは全体。D3DRS_ZENABLE は深度の面のあるとき、D3DRS_SOFTWAREVERTEXPROCESSING はソフトウェアの処理のとき 1 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8state::the_default_host_matches_windows) @test(tests::stripping_returns_the_pins)
-/// - 失敗: 変えうる objects — 留めの途中で止まる
 ///
 /// # Errors
 /// 上の拒む場合。
