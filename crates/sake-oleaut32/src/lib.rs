@@ -8,6 +8,9 @@ use sake::win::ctx::Ctx;
 use sake::win::api::api;
 use sake::guest::Va;
 use needs::guest;
+use sake::run::CodePage;
+use sake_oleaut32_core::compare::Comparing;
+use sake_variant::locale::Locale;
 use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf};
 use sake::win::step::{Blocks, concluded};
 use sake_oleaut32_core::errand::Calling;
@@ -21,11 +24,9 @@ use sake_oleaut32_core::variant::Speaking;
 #[cfg(flux)]
 extern crate flux_core;
 
-mod answer;
 mod bstr;
 mod errinfo;
 mod needs;
-mod compare;
 mod picture;
 
 /// oleaut32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
@@ -61,7 +62,7 @@ static STRINGS: [sake::win::api::Api; 4] = [
 
 /// 文字列を扱う関数が借りる、メモリとヒープと既定のロケール。
 fn speaking<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Speaking<'a> {
-    let default = compare::values::default_locale(ctx);
+    let default = default_locale(ctx);
     Speaking { machine: ctx, default }
 }
 
@@ -121,9 +122,32 @@ static ACCESS: [sake::win::api::Api; 12] = [
 
 /// オブジェクトを呼びうる関数が借りる、メモリとヒープと日付と、ロケールと番地の幅。
 fn calling<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Calling<'a> {
-    let default = compare::values::default_locale(ctx);
+    let default = default_locale(ctx);
     let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     Calling { machine: ctx, default, word }
+}
+
+/// 値を比べる関数。処理は sake-oleaut32-core。
+static COMPARISONS: [sake::win::api::Api; 2] = [
+    api!(Oleaut32, "VarBstrCmp", narrow pure(comparing) sake_oleaut32_core::compare::var_bstr_cmp),
+    api!(Oleaut32, "VarCmp", narrow pure(comparing) sake_oleaut32_core::compare::var_cmp),
+];
+
+/// 比べる関数が借りる、メモリとヒープと並べ方の覚えと既定のロケール。
+fn comparing<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Comparing<'a> {
+    let default = default_locale(ctx);
+    Comparing { machine: ctx, default }
+}
+
+/// プロセスのコードページのロケール。
+///
+/// # 契約
+/// - 後: 日本語のコードページなら日本語、西欧なら英語 @test(sake::guests varcmphard::the_default_host_matches_windows)
+const fn default_locale(ctx: &Ctx<'_, '_, Oleaut32>) -> Locale {
+    match ctx.core().code_page {
+        CodePage::Japanese => Locale::Japanese,
+        CodePage::Western => Locale::English,
+    }
 }
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
@@ -134,7 +158,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &MAKERS,
     &STRINGS,
     &ARITHMETIC,
-    &compare::APIS,
+    &COMPARISONS,
     &HOLDING,
     &ACCESS,
 ];

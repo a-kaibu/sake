@@ -13,6 +13,7 @@ pub mod bmp;
 pub mod bstr;
 pub mod cases;
 pub mod change;
+pub mod compare;
 pub mod descriptor;
 pub mod errand;
 pub mod holding;

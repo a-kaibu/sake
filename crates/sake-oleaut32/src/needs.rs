@@ -7,20 +7,12 @@ use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Layout;
-use sake_kernel32::compare;
 use sake_ole32::flow;
 
 use super::Oleaut32;
 
 /// プロセスで初めて字を比べるなら、最後のエラーを 0 にする (kernel32 の並べ方の準備)。
 ///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 並べ方が準備済みになる。準備していなかったなら最後のエラーは 0 @test(sake::guests varcmp::the_default_host_matches_windows)
-pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Oleaut32>) -> Result<(), End> {
-    compare::first_compare(&mut ctx.base()).map(|_| ())
-}
-
 /// ole32 の流れ `stream` の、位置から終わりまでを読む。
 ///
 /// # 契約
