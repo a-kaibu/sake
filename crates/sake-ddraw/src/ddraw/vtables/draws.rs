@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::create::draw as create_draw;
 use sake_ddraw_core::directdraw::abilities;
@@ -10,7 +11,7 @@ use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
 use super::super::gamma::set_gamma_ramp;
 use super::super::ask::{query_interface, query_interface_surface};
-use super::super::cover::{release, set_cooperative_level};
+use super::super::cover::set_cooperative_level;
 use super::super::make::create_surface;
 use super::super::api::restore_all_surfaces;
 use super::super::search::enum_surfaces;
@@ -29,7 +30,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDraw7::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
@@ -67,7 +68,7 @@ pub static IDIRECTDRAW: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDraw::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
@@ -98,7 +99,7 @@ pub static IDIRECTDRAW2: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDraw2::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
@@ -130,7 +131,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDraw4::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
@@ -166,7 +167,7 @@ pub static IDIRECTDRAWPALETTE: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::QueryInterface", narrow pure(surfaces) pal_calls::query_interface_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawPalette::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawPalette::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetCaps", narrow pure(surfaces) pal_calls::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetEntries", narrow pure(surfaces) pal_calls::get_entries)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::Initialize", narrow pure(surfaces) pal_calls::initialize_palette)),
@@ -181,7 +182,7 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::QueryInterface", narrow pure(surfaces) clip_calls::query_interface_clipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::GetClipList", narrow pure(surfaces) clip_calls::get_clip_list)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::GetHWnd", narrow pure(surfaces) clip_calls::get_hwnd)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::Initialize", narrow pure(surfaces) clip_calls::initialize_clipper)),
@@ -198,7 +199,7 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", narrow pure(surfaces) gamma_calls::get_gamma_ramp)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", set_gamma_ramp)),
     ],

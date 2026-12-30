@@ -1,5 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::create::direct3d as create_d3d;
 use sake_ddraw_core::unlink::viewports as unlink_viewports;
@@ -14,7 +15,6 @@ use sake_ddraw_core::device7::early as early_calls;
 use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
 use super::super::ask::{query_interface, query_interface_child, query_interface_surface};
-use super::super::cover::release;
 use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
 use super::super::d3d::backdrop::{set_background_depth, set_background_depth2};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
@@ -30,7 +30,7 @@ pub static IDIRECT3D7: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3D7::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirect3D7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3D7::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3D7::EnumDevices", enum_devices)),
         Slot::Api(api!(Ddraw, "IDirect3D7::CreateDevice", create_device)),
         Slot::Api(api!(Ddraw, "IDirect3D7::CreateVertexBuffer", create_vertex_buffer)),
@@ -46,7 +46,7 @@ pub static IDIRECT3DVERTEXBUFFER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::QueryInterface", query_interface_child)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Lock", narrow pure(surfaces) buffer_calls::vb_lock)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Unlock", narrow pure(surfaces) buffer_calls::vb_unlock)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::ProcessVertices", process_vertices_early)),
@@ -62,7 +62,7 @@ pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::QueryInterface", query_interface_child)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Lock", narrow pure(surfaces) buffer_calls::vb_lock)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Unlock", narrow pure(surfaces) buffer_calls::vb_unlock)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVertices", process_vertices)),
@@ -79,7 +79,7 @@ pub static IDIRECT3D: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3D::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirect3D::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3D::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
         Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
         Slot::Api(api!(Ddraw, "IDirect3D::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
@@ -96,7 +96,7 @@ pub static IDIRECT3D2: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", enum_devices_early)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
@@ -113,7 +113,7 @@ pub static IDIRECT3D3: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", enum_devices_early)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
@@ -133,7 +133,7 @@ pub static IDIRECT3DTEXTURE: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DTexture::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DTexture::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture::Initialize", narrow pure(surfaces) legacy_calls::initialize_child)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture::GetHandle", narrow pure(surfaces) early_calls::get_texture_handle)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture::PaletteChanged", narrow pure(surfaces) legacy_calls::palette_changed)),
@@ -149,7 +149,7 @@ pub static IDIRECT3DTEXTURE2: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::GetHandle", narrow pure(surfaces) early_calls::get_texture_handle)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::PaletteChanged", narrow pure(surfaces) legacy_calls::palette_changed)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::Load", load_texture)),
@@ -163,7 +163,7 @@ pub static IDIRECT3DEXECUTEBUFFER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::QueryInterface", narrow pure(surfaces) viewport_calls::query_interface_part)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Initialize", narrow pure(surfaces) legacy_calls::initialize_child)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Lock", narrow pure(surfaces) execute_calls::lock_execute_buffer)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Unlock", narrow pure(surfaces) execute_calls::unlock_execute_buffer)),
@@ -181,7 +181,7 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::QueryInterface", narrow pure(surfaces) viewport_calls::query_interface_part)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport", narrow pure(surfaces) viewport_calls::get_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport", narrow pure(surfaces) viewport_calls::set_viewport)),
@@ -210,7 +210,7 @@ pub static IDIRECT3DMATERIAL3: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::QueryInterface", narrow step(surfaces) face_calls::QueryInterfaceMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::SetMaterial", narrow pure(surfaces) scene_calls::set_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::GetMaterial", narrow pure(surfaces) scene_calls::get_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::GetHandle", narrow pure(surfaces) scene_calls::get_material_handle)),
@@ -224,7 +224,7 @@ pub static IDIRECT3DMATERIAL: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::QueryInterface", narrow step(surfaces) face_calls::QueryInterfaceMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DMaterial::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::SetMaterial", narrow pure(surfaces) scene_calls::set_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetMaterial", narrow pure(surfaces) scene_calls::get_d3d_material)),
@@ -241,7 +241,7 @@ pub static IDIRECT3DLIGHT: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirect3DLight::QueryInterface", narrow pure(surfaces) viewport_calls::query_interface_part)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirect3DLight::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DLight::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::SetLight", narrow pure(surfaces) scene_calls::set_d3d_light)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::GetLight", narrow pure(surfaces) scene_calls::get_d3d_light)),

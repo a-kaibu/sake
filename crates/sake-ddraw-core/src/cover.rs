@@ -1,6 +1,7 @@
 //! 排他の協調レベルと表示モードの切り替えが、画面と協調レベルのウィンドウに順に行うこと (Windows 実機 guest/ddwindow.golden)。
 
 use sake_save::Save;
+use sake_winapi::step::Ask;
 
 /// 画面の大きさ (幅・高さ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -25,6 +26,22 @@ pub enum Move {
     /// 親の無いウィンドウに、大きさと深さの WM_DISPLAYCHANGE を送る。
     Announce(Extent, u32),
 }
+
+/// 画面かウィンドウへの手を一つ行う頼み。ウィンドウへの手は、ウィンドウが無いか見えなければ飛ばす。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shift {
+    /// 協調レベルのウィンドウ。
+    pub window: Option<u32>,
+    /// 手。
+    pub step: Move,
+}
+
+impl Ask for Shift {
+    type Reply = ();
+}
+
+/// 表示モードを戻すときの深さ。
+pub const HOME_BITS: u32 = 32;
 
 /// 切り替え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

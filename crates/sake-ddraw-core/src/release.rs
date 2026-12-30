@@ -11,6 +11,7 @@ use crate::device7::broken;
 use crate::objects::{Kind, Object, Table};
 use crate::sizes::{self, Refs};
 
+pub mod calls;
 mod owned;
 mod surfaces;
 #[cfg(test)]

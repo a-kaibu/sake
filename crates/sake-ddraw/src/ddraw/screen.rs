@@ -32,8 +32,7 @@ use sake_ddraw_core::creation::DDSD_PIXELFORMAT;
 
 const API_MODE: &str = "IDirectDraw7::SetDisplayMode";
 const DDPF_PALETTEINDEXED8: u32 = 0x20;
-/// 表示モードを決める前の画面の深さ。
-pub(super) const HOME_BITS: u32 = 32;
+pub(super) use sake_ddraw_core::cover::HOME_BITS;
 
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`
