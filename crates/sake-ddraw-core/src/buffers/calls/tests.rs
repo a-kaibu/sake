@@ -8,7 +8,7 @@ use crate::held::VertexBufferVersion;
 use crate::planes::Owner;
 
 fn buffers(numverts: u32) -> Table {
-    table(Kind::VertexBuffer7(Box::new(VertexBuffer7 { owner: Owner::borrowed(0), fvf: 0x1c4, numverts, memory: 0x5000, caps: 0x800, version: VertexBufferVersion::Seventh, optimized: false })))
+    table(Kind::VertexBuffer7(VertexBuffer7 { owner: Owner::borrowed(0), fvf: 0x1c4, numverts, memory: 0x5000, caps: 0x800, version: VertexBufferVersion::Seventh, optimized: false }))
 }
 
 proptest! {

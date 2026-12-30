@@ -15,7 +15,7 @@ use sake_ddraw_core::figures::{Asked, Figures, Reading, Topology};
 use sake_raster::soft3d::clip::Screen;
 use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
-use super::{any_device7, d3d3_owner, d3d7_owner, device7, vertex_buffer, vertex_buffer_mut};
+use super::{any_device7, d3d3_owner, d3d7_owner, device7, vertex_buffer};
 use super::early::any_early;
 use crate::ddraw::refs::core_of;
 use super::early_draw::{counted, ready};

@@ -19,7 +19,7 @@ use super::draw::draw_bytes;
 use super::early::{any_early, any_early_mut, set_render_state_early};
 use super::early_draw::ready_with;
 use super::view::viewport;
-use crate::ddraw::api::{DD_OK, read_in, read_word, read_words, write_out, write_words};
+use crate::ddraw::api::{DD_OK, read_in, read_words, write_out};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::refs::{core_of, new_object};
 use crate::ddraw::vtables::IDIRECT3DEXECUTEBUFFER;
