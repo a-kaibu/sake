@@ -31,7 +31,7 @@ pub static APIS: [Api; 6] = [
     row!(User32, "DestroyCursor", portable destroy_cursor),
     row!(User32, "GetCursor", get_cursor),
     row!(User32, "SetCursor", portable set_cursor, crate::frame::FirstUse::CALLED),
-    row!(User32, "PtInRect", narrow pure(crate::inputask::guest) sake_user32_core::inputask::pt_in_rect, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "PtInRect", narrow pure(crate::input::api::asked::guest) sake_user32_core::inputask::pt_in_rect, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// カーソルのハンドル。

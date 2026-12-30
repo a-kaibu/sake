@@ -5,6 +5,8 @@
 //! WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED を送り、
 //! 0 を返す。見えるウィンドウへの SW_SHOW は何も送らず 0x18 を返す。
 
+pub(crate) mod asked;
+
 #[cfg(kani)]
 mod proofs;
 

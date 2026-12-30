@@ -15,7 +15,7 @@ use super::input::send::send_input;
 use super::input::api::{show_window, show_window_async, translate_message};
 use super::input::focus::{keyboard, set_focus};
 use super::input::foreground::set_foreground_window;
-use crate::inputask;
+use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::{clip_cursor, get_cursor_info, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
