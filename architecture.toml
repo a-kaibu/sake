@@ -101,8 +101,8 @@ test_only = true
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "zlib-rs", "sake-num"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "zlib-rs"]
+optional = ["kome", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -157,6 +157,16 @@ macro_rules! api {
             resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
     };
+    ($dll:ident, $name:literal, cdecl step($view:expr) $operation:ty) => {
+        $crate::win::api::Api {
+            args: 0,
+            wide_args: 0,
+            widths: $crate::win::api::Widths::Narrow,
+            classes: ::std::vec::Vec::new,
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin_stacked::<_, $operation>($view, loans, (win, env), call)),
+            ..$crate::win::api::api!($dll, $name, step($view) $operation)
+        }
+    };
     ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
