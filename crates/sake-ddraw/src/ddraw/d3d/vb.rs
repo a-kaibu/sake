@@ -100,49 +100,6 @@ fn make_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, maker: u32, (ver
 
 const E_INVALIDARG_VB: u32 = 0x8007_0057;
 const D3DERR_INVALIDVERTEXFORMAT: u32 = 0x8876_0800;
-const D3DERR_VERTEXBUFFEROPTIMIZED: u32 = 0x8876_080c;
-
-/// バッファのメモリの番地と大きさ (頂点の数×大きさ) を書く。実機は重ねてロックしても。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, data, size): (ComObject, Flags, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer7::Lock";
-    let vb = vertex_buffer(ctx.dll(), API, this.0)?;
-    if vb.optimized {
-        return Ok(Reply::Return(D3DERR_VERTEXBUFFEROPTIMIZED));
-    }
-    let memory = vb.memory;
-    let total = Run { count: vb.numverts, stride: fvf_stride(vb.fvf) }.bytes().ok_or(state("頂点バッファの大きさ"))?;
-    write_out(ctx, API, data.get(), &memory.to_le_bytes())?;
-    // 大きさの出力は省ける (実機: d3d6vb.golden の NULL)。
-    if size.get() != 0 {
-        write_out(ctx, API, size.get(), &total.to_le_bytes())?;
-    }
-    let _ = flags;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// なし — 実機はロックしていなくても DD_OK (d3d7vb.golden の unlock-bare)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer7::Unlock";
-    vertex_buffer(ctx.dll(), API, this.0)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// caps・fvf・頂点の数を書く — size は書かない (実機: d3d7vb.golden の getdesc と caps-size)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer7::GetVertexBufferDesc";
-    let vb = vertex_buffer(ctx.dll(), API, this.0)?;
-    let mut bytes = [0u8; 12];
-    let fields = [vb.caps, vb.fvf, vb.numverts];
-    for (chunk, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields.iter()) {
-        chunk.copy_from_slice(&value.to_le_bytes());
-    }
-    let addr = desc.checked_add(4).ok_or(state("desc の番地"))?;
-    write_out(ctx, API, addr.get(), &bytes)?;
-    Ok(Reply::Return(DD_OK))
-}
 
 /// 頂点バッファのどの頂点を描くか。
 #[derive(Clone, Copy)]
@@ -207,23 +164,6 @@ pub(in crate::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, 
     // 実機は索引をバッファの先頭から数える: start と count は描く頂点を決めない (d3d7vb.golden)。
     let _ = (start, count);
     draw_vb(ctx, "IDirect3DDevice7::DrawIndexedPrimitiveVB", this.0, vb.0, primtype.0, flags.0, VbTake::Indexed { indices: indices.get(), count: index_count.0 })
-}
-/// フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Flags)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn optimize(ctx: &mut Ctx<'_, '_, Ddraw>, (this, device, flags): (ComObject, ComObject, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer7::Optimize";
-    const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
-    const E_INVALIDARG: u32 = 0x8007_0057;
-    let _ = vertex_buffer(ctx.dll(), API, this.0)?;
-    if device.0 == 0 {
-        return Ok(Reply::Return(DDERR_INVALIDOBJECT));
-    }
-    let _ = device7(ctx.dll(), API, device.0)?;
-    if flags.0 != 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    vertex_buffer_mut(ctx.dll_mut(), API, this.0)?.optimized = true;
-    Ok(Reply::Return(DD_OK))
 }
 
 /// Direct3D 6 の装置で描く前の支度 (ビューポート・材料・光) をして、装置の本体を返す。描けないならその答え。
