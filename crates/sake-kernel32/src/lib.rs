@@ -29,7 +29,6 @@ pub mod inifile;
 pub mod library;
 pub mod link;
 pub mod lock;
-pub mod lockex;
 pub mod look;
 pub mod lstr;
 pub mod manifest;
@@ -169,7 +168,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &library::APIS,
     &link::APIS,
     &lock::APIS,
-    &lockex::APIS,
     &longname::APIS,
     &look::APIS,
     &lookup::APIS,

@@ -22,6 +22,7 @@ sake-pe.workspace = true
 sake-save.workspace = true
 sake-variant.workspace = true
 sake-kernel32-core.workspace = true
+sake-winfiles.workspace = true
 sake.workspace = true
 
 [lints]

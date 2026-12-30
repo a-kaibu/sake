@@ -1,81 +1,66 @@
-//! 共有と排他の、待つこともできる範囲の錠 (kernel32 の LockFileEx・UnlockFileEx)。
+//! 共有と排他の、待つこともできる範囲の錠 (kernel32 の LockFileEx・UnlockFileEx) の、呼び出しの文脈との口。
 //!
-//! 範囲の始まりは OVERLAPPED の位置で、結果は OVERLAPPED の Internal (NTSTATUS) にも書く。イベントでないハンドルは、無いのと同じに扱う
-//! (読み書きは ERROR_INVALID_HANDLE で断る)。UnlockFileEx はイベントを使わない。LOCKFILE_FAIL_IMMEDIATELY が無ければ、
-//! ぶつかる錠が外れるまでスレッドが待つ。待っている錠は、どの錠が外れたときも並んだ順に確かめ、掛けられるものを全て掛ける
-//! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。
+//! 規則と待つスレッドの列は [`sake_winfiles::locking`] にある。
 
-use sake_save::Save;
-use std::collections::VecDeque;
-
-use kome::ThreadId;
+use kome::{ObjectId, ThreadId};
+use sake_winfiles::locking::flush::Flushing;
+pub use sake_winfiles::locking::{LockWaits, Waiting};
+use sake_winfiles::locking::Locking;
 
 use crate::end::End;
-use crate::svc::files::{FileKey, Files, Hold, Span};
-use crate::win::kernel32::Kernel32;
-use crate::win::env::Env;
+use crate::svc::files::{FileKey, Files};
 use crate::win::{Core, Pending};
+use crate::win::ctx::Ctx;
+use crate::win::env::Env;
+use crate::win::kernel32::{Kernel32, needs, park};
+use crate::win::step::{Halt, stopped};
+use sake_kernel32_core::wait::park::Benches as _;
+use sake_kernel32_core::sync::EndKey;
 
-/// 錠が外れるのを待つスレッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Waiting {
-    /// 待っているスレッド。
-    pub thread: ThreadId,
-    /// 掛けるハンドル。
-    pub key: FileKey,
-    /// 掛ける範囲。
-    pub span: Span,
-    /// 掛け方。
-    pub hold: Hold,
+impl Locking for Ctx<'_, '_, Kernel32> {
+    fn files(&mut self) -> &mut Files {
+        &mut self.parts().1.files
+    }
+
+    fn lock_waits(&mut self) -> &mut LockWaits {
+        &mut self.dll_mut().lock_waits
+    }
+
+    fn pipe_busy(&self, end: EndKey) -> bool {
+        self.dll().pipes.busy(end)
+    }
+
+    fn overlapped_file(&self, key: FileKey) -> bool {
+        needs::async_files(self).contains_key(&key)
+    }
+
+    fn locker(&self) -> ThreadId {
+        self.thread()
+    }
+
+    fn lock_signal(&mut self) -> Result<ObjectId, Halt> {
+        self.own_signal()
+    }
+
+    fn wake(&mut self, thread: ThreadId) -> Result<(), Halt> {
+        let (dll, core, env) = self.parts();
+        park::wake(&dll.parking, env, (core.process, thread)).map_err(stopped)
+    }
+
+    fn request_done(&mut self, key: FileKey) {
+        let (_, core, env) = self.parts();
+        core.files.end(key, 0, None, env.host);
+    }
 }
 
-/// 錠を待つスレッドの列 (並んだ順)。
-#[derive(Debug, Default, Save)]
-pub struct LockWaits(VecDeque<Waiting>);
+/// 錠の関数の触る状態を借りる。
+pub fn locking<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Locking {
+    ctx
+}
 
-impl LockWaits {
-    /// 列の終わりに並ぶ。
-    ///
-    /// # 契約
-    /// - 後: 前から並んでいるものの後ろに入る @test(sake::guests filelock::the_default_host_matches_windows)
-    pub fn line_up(&mut self, waiting: Waiting) {
-        self.0.push_back(waiting);
-    }
-
-    /// 今掛けられる錠を並んだ順に掛け、掛けたものを列から外して返す。
-    ///
-    /// # 契約
-    /// - 後: 並んだ順に、前に掛けたものも踏まえて掛けられる錠を全て `files` に掛け、列から外して返す。他は列に残る @test(freed_locks_go_to_the_waiting_in_line)
-    pub fn grant(&mut self, files: &mut Files) -> Vec<Waiting> {
-        let mut granted = Vec::new();
-        self.0.retain(|waiting| {
-            let got = files.lock(waiting.key, waiting.span, waiting.hold);
-            if got {
-                granted.push(*waiting);
-            }
-            !got
-        });
-        granted
-    }
-
-    /// 終わったスレッドの待ちを列から外し、使っていたファイルを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 待っていなければ `None`
-    /// - 後: `thread` の待ちを列から外し、掛けようとしたハンドルを返す @test(an_ended_thread_leaves_the_lock_line)
-    pub(in crate::win) fn forget(&mut self, thread: ThreadId) -> Option<FileKey> {
-        let at = self.0.iter().position(|waiting| waiting.thread == thread)?;
-        self.0.remove(at).map(|waiting| waiting.key)
-    }
-
-    /// `key` のハンドルで待っているスレッドがいるか。
-    ///
-    /// # 契約
-    /// - 後: `key` のハンドルの待ちが列にあるか @test(an_ended_thread_leaves_the_lock_line)
-    #[must_use]
-    pub fn waits_on(&self, key: FileKey) -> bool {
-        self.0.iter().any(|waiting| waiting.key == key)
-    }
+/// FlushFileBuffers の触る状態を借りる。
+pub fn flushing<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Flushing {
+    ctx
 }
 
 /// 待ち `pending` のまま終わったスレッド `thread` の後始末: 錠の列から外し、待つ間保持していた OVERLAPPED のイベントを放す。
@@ -86,14 +71,12 @@ impl LockWaits {
 /// - 失敗: 変えうる core, dll, env — 要求を終えた後で、イベントを放せずに止まる
 #[flux_rs::spec(fn(&mut Kernel32, &mut Core, &mut Env, (ThreadId, Option<Pending>), bool) -> Result<(), End>)]
 pub(in crate::win) fn thread_exited(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'_>, (thread, pending): (ThreadId, Option<Pending>), alive: bool) -> Result<(), End> {
-    if let Some(file) = dll.lock_waits.forget(thread) {
+    let left = dll.lock_waits.forget(thread);
+    if let Some(file) = left.key {
         core.files.end(file, 0, None, env.host);
     }
-    if let Some(event) = pending.and_then(Pending::held_event).filter(|_| alive) {
+    if let Some(event) = left.event.or_else(|| pending.and_then(Pending::held_event)).filter(|_| alive) {
         env.kernel.release_object(core.process, event)?;
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;
