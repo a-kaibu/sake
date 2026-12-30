@@ -29,7 +29,7 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 /// 一つの字の設計の寸法 (DWRITE_GLYPH_METRICS) の大きさ。
 const GLYPH_BYTES: usize = 28;
 /// 大きすぎる数の要素は持てない。
-const FULL: Halt = Halt::Exhausted(kome::Resource::BackingBytes);
+pub(crate) const FULL: Halt = Halt::Exhausted(kome::Resource::BackingBytes);
 
 /// オブジェクトの表の、書体の実体と描画の設定の引き方。
 pub trait Table: collections::Table + rendering::Table + file::Table {}
@@ -87,7 +87,7 @@ pub(crate) fn broken() -> Halt {
 }
 
 /// `count` 個の `each` バイトの要素の大きさ。
-fn sized(count: u32, each: usize) -> Result<usize, Halt> {
+pub(crate) fn sized(count: u32, each: usize) -> Result<usize, Halt> {
     bytes(count, each).ok_or(FULL)
 }
 
