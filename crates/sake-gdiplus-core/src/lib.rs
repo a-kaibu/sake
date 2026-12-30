@@ -21,6 +21,7 @@ pub mod image;
 pub mod matrix;
 pub mod objects;
 pub mod paint;
+pub mod reading;
 pub mod path;
 pub mod pen;
 pub mod region;

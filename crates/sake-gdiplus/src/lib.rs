@@ -22,6 +22,7 @@ mod pen;
 mod region;
 mod startup;
 mod status;
+mod reading;
 mod text;
 
 use sake_user32::desk::Desk;
@@ -45,10 +46,8 @@ pub struct Gdiplus {
     pixels: BTreeSet<u32>,
     /// 絵の画素の持ち方。写しは同じ一つを分け合う。
     sheets: image::sheet::Sheets,
-    /// 集まりに加えるファイルの読み込み (要求の番号ごとの、集まりのポインタ)。
-    pub(crate) font_reads: BTreeMap<kome::IoId, u32>,
-    /// 絵を読むファイルの読み込み (要求の番号ごとの、呼ばれた関数と出力先)。
-    pub(crate) image_reads: BTreeMap<kome::IoId, image::file::Asked>,
+    /// 読み終えるのを待つファイル (要求の番号ごと)。
+    pub(crate) reads: BTreeMap<kome::IoId, reading::Reading>,
     /// ゲストに渡した物。
     objects: objects::Objects,
     /// 文字の滑らかさの既定 (`TextRenderingHint` の 0) の意味。まだ文章を置いていなければ `None`。
@@ -59,16 +58,20 @@ pub struct Gdiplus {
 const READS: Reads = Reads {
     settled: |loans, process, at, read| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, Gdiplus> = enter(loans, process, at)?;
-        match ctx.dll_mut().image_reads.remove(&read.io) {
-            Some(asked) => image::file::settled(&mut ctx, asked, read),
-            None => font::add::settled(&mut ctx, read),
-        }
+        reading::settled(&mut ctx, read)
     },
-    resumed: None,
+    resumed: Some(|loans, process, at, io| {
+        let reading = {
+            let mut ctx: sake::win::ctx::Ctx<'_, '_, Gdiplus> = enter(loans, (&mut *process.0, &mut *process.1), at)?;
+            ctx.dll_mut().reads.remove(&io)
+        };
+        let Some(reading) = reading else { return Ok(None) };
+        let (resume, blocks) = reading.arrived()?;
+        sake::win::step::arrived(resume, loans, process, at, &blocks).map(Some)
+    }),
     forget: |loans, win, io| {
         if let Some((gdiplus, _, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, win.process()) {
-            gdiplus.font_reads.remove(&io);
-            gdiplus.image_reads.remove(&io);
+            gdiplus.reads.remove(&io);
         }
         Ok(())
     },

@@ -9,7 +9,7 @@ use sake_gdiplus_core::font::tables::{Listing, Tables};
 use crate::Gdiplus;
 
 /// 族と集まりの関数の借りる状態。
-fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
+pub(super) fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
     let (gdiplus, under, core, env) = ctx.layers();
     let listing = Listing { files: &under.gdi.system, unheld: under.gdi.font_list.shows(false) };
