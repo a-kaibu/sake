@@ -50,7 +50,7 @@ fn gothic() -> Rc<[u8]> {
     sake_testkit::machine_font("msgothic.ttc").unwrap().into()
 }
 
-fn terminated(units: &[u16]) -> Vec<u8> {
+pub(crate) fn terminated(units: &[u16]) -> Vec<u8> {
     units.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect()
 }
 

@@ -188,6 +188,12 @@ pub struct Local {
     texts: text::extent::Measured,
 }
 
+impl sake_winapi::device::DeviceContexts for Gdi {
+    fn is_dc(&self, handle: u32) -> Option<bool> {
+        self.get(Hgdi(handle)).map(|object| matches!(object, Object::Dc(_)))
+    }
+}
+
 impl Gdi {
     /// 実行の始めの状態。
     ///
