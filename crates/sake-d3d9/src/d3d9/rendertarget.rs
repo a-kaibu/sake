@@ -10,7 +10,7 @@ use sake::win::args::{Bool32, ComObject, D3dFormat, Index, Number, ValueType};
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
 use super::object::counts::{pin, unpin};
 use super::device::{TARGETS, USAGE_RENDERTARGET};
-use super::image::{Image, POOL_DEFAULT, Shape, put_words};
+use super::image::{POOL_DEFAULT, Shape, hosted, put_words};
 use super::object::{Kind, Surface, give_child};
 use super::texture::LARGEST;
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -70,7 +70,7 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, he
         put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let mut image = Image::hosted(Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: width.0, height: height.0, depth: 1 })?;
+    let mut image = hosted(Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: width.0, height: height.0, depth: 1 })?;
     image.lockable = lockable.0 != 0;
     give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image }), out.get())
 }

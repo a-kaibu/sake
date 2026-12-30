@@ -898,6 +898,7 @@ dependencies = [
  "kome",
  "libm",
  "sake-core",
+ "sake-gdi32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1774,6 +1775,7 @@ dependencies = [
  "sake-save",
  "sake-shlwapi-core",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1781,9 +1783,11 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]

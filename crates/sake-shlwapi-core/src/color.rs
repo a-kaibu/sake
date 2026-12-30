@@ -2,6 +2,7 @@
 //!
 //! 式は Microsoft の文書 (KB29240) の整数の変換で、割り算は 0 の方へ切り捨てる。16 ビットで回り込む所は実機 (guest/colorhls.golden) に合わせる。
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 

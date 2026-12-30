@@ -2,7 +2,6 @@
 //!
 //! 土台は、どの DLL の続きかだけを知っていて、中身は user32 だけが読む ([`sake::win::leaf`])。
 
-use sake_num::{Absent, OrAbsent};
 use crate::hook::HookAfter;
 use kome::{ThreadId, WaitOutcome};
 use sake_save::Save;
@@ -121,13 +120,6 @@ pub enum UserThen {
     Destroy(Box<Destruction>),
     /// EnumPropsA・EnumPropsW・EnumPropsExA・EnumPropsExW の次のプロパティ ([`super::props`])。
     Props(PropWalk),
-    /// GetDlgItemInt の WM_GETTEXT の続き ([`super::dialog::checks`])。
-    DialogInt {
-        /// 翻訳できた印を書く番地 (NULL なら書かない)。
-        translated: Va,
-        /// 符号付きで読むか。
-        signed: bool,
-    },
     /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
     Hook(HookAfter),
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
@@ -175,7 +167,6 @@ impl Continues for User {
             UserThen::TabImages(then) => super::inherited::tab::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
-            UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),
             UserThen::Timeout { out } => super::msg::timeout_returned(ctx, out, result),
         }
     }

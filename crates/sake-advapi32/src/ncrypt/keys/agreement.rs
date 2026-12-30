@@ -2,6 +2,7 @@
 
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::{BufferListAt, HandleOut};
 use sake::win::Reply;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
@@ -9,9 +10,9 @@ use sake_cng_core::ncrypt::agreement::{Agreeing, Deriving, Parameter};
 use sake_cng_core::Output;
 
 use super::{on_key_status, refusal};
-use crate::cng_guest::{Refusal, bytes_at, give, name_at, room, word_at};
+use crate::cng_guest::{Refusal, bytes_at, give, name_at, pointer_at, pointers, room, word_at};
 use crate::ncrypt::cases::NcryptCase;
-use crate::ncrypt::{Ncrypt, ObjectHandle, put};
+use crate::ncrypt::{Ncrypt, ObjectHandle, give_handle};
 
 /// `NCryptSecretAgreement(秘密の鍵, 相手の鍵, 値の出力先, 旗)`。
 ///
@@ -21,16 +22,16 @@ use crate::ncrypt::{Ncrypt, ObjectHandle, put};
 /// - 失敗: 変えうる ctx — 値を置いた後で書けずに止まる
 pub(in crate::ncrypt) fn secret_agreement(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(private), ObjectHandle(public), out, Flags(flags)): (ObjectHandle, ObjectHandle, Va, Flags),
+    (ObjectHandle(private), ObjectHandle(public), out, Flags(flags)): (ObjectHandle, ObjectHandle, HandleOut, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "NCryptSecretAgreement";
     let unmeasured = refusal(API, NcryptCase::UnmeasuredAgreement);
-    if ctx.dll().keys.holds(private) && ctx.dll().keys.holds(public) && out.get() == 0 {
+    if ctx.dll().keys.holds(private) && ctx.dll().keys.holds(public) && out.at().get() == 0 {
         return Err(unmeasured.end());
     }
     let agreed = ctx.dll_mut().keys.agree(Agreeing { private, public, flags }).ok_or(unmeasured.end())?;
     if let Some(secret) = agreed.secret {
-        put(ctx, API, out, secret)?;
+        give_handle(ctx, API, out, secret)?;
     }
     on_key_status(ctx, agreed.status, agreed.on_keys)
 }
@@ -41,7 +42,8 @@ pub(in crate::ncrypt) fn secret_agreement(
 /// - 拒む: 読めないもの、64 を超える数は `Unsupported`
 /// - 後: 並びの順の種類と中身 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-fn parameters_at(ctx: &mut Ctx<'_, '_, Ncrypt>, unmeasured: Refusal, at: Va) -> Result<Vec<Parameter>, End> {
+fn parameters_at(ctx: &mut Ctx<'_, '_, Ncrypt>, unmeasured: Refusal, list: BufferListAt) -> Result<Vec<Parameter>, End> {
+    let (at, width) = (list.at(), list.width());
     let mut parameters = Vec::new();
     if at.get() == 0 {
         return Ok(parameters);
@@ -50,13 +52,13 @@ fn parameters_at(ctx: &mut Ctx<'_, '_, Ncrypt>, unmeasured: Refusal, at: Va) -> 
     if count > PARAMETER_LIMIT {
         return Err(unmeasured.end());
     }
-    let mut buffer = word_at(ctx, unmeasured, Va::new(at.get().wrapping_add(8)))?;
+    let mut buffer = pointer_at(ctx, unmeasured, Va::new(at.get().wrapping_add(8)), width)?.get();
     for _ in 0..count {
         let length = Capacity(word_at(ctx, unmeasured, Va::new(buffer))?);
         let kind = word_at(ctx, unmeasured, Va::new(buffer.wrapping_add(4)))?;
-        let value = Va::new(word_at(ctx, unmeasured, Va::new(buffer.wrapping_add(8)))?);
+        let value = pointer_at(ctx, unmeasured, Va::new(buffer.wrapping_add(8)), width)?;
         parameters.push(Parameter { kind, value: bytes_at(ctx, unmeasured, value, length)? });
-        buffer = buffer.wrapping_add(BUFFER_SIZE);
+        buffer = pointers(width).after_buffer(buffer);
     }
     Ok(parameters)
 }
@@ -68,7 +70,7 @@ fn parameters_at(ctx: &mut Ctx<'_, '_, Ncrypt>, unmeasured: Refusal, at: Va) -> 
 /// - 後: derive の答えを書く。最後のエラーは変えない @test(sake::guests ncryptecdh::the_default_host_matches_windows)
 pub(in crate::ncrypt) fn derive_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(secret), kdf, list, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Va, Capacity, Va, Flags),
+    (ObjectHandle(secret), kdf, list, out, length, result, Flags(flags)): (ObjectHandle, Va, BufferListAt, Va, Capacity, Va, Flags),
 ) -> Result<Reply, End> {
     let unmeasured = refusal("NCryptDeriveKey", NcryptCase::UnmeasuredDerive);
     let kdf = name_at(ctx, unmeasured, kdf)?;
@@ -80,5 +82,3 @@ pub(in crate::ncrypt) fn derive_key(
 
 /// 読む NCryptBuffer の数の上限。
 const PARAMETER_LIMIT: u32 = 64;
-/// NCryptBuffer の大きさ (32 ビット)。
-const BUFFER_SIZE: u32 = 12;

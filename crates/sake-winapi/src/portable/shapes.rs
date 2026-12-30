@@ -95,6 +95,12 @@ width_shaped! {
     IconInfoOut,
     /// PAINTSTRUCT の番地。HDC の欄が幅で違うので、後の欄の場所もずれる。
     PaintStructAt,
+    /// BCRYPT_PKCS1_PADDING_INFO・BCRYPT_PSS_PADDING_INFO・BCRYPT_OAEP_PADDING_INFO を指す引数。番地の欄の幅が違う。
+    PaddingAt,
+    /// NCryptGetProperty と NCryptSetProperty の値の番地。ハンドルが値のプロパティの大きさは幅で違う。
+    PropertyAt,
+    /// BCryptBufferDesc と NCryptBufferDesc を指す引数。番地の欄の幅が違う。
+    BufferListAt,
 }
 
 impl WndClassIn {

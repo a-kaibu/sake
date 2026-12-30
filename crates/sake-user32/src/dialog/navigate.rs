@@ -413,7 +413,7 @@ fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>
 /// - 拒む: その番号の子が WS_DISABLED なら `End`
 /// - 後: ダイアログへの WM_COMMAND (番号、子か NULL) の段 @test(sake::guests dlgspy::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows)
 fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
-    let child = super::child_by_id(user, dialog, id);
+    let child = super::child_by_id(&user.windows, dialog, id);
     if child.and_then(|child| user.window(child.0)).is_some_and(|window| window.style & WS_DISABLED != 0) {
         return Err(unsupported(API, User32Case::DisabledDialogCommand));
     }

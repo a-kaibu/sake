@@ -467,7 +467,8 @@ void entry(void) {
 
     section("== stored values");
     void *kept = created(RSA);
-    put_word("hwnd", kept, HWND_P, 0x1234);
+    void *const window = (void *)0x1234;
+    put_value("hwnd", kept, HWND_P, &window, sizeof(window), 0);
     full("hwnd", kept, HWND_P, 1);
     put_value("context", kept, CONTEXT, L"abc", 8, 0);
     full("context", kept, CONTEXT, 1);
