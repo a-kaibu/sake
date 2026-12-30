@@ -90,7 +90,9 @@ fn lowered<S: Copy>(objects: &mut dyn Releasing<S>, this: u32, cascade: &mut Cas
         Lowered::Last(faces) => faces,
     };
     let mut held = going.holds;
-    if let Some(device) = going.shares.filter(|&device| !objects.shared(device)) {
+    if let Some(device) = going.shares
+        && !objects.shared(device)
+    {
         held.extend([device; SHARED_DEVICE_REFS]);
     }
     cascade.calls.extend(going.returns);
