@@ -48,7 +48,8 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
     let tally = sweep(block, 0..6000, |seed| length(seed, 16), |case, steps| seen.extend(instructions(case, steps).into_iter().map(kind)));
     let [lifted, kept, completed, left, rewritten, branches] = tally;
     assert!(completed > 20_000 && left > 200 && rewritten > 20 && branches > 200, "偏っている: {tally:?}");
-    assert!(kept.wrapping_mul(10) < lifted.wrapping_mul(8), "値 {lifted} 個が {kept} 個にしか減らない");
+    // 持ち上げが式を共有してから簡約の消せる式は少ない (894,307 が 798,465)。壊れればほぼ 0 になる。
+    assert!(kept.wrapping_mul(20) < lifted.wrapping_mul(19), "値 {lifted} 個が {kept} 個にしか減らない");
     let kinds = [
         "Data(Address", "Data(AddSub", "Data(AddSubCarry", "Data(Logic", "Data(MoveWide", "Data(Bitfield", "Data(Extract", "Data(ShiftBy", "Data(Divide", "Data(Unary", "Data(MultiplyAdd",
         "Data(MultiplyAddLong", "Data(MultiplyHigh", "Data(Select", "Data(Compare", "Branch(Always", "Branch(If", "Branch(Compare", "Branch(Test", "Branch(Register", "Memory(Load", "Memory(Store",

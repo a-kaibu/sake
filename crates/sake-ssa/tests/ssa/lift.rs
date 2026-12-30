@@ -121,8 +121,9 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         }
     }
     assert!(instructions > 10_000, "命令が {instructions} 個しか無い");
-    // 簡約は値の 4 割より多くを除く (定数・幅の切り詰め・使わない式)。
-    assert!(kept.wrapping_mul(5) < lifted.wrapping_mul(3), "値 {lifted} 個が {kept} 個にしか減らない");
+    // 持ち上げが式を共有するようになってから、簡約が除くのは畳める定数と使わない式だけ:
+    // 率は小さくなったが、壊れればほぼ 0 になる (共有の前は 4 割、今は 705691 が 569538)。
+    assert!(kept.wrapping_mul(10) < lifted.wrapping_mul(9), "値 {lifted} 個が {kept} 個にしか減らない");
     // 命令の生成は、持ち上げる全ての種類の命令に届く。
     let kinds = [
         "Alu", "Test", "Mov", "MovExtend", "Lea", "Xchg", "Unary", "Shift", "Setcc", "Cmov", "Push", "Pop", "Leave", "Lahf", "Sahf",

@@ -65,11 +65,23 @@ pub(crate) struct Divided {
     pub(crate) over: Value,
 }
 
+/// 節の索引の欄の数 (2 の冪)。ブロックの値は数十から数百なので、普通のブロックは全て覚えられる。
+pub(crate) const SEEN_SLOTS: usize = 256;
+
+/// 覚える値の上限 (欄の 3/4。これ以上は探す回数が増えるので共有を諦める)。
+pub(crate) const SEEN_CAP: usize = SEEN_SLOTS / 4 * 3;
+
 /// 作っている途中の値と作用。
 #[derive(Debug)]
 pub(crate) struct Builder<M: Isa = X86> {
     pub(crate) nodes: Vec<NodeOf<M>>,
     pub(crate) effects: Vec<M::Effect>,
+    /// 既に作った純粋な節の索引 (同じ式を命令の読み書きや連続する命令で作り直さない)。
+    /// 欄は値の番号 + 1 (0 は空き)。 Builder の中に置くので確保は要らない: いっぱいなら共有を諦めるだけで、
+    /// 開番地法の木の表の比較と確保は簡約の時間の半分近くを占めたことがある (simplify/seen.rs)。
+    pub(crate) seen: [u32; SEEN_SLOTS],
+    /// 覚えた値の数 (欄の 3/4 まで)。
+    pub(crate) seen_len: usize,
     /// 値か作用の番号が 32 ビットに収まらなくなった (持ち上げる側がその命令を戻して止める)。
     pub(crate) full: bool,
 }
@@ -89,7 +101,7 @@ const fn position(flag: u32) -> u32 {
 
 impl<M: Isa> Default for Builder<M> {
     fn default() -> Builder<M> {
-        Builder { nodes: Vec::new(), effects: Vec::new(), full: false }
+        Builder { nodes: Vec::new(), effects: Vec::new(), seen: [0; SEEN_SLOTS], seen_len: 0, full: false }
     }
 }
 
@@ -100,6 +112,30 @@ impl<M: Isa> Builder<M> {
         self.full |= value.is_none();
         self.nodes.push(node);
         value.absent(Absent::Omitted, Value(u32::MAX))
+    }
+
+    /// 純粋な節 (読み出しでない値) を足す。同じ節が既にあればその値を返し、節は足さない。
+    /// 欄がいっぱいなら共有せずに足す (欄はブロックごとに捨てる簡単な索引で、成長しない)。
+    pub(crate) fn intern(&mut self, node: NodeOf<M>) -> Value {
+        let mut at = crate::simplify::seen::Seen::start(node, SEEN_SLOTS - 1);
+        loop {
+            let slot = self.seen.get(at).copied().absent(Absent::PastEnd, 0);
+            if slot == 0 {
+                let made = self.push(node);
+                if self.seen_len < SEEN_CAP
+                    && let Some(place) = self.seen.get_mut(at)
+                {
+                    *place = made.0.saturating_add(1);
+                    self.seen_len = self.seen_len.saturating_add(1);
+                }
+                return made;
+            }
+            let value = Value(slot.wrapping_sub(1));
+            if self.nodes.get(value.index()) == Some(&node) {
+                return value;
+            }
+            at = at.wrapping_add(1) & (SEEN_SLOTS - 1);
+        }
     }
 
     /// 値 `value` を作った、一まとまりの値の演算。
@@ -143,6 +179,9 @@ impl<M: Isa> Builder<M> {
         }
         self.nodes.truncate(mark.nodes);
         self.effects.truncate(mark.effects);
+        // 戻した節を指す欄は残せない。閉じた命令で持ち上げは終わるので欄はもう引かれないが、確かめておく。
+        self.seen = [0; SEEN_SLOTS];
+        self.seen_len = 0;
         self.full = false;
         None
     }

@@ -12,12 +12,12 @@ impl ArmExec<'_> {
             let (x, y) = (self.reg(rn), self.reg(rm));
             let (x, y) = (self.signed(size, x), self.signed(size, y));
             let sign = self.b.bin_n(Bin::Sar, x, 63);
-            let quotient = self.b.push(Node::Wide(Wide::DivS, sign, x, y));
+            let quotient = self.b.intern(Node::Wide(Wide::DivS, sign, x, y));
             let value = match size {
                 // W の商はいつも 64 ビットに収まる。
                 Size::W => quotient,
                 Size::X => {
-                    let over = self.b.push(Node::Wide(Wide::OverS, sign, x, y));
+                    let over = self.b.intern(Node::Wide(Wide::OverS, sign, x, y));
                     self.b.select(over, x, quotient)
                 }
             };
@@ -25,7 +25,7 @@ impl ArmExec<'_> {
         } else {
             let (x, y) = (self.part(size, rn), self.part(size, rm));
             let zero = self.b.c(0);
-            (y, self.b.push(Node::Wide(Wide::DivU, zero, x, y)))
+            (y, self.b.intern(Node::Wide(Wide::DivU, zero, x, y)))
         };
         let zero = self.b.c(0);
         let value = self.b.select(divisor, value, zero);
@@ -48,7 +48,7 @@ impl ArmExec<'_> {
             Unary::ReverseBytesIn32 => self.swaps(value, [BYTES, HALVES]),
             Unary::LeadingZeros => {
                 let value = self.cut(size, value);
-                let count = self.b.push(Node::Un(Un::Clz, value));
+                let count = self.b.intern(Node::Un(Un::Clz, value));
                 self.by(Bin::Sub, count, unused)
             }
             Unary::LeadingSigns => {
@@ -57,7 +57,7 @@ impl ArmExec<'_> {
                 let changes = self.b.bin(Bin::Xor, value, next);
                 // 全て同じビットでも、幅より 1 小さい数で止まるように 1 を立てておく。
                 let changes = self.b.bin_n(Bin::Or, changes, 1);
-                let count = self.b.push(Node::Un(Un::Clz, changes));
+                let count = self.b.intern(Node::Un(Un::Clz, changes));
                 self.by(Bin::Sub, count, unused)
             }
         };

@@ -15,7 +15,7 @@ mod tests;
 
 pub use self::divide::{UnsignedMagic, unsigned_magic};
 
-mod seen;
+pub(crate) mod seen;
 use self::seen::{Seen, Slot};
 mod table;
 use self::table::{Table};

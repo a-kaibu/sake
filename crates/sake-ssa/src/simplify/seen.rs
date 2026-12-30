@@ -9,14 +9,14 @@ use crate::isa::{Entry, Word};
 /// 値の表の中の、共有する値 (読み出しでない値) の索引。開番地法のハッシュ表で、欄は値の番号 + 1
 /// (0 は空き)。同じ値は `nodes` で比べる。ブロックごとに値は数百あり、木の表の比較と
 /// 確保が簡約の時間の半分近くを占めた (docs/measurements.md「翻訳器の確保を減らす」)。
-#[derive(Default)]
-pub(super) struct Seen {
+#[derive(Debug, Default)]
+pub(crate) struct Seen {
     pub(super) slots: Vec<u32>,
     pub(super) len: usize,
 }
 
 /// 一度の探索の結果。空き欄の位置は、表を成長させるまでだけ使える。
-pub(super) enum Slot {
+pub(crate) enum Slot {
     Occupied(Value),
     Vacant(usize),
 }
@@ -72,7 +72,7 @@ impl Hasher for Mix {
 
 impl Seen {
     /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
-    pub(super) fn with_room(count: usize) -> Seen {
+    pub(crate) fn with_room(count: usize) -> Seen {
         let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().absent(Absent::OutOfRange, 64).max(64);
         Seen { slots: alloc::vec![0; size], len: 0 }
     }
@@ -81,7 +81,7 @@ impl Seen {
     ///
     /// 式の節は番号二つずつを一語に並べて混ぜる。フィールドごとに混ぜるより乗算の回数が少なく、
     /// 連続した値の番号でも上位のビットが十分に散る。定数・入力・パックの節は形が機械ごとに違うので通常のハッシュを使う。
-    pub(super) fn start<W: Hash, I: Hash, V: Hash>(node: Node<W, I, V>, mask: usize) -> usize {
+    pub(crate) fn start<W: Hash, I: Hash, V: Hash>(node: Node<W, I, V>, mask: usize) -> usize {
         const BIN: u64 = 3 << 32;
         const UN: u64 = 4 << 32;
         const SELECT: u64 = 5 << 32;
@@ -110,7 +110,7 @@ impl Seen {
     }
 
     /// `nodes` の中で `node` と同じ値か、新しい値を置く空き欄。
-    pub(super) fn entry<W: Word, I: Entry, V: Lanes>(&self, nodes: &[Node<W, I, V>], node: Node<W, I, V>) -> Option<Slot> {
+    pub(crate) fn entry<W: Word, I: Entry, V: Lanes>(&self, nodes: &[Node<W, I, V>], node: Node<W, I, V>) -> Option<Slot> {
         let mask = self.slots.len().checked_sub(1)?;
         let mut at = Seen::start(node, mask);
         loop {
@@ -127,7 +127,7 @@ impl Seen {
     /// 値 `value` (`nodes` の中の `node`) を覚える。`entry` で無いと分かった後に呼ぶ。成長すると
     /// 欄の位置が変わるので、その場合だけ `vacant` を捨てて探し直す。
     #[flux_rs::spec(fn(&mut Self, &[Node<W, I, V>], Node<W, I, V>, Value, Option<usize>))]
-    pub(super) fn insert<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>], node: Node<W, I, V>, value: Value, vacant: Option<usize>) {
+    pub(crate) fn insert<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>], node: Node<W, I, V>, value: Value, vacant: Option<usize>) {
         let vacant = if self.len.saturating_mul(2) >= self.slots.len() {
             self.grow(nodes);
             None
@@ -143,7 +143,7 @@ impl Seen {
     }
 
     /// `node` の始まりの欄から順に見た最初の空きの欄に `value` の番号 + 1 を入れる。欄が無ければ何もしない。
-    pub(super) fn place<W: Hash, I: Hash, V: Hash>(&mut self, node: Node<W, I, V>, value: Value) {
+    pub(crate) fn place<W: Hash, I: Hash, V: Hash>(&mut self, node: Node<W, I, V>, value: Value) {
         let Some(mask) = self.slots.len().checked_sub(1) else { return };
         let mut at = Seen::start(node, mask);
         while let Some(slot) = self.slots.get_mut(at) {
@@ -157,7 +157,7 @@ impl Seen {
 
     /// 欄を倍にして入れ直す (64 欄から)。
     #[flux_rs::spec(fn(&mut Self, &[Node<W, I, V>]))]
-    pub(super) fn grow<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>]) {
+    pub(crate) fn grow<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>]) {
         let size = self.slots.len().saturating_mul(2).max(64);
         let old = core::mem::replace(&mut self.slots, alloc::vec![0; size]);
         for slot in old {
