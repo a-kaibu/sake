@@ -20,11 +20,9 @@
 //! - `sake.jit_store(addr, len, value, running) -> i32`: `len` が 1・2・4 の書き込み。`running` は
 //!   状態の記憶の [`RUNNING`] (書いたブロックの先頭。つないだブロックへ移った後でも、その書き込みを
 //!   照らすブロックが分かる)。[`Stored`] の番号、約束に合わない呼び出しなら負。
-//! - `env.load_block(addr, len) -> i32`・`env.store_block(addr, len) -> i32`: それ以外の長さの
-//!   読み書き。ブロックの import の `load`・`store` と同じ約束で、受け渡しの領域を使う (書き込みの
-//!   [`RUNNING`] はホストが状態の記憶から読む)。
-//! - 記憶 `env.state`: ブロックと同じ状態の記憶。読み出した値は受け渡しの領域へ書き、書き込む
-//!   値はそこから読む。
+//! - `sake.jit_memory(load, addr, len, running) -> i32`: その他の長さは、受け口が `env.state` と
+//!   `env.guest` の受け渡しの領域の間を直接写す。読み出しの失敗時は状態の記憶を変えない。
+//!   書き込みには同じく [`RUNNING`] を渡す。
 //!
 //! 約束に合わない答え (負) を受けたら、受け口は trap する。
 //!
@@ -41,15 +39,14 @@ use self::bodies::{load, store, arith};
 
 /// 受け口が import する、演算でない関数の名前 (module の名前、関数の名前)。関数の番号の順。演算の口
 /// ([`host_name`]) はこの後に [`ARITH`] の順に並ぶ。
-pub const HOST_IMPORTS: [(&str, &str); 6] =
-    [("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block"), ("sake", "jit_high"), ("sake", "jit_float")];
+pub const HOST_IMPORTS: [(&str, &str); 5] =
+    [("sake", "jit_load"), ("sake", "jit_store"), ("sake", "jit_memory"), ("sake", "jit_high"), ("sake", "jit_float")];
 
 const LOAD: u32 = 0;
 const STORE: u32 = 1;
-const LOAD_BLOCK: u32 = 2;
-const STORE_BLOCK: u32 = 3;
-const HIGH: u32 = 4;
-const FLOAT: u32 = 5;
+const MEMORY: u32 = 2;
+const HIGH: u32 = 3;
+const FLOAT: u32 = 4;
 
 /// 演算の import (メモリのアクセスでないもの)。受け口はこの順に演算の口を import する
 /// (Import::ALL からメモリのアクセスを除いた全てと同じ順であることは tests/adapter.rs が確かめる)。
@@ -197,18 +194,17 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     packed
 }
 
-/// 受け口の module。ブロックの import と同じ名前・型の関数を、[`Import::ALL`] の順に export する。
+/// 受け口の module。`host_at` はホストの記憶にある受け渡しの領域の先頭。ブロックの import と同じ名前・型の関数を、[`Import::ALL`] の順に export する。
 ///
 /// # 契約
 /// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に、その後に `float` を export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
 #[must_use]
-pub fn module() -> Vec<u8> {
+pub fn module(host_at: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
-    let host_types: [(&[ValType], &[ValType]); 6] = [
+    let host_types: [(&[ValType], &[ValType]); 5] = [
         (&[ValType::I32; 2], &[ValType::I64]),
         (&[ValType::I32; 4], &[ValType::I32]),
-        (&[ValType::I32; 2], &[ValType::I32]),
-        (&[ValType::I32; 2], &[ValType::I32]),
+        (&[ValType::I32; 4], &[ValType::I32]),
         (&[], &[ValType::I64]),
         (&crate::float::PARAMS, &[ValType::I64]),
     ];
@@ -225,7 +221,7 @@ pub fn module() -> Vec<u8> {
         imports.import("sake", &host_name(import), EntityType::Function(ty));
         ty = ty.saturating_add(1);
     }
-    imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
+    crate::emit::import_memories(&mut imports);
     let mut functions = FunctionSection::new();
     let mut exports = ExportSection::new();
     let mut code = CodeSection::new();
@@ -256,8 +252,8 @@ pub fn module() -> Vec<u8> {
             | Import::Pushed => Function::new([(2, ValType::I64)]),
         };
         match import {
-            Import::Load => load(&mut body),
-            Import::Store => store(&mut body),
+            Import::Load => load(&mut body, host_at),
+            Import::Store => store(&mut body, host_at),
             Import::Add
             | Import::Sub
             | Import::Logic

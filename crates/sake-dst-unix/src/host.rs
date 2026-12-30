@@ -54,7 +54,7 @@ impl Clock for Host {
     }
 
     fn wall(&mut self) -> WallClock {
-        WallClock { utc: self.wall.utc.saturating_add(self.now.nanos() / 100), bias: self.wall.bias }
+        self.wall.at_virtual_time(self.now)
     }
 
     fn sleep_until(&mut self, at: Instant) {

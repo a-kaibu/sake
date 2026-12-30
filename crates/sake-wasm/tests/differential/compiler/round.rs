@@ -62,3 +62,36 @@ fn a_zero_branch_selects_on_the_tested_word() {
         each_like_the_reference(&mut engine, compiler, &bytes, &ram, None, cpus, "test eax,eax");
     }
 }
+
+/// 一周の終わりの出口を実行量不足にも使う版と、次の周の入口に別の出口を置く版を
+/// 呼び比べる。レジスタと EIP のほか、遅延フラグ・読出しの失敗・連結先の実行量も照合する。
+#[test]
+fn sharing_the_loop_exit_preserves_state_at_every_budget() {
+    for bytes in [
+        &[0x40, 0xEB, 0xFD][..], // inc eax; jmp
+        &[0x49, 0x74, 0xFD], // dec ecx; jz
+        &[0x39, 0xC8, 0x72, 0xFC], // cmp eax,ecx; jb
+        &[0x49, 0xFF, 0xE0], // dec ecx; jmp eax
+        &[0x91, 0x49, 0x75, 0xFC], // xchg eax,ecx; dec ecx; jnz
+        &[0x40, 0x8B, 0x03, 0xEB, 0xFB], // inc eax; mov eax,[ebx]; jmp
+        &[0x11, 0xC8, 0x75, 0xFC], // adc eax,ecx; jnz (次の周で CF を使う)
+        &[0x83, 0xE9, 1, 0x77, 0xFB], // sub ecx,1; ja
+    ] {
+        let mut separate = Raw::new(bytes, false);
+        let mut shared = Raw::new(bytes, true);
+        for (eax, ecx) in [(0, 1u32), (CODE, 2), (1, 3), (u32::MAX, 0)] {
+            for budget in 0..=12 {
+                let run = |raw: &mut Raw| {
+                    *raw.store.data_mut() = (0, None);
+                    raw.set(0, &[0; abi::STATE_LEN]);
+                    raw.set(abi::REGS, &eax.to_le_bytes());
+                    raw.set(abi::REGS + 4, &ecx.to_le_bytes());
+                    raw.set(abi::FLAGS, &1u32.to_le_bytes());
+                    raw.set(abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
+                    (raw.call(budget), raw.snapshot(), *raw.store.data())
+                };
+                assert_eq!(run(&mut shared), run(&mut separate), "{bytes:02x?} {eax} {ecx} {budget}");
+            }
+        }
+    }
+}

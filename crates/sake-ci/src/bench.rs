@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 use sake_guestbuild::run;
-use sake_guestbuild::tool::{output, remove};
+use sake_guestbuild::tool::{at, output, remove};
 
 use sake_ci::wasm::unfolded_maps;
 
@@ -30,9 +30,34 @@ fn before() -> Result<(), String> {
 
 /// 変更前と今を、同じ作り方で作る (作り方が違うと、前後の比較が設定の差を測る)。順に作る: 機械語を作る段は一つでも CPU を使い切り、二つを並べると CI で
 /// 592 秒が 780 秒になった。
-fn built(args: &[&str]) -> Result<(), String> {
+fn built(args: &[&str], trees: &[&str]) -> Result<(), String> {
     let me = std::env::current_exe().map_err(|error| error.to_string())?;
-    [BEFORE, "."].iter().try_for_each(|tree| run(Command::new("cargo").arg("build").args(args).args(["--release", "--locked"]).current_dir(tree).env("CARGO_TARGET_DIR", "target").env("RUSTC_WRAPPER", &me)))
+    trees.iter().try_for_each(|tree| run(Command::new("cargo").arg("build").args(args).args(["--release", "--locked"]).current_dir(tree).env("CARGO_TARGET_DIR", "target").env("RUSTC_WRAPPER", &me)))
+}
+
+/// scope の起点と計測の起点は違いうる。実際に比べる二つの木で、wasm の入力が等しいことを確かめる。
+fn same_wasm() -> Result<bool, String> {
+    if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") || !git(&["status", "--porcelain", "--untracked-files=normal"])?.is_empty() {
+        return Ok(false);
+    }
+    let base = git(&["-C", BEFORE, "rev-parse", "HEAD"])?;
+    let paths = output(Command::new("git").args(["diff", "--no-renames", "--name-only", "-z", &base, "HEAD", "--"]))?;
+    Ok(std::str::from_utf8(&paths).is_ok_and(|paths| paths.split_terminator('\0').all(sake_ci::jobs::external_to_binaries)))
+}
+
+/// JavaScript だけを変えたら二つのホストに同じ wasm を渡す。前後のホストの読み込み・交互の計測はそのまま。
+fn built_node(wasm: &str) -> Result<(), String> {
+    let args = ["-p", "sake-node", "--target", "wasm32-unknown-unknown"];
+    if !same_wasm()? {
+        return built(&args, &[BEFORE, "."]);
+    }
+    println!("wasm の入力が同じなので、前後のホストに同じものを渡す");
+    built(&args, &["."])?;
+    let to = Path::new(BEFORE).join(wasm);
+    let parent = to.parent().ok_or("変更前の wasm の置き場が無い")?;
+    std::fs::create_dir_all(parent).map_err(at(parent))?;
+    std::fs::copy(wasm, &to).map_err(at(&to))?;
+    Ok(())
 }
 
 /// 増えた数を報告だけにする旗。増えるのを認める PR にはラベル perf-increase を付ける (ジョブを再実行すれば読み直す)。main の毎時の run の見るものは合流済み。
@@ -43,24 +68,36 @@ fn allowed() -> Result<Option<&'static str>, String> {
     Ok((from("SAKE_HOURLY") == "true" || (!number.is_empty() && labelled()?)).then_some("--allow-increase"))
 }
 
+/// 計測に使う本体を Chrome の Worker にも読み込み、3 OS の翻訳実行と参照実行を照合する。
+fn browser(wasm: &str) -> Result<(), String> {
+    let directory = "target/bench/browser";
+    run(Command::new("node").args(["--test", "node/runtime/jit.test.mjs", "node/browser/files.test.mjs", "node/browser/run.test.mjs"]))?;
+    run(Command::new("cargo").args(["run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", directory, "--browser"]))?;
+    run(Command::new("node").args(["node/browser/check.mjs", wasm, directory]))
+}
+
 /// Node のホストの時間・記憶・数。
 pub fn node() -> Result<bool, String> {
     before()?;
     run(Command::new("cargo").args(["run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", GUESTS]))?;
-    built(&["-p", "sake-node", "--target", "wasm32-unknown-unknown"])?;
     let wasm = "target/wasm32-unknown-unknown/release/sake_node.wasm";
+    built_node(wasm)?;
     let left = unfolded_maps(&std::fs::read(wasm).map_err(|error| format!("{wasm}: {error}"))?);
     if !left.is_empty() {
         return Err(format!("シェーダーを回す所に、展開されていない配列の map がある。要素を書き下すこと:\n{}", left.join("\n")));
     }
     let gate = Command::new("node").args(["node/bench.mjs", wasm, GUESTS, "--against", BEFORE]).args(allowed()?).status();
-    Ok(gate.map_err(|error| format!("node: {error}"))?.success())
+    let passed = gate.map_err(|error| format!("node: {error}"))?.success();
+    if std::env::var_os("GITHUB_ACTIONS").is_some() || std::env::var_os("SAKE_CHROME").is_some() {
+        browser(wasm)?;
+    }
+    Ok(passed)
 }
 
 /// 偽のホストで動かした試験のゲストの数 (crates/sake-bench)。
 pub fn counts() -> Result<bool, String> {
     before()?;
-    built(&["-p", "sake-bench"])?;
+    built(&["-p", "sake-bench"], &[BEFORE, "."])?;
     let counts = std::path::absolute(COUNTS).map_err(|error| error.to_string())?;
     remove(&counts)?;
     let tool = std::path::absolute("target/release/sake-bench").map_err(|error| error.to_string())?;

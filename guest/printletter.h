@@ -21,7 +21,7 @@ IMPORT int SPRINT_S(UNIT *text, size_t size, const UNIT *format, ...);
 #define TEXT 0x20018204u
 
 /* 大きさの字。 */
-static const char SIZES[8] = "hlwIzjtq";
+static const char SIZES[8] = {'h', 'l', 'w', 'I', 'z', 'j', 't', 'q'};
 
 static void fresh(void) {
     DWORD at;

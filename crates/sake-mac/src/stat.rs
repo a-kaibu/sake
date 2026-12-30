@@ -107,14 +107,9 @@ pub(crate) fn output(times: Times, owner: (u32, u32)) -> Option<Vec<u8>> {
 /// # 契約
 /// - 後: マイクロ秒 (32 ビット) がどの数でも、秒とナノ秒に直す。ナノ秒の 64 ビットに収まる所で止まる @test(sake-mac::calls calls::stat_and_times_reach_the_guest)
 pub(crate) fn touch(timevals: [[u8; 16]; 2]) -> Touch {
-    let [accessed, modified] = timevals.map(|[a, b, c, d, e, f, g, h, i, j, k, l, ..]| {
-        let seconds = i64::from_le_bytes([a, b, c, d, e, f, g, h]);
-        let micros = i32::from_le_bytes([i, j, k, l]);
-        let nanos = seconds.saturating_mul(1_000_000_000).saturating_add(i64::from(micros).saturating_mul(1000));
-        // (余りは 10 億より小さいので、必ず入る)
-        let [w, x, y, z, ..] = nanos.rem_euclid(1_000_000_000).to_le_bytes();
-        let within = u32::from_le_bytes([w, x, y, z]);
-        Stamp::At(Time { seconds: nanos.div_euclid(1_000_000_000), nanos: within })
+    let [accessed, modified] = timevals.map(|value| {
+        let (seconds, nanos) = sake_mac_core::time::file_time(value);
+        Stamp::At(Time { seconds, nanos })
     });
     Touch { accessed, modified }
 }

@@ -38,7 +38,7 @@ static const DWORD STACKS[] = { 0x0, 0x1, 0x1000, 0x1FFFF, 0x20000, 0x20001, 0x3
 
 /* 自分のスタックの予約の大きさ。 */
 static DWORD WINAPI measure(LPVOID parameter) {
-    REGION region;
+    REGION region = {0};
     DWORD top;
     (void)parameter;
     __asm__ volatile("movl %%fs:4, %0" : "=r"(top));

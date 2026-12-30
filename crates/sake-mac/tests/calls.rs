@@ -797,24 +797,22 @@ mod calls {
     /// 書く側の時刻は、作った時刻のままの読んだ時刻と、書くたびに進む変えた時刻。
     #[test]
     fn standard_output_keeps_the_times_of_its_writes() {
-        const SECOND: u64 = 10_000_000;
         let mut guest = Guest::new();
-        // (`seconds` 秒に始めるホストに替えて、時刻を聞くか書くかする)
-        let at = |seconds: u64| {
-            let utc = WallClock::EPOCH_1970.saturating_add(seconds.saturating_mul(SECOND));
-            FakeHost::new(Behavior { wall: WallClock { utc, ..Behavior::default().wall }, ..Behavior::default() })
+        let at = |seconds, nanos| {
+            let wall = WallClock::from_unix_time(core::time::Duration::new(seconds, nanos), -540);
+            FakeHost::new(Behavior { wall, ..Behavior::default() })
         };
         let times = |guest: &mut Guest| {
             assert_eq!(guest.call(339, &[1, OUT]), Ok(Ok((0, 0))));
             let stat = guest.get(OUT, 144);
-            [long(&stat, 32), long(&stat, 48), long(&stat, 64)]
+            [32, 40, 48, 56, 64, 72].map(|at| long(&stat, at))
         };
-        guest.host = at(1);
-        assert_eq!(times(&mut guest), [1, 1, 1]);
-        guest.host = at(6);
+        guest.host = at(1, 3_999_900);
+        assert_eq!(times(&mut guest), [1, 3_999_900, 1, 3_999_900, 1, 3_999_900]);
+        guest.host = at(6, 8_000_100);
         assert_eq!(guest.call(4, &[2, DATA, 1]), Ok(Ok((1, 0))));
-        guest.host = at(9);
-        assert_eq!(times(&mut guest), [1, 6, 6]);
+        guest.host = at(9, 0);
+        assert_eq!(times(&mut guest), [1, 3_999_900, 6, 8_000_100, 6, 8_000_100]);
     }
 
     /// 何も届いていない標準入力の読み出しは、レジスタもメモリも変えずに待てと答える。届けば同じ呼び出しで読める。
