@@ -74,7 +74,6 @@ use self::sink::{Canvas, Sink, sink};
 use self::pixel::Mix;
 use super::{Bitmap, Brush, DcState, Format, Hgdi, Surface, device};
 use sake::end::End;
-use sake::guest::host_len;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::{Reply, state};
 
