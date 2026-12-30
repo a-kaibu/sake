@@ -58,8 +58,8 @@ proptest! {
     #[test]
     fn held_finds_only_what_is_in_the_table(mut table in table(), handle in 0_u32..7) {
         let expected = table.get(&handle).copied();
-        let shared = held(&table, handle).map(Result::copied);
-        let mutable = held_mut(&mut table, handle).map(Result::copied);
+        let shared = held(&table, handle).map(Result::<&u8, Status>::copied);
+        let mutable = held_mut(&mut table, handle).map(Result::<&mut u8, Status>::copied);
         let expected = match (handle, expected) {
             (0, _) => Ok(Err(Status::InvalidParameter)),
             (_, Some(value)) => Ok(Ok(value)),
