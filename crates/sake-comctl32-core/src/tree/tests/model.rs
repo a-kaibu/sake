@@ -202,7 +202,7 @@ proptest! {
                     break;
                 }
                 seen.push(item);
-                top += tree.metrics.height;
+                top = top.saturating_add(tree.metrics.height);
             }
             prop_assert_eq!(grounded, seen.len());
             prop_assert_eq!(labelled, seen);

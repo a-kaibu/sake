@@ -8,10 +8,10 @@ use sake_save::Save;
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
-use super::flow::{Flow, Unmeasured};
+use super::flow::Unmeasured;
 use super::metrics::Client;
 use super::Tree;
 use crate::cases::Comctl32Case;
@@ -21,8 +21,10 @@ mod keys;
 mod messages;
 mod notify;
 mod paint;
+mod steps;
 
 pub use paint::{Canvas, Painting};
+pub use steps::{Forward, Call, Replied, Message, After, Running, Next};
 
 /// 窓ごとの状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -71,167 +73,6 @@ pub struct Facts {
     pub modifiers: (bool, bool),
     /// 今取り出したメッセージの時刻。
     pub time: u32,
-}
-
-/// メッセージを渡す関数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Forward {
-    /// SendMessageA。
-    Send,
-    /// DefWindowProcA。
-    Default,
-}
-
-/// 外への頼み。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Call {
-    /// 窓の様子を問う。
-    Facts(Hwnd),
-    /// 既定の書体を作る。
-    Font,
-    /// 書体 `font` で名前の幅を測る。
-    Measure {
-        /// 書体。
-        font: u32,
-        /// 名前のバイト。
-        text: Vec<u8>,
-    },
-    /// 親へ WM_NOTIFY を送る。入れ物は貸して読み戻す。
-    Tell {
-        /// 親。
-        parent: Hwnd,
-        /// 子の番号 (wParam)。
-        id: u32,
-        /// 知らせの構造体。
-        block: Vec<u8>,
-    },
-    /// 窓の手続きか既定の手続きを呼ぶ。
-    Send {
-        /// 呼ぶ関数。
-        to: Forward,
-        /// 宛先。
-        hwnd: Hwnd,
-        /// 番号。
-        message: u32,
-        /// wParam。
-        wparam: u32,
-        /// lParam。
-        lparam: u32,
-    },
-    /// 縦のスクロールバーの様式を付けるか外す。
-    Scrollbar {
-        /// 窓。
-        hwnd: Hwnd,
-        /// 付けるか。
-        shown: bool,
-    },
-    /// 書体を消す。
-    Delete(u32),
-    /// 書体の tmHeight を問う。
-    Tall(u32),
-    /// BeginPaint。
-    BeginPaint(Hwnd),
-    /// EndPaint。
-    EndPaint {
-        /// 窓。
-        hwnd: Hwnd,
-        /// BeginPaint の返した PAINTSTRUCT。
-        block: Vec<u8>,
-    },
-    /// 木を描く。
-    Draw(Box<Canvas>),
-    /// InvalidateRect (窓の全体、地は消さない)。
-    Invalidate(Hwnd),
-}
-
-/// 頼みの答え。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Replied {
-    /// 窓の様子 (無い窓は `None`)。
-    Facts(Option<Facts>),
-    /// 値。
-    Value(u32),
-    /// 知らせの戻り値と、読み戻した入れ物。
-    Told {
-        /// 戻り値。
-        result: u32,
-        /// 入れ物。
-        block: Vec<u8>,
-    },
-}
-
-impl Ask for Call {
-    type Reply = Replied;
-}
-
-/// 受けたメッセージ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Message {
-    /// 窓。
-    pub hwnd: Hwnd,
-    /// 番号。
-    pub message: u32,
-    /// wParam。
-    pub wparam: u32,
-    /// lParam。
-    pub lparam: u32,
-    /// 呼んだプログラムが 64 ビットか。
-    pub wide: bool,
-}
-
-/// 手順を進めた後の答え方。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum After {
-    /// 手順の答え。
-    Flow,
-    /// 決まった値。
-    Value(u32),
-}
-
-/// 進みかけの手順。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Running {
-    /// 窓。
-    pub hwnd: Hwnd,
-    /// 手順。
-    pub flow: Flow,
-    /// 終わった後の答え。
-    pub after: After,
-}
-
-/// 続き。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Next {
-    /// 窓の様子が届いたら、メッセージを扱う。
-    Start(Message),
-    /// 書体を作ったら、親に知らせの形を問う。
-    Fonted(Hwnd),
-    /// 知らせの形が届いたら、WM_CREATE を終える。
-    Formatted,
-    /// 名前の幅が届いたら、項目を足す。
-    Measured(Message, Box<items::Pending>),
-    /// 知らせが戻ったら、窓の様子を問い直す。
-    Told(Box<Running>),
-    /// 様子が届いたら、知らせの答えで手順を進める。
-    Resumed(Box<Running>, u32),
-    /// TVN_KEYDOWN が戻ったら、キーの動きをする。
-    Pressed(Message),
-    /// TVN_GETDISPINFO が戻ったら、TVITEM を書く。
-    Displayed(Message, Box<items::Wanted>),
-    /// 頼んだことが終わったら、窓 (状態があれば) の答えをする。
-    Answer(Hwnd, u32),
-    /// 頼んだ関数の戻り値を答える。
-    Returned,
-    /// BeginPaint が戻ったら、地の色を問う。
-    Began(Box<Painting>),
-    /// 地のブラシが届いた。
-    Coloured(Box<Painting>),
-    /// NM_CUSTOMDRAW が戻った。
-    Customised(Box<Painting>, u32),
-    /// 書体の高さが届いたら描く。
-    Lettered(Box<Painting>, u32),
-    /// 描き終えた。
-    Drawn(Box<Painting>),
 }
 
 /// 手続きの借りるもの。
