@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_shader::dxbc::assemble;
 use sake_winapi::args::Revision;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
+use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{E_INVALIDARG, S_OK, put};
 use crate::cases::D3d12Case;
@@ -12,13 +12,7 @@ use crate::root::desc::{self, Head, PARAMETER_LEN, VERSION_LEN};
 use crate::root::verify::{Warning, verify};
 use crate::root::{Asked, Body, Elements, Parameter, Root, Version, rts0};
 
-/// この中身の、参照 1 の ID3DBlob を作り、そのポインタを返す頼み。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NewBlob(pub Vec<u8>);
-
-impl Ask for NewBlob {
-    type Reply = u32;
-}
+pub use crate::compiler::blob::NewBlob;
 
 /// 知らせの文の出力先と、終わりに返す値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

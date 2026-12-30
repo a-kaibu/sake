@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::cases::D3d8Case;
 use super::resource::stopped;
+use super::switch::{ScreenCall, Switch};
 use crate::common::lives::{Cleanup, Objects, keeper, release};
 use crate::common::table::{Counting, Object, Table};
 
@@ -45,10 +46,10 @@ pub enum Leaving {
     Reclaim(Cleanup<Va>),
     /// 全画面の装置が消えたので、窓と画面を戻してから `refs` を返す。
     Restore {
-        /// 覆っていた窓。
-        full: Full,
-        /// 返す参照の数。
-        refs: u32,
+        /// user32 の入口の呼び出し。
+        call: ScreenCall,
+        /// 呼ぶ前に最後のエラーを 0 にするか。
+        clear: bool,
     },
 }
 
@@ -61,15 +62,17 @@ impl Ask for Leaving {
 pub struct Left {
     /// 答える参照の数。
     pub refs: u32,
-    /// 戻す窓。
-    pub full: Option<Full>,
+    /// 残りの切り替え。
+    pub switch: Switch,
+    /// 次の呼び出しの前に最後のエラーを 0 にするか。
+    pub clear: bool,
 }
 
 impl Left {
     /// 戻す窓があれば戻し、無ければ参照の数を返す。
-    const fn go(self) -> Step<Leaving, Left> {
-        match self.full {
-            Some(full) => Step::Ask(Leaving::Restore { full, refs: self.refs }, Left { full: None, ..self }),
+    fn go(mut self) -> Step<Leaving, Left> {
+        match self.switch.call() {
+            Some(call) => Step::Ask(Leaving::Restore { call, clear: core::mem::take(&mut self.clear) }, self),
             None => Step::Done(Answer::new(self.refs)),
         }
     }
@@ -98,7 +101,9 @@ impl<K: Counting<Vec<u8>> + 'static> Operation for Release<K> {
         }
         let (refs, cleanup) = release(objects, this.0).map_err(stopped)?;
         let gone = full.keys().copied().find(|device| objects.life(*device).is_none());
-        let left = Left { refs, full: gone.and_then(|device| full.remove(&device)) };
+        let restored = gone.and_then(|device| full.remove(&device));
+        let switch = Switch::new(restored, restored.map(|full| full.home), None);
+        let left = Left { refs, switch, clear: restored.is_some_and(|full| full.presented) };
         Ok(if cleanup.is_empty() { left.go() } else { Step::Ask(Leaving::Reclaim(cleanup), left) })
     }
 

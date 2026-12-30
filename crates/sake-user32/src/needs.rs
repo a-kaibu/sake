@@ -247,15 +247,6 @@ pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().atoms().find(name)
 }
 
-/// 大域のアトムの表 (kernel32) のアトムの名前。
-///
-/// # 契約
-/// - 拒む: 生きている名前のアトムでなければ `None`
-/// - 後: 最初に足した綴り @test(sake::guests propwide::the_default_host_matches_windows)
-pub(super) fn atom_name(ctx: &Ctx<'_, '_, User>, atom: u16) -> Option<Vec<u16>> {
-    ctx.view().atoms().name(atom).map(<[u16]>::to_vec)
-}
-
 /// 大域のアトムの表 (kernel32) のアトムの参照を一つ減らす。
 ///
 /// # 契約

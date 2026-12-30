@@ -237,6 +237,12 @@ impl Handles for Known<'_> {
     }
 }
 
+impl sake_user32_core::stray::ImeNumbers for ImeWindows {
+    fn ime_window(&self, hwnd: Hwnd) -> bool {
+        self.owner(hwnd.0).is_some()
+    }
+}
+
 impl Handles for User {
     fn combo_list(&self, hwnd: Hwnd) -> bool {
         crate::inherited::lists(&self.inherited, hwnd)

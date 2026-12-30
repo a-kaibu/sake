@@ -111,3 +111,12 @@
 - 親はフォルダー、ドライブ、PC、デスクトップの順で、デスクトップの親は MK_E_NOOBJECT。
 - Compare は同じ項目が 0 と S_OK。違う項目の SICHINT_TEST_FILESYSPATH_IF_NOT_EQUAL は、大文字の道筋の順で S_FALSE。
 
+
+## ExtractIconA の失敗する呼び方 (guest/exticon.golden、CI の windows-2025)
+
+番号 0・1・-1 で同じ答え。
+
+- 資源の無い実行ファイル自身: 0 と 0x714 (ERROR_RESOURCE_DATA_NOT_FOUND)。
+- 空のファイル、文章のファイル、"MZ" の 2 バイトだけのファイル: 0 と 0。
+- ディレクトリ ("."): 0 と 5 (ERROR_ACCESS_DENIED)。
+- 16x16 のアイコンのファイル (名前が .txt でも): 番号 0 は 32x32 (32bpp) のアイコンと最後のエラー 6、番号 1 は 0 と 0、番号 -1 は 1 と 0。sake は絵のファイルをまだ受けず、実行を止める。

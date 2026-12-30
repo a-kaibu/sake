@@ -12,7 +12,7 @@ use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::env::abi::{self, Guest};
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use super::*;

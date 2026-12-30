@@ -8,7 +8,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::leaf;

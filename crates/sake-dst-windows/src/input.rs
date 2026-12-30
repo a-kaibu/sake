@@ -14,7 +14,7 @@ use sake::host::{Button, Ime, InputEvent, Scan, Vk};
 use sake_dst::{Rng, chance, scaled};
 use sake_num::Clamped;
 
-use crate::pick;
+use crate::plan::pick;
 
 /// 押すキー (仮想キー、走査コード、拡張キー)。
 const KEYS: [(u8, u8, bool); 12] = [

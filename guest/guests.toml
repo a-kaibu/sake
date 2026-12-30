@@ -7951,6 +7951,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "exticon"
+about = "資源の無い実行ファイル、アイコンの無い中身のファイル、ディレクトリからの ExtractIconA のゲスト (`guest/exticon.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true

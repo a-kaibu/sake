@@ -12,6 +12,10 @@ use crate::fonts::{font_of, texts};
 
 /// E_FAIL: 並びの外の番号。
 pub(crate) const E_FAIL: u32 = 0x8000_4005;
+/// S_OK。
+const S_OK: u32 = 0;
+/// E_INVALIDARG。
+const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// IDWriteFontCollection::GetFontFamily。
 ///
@@ -182,6 +186,68 @@ impl Gives for NamesOfFont {
         let (look, _) = givers.table.font_in(this).ok_or_else(not_object)?;
         givers.emptied(out)?;
         Ok(Choice::Give(Wanted::Strings(look.names()), out))
+    }
+}
+
+/// IDWriteFont::CreateFontFace。
+///
+/// # 契約
+/// - 拒む: 書体でないポインタは扱わない使い方。書けない出力先は access violation
+/// - 後: まず出力先を NULL にし、書体の実体を渡す @test(tests::a_face_and_its_file_are_given) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
+pub struct FaceOfFont;
+
+impl Gives for FaceOfFont {
+    type Args = (ComObject, WordOut);
+
+    fn choose(givers: &mut Givers<'_>, (this, out): Self::Args) -> Result<Choice, Halt> {
+        let (look, home) = givers.table.font_in(this).ok_or_else(not_object)?;
+        givers.emptied(out)?;
+        Ok(Choice::Give(Wanted::Face { collection: home.collection, look }, out))
+    }
+}
+
+/// IDWriteFontFace::GetFiles。
+///
+/// # 契約
+/// - 拒む: 書体の実体でないポインタは扱わない使い方。読み書きできない数と、書けない並びは access violation
+/// - 後: 数が NULL なら E_INVALIDARG。並びが NULL なら数を 1 にして S_OK。数が 1 なら自分のファイルを参照を一つ増やして渡し、他の数は何も変えずに E_INVALIDARG。最後のエラーは変えない @test(tests::a_face_and_its_file_are_given) @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
+pub struct FilesOfFace;
+
+impl Gives for FilesOfFace {
+    type Args = (ComObject, Va, WordOut);
+
+    fn choose(givers: &mut Givers<'_>, (this, count, files): Self::Args) -> Result<Choice, Halt> {
+        let file = givers.table.face_file(this).ok_or_else(not_object)?;
+        if count.get() == 0 {
+            return Ok(Choice::Refuse(E_INVALIDARG));
+        }
+        if files.at().get() == 0 {
+            givers.guest.write(count, &1_u32.to_le_bytes())?;
+            return Ok(Choice::Refuse(S_OK));
+        }
+        if u32::from_le_bytes(givers.guest.read(count)?) != 1 {
+            return Ok(Choice::Refuse(E_INVALIDARG));
+        }
+        Ok(Choice::Give(Wanted::Held(file), files))
+    }
+}
+
+/// IDWriteFontFile::GetLoader。
+///
+/// # 契約
+/// - 拒む: ファイルでないポインタは扱わない使い方。書けない出力先は access violation
+/// - 後: プロセスで一つの読み手を参照を一つ増やして渡す @test(tests::a_face_and_its_file_are_given) @test(sake::guests dwobj::the_default_host_matches_windows)
+pub struct LoaderOfFile;
+
+impl Gives for LoaderOfFile {
+    type Args = (ComObject, WordOut);
+
+    fn choose(givers: &mut Givers<'_>, (this, out): Self::Args) -> Result<Choice, Halt> {
+        if !givers.table.holds_file(this) {
+            return Err(not_object());
+        }
+        givers.emptied(out)?;
+        Ok(Choice::Give(Wanted::Loader, out))
     }
 }
 

@@ -14,15 +14,6 @@ use sake_user32::cursor::{Cursor, Hcursor};
 
 use super::D3d8;
 
-/// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `None`
-/// - 後: クライアント領域の幅と高さ @test(sake::guests d3d8init::the_default_host_matches_windows)
-pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u32)> {
-    ctx.under().user.window(hwnd).map(|window| window.client().size())
-}
-
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {

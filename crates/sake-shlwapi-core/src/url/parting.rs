@@ -15,7 +15,7 @@ pub(super) fn name_end(url: &[u16], from: usize, to: usize) -> usize {
 ///
 /// # 契約
 /// - 拒む: 宛先の無い URL の宛先の部分は `Fail`、宛先に無い名前・合言葉・番号は `Absent`
-/// - 後: 列の中の範囲。SCHEME と QUERY は無ければ空。QUERY は初めの `?` の後ろで、初めの `#` がその後ろにあればその前まで。スキームのすぐ後が `#` なら (file の他は) 空 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
+/// - 後: 列の中の範囲。SCHEME と QUERY は無ければ空。QUERY は初めの `?` の後ろで、初めの `#` がその後ろにあればその前まで。スキームのすぐ後が `#` なら (file の他は) 空 @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid)
 pub fn part(url: &[u16], part: Part) -> Result<Span, Refusal> {
     let len = url.len();
     let scheme = scheme_end(url);
@@ -45,7 +45,7 @@ pub fn part(url: &[u16], part: Part) -> Result<Span, Refusal> {
 ///
 /// # 契約
 /// - 拒む: [`part`] の拒むもの
-/// - 後: 列の中の範囲で、file の他の宛先の部分は区切りを含まない @kani(url_part_spans) @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
+/// - 後: 列の中の範囲で、file の他の宛先の部分は区切りを含まない @kani(url_part_spans) @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid)
 pub fn authority(url: &[u16], from: usize, kind: Kind, part: Part) -> Result<Span, Refusal> {
     let len = url.len();
     let second = from.saturating_add(1);
@@ -81,7 +81,7 @@ pub fn authority(url: &[u16], from: usize, kind: Kind, part: Part) -> Result<Spa
 /// 旗 `flags` の UrlApplyScheme が `url` に付けるもの。
 ///
 /// # 契約
-/// - 後: スキームがあって URL_APPLY_FORCEAPPLY が無ければ付けない。ファイルの推測、名前の推測、既定 (旗が 0 でも) の順に、頼まれた初めのもの @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @kani(url_applied_flags)
+/// - 後: スキームがあって URL_APPLY_FORCEAPPLY が無ければ付けない。ファイルの推測、名前の推測、既定 (旗が 0 でも) の順に、頼まれた初めのもの @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid) @kani(url_applied_flags)
 #[must_use]
 pub fn applied(url: &[u16], flags: u32) -> Applied {
     let scheme = scheme_end(url);
@@ -112,7 +112,7 @@ pub fn applied(url: &[u16], flags: u32) -> Applied {
 /// `at` の位置からの列が、ドライブのパスか UNC の名前か。
 ///
 /// # 契約
-/// - 後: ドライブの文字と `:`、または `\\` (次が `?` なら除く) なら真 @kani(url_drives) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: ドライブの文字と `:`、または `\\` (次が `?` なら除く) なら真 @kani(url_drives) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub fn is_file(url: &[u16], at: usize) -> bool {
     let second = unit_at(url, at.saturating_add(1));
@@ -125,7 +125,7 @@ pub fn is_file(url: &[u16], at: usize) -> bool {
 /// ファイルの名前 `path` の、印 (`#` から後ろ) の初めの位置 (無ければ長さ)。
 ///
 /// # 契約
-/// - 後: 前に `?` がある初めの `#` か、すぐ前が `.htm`・`.html`・`.hta`・`.xml`・`.doc` の `#` の、早い方の位置 @kani(url_fragments) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: 前に `?` がある初めの `#` か、すぐ前が `.htm`・`.html`・`.hta`・`.xml`・`.doc` の `#` の、早い方の位置 @kani(url_fragments) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub fn fragment(path: &[u16]) -> usize {
     let len = path.len();

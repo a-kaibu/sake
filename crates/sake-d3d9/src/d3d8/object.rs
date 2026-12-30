@@ -15,7 +15,7 @@ use sake_d3d9_core::common::table;
 use super::D3d8;
 use super::buffer::Buffer;
 use sake_d3d9_core::d3d8::chain::Chain;
-use super::device::Device;
+use sake_d3d9_core::d3d8::equipment::Device;
 use super::image::Image;
 use super::texture::{Layout, Texture};
 use super::vtables;
@@ -23,7 +23,7 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-pub(super) use self::counts::{pin, retain, unpin};
+pub(super) use self::counts::{pin, retain};
 use sake::win::ole32::com::Interface;
 
 mod counts;

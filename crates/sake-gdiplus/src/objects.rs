@@ -36,7 +36,7 @@ use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{adopt, give_object, held_generic, is_generic, adopt_generic, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
+pub(super) use loans::{adopt, give_object, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -94,6 +94,11 @@ impl Objects {
     /// 行列を渡す先: これまでに渡した物の数と、行列の表。
     pub(super) const fn matrix_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Matrix>) {
         (&mut self.made, &mut self.matrices)
+    }
+
+    /// 並べ方を渡す先: これまでに渡した物の数、並べ方の表、渡した共有の並べ方。
+    pub(super) const fn format_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Format>, &mut BTreeMap<Generic, u32>) {
+        (&mut self.made, &mut self.formats, &mut self.generics)
     }
 
     /// ポインタ `handle` の族。
