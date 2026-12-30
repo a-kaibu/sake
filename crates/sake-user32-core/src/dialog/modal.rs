@@ -125,7 +125,16 @@ pub enum Route {
     Dispatch,
 }
 
-/// ダイアログの輪の取り出した `message` の扱い方。`boxed` はメッセージボックスか、`inside` は宛先の一番上がこのダイアログか。
+/// 取り出したメッセージの宛先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Where {
+    /// ダイアログがメッセージボックスか。
+    pub boxed: bool,
+    /// 宛先の一番上がこのダイアログか。
+    pub inside: bool,
+}
+
+/// ダイアログの輪の取り出した `message` の扱い方。
 ///
 /// # Errors
 ///
@@ -133,7 +142,7 @@ pub enum Route {
 ///
 /// # 契約
 /// - 後: メッセージボックスのキーは `Box`、ダイアログの中の左ボタンは `Press`、他は `Dispatch` @test(dialog::modal::tests::keys_go_to_message_boxes_only) @test(sake::guests dxmenu::the_default_host_matches_windows)
-pub const fn route(message: &Msg, boxed: bool, inside: bool) -> Result<Route, User32Case> {
+pub const fn route(message: &Msg, Where { boxed, inside }: Where) -> Result<Route, User32Case> {
     if message.message == WM_QUIT {
         return Err(User32Case::ModalQuit);
     }

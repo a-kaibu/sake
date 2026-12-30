@@ -42,9 +42,9 @@ proptest! {
     #[test]
     fn keys_go_to_message_boxes_only(message in 0x0100u32..=0x0109, boxed in any::<bool>(), inside in any::<bool>()) {
         let sent = crate::dialog::fake::msg(DIALOG, message);
-        prop_assert_eq!(route(&sent, boxed, inside), if boxed { Ok(Route::Box) } else { Err(User32Case::ModalKeyboard) });
+        prop_assert_eq!(route(&sent, Where { boxed, inside }), if boxed { Ok(Route::Box) } else { Err(User32Case::ModalKeyboard) });
         let press = crate::dialog::fake::msg(DIALOG, WM_LBUTTONDOWN);
-        prop_assert_eq!(route(&press, boxed, inside), Ok(if inside { Route::Press } else { Route::Dispatch }));
+        prop_assert_eq!(route(&press, Where { boxed, inside }), Ok(if inside { Route::Press } else { Route::Dispatch }));
     }
 
     #[test]

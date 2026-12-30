@@ -20,7 +20,7 @@ use sake_user32_core::changes::MessageRange;
 use sake_user32_core::template::Template;
 use sake::win::Reply;
 
-use sake_user32_core::dialog::modal::{self as plan, Route};
+use sake_user32_core::dialog::modal::{self as plan, Route, Where};
 
 use super::modal;
 
@@ -100,7 +100,7 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
     let target = Hwnd(message.hwnd);
     let boxed = ctx.dll().message_boxes.contains_key(&hwnd);
-    let route = plan::route(&message, boxed, ctx.dll().root(target) == Some(hwnd)).map_err(|case| unsupported(API, case))?;
+    let route = plan::route(&message, Where { boxed, inside: ctx.dll().root(target) == Some(hwnd) }).map_err(|case| unsupported(API, case))?;
     super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
     match route {
         Route::Box => crate::msgbox::key(ctx, thread, hwnd, message),
