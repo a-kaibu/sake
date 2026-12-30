@@ -25,7 +25,8 @@ use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::level::{generate_mip_sub_levels, get_auto_gen_filter_type, get_lod, set_auto_gen_filter_type, set_lod};
 use super::numbered::{get_render_state, get_sampler_state, get_texture_stage_state, set_render_state, set_sampler_state, set_texture_stage_state};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
-use super::query::{create_query, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
+use super::made::{calling, issuing};
+use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
 use super::rendertarget::{create_render_target, get_available_texture_mem, set_render_target};
 use super::resource::{free_private_data, get_container, get_device, get_priority, get_private_data, pre_load, query_interface, set_priority, set_private_data};
 use super::scene::{begin_scene, end_scene};
@@ -39,6 +40,24 @@ use sake::win::ole32::com::{Interface, Slot};
 
 /// 表の一行。失われた装置の物の方法は、処理の前に [`super::reset::gate`] が答える。
 macro_rules! api {
+    (D3d9, $name:literal, pure($view:expr) $handler:expr) => {
+        sake::win::api::Api {
+            call: sake::win::api::Handler(|loans, win, env, call| match crate::d3d9::reset::gate(loans, win.core.process, $name, call.args)? {
+                Some(answer) => Ok(sake::win::Reply::Return(answer)),
+                None => sake::win::step::plain(|ctx, args| $handler($view(ctx), args), loans, (win, env), call),
+            }),
+            ..sake::win::api::api!(D3d9, $name, pure($view) $handler)
+        }
+    };
+    (D3d9, $name:literal, step($view:expr) $operation:ty) => {
+        sake::win::api::Api {
+            call: sake::win::api::Handler(|loans, win, env, call| match crate::d3d9::reset::gate(loans, win.core.process, $name, call.args)? {
+                Some(answer) => Ok(sake::win::Reply::Return(answer)),
+                None => sake::win::step::begin::<_, $operation>($view, loans, (win, env), call),
+            }),
+            ..sake::win::api::api!(D3d9, $name, step($view) $operation)
+        }
+    };
     (D3d9, $name:literal, $handler:expr) => {
         sake::win::api::Api {
             call: sake::win::api::Handler(|loans, win, env, call| match crate::d3d9::reset::gate(loans, win.core.process, $name, call.args)? {
@@ -218,11 +237,11 @@ pub static IDIRECT3DQUERY9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DQuery9::QueryInterface", query_interface)),
         Slot::Api(api!(D3d9, "IDirect3DQuery9::AddRef", add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DQuery9::Release", release)),
-        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetDevice", get_query_device)),
-        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetType", get_query_type)),
-        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetDataSize", get_query_data_size)),
-        Slot::Api(api!(D3d9, "IDirect3DQuery9::Issue", issue)),
-        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetData", get_query_data)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetDevice", pure(calling) get_query_device)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetType", pure(calling) get_query_type)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetDataSize", pure(calling) get_query_data_size)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::Issue", pure(issuing) issue)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetData", pure(calling) get_query_data)),
     ],
 };
 

@@ -1,6 +1,6 @@
 //! d3d9 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// d3d9 の、扱わない使い方。
     D3d9Case {
         BackBufferIndex = "裏の面の数を超える番号、または 0 でないスワップチェーン",
