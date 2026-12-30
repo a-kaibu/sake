@@ -23,15 +23,6 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
     ctx.under().user.window(hwnd).map(|window| window.client().size())
 }
 
-/// ウィンドウ `hwnd` が見えているか。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `None`
-/// - 後: 見えていれば真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
-    ctx.under().user.window(hwnd).map(sake_user32::Window::visible)
-}
-
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {

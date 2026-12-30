@@ -7,6 +7,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::d3d8::chain::Chain;
+use crate::d3d8::cursor::CursorHandle;
 use crate::d3d8::drawing::Sight;
 use crate::d3d8::block::Block;
 use crate::d3d8::bound::Binding;
@@ -39,6 +41,8 @@ pub(crate) struct Unit {
     target: u32,
     depth: Option<u32>,
     pub(crate) lost: bool,
+    pub(crate) cursor: Option<CursorHandle>,
+    pub(crate) chain: Chain,
 }
 
 /// 装置 1 つか、装置でないもの。
@@ -70,8 +74,8 @@ impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
             Thing::Device(unit) => {
-                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing, blocks, target, depth, lost } = &mut **unit;
-                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target, depth, factory: FACTORY, creation: CREATION, drawing, blocks, lost: *lost })
+                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing, blocks, target, depth, lost, cursor, chain: _ } = &mut **unit;
+                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target, depth, factory: FACTORY, creation: CREATION, drawing, blocks, lost: *lost, cursor })
             }
             Thing::Held(_) | Thing::Surface(_) | Thing::Other => None,
         }

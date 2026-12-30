@@ -44,7 +44,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -157,13 +157,13 @@ crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
     CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
     Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
-    ErrorCode, HostLong, HostShort, InAddr,
+    ErrorCode, HostLong, HostShort, InAddr, WsaVersion,
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
-    InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
+    InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
-    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpMatrix, Htheme,
+    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpFormat, GpMatrix, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,
-    GlEnum, GlInt, TimerNumber, DeviceNumber, FeatureLevel, Revision, SidKind, Hcolorspace, Hkl,
+    GlEnum, GlInt, TimerNumber, DeviceNumber, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

@@ -14,6 +14,7 @@ use sake_advapi32_core::account::MACHINE_NAME;
 use sake_kernel32_core::sessions::Server;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake_winapi::args::Handle;
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -36,11 +37,11 @@ impl Servers {
     /// # 契約
     /// - 拒む: 開いていないハンドルは `Refused`
     /// - 後: 開いた相手 @test(opening_and_closing_a_server)
-    fn of(&self, server: Va) -> Result<Server, Halt> {
-        if server.get() == 0 {
+    fn of(&self, server: Handle) -> Result<Server, Halt> {
+        if server.0 == 0 {
             return Ok(Server::Local);
         }
-        self.0.get(&server.get()).copied().ok_or(Halt::Refused(Wtsapi32Case::UnknownServer.into()))
+        self.0.get(&server.0).copied().ok_or(Halt::Refused(Wtsapi32Case::UnknownServer.into()))
     }
 }
 
@@ -109,17 +110,17 @@ pub struct Close;
 pub struct Closing;
 
 impl Operation for Close {
-    type Args = (Va,);
+    type Args = (Handle,);
     type State<'a> = Serving<'a>;
     type Ask = Release;
     type Next = Closing;
 
-    fn start(state: Serving<'_>, (server,): (Va,)) -> Result<Step<Release, Closing>, Halt> {
-        if server.get() == 0 {
+    fn start(state: Serving<'_>, (server,): (Handle,)) -> Result<Step<Release, Closing>, Halt> {
+        if server.0 == 0 {
             return Ok(Step::Done(Answer::new(0)));
         }
-        state.servers.0.remove(&server.get()).ok_or(Halt::Refused(Wtsapi32Case::UnknownServer.into()))?;
-        Ok(Step::Ask(Release { block: server.get() }, Closing))
+        state.servers.0.remove(&server.0).ok_or(Halt::Refused(Wtsapi32Case::UnknownServer.into()))?;
+        Ok(Step::Ask(Release { block: server.0 }, Closing))
     }
 
     fn resume(_: Serving<'_>, _: Closing, freed: bool) -> Result<Step<Release, Closing>, Halt> {

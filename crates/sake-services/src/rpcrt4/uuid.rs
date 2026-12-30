@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
@@ -13,25 +13,20 @@ use sake_save::Save;
 
 use crate::rpcrt4::Rpcrt4;
 
-/// UUID と文字列の関数。文字列の変数に 32 ビットの番地を書くので、32 ビットのプログラムの呼び出しを扱う。
+/// UUID と文字列の関数。
 pub static APIS: [Api; 11] = [
-    only_32_bit(api!(Rpcrt4, "RpcStringFreeA", step(bare) StringFree)),
-    only_32_bit(api!(Rpcrt4, "RpcStringFreeW", step(bare) StringFree)),
-    only_32_bit(api!(Rpcrt4, "UuidCreate", step(bare) UuidCreate)),
-    only_32_bit(api!(Rpcrt4, "UuidCreateNil", pure(bare) uuid::uuid_create_nil)),
-    only_32_bit(api!(Rpcrt4, "UuidCreateSequential", step(clocked) CreateSequential)),
-    only_32_bit(api!(Rpcrt4, "UuidEqual", pure(bare) uuid::uuid_equal)),
-    only_32_bit(api!(Rpcrt4, "UuidFromStringA", step(narrow) FromStringA)),
-    only_32_bit(api!(Rpcrt4, "UuidFromStringW", pure(bare) uuid::uuid_from_string_w)),
-    only_32_bit(api!(Rpcrt4, "UuidIsNil", pure(bare) uuid::uuid_is_nil)),
-    only_32_bit(api!(Rpcrt4, "UuidToStringA", step(printing) ToStringA)),
-    only_32_bit(api!(Rpcrt4, "UuidToStringW", step(printing) ToStringW)),
+    api!(Rpcrt4, "RpcStringFreeA", step(bare) StringFree),
+    api!(Rpcrt4, "RpcStringFreeW", step(bare) StringFree),
+    api!(Rpcrt4, "UuidCreate", step(bare) UuidCreate),
+    api!(Rpcrt4, "UuidCreateNil", pure(bare) uuid::uuid_create_nil),
+    api!(Rpcrt4, "UuidCreateSequential", step(clocked) CreateSequential),
+    api!(Rpcrt4, "UuidEqual", pure(bare) uuid::uuid_equal),
+    api!(Rpcrt4, "UuidFromStringA", step(narrow) FromStringA),
+    api!(Rpcrt4, "UuidFromStringW", pure(bare) uuid::uuid_from_string_w),
+    api!(Rpcrt4, "UuidIsNil", pure(bare) uuid::uuid_is_nil),
+    api!(Rpcrt4, "UuidToStringA", step(printing) ToStringA),
+    api!(Rpcrt4, "UuidToStringW", step(printing) ToStringW),
 ];
-
-/// 32 ビットのプログラムの呼び出しだけを扱う行。
-const fn only_32_bit(api: Api) -> Api {
-    Api { widths: Widths::Narrow, ..api }
-}
 
 /// ゲストのメモリだけ。
 fn bare<'a>(ctx: &'a mut Ctx<'_, '_, Rpcrt4>) -> Guest<'a> {

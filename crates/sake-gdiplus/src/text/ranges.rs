@@ -14,7 +14,7 @@ use sake_gdiplus_rules::grid::first_pixel;
 
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
-use crate::format::counted;
+use sake_gdiplus_core::format::calls::counted;
 use crate::objects;
 use crate::region::Region;
 use crate::status::{Answer, Status};
@@ -73,7 +73,7 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
     let (dots, rect, font) = (order.dots, order.rect, order.font);
     let format = order.format.clone();
     let ranges = &format.ranges;
-    if order.units.is_empty() || counted(count.0.cast_signed()) < ranges.len() {
+    if order.units.is_empty() || counted(count) < ranges.len() {
         return Ok(Status::InvalidParameter.reply());
     }
     if ranges.is_empty() {

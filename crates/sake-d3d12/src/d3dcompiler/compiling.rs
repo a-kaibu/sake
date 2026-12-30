@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use super::api::{E_FAIL, INVALID_CALL};
 use super::cases::D3dcompilerCase;
-use super::container::open;
+use super::blob::open;
 use sake_d3d12_core::compiler::failure;
 use super::files::{Name, Reading, Step};
 use super::needs::{bytes, c_text, wide_ends};
@@ -74,7 +74,7 @@ impl Rival {
         {
             return Ok(Err(reply));
         }
-        let container = match open(ctx, self.data, self.size)? {
+        let container = match open(ctx, "D3DCompile2", self.data, self.size)? {
             Ok(container) => container,
             Err(Reply::Return(result)) => return Ok(Ok(Some(result))),
             Err(reply) => return Ok(Err(reply)),

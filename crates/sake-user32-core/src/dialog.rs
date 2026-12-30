@@ -2,6 +2,7 @@
 
 pub mod calls;
 pub mod number;
+pub mod state;
 pub mod tab;
 #[cfg(kani)]
 mod proofs;

@@ -32,35 +32,6 @@ pub(crate) fn give_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'stat
     Ok(Status::Ok.reply())
 }
 
-/// 渡した共有の並べ方のポインタ。
-///
-/// # 契約
-/// - 拒む: まだ渡していなければ `None`
-/// - 後: 前に渡したポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-pub(crate) fn held_generic(ctx: &Ctx<'_, '_, Gdiplus>, which: Generic) -> Option<u32> {
-    ctx.dll().objects.generics.get(&which).copied()
-}
-
-/// ポインタ `handle` は共有の並べ方か。
-///
-/// # 契約
-/// - 後: 渡した共有の並べ方のポインタなら真 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-pub(crate) fn is_generic(ctx: &Ctx<'_, '_, Gdiplus>, handle: u32) -> bool {
-    ctx.dll().objects.generics.values().any(|generic| *generic == handle)
-}
-
-/// 共有の並べ方を表に加える。
-///
-/// # 契約
-/// - 拒む: [`adopt`] の拒むもの
-/// - 後: 作ったときの値の共有の並べ方のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Generic) -> Result<u32, End>)]
-pub(crate) fn adopt_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generic) -> Result<u32, End> {
-    let handle = adopt(ctx, api, Format::shared(which))?;
-    ctx.dll_mut().objects.generics.insert(which, handle);
-    Ok(handle)
-}
-
 /// 物を作れなかった関数の答え: NULL を `out` へ書いて `status`。
 ///
 /// # 契約

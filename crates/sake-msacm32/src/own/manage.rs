@@ -1,11 +1,12 @@
 //! 駆動部を足す・外す・開く・閉じる・説明を聞く手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
+use sake_msacm32_core::script::{Shown, Values};
 use sake_msacm32_core::host::{Block, Offset};
 use sake_save::Save;
-use super::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
+use sake_msacm32_core::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
 use super::{Added, LOCAL, Tag};
 use sake::guest::le_bytes;
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use crate::driver::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, SUPPORT_CODEC};
 
 /// ACMDRIVERDETAILSW のバイト数。
@@ -41,7 +42,7 @@ const TAGS_AT: usize = 7;
 #[flux_rs::spec(fn(&mut Script, Whom) -> Result<(), _>)]
 fn farewell(script: &mut Script<'_>, whom: Whom) -> Step<()> {
     for message in [CLOSE, DISABLE, FREE] {
-        script.tell(whom, message, 0, 0)?;
+        script.tell(whom, message, Values::default())?;
     }
     Ok(())
 }
@@ -54,16 +55,16 @@ fn farewell(script: &mut Script<'_>, whom: Whom) -> Step<()> {
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, Whom, bool, &[Whom]) -> Result<Result<Added, u32>, _>)]
 pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[Whom]) -> Step<Result<Added, u32>> {
-    if script.tell(whom, LOAD, 0, 0)? == 0 {
+    if script.tell(whom, LOAD, Values::default())? == 0 {
         return Ok(Err(NODRIVER));
     }
-    script.tell(whom, ENABLE, 0, 0)?;
-    let instance = script.tell(whom, OPEN, 0, 0)?;
+    script.tell(whom, ENABLE, Values::default())?;
+    let instance = script.tell(whom, OPEN, Values::default())?;
     if instance == 0 {
         return Ok(Err(NODRIVER));
     }
     let whom = Whom { instance, ..whom };
-    let told = script.show(whom, DETAILS, block(&[DETAILS_SIZE], sake::guest::host_len(DETAILS_SIZE)), 0)?;
+    let told = script.show(whom, DETAILS, Shown { block: block(&[DETAILS_SIZE], sake::guest::host_len(DETAILS_SIZE)), second: 0 })?;
     if told.value != NOERROR {
         farewell(script, whom)?;
         return Ok(Err(told.value));
@@ -75,15 +76,15 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
     let mut tags = Vec::new();
     let mut asked = block(&[TAG_SIZE], sake::guest::host_len(TAG_SIZE));
     for index in 0..word(&told.block, TAGS_AT) {
-        let told = script.show(whom, TAG_DETAILS, with_word(asked, 1, index), 0)?;
+        let told = script.show(whom, TAG_DETAILS, Shown { block: with_word(asked, 1, index), second: 0 })?;
         if told.value != NOERROR {
             return Err(Stop::Refuse(Msacm32Case::RefusedOwnTag));
         }
         asked = told.block;
         tags.push(Tag { tag: word(&asked, 2), size: word(&asked, 3) });
     }
-    script.tell(whom, ADDED, 0, 0)?;
-    script.tell(whom, ABOUT, ASK_ABOUT, 0)?;
+    script.tell(whom, ADDED, Values::default())?;
+    script.tell(whom, ABOUT, Values { first: ASK_ABOUT, second: 0 })?;
     if global {
         announce(script, others)?;
         announce(script, &[whom])?;
@@ -114,7 +115,7 @@ pub(super) fn remove(script: &mut Script<'_>, whom: Whom, others: Option<&[Whom]
 #[flux_rs::spec(fn(&mut Script, &[Whom]) -> Result<(), _>)]
 pub(super) fn announce(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
     for whom in everyone {
-        script.tell(*whom, NOTIFY, 0, 0)?;
+        script.tell(*whom, NOTIFY, Values::default())?;
     }
     Ok(())
 }
@@ -150,7 +151,7 @@ pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32
     let section_at = at.wrapping_add(OPEN_SIZE);
     script.store(at, &[OPEN_SIZE, AUDIO_CODEC, 0, OPEN_VERSION, 0, 0, section_at, section_at.wrapping_add(SECTION_SIZE), 0])?;
     script.ask(Want::Store { at: section_at, bytes: names })?;
-    let instance = script.tell(whom, OPEN, 0, at)?;
+    let instance = script.tell(whom, OPEN, Values { first: 0, second: at })?;
     Ok(if instance == 0 { Err(ERROR) } else { Ok(Whom { instance, ..whom }) })
 }
 
@@ -206,7 +207,7 @@ pub(super) fn suggest(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> 
 #[flux_rs::spec(fn(&mut Script, &Suggestion) -> Result<u32, _>)]
 fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     if let Some((whom, tag)) = asked.sizer {
-        let told = script.show(whom, TAG_DETAILS, block(&[TAG_SIZE, 0, tag], sake::guest::host_len(TAG_SIZE)), 1)?;
+        let told = script.show(whom, TAG_DETAILS, Shown { block: block(&[TAG_SIZE, 0, tag], sake::guest::host_len(TAG_SIZE)), second: 1 })?;
         if told.value != NOERROR {
             return Ok(told.value);
         }

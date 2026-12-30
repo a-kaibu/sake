@@ -1,18 +1,11 @@
-//! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
+//! 裏の面の並びを作ること。追加のスワップチェーン。
 
-mod present;
-
-pub(super) use self::present::{present, present_chain};
-
-use sake_d3d9_core::d3d8::address::{Word, turn};
-use sake_d3d9_core::d3d8::present::Presented;
-use sake_raster::geom::Size;
-use sake_d3d9_core::d3d8::present::Window;
-use sake_save::Save;
+use sake_d3d9_core::d3d8::address::Word;
+use sake_d3d9_core::d3d8::chain::Chain;
 use sake::guest::Va;
 use sake::win::args::{ComObject};
-use sake::win::args::Hwnd;
-use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words, store};
+use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, put_words};
+use sake_d3d9_core::d3d8::present::FLIP;
 use super::object::{Kind, new_object, pin};
 use super::settle::{Frame, PRESENT, Purpose, Verdict, replaced_format, settle};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -22,39 +15,11 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::state;
-use sake_d3d9_core::d3d8::present::{FLIP, placed, stretch, takes_rects};
 
-/// D3DERR_DEVICELOST。
-pub(super) const DEVICELOST: u32 = 0x8876_0868;
 /// 語の並びでの、裏の面の数の位置。
 const COUNT: u32 = 3;
 /// 頼みの語の中の裏の面の形式の位置。
 const FORMAT: u32 = 2;
-
-/// 裏の面の並び。
-#[derive(Clone, Debug, Default, Save)]
-pub(super) struct Chain {
-    /// 裏の面。
-    pub(super) backs: Vec<u32>,
-    /// 描く窓。
-    pub(super) window: u32,
-    /// 表への出し方 (D3DSWAPEFFECT)。
-    swap: u32,
-    /// 出し方が FLIP のときの表の面 (他は 0)。Present のたびに、表と裏の面の画素が一つずつ順に回る。
-    front: u32,
-}
-
-impl Chain {
-    /// 並びの持つ面: 裏の面と、あれば表の面。
-    ///
-    /// # 契約
-    /// - 後: 裏の面の並びの後に、表の面があればそれ @test(sake::guests d3d8flip::the_default_host_matches_windows)
-    pub(super) fn surfaces(&self) -> impl Iterator<Item = u32> {
-        self.backs.iter().copied().chain((self.front != 0).then_some(self.front))
-    }
-}
 
 /// 装置 `device` に、頼み `frame` の裏の面の並びを作る。
 ///
@@ -106,9 +71,6 @@ fn implicit(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, image: 
     pin(ctx.dll_mut(), api, made)?;
     Ok(made)
 }
-
-/// Present の頼み: 元の矩形、行き先の矩形、窓、書き換えた領域。
-pub(super) type Showing = [u32; 4];
 
 /// IDirect3DDevice8::CreateAdditionalSwapChain。
 ///

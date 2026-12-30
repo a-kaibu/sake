@@ -15,6 +15,8 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::{ObjectId, ThreadId};
+use sake::win::api::{Api, Widths};
+use sake::win::ctx::Ctx;
 
 use sake_net_core::address::calls::Texts;
 
@@ -53,6 +55,14 @@ static TABLES: &[&[sake::win::api::Api]] = &[
 ];
 
 impl sake::win::ctx::SetsLastError for Ws2_32 {}
+
+/// 32 ビットのプログラムの呼び出しだけを扱う行。
+const fn only_32_bit(api: Api) -> Api {
+    Api { widths: Widths::Narrow, ..api }
+}
+
+/// 状態を借りない関数のビュー。
+const fn unit(_: &mut Ctx<'_, '_, Ws2_32>) {}
 
 impl Ws2_32 {
     /// 終わったスレッド `thread` の鈴を、覚えから外す。

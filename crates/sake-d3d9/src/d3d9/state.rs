@@ -8,17 +8,11 @@ use super::object::counts::{pin, unpin};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
+use sake::win::step::halted;
+use crate::counts::clean;
+use sake_d3d9_core::d3d9::setting;
 use sake_d3d9_core::d3d9::state::objects_in;
-pub(super) use sake_d3d9_core::d3d9::state::{Key, Layout, State, Values, Words};
-
-/// 状態 `now` に据えた頂点の並び。
-///
-/// # 契約
-/// - 拒む: [`Layout::words`] の作らない語なら `End`
-/// - 後: [`State::layout`] @test(sake::guests d3d9own::the_default_host_matches_windows)
-pub(super) fn layout(now: &State) -> Result<Layout, End> {
-    now.layout().ok_or(state("頂点の並びでない語"))
-}
+pub(super) use sake_d3d9_core::d3d9::state::{Key, State, Values, Words};
 
 /// 装置 `device` の状態 `key` に値 `words` を据える。ブロックを記録しているときは装置の値を変えず、ブロックに足す。
 ///
@@ -27,12 +21,12 @@ pub(super) fn layout(now: &State) -> Result<Layout, End> {
 /// - 後: 値が `words` になり、値の持つオブジェクトを留め、前の値の持つオブジェクトの留めを外した @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9block::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Key, Words) -> Result<(), End>)]
 pub(super) fn set_value(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, key: Key, words: Words) -> Result<(), End> {
-    if let Some(object) = key.held(&words) {
-        pin(ctx.dll_mut(), api, object)?;
-    }
-    match ctx.dll_mut().device_mut(api, device)?.state.put(key, words) {
-        Some(object) => unpin(ctx, api, object),
-        None => Ok(()),
+    match setting::set_value(&mut ctx.dll_mut().objects, device, key, words) {
+        Ok(cleanup) => clean(ctx, cleanup),
+        Err(halt) => Err(match halted(api, ctx.at(), halt) {
+            Err(end) => end,
+            Ok(_) => state("状態を据える途中で番地の例外が起きた"),
+        }),
     }
 }
 

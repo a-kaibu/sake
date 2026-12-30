@@ -1,5 +1,21 @@
 //! 矩形の収め方と引き伸ばしの性質。一画素ずつ式を書き下した素直な写しと比べる。
 
+use super::{FromChain, FromDevice, Present, Presenter};
+use sake_ordered::BTreeMap;
+use sake_user32_core::windows::Windows;
+use sake_winapi::args::Hwnd;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Halt, Operation, Step};
+use crate::common::INVALIDCALL;
+use crate::common::table::Object;
+use crate::d3d8::cases::D3d8Case;
+use crate::d3d8::chain::{Chain, Chained, DEVICELOST};
+use crate::d3d8::fixed::tests::{DEVICE, Thing};
+use crate::d3d8::image::POOL_DEFAULT;
+use crate::d3d8::lock::tests::{Face, SURFACE, world};
+use crate::d3d8::resource::Resourcing;
+use crate::d3d8::resource::tests::AT;
+use crate::d3d8::update::Layout;
 use sake_raster::geom::Size;
 use super::{Presented, Window};
 use super::{Axis, Span, placed, stretch, takes_rects};
@@ -119,5 +135,60 @@ proptest! {
     #[test]
     fn rectangles_need_a_copy_or_one_back_buffer(swap in 1..5u32, backs in 0..4usize) {
         prop_assert_eq!(takes_rects(swap, backs), swap >= 3 || (swap == 1 && backs == 1));
+    }
+}
+
+impl Chained for Face {
+    fn device_chain(&self) -> Option<(&Chain, bool)> {
+        match self {
+            Face::Device(Thing::Device(unit)) => Some((&unit.chain, unit.lost)),
+            Face::Device(_) | Face::Buffer(_) | Face::Texture { .. } | Face::Level | Face::Surface(_) => None,
+        }
+    }
+
+    fn swap_chain(&self) -> Option<&Chain> {
+        None
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn only_a_usable_request_reaches_the_window(swap in 1u32..=4, lost in any::<bool>(), source in any::<bool>(), region in any::<bool>()) {
+        let mut world = world(Layout::Flat, POOL_DEFAULT);
+        let chain = Chain { backs: vec![SURFACE.0], window: 7, swap, front: 0 };
+        let mut thing = Thing::device();
+        if let Thing::Device(unit) = &mut thing {
+            (unit.chain, unit.lost) = (chain, lost);
+        }
+        world.objects.insert(DEVICE.0, Object::new(1, None, Face::Device(thing)));
+        let (mut full, windows) = (BTreeMap::new(), Windows::default());
+        let args = (DEVICE, Va::new(if source { AT } else { 0 }), Va::new(0), Hwnd(0), Va::new(u32::from(region)));
+        let Resourcing { objects, guest } = world.lent();
+        let step = Present::<Face, FromDevice>::start(Presenter { objects, full: &mut full, windows: &windows, guest }, args);
+        let unusable = region || (source && swap == 2);
+        match step {
+            Ok(Step::Done(answer)) => prop_assert_eq!(Some(answer.value), if lost { Some(DEVICELOST) } else { unusable.then_some(INVALIDCALL) }),
+            Ok(Step::Ask(..)) => prop_assert!(false, "窓が無いのに出した"),
+            Err(halt) => prop_assert_eq!((halt, lost || unusable), (Halt::Refused(D3d8Case::WindowMissing.into()), false)),
+        }
+        let Resourcing { objects, guest } = world.lent();
+        let step = Present::<Face, FromChain>::start(Presenter { objects, full: &mut full, windows: &windows, guest }, args);
+        prop_assert!(matches!(step, Err(Halt::Refused(_))));
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn the_front_follows_the_backs(backs in vec(1u32..100, 0..4), front in 0u32..3) {
+        let chain = Chain { backs: backs.clone(), window: 0, swap: 0, front };
+        let mut expected = backs;
+        if front != 0 {
+            expected.push(front);
+        }
+        prop_assert_eq!(chain.surfaces().collect::<Vec<_>>(), expected);
     }
 }
