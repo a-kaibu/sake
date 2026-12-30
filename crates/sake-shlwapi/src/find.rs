@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
@@ -14,12 +14,12 @@ use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
 pub static APIS: [Api; 6] = [
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "StrRStrIA", step(needs::texts) Finding<StrRStrIA>) },
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "StrRStrIW", step(needs::texts) Finding<StrRStrIW>) },
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "StrStrA", step(needs::texts) Finding<StrStrA>) },
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "StrStrIA", step(needs::texts) Finding<StrStrIA>) },
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "StrStrIW", step(needs::texts) Finding<StrStrIW>) },
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "StrStrW", step(needs::texts) Finding<StrStrW>) },
+    api!(Shlwapi, "StrRStrIA", step(needs::texts) Finding<StrRStrIA>),
+    api!(Shlwapi, "StrRStrIW", step(needs::texts) Finding<StrRStrIW>),
+    api!(Shlwapi, "StrStrA", step(needs::texts) Finding<StrStrA>),
+    api!(Shlwapi, "StrStrIA", step(needs::texts) Finding<StrStrIA>),
+    api!(Shlwapi, "StrStrIW", step(needs::texts) Finding<StrStrIW>),
+    api!(Shlwapi, "StrStrW", step(needs::texts) Finding<StrStrW>),
 ];
 
 impl Carry<Shlwapi> for Prepare {
