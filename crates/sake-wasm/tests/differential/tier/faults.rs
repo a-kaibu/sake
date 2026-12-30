@@ -111,3 +111,84 @@ pub(super) fn only_the_registers_a_block_uses_are_read_at_entry() {
         }
     }
 }
+
+
+/// 定数で起きない #DE だけを module から除く。起きる #DE と実行時の条件は、
+/// 命令の前の状態・例外の理由・実行数を参照実行器と同じに保つ。
+#[test]
+fn constant_false_traps_do_not_emit_an_exit() {
+    use sake_cpu::alu::DivideError;
+    use sake_cpu::exec::{BlockLimit, Exit, run};
+    use sake_cpu::inst::Trap;
+    use sake_ssa::ir::Effect;
+    use sake_wasm::abi::{self, Code, Run, Running, Span, Sync, Watch};
+    use sake_wasm::batch::Batch;
+    use sake_wasm::dispatch::{Chain, Engine, Loader};
+    use sake_wasmi::Wasmi;
+    use crate::harness::{CODE, Ram};
+
+    // inc ecx; mov eax,7; mov edx,high; mov ebx,divisor; div ebx; inc ecx; hlt
+    let fixed = |high: u8, divisor: u8| [0x41, 0xB8, 7, 0, 0, 0, 0xBA, high, 0, 0, 0, 0xBB, divisor, 0, 0, 0, 0xF7, 0xF3, 0x41, 0xF4];
+    let dynamic = [0x41, 0xF7, 0xF3, 0x41, 0xF4];
+    let zero = Trap::DivideError(DivideError::ByZero);
+    let overflow = Trap::DivideError(DivideError::Overflow);
+    let normal = Exit::Budget;
+    for (bytes, predicates, high, divisor, exit, completed) in [
+        (&fixed(0, 2)[..], [Some(0), Some(0)], 0, 2, normal, 6),
+        (&fixed(0, 0)[..], [Some(1), Some(0)], 0, 0, Exit::Trap(zero), 4),
+        (&fixed(2, 2)[..], [Some(0), Some(1)], 2, 2, Exit::Trap(overflow), 4),
+        (&dynamic[..], [None, None], 0, 2, normal, 3),
+        (&dynamic[..], [None, None], 0, 0, Exit::Trap(zero), 1),
+        (&dynamic[..], [None, None], 2, 2, Exit::Trap(overflow), 1),
+    ] {
+        let mut ram = Ram::new(false);
+        ram.bytes[..bytes.len()].copy_from_slice(bytes);
+        let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None, BlockLimit::MAX));
+        assert!(block.well_formed());
+        let conditions: Vec<_> = block.effects.iter().filter_map(|effect| {
+            if let Effect::Trap { when, trap } = *effect { Some((trap, block.constant(when))) } else { None }
+        }).collect();
+        assert_eq!(conditions, vec![(zero, predicates[0]), (overflow, predicates[1])]);
+        let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap();
+        let exits = predicates.into_iter().filter(|k| *k != Some(0)).count();
+        for offset in [abi::TRAP_KIND, abi::TRAP_VALUE] {
+            assert_eq!(accesses(&wasm, offset).1, exits, "{bytes:x?}");
+        }
+        // Call the very module above, rather than allowing a dispatcher to
+        // fall back to another tier for a trapping or short-budget instruction.
+        let mut engine = Wasmi::new().unwrap();
+        let module = engine.instantiate(&Batch::of(&[&wasm]).unwrap()).unwrap().pop().unwrap();
+        let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
+        let running = Running { span: Span { start: CODE, bytes: u32::try_from(bytes.len().checked_sub(1).unwrap()).unwrap() }, watch };
+        let full = u64::try_from(block.steps.len()).unwrap();
+        assert_eq!(full, if bytes.len() == dynamic.len() { 3 } else { 6 });
+        let mut start = sake_cpu::Cpu::new(CODE);
+        start.set_reg(Reg::Eax, 7);
+        start.set_reg(Reg::Edx, high);
+        start.set_reg(Reg::Ebx, divisor);
+        start.set_reg(Reg::Ecx, 9);
+        for budget in [full.checked_sub(1).unwrap(), full] {
+            let (mut got, mut memory) = (start, ram.clone());
+            let called = engine.call(&module, &mut got, &mut memory, Run { budget, sync: Sync::INTEGER }, running, &Chain::default()).unwrap();
+            assert_eq!((called.fault, called.unlinked), (None, false));
+            if budget < full {
+                assert_eq!((called.code, called.steps, called.optimized_steps), (Code::Short.number(), 0, 0));
+                assert_eq!((got, memory), (start, ram.clone()));
+            } else {
+                let (mut expected, mut reference_memory) = (start, ram.clone());
+                let reference = run(&mut expected, &mut reference_memory, None, full);
+                assert_eq!((reference.exit, reference.steps), (exit, completed));
+                let wanted = if let Exit::Trap(trap) = exit {
+                    assert_eq!(called.trap, abi::trap_code(trap));
+                    Code::Trap
+                } else {
+                    assert_eq!(exit, Exit::Budget);
+                    Code::Next
+                };
+                assert_eq!((called.code, called.steps, called.optimized_steps), (wanted.number(), completed, completed));
+                assert_eq!((got, memory), (expected, reference_memory));
+            }
+        }
+        engine.release(module);
+    }
+}
