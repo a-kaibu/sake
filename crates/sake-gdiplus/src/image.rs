@@ -12,21 +12,15 @@ pub(super) mod section;
 pub(super) mod turn;
 
 use sake::end::End;
-use sake::guest::{Va, host_len};
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::GpImage;
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
-use crate::objects;
-use crate::status::{Answer, Status};
+use crate::status::Status;
 
-mod queries;
 
 use sake::win::step::Guest;
-use sake_gdiplus_core::image::{calls, create};
+use sake_gdiplus_core::image::{calls, create, pixel as image_pixel};
 
-use queries::set_palette;
 
 /// 絵の関数が借りる状態。
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
@@ -50,11 +44,8 @@ pub static APIS: [Api; 12] = [
     api!(Gdiplus, "GdipGetImagePixelFormat", narrow pure(view) calls::get_image_pixel_format),
     api!(Gdiplus, "GdipGetImageType", narrow pure(view) calls::get_image_type),
     api!(Gdiplus, "GdipGetImageWidth", narrow pure(view) calls::get_image_width),
-    api!(Gdiplus, "GdipSetImagePalette", set_palette),
+    api!(Gdiplus, "GdipSetImagePalette", narrow step(view) image_pixel::SetPalette),
 ];
-
-/// パレットの色の数の最大。
-const MOST_COLORS: u32 = 256;
 
 pub(crate) use sake_gdiplus_rules::brush::Image;
 

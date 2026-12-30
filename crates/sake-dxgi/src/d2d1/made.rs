@@ -4,7 +4,8 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_d2d1_core::made::{Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
+use sake_winapi::invoke::Invoke;
+use sake_d2d1_core::made::{Blocking, Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
 use sake_save::Save;
 
 use super::bitmap::Bitmap;
@@ -112,6 +113,7 @@ fn body(shape: Shape) -> Body {
         Shape::Transformed(source, matrix) => Body::Transformed(source, matrix),
         Shape::Path => Body::Path(Path::New, Outline::empty()),
         Shape::Stroke(stroke) => Body::Stroke(stroke),
+        Shape::Block(state, params) => Body::Block(state, params),
     }
 }
 
@@ -123,6 +125,22 @@ impl Carry<D2d1> for Building {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("物を作る頼みは後から届かない"))
+    }
+}
+
+impl Carry<D2d1> for Blocking {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        match self {
+            Blocking::Build(building) => building.carry(ctx, keep),
+            Blocking::Call(invoke) => Ok(match invoke.carry(ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(returned.value, keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        Ok(<Invoke as Carry<D2d1>>::received(arrived)?.value)
     }
 }
 

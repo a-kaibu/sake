@@ -164,7 +164,7 @@ crate::portable_low! {
     Extent, Blend, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
     Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer, PropertyPage,
-    GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
+    GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, MmioHandle, Fourcc, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
     GlBits,
 }
 // HDRAWDIB は型の表でポインタの幅の符号付きの整数なので、64 ビットの全部を読み、下の 32 ビットの符号を広げた値だけを受ける。

@@ -4,6 +4,8 @@ use sake::win::api::{Api, api};
 use sake::win::args::GlEnum;
 use sake_gl::command::Command;
 use sake_gl::{array, buffer};
+use sake_gl::array::draw;
+use sake_gl::order::perform::Issue;
 use sake_gl::framebuffer::calls;
 use sake_gl::query::calls as queries;
 use sake_gl::shader::calls as shaders;
@@ -14,7 +16,7 @@ use super::commands::{Do};
 use super::view::view;
 use super::uniforms;
 use super::glsl::{gl_compile_shader, glsl};
-use super::{arrays, borrowed, multi, palette};
+use super::{borrowed, multi, palette};
 
 use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
 
@@ -28,7 +30,7 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "glAddSwapHintRectWIN", gl_add_swap_hint_rect),
     api!(Opengl32, "glColorSubTableEXT", palette::gl_color_sub_table),
     api!(Opengl32, "glColorTableEXT", palette::gl_color_table),
-    api!(Opengl32, "glDrawRangeElementsWIN", arrays::gl_draw_range_elements),
+    api!(Opengl32, "glDrawRangeElementsWIN", narrow step(view) Issue<draw::DrawRangeElements>),
     api!(Opengl32, "glGetColorTableEXT", palette::gl_get_color_table),
     api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
     api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),

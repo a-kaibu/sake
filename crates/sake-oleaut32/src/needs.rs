@@ -7,6 +7,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::Reserved;
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Layout;
 use sake_kernel32::compare;
@@ -85,4 +86,10 @@ pub(super) fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, V
 /// - 失敗: 変えうる ctx — ole32 の `get_error_info` に従う
 pub(super) fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
     errinfo::get_error_info(&mut ctx.base(), args)
+}
+
+/// 呼んだプロセスのメモリ。
+pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
 }
