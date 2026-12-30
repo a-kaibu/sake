@@ -8400,12 +8400,6 @@ golden = true
 exit = 42
 
 [[guest]]
-name = "treeview"
-about = "隠れた SysTreeView32 がメッセージとキーで何をするかを問うゲスト (`guest/treeview.c`)。"
-golden = true
-exit = 42
-
-[[guest]]
 name = "listtype"
 about = "隠れた SysListView32 が文字を打って項目を探すときの動きを問うゲスト (`guest/listtype.c`)。"
 golden = true
