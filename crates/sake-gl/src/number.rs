@@ -63,6 +63,22 @@ pub const fn nearest(value: f32) -> i32 {
     truncated(value.round())
 }
 
+/// 浮動小数点数を四捨五入した整数の下位 32 ビット (互換パックの glGetUniformiv)。
+///
+/// # 契約
+/// - 後: 半分は 0 から遠い方に丸めて 2 の 32 乗で割った余り。無限大と NaN は 0 @test(singles_become_integers_as_measured)
+#[must_use]
+pub fn wrapped(value: f32) -> i32 {
+    // 単精度の有限の値は 2 の 55 乗から下位 32 ビットが 0 なので、64 ビットで足りない大きさも 0。
+    let whole = f64::from(value).abs().round();
+    let low = if whole < 1.8e19 { wide(whole) & u64::from(u32::MAX) } else { 0 };
+    let size = match u32::try_from(low) {
+        Ok(size) => size.cast_signed(),
+        Err(_) => 0,
+    };
+    if value.is_sign_negative() { size.wrapping_neg() } else { size }
+}
+
 /// 0 以上の倍精度の値を 64 ビットの整数にする。
 ///
 /// # 契約
