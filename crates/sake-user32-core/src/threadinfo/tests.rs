@@ -8,7 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 use sake_winapi::word::TRUE;
 
-use super::{Threads, View, get_gui_thread_info, with_queue};
+use super::{Queued, Threads, View, get_gui_thread_info, with_queue};
 use crate::caret::Caret;
 use crate::cases::User32Case;
 use crate::focus::Focused;
@@ -32,10 +32,13 @@ impl Focused for One {
     }
 }
 
-impl Threads for One {
+impl Queued for One {
     fn queued(&self, thread: ThreadId) -> bool {
         thread == thread_of(1)
     }
+}
+
+impl Threads for One {
     fn caret(&self, _: ThreadId) -> Result<Caret, User32Case> {
         Ok(Caret::default())
     }

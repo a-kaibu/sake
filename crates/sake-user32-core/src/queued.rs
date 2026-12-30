@@ -22,10 +22,10 @@ use crate::queue::{Queue, Queues};
 /// 列の関数の頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QueueAsk {
-    /// 呼んだスレッドの列を、無ければ作る。
-    Open,
+    /// スレッドの列を、無ければ作る。
+    Open(ThreadId),
     /// 列の合図を立てて、待っている取り出しを起こす。
-    Wake(ObjectId),
+    Wake(ThreadId, ObjectId),
 }
 
 impl Ask for QueueAsk {
@@ -72,16 +72,17 @@ impl<S: 'static> Operation for PostQuitMessage<S> {
     type Ask = QueueAsk;
     type Next = Quitting;
 
-    fn start(_: Queuing<'_, S>, (code,): (Number,)) -> Result<Step<QueueAsk, Quitting>, Halt> {
-        Ok(Step::Ask(QueueAsk::Open, Quitting::Opened(code.0)))
+    fn start(state: Queuing<'_, S>, (code,): (Number,)) -> Result<Step<QueueAsk, Quitting>, Halt> {
+        Ok(Step::Ask(QueueAsk::Open(state.thread), Quitting::Opened(code.0)))
     }
 
     fn resume(mut state: Queuing<'_, S>, next: Quitting, (): ()) -> Result<Step<QueueAsk, Quitting>, Halt> {
         match next {
             Quitting::Opened(code) => {
+                let thread = state.thread;
                 let queue = state.queue()?;
                 queue.post_quit(code);
-                Ok(Step::Ask(QueueAsk::Wake(queue.wake), Quitting::Woken))
+                Ok(Step::Ask(QueueAsk::Wake(thread, queue.wake), Quitting::Woken))
             }
             Quitting::Woken => Ok(Step::Done(Answer::new(0))),
         }
@@ -100,8 +101,8 @@ impl<S: 'static> Operation for SetMessageExtraInfo<S> {
     type Ask = QueueAsk;
     type Next = u32;
 
-    fn start(_: Queuing<'_, S>, (value,): (Number,)) -> Result<Step<QueueAsk, u32>, Halt> {
-        Ok(Step::Ask(QueueAsk::Open, value.0))
+    fn start(state: Queuing<'_, S>, (value,): (Number,)) -> Result<Step<QueueAsk, u32>, Halt> {
+        Ok(Step::Ask(QueueAsk::Open(state.thread), value.0))
     }
 
     fn resume(mut state: Queuing<'_, S>, value: u32, (): ()) -> Result<Step<QueueAsk, u32>, Halt> {
@@ -123,7 +124,8 @@ impl<S: 'static> Operation for SetKeyboardState<S> {
     type Next = Vec<u8>;
 
     fn start(mut state: Queuing<'_, S>, (keys,): (Va,)) -> Result<Step<QueueAsk, Vec<u8>>, Halt> {
-        Ok(Step::Ask(QueueAsk::Open, read_state(&mut state.guest, keys)?.to_vec()))
+        let bytes = read_state(&mut state.guest, keys)?.to_vec();
+        Ok(Step::Ask(QueueAsk::Open(state.thread), bytes))
     }
 
     fn resume(mut state: Queuing<'_, S>, bytes: Vec<u8>, (): ()) -> Result<Step<QueueAsk, Vec<u8>>, Halt> {
@@ -145,8 +147,8 @@ impl<S: 'static> Operation for GetInputState<S> {
     type Ask = QueueAsk;
     type Next = ();
 
-    fn start(_: Queuing<'_, S>, (): ()) -> Result<Step<QueueAsk, ()>, Halt> {
-        Ok(Step::Ask(QueueAsk::Open, ()))
+    fn start(state: Queuing<'_, S>, (): ()) -> Result<Step<QueueAsk, ()>, Halt> {
+        Ok(Step::Ask(QueueAsk::Open(state.thread), ()))
     }
 
     fn resume(mut state: Queuing<'_, S>, (): (), (): ()) -> Result<Step<QueueAsk, ()>, Halt> {

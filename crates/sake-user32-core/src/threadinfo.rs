@@ -21,12 +21,23 @@ use sake_winapi::word::{FALSE, TRUE};
 use crate::caret::Caret;
 use crate::cases::User32Case;
 use crate::focus::Focused;
+use crate::queue::Queues;
 use crate::windows::Windows;
 
-/// スレッドごとの状態。
-pub trait Threads: Focused {
+/// スレッドがメッセージの列を持つかを知る状態。
+pub trait Queued {
     /// `thread` がメッセージの列を持つか。
     fn queued(&self, thread: ThreadId) -> bool;
+}
+
+impl<S> Queued for Queues<S> {
+    fn queued(&self, thread: ThreadId) -> bool {
+        self.contains(&thread)
+    }
+}
+
+/// スレッドごとの状態。
+pub trait Threads: Focused + Queued {
     /// `thread` のゲストの挿入点。コントロールがキャレットを持てば扱わない。
     ///
     /// # Errors
@@ -87,8 +98,9 @@ impl View<'_> {
 /// # 契約
 /// - 拒む: 無いか、`current` の他でメッセージの列をまだ持たなければ `None` @test(another_thread_needs_a_queue)
 /// - 後: 番号 `id` のスレッド @test(another_thread_needs_a_queue) @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-pub fn with_queue(ids: &dyn ThreadIds, threads: &dyn Threads, current: ThreadId, id: u32) -> Option<ThreadId> {
-    ids.thread_with_id(id).filter(|thread| *thread == current || threads.queued(*thread))
+pub fn with_queue(ids: &dyn ThreadIds, queued: &dyn Queued, current: ThreadId, id: u32) -> Option<ThreadId> {
+    let thread = ids.thread_with_id(id)?;
+    (thread == current || queued.queued(thread)).then_some(thread)
 }
 
 /// `GetGUIThreadInfo`。

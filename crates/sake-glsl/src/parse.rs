@@ -1,6 +1,7 @@
 //! 大域の宣言と `main` の文を読む。
 
 use crate::Refused;
+use crate::fixed;
 use crate::functions::recurses;
 use crate::kind::Kind;
 use crate::tokens::{Token, Version, tokens};
@@ -114,6 +115,17 @@ impl Parser {
         Ok(())
     }
 
+    /// `vec4 gl_TexCoord[N]` の宣言し直しなら、`;` の前まで取る。
+    fn redeclares(&mut self) -> bool {
+        let word = |ahead: usize, wanted: &[u8]| matches!(self.tokens.get(self.at.saturating_add(ahead)), Some(Token::Word(text)) if text == wanted);
+        let found = word(0, b"vec4") && word(1, b"gl_TexCoord");
+        if found {
+            // 語と名前と `[N]`。
+            self.at = self.at.saturating_add(5);
+        }
+        found
+    }
+
     /// 全体。`main` はただ一つ。
     fn unit(&mut self) -> Result<(), Refused> {
         let mut entered = false;
@@ -122,6 +134,8 @@ impl Parser {
             match word.as_slice() {
                 b"uniform" => self.global(Storage::Uniform)?,
                 b"attribute" => self.global(Storage::Attribute)?,
+                // `gl_TexCoord` の大きさを決める宣言し直し。数は先に読んである。
+                b"varying" if self.redeclares() => self.expect(b";")?,
                 b"varying" => self.global(Storage::Varying)?,
                 b"const" => self.global(Storage::Constant)?,
                 gives => {
@@ -161,13 +175,14 @@ impl Parser {
 ///
 /// 読める書き方の外なら [`Refused`]。
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
-    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, colored: false, positioned: false, reads: Vec::new() };
+    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, coords: 0, fronted: false, multi: [false; 2], colored: false, positioned: false, reads: Vec::new() };
     let (version, tokens) = tokens(source)?;
     // 一方に書くシェーダーは、他方に書けない。
     let writes = |name: &[u8]| tokens.iter().any(|token| matches!(token, Token::Word(word) if word == name));
     if writes(b"gl_FragColor") && writes(b"gl_FragData") {
         return Err(Refused::Invalid);
     }
+    let shader = Shader { coords: fixed::coords(&tokens)?, ..shader };
     let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0 };
     parser.unit()?;
     Ok(parser.shader)

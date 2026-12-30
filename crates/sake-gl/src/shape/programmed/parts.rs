@@ -23,6 +23,27 @@ pub(super) enum Part {
     },
 }
 
+impl Part {
+    /// 形 `primitive` のこの一つの、平らな色を決める頂点 (仕様の表)。多角形は初めの頂点、他は元の形の最後の頂点。
+    ///
+    /// # 契約
+    /// - 後: この一つの角か、同じ四角形の角 @test(parts_name_only_given_vertices)
+    pub(super) fn provoking(self, primitive: Primitive) -> usize {
+        match self {
+            Part::Point(at) => at,
+            Part::Line { ends: [_, to], .. } => to,
+            Part::Triangle { corners: [first, second, third], .. } => match primitive {
+                Primitive::Polygon => first,
+                // 四角形の四番目の頂点は、番号の一番大きいもの。
+                Primitive::Quads => (first / 4).saturating_mul(4).saturating_add(3),
+                // 帯の四角形の四番目は、`2i + 3`。
+                Primitive::QuadStrip => (first / 2).saturating_mul(2).saturating_add(3),
+                Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop | Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan => first.max(second).max(third),
+            },
+        }
+    }
+}
+
 /// 四つの頂点 `a` `b` `c` `d` を回る四角形の、二つの三角形。
 const fn halves([a, b, c, d]: [usize; 4]) -> [Part; 2] {
     [Part::Triangle { corners: [a, b, c], boundary: [true, true, false] }, Part::Triangle { corners: [a, c, d], boundary: [false, true, true] }]
@@ -31,6 +52,11 @@ const fn halves([a, b, c, d]: [usize; 4]) -> [Part; 2] {
 /// 三角形の全ての辺が形の辺。
 const fn whole(corners: [usize; 3]) -> Part {
     Part::Triangle { corners, boundary: [true; 3] }
+}
+
+/// 四角形 (GL_QUADS) の二つの三角形。互換パックは、二つ目と四つ目の頂点を結ぶ対角線で分ける (guest/gl2fixed.golden)。
+const fn quad([a, b, c, d]: [usize; 4]) -> [Part; 2] {
+    [Part::Triangle { corners: [a, b, d], boundary: [true, false, true] }, Part::Triangle { corners: [b, c, d], boundary: [true, true, false] }]
 }
 
 /// `count` 個の頂点の形 `primitive` の分け方。
@@ -50,7 +76,7 @@ pub(super) fn parts(primitive: Primitive, count: usize) -> Vec<Part> {
         Primitive::Triangles => (0..count / 3).map(|triple| triple.saturating_mul(3)).map(|at| whole([at, next(at), after(at)])).collect(),
         Primitive::TriangleStrip => (0..count.saturating_sub(2)).map(|at| whole(if at % 2 == 0 { [at, next(at), after(at)] } else { [next(at), at, after(at)] })).collect(),
         Primitive::TriangleFan => (1..count.saturating_sub(1)).map(|at| whole([0, at, next(at)])).collect(),
-        Primitive::Quads => (0..count / 4).map(|quad| quad.saturating_mul(4)).flat_map(|at| halves([at, next(at), after(at), after(next(at))])).collect(),
+        Primitive::Quads => (0..count / 4).map(|quad| quad.saturating_mul(4)).flat_map(|at| quad([at, next(at), after(at), after(next(at))])).collect(),
         Primitive::QuadStrip => (0..count.saturating_sub(2) / 2).map(|quad| quad.saturating_mul(2)).flat_map(|at| halves([at, next(at), after(next(at)), after(at)])).collect(),
         Primitive::Polygon => {
             let last = count.saturating_sub(2);
@@ -78,6 +104,7 @@ mod tests {
                         Part::Line { ends, .. } => ends,
                         Part::Triangle { corners, .. } => corners,
                     };
+                    prop_assert!(part.provoking(primitive) < count);
                     prop_assert!(named.iter().all(|at| *at < count));
                 }
                 if primitive == P::Polygon && count >= 3 {
