@@ -17,6 +17,7 @@ sake_core::cases! {
         LongString = "0x100000 単位までに終わらない文字列",
         LooseContour = "初めと終わりの点が共に制御点の輪郭",
         NotObject = "その方法を持つ DirectWrite のオブジェクトでないポインタ",
+        Unmeasured = "測っていない行の中のオブジェクトか切り詰めの印の寸法",
         NullNameBuffer = "名前の写し先が NULL (Windows は __fastfail でプロセスを終える)",
         OpticalLayout = "字の余白を除いて揃える (SetOpticalAlignment) レイアウトの寸法",
         SimulatedOutline = "模した太字の書体と、横に寝かせた模した斜体の書体の輪郭",

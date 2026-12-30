@@ -1,22 +1,21 @@
 //! 組んだ行の、寸法の枠と切り詰めの印。
 
 use sake_num::{Absent, OrAbsent as _};
-use super::super::cases::DwriteCase;
-use super::super::format::Trimming;
-use sake_dwrite_core::place::{Across, Depth, Pitch, Rise, Room, bounds, left_of, parts, rows, spaced};
-use super::super::layout::state::Layout;
-use sake_dwrite_core::wrap::{Cluster, Role, Wrapping, lines};
-use super::super::typeset::Piece;
-use sake::end::End;
-use sake::run::CodePage;
-use sake::win::api::unsupported;
-use sake::win::state;
-use sake_dwrite_core::trim::{Kept, cut, inked};
-use super::{Placed, Composed, tallest, units, trim_of, stretched};
+use sake_winapi::step::Halt;
+
+use super::{Composed, Placed, refused, stretched, tallest, trim_of, units};
+use crate::cases::DwriteCase;
+use crate::format::Trimming;
+use crate::justify::Page;
+use crate::layout::state::Layout;
+use crate::place::{Across, Depth, Pitch, Rise, Room, bounds, left_of, parts, rows, spaced};
+use crate::trim::{Kept, cut, inked};
+use crate::typeset::Piece;
+use crate::wrap::{Cluster, Role, Wrapping, lines};
 
 /// 切り詰めの印のオブジェクトと幅。
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Sign {
+pub(super) struct Sign {
     /// ゲストのオブジェクト。
     object: u32,
     /// 幅。
@@ -27,12 +26,12 @@ pub(crate) struct Sign {
 
 impl Sign {
     /// レイアウト `layout` の、測った印。印が無ければ `None`。
-    pub(crate) fn of(layout: &Layout) -> Result<Option<Sign>, End> {
+    pub(super) fn of(layout: &Layout) -> Result<Option<Sign>, Halt> {
         let object = layout.format.sign;
         if object == 0 || layout.format.trimming.granularity == 0 {
             return Ok(None);
         }
-        let [width, _, baseline, _] = layout.measured.as_ref().and_then(|measured| measured.sign).ok_or(state("測っていない切り詰めの印"))?;
+        let [width, _, baseline, _] = layout.measured.as_ref().and_then(|measured| measured.sign).ok_or_else(|| refused(DwriteCase::Unmeasured))?;
         Ok(Some(Sign { object, width: f32::from_bits(width), baseline: f32::from_bits(baseline) }))
     }
 
@@ -45,27 +44,27 @@ impl Sign {
 
 /// 行を置く箱と性質。
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Frame {
+pub(super) struct Frame {
     /// 箱の幅と高さ。
-    pub(crate) sides: [f32; 2],
+    pub(super) sides: [f32; 2],
     /// タブの止まりの間隔。
-    pub(crate) tab: f32,
+    pub(super) tab: f32,
     /// 行の間隔。
-    pub(crate) spacing: Pitch,
+    pub(super) spacing: Pitch,
     /// 折り返しの方法。
-    pub(crate) wrapping: Wrapping,
+    pub(super) wrapping: Wrapping,
     /// 入りきらない文字の切り方。
-    pub(crate) trimming: Trimming,
+    pub(super) trimming: Trimming,
     /// 切り詰めの印。
-    pub(crate) sign: Option<Sign>,
+    pub(super) sign: Option<Sign>,
     /// 高さに入る最後の行を、折り返せる所まで続けるか。
-    pub(crate) strict: bool,
+    pub(super) strict: bool,
     /// 行の中の揃え (DWRITE_TEXT_ALIGNMENT)。
-    pub(crate) alignment: u32,
+    pub(super) alignment: u32,
     /// 読む向きが右からか。
-    pub(crate) backward: bool,
-    /// 機械の ANSI コードページ。
-    pub(crate) page: CodePage,
+    pub(super) backward: bool,
+    /// 機械の地域。
+    pub(super) page: Page,
 }
 
 impl Composed {
@@ -73,7 +72,8 @@ impl Composed {
     ///
     /// # 契約
     /// - 後: 行の順のまとまりの数 @test(sake::guests dwturn::the_default_host_matches_windows)
-    pub(crate) fn counts(&self) -> Vec<usize> {
+    #[must_use]
+    pub fn counts(&self) -> Vec<usize> {
         self.lines.iter().map(|line| line.line.clusters).collect()
     }
 
@@ -81,7 +81,8 @@ impl Composed {
     ///
     /// # 契約
     /// - 後: 見える行の高さの和 @test(sake::guests dwspacing::the_default_host_matches_windows)
-    pub(crate) fn height(&self) -> f32 {
+    #[must_use]
+    pub fn height(&self) -> f32 {
         self.lines.iter().map(|line| line.row.height).sum()
     }
 
@@ -89,7 +90,8 @@ impl Composed {
     ///
     /// # 契約
     /// - 後: 見える行の [`bounds`] @test(sake::guests dwspacing::the_default_host_matches_windows)
-    pub(crate) fn bounds(&self) -> Across {
+    #[must_use]
+    pub fn bounds(&self) -> Across {
         let shown: Vec<Across> = self.lines.iter().filter_map(|line| line.row.shown.then_some(line.across)).collect();
         bounds(&shown)
     }
@@ -98,9 +100,9 @@ impl Composed {
 /// まとまりの並び `pieces` を `frame` の行に置く。`empty` は文字の無い行の書体の寸法。
 ///
 /// # 契約
-/// - 拒む: [`stretched`] の `End`。両端揃えの行を切り詰めるなら `End`
+/// - 拒む: [`stretched`] の 拒む理由。両端揃えの行を切り詰めるなら 拒む理由
 /// - 後: 上の端を除く寸法 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-pub(crate) fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Result<Composed, End> {
+pub(super) fn placed(frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Result<Composed, Halt> {
     let [side, tall] = frame.sides;
     let clusters: Vec<Cluster> = pieces.iter().map(|piece| piece.cluster).collect();
     let mut depth = Depth::new(tall, frame.strict);
@@ -125,9 +127,9 @@ pub(crate) fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, em
         let stretches = frame.alignment == 3 && (line.width > side || line.newline == 0 && next < count);
         if stretches {
             if trimmed {
-                return Err(unsupported(api, DwriteCase::JustifiedTrim));
+                return Err(refused(DwriteCase::JustifiedTrim));
             }
-            stretched(api, frame.page, own, box_width.slack(line.width))?;
+            stretched(frame.page, own, box_width.slack(line.width))?;
         }
         let (mut at, end) = (0.0, inked(own.iter().map(|piece| &piece.cluster)));
         for (index, piece) in own.iter_mut().enumerate() {
@@ -146,7 +148,7 @@ pub(crate) fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, em
             across.whole = across.width;
         }
         if sign.is_some() && frame.backward {
-            return Err(unsupported(api, DwriteCase::BackwardText));
+            return Err(refused(DwriteCase::BackwardText));
         }
         across.left = left_of((across.width, across.whole), side, frame.alignment, frame.backward);
         placed.push(Placed { line: *line, row: *row, across, trimmed, kept, sign });

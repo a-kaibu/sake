@@ -1,17 +1,17 @@
-//! GDI に合わせたレイアウトの、書体の並びごとの寸法。値の決め方は [`sake_dwrite_core::gdi`] にある。
+//! GDI に合わせたレイアウトの、書体の並びごとの寸法。値の決め方は [`crate::gdi`] にある。
 
-use super::Dwrite;
-use super::cases::DwriteCase;
-use super::fonts::{BOLD, Look};
-use sake_dwrite_core::place::Rise;
-use super::layout::state::Compatible;
-use super::measure::stretched;
-use super::needs;
-use sake::end::End;
-use sake::win::api::unsupported;
-use sake::win::ctx::Ctx;
-use sake_dwrite_core::gdi::{Cell, Design, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural};
-use sake_gdi32::text::sysface::{Face, FontFile};
+use sake_font::sysface::{Face, FontFile};
+use sake_winapi::step::Halt;
+
+use super::refused;
+use crate::cases::DwriteCase;
+use crate::faces::calls::file_of;
+use crate::fonts::Look;
+use crate::matching::BOLD;
+use crate::gdi::{Cell, Design, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural};
+use crate::layout::state::Compatible;
+use crate::measure::stretched;
+use crate::place::Rise;
 
 /// 一つの書体と大きさの、GDI に合わせた寸法の元。
 pub(super) struct Fit<'a> {
@@ -27,36 +27,36 @@ impl<'a> Fit<'a> {
     ///
     /// # 契約
     /// - 拒む: 書体のファイルが無いか読めない、行の倍率が x と y で違う行列か m21 のある行列、可変幅の書体の m12 のある行列、太く模倣した書体、行の間のある書体の行の間を含む指定、
-    ///   画素の数が 1 から 65535 の外なら `End`
+    ///   画素の数が 1 から 65535 の外なら 拒む理由
     /// - 後: 画素の格子と書体の性質 @test(sake::guests dwgdilay::the_default_host_matches_windows)
-    pub(super) fn new(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Compatible, look: Look, size: f32, gap: bool) -> Result<Self, End> {
-        let refused = || unsupported(api, DwriteCase::GdiMetrics);
-        let broken = || unsupported(api, DwriteCase::BrokenFontFile);
+    pub(super) fn new(files: &'a [FontFile], compatible: Compatible, look: Look, size: f32, gap: bool) -> Result<Self, Halt> {
+        let strange = || refused(DwriteCase::GdiMetrics);
+        let broken = || refused(DwriteCase::BrokenFontFile);
         let [across, _, sheared, down, ..] = compatible.matrix;
-        let stretch = stretched(compatible.matrix.map(f32::to_bits)).ok_or_else(refused)?;
+        let stretch = stretched(compatible.matrix.map(f32::to_bits)).ok_or_else(strange)?;
         if sheared != 0.0 || across.to_bits() != down.to_bits() {
-            return Err(refused());
+            return Err(strange());
         }
         let [_, _, _, between, ..] = look.row.metrics;
         if look.simulations() & BOLD != 0 || gap && between != 0 {
-            return Err(refused());
+            return Err(strange());
         }
-        let (file, index) = needs::font_file(ctx, api, look)?;
+        let (file, index) = file_of(files, look)?;
         let face = file.faces.get(index).ok_or_else(broken)?;
         let [_, leaned, ..] = compatible.matrix;
         if leaned != 0.0 && !face.fixed_pitch {
-            return Err(refused());
+            return Err(strange());
         }
-        let grid = Grid::new(size, compatible.scale, stretch).ok_or_else(refused)?;
+        let grid = Grid::new(size, compatible.scale, stretch).ok_or_else(strange)?;
         Ok(Fit { file, face, grid, natural: compatible.natural, index })
     }
 
     /// em の単位の送り幅 `units` のグリフ `glyph` の、単位の長さ。
     ///
     /// # 契約
-    /// - 拒む: [`advance`] の決められない字なら `End`
+    /// - 拒む: [`advance`] の決められない字なら 拒む理由
     /// - 後: [`advance`] の画素の数を単位の長さにした値 @test(sake::guests dwgdilay::the_default_host_matches_windows)
-    pub(super) fn advance(&self, api: &'static str, glyph: u16, units: u16) -> Result<f32, End> {
+    pub(super) fn advance(&self, glyph: u16, units: u16) -> Result<f32, Halt> {
         let average = u16::try_from(self.face.average_width).ok().filter(|_| self.face.fixed_pitch);
         let hinting = Hinting::of(self.file, self.face, self.index, Cell { glyph, ppem: self.grid.ppem() }, self.natural);
         let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
@@ -65,18 +65,18 @@ impl<'a> Fit<'a> {
             Some(off) => unhinted_natural(Proportion { units, upm: self.face.upm }, self.grid.ppem(), off),
             None => advance(letter, self.grid, self.natural),
         };
-        let pixels = pixels.ok_or(unsupported(api, DwriteCase::GdiMetrics))?;
+        let pixels = pixels.ok_or_else(|| refused(DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))
     }
 
     /// 上がりと下がり。
     ///
     /// # 契約
-    /// - 拒む: 読めない VDMX の表なら `End`
+    /// - 拒む: 読めない VDMX の表なら 拒む理由
     /// - 後: [`line`] の画素の数を単位の長さにした値 @test(sake::guests dwgdilay::the_default_host_matches_windows)
-    pub(super) fn rise(&self, api: &'static str, [ascent, descent]: [u16; 2]) -> Result<Rise, End> {
+    pub(super) fn rise(&self, [ascent, descent]: [u16; 2]) -> Result<Rise, Halt> {
         let table = self.file.table(self.index, *b"VDMX");
-        let (above, below) = line(table, Design { ascent, descent, upm: self.face.upm }, self.grid).ok_or(unsupported(api, DwriteCase::BrokenFontFile))?;
+        let (above, below) = line(table, Design { ascent, descent, upm: self.face.upm }, self.grid).ok_or_else(|| refused(DwriteCase::BrokenFontFile))?;
         Ok(Rise { ascent: self.grid.dips(above), descent: self.grid.dips(below) })
     }
 }
