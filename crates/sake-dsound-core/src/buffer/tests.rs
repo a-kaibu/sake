@@ -1,5 +1,7 @@
 //! バッファの方法と状態の性質。
 
+mod playing;
+
 use kome::Instant;
 use sake_ordered::BTreeMap;
 
@@ -74,7 +76,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn view<'a>(memory: &'a mut BTreeMap<u32, u8>, objects: &'a mut BTreeMap<u32, Object>, nanos: u64) -> Buffers<'a> {
-    Buffers { guest: Guest::sole(memory), objects, now: Instant::from_nanos(nanos) }
+    Buffers { guest: Guest::sole(memory), objects, now: Instant::from_nanos(nanos), cursor_locked: Box::leak(Box::default()) }
 }
 
 fn word(memory: &mut BTreeMap<u32, u8>, at: u32) -> u32 {
@@ -148,7 +150,7 @@ proptest! {
                 prop_assert_eq!(answer.value, if in_range { DSERR_CONTROLUNAVAIL } else { E_INVALIDARG });
             }
             Step::Ask(advance, change) => {
-                prop_assert_eq!(advance.0, BUFFER);
+                prop_assert_eq!(advance, crate::buffer::playback::Playback::Advance(vec![BUFFER]));
                 let resumed = if pan {
                     SetPan::resume(view(&mut memory, &mut all, 0), change, ())
                 } else {

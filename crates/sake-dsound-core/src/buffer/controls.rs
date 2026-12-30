@@ -3,25 +3,14 @@
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{Buffers, buffer, put, resolve};
+use super::playback::Playback;
+use super::{Buffers, buffer, buffer_mut, put, resolve};
 use crate::access::{Control, controllable};
 use crate::gain;
-use crate::object::Kind;
 use crate::result::{DS_OK, DSERR_CONTROLUNAVAIL, E_INVALIDARG};
 use crate::state::Buffer;
-
-/// 再生中の出力を今の時刻まで進める頼み。水準を変える前の分は、前の水準で鳴らす。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Advance(
-    /// バッファのオブジェクト。
-    pub u32,
-);
-
-impl Ask for Advance {
-    type Reply = ();
-}
 
 /// 制御 `control` の今の値を `out` に書く。
 ///
@@ -105,7 +94,7 @@ pub struct Change {
 }
 
 /// 範囲と制御の旗を確かめて、出力を進めるよう頼む。実機は範囲の外を E_INVALIDARG で断る (dsound.golden)。
-fn request(view: &Buffers<'_>, this: ComObject, level: Level, value: Number) -> Result<Step<Advance, Change>, Halt> {
+fn request(view: &Buffers<'_>, this: ComObject, level: Level, value: Number) -> Result<Step<Playback, Change>, Halt> {
     let value = i32::from_le_bytes(value.0.to_le_bytes());
     let (range, control) = match level {
         Level::Volume => (-10000..=0, Control::Volume),
@@ -118,14 +107,12 @@ fn request(view: &Buffers<'_>, this: ComObject, level: Level, value: Number) -> 
         return Ok(Step::Done(Answer::new(DSERR_CONTROLUNAVAIL)));
     }
     let target = resolve(view.objects, this.0)?;
-    Ok(Step::Ask(Advance(target), Change { target, level, value }))
+    Ok(Step::Ask(Playback::Advance(vec![target]), Change { target, level, value }))
 }
 
 /// 水準を覚える。一次バッファの音量は [`gain::primary_volume`] の段へ丸める (dsoundrandom.golden)。
-fn apply(view: Buffers<'_>, Change { target, level, value }: Change) -> Result<Step<Advance, Change>, Halt> {
-    let Some(Kind::Buffer(buffer)) = view.objects.get_mut(&target).map(|object| &mut object.kind) else {
-        return Err(Halt::Broken(sake_core::end::Broken::State("出力を進めた音のバッファが無い")));
-    };
+fn apply(view: Buffers<'_>, Change { target, level, value }: Change) -> Result<Step<Playback, Change>, Halt> {
+    let buffer = buffer_mut(view.objects, target)?;
     store(buffer, level, value);
     Ok(Step::Done(Answer::new(DS_OK)))
 }
@@ -148,14 +135,14 @@ macro_rules! level {
         impl Operation for $name {
             type Args = (ComObject, Number);
             type State<'a> = Buffers<'a>;
-            type Ask = Advance;
+            type Ask = Playback;
             type Next = Change;
 
-            fn start(view: Buffers<'_>, (this, value): Self::Args) -> Result<Step<Advance, Change>, Halt> {
+            fn start(view: Buffers<'_>, (this, value): Self::Args) -> Result<Step<Playback, Change>, Halt> {
                 request(&view, this, $level, value)
             }
 
-            fn resume(view: Buffers<'_>, next: Change, (): ()) -> Result<Step<Advance, Change>, Halt> {
+            fn resume(view: Buffers<'_>, next: Change, (): ()) -> Result<Step<Playback, Change>, Halt> {
                 apply(view, next)
             }
         }

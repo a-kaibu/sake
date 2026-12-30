@@ -8,8 +8,8 @@ use super::api::{add_ref, create_sound_buffer, duplicate_sound_buffer, query_int
 use super::device::{compact, get_caps as get_device_caps, get_speaker_config, set_cooperative_level, set_speaker_config, verify_certification};
 use super::stage::initialize;
 use super::notify::set_notification_positions;
-use super::buffer::{buffers, initialize as buffer_initialize, lock_buffer, play, restore, set_current_position, set_format, set_frequency, stop, unlock};
-use sake_dsound_core::buffer::{controls, queries};
+use super::buffer::buffers;
+use sake_dsound_core::buffer::{controls, formats, locking, playing, queries};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -87,17 +87,17 @@ pub static IDIRECTSOUNDBUFFER: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetPan", narrow pure(buffers) controls::get_pan)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFrequency", narrow pure(buffers) controls::get_frequency)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetStatus", narrow pure(buffers) queries::get_status)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", buffer_initialize)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", lock_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", play)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", set_current_position)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", set_format)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", narrow pure(buffers) formats::initialize)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", narrow step(buffers) locking::Lock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", narrow step(buffers) playing::Play)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", narrow step(buffers) playing::SetCurrentPosition)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", narrow pure(buffers) formats::set_format)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetVolume", narrow step(buffers) controls::SetVolume)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetPan", narrow step(buffers) controls::SetPan)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", set_frequency)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", stop)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", unlock)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", restore)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", narrow step(buffers) playing::SetFrequency)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", narrow step(buffers) playing::Stop)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", narrow pure(buffers) locking::unlock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", narrow pure(buffers) formats::restore)),
     ],
 };
 
@@ -116,17 +116,17 @@ pub static IDIRECTSOUNDBUFFER8: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetPan", narrow pure(buffers) controls::get_pan)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFrequency", narrow pure(buffers) controls::get_frequency)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetStatus", narrow pure(buffers) queries::get_status)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", buffer_initialize)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", lock_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", play)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", set_current_position)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", set_format)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", narrow pure(buffers) formats::initialize)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", narrow step(buffers) locking::Lock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", narrow step(buffers) playing::Play)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", narrow step(buffers) playing::SetCurrentPosition)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", narrow pure(buffers) formats::set_format)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetVolume", narrow step(buffers) controls::SetVolume)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetPan", narrow step(buffers) controls::SetPan)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", set_frequency)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", stop)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", unlock)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", restore)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", narrow step(buffers) playing::SetFrequency)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", narrow step(buffers) playing::Stop)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", narrow pure(buffers) locking::unlock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", narrow pure(buffers) formats::restore)),
         Slot::Missing("IDirectSoundBuffer8::SetFX"),
         Slot::Missing("IDirectSoundBuffer8::AcquireResources"),
         Slot::Missing("IDirectSoundBuffer8::GetObjectInPath"),
@@ -148,17 +148,17 @@ pub static IDIRECTSOUNDBUFFER_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetPan", narrow pure(buffers) controls::get_pan)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFrequency", narrow pure(buffers) controls::get_frequency)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetStatus", narrow pure(buffers) queries::get_status)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", buffer_initialize)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", lock_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", play)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", set_current_position)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", set_format)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", narrow pure(buffers) formats::initialize)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", narrow step(buffers) locking::Lock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", narrow step(buffers) playing::Play)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", narrow step(buffers) playing::SetCurrentPosition)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", narrow pure(buffers) formats::set_format)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetVolume", narrow step(buffers) controls::SetVolume)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetPan", narrow step(buffers) controls::SetPan)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", set_frequency)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", stop)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", unlock)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", restore)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", narrow step(buffers) playing::SetFrequency)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", narrow step(buffers) playing::Stop)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", narrow pure(buffers) locking::unlock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", narrow pure(buffers) formats::restore)),
     ],
 };
 
