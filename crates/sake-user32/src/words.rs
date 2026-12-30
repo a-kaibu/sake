@@ -9,7 +9,6 @@ use crate::desktop::DESKTOP;
 use crate::frame::FirstUse;
 use crate::{Hwnd, User};
 
-pub(super) use sake_user32_core::windowwords::calls::{exchanged, piece_at};
 
 /// 語の関数。
 pub static APIS: [Api; 2] = [

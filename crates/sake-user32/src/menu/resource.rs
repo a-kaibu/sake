@@ -25,7 +25,8 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
-use crate::rescursor::{MenuName, resource_key, table_bytes, wide_resource_key};
+use sake_user32_core::classes::MenuName;
+use crate::rescursor::{resource_key, table_bytes, wide_resource_key};
 
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [

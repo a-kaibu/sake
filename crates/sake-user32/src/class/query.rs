@@ -13,7 +13,7 @@ use super::{WNDCLASSEX_LEN, class_key, class_name as read_class_name};
 use crate::api::SYSTEM_CLASSES;
 use crate::cases::User32Case;
 use crate::derived::class::Known;
-use super::icon;
+use sake_user32_core::classes::{ClassIcons, Small};
 use crate::{Class, Encoding, User, richedit, sysclass};
 
 /// # 契約
@@ -31,7 +31,7 @@ pub(super) const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name
 /// # 契約
 /// - 後: W で登録し、アイコンもメニューの名前も無ければ真 @test(sake::classexw wide_query_checks_descriptor_bounds_and_class_scope)
 const fn wide_info_measured(class: &Class) -> bool {
-    matches!(class.encoding, Encoding::Wide) && matches!(class.icons, icon::ClassIcons { big: 0, small: icon::Small::Missing, replaced: false }) && class.menu_name.is_none()
+    matches!(class.encoding, Encoding::Wide) && matches!(class.icons, ClassIcons { big: 0, small: Small::Missing, replaced: false }) && class.menu_name.is_none()
 }
 
 /// 実行ファイルのクラスに名前 `key` が無いときの答え。

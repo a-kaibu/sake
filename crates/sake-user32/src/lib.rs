@@ -132,7 +132,6 @@ mod form;
 mod group;
 pub(crate) mod caret;
 mod seat;
-mod usage;
 mod message;
 mod richedit;
 pub mod derived;
@@ -163,42 +162,11 @@ pub const WM_TIMER: u32 = 0x0113;
 /// 画面の座標の点。
 pub type Point = sake::win::geom::Point<i32>;
 
-/// ウィンドウクラス。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Class {
-    /// 手続きへ渡す文字種。
-    pub encoding: Encoding,
-    /// 名前 (大文字にした ASCII で比べる)。
-    pub key: Box<[u8]>,
-    /// 登録した綴りの名前 (GetClassNameA が返す)。
-    pub name: Vec<u8>,
-    /// アトム。
-    pub atom: u16,
-    /// 登録したモジュール。
-    pub instance: u32,
-    /// ウィンドウの手続き。
-    pub proc_addr: u32,
-    /// CS_* の様式。
-    pub style: u32,
-    /// ウィンドウごとの追加のバイト数。
-    pub window_extra: u32,
-    /// クラスのアイコン (hIcon・hIconSm)。
-    pub icons: class::icon::ClassIcons,
-    /// 背景のブラシ。
-    pub background: u32,
-    /// クラスのカーソル (hCursor)。
-    pub cursor: u32,
-    /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
-    /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
-    pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスのウィンドウの数と、一度でも作ったか。
-    pub windows: usage::Usage,
-}
-
 pub use self::{destroy::Destruction, family::Role};
 pub use self::input::pointer::{Moves, Travel};
 
 pub use sake_user32_core::border::Border;
+pub use sake_user32_core::classes::Class;
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = sake::win::geom::Rect<i32>;
 
@@ -223,7 +191,7 @@ pub struct Local {
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
     /// クラスの追加のバイト (cbClsExtra)。アトムから。0 バイトのクラスは無い。
-    pub class_bytes: BTreeMap<u16, class::ClassExtra>,
+    pub class_bytes: BTreeMap<u16, sake_user32_core::classes::ClassExtra>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
     /// Common-Controls 6 のクラスを GetClassInfoA で問うた覚え (guest/clsinit.golden)。
