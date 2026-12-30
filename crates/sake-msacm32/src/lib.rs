@@ -12,6 +12,7 @@ pub mod own;
 pub mod stream;
 pub mod suggest;
 pub mod tags;
+mod view;
 
 use sake_save::Save;
 use sake_msacm32_core::state::handles::Handles;

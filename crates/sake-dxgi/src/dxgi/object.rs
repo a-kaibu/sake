@@ -180,17 +180,6 @@ pub(crate) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: u32, byt
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported(api, DxgiCase::BadPointer)
 }
 
-/// ゲストの `out` から語 `words` を並べて書く。
-///
-/// # 契約
-/// - 拒む: 書けない番地なら `End`
-/// - 後: 小さい端が先の 4 バイトずつの並び @test(sake::guests d3d11make::the_default_host_matches_windows)
-#[flux_rs::spec(fn<I>(&mut Ctx<Dxgi>, &str, Va, I) -> Result<(), End>)]
-pub(crate) fn put_words<I: IntoIterator<Item = u32>>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: Va, words: I) -> Result<(), End> {
-    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
-    put(ctx, api, out.get(), &bytes)
-}
-
 /// 面 `face` の仮想関数の表。
 ///
 /// # 契約

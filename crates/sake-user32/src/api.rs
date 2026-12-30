@@ -18,7 +18,7 @@ use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
+use super::paint::{begin_paint, end_paint, get_dc, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
@@ -88,9 +88,9 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetWindowDC", portable get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", portable begin_paint),
     row!(User32, "EndPaint", portable end_paint),
-    row!(User32, "InvalidateRect", portable invalidate_rect, crate::frame::FirstUse::SIZED),
+    row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "RedrawWindow", portable redraw_window),
-    row!(User32, "GetUpdateRect", get_update_rect),
+    row!(User32, "GetUpdateRect", narrow pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),
@@ -128,9 +128,7 @@ pub const WS_VISIBLE: u32 = 0x1000_0000;
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// 名前の長さの上限 (クラスの名前と題名)。
 pub(super) const NAME_LIMIT: usize = 256;
-/// システムのウィンドウクラスの名前 (大文字)。
-pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
-    [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
+pub(super) use sake_user32_core::findwindow::SYSTEM_CLASSES;
 
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]

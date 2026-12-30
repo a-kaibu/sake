@@ -17,7 +17,7 @@ use sake_user32_core::listview::search::{self, Outcome, Typed};
 use sake_user32_core::listview::act::{Act, Typing};
 use super::keyboard::{held, steps_of};
 use sake_user32_core::listview::notice::{Ask, Note};
-use super::{API, WM_NOTIFY, notify, state_of, text, then, view::viewed};
+use super::{API, WM_NOTIFY, notify, state::count, state_of, text, then};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};
 use crate::{Encoding, User};
@@ -100,7 +100,7 @@ fn give_back(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<(), End> {
 /// 項目 `item` を選ぶ段。
 fn chosen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, height: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let view = viewed(list, height);
+    let view = list.view(height);
     let states = list.states();
     let pressed = search::go(Listing { states: &states, mark: list.mark, single: list.single, view }, item);
     Ok(steps_of(list, hwnd, pressed))
@@ -115,7 +115,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
             // lvfi.lParam が -1 なら一覧が探す。他は親の答えた項目で、項目の番号でなければ見つからない。
             match (answer, model::next(&list.states(), None, model::FOCUSED)) {
                 (u32::MAX, Some(focus)) => Ok(vec![then(hwnd, Act::Typing(Typing::Look { rank: 0, focus, height, buffer: 0 }))]),
-                (item, _) if item < list.count()? => chosen(ctx, hwnd, item, height),
+                (item, _) if item < count(list)? => chosen(ctx, hwnd, item, height),
                 _ => Ok(Vec::new()),
             }
         }
@@ -124,7 +124,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let encoding = if list.unicode { Encoding::Wide } else { Encoding::Ansi };
             let query = list.search.query();
-            let item = search::order(search::From { count: list.count()?, focus }, query.after).get(sake::guest::host_len(rank)).copied();
+            let item = search::order(search::From { count: count(list)?, focus }, query.after).get(sake::guest::host_len(rank)).copied();
             let Ok(held) = text::read(ctx, answer, encoding)? else {
                 return Err(unsupported(API, User32Case::UnreadableWritableMemory));
             };
@@ -143,7 +143,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
 fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (rank, focus, height): (u32, u32, u32), buffer: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let query = list.search.query();
-    let order = search::order(search::From { count: list.count()?, focus }, query.after);
+    let order = search::order(search::From { count: count(list)?, focus }, query.after);
     let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
     for (rank, &item) in (0u32..).zip(&order).skip(sake::guest::host_len(rank)) {
         match list.row(item).and_then(|row| row.cell(0)) {

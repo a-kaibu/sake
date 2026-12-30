@@ -1,10 +1,16 @@
 //! 翻訳の足す HLSL の関数。引数の式を一度だけ計算するために、式に広げずに呼ぶ。
 
 use crate::kind::Kind;
+use crate::relational;
 
 /// `mod(x, y)`。HLSL の `fmod` は負の数の丸め方が違う。
 pub(crate) fn modulo(kind: Kind) -> String {
     format!("glsl_mod_{}", kind.hlsl())
+}
+
+/// ベクトルの比較の関数 `name` の、引数の型が `kind` のもの。
+pub(crate) fn compared(name: &str, kind: Kind) -> String {
+    format!("glsl_{name}_{}", kind.hlsl())
 }
 
 /// 一辺 `order` の、対角が同じ値の行列。
@@ -29,6 +35,15 @@ pub(crate) fn definitions() -> String {
     for kind in [Kind::Float, Kind::Vec2, Kind::Vec3, Kind::Vec4] {
         let (name, held) = (modulo(kind), kind.hlsl());
         out.push_str(&format!("{held} {name}({held} x, {held} y) {{ return x - y * floor(x / y); }}\n"));
+    }
+    for (name, operator) in relational::COMPARISONS {
+        for base in [Kind::Float, Kind::Int, Kind::Bool] {
+            for size in 2..=4 {
+                let Some(kind) = Kind::sized(base, size).filter(|_| relational::compares(name, base)) else { continue };
+                let (name, held) = (compared(name, kind), kind.hlsl());
+                out.push_str(&format!("bool{size} {name}({held} x, {held} y) {{ return x {operator} y; }}\n"));
+            }
+        }
     }
     for to in 2..=4 {
         let body = matrix(to, |row, column| if row == column { "v".to_owned() } else { "0.0".to_owned() });

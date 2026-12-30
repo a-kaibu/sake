@@ -1562,6 +1562,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]

@@ -7,9 +7,9 @@ pub(super) mod show;
 pub(crate) use sake_d3d11_core::object::Chain;
 pub(crate) mod spec;
 
-pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
+pub(super) use self::show::{present, resize_buffers, resize_target};
 
-use sake::win::args::{ComObject, Flags, Index};
+use sake::win::args::{ComObject, Index};
 use super::needs;
 use super::object::{Kind, face, hand_out, place, put};
 use sake_d3d11_core::faces::Face;

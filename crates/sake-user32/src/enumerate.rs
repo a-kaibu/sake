@@ -29,7 +29,6 @@
 //!
 //! 測っていない使い方 (Z 順を測っていないウィンドウまで進む列挙、作成か破棄の途中のウィンドウ) は `Unsupported`。
 
-use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::WinError;
 use sake::win::args::{Param, ThreadNumber};
@@ -39,28 +38,25 @@ use crate::User;
 use sake::win::abi::{self, Guest};
 use kome::ThreadId;
 
-use super::{Encoding, Hwnd, Life, Role, Window, class_key};
+use super::{Hwnd, Life, Role, Window};
 use sake::run::CodePage;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::leaf::called;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::then::UserThen;
+use sake_user32_core::findwindow;
 use sake::win::callback::{Arg, Callback};
-use sake::win::kernel32::codepage::{cp932::Invalid, widen};
 use sake::win::{Reply, state};
-
-#[cfg(kani)]
-mod proofs;
 
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 8] = [
     row!(User32, "EnumWindows", enum_windows),
     row!(User32, "EnumThreadWindows", enum_thread_windows),
-    row!(User32, "FindWindowA", find_window_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "FindWindowW", portable find_window_w),
-    row!(User32, "FindWindowExA", find_window_ex_a),
-    row!(User32, "FindWindowExW", find_window_ex_w),
+    row!(User32, "FindWindowA", narrow pure(finding) findwindow::find_window::<false>, crate::frame::FirstUse::CALLED),
+    row!(User32, "FindWindowW", pure(finding) findwindow::find_window::<true>),
+    row!(User32, "FindWindowExA", narrow pure(finding) findwindow::find_window_ex::<false>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "FindWindowExW", narrow pure(finding) findwindow::find_window_ex::<true>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetWindowThreadProcessId", portable get_window_thread_process_id),
     row!(User32, "IsWindow", pure(crate::place::states::window_state) sake_user32_core::windowstate::is_window),
 ];
@@ -263,214 +259,31 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (H
     Ok(Reply::Return(id))
 }
 
-/// # 契約
-/// - 拒む: NULL・HWND_MESSAGE・無い親、親の子でない `after`、見える親、作成か破棄の途中の子、登録もシステムのクラスでもない
-///   クラスの名前、文字を持つ Edit の題との照合、`FindWindowA` の拒む名前と題は `Unsupported`。名前を読めなければ access violation
-/// - 後: 親の直の子のうち `after` の後 (NULL なら最初) からクラスと題の当たる最初の子を返し、無ければ 0。最後のエラーは変えない @test(sake::guests comboedit::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End>)]
-fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End> {
-    find_window_ex(ctx, Encoding::Ansi, args)
+/// 名前でウィンドウを探す関数の借りる状態。
+fn finding<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> findwindow::View<'a> {
+    let process = ctx.process();
+    let (user, _, core, env) = ctx.layers();
+    let user: &User = user;
+    let guest = sake::win::step::Guest::new(env, process);
+    findwindow::View { windows: &user.windows, facts: user, code_page: core.code_page, guest }
 }
 
-/// # 契約
-/// - 拒む: [`find_window_ex`] の拒むもの
-/// - 後: [`find_window_ex`] の W 版 @test(sake::guests dlgtextw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End>)]
-fn find_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End> {
-    find_window_ex(ctx, Encoding::Wide, args)
-}
-
-/// FindWindowExA と FindWindowExW の共通。
-///
-/// # 契約
-/// - 拒む: [`wanted`] の拒む名前と題、登録の無いクラス、親の無い検索、見える親、子でない `after`、破棄の途中の子、文字を持つ Edit の題なら `Unsupported`
-/// - 後: `after` より後の子のうちクラスと題の当たる最初のもの。無ければ 0 @test(sake::guests comboedit::the_default_host_matches_windows) @test(sake::guests dlgtextw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End>)]
-fn find_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (parent, after, class_name, window_name): (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End> {
-    let find = encoding.pick("FindWindowExA", "FindWindowExW");
-    let (class, title) = match wanted(ctx, find, encoding, class_name.get(), window_name.get())? {
-        Ok(wanted) => wanted,
-        Err(reply) => return Ok(reply),
-    };
-    if let ClassWanted::Key(key) = &class
-        && !ctx.dll().local.classes.values().any(|registered| *registered.key == **key)
-        && !super::api::SYSTEM_CLASSES.contains(&key.as_slice())
-    {
-        return Err(unsupported(find, User32Case::FindUnregisteredClass));
+impl findwindow::Facts for User {
+    fn combo_list_window(&self, hwnd: Hwnd) -> bool {
+        self.roles.of(hwnd).combo_list()
     }
-    let user = ctx.dll();
-    let Some(window) = user.window(parent.0) else {
-        return Err(unsupported(find, User32Case::FindChildOfNoWindow));
-    };
-    if user.windows.shown(parent) {
-        return Err(unsupported(find, User32Case::FindAmongVisible));
+
+    fn edits_text(&self, hwnd: Hwnd) -> bool {
+        super::control::edits_text(self.roles.of(hwnd))
     }
-    let after_at = if after.0 == 0 {
-        None
-    } else {
-        Some(window.children.iter().position(|child| child.0 == after.0).ok_or(unsupported(find, User32Case::FindAfterNotChild))?)
-    };
-    let start = search_start(after_at).ok_or(state("子の位置"))?;
-    for hwnd in window.children.iter().skip(start) {
-        let child = user.windows.get(hwnd).ok_or(state("子のウィンドウが無い"))?;
-        if child.life != Life::Alive {
-            return Err(unsupported(find, User32Case::FindWithDyingWindow));
-        }
-        let class_matches = class.matches(user, child);
-        let title_matches = match &title {
-            None => true,
-            Some(wanted) => {
-                // Edit は文字を自分で持つので、文字を持つ Edit の題 (ウィンドウの名前) は測っていない。
-                if super::control::edits_text(user.roles.of(*hwnd)) && !child.text.is_empty() {
-                    return Err(unsupported(find, User32Case::FindEditTitle));
-                }
-                folded(child.text.units()) == *wanted
-            }
-        };
-        if class_matches && title_matches {
-            return Ok(Reply::Return(hwnd.0));
-        }
+
+    fn class_key(&self, atom: u16) -> Option<&[u8]> {
+        self.local.classes.get(&atom).map(|class| &*class.key)
     }
-    Ok(Reply::Return(0))
-}
 
-/// FindWindowExA が見始める子の位置: `after` が NULL (`None`) なら最初の子、子 (並びの `at`) ならその次。
-///
-/// # 契約
-/// - 拒む: 次の位置が usize を超えれば `None`
-/// - 後: `None` は 0、`Some(at)` は `at + 1` @kani(find_child_start) @test(sake::guests comboedit::the_default_host_matches_windows)
-const fn search_start(after_at: Option<usize>) -> Option<usize> {
-    match after_at {
-        None => Some(0),
-        Some(at) => at.checked_add(1),
+    fn registered(&self, key: &[u8]) -> bool {
+        self.local.classes.values().any(|class| *class.key == *key)
     }
-}
-
-/// 題を比べるための形: 既定の ANSI コードページから UTF-16 にし、名前の照合の大文字の表で畳んだ単位。
-///
-/// # 契約
-/// - 拒む: 932 の置き換える変換が失敗すれば `None`
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ単位 (変換できない組は置き換える)、1252 は MultiByteToWideChar(1252, 0) と同じ表の単位を、
-///   `fold_unit` で畳んだもの @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
-fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
-    widen(text, code_page, Invalid::Replace).map(|units| folded(&units))
-}
-
-/// 題の単位を、名前の照合の大文字の表で畳む。
-///
-/// # 契約
-/// - 後: 各々の単位を `fold_unit` で畳んだ同じ長さの並び @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
-fn folded(units: &[u16]) -> Vec<u16> {
-    units.iter().copied().map(sake::host::fold_unit).collect()
-}
-
-/// 探すクラスと題 (畳んだ単位、NULL なら `None`) をゲストの引数から読む (`FindWindowA`・`FindWindowW`・`FindWindowExA`)。
-///
-/// # 契約
-/// - 拒む: 256 単位を超える名前、HIWORD が 0 で 0 でない題、A 版の 1252 で ASCII でない題、W 版の ASCII でないクラスは `Unsupported`。名前を読めなければ access violation の `Err(reply)`
-/// - 後: クラス (名前は大文字にした形、アトム、NULL は全て) と題 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests comboedit::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32, u32) -> Result<Result<(ClassWanted, Option<Vec<u16>>), Reply>, End>)]
-fn wanted(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, class_name: u32, window_name: u32) -> Result<Result<(ClassWanted, Option<Vec<u16>>), Reply>, End> {
-    let class = match super::class::class_name(ctx, api, encoding, class_name)? {
-        Ok(Ok(text)) => ClassWanted::Key(class_key(text)),
-        Ok(Err(0)) => ClassWanted::Any,
-        Ok(Err(atom)) => ClassWanted::Atom(atom),
-        Err(reply) => return Ok(Err(reply)),
-    };
-    if encoding == Encoding::Wide && window_name >> 16 != 0 {
-        let at = ctx.at();
-        return Ok(match abi::read_wide(ctx.core().process, ctx.env(), Va::new(window_name), super::api::NAME_LIMIT).or_raise(at)? {
-            Ok(Some(title)) => Ok((class, Some(folded(title.units())))),
-            Ok(None) => return Err(unsupported(api, User32Case::NameOver256Bytes)),
-            Err(reply) => Err(reply),
-        });
-    }
-    let code_page = ctx.core().code_page;
-    let title = match super::api::name(ctx, api, window_name)? {
-        Ok(Ok(text)) => Some(folded_title(&text, code_page).ok_or(unsupported(api, User32Case::FindTitleNonAsciiIn1252))?),
-        Ok(Err(0)) => None,
-        Ok(Err(_)) => return Err(unsupported(api, User32Case::NameOver256Bytes)),
-        Err(reply) => return Ok(Err(reply)),
-    };
-    Ok(Ok((class, title)))
-}
-
-/// 探すクラス。
-enum ClassWanted {
-    /// 全てのクラス (NULL)。
-    Any,
-    /// アトム。
-    Atom(u16),
-    /// 名前 (`class_key` の形)。
-    Key(Vec<u8>),
-}
-
-impl ClassWanted {
-    /// ウィンドウ `window` のクラスが探すクラスか。
-    fn matches(&self, user: &User, window: &super::Window) -> bool {
-        match self {
-            Self::Any => true,
-            Self::Atom(atom) => window.atom == *atom,
-            Self::Key(key) => user.local.classes.get(&window.atom).is_some_and(|registered| *registered.key == **key),
-        }
-    }
-}
-
-/// # 契約
-/// - 拒む: 256 バイトを超える名前、HIWORD が 0 で 0 でない題、1252 で ASCII でない題、作成か破棄の途中のウィンドウ、当たる見えるウィンドウがあれば `Unsupported`。名前を読めなければ access violation
-/// - 後: このプロセスの最上位のウィンドウのうちクラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、他は畳んだ単位の全体が等しい) の当たる最も新しいものを返し、無ければ 0。最後のエラーは変えない @test(sake::guests findwin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
-fn find_window_a(ctx: &mut Ctx<'_, '_, User>, names: (Va, Va)) -> Result<Reply, End> {
-    find_window(ctx, Encoding::Ansi, names)
-}
-
-/// # 契約
-/// - 拒む: [`find_window`] の拒むもの
-/// - 後: [`find_window`] の W 版 @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
-fn find_window_w(ctx: &mut Ctx<'_, '_, User>, names: (Va, Va)) -> Result<Reply, End> {
-    find_window(ctx, Encoding::Wide, names)
-}
-
-/// FindWindowA と FindWindowW の共通。
-///
-/// # 契約
-/// - 拒む: [`wanted`] の拒む名前と題、作成か破棄の途中のウィンドウ、当たる見えるウィンドウがあれば `Unsupported`。名前を読めなければ access violation
-/// - 後: このプロセスの最上位のウィンドウのうちクラスと題の当たる最も新しいものを返し、無ければ 0。最後のエラーは変えない @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Va, Va)) -> Result<Reply, End>)]
-fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, window_name): (Va, Va)) -> Result<Reply, End> {
-    let find = encoding.pick("FindWindowA", "FindWindowW");
-    let (class, title) = match wanted(ctx, find, encoding, class_name.get(), window_name.get())? {
-        Ok(wanted) => wanted,
-        Err(reply) => return Ok(reply),
-    };
-    let user = ctx.dll();
-    let mut found = None;
-    // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。
-    for (hwnd, window) in user.windows.iter().rev() {
-        if !listed_top(window, user.roles.of(*hwnd), find, User32Case::FindWithDyingWindow)? {
-            continue;
-        }
-        let class_matches = class.matches(user, window);
-        let title_matches = match &title {
-            None => true,
-            Some(wanted) => folded(window.text.units()) == *wanted,
-        };
-        if class_matches && title_matches {
-            if window.visible() {
-                return Err(unsupported(find, User32Case::FindAmongVisible));
-            }
-            found = found.or(Some(*hwnd));
-        }
-    }
-    Ok(Reply::Return(found.map(|hwnd| hwnd.0).absent(Absent::NotFound, 0)))
 }
 
 /// `hwnd` が在るウィンドウ (ウィンドウ・デスクトップ・自分の既定の IME のウィンドウ) か。

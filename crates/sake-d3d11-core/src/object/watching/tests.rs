@@ -1,0 +1,61 @@
+//! 知らせの登録と窓との関係の性質の試験。
+
+use proptest::prelude::*;
+use sake_ordered::BTreeMap;
+use sake_winapi::args::Handle;
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+
+use super::super::testing::{OUT, THIS, memory, table, words};
+use super::*;
+
+fn state<'a>(objects: &'a mut Objects<Kind>, memory: &'a mut BTreeMap<u32, u8>) -> Watching<'a> {
+    Watching { objects, guest: Guest::sole(memory) }
+}
+
+fn a_factory() -> Objects<Kind> {
+    table(Kind::Factory { first: true, watches: Watches::default() })
+}
+
+/// `event` を登録して、番号を返す (登録できなければ `None`)。
+fn register(objects: &mut Objects<Kind>, event: u32) -> Option<u32> {
+    let mut bytes = memory(0);
+    let args = (ComObject(THIS), Handle(event), Va::new(OUT));
+    let Ok(Step::Ask(Notice::Named(_), next)) = RegisterStereoEvent::start(state(objects, &mut bytes), args) else { return None };
+    let Ok(Step::Ask(Notice::Raise(_), _)) = RegisterStereoEvent::resume(state(objects, &mut bytes), next, EVENT) else { return None };
+    words(&bytes).first().copied()
+}
+
+proptest! {
+    #[test]
+    fn a_target_registers_once(event in 1u32..100) {
+        let mut objects = a_factory();
+        prop_assert_eq!(register(&mut objects, event), Some(1));
+        prop_assert_eq!(register(&mut objects, event), None);
+        let mut bytes = memory(0);
+        let args = (ComObject(THIS), Hwnd(event), Param(0x400), Va::new(OUT));
+        let Ok(Step::Ask(Notice::Window(_), next)) = RegisterOcclusionWindow::start(state(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("窓を尋ねない")) };
+        let gone = RegisterOcclusionWindow::resume(state(&mut objects, &mut bytes), next, 0);
+        prop_assert_eq!(gone, Ok(Step::Done(Answer::fail(WinError::INVALID_WINDOW_HANDLE, INVALID_CALL))));
+    }
+
+    #[test]
+    fn a_cookie_is_free_again_after_unregistering(event in 1u32..100) {
+        let mut objects = a_factory();
+        prop_assert_eq!(register(&mut objects, event), Some(1));
+        let mut bytes = memory(0);
+        prop_assert!(unregister_stereo(state(&mut objects, &mut bytes), (ComObject(THIS), Param(1))).is_ok());
+        prop_assert!(unregister_occlusion(state(&mut objects, &mut bytes), (ComObject(THIS), Param(9))).is_ok());
+        prop_assert_eq!(register(&mut objects, event), Some(1));
+    }
+
+    #[test]
+    fn only_the_three_flags_associate(flags in 0u32..32) {
+        let mut objects = a_factory();
+        let mut bytes = memory(0);
+        let args = (ComObject(THIS), Hwnd(1), Flags(flags));
+        let Ok(Step::Ask(_, next)) = MakeWindowAssociation::start(state(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("窓を尋ねない")) };
+        let step = MakeWindowAssociation::resume(state(&mut objects, &mut bytes), next, 1);
+        prop_assert_eq!(step, Ok(Step::Done(Answer::new(if flags < 8 { 0 } else { INVALID_CALL }))));
+    }
+}

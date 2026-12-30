@@ -64,17 +64,3 @@ fn user_paint_erase_left() {
     assert_eq!(left, visible && erase && !empty);
     assert!(!left || !empty);
 }
-
-/// GetUpdateRect の長方形: 任意の四つの辺で、収まれば同じ値、一つでも 32 ビットを超えれば断り、空の領域は 0 が四つ。
-#[kani::proof]
-#[kani::unwind(33)]
-fn user_update_sides() {
-    use super::Area;
-    let [left, top, right, bottom]: [i64; 4] = kani::any();
-    let narrow = |value: i64| value >= i64::from(i32::MIN) && value <= i64::from(i32::MAX);
-    match super::update_sides(Some(Area { left, top, right, bottom })) {
-        Some(sides) => assert_eq!(sides.map(i64::from), [left, top, right, bottom]),
-        None => assert!(!(narrow(left) && narrow(top) && narrow(right) && narrow(bottom))),
-    }
-    assert_eq!(super::update_sides(None), Some([0; 4]));
-}

@@ -67,4 +67,17 @@ proptest! {
         }
         prop_assert_eq!(key_flags(flags).is_none(), flags == DDCKEY_SRCBLT || flags == DDCKEY_SRCBLT | DDCKEY_COLORSPACE);
     }
+
+    #[test]
+    fn ddraw_a_set_color_key_keeps_the_low_value(low in any::<u32>(), high in any::<u32>()) {
+        let mut surface = surface(0, SurfaceVersion::Seventh);
+        surface.backing = Some(crate::planes::Backing { pixels: 0x1000, reserved: 0x1000 });
+        let (mut table, mut memory) = (table(Kind::Surface(Box::new(surface))), memory());
+        poke(&mut memory, KEY, &ColorKey { low, high }.bytes());
+        let got = run(&mut table, &mut memory, |s| set_color_key(s, (THIS, Flags(DDCKEY_SRCBLT), KEY))).unwrap();
+        prop_assert_eq!(got.value, DD_OK);
+        prop_assert_eq!(table.surface(THIS.0).unwrap().key, Some(low));
+        let got = run(&mut table, &mut memory, |s| set_color_key(s, (THIS, Flags(DDCKEY_SRCBLT | DDCKEY_COLORSPACE), KEY))).unwrap();
+        prop_assert_eq!(got.value, if low == high { DD_OK } else { DDERR_NOCOLORKEYHW });
+    }
 }

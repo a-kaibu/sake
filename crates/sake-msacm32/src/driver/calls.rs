@@ -14,15 +14,6 @@ use sake::win::error::WinError;
 use sake::win::leaf;
 use super::*;
 
-/// acmGetVersion。
-///
-/// # 契約
-/// - 後: 5.0 (0x05000000)。最後のエラーは変えない @test(sake::guests dxsound::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, ()) -> Result<Reply, End>)]
-pub(super) const fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(VERSION))
-}
-
 /// acmDriverEnum。使えなくした駆動部は無いので、ACM_DRIVERENUMF_DISABLED は並びを変えない。
 ///
 /// # 契約
@@ -84,25 +75,6 @@ pub(super) fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, Vec<(u32, u32)>, u32) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, rest: Vec<(u32, u32)>, result: u32) -> Result<Reply, End> {
     enumerate(ctx, target, instance, if result == 0 { Vec::new() } else { rest })
-}
-
-/// acmDriverID。
-///
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`
-/// - 後: 知らないハンドルは MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、0 でない旗は MMSYSERR_INVALFLAG。他は駆動部の HACMDRIVERID を書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests acmadmin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
-    let state = &ctx.dll().handles;
-    let Some(id) = state.own_id(object.0).or_else(|| state.behind(object.0).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if out.get() == 0 {
-        return Ok(Reply::Return(INVALPARAM));
-    }
-    if flags.0 != 0 {
-        return Ok(Reply::Return(INVALFLAG));
-    }
-    put(ctx, "acmDriverID", out.get(), 0, id)?;
-    Ok(Reply::Return(NOERROR))
 }
 
 /// acmDriverOpen。

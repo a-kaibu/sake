@@ -134,7 +134,7 @@ impl Machine<'_> {
                 let second = at_part(&values, 1);
                 vec![self.inner(first.into_iter().zip(second))]
             }
-            "length" | "distance" | "normalize" | "cross" | "reflect" | "refract" | "faceforward" => {
+            "length" | "distance" | "normalize" | "cross" | "reflect" | "refract" | "faceforward" | "any" | "all" => {
                 let mut every = Cell { known: if values.iter().all(|cells| constant(cells)) { Some(Known::Opaque) } else { None }, sources: Sources::new() };
                 for cells in &values {
                     every.absorb(&gathered(cells));
