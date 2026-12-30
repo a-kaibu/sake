@@ -6,6 +6,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
+use sake::win::step::ended;
 use sake_gdi32::Hgdi;
 
 use sake_gl::surface::{MAIN_PLANE, Refused};
@@ -52,7 +53,7 @@ pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
         let chosen = match needs::aim(ctx, "GetPixelFormat", dc)? {
-            Aim::Live { target, .. } => ctx.dll().chosen(target),
+            Aim::Live { target, .. } => ctx.dll().driver.chosen(target),
             Aim::Ended | Aim::NotDc => None,
         };
         match chosen {
@@ -73,7 +74,7 @@ pub(super) fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wan
         let aim = needs::aim(ctx, "SetPixelFormat", dc)?;
         let state = ctx.dll_mut();
         state.asked = true;
-        state.set("SetPixelFormat", aim, index.0)?.reply(ctx)
+        state.driver.set(aim, index.0).map_err(|halt| ended("SetPixelFormat", halt))?.reply(ctx)
     })
 }
 

@@ -3,7 +3,7 @@
 //! 全て Windows 実機 (guest/pixopen.golden・guest/pixfmt.golden・guest/wglctx.golden) で測った。docs/measured/opengl32.md。
 
 use sake_gl::memory::Places;
-use sake_gl::format::{DESCRIPTOR_LEN, Number, Wanted};
+use sake_gl::format::{DESCRIPTOR_LEN, Wanted};
 use sake_gl::surface::{self, MAIN_PLANE, Refused};
 
 use sake::end::End;
@@ -12,11 +12,13 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api};
 use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
+use sake::win::step::ended;
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake::win::{Reply, state};
 
-use super::answers::{Aim, Answer, Respond, Seen, Target, halted, win_error};
+use super::answers::{Aim, Answer, Respond, Seen, halted};
+use sake_gl::driver::calls::win_error;
 use super::paint::flip;
 use super::{Opengl32, needs};
 
@@ -29,44 +31,6 @@ pub static APIS: [Api; 6] = [
     api!(Opengl32, "wglSwapBuffers", wgl_swap_buffers),
     api!(Opengl32, "wglSwapMultipleBuffers", wgl_swap_multiple_buffers),
 ];
-
-impl Opengl32 {
-    /// 描く先 `target` に選んだ形式。
-    ///
-    /// # 契約
-    /// - 拒む: 選んでいなければ `None`
-    /// - 後: [`Opengl32::set`] で選んだ形式 @test(sake::guests pixopen::the_default_host_matches_windows)
-    pub(crate) fn chosen(&self, target: Target) -> Option<Number> {
-        self.formats.get(&target).copied()
-    }
-
-    /// 描く先の形式を選ぶ (SetPixelFormat)。一つの描く先には一度だけ選べる。
-    ///
-    /// # 契約
-    /// - 拒む: 消した DC は測っていないので `End`
-    /// - 後: 選べたら 1 で、[`Opengl32::chosen`] がその形式。同じ形式をもう一度選んでも 1。DC でなければ ERROR_INVALID_HANDLE、番号の外は ERROR_INVALID_PARAMETER、違う形式を選んだ後は ERROR_INVALID_PIXEL_FORMAT、ウィンドウに描けない形式は ERROR_INVALID_FLAGS、色のビット数の違うビットマップは ERROR_INVALID_FUNCTION で 0。ビットマップに描けない形式は最後のエラーを変えずに 0 @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests pixfmt::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, &str, Aim, u32) -> Result<Answer, End>)]
-    pub(crate) fn set(&mut self, api: &'static str, aim: Aim, index: u32) -> Result<Answer, End> {
-        let (answer, settled) = self.seen(aim).settle(index, surface::listing_error(self.listed)).map_err(halted(api))?;
-        self.listed |= matches!(aim, Aim::Live { .. });
-        if let Some((target, number)) = settled {
-            self.formats.insert(target, number);
-        }
-        Ok(answer)
-    }
-
-    /// 描く先 `aim` の、選んだ形式と面の有り無し。
-    ///
-    /// # 契約
-    /// - 後: 生きている描く先なら、最後に選んだ形式と、文脈を今のものにしたことがあるか @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
-    pub(crate) fn seen(&self, aim: Aim) -> Seen {
-        match aim {
-            Aim::Live { target, depth, .. } => Seen::Live { target, depth, chosen: self.chosen(target), linked: self.surfaces.contains_key(&target) },
-            Aim::Ended => Seen::Ended,
-            Aim::NotDc => Seen::NotDc,
-        }
-    }
-}
 
 /// wglSwapMultipleBuffers が一度に受け付ける数 (WGL_SWAPMULTIPLE_MAX)。
 const MOST_SWAPS: u32 = 16;
@@ -86,7 +50,7 @@ pub(super) fn choose_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    surface::choose(&mut ctx.dll_mut().listed, &aim, Wanted::read(&bytes)).map_err(halted(api))?.reply(ctx)
+    surface::choose(&mut ctx.dll_mut().driver.listed, &aim, Wanted::read(&bytes)).map_err(halted(api))?.reply(ctx)
 }
 
 /// # 契約
@@ -111,7 +75,7 @@ fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, index, size, out): (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, api, dc)?;
-    let (answer, bytes) = surface::describe(&mut ctx.dll_mut().listed, &aim, surface::Described { index: index.0, size: size.0 }, out.get() != 0);
+    let (answer, bytes) = surface::describe(&mut ctx.dll_mut().driver.listed, &aim, surface::Described { index: index.0, size: size.0 }, out.get() != 0);
     if let Some(bytes) = bytes
         && let Err(reply) = ctx.write_or_raise(out, &bytes)?
     {
@@ -126,7 +90,7 @@ pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'stat
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     match needs::aim(ctx, "wglGetPixelFormat", dc)? {
-        Aim::Live { target, .. } if let Some(number) = ctx.dll().chosen(target) => Ok(Reply::Return(number.get())),
+        Aim::Live { target, .. } if let Some(number) = ctx.dll().driver.chosen(target) => Ok(Reply::Return(number.get())),
         Aim::Live { .. } | Aim::Ended | Aim::NotDc => ctx.fail(win_error(Refused::InvalidPixelFormat), 0),
     }
 }
@@ -137,7 +101,7 @@ fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
 fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, "wglSetPixelFormat", dc)?;
-    ctx.dll_mut().set("wglSetPixelFormat", aim, index.0)?.reply(ctx)
+    ctx.dll_mut().driver.set(aim, index.0).map_err(|halt| ended("wglSetPixelFormat", halt))?.reply(ctx)
 }
 
 /// # 契約

@@ -6,16 +6,13 @@ use sake::guest::Va;
 use sake::run::OpenGl;
 use sake::win::abi::{Guest, read_c_string};
 use sake::win::api::{Api, Dll, api};
-use sake::win::args::{Coord, Extent, GlBits, GlEnum};
+use sake::win::args::{Coord, GlBits, GlEnum};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, WinError};
 use sake_gl::extension::Extension;
 use sake_gl::frame::blit::{Blit, Corners};
 use sake_gl::order::Order;
-use sake_gl::hint::HintRect;
-use sake_gl::list::Making;
 
-use super::query::ask;
 use super::entries::{ENTRIES, MODERN};
 use super::Opengl32;
 
@@ -68,7 +65,7 @@ fn found(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Reply, End> {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
 fn wgl_get_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Result<Reply, End> {
     let thread = ctx.thread();
-    if !ctx.dll().is_current(thread) {
+    if !ctx.dll().driver.is_current(thread) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     found(ctx, name)
@@ -80,22 +77,6 @@ fn wgl_get_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
 fn wgl_get_default_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Result<Reply, End> {
     found(ctx, name)
-}
-
-/// # 契約
-/// - 後: いつも 0。四角を次の入れ替えに知らせる。glBegin と glEnd の間は GL_INVALID_OPERATION、取っておくだけのリストを作っている間は何もせず、リストにも入らない @test(sake::guests wglext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
-pub(super) fn gl_add_swap_hint_rect(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height)): (Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
-    // 知らせはリストに入らない。取っておくだけのリストを作っている間は、行いもしない。
-    let now = ask(ctx, |context| {
-        context.outside()?;
-        Ok(context.draft.as_ref().is_none_or(|draft| draft.detached || matches!(draft.making, Making::Perform)))
-    });
-    if now == Some(true) {
-        let thread = ctx.thread();
-        ctx.dll_mut().hint(thread, HintRect { x, y, width, height });
-    }
-    Ok(Reply::Return(0))
 }
 
 /// `glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter)` の引数。
