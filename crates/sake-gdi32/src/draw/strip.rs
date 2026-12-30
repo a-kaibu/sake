@@ -134,7 +134,7 @@ pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi
         stamp_strip(ctx, api, Side::Bitmap(copy), Side::Bitmap(source), Place { to: (0, 0), size: (width, height), from: (0, 0) }, Stamp::Copy)?;
     }
     let pixels = strip_pixels(ctx, api, copy, [0, 0, width, height])?.into_iter().flatten().collect();
-    super::super::api::delete_object(ctx, (copy,))?;
+    super::super::api::delete_object(ctx, copy)?;
     Ok(Some(Copied { size, pixels }))
 }
 
