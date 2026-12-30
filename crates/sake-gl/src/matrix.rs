@@ -5,6 +5,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use crate::component::Component;
 use sake_save::Save;
 use core::cmp::Ordering;
 
@@ -19,6 +20,16 @@ pub struct Matrix(pub [[f32; 4]; 4]);
 const RADIANS: f32 = core::f32::consts::PI / 180.0;
 
 impl Matrix {
+    /// 列の順の十六の数の行列。
+    ///
+    /// # 契約
+    /// - 後: 四つずつが列の行列 (倍精度は丸める) @test(columns_fill_the_matrix_in_order)
+    #[must_use]
+    pub fn columns<T: Component>(parts: [T; 16]) -> Matrix {
+        let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = parts.map(Component::number);
+        Matrix([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]])
+    }
+
     /// 単位行列。
     pub const IDENTITY: Matrix = Matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]);
 

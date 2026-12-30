@@ -15,6 +15,7 @@ pub use view::View;
 use view::settled;
 mod strings;
 
+pub mod calls;
 pub mod quadric;
 pub mod scale;
 

@@ -19,11 +19,11 @@ pub static APIS: [Api; 24] = [
     api!(Opengl32, "glFlush", Do(|(): ()| Command::Flush)),
     api!(Opengl32, "glFrustum", Do(|planes: [f64; 6]| Command::Frustum(sides(planes)))),
     api!(Opengl32, "glLoadIdentity", Do(|(): ()| Command::LoadIdentity)),
-    api!(Opengl32, "glLoadMatrixd", Behind(|parts: [f64; 16]| Command::LoadMatrix(matrix(parts)))),
-    api!(Opengl32, "glLoadMatrixf", Behind(|parts: [f32; 16]| Command::LoadMatrix(matrix(parts)))),
+    api!(Opengl32, "glLoadMatrixd", Behind(|parts: [f64; 16]| Command::LoadMatrix(Matrix::columns(parts)))),
+    api!(Opengl32, "glLoadMatrixf", Behind(|parts: [f32; 16]| Command::LoadMatrix(Matrix::columns(parts)))),
     api!(Opengl32, "glMatrixMode", Do(|(mode,): (GlEnum,)| Command::MatrixMode(mode.0))),
-    api!(Opengl32, "glMultMatrixd", Behind(|parts: [f64; 16]| Command::MultMatrix(matrix(parts)))),
-    api!(Opengl32, "glMultMatrixf", Behind(|parts: [f32; 16]| Command::MultMatrix(matrix(parts)))),
+    api!(Opengl32, "glMultMatrixd", Behind(|parts: [f64; 16]| Command::MultMatrix(Matrix::columns(parts)))),
+    api!(Opengl32, "glMultMatrixf", Behind(|parts: [f32; 16]| Command::MultMatrix(Matrix::columns(parts)))),
     api!(Opengl32, "glOrtho", Do(|planes: [f64; 6]| Command::Ortho(sides(planes)))),
     api!(Opengl32, "glPopAttrib", Do(|(): ()| Command::PopAttrib)),
     api!(Opengl32, "glPopMatrix", Do(|(): ()| Command::PopMatrix)),
@@ -37,15 +37,6 @@ pub static APIS: [Api; 24] = [
     api!(Opengl32, "glTranslatef", Do(translation::<f32>)),
     api!(Opengl32, "glViewport", Do(Command::Viewport)),
 ];
-
-/// 列の順の十六の数の行列。
-///
-/// # 契約
-/// - 後: 四つずつが列の行列 (倍精度は丸める) @test(sake::guests glset::the_default_host_matches_windows)
-pub(super) fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
-    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = parts.map(Component::number);
-    Matrix([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]])
-}
 
 /// glOrtho と glFrustum の引数。
 ///
