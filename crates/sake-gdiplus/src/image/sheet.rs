@@ -4,7 +4,12 @@
 //! 分け合い、どちらかを書くか貸し出そうとしたときに、その絵の分だけを新しく確保して分かれる (guest/gdipshare.golden)。
 
 
+use core::fmt::Debug;
+
 use sake::end::{Broken, End};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_gdiplus_core::image::leave::{Discard, leave};
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -27,8 +32,7 @@ mod held;
 
 pub(crate) use held::{leave_sheet, fresh_plane, pixel_block, open_sheet, sole_sheet};
 
-/// GDI+ が画素を持つ絵の、幅と高さの最大。
-const MOST_SIDE: u32 = 0x01ff_ffff;
+use sake_gdiplus_core::image::create::MOST_SIDE;
 
 /// ゲストのメモリの画素の番地。
 pub(crate) trait Placed {
@@ -93,24 +97,6 @@ pub(crate) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static st
 /// - 後: 一つの絵が使う、貸し出していない画素の番号 @test(sake::guests gdipshare::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Plane, Palette, bool)) -> Result<u32, End>)]
 pub(crate) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plane, palette, owned): (Plane, Palette, bool)) -> Result<u32, End> {
-    let sheets = &mut ctx.dll_mut().sheets;
-    let key = sheets.made;
-    let Some(next) = key.checked_add(1) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
-    sheets.made = next;
-    sheets.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None, resized: false });
+    let Some(key) = ctx.dll_mut().sheets.add(plane, palette, owned) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
     Ok(key)
 }
-
-/// 番号 `key` の画素を分け合う絵を一つ増やす。
-///
-/// # 契約
-/// - 拒む: 表に無いか、数が尽きれば内部の不変条件の違反
-/// - 後: 数が一つ増える @test(sake::guests gdipshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
-pub(crate) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
-    let sheet = sheet_mut(ctx, key)?;
-    let Some(users) = sheet.users.checked_add(1) else { return Err(lost()) };
-    sheet.users = users;
-    Ok(())
-}
-
