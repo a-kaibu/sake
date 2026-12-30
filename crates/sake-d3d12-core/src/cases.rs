@@ -1,6 +1,6 @@
 //! d3d12 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// d3d12 の、扱わない使い方。
     D3d12Case {
         AdapterAnswer = "DXCore のアダプターか、同じ照会に違う答えを返すアダプター",

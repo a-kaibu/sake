@@ -17,7 +17,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::memory::{put_length, read, word};
+use super::memory::{put_length, word};
 use super::{CryptStringCase, Encoding, Strings, case};
 use crate::decode::{self, Failure, Outcome};
 use crate::{BINARY, STRICT};
@@ -65,13 +65,13 @@ fn source(state: &mut Strings<'_>, encoding: Encoding, text: Va, count: u32, fla
     let exhausted = || Halt::Exhausted(kome::Resource::HostMemory);
     let len = sake_num::host_len(count);
     if encoding == Encoding::Ansi || decode::copies_as_is(flags) {
-        let bytes = if count == 0 { state.guest.c_string(text, usize::MAX)?.ok_or_else(exhausted)? } else { read(&mut state.guest, text, len)? };
+        let bytes = if count == 0 { state.guest.c_string(text, usize::MAX)?.ok_or_else(exhausted)? } else { state.guest.read_vec(text, len)? };
         return Ok(Some(Source { text: bytes, raw: Raw::Guest(text) }));
     }
     let units: Vec<u16> = if count == 0 {
         state.guest.wide_string(text, usize::MAX)?.ok_or_else(exhausted)?
     } else {
-        let bytes = read(&mut state.guest, text, decode::wide_bytes(len))?;
+        let bytes = state.guest.read_vec(text, decode::wide_bytes(len))?;
         bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect()
     };
     if units.is_empty() {
@@ -128,7 +128,7 @@ fn binary(state: &mut Strings<'_>, source: &Source, outputs: Outputs, capacity: 
         return finished(state, outputs, [source.text.len(), 0, used], error);
     };
     let copied = if let Some(from) = from {
-        read(&mut state.guest, from, capacity)?
+        state.guest.read_vec(from, capacity)?
     } else {
         let mut copied = source.text.clone();
         copied.resize(capacity, 0);
