@@ -78,16 +78,6 @@ static void decimal(int value) {
     put(digits + at);
 }
 
-static BOOL same_row(int a, int b) {
-    int x;
-    for (x = 0; x < WIDTH; x++) {
-        if (shade(x, a) != shade(x, b)) {
-            return FALSE;
-        }
-    }
-    return TRUE;
-}
-
 /*
  * 名前の欄の内側 (縁の 1 画素を除く) の印。字の画素は書かない (MessageBox の書体の Segoe UI は字の命令を実行できず、
  * 画素が実機と違う)。
@@ -126,6 +116,16 @@ static void mask(void) {
 static DWORD shade(int x, int y) {
     int at = y * WIDTH + x;
     return lettered[at] ? 0x01000000u : pixels[at] & 0xFFFFFFu;
+}
+
+static BOOL same_row(int a, int b) {
+    int x;
+    for (x = 0; x < WIDTH; x++) {
+        if (shade(x, a) != shade(x, b)) {
+            return FALSE;
+        }
+    }
+    return TRUE;
 }
 
 static void dump(void) {
