@@ -20,6 +20,7 @@ pub mod creation;
 pub mod depth;
 pub mod device7;
 pub mod devices;
+pub mod directdraw;
 pub mod display;
 pub mod drivers;
 pub mod execute;

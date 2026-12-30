@@ -16,7 +16,9 @@ use super::api::{DDSD_HEIGHT, DDSD_WIDTH, DD_OK, E_INVALIDARG, read_word, read_w
 use super::desc::DESC_LEN;
 use super::faces::DrawVersion;
 use super::refs::draw_version;
-use super::query::{DescForm, mode_desc};
+use super::query::DescForm;
+use sake::win::kernel32::vm::ended;
+use sake_ddraw_core::directdraw::mode::{Shown, mode_desc};
 
 const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";
 
@@ -129,7 +131,7 @@ fn mode_calls(refresh: Refresh, size: Option<(u32, u32)>, form: DescForm, contex
     let mut from = 0usize;
     while let Some((at, (mode, rate))) = next_mode(refresh, size, from) {
         // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。レートがあれば旗は同じまま欄だけが入る。
-        let desc = mode_desc(mode, rate, form)?;
+        let desc = mode_desc(Shown { mode, rate }, form).map_err(|halt| ended("IDirectDraw7::EnumDisplayModes", halt))?;
         calls.push(vec![Arg::Frame(form.frame()), Arg::Cleared { far: 0xD4, near: 0x2C }, Arg::Block(desc), Arg::Value(context)]);
         from = at.wrapping_add(1);
     }

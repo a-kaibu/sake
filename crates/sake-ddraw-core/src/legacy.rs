@@ -45,5 +45,6 @@ pub const fn stage_default_sixth(state: u32) -> Option<u32> {
     }
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

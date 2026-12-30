@@ -8,7 +8,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
-use crate::codes::{DD_OK, DDERR_INVALIDOBJECT, DDERR_MOREDATA, DDERR_NOTFOUND, E_INVALIDARG};
+use crate::codes::{DD_OK, DDERR_INVALIDOBJECT, DDERR_INVALIDPARAMS, DDERR_MOREDATA, DDERR_NOTFOUND, E_INVALIDARG};
 use crate::creation::DDSCAPS_TEXTURE;
 use crate::surface::describe;
 use crate::wire::{Caps2, Layout};
@@ -206,3 +206,24 @@ pub fn get_surface_desc(mut state: Surfaces<'_>, (this, desc): (ComObject, Va)) 
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+/// GetFlipStatus。実機: 旗が 0 だと DDERR_INVALIDPARAMS、1 だと DD_OK (ddflip.golden)。
+///
+/// # Errors
+///
+/// 面でなければ扱わない使い方。
+pub fn get_flip_status(state: Surfaces<'_>, (this, flags): (ComObject, Flags)) -> Result<Answer, Halt> {
+    state.table.surface(this.0)?;
+    Ok(Answer::new(if flags.0 == 0 { DDERR_INVALIDPARAMS } else { DD_OK }))
+}
+
+/// GetDDInterface。面を作った DirectDraw のインターフェイスを渡す。
+///
+/// # Errors
+///
+/// 面でないか、書けない出力先なら扱わない使い方。参照の数があふれれば上限。
+pub fn get_dd_interface(mut state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    let maker = state.table.surface(this.0)?.owner.face;
+    state.lend(out, ComObject(maker))?;
+    Ok(Answer::new(DD_OK))
+}
