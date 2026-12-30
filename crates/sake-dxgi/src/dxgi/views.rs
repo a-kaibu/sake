@@ -1,5 +1,6 @@
 //! 処理の関数に渡す、状態の借用。
 
+use sake_d3d11_core::object::offering::Offering;
 use sake_d3d11_core::object::unknown::Unknown;
 use sake_d3d11_core::object::binding::Binding;
 use sake_d3d11_core::object::creating::Creating;
@@ -58,4 +59,11 @@ pub(crate) fn unknown<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Unknown<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Unknown { objects: &mut dll.objects, farewells: &mut dll.farewells, guest: Guest::new(env, process) }
+}
+
+/// 資源の並びの方法の、オブジェクトの表とゲストのメモリ。
+pub(crate) fn offering<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Offering<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Offering { objects: &mut dll.objects, guest: Guest::new(env, process) }
 }

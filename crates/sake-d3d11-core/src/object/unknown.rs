@@ -13,9 +13,11 @@ use crate::lives::{Id, Objects};
 mod counting;
 mod data;
 mod device;
+mod owners;
 pub use counting::{AddRef, QueryInterface, Querying, Release, Releasing, Released};
 pub use data::{GetPrivateData, Owed, SetPrivateData, SetPrivateDataInterface};
 pub use device::{GetDevice, GetDevice10, GetImmediateContext, Handed};
+pub use owners::{GetClassLinkage, GetOwner, GetParent};
 #[cfg(test)]
 mod tests;
 

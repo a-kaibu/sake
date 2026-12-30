@@ -6,7 +6,7 @@ use sake_d3d11_core::object::device::FormatUse;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{ComObject, DataLength, DxgiFormat, Number};
+use sake::win::args::{ComObject, DataLength, DxgiFormat};
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::formats::support;
@@ -15,7 +15,7 @@ use super::bind::{pointers};
 use super::query::get_predication;
 use super::formats::{check_multisample_quality_levels, write_support};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
-use crate::dxgi::object::{face, put, put_words};
+use crate::dxgi::object::{face, put_words};
 
 /// 出力先 `out` の `count` 個のポインタ (NULL の出力先は無いもの) を、面 `shown` の番地に差し替える。
 ///
@@ -49,34 +49,6 @@ pub(super) fn get_predication10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value):
     let reply = get_predication(ctx, (this, out, value))?;
     reface(ctx, "ID3D10Device1::GetPredication", (out.get(), 1), Face::D3d10Query)?;
     Ok(reply)
-}
-
-/// ID3D10Device1::SetTextFilterSize。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: 何も覚えない @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Number)) -> Result<Reply, End>)]
-pub(super) fn set_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _width, _height): (ComObject, Number, Number)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D10Device1::SetTextFilterSize", this.0)?;
-    Ok(Reply::Return(0))
-}
-
-/// ID3D10Device1::GetTextFilterSize。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: NULL でない出力先に 0 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Device1::GetTextFilterSize";
-    ctx.dll().device(API, this.0)?;
-    for out in [width, height] {
-        if out.get() != 0 {
-            put(ctx, API, out.get(), &0u32.to_le_bytes())?;
-        }
-    }
-    Ok(Reply::Return(0))
 }
 
 /// ID3D10Device1::CheckFormatSupport。

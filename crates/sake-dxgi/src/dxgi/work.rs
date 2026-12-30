@@ -18,16 +18,11 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Kind, face, put, put_words, refused};
+use super::object::{face, put};
 use sake_d3d11_core::faces::Face;
-use sake_d3d11_core::lives::Id;
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
-use crate::d3d11::Kind as Child;
 use crate::d3d11::create::{code, settle};
 use sake_d3d11_core::describe::{plane, surface_bind};
-
-/// DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY。
-const SHARED_MEMORY: u32 = 2;
 
 /// IDXGIDevice::CreateSurface。
 ///
@@ -63,87 +58,6 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, us
         let surface = face(ctx, id, Face::DxgiSurface)?;
         let at = Table { base: out.get(), stride: 4 }.at(slot).ok_or(unsupported(API, DxgiCase::BadPointer))?;
         put(ctx, API, at, &surface.to_le_bytes())?;
-    }
-    Ok(Reply::Return(S_OK))
-}
-
-/// ゲストの並び `list` の `count` 個の資源の番号。
-///
-/// # 契約
-/// - 拒む: 装置の子の資源でないポインタ、読めない番地なら `End`
-/// - 後: 並びの順の番号 @test(sake::guests dxgiwork::the_default_host_matches_windows)
-/// - 失敗: ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Va, u32) -> Result<Vec<Id>, End>)]
-fn resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: Va, count: u32) -> Result<Vec<Id>, End> {
-    let mut ids = Vec::new();
-    for slot in 0..count {
-        let at = Table { base: list.get(), stride: 4 }.at(slot).ok_or(unsupported(api, DxgiCase::BadPointer))?;
-        let pointer: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, DxgiCase::BadPointer)?;
-        let id = ctx.dll().id(api, pointer)?;
-        let Kind::Child(Child::Resource(_)) = ctx.dll().object(ctx.dll().root(id)?)?.kind else {
-            return Err(unsupported(api, DxgiCase::NotResource));
-        };
-        ids.push(id);
-    }
-    Ok(ids)
-}
-
-/// IDXGIDevice::QueryResourceResidency。
-///
-/// # 契約
-/// - 拒む: 装置でない、資源でないポインタ、読み書きできない番地なら `End`
-/// - 後: 並びか出力先が NULL なら E_INVALIDARG。他は資源の数だけ DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY を書いて S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Param)) -> Result<Reply, End>)]
-pub(super) fn query_residency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, list, out, count): (ComObject, Va, Va, Param)) -> Result<Reply, End> {
-    const API: &str = "IDXGIDevice::QueryResourceResidency";
-    ctx.dll().device(API, this.0)?;
-    if list.get() == 0 || out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let ids = resources(ctx, API, list, count.0)?;
-    put_words(ctx, API, out, ids.iter().map(|_| SHARED_MEMORY))?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// IDXGIDevice2::OfferResources。
-///
-/// # 契約
-/// - 拒む: 装置でない、資源でないポインタ、読めない番地なら `End`
-/// - 後: 順が 1 から 3 の外か、並びが NULL で数が 0 でないか、手放したままの資源があれば E_INVALIDARG で何も変えない。他は全てを手放して S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param, Va, Param)) -> Result<Reply, End>)]
-pub(super) fn offer_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, priority): (ComObject, Param, Va, Param)) -> Result<Reply, End> {
-    const API: &str = "IDXGIDevice2::OfferResources";
-    ctx.dll().device(API, this.0)?;
-    if !(1..=3).contains(&priority.0) || (list.get() == 0 && count.0 != 0) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let ids = resources(ctx, API, list, count.0)?;
-    let done = ctx.dll_mut().objects.offer(&ids, true).map_err(refused)?;
-    Ok(Reply::Return(if done { S_OK } else { E_INVALIDARG }))
-}
-
-/// IDXGIDevice2::ReclaimResources。
-///
-/// # 契約
-/// - 拒む: 装置でない、資源でないポインタ、読み書きできない番地、数が 0 なら `End`
-/// - 後: 並びが NULL か、手放していない資源があれば E_INVALIDARG で何も変えない。他は全てを取り戻し、出力先があれば資源ごとに FALSE (捨てていない) を書いて S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 取り戻した後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn reclaim_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, discarded): (ComObject, Param, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDXGIDevice2::ReclaimResources";
-    ctx.dll().device(API, this.0)?;
-    if list.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if count.0 == 0 {
-        return Err(unsupported(API, DxgiCase::ReclaimNothing));
-    }
-    let ids = resources(ctx, API, list, count.0)?;
-    if !ctx.dll_mut().objects.offer(&ids, false).map_err(refused)? {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if discarded.get() != 0 {
-        put_words(ctx, API, discarded, ids.iter().map(|_| 0))?;
     }
     Ok(Reply::Return(S_OK))
 }
