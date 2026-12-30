@@ -211,7 +211,6 @@ impl<K: Chained + 'static, S: Source + 'static> Operation for Present<K, S> {
     /// # 契約
     /// - 拒む: 出し元の種類でない、窓が無いなら止まる
     /// - 後: 裏の面を窓へ出して D3D_OK。最後のエラーは ERROR_INVALID_PARAMETER (全画面は 0)。矩形を使えない出し方の矩形、領域、空か逆向きの矩形は INVALIDCALL、Reset に失敗した後の装置は D3DERR_DEVICELOST @test(super::tests::only_a_usable_request_reaches_the_window) @test(sake::guests d3d8flip::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 変えうる objects — 画素を回す途中で止まる
     fn start(state: Presenter<'_, K>, args: Args) -> Result<Step<Paint, Shown>, Halt> {
         if let Some(answer) = S::gate(state.objects, args.0.0)? {
             return Ok(Step::Done(Answer::new(answer)));
