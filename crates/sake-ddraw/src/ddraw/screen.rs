@@ -6,7 +6,6 @@
 use sake_ddraw_core::cover::{Change, Extent, moves};
 use sake_ddraw_core::display::{self, Depth};
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
 use sake_raster::geom::{Point, Size};
 use sake_raster::surface::blit;
 use sake_raster::surface::plane::{Format, Plane, Rect};
@@ -139,22 +138,6 @@ pub(super) fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_
         write(surface).ok_or(state("確かめた転送ができない"))?;
         blit::clear_high_bits(surface, face, part).ok_or(state("ウィンドウの面の画素"))
     })
-}
-
-/// 本体の表示モードと、表示の層が持つ参照。
-#[derive(Debug, Default, Save)]
-pub(crate) struct Display {
-    /// SetDisplayMode で決めた表示モード (幅・高さ・深さ)。
-    pub(crate) mode: Option<(u32, u32, u32)>,
-    /// 8 と 16 ビットの表示モードで、表示の層が参照し続ける主面。
-    pub(crate) held: Option<u32>,
-    /// 表示モードを初めて替える前の画面の大きさ。戻すときと本体を放すときに戻す。
-    pub(crate) before: Option<Extent>,
-}
-
-impl Display {
-    /// 表示モードを決めていない。
-    pub(crate) const UNSET: Display = Display { mode: None, held: None, before: None };
 }
 
 /// 本体 `this` の表示モードの深さ。

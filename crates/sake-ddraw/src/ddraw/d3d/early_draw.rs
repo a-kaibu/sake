@@ -7,6 +7,7 @@ mod viewport;
 pub(in crate::ddraw) use immediate::{begin, begin_indexed, vertex, index, end};
 pub(in crate::ddraw) use viewport::{clear_viewport, clear2_viewport};
 
+pub(crate) use sake_ddraw_core::scene::Batch;
 use sake_ddraw_core::buffers::{Run, gathered};
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
@@ -22,7 +23,6 @@ use sake_ddraw_core::view::{clearable, lamp, material_fill, material_words};
 use sake_ddraw_core::vertices::unpicked;
 use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
-use sake_save::Save;
 
 use super::backdrop::paint;
 use super::draw::{clear, cleared_areas, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
@@ -47,23 +47,6 @@ const D3DDP_DONOTUPDATEEXTENTS: u32 = 8;
 const FLAGS: u32 = D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS;
 /// Direct3D 7 からある番号の状態の始まり。
 const LATER: usize = 136;
-
-/// Begin から End の間に渡された頂点。
-#[derive(Debug, Save)]
-pub(crate) struct Batch {
-    /// 図形の種類。
-    kind: u32,
-    /// 頂点の形。
-    fvf: u32,
-    /// 頂点の数。
-    count: u32,
-    /// 頂点の並び。
-    bytes: Vec<u8>,
-    /// 始めたときの旗。
-    flags: u32,
-    /// BeginIndexed で始めた組の索引。Begin の組には無い。
-    picks: Option<Vec<u16>>,
-}
 
 /// 頂点の形: Direct3D 5 の番号 (D3DVERTEX・D3DLVERTEX・D3DTLVERTEX) か、Direct3D 6 の FVF。知らない番号は `End`。
 fn fvf_of(ddraw: &Ddraw, api: &'static str, this: u32, form: u32) -> Result<u32, End> {
