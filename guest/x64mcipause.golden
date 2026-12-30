@@ -1,7 +1,7 @@
 mcipause: start
 clip=0x00011000
 windows=0x00000001
-open=0x00000000 error=0x0000007e
+open=0x00000000 error=0x00000000
 open.device=0x00000001
 length=0x00000000 error=0x00000000
 length.value=0x0000002d
