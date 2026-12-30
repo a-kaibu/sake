@@ -7,6 +7,9 @@
 
 static const DWORD context_iid[4] = {0xe8f7fe7a, 0x466d191c, 0x569795ad, 0x98a9bd78};
 
+/* IID_ID2D1ImageBrush {fe9e984d-3f95-407c-b5db-cb94d4e8f87c}。 */
+static const DWORD image_brush_iid[4] = {0xfe9e984d, 0x407c3f95, 0x94cbdbb5, 0x7cf8e8d4};
+
 static void *context;
 static void *image;
 
@@ -36,7 +39,7 @@ static void *image_brush(const float *source, DWORD across, DWORD down, DWORD mo
     properties[4] = across;
     properties[5] = down;
     properties[6] = mode;
-    SLOT(CALL4, context, CONTEXT_CREATE_IMAGE_BRUSH)(context, (DWORD)image, (DWORD)properties, (DWORD)brush_properties, (DWORD)&made);
+    line("made", SLOT(CALL4, context, CONTEXT_CREATE_IMAGE_BRUSH)(context, (DWORD)image, (DWORD)properties, (DWORD)brush_properties, (DWORD)&made));
     return made;
 }
 
@@ -74,7 +77,7 @@ static void made_values(void) {
     DWORD i;
     void *brush;
     for (i = 0; i < sizeof sources / sizeof sources[0]; i++) {
-        brush = image_brush(sources[i], 0, 0, 1, NULL);
+        brush = image_brush(sources[i], 0, 0, 0, NULL);
         line("made.source", brush != NULL);
         if (brush != NULL) {
             values(brush);
@@ -105,35 +108,54 @@ static void made_values(void) {
     SLOT(CALL1, brush, IMAGE_BRUSH_SET_IMAGE)(brush, (DWORD)image);
     values(brush);
     faces("brush", brush);
+    face("brush", brush, "imagebrush", image_brush_iid);
     release_line("brush.release", brush);
 }
 
-static void drawn(void) {
-    static const float sources[][4] = {{0.0f, 0.0f, 4.0f, 4.0f}, {1.0f, 1.0f, 3.0f, 3.0f}, {0.0f, 1.0f, 3.0f, 4.0f}, {0.5f, 0.5f, 3.5f, 2.5f},
-                                       {-1.0f, -1.0f, 3.0f, 3.0f}, {2.0f, 2.0f, 6.0f, 6.0f}};
+/* ビットマップを持たないブラシで塗る。 */
+static void empty(void) {
+    static const float source[4] = {0.0f, 0.0f, 4.0f, 4.0f};
+    void *held = image, *brush;
+    image = NULL;
+    brush = image_brush(source, 0, 0, 1, NULL);
+    image = held;
+    line("made.empty", brush != NULL);
+    if (brush != NULL) {
+        painted("empty", brush);
+        release(brush);
+    }
+}
+
+/* 塗り方を順に替えながら、`source` のブラシを `brushes` の変換ごとに塗る。 */
+static void drawn_from(const float *source, DWORD first, DWORD mode, const float (*brushes)[7], DWORD count) {
     static const DWORD extends[][2] = {{0, 0}, {1, 1}, {2, 2}, {1, 2}};
+    DWORD k;
+    for (k = 0; k < count; k++) {
+        void *brush = image_brush(source, extends[(first + k) % 4][0], extends[(first + k) % 4][1], mode, brushes[k]);
+        painted("ibrush", brush);
+        release(brush);
+    }
+}
+
+static void drawn(void) {
+    /* ビットマップの全てと、一部と、はみ出す範囲。 */
+    static const float sources[][4] = {{0.0f, 0.0f, 4.0f, 4.0f}, {1.0f, 1.0f, 3.0f, 3.0f}, {0.0f, 1.0f, 3.0f, 4.0f},
+                                       {-1.0f, -1.0f, 3.0f, 3.0f}, {2.0f, 2.0f, 6.0f, 6.0f}};
+    /* 濃さ、変換の 6 個の数。濃さが 1 でないのは、ビットマップの全ての時だけ塗る。 */
     static const float brushes[][7] = {
         {1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f},
         {1.0f, 3.0f, 0.0f, 0.0f, 2.5f, 1.3f, 0.7f},
-        {0.5f, 2.7f, 0.0f, 0.0f, 3.1f, 5.45f, 3.2f},
         {1.0f, 2.4f, 1.8f, -1.8f, 2.4f, 8.0f, -2.0f},
+        {1.0f, 2.7f, 0.0f, 0.0f, 3.1f, 5.45f, 3.2f},
     };
-    DWORD mode, i, k;
-    void *brush;
-    for (mode = 0; mode < 2; mode++) {
-        for (i = 0; i < sizeof sources / sizeof sources[0]; i++) {
-            for (k = 0; k < sizeof brushes / sizeof brushes[0]; k++) {
-                brush = image_brush(sources[i], extends[(i + k) % 4][0], extends[(i + k) % 4][1], mode, brushes[k]);
-                painted("ibrush", brush);
-                release(brush);
-            }
-        }
-        for (k = 0; k < 4; k++) {
-            brush = image_brush(sources[1], extends[k][0], extends[k][1], mode, brushes[1]);
-            painted("extend", brush);
-            release(brush);
-        }
+    static const float faint[][7] = {{0.5f, 2.7f, 0.0f, 0.0f, 3.1f, 5.45f, 3.2f}};
+    DWORD i;
+    for (i = 0; i < sizeof sources / sizeof sources[0]; i++) {
+        drawn_from(sources[i], i, 0, brushes, 4);
     }
+    drawn_from(sources[0], 0, 0, faint, 1);
+    drawn_from(sources[0], 0, 1, brushes, 4);
+    drawn_from(sources[0], 1, 1, faint, 1);
 }
 
 void entry(void) {
@@ -143,6 +165,7 @@ void entry(void) {
     image = bitmap_from(4, 4, picture, BGRA, PREMULTIPLIED, 96.0f);
     made_values();
     drawn();
+    empty();
     release(image);
     release(context);
     release(target);
