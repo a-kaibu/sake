@@ -1,26 +1,15 @@
 //! 私有のデータの方法。
 
 use sake_winapi::args::{ComObject, DataLength, Flags};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_core::end::Broken;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{D3d8Case, Described, Resourcing, object, object_mut, read_words, refused};
-use crate::common::{D3D_OK, NOTFOUND, OUTOFMEMORY, PRIVATE_LIMIT, Query, early_answer};
+use crate::common::{D3D_OK, NOTFOUND, OUTOFMEMORY, PRIVATE_LIMIT, Unsized, sized};
 
 /// 測った私有のデータの旗 (値の写し)。
 const BY_VALUE: u32 = 0;
-
-/// 私有のデータの要る大きさ `len` を `size` へ書き、データを書く前に答えが決まればその答え。
-///
-/// # 契約
-/// - 拒む: 渡された大きさを読めないか、要る大きさを書けなければ止まる
-/// - 後: `size` の語は `len`。答えは [`early_answer`] @test(sake_d3d9_core::d3d8::resource::tests::private_data_comes_back)
-fn sized(guest: &mut Guest<'_>, (data, size): (Va, Va), len: u32) -> Result<Option<u32>, Halt> {
-    let room = u32::from_le_bytes(guest.read(size).map_err(|_| refused(D3d8Case::UnreadableArgs))?);
-    guest.write(size, &len.to_le_bytes()).map_err(|_| refused(D3d8Case::UnwritableOut))?;
-    Ok(early_answer(Query { data: data.get(), room, len }))
-}
 
 /// IDirect3DResource8::SetPrivateData — 面と立体の段も同じ。
 ///
@@ -52,7 +41,13 @@ pub fn get_private_data<K: Described>(state: Resourcing<'_, K>, (this, key, data
         return Ok(Answer::new(NOTFOUND));
     };
     let len = u32::try_from(bytes.len()).map_err(|_| Halt::Broken(Broken::State("私有のデータの大きさ")))?;
-    if let Some(answer) = sized(&mut guest, (data, size), len)? {
+    let early = sized(&mut guest, (data, size), len).map_err(|side| {
+        refused(match side {
+            Unsized::Unreadable => D3d8Case::UnreadableArgs,
+            Unsized::Unwritable => D3d8Case::UnwritableOut,
+        })
+    })?;
+    if let Some(answer) = early {
         return Ok(Answer::new(answer));
     }
     guest.write(data, bytes).map_err(|_| refused(D3d8Case::UnwritableOut))?;
