@@ -15,17 +15,6 @@ use crate::dxgi::object::{Kind, face, put};
 use crate::dxgi::Dxgi;
 
 impl Dxgi {
-    /// 装置 `device` のクラスの結び付き `this` の番号。
-    ///
-    /// # 契約
-    /// - 拒む: この装置の結び付きでなければ `End`
-    /// - 後: 番号 @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-    pub(super) fn linkage(&self, api: &'static str, this: u32, device: Id) -> Result<Id, End> {
-        let id = self.id(api, this)?;
-        let ours = matches!(self.object(id)?.kind, Kind::Child(Child::Linkage(_))) && self.device_of(id)? == device;
-        if ours { Ok(id) } else { Err(unsupported(api, D3d11Case::ClassLinkage)) }
-    }
-
     /// インスタンス `this` と、作った結び付き。
     fn instance(&self, api: &'static str, this: u32) -> Result<(Id, &Instance), End> {
         let id = self.id(api, this)?;
