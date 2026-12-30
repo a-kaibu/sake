@@ -5,8 +5,9 @@
  */
 #include "out.h"
 #include "user.h"
+#include "mciparams.h"
 
-IMPORT DWORD WINAPI mciSendCommandA(DWORD id, UINT msg, DWORD flags, DWORD param);
+IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, DWORD flags, void *params);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HANDLE WINAPI FindResourceA(HINSTANCE module, LPCSTR name, LPCSTR type);
 IMPORT HANDLE WINAPI LoadResource(HINSTANCE module, HANDLE info);
@@ -19,12 +20,13 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 #define CLIP "mcipause.mpg"
 #define MM_MCINOTIFY 0x03B9u
 
+/* MCI_OPEN_PARMS の欄を、番地の幅の語の並びで持つ。 */
 typedef struct {
-    DWORD callback;
-    DWORD device;
-    LPCSTR type;
-    LPCSTR element;
-    LPCSTR alias;
+    WORD_PTR callback;
+    WORD_PTR device;
+    WORD_PTR type;
+    WORD_PTR element;
+    WORD_PTR alias;
 } OPEN;
 
 static HWND top;
@@ -60,11 +62,11 @@ static void drain(const char *name, DWORD span) {
     } while (GetTickCount() - start < span);
 }
 
-static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, void *param) {
+static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, WORD_PTR *param) {
     DWORD result;
     DWORD error;
     SetLastError(MARK);
-    result = mciSendCommandA(id, msg, flags, (DWORD)param);
+    result = mci_call(mciSendCommandA, id, msg, flags, param);
     put(name);
     put("=");
     put_hex(result);
@@ -81,55 +83,55 @@ static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, void *pa
 
 static DWORD open_as(const char *name, LPCSTR element) {
     OPEN open;
-    open.callback = (DWORD)child;
+    open.callback = (WORD_PTR)child;
     open.device = 0;
-    open.type = "mpegvideo";
-    open.element = element;
-    open.alias = NULL;
-    send_to(name, 0, 0x803, 0x2200, &open);
+    open.type = (WORD_PTR)"mpegvideo";
+    open.element = (WORD_PTR)element;
+    open.alias = 0;
+    send_to(name, 0, 0x803, 0x2200, &open.callback);
     put(name);
-    line(".device", open.device);
-    return open.device;
+    line(".device", (DWORD)open.device);
+    return (DWORD)open.device;
 }
 
 static void aim(const char *name, DWORD id) {
-    DWORD window[4];
-    window[0] = (DWORD)child;
-    window[1] = (DWORD)child;
+    WORD_PTR window[4];
+    window[0] = (WORD_PTR)child;
+    window[1] = (WORD_PTR)child;
     window[2] = 0;
     window[3] = 0;
     send_to(name, id, 0x841, 0x150000, window);
 }
 
 static void play(const char *name, DWORD id, DWORD flags, DWORD from) {
-    DWORD param[3];
-    param[0] = (DWORD)child;
+    WORD_PTR param[3];
+    param[0] = (WORD_PTR)child;
     param[1] = from;
     param[2] = 0;
     send_to(name, id, 0x806, flags, param);
 }
 
 static void plain(const char *name, DWORD id, UINT msg, DWORD flags) {
-    DWORD param = (DWORD)child;
+    WORD_PTR param = (WORD_PTR)child;
     send_to(name, id, msg, flags, &param);
 }
 
 /* MCI_STATUS の値 (4 は MCI_STATUS_MODE、1 は MCI_STATUS_LENGTH)。 */
 static void status(const char *name, DWORD id, DWORD item) {
-    DWORD param[4];
+    WORD_PTR param[4];
     param[0] = 0;
     param[1] = 0xCCCCCCCCu;
     param[2] = item;
     param[3] = 0;
     send_to(name, id, 0x814, 0x100, param);
     put(name);
-    line(".value", param[1]);
+    line(".value", (DWORD)param[1]);
 }
 
 /* 位置は時刻で揺れるので、初め・途中・終わりのどれかを書く。 */
 static DWORD total;
 static void place(const char *name, DWORD id) {
-    DWORD param[4];
+    WORD_PTR param[4];
     param[0] = 0;
     param[1] = 0xCCCCCCCCu;
     param[2] = 2;
@@ -176,13 +178,13 @@ void entry(void) {
 
     device = open_as("open", CLIP);
     {
-        DWORD param[4];
+        WORD_PTR param[4];
         param[0] = 0;
         param[1] = 0;
         param[2] = 1;
         param[3] = 0;
         send_to("length", device, 0x814, 0x100, param);
-        total = param[1];
+        total = (DWORD)param[1];
         line("length.value", total);
     }
     plain("pause.unaimed", device, 0x809, 2);

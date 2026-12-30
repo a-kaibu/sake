@@ -8306,6 +8306,46 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64mcipause"
+about = "MCI の命令を x64 から使う (mcipause.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mciset"
+about = "MCI の命令を x64 から使う (mciset.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcistop"
+about = "MCI の命令を x64 から使う (mcistop.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcivideo"
+about = "MCI の命令を x64 から使う (mcivideo.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mciwave"
+about = "MCI の命令を x64 から使う (mciwave.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64mcistring"
 about = "MCI の文字列の命令を x64 から使う (mcistring.c と同じ)"
 golden = true

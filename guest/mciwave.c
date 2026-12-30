@@ -7,6 +7,7 @@
  */
 #include "winmm.h"
 #include "out.h"
+#include "mciparams.h"
 
 IMPORT DWORD WINAPI mciSendStringA(const char *command, char *answer, UINT size, HWND callback);
 IMPORT DWORD WINAPI mciSendStringW(const WORD *command, WORD *answer, UINT size, HWND callback);
@@ -215,19 +216,26 @@ static void pump(DWORD tries) {
     }
 }
 
-static void command(const char *name, UINT device, UINT msg, DWORD flags, DWORD *params, DWORD count, int wide) {
+static void command(const char *name, UINT device, UINT msg, DWORD flags, WORD_PTR *params, DWORD count, int wide) {
     DWORD i;
     SetLastError(MARK);
-    answer(name, wide ? mciSendCommandW(device, msg, flags, params) : mciSendCommandA(device, msg, flags, params));
+    answer(name, mci_call(wide ? mciSendCommandW : mciSendCommandA, device, msg, flags, params));
     for (i = 0; i < count; i++) {
         put(i == 0 ? " params=" : ",");
-        put_hex(params[i]);
+        put_hex((DWORD)params[i]);
+#ifdef _WIN64
+        /* 番地の幅の欄の上の 32 ビット。 */
+        if ((params[i] >> 32) != 0) {
+            put(" high=");
+            put_hex((DWORD)(params[i] >> 32));
+        }
+#endif
     }
     end();
 }
 
 static void status(const char *name, UINT device, DWORD item, DWORD flags) {
-    DWORD params[4] = {0, 0x55555555, 0, 0};
+    WORD_PTR params[4] = {0, 0x55555555, 0, 0};
     params[2] = item;
     command(name, device, 0x814, flags, params, 4, 0);
 }
@@ -241,7 +249,7 @@ void entry(void) {
     WORD wide[300];
     WORD wide_name[16];
     HWND window;
-    DWORD params[8];
+    WORD_PTR params[8];
     UINT device;
     DWORD i;
     DWORD k;
@@ -473,14 +481,14 @@ void entry(void) {
     command("set.none", device, 0x80D, 0, params, 3, 0);
     command("bogus", device, 0x9FF, 0, params, 0, 0);
     command("no.device", 99, 0x808, 0, params, 0, 0);
-    params[0] = (DWORD)window;
+    params[0] = (WORD_PTR)window;
     command("play.notify", device, 0x806, 1, params, 0, 0);
     pump(200);
     command("close.short", device, 0x804, 0, NULL, 0, 0);
     command("close.closed", device, 0x804, 0, NULL, 0, 0);
     send("open mciwave3.wav type waveaudio alias long", NULL);
     device = mciGetDeviceIDA("long");
-    params[0] = (DWORD)window;
+    params[0] = (WORD_PTR)window;
     params[1] = 0;
     params[2] = 0;
     command("play.closed", device, 0x806, 5, params, 0, 0);
@@ -489,22 +497,22 @@ void entry(void) {
     params[0] = 0;
     params[1] = 0;
     params[2] = 522;
-    params[3] = (DWORD)"mciwave1.wav";
+    params[3] = (WORD_PTR)"mciwave1.wav";
     params[4] = 0;
     command("open.typeid", 0, 0x803, 0x3200, params, 2, 0);
-    command("close", params[1], 0x804, 0, NULL, 0, 0);
+    command("close", (UINT)params[1], 0x804, 0, NULL, 0, 0);
     params[1] = 0;
-    params[2] = (DWORD)"waveaudio";
+    params[2] = (WORD_PTR)"waveaudio";
     command("open.typename", 0, 0x803, 0x2200, params, 2, 0);
-    command("close", params[1], 0x804, 0, NULL, 0, 0);
+    command("close", (UINT)params[1], 0x804, 0, NULL, 0, 0);
     params[1] = 0;
     command("open.byname", 0, 0x803, 0x200, params, 2, 0);
-    command("close", params[1], 0x804, 0, NULL, 0, 0);
+    command("close", (UINT)params[1], 0x804, 0, NULL, 0, 0);
     params[1] = 0;
-    params[3] = (DWORD)"missing.wav";
+    params[3] = (WORD_PTR)"missing.wav";
     command("open.missing", 0, 0x803, 0x2200, params, 2, 0);
-    params[2] = (DWORD)"nodevice";
-    params[3] = (DWORD)"mciwave1.wav";
+    params[2] = (WORD_PTR)"nodevice";
+    params[3] = (WORD_PTR)"mciwave1.wav";
     command("open.nodevice", 0, 0x803, 0x2200, params, 2, 0);
     send("open mciwave1.wav alias plain", NULL);
     send("play plain wait", NULL);
