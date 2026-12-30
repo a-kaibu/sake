@@ -82,7 +82,6 @@ const fn own_icon(index: u32) -> Result<(), Shell32Case> {
 ///   [`needs::first_group`] の拒む実行ファイル、開けないファイル、尽きたハンドルは `Unsupported`
 /// - 後: このファイルの頭の規則の答え。imageres.dll なら [`sake_shell32_core::folders::Shown::Icon`] の組を覚えさせる。他のファイルは
 ///   全体の読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読み込みを出す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hinstance, Va, Index)) -> Result<Reply, End>)]
 fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hinstance, Va, Index)) -> Result<Reply, End> {
     let unreadable = unsupported(API, Shell32Case::UnreadableIconFile);
@@ -117,7 +116,6 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hin
 /// - 拒む: 開けないファイルは `ExtractIconFile`
 /// - 後: 無ければ 0 と ERROR_FILE_NOT_FOUND、ディレクトリは 0 と ERROR_ACCESS_DENIED、空のファイルは 0 と 0、他は全体の読み込みを
 ///   出してスレッドを止める @test(sake::guests exticon::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読み込みを出す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, Va) -> Result<Reply, End>)]
 fn of_file(ctx: &mut Ctx<'_, '_, Shell32>, file: Va) -> Result<Reply, End> {
     match needs::path_kind(ctx, API, file.get())? {
