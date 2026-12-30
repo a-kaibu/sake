@@ -64,7 +64,6 @@ pub(super) use super::api::dc_ref_of;
 use sake_gdi32_core::paint::{Points, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
-use super::regions::Mode;
 use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw, uses_pattern, uses_source};
 use super::tile;
 use sake_gdi32_core::brushing::{self, pattern};

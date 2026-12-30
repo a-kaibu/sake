@@ -41,6 +41,7 @@ pub mod indexed;
 pub mod ink;
 pub mod inside;
 pub mod kerning;
+pub mod letter;
 pub mod letters;
 pub mod lending;
 pub mod line;

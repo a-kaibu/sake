@@ -20,7 +20,6 @@ use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake_gdi32::text::sysface::{Face, FontFile};
-use sake_gdi32::text::system::glyph_of;
 use crate::Gdiplus;
 use crate::font::Font;
 use crate::font::family::{face_in, use_cells};
@@ -205,7 +204,7 @@ impl Text<'_> {
     /// - 拒む: 面に無い字なら `AbsentGlyph`
     /// - 後: 0 でない番号 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     fn found(&self, unit: u16) -> Result<u16, GdiplusCase> {
-        glyph_of(self.font.1, u32::from(unit)).filter(|glyph| *glyph != 0).ok_or(GdiplusCase::AbsentGlyph)
+        self.font.1.glyph_of(u32::from(unit)).filter(|glyph| *glyph != 0).ok_or(GdiplusCase::AbsentGlyph)
     }
 
     /// グリフ `glyph` の送り幅。

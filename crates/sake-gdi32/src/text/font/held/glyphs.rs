@@ -75,7 +75,7 @@ impl Gdi {
     /// - 後: 面の対応のグリフ @test(sake::guests d3dxglyph::the_default_host_matches_windows)
     #[must_use]
     pub fn held_glyph_index(&self, held: HeldFont, unit: u16) -> Option<GlyphIndex> {
-        Some(GlyphIndex(system::glyph_of(self.held_face(held)?.face, u32::from(unit)).absent(Absent::NotFound, 0)))
+        Some(GlyphIndex(self.held_face(held)?.face.glyph_of(u32::from(unit)).absent(Absent::NotFound, 0)))
     }
 
     /// `held` のフォントの tmHeight と tmAscent。TEXTMETRIC の文字の範囲を測っていないフォントでも答える。
