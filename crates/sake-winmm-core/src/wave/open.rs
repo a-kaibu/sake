@@ -2,8 +2,9 @@
 
 use sake_core::end::Broken;
 use sake_save::Save;
-use sake_winapi::args::{DeviceNumber, Flags, Handle, Hwnd, Param};
+use sake_winapi::args::{DeviceNumber, Flags, Handle, Hwnd};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::{HandleOut, SizeT};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::pcm::Pcm;
@@ -39,8 +40,8 @@ pub enum Notify {
     Function {
         /// 手続き。
         proc_addr: u32,
-        /// 手続きへ渡す値。
-        instance: u32,
+        /// 手続きへ渡す値 (番地の幅)。
+        instance: u64,
     },
 }
 
@@ -85,8 +86,8 @@ impl Route {
 /// 確かめが済んで、開く装置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Install {
-    /// HWAVEOUT を書く番地。
-    pub out: Va,
+    /// HWAVEOUT の書き戻し先。
+    pub out: HandleOut,
     /// 開く先。
     pub route: Route,
     /// 形式。
@@ -122,8 +123,8 @@ impl Ask for Asked {
 /// 確かめの間に持ち越す呼び出し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Request {
-    /// HWAVEOUT を書く番地。
-    out: Va,
+    /// HWAVEOUT の書き戻し先。
+    out: HandleOut,
     /// 装置の番号。
     device: u32,
     /// WAVEFORMATEX の番地。
@@ -152,6 +153,12 @@ pub struct Devices {
     pub sounds: bool,
 }
 
+/// ポインタの幅の値の下の 32 ビット。
+const fn low_word(value: SizeT) -> u32 {
+    let [b0, b1, b2, b3, ..] = value.0.to_le_bytes();
+    u32::from_le_bytes([b0, b1, b2, b3])
+}
+
 /// 通知の仕方の外の確かめを進める。
 fn checked(sounds: bool, request: Request) -> Step<Asked, Waiting> {
     let done = |value| Step::Done(Answer::new(value));
@@ -159,7 +166,7 @@ fn checked(sounds: bool, request: Request) -> Step<Asked, Waiting> {
     if unaccepted(request.flags) {
         return done(INVALFLAG);
     }
-    if !query && request.out.get() == 0 {
+    if !query && request.out.at().get() == 0 {
         return done(INVALPARAM);
     }
     // 装置が無ければ、どの番号も WAVE_MAPPER も無い装置 (Windows 実機: 音の装置の無い CI)。
@@ -171,7 +178,7 @@ fn checked(sounds: bool, request: Request) -> Step<Asked, Waiting> {
 }
 
 /// waveOutOpen の引数。
-pub type OpenArgs = (Va, DeviceNumber, Va, Param, Param, Flags);
+pub type OpenArgs = (HandleOut, DeviceNumber, Va, SizeT, SizeT, Flags);
 
 /// `waveOutOpen(出力先, 装置の番号, 形式, 知らせ先, 値, 指定)`。
 ///
@@ -186,7 +193,8 @@ impl Operation for WaveOutOpen {
     type Next = Waiting;
 
     fn start(state: Devices, (out, device, format, callback, instance, flags): OpenArgs) -> Result<Step<Asked, Waiting>, Halt> {
-        let (callback, flags) = (callback.0, flags.0);
+        // 手続きの番地・ハンドル・スレッドの番号は 4 GiB の下にある (DWORD_PTR の下の半分)。
+        let (callback, flags) = (low_word(callback), flags.0);
         let mut request = Request { out, device: device.0, format, notify: Notify::Nothing, flags };
         request.notify = match callback_kind(flags) {
             CallbackKind::Nothing => Notify::Nothing,

@@ -17,12 +17,12 @@ use super::views::sounding;
 
 /// 実装している関数。
 pub static APIS: [Api; 6] = [
-    api!(Winmm, "waveOutGetDevCapsA", narrow pure(waving) wave_out_get_dev_caps_a::<Wave>, loads Unmeasured),
-    api!(Winmm, "waveOutGetDevCapsW", narrow pure(waving) wave_out_get_dev_caps_w::<Wave>, loads Unmeasured),
-    api!(Winmm, "waveOutGetID", narrow pure(waving) wave_out_get_id::<Wave>),
-    api!(Winmm, "waveOutGetVolume", narrow pure(waving) wave_out_get_volume::<Wave>, loads Unmeasured),
-    api!(Winmm, "waveOutMessage", narrow pure(waving) wave_out_message::<Wave>, loads Unmeasured),
-    api!(Winmm, "waveOutSetVolume", narrow step(waving) SetVolume<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutGetDevCapsA", pure(waving) wave_out_get_dev_caps_a::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutGetDevCapsW", pure(waving) wave_out_get_dev_caps_w::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutGetID", pure(waving) wave_out_get_id::<Wave>),
+    api!(Winmm, "waveOutGetVolume", pure(waving) wave_out_get_volume::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutMessage", pure(waving) wave_out_message::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutSetVolume", step(waving) SetVolume<Wave>, loads Unmeasured),
 ];
 
 /// waveOut の装置の関数の借りる状態。

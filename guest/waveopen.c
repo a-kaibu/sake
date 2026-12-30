@@ -6,9 +6,21 @@
 
 #define CALLBACK_THREAD 0x00020000u
 
+/* x64 の user32 の表に PeekMessageA はまだ無いので、x64 では W を呼ぶ (知らせの欄は同じ)。 */
+#ifdef _WIN64
+IMPORT BOOL WINAPI PeekMessageW(MSG *msg, HWND hwnd, UINT first, UINT last, UINT remove);
+#define PeekMessageA PeekMessageW
+IMPORT int WINAPI GetSystemMetrics(int index);
+#endif
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
+/* x64 の表の CreateMutexA はまだ無いので、x64 では名前なしの W を呼ぶ。 */
+#ifdef _WIN64
+IMPORT HANDLE WINAPI CreateMutexW(void *attributes, BOOL owned, const unsigned short *name);
+#define CreateMutexA CreateMutexW
+#else
 IMPORT HANDLE WINAPI CreateMutexA(void *attributes, BOOL owned, LPCSTR name);
+#endif
 
 static short samples[800];
 static WAVEFORMATEX format = {1, 1, 8000, 16000, 2, 16, 0};
@@ -31,7 +43,7 @@ static void drain(const char *name) {
 }
 
 /* 開いて、区画を一つ鳴らし、閉じる。知らせは呼んだスレッドの列に届くものを読む。 */
-static void play(const char *name, DWORD callback, DWORD flags) {
+static void play(const char *name, DWORD_PTR callback, DWORD flags) {
     MMRESULT opened;
     put(name);
     put("\r\n");
@@ -128,7 +140,7 @@ static void CALLBACK heard(HWAVEOUT device, UINT message, DWORD_PTR user, DWORD_
 }
 
 /* `kind` の知らせ方の番号で、`callback` に手続き・スレッド・窓・イベントのどれを渡すと何が起こるか。 */
-static void typed(const char *name, DWORD kind, DWORD callback, HANDLE event) {
+static void typed(const char *name, DWORD kind, DWORD_PTR callback, HANDLE event) {
     MSG msg;
     DWORD posted = 0, windowed = 0, user = 0, opened;
     while (PeekMessageA(&msg, 0, 0, 0, 1)) {
@@ -177,6 +189,10 @@ void entry(void) {
     HANDLE mutex, closed, event, thread;
     DWORD i, kind, id;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+#ifdef _WIN64
+    /* PeekMessageW の後のプロセスで初めての GetSystemMetrics は sake がまだ測っていないので、先に呼ぶ。 */
+    GetSystemMetrics(0);
+#endif
     put("waveopen: start\r\n");
     foreign("thread.noqueue");
     put("thread.fresh\r\n");
@@ -192,16 +208,16 @@ void entry(void) {
     play("event.null", 0, CALLBACK_EVENT);
     play("event.bogus", 0x1234u, CALLBACK_EVENT);
     mutex = CreateMutexA(NULL, FALSE, NULL);
-    play("event.mutex", (DWORD)mutex, CALLBACK_EVENT);
+    play("event.mutex", (DWORD_PTR)mutex, CALLBACK_EVENT);
     closed = CreateEventA(NULL, FALSE, FALSE, NULL);
     CloseHandle(closed);
-    play("event.closed", (DWORD)closed, CALLBACK_EVENT);
+    play("event.closed", (DWORD_PTR)closed, CALLBACK_EVENT);
     play("function.null", 0, CALLBACK_FUNCTION);
     window = CreateWindowExA(0, "STATIC", "w", 0, 0, 0, 10, 10, 0, 0, 0, 0);
     line("window", window != 0);
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     for (kind = 0; kind < 8; kind++) {
-        typed("function", kind, (DWORD)heard, 0);
+        typed("function", kind, (DWORD_PTR)heard, 0);
         /* 手続きの知らせ方に番地でない値を渡すと、そこを呼んで落ちる。 */
         if (kind == 3) {
             continue;
@@ -210,9 +226,9 @@ void entry(void) {
         if (kind != 1) {
             typed("thread", kind, GetCurrentThreadId(), 0);
         }
-        typed("window", kind, (DWORD)window, 0);
+        typed("window", kind, (DWORD_PTR)window, 0);
         if (kind != 1) {
-            typed("event", kind, (DWORD)event, event);
+            typed("event", kind, (DWORD_PTR)event, event);
         }
     }
     for (i = 1; i < 32; i++) {
