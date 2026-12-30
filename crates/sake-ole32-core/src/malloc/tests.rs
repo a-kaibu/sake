@@ -9,7 +9,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::ByteSize;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{Alloc, CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc, DidAlloc, Free, GetSize, Realloc, Waiting, heap_minimize, malloc_ref};
+use super::imalloc::{Alloc, DidAlloc, Free, GetSize, Realloc, heap_minimize, malloc_ref};
+use super::{CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc, Waiting};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Made;

@@ -9,7 +9,8 @@ use sake::win::ole32::Ole32;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 use sake::win::step::{Arrived, Ask, Carried, Carry, Keep};
-use sake_ole32_core::malloc::{Alloc, CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc, DidAlloc, Free, GetSize, Realloc, heap_minimize, malloc_ref};
+use sake_ole32_core::malloc::imalloc::{Alloc, DidAlloc, Free, GetSize, Realloc, heap_minimize, malloc_ref};
+use sake_ole32_core::malloc::{CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc};
 use sake_save::Save;
 
 use crate::needs::{guest, unit};
