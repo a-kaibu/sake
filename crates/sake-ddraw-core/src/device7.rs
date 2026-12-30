@@ -10,6 +10,8 @@ use sake_winapi::step::Halt;
 pub mod blocks;
 pub mod clip;
 pub mod matrices;
+pub mod early;
+pub mod shading;
 pub mod state;
 #[cfg(test)]
 mod tests;
