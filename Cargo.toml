@@ -391,6 +391,9 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake-font]
 opt-level = 2
+# 字形の輪郭を画素にする計算 (最適化しないと glyphdense などの字形の試験が 2 倍かかる)。
+[profile.test.package.sake-gdi32-core]
+opt-level = 2
 # 絵のファイルの読み方の試験は、何千ものファイルを読む。
 [profile.test.package.sake-image]
 opt-level = 2
