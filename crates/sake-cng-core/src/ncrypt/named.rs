@@ -72,6 +72,12 @@ pub(super) struct Stored {
     settings: Settings,
 }
 
+/// 覚えた鍵 `stored` の一覧での名前。
+fn key_name(Stored { named, key, .. }: &Stored) -> KeyName {
+    let algorithm = key.public().algorithm();
+    KeyName { name: named.name.clone(), algorithm: algorithm_name(algorithm), spec: listed_spec(algorithm, named.spec) }
+}
+
 /// 一覧に書く旧い鍵の種類 (dwLegacyKeySpec)。
 const fn listed_spec(algorithm: Algorithm, spec: u32) -> u32 {
     match algorithm {
@@ -240,12 +246,21 @@ impl NcryptKeys {
     pub fn walk(&mut self, state: u32) -> Option<Option<KeyName>> {
         let names = self.walks.get_mut(&state)?;
         while let Some(identity) = names.pop() {
-            if let Some(Stored { named, key, .. }) = self.stored.get(&identity) {
-                let algorithm = key.public().algorithm();
-                return Some(Some(KeyName { name: named.name.clone(), algorithm: algorithm_name(algorithm), spec: listed_spec(algorithm, named.spec) }));
+            if let Some(stored) = self.stored.get(&identity) {
+                return Some(Some(key_name(stored)));
             }
         }
         Some(None)
+    }
+
+    /// [`NcryptKeys::walk`] が次に返すもの。一覧は進めない。
+    ///
+    /// # 契約
+    /// - 後: 同じ番地の次の [`NcryptKeys::walk`] と同じ値 @test(named_keys_match_a_model)
+    #[must_use]
+    pub fn next_name(&self, state: u32) -> Option<Option<KeyName>> {
+        let names = self.walks.get(&state)?;
+        Some(names.iter().rev().find_map(|identity| self.stored.get(identity)).map(key_name))
     }
 
     /// 番地 `state` の一覧を忘れる (`NCryptFreeBuffer`)。

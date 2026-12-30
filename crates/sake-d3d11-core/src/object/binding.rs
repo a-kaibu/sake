@@ -27,6 +27,7 @@ use crate::states::Class;
 mod getting;
 mod input;
 mod outputs;
+mod queries;
 mod views;
 mod setting;
 mod shaders;
@@ -37,6 +38,8 @@ pub use views::{GetRenderTargets, GetRenderTargets10, GetRenderTargetsAndViews, 
 pub use input::{GetIndexBuffer, GetIndexBuffer10, GetStreamTargets, GetStreamTargets10, GetVertexBuffers, GetVertexBuffers10, SetIndexBuffer, SetStreamTargets, SetVertexBuffers, SetVertexBuffers10};
 pub use shaders::{GetInputLayout, GetInputLayout10, GetShader, GetShader10, SetInputLayout, SetShader, SetShader10, TenStage};
 pub use state::{GetBlendState, GetBlendState10, GetDepthStencilState, GetDepthStencilState10, GetRasterState, GetRasterState10, SetBlendState, SetDepthStencilState, SetRasterState};
+pub(super) use queries::query_at;
+pub use queries::{Begin, Begin10, End, End10, ExecuteCommandList, Executing, GetPredication, GetPredication10, SetPredication};
 pub use setting::{SetConstantBuffers, SetConstantBuffers1, SetSamplers, SetShaderResources};
 #[cfg(test)]
 mod tests;

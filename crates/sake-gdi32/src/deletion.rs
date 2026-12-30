@@ -5,7 +5,9 @@ mod tests;
 
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use sake_gdi32_core::freeing;
+use sake_gdi32_core::display::Display;
+use sake_gdi32_core::freeing::{self, dc::{Deleting, Devices}};
+use sake_gdi32_core::metafile::Format;
 use sake_gdi32_core::objects::{self, Deletion, Standing};
 use sake_gdi32_core::objects::Table as _;
 use super::{Bitmap, Gdi, Hgdi, Object};
@@ -14,6 +16,36 @@ use crate::cases::Gdi32Case;
 /// 消す・戻す関数の借りる表。
 pub(crate) fn freeing<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut (dyn freeing::Table + 'static) {
     ctx.dll_mut()
+}
+
+/// DeleteDC の借りる状態。
+pub(crate) fn deleting<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Deleting<'a> {
+    let (gdi, core, _) = ctx.parts();
+    Deleting { table: gdi, recording: &mut core.recording_dcs }
+}
+
+impl Devices for Gdi {
+    fn recording_format(&self, dc: Hgdi) -> Option<Format> {
+        crate::metafile::recording_format(self, dc.0)
+    }
+
+    fn abandon_metafile(&mut self, dc: Hgdi) {
+        self.meta_files.remove(&dc);
+        self.remove(dc);
+        self.abandoned_dcs.insert(dc);
+    }
+
+    fn display_of(&self, dc: Hgdi) -> Option<Display> {
+        self.display(dc)
+    }
+
+    fn delete_display(&mut self, dc: Hgdi) {
+        self.delete_display(dc);
+    }
+
+    fn retire_dc(&mut self, dc: Hgdi) {
+        self.retire_dc(dc);
+    }
 }
 
 impl freeing::Table for Gdi {
@@ -34,6 +66,10 @@ impl freeing::Table for Gdi {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(dib.bits),
             _ => None,
         }
+    }
+
+    fn holds_bitmap(&self, dc: Hgdi) -> Option<bool> {
+        self.dc_ref(dc).map(|state| state.bitmap().is_some())
     }
 
     fn is_dead_dc(&self, dc: Hgdi) -> bool {

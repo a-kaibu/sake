@@ -17,6 +17,8 @@ sake_core::cases! {
         CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
         ProgramDraw = "glUseProgram で選んだプログラムで描く",
+        BrokenQuadric = "gluNewQuadric の返したままでない (番号を書き換えたか消した後の) GLUquadric を使う",
+        UnsetNormals = "法線を面ごと (GLU_FLAT) にした球と円柱の、塗り以外の描き方 (Windows の glu32 は値を入れていないメモリを法線にする)",
         UnreadShader = "読める書き方の外の GLSL の glCompileShader",
         LastList = "名前 0xffffffff のリストがあるときに、その名前まで消す glDeleteLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }

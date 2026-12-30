@@ -1,4 +1,8 @@
 //! 仮想関数の表: Direct3D 10 の資源・見え方・状態・シェーダ。
+use sake_d3d11_core::object::binding::{Begin10, End10};
+use sake_d3d11_core::object::polling::{get_data10};
+use crate::dxgi::views::binding;
+use crate::dxgi::views::polling;
 use sake_d3d11_core::object::unknown::{AddRef, GetDevice10, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
 use crate::dxgi::views::unknown;
 use super::*;
@@ -242,9 +246,9 @@ pub static ID3D10QUERY: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Query::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D10Query::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D10Query::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
-        Slot::Api(api!(D3d11, "ID3D10Query::Begin", begin10)),
-        Slot::Api(api!(D3d11, "ID3D10Query::End", end10)),
-        Slot::Api(api!(D3d11, "ID3D10Query::GetData", get_data10)),
+        Slot::Api(api!(D3d11, "ID3D10Query::Begin", narrow step(binding) Begin10)),
+        Slot::Api(api!(D3d11, "ID3D10Query::End", narrow step(binding) End10)),
+        Slot::Api(api!(D3d11, "ID3D10Query::GetData", narrow pure(polling) get_data10)),
         Slot::Api(api!(D3d11, "ID3D10Query::GetDataSize", narrow pure(described) get_data_size10)),
         Slot::Api(api!(D3d11, "ID3D10Query::GetDesc", narrow pure(described) query_desc)),
     ],

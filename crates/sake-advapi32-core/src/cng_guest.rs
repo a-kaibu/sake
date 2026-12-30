@@ -198,6 +198,21 @@ impl<'a> Cng<'a> {
     }
 }
 
+/// bcrypt か ncrypt の関数が借りるゲストのメモリと状態 `S`。
+pub struct Borrowed<'a, S> {
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+    /// DLL の状態。
+    pub state: &'a mut S,
+}
+
+impl<S> Borrowed<'_, S> {
+    /// 理由 `case` で引数を読み書きする口と、状態。
+    pub(crate) fn parts(&mut self, case: impl Into<Case>) -> (Cng<'_>, &mut S) {
+        (Cng::new(self.guest.reborrow(), case.into()), self.state)
+    }
+}
+
 /// 呼んだ幅の番地の欄。
 #[must_use]
 pub const fn pointers(width: Word) -> Pointers {

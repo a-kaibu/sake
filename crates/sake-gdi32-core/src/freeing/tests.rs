@@ -39,6 +39,10 @@ impl Table for Fake {
         self.bits.take()
     }
 
+    fn holds_bitmap(&self, _: Hgdi) -> Option<bool> {
+        None
+    }
+
     fn is_dead_dc(&self, dc: Hgdi) -> bool {
         dc.0 == DEAD
     }

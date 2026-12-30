@@ -12,14 +12,14 @@ use super::views::sounding;
 
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
-    api!(Winmm, "mixerGetNumDevs", narrow pure(mixing) mixer_get_num_devs, loads WaveDevices),
-    api!(Winmm, "mixerOpen", narrow pure(mixing) mixer_open, loads Unmeasured),
-    api!(Winmm, "mixerClose", narrow pure(mixing) mixer_close),
-    api!(Winmm, "mixerGetDevCapsA", narrow pure(mixing) mixer_get_dev_caps_a),
-    api!(Winmm, "mixerGetLineInfoA", narrow pure(mixing) mixer_get_line_info_a),
-    api!(Winmm, "mixerGetLineControlsA", narrow pure(mixing) mixer_get_line_controls_a),
-    api!(Winmm, "mixerGetControlDetailsA", narrow pure(mixing) mixer_get_control_details_a),
-    api!(Winmm, "mixerSetControlDetails", narrow step(adjusting) SetControlDetails),
+    api!(Winmm, "mixerGetNumDevs", pure(mixing) mixer_get_num_devs, loads WaveDevices),
+    api!(Winmm, "mixerOpen", pure(mixing) mixer_open, loads Unmeasured),
+    api!(Winmm, "mixerClose", pure(mixing) mixer_close),
+    api!(Winmm, "mixerGetDevCapsA", pure(mixing) mixer_get_dev_caps_a),
+    api!(Winmm, "mixerGetLineInfoA", pure(mixing) mixer_get_line_info_a),
+    api!(Winmm, "mixerGetLineControlsA", pure(mixing) mixer_get_line_controls_a),
+    api!(Winmm, "mixerGetControlDetailsA", pure(mixing) mixer_get_control_details_a),
+    api!(Winmm, "mixerSetControlDetails", step(adjusting) SetControlDetails),
 ];
 
 /// ミキサーの関数の借りる状態。

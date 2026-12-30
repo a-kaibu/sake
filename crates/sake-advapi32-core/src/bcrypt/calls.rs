@@ -8,12 +8,12 @@ use sake_cng_core::hashing::{self, Provider};
 use sake_core::cases;
 use sake_save::Save;
 use sake_winapi::args::{Capacity, Flags};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{Kind, NOT_SUPPORTED, Providers, SUCCESS, open_status, random_status};
-use crate::cng_guest::Cng;
+use crate::cng_guest::Borrowed;
 use crate::random::{Drawn, Stream};
 
 #[cfg(test)]
@@ -61,19 +61,7 @@ pub struct Bcrypt {
 }
 
 /// bcrypt の関数が借りる状態。
-pub struct View<'a> {
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-    /// bcrypt の状態。
-    pub state: &'a mut Bcrypt,
-}
-
-impl View<'_> {
-    /// 理由 `case` で引数を読み書きする口と、状態。
-    pub(crate) fn parts(&mut self, case: BcryptCase) -> (Cng<'_>, &mut Bcrypt) {
-        (Cng::new(self.guest.reborrow(), case.into()), self.state)
-    }
-}
+pub type View<'a> = Borrowed<'a, Bcrypt>;
 
 /// 理由 `case` で止まる。
 pub(crate) fn refused(case: BcryptCase) -> Halt {
