@@ -27,6 +27,7 @@ pub mod mapping;
 pub mod metadata;
 pub mod object;
 pub mod palette;
+pub mod proxy;
 #[cfg(kani)]
 mod proofs;
 pub mod pulled;
