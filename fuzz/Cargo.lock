@@ -2140,7 +2140,6 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
  "sake-winmm-core",
 ]
@@ -2157,6 +2156,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-winapi",
 ]
 
