@@ -15,6 +15,7 @@ pub use sake_gdi32_core::colorref;
 pub mod api;
 pub mod buffer;
 pub use sake_gdi32_core::dc::Lent;
+mod asked;
 mod charset;
 mod colorspace;
 mod dc;
@@ -186,12 +187,6 @@ pub struct Gdi {
 pub struct Local {
     /// 字の並びを測ったか。
     texts: text::extent::Measured,
-}
-
-impl sake_winapi::device::DeviceContexts for Gdi {
-    fn is_dc(&self, handle: u32) -> Option<bool> {
-        self.get(Hgdi(handle)).map(|object| matches!(object, Object::Dc(_)))
-    }
 }
 
 impl Gdi {
