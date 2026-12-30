@@ -39,6 +39,9 @@ pub(super) fn thread_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mu
     let process = win.process();
     let (ws2, net, _) = Ws2_32::lend(loans, process).ok_or(state("ws2_32 の状態"))?;
     net.blocked.remove(&(process, thread));
+    if let Some(lookup) = ws2.looking.remove(&thread) {
+        net.machine.forget_lookup(lookup);
+    }
     if let Some(bell) = ws2.bell_left(thread) {
         env.kernel.release_object(process, bell)?;
     }

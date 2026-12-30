@@ -8,7 +8,7 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
+use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
@@ -26,6 +26,8 @@ use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
 use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
+use crate::d2d1::clips::clipping;
+use sake_d2d1_core::canvases::clips as clip_calls;
 
 /// ウィンドウの描画先。
 pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
@@ -77,8 +79,8 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopAxisAlignedClip", pop_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Clear", clear)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::EndDraw", end_draw)),
@@ -145,8 +147,8 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopAxisAlignedClip", pop_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Clear", clear)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::EndDraw", end_draw)),

@@ -45,6 +45,7 @@ pub mod tags;
 pub mod touching;
 pub mod trim;
 pub mod units;
+pub mod unknown;
 pub mod wrap;
 
 #[cfg(kani)]

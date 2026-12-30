@@ -10,7 +10,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::{Shader, Unread, read_words};
 use crate::common::{D3D_OK, INVALIDCALL};
-use crate::d3d9::calling::{Calling, NewChild, device, kind, read_words as read_at, refused, write_words};
+use crate::d3d9::calling::{Calling, NewChild, Wanted, device, kind, read_words as read_at, refused, write_words};
 use crate::d3d9::cases::D3d9Case;
 use crate::d3d9::making::{Making, Outcome};
 use crate::d3d9::object::Kind;
@@ -53,7 +53,7 @@ impl<const PIXEL: bool> Making for CreateShader<PIXEL> {
         let (api, stage) = if PIXEL { ("IDirect3DDevice9::CreatePixelShader", Stage::Pixel) } else { ("IDirect3DDevice9::CreateVertexShader", Stage::Vertex) };
         if let Some(words) = words(&mut state.guest, stage, function)? {
             let kind = Kind::Shader(Shader::new(this.0, stage, words));
-            return Ok(Outcome::Make(NewChild { api, device: this.0, kind }, out));
+            return Ok(Outcome::Make(NewChild { api, device: this.0, kind: Wanted::Ready(kind) }, out));
         }
         if PIXEL {
             write_words(&mut state.guest, out, &[0])?;

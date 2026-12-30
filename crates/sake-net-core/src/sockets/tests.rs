@@ -1,6 +1,7 @@
 //! ソケットの作る・閉じる・番地の関数を、任意の順の呼び出しで模型と比べる。
 
 mod blocking;
+mod name;
 mod small;
 
 use proptest::prelude::*;

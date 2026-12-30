@@ -9,7 +9,8 @@ use core::fmt::Debug;
 use sake_num::Clamped;
 use sake_save::Save;
 use sake_user32_core::stray::Strays;
-use sake_user32_core::wintext::calls::{self, Titles, Turn};
+use sake_user32_core::dialog::text::Cleared;
+use sake_user32_core::wintext::calls::{self, Titles};
 use sake_user32_core::wintext::{Held, Roles, Room, TitleAsk};
 pub(crate) use sake_user32_core::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH, converts, title_count};
 use sake::win::args::MessageNumber;
@@ -29,8 +30,9 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, unsupported};
 use sake::win::callback::{Arg, Then};
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
-use sake::win::step::{Arrived, Carried, Carry, Keep, Step, concluded};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::{Reply, state};
+use sake::win::error::WinError;
 
 pub mod other;
 
@@ -59,12 +61,23 @@ impl Roles for User {
 }
 
 /// 題名の関数の借りる状態。
-fn titles<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Titles<'a> {
+pub(crate) fn titles<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Titles<'a> {
     let (thread, process) = (ctx.thread(), ctx.process());
     let (user, _, _, env) = ctx.layers();
     let user: &User = user;
     let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
     Titles { guest: sake::win::step::Guest::new(env, process), thread, windows: &user.windows, roles: user, strays }
+}
+
+impl Carry<User> for Cleared {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Lresult, N>, End> {
+        ctx.set_last_error(WinError::SUCCESS)?;
+        self.0.carry(ctx, keep)
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Lresult, End> {
+        arrived.result().map(Lresult)
+    }
 }
 
 /// 頼み `ask` を果たす。手続きの答え (か別のスレッドから読んだ長さ) が関数の答えになる。
@@ -87,15 +100,6 @@ impl Carry<User> for TitleAsk {
 
     fn received(arrived: Arrived<'_>) -> Result<Lresult, End> {
         arrived.result().map(Lresult)
-    }
-}
-
-/// 題名の関数 `turn` を、他の関数 (SetDlgItemText など) の中から行う。
-pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, api: &'static str, turn: impl FnOnce(Titles<'_>) -> Turn) -> Result<Reply, End> {
-    match turn(titles(ctx)) {
-        Ok(Step::Done(answer)) => concluded(ctx, api, Ok(answer)),
-        Ok(Step::Ask(ask, ())) => deliver(ctx, ask, Then::Result),
-        Err(halt) => concluded(ctx, api, Err(halt)),
     }
 }
 

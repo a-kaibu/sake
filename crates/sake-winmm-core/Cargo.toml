@@ -18,7 +18,11 @@ sake-winapi.workspace = true
 sake-num.workspace = true
 sake-save = { workspace = true, features = ["kome"] }
 
+[build-dependencies]
+sake-tablegen.workspace = true
+
 [dev-dependencies]
+sake-tablegen.workspace = true
 proptest.workspace = true
 
 [lints]

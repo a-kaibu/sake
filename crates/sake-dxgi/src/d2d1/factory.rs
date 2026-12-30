@@ -28,11 +28,7 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// D2DERR_WRONG_FACTORY。
 pub(super) const WRONG_FACTORY: u32 = 0x8899_0012;
 
-/// 描画の状態の記述を渡さないときの状態: 滑らかさと印は 0、変換は単位行列。
-pub(super) const PLAIN_STATE: [u32; 12] = {
-    let one = Real::ONE.bits();
-    [0, 0, 0, 0, 0, 0, one, 0, 0, one, 0, 0]
-};
+pub(super) use sake_d2d1_core::canvases::PLAIN_STATE;
 
 /// 工場を作る関数。
 pub static APIS: [Api; 1] = [

@@ -7,10 +7,8 @@ use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::series::{Method, methods};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
-use sake_dwrite_core::layout::grips::Grip;
 use sake_dwrite_core::touching::Touch;
 
 use super::Dwrite;
@@ -40,19 +38,4 @@ impl Carry<Dwrite> for Touch {
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {
         arrived.result()
     }
-}
-
-/// 最後の参照を放したレイアウトの持っていたゲストのオブジェクト `objects` を放して 0 を返す。
-///
-/// # 契約
-/// - 拒む: 仮想関数の表を読めなければ access violation
-/// - 後: 並びの順に Release を呼ぶ @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &[Grip]) -> Result<Reply, End>)]
-pub(super) fn guests_released(ctx: &mut Ctx<'_, '_, Dwrite>, objects: &[Grip]) -> Result<Reply, End> {
-    let guests = objects.iter().filter_map(|grip| match grip {
-        Grip::Collection(_) => None,
-        Grip::Guest(object) => Some(Method::release(*object)),
-    });
-    methods(ctx, guests.collect(), 0)
 }

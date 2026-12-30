@@ -18,7 +18,7 @@ use super::{Asked, Clock, Counting, Query};
 use crate::common::lives::retain;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, NOTAVAILABLE};
-use crate::d3d9::calling::{Calling, NewChild, device, device_mut, kind, kind_mut, raise_words, refused, stopped};
+use crate::d3d9::calling::{Calling, NewChild, Wanted, device, device_mut, kind, kind_mut, raise_words, refused, stopped};
 use crate::d3d9::cases::D3d9Case;
 use crate::d3d9::making::{Making, Outcome};
 use crate::d3d9::object::{Kind, Private};
@@ -69,7 +69,7 @@ impl Making for CreateQuery {
         if out.get() == 0 {
             return Ok(Outcome::Answer(D3D_OK));
         }
-        let made = NewChild { api: "IDirect3DDevice9::CreateQuery", device: this.0, kind: Kind::Query(Query::new(this.0, asked)) };
+        let made = NewChild { api: "IDirect3DDevice9::CreateQuery", device: this.0, kind: Wanted::Ready(Kind::Query(Query::new(this.0, asked))) };
         Ok(Outcome::Make(made, out))
     }
 }

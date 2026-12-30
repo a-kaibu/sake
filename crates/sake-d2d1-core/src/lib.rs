@@ -28,6 +28,7 @@ pub mod state;
 pub mod stops;
 pub mod straight;
 pub mod surface;
+pub mod canvases;
 pub mod text;
 pub mod values;
 pub mod wic;

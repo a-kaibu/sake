@@ -2,7 +2,7 @@
 
 use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::dc::bind_dc;
-use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
+use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
@@ -19,6 +19,8 @@ use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
 use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
+use crate::d2d1::clips::clipping;
+use sake_d2d1_core::canvases::clips as clip_calls;
 
 /// DC の描画先。
 pub static ID2D1DCRENDERTARGET: Interface = Interface {
@@ -70,8 +72,8 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopAxisAlignedClip", pop_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Clear", clear)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::EndDraw", end_draw)),
