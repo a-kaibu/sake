@@ -18,6 +18,8 @@ pub const CS_PARENTDC: u32 = 0x0080;
 pub const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 /// WS_DISABLED。
 pub const WS_DISABLED: u32 = 0x0800_0000;
+/// WS_MAXIMIZE。
+pub const WS_MAXIMIZE: u32 = 0x0100_0000;
 /// WS_MINIMIZE。
 pub const WS_MINIMIZE: u32 = 0x2000_0000;
 /// WS_BORDER。
