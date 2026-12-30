@@ -507,6 +507,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/kani
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: kani
@@ -540,10 +541,44 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/kani
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: kani
           base: ${{ needs.scope.outputs.base }}
+      - name: Kani の道具・ジョブの変更をコンパイルで確かめる
+        if: github.event_name == 'pull_request' && matrix.share == 1
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD^1)" = "$PR_BASE"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          # 一般の PR では選ばれた証明だけを解く。道具や Kani のジョブを変えたときは main と同じコンパイルも確かめる。
+          jobs() {
+            git show "$1:.github/workflows/ci.yml" | awk '
+              /^  [A-Za-z0-9_-]+:$/ {
+                active = ($0 == "  kani:" || $0 == "  kani-main:")
+                if (active) found++
+              }
+              active { print }
+              END { if (found != 2) exit 2 }
+            '
+          }
+          before=$(jobs "$PR_BASE")
+          after=$(jobs HEAD)
+          changed=0
+          if git diff --quiet "$PR_BASE" HEAD -- .github/actions/kani/ .github/actions/llvm/; then
+            :
+          else
+            code=$?
+            test "$code" = 1
+            changed=1
+          fi
+          if [ "$before" != "$after" ] || [ "$changed" = 1 ]; then
+            sake-ci kani-build
+          fi
       - name: kani
         env:
           BASE: ${{ needs.scope.outputs.base }}
