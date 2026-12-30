@@ -4,23 +4,21 @@ use sake::win::api::api;
 use sake::win::ctx::{Ctx, DllState as _};
 use sake::win::step::Guest;
 use sake_crypt32_core::calls;
+use sake_crypt32_core::store::certs::{EnumCertificates, FindCertificate, FreeContext};
+use sake_crypt32_core::store::{self, messages, names};
 use sake::win::leaf::enter;
 use sake_save::Save;
 
-pub mod cases;
-mod certs;
 mod needs;
 mod query;
 
 /// crypt32 の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
 #[derive(Debug, Default, Save)]
 pub struct Crypt32 {
-    /// 開いた署名のメッセージと証明書の入れ物。
-    opened: query::Opened,
+    /// 開いた署名のメッセージと証明書の入れ物、渡した CERT_CONTEXT。
+    store: store::Store,
     /// ファイルを読むのを待つ CryptQueryObject。
     reads: sake_ordered::BTreeMap<kome::IoId, query::Waiting>,
-    /// 渡して放していない CERT_CONTEXT (番地ごと)。
-    contexts: sake_ordered::BTreeMap<u32, certs::Handed>,
 }
 
 sake::win::leaf::leaf!(Crypt32, Crypt32, reads READS);
@@ -51,11 +49,32 @@ fn strings<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> calls::Strings<'a> {
     calls::Strings { guest: Guest::new(ctx.env(), process), code_page }
 }
 
+/// 開いたメッセージと証明書を読む関数。処理は sake-crypt32-core。
+static CERTIFICATES: [sake::win::api::Api; 9] = [
+    api!(Crypt32, "CryptMsgGetParam", pure(certificates) messages::msg_get_param),
+    api!(Crypt32, "CryptMsgClose", pure(certificates) messages::msg_close),
+    api!(Crypt32, "CertCloseStore", pure(certificates) messages::store_close),
+    api!(Crypt32, "CertFindCertificateInStore", step(certificates) FindCertificate),
+    api!(Crypt32, "CertEnumCertificatesInStore", step(certificates) EnumCertificates),
+    api!(Crypt32, "CertFreeCertificateContext", step(certificates) FreeContext),
+    api!(Crypt32, "CertGetNameStringW", pure(certificates) names::name_string),
+    api!(Crypt32, "CertGetCertificateContextProperty", pure(certificates) names::context_property),
+    api!(Crypt32, "CertNameToStrW", pure(certificates) names::name_to_text),
+];
+
+/// 証明書の関数が借りる状態。
+fn certificates<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> store::View<'a> {
+    let word = query::width(ctx);
+    let process = ctx.process();
+    let (crypt32, _, env) = ctx.neighbours();
+    store::View { guest: Guest::new(env, process), state: &mut crypt32.store, word }
+}
+
 /// この DLL の関数の表。src/crypt32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &STRINGS,
+    &CERTIFICATES,
     &query::APIS,
-    &certs::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Crypt32 {}
