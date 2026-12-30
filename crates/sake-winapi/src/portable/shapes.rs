@@ -81,6 +81,12 @@ width_shaped! {
     IeProxyOut,
     /// SCRIPT_TABDEF を指す引数。タブの位置の番地の欄の幅が違う。
     TabDefAt,
+    /// fd_set を指す引数。ソケットの番号の大きさが幅で違う。
+    FdSetAt,
+    /// WSADATA の書き戻し先。番地の欄があるので、欄の順と長さが幅で違う。
+    WsaDataOut,
+    /// ADDRINFOA を指す引数。番地の欄の幅が違う。
+    AddrInfoAt,
     /// BP_PAINTPARAMS を指す引数。番地の欄の幅が違う。
     PaintParamsAt,
     /// FDSA の番地。配列の番地の欄の大きさが違うので、全体の長さと後の欄の場所が幅で違う。

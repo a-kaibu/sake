@@ -6,7 +6,7 @@
  */
 #include "row.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 typedef void *HMODULE;
 typedef unsigned short WORD;
 
@@ -128,7 +128,6 @@ static void got(const char *label, SOCKET socket, int length, int flags) {
 
 
 
-IMPORT void *WINAPI CreateThread(void *attributes, DWORD stack, DWORD(WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(void *handle, DWORD ms);
 
 static Startup startup;
@@ -138,25 +137,25 @@ static const WORD port = 47300;
 static DWORD WINAPI later_send(void *argument) {
     Sleep(200);
     send_to(other, "late", 4, 0);
-    return (DWORD)argument;
+    return (DWORD)(__UINTPTR_TYPE__)argument;
 }
 
 static DWORD WINAPI later_close(void *argument) {
     Sleep(200);
     close_socket(other);
-    return (DWORD)argument;
+    return (DWORD)(__UINTPTR_TYPE__)argument;
 }
 
 static DWORD WINAPI later_shutdown_peer(void *argument) {
     Sleep(200);
     shut(other, 1);
-    return (DWORD)argument;
+    return (DWORD)(__UINTPTR_TYPE__)argument;
 }
 
 static DWORD WINAPI later_connect(void *argument) {
     Sleep(200);
     connected(other, 127, 1, port);
-    return (DWORD)argument;
+    return (DWORD)(__UINTPTR_TYPE__)argument;
 }
 
 static void threaded(DWORD(WINAPI *body)(void *)) {
@@ -190,7 +189,7 @@ static void queue(int backlog) {
     Sleep(3000);
     nonblocking(small);
     int count = 0;
-    while (accept_from(small, NULL, NULL) != 0xFFFFFFFFu) {
+    while (accept_from(small, NULL, NULL) != (SOCKET)-1) {
         count++;
     }
     add_text("queued ");
@@ -283,7 +282,7 @@ void entry(void) {
     start = GetTickCount();
     threaded(later_connect);
     got_socket = accept_from(listener, NULL, NULL);
-    add_text(got_socket == 0xFFFFFFFFu ? "invalid " : "socket ");
+    add_text(got_socket == (SOCKET)-1 ? "invalid " : "socket ");
     elapsed(start);
     close_socket(got_socket);
     close_socket(other);

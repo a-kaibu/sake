@@ -1,5 +1,6 @@
 //! 待つ呼び出し (connect・accept・send・recv・sendto・recvfrom・select) を、任意の順の呼び出しで模型と比べる。
 
+use sake_winapi::portable::FdSetAt;
 use std::collections::VecDeque;
 
 use proptest::prelude::*;
@@ -284,7 +285,7 @@ proptest! {
         sim.put(SET, &set);
         let time: Vec<u8> = [0, micros].into_iter().flat_map(u32::to_le_bytes).collect();
         sim.put(SET.wrapping_add(16), &time);
-        let asked = (Number(0), Va::new(SET), Va::new(0), Va::new(0), Va::new(SET.wrapping_add(16)));
+        let asked = (Number(0), FdSetAt::narrow(Va::new(SET)), FdSetAt::narrow(Va::new(0)), FdSetAt::narrow(Va::new(0)), Va::new(SET.wrapping_add(16)));
         let answer = sim.call::<Select>(asked).unwrap();
         if data {
             prop_assert_eq!(answer, sent(1));

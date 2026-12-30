@@ -9,17 +9,17 @@ use sake::win::step::Guest;
 use sake::win::{Env, Windows, state};
 use sake_net_core::address::calls::{Naming, Ntoa, SetLastError, inet_addr, swap_long, swap_short};
 
-use crate::ws2_32::{Ws2_32, guest, only_32_bit, unit};
+use crate::ws2_32::{Ws2_32, guest, unit};
 
 /// この DLL の住所と番号の関数。
 pub static APIS: [Api; 7] = [
-    only_32_bit(api!(Ws2_32, "WSASetLastError", step(unit) SetLastError)),
-    api!(Ws2_32, "htonl", narrow pure(unit) swap_long),
-    api!(Ws2_32, "htons", narrow pure(unit) swap_short),
-    api!(Ws2_32, "inet_addr", narrow pure(guest) inet_addr),
-    only_32_bit(api!(Ws2_32, "inet_ntoa", step(naming) Ntoa)),
-    api!(Ws2_32, "ntohl", narrow pure(unit) swap_long),
-    api!(Ws2_32, "ntohs", narrow pure(unit) swap_short),
+    api!(Ws2_32, "WSASetLastError", step(unit) SetLastError),
+    api!(Ws2_32, "htonl", pure(unit) swap_long),
+    api!(Ws2_32, "htons", pure(unit) swap_short),
+    api!(Ws2_32, "inet_addr", pure(guest) inet_addr),
+    api!(Ws2_32, "inet_ntoa", step(naming) Ntoa),
+    api!(Ws2_32, "ntohl", pure(unit) swap_long),
+    api!(Ws2_32, "ntohs", pure(unit) swap_short),
 ];
 
 /// inet_ntoa が借りる状態。
