@@ -62,6 +62,18 @@ pub struct Sheets {
 }
 
 impl Sheets {
+    /// 一つの絵が使う、貸し出していない画素 `plane` を加え、番号を返す。
+    ///
+    /// # 契約
+    /// - 後: 番号が尽きれば `None` で、何も加えない @test(sake_gdiplus_core::image::calls::tests::an_image_is_made_shared_and_left)
+    #[must_use]
+    pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
+        let key = self.made;
+        self.made = key.checked_add(1)?;
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None, resized: false });
+        Some(key)
+    }
+
     /// 全て捨てる (GDI+ が終わるとき)。
     pub fn clear(&mut self) {
         self.held.clear();
