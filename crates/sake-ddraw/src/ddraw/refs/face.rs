@@ -56,23 +56,6 @@ pub(in crate::ddraw) fn surface_version(ddraw: &Ddraw, api: &'static str, this: 
     }
 }
 
-/// DirectDraw `this` の `version` のインターフェイス。まだ無ければ、参照 0 で作る。
-///
-/// # 契約
-/// - 拒む: DirectDraw のインターフェイスでなければ `End`。区画が尽きれば `Limit`
-/// - 後: 同じ本体の `version` の番地。同じ版にはいつも同じ番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, DrawVersion) -> Result<u32, End>)]
-pub(in crate::ddraw) fn draw_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: DrawVersion) -> Result<u32, End> {
-    let core = core_of(ctx.dll(), this);
-    if let Some(known) = crate::ddraw::api::body(ctx.dll(), api, core)?.faces.find(core, version) {
-        return Ok(known);
-    }
-    let face = new_object(ctx, version.interface(), Kind::DrawFace { core, version })?;
-    set_refs(ctx.dll_mut(), face, 0);
-    crate::ddraw::faces::kept(crate::ddraw::api::body_mut(ctx.dll_mut(), api, core)?.faces.add(version, face))?;
-    Ok(face)
-}
-
 /// 面 `this` の `version` のインターフェイス。まだ無ければ、参照 0 で作る。
 ///
 /// # 契約

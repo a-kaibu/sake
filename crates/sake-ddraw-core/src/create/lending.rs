@@ -3,6 +3,7 @@
 use core::marker::PhantomData;
 
 use sake_save::Save;
+use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::args::ComObject;
@@ -15,6 +16,7 @@ use crate::codes::DD_OK;
 
 mod attached;
 pub mod handlers;
+pub mod query;
 
 /// 渡すインターフェイスと出力先。
 #[derive(Clone, Copy, Debug, Save)]
@@ -53,12 +55,12 @@ pub trait Lending {
 pub struct LendFace<T>(PhantomData<T>);
 
 /// 番地 `at` の参照を増やして書き、DD_OK。
-fn lend(mut state: Surfaces<'_>, Lent { face: _, out, valid }: Lent, at: u32) -> Result<Step<Make, Lent>, Halt> {
+fn lend(mut state: Surfaces<'_>, Lent { face: _, out, valid }: Lent, at: u32, answer: Answer) -> Result<Step<Make, Lent>, Halt> {
     state.lend(out, ComObject(at))?;
     if let Some(valid) = valid {
         state.put_words(valid, &[1])?;
     }
-    Ok(Step::Done(Answer::new(DD_OK)))
+    Ok(Step::Done(answer))
 }
 
 impl<T: Lending> Operation for LendFace<T> {
@@ -74,13 +76,15 @@ impl<T: Lending> Operation for LendFace<T> {
             Found::Lend(lent) => lent,
         };
         match state.table.known_face(lent.face)? {
-            Some(at) => lend(state, lent, at),
+            Some(at) => lend(state, lent, at, Answer::new(DD_OK)),
             None => Ok(Step::Ask(Make(NewFace::Of(lent.face)), lent)),
         }
     }
 
     fn resume(state: Surfaces<'_>, lent: Lent, at: u32) -> Result<Step<Make, Lent>, Halt> {
         state.table.add_face(lent.face, at)?;
-        lend(state, lent, at)
+        // 実機: IDirect3D を作ると最後のエラーは 0 になる (guest/ddshare.golden)。
+        let answer = if matches!(lent.face, Face::Direct3d { .. }) { Answer::fail(WinError::SUCCESS, DD_OK) } else { Answer::new(DD_OK) };
+        lend(state, lent, at, answer)
     }
 }
