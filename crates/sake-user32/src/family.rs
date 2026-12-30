@@ -14,7 +14,9 @@ use crate::User;
 use sake_user32_core::mapping;
 pub(super) use sake_user32_core::windowrects::menu_field;
 pub(super) use sake_user32_core::styles::WS_DISABLED;
-pub(super) use sake_user32_core::ancestry::{parent_answer, parent_word};
+pub(super) use sake_user32_core::ancestry::parent_word;
+#[cfg(kani)]
+use sake_user32_core::ancestry::parent_answer;
 use sake::win::Reply;
 use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
