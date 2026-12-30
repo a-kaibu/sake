@@ -1,6 +1,6 @@
 //! 性質の試験が使う、メモリとヒープの模型。
 
-use sake_winapi::alloc::Blocks;
+use sake_winapi::alloc::{Blocks, Dated};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, ProcessId, Va, sole_process};
 use sake_winapi::step::Halt;
@@ -60,5 +60,11 @@ impl Blocks for Fake {
     fn keep_error(&mut self, error: WinError) -> Result<(), Halt> {
         self.error = Some(error);
         Ok(())
+    }
+}
+
+impl Dated for Fake {
+    fn this_year(&mut self) -> u32 {
+        2026
     }
 }

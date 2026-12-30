@@ -33,6 +33,12 @@ pub trait Blocks: Memory {
     fn keep_error(&mut self, error: WinError) -> Result<(), Halt>;
 }
 
+/// メモリとヒープに加えて、今日の日付を読める口。年を省いた日付の文字列を読む関数が使う。
+pub trait Dated: Blocks {
+    /// 地方時の今年。
+    fn this_year(&mut self) -> u32;
+}
+
 /// この大きさ (バイト) のブロックを順に取る。0 で埋めて渡し、一つでも取れなければ取った分を返して `None`。呼んだプログラムは
 /// それぞれをヒープのブロックとして返せる。
 #[derive(Clone, Debug, PartialEq, Eq)]

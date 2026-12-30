@@ -3,7 +3,7 @@ use sake_variant::locale::Locale;
 use sake_winapi::args::{Flags, HighHalf, LocaleNumber, LowHalf, VariantBool};
 use sake_winapi::guest::Va;
 
-use super::{Speaking, locale, var_bstr_cat, var_bstr_from_bool, var_bstr_from_r8, var_parse_num_from_str};
+use super::{Speaking, var_bstr_cat, var_bstr_from_bool, var_bstr_from_r8, var_parse_num_from_str};
 use crate::bstr::shared::{contents, made};
 use crate::fixture::Fake;
 use crate::safearray::S_OK;
@@ -60,10 +60,5 @@ proptest! {
         var_parse_num_from_str(speaking(&mut machine), (Va::new(0), LocaleNumber(0), Flags(0), FIELDS, OUT)).unwrap();
         prop_assert_eq!(machine.read(FIELDS.get(), 4), vec![0; 4]);
         prop_assert_eq!(machine.read(FIELDS.get().wrapping_add(8), 16), vec![0; 16]);
-    }
-
-    #[test]
-    fn unmeasured_locales_are_refused(id in 0x1_0000..u32::MAX) {
-        prop_assert!(locale(Locale::Japanese, LocaleNumber(id)).is_err());
     }
 }

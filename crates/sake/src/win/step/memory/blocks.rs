@@ -1,7 +1,7 @@
 //! 呼び出しの文脈は、処理の関数のメモリとヒープの口 ([`Blocks`]) である。
 
 use sake_kernel32_core::memory::heaps::Which;
-use sake_winapi::alloc::Blocks;
+use sake_winapi::alloc::{Blocks, Dated};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Memory;
 use sake_winapi::step::Halt;
@@ -46,5 +46,13 @@ impl<D: DllState> Blocks for Ctx<'_, '_, D> {
         let thread = self.thread();
         let (win, env) = self.whole();
         win.set_last_error(env, thread, error).map_err(stopped)
+    }
+}
+
+impl<D: DllState> Dated for Ctx<'_, '_, D> {
+    fn this_year(&mut self) -> u32 {
+        let wall = self.env().host.wall();
+        let (year, _, _) = sake_kernel32_core::clock::today(wall.utc, wall.bias);
+        sake_cpu::alu::low32(year)
     }
 }
