@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::directdraw::abilities;
 use sake_ddraw_core::directdraw::calls as directdraw;
 use sake_ddraw_core::gamma::calls as gamma_calls;
 use sake_ddraw_core::clippers as clip_calls;
@@ -12,7 +13,7 @@ use super::super::make::create_surface;
 use super::super::api::{create_clipper, create_palette, restore_all_surfaces};
 use super::super::search::enum_surfaces;
 use super::super::modes::enum_display_modes;
-use super::super::query::{duplicate_surface, evaluate_mode, get_caps as get_dd_caps, get_gdi_surface, get_surface_from_dc, start_mode_test};
+use super::super::query::{duplicate_surface, get_gdi_surface, get_surface_from_dc};
 use super::super::palettes::set_entries;
 use super::super::clippers::set_hwnd;
 use super::super::screen::{restore_display_mode, set_display_mode, set_display_mode_first};
@@ -35,7 +36,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::EnumDisplayModes", enum_display_modes)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::EnumSurfaces", enum_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetGDISurface", get_gdi_surface)),
@@ -52,8 +53,8 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::RestoreAllSurfaces", restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::StartModeTest", start_mode_test)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::EvaluateMode", evaluate_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::StartModeTest", narrow pure(surfaces) abilities::start_mode_test)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::EvaluateMode", narrow pure(surfaces) abilities::evaluate_mode)),
     ],
 };
 
@@ -73,7 +74,7 @@ pub static IDIRECTDRAW: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", enum_display_modes)),
         Slot::Api(api!(Ddraw, "IDirectDraw::EnumSurfaces", enum_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetGDISurface", get_gdi_surface)),
@@ -104,7 +105,7 @@ pub static IDIRECTDRAW2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", enum_display_modes)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::EnumSurfaces", enum_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetGDISurface", get_gdi_surface)),
@@ -136,7 +137,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", enum_display_modes)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::EnumSurfaces", enum_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetGDISurface", get_gdi_surface)),

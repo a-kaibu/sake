@@ -63,14 +63,6 @@ fn write_answer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (out, valid): (
     write_out(ctx, api, valid.get(), &u32::from(face.is_some()).to_le_bytes())
 }
 
-/// IDirect3DViewport2・3::GetBackgroundDepth。覚えたインターフェイスを参照を増やさず渡す。
-pub(in crate::ddraw) fn get_background_depth(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, valid): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DViewport3::GetBackgroundDepth";
-    let face = viewport_mut(ctx.dll_mut(), API, this.0)?.depth.map(|backdrop| backdrop.face);
-    write_answer(ctx, API, (out, valid), face)?;
-    Ok(Reply::Return(DD_OK))
-}
-
 /// IDirect3DViewport3::GetBackgroundDepth2。IDirectDrawSurface4 を参照を一つ増やして渡す。
 pub(in crate::ddraw) fn get_background_depth2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, valid): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DViewport3::GetBackgroundDepth2";

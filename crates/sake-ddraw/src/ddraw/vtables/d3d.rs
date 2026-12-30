@@ -2,6 +2,8 @@
 
 use sake_ddraw_core::buffers::calls as buffer_calls;
 use sake_ddraw_core::execute::calls as execute_calls;
+use sake_ddraw_core::scene::backdrop as backdrop_calls;
+use sake_ddraw_core::transformed::calls as transform_calls;
 use sake_ddraw_core::directdraw::calls as directdraw;
 use sake_ddraw_core::legacy::calls as legacy_calls;
 use sake_ddraw_core::scene::viewports as viewport_calls;
@@ -10,9 +12,8 @@ use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
 use super::super::ask::{query_interface, query_interface_child, query_interface_surface};
 use super::super::cover::release;
-use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, evict_managed_textures, process_vertices, process_vertices_strided};
-use super::super::d3d::backdrop::{get_background_depth, get_background_depth2, set_background_depth, set_background_depth2};
-use super::super::d3d::transform_vertices::{light_elements, transform_vertices};
+use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
+use super::super::d3d::backdrop::{get_background_depth2, set_background_depth, set_background_depth2};
 use super::super::d3d::matter::{create_light, create_material, query_interface_material};
 use super::super::d3d::view::{add_light, create_viewport, delete_light};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
@@ -33,7 +34,7 @@ pub static IDIRECT3D7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D7::CreateDevice", create_device)),
         Slot::Api(api!(Ddraw, "IDirect3D7::CreateVertexBuffer", create_vertex_buffer)),
         Slot::Api(api!(Ddraw, "IDirect3D7::EnumZBufferFormats", enum_zbuffer_formats)),
-        Slot::Api(api!(Ddraw, "IDirect3D7::EvictManagedTextures", evict_managed_textures)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::EvictManagedTextures", narrow pure(surfaces) legacy_calls::evict_managed_textures)),
     ],
 };
 
@@ -183,12 +184,12 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport", narrow pure(surfaces) viewport_calls::get_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport", narrow pure(surfaces) viewport_calls::set_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::TransformVertices", transform_vertices)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::LightElements", light_elements)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::TransformVertices", narrow pure(surfaces) transform_calls::transform_vertices)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::LightElements", narrow pure(surfaces) transform_calls::light_elements)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackground", narrow pure(surfaces) viewport_calls::set_background)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", narrow pure(surfaces) viewport_calls::get_background)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", get_background_depth)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", narrow pure(surfaces) backdrop_calls::get_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", add_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", delete_light)),
