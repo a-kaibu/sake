@@ -10,6 +10,7 @@ pub mod longname;
 pub mod marking;
 pub mod path;
 pub mod pipes;
+pub mod relocating;
 pub mod seek;
 pub mod stamps;
 #[cfg(test)]

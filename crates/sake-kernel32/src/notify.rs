@@ -10,13 +10,16 @@ mod proofs;
 
 use sake_kernel32_core::thread::frames::Clear;
 use sake::end::{End, or_limit};
-use sake::host::{Create, FoldedPath, HostPath, OpenHow, StorageError};
+use sake::host::HostPath;
 use sake::svc::watches::{Kinds, Asked, Raised};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::look::Kind;
-use sake::win::{Core, Env, Reply, state};
-use sake::win::kernel32::notify::{ChangeWatch, changed, created};
+use sake::win::{Reply, state};
+use sake::win::kernel32::notify::ChangeWatch;
+use sake::win::kernel32::relocating::relocating;
+use sake::win::step::ended;
+pub use sake::win::kernel32::notify::{copied, emptied};
 use sake::guest::Va;
 use sake::win::args::{Bool32, Flags};
 use kome::{SignalMode, SignalOp, SignalSpec};
@@ -175,30 +178,6 @@ fn find_close_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (H
     Ok(Reply::Return(TRUE))
 }
 
-/// ファイル `to` へ `len` バイトを写した。`before` は在った先の長さ (無かったなら `None`)。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 作ったか空にした変化、長さが 0 でなければ書いた変化、書いた時刻を元に合わせた変化を順に伝える (guest/chgkinds.golden の copy・copy.*) @test(sake::guests chgkinds::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Core, &mut Env, &FoldedPath, Option<u64>, u64) -> Result<(), End>)]
-pub fn copied(core: &mut Core, env: &mut Env<'_>, to: &FoldedPath, before: Option<u64>, len: u64) -> Result<(), End> {
-    match before {
-        None => created(core, env, to, Kinds::FILE_NAME, Kinds::NONE)?,
-        Some(before) => changed(core, env, to, emptied(before))?,
-    }
-    changed(core, env, to, Kinds::SIZE.with(Kinds::LAST_WRITE).when(len > 0))?;
-    changed(core, env, to, Kinds::LAST_WRITE)
-}
-
-/// 長さ `before` の在るファイルを CREATE_ALWAYS で置き換えた変化。
-///
-/// # 契約
-/// - 後: 属性と書いた時刻、`before` が 0 でなければ大きさも (guest/chgkinds.golden の truncate・truncate.empty) @kani(replaced_file_kinds)
-#[must_use]
-pub const fn emptied(before: u64) -> Kinds {
-    Kinds::ATTRIBUTES.with(Kinds::LAST_WRITE).with(Kinds::SIZE.when(before > 0))
-}
-
 /// 変化を伝えるために、変える前の `path` のファイルの長さを調べる (通知が一つも無ければ調べない)。
 ///
 /// # 契約
@@ -207,17 +186,7 @@ pub const fn emptied(before: u64) -> Kinds {
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<Option<u64>, End>)]
 pub fn length_before(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Option<u64>, End> {
-    if needs::watches(ctx).is_empty() {
-        return Ok(None);
-    }
-    match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-        Ok(opened) => {
-            ctx.env().host.close(opened.file);
-            Ok(Some(opened.len))
-        }
-        Err(StorageError::NotFound | StorageError::PathNotFound | StorageError::IsDirectory) => Ok(None),
-        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
-    }
+    sake_winfiles::relocating::length_before(relocating(ctx), path).map_err(|halt| ended("CopyFileA", halt))
 }
 
 /// 通知 `watch` を表から消し、合図を放す。CloseHandle と FindCloseChangeNotification、作る途中で止まるときに使う。

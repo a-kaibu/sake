@@ -2,10 +2,11 @@
 //! 全ての入力についての性質。名前の読み・開いているファイルとの共有・記憶域の操作と Windows 実機との照合は
 //! guest/movecopy.c の縦断試験。
 
-use crate::relocate::{copied, copy_error, guarded, move_error, move_flags};
-use sake::svc::attributes::{Attributes, Marks};
-use sake::host::StorageError;
-use sake::win::error::WinError;
+use sake_host::StorageError;
+use sake_kernel32_core::files::attributes::{Attributes, Marks};
+use sake_winapi::error::WinError;
+
+use super::rules::{copied, copy_error, guarded, move_error, move_flags};
 
 /// 1・2・8・0x100 の組だけを受け、REPLACE_EXISTING (1) を含むときだけ置き換える。他の全ての 32 ビットの値は扱わない。
 #[kani::proof]
