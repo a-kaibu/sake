@@ -2469,6 +2469,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-scene",
+ "sake-tablegen",
 ]
 
 [[package]]
