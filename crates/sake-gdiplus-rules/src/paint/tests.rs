@@ -2,7 +2,8 @@ use proptest::prelude::*;
 
 use super::area::Samples;
 use super::cover::{Cover, Line, Strip};
-use super::mix::{Mixer, deep_over, low_word};
+use sake_num::low_word;
+use super::mix::{Mixer, deep_over};
 use super::shape::Shape;
 use super::row::Scattered;
 use super::sixteen::{scatter_copy, scatter_row};

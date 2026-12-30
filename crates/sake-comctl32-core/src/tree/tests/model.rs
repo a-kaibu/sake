@@ -40,8 +40,7 @@ fn consistent(tree: &Tree) -> Result<(), TestCaseError> {
     let aimed = tree.drop_target().is_none_or(|item| tree.node(item).is_some());
     prop_assert!(aimed);
     if let Some(caret) = tree.caret() {
-        let seen = expected.contains(&caret);
-        prop_assert!(seen);
+        prop_assert!(tree.node(caret).is_some());
     }
     Ok(())
 }
@@ -189,6 +188,9 @@ proptest! {
         }
         if let Some(item) = some(&tree, pick) {
             prop_assert_eq!(tree.level(item), tree.ancestors(item).len());
+            prop_assert_eq!(tree.text_width(item), 30);
+            let heir = tree.heir(item);
+            prop_assert!(heir.is_none_or(|heir| heir != item && !tree.ancestors(heir).contains(&item)));
             let left = tree.text_left(item);
             let shown = tree.rows().contains(&item);
             prop_assert_eq!(tree.row_rect(item, CLIENT).is_some(), shown);

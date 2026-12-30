@@ -1,8 +1,8 @@
 //! 入れ物に入る単位の数 (`fitting`) と単位のバイトの数 (`width`) の性質。Windows 実機との照合は guest/menuwide.c の縦断試験。
 
 use super::{Text, fitting, whole};
-use sake::win::kernel32::codepage::cp932::is_lead;
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::codepage::cp932::is_lead;
 
 /// 書く単位と終わりの 0 は入れ物を超えず、入れ物に余りがあれば文字列の全てを書く。入れ物が 0 個のときだけ何も書かない。任意の長さと大きさ。
 #[kani::proof]
