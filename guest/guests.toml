@@ -7903,7 +7903,7 @@ exit = 42
 
 [[guest]]
 name = "exticon"
-about = "アイコンの組の無い実行ファイル、実行ファイルでないファイル、アイコンのファイルからの ExtractIconA のゲスト (`guest/exticon.c`)。"
+about = "資源の無い実行ファイル、アイコンの無い中身のファイル、ディレクトリからの ExtractIconA のゲスト (`guest/exticon.c`)。"
 golden = true
 exit = 42
 
