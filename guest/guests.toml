@@ -14042,6 +14042,8 @@ golden = true
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
 golden = true
+# 新しい行列が、削除済みの先頭のハンドルを再利用する回がある。使用中の二つ目は常に別の値。
+two_ways = true
 
 [[guest]]
 name = "metricafter"
