@@ -4,24 +4,19 @@
 //! 規則は [`super::fallback`]。
 
 use sake_save::Save;
-use super::cases::DwriteCase;
-use sake_dwrite_core::groups::within;
-use super::fallback::{Fallbacks, JAPANESE_FALLBACK, Stand, Tongue, WESTERN_FALLBACK};
-use super::fonts::{FamilyRow, FontRow, Look};
-use super::matching::{Shape, Undecided, first_held, first_of};
-use super::{Dwrite, needs};
-use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake_dwrite_core::fallback::{Fallbacks, JAPANESE_FALLBACK, WESTERN_FALLBACK};
+use super::fonts::FamilyRow;
+use super::matching::Shape;
+use sake::guest::Va;
 use sake::run::CodePage;
-use sake::win::api::unsupported;
-use sake::win::ctx::Ctx;
 use sake::win::portable::WordOut;
 
 mod asking;
 mod covering;
 
 pub(super) use asking::{map_characters, source_answered};
-pub(super) use covering::{Cover, Wish, covering, tongue_of};
+pub(super) use covering::{covering, user_tongue};
+pub(super) use sake_dwrite_core::fallback::covering::{Cover, Spoken, Wish, tongue_of};
 
 /// IDWriteFontFallback::MapCharacters。
 const API: &str = "IDWriteFontFallback::MapCharacters";
@@ -38,15 +33,6 @@ enum Asking {
     Query,
     /// GetLocaleName。
     Locale,
-}
-
-/// 地域の答えの言語。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Spoken {
-    /// 言語。
-    pub(super) tongue: Tongue,
-    /// 続く長さ。
-    pub(super) reach: usize,
 }
 
 /// もとの家族を探す集まり。
@@ -96,55 +82,4 @@ const fn machine(page: CodePage) -> &'static Fallbacks {
         CodePage::Western => &WESTERN_FALLBACK,
         CodePage::Japanese => &JAPANESE_FALLBACK,
     }
-}
-
-/// 書体 `look` が `point` を持つか。機械に無い書体のファイルなら分からない (`None`)。
-///
-/// # 契約
-/// - 拒む: 読めない書体のファイルなら `End`
-/// - 後: 文字のグリフが 0 でなければ真 @test(sake::guests dwfall::the_default_host_matches_windows)
-fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<Option<bool>, End> {
-    let Some((file, face)) = needs::machine_face(ctx, look) else { return Ok(None) };
-    Ok(Some(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? != 0))
-}
-
-/// 家族 `row` の、`point` を持つ書体のうち、頼まれた形 `wanted` に最も合うもの。
-///
-/// # 契約
-/// - 拒む: 読めない書体のファイルと、機械に無いファイルの中身で答えが変わるなら `End`
-/// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
-fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, point: u32) -> Result<Option<Look>, End> {
-    let mut fonts = Vec::new();
-    for font in row.real {
-        fonts.push((*font, holds(ctx, Look { row: font, added: 0 }, point)?));
-    }
-    first_held(row, &fonts, wanted).map_err(|Undecided| unsupported(API, DwriteCase::AbsentFontFile))
-}
-
-/// 代わりの家族 `stand` (集まりの行は `row`) の書体 `font` が、組の文字 `point` を持つか。
-///
-/// # 契約
-/// - 後: 測った、無い文字の範囲の外なら真 @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
-    for lack in stand.lacks {
-        if row.fonts.get(host_len(lack.font)).is_some_and(|known| **known == *font) {
-            return !within(lack.edges.as_chunks().0, point);
-        }
-    }
-    true
-}
-
-/// 代わりの家族 `stand` (集まりの行は `row`) の、`point` を持つ書体のうち、頼まれた形 `wanted` に最も合うもの。
-///
-/// # 契約
-/// - 拒む: 持つ書体が無ければ `None`
-/// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
-fn stand_with(stand: &Stand, row: &'static FamilyRow, wanted: Shape, point: u32) -> Option<Look> {
-    let mut fonts = Vec::new();
-    for font in row.real {
-        if stands(stand, row, font, point) {
-            fonts.push(*font);
-        }
-    }
-    first_of(row, &fonts, wanted)
 }
