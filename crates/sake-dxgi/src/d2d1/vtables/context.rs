@@ -14,7 +14,7 @@ use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::settings::settings;
 use sake_d2d1_core::settings as setting_calls;
-use crate::d2d1::layout::{draw_text, draw_text_layout};
+use sake_d2d1_core::layouts::{DrawText, DrawTextLayout};
 use sake_d2d1_core::glyphs::{DrawGlyphRun, DrawDescribedGlyphRun};
 use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap, CreateContextBitmapFromWicBitmap};
 use crate::d2d1::frames::framing;
@@ -64,8 +64,8 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::FillMesh"),
         Slot::Missing("ID2D1DeviceContext::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawText", draw_text)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawTextLayout", draw_text_layout)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawText", narrow step(painter) DrawText)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawTextLayout", narrow step(painter) DrawTextLayout)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", narrow step(painter) DrawGlyphRun)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTransform", narrow pure(drawing) drawings::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTransform", narrow pure(drawing) drawings::get_transform)),

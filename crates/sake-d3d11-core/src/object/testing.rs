@@ -4,10 +4,12 @@ use sake_ordered::BTreeMap;
 
 use super::Kind;
 use super::child::Child;
+use super::describing::Described;
 use super::device::Device;
 use crate::faces::Face;
 use crate::gate::Gate;
 use crate::lives::{Id, Objects};
+use sake_winapi::guest::Guest;
 
 /// 尋ねる相手の面。
 pub(super) const THIS: u32 = 0x1000;
@@ -41,6 +43,11 @@ pub(super) fn words(memory: &BTreeMap<u32, u8>) -> Vec<u32> {
         words.pop();
     }
     words
+}
+
+/// 読むだけの方法の借用。
+pub(super) fn described<'a>(objects: &'a Objects<Kind>, memory: &'a mut BTreeMap<u32, u8>) -> Described<'a> {
+    Described { objects, guest: Guest::sole(memory) }
 }
 
 /// D3D11 の装置の種類。

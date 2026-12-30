@@ -67,7 +67,7 @@ pub(super) fn lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: She
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 pub(super) fn read_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet, rows: Range<u32>) -> Result<(Vec<u32>, bool), End> {
     let lent = lent(ctx, api, sheet)?;
-    lent.read(&mut ctx.on::<Gdi>(), rows).map(|values| (values, lent.on_device()))
+    sake_gdi32::draw::read_lent(&mut ctx.on::<Gdi>(), &lent, rows).map(|values| (values, lent.on_device()))
 }
 
 /// 借りた面の行 `rows` を画素 `values` にする。
@@ -77,7 +77,7 @@ pub(super) fn read_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet
 /// - 後: [`Lent::write`] の結果 @test(sake::guests gdipddb::the_default_host_matches_windows)
 pub(super) fn write_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet, rows: Range<u32>, values: &[u32]) -> Result<(), End> {
     let lent = lent(ctx, api, sheet)?;
-    lent.write(&mut ctx.on::<Gdi>(), rows, values)
+    sake_gdi32::draw::write_lent(&mut ctx.on::<Gdi>(), &lent, rows, values)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。

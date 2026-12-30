@@ -13,6 +13,12 @@ use sake_save::Save;
 
 #[cfg(kani)]
 mod proofs;
+pub mod calls;
+pub mod hashes;
+pub mod keys;
+#[cfg(test)]
+mod fixture;
+
 #[cfg(test)]
 mod tests;
 

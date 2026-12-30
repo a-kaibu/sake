@@ -4,20 +4,13 @@ use sake_winapi::step::Answer;
 
 use super::*;
 use crate::paints::tests::{BRUSH, TARGET, WRITER, World, painter, world};
-use crate::tests::put;
+use crate::tests::{object_table, put, returned};
 
 /// 面 0x200 (表 0x300) と、並び 0x400 (グリフ一つ、番号は 0x500)。
 fn memory(memory: &mut BTreeMap<u32, u8>) {
-    memory.extend((0x200..0x600).map(|at| (at, 0)));
-    put(memory, 0x200, &[0x300]);
-    put(memory, 0x300, &(0..8).map(|slot: u32| 0x1000_u32.wrapping_add(slot)).collect::<Vec<_>>());
+    object_table(memory, 0x600, 8);
     put(memory, 0x400, &[0x200, 0x4180_0000, 1, 0x500, 0, 0, 0, 0]);
     put(memory, 0x500, &[7]);
-}
-
-fn returned(value: u32, blocks: &[&[u32]]) -> Returned {
-    let blocks = blocks.iter().map(|words| words.iter().flat_map(|word| word.to_le_bytes()).collect()).collect();
-    Returned { value, blocks }
 }
 
 fn slot(step: &Step<Glyphing, Waiting>) -> u32 {

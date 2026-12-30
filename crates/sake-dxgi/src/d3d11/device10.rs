@@ -2,19 +2,15 @@
 //!
 //! 同じ引数のものは仮想関数の表から直ちの文脈の方法をそのまま呼ぶ。
 
-use sake_d3d11_core::object::device::FormatUse;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{ComObject, DataLength, DxgiFormat};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::faces::Face;
-use sake_d3d11_core::formats::support;
-use sake_d3d11_core::ten::after_ten;
 use super::bind::{pointers};
 use super::query::get_predication;
-use super::formats::{check_multisample_quality_levels, write_support};
-use crate::dxgi::{Dxgi, E_INVALIDARG};
+use crate::dxgi::Dxgi;
 use crate::dxgi::object::{face, put_words};
 
 /// 出力先 `out` の `count` 個のポインタ (NULL の出力先は無いもの) を、面 `shown` の番地に差し替える。
@@ -49,30 +45,4 @@ pub(super) fn get_predication10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value):
     let reply = get_predication(ctx, (this, out, value))?;
     reface(ctx, "ID3D10Device1::GetPredication", (out.get(), 1), Face::D3d10Query)?;
     Ok(reply)
-}
-
-/// ID3D10Device1::CheckFormatSupport。
-///
-/// # 契約
-/// - 拒む: 装置でないポインタなら `End`。書けない出力先は access violation
-/// - 後: 装置の機能の段の旗を書いて S_OK。無い形は 0 を書いて E_FAIL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Va)) -> Result<Reply, End>)]
-pub(super) fn check_format_support10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (ComObject, DxgiFormat, Va)) -> Result<Reply, End> {
-    let (_, device) = ctx.dll().device("ID3D10Device1::CheckFormatSupport", this.0)?;
-    let uses = device.ten_support(FormatUse { format: format.0, support: support(format.0) });
-    write_support(ctx, uses, out)
-}
-
-/// ID3D10Device1::CheckMultisampleQualityLevels。
-///
-/// # 契約
-/// - 拒む: 装置でないポインタ、書けない出力先なら `End`
-/// - 後: D3D10 に無い形は何も書かず E_INVALIDARG。他は ID3D11Device と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn check_multisample_quality_levels10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D10Device1::CheckMultisampleQualityLevels", this.0)?;
-    if after_ten(format.0) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    check_multisample_quality_levels(ctx, (this, format, count, out))
 }

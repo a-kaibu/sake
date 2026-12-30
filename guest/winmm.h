@@ -8,7 +8,7 @@ typedef void *HWAVEOUT;
 typedef unsigned int MMRESULT;
 typedef unsigned short WORD;
 typedef unsigned char BYTE;
-typedef unsigned int DWORD_PTR;
+typedef __SIZE_TYPE__ DWORD_PTR;
 
 typedef struct {
     WORD format_tag;

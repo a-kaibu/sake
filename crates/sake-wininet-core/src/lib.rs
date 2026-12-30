@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod proxy;
 pub mod crack;
 pub mod http;
 

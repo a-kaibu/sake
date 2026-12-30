@@ -98,29 +98,6 @@ pub(in crate::dxgi) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (thi
     Ok(Reply::Return(if flags.0 & !7 == 0 { S_OK } else { INVALID_CALL }))
 }
 
-/// IDXGIFactory::GetWindowAssociation。
-///
-/// # 契約
-/// - 拒む: 工場でないか、書けない出力先なら `End`
-/// - 後: 結び付けた後でも NULL を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::dxgi) fn get_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDXGIFactory::GetWindowAssociation";
-    ctx.dll().factory(API, this.0)?;
-    answer(ctx, API, out.get(), &[0])
-}
-
-/// IDXGIFactory2::IsWindowedStereoEnabled。
-///
-/// # 契約
-/// - 拒む: 工場でなければ `End`
-/// - 後: 偽 @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::dxgi) fn is_windowed_stereo_enabled(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll().factory("IDXGIFactory2::IsWindowedStereoEnabled", this.0)?;
-    Ok(Reply::Return(0))
-}
-
 /// `words` を続けて書いて S_OK。
 ///
 /// # 契約

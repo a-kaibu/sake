@@ -4,8 +4,6 @@
 //! ([`crate::win::kernel32::folders`])、長さは開いたハンドルの全てで共有する長さ。成功は最後のエラーを変えず、失敗は何も書かない
 //! (guest/attrex.golden・guest/fileinfo.golden)。
 
-use crate::svc::stamps::Wish;
-use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::{Core, Env};
@@ -30,22 +28,3 @@ pub fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
     let (_, core, env) = ctx.parts();
     core.file_time(env)
 }
-
-/// SetFileTime に渡した時刻 `time` の求め。
-///
-/// # 契約
-/// - 拒む: 全てのビットが立つ値を除く負の値 (Windows で測っていない) は `UnmeasuredFileTime`
-/// - 後: 0 は何もしない、全てのビットが立つ値は動かさない、他はその時刻にする @kani(file_time_wishes) @test(sake::guests timekeep::the_default_host_matches_windows)
-#[flux_rs::spec(fn(u64) -> Result<Wish, Kernel32Case>)]
-pub const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
-    match time {
-        0 => Ok(Wish::Leave),
-        u64::MAX => Ok(Wish::Pin),
-        _ if time > i64::MAX.cast_unsigned() => Err(Kernel32Case::UnmeasuredFileTime),
-        _ => Ok(Wish::Set(time)),
-    }
-}
-
-#[cfg(kani)]
-mod proofs;
-

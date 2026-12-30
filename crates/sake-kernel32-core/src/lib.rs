@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub use sake_winapi::{error, word};
 
+pub mod appcore;
 pub mod atoms;
 pub mod badptr;
 pub mod console;

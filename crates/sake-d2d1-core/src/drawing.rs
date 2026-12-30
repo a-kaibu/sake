@@ -10,8 +10,7 @@ use sake_winapi::args::{ComObject, EnumNumber, Offset};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::Refused;
-use crate::cases::{D2d1Case, E_INVALIDARG};
+use crate::cases::D2d1Case;
 use crate::state::{Shape, State};
 
 #[cfg(test)]
@@ -72,20 +71,6 @@ fn facts(drawing: &Drawing<'_>, this: ComObject) -> Result<Facts, Halt> {
 /// - 後: その描画先のもの @test(sake_d2d1_core::drawing::tests::other_objects_stop)
 fn state<'b>(drawing: &'b mut Drawing<'_>, this: ComObject) -> Result<&'b mut State, Halt> {
     drawing.targets.state(this.0).ok_or_else(|| refused(D2d1Case::NotObject))
-}
-
-/// core の判定が作れないと言った理由 `why` の HRESULT。
-///
-/// # 契約
-/// - 拒む: 測っていない組は、その場合の名前で止まる
-/// - 後: 引数の誤りは E_INVALIDARG、形式は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT、大きさは E_OUTOFMEMORY @test(sake_d2d1_core::drawing::tests::refusals_have_their_codes)
-pub(crate) fn hresult(why: Refused) -> Result<u32, Halt> {
-    match why {
-        Refused::Argument => Ok(E_INVALIDARG),
-        Refused::PixelFormat => Ok(0x8898_2F80),
-        Refused::Memory => Ok(0x8007_000E),
-        Refused::Unmeasured(what) => Err(refused(D2d1Case::from(what))),
-    }
 }
 
 /// 番地の並び `pointers` のどれかが NULL なら止まる。

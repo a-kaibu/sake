@@ -1,94 +1,14 @@
 //! 位置の試験: 動かした位置は読み返せ、拒む移動は位置を変えない。
 
 use proptest::prelude::*;
-use sake_host::{FileToken, HostPath};
-use sake_kernel32_core::handles::{FileKey, Object};
-use sake_kernel32_core::sync::EndKey;
-use sake_ordered::BTreeMap;
 use sake_winapi::args::{Handle, Offset, SeekOrigin};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::portable::LargeInteger;
-use sake_winapi::step::{Answer, Halt};
+use sake_winapi::step::Answer;
 
 use super::*;
-use crate::files::{Access, Files, Opening, Share};
-
-const FILE: u32 = 4;
-const NUL: u32 = 8;
-const CONSOLE_LESS: u32 = 12;
-
-struct World {
-    files: Files,
-    key: FileKey,
-    null: u64,
-    memory: BTreeMap<u32, u8>,
-}
-
-impl World {
-    fn new(length: u64) -> Self {
-        let mut files = Files::default();
-        let opening = Opening { access: Access { read: true, ..Access::WRITE }, share: Share::ALL, vanishes: false };
-        let key = files.insert(FileToken(1), HostPath::new(Vec::new()).folded(), opening, length);
-        World { files, key, null: 0, memory: BTreeMap::new() }
-    }
-
-    fn words(&self, at: u32) -> u64 {
-        u64::from_le_bytes(core::array::from_fn(|n| self.memory.get(&at.saturating_add(u32::try_from(n).unwrap_or_default())).copied().unwrap_or(0)))
-    }
-}
-
-impl sake_winapi::guest::Memory for World {
-    fn load(&mut self, _: kome::ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        crate::testing::load(&self.memory, at, into);
-        Ok(())
-    }
-
-    fn store(&mut self, _: kome::ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        crate::testing::store(&mut self.memory, at, bytes);
-        Ok(())
-    }
-
-    fn writable(&mut self, _: kome::ProcessId, _: Va, _: usize) -> Result<(), Halt> {
-        Ok(())
-    }
-}
-
-impl Seeking for World {
-    fn guest(&mut self) -> Guest<'_> {
-        Guest::sole(self)
-    }
-
-    fn object(&self, handle: Handle) -> Option<Object> {
-        match handle.0 {
-            FILE => Some(Object::File(self.key)),
-            NUL => Some(Object::Null),
-            _ => None,
-        }
-    }
-
-    fn files(&mut self) -> &mut Files {
-        &mut self.files
-    }
-
-    fn pipe_busy(&self, _: EndKey) -> bool {
-        false
-    }
-
-    fn pipe_extent(&self, _: EndKey) -> Option<(u64, Result<u64, WinError>)> {
-        None
-    }
-
-    fn pipe_seek(&mut self, _: EndKey, _: u64) {}
-
-    fn pipe_sized(&mut self, _: EndKey) -> Result<(), Halt> {
-        Ok(())
-    }
-
-    fn null_position(&mut self) -> &mut u64 {
-        &mut self.null
-    }
-}
+use crate::testing::{CONSOLE_LESS, FILE, NUL, World};
 
 fn position(world: &mut World, handle: u32) -> u64 {
     let answer = set_file_pointer_ex(world, (Handle(handle), LargeInteger(0), Va::new(0x100), SeekOrigin(1))).unwrap();

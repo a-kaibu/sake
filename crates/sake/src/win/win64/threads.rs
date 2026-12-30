@@ -1,5 +1,6 @@
 //! x64 のスレッド: スタック・スレッド環境 (TEB64)・TLS を置いて始め、終わったら外す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::thread::layout::Stack;
 use kome::{Resource, Start, ThreadId};
 use sake_cpu::Flags;
@@ -122,8 +123,10 @@ impl Windows {
     /// - 拒む: 置いたばかりの所へ書けないか、プロセス環境が無ければ `End`
     /// - 後: スレッドは 32 ビットの初めの仕事の後で x64 の `start` から走る。戻り先はスレッドの終わりの入口、RCX は `parameter`、RDX は `start`、GS は TEB64 @test(sake::guests x64call::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
     /// - 失敗: 変えうる env — 一部を書いた後で止まる
-    #[flux_rs::spec(fn(&mut Self, &mut Env, (ThreadId, u32, u32), Room, (Va, Va)) -> Result<(), End>)]
-    pub(super) fn furnish(&mut self, env: &mut Env<'_>, (thread, id, esp): (ThreadId, u32, u32), room: Room, (start, parameter): (Va, Va)) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, (ThreadId, u32, u32), Room, Option<(Va, Va)>) -> Result<(), End>)]
+    pub(super) fn furnish(&mut self, env: &mut Env<'_>, (thread, id, esp): (ThreadId, u32, u32), room: Room, begins: Option<(Va, Va)>) -> Result<(), End> {
+        // 通知や時計のスレッドは x64 の初めの関数を持たず、32 ビットの処理から x64 の手続きを呼ぶだけ。
+        let (start, parameter) = begins.absent(Absent::Omitted, (Va::new(0), Va::new(0)));
         let process = self.core.process;
         let environment = self.win64.environment.ok_or(state("x64 のプロセス環境が無い"))?;
         let Room { stack, len, teb, tls } = room;
@@ -153,7 +156,7 @@ impl Windows {
         cpu.flags = ENTRY_FLAGS;
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.gs_base = u64::from(teb.get());
-        let task = WideTask { cpu, teb, stack, tls, expansion: None, levels: vec![Level::Flat { after: After::Start { entry: Some((start, parameter)) }, esp }] };
+        let task = WideTask { cpu, teb, stack, tls, expansion: None, levels: vec![Level::Flat { after: After::Start { entry: begins }, esp }] };
         self.win64.tasks.as_mut().ok_or(state("x64 のプログラムではない"))?.insert(thread, task);
         Ok(())
     }
@@ -180,11 +183,27 @@ impl Windows {
         };
         let thread = self.core.records.thread(id).ok_or(state("作ったばかりのスレッド"))?;
         let esp = self.flat_stack(thread)?;
-        self.furnish(env, (thread, id, esp), room, begins)?;
+        self.furnish(env, (thread, id, esp), room, Some(begins))?;
         // x64 の入口へ移るときに、最後のエラーは 32 ビットのスレッド環境から写る。
         let last_error = self.core.threads.get(&thread).ok_or(state("作ったばかりのスレッド"))?.teb.wrapping_add(TEB_LAST_ERROR);
         abi::write_u32(self.core.process, env, last_error, WinError::SEM_NOT_FOUND.number()).or_fault()?.map_err(|_| state("新しいスレッドの環境へ書けない"))?;
         Ok(Ok(id))
+    }
+
+    /// DLL の通知や時計のスレッド `thread` (番号 `id`) に、x64 の手続きを呼ぶための状態を付ける。32 ビットのプログラムなら何もしない。
+    ///
+    /// # 契約
+    /// - 拒む: 新しい領域へ書けなければ `End`。資源が足りなければ `Limit`
+    /// - 後: x64 のプログラムのスレッドは、長さ `stack` の x64 のスタックと TEB64 を持つ @test(sake::guests x64audio::the_default_host_matches_windows)
+    /// - 失敗: 変えうる self, env — 一部を作った後で止まる
+    #[flux_rs::spec(fn(&mut Self, &mut Env, (ThreadId, u32), PageLen) -> Result<(), End>)]
+    pub(in crate::win) fn furnish_service(&mut self, env: &mut Env<'_>, (thread, id): (ThreadId, u32), stack: PageLen) -> Result<(), End> {
+        if !self.is_wide() {
+            return Ok(());
+        }
+        let room = self.wide_room(env, stack)?.map_err(End::Limit)?;
+        let esp = self.flat_stack(thread)?;
+        self.furnish(env, (thread, id, esp), room, None)
     }
 
     /// 終わったスレッドの x64 の状態を消し、プロセスが生きていれば (`alive`) 領域を外す。

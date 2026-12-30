@@ -13,6 +13,7 @@ mod alloc;
 mod called;
 mod columns;
 mod invoke;
+mod deed;
 mod keep;
 mod memory;
 mod ported;
