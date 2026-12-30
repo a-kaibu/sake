@@ -100,6 +100,19 @@ pub(crate) fn put(guest: &mut Guest<'_>, out: Va, values: &[u32]) -> Result<(), 
     guest.write(out, &bytes)
 }
 
+/// 一インチの点の数 `dots` (横、縦) を、二つの番地 `outs` に順に書いて 0 を答える。
+///
+/// # 契約
+/// - 拒む: どちらかが NULL の番地は `NullPointer`
+/// - 後: 横、縦の順に書く @test(sake_d2d1_core::drawing::tests::facts_are_answered)
+pub(crate) fn put_dots(guest: &mut Guest<'_>, outs: [Va; 2], dots: [Real; 2]) -> Result<Answer, Halt> {
+    given(&outs)?;
+    for (out, dots) in outs.into_iter().zip(dots) {
+        guest.write(out, &dots.bits().to_le_bytes())?;
+    }
+    Ok(Answer::new(0))
+}
+
 /// ID2D1RenderTarget::SetTransform。
 ///
 /// # 契約
@@ -218,11 +231,7 @@ pub fn set_dpi(drawing: Drawing<'_>, (this, across, down): (ComObject, Real, Rea
 /// - 後: 横、縦の順に一インチの点の数を書いて 0 @test(sake_d2d1_core::drawing::tests::facts_are_answered) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 pub fn get_dpi(mut drawing: Drawing<'_>, (this, across, down): (ComObject, Va, Va)) -> Result<Answer, Halt> {
     let dots = facts(&drawing, this)?.dots;
-    given(&[across, down])?;
-    for (out, dots) in [across, down].into_iter().zip(dots) {
-        drawing.guest.write(out, &dots.bits().to_le_bytes())?;
-    }
-    Ok(Answer::new(0))
+    put_dots(&mut drawing.guest, [across, down], dots)
 }
 
 /// ID2D1RenderTarget::GetSize。
