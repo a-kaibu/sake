@@ -3,14 +3,12 @@
 //! 範囲と値の決まりは Windows 実機 (guest/dwrange.golden) で測った。全体の形式の方法は [`super::text`] が形式と共に受ける。
 
 use super::api::{created, works};
-use super::cases::DwriteCase;
 use super::first::Work;
-use super::held::{kind_at, referenced};
+use super::held::referenced;
 use super::layout::state::Layout;
 use super::object::{Face, Kind};
 use super::Dwrite;
 use sake::end::End;
-use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -45,16 +43,6 @@ pub(super) fn layouts<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Layouts<'a> {
     let process = ctx.process();
     let (dwrite, _, _, env) = ctx.layers();
     Layouts { table: dwrite, guest: Guest::new(env, process) }
-}
-
-/// レイアウト `this`。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 状態を貸す @test(sake::guests dwrange::the_default_host_matches_windows)
-pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Layout, End> {
-    let Kind::Layout(layout) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(layout)
 }
 
 /// 作る方法に貸すオブジェクトの表と呼び出し元のメモリ。
