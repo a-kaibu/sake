@@ -2,13 +2,14 @@
 //! 参照の数、IDirectSound の方法。バッファの方法は [`super::buffer`]、仮想関数の表は [`super::vtables`]。
 
 mod devices;
+pub(super) use sake_dsound_core::bytes::u32_at;
+pub(super) use sake_dsound_core::result::{DSERR_CONTROLUNAVAIL, DS_OK, E_INVALIDARG};
 use self::devices::{direct_sound_create, direct_sound_create8, direct_sound_enumerate_a};
 pub(super) use self::devices::{names_device, activate};
 mod buffers;
 pub(super) use self::buffers::{create_sound_buffer, describes_buffer, duplicate_sound_buffer};
 mod unknown;
 pub(super) use self::unknown::{query_interface, add_ref, release};
-use sake_num::{Absent, OrAbsent as _};
 use crate::cases::DsoundCase;
 use sake::win::env::abi::{self, Guest};
 use kome::Resource;
@@ -29,10 +30,7 @@ pub static APIS: [Api; 3] = [
     api!(Dsound, "DirectSoundEnumerateA", direct_sound_enumerate_a, loads Unmeasured),
 ];
 
-pub(super) const DS_OK: u32 = 0;
-pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-pub(super) const DSERR_CONTROLUNAVAIL: u32 = 0x8878_001E;
 /// DSERR_ALLOCATED。
 pub(super) const DSERR_ALLOCATED: u32 = 0x8878_000A;
 /// E_NOTIMPL。
@@ -43,8 +41,6 @@ const BUFFER_BYTES: std::ops::RangeInclusive<u32> = 4..=0x0FFF_FFFF;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 /// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。
 pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
-/// 協調レベルが足りない (DSERR_PRIOLEVELNEEDED)。
-pub(super) const DSERR_PRIOLEVELNEEDED: u32 = 0x8878_0046;
 pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
@@ -75,16 +71,6 @@ pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32
         Ok(()) => Ok(()),
         Err(_) => Err(unsupported(api, DsoundCase::UnwritableOut)),
     }
-}
-
-/// バイト列の `at` からの小さい端の 16 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
-pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
-    bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map(|chunk| u16::from_le_bytes(*chunk)).absent(Absent::PastEnd, 0)
-}
-
-/// バイト列の `at` からの小さい端の 32 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
-pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map(|chunk| u32::from_le_bytes(*chunk)).absent(Absent::PastEnd, 0)
 }
 
 /// 新しい COM の区画を作る。

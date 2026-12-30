@@ -4,7 +4,7 @@ use sake_dsound_core::clock;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Offset};
 use crate::cases::DsoundCase;
-use super::super::api::{DS_OK, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, dwrite};
+use super::super::api::{DS_OK, E_INVALIDARG, dwrite};
 use super::super::{Kind, playback};
 use sake_dsound_core::lock;
 use sake::end::End;
@@ -14,42 +14,9 @@ use super::super::Dsound;
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use super::*;
-
-/// 協調レベルごとの、一次バッファの SetFormat と Lock の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct PrimaryAccess {
-    /// SetFormat の答え (DS_OK なら形式を覚える)。
-    pub(crate) set_format: u32,
-    /// Lock の答え。
-    pub(crate) lock: u32,
-}
-
-/// 協調レベル `level` (0 は据えていない) の装置の一次バッファの答え。
-///
-/// # 契約
-/// - 拒む: 4 (DSSCL_WRITEPRIMARY) 以上は `None` (測っていない)
-/// - 後: SetFormat は 0 と 1 (DSSCL_NORMAL) なら DSERR_PRIOLEVELNEEDED、2 と 3 なら DS_OK。Lock はどれも DSERR_PRIOLEVELNEEDED @kani(dsound_primary_access) @test(sake::guests dsprimary::the_default_host_matches_windows)
-pub(crate) const fn primary_access(level: u32) -> Option<PrimaryAccess> {
-    match level {
-        0 | 1 => Some(PrimaryAccess { set_format: DSERR_PRIOLEVELNEEDED, lock: DSERR_PRIOLEVELNEEDED }),
-        2 | 3 => Some(PrimaryAccess { set_format: DS_OK, lock: DSERR_PRIOLEVELNEEDED }),
-        _ => None,
-    }
-}
-
-/// 一次バッファを作った装置 `device` の協調レベル。
-///
-/// # 契約
-/// - 拒む: 装置を既に手放していれば `End` (手放した後の一次バッファは測っていない)
-/// - 後: 今の協調レベル (0 は据えていない) @test(sake::guests dsprimary::the_default_host_matches_windows)
-pub(super) fn coop_level(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, device: u32) -> Result<u32, End> {
-    match ctx.dll().objects.get(&device).map(|object| &object.kind) {
-        Some(Kind::Device(device)) => Ok(device.coop_level),
-        Some(Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. }) | None => {
-            Err(unsupported(api, DsoundCase::PrimaryOutlivesDevice))
-        }
-    }
-}
+use sake_dsound_core::access::primary_access;
+use sake_dsound_core::buffer::coop_level;
+use sake::win::step::ended;
 
 /// 装置 `device` の一次バッファの Lock。`targets` は四つの出力先。
 ///
@@ -62,7 +29,7 @@ pub(super) fn lock_primary(ctx: &mut Ctx<'_, '_, Dsound>, device: u32, targets: 
         return Err(unsupported(API, DsoundCase::LockPrimaryBuffer));
     }
     let answer = match lock::mode(flags) {
-        Some(_) => primary_access(coop_level(ctx, API, device)?).ok_or(unsupported(API, DsoundCase::LockPrimaryBuffer))?.lock,
+        Some(_) => primary_access(coop_level(&ctx.dll().objects, device).map_err(|halt| ended(API, halt))?).ok_or(unsupported(API, DsoundCase::LockPrimaryBuffer))?.lock,
         None => E_INVALIDARG,
     };
     for out in targets {
