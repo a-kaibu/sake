@@ -5,18 +5,15 @@
 use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
 use sake_save::Save;
 use super::D2d1;
-use super::object::{Body, Object, answering, create, given, stranger};
+use super::object::{Object, answering, create, given, stranger};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::series::{Method, methods};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::ComObject;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
 use sake_d2d1_core::Refused;
 pub(super) use sake_vector::form::DPI;
@@ -25,7 +22,6 @@ pub(super) use sake_vector::form::DPI;
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
-pub(super) use sake_d2d1_core::canvases::PLAIN_STATE;
 
 /// 工場を作る関数。
 pub static APIS: [Api; 1] = [
@@ -100,70 +96,4 @@ pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), En
         Some(Object::Factory) => Ok(()),
         Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
-}
-
-/// 工場 `this` の物 `body` を作り、ポインタを出力先 `out` に書く。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでなければ `NotObject`、NULL の出力先は `NullPointer`
-/// - 後: 書ければ S_OK、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Body, Va) -> Result<Reply, End>)]
-pub(super) fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, body: Body, out: Va) -> Result<Reply, End> {
-    factory(ctx.dll(), api, this)?;
-    given(api, &[out])?;
-    let addr = create(ctx, api, Object::Made(this, body))?;
-    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
-}
-
-/// ID2D1Factory::ReloadSystemMetrics。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでなければ `End`
-/// - 後: S_OK (画面の 1 インチの点の数は変わらない) @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    factory(ctx.dll(), "ID2D1Factory2::ReloadSystemMetrics", this.0)?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// ID2D1Factory::GetDesktopDpi。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでないか、NULL の出力先なら `End`
-/// - 後: 横と縦の 1 インチの点の数 (96) を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory2::GetDesktopDpi";
-    factory(ctx.dll(), API, this.0)?;
-    given(API, &[across, down])?;
-    for out in [across, down] {
-        if let Err(raised) = ctx.write_or_raise(out, &DPI.bits().to_le_bytes())? {
-            return Ok(raised);
-        }
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1Factory::CreateDrawingStateBlock。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでないか、NULL の出力先なら `End`
-/// - 後: 記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列。文字の描き方を渡せば持って、参照を一つ足す @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, description, text, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory2::CreateDrawingStateBlock";
-    let state = if description.get() == 0 {
-        PLAIN_STATE
-    } else {
-        match ctx.read_or_raise::<[u32; 12]>(description)? {
-            Ok(state) => state,
-            Err(raised) => return Ok(raised),
-        }
-    };
-    let params = text.get();
-    let made = produce(ctx, API, this.0, Body::Block(state, params), out)?;
-    if params == 0 || !matches!(made, Reply::Return(_)) {
-        return Ok(made);
-    }
-    methods(ctx, vec![Method::add_ref(params)], 0)
 }
