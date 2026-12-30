@@ -11,13 +11,16 @@ mod cases;
 mod forms;
 mod isla;
 mod model;
+#[path = "../../../crates/sake-arm64/tests/arm64/numbers.rs"]
+mod numbers;
 mod smt;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use cases::{CODE, DATA, Machine, Numbers, changes, stop, touches_memory};
+use cases::{CODE, DATA, Machine, changes, stop, touches_memory};
+use numbers::Numbers;
 use model::{Model, Silent};
 use sake_arm64::decode::decode;
 use sake_guestbuild::tool::{read, write};

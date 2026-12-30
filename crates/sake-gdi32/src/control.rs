@@ -1,5 +1,6 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
+use sake_gdi32_core::measures::offset_from;
 use crate::mapping::Mapped as _;
 use sake_gdi32_core::dc::Value;
 use sake_gdi32_core::state::ChosenFont;
@@ -132,8 +133,8 @@ impl Gdi {
 /// - 拒む: 描けない面、色の番号の面 (近い色への丸めを Windows で測っていない)、`pixel` が `None` を返す位置なら `End`
 /// - 後: 面と切り抜きの中の長方形の画素が `pixel` の色、外は前のまま @test(sake::guests seldir::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
-pub fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, (Point<i32>, Size<u32>), F) -> Result<(), End>)]
+pub fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, (Point { x, y }, Size { width, height }): (Point<i32>, Size<u32>), mut pixel: F) -> Result<(), End> {
     let target = draw_target(ctx, api, dc.0)?;
     let Point { x: left, y: top } = target.dc.shift(api)?.point(x, y);
     let depth = target.pixels.layout().depth();
@@ -142,8 +143,7 @@ pub fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi
     }
     for part in target.clip.intersect(Area::at(Point { x: left, y: top }, Size { width: i64::from(width), height: i64::from(height) })).areas() {
         paint(ctx, &target.pixels, *part, |px, py, old| {
-            let inside = |at: u32, from: i64| u32::try_from(i64::from(at).wrapping_sub(from)).ok();
-            let place = inside(px, left).zip(inside(py, top));
+            let place = offset_from(Point { x: px, y: py }, Point { x: left, y: top });
             let color = place.zip(from_raw(old, depth, &[])).and_then(|(place, old)| pixel(place, old));
             color.and_then(|color| to_raw(color, depth, &[])).ok_or(state("長方形の中の画素に色が無い"))
         })?;

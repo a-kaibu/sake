@@ -9,14 +9,14 @@
 //! - LVN_INSERTITEM の欄は番号だけ。状態を持たせて足すと、CHANGING と CHANGED を INSERTITEM の前に送る。
 //! - LVM_DELETEALLITEMS と破棄は LVN_DELETEALLITEMS を送り、親が 0 を返せば終わりの項目から順に LVN_DELETEITEM を送る。
 
+use sake_user32_core::listview::column::{LVS_EDITLABELS, LVS_NOCOLUMNHEADER, LVS_SHAREIMAGELISTS, without_options};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, Change, Plan};
-use sake_user32_core::listview::scroll::RowHeight;
+use sake_user32_core::listview::{self as model, Change, Plan, scroll::RowHeight};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::keys::Phase;
 use sake_user32_core::listview::ex::ExChange;
@@ -283,7 +283,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, parent, style, visible: _ } = holder;
     let split = model::style(style);
-    if !super::measured_style(split.rest & !(LVS_SHAREIMAGELISTS | LVS_EDITLABELS | LVS_NOCOLUMNHEADER | LVS_NOSORTHEADER), LVS_REPORT) {
+    if !super::measured_style(without_options(split.rest), LVS_REPORT) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;

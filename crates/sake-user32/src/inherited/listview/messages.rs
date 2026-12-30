@@ -60,12 +60,6 @@ pub(super) const LVIF_PARAM: u32 = 0x0004;
 pub(super) const LVIF_STATE: u32 = 0x0008;
 
 
-/// LVS_SHAREIMAGELISTS (一覧はイメージリストを壊さない) と LVS_EDITLABELS (ラベルを押すと編集を始める)。
-pub(super) const LVS_SHAREIMAGELISTS: u32 = 0x0040;
-pub(super) const LVS_EDITLABELS: u32 = 0x0200;
-/// 見出しを置かない様式と、見出しを押して並べ替えない様式 (Windows 実機 guest/dlglist.golden)。
-pub(super) const LVS_NOCOLUMNHEADER: u32 = 0x4000;
-pub(super) const LVS_NOSORTHEADER: u32 = 0x8000;
 
 /// LVS_REPORT。
 pub(super) const LVS_REPORT: u32 = 0x0001;

@@ -62,3 +62,13 @@ pub fn converted<T: Copy + Default>(text: &[T], room: usize) -> Option<Vec<T>> {
     }
     Some(out)
 }
+
+/// UTF-16 の `units` 語の入れ物のバイト数。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 語の数の 2 倍 @test(a_wide_buffer_has_two_bytes_a_unit)
+#[must_use]
+pub const fn wide_bytes(units: u32) -> Option<u32> {
+    units.checked_mul(2)
+}

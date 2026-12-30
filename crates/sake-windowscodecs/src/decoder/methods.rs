@@ -4,22 +4,6 @@ use super::*;
 use sake::win::step::Guest;
 use sake_windowscodecs_core::decoder::calls;
 
-/// IWICBitmapDecoder::GetMetadataQueryReader。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、GIF のほかは UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_file_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapDecoder::GetMetadataQueryReader";
-    let container = decoding(ctx, API, this.0)?.file.container;
-    settled(given(out).and_then(|()| match container {
-        Container::Gif => reader::from_picture(ctx, API, this.0, None, out),
-        Container::Bmp | Container::Jpeg | Container::Png => Err(Refusal::UnsupportedOperation.into()),
-    }))
-}
-
 /// 表の行が借りる状態。
 pub(crate) fn decoders<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
     let process = ctx.process();

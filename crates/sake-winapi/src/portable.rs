@@ -33,6 +33,8 @@ mod shapes;
 mod sizes;
 mod tuples;
 mod words;
+#[cfg(test)]
+mod tests;
 
 use sake_mem::guest::{Ptr, Va};
 use sake_win64::types::{Kind, narrow_word};
@@ -136,7 +138,7 @@ macro_rules! portable_address {
     };
 }
 
-crate::portable_as!(Single; SingleBits);
+crate::portable_as!(Single; SingleBits, sake_vector::real::Real);
 
 /// x64 の可変長引数の列の番地 (一つの引数は 8 バイト)。処理の関数の引数の終わりに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,4 +189,10 @@ impl Portable for Ptr {
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(Ptr::new(slot))
     }
+}
+
+/// 32 ビットのスタックに `words` 語の引数があるときの、そのバイト数。
+#[must_use]
+pub fn stacked_bytes(words: u8) -> usize {
+    usize::from(words).saturating_mul(4)
 }

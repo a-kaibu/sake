@@ -3,7 +3,8 @@
 use sake::end::End;
 use sake::win::state;
 use super::super::compose::{Composed, JUSTIFIED};
-use sake_dwrite_core::ink::{Part, Rule, averaged, is_bare, leftmost, slid, strikethrough, underline};
+use sake_dwrite_core::ink::rules::{Part, Rule, averaged, strikethrough, underline};
+use sake_dwrite_core::ink::{is_bare, leftmost, slid};
 use super::super::format::Choice;
 use super::super::fonts::Look;
 use super::super::layout::state::Layout;

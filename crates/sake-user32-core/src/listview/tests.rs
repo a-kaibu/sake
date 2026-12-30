@@ -168,6 +168,11 @@ proptest! {
     }
 
     #[test]
+    fn a_wide_buffer_has_two_bytes_a_unit(units: u32) {
+        prop_assert_eq!(rows::wide_bytes(units).map(u64::from), (units <= u32::MAX / 2).then_some(u64::from(units) * 2));
+    }
+
+    #[test]
     fn cells_keep_what_was_set_last(sets in proptest::collection::vec((0_u32..6, proptest::option::of(proptest::collection::vec(any::<u16>(), 0..4))), 0..20), asked in 0_u32..8) {
         let mut row = rows::Row { cells: Vec::new(), state: 0, param: 0 };
         for (subitem, text) in &sets {

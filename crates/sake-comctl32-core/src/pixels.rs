@@ -37,6 +37,46 @@ pub const fn speckled(Point { x, y }: Point<u32>, image: Option<u32>, veiled: bo
     }
 }
 
+/// 画素の上の 8 ビットを 0 にする。
+///
+/// # 契約
+/// - 後: 下の 24 ビットは同じで、上の 8 ビットは 0 @test(sake-comctl32-core::pixels tests::clearing_the_top_keeps_the_colour)
+#[must_use]
+pub const fn cleared(pixel: u32) -> u32 {
+    pixel & !TOP
+}
+
+/// 帯の位置 `at` のマスクの画素 `old` を、一つおきに白くした画素。
+///
+/// # 契約
+/// - 後: 横と縦の和が偶数なら `old`、奇数なら白 (上の 8 ビットは 0) @test(sake-comctl32-core::pixels tests::screening_whitens_every_other_pixel)
+#[must_use]
+pub const fn screen(Cell { x, y }: Cell, old: u32) -> u32 {
+    if (x ^ y) & 1 == 0 { old } else { !TOP }
+}
+
+/// アイコンを重ねる下の画素 (青・緑・赤・上の 8 ビット)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Back(pub [u8; 4]);
+
+/// 透ける画素の色 `color` と下の画素の排他的論理和。
+///
+/// # 契約
+/// - 後: バイトごとの排他的論理和 @test(sake-comctl32-core::pixels tests::xoring_twice_restores_the_colour)
+#[must_use]
+pub const fn xored(color: [u8; 4], Back(back): Back) -> [u8; 4] {
+    (u32::from_le_bytes(color) ^ u32::from_le_bytes(back)).to_le_bytes()
+}
+
+/// ImageList_Create の印のうち、帯の色の形を決めるもの。
+///
+/// # 契約
+/// - 後: 下の 8 ビットから ILC_MASK (1) を除いた値 @test(sake-comctl32-core::pixels tests::colour_bits_drop_only_the_mask_flag)
+#[must_use]
+pub const fn colour_bits(flags: u32) -> u32 {
+    flags & 0xFE
+}
+
 /// ImageList_AddMasked の、左上の画素の色を透かす指定。
 pub const CLR_DEFAULT: u32 = 0xFF00_0000;
 

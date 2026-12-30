@@ -18,7 +18,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
   progress:
@@ -34,7 +33,7 @@ jobs:
         with:
           key: progress
           cache-on-failure: true
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - name: 前の推移を取り出す
         run: |
           if git fetch --depth=1 origin progress; then

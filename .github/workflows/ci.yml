@@ -36,8 +36,6 @@ env:
   SAKE_HOURLY: ${{ github.event_name == 'push' || github.event.schedule == '7 * * * *' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # ゲストは clang・lld-link・llvm-dlltool でビルドする (crates/sake-guestbuild)。
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
   scope:
@@ -78,7 +76,7 @@ jobs:
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
       arm64: ${{ steps.jobs.outputs.arm64 }}
-      native-guests: ${{ steps.jobs.outputs.native-guests }}
+      windows-groups: ${{ steps.jobs.outputs.windows-groups }}
       hosted-guests: ${{ steps.jobs.outputs.hosted-guests }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -109,7 +107,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -137,7 +135,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -245,6 +243,26 @@ jobs:
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+      - name: 変更した GPU 照合を実行
+        if: github.event_name == 'pull_request' && matrix.share == 1
+        env:
+          PR_BASE: ${{ needs.scope.outputs.base }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # checkout の depth=2 は PR の合流コミットと両親を取る。scope と同じ木を確かめる。イベントの base は古いことがある。
+          actual=$(git rev-parse --verify 'HEAD^{commit}')
+          parent=$(git rev-parse --verify 'HEAD^1^{commit}')
+          head=$(git rev-parse --verify 'HEAD^2^{commit}')
+          test "$actual" = "$GITHUB_SHA"
+          test "$parent" = "$PR_BASE"
+          test "$head" = "$PR_HEAD"
+          if git diff --quiet "$PR_BASE" HEAD -- crates/sake-raster/src/shading/wgsl/tests/differential.rs node/gpu.mjs; then
+            exit 0
+          else
+            code=$?
+            test "$code" = 1
+          fi
+          sake-ci gpu
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main' && matrix.share == 1"
         with:
@@ -274,7 +292,7 @@ jobs:
           # 変更前 (main との分かれ目) を作業木に出して、同じ機械で交互に測る。
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: matrix.part == 'counts'
         with:
@@ -326,7 +344,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -345,11 +363,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
       - name: x86 の Windows ゲスト用ツール
-        # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
         uses: ./.github/actions/apt
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
-          packages: clang lld mingw-w64-i686-dev
+          packages: mingw-w64-i686-dev
       - run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
       - name: 機械のフォント
         run: sake-ci fonts
@@ -437,12 +454,14 @@ jobs:
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         if: needs.scope.outputs.oracle-cpu == 'true'
         run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+      - uses: ./.github/actions/llvm
+        if: needs.scope.outputs.oracle-types == 'true'
       - name: mingw-w64 のヘッダ
         if: needs.scope.outputs.oracle-types == 'true'
         uses: ./.github/actions/apt
         with:
           has: /usr/x86_64-w64-mingw32/include/windows.h
-          packages: clang mingw-w64-i686-dev mingw-w64-x86-64-dev
+          packages: mingw-w64-i686-dev mingw-w64-x86-64-dev
       - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
         if: needs.scope.outputs.oracle-types == 'true'
         run: cargo run -q --release --locked --manifest-path checks/win32-types/Cargo.toml -- check
@@ -463,7 +482,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -492,6 +511,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/kani
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: kani
@@ -525,10 +545,48 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/kani
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: kani
           base: ${{ needs.scope.outputs.base }}
+      - name: Kani の道具・ジョブの変更をコンパイルで確かめる
+        if: github.event_name == 'pull_request' && matrix.share == 1
+        shell: bash
+        env:
+          PR_BASE: ${{ needs.scope.outputs.base }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          actual=$(git rev-parse --verify 'HEAD^{commit}')
+          parent=$(git rev-parse --verify 'HEAD^1^{commit}')
+          head=$(git rev-parse --verify 'HEAD^2^{commit}')
+          test "$actual" = "$GITHUB_SHA"
+          test "$parent" = "$PR_BASE"
+          test "$head" = "$PR_HEAD"
+          # 一般の PR では選ばれた証明だけを解く。道具や Kani のジョブを変えたときは main と同じコンパイルも確かめる。
+          jobs() {
+            git show "$1:.github/workflows/ci.yml" | awk '
+              /^  [A-Za-z0-9_-]+:$/ {
+                active = ($0 == "  kani:" || $0 == "  kani-main:")
+                if (active) found++
+              }
+              active { print }
+              END { if (found != 2) exit 2 }
+            '
+          }
+          before=$(jobs "$PR_BASE")
+          after=$(jobs HEAD)
+          changed=0
+          if git diff --quiet "$PR_BASE" HEAD -- .github/actions/kani/ .github/actions/llvm/; then
+            :
+          else
+            code=$?
+            test "$code" = 1
+            changed=1
+          fi
+          if [ "$before" != "$after" ] || [ "$changed" = 1 ]; then
+            sake-ci kani-build
+          fi
       - name: kani
         env:
           BASE: ${{ needs.scope.outputs.base }}
@@ -549,6 +607,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/flux
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
@@ -585,7 +644,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -606,17 +665,20 @@ jobs:
   windows:
     # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (native-guest) は main の run の残したものを使い、変えた
     # ゲストだけを作るので、Rust のツールチェーンは道具の源を変えたときだけ入る。
-    name: windows
+    name: windows${{ matrix.suffix }}
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.windows == 'true'
     permissions:
       contents: read
       actions: read
     runs-on: windows-2025
-    # 全ての記録 (約 2200) を比べると 30 分ほどかかる。時間切れの run は通らないので変更の起点が進まず、次の run もまた全てになる。
+    # PR は実測時間で区切り、一台の中では一覧の順を守る。毎朝と main は同じデスクトップで全てを通して測る。
+    strategy:
+      fail-fast: false
+      max-parallel: 13
+      matrix:
+        include: ${{ fromJSON(needs.scope.outputs.windows-groups) }}
     timeout-minutes: 50
-    env:
-      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:
       run:
         shell: bash
@@ -643,6 +705,7 @@ jobs:
             echo "TMP=$root\\tmp"
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -659,8 +722,14 @@ jobs:
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
       - name: 実機の比較 (guest/*.golden)
         env:
-          CHOSEN: ${{ needs.scope.outputs.native-guests }}
-        run: read -ra chosen <<< "$CHOSEN" && native-guest windows windows-2025 "${chosen[@]}"
+          CHOSEN: ${{ matrix.chosen }}
+        run: |
+          read -ra chosen <<< "$CHOSEN"
+          # 組の名前の列は引数だけで渡す。ゲストの環境ブロックの大きさを組ごとに変えず、分割前の全件照合と揃える。
+          if [[ ${chosen[0]:-} == --part ]]; then
+            export CHOSEN=ALL
+          fi
+          native-guest windows windows-2025 "${chosen[@]}"
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         with:
@@ -677,8 +746,6 @@ jobs:
       actions: read
     runs-on: windows-2025
     timeout-minutes: 30
-    env:
-      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:
       run:
         shell: bash
@@ -706,6 +773,7 @@ jobs:
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
