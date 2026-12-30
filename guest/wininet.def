@@ -18,3 +18,6 @@ HttpAddRequestHeadersW@16
 HttpQueryInfoW@20
 InternetQueryOptionW@16
 InternetSetOptionW@16
+HttpSendRequestA@20
+InternetReadFile@16
+InternetQueryDataAvailable@16

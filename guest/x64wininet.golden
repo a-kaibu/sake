@@ -1,0 +1,33 @@
+openA=1!0
+openW=1!0
+connectA=1!0
+connectW=1!0
+requestA=1!0
+requestW=1!0
+addA=1!0
+addW=1!0
+rawA=1 n=53!0 [POST /p HTTP/1.1<d><a>Referer: http://ref/<d><a>Accept: text/html, image/*, a/b<d><a>X-A: 1<d><a><d><a>]
+rawW=1 n=58!0 [G<0>E<0>T<0> <0>/<0> <0>H<0>T<0>T<0>P<0>/<0>1<0>.<0>1<0><d><0><a><0>A<0>c<0>c<0>e<0>p<0>t<0>:<0> <0>x<0>/<0>y<0>,<0> <0>z<0>/<0>*<0><d><0><a><0>X<0>-<0>W<0>:<0> <0>1<0><d><0><a><0><d><0><a><0>]
+parent-net=1 n=8!0 same=1 hi=0
+parent-connection=1 n=8!0 same=1 hi=0
+parent-request=1 n=8!0 same=1 hi=0
+parent-short=0 n=8!7a
+context-connection=1 n=8!0 same=1 hi=12345678
+context-request=1 n=8!0 same=1 hi=fedcba98
+context-wide=1 n=8!0 same=1 hi=1
+context-short=0 n=8!7a
+setA=1!0
+setW=1!0
+queryW=1!0
+queryW-value=9c4
+send-connection=0!2ef2
+read-connection=0!2ef2
+read-count=eeeeeeee!0
+read-null=0!6
+read-null-count=eeeeeeee!0
+read-session=0!2ef2
+read-session-count=eeeeeeee!0
+available-connection=0!2ef2
+close-request=1!0
+close-wide-net=1!0
+close-closed-child=0!6
