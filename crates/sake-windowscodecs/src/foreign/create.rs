@@ -49,7 +49,6 @@ pub(super) fn filling(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, fill: F
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: core の [`making::resume`] の拒むもの
 /// - 後: 次の呼び出しか、始めた方法の答え @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let supplied = Supplied::Returned(Returned { value: result, blocks: contents.to_vec() });
     let step = making::resume(counting(ctx), next, supplied);
