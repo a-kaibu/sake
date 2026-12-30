@@ -10,7 +10,7 @@ use crate::wide::{CODE, DATA, Guest, floats, value, vector};
 use crate::{Flat, Rng};
 
 /// 命令の群の (決まったビット, その値)。残りのビットは無作為に選ぶ。
-const GROUPS: [(u32, u32); 78] = [
+const GROUPS: [(u32, u32); 79] = [
     // PC からの番地、即値の足し算・論理・MOV・ビット欄・EXTR。
     (0x1F00_0000, 0x1000_0000),
     (0x1F80_0000, 0x1100_0000),
@@ -36,7 +36,7 @@ const GROUPS: [(u32, u32); 78] = [
     (0x7E00_0000, 0x3400_0000),
     (0x7E00_0000, 0x3600_0000),
     (0xFF9F_FC1F, 0xD61F_0000),
-    // システム: ヒント、壁、CLREX、NZCV・TPIDR_EL0・FPCR・FPSR の読み書き、固定の値を読むレジスタ、DC CVAC。
+    // システム: ヒント、壁、CLREX、NZCV・TPIDR_EL0・FPCR・FPSR の読み書き、固定の値を読むレジスタ、DC CVAC、DC ZVA。
     (0xFFFF_F0FF, 0xD503_201F),
     (0xFFFF_F09F, 0xD503_309F),
     (0xFFFF_F0FF, 0xD503_305F),
@@ -45,6 +45,7 @@ const GROUPS: [(u32, u32); 78] = [
     (0xFFDF_FFC0, 0xD51B_4400),
     (0xFFFF_FFC0, 0xD53B_0020),
     (0xFFFF_FFE0, 0xD50B_7A20),
+    (0xFFFF_FFE0, 0xD50B_7420),
     // メモリ: リテラル、即値、レジスタ、番号の無い変位、組。
     (0x3F00_0000, 0x1800_0000),
     (0x3F00_0000, 0x3900_0000),

@@ -1,6 +1,7 @@
 //! 画像の並びの帯の中の枠の位置と、持てる数。
 
 use sake_num::{Absent, OrAbsent};
+use std::num::TryFromIntError;
 use sake_raster::geom::{Point, Size};
 
 /// 最初の並びのハンドル。
@@ -122,11 +123,71 @@ pub fn inside(at: Point<i32>, size: Size<i32>, strip: Size<u32>) -> Size<i32> {
     Size { width: left(at.x, size.width, strip.width), height: left(at.y, size.height, strip.height) }
 }
 
+/// 帯の大きさ `strip` に、位置 `at` から大きさ `size` の矩形の右と下が入るか。
+///
+/// # 契約
+/// - 後: 左 + 幅が帯の幅以下で、上 + 高さが帯の高さ以下なら真 (負の位置はそのまま足す) @test(sake-comctl32-core::layout tests::a_rectangle_fits_when_its_far_edges_are_on_the_strip)
+#[must_use]
+pub fn holds(at: Point<i32>, size: Size<i32>, strip: Size<u32>) -> bool {
+    let within = |at: i32, length: i32, limit: u32| i64::from(at).saturating_add(i64::from(length)) <= i64::from(limit);
+    within(at.x, size.width, strip.width) && within(at.y, size.height, strip.height)
+}
+
+/// 足すビットマップの幅と、画像の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cut {
+    /// ビットマップの幅。
+    pub width: u32,
+    /// 画像一枚の幅。
+    pub each: u32,
+}
+
+impl Cut {
+    /// 横に切って取れる画像の数。
+    ///
+    /// # 契約
+    /// - 後: 画像の幅の枚数分がビットマップの幅を超えない最も大きい数。画像の幅が 0 なら 0 @test(sake-comctl32-core::layout tests::cut_pictures_fit_in_the_bitmap)
+    #[must_use]
+    pub fn pictures(self) -> u32 {
+        self.width.checked_div(self.each).absent(Absent::DividedByZero, 0)
+    }
+
+    /// `step` 枚目の画像の、ビットマップの中の左端。
+    ///
+    /// # 契約
+    /// - 後: 画像の幅の `step` 倍 (符号のある範囲で飽和) @test(sake-comctl32-core::layout tests::cut_pictures_fit_in_the_bitmap)
+    #[must_use]
+    pub fn left(self, step: u32) -> i32 {
+        match i32::try_from(u64::from(self.each).saturating_mul(u64::from(step))) {
+            Ok(left) => left,
+            Err(TryFromIntError { .. }) => i32::MAX,
+        }
+    }
+}
+
+/// 大きさ `size` の面の画素の数。
+///
+/// # 契約
+/// - 後: 幅と高さの積 (32 ビットで飽和) @test(sake-comctl32-core::layout tests::an_area_counts_every_pixel)
+#[must_use]
+pub const fn area(Size { width, height }: Size<u32>) -> u32 {
+    width.saturating_mul(height)
+}
+
 /// 並びの画像の数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Images(pub u32);
 
 impl Images {
+    /// `more` 枚を足した数。
+    ///
+    /// # 契約
+    /// - 後: 和 (32 ビットで飽和) @test(sake-comctl32-core::layout tests::added_images_are_counted)
+    #[must_use]
+    pub const fn after(self, more: u32) -> u32 {
+        self.0.saturating_add(more)
+    }
+
     /// 番号 `index` の求める枠。
     ///
     /// # 契約

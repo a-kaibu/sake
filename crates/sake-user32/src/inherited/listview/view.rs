@@ -79,11 +79,11 @@ pub(super) fn measure_wide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, units: &[u16
     }
     let (_, height) = measure(ctx, hwnd, &[])?;
     let font = font_of(ctx, hwnd)?;
-    let mut width = 0_i32;
+    let mut letters = Vec::new();
     for &unit in units {
-        let letter = crate::msgbox::measured(ctx, font, |ctx, dc| crate::needs::text_letter(ctx, API, dc.0, unit))?;
-        width = width.checked_add(letter).ok_or(unsupported(API, User32Case::ListItemForm))?;
+        letters.push(crate::msgbox::measured(ctx, font, |ctx, dc| crate::needs::text_letter(ctx, API, dc.0, unit))?);
     }
+    let width = label::text_width(&letters).ok_or(unsupported(API, User32Case::ListItemForm))?;
     Ok((width, height))
 }
 
@@ -130,7 +130,7 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     }
     let [left, top, right, bottom] = viewed(list, height).bounds(item, &widths);
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    let after = label::LEFT.saturating_add(images::width(list.images));
+    let after = label::text_start(images::width(list.images));
     let full = list.extended.full_row();
     let words = match code {
         LVIR_BOUNDS => [left, top, right, bottom],

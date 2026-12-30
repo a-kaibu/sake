@@ -1,6 +1,6 @@
 //! 画素の色の計算の性質。
 
-use super::{Cell, Corner, Hidden, Key, scaled, speckled, under};
+use super::{Back, Cell, Corner, Hidden, Key, cleared, colour_bits, scaled, screen, speckled, under, xored};
 use proptest::prelude::{ProptestConfig, prop_assert, prop_assert_eq, proptest};
 use sake_raster::color::Rgb;
 use sake_raster::geom::Point;
@@ -66,5 +66,33 @@ proptest! {
         let Rgb { red, green, blue } = under(background);
         let low = u32::from_le_bytes([red, green, blue, 0]);
         prop_assert!(low == 0 && background == u32::MAX || low == background & 0x00FF_FFFF);
+    }
+
+    #[test]
+    fn clearing_the_top_keeps_the_colour(pixel: u32) {
+        let [blue, green, red, _] = pixel.to_le_bytes();
+        prop_assert_eq!(cleared(pixel).to_le_bytes(), [blue, green, red, 0]);
+    }
+
+    #[test]
+    fn screening_whitens_every_other_pixel(x: u32, y: u32, old: u32) {
+        let even = x % 2 == y % 2;
+        let drawn = screen(Cell { x, y }, old);
+        prop_assert_eq!(drawn, if even { old } else { 0x00FF_FFFF });
+    }
+
+    #[test]
+    fn xoring_twice_restores_the_colour(color: [u8; 4], back: [u8; 4]) {
+        let once = xored(color, Back(back));
+        prop_assert_eq!(xored(once, Back(back)), color);
+        prop_assert_eq!(xored(color, Back([0; 4])), color);
+        prop_assert_eq!(once == color, back == [0; 4]);
+    }
+
+    #[test]
+    fn colour_bits_drop_only_the_mask_flag(flags: u32) {
+        let masked = colour_bits(flags | 1);
+        prop_assert_eq!(colour_bits(flags), masked);
+        prop_assert_eq!(colour_bits(flags), (flags % 256) & !1);
     }
 }
