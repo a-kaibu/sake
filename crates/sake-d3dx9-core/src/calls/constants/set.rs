@@ -11,7 +11,7 @@ use sake_num::len32;
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::invoke::{Argument, Invoke};
+use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -275,7 +275,8 @@ impl<V: Values> Operation for Set<V> {
 
     /// # 契約
     /// - 後: 失敗はそのまま返す。残りがあれば次を呼び、無ければブロックを返して S_OK @test(super::tests::values_reach_the_device_in_order)
-    fn resume(mut state: Tables<'_>, next: Setting, reply: u32) -> Result<Step<Need, Setting>, Halt> {
+    fn resume(mut state: Tables<'_>, next: Setting, answered: Returned) -> Result<Step<Need, Setting>, Halt> {
+        let reply = answered.value;
         match next {
             Setting::Staging(mut sequence) => {
                 staged(&mut state.guest, reply, &mut sequence.calls)?;
