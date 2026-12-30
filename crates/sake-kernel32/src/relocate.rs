@@ -20,11 +20,11 @@ pub mod ex;
 /// 関数の表。
 pub static APIS: [Api; 6] = [
     api!(Kernel32, "MoveFileA", narrow pure(relocating) moving::move_file_a),
-    api!(Kernel32, "MoveFileW", narrow pure(relocating) moving::move_file_w),
+    api!(Kernel32, "MoveFileW", pure(relocating) moving::move_file_w),
     api!(Kernel32, "MoveFileWithProgressA", narrow pure(relocating) moving::move_file_with_progress_a),
-    api!(Kernel32, "MoveFileWithProgressW", narrow pure(relocating) moving::move_file_with_progress_w),
+    api!(Kernel32, "MoveFileWithProgressW", pure(relocating) moving::move_file_with_progress_w),
     api!(Kernel32, "CopyFileA", narrow pure(relocating) copy::copy_file_a),
-    api!(Kernel32, "CopyFileW", narrow pure(relocating) copy::copy_file_w),
+    api!(Kernel32, "CopyFileW", pure(relocating) copy::copy_file_w),
 ];
 
 /// 文字の形 `chars` のゲストの名前 `from` と `to` を道筋にする ([`moves::read_pair`])。読めないか拒むなら、その答え。
