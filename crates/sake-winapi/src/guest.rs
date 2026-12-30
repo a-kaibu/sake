@@ -9,8 +9,10 @@ use sake_ordered::BTreeMap;
 use crate::step::{Answer, Halt};
 
 mod forward;
+mod painting;
 mod readable;
 pub use forward::sole_process;
+pub use painting::Painting;
 #[cfg(test)]
 mod tests;
 
@@ -36,12 +38,6 @@ pub trait Memory {
     ///
     /// 書けなければ [`Halt::Fault`]。
     fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt>;
-}
-
-/// 画素を描く関数の借りるメモリ。描いた画素の数をホストへ知らせる。
-pub trait Painting: Memory {
-    /// `pixels` 画素を描いた。
-    fn drew(&mut self, pixels: u64);
 }
 
 /// [`Guest::read_vec`] の一度に読むバイトの数。
