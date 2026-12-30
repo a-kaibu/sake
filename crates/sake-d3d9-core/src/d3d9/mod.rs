@@ -1,6 +1,7 @@
 //! Direct3D 9 だけの計算と状態。
 
 pub mod bits;
+pub mod blit;
 pub mod block;
 pub mod calling;
 pub mod cases;

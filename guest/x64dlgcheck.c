@@ -1,6 +1,7 @@
 /*
  * x64 のアプリがダイアログの項目を取り (GetDlgItem・GetNextDlgTabItem)、チェックを置いて読み (CheckDlgButton・CheckRadioButton・
- * IsDlgButtonChecked)、単位を問い矩形を画素にする (GetDialogBaseUnits・MapDialogRect) 縦断シナリオ。
+ * IsDlgButtonChecked)、単位を問い矩形を画素にする (GetDialogBaseUnits・MapDialogRect)、
+ * 無いウィンドウのダイアログを終える (EndDialog) 縦断シナリオ。
  * 項目はダイアログでない、ゲストのクラスの親の子のチェックボックス。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。出力には、実行のたびに変わる値 (ハンドル) を含めない。
@@ -29,6 +30,7 @@ IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI GetNextDlgTabItem(HWND dialog, HWND control, BOOL previous);
 IMPORT DWORD WINAPI GetDialogBaseUnits(void);
 IMPORT BOOL WINAPI MapDialogRect(HWND dialog, int *rect);
+IMPORT BOOL WINAPI EndDialog(HWND dialog, unsigned long long result);
 
 enum { FIRST = 21, SECOND = 22, THIRD = 23, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, BS_AUTOCHECKBOX = 3, WS_TABSTOP = 0x00010000 };
 
@@ -97,5 +99,6 @@ void entry(void) {
     told("units", GetDialogBaseUnits());
     told("map.missing", (DWORD)MapDialogRect(NULL, rect));
     line("  left", (DWORD)rect[0]);
+    told("end.missing", (DWORD)EndDialog(NULL, 1));
     ExitProcess(42);
 }

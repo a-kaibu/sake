@@ -1,5 +1,6 @@
 //! ダイアログの項目の関数 (GetDlgItem・SetDlgItemTextA・GetDlgItemTextA・W、SendDlgItemMessageA・W、SetDlgItemTextW) と単位の関数 (MapDialogRect・GetDialogBaseUnits)。
 
+use sake_user32_core::sending::calls as sending;
 use sake_user32_core::wintext::calls as titles;
 use sake::win::args::FromArg;
 use sake::win::portable::{MessageWparam, ProcedureLparam};
@@ -92,7 +93,7 @@ fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (H
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => super::super::msg::send_message_a(ctx, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0))),
+        Ok(child) => super::super::msg::run_sending(ctx, "SendMessageA", |view| sending::send_message_a(view, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0)))),
         Err(reply) => Ok(reply),
     }
 }
@@ -133,7 +134,7 @@ fn get_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (H
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn send_dlg_item_message_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => super::super::msgw::send_message_w(ctx, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0))),
+        Ok(child) => super::super::msg::run_sending(ctx, "SendMessageW", |view| sending::send_message_w(view, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0)))),
         Err(reply) => Ok(reply),
     }
 }

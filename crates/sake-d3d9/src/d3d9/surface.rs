@@ -3,9 +3,9 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Hdc, Number};
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
-use super::image::{Extent, Image, POOL_DEFAULT, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, copy_to_memory, lend_dc, return_dc};
+use super::image::{Extent, Image, POOL_DEFAULT, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, lend_dc, return_dc};
 use super::object::{Kind, Surface, give_child};
-use super::{D3D_OK, D3d9, INVALIDCALL};
+use super::{D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -66,15 +66,3 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
     give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image }), out.get())
 }
 
-/// IDirect3DDevice9::GetRenderTargetData。
-///
-/// # 契約
-/// - 拒む: 装置でないか、[`copy_to_memory`] が拒めば `End`
-/// - 後: `memory` の画素は `target` の画素 @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn get_render_target_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, target, memory): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetRenderTargetData";
-    ctx.dll().device(API, this.0)?;
-    copy_to_memory(ctx, API, target.0, memory.0)?;
-    Ok(Reply::Return(D3D_OK))
-}

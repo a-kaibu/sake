@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use sake_d3d9_core::d3d9::bits::{A1R5G5B5, A8R8G8B8, R5G6B5, X1R5G5B5, X8R8G8B8};
+use sake_d3d9_core::d3d9::bits::{A1R5G5B5, R5G6B5, X1R5G5B5};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;
@@ -14,8 +14,7 @@ use super::made::ended;
 use sake::win::abi::{self, Guest};
 use sake_gdi32::surface::{Depth, Layout};
 use sake_gdi32::Dib;
-use sake_raster::fixed3d::Format;
-use sake_raster::geom::{Rect, Size};
+use sake_raster::geom::Size;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 pub(super) use sake_d3d9_core::d3d9::locking::spot::Spot;
@@ -114,25 +113,6 @@ pub(super) fn get_or_raise<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, from: u3
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<[u32; N], End>)]
 pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, from: u32) -> Result<[u32; N], End> {
     abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_unsupported(api, D3d9Case::UnreadableArgs)
-}
-
-/// 描く先 `target` の画素を SYSTEMMEM の面 `memory` に写す (GetRenderTargetData)。
-///
-/// # 契約
-/// - 拒む: 面でない、形式と大きさの同じ X8R8G8B8 か A8R8G8B8 の Lock できない面から Lock していない SYSTEMMEM の面への写しでない、または書けなければ `End`
-/// - 後: `memory` の画素は `target` の画素 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<(), End>)]
-pub(super) fn copy_to_memory(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, target: u32, memory: u32) -> Result<(), End> {
-    let into = ctx.dll().image(api, memory)?;
-    let (shape, base, idle) = (into.shape, into.memory(), into.idle());
-    let process = ctx.process();
-    let (d3d, _, env) = ctx.parts();
-    let from = d3d.image_mut(api, target)?;
-    let alike = matches!(shape.format, X8R8G8B8 | A8R8G8B8) && from.shape == Shape { usage: from.shape.usage, pool: POOL_DEFAULT, ..shape } && shape.pool == POOL_SYSTEMMEM;
-    let (Pixels::Host(drawing), Some(base), true, true) = (&mut from.pixels, base, alike, idle) else {
-        return Err(unsupported(api, D3d9Case::CopyShape));
-    };
-    abi::write_bytes(process, env, base, &drawing.pixels()).or_unsupported(api, D3d9Case::UnwritableOut)
 }
 
 /// CPU が Lock できない色の面 (画素は 0)。
