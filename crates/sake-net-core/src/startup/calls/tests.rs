@@ -5,6 +5,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, LastError, Operation, Step};
 
+use crate::address::calls::tests::memory;
 use super::{GetLastError, Session, Starting, wsa_cleanup, wsa_startup};
 use crate::cases::Ws2_32Case;
 use crate::startup::negotiate;
@@ -27,11 +28,6 @@ impl Session for &mut Model {
     }
 }
 
-/// `from` から `len` バイトを読み書きできるメモリ。
-fn memory(from: u32, len: u32) -> BTreeMap<u32, u8> {
-    (from..from.wrapping_add(len)).map(|at| (at, 0xCC)).collect()
-}
-
 fn start(started: &mut u32, memory: &mut BTreeMap<u32, u8>, version: u32, data: u32) -> Result<Answer, Halt> {
     wsa_startup(Starting { started, guest: Guest::sole(memory) }, (WsaVersion(version), Va::new(data)))
 }
@@ -43,25 +39,22 @@ proptest! {
         let (mut state, mut model, mut closings) = (Model::default(), 0_u32, 0_u32);
         let mut memory = memory(0x1000, 0x200);
         for call in calls {
-            match call {
-                Some(version) => {
-                    let supported = version != 0;
-                    let answer = start(&mut state.started, &mut memory, version, 0x1000).unwrap();
-                    let expected = match (supported, model) {
-                        (false, _) => Answer::new(10092),
-                        (true, 0) => Answer::fail(WinError::SUCCESS, 0),
-                        (true, _) => Answer::new(0),
-                    };
-                    prop_assert_eq!(answer, expected);
-                    model = model.saturating_add(u32::from(supported));
-                }
-                None => {
-                    let answer = wsa_cleanup(&mut state, ()).unwrap();
-                    let expected = if model == 0 { Answer::fail(WinError::WSA_NOT_INITIALISED, u32::MAX) } else { Answer::fail(WinError::SUCCESS, 0) };
-                    prop_assert_eq!(answer, expected);
-                    closings = closings.saturating_add(u32::from(model == 1));
-                    model = model.saturating_sub(1);
-                }
+            if let Some(version) = call {
+                let supported = version != 0;
+                let answer = start(&mut state.started, &mut memory, version, 0x1000).unwrap();
+                let expected = match (supported, model) {
+                    (false, _) => Answer::new(10092),
+                    (true, 0) => Answer::fail(WinError::SUCCESS, 0),
+                    (true, _) => Answer::new(0),
+                };
+                prop_assert_eq!(answer, expected);
+                model = model.saturating_add(u32::from(supported));
+            } else {
+                let answer = wsa_cleanup(&mut state, ()).unwrap();
+                let expected = if model == 0 { Answer::fail(WinError::WSA_NOT_INITIALISED, u32::MAX) } else { Answer::fail(WinError::SUCCESS, 0) };
+                prop_assert_eq!(answer, expected);
+                closings = closings.saturating_add(u32::from(model == 1));
+                model = model.saturating_sub(1);
             }
             prop_assert_eq!((state.started, state.closed), (model, closings));
         }

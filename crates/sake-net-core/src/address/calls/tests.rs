@@ -12,7 +12,7 @@ fn process() -> kome::ProcessId {
 }
 
 /// `from` から `len` バイトを読み書きできるメモリ。
-fn memory(from: u32, len: u32) -> BTreeMap<u32, u8> {
+pub(crate) fn memory(from: u32, len: u32) -> BTreeMap<u32, u8> {
     (from..from.wrapping_add(len)).map(|at| (at, 0xCC)).collect()
 }
 
