@@ -8,7 +8,6 @@ IMPORT HWND WINAPI GetCapture(void);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT DWORD WINAPI GetMessagePos(void);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
-IMPORT BOOL WINAPI GetCursorPos(POINT *point);
 
 /* 親が知らせに返す答え (NM_CLICK・NM_DBLCLK・NM_RCLICK)。 */
 static LRESULT clicked;
@@ -270,11 +269,6 @@ static void cursor(int x, int y) {
     at.y = y;
     ClientToScreen(tree, &at);
     SetCursorPos(at.x, at.y);
-    {
-        POINT got = {0, 0};
-        GetCursorPos(&got);
-        line("  cursor.at", got.x == at.x && got.y == at.y);
-    }
 }
 
 /* 押した点からの動きの幅と、引きずりの前の Esc。 */
@@ -288,9 +282,14 @@ static void reach(HWND parent) {
         field("x", (DWORD)offsets[at][0]);
         field("y", (DWORD)offsets[at][1]);
         put("\r\n");
-        /* 投函したメッセージの点 (MSG.pt) はカーソルの位置になるので、カーソルを置いてから投函する。 */
-        cursor(45 + offsets[at][0], 8 + offsets[at][1]);
-        PostMessageA(tree, 0x0200u, 1, point(45 + offsets[at][0], 8 + offsets[at][1]));
+        /* 投函した移動の MSG.pt は lparam の値になるので、押した点の画面の座標からずらして渡す。 */
+        {
+            POINT from;
+            from.x = 45;
+            from.y = 8;
+            ClientToScreen(tree, &from);
+            PostMessageA(tree, 0x0200u, 1, point(from.x + offsets[at][0], from.y + offsets[at][1]));
+        }
         press_queued("moved", 0x0201u, 0x0202u, 1, 45, 8);
         close_tree(parent);
     }
@@ -316,28 +315,23 @@ static void reach(HWND parent) {
     close_tree(parent);
 }
 
-/* カーソルを置いて投函した移動の MSG.pt が、置いた点になるか。 */
+/* 投函した移動と自分のメッセージの MSG.pt が、lparam と別のカーソルの点のどちらになるか。 */
 static void posted_point(HWND parent) {
-    MSG msg;
-    POINT at;
-    open(parent, 0x0007u);
-    pump();
-    put("posted.point:\r\n");
-    at.x = 45;
-    at.y = 8;
-    cursor(at.x, at.y);
-    PostMessageA(tree, 0x0200u, 1, point(at.x, at.y));
-    ClientToScreen(tree, &at);
-    if (PeekMessageA(&msg, NULL, 0x0200u, 0x0200u, 1)) {
-        line("  at.cursor", msg.pt.x == at.x && msg.pt.y == at.y);
-        line("  off.x", (DWORD)(msg.pt.x - at.x));
-        line("  off.y", (DWORD)(msg.pt.y - at.y));
-        line("  raw.x", (DWORD)msg.pt.x);
-        line("  raw.y", (DWORD)msg.pt.y);
-        line("  origin.x", (DWORD)(at.x - 45));
-        line("  origin.y", (DWORD)(at.y - 8));
+    static const UINT messages[2] = {0x0200u, 0x0400u};
+    int at;
+    for (at = 0; at < 2; at++) {
+        MSG msg;
+        open(parent, 0x0007u);
+        pump();
+        put("posted.point:\r\n");
+        cursor(45, 8);
+        PostMessageA(tree, messages[at], 1, point(100, 50));
+        if (PeekMessageA(&msg, NULL, messages[at], messages[at], 1)) {
+            line("  raw.x", (DWORD)msg.pt.x);
+            line("  raw.y", (DWORD)msg.pt.y);
+        }
+        close_tree(parent);
     }
-    close_tree(parent);
 }
 
 /* 焦点の無い木の名前でない所の押し、右の押し、ボタンのダブルクリック。 */
