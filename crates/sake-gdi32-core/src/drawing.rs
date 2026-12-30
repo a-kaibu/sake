@@ -1,5 +1,6 @@
 //! 描く関数の入り口: DC の描く先と、`PatBlt` (guest/gdi.golden と guest/patworld.golden)。
 
+pub mod dib;
 #[cfg(test)]
 mod tests;
 

@@ -38,6 +38,12 @@ pub trait Memory {
     fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt>;
 }
 
+/// 画素を描く関数の借りるメモリ。描いた画素の数をホストへ知らせる。
+pub trait Painting: Memory {
+    /// `pixels` 画素を描いた。
+    fn drew(&mut self, pixels: u64);
+}
+
 /// [`Guest::read_vec`] の一度に読むバイトの数。
 const CHUNK_LEN: u32 = 0x1_0000;
 /// [`CHUNK_LEN`] の、並びの長さ。
