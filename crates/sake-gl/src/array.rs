@@ -9,6 +9,7 @@ use crate::component::Component;
 use crate::error::GlError;
 use crate::names::gl_enum;
 
+pub mod calls;
 mod kinds;
 mod weave;
 

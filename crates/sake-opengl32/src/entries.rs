@@ -3,11 +3,11 @@
 use sake::win::api::{Api, api};
 use sake::win::args::GlEnum;
 use sake_gl::command::Command;
-use sake_gl::buffer;
+use sake_gl::{array, buffer};
 use sake_gl::framebuffer::calls;
 use sake_gl::shader::calls as shaders;
 
-use super::commands::{Do, Tell};
+use super::commands::{Do};
 use super::view::view;
 use super::uniforms;
 use super::glsl::{gl_compile_shader, glsl};
@@ -30,7 +30,7 @@ pub static ENTRIES: [Api; 207] = [
     api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
     api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),
     api!(Opengl32, "glActiveTexture", Do(|(unit,): (GlEnum,)| Command::ActiveTexture(unit.0))),
-    api!(Opengl32, "glClientActiveTexture", Tell(multi::client_active)),
+    api!(Opengl32, "glClientActiveTexture", narrow pure(view) array::calls::client_active_texture),
     api!(Opengl32, "glMultiTexCoord1d", Do(multi::given::<f64, 1>)),
     api!(Opengl32, "glMultiTexCoord1dv", multi::behind::<f64, 1>),
     api!(Opengl32, "glMultiTexCoord1f", Do(multi::given::<f32, 1>)),
@@ -64,7 +64,7 @@ pub static ENTRIES: [Api; 207] = [
     api!(Opengl32, "glMultiTexCoord4s", Do(multi::given::<i16, 4>)),
     api!(Opengl32, "glMultiTexCoord4sv", multi::behind::<i16, 4>),
     api!(Opengl32, "glActiveTextureARB", Do(|(unit,): (GlEnum,)| Command::ActiveTexture(unit.0))),
-    api!(Opengl32, "glClientActiveTextureARB", Tell(multi::client_active)),
+    api!(Opengl32, "glClientActiveTextureARB", narrow pure(view) array::calls::client_active_texture),
     api!(Opengl32, "glMultiTexCoord1dARB", Do(multi::given::<f64, 1>)),
     api!(Opengl32, "glMultiTexCoord1dvARB", multi::behind::<f64, 1>),
     api!(Opengl32, "glMultiTexCoord1fARB", Do(multi::given::<f32, 1>)),

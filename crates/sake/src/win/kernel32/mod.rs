@@ -3,6 +3,7 @@
 pub mod atoms;
 pub mod collation;
 pub mod conversions;
+pub mod images;
 pub mod namespace;
 mod memcounters;
 pub(super) mod profile;
