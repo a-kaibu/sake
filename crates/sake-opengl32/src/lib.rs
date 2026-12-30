@@ -5,11 +5,9 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-mod answers;
 mod arrays;
 mod attributes;
 mod entries;
-mod borrowed;
 pub mod cases;
 mod commands;
 mod contexts;
