@@ -15,6 +15,7 @@ pub mod creation;
 pub mod depth;
 pub mod devices;
 pub mod display;
+pub mod drivers;
 pub mod execute;
 pub mod figures;
 pub mod fog;
