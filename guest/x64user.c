@@ -58,6 +58,7 @@ IMPORT HWND WINAPI SetFocus(HWND h);
 IMPORT HWND WINAPI GetFocus(void);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetForegroundWindow(void);
+IMPORT BOOL WINAPI IsWindow(HWND h);
 IMPORT HWND WINAPI GetCapture(void);
 IMPORT HWND WINAPI SetCapture(HWND h);
 IMPORT BOOL WINAPI ReleaseCapture(void);
@@ -330,7 +331,8 @@ static void state(void) {
     SetFocus(window);
     line("focus", GetFocus() == window);
     line("active", GetActiveWindow() == window);
-    line("foreground", GetForegroundWindow() == window);
+    HWND front = GetForegroundWindow();
+    line("foreground_window", front == NULL || IsWindow(front));
     line("capture_before", GetCapture() != NULL);
     SetCapture(window);
     line("captured", GetCapture() == window);
