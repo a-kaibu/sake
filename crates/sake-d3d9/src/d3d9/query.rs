@@ -8,13 +8,12 @@
 //! - MEMORYPRESSURE の追い出したバイト数と効率の悪さの段は、機械の様子で変わる。
 //! - 答えの大きさより長く求めると、求めた長さまで書く。実機の後ろの分は実機の作業領域の残りで決まりが無く、ここでは 0。短ければ初めの分だけ。
 
-use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
 use super::chain::lend;
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9};
 use sake_d3d9_core::common::NOTAVAILABLE;
-use sake_d3d9_core::d3d9::tally::{Unwritten, occluded};
+use sake_d3d9_core::d3d9::query::{Asked, Clock, Counting, Query};
+use sake_d3d9_core::d3d9::tally::Unwritten;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -27,119 +26,8 @@ use sake::win::state;
 const S_FALSE: u32 = 1;
 /// E_FAIL。
 const E_FAIL: u32 = 0x8000_4005;
-/// D3DISSUE_END。
-const ISSUE_END: u32 = 1;
-/// D3DISSUE_BEGIN。
-const ISSUE_BEGIN: u32 = 2;
-/// 一度も開閉していないクエリの答えのバイト。
-const UNSET: u8 = 0xDD;
-
 /// 答えの後ろの 0 を一度に書くバイト数。
 const PAGE: usize = 0x1000;
-
-/// 作れるクエリの種類 (D3DQUERYTYPE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Asked {
-    /// D3DQUERYTYPE_EVENT。
-    Event,
-    /// D3DQUERYTYPE_OCCLUSION。
-    Occlusion,
-    /// D3DQUERYTYPE_TIMESTAMP。
-    Timestamp,
-    /// D3DQUERYTYPE_TIMESTAMPDISJOINT。
-    Disjoint,
-    /// D3DQUERYTYPE_TIMESTAMPFREQ。
-    Frequency,
-    /// D3DQUERYTYPE_MEMORYPRESSURE。
-    Pressure,
-}
-
-impl Asked {
-    /// D3DQUERYTYPE の語 `word` の種類。
-    ///
-    /// # 契約
-    /// - 拒む: 作れない種類なら `None`
-    /// - 後: [`Asked::word`] の逆 @kani(d3d9_query_kinds) @test(sake::guests d3d9query::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
-    pub(super) const fn from_word(word: u32) -> Option<Asked> {
-        match word {
-            8 => Some(Asked::Event),
-            9 => Some(Asked::Occlusion),
-            10 => Some(Asked::Timestamp),
-            11 => Some(Asked::Disjoint),
-            12 => Some(Asked::Frequency),
-            19 => Some(Asked::Pressure),
-            _ => None,
-        }
-    }
-
-    /// D3DQUERYTYPE の語。
-    ///
-    /// # 契約
-    /// - 後: [`Asked::from_word`] の逆 @kani(d3d9_query_kinds)
-    #[flux_rs::spec(fn(Self) -> u32{v: v >= 8 && v <= 19})]
-    pub(super) const fn word(self) -> u32 {
-        match self {
-            Asked::Event => 8,
-            Asked::Occlusion => 9,
-            Asked::Timestamp => 10,
-            Asked::Disjoint => 11,
-            Asked::Frequency => 12,
-            Asked::Pressure => 19,
-        }
-    }
-
-    /// 答えのバイト数。
-    ///
-    /// # 契約
-    /// - 後: GetDataSize の答え @kani(d3d9_query_kinds) @test(sake::guests d3d9query::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> u32{v: v == 4 || v == 8 || v == 20})]
-    pub(super) const fn size(self) -> u32 {
-        match self {
-            Asked::Event | Asked::Occlusion | Asked::Disjoint => 4,
-            Asked::Timestamp | Asked::Frequency => 8,
-            Asked::Pressure => 20,
-        }
-    }
-}
-
-/// クエリの進み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Progress {
-    /// 一度も開閉していない。
-    Fresh,
-    /// 開いている。
-    Open,
-    /// 閉じた。答えの初めの八バイト。
-    Ended(u64),
-}
-
-/// IDirect3DQuery9 の状態。
-#[derive(Debug, Save)]
-pub(super) struct Query {
-    /// 装置のオブジェクト。
-    pub(super) device: u32,
-    /// 種類。
-    asked: Asked,
-    /// 進み方。
-    progress: Progress,
-}
-
-impl Query {
-    /// 今の答えの、決まっている初めのバイト。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていれば `None`
-    /// - 後: 開閉の前は種類の大きさの 0xDD の並び、閉じた後は初めの八バイト。後ろは全て 0 (MEMORYPRESSURE の三つの値は、追い出しも効率の悪い割り当ても無い 0) @test(sake::guests d3d9query::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<u8>>)]
-    fn answer(&self) -> Option<Vec<u8>> {
-        match self.progress {
-            Progress::Open => None,
-            Progress::Fresh => Some(vec![UNSET; host_len(self.asked.size())]),
-            Progress::Ended(value) => Some(value.to_le_bytes().to_vec()),
-        }
-    }
-}
 
 /// IDirect3DDevice9::CreateQuery。
 ///
@@ -157,7 +45,7 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (ComO
     if out.get() == 0 {
         return Ok(Reply::Return(D3D_OK));
     }
-    give_child(ctx, API, this.0, Kind::Query(Query { device: this.0, asked, progress: Progress::Fresh }), out.get())
+    give_child(ctx, API, this.0, Kind::Query(Query::new(this.0, asked)), out.get())
 }
 
 /// IDirect3DQuery9::GetDevice。
@@ -169,7 +57,7 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (ComO
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DQuery9::GetDevice";
-    let device = ctx.dll().query(API, this.0)?.device;
+    let device = ctx.dll().query(API, this.0)?.device();
     lend(ctx, API, device, out.get())
 }
 
@@ -180,7 +68,7 @@ pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObj
 /// - 後: 種類の語 @test(sake::guests d3d9query::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetType", this.0)?.asked.word()))
+    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetType", this.0)?.asked().word()))
 }
 
 /// IDirect3DQuery9::GetDataSize。
@@ -190,7 +78,7 @@ pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,))
 /// - 後: 種類の答えのバイト数 @test(sake::guests d3d9query::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetDataSize", this.0)?.asked.size()))
+    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetDataSize", this.0)?.asked().size()))
 }
 
 /// IDirect3DQuery9::Issue。
@@ -203,28 +91,15 @@ pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObje
 pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DQuery9::Issue";
     let (this, flags) = (this.0, flags.0);
-    let now = performance_count(ctx.now());
-    let Query { device, asked, .. } = *ctx.dll().query(API, this)?;
-    let counting = &mut ctx.dll_mut().device_mut(API, device)?.counting;
-    if flags & (ISSUE_BEGIN | ISSUE_END) == 0 {
-        return Ok(Reply::Return(D3D_OK));
+    let clock = Clock { now: performance_count(ctx.now()), frequency: PERFORMANCE_FREQUENCY };
+    let query = ctx.dll().query(API, this)?;
+    let (device, counting) = (query.device(), query.counting(flags));
+    let counted = &mut ctx.dll_mut().device_mut(API, device)?.counting;
+    if counting == Counting::Restart {
+        counted.insert(this, 0);
     }
-    // 両方の旗は、開き直してからすぐに閉じるのと同じ。
-    if flags & ISSUE_BEGIN != 0 && asked == Asked::Occlusion {
-        counting.insert(this, 0);
-    }
-    let progress = if flags & ISSUE_END == 0 {
-        Progress::Open
-    } else {
-        Progress::Ended(match asked {
-            Asked::Event => 1,
-            Asked::Occlusion => counting.remove(&this).map(occluded).absent(Absent::Windows("d3d9query"), 0),
-            Asked::Timestamp => now,
-            Asked::Frequency => PERFORMANCE_FREQUENCY,
-            Asked::Disjoint | Asked::Pressure => 0,
-        })
-    };
-    ctx.dll_mut().query_mut(API, this)?.progress = progress;
+    let drawn = if Query::ends(flags) { counted.remove(&this) } else { None };
+    ctx.dll_mut().query_mut(API, this)?.issue(flags, drawn, clock);
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -237,7 +112,7 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flag
 pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     let query = ctx.dll().query("IDirect3DQuery9::GetData", this.0)?;
     let Some(known) = query.answer() else {
-        return Ok(Reply::Return(if query.asked == Asked::Pressure { E_FAIL } else { S_FALSE }));
+        return Ok(Reply::Return(if query.asked() == Asked::Pressure { E_FAIL } else { S_FALSE }));
     };
     // 長さはゲストの決める値なので、後ろの 0 は一ページずつ書き、書けない所で例外にする。
     let (mut to, mut part) = (Unwritten { at: out.get(), left: length.0 }, known);

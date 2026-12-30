@@ -1733,6 +1733,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shader",
  "sake-tablegen",
  "sake-winapi",
 ]
