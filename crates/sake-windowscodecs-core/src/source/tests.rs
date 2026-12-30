@@ -1,5 +1,6 @@
 //! 源をたどる計算の性質。
 
+use crate::source::{guest_source, own_facts};
 use proptest::prelude::*;
 use sake_image::{File, Format, Rect, Size, Turn};
 
@@ -71,4 +72,14 @@ fn a_decoded_picture_tells_its_facts() {
     let file = File::read(&data);
     let picture = file.as_ref().ok().and_then(|file| file.pictures.first());
     assert_eq!(picture.map(|picture| facts_of(picture).size), Some(Size { width: 1, height: 1 }));
+}
+
+proptest! {
+    #[test]
+    fn only_wic_objects_are_read_directly(at in 0_u32..3) {
+        let mut objects = Objects::default();
+        objects.insert(Face::Factory, 1, Object::Factory);
+        prop_assert_eq!(guest_source(&objects, at), at == 2);
+        prop_assert!(own_facts(&objects, at).is_err());
+    }
 }

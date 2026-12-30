@@ -78,24 +78,8 @@ pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Co
     table::streamed(&ctx.dll().objects, this)
 }
 
-pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    table::reads_guest(&ctx.dll().objects, this)
-}
-
 pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     table::locks(&ctx.dll().objects, this)
-}
-
-/// ゲストが源として渡したポインタの、大きさ・形式・解像度。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタは `ForeignSource` で止まる。ほかは [`facts`] と同じ
-/// - 後: 源の [`facts`] @test(sake::guests wicconvert::the_default_host_matches_windows)
-pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    if ctx.dll().objects.kind_ref(this).is_none() || super::foreign::view::source_of(ctx, this).is_some() {
-        return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
-    }
-    facts(ctx, api, this)
 }
 
 /// 源のパレット。

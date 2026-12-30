@@ -6,21 +6,16 @@ use sake_windowscodecs_core::object::releasing;
 use sake_image::{Census, Conversion, Format, Palette};
 use sake_windowscodecs_core::palette as calls;
 
+mod supplying;
+
+use sake_windowscodecs_core::palette::sampling;
 use super::Windowscodecs;
-use super::foreign;
-use super::transform::guest_source;
 use super::converter::{refusal, source_palette};
-use super::loads::{self, inked};
-use super::objects::{Halt, Object, palette_at, releasing, set_palette_at, settled, counting};
+use super::objects::{Halt, Object, releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source;
-use sake::end::End;
-use sake::guest::{Va, host_len};
-use sake::win::Reply;
 use sake::win::api::api;
-use sake::win::args::{Bool32, ComObject, DataLength};
 use sake::win::step::Guest;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
@@ -35,7 +30,7 @@ pub static IWICPALETTE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", pure(palettes) calls::initialize_predefined)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", pure(palettes) calls::initialize_custom)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromBitmap", initialize_from_bitmap)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromBitmap", step(counting) sampling::InitializeFromBitmap)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromPalette", pure(palettes) calls::initialize_from_palette)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::GetType", pure(palettes) calls::get_type)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::GetColorCount", pure(palettes) calls::get_color_count)),
@@ -90,33 +85,4 @@ pub(super) fn picked(format: Format, colors: Option<&Palette>, width: u32, rows:
         census.count_row(&line);
     }
     Ok(census.palette(count, transparent).ok_or(Refusal::InvalidArgument)?)
-}
-
-/// IWICPalette::InitializeFromBitmap。
-///
-/// # 契約
-/// - 拒む: パレットでない物と、絵の源でない物なら `End`
-/// - 後: 源の NULL と、2〜256 でない色の数は E_INVALIDARG。絵の拒みは [`sampled`] で、パレットの中身は前のまま。他はパレットの中身を絵の色から選んで S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicoptimal::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, Bool32)) -> Result<Reply, End>)]
-fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, transparent): (ComObject, Va, DataLength, Bool32)) -> Result<Reply, End> {
-    const API: &str = "IWICPalette::InitializeFromBitmap";
-    if bitmap.get() == 0 || !(2..=256).contains(&count.0) {
-        return Ok(Reply::Return(code(Refusal::InvalidArgument)));
-    }
-    if guest_source(ctx, bitmap.get()) {
-        let start = foreign::sample::Start { this: this.0, source: bitmap.get(), count: count.0, transparent: transparent.0 != 0, converting: None };
-        return match palette_at(ctx, API, this.0).and_then(|_| foreign::sample::start(ctx, start)) {
-            Ok(reply) => Ok(reply),
-            Err(halt) => settled(Err(halt)),
-        };
-    }
-    let count = host_len(count.0);
-    settled(palette_at(ctx, API, this.0).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| {
-        if source::facts(ctx, API, bitmap.get())?.format == Format::Cmyk32 {
-            inked(ctx)?;
-        }
-        let palette = sampled(ctx, API, bitmap.get(), count, transparent.0 != 0)?;
-        loads::bitmap(ctx)?;
-        set_palette_at(ctx, API, this.0, palette)
-    }))
 }

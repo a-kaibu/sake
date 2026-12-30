@@ -12,7 +12,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{Buffer, asked, facts, framed};
-use crate::answering::{Stop, given, settled};
+use crate::answering::{Stop, given, stepped};
 use crate::grid::Grid;
 use crate::guestly::words_at;
 pub use crate::object::calls::State;
@@ -123,10 +123,7 @@ impl Operation for CopyPixels {
     /// - 後: 源の失敗、出力先の NULL の E_INVALIDARG、[`asked`] の拒みの順。他は矩形の画素を `stride` おきに書くことを頼んで S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows) @test(sake_windowscodecs_core::source::pixels::tests::the_rectangle_is_checked_before_copying)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Result<Step<Wanted, Next>, Halt> {
         match (next, supplied) {
-            (Next::Check(call), Supplied::Own) => match checked(&mut state, call) {
-                Ok(step) => Ok(step),
-                Err(stop) => settled(Err(stop)).map(Step::Done),
-            },
+            (Next::Check(call), Supplied::Own) => stepped(checked(&mut state, call)),
             (Next::Copied, Supplied::Copied) => Ok(Step::Done(Answer::new(0))),
             (Next::Check(_) | Next::Copied, Supplied::Own | Supplied::Copied) => Err(Halt::Broken(Broken::State("CopyPixels の頼みと違う答えが届いた"))),
         }
