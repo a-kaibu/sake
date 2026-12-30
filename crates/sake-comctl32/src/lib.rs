@@ -3,10 +3,6 @@
 use sake_user32::desk::Desk;
 use sake_save::Save;
 
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use sake::win::leaf::Continues;
 
 #[cfg(flux)]
 extern crate flux_core;
@@ -64,23 +60,7 @@ pub struct Comctl32 {
     trees: sake_comctl32_core::tree::control::Trees,
 }
 
-/// 呼んだゲストの手続きの続き。
-#[derive(Debug, Save)]
-pub enum Next {
-    /// ImageList_Read が IStream::Read を呼んだ ([`imagelist::read_returned`])。
-    Read(Box<imagelist::Reading>),
-}
-
-impl Continues for Comctl32 {
-    #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-    fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        match next {
-            Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
-        }
-    }
-}
-
-sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, over Desk, entries &ENTRIES);
+sake::win::leaf::leaf!(Comctl32, Comctl32, over Desk, entries &ENTRIES);
 
 /// ウィンドウの手続きに差し替える入口。
 static ENTRIES: [sake::win::api::Api; 3] = [flat::ENTRY, subclass::ENTRY, imagelist::system::ENTRY];

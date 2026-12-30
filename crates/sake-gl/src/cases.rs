@@ -16,6 +16,7 @@ sake_core::cases! {
         CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
         CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
+        UnreadShader = "読める書き方の外の GLSL の glCompileShader",
         LastList = "名前 0xffffffff のリストがあるときに、その名前まで消す glDeleteLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }

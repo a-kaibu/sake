@@ -4,7 +4,8 @@ use core::fmt::Debug;
 
 use kome::ProcessId;
 use sake_kernel32_core::memory::regions::Indexed;
-use sake_ole32_core::errinfo::calls::{Informed, Request, Told};
+use sake_ole32_core::errinfo::calls::Informed;
+use sake_ole32_core::request::{Request, Told};
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
 
@@ -32,14 +33,14 @@ impl<D: DllState> Carry<D> for Request {
                 Carried::Later(reply) => Carried::Later(reply),
             }),
             Self::Call(invoke) => Ok(match invoke.carry(ctx, keep)? {
-                Carried::Now(returned, keep) => Carried::Now(Told::Returned(returned.value), keep),
+                Carried::Now(returned, keep) => Carried::Now(Told::Returned(returned), keep),
                 Carried::Later(reply) => Carried::Later(reply),
             }),
         }
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        Ok(Told::Returned(<Invoke as Carry<D>>::received(arrived)?.value))
+        Ok(Told::Returned(<Invoke as Carry<D>>::received(arrived)?))
     }
 }
 

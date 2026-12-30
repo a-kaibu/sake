@@ -12,11 +12,10 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use super::super::Kind;
 use super::super::child::Child;
 use super::super::lookup;
-use super::{Binding, Dropped, Dropping, Staged, attach, locked_out, pointers, resource_at, slots_of};
+use super::{Binding, Dropped, Dropping, Staged, attach, locked_out, buffer, pointers, slots_of, state_object};
 use crate::cases::D3d11CoreCase;
 use crate::lives::Id;
 use crate::pipeline::{RESOURCES, Slot, Unseen, fits};
-use crate::resource::Shape;
 use crate::states::Class;
 use crate::view::Role;
 
@@ -27,35 +26,11 @@ const SAMPLERS: u32 = 16;
 /// 定数のバッファにする旗 (D3D11_BIND_CONSTANT_BUFFER)。
 const CONSTANT: u32 = 4;
 
-type Set = Result<Step<Dropping, Dropped>, Halt>;
+pub(super) type Set = Result<Step<Dropping, Dropped>, Halt>;
 
 /// 外れた物があれば手放しを頼み、無ければ終わる。
-fn done(released: Vec<Id>) -> Set {
+pub(super) fn done(released: Vec<Id>) -> Set {
     Ok(if released.is_empty() { Step::Done(Answer::new(0)) } else { Step::Ask(Dropping(released), Dropped) })
-}
-
-/// 面 `this` の定数のバッファ (NULL は空)。
-fn constant_buffer(binding: &Binding<'_>, this: u32) -> Result<Option<Id>, Halt> {
-    if this == 0 {
-        return Ok(None);
-    }
-    let (id, resource) = resource_at(binding.objects, this)?;
-    if resource.shape != Shape::Buffer {
-        return Err(Halt::Refused(D3d11CoreCase::NotResource.into()));
-    }
-    if resource.bind & CONSTANT == 0 { Err(Halt::Refused(D3d11CoreCase::BufferBind.into())) } else { Ok(Some(id)) }
-}
-
-/// 面 `this` の標本の取り方 (NULL は空)。
-fn sampler(binding: &Binding<'_>, this: u32) -> Result<Option<Id>, Halt> {
-    if this == 0 {
-        return Ok(None);
-    }
-    let id = binding.objects.id(this).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
-    match binding.objects.get(id).map(|object| &object.kind) {
-        Some(Kind::Child(Child::State(state))) if state.class == Class::Sampler => Ok(Some(id)),
-        _ => Err(Halt::Refused(D3d11CoreCase::NotState.into())),
-    }
 }
 
 /// 面 `this` のシェーダの資源の見え方のうち、文脈 `context` の口に入れられるもの (NULL と入れられないものは空)。
@@ -95,7 +70,7 @@ fn buffers<S: Staged>(mut binding: Binding<'_>, (this, start, count, list): (Com
     let mut ranges = ranges.into_iter();
     let mut released = Vec::new();
     for (slot, this) in (start..BUFFERS).zip(list) {
-        let new = constant_buffer(&binding, this)?;
+        let new = buffer(&binding, this, CONSTANT)?;
         let known = &mut lookup::pipeline_mut(binding.objects, binding.discarded, context)?.ranges;
         known.remove(&(S::STAGE, slot));
         if let Some(range) = ranges.next()
@@ -169,7 +144,7 @@ impl<S: Staged> Operation for SetSamplers<S> {
         let context = slots_of(&binding, this, SAMPLERS, (start.0, count.0))?;
         let mut released = Vec::new();
         for (slot, this) in (start.0..SAMPLERS).zip(pointers(&mut binding.guest, list, count.0)?) {
-            let new = sampler(&binding, this)?;
+            let new = state_object(&binding, this, Class::Sampler)?;
             attach(&mut binding, context, Slot::Sampler(S::STAGE, slot), new, &mut released)?;
         }
         done(released)

@@ -13,6 +13,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use crate::cases::Comctl32Case;
 use crate::layout::cell;
 
+pub mod reading;
 #[cfg(test)]
 mod tests;
 

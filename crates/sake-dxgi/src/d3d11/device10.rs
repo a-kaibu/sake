@@ -3,27 +3,20 @@
 //! 同じ引数のものは仮想関数の表から直ちの文脈の方法をそのまま呼ぶ。
 
 use sake_d3d11_core::object::device::FormatUse;
-use sake_d3d11_core::address::Slots;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Number};
+use sake::win::args::{ComObject, DataLength, DxgiFormat, Number};
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::formats::support;
-use sake_d3d11_core::pipeline::Slot;
 use sake_d3d11_core::ten::after_ten;
 use super::bind::{om_get_render_targets, pointers};
-use super::input::{ia_get_index_buffer, ia_get_vertex_buffers, ia_set_vertex_buffers, so_get_targets};
 use super::query::get_predication;
-use super::raster::{om_get_blend_state, om_get_depth_stencil_state, rs_get_state};
-use super::shader::{gs_get_shader, gs_set_shader, ia_get_input_layout, ps_get_shader, ps_set_shader, vs_get_shader, vs_set_shader};
 use super::formats::{check_multisample_quality_levels, write_support};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 use crate::dxgi::object::{face, put, put_words};
-mod shaders;
 mod state;
-pub(super) use shaders::*;
 pub(super) use state::*;
 
 /// 出力先 `out` の `count` 個のポインタ (NULL の出力先は無いもの) を、面 `shown` の番地に差し替える。

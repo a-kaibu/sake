@@ -248,7 +248,6 @@ impl Windows {
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Step(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
-            Then::ClassObject(step) => (self.ole_steps()?.class_object)(&mut Ctx::new(self, env, at), step, result, contents),
             Then::Marshal(step) => (self.ole_steps()?.marshal)(&mut Ctx::new(self, env, at), *step, result, contents),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
             Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
