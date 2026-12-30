@@ -360,7 +360,7 @@ fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: E
 /// MS Shell Dlg を MS Shell Dlg 2 に代える。
 ///
 /// # 契約
-/// - 後: 932 で DS_SHELLFONT の MS Shell Dlg は MS Shell Dlg 2、他は `face` のまま @kani(user_shell_face) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 932 で DS_SHELLFONT の MS Shell Dlg は MS Shell Dlg 2、他は `face` のまま @kani(user_shell_face) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows)
 fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
     const SHELL_FONT: u32 = template::DS_SETFONT | DS_FIXEDSYS;
     match code_page {

@@ -255,7 +255,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: 測った標準のオブジェクトの番号でなければ `None`
-    /// - 後: GetStockObject の番号のハンドル @test(the_stock_scenario_translated_matches_windows)
+    /// - 後: GetStockObject の番号のハンドル @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
         (index <= LAST_STOCK && self.objects.contains_key(&stock(index))).then_some(stock(index))
@@ -264,7 +264,7 @@ impl Gdi {
     /// GetStockObject が NULL を返すと測った番号か。
     ///
     /// # 契約
-    /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(the_stock_scenario_translated_matches_windows)
+    /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
     pub fn absent_stock(&self, index: u32) -> bool {
         ABSENT_STOCK.contains(&index)
@@ -288,7 +288,7 @@ impl Gdi {
     /// DC が作られたときに選ばれているペン。
     ///
     /// # 契約
-    /// - 後: BLACK_PEN のハンドル @test(the_stock_scenario_translated_matches_windows)
+    /// - 後: BLACK_PEN のハンドル @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
     pub const fn black_pen(&self) -> Hgdi {
         stock(BLACK_PEN)
@@ -297,7 +297,7 @@ impl Gdi {
     /// ペンを選んでいる DC があるか。
     ///
     /// # 契約
-    /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
+    /// - 後: ペン `handle` を選んでいる DC があるか @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
     pub fn pen_in_use(&self, handle: Hgdi) -> bool {
         self.selected(handle, |state| state.pen.handle())
@@ -316,7 +316,7 @@ impl Gdi {
     /// DC が作られたときに選ばれている標準のパレット。
     ///
     /// # 契約
-    /// - 後: DEFAULT_PALETTE のハンドル @test(the_palette_scenario_translated_matches_windows)
+    /// - 後: DEFAULT_PALETTE のハンドル @test(sake::translated guest::palette::the_translated_run_matches_windows)
     #[must_use]
     pub const fn default_palette() -> Hgdi {
         stock(DEFAULT_PALETTE)
@@ -325,7 +325,7 @@ impl Gdi {
     /// パレットを選んでいる DC があるか。
     ///
     /// # 契約
-    /// - 後: パレット `handle` を選んでいる DC があるか @test(the_palette_scenario_translated_matches_windows)
+    /// - 後: パレット `handle` を選んでいる DC があるか @test(sake::translated guest::palette::the_translated_run_matches_windows)
     #[must_use]
     pub fn palette_in_use(&self, handle: Hgdi) -> bool {
         self.selected(handle, |state| state.palette)
@@ -398,8 +398,8 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
-    /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(the_screen_scenario_translated_matches_windows)
-    /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
+    /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(sake::translated guest::screen::the_translated_run_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::translated guest::screen::the_translated_run_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Screen, None);
         self.insert(Object::Dc(dc))
@@ -444,7 +444,7 @@ impl Gdi {
     /// 画面の DC か。
     ///
     /// # 契約
-    /// - 後: 画面の DC なら `true`、他の DC か DC でなければ `false` @test(the_screen_scenario_translated_matches_windows)
+    /// - 後: 画面の DC なら `true`、他の DC か DC でなければ `false` @test(sake::translated guest::screen::the_translated_run_matches_windows)
     #[must_use]
     pub fn is_screen(&self, handle: Hgdi) -> bool {
         self.dc_ref(handle).is_some_and(|dc| dc.surface() == Surface::Screen)

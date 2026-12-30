@@ -11,13 +11,15 @@ use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Refus
 
 use std::rc::Rc;
 
-use super::{Listed, Windowscodecs};
+use super::Windowscodecs;
 pub(crate) use sake_windowscodecs_core::converting::{Converter, OUTSIDE_HOLDS, Ready, Shown};
 use super::cases::WindowscodecsCase;
-use super::factory::{format_at, known_at, looked_up};
+use super::factory::format_at;
+use super::info::component;
+use sake_windowscodecs_core::converting::calls;
 use super::foreign;
 use super::loads::{self, inked};
-use super::objects::{Halt, Object, given, object, object_mut, palette_at, release, retain, settled, write, counting};
+use super::objects::{Halt, Object, given, object, object_mut, palette_at, release, retain, settled, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::palette::sampled;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -30,6 +32,8 @@ use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
 use sake::win::args::{ComObject, EnumNumber, Offset, ValueType};
 use sake::win::ctx::Ctx;
+use sake::win::Core;
+use sake::win::step::Guest;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 
@@ -39,7 +43,6 @@ mod copying;
 pub(super) use choice::{chosen_dither, clears, converting, dithered, order_of, refusal, source_palette};
 use choice::prepared;
 pub(super) use copying::{converted};
-use copying::can_convert;
 
 /// IWICFormatConverter。並びは wincodec.h の宣言の順。
 pub static IWICFORMATCONVERTER: Interface = Interface {
@@ -55,7 +58,7 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICFormatConverter::Initialize", initialize)),
-        Slot::Api(api!(Windowscodecs, "IWICFormatConverter::CanConvert", can_convert)),
+        Slot::Api(api!(Windowscodecs, "IWICFormatConverter::CanConvert", pure(asking) calls::can_convert::<Inked<'_>>)),
     ],
 };
 
@@ -130,4 +133,26 @@ pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
     }
     *object_mut(ctx, api, this)? = Object::Converter(next);
     Ok(())
+}
+
+/// CMYK の変換器を作ることを覚える所。
+struct Inked<'a> {
+    /// 一度だけすること。
+    once: &'a mut loads::Once,
+    /// プロセスの核。
+    core: &'a mut Core,
+}
+
+impl calls::Inking for Inked<'_> {
+    fn ink_asked(&mut self) -> bool {
+        loads::ink_asked(self.once, self.core)
+    }
+}
+
+/// CanConvert の行が借りる状態。
+fn asking<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a, Inked<'a>> {
+    let process = ctx.process();
+    let (windowscodecs, _, core, env) = ctx.layers();
+    let Windowscodecs { objects, listed, once, .. } = windowscodecs;
+    calls::State { objects, listed, inking: Inked { once, core }, component, guest: Guest::new(env, process) }
 }

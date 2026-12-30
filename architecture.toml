@@ -244,7 +244,7 @@ process_globals = []
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-mem", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-ordered", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -818,7 +818,7 @@ process_globals = []
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-geom", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-float", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["libm", "proptest"]
 unsafe = false
 host_io = []

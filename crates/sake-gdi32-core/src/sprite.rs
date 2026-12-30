@@ -30,7 +30,7 @@ impl Picture {
     /// 一辺 [`SIDE`] の絵。
     ///
     /// # 契約
-    /// - 後: `sprite` の行を上から並べた絵 @test(sake::wizard themebtn_matches_japanese_windows)
+    /// - 後: `sprite` の行を上から並べた絵 @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(&Sprite) -> Self)]
     pub const fn square(sprite: &'static Sprite) -> Picture {
@@ -41,7 +41,7 @@ impl Picture {
     ///
     /// # 契約
     /// - 拒む: 絵の外は `None`
-    /// - 後: その画素 @test(sake::wizard themebtn_matches_japanese_windows) @test(sake::wizard themebar_matches_japanese_windows)
+    /// - 後: その画素 @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self, i64, i64) -> Option<u32>)]
     fn at(self, x: i64, y: i64) -> Option<u32> {
@@ -53,7 +53,7 @@ impl Picture {
     ///
     /// # 契約
     /// - 拒む: 幅が 0 なら `None`
-    /// - 後: 幅と、画素の数を幅で割った高さ @test(sake::wizard themebar_matches_japanese_windows)
+    /// - 後: 幅と、画素の数を幅で割った高さ @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Option<(i64, i64)>)]
     pub fn size(self) -> Option<(i64, i64)> {
@@ -76,7 +76,7 @@ pub struct Sliced {
 ///
 /// # 契約
 /// - 拒む: 矩形の外の列は `None`
-/// - 後: 幅が縁の和より広ければ、縁は絵のまま、間は絵の `left` 列目。狭ければ幅を縁の和で分けた (左は切り捨て) それぞれの中の、列の真ん中に当たる縁の列 @kani(gdi_sliced_columns) @test(sake::wizard wizrange_matches_japanese_windows)
+/// - 後: 幅が縁の和より広ければ、縁は絵のまま、間は絵の `left` 列目。狭ければ幅を縁の和で分けた (左は切り捨て) それぞれの中の、列の真ん中に当たる縁の列 @kani(gdi_sliced_columns) @test(sake::guests japan::wizrange::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn((i64, i64), i64, i64) -> Option<i64>)]
 fn column((left, right): (i64, i64), width: i64, x: i64) -> Option<i64> {
@@ -118,7 +118,7 @@ fn quotient(value: i64, by: i64) -> i64 {
 /// 先に不透明度を掛けた画素 `source` を、さらに `share` / 255 倍に薄めた画素。
 ///
 /// # 契約
-/// - 後: 四つの成分のそれぞれの、`share` / 255 倍の最も近い数 @kani(gdi_faded_pixels) @test(sake::wizard wizrange_matches_japanese_windows)
+/// - 後: 四つの成分のそれぞれの、`share` / 255 倍の最も近い数 @kani(gdi_faded_pixels) @test(sake::guests japan::wizrange::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u32, u8) -> u32)]
 const fn faded(source: u32, share: u8) -> u32 {
@@ -139,7 +139,7 @@ pub struct Layers {
 /// 先に不透明度を掛けた画素 `source` を、地の画素 `ground` に重ねた画素 。
 ///
 /// # 契約
-/// - 後: 成分ごとの [`component`] @kani(gdi_sprite_over) @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 成分ごとの [`component`] @kani(gdi_sprite_over) @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Layers) -> u32)]
 pub const fn over(Layers { source, ground }: Layers) -> u32 {
@@ -201,7 +201,7 @@ impl Sliced {
     ///
     /// # 契約
     /// - 拒む: 矩形の外の列と行は `None`
-    /// - 後: [`column`] の列と [`stretched`] の行の画素を [`faded`] で薄めた値 @test(a_sliced_picture_keeps_its_sides) @test(sake::wizard wizrange_matches_japanese_windows)
+    /// - 後: [`column`] の列と [`stretched`] の行の画素を [`faded`] で薄めた値 @test(a_sliced_picture_keeps_its_sides) @test(sake::guests japan::wizrange::the_japanese_host_matches_windows)
     #[must_use]
     pub fn under(self, area: Area, on: Point<u32>) -> Option<u32> {
         let Point { x, y } = within(area, on);

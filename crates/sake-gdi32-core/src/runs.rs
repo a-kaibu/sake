@@ -174,7 +174,7 @@ impl Len {
 ///
 /// # 契約
 /// - 拒む: 溢れれば `None`
-/// - 後: (単位の数 + 1) の 2 倍 @kani(gdi_wide_string_bytes) @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: (単位の数 + 1) の 2 倍 @kani(gdi_wide_string_bytes) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 #[must_use]
 pub const fn wide_string_bytes(units: usize) -> Option<usize> {
     match units.checked_add(1) {

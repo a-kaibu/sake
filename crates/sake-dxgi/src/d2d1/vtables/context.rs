@@ -7,8 +7,7 @@ use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::bitmap::create_bitmap;
-use crate::d2d1::draw::{clear, draw_bitmap, draw_interpolated_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
-use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
+use crate::d2d1::draw::{draw_bitmap, draw_interpolated_bitmap};
 use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
@@ -22,6 +21,8 @@ use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
 use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
+use crate::d2d1::paints::painter;
+use sake_d2d1_core::paints as paint_calls;
 use crate::d2d1::clips::clipping;
 use sake_d2d1_core::canvases::clips as clip_calls;
 
@@ -45,15 +46,15 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", create_compatible_render_target)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1DeviceContext::CreateMesh"),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawLine", draw_line)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRectangle", draw_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillRectangle", fill_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRoundedRectangle", draw_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillRoundedRectangle", fill_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawEllipse", draw_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillEllipse", fill_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGeometry", draw_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillGeometry", fill_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawLine", narrow pure(painter) paint_calls::draw_line)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRectangle", narrow pure(painter) paint_calls::draw_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillRectangle", narrow pure(painter) paint_calls::fill_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRoundedRectangle", narrow pure(painter) paint_calls::draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillRoundedRectangle", narrow pure(painter) paint_calls::fill_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawEllipse", narrow pure(painter) paint_calls::draw_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillEllipse", narrow pure(painter) paint_calls::fill_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGeometry", narrow pure(painter) paint_calls::draw_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1DeviceContext::FillMesh"),
         Slot::Missing("ID2D1DeviceContext::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_bitmap)),
@@ -77,7 +78,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", restore_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Clear", clear)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Clear", narrow pure(painter) paint_calls::clear)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::EndDraw", end_draw)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),

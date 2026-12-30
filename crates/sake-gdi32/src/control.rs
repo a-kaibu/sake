@@ -93,7 +93,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC でないか、TA_* の印のある DC、番号の色は `None`
-    /// - 後: 文字の色と背景の色 @test(sake::wizard drawpanel_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+    /// - 後: 文字の色と背景の色 @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)>)]
     #[must_use]
     pub fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
@@ -106,7 +106,7 @@ impl Gdi {
     /// DC `dc` が文字の背景を塗らないようにする。
     ///
     /// # 契約
-    /// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::wizard wizlist_matches_japanese_windows)
+    /// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Hgdi))]
     pub fn leave_background(&mut self, dc: Hgdi) {
         if let Some(state) = self.dc_state_mut(dc) {

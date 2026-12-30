@@ -373,7 +373,7 @@ fn show_later(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, command
 ///
 /// # 契約
 /// - 拒む: [`run`] の拒むもの
-/// - 後: 段の列を始める @test(sake::wizard wizlist_matches_japanese_windows) @test(sake::guests listview::the_default_host_matches_windows)
+/// - 後: 段の列を始める @test(sake::guests japan::wizlist::the_japanese_host_matches_windows) @test(sake::guests listview::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Vec<Step>, u32) -> Result<Reply, End>)]
 pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u32) -> Result<Reply, End> {

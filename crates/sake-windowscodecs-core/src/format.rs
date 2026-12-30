@@ -1,8 +1,7 @@
 //! 画素の形式の GUID (GUID_WICPixelFormat*) と [`Format`]。
 
 use sake_image::{Depth, Format};
-
-use sake::win::ole32::com::guid;
+use sake_num::guid;
 
 /// 形式の GUID の多くに共通の頭と Data4 で、最後のバイトだけが違う GUID。
 ///
@@ -14,13 +13,14 @@ const fn common(last: u8) -> [u8; 16] {
 }
 
 /// GUID_WICPixelFormatDontCare。
-pub(super) const DONT_CARE: [u8; 16] = common(0);
+pub const DONT_CARE: [u8; 16] = common(0);
 
 /// 形式の GUID。
 ///
 /// # 契約
 /// - 後: wincodec.h の GUID で、形式ごとに違う @kani(wic_formats_round_trip) @test(sake::guests wicbitmap::the_default_host_matches_windows)
-pub(super) const fn guid_of(format: Format) -> [u8; 16] {
+#[must_use]
+pub const fn guid_of(format: Format) -> [u8; 16] {
     match format {
         Format::Index(Depth::One) => common(0x01),
         Format::Index(Depth::Two) => common(0x02),
@@ -53,9 +53,7 @@ pub(super) const fn guid_of(format: Format) -> [u8; 16] {
 /// # 契約
 /// - 拒む: 扱う形式の GUID でなければ `None`
 /// - 後: [`guid_of`] がその GUID になる形式 @kani(wic_formats_round_trip) @test(sake::guests wicbitmap::the_default_host_matches_windows)
-pub(super) fn format_of(guid: [u8; 16]) -> Option<Format> {
+#[must_use]
+pub fn format_of(guid: [u8; 16]) -> Option<Format> {
     Format::ALL.into_iter().find(|&format| guid_of(format) == guid)
 }
-
-#[cfg(kani)]
-mod proofs;

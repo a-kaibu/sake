@@ -2,7 +2,7 @@
 //!
 //! 実機 (guest/d3d11make.golden): 説明は使わない欄を決まった値に直して持ち、直した説明が同じなら同じ物を返す。
 
-use sake_save::Save;
+pub(crate) use sake_d3d11_core::object::parts::State;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::Kind as Child;
@@ -23,17 +23,6 @@ mod making;
 mod describing;
 pub(super) use making::*;
 pub(super) use describing::*;
-
-/// 状態の物。
-#[derive(Debug, PartialEq, Eq, Save)]
-pub(crate) struct State {
-    /// 種類。
-    pub(crate) class: Class,
-    /// 作った装置。
-    device: Id,
-    /// 直した説明の語 (混ぜ方と塗り方は版 1 の説明)。
-    pub(crate) desc: Vec<u32>,
-}
 
 impl Dxgi {
     /// 同じ装置の、直した説明が同じ状態の番号。

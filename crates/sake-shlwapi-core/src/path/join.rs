@@ -109,7 +109,7 @@ fn plain(form: Form, path: &[u16]) -> Vec<u16> {
 ///   (A の `\\?` で始まらない `\\名前` の `..` は `\\` まで戻って後ろの `\` を飛ばす)。終わりの `.` は、前が `*` でなければ落とす。空になれば `\`、`X:` だけ
 ///   (A は ASCII の英字だけ) なら `X:\`。256 単位より長い部分があれば先頭を 0 にして偽、MAX_PATH に収まらない
 ///   部分は収まる所まで書いてから先頭を 0 にして偽
-///   (収まらない `\` は、W は偽、A は書かずに続ける) @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows) @kani(path_step_back_bounds)
+///   (収まらない `\` は、W は偽、A は書かずに続ける) @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests japan::pathjoin::the_japanese_host_matches_windows) @kani(path_step_back_bounds)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> bool)]
 #[must_use]
 pub fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
@@ -208,7 +208,7 @@ pub fn below(form: Form, s: &[u16]) -> bool {
 /// # 契約
 /// - 前: `out` は空か、出力の先の今の中身 @caller
 /// - 後: 片方が空なら他方、`right` が相対なら `\` でつなぎ、`\` 一つで始まれば `left` の根 (無ければ先頭を 0 にして偽) につなぎ、
-///   他は `right` だけを、[`canonicalize`] で畳む @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows) @kani(path_combine_joins)
+///   他は `right` だけを、[`canonicalize`] で畳む @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests japan::pathjoin::the_japanese_host_matches_windows) @kani(path_combine_joins)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
 #[must_use]
 pub fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer) -> bool {
@@ -249,7 +249,7 @@ pub fn appended(form: Form, more: &[u16]) -> &[u16] {
 ///
 /// # 契約
 /// - 前: `out` は `left` と終わりの 0 @caller
-/// - 後: [`appended`] を [`combine`] する @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows) @kani(path_append_names)
+/// - 後: [`appended`] を [`combine`] する @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests japan::pathjoin::the_japanese_host_matches_windows) @kani(path_append_names)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
 #[must_use]
 pub fn append(form: Form, left: &[u16], more: &[u16], out: &mut Buffer) -> bool {

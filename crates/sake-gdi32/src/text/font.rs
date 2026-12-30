@@ -190,7 +190,7 @@ impl Font {
     /// 名前の無いときに機械のフォントの面を選ぶ欄。
     ///
     /// # 契約
-    /// - 後: lfCharSet と lfPitchAndFamily @test(sake::guests facefall_matches_japanese_windows)
+    /// - 後: lfCharSet と lfPitchAndFamily @test(sake::guests japan::facefall::the_japanese_host_matches_windows)
     #[must_use]
     pub(super) const fn asked(&self) -> super::system::Asked {
         super::system::Asked { charset: self.charset(), pitch_and_family: self.header[6].to_le_bytes()[3] }
@@ -222,7 +222,7 @@ impl Font {
     /// LOGFONTA の 60 バイト (名前の NUL の後ろは 0)。
     ///
     /// # 契約
-    /// - 後: 名前の前の 7 語と、NUL で終わり 0 で埋めた名前の 60 バイト @test(the_stock_scenario_translated_matches_windows)
+    /// - 後: 名前の前の 7 語と、NUL で終わり 0 で埋めた名前の 60 バイト @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
     pub fn logfont(&self) -> [u8; 60] {
         let mut bytes = [0u8; 60];
@@ -239,7 +239,7 @@ impl Font {
     /// LOGFONTA の 60 バイトから。名前は最初の NUL まで、多くても 31 バイト。
     ///
     /// # 契約
-    /// - 後: 名前の前の 7 語と、名前の最初の NUL の前の (多くても 31 の) バイト。後ろは 0 @test(the_fonts_scenario_translated_matches_windows)
+    /// - 後: 名前の前の 7 語と、名前の最初の NUL の前の (多くても 31 の) バイト。後ろは 0 @test(sake::translated guest::fonts::the_translated_run_matches_windows)
     #[must_use]
     pub fn from_logfont(bytes: &[u8; 60]) -> Font {
         let (head, face) = bytes.split_at(HEADER_LEN);
@@ -251,7 +251,7 @@ impl Font {
     /// 名前の NUL までのバイトの数 (NUL を含む)。
     ///
     /// # 契約
-    /// - 後: 名前の最初の 0 の位置に 1 を足した数 (31 バイトの名前は 32)。NUL の無い 32 バイトの名前も 32 @test(the_fonts_scenario_translated_matches_windows)
+    /// - 後: 名前の最初の 0 の位置に 1 を足した数 (31 バイトの名前は 32)。NUL の無い 32 バイトの名前も 32 @test(sake::translated guest::fonts::the_translated_run_matches_windows)
     #[must_use]
     pub fn face_len(&self) -> usize {
         let mut len = 0usize;
@@ -287,7 +287,7 @@ pub(crate) fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
 
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
-/// - 後: NULL なら NULL (最後のエラーは変えない)。他は LOGFONTA を [`Font::from_logfont`] で覚えた新しいフォントのハンドル。読めなければ access violation @test(the_fonts_scenario_translated_matches_windows)
+/// - 後: NULL なら NULL (最後のエラーは変えない)。他は LOGFONTA を [`Font::from_logfont`] で覚えた新しいフォントのハンドル。読めなければ access violation @test(sake::translated guest::fonts::the_translated_run_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Result<Reply, End> {
@@ -349,7 +349,7 @@ fn padded(bytes: &[u8]) -> Option<[u8; FACE_LEN]> {
 
 /// # 契約
 /// - 拒む: [`wide_face`] の拒む名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
-/// - 後: NULL なら NULL (最後のエラーは変えない)。他は名前の前の 28 バイトと ANSI にした名前を覚えた新しいフォントのハンドル (最後のエラーは変えない)。読めなければ access violation @test(sake::guests fontw_matches_japanese_windows)
+/// - 後: NULL なら NULL (最後のエラーは変えない)。他は名前の前の 28 バイトと ANSI にした名前を覚えた新しいフォントのハンドル (最後のエラーは変えない)。読めなければ access violation @test(sake::guests japan::fontw::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Result<Reply, End> {
@@ -431,7 +431,7 @@ fn header_words(head: &[u8]) -> [u32; 7] {
 ///
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: 結んだフォントの新しいハンドルを返す (最後のエラーは変えない) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontw_matches_japanese_windows)
+/// - 後: 結んだフォントの新しいハンドルを返す (最後のエラーは変えない) @test(sake::translated guest::fonts::the_translated_run_matches_windows) @test(sake::guests japan::fontw::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Font) -> Result<Reply, End>)]
 fn add_font(ctx: &mut Ctx<'_, '_, Gdi>, mut font: Font) -> Result<Reply, End> {
     font.bound = bind(ctx.dll(), &font, ctx.core().code_page);
@@ -487,7 +487,7 @@ fn header_of((height, width, escapement, orientation, weight, italic, underline,
 ///
 /// # 契約
 /// - 拒む: 読めない名前は `UnreadableName`、32 単位までに NUL の無い名前は `NameWithoutNul`、[`wide_face`] の拒む名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
-/// - 後: [`header_of`] の語と、ANSI にした名前 (NULL は空の名前) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests objectw::the_default_host_matches_windows)
+/// - 後: [`header_of`] の語と、ANSI にした名前 (NULL は空の名前) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Arguments) -> Result<Reply, End>)]
 fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Reply, End> {
@@ -507,7 +507,7 @@ fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
 ///
 /// # 契約
 /// - 拒む: A の全体・形・文字集合の名前を ANSI にできないか、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら大きさによらず A は 60、W は 92。大きさ 0 は何も書かずに 0。A は [`logfont::narrow_writes`]、W は ENUMLOGFONTEXDVW を大きさの分まで (356 まで) 書いて、書いた大きさを返す (最後のエラーは変えない) @test(sake::guests objectw::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
+/// - 後: 出力先が NULL なら大きさによらず A は 60、W は 92。大きさ 0 は何も書かずに 0。A は [`logfont::narrow_writes`]、W は ENUMLOGFONTEXDVW を大きさの分まで (356 まで) 書いて、書いた大きさを返す (最後のエラーは変えない) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(sake::translated guest::fonts::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Form, &Font, u32, u32) -> Result<Reply, End>)]
 pub(crate) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
     let api = form.api();
@@ -643,7 +643,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: 生きたフォントでなければ `None`
-    /// - 後: [`Font::logfont`] のバイト @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests sfxrich_matches_japanese_windows)
+    /// - 後: [`Font::logfont`] のバイト @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
     #[must_use]
     pub fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
         let font = if font.0 == 0 { self.stock(crate::SYSTEM_FONT)? } else { font };
@@ -762,7 +762,7 @@ pub struct Registered {
 /// (Windows 実機 guest/gdifont.golden の mf.count、guest/fontfilew.ja-golden の add)。
 ///
 /// # 契約
-/// - 後: cp932 のカバレッジがあれば 2、なければ 1 @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: cp932 のカバレッジがあれば 2、なければ 1 @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 pub(crate) fn face_count(ttf: &super::ttf::Ttf) -> u32 {
     if ttf.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 }
 }

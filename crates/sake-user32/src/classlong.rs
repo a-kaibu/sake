@@ -265,7 +265,7 @@ fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
 /// # 契約
 /// - 前: `hwnd` は在るウィンドウ @caller
 /// - 拒む: システムのクラスの小さいアイコン、[`icon::replace`] の拒むものなら `Unsupported`
-/// - 後: [`icon::replace`] の前のアイコンを返し、小さいアイコンを作り直せばその最後のエラーにする @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: [`icon::replace`] の前のアイコンを返し、小さいアイコンを作り直せばその最後のエラーにする @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, icon::Slot, u32) -> Result<Reply, End>)]
 fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, slot: icon::Slot, new: u32) -> Result<Reply, End> {
     let (class, _) = class_of(ctx, api, hwnd)?.ok_or(state("アイコンを替えるクラスが無い"))?;
