@@ -31,6 +31,7 @@ pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
 mod refs;
+mod create_face;
 mod unlink;
 pub(crate) mod search;
 mod tables;

@@ -2,14 +2,16 @@
 
 use sake_save::Save;
 use sake_vector::cover::device;
-use sake_vector::form::Format;
+use sake_vector::form::{DPI, Format, IGNORED};
 use sake_vector::image::Area;
 use sake_vector::matrix::IDENTITY;
-use sake_vector::paint::Canvas;
-use sake_vector::queue::Queue;
+use sake_vector::blend::Blend;
+use sake_vector::paint::{Canvas, Placed, Source};
+use sake_vector::queue::{Queue, Step};
 use sake_vector::real::Real;
 use sake_vector::scene::Scene;
 
+use crate::cases::D2d1Case;
 use crate::query::Controls;
 use crate::state::{Modes, State};
 
@@ -147,6 +149,49 @@ impl Target {
         self.scene.record(code, self.state.tags);
     }
 
+    /// 描く方法が使う一インチの点の数。長さの単位が画素なら 96 (guest/d2dmodes.golden)。
+    ///
+    /// # 契約
+    /// - 後: 単位が画素なら 96、他は描画先の点の数 @test(sake_d2d1_core::canvases::tests::pixel_units_ignore_the_dots)
+    #[must_use]
+    pub const fn drawing_dots(&self) -> [Real; 2] {
+        if self.modes.pixels() { [DPI; 2] } else { self.dots }
+    }
+
+    /// 描く命令を、今の混ぜ方で足す。上に重ねる代わりの混ぜ方は、透けを見ない描画先の一色の塗りと切り抜きと Clear を描く。
+    /// 縁をぼかす塗りのうち、ADD と MAX はどの形も、MIN は縁が横と縦の向きの長方形が実機と合う (guest/d2dmodes.c)。
+    ///
+    /// # 契約
+    /// - 拒む: 上に重ねる代わりの混ぜ方の、測っていない命令と描画先は `UnmeasuredModes`
+    /// - 後: 命令が溜めた命令の終わりにある。塗る命令は混ぜ方を持つ @test(sake_d2d1_core::canvases::tests::blends_change_only_fills) @test(sake::guests d2dmodes::the_default_host_matches_windows)
+    pub fn add(&mut self, step: Step) -> Result<(), D2d1Case> {
+        let Some(blend) = self.modes.blend() else {
+            self.queue.add(step);
+            return Ok(());
+        };
+        let step = match step {
+            Step::Fill(placed, source) if self.mixes(blend, &placed, &source) => Step::Mixed(blend, placed, source),
+            step @ (Step::Clear(..) | Step::Push(_) | Step::Pop) => step,
+            Step::Fill(..) | Step::Mixed(..) | Step::PushLayer(_) | Step::PopLayer | Step::Letters(_) | Step::Stamps(_) | Step::Blit(_) => return Err(D2d1Case::UnmeasuredModes),
+        };
+        self.queue.add(step);
+        Ok(())
+    }
+
+    /// 混ぜ方 `blend` の塗り `placed` を、`source` で描けるか。
+    ///
+    /// # 契約
+    /// - 後: 透けを見ない描画先の一色の塗り。COPY は縁をぼかさない時、MIN はそれか横と縦の向きの長方形の時 @test(sake_d2d1_core::canvases::tests::blends_change_only_fills) @test(sake::guests d2dmodes::the_default_host_matches_windows)
+    const fn mixes(&self, blend: Blend, placed: &Placed, source: &Source) -> bool {
+        let sharp = self.state.smoothing != 0;
+        let shaped = match blend {
+            Blend::Copy => sharp,
+            Blend::Min => sharp || placed.upright(),
+            Blend::Add | Blend::Max => true,
+        };
+        shaped && self.format.alpha == IGNORED && matches!(source, Source::Solid(_))
+    }
+
     /// 次の命令の描く決まり。
     ///
     /// # 契約
@@ -154,8 +199,8 @@ impl Target {
     #[must_use]
     pub fn canvas(&self) -> Canvas {
         let world = self.state.matrix.map(Real::from_bits);
-        let matrix = device(world, self.dots);
-        let scale = device(IDENTITY, self.dots);
+        let matrix = device(world, self.drawing_dots());
+        let scale = device(IDENTITY, self.drawing_dots());
         Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels.into())), matrix, world, scale, smooth: self.state.smoothing == 0 }
     }
 }

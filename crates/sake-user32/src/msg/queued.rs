@@ -1,0 +1,35 @@
+//! 列の関数 ([`sake_user32_core::queued`]) の頼みの運び方と、借りる状態。
+
+use core::fmt::Debug;
+
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_save::Save;
+use sake_user32_core::queued::{QueueAsk, Queuing};
+
+use crate::User;
+use super::ensure_queue_in;
+use crate::seq::Step;
+
+impl Carry<User> for QueueAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        match self {
+            Self::Open => ensure_queue_in(ctx, ctx.thread())?,
+            Self::Wake(wake) => ctx.raise_signal(wake)?,
+        }
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む列の頼みに、済んだ知らせが届いた"))
+    }
+}
+
+/// 列の関数の借りる状態。
+pub(crate) fn queuing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Queuing<'a, Step> {
+    let (thread, now, process) = (ctx.thread(), ctx.now(), ctx.process());
+    let (user, _, _, env) = ctx.layers();
+    Queuing { queues: &mut user.queues, thread, now, guest: Guest::new(env, process) }
+}

@@ -4,8 +4,6 @@ sake::cases! {
     /// d3d11 の、扱わない使い方。
     D3d11Case {
         BadPointer = "読み書きできない番地",
-        ContextState = "装置の状態の物でないポインタ",
-        ContextStateOfTen = "Direct3D 10 の装置で作った状態の物の入れ替え",
         CreationFlags = "測っていない組の装置の旗",
         DrawSampler = "答えを確かめていない標本の取り方で描く",
         DrawStages = "頂点と画素のどちらかのシェーダが無いか、他の段・流し出す先・数える問い合わせ・述語のある描画",
@@ -22,7 +20,6 @@ sake::cases! {
         HugeChain = "大きさの尽きた鎖と装置",
         OutsideResource = "資源の外へ出る箱",
         ShaderCode = "答えを確かめていない命令のあるシェーダで描く",
-        SharedKind = "NT ハンドルの共有の資源のハンドル",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
         ComputeView = "シェーダーの宣言と違う形の、計算の段のバッファの見え方",
         CountDestination = "バッファでない行き先への CopyStructureCount",

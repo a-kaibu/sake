@@ -65,6 +65,9 @@ sake_core::cases! {
         ChainWindow = "無いウィンドウ",
         EventHandle = "イベントでないハンドル",
         FrameStatistics = "出力のあるアダプタの鎖の、出した画面の統計",
+        ContextState = "装置の状態の物でないポインタ",
+        ContextStateOfTen = "Direct3D 10 の装置で作った状態の物の入れ替え",
+        SharedKind = "NT ハンドルの共有の資源のハンドル",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }

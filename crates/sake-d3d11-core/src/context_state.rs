@@ -5,7 +5,7 @@ use sake_save::Save;
 use crate::pipeline::Pipeline;
 
 /// D3D11_SDK_VERSION。
-const SDK_VERSION: u32 = 7;
+pub(crate) const SDK_VERSION: u32 = 7;
 /// D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED。
 const SINGLE_THREADED: u32 = 1;
 /// Windows の知る機能の段。12_2 (0xc200) は知らない段として断る。

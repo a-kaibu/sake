@@ -1,13 +1,12 @@
 //! 形式の種類の説明 (acmFormatTagDetailsA/W)。決まりは Windows 実機 (guest/dxsound.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
-use sake_msacm32_core::host::Layout;
+use sake_msacm32_core::describe::tag::{Asked, Query, anywhere, bytes, of, query, size as full};
 use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
-use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
-use sake_msacm32_core::format::TAG_PCM;
-use super::needs::{Text, narrowed, text};
+use super::driver::{INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, load, touch};
+use sake_msacm32_core::describe::Text;
 use sake::end::End;
-use sake::guest::{Va, host_len, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -15,81 +14,11 @@ use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
-#[cfg(kani)]
-mod proofs;
-
 /// 形式の種類の関数。
 pub static APIS: [Api; 2] = [
     api!(Msacm32, "acmFormatTagDetailsA", acm_format_tag_details_a, loads Unmeasured),
     api!(Msacm32, "acmFormatTagDetailsW", acm_format_tag_details_w, loads Unmeasured),
 ];
-
-/// szFormatTag の文字の数。
-const ROOM: u32 = 48;
-/// 全ての駆動部から、扱う駆動部の無い形式の最も大きいものを聞いた答えの、dwFormatTagIndex・dwFormatTag・cbFormatSize・fdwSupport・
-/// cStandardFormats。名前は PCM。
-const NONE_LARGEST: [u32; 5] = [0, 1, 16, 0, 16];
-
-/// 聞き方 (fdwDetails)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Query {
-    /// ACM_FORMATTAGDETAILSF_INDEX: 駆動部の中の番号。
-    Index,
-    /// ACM_FORMATTAGDETAILSF_FORMATTAG: 形式の番号。
-    Tag,
-    /// ACM_FORMATTAGDETAILSF_LARGESTSIZE: 最も大きい形式。
-    Largest,
-}
-
-/// 旗 `flags` の聞き方。
-///
-/// # 契約
-/// - 拒む: ACM_FORMATTAGDETAILSF_QUERYMASK の外は MMSYSERR_INVALFLAG、中の知らない値は MMSYSERR_NOTSUPPORTED
-/// - 後: 0・1・2 の聞き方 @kani(acm_tag_queries) @test(sake::guests acmedge::the_default_host_matches_windows)
-const fn query(flags: u32) -> Result<Query, u32> {
-    match flags {
-        0 => Ok(Query::Index),
-        1 => Ok(Query::Tag),
-        2 => Ok(Query::Largest),
-        3..=15 => Err(NOTSUPPORTED),
-        16.. => Err(INVALFLAG),
-    }
-}
-
-/// 構造体のバイト数。
-///
-/// # 契約
-/// - 後: 六つの語と、文字の欄 @kani(acm_tag_queries)
-const fn full(kind: Text) -> u32 {
-    Layout { head: 24, letters: ROOM }.full(matches!(kind, Text::Wide))
-}
-
-/// 一つの答え: dwFormatTagIndex から cStandardFormats までの語と szFormatTag。
-type Row = ([u32; 5], &'static [u8]);
-
-/// 駆動部 `driver` の形式の種類と、その中の番号。
-///
-/// # 契約
-/// - 後: 番号の順 @test(sake::guests dxsound::the_default_host_matches_windows)
-fn rows(driver: &AcmDriver) -> Vec<Row> {
-    (0u32..).zip(driver.tags).map(|(index, ([tag, size, support, count], name))| ([index, *tag, *size, *support, *count], *name)).collect()
-}
-
-/// `rows` の中の、形式 `tag` (0 ならどれでも) の最も大きいもの。同じ大きさなら初めのもの。
-///
-/// # 契約
-/// - 拒む: 無ければ `None`
-/// - 後: 他のどれも cbFormatSize が大きくない @test(sake::guests acmadmin::the_default_host_matches_windows)
-fn largest(rows: Vec<Row>, tag: u32) -> Option<Row> {
-    let mut best: Option<Row> = None;
-    for row in rows {
-        let ([_, own, size, ..], _) = row;
-        if (tag == 0 || own == tag) && best.is_none_or(|([_, _, most, ..], _)| size > most) {
-            best = Some(row);
-        }
-    }
-    best
-}
 
 /// 引数を検めて答える。
 ///
@@ -124,52 +53,19 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
         return Ok(reply);
     }
     let row = if let Some(driver) = driver {
-        let own = rows(driver);
-        let row = match query {
-            Query::Index => own.into_iter().find(|([at, ..], _)| *at == index),
-            Query::Tag => own.into_iter().find(|([_, known, ..], _)| *known == tag),
-            Query::Largest => largest(own, tag),
-        };
+        let row = of(driver, query, Asked { index, tag });
         if row.is_some() || query != Query::Tag {
             touch(ctx, driver)?;
         }
         row
     } else {
         ctx.set_last_error(WinError::SUCCESS)?;
-        match query {
-            Query::Index | Query::Tag => searched().into_iter().flat_map(|(_, driver)| rows(driver)).find(|([_, known, ..], _)| *known == tag),
-            Query::Largest => largest(every().into_iter().flat_map(|(_, driver)| rows(driver)).collect(), tag).or_else(|| nothing().map(|name| (NONE_LARGEST, name))),
-        }
+        anywhere(query, tag)
     };
-    let Some((words, name)) = row else { return Ok(Reply::Return(NOTPOSSIBLE)) };
-    let mut bytes = le_bytes(&words);
-    bytes.extend(text(ctx, name, kind, host_len(ROOM)).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?);
-    abi::write_bytes(ctx.process(), ctx.env(), out.wrapping_add(4), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)?;
+    let Some(row) = row else { return Ok(Reply::Return(NOTPOSSIBLE)) };
+    let told = bytes(ctx.view().core.code_page, row, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
+    abi::write_bytes(ctx.process(), ctx.env(), out.wrapping_add(4), &told).or_unsupported(api, Msacm32Case::UnwritableOut)?;
     Ok(Reply::Return(NOERROR))
-}
-
-/// 駆動部の答えた ACMFORMATTAGDETAILSW `block` の、dwFormatTagIndex から後を文字の種類 `kind` にする。
-///
-/// # 契約
-/// - 拒む: 既定のコードページに直せない名前なら `None`
-/// - 後: 語はそのまま。名前は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
-pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
-    let mut bytes = match kind {
-        Text::Wide => block,
-        Text::Ansi => narrowed(ctx, &block, 24, &[ROOM])?,
-    };
-    // cbStruct は呼び手の書いたまま。
-    bytes.drain(..4.min(bytes.len()));
-    Some(bytes)
-}
-
-/// [`NONE_LARGEST`] の名前。
-///
-/// # 契約
-/// - 拒む: PCM を扱う駆動部が無ければ `None`
-/// - 後: PCM の変換の付けた PCM の名前 @test(sake::guests acmadmin::the_default_host_matches_windows)
-fn nothing() -> Option<&'static [u8]> {
-    searched().into_iter().flat_map(|(_, driver)| driver.tags).find(|([tag, ..], _)| *tag == u32::from(TAG_PCM)).map(|(_, name)| *name)
 }
 
 /// acmFormatTagDetailsA。

@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::create::draw as create_draw;
 use sake_ddraw_core::directdraw::abilities;
 use sake_ddraw_core::directdraw::calls as directdraw;
 use sake_ddraw_core::gamma::calls as gamma_calls;
@@ -10,7 +11,7 @@ use super::super::gamma::set_gamma_ramp;
 use super::super::ask::{query_interface, query_interface_surface};
 use super::super::cover::{release, set_cooperative_level};
 use super::super::make::create_surface;
-use super::super::api::{create_clipper, create_palette, restore_all_surfaces};
+use super::super::api::restore_all_surfaces;
 use super::super::search::enum_surfaces;
 use super::super::modes::enum_display_modes;
 use super::super::query::{duplicate_surface, get_gdi_surface, get_surface_from_dc};
@@ -29,8 +30,8 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::Compact", narrow pure(surfaces) directdraw::compact)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::CreateClipper", create_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::CreatePalette", create_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::DuplicateSurface", duplicate_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::EnumDisplayModes", enum_display_modes)),
@@ -67,8 +68,8 @@ pub static IDIRECTDRAW: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Compact", narrow pure(surfaces) directdraw::compact)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", create_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", create_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", duplicate_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", enum_display_modes)),
@@ -98,8 +99,8 @@ pub static IDIRECTDRAW2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", narrow pure(surfaces) directdraw::compact)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", create_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", create_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", duplicate_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", enum_display_modes)),
@@ -130,8 +131,8 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", narrow pure(surfaces) directdraw::compact)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", create_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", create_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", duplicate_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", enum_display_modes)),

@@ -18,12 +18,12 @@ use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
+use super::paint::{begin_paint, end_paint, get_dc, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
-use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, post_quit_message, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
+use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
@@ -59,7 +59,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "PostThreadMessageA", post_thread_message_a),
     row!(User32, "GetMessageA", portable get_message_a),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
-    row!(User32, "PostQuitMessage", portable post_quit_message),
+    row!(User32, "PostQuitMessage", step(crate::msg::queued::queuing) sake_user32_core::queued::PostQuitMessage<crate::seq::Step>),
     row!(User32, "SetTimer", address_answer pure(timing) set_timer::<Step, Known<'_>>),
     row!(User32, "KillTimer", pure(timing) kill_timer::<Step, Known<'_>>),
     row!(User32, "FillRect", portable fill_rect, crate::frame::FirstUse::CALLED),
@@ -88,9 +88,9 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetWindowDC", portable get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", portable begin_paint),
     row!(User32, "EndPaint", portable end_paint),
-    row!(User32, "InvalidateRect", portable invalidate_rect, crate::frame::FirstUse::SIZED),
+    row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "RedrawWindow", portable redraw_window),
-    row!(User32, "GetUpdateRect", get_update_rect),
+    row!(User32, "GetUpdateRect", narrow pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),

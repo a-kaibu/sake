@@ -7,6 +7,7 @@ pub mod files;
 pub mod info;
 pub mod locking;
 pub mod longname;
+pub mod looking;
 pub mod marking;
 pub mod path;
 pub mod opening;
@@ -14,6 +15,7 @@ pub mod pipes;
 pub mod relocating;
 pub mod seek;
 pub mod stamps;
+pub mod tempnaming;
 #[cfg(test)]
 mod testing;
 pub mod volume;

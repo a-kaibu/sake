@@ -12,7 +12,7 @@ use super::{Place, Target};
 use crate::cases::E_INVALIDARG;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
-use crate::state::{LAST_SMOOTHING, Modes};
+use crate::state::LAST_SMOOTHING;
 
 #[cfg(test)]
 mod tests;
@@ -39,16 +39,12 @@ fn target(targets: &mut dyn Targets, this: ComObject) -> Result<&mut Target, Hal
 /// 描画の道具を使わない描く方法が、描けるか。描いている間でなければ描かない。
 ///
 /// # 契約
-/// - 拒む: 測っていない混ぜ方か長さの単位の描画先
 /// - 後: 描いている間で描き先のある描画先なら `true`。装置の文脈に描き先が無ければ D2DERR_WRONG_STATE を覚える @test(sake_d2d1_core::canvases::clips::tests::clips_are_pushed_only_while_drawing) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 pub fn drawable(target: &mut Target) -> Result<bool, D2d1Case> {
     let ready = target.scene.draws(target.state.tags);
     if ready && target.place == Place::Context {
         target.scene.record(WRONG_STATE, target.state.tags);
         return Ok(false);
-    }
-    if ready && target.modes != Modes::PLAIN {
-        return Err(D2d1Case::UnmeasuredModes);
     }
     Ok(ready)
 }
@@ -80,7 +76,7 @@ pub fn push_axis_aligned_clip(mut clipping: Clipping<'_>, (this, rect, mode): (C
 /// ID2D1RenderTarget::PopAxisAlignedClip。
 ///
 /// # 契約
-/// - 拒む: 描画先でない、測っていない混ぜ方か長さの単位
+/// - 拒む: 描画先でない
 /// - 後: 積んだ切り抜きがあれば降ろす @test(sake_d2d1_core::canvases::clips::tests::clips_are_pushed_only_while_drawing) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 pub fn pop_axis_aligned_clip(clipping: Clipping<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
     let held = target(clipping.targets, this)?;

@@ -5,7 +5,7 @@
 use crate::font::tables::use_cells;
 use sake_gdiplus_rules::font::cells::Cells;
 use sake_gdiplus_rules::status::Status;
-use sake_winapi::args::{Flags, GpCollection, GpFamily, LocaleNumber};
+use sake_winapi::args::{DataLength, Flags, GpCollection, GpFamily, LocaleNumber};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -233,4 +233,19 @@ pub fn get_generic_sans_serif(state: State<'_>, (out,): (Va,)) -> Result<Answer,
 /// - 後: 出力先が NULL なら InvalidParameter、他はセリフの共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_generic_serif(state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     shared_family(state, out, |[_, index, _]| index)
+}
+
+/// `GdipPrivateAddMemoryFont(集まり, 中身, 大きさ)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、[`Tables::add_faces`](crate::font::tables::Tables::add_faces) の拒むもの
+/// - 後: 集まりか中身が NULL か、大きさが正でなければ InvalidParameter。他は中身の書体の族を加えて Ok (書体でなければ何も加えない) @test(sake::guests gdipfam::the_default_host_matches_windows)
+pub fn private_add_memory_font(mut state: State<'_>, (collection, font, size): (GpCollection, Va, DataLength)) -> Result<Answer, Halt> {
+    if let Err(status) = held(state.tables.collections, collection.0)? {
+        return Ok(answer(status));
+    }
+    let Some(size) = usize::try_from(size.0.cast_signed()).ok().filter(|size| *size > 0 && font.get() != 0) else { return Ok(answer(Status::InvalidParameter)) };
+    let bytes = state.guest.read_vec(font, size)?;
+    state.tables.add_faces(collection.0, &bytes, false)?;
+    Ok(answer(Status::Ok))
 }

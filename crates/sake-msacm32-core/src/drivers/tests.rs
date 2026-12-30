@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{Beginning, Done, OpenArgs, Operation, Refreshed, StreamHead, Suggestion, Text, walk};
+use super::{Beginning, Done, OpenArgs, Operation, Refreshed, StreamHead, Suggestion, walk};
+use crate::describe::Text;
 use crate::script::{Answer, Script, Stop, Want, Whom};
 use crate::state::{Begun, Buffers, Candidate};
 

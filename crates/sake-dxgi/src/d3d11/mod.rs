@@ -8,8 +8,6 @@ mod command;
 pub mod cases;
 pub(crate) mod bind;
 mod compute;
-mod context;
-mod context_state;
 mod copy;
 pub(crate) mod create;
 pub(crate) mod device;

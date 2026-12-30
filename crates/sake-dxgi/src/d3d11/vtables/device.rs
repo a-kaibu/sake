@@ -1,4 +1,8 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use sake_d3d11_core::object::sharing::{OpenSharedResource};
+use sake_d3d11_core::object::swapping::{CreateDeviceContextState};
+use crate::dxgi::views::sharing;
+use crate::dxgi::views::swapping;
 use sake_d3d11_core::object::creating::{CreateBuffer, CreateTexture1D, CreateTexture2D, CreateTexture2D1, CreateTexture3D, CreateTexture3D1};
 use sake_d3d11_core::object::polling::{CreateDeferredContext};
 use crate::dxgi::views::creating;
@@ -46,7 +50,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", narrow step(creating) CreatePredicate)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateCounter", narrow pure(described) create_counter)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext", narrow step(creating) CreateDeferredContext)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResource", open_shared_resource)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResource", narrow step(sharing) OpenSharedResource)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckFormatSupport", narrow pure(described) check_format_support)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels", narrow pure(described) check_multisample_quality_levels)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounterInfo", narrow pure(described) check_counter_info)),
@@ -65,7 +69,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", narrow step(creating) CreateDeferredContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", narrow step(creating) CreateBlendState1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", narrow step(creating) CreateRasterizerState1)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", create_context_state)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", narrow step(swapping) CreateDeviceContextState)),
         Slot::Missing("ID3D11Device3::OpenSharedResource1"),
         Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", narrow step(unknown) GetImmediateContext)),

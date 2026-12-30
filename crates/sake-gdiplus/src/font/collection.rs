@@ -18,7 +18,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 族と集まりの関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 18] = [
+    api!(Gdiplus, "GdipPrivateAddMemoryFont", narrow pure(view) calls::private_add_memory_font),
     api!(Gdiplus, "GdipCloneFontFamily", narrow pure(view) calls::clone_family),
     api!(Gdiplus, "GdipCreateFontFamilyFromName", narrow pure(view) calls::create_family),
     api!(Gdiplus, "GdipDeleteFontFamily", narrow pure(view) calls::delete_family),

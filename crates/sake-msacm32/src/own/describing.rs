@@ -5,7 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::super::Msacm32;
 use super::super::driver::{INVALFLAG, INVALPARAM};
 use sake_msacm32_core::format::TAG_PCM;
-use super::super::needs::Text;
+use sake_msacm32_core::describe::Text;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;

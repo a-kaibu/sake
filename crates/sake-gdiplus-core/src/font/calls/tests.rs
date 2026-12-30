@@ -156,6 +156,21 @@ proptest! {
     }
 
     /// NULL は断り、起きていなければ物を作らず、書けない出力先は access violation。
+    /// メモリの書体は、集まりがあり、中身のポインタと正の大きさがあるときだけ読む。書体でないバイトは何も加えない。
+    #[test]
+    fn a_memory_font_needs_a_collection_and_a_positive_size(size in -4_i32..64, null in any::<bool>()) {
+        let mut world = World::default();
+        let mut memory = Mapped::new(&[0; PLACES]);
+        prop_assert_eq!(private_add_memory_font(world.state(&mut memory), (GpCollection(0), NAME, DataLength(size.cast_unsigned()))), Ok(ok(Status::InvalidParameter)));
+        new_private_collection(world.state(&mut memory), (OUT,)).unwrap();
+        let collection = handle(&memory);
+        let font = if null { Va::new(0) } else { NAME };
+        let status = if null || size <= 0 { Status::InvalidParameter } else { Status::Ok };
+        let before = world.families.len();
+        prop_assert_eq!(private_add_memory_font(world.state(&mut memory), (GpCollection(collection), font, DataLength(size.cast_unsigned()))), Ok(ok(status)));
+        prop_assert_eq!(world.families.len(), before);
+    }
+
     #[test]
     fn pointers_are_checked(running in any::<bool>()) {
         let mut world = World { stopped: !running, ..World::default() };

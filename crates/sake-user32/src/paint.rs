@@ -1,10 +1,12 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use sake_user32_core::invalidate;
+use sake_user32_core::stray::Strays;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
-use sake::win::args::{Bool32, Flags, Hdc, Hrgn};
+use sake::win::args::{Flags, Hdc, Hrgn};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -14,17 +16,16 @@ use sake_ordered::BTreeMap;
 use super::defproc::WM_ERASEBKGND;
 use super::msg::Dispatcher;
 use super::retrieve::WM_PAINT;
-use super::validate::{Change, change, upright};
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect};
 use sake::{end::{End, Unsupported}, win::portable::PaintStructAt, guest::Va};
-use sake::win::api::{FALSE, TRUE, unsupported};
+use sake::win::api::{TRUE, unsupported};
 use crate::then::UserThen;
 use sake::win::callback::Arg;
 use sake_gdi32::Hgdi;
 use sake_gdi32::display::Release;
 use sake::win::error::WinError;
-use sake_gdi32::surface::{Area, Region};
+use sake_gdi32::surface::Region;
 use sake::win::{Reply, access_violation, state};
 
 #[cfg(kani)]
@@ -531,63 +532,6 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (Hwnd, Paint
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのでないウィンドウなら `End`
-/// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Bool32)) -> Result<Reply, End>)]
-pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (Hwnd, Va, Bool32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "InvalidateRect";
-    let mut bytes = [0u8; 16];
-    if rect.get() != 0 && let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), rect, &mut bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
-    }
-    if hwnd.0 == 0 {
-        return Ok(Reply::Return(TRUE));
-    }
-    // 動画を映すウィンドウの描き直しは、動画のスレッドが今の絵を描き直すので、絵は変わらない (Windows 実機 guest/mcivideo.golden)。
-    if *ctx.dll().roles.of(hwnd) == super::Role::Screen {
-        return Ok(Reply::Return(TRUE));
-    }
-    own(ctx, API, hwnd.0)?;
-    let area = if rect.get() == 0 { super::seq::window_bounds(ctx, hwnd)? } else { upright(Rect::from_bytes(bytes)) };
-    change(ctx, hwnd, &[area], Change::Add { erase: erase.0 != 0 })?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// 更新の領域を囲む `bounds` の RECT の四つの辺。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらない辺があれば `None` @kani(user_update_sides)
-/// - 後: 左・上・右・下。領域が空 (`None`) なら四つとも 0 @kani(user_update_sides)
-pub(super) fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
-    let Some(Area { left, top, right, bottom }) = bounds else { return Some([0; 4]) };
-    let side = |value: i64| i32::try_from(value).ok();
-    Some([side(left)?, side(top)?, side(right)?, side(bottom)?])
-}
-
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、消去を送る (`erase` が 0 でない)、書けない長方形なら `End`
-/// - 後: 更新の領域を囲む長方形 (クライアントの座標。空なら 0,0,0,0) を書いて、空でなければ TRUE、空なら FALSE (最後のエラーは変えない)。NULL の長方形には書かない @test(sake::guests formstay::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Bool32)) -> Result<Reply, End>)]
-pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (Hwnd, Va, Bool32)) -> Result<Reply, End> {
-    const API: &str = "GetUpdateRect";
-    own(ctx, API, hwnd.0)?;
-    if erase.0 != 0 {
-        return Err(unsupported(API, User32Case::UpdateRectErase));
-    }
-    let bounds = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?.update.bounds();
-    if rect.get() != 0 {
-        let sides = update_sides(bounds).ok_or(state("更新の領域の座標"))?;
-        let bytes = sake::guest::le_bytes(&sides.map(i32::cast_unsigned));
-        if let Err(reply) = ctx.write_or_raise(rect, &bytes)? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(if bounds.is_some() { TRUE } else { FALSE }))
-}
-
-/// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでないか、親の更新の領域が子の下の他にもあるゲストのクラスの子なら `End`
 /// - 後: ウィンドウが見えていて更新の領域のあるゲストのクラスの子なら、親の更新の領域から子の下を除く ([`sake_user32_core::paints::Paint::release`])。ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
@@ -687,4 +631,19 @@ pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, fl
         return Err(unsupported(API, User32Case::RedrawForm));
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// 更新の領域の関数の借りる状態。
+pub(crate) fn update_view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> invalidate::View<'a> {
+    let (process, thread) = (ctx.process(), ctx.thread());
+    let (user, _, _, env) = ctx.layers();
+    let User { windows, paints, roles, inherited, ime_windows, .. } = user;
+    let strays = Strays { combo: inherited, ime: ime_windows };
+    invalidate::View { windows, paints, strays, screens: roles, thread, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl invalidate::Screens for crate::roles::Roles {
+    fn is_screen(&self, hwnd: Hwnd) -> bool {
+        *self.of(hwnd) == super::Role::Screen
+    }
 }

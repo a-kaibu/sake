@@ -9,6 +9,8 @@ use sake_d3d11_core::object::creating::Creating;
 use sake_d3d11_core::object::linking::Linking;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::object::machine::Machine;
+use sake_d3d11_core::object::sharing::Sharing;
+use sake_d3d11_core::object::swapping::Swapping;
 use sake_d3d11_core::object::watching::Watching;
 use sake_gdi32::windowed::refresh::FREQUENCY;
 use sake_kernel32::memstatus::PHYSICAL_LIMIT;
@@ -98,4 +100,18 @@ pub(crate) fn watching<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Watching<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Watching { objects: &mut dll.objects, guest: Guest::new(env, process) }
+}
+
+/// 共有の資源の方法の、オブジェクトの表と渡したハンドルとゲストのメモリ。
+pub(crate) fn sharing<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Sharing<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Sharing { objects: &dll.objects, shared: &mut dll.shared, guest: Guest::new(env, process) }
+}
+
+/// 状態の物の方法の、オブジェクトの表とゲストのメモリ。
+pub(crate) fn swapping<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Swapping<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Swapping { objects: &mut dll.objects, guest: Guest::new(env, process) }
 }

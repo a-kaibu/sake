@@ -4,7 +4,7 @@ use sake_msacm32_core::host::{Object, add_kind, addable};
 use sake::win::args::{AcmHandle, Flags, Param};
 use super::super::Msacm32;
 use super::super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, Place, load, put};
-use super::super::needs::Text;
+use sake_msacm32_core::describe::Text;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
