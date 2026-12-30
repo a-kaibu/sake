@@ -109,6 +109,8 @@ const DWLP_DLGPROC: usize = 4;
 /// WM_INITDIALOG。
 const WM_INITDIALOG: u32 = 0x0110;
 /// DM_GETDEFID。
+pub use sake_user32_core::dialog::state::{Modal, Mode};
+use sake_user32_core::dialog::state::Dialogs;
 const DM_GETDEFID: u32 = 0x0400;
 /// DM_SETDEFID。
 const DM_SETDEFID: u32 = 0x401;
@@ -118,54 +120,6 @@ const fn base((across, down): (i32, i32)) -> Base {
 }
 /// 系の書体の基準の単位の横と縦 (GetDialogBaseUnits)。
 const SYSTEM_UNITS: (i32, i32) = (8, 16);
-
-/// ダイアログの状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Modal {
-    /// テンプレートの書体のフォント (DS_SETFONT)。
-    pub font: u32,
-    /// 基準の単位 (横、縦)。
-    pub units: (i32, i32),
-    /// 既定の番号 (`def_chosen` でなければ 0)。押しボタンか DM_SETDEFID が決める。
-    pub def_id: u32,
-    pub def_chosen: bool,
-    /// 見せたときにフォーカスを移す子。
-    pub focus: Option<Hwnd>,
-    /// EndDialog の値 (まだなら `None`)。
-    pub ended: Option<u32>,
-    /// WM_INITDIALOG の引数。
-    pub param: u32,
-    /// 開くときに止めた持ち主 (EndDialog が動かす)。
-    pub owner: Option<Hwnd>,
-    /// 開き方。
-    pub mode: Mode,
-    /// DialogBoxParamW・CreateDialogParamW で作った (ダイアログとテンプレートの子が Unicode の窓)。
-    pub wide: bool,
-    /// 輪がメッセージを取り出してから、持ち主へ WM_ENTERIDLE を送った。
-    pub idle_told: bool,
-}
-
-/// ダイアログの開き方。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub enum Mode {
-    /// DialogBoxParamA・DialogBoxIndirectParamA: EndDialog まで戻らない。
-    #[default]
-    Modal,
-    /// CreateDialogParamA: WM_INITDIALOG の後でウィンドウを返す。
-    Modeless,
-}
-
-impl Modal {
-    /// EndDialog の値 `value` を覚えた状態 (最後の値が DialogBoxParamA の答え)。
-    ///
-    /// # 契約
-    /// - 後: `ended` が `Some(value)` で、他の欄は同じ (Windows 実機 guest/dialog.golden の end.again と init.result: 二度目の値が答え) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_end_value)
-    #[must_use]
-    pub const fn ended_with(self, value: u32) -> Self {
-        Modal { ended: Some(value), ..self }
-    }
-}
 
 /// DialogBoxParamA の続きの段 (戻ってきたメッセージ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -191,6 +145,12 @@ pub enum DialogStep {
 fn put_word(extra: &mut [u8], offset: usize, value: u32) {
     if let Some(slot) = extra.get_mut(offset..offset.saturating_add(4)) {
         slot.copy_from_slice(&value.to_le_bytes());
+    }
+}
+
+impl Dialogs for User {
+    fn modal(&self, hwnd: Hwnd) -> Option<&Modal> {
+        modal(self, hwnd)
     }
 }
 
