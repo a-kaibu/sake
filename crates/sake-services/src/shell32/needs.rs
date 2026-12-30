@@ -151,6 +151,12 @@ pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str
     sake_kernel32::folders::tree::create_directory_units(&mut ctx.base(), api, units)
 }
 
+/// このスレッドが COM を初期化しているか (ole32 の状態)。
+pub(super) fn com_initialized(ctx: &mut Ctx<'_, '_, Shell32>) -> bool {
+    let thread = ctx.thread();
+    ctx.base::<sake::win::ole32::Ole32>().dll_mut().co_init.initialized(thread)
+}
+
 /// ウィンドウ `hwnd` が user32 に在るか。
 pub(super) fn window_exists(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32) -> bool {
     ctx.under_mut().user.window(hwnd).is_some()

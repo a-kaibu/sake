@@ -14,10 +14,11 @@ use sake::win::args::{ComObject, Hwnd};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use sake_shell32_core::store::{Alias, E_INVALIDARG, Opened};
+use sake_shell32_core::store::{E_INVALIDARG, Opened, Store};
 
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
+use crate::shell32::com::{Asked, Class, Face, put};
 
 /// IID_IPropertyStore。
 const IID_IPROPERTYSTORE: [u8; 16] = guid(0x886D8EEB_8CF2_4446_8D02_CDBA1DBDCF99);
@@ -56,12 +57,8 @@ pub static IUNKNOWN: Interface = Interface {
     ],
 };
 
-/// 保管所が答えるインターフェイス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Face {
-    Unknown,
-    Store,
-}
+/// 保管所のオブジェクトの種類。
+const CLASS: Class<Store> = Class { table: |shell| &shell.stores.objects, table_mut: |shell| &mut shell.stores.objects, unknown: &IUNKNOWN, missing: Shell32Case::NotPropertyStore };
 
 /// 保管所が IID `iid` に答えるインターフェイス (答えなければ `None`)。
 ///
@@ -72,36 +69,10 @@ enum Face {
 const fn wanted(iid: [u8; 16]) -> Result<Option<Face>, Shell32Case> {
     match iid {
         IID_IUNKNOWN => Ok(Some(Face::Unknown)),
-        IID_IPROPERTYSTORE => Ok(Some(Face::Store)),
+        IID_IPROPERTYSTORE => Ok(Some(Face::Main)),
         IID_IPERSIST => Ok(None),
         _ => Err(Shell32Case::UnmeasuredStoreInterface),
     }
-}
-
-/// ポインタ `this` の保管所。作っていないポインタは `Unsupported`。
-#[flux_rs::spec(fn(&Ctx<Shell32>, &str, u32) -> Result<u32, End>)]
-fn object(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<u32, End> {
-    ctx.dll().stores.object_of(this).ok_or(unsupported(api, Shell32Case::NotPropertyStore))
-}
-
-/// 保管所 `object` のインターフェイス `face` のポインタ。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Face) -> Result<u32, End>)]
-fn pointer(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, object: u32, face: Face) -> Result<u32, End> {
-    if face == Face::Store {
-        return Ok(object);
-    }
-    if let Some(unknown) = ctx.dll().stores.unknown_of(object) {
-        return Ok(unknown);
-    }
-    let unknown = ctx.com_object(&IUNKNOWN)?;
-    ctx.dll_mut().stores.name_unknown(Alias { object, pointer: unknown }).ok_or(unsupported(api, Shell32Case::NotPropertyStore))?;
-    Ok(unknown)
-}
-
-/// 書けなければ呼び出し元の access violation にして、`bytes` を `out` へ書く。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Va, &[u8], Reply) -> Result<Reply, End>)]
-fn put(ctx: &mut Ctx<'_, '_, Shell32>, out: Va, bytes: &[u8], reply: Reply) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(out, bytes)?, reply))
 }
 
 /// `SHGetPropertyStoreForWindow(ウィンドウ, IID, 出力先)`。
@@ -133,7 +104,7 @@ fn sh_get_property_store_for_window(ctx: &mut Ctx<'_, '_, Shell32>, (window, iid
     let alive = super::needs::window_exists(ctx, window.0);
     let created = ctx.com_object(&IPROPERTYSTORE)?;
     ctx.dll_mut().stores.open(Opened { object: created, window: window.0 });
-    let object = pointer(ctx, API, created, face)?;
+    let object = CLASS.pointer(ctx, API, created, face)?;
     let reply = if alive { Reply::Return(S_OK) } else { ctx.fail(WinError::INVALID_WINDOW_HANDLE, S_OK)? };
     put(ctx, out, &object.to_le_bytes(), reply)
 }
@@ -146,38 +117,21 @@ fn sh_get_property_store_for_window(ctx: &mut Ctx<'_, '_, Shell32>, (window, iid
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Shell32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IPropertyStore::QueryInterface";
-    let object = object(ctx, API, this.0)?;
-    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
-        Ok(iid) => iid,
-        Err(reply) => return Ok(reply),
-    };
-    let (address, result) = match wanted(iid).map_err(|case| unsupported(API, case))? {
-        Some(face) => {
-            ctx.dll_mut().stores.add_reference(object).ok_or(unsupported(API, Shell32Case::NotPropertyStore))?;
-            (pointer(ctx, API, object, face)?, S_OK)
-        }
-        None => (0, E_NOINTERFACE),
-    };
-    put(ctx, out, &address.to_le_bytes(), Reply::Return(result))
+    CLASS.query(ctx, Asked { api: API, this: this.0, iid, out }, wanted)
 }
 
 /// IUnknown::AddRef。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Shell32>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IPropertyStore::AddRef";
-    let object = object(ctx, API, this.0)?;
-    let left = ctx.dll_mut().stores.add_reference(object).ok_or(unsupported(API, Shell32Case::NotPropertyStore))?;
-    Ok(Reply::Return(left))
+    let object = CLASS.object(ctx, API, this.0)?;
+    Ok(Reply::Return(CLASS.add_reference(ctx, API, object)?))
 }
 
 /// IUnknown::Release。残りが 0 なら区画を空ける。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Shell32>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IPropertyStore::Release";
-    let object = object(ctx, API, this.0)?;
-    let (left, freed) = ctx.dll_mut().stores.release(object).ok_or(unsupported(API, Shell32Case::NotPropertyStore))?;
-    for pointer in freed {
-        ctx.free_com_object(pointer)?;
-    }
-    Ok(Reply::Return(left))
+    let object = CLASS.object(ctx, API, this.0)?;
+    Ok(Reply::Return(CLASS.release(ctx, API, object)?))
 }

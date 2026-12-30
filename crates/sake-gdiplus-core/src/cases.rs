@@ -1,6 +1,6 @@
 //! gdiplus の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// gdiplus の、扱わない使い方。
     GdiplusCase {
         DebugCallback = "DebugEventCallback を渡した起動",

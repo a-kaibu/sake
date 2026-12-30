@@ -1,6 +1,7 @@
 //! ヒープの、実行の文脈からの入口。覚えと規則は `sake_kernel32_core::memory::heaps` にある。
 
 use sake_geom::Span;
+use sake_kernel32_core::memory::heaps::global::Blocks;
 use sake_kernel32_core::memory::heaps::{Arena, Which};
 use sake_winapi::step::Halt;
 
@@ -31,6 +32,18 @@ impl Windows {
         act(&mut Arena { heaps: &mut kernel32.heaps, space: &mut kernel32.space, process: &mut maps, id, word }).map_err(|halt| crate::win::kernel32::vm::ended(api, halt))
     }
 
+    /// 動かせるブロックの表とプロセスのヒープを借りて、`act` を一手行う。
+    ///
+    /// # Errors
+    /// `act` の止まる訳を、関数 `api` の止まり方にする。
+    pub fn with_blocks<T>(&mut self, env: &mut Env<'_>, api: &'static str, word: Word, act: impl FnOnce(&mut Blocks<'_>) -> Result<T, Halt>) -> Result<T, End> {
+        let id = self.core.process;
+        let kernel32 = &mut self.own.kernel32;
+        let mut maps = Maps::new(env, id, &mut kernel32.usage);
+        let arena = Arena { heaps: &mut kernel32.heaps, space: &mut kernel32.space, process: &mut maps, id, word };
+        act(&mut Blocks { globals: &mut kernel32.globals, arena }).map_err(|halt| crate::win::kernel32::vm::ended(api, halt))
+    }
+
     /// プロセスのヒープのブロックを返す。
     pub fn free_process_block(&mut self, start: u32) -> bool {
         self.own.kernel32.heaps.process.free(start)
@@ -45,6 +58,16 @@ pub fn with_arena<T>(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, act: im
     let word = needs::word(ctx);
     let (win, env) = ctx.whole();
     win.with_arena(env, api, word, act)
+}
+
+/// [`Windows::with_blocks`] を実行の文脈から行う。
+///
+/// # Errors
+/// `act` の止まる訳。
+pub fn with_blocks<T>(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, act: impl FnOnce(&mut Blocks<'_>) -> Result<T, Halt>) -> Result<T, End> {
+    let word = needs::word(ctx);
+    let (win, env) = ctx.whole();
+    win.with_blocks(env, api, word, act)
 }
 
 /// プロセスのヒープから `size` バイトを確保する。取れなければ `None`。

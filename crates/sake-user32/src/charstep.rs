@@ -71,6 +71,18 @@ pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
     if start <= page { Some(&[]) } else { None }
 }
 
+/// 日本語の設定の一字の幅の性質: CP932 の先頭のバイトに続くバイトがあれば 2、ほかのバイトは 1、終わりの 0 は 0。
+#[cfg(any(test, kani))]
+pub(super) fn japanese_steps_hold(first: u8, second: u8) {
+    let step = match first {
+        0 => 0,
+        _ if sake_kernel32_core::codepage::cp932::is_lead(first) && second != 0 => 2,
+        _ => 1,
+    };
+    let leads = page_leads(0, CodePage::Japanese).absent(Absent::NotFound, &[]);
+    assert_eq!(next_width(Pair { first, second }, is_lead(leads, first)), step);
+}
+
 /// 前の字に付く印の単位か (CharNextW・CharPrevW が飛ばす)。
 ///
 /// # 契約
@@ -229,4 +241,18 @@ fn char_prev_w(ctx: &mut Ctx<'_, '_, User>, (start, current): (Va, Va)) -> Resul
         marks = marks.wrapping_add(1);
     }
     Ok(Reply::Return(here.back_units(prev_units(Marked { len, marks })).0))
+}
+
+#[cfg(test)]
+mod tests {
+    /// 日本語の設定の一字の幅は CP932 の先頭のバイトの規則と同じ (Kani の `user_japanese_char_steps` と同じ性質を、全ての
+    /// 先頭のバイトで確かめる)。
+    #[test]
+    fn japanese_steps_follow_the_lead_bytes() {
+        for first in 0..=u8::MAX {
+            for second in [0, 0x40, first] {
+                super::japanese_steps_hold(first, second);
+            }
+        }
+    }
 }
