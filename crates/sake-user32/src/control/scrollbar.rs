@@ -18,7 +18,7 @@ use sake_user32_core::scrollctl::press::Held;
 
 use super::Kind;
 use gray::drop_caret;
-pub(crate) use api::{Info, position, range, read_info, set_info, set_pos, set_range};
+pub(crate) use api::{Info, read_info, set_info, set_pos, set_range};
 pub(super) use gray::{caret_area, gray_ops};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
