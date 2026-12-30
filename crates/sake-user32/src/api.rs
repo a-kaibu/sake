@@ -69,7 +69,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "ShowWindow", portable show_window),
     row!(User32, "ShowWindowAsync", portable show_window_async),
     row!(User32, "SetForegroundWindow", portable set_foreground_window),
-    row!(User32, "GetForegroundWindow", narrow pure(inputask::foreground) ask::get_foreground_window, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetForegroundWindow", pure(inputask::foreground) ask::get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
     row!(User32, "SetFocus", portable set_focus),
     row!(User32, "GetFocus", pure(keyboard) sake_user32_core::focus::get_focus),

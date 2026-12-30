@@ -14,6 +14,12 @@ use sake_num::{Absent, OrAbsent as _};
 
 pub use crate::letters::{ACROSS, Depth, FINE, POINT, Row, plate};
 
+/// 画面の DC とウィンドウと、機械の書体。
+pub trait Screen: crate::clipping::Table {
+    /// 機械の書体のファイル。
+    fn system_fonts(&self) -> &[FontFile];
+}
+
 /// 画素の境に置く字。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stamp {

@@ -52,7 +52,7 @@ pub fn open(ctx: &mut Ctx<'_, '_, Winmm>, element: u32, answer: Va) -> Result<Re
 ///
 /// # 契約
 /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、復号できない中身は `Unsupported`
-/// - 後: 装置を開き、番号を書いて 0。最後のエラーは、プロセスで最初の MCI の命令なら ERROR_MOD_NOT_FOUND、他は 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 後: 装置を開き、番号を書いて 0。最後のエラーは、32 ビットのプロセスで最初の MCI の命令なら ERROR_MOD_NOT_FOUND、他は 0 @test(sake::guests x64mcistop::the_default_host_matches_windows) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Finished) -> Result<Answered, End>)]
 pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
@@ -66,5 +66,7 @@ pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data 
     let motion = Motion::Stopped { at: Duration::from_nanos(0) };
     winmm.movies.player = Some(Player { id: read.id, path: read.path, movie: start.clone(), start, motion, format: TimeFormat::default(), ends: TimeFormat::default(), notify: None, stage: None, sounding: false });
     let first = !std::mem::replace(&mut winmm.mci.used, true);
-    Ok(Answered { value: 0, error: if first { WinError::MOD_NOT_FOUND } else { WinError::SUCCESS } })
+    // x64 の Windows は最初の命令でも 0 を残す (guest/x64mcipause.golden)。
+    let error = if first && !ctx.view().is_wide() { WinError::MOD_NOT_FOUND } else { WinError::SUCCESS };
+    Ok(Answered { value: 0, error })
 }

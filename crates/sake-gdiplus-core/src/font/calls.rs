@@ -2,6 +2,7 @@
 //!
 //! 測った出力は guest/gdipfam.golden (このゲストが持つ書体) と guest/gdiplist.golden (機械の書体)。
 
+use crate::font::tables::use_cells;
 use sake_gdiplus_rules::font::cells::Cells;
 use sake_gdiplus_rules::status::Status;
 use sake_winapi::args::{Flags, GpCollection, GpFamily, LocaleNumber};
@@ -56,7 +57,7 @@ fn tell_cells<const N: usize>(mut state: State<'_>, (family, out): (GpFamily, Va
     if out.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    match state.tables.use_cells(family.0)? {
+    match use_cells(state.tables.families, family.0)? {
         Ok((cells, error)) => tell(&mut state.guest, &ask(cells), out, error),
         Err(status) => Ok(answer(status)),
     }

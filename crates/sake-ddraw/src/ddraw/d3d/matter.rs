@@ -58,12 +58,6 @@ pub(in crate::ddraw) fn query_interface_material(ctx: &mut Ctx<'_, '_, Ddraw>, (
     Ok(Reply::Return(DD_OK))
 }
 
-/// [`light`] の書き換える形。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Light, End>)]
-pub(super) fn light_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Light, End> {
-    ddraw.light_mut(this).map_err(|halt| ended(api, halt))
-}
-
 /// IDirect3D2・3::CreateMaterial。大きさの他が 0 の材料を作る。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn create_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, outer): (ComObject, Va, ComObject)) -> Result<Reply, End> {

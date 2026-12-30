@@ -1,7 +1,7 @@
 //! 描く画素の図形を作る。
 
 use crate::cases::GdiplusCase;
-use sake_gdiplus_core::paint::print::Figure;
+use crate::paint::print::Figure;
 use crate::text::Hint;
 use crate::text::Setting;
 use crate::text::Text;
@@ -45,7 +45,7 @@ impl Text<'_> {
     /// - 拒む: 測っていない大きさなら `UnmeasuredLetterSize`、読めないか測っていない形の字なら `UndrawableLetter`、
     ///   [`Text::single`] と [`Text::stacked`] と [`Text::placed`] と [`Text::spread`] の拒むもの
     /// - 後: 上の規則の画素 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    pub(super) fn drawn(&self, size: Size, setting: Setting, dots: Real, compose: Compose) -> Result<Figure, GdiplusCase> {
+    pub(in crate::text) fn drawn(&self, size: Size, setting: Setting, dots: Real, compose: Compose) -> Result<Figure, GdiplusCase> {
         let (lines, mut molds, em, down) = self.molded(size, setting, dots)?;
         let (style, sized) = (molds.style, molds.sized);
         let (quarter, sixth) = (Steps { per: Real::from_int(FINE) }, Steps { per: SIXTHS });
@@ -218,7 +218,7 @@ impl Text<'_> {
     ///
     /// # 契約
     /// - 後: post の isFixedPitch か、PANOSE の bProportion が等幅なら真 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    pub(super) const fn is_fixed(&self) -> bool {
+    pub(in crate::text) const fn is_fixed(&self) -> bool {
         let (_, face) = self.font;
         face.fixed_pitch || face.panose.proportion == MONOSPACED
     }

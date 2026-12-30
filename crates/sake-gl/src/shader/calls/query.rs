@@ -6,12 +6,14 @@ use sake_winapi::args::{GlEnum, GlInt};
 use sake_winapi::step::{Answer, Halt};
 
 use super::Glsl;
+use crate::cases::GlCase;
 use crate::error::GlError;
 use crate::shader::Shaders;
+use crate::shader::listing::Which;
 
 impl Glsl<'_> {
     /// 文字列を `size` バイトの所へ、終わりの 0 を付けて写し、写した長さを `length` に書く。
-    fn copy_text(&mut self, text: &[u8], size: u32, length: Va, out: Va) -> Result<(), Halt> {
+    pub(super) fn copy_text(&mut self, text: &[u8], size: u32, length: Va, out: Va) -> Result<(), Halt> {
         let room = crate::number::index(size);
         let copied = text.len().min(room.saturating_sub(1));
         if room > 0 {
@@ -89,20 +91,47 @@ pub fn get_shader(mut state: Glsl<'_>, (GlEnum(name), GlEnum(pname), out): (GlEn
 /// `glGetProgramiv(program, pname, params)`。
 ///
 /// # 契約
-/// - 後: 問い合わせの値を書く。誤りなら書かない @test(sake::guests gl2program::the_default_host_matches_windows)
+/// - 拒む: 有効な一覧を決めきれないプログラムの一覧の問い合わせは [`GlCase::UnsettledActive`]
+/// - 後: 問い合わせの値を書く。誤りなら書かない @test(sake::guests gl2active::the_default_host_matches_windows)
 pub fn get_program(mut state: Glsl<'_>, (GlEnum(name), GlEnum(pname), out): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
     let value = state.act(|_, shaders| {
         let program = shaders.program(name)?;
-        match pname {
-            0x8b80 => Ok(u32::from(program.doomed)),
-            0x8b82 => Ok(u32::from(program.linked.is_some())),
-            0x8b83 => Ok(u32::from(program.validated)),
-            0x8b84 => Ok(0),
-            0x8b85 => u32::try_from(program.attached.len()).map_err(|_| GlError::OutOfMemory),
-            _ => Err(GlError::InvalidEnum),
-        }
+        let held = match pname {
+            0x8b80 => u32::from(program.doomed),
+            0x8b82 => u32::from(program.linked.is_some()),
+            0x8b83 => u32::from(program.validated),
+            0x8b84 => 0,
+            0x8b85 => u32::try_from(program.attached.len()).map_err(|_| GlError::OutOfMemory)?,
+            0x8b86 => return counted(shaders, name, Which::Uniforms),
+            0x8b87 => return longest(shaders, name, Which::Uniforms),
+            0x8b89 => return counted(shaders, name, Which::Attributes),
+            0x8b8a => return longest(shaders, name, Which::Attributes),
+            _ => return Err(GlError::InvalidEnum),
+        };
+        Ok(Some(held))
     });
-    state.put(out, value)
+    match value {
+        Some(None) => Err(Halt::Refused(GlCase::UnsettledActive.into())),
+        Some(value) => state.put(out, value),
+        None => Ok(Answer::new(0)),
+    }
+}
+
+/// 有効な一覧の数。決めきれなければ `None`。
+fn counted(shaders: &mut Shaders, program: u32, which: Which) -> Result<Option<u32>, GlError> {
+    let listed = shaders.listed(program, which)?;
+    listed.map(|listed| u32::try_from(listed.len()).map_err(|_| GlError::OutOfMemory)).transpose()
+}
+
+/// 有効な一覧の一番長い名前の、終わりの 0 を含む長さ。空なら 0。
+fn longest(shaders: &mut Shaders, program: u32, which: Which) -> Result<Option<u32>, GlError> {
+    let listed = shaders.listed(program, which)?;
+    listed
+        .map(|listed| {
+            let longest = listed.iter().map(|entry| entry.name.len().saturating_add(1)).max();
+            u32::try_from(longest.absent(Absent::NotFound, 0)).map_err(|_| GlError::OutOfMemory)
+        })
+        .transpose()
 }
 
 /// `glGetAttachedShaders(program, maxCount, count, shaders)`。

@@ -8,13 +8,11 @@ use core::fmt::Debug;
 
 use sake::end::{Broken, End};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_gdiplus_core::image::leave::{Discard, leave};
+use sake_gdiplus_core::image::leave::Discard;
 use sake_save::Save;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::env::abi;
 use sake::win::error::WinError;
 use crate::Gdiplus;
 use crate::image::Image;
@@ -25,11 +23,11 @@ use sake_geom::Size;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::needs;
 use crate::objects;
-use crate::status::{Answer, Status};
+use crate::status::Status;
 
 mod held;
 
-pub(crate) use held::{fresh_plane, sole_sheet};
+pub(crate) use held::fresh_plane;
 
 use sake_gdiplus_core::image::create::MOST_SIDE;
 

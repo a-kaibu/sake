@@ -239,7 +239,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
     if from.get() == 0 || to.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let driver = state.opened(handle.0);
     if driver.is_none() && handle.0 != 0 && !state.opened_own.contains_key(&handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
@@ -260,7 +260,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).absent_default(Absent::Empty) {
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().handles.own_largest(None)).absent_default(Absent::Empty) {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;

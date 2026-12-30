@@ -52,6 +52,7 @@ pub mod surface;
 pub mod texels;
 pub mod tracking;
 pub mod transformed;
+pub mod unlink;
 pub mod vertices;
 pub mod view;
 pub mod wire;

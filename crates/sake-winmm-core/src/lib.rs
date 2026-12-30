@@ -11,6 +11,7 @@ pub mod code;
 pub mod devices;
 pub mod errortext;
 pub mod joystick;
+pub mod mciparams;
 pub mod mixer;
 pub mod flags;
 pub mod layout;

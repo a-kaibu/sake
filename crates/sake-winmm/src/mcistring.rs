@@ -29,8 +29,8 @@ use super::needs;
 
 /// 実装している MCI の文字列の関数。
 pub static APIS: [Api; 2] = [
-    api!(Winmm, "mciSendStringA", mci_send_string_a, loads Unmeasured),
-    api!(Winmm, "mciSendStringW", mci_send_string_w, loads Unmeasured),
+    api!(Winmm, "mciSendStringA", portable mci_send_string_a, loads Unmeasured),
+    api!(Winmm, "mciSendStringW", portable mci_send_string_w, loads Unmeasured),
 ];
 
 /// MCI_GETDEVCAPS_DEVICE_TYPE。

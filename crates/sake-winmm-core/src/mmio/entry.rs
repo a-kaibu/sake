@@ -5,6 +5,7 @@ use sake_save::Save;
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::MmioInfoAt;
 use sake_winapi::step::{Answer as Done, Halt, Operation, Step};
 
 use super::fourcc::fourcc;
@@ -12,7 +13,7 @@ use super::procs::{DISK, MEMORY, extension};
 use super::run::{self, Asked, Before, Handling, Job, Next, Reach, Reached, refused};
 use super::table::Hmmio;
 use super::want::{Call, Device};
-use super::{ALLOCATED, ASKING, File, INFO_WORDS, MmioCase};
+use super::{ALLOCATED, ASKING, File, INFO_WORDS, MmioCase, info as layout};
 
 #[cfg(test)]
 mod tests;
@@ -72,7 +73,7 @@ pub enum Stage {
 pub struct Open<const WIDE: bool>;
 
 impl<const WIDE: bool> Operation for Open<WIDE> {
-    type Args = (Va, Va, Flags);
+    type Args = (Va, MmioInfoAt, Flags);
     type State<'a> = Handling<'a>;
     type Ask = Reach;
     type Next = Stage;
@@ -81,7 +82,7 @@ impl<const WIDE: bool> Operation for Open<WIDE> {
         if flags.0 & !MEASURED != 0 {
             return Err(refused(MmioCase::OtherMmioFlags));
         }
-        let opening = Opening { name: name.get(), info: info.get(), flags: flags.0 };
+        let opening = Opening { name: name.get(), info: info.at().get(), flags: flags.0 };
         if state.mmio.first_use() {
             return Ok(Step::Ask(Reach::Error(WinError::SUCCESS), Stage::First(opening)));
         }
@@ -106,12 +107,7 @@ fn running(next: Next) -> Result<Step<Reach, Stage>, Halt> {
 
 /// MMIOINFO と名前を読み、手続きを決めて開き始める。
 fn open(state: &mut Handling<'_>, Opening { name, info, flags }: Opening, wide: bool) -> Next {
-    let words = if info == 0 {
-        [0; INFO_WORDS]
-    } else {
-        sake_winapi::step::refuse_fault(state.guest.words::<INFO_WORDS>(Va::new(info)), MmioCase::UnreadableMmioInfo)?
-    };
-    let mut file = File::from_words(words);
+    let mut file = if info == 0 { File::from_words([0; INFO_WORDS]) } else { layout::read(&mut state.guest, Va::new(info), state.word)? };
     file.flags = flags;
     file.buffer_at = 0;
     file.disk_at = 0;

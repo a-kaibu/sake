@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_font::design::Extent;
 
-use super::{extent, shift};
+use super::{extent, shift, widening};
 
 proptest! {
     #[test]
@@ -22,5 +22,13 @@ proptest! {
         prop_assert_eq!(oblique.width, width);
         let [left, _, right, _] = oblique.bounds;
         prop_assert!(left <= 10 && right >= 100);
+    }
+}
+
+proptest! {
+    #[test]
+    fn boldness_is_a_fiftieth_of_the_em(unit in 1..=u16::MAX - 25) {
+        let off = i32::from(widening(unit)).wrapping_mul(50).wrapping_sub(i32::from(unit));
+        prop_assert!((-25..=25).contains(&off));
     }
 }

@@ -10,7 +10,7 @@ use super::{Begun, Buffers, Ctx, End, Msacm32, Reply};
 /// - 拒む: 足した駆動部の流れでなければ `None`
 /// - 後: 開いた流れ @test(sake::guests acmuser::the_default_host_matches_windows)
 fn begun(ctx: &Ctx<'_, '_, Msacm32>, handle: u32) -> Option<Begun> {
-    ctx.dll().flows.get(&handle).map(|flow| flow.begun)
+    ctx.dll().handles.flows.get(&handle).map(|flow| flow.begun)
 }
 
 /// 足した駆動部の流れなら、手順 `operation` を始める。

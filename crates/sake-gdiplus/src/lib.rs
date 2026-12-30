@@ -52,7 +52,7 @@ pub struct Gdiplus {
     /// ゲストに渡した物。
     objects: objects::Objects,
     /// 文字の滑らかさの既定 (`TextRenderingHint` の 0) の意味。まだ文章を置いていなければ `None`。
-    system_hint: Option<text::Hint>,
+    system_hint: Option<sake_gdiplus_core::text::Hint>,
 }
 
 /// 書体の集まりに加えるファイルと、絵のファイルの読み込みの続き。
@@ -85,7 +85,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::codecs::APIS,
     &image::file::APIS,
     &image::load::APIS,
-    &text::ranges::APIS,
     &brush::line::APIS,
     &brush::path_gradient::APIS,
     &brush::texture::APIS,
@@ -106,7 +105,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &region::APIS,
     &startup::APIS,
     &text::APIS,
-    &text::draw::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Gdiplus {}

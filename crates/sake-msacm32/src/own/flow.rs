@@ -1,5 +1,6 @@
 //! アプリが足した駆動部の変換の流れの手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
+pub(super) use sake_msacm32_core::state::Candidate;
 use sake_msacm32_core::script::{Shown, Values};
 use sake_save::Save;
 pub(super) use sake_msacm32_core::state::Begun;
@@ -16,20 +17,6 @@ const SIZE: u32 = 0x10;
 
 /// ACMFORMATTAGDETAILSW の fdwSupport の語の番号。
 const TAG_SUPPORT_AT: usize = 4;
-
-/// 流れを開く相手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Candidate {
-    /// アプリが足した駆動部。
-    Own {
-        /// 足した順の番号。
-        serial: u32,
-        /// 受け手。
-        whom: Whom,
-    },
-    /// Windows に入っている駆動部。
-    BuiltIn,
-}
 
 /// 流れを開く引数。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
