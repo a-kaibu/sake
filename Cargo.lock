@@ -2607,6 +2607,8 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
+ "sake-mem",
  "sake-num",
  "sake-save",
  "sake-tablegen",
