@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::state;
@@ -15,7 +15,7 @@ use super::{Shlwapi, needs};
 
 /// Edit の自動補完の関数。
 pub static APIS: [Api; 1] = [
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "SHAutoComplete", step(needs::stateless) AutoComplete, loads Unmeasured) },
+    api!(Shlwapi, "SHAutoComplete", step(needs::stateless) AutoComplete, loads Unmeasured),
 ];
 
 impl Carry<Shlwapi> for Probe {

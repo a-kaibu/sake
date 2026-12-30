@@ -2,19 +2,15 @@
 
 pub(in crate::d3dx9) mod stack;
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake_d3dx9_core::calls::{Math, color_contrast, color_saturation, matrix_affine2d, matrix_determinant, matrix_inverse, look_at_left, look_at_right, matrix_multiply, matrix_multiply_transpose, parallel_left, parallel_off_center_left, parallel_off_center_right, parallel_right, perspective_fov_left, perspective_fov_right, perspective_left, perspective_off_center_left, perspective_off_center_right, perspective_right, matrix_rotation_axis, matrix_rotation_quaternion, matrix_rotation_x, matrix_rotation_y, matrix_yaw_pitch_roll, matrix_rotation_z, matrix_scaling, matrix_transformation2d, matrix_translation, matrix_transpose, plane_from_point_normal, plane_from_points, plane_intersect_line, plane_normalize, quaternion_inverse, quaternion_multiply, quaternion_normalize, quaternion_rotation_axis, quaternion_yaw_pitch_roll, vec2_normalize, vec2_transform, vec2_transform_array, vec2_transform_coord, vec2_transform_coord_array, vec2_transform_normal, vec2_transform_normal_array, vec3_normalize, vec3_project, vec3_transform, vec3_transform_array, vec3_transform_coord, vec3_transform_coord_array, vec3_transform_normal, vec3_transform_normal_array, vec3_unproject, vec4_normalize, vec4_transform, vec4_transform_array};
-use sake_float::{Raised, Single};
 use sake::win::float::thread;
 use super::super::D3dx9;
 
 /// 呼んだスレッドの CPU の状態とゲストのメモリを貸す。
 fn math<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Math<'a> {
-    let (guest, cpu) = thread::with_memory(ctx);
+    let (_, guest, cpu) = thread::with_memory(ctx);
     Math { guest, cpu }
 }
 
@@ -80,26 +76,3 @@ pub static APIS: [Api; 59] = [
     api!(D3dx9, "D3DXVec4Transform", narrow pure(math) vec4_transform),
     api!(D3dx9, "D3DXVec4TransformArray", narrow pure(math) vec4_transform_array),
 ];
-
-/// 読めた語の並び。触れられなければ、その access violation を答えにして処理の関数から戻る。
-macro_rules! guest {
-    ($read:expr) => {
-        match $read? {
-            Ok(words) => words,
-            Err(reply) => return Ok(reply),
-        }
-    };
-}
-
-use guest;
-
-/// 計算が起こした例外の旗を残し、答え `values` を番地 `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 答えに触れられなければ access violation、スレッドの状態が無ければ `End`
-/// - 後: 旗を足し、答えの語を `out` から並べて書いた @test(sake::guests dxmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, Va, [Single; N]) -> Result<Result<(), Reply>, End>)]
-fn store<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single; N]) -> Result<Result<(), Reply>, End> {
-    thread::settle(ctx, Raised::of(&values))?;
-    ctx.write_or_raise(out, values.map(|value| value.bits().to_le_bytes()).as_flattened())
-}

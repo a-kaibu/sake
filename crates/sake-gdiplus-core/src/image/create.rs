@@ -32,7 +32,7 @@ pub struct Making {
 
 /// 画素を持つ並び `format`、幅と高さ `size` の画素の、行の幅と全体のバイト数。並びに画素の大きさが無いか、幅か高さが 0 か
 /// [`MOST_SIDE`] を超えるか、[`packed_size`] が拒めば `None`。
-fn owned_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u32)> {
+pub(crate) fn owned_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u32)> {
     let sides = 1..=MOST_SIDE;
     if !format.has_size() || !sides.contains(&size.width) || !sides.contains(&size.height) {
         return None;

@@ -10,7 +10,7 @@ use crate::Comctl32;
 
 /// コモンコントロールの初期化の関数。
 pub static APIS: [Api; 3] = [
-    api!(Comctl32, "DllGetVersion", narrow pure(super::needs::guest) dll_get_version),
+    api!(Comctl32, "DllGetVersion", pure(super::needs::guest) dll_get_version),
     api!(Comctl32, "InitCommonControls", pure(super::needs::stateless) init_common_controls),
     api!(Comctl32, "InitCommonControlsEx", pure(registry) init_common_controls_ex, loads Unmeasured),
 ];

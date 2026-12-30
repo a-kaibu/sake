@@ -68,6 +68,10 @@ pub trait Stage: Session + Focused {
     fn guest(&self, hwnd: Hwnd) -> bool;
     /// 既定の IME のウィンドウがすぐ上にいるウィンドウ。
     fn ime_host(&self) -> Option<Hwnd>;
+    /// ゲストの登録したクラス (システムのクラスを受け継いだものも) のウィンドウか。
+    fn guest_class(&self, hwnd: Hwnd) -> bool;
+    /// システムの押しボタンなら、既定のボタンか。
+    fn push_default(&self, hwnd: Hwnd) -> Option<bool>;
 }
 
 /// 出した箱の最初の描画の段: 非クライアント、背景、(動いた知らせ `moved`)、箱と子の WM_PAINT、ホストへ見せる。

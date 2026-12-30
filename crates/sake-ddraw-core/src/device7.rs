@@ -1,0 +1,104 @@
+//! IDirect3DDevice7 (と Direct3D 6 までの装置) の状態の引き当てと、状態だけを読み書きする関数。
+
+use crate::cases::DdrawCase;
+use crate::devices::Rasterizer;
+use crate::held::{Device7, Early};
+use crate::objects::{Kind, Table};
+use sake_core::end::Broken;
+use sake_winapi::step::Halt;
+
+pub mod blocks;
+pub mod clip;
+pub mod matrices;
+pub mod state;
+#[cfg(test)]
+mod tests;
+
+/// 測っていない仕組みの装置を断る。
+fn other_hardware() -> Halt {
+    Halt::Refused(DdrawCase::HardwareDevice.into())
+}
+
+/// 表の番号などの、あり得ない値。
+pub(crate) const fn broken(what: &'static str) -> Halt {
+    Halt::Broken(Broken::State(what))
+}
+
+impl Table {
+    /// `this` が Direct3D 6 までの装置の、作ったときに渡したものの他のインターフェイスなら、装置の本体。
+    fn device_core(&self, this: u32) -> u32 {
+        match self.objects.get(&this).map(|object| &object.kind) {
+            Some(Kind::DeviceFace { core }) => *core,
+            Some(_) | None => this,
+        }
+    }
+
+    /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクト。
+    ///
+    /// # Errors
+    ///
+    /// IDirect3DDevice7 でなければ扱わない使い方。
+    pub fn any_device7(&self, this: u32) -> Result<&Device7, Halt> {
+        match self.objects.get(&self.device_core(this)).map(|object| &object.kind) {
+            Some(Kind::Device7(state)) => Ok(state),
+            Some(_) => Err(Halt::Refused(DdrawCase::NotDirect3dDevice7.into())),
+            None => Err(Halt::Refused(DdrawCase::NotDirectDrawObject.into())),
+        }
+    }
+
+    /// [`Table::any_device7`] の書き換える形。
+    ///
+    /// # Errors
+    ///
+    /// IDirect3DDevice7 でなければ扱わない使い方。
+    pub fn any_device7_mut(&mut self, this: u32) -> Result<&mut Device7, Halt> {
+        let core = self.device_core(this);
+        match self.objects.get_mut(&core).map(|object| &mut object.kind) {
+            Some(Kind::Device7(state)) => Ok(state),
+            Some(_) => Err(Halt::Refused(DdrawCase::NotDirect3dDevice7.into())),
+            None => Err(Halt::Refused(DdrawCase::NotDirectDrawObject.into())),
+        }
+    }
+
+    /// RGB Emulation の IDirect3DDevice7 のオブジェクト。HAL・T&L HAL で測った操作は [`Table::any_device7`] を使う。
+    ///
+    /// # Errors
+    ///
+    /// ソフトウェアで描く IDirect3DDevice7 でなければ扱わない使い方。
+    pub fn device7(&self, this: u32) -> Result<&Device7, Halt> {
+        let device = self.any_device7(this)?;
+        if device.rasterizer.draws_in_software() { Ok(device) } else { Err(other_hardware()) }
+    }
+
+    /// [`Table::device7`] の書き換える形。
+    ///
+    /// # Errors
+    ///
+    /// ソフトウェアで描く IDirect3DDevice7 でなければ扱わない使い方。
+    pub fn device7_mut(&mut self, this: u32) -> Result<&mut Device7, Halt> {
+        let device = self.any_device7_mut(this)?;
+        if device.rasterizer.draws_in_software() { Ok(device) } else { Err(other_hardware()) }
+    }
+
+    /// レンダーステートと DrawPrimitive を測った、RGB Emulation か MMX か HAL の IDirect3DDevice7。
+    ///
+    /// # Errors
+    ///
+    /// そのどれでもなければ扱わない使い方。
+    pub fn measured7(&self, this: u32) -> Result<&Device7, Halt> {
+        let device = self.any_device7(this)?;
+        match device.rasterizer {
+            Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
+            Rasterizer::Tnl | Rasterizer::Ramp => Err(other_hardware()),
+        }
+    }
+
+    /// Direct3D 6 までの装置だけが持つ状態。
+    ///
+    /// # Errors
+    ///
+    /// その装置でなければ扱わない使い方。
+    pub fn early_mut(&mut self, this: u32) -> Result<&mut Early, Halt> {
+        self.any_device7_mut(this)?.early.as_mut().ok_or(Halt::Refused(DdrawCase::OtherDirectDrawKind.into()))
+    }
+}
