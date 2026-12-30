@@ -32,7 +32,7 @@ use super::ctx::{Ctx, DllState, SetsLastError, alone};
 use super::leaf::Loans;
 use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
-pub use called::Called;
+pub use called::{Called, arrived};
 pub use stacked::begin_stacked;
 pub use memory::unfaulted;
 pub(in crate::win) use memory::{stopped, touched};
@@ -194,15 +194,6 @@ impl Resume {
         let (resuming, _) = self.api.resume.0.ok_or(state("続きを持たない関数"))?;
         resuming(loans, process, at, self, arrived)
     }
-}
-
-/// 葉の DLL が待っていた読み込みの続きを、値 0 と中身 `blocks` で進める。
-///
-/// # Errors
-///
-/// 続きを持たない関数か、続きの処理が止まる。
-pub fn arrived(resume: Resume, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, blocks: &[Vec<u8>]) -> Result<Reply, End> {
-    resume.run(loans, process, at, Arrived::Returned(0, blocks))
 }
 
 /// 関数が答えるか、頼みがその場で済まなくなるまで進める。
