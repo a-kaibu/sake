@@ -1,34 +1,26 @@
-//! ID3DBlob: Direct3D の DLL が結果のバイト列を渡す COM のオブジェクト。
+//! ID3DBlob の区画とヒープのブロックを作る・消すところ。表と方法は [`sake_d3d12_core::compiler::blob`] にある。
 //!
-//! 同じ IID と同じ方法のオブジェクトを d3dcompiler_47・d3d10・d3d12・d3dx9 (ID3DXBuffer) が作るので、ここの一つだけを共有し、
-//! 他の DLL は自分の needs.rs から [`put`] を呼ぶ。
+//! d3dcompiler_47・d3d10・d3d12・d3dx9 (ID3DXBuffer) が同じオブジェクトを作るので、他の DLL は自分の needs.rs から [`put`] を呼ぶ。
 
-use sake_save::Save;
-use sake::win::args::ComObject;
+use core::fmt::Debug;
+
 use kome::Resource;
-
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{IID_IUNKNOWN, S_OK, guid, wanted_iid};
+use sake::win::step::{Arrived, Carried, Carry, Keep, halted};
+use sake::win::state;
+use sake_d3d12_core::compiler::blob::{Blob, EmptyBlob, FreeBlob, NewBlob};
+use sake_d3d12_core::compiler::container;
+use sake_shader::container::Container;
+use sake_save::Save;
 
-use super::{D3dcompiler, vtables};
+use super::{D3dcompiler, views, vtables};
 
-/// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
-/// IID_ID3DBlob。
-const IID_ID3DBLOB: [u8; 16] = guid(0x8BA5FB08_5195_40E2_AC58_0D989C3A0102);
-
-/// ID3DBlob の中身 (プロセスのヒープのブロック)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Blob {
-    /// ブロックの先頭。
-    pub(super) data: u32,
-    /// バイト数。
-    pub(super) size: u32,
+/// その場で済む頼みに、後からの知らせが届いた。
+const fn late<R>() -> Result<R, End> {
+    Err(state("その場で済む d3dcompiler の頼みに、後からの知らせが届いた"))
 }
 
 /// `size` バイトの中身の、参照 1 の ID3DBlob を作り、番地と中身の先頭を返す。
@@ -41,7 +33,7 @@ pub(super) struct Blob {
 pub(crate) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
     let Some(data) = ctx.heap_alloc(size)? else { return Ok(None) };
     let addr = ctx.com_object(&vtables::ID3DBLOB)?;
-    ctx.dll_mut().blobs.counted_insert(addr, Blob { data, size });
+    ctx.dll_mut().blobs.adopt(addr, Blob { data, size });
     Ok(Some((addr, data)))
 }
 
@@ -70,88 +62,51 @@ pub(crate) fn put(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) -> 
     }
 }
 
-/// `this` の ID3DBlob の中身。
-///
-/// # 契約
-/// - 拒む: ID3DBlob でないポインタなら `End`
-/// - 後: 中身の番地と大きさ @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_contents)
-fn blob(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Blob, End> {
-    ctx.dll().blobs.counted_value(this).ok_or(unsupported(api, D3dcompilerCase::NotBlob))
-}
-
-/// 照会 `wanted` が ID3DBlob の持つインターフェイスか。
-///
-/// # 契約
-/// - 後: IUnknown と ID3DBlob だけが真 @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_interfaces)
-pub(super) fn answers(wanted: &[u8; 16]) -> bool {
-    *wanted == IID_IUNKNOWN || *wanted == IID_ID3DBLOB
-}
-
-/// ID3DBlob::QueryInterface。
-///
-/// # 契約
-/// - 拒む: ID3DBlob でないポインタなら `End`。出力先に書けないか IID を読めなければ access violation
-/// - 後: 先に出力先へ NULL を書いてから IID を読む。IUnknown と ID3DBlob は参照を一つ増やし、同じポインタを書いて S_OK。他は NULL のまま E_NOINTERFACE。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests asmps10::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    blob(ctx, "ID3DBlob::QueryInterface", this.0)?;
-    let wanted = match wanted_iid(ctx, iid, out)? {
-        Ok(wanted) => wanted,
-        Err(reply) => return Ok(reply),
-    };
-    if !answers(&wanted) {
-        return Ok(Reply::Return(E_NOINTERFACE));
+impl Carry<D3dcompiler> for NewBlob {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(match made(ctx, &self.0)? {
+            Ok(blob) => Carried::Now(blob, keep),
+            Err(reply) => Carried::Later(reply),
+        })
     }
-    ctx.dll_mut().blobs.counted_add(this.0)?;
-    Ok(match ctx.write_or_raise(out, &this.0.to_le_bytes())? {
-        Ok(()) => Reply::Return(S_OK),
-        Err(reply) => reply,
-    })
-}
 
-/// ID3DBlob::AddRef。
-///
-/// # 契約
-/// - 拒む: ID3DBlob でないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
-    blob(ctx, "ID3DBlob::AddRef", this.0)?;
-    Ok(Reply::Return(ctx.dll_mut().blobs.counted_add(this.0)?))
-}
-
-/// ID3DBlob::Release。
-///
-/// # 契約
-/// - 拒む: ID3DBlob でないポインタなら `End`
-/// - 後: 参照を一つ減らした残り。0 なら中身のブロックと区画を空ける。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
-    blob(ctx, "ID3DBlob::Release", this.0)?;
-    let (left, last) = ctx.dll_mut().blobs.counted_release(this.0)?;
-    if let Some(blob) = last {
-        ctx.heap_return(blob.data, "ID3DBlob の中身のブロック")?;
-        ctx.free_com_object(this.0)?;
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        late()
     }
-    Ok(Reply::Return(left))
 }
 
-/// ID3DBlob::GetBufferPointer。
-///
-/// # 契約
-/// - 拒む: ID3DBlob でないポインタなら `End`
-/// - 後: 中身の先頭の番地 (大きさ 0 でも NULL でない)。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_buffer_pointer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferPointer", this.0)?.data))
+impl Carry<D3dcompiler> for EmptyBlob {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+        Ok(Carried::Now(create(ctx, self.0)?.map(|(blob, _)| blob), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Option<u32>, End> {
+        late()
+    }
 }
 
-/// ID3DBlob::GetBufferSize。
+impl Carry<D3dcompiler> for FreeBlob {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        ctx.heap_return(self.blob.data, "ID3DBlob の中身のブロック")?;
+        ctx.free_com_object(self.address)?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        late()
+    }
+}
+
+/// 関数 `api` がゲストの `size` バイトの入れ物 `data` を [`container::open`] で読む。内側の失敗は、そのまま返す答え。
 ///
 /// # 契約
-/// - 拒む: ID3DBlob でないポインタなら `End`
-/// - 後: 作ったときに頼まれたバイト数。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_buffer_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferSize", this.0)?.size))
+/// - 後: 読めれば区画の並び、壊れた入れ物はその HRESULT の答え、読めない番地は access violation の答え @test(sake::guests d3dbox::the_default_host_matches_windows) @test(sake::guests d3dreflectbad::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, Va, u32) -> Result<Result<Container, Reply>, End>)]
+pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, data: Va, size: u32) -> Result<Result<Container, Reply>, End> {
+    let read = container::open(&mut views::guest(ctx), data, size);
+    match read {
+        Ok(Ok(container)) => Ok(Ok(container)),
+        Ok(Err(result)) => Ok(Err(Reply::Return(result))),
+        Err(halt) => halted(api, ctx.at(), halt).map(Err),
+    }
 }
