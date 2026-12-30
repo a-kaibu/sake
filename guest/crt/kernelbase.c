@@ -391,7 +391,7 @@ BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {
     return FALSE;
 }
 
-/* 時計の値と列が空の印は、互換層が 32 ビットのスレッド環境にだけ置く。 */
+/* 時計の値は、互換層が 32 ビットのスレッド環境にだけ置く。 */
 #ifndef _WIN64
 DWORD WINAPI GetTickCount(void) {
     return teb(TEB_TICK_COUNT);
@@ -401,24 +401,24 @@ DWORD WINAPI GetTickCount(void) {
 DWORD WINAPI timeGetTime(void) {
     return teb(TEB_TIME_MILLIS);
 }
+#endif
 
 /*
  * 互換層が同じ hwnd の選び方 (番号の範囲なし) を空と確かめた後で互換層へ入っていなければ、その hwnd とどの
  * 番号の範囲でも取り出せるものは無い (送られたメッセージ・投函・入力・描き直し・タイマーのどれも、互換層へ
  * 入る口を通るかタイマーの期限が来るまで増えず、ウィンドウも互換層へ入らずには壊れない)。そのときだけ境界を
  * 出ずに 0 を返す (互換層の空の答えと同じく、MSG にも最後のエラーにも触れない)。他の hwnd は、ハンドルが
- * 正しいかを互換層が確かめる。
+ * 正しいかを互換層が確かめる。印の二つの語は、どちらの幅のスレッド環境でも User32Reserved の中の同じ位置にある。
  */
 BOOL WINAPI PeekMessageA(void *msg, HWND hwnd, UINT first, UINT last, UINT flags) {
     /* 三つの条件 (空と確かめた hwnd、扱う旗だけ、印がある) を一つの分岐にする (翻訳したコードではブロックの数が出入りの数になる)。 */
-    DWORD slow = ((DWORD)hwnd ^ teb(TEB_PEEK_WINDOW)) | (flags & ~(PM_REMOVE | PM_NOYIELD)) | (DWORD)(teb(TEB_PEEK_EMPTY) == 0);
+    DWORD slow = ((DWORD)(UINT_PTR)hwnd ^ teb(TEB_PEEK_WINDOW)) | (flags & ~(PM_REMOVE | PM_NOYIELD)) | (DWORD)(teb(TEB_PEEK_EMPTY) == 0);
     ONE_BRANCH(slow);
     if (__builtin_expect(slow == 0, 1)) {
         return FALSE;
     }
     return PeekMessageHost(msg, hwnd, first, last, flags);
 }
-#endif
 
 /*
  * 細い読み書きの錠 (SRWLOCK)。語の形は Windows と同じく、空きは 0、排他は 1、共有は持つスレッドの数の 16 倍に 1 を

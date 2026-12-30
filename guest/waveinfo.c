@@ -134,11 +134,13 @@ static void message(const char *name, HWAVEOUT wave, UINT msg) {
     end();
 }
 
+/* ミキサーの関数は x64 の表にまだ無いので、x64 では waveOut の部分だけを確かめる。 */
+#ifndef _WIN64
 /* ミキサーの音量のコントロール (番号 2・4・6) を読むか変える。ミキサーは NULL (装置の番号 0) か開いた HMIXER。 */
 static UINT control(void *mixer, DWORD id, DWORD *number, int set) {
     DWORD details[6] = {24, 0, 1, 0, 4, 0};
     details[1] = id;
-    details[5] = (DWORD)number;
+    details[5] = (DWORD)(__SIZE_TYPE__)number;
     return set ? mixerSetControlDetails(mixer, details, 0) : mixerGetControlDetailsA(mixer, details, 0);
 }
 
@@ -176,6 +178,7 @@ static void mix(void) {
     value("mixer.close", mixerClose(mixer));
     end();
 }
+#endif
 
 static void text(MMRESULT error, UINT size) {
     WORD wide[300];
@@ -304,6 +307,12 @@ void entry(void) {
     show(" handle", wave);
     show(" device", (HWAVEOUT)0);
     for (i = 0; i < sizeof messages / sizeof messages[0]; i++) {
+#ifdef _WIN64
+        /* x64 の Windows は、WAVEHDR を指さない引数の番号 5 の呼び出しでアクセス違反になり、そこから先を記録できないので呼ばない。 */
+        if (messages[i] == 5) {
+            continue;
+        }
+#endif
         message("message.device", (HWAVEOUT)0, messages[i]);
         message("message.handle", wave, messages[i]);
     }
@@ -334,7 +343,9 @@ void entry(void) {
     waveOutClose(wave);
     message("message.closed", wave, 3);
     change("change.closed", wave, 0);
+#ifndef _WIN64
     mix();
+#endif
     change("restore", (HWAVEOUT)0, 0xFFFFFFFFu);
     show("volume.last", (HWAVEOUT)0);
     text(0, 256);

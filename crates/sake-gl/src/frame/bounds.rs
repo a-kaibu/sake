@@ -52,7 +52,7 @@ impl Bounds {
 }
 
 /// 色の面のどれか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Plane {
     /// 見えている面。
     Front,

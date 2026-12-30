@@ -1,5 +1,8 @@
 //! 画像の大きさを変え、ミップマップを作る。
 
+use sake_gl::image::{Piece, read};
+use sake::win::step::{Guest, Halt, ended};
+
 use super::*;
 
 /// gluScaleImage の引数: 形式、入力の幅と高さと型と番地、出力の幅と高さと型と番地。
@@ -17,6 +20,28 @@ pub(super) fn stores(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<[Store; 2]> {
     })
 }
 
+/// 読めたバイトと、途中で触れられなかったときの access violation の答え。
+type Read = (Vec<u8>, Option<Reply>);
+
+/// 並び `store` の番地 `from` の画像の、一行の一部 `piece` のバイト。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `piece` の長さのバイト。途中で触れられなければ、その前の `group` の倍数のバイトと、access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
+fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, (store, from): (Store, Va), piece: &Piece, group: u32) -> Result<Read, End> {
+    let (bytes, fault) = {
+        let (process, env) = (ctx.process(), ctx.env());
+        let mut guest = Guest::new(env, process);
+        read::Pixels::Guest(store, from, &mut guest).part(piece, group).map_err(|halt| ended("glDrawPixels", halt))?
+    };
+    let reply = match fault {
+        Some(Halt::Fault(fault)) => ctx.or_raise(Err::<(), _>(fault)).err(),
+        Some(halt) => return Err(ended("glDrawPixels", halt)),
+        None => None,
+    };
+    Ok((bytes, reply))
+}
+
 /// 番地 `from` の画像 `image` を、並び `store` で読む。
 ///
 /// # 契約
@@ -29,7 +54,7 @@ pub(super) fn sheet_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: St
     let mut rows = Vec::new();
     for row in 0..image.height {
         let piece = row_piece(image, &store, row);
-        let (bytes, stopped) = bytes_of(ctx, &Pixels::Guest(store, from), &piece, image.unit(false))?;
+        let (bytes, stopped) = bytes_of(ctx, (store, from), &piece, image.unit(false))?;
         if let Some(reply) = stopped {
             return Ok(Err(reply));
         }
@@ -64,7 +89,7 @@ pub(super) fn scale_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(format), GlIn
         let start = piece.address(to);
         // 一画素が一ビットの画像は、他のビットを残すので、今のバイトを読む。
         let old = if target.packing == Packing::Bits {
-            let (bytes, stopped) = bytes_of(ctx, &Pixels::Guest(pack, to), &piece, 1)?;
+            let (bytes, stopped) = bytes_of(ctx, (pack, to), &piece, 1)?;
             if let Some(reply) = stopped {
                 return Ok(reply);
             }

@@ -1,6 +1,7 @@
 //! waveOutMessage が答える知らせ。
 
-use sake_winapi::args::{MessageNumber, Param, WaveOut};
+use sake_winapi::args::{MessageNumber, WaveOut};
+use sake_winapi::portable::SizeT;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
@@ -56,6 +57,11 @@ pub(super) const fn told(named: Named, message: u32) -> Option<Told> {
     }
 }
 
+/// DWORD_PTR の引数の指す番地。4 GiB を超える番地は書けない。
+fn pointer(value: SizeT) -> Result<Va, Halt> {
+    u32::try_from(value.0).map(Va::new).map_err(|_| Halt::Refused(WaveInfoCase::UnwritableWaveAnswer.into()))
+}
+
 /// waveOutMessage。
 ///
 /// # 契約
@@ -65,11 +71,11 @@ pub(super) const fn told(named: Named, message: u32) -> Option<Told> {
 /// # Errors
 ///
 /// 測っていないメッセージと書けない出力先は拒む。
-pub fn wave_out_message<W: Opening>(mut view: Waving<'_, W>, (wave, message, one, _two): (WaveOut, MessageNumber, Param, Param)) -> Result<Answer, Halt> {
+pub fn wave_out_message<W: Opening>(mut view: Waving<'_, W>, (wave, message, one, _two): (WaveOut, MessageNumber, SizeT, SizeT)) -> Result<Answer, Halt> {
     let Some(named) = view.named(wave.0) else { return Ok(Answer::new(MMSYSERR_BADDEVICEID)) };
     match told(named, message.0).ok_or(Halt::Refused(WaveInfoCase::UnmeasuredWaveMessage.into()))? {
         Told::Value(value) => Ok(Answer::new(value)),
-        Told::Volume => view.tell_volume(Va::new(one.0)),
-        Told::NameLen => view.tell(Va::new(one.0), INTERFACE_SIZE),
+        Told::Volume => view.tell_volume(pointer(one)?),
+        Told::NameLen => view.tell(pointer(one)?, INTERFACE_SIZE),
     }
 }

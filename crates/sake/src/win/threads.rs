@@ -96,6 +96,7 @@ impl Windows {
         let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
         let id = self.spawn(env, gate, parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
         let thread = self.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
+        self.furnish_service(env, (thread, id), SERVICE_STACK)?;
         Ok((thread, wake))
     }
 
