@@ -1,1 +1,713 @@
-measure
+before create=0x800401f0 error=0x00000000
+ null=0x00000001
+init=0x00000000 error=0x00000000
+file create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [File]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [File.Txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [File]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/File.Txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [File.Txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [File]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [File]
+ mask=0xffffffff hr=0x00000001 found=0x40400177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+case create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [File]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [File.Txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [File]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/File.Txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [File.Txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [File]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [File]
+ mask=0xffffffff hr=0x00000001 found=0x40400177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+folder create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [Probe]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [Probe]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [Probe]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [Probe]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [Probe]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [Probe]
+ mask=0xffffffff hr=0x00000001 found=0xf080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+unknown create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [data.zzq]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [data.zzq]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\data.zzq]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [data.zzq]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\data.zzq]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\data.zzq]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/data.zzq]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [data.zzq]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [data.zzq]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [data.zzq]
+ mask=0xffffffff hr=0x00000001 found=0x40400177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+plain create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [plain]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [plain]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\plain]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [plain]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\plain]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\plain]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/plain]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [plain]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [plain]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [plain]
+ mask=0xffffffff hr=0x00000001 found=0x40400177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+hidden create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [secret]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [secret.txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\secret.txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [secret]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\secret.txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\secret.txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/secret.txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [secret.txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [secret]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [secret]
+ mask=0xffffffff hr=0x00000001 found=0x405c8177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+slash create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [Inner]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [Inner]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Inner]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [Inner]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Inner]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Inner]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Inner]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [Inner]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [Inner]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [Inner]
+ mask=0xffffffff hr=0x00000001 found=0x7080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+forward create=0x80070057 error=0x000003f0
+ null=0x00000001
+dots create=0x80070057 error=0x000000ea
+ null=0x00000001
+trailing dot create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [File]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [File.Txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [File]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\File.Txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/File.Txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [File.Txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [File]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [File]
+ mask=0xffffffff hr=0x00000001 found=0x40400177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+root create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [Windows (C:)]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [C:]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [C:\]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [Windows]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [C:\]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [C:\]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///C:/]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [C:]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [Windows (C:)]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [Windows (C:)]
+ mask=0xffffffff hr=0x00000001 found=0xf080015d
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000015d
+ parent hr=0x00000000 normal=[This PC] parsing=[::{20D04FE0-3AEA-1069-A2D8-08002B30309D}] attributes=0xb0000174
+ parent hr=0x00000000 normal=[Desktop] parsing=[<desktop>] attributes=0xf0800048
+ parent hr=0x800401e5 null
+ release=0x00000000
+drive create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [Windows (C:)]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [C:]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [C:\]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [Windows]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [C:\]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [C:\]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///C:/]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [C:]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [Windows (C:)]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [Windows (C:)]
+ mask=0xffffffff hr=0x00000001 found=0xf080015d
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000015d
+ parent hr=0x00000000 normal=[This PC] parsing=[::{20D04FE0-3AEA-1069-A2D8-08002B30309D}] attributes=0xb0000174
+ parent hr=0x00000000 normal=[Desktop] parsing=[<desktop>] attributes=0xf0800048
+ parent hr=0x800401e5 null
+ release=0x00000000
+missing create=0x80070002 error=0x00000002
+ null=0x00000001
+missing deep create=0x80070002 error=0x00000003
+ null=0x00000001
+under file create=0x80070057 error=0x000000ea
+ null=0x00000001
+wild create=0x80070057 error=0x000000ea
+ null=0x00000001
+relative create=0x80070002 error=0x00000003
+ null=0x00000001
+name create=0x80070002 error=0x00000002
+ null=0x00000001
+empty create=0x00000000 error=0x00000000
+null create=0x80070057 error=0x000004d2
+ null=0x00000001
+no drive create=0x8007000f error=0x00000103
+ null=0x00000001
+computer create=0x00000000 error=0x00000000
+ form=0x00000000 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [::{20D04FE0-3AEA-1069-A2D8-08002B30309D}]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [::{20D04FE0-3AEA-1069-A2D8-08002B30309D}]
+ form=0x80031001 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x8004c000 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80058000 hr=0x80070057 error=0x000004d2
+ form=0x80068000 hr=0x80004001 error=0x000004d2
+ form=0x8007c001 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80080001 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80094001 hr=0x00000000 error=0x00000000 [This PC]
+ mask=0xffffffff hr=0x00000001 found=0xb0000174
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000001 found=0x00000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x20000000
+ mask=0x000001ff hr=0x00000001 found=0x00000174
+ parent hr=0x00000000 normal=[Desktop] parsing=[<desktop>] attributes=0xf0800048
+ parent hr=0x800401e5 null
+ release=0x00000000
+as unknown create=0x00000000 error=0x000000ea
+ release=0x00000000
+as data create=0x80004002 error=0x000000ea
+ null=0x00000001
+first create=0x00000000 error=0x000000ea
+second create=0x00000000 error=0x000000ea
+parent create=0x00000000 error=0x000000ea
+sibling create=0x00000000 error=0x000000ea
+distinct=0x00000001
+unknown same=0 query=0x00000000 error=0x000004d2
+ left=0x00000001
+item same=1 query=0x00000000 error=0x000004d2
+ left=0x00000001
+data same=0 null query=0x80004002 error=0x000004d2
+add=0x00000002
+drop=0x00000001
+file object null bind=0x80004005 error=0x00000000
+folder stream null bind=0x80004005 error=0x00000000
+same hint=0x00000000 order=0x00000000 compare=0x00000000
+same hint=0x80000000 order=0x00000000 compare=0x00000000
+same hint=0x10000000 order=0x00000000 compare=0x00000000
+same hint=0x20000000 order=0x00000000 compare=0x00000000
+self hint=0x00000000 order=0x00000000 compare=0x00000000
+self hint=0x80000000 order=0x00000000 compare=0x00000000
+self hint=0x10000000 order=0x00000000 compare=0x00000000
+self hint=0x20000000 order=0x00000000 compare=0x00000000
+to parent hint=0x20000000 order=0x00000001 compare=0x00000001
+from parent hint=0x20000000 order=0xffffffff compare=0x00000001
+sibling hint=0x20000000 order=0x00000001 compare=0x00000001
+sibling back hint=0x20000000 order=0xffffffff compare=0x00000001
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.dat] attributes=0x40400177
+shown [a.bin] attributes=0x40400177
+shown [a.tmp] attributes=0x40400177
+shown [a.bak] attributes=0x40400177
+shown [a.cfg] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.csv] attributes=0x40400177
+shown [a] attributes=0x48400177
+shown [a] attributes=0x48400177
+shown [a] attributes=0x40410177
+shown [a] attributes=0x40410177
+shown [a] attributes=0x40400177
+shown [a.dll] attributes=0x40400177
+shown [a.sys] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.ico] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.ogg] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0xe8400177
+shown [a] attributes=0xe8400177
+shown [a] attributes=0x40400177
+shown [a.rtf] attributes=0x40400177
+shown [a.doc] attributes=0x40400177
+shown [a.sav] attributes=0x40400177
+shown [a.b] attributes=0x40400177
+shown [.txt] attributes=0x40400177
+shown [.hidden] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.cpl] attributes=0x40400177
+shown [a.ocx] attributes=0x40400177
+shown [a.drv] attributes=0x40400177
+shown [a.js] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.wsf] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.py] attributes=0x40400177
+shown [a.c] attributes=0x40400177
+shown [a.h] attributes=0x40400177
+shown [a.cpp] attributes=0x40400177
+shown [a.md] attributes=0x40400177
+shown [a.yml] attributes=0x40400177
+shown [a] attributes=0xe8400177
+shown [a] attributes=0xe8400177
+shown [a] attributes=0xe8400177
+shown [a] attributes=0xe8400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.cur] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.webm] attributes=0x40400177
+shown [a.webp] attributes=0x40400177
+shown [a.heic] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40410177
+shown [a] attributes=0x40400177
+shown [a.dmp] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.odt] attributes=0x40400177
+shown [a.docx] attributes=0x40400177
+shown [a.xlsx] attributes=0x40400177
+shown [a.xls] attributes=0x40400177
+shown [a.ppt] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a] attributes=0x40400177
+shown [a.tlb] attributes=0x40400177
+shown [a.lib] attributes=0x40400177
+shown [a.obj] attributes=0x40400177
+shown [a.pdb] attributes=0x40400177
+shown [a.manifest] attributes=0x40400177
+shown [a.mui] attributes=0x40400177
+shown [a.nls] attributes=0x40400177
+shown [a.gmz] attributes=0x40400177
+shown [a.dll2] attributes=0x40400177
+dotted folder create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [dir.txt]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [dir.txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\dir.txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [dir.txt]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\dir.txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\dir.txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/dir.txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [dir.txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [dir.txt]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [dir.txt]
+ mask=0xffffffff hr=0x00000001 found=0x7080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+readonly create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [readonly]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [readonly.txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\readonly.txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [readonly]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\readonly.txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\readonly.txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/readonly.txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [readonly.txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [readonly]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [readonly]
+ mask=0xffffffff hr=0x00000001 found=0x40440177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+hide create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [hide]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [hide.txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\hide.txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [hide]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\hide.txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\hide.txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/hide.txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [hide.txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [hide]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [hide]
+ mask=0xffffffff hr=0x00000001 found=0x40588177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+system create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [system]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [system.txt]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\system.txt]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [system]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\system.txt]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\system.txt]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/system.txt]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [system.txt]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [system]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [system]
+ mask=0xffffffff hr=0x00000001 found=0x40401177
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000001 found=0x00000000
+ mask=0x60010000 hr=0x00000001 found=0x40000000
+ mask=0x000001ff hr=0x00000001 found=0x00000177
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+empty item create=0x00000000 error=0x00000000
+ form=0x00000000 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [::{20D04FE0-3AEA-1069-A2D8-08002B30309D}]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [::{20D04FE0-3AEA-1069-A2D8-08002B30309D}]
+ form=0x80031001 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x8004c000 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80058000 hr=0x80070057 error=0x000004d2
+ form=0x80068000 hr=0x80004001 error=0x000004d2
+ form=0x8007c001 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80080001 hr=0x00000000 error=0x00000000 [This PC]
+ form=0x80094001 hr=0x00000000 error=0x00000000 [This PC]
+ mask=0xffffffff hr=0x00000001 found=0xb0000174
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000001 found=0x00000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x20000000
+ mask=0x000001ff hr=0x00000001 found=0x00000174
+ parent hr=0x00000000 normal=[Desktop] parsing=[<desktop>] attributes=0xf0800048
+ parent hr=0x800401e5 null
+ release=0x00000000
+attr ro create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [ro]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [ro]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\ro]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [ro]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\ro]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\ro]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Attr/ro]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [ro]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [ro]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [ro]
+ mask=0xffffffff hr=0x00000001 found=0x7080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Attr] parsing=[<cwd>\Probe\Attr] attributes=0xf080017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+attr hid create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [hid]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [hid]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\hid]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [hid]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\hid]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\hid]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Attr/hid]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [hid]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [hid]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [hid]
+ mask=0xffffffff hr=0x00000001 found=0x7098817f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Attr] parsing=[<cwd>\Probe\Attr] attributes=0xf080017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+attr sys create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [sys]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [sys]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\sys]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [sys]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\sys]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\sys]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Attr/sys]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [sys]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [sys]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [sys]
+ mask=0xffffffff hr=0x00000001 found=0x7080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Attr] parsing=[<cwd>\Probe\Attr] attributes=0xf080017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+attr z.zip create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [z.zip]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [z.zip]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\z.zip]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [z.zip]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\z.zip]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\z.zip]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Attr/z.zip]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [z.zip]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [z.zip]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [z.zip]
+ mask=0xffffffff hr=0x00000001 found=0x7080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Attr] parsing=[<cwd>\Probe\Attr] attributes=0xf080017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+attr full create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [full]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [full]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\full]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [full]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\full]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr\full]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Attr/full]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [full]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [full]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [full]
+ mask=0xffffffff hr=0x00000001 found=0xf080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Attr] parsing=[<cwd>\Probe\Attr] attributes=0xf080017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+attr parent create=0x00000000 error=0x000000ea
+ form=0x00000000 hr=0x00000000 error=0x00000000 [Attr]
+ form=0x80018001 hr=0x00000000 error=0x000004d2 [Attr]
+ form=0x80028000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr]
+ form=0x80031001 hr=0x00000000 error=0x000004d2 [Attr]
+ form=0x8004c000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr]
+ form=0x80058000 hr=0x00000000 error=0x000004d2 [<cwd>\Probe\Attr]
+ form=0x80068000 hr=0x00000000 error=0x000004d2 [file:///<cwd>/Probe/Attr]
+ form=0x8007c001 hr=0x00000000 error=0x000004d2 [Attr]
+ form=0x80080001 hr=0x00000000 error=0x000004d2 [Attr]
+ form=0x80094001 hr=0x00000000 error=0x000004d2 [Attr]
+ mask=0xffffffff hr=0x00000001 found=0xf080017f
+ mask=0x00000000 hr=0x00000000 found=0x00000000
+ mask=0x40000000 hr=0x00000000 found=0x40000000
+ mask=0x20000000 hr=0x00000000 found=0x20000000
+ mask=0x60010000 hr=0x00000001 found=0x60000000
+ mask=0x000001ff hr=0x00000001 found=0x0000017f
+ parent hr=0x00000000 normal=[Probe] parsing=[<cwd>\Probe] attributes=0xf080017f
+ parent hr=0x00000000 normal=[ItemRoot] parsing=[<cwd>] attributes=0xf080017f
+ release=0x00000000
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x00000000 order=0x00000000 compare=0x00000000
+pair hint=0x80000000 order=0x00000000 compare=0x00000000
+pair hint=0x10000000 order=0x00000000 compare=0x00000000
+pair hint=0x20000000 order=0x00000000 compare=0x00000000
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0x00000001 compare=0x00000001
+left create=0x00000000 error=0x000000ea
+right create=0x00000000 error=0x000000ea
+pair hint=0x20000000 order=0xffffffff compare=0x00000001

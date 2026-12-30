@@ -16,7 +16,7 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use sake_shell32_core::item::{self as core, Item, Opened, Parsed};
+use sake_shell32_core::item::{self as core, Item, Parsed};
 
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
@@ -60,7 +60,7 @@ pub static IUNKNOWN: Interface = Interface {
 };
 
 /// 項目のオブジェクトの種類。
-const CLASS: Class<Opened> = Class { table: |shell| &shell.items, table_mut: |shell| &mut shell.items, unknown: &IUNKNOWN, missing: Shell32Case::NotShellItem };
+const CLASS: Class<Item> = Class { table: |shell| &shell.items, table_mut: |shell| &mut shell.items, unknown: &IUNKNOWN, missing: Shell32Case::NotShellItem };
 
 /// 項目が IID `iid` に答えるインターフェイス (答えなければ `None`)。
 ///
@@ -78,10 +78,10 @@ const fn wanted(iid: [u8; 16]) -> Result<Option<Face>, Shell32Case> {
 }
 
 /// 項目 `item` の新しいオブジェクト。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Opened) -> Result<u32, End>)]
-fn open(ctx: &mut Ctx<'_, '_, Shell32>, opened: Opened) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, Item) -> Result<u32, End>)]
+fn open(ctx: &mut Ctx<'_, '_, Shell32>, item: Item) -> Result<u32, End> {
     let created = ctx.com_object(&ISHELLITEM)?;
-    ctx.dll_mut().items.open(created, opened);
+    ctx.dll_mut().items.open(created, item);
     Ok(created)
 }
 
@@ -139,13 +139,14 @@ fn sh_create_item_from_parsing_name(ctx: &mut Ctx<'_, '_, Shell32>, (name, conte
         Parsed::Malformed(malformed) => return refuse_name(ctx, out, malformed.result, malformed.error.map(facts::win_error)),
         Parsed::Unmeasured => return Err(unsupported(API, Shell32Case::UnmeasuredItemName)),
     };
+    // PC の他の項目を作ると、最後のエラーは ERROR_MORE_DATA になる (IID を断るときも)。
+    let error = if found == Item::Computer { WinError::SUCCESS } else { WinError::MORE_DATA };
     let Some(face) = wanted(iid).map_err(|case| unsupported(API, case))? else {
-        return refuse_name(ctx, out, core::E_NOINTERFACE, Some(WinError::SUCCESS));
+        return refuse_name(ctx, out, core::E_NOINTERFACE, Some(error));
     };
-    let drive = found == Item::Drive;
-    let created = open(ctx, Opened { item: found, hidden_below: false })?;
+    let created = open(ctx, found)?;
     let object = CLASS.pointer(ctx, API, created, face)?;
-    ctx.set_last_error(if drive { WinError::MORE_DATA } else { WinError::SUCCESS })?;
+    ctx.set_last_error(error)?;
     put(ctx, out, &object.to_le_bytes(), Reply::Return(S_OK))
 }
 

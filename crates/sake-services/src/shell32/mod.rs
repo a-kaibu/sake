@@ -39,7 +39,7 @@ pub struct Shell32 {
     /// ウィンドウのプロパティの保管所。
     pub(crate) stores: sake_shell32_core::store::Stores,
     /// 道筋から作った項目。
-    pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Opened>,
+    pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Item>,
 }
 
 static INTERFACES: [&sake::win::ole32::com::Interface; 4] = [&store::IPROPERTYSTORE, &store::IUNKNOWN, &item::ISHELLITEM, &item::IUNKNOWN];

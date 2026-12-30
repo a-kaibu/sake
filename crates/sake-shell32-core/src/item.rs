@@ -41,15 +41,6 @@ pub const CO_E_NOTINITIALIZED: u32 = 0x8004_01F0;
 /// MK_E_NOOBJECT (デスクトップの親)。
 pub const MK_E_NOOBJECT: u32 = 0x8004_01E5;
 
-/// 項目のオブジェクト。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Opened {
-    /// 指す項目。
-    pub item: Item,
-    /// 隠しのフォルダーの項目から親をたどって作った (親も隠しの属性を答える)。
-    pub hidden_below: bool,
-}
-
 /// 項目。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Item {

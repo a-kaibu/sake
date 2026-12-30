@@ -24,7 +24,7 @@ const SYSTEM: u32 = 4;
 pub(super) const fn win_error(number: u32) -> WinError {
     match number {
         1008 => WinError::NO_TOKEN,
-        0x57 => WinError::INVALID_PARAMETER,
+        234 => WinError::MORE_DATA,
         _ => WinError::SUCCESS,
     }
 }
@@ -45,7 +45,7 @@ fn walk(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> Result<Result<Fou
     let mut kind = Kind::Directory;
     for (index, part) in parts.iter().enumerate() {
         if kind == Kind::File {
-            return Ok(Err((E_INVALIDARG, WinError::INVALID_PARAMETER)));
+            return Ok(Err((E_INVALIDARG, WinError::MORE_DATA)));
         }
         let wanted: Vec<u16> = part.iter().map(|&unit| fold_unit(unit)).collect();
         let listed = children(&mut ctx.base(), &path)?;

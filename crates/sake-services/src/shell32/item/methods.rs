@@ -8,7 +8,7 @@ use sake::win::args::{ComObject, Flags, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{S_OK, guid};
-use sake_shell32_core::item::{self as core, Form, Hint, Item, Kind, NameError, Opened};
+use sake_shell32_core::item::{self as core, Form, Hint, Item, Kind, NameError};
 
 use super::{CLASS, facts, open};
 use crate::shell32::Shell32;
@@ -24,13 +24,7 @@ const BHID_STREAM: [u8; 16] = guid(0x1CEBB3AB_7C10_499A_A417_92CA16C4CB83);
 #[flux_rs::spec(fn(&Ctx<Shell32>, &str, u32) -> Result<Item, End>)]
 fn item_of(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<Item, End> {
     let object = CLASS.object(ctx, api, this)?;
-    ctx.dll().items.get(object).map(|opened| opened.item.clone()).ok_or(unsupported(api, Shell32Case::NotShellItem))
-}
-
-/// ポインタ `this` の項目が、隠しのフォルダーの親として作ったものか。
-fn hidden_below(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<bool, End> {
-    let object = CLASS.object(ctx, api, this)?;
-    ctx.dll().items.get(object).map(|opened| opened.hidden_below).ok_or(unsupported(api, Shell32Case::NotShellItem))
+    ctx.dll().items.get(object).cloned().ok_or(unsupported(api, Shell32Case::NotShellItem))
 }
 
 /// 項目の種類 (ファイルとフォルダーは記憶域を調べる)。
@@ -90,8 +84,7 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Shell32>, (this, out): (ComObject
     let Some(parent) = item.parent() else {
         return put(ctx, out, &0_u32.to_le_bytes(), Reply::Return(core::MK_E_NOOBJECT));
     };
-    let inherits = hidden_below(ctx, API, this.0)? || matches!(kind(ctx, API, &item)?, Kind::Node(node) if node.folder && node.hidden);
-    let created = open(ctx, Opened { item: parent, hidden_below: inherits })?;
+    let created = open(ctx, parent)?;
     put(ctx, out, &created.to_le_bytes(), Reply::Return(S_OK))
 }
 
@@ -107,8 +100,7 @@ pub(super) fn get_attributes(ctx: &mut Ctx<'_, '_, Shell32>, (this, mask, out): 
     if out.get() == 0 {
         return Err(unsupported(API, Shell32Case::NullItemOutput));
     }
-    let below = hidden_below(ctx, API, this.0)?;
-    let kind = kind(ctx, API, &item)?.beneath(below);
+    let kind = kind(ctx, API, &item)?;
     let Some(full) = core::attributes(&item, kind) else {
         return Err(unsupported(API, Shell32Case::UnmeasuredExtension));
     };

@@ -29,8 +29,8 @@ fn names_are_read_as_windows_reads_them() {
     assert_eq!(parse(&units("Q:\\x")), Parsed::NoDrive);
     let refused = |error| Parsed::Malformed(Malformed { result: E_INVALIDARG, error: Some(error) });
     assert_eq!(parse(&units("C:/a")), refused(1008));
-    assert_eq!(parse(&units("C:\\a\\..\\b")), refused(0));
-    assert_eq!(parse(&units("C:\\a*b")), refused(0));
+    assert_eq!(parse(&units("C:\\a\\..\\b")), refused(234));
+    assert_eq!(parse(&units("C:\\a*b")), refused(234));
     assert_eq!(parse(&units("http://x")), Parsed::Unmeasured);
     assert_eq!(parse(&units("a\\b")), Parsed::Relative { nested: true, parts: vec![units("a"), units("b")] });
 }
@@ -84,8 +84,6 @@ proptest! {
         if let (Some(plain), Some(marked)) = (plain, marked) {
             prop_assert_eq!(marked & plain, plain);
         }
-        let below = attributes(&item, Kind::Node(Facts { folder, subfolders, readonly, system, hidden: false }).beneath(hidden));
-        prop_assert_eq!(below, marked);
     }
 
     #[test]

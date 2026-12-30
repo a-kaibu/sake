@@ -31,20 +31,6 @@ pub enum Kind {
     Desktop,
 }
 
-impl Kind {
-    /// 隠しのフォルダーの中にある物として見た種類。
-    ///
-    /// # 契約
-    /// - 後: `hidden` ならファイルとフォルダーは隠しになり、他は変わらない @test(tests::marks_only_add_bits)
-    #[must_use]
-    pub const fn beneath(self, hidden: bool) -> Self {
-        match self {
-            Self::Node(facts) => Self::Node(Facts { hidden: facts.hidden || hidden, ..facts }),
-            Self::Drive | Self::Computer | Self::Desktop => self,
-        }
-    }
-}
-
 /// 普通のファイル。
 const FILE: u32 = 0x4040_0177;
 /// ブラウザで開く文書。
@@ -54,7 +40,7 @@ const LINK: u32 = 0x0001_0000;
 /// 圧縮フォルダーとして開くファイル。
 const ARCHIVE: u32 = 0xE840_0177;
 /// 中にフォルダーの無いフォルダー。
-const FOLDER: u32 = 0x7280_017F;
+const FOLDER: u32 = 0x7080_017F;
 /// 中にフォルダーがある。
 const HAS_SUBFOLDER: u32 = 0x8000_0000;
 /// 読み取り専用のファイル。

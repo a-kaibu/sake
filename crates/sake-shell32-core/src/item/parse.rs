@@ -40,6 +40,9 @@ pub enum Parsed {
     Unmeasured,
 }
 
+/// `.`・`..` の部分と `*`・`?` の名前の後の最後のエラー (ERROR_MORE_DATA)。
+const MORE_DATA: u32 = 234;
+
 /// E_INVALIDARG の誤り。
 const fn refused(error: Option<u32>) -> Parsed {
     Parsed::Malformed(Malformed { result: super::E_INVALIDARG, error })
@@ -79,7 +82,7 @@ fn split(rest: &[u16]) -> Vec<Vec<u16>> {
 /// 名前 `name` (終わりの 0 を含まない) を読む。
 ///
 /// # 契約
-/// - 後: 空と PC の名前は PC。`/` を含めば最後のエラー 1008、`.`・`..` の部分と `*`・`?` は 0 の E_INVALIDARG。末尾の `\` と
+/// - 後: 空と PC の名前は PC。`/` を含めば最後のエラー 1008、`.`・`..` の部分と `*`・`?` は ERROR_MORE_DATA の E_INVALIDARG。末尾の `\` と
 ///   末尾の名前の `.` は除く。C: の他のドライブは無い @test(tests::names_are_read_as_windows_reads_them)
 #[must_use]
 pub fn parse(name: &[u16]) -> Parsed {
@@ -96,7 +99,7 @@ pub fn parse(name: &[u16]) -> Parsed {
         return refused(Some(1008));
     }
     if name.iter().any(|&unit| is(unit, b'*') || is(unit, b'?')) {
-        return refused(Some(0));
+        return refused(Some(MORE_DATA));
     }
     let (drive, rest) = drive_prefix(name);
     if drive.is_some() && rest.first().is_some_and(|&unit| !is(unit, b'\\')) {
@@ -111,7 +114,7 @@ pub fn parse(name: &[u16]) -> Parsed {
         parts.pop();
     }
     if parts.iter().any(|part| is_word(part, ".") || is_word(part, "..")) {
-        return refused(Some(0));
+        return refused(Some(MORE_DATA));
     }
     if parts.iter().any(|part| part.is_empty() || part.last().is_some_and(|&unit| is(unit, b' ') || is(unit, b':')) || part.iter().any(|&unit| is(unit, b':'))) {
         return Parsed::Unmeasured;
