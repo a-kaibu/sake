@@ -68,6 +68,16 @@ proptest! {
         prop_assert!(driver.take_hints(target).is_empty());
     }
 
+    /// 放すと文脈も形式も無くなる。
+    #[test]
+    fn unloading_forgets(asked in any::<bool>()) {
+        let (mut driver, aim) = (Driver { asked, ..Driver::default() }, window((4, 4)));
+        driver.set(aim, 1).unwrap();
+        driver.unload();
+        prop_assert!(driver.chosen(Target::Window(WindowHandle(1))).is_none());
+        prop_assert_eq!(driver.asked, asked);
+    }
+
     /// 一度も今のものにしていない文脈は写せず、今のものにした文脈は写せる。組にできるのは他の文脈だけ。
     #[test]
     fn contexts_are_copied_and_shared(mask in any::<u32>()) {
