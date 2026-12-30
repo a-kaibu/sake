@@ -17,7 +17,9 @@ use crate::common::{D3D_OK, INVALIDCALL};
 pub mod bind;
 pub mod blocks;
 pub mod constants;
+pub mod fixed;
 pub mod numbered;
+pub mod pipeline;
 pub mod shaders;
 pub mod vertex;
 

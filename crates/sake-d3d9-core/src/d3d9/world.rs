@@ -54,6 +54,11 @@ impl World {
         crate::testing::word(self.lent().guest, at)
     }
 
+    /// `at` からの `N` 語。
+    pub(super) fn words<const N: usize>(&mut self, at: u32) -> [u32; N] {
+        super::calling::read_words(&mut self.lent().guest, Va::new(at)).expect("読める番地")
+    }
+
     pub(super) fn refs(&self, at: u32) -> Option<u32> {
         self.objects.get(&at).map(|object| object.refs)
     }

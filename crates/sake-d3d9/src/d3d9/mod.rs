@@ -17,8 +17,6 @@ mod depth;
 mod device;
 mod draw;
 mod factory;
-mod fixed;
-mod gamma;
 mod image;
 mod indexed;
 mod level;

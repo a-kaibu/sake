@@ -9,6 +9,8 @@ use super::clear::clear;
 use super::copy::{color_fill, update_surface};
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
+use sake_d3d9_core::d3d9::setting::fixed::{LightEnable, Material, MultiplyTransform, SetLight, SetTransform, SetWords, get_light, get_light_enable, get_transform, get_words as get_state};
+use sake_d3d9_core::d3d9::setting::pipeline::{CurrentPalette, Scissor, SetClipPlane, SetCurrentTexturePalette, SetNPatchMode, SetViewport, ViewportKey, get_clip_plane, get_clip_status, get_gamma_ramp, get_n_patch_mode, get_palette_entries, get_software_vertex_processing, set_clip_status, set_gamma_ramp, set_palette_entries, set_software_vertex_processing};
 use sake_d3d9_core::d3d9::setting::bind::{SetIndices, SetStreamSource, SetStreamSourceFreq, SetTexture, get_indices, get_stream_source, get_stream_source_freq, get_texture};
 use sake_d3d9_core::d3d9::setting::blocks::{Apply, Capture, CreateStateBlock, EndStateBlock, begin_state_block};
 use sake_d3d9_core::d3d9::setting::shaders::{SetShader, get_shader};
@@ -27,8 +29,6 @@ use super::device::{create_device, get_creation_parameters, get_device_caps, get
 use super::reset::{reset, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
-use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_n_patch_mode, get_palette_entries, get_scissor_rect, get_software_vertex_processing, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_n_patch_mode, set_palette_entries, set_scissor_rect, set_software_vertex_processing, set_transform, set_viewport};
-use super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::level::{generate_mip_sub_levels, get_auto_gen_filter_type, get_lod, set_auto_gen_filter_type, set_lod};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
