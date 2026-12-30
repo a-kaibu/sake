@@ -21,7 +21,7 @@ const LEVELS: [&[(&[u8], Operator)]; 7] = [
 impl Parser {
     /// 二つの値の演算。型が合わなければコンパイルに失敗する。
     pub(crate) fn combined(&self, operator: Operator, left: Expr, right: Expr) -> Result<Expr, Refused> {
-        let mixed = (left.kind == Kind::Int && right.kind != Kind::Int) || (right.kind == Kind::Int && left.kind != Kind::Int);
+        let mixed = (left.kind.base() == Kind::Int) != (right.kind.base() == Kind::Int);
         if mixed && self.version == Version::V110 {
             return Err(Refused::Invalid);
         }
@@ -78,7 +78,8 @@ impl Parser {
     }
 }
 
-/// `int` の値は `float` にする。
+/// 整数の値は、同じ大きさの小数にする。
 fn floating(value: Expr) -> Expr {
-    if value.kind == Kind::Int { Expr { node: Node::Build(vec![value]), kind: Kind::Float } } else { value }
+    let kind = value.kind.floated();
+    if value.kind == kind { value } else { Expr { node: Node::Build(vec![value]), kind } }
 }

@@ -1,7 +1,7 @@
 //! msacm32 が他の DLL に頼むこと。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
+pub(super) use sake_msacm32_core::drivers::Text;
 use super::Msacm32;
 use sake::guest::le_bytes;
 use sake::run::CodePage;
@@ -16,15 +16,6 @@ use sake_user32::icons;
 /// - 後: 0 でない共有の HICON @test(sake::guests dxsound::the_default_host_matches_windows)
 pub(super) fn driver_icon() -> u32 {
     icons::application_icon()
-}
-
-/// 構造体の文字列の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Text {
-    /// 既定の ANSI のコードページ。
-    Ansi,
-    /// UTF-16。
-    Wide,
 }
 
 /// 駆動部の表の文字列 `bytes` (1252) を、`room` 文字の欄のバイトにする。

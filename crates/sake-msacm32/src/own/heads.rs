@@ -1,6 +1,6 @@
 //! 足した駆動部の流れの関数: 大きさ、頭の用意と下ろすこと、変換、閉じること。引数の検めは [`crate::stream`] が済ませている。
 
-use super::flow::Head;
+use sake_msacm32_core::drivers::StreamHead;
 use super::run::{Operation, start};
 use super::{Begun, Buffers, Ctx, End, Msacm32, Reply};
 
@@ -55,7 +55,7 @@ pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, bytes: u32, b
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers)) -> Result<Option<Reply>, End>)]
 pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
-    on(ctx, handle, |begun| Operation::Prepare { handle, begun, head: Head { at, status, buffers } })
+    on(ctx, handle, |begun| Operation::Prepare { handle, begun, head: StreamHead { at, status, buffers } })
 }
 
 /// acmStreamUnprepareHeader。`before` は用意したときの元と先。
@@ -66,7 +66,7 @@ pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), Buffers) -> Result<Option<Reply>, End>)]
 pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
-    on(ctx, handle, |begun| Operation::Unprepare { handle, begun, head: Head { at, status, buffers }, before })
+    on(ctx, handle, |begun| Operation::Unprepare { handle, begun, head: StreamHead { at, status, buffers }, before })
 }
 
 /// acmStreamConvert。
@@ -77,5 +77,5 @@ pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32,
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), u32) -> Result<Option<Reply>, End>)]
 pub(in crate) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
-    on(ctx, handle, |begun| Operation::Convert { begun, head: Head { at, status, buffers }, flags })
+    on(ctx, handle, |begun| Operation::Convert { begun, head: StreamHead { at, status, buffers }, flags })
 }

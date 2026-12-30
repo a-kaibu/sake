@@ -52,7 +52,7 @@ fn live(objects: &Objects<Kind>, this: u32) -> Result<Option<Id>, Halt> {
 }
 
 /// 中身を持つ資源の番号 `id` の状態。
-fn held(objects: &Objects<Kind>, id: Id) -> Result<&Resource, Halt> {
+pub(super) fn held(objects: &Objects<Kind>, id: Id) -> Result<&Resource, Halt> {
     let root = root_of(&lookup::object_of(objects, id)?.kind, id);
     let Kind::Child(Child::Resource(resource)) = &lookup::object_of(objects, root)?.kind else {
         return Err(missing("資源でないオブジェクト"));
@@ -61,7 +61,7 @@ fn held(objects: &Objects<Kind>, id: Id) -> Result<&Resource, Halt> {
 }
 
 /// 面 `this` の資源の番号と、中身の持ち主の状態。
-fn resource(objects: &Objects<Kind>, this: u32) -> Result<(Id, &Resource), Halt> {
+pub(super) fn resource(objects: &Objects<Kind>, this: u32) -> Result<(Id, &Resource), Halt> {
     let (id, root) = found(objects, sake_winapi::args::ComObject(this))?;
     let Kind::Child(Child::Resource(resource)) = &lookup::object_of(objects, root)?.kind else {
         return Err(Halt::Refused(D3d11CoreCase::NotResource.into()));

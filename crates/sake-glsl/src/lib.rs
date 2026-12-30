@@ -19,6 +19,7 @@ mod lower;
 mod operators;
 mod parse;
 mod prelude;
+mod relational;
 mod source;
 mod statement;
 mod textures;

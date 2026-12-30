@@ -9,6 +9,7 @@ description = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧�
 
 [dependencies]
 sake-ordered.workspace = true
+sake-winapi.workspace = true
 sake-core.workspace = true
 sake-mem.workspace = true
 flux-rs.workspace = true

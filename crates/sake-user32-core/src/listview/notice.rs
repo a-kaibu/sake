@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::keys::Held;
-use super::rows::Row;
+use super::rows::{Row, row_at};
 use super::{Change, FOCUSED, mouse, next};
 
 #[cfg(test)]
@@ -164,7 +164,7 @@ pub struct Sender<'a> {
 
 impl Sender<'_> {
     fn row(&self, item: u32) -> Option<&Row> {
-        usize::try_from(item).ok().and_then(|at| self.rows.get(at))
+        row_at(self.rows, item)
     }
 }
 

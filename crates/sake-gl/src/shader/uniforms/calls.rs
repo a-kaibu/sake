@@ -40,23 +40,56 @@ pub fn uniform_floats<const N: usize>(state: View<'_>, (GlInt(location), GlInt(c
     put_from(state, Put { location, shape: Shape::Floats(N), count, words: Vec::new() }, from)
 }
 
-/// `glUniform1i(location, v0)`。`sampler2D` の一様変数にだけ置ける。
+/// 引数で渡した整数の組を置く。
+fn put_integers(mut state: View<'_>, location: i32, values: &[i32]) -> Result<Answer, Halt> {
+    let words = values.iter().map(|value| value.cast_unsigned()).collect();
+    state.put_uniform(Put { location, shape: Shape::Integers(values.len()), count: 1, words });
+    Ok(Answer::new(0))
+}
+
+/// `glUniform1i(location, v0)`。整数と真偽の一様変数と `sampler2D` に置ける。
 ///
 /// # Errors
 ///
 /// 無い。
-pub fn uniform_integer(mut state: View<'_>, (GlInt(location), GlInt(value)): (GlInt, GlInt)) -> Result<Answer, Halt> {
-    state.put_uniform(Put { location, shape: Shape::Integers, count: 1, words: vec![value.cast_unsigned()] });
-    Ok(Answer::new(0))
+pub fn uniform_integer(state: View<'_>, (GlInt(location), GlInt(one)): (GlInt, GlInt)) -> Result<Answer, Halt> {
+    put_integers(state, location, &[one])
 }
 
-/// `glUniform1iv(location, count, value)`。小数の一様変数には置けない。
+/// `glUniform2i(location, v0, v1)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn uniform_integer_pair(state: View<'_>, (GlInt(location), GlInt(one), GlInt(two)): (GlInt, GlInt, GlInt)) -> Result<Answer, Halt> {
+    put_integers(state, location, &[one, two])
+}
+
+/// `glUniform3i(location, v0, v1, v2)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn uniform_integer_triple(state: View<'_>, (GlInt(location), GlInt(one), GlInt(two), GlInt(three)): (GlInt, GlInt, GlInt, GlInt)) -> Result<Answer, Halt> {
+    put_integers(state, location, &[one, two, three])
+}
+
+/// `glUniform4i(location, v0, v1, v2, v3)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn uniform_integer_quad(state: View<'_>, (GlInt(location), GlInt(one), GlInt(two), GlInt(three), GlInt(four)): (GlInt, GlInt, GlInt, GlInt, GlInt)) -> Result<Answer, Halt> {
+    put_integers(state, location, &[one, two, three, four])
+}
+
+/// `glUniform{1,2,3,4}iv(location, count, value)`。小数の一様変数には置けない。
 ///
 /// # Errors
 ///
 /// 読めない番地がある。
-pub fn uniform_integers(state: View<'_>, (GlInt(location), GlInt(count), from): (GlInt, GlInt, Va)) -> Result<Answer, Halt> {
-    put_from(state, Put { location, shape: Shape::Integers, count, words: Vec::new() }, from)
+pub fn uniform_integers<const N: usize>(state: View<'_>, (GlInt(location), GlInt(count), from): (GlInt, GlInt, Va)) -> Result<Answer, Halt> {
+    put_from(state, Put { location, shape: Shape::Integers(N), count, words: Vec::new() }, from)
 }
 
 /// `glUniformMatrix{2,3,4}fv(location, count, transpose, value)`。`transpose` は下のバイトだけを見る。

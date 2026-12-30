@@ -12,7 +12,7 @@ use sake_windowscodecs_core::turning::{calls, rotating};
 pub(crate) use sake_windowscodecs_core::turning::Turning;
 use super::objects::{releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use super::source::{self, CopyPalette, copy_pixels, sourced};
+use super::source::{CopyPalette, CopyPixels, sourced};
 use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
@@ -29,7 +29,7 @@ pub static IWICBITMAPCLIPPER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(counting) CopyPalette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", step(counting) CopyPixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapClipper::Initialize", step(clipping) calls::InitializeClipper)),
     ],
 };
@@ -46,18 +46,10 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(counting) CopyPalette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", step(counting) CopyPixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFlipRotator::Initialize", step(rotating) rotating::InitializeFlipRotator)),
     ],
 };
-
-/// 源を、仮想関数の表を通して呼ぶか: ゲストの作った物か、その上に作った WIC の物 ([`source::reads_guest`])。
-///
-/// # 契約
-/// - 後: NULL でなく、WIC の物の表に無いか、ゲストの作った源を読む物なら真 @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
-pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
-    under != 0 && (ctx.dll().objects.kind_ref(under).is_none() || source::reads_guest(ctx, under))
-}
 
 /// 向きの変換の初期化の行が借りる状態。
 fn rotating<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> rotating::State<'a> {

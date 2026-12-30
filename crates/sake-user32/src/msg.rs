@@ -322,7 +322,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     if rule == Posting::Dropped {
         return super::imewnd::missing(ctx, 0, crate::imewnd::Answer(TRUE));
     }
-    let Some(thread) = super::threadinfo::thread_with_queue(ctx, id.0) else {
+    let Some(thread) = sake_user32_core::threadinfo::with_queue(ctx.core(), ctx.dll(), ctx.thread(), id.0) else {
         return ctx.fail(WinError::INVALID_THREAD_ID, FALSE);
     };
     let wparam = match rule {

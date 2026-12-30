@@ -2,7 +2,9 @@
 
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
-use sake_winapi::args::{DataLength, Flags, FromArg, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
+use sake_winapi::word::Word;
+use sake_winapi::portable::{MmioInfoAt, SizeT};
+use sake_winapi::args::{DataLength, Flags, FromArg, MessageNumber, MmioHandle, Offset, SeekOrigin};
 use sake_winapi::guest::{Guest, Va};
 
 use super::{Advance, Ascend, Close, CreateChunk, Descend, Flush, Read, Request, Row, Seek, SendMessage, SetBuffer, Write};
@@ -26,7 +28,7 @@ proptest! {
         let mut mmio = Mmio::default();
         let Hmmio(handle) = mmio.issue().unwrap();
         mmio.keep(Hmmio(handle), Opened { file: File::from_words([0; INFO_WORDS]), device: Device::Memory });
-        let state = &mut Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western };
+        let state = &mut Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western, word: Word::Narrow };
         let file = MmioHandle::from_arg(handle);
         let (size, flags) = (DataLength::from_arg(second), Flags::from_arg(0));
         prop_assert_eq!(asked::<Read>(state, (file, Va::new(first), size)), Call::Read { to: first, count: second });
@@ -37,9 +39,9 @@ proptest! {
         prop_assert_eq!(asked::<CreateChunk>(state, (file, Va::new(first), Flags::from_arg(second))), Call::CreateChunk { at: first, flags: second });
         prop_assert_eq!(asked::<Close>(state, (file, flags)), Call::Close { flags: 0 });
         prop_assert_eq!(asked::<Flush>(state, (file, flags)), Call::Flush { flags: 0 });
-        prop_assert_eq!(asked::<Advance>(state, (file, Va::new(0), flags)), Call::Advance { given: None, flags: 0 });
-        let message = (file, MessageNumber::from_arg(first), Param::from_arg(second), Param::from_arg(third));
-        prop_assert_eq!(asked::<SendMessage>(state, message), Call::Send { message: first, first: second, second: third });
+        prop_assert_eq!(asked::<Advance>(state, (file, MmioInfoAt::from_arg(0), flags)), Call::Advance { given: None, flags: 0 });
+        let message = (file, MessageNumber::from_arg(first), SizeT(u64::from(second)), SizeT(u64::from(third)));
+        prop_assert_eq!(asked::<SendMessage>(state, message), Call::Send { message: first, first: u64::from(second), second: u64::from(third) });
         prop_assert_eq!(Close::request(state, (file, Flags::from_arg(first | 1))).is_ok(), false);
         let same = Va::new(0x100);
         prop_assert!(Descend::request(state, (file, same, same, flags)).is_err());

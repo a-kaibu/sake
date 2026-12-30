@@ -31,24 +31,31 @@ pub(super) fn constant(cells: &[Cell]) -> bool {
 
 /// 数を `kind` の成分の型にする。
 fn converted(cell: Cell, kind: Kind) -> Cell {
-    let known = cell.known.map(|known| match (kind, known) {
-        (Kind::Int, Known::Int(_)) | (Kind::Bool, Known::Bool(_)) => known,
-        // 小数から整数への定数の変換は求めない。
-        (Kind::Int, Known::Float(_) | Known::Bool(_) | Known::Opaque) => Known::Opaque,
-        (Kind::Bool, Known::Int(_) | Known::Float(_) | Known::Opaque) => known.float().map(|value| Known::Bool(value != 0.0)).absent(Absent::Declined, Known::Opaque),
-        (Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 | Kind::Mat2 | Kind::Mat3 | Kind::Mat4 | Kind::Sampler2D, _) => known.float().map(Known::Float).absent(Absent::Declined, Known::Opaque),
+    let base = kind.base();
+    let known = cell.known.map(|known| {
+        if base == Kind::Float {
+            known.float().map(Known::Float).absent(Absent::Declined, Known::Opaque)
+        } else if base == Kind::Bool {
+            known.float().map(|value| Known::Bool(value != 0.0)).absent(Absent::Declined, Known::Opaque)
+        } else if matches!(known, Known::Int(_)) {
+            known
+        } else {
+            // 小数と真偽から整数への定数の変換は求めない。
+            Known::Opaque
+        }
     });
     Cell { known, sources: cell.sources }
 }
 
 /// 書かれた数。
 fn literal(text: &[u8], kind: Kind) -> Known {
-    let read = match kind {
-        Kind::Bool => Some(Known::Bool(text == b"true")),
-        Kind::Int => integer(text).and_then(|value| i32::try_from(value).ok()).map(Known::Int),
-        Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 | Kind::Mat2 | Kind::Mat3 | Kind::Mat4 | Kind::Sampler2D => {
-            core::str::from_utf8(text).ok().and_then(|text| text.parse().ok()).map(Known::Float)
-        }
+    let base = kind.base();
+    let read = if base == Kind::Bool {
+        Some(Known::Bool(text == b"true"))
+    } else if base == Kind::Int {
+        integer(text).and_then(|value| i32::try_from(value).ok()).map(Known::Int)
+    } else {
+        core::str::from_utf8(text).ok().and_then(|text| text.parse().ok()).map(Known::Float)
     };
     // 読めない書き方の数は、値の分からない定数。
     read.absent(Absent::Declined, Known::Opaque)

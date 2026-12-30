@@ -58,6 +58,8 @@ impl Machine<'_> {
             let last = self.length(&name).saturating_sub(1);
             let at = known.map(|at| at.min(last)).absent(Absent::Unset, last);
             vec![Cell::input(Source::Uniform(name, at)); width]
+        } else if let Some(varying) = name.strip_prefix("i.v_") {
+            vec![Cell::input(Source::Varying(varying.as_bytes().to_vec())); width]
         } else {
             let cells = self.env.get(&self.key(name)).cloned().absent(Absent::Unset, Vec::new());
             match known {

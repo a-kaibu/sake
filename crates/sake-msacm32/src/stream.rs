@@ -5,23 +5,22 @@
 
 mod opening;
 use self::opening::{touch, acm_stream_open};
-pub(super) use self::opening::{converts, OpenArgs, open_built_in};
+pub(super) use self::opening::{converts, open_built_in};
+pub(super) use sake_msacm32_core::drivers::OpenArgs;
 mod headers;
 use self::headers::{acm_stream_prepare_header, acm_stream_unprepare_header, acm_stream_convert};
 use sake::win::args::{AcmHandle, DataLength, Flags};
 
 use super::Msacm32;
-use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, put};
+use super::driver::{INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, put};
 pub(super) use sake_msacm32_core::state::{Buffers, Stream};
 use super::own;
+use sake_msacm32_core::calls::{self, plain};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-
-#[cfg(kani)]
-mod proofs;
 
 /// 流れの関数。
 pub static APIS: [Api; 7] = [
@@ -29,7 +28,7 @@ pub static APIS: [Api; 7] = [
     api!(Msacm32, "acmStreamConvert", acm_stream_convert),
     api!(Msacm32, "acmStreamOpen", acm_stream_open, loads Unmeasured),
     api!(Msacm32, "acmStreamPrepareHeader", acm_stream_prepare_header),
-    api!(Msacm32, "acmStreamReset", acm_stream_reset),
+    api!(Msacm32, "acmStreamReset", narrow pure(super::view::handles) calls::stream_reset),
     api!(Msacm32, "acmStreamSize", acm_stream_size),
     api!(Msacm32, "acmStreamUnprepareHeader", acm_stream_unprepare_header),
 ];
@@ -73,29 +72,6 @@ fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle,
         touch(ctx, &stream.conversion)?;
     }
     Ok(Reply::Return(NOERROR))
-}
-
-/// 流れが開いているか (`standing`) と、旗 `flags` だけで決まる答え。
-///
-/// # 契約
-/// - 後: 開いていなければ旗によらず MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は MMSYSERR_NOERROR @kani(acm_stream_flags) @test(sake::guests acmedge::the_default_host_matches_windows)
-const fn plain(standing: bool, flags: u32) -> u32 {
-    if !standing {
-        INVALHANDLE
-    } else if flags == 0 {
-        NOERROR
-    } else {
-        INVALFLAG
-    }
-}
-
-/// acmStreamReset。同期の流れには待っている変換が無いので、状態は変わらない。
-///
-/// # 契約
-/// - 後: [`plain`] の答え @test(sake::guests acmstream::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
-fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
-    Ok(Reply::Return(plain(ctx.dll().handles.streaming(handle.0), flags.0)))
 }
 
 /// acmStreamSize。

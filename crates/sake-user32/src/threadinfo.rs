@@ -8,18 +8,12 @@
 //! - 最後に活性だったウィンドウは、持ち主を辿った一番上のウィンドウだけが覚える。持たれるウィンドウは、さらに持つウィンドウが
 //!   活性でも自分を返す。覚えたウィンドウが壊れればその持ち主に替わり、隠れただけでは変わらない。
 
-use sake_num::{Absent, OrAbsent};
-use sake::win::args::ThreadNumber;
-
 use kome::ThreadId;
 
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
-use sake::win::Reply;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::Api;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use crate::User;
 use crate::seq::Words;
 use sake::win::Env;
@@ -28,18 +22,14 @@ use super::{Message, TickCount};
 use super::{Family, Hwnd};
 use sake_user32_core::lastpopup::{self, get_last_active_popup};
 use sake_user32_core::stray::Strays;
+use sake_user32_core::caret::Caret;
+use sake_user32_core::threadinfo::{self, Threads, get_gui_thread_info};
 
 /// スレッドの欄の関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "GetGUIThreadInfo", get_gui_thread_info),
+    row!(User32, "GetGUIThreadInfo", narrow pure(thread_info) get_gui_thread_info, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetLastActivePopup", pure(last_popups) get_last_active_popup),
 ];
-
-/// 拒む使い方を伝えるときの名前。
-const API: &str = "GetGUIThreadInfo";
-
-/// GUITHREADINFO の cbSize。
-const INFO_SIZE: u32 = 48;
 
 impl User {
     /// ウィンドウ `hwnd` を活性にする (`behind` なら前面は他のアプリのまま)。活性にする所は全てここを通る。
@@ -62,66 +52,27 @@ impl User {
     }
 }
 
-/// `hwnd` をスレッド `thread` が作っていればそのハンドル、他は 0。
-///
-/// # 契約
-/// - 後: `thread` の作ったウィンドウならハンドル、他は 0 @test(sake::guests guiinfo::the_default_host_matches_windows)
-fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
-    hwnd.filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.thread == thread)).map(|hwnd| hwnd.0).absent(Absent::Unset, 0)
+impl Threads for User {
+    fn queued(&self, thread: ThreadId) -> bool {
+        self.queues.get(&thread).is_some()
+    }
+
+    fn caret(&self, thread: ThreadId) -> Result<Caret, User32Case> {
+        if self.blinks.contains_key(&thread) {
+            return Err(User32Case::ControlCaret);
+        }
+        Ok(self.carets.of(thread))
+    }
 }
 
-/// このプロセスの番号 `id` のスレッド。
-///
-/// # 契約
-/// - 拒む: 無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None`
-/// - 後: 番号 `id` のスレッド @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<ThreadId> {
-    let found = ctx.core().thread_with_id(id);
-    found.filter(|thread| *thread == ctx.thread() || ctx.dll().queues.get(thread).is_some())
-}
-
-/// 番号 `id` のスレッド (0 は前面のウィンドウのスレッド)。
-///
-/// # 契約
-/// - 拒む: 番号 0 で、別のスレッドのウィンドウが前面へ来る途中か、このアプリのウィンドウが前面でなければ `Unsupported`
-/// - 後: このプロセスの番号 `id` のスレッド。無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None` @test(sake::guests threadinfo::the_default_host_matches_windows)
-fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, End> {
-    if id != 0 {
-        return Ok(thread_with_queue(ctx, id));
-    }
-    let activation = &ctx.dll().desktop.activation;
-    if activation.coming().is_some() {
-        return Err(unsupported(API, User32Case::ForegroundComing));
-    }
-    let front = activation.foreground().and_then(|hwnd| ctx.dll().window(hwnd.0));
-    front.map(|window| Some(window.thread)).ok_or(unsupported(API, User32Case::OtherAppWindowForeground))
-}
-
-/// # 契約
-/// - 拒む: [`asked_thread`] の拒むもの、スレッドのキャレットをコントロールが持つか、kome の失敗か、最後のエラーを書けなければ `End`
-/// - 後: 番号のスレッドの印 (0)、活性・フォーカス・捕まえのウィンドウ、メニューと動かし中のウィンドウ (NULL)、挿入点のウィンドウと長方形を cbSize の後ろへ書いて TRUE。cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation @test(sake::guests guiinfo::the_default_host_matches_windows) @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests wininfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, Va)) -> Result<Reply, End>)]
-fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (ThreadNumber, Va)) -> Result<Reply, End> {
-    let size = match ctx.read_or_raise::<u32>(info)? {
-        Ok(size) => size,
-        Err(reply) => return Ok(reply),
-    };
-    if size != INFO_SIZE {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let Some(thread) = asked_thread(ctx, id.0)? else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
-    let user = ctx.dll();
-    let active = owned_by(user, thread, user.desktop.activation.active());
-    let capture = owned_by(user, thread, user.desktop.capture);
-    let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).map(|hwnd| hwnd.0).absent(Absent::Unset, 0);
-    let (caret, [left, top, right, bottom]) = super::caret::own(user, thread, API)?.bounds().map_err(|case| unsupported(API, case))?.map(|(owner, rect)| (owner.0, rect)).absent(Absent::Unset, (0, [0; 4]));
-    let fields = le_bytes(&[0, active, focus, capture, 0, 0, caret, left, top, right, bottom]);
-    match ctx.write_or_raise(info.wrapping_add(4), &fields)? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(reply) => Ok(reply),
-    }
+/// `GetGUIThreadInfo` の借りる状態。
+fn thread_info<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> threadinfo::View<'a> {
+    let (process, current) = (ctx.process(), ctx.thread());
+    let (user, _, core, env) = ctx.layers();
+    let user: &User = user;
+    let activation = &user.desktop.activation;
+    let guest = sake::win::step::Guest::new(env, process);
+    threadinfo::View { ids: core, current, threads: user, windows: &user.windows, active: activation.active(), capture: user.desktop.capture, coming: activation.coming().is_some(), front: activation.foreground(), guest }
 }
 
 /// スレッド `thread` の列へ、今の時刻とカーソルの位置で、ウィンドウの無いメッセージを積む。列が無ければ作る。

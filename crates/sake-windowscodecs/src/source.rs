@@ -10,7 +10,8 @@ use std::rc::Rc;
 use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
-use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes};
+use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes, pixels};
+pub(super) use sake_windowscodecs_core::source::pixels::CopyPixels;
 pub(super) use sake_windowscodecs_core::source::palettes::CopyPalette;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, Operation, Step, concluded, ended};
 use sake_save::Save;
@@ -23,7 +24,7 @@ use super::cases::WindowscodecsCase;
 use super::converter::converted;
 use super::foreign;
 use super::frame;
-use super::objects::{Facts, Halt, Object, given, object, object_mut, read, settled, write, replied, carried};
+use super::objects::{Facts, Halt, Object, object, object_mut, read, settled, write, replied, carried};
 use sake_image::Container;
 use sake_windowscodecs_core::rect::Words;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -42,7 +43,7 @@ mod copying;
 
 pub(super) use rows::{Rows, row_len, rows};
 pub(super) use copying::{Buffer, laid, pasted, words_at};
-use copying::{copied, guest};
+use copying::guest;
 
 /// [`table::facts`] の答えを、呼ばれた関数の止まり方にする。
 fn told<T>(api: &'static str, found: Result<T, Unread>) -> Result<T, Halt> {
@@ -77,24 +78,8 @@ pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Co
     table::streamed(&ctx.dll().objects, this)
 }
 
-pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    table::reads_guest(&ctx.dll().objects, this)
-}
-
 pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     table::locks(&ctx.dll().objects, this)
-}
-
-/// ゲストが源として渡したポインタの、大きさ・形式・解像度。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタは `ForeignSource` で止まる。ほかは [`facts`] と同じ
-/// - 後: 源の [`facts`] @test(sake::guests wicconvert::the_default_host_matches_windows)
-pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    if ctx.dll().objects.kind_ref(this).is_none() || super::foreign::view::source_of(ctx, this).is_some() {
-        return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
-    }
-    facts(ctx, api, this)
 }
 
 /// 源のパレット。
@@ -157,20 +142,58 @@ pub(super) fn copy_palette_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: Co
     concluded(ctx, API, outcome)
 }
 
-/// IWICBitmapSource::CopyPixels。
+/// CopyPixels の頼みを行う。`Err` は呼び出しの全体の答え。
+fn fulfilled(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: pixels::Wanted) -> Result<Result<pixels::Supplied, Reply>, Halt> {
+    match wanted {
+        pixels::Wanted::Elsewhere(call) => {
+            let pixels::Call { this, rect, stride, size, out } = call;
+            if let Some(reply) = guest(ctx, this, foreign::Call(rect, stride, size, out.get()))? {
+                return Ok(Err(reply));
+            }
+            Ok(match copy::started(ctx, this, rect, Buffer { stride, size }, out)? {
+                Some(reply) => Err(reply),
+                None => Ok(pixels::Supplied::Own),
+            })
+        }
+        pixels::Wanted::Copy { this, rect, format, stride, out } => {
+            let rows = rows(ctx, "IWICBitmapSource::CopyPixels", this, rect)?;
+            laid(ctx, &rows, (format, rect.size.width), (out, stride))?;
+            Ok(Ok(pixels::Supplied::Copied))
+        }
+    }
+}
+
+impl Carry<Windowscodecs> for pixels::Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<pixels::Supplied, N>, End> {
+        match fulfilled(ctx, self) {
+            Ok(Ok(supplied)) => Ok(Carried::Now(supplied, keep)),
+            Ok(Err(reply)) => Ok(Carried::Later(reply)),
+            Err(halt) => Ok(Carried::Later(settled(Err(halt))?)),
+        }
+    }
+
+    fn received(_: Arrived<'_>) -> Result<pixels::Supplied, End> {
+        Err(state("CopyPixels の頼みは後から届かない"))
+    }
+}
+
+/// 写し終えたビットマップの CopyPixels。
 ///
 /// # 契約
-/// - 拒む: 絵の源でない物なら `End`。矩形を読めないか置き場に書けなければ access violation
-/// - 後: 引数の拒みは [`asked`] の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, stride, size, out): (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End> {
-    if let Some(reply) = guest(ctx, this.0, foreign::Call(rect, stride.0, size.0, out.get()))? {
-        return Ok(reply);
-    }
-    let buffer = Buffer { stride: stride.0, size: size.0 };
-    match copy::started(ctx, this.0, rect, buffer, out) {
-        Ok(Some(reply)) | Err(Halt::Answer(reply)) => Ok(reply),
-        Err(Halt::End(end)) => Err(end),
-        Ok(None) => settled(copied(ctx, this.0, rect, buffer, out)),
+/// - 前: `this` は写し終えたビットマップ @caller
+/// - 拒む: [`CopyPixels`] の拒むもの
+/// - 後: [`CopyPixels`] の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
+pub(super) fn copy_pixels_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, Halt> {
+    const API: &str = "IWICBitmapSource::CopyPixels";
+    let mut step = CopyPixels::start(counting(ctx), args);
+    loop {
+        match step {
+            Ok(Step::Done(answer)) => return Ok(concluded(ctx, API, Ok(answer))?),
+            Ok(Step::Ask(wanted, next)) => match fulfilled(ctx, wanted)? {
+                Ok(supplied) => step = CopyPixels::resume(counting(ctx), next, supplied),
+                Err(reply) => return Ok(reply),
+            },
+            Err(halt) => return Ok(concluded(ctx, API, Err(halt))?),
+        }
     }
 }

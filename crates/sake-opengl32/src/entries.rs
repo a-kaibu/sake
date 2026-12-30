@@ -26,7 +26,7 @@ use sake_gl::driver::calls::{self as wgl_calls, Aimed};
 use sake_gl::driver::pixel::{self, Borrowed};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 218] = [
+pub static ENTRIES: [Api; 224] = [
     api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
     api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
     api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
@@ -193,7 +193,13 @@ pub static ENTRIES: [Api; 218] = [
     api!(Opengl32, "glUniform3fv", narrow pure(view) uniform::uniform_floats::<3>),
     api!(Opengl32, "glUniform4fv", narrow pure(view) uniform::uniform_floats::<4>),
     api!(Opengl32, "glUniform1i", narrow pure(view) uniform::uniform_integer),
-    api!(Opengl32, "glUniform1iv", narrow pure(view) uniform::uniform_integers),
+    api!(Opengl32, "glUniform1iv", narrow pure(view) uniform::uniform_integers::<1>),
+    api!(Opengl32, "glUniform2i", narrow pure(view) uniform::uniform_integer_pair),
+    api!(Opengl32, "glUniform3i", narrow pure(view) uniform::uniform_integer_triple),
+    api!(Opengl32, "glUniform4i", narrow pure(view) uniform::uniform_integer_quad),
+    api!(Opengl32, "glUniform2iv", narrow pure(view) uniform::uniform_integers::<2>),
+    api!(Opengl32, "glUniform3iv", narrow pure(view) uniform::uniform_integers::<3>),
+    api!(Opengl32, "glUniform4iv", narrow pure(view) uniform::uniform_integers::<4>),
     api!(Opengl32, "glUniformMatrix2fv", narrow pure(view) uniform::uniform_matrix::<2>),
     api!(Opengl32, "glUniformMatrix3fv", narrow pure(view) uniform::uniform_matrix::<3>),
     api!(Opengl32, "glUniformMatrix4fv", narrow pure(view) uniform::uniform_matrix::<4>),

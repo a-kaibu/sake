@@ -26,6 +26,7 @@ pub mod devcaps;
 pub mod dibits;
 pub mod dibsection;
 pub mod display;
+pub mod drawing;
 pub mod extras;
 pub mod extpen;
 pub mod faces;

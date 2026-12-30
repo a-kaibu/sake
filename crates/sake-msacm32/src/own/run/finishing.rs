@@ -1,7 +1,6 @@
 //! 仕事を終えて答える。
 
-use super::super::flow::Start;
-use super::super::manage::SUPPORT_AT;
+use sake_msacm32_core::drivers::{Start, SUPPORT_AT};
 use sake_msacm32_core::script::{with_word, word};
 use super::super::{OwnFlow, OpenOwn};
 use sake::end::End;
@@ -25,7 +24,7 @@ use super::*;
 /// - 失敗: 変えうる ctx — 表へ写した後で止まることがある
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job, Done) -> Result<Reply, End>)]
 pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply, End> {
-    let Job { operation, memory, .. } = job;
+    let Job { operation, memory, departure, .. } = job;
     let api = operation.api();
     let kept = if let Done::Started(Start::Made(begun)) = &done { begun.at } else { 0 };
     for at in memory.into_iter().filter(|at| *at != kept) {
@@ -67,9 +66,9 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
         }
         Done::Refreshed(Refreshed::Enum { target, instance, flags }) => return driver::listed(ctx, target, instance, flags),
         Done::Refreshed(Refreshed::Priority { object, out }) => return metrics::priority(ctx, object, out),
-        Done::Left(departure) => {
+        Done::Left => {
             ctx.dll_mut().handles.added.clear();
-            return departure.resume(ctx);
+            return departure.ok_or(state("片付けの続き"))?.resume(ctx);
         }
         Done::Started(Start::Answer(answer)) => answer,
         Done::Started(Start::BuiltIn) => {

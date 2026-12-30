@@ -26,7 +26,6 @@ fragment	crates/sake-ssa/src/lift/arith.rs#Exec<'_>::rotate crates/sake-ssa/src/
 fragment	crates/sake-files/tests/macos/answers.rs#stat crates/sake-linux/src/calls/stat.rs#Shape::of	種類を st_mode の上の桁にする対応。試験の答えは製品の式と別に持つ。意図した写し
 exact	crates/sake-dst-unix/src/store.rs#Faulty<S>::next crates/sake-files/tests/macos/refused.rs#Failing::next	Store の口を中の置き場所へ渡す 2 行だけが同じ (失敗させる条件が違う)。試験の土台は試験の crate に依存できない。意図した写し
 fragment	crates/sake-user32-core/src/timers/tests.rs#threads crates/sake/tests/common/kernel.rs#a_thread_and	kome のスレッドを作る 3 手が同じだけで、sake-user32-core の試験は sake の試験の共通部を引けない。意図した写し
-fragment	crates/sake-user32/src/enumerate.rs#find_window crates/sake-user32/src/enumerate.rs#find_window_ex	名前と題の読みは wanted に抽出済みで、残るのは A・W の関数名を選び、wanted の早い返しをそのまま返す行だけ。意図した写し
 exact	crates/sake-geom/src/tests/exhaustive.rs#points crates/sake-user32-core/src/corners.rs#points	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-geom/src/tests/exhaustive.rs#rectangles crates/sake-user32-core/src/corners.rs#rectangles	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-geom/src/tests/exhaustive.rs#shifted crates/sake-user32-core/src/corners.rs#shifted crates/sake-user32/src/geometry_tests.rs#shifted	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し

@@ -78,7 +78,7 @@ static BOOL equal(const char *left, const char *right) {
     return *left == *right;
 }
 
-static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
+static LRESULT CALLBACK procedure(MMIOINFO *info, UINT message, LPARAM first, LPARAM second) {
     put_value("  message", message);
     put(message == 3 && first != 0 ? (const char *)first : "");
     put_value(" second", (DWORD)second);

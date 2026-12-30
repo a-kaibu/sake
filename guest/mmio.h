@@ -7,6 +7,8 @@
 
 typedef void *HMMIO;
 
+/* mmsystem.h の構造体は 1 バイト詰め。番地の欄は x64 で 8 バイト。 */
+#pragma pack(push, 1)
 typedef struct {
     DWORD flags;
     DWORD io_proc_code;
@@ -25,6 +27,8 @@ typedef struct {
     DWORD reserved2;
     HMMIO mmio;
 } MMIOINFO;
+#pragma pack(pop)
+_Static_assert(sizeof(MMIOINFO) == (sizeof(void *) == 8 ? 100 : 72), "MMIOINFO");
 
 typedef struct {
     DWORD id;
@@ -34,7 +38,7 @@ typedef struct {
     DWORD flags;
 } MMCKINFO;
 
-typedef LONG(CALLBACK *MMIOPROC)(MMIOINFO *info, UINT message, LONG first, LONG second);
+typedef LRESULT(CALLBACK *MMIOPROC)(MMIOINFO *info, UINT message, LPARAM first, LPARAM second);
 
 IMPORT HMMIO WINAPI mmioOpenA(char *name, MMIOINFO *info, DWORD flags);
 IMPORT HMMIO WINAPI mmioOpenW(unsigned short *name, MMIOINFO *info, DWORD flags);
@@ -51,7 +55,7 @@ IMPORT MMRESULT WINAPI mmioDescend(HMMIO mmio, MMCKINFO *chunk, const MMCKINFO *
 IMPORT MMRESULT WINAPI mmioAscend(HMMIO mmio, MMCKINFO *chunk, UINT flags);
 IMPORT MMRESULT WINAPI mmioCreateChunk(HMMIO mmio, MMCKINFO *chunk, UINT flags);
 IMPORT MMIOPROC WINAPI mmioInstallIOProcA(DWORD code, MMIOPROC proc, DWORD flags);
-IMPORT LONG WINAPI mmioSendMessage(HMMIO mmio, UINT message, LONG first, LONG second);
+IMPORT LRESULT WINAPI mmioSendMessage(HMMIO mmio, UINT message, LPARAM first, LPARAM second);
 IMPORT DWORD WINAPI mmioStringToFOURCCA(LPCSTR text, UINT flags);
 IMPORT DWORD WINAPI mmioStringToFOURCCW(const unsigned short *text, UINT flags);
 

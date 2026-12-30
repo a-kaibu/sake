@@ -2,10 +2,17 @@
 
 use proptest::prelude::*;
 
-use super::{Times, calendar, file_time, order_of, to_local, to_utc};
+use super::{SECOND, Times, calendar, file_time, order_of, to_local, to_utc, today};
+use sake_variant::calendar::{DAY_SECONDS, civil};
 use crate::files::dostime::from_fields;
 
 proptest! {
+    #[test]
+    fn a_day_is_the_civil_date_of_its_seconds(days in 0_u64..100_000, of_day in 0_u64..DAY_SECONDS) {
+        let ticks = days.saturating_mul(DAY_SECONDS).saturating_add(of_day).saturating_mul(SECOND);
+        prop_assert_eq!(today(ticks, 0), civil(days));
+    }
+
     /// 地方時と世界時は往復し、順序は比べた通りで、書く 8 バイトは読み戻せる。
     #[test]
     fn file_times_go_there_and_back(first in any::<u64>(), second in any::<u64>(), bias in any::<i32>()) {
