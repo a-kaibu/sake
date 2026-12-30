@@ -33,12 +33,12 @@ mod proofs;
 pub static APIS: [Api; 8] = [
     row!(User32, "GetCaretBlinkTime", pure(crate::desktop::nothing) fixed::get_caret_blink_time, crate::frame::FirstUse::SIZED),
     row!(User32, "GetDoubleClickTime", pure(crate::desktop::nothing) fixed::get_double_click_time),
-    row!(User32, "GetInputState", narrow step(crate::queued::queuing) queued::GetInputState<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetInputState", narrow step(crate::msg::queued::queuing) queued::GetInputState<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetMessageExtraInfo", pure(last) calls::get_message_extra_info),
     row!(User32, "GetMessagePos", pure(last) calls::get_message_pos),
     row!(User32, "GetMessageTime", pure(last) calls::get_message_time),
     row!(User32, "GetQueueStatus", get_queue_status),
-    row!(User32, "SetMessageExtraInfo", narrow step(crate::queued::queuing) queued::SetMessageExtraInfo<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SetMessageExtraInfo", narrow step(crate::msg::queued::queuing) queued::SetMessageExtraInfo<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// GetQueueStatus の知っている種類。

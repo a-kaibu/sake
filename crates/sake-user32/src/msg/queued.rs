@@ -10,7 +10,7 @@ use sake_save::Save;
 use sake_user32_core::queued::{QueueAsk, Queuing};
 
 use crate::User;
-use crate::msg::ensure_queue_in;
+use super::ensure_queue_in;
 use crate::seq::Step;
 
 impl Carry<User> for QueueAsk {

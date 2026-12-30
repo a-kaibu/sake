@@ -11,6 +11,7 @@ use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
+pub(crate) mod queued;
 mod dispatcher;
 mod enqueue;
 mod send;
