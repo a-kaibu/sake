@@ -33,7 +33,7 @@ use super::store::Memory;
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::needs;
 use crate::dxgi::object::{Kind, let_go, make, put, put_words};
-use crate::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, INVALID_CALL, S_FALSE};
+use crate::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, INVALID_CALL};
 mod mapping;
 pub(super) use mapping::{map_deferred, unmap_deferred};
 use mapping::record_write;

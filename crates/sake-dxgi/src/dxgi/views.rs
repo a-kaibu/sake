@@ -1,5 +1,7 @@
 //! 処理の関数に渡す、状態の借用。
 
+use sake_d3d11_core::object::polling::Polling;
+use sake_kernel32::clock::PERFORMANCE_FREQUENCY;
 use sake_d3d11_core::object::offering::Offering;
 use sake_d3d11_core::object::unknown::Unknown;
 use sake_d3d11_core::object::binding::Binding;
@@ -66,4 +68,11 @@ pub(crate) fn offering<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Offering<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Offering { objects: &mut dll.objects, guest: Guest::new(env, process) }
+}
+
+/// 答えの受け取りの方法の、オブジェクトの表と時刻の周波数とゲストのメモリ。
+pub(crate) fn polling<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Polling<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Polling { objects: &dll.objects, frequency: PERFORMANCE_FREQUENCY, guest: Guest::new(env, process) }
 }

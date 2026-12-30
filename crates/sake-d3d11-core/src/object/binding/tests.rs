@@ -17,6 +17,8 @@ use crate::view::{Role, check};
 use sake_raster::shading::contents::Contents;
 use sake_winapi::step::{Operation, Step};
 
+mod queries;
+
 /// 直ちの文脈の面。
 const CONTEXT: u32 = 0x4000;
 /// 結び付ける物の面。
