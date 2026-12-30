@@ -4,7 +4,7 @@ pub(crate) use sake_d3d11_core::object::device::{Device, LATENCY};
 use sake_d3d11_core::address::Table;
 use sake_d3d11_core::gate::Gate;
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Number, Revision, ValueType, WorkOrder};
+use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Revision, ValueType};
 use super::Kind as Child;
 use sake_d3d11_core::device::{Accepted, accepted, known_level};
 use sake::end::End;
@@ -27,11 +27,8 @@ use sake::win::ole32::com::S_OK;
 mod creation;
 mod opening;
 mod queries;
-mod pacing;
 use creation::*;
 pub(crate) use opening::*;
-pub(super) use queries::*;
-pub(crate) use pacing::*;
 
 /// 実装している d3d11 の関数。
 pub static APIS: [Api; 2] = [

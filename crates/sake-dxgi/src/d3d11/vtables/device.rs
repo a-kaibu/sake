@@ -1,4 +1,8 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use sake_d3d11_core::object::settings::{check_counter_info, get_creation_flags, get_exception_mode, get_feature_level, get_list_flags, set_exception_mode, succeed_on_device};
+use sake_d3d11_core::object::unknown::{GetClassLinkage};
+use crate::dxgi::views::described;
+use crate::dxgi::views::objects;
 use sake_d3d11_core::object::unknown::{AddRef, GetDevice, GetImmediateContext, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
 use crate::dxgi::views::unknown;
 use sake_d3d11_core::object::context::{annotation_end, annotation_begin, annotation_mark, annotation_status};
@@ -41,18 +45,18 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResource", open_shared_resource)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckFormatSupport", check_format_support)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels", check_multisample_quality_levels)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounterInfo", check_counter_info)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounterInfo", narrow pure(described) check_counter_info)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounter", narrow pure(described) check_counter)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckFeatureSupport", check_feature_support)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D11Device3::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D11Device3::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::GetFeatureLevel", get_feature_level)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::GetCreationFlags", get_creation_flags)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::GetDeviceRemovedReason", get_device_removed_reason)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetFeatureLevel", narrow pure(described) get_feature_level)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetCreationFlags", narrow pure(described) get_creation_flags)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetDeviceRemovedReason", narrow pure(described) succeed_on_device)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext", narrow step(unknown) GetImmediateContext)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::SetExceptionMode", set_exception_mode)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::GetExceptionMode", get_exception_mode)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::SetExceptionMode", narrow pure(objects) set_exception_mode)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetExceptionMode", narrow pure(described) get_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext1", narrow step(unknown) GetImmediateContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", create_deferred_context)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", narrow step(creating) CreateBlendState1)),
@@ -122,7 +126,7 @@ pub static ID3D11CLASSINSTANCE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
-        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetClassLinkage", instance_linkage)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetClassLinkage", narrow step(unknown) GetClassLinkage)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDesc", narrow pure(described) instance_desc)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetInstanceName", narrow pure(described) instance_name)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetTypeName", narrow pure(described) instance_type_name)),
@@ -141,7 +145,7 @@ pub static ID3D11COMMANDLIST: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11CommandList::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D11CommandList::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(D3d11, "ID3D11CommandList::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
-        Slot::Api(api!(D3d11, "ID3D11CommandList::GetContextFlags", get_list_flags)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetContextFlags", narrow pure(described) get_list_flags)),
     ],
 };
 

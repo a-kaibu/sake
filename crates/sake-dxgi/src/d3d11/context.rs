@@ -4,7 +4,6 @@ use crate::dxgi::object::ended;
 use sake_d3d11_core::object::lookup;
 use sake::end::End;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::Kind;
 use sake_d3d11_core::lives::Id;
 
 impl Dxgi {
@@ -29,13 +28,5 @@ impl Dxgi {
     /// 面 `this` の文脈が、内容を変える命令を捨てるか。
     pub(super) fn drops(&self, api: &'static str, this: u32) -> Result<bool, End> {
         self.detached(self.context(api, this)?)
-    }
-
-    /// 装置 `device` の GetImmediateContext が返す文脈。
-    pub(super) fn immediate(&self, device: Id) -> Result<Id, End> {
-        match self.object(device)?.held().get(1) {
-            Some(second) if matches!(&self.object(device)?.kind, Kind::Device(found) if found.is_ten()) => Ok(*second),
-            Some(_) | None => self.kept(device),
-        }
     }
 }

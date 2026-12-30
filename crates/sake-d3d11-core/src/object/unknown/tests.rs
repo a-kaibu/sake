@@ -21,6 +21,8 @@ use crate::faces::Face;
 use crate::lives::Id;
 use crate::resource::MISC_KEYED;
 
+mod owners;
+
 /// GUID の番地。
 const NAME: u32 = 0x7000;
 
@@ -51,7 +53,7 @@ fn named(guid: [u8; 16]) -> BTreeMap<u32, u8> {
     memory
 }
 
-fn view<'a>(objects: &'a mut Objects<Kind>, farewells: &'a mut Vec<u32>, memory: &'a mut BTreeMap<u32, u8>) -> Unknown<'a> {
+pub(super) fn view<'a>(objects: &'a mut Objects<Kind>, farewells: &'a mut Vec<u32>, memory: &'a mut BTreeMap<u32, u8>) -> Unknown<'a> {
     Unknown { objects, farewells, guest: Guest::sole(memory) }
 }
 

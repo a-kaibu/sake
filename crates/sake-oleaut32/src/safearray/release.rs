@@ -17,7 +17,7 @@ use crate::work::{Called, Op, Errand, start};
 use sake_oleaut32_core::descriptor::{Elements, Job, detached};
 use sake_oleaut32_core::layout::{BORROWED, CREATE_VECTOR, STATIC, size};
 use sake_oleaut32_core::descriptor::HIDDEN;
-use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, S_OK, Stop, bounds_at, failed, free, put, settled};
+use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, S_OK, Stop, bounds_at, failed, free, put, settled, read, written, owned};
 
 /// 配列を放す関数。
 pub static APIS: [Api; 3] = [
@@ -37,7 +37,7 @@ fn unlocked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Option<Array>
     if array == 0 {
         return Ok(None);
     }
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    let array = read(ctx, array, E_INVALIDARG)?;
     if array.locks == 0 { Ok(Some(array)) } else { Err(failed(DISP_E_ARRAYISLOCKED)) }
 }
 
@@ -49,7 +49,7 @@ fn unlocked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Option<Array>
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<bool, Stop>)]
 pub(crate) fn locked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<bool, Stop> {
-    Ok(array != 0 && Array::read(ctx, array, E_INVALIDARG)?.locks != 0)
+    Ok(array != 0 && read(ctx, array, E_INVALIDARG)?.locks != 0)
 }
 
 /// 番地 `array` の配列のデータを、要素の持つものと共に放し、`whole` なら自分のものの記述も放す手順を積む。
@@ -64,7 +64,7 @@ pub(crate) fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array:
     let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
     let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).absent(Absent::OutOfRange, u32::MAX) };
     work.next(&[Op::Finish { array, bytes, whole }]);
-    if bytes != 0 && let Some(owned) = array.owned(work.api())? {
+    if bytes != 0 && let Some(owned) = owned(ctx, array)? {
         work.next(&[Op::Elements(Elements::new(owned, array.stored(), 0..bytes, Job::Drop))]);
     }
     Ok(())
@@ -86,11 +86,11 @@ pub(crate) fn finish(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: 
     }
     if array.data != 0 {
         if array.has(CREATE_VECTOR) {
-            array.set_features(ctx, detached(array.features))?;
+            written(ctx, |guest| array.set_features(guest, detached(array.features)))?;
         } else {
             free(ctx, api, array.data)?;
         }
-        array.set_data(ctx, 0)?;
+        written(ctx, |guest| array.set_data(guest, 0))?;
     }
     if whole {
         free(ctx, api, array.at.wrapping_sub(HIDDEN))?;
@@ -105,8 +105,8 @@ pub(crate) fn finish(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: 
 /// - 後: 錠の数を一つ減らした @test(sake::guests saown::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<(), Stop>)]
 pub(crate) fn unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<(), Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
-    array.set_locks(ctx, array.locks.saturating_sub(1))
+    let array = read(ctx, array, E_INVALIDARG)?;
+    written(ctx, |guest| array.set_locks(guest, array.locks.saturating_sub(1)))
 }
 
 /// 番地 `array` の記述だけを放す。

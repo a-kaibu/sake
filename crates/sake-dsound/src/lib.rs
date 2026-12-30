@@ -10,14 +10,11 @@ extern crate flux_core;
 pub mod cases;
 pub mod api;
 pub mod buffer;
-mod device;
-mod endpoint;
 mod needs;
 pub mod notify;
 mod playback;
 #[cfg(kani)]
 mod proofs;
-mod stage;
 pub mod vtables;
 mod version;
 
@@ -25,6 +22,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 pub(crate) use sake_dsound_core::object::{Kind, Object, Version};
+mod view;
 pub(crate) use sake_dsound_core::state::{Buffer, Device, Notification};
 
 use kome::{ObjectId, ThreadId};

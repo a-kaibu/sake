@@ -16,7 +16,7 @@ use crate::faces::{Face, Iid, iid};
 use crate::lives::{Id, Refused};
 
 /// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
+pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 
 /// 面を書く先。
 #[derive(Clone, Debug, Save)]
@@ -37,7 +37,7 @@ impl Ask for Releasing {
 #[derive(Clone, Debug, Save)]
 pub struct Released;
 
-type Queried = Result<Step<Making, Querying>, Halt>;
+pub(super) type Queried = Result<Step<Making, Querying>, Halt>;
 
 /// どの面でも同じ QueryInterface。
 ///
@@ -52,30 +52,40 @@ impl Operation for QueryInterface {
     type Ask = Making;
     type Next = Querying;
 
-    fn start(mut unknown: Unknown<'_>, (this, wanted, out): Self::Args) -> Queried {
+    fn start(unknown: Unknown<'_>, (this, wanted, out): Self::Args) -> Queried {
         let id = face_of(unknown.objects, this.0)?;
-        let bytes = unknown.guest.read::<16>(wanted)?;
-        let name = match iid(&bytes) {
-            Some(Iid::Direct3d10) => return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into())),
-            Some(Iid::Later) => return Err(Halt::Refused(D3d11CoreCase::LaterInterface.into())),
-            name => name,
-        };
-        let shape = shape(unknown.objects, id)?;
-        if name.is_some_and(|name| shape.unported(name)) {
-            return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into()));
-        }
-        let answered = if name == Some(Iid::DxgiKeyedMutex) { keyed(unknown.objects, id).then_some(Face::KeyedMutex) } else { name.and_then(|name| shape.answer(name)) };
-        let Some(face) = answered else {
-            unknown.guest.write(out, &0u32.to_le_bytes())?;
-            return Ok(Step::Done(Answer::new(E_NOINTERFACE)));
-        };
-        Ok(Step::Ask(Making { which: Which::Known(id), face, then: None }, Querying { out }))
+        hand(unknown, id, wanted, out)
     }
 
-    fn resume(mut unknown: Unknown<'_>, next: Querying, address: u32) -> Queried {
-        unknown.guest.write(next.out, &address.to_le_bytes())?;
-        Ok(Step::Done(Answer::new(0)))
+    fn resume(unknown: Unknown<'_>, next: Querying, address: u32) -> Queried {
+        answered(unknown, next, address)
     }
+}
+
+/// オブジェクト `id` の、`wanted` の IID に答える面を `out` へ書いて参照を一つ増やす。
+pub(super) fn hand(mut unknown: Unknown<'_>, id: Id, wanted: Va, out: Va) -> Queried {
+    let bytes = unknown.guest.read::<16>(wanted)?;
+    let name = match iid(&bytes) {
+        Some(Iid::Direct3d10) => return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into())),
+        Some(Iid::Later) => return Err(Halt::Refused(D3d11CoreCase::LaterInterface.into())),
+        name => name,
+    };
+    let shape = shape(unknown.objects, id)?;
+    if name.is_some_and(|name| shape.unported(name)) {
+        return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into()));
+    }
+    let answer = if name == Some(Iid::DxgiKeyedMutex) { keyed(unknown.objects, id).then_some(Face::KeyedMutex) } else { name.and_then(|name| shape.answer(name)) };
+    let Some(face) = answer else {
+        unknown.guest.write(out, &0u32.to_le_bytes())?;
+        return Ok(Step::Done(Answer::new(E_NOINTERFACE)));
+    };
+    Ok(Step::Ask(Making { which: Which::Known(id), face, then: None }, Querying { out }))
+}
+
+/// 面の番地を書いて S_OK。
+pub(super) fn answered(mut unknown: Unknown<'_>, next: Querying, address: u32) -> Queried {
+    unknown.guest.write(next.out, &address.to_le_bytes())?;
+    Ok(Step::Done(Answer::new(0)))
 }
 
 /// どの面でも同じ AddRef — 増やした後の参照の数を返す。

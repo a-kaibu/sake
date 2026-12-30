@@ -19,14 +19,13 @@ use sake_vector::real::Real;
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::draw::ready;
-use super::object::{Object, given, stranger};
+use super::object::given;
 use super::target::target;
 use self::renderer::dips;
 use self::steps::begun;
 
 mod renderer;
 mod steps;
-pub(super) use renderer::renderer_glyph_run;
 pub(super) use steps::{returned};
 
 /// DrawText の名前。
@@ -205,12 +204,4 @@ pub(super) fn draw_text(ctx: &mut Ctx<'_, '_, D2d1>, (this, string, length, form
     let function = ctx.function_address(Dll::Dwrite, "DWriteCreateFactory")?;
     let args = vec![Arg::Value(0), Arg::Block(FACTORY.to_vec()), Arg::Block(vec![0; 4])];
     Ok(sake::win::leaf::call(ctx, function, args, &super::Next::Layout(Step::Factory(job, text))))
-}
-
-/// `this` の描き手。
-pub(super) fn painter(ctx: &Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Painter, End> {
-    match ctx.dll().objects.kind_ref(this) {
-        Some(Object::Renderer(painter)) => Ok(*painter),
-        _ => Err(stranger(api)),
-    }
 }

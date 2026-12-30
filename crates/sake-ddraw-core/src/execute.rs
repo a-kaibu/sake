@@ -234,5 +234,6 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
     Ok(Run { steps, made: made.places })
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

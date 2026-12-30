@@ -3,22 +3,37 @@
 use core::fmt::Debug;
 
 use sake_save::Save;
-use sake_winapi::invoke::{Argument, Invoke, Reporting, Returned};
+use sake_winapi::invoke::{Argument, Floating, Invoke, Reporting, Returned};
 
-use super::{Arrived, Carried, Carry, Keep};
+use super::{Arrived, Called, Carried, Carry, Keep};
 use crate::end::End;
-use crate::win::callback::{Arg, Callback};
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::{Reply, state};
 
+/// 頼み `invoke` の呼び出し。戻った後は `then`。
+fn called(invoke: Invoke, then: Then) -> Reply {
+    let args = invoke.args.into_iter().map(|argument| match argument {
+        Argument::Value(value) => Arg::Value(value),
+        Argument::LongPtr(value) => Arg::Exact(value),
+        Argument::Block(bytes) => Arg::Record(bytes),
+    });
+    Reply::Call(Callback { target: invoke.target, args: args.collect(), then })
+}
+
+impl<D: DllState> Carry<D> for Floating {
+    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
+        Ok(Carried::Later(called(self.0, Then::StepSingle(Called::Asked(keep.resume())))))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Returned, End> {
+        <Invoke as Carry<D>>::received(arrived)
+    }
+}
+
 impl<D: DllState> Carry<D> for Invoke {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
-        let args = self.args.into_iter().map(|argument| match argument {
-            Argument::Value(value) => Arg::Value(value),
-            Argument::LongPtr(value) => Arg::Exact(value),
-            Argument::Block(bytes) => Arg::Record(bytes),
-        });
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args: args.collect(), then: keep.then() })))
+        Ok(Carried::Later(called(self, keep.then())))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Returned, End> {

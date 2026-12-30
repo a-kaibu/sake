@@ -34,6 +34,9 @@ sake_core::cases! {
         LaterInterface = "Windows 10 以後に足されたインターフェイスの照会",
         NullPrivateData = "大きさのある NULL のデータ",
         DriverType = "測っていない描画器の種類",
+        BufferParent = "鎖の裏の面の持ち主",
+        ReclaimNothing = "数が 0 の ReclaimResources",
+        NotCommandList = "コマンドの並びでないオブジェクト",
         ReadOnlyDepth = "書くのを止めた深さの見え方",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
