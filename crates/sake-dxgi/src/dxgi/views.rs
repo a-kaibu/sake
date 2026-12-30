@@ -3,6 +3,7 @@
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::lives::Objects;
 use sake_d3d11_core::object::Kind;
+use sake_d3d11_core::object::context::Contexts;
 use sake_d3d11_core::object::describing::Described;
 use sake_winapi::guest::Guest;
 
@@ -18,4 +19,11 @@ pub(crate) fn described<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Described<'a> {
 /// 書き換えるオブジェクトの表。
 pub(crate) fn objects<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> &'a mut Objects<Kind> {
     &mut ctx.dll_mut().objects
+}
+
+/// 文脈の状態の方法の、オブジェクトの表と捨てる文脈とゲストのメモリ。
+pub(crate) fn contexts<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Contexts<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Contexts { objects: &mut dll.objects, discarded: &mut dll.discarded, guest: Guest::new(env, process) }
 }

@@ -1,5 +1,8 @@
 //! 直ちの文脈の仮想関数の表。
 
+use sake_d3d11_core::object::context::{get_type, context_word, mark_with_number, annotation_status, ia_set_primitive_topology, ia_get_primitive_topology};
+use sake_d3d11_core::object::viewports::{rs_set_viewports, rs_get_viewports, rs_set_scissor_rects, rs_get_scissor_rects};
+use crate::dxgi::views::contexts;
 use crate::d3d11::bind::{clear_state, cs_get_shader_resources, cs_get_unordered_access_views, cs_set_shader_resources, cs_set_unordered_access_views, ds_get_shader_resources, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_get_shader_resources, hs_set_shader_resources, om_get_both, om_get_render_targets, om_set_both, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
 use crate::d3d11::resolve::resolve_subresource;
 use crate::d3d11::shrink::generate_mips;
@@ -7,14 +10,14 @@ use crate::d3d11::compute::{copy_structure_count, dispatch, dispatch_indirect};
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view, clear_unordered_access_view_float, clear_unordered_access_view_uint, clear_view};
 use crate::d3d11::command::{execute_command_list, finish_command_list};
 use crate::d3d11::context_state::swap_context_state;
-use crate::d3d11::context::{annotation_status, context_end_event, get_context_flags, get_device, get_type, mark_with_number};
+use crate::d3d11::context::get_device;
 use crate::d3d11::constants::{cs_get_constant_buffers, cs_get_constant_buffers1, cs_get_samplers, cs_set_constant_buffers, cs_set_constant_buffers1, cs_set_samplers, ds_get_constant_buffers, ds_get_constant_buffers1, ds_get_samplers, ds_set_constant_buffers, ds_set_constant_buffers1, ds_set_samplers, gs_get_constant_buffers, gs_get_constant_buffers1, gs_get_samplers, gs_set_constant_buffers, gs_set_constant_buffers1, gs_set_samplers, hs_get_constant_buffers, hs_get_constant_buffers1, hs_get_samplers, hs_set_constant_buffers, hs_set_constant_buffers1, hs_set_samplers, ps_get_constant_buffers, ps_get_constant_buffers1, ps_get_samplers, ps_set_constant_buffers, ps_set_constant_buffers1, ps_set_samplers, vs_get_constant_buffers, vs_get_constant_buffers1, vs_get_samplers, vs_set_constant_buffers, vs_set_constant_buffers1, vs_set_samplers};
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_indexed_instanced_indirect, draw_instanced, draw_instanced_indirect, draw_vertices};
-use crate::d3d11::input::{ia_get_index_buffer, ia_get_primitive_topology, ia_get_vertex_buffers, ia_set_index_buffer, ia_set_primitive_topology, ia_set_vertex_buffers, so_get_targets, so_set_targets};
+use crate::d3d11::input::{ia_get_index_buffer, ia_get_vertex_buffers, ia_set_index_buffer, ia_set_vertex_buffers, so_get_targets, so_set_targets};
 use crate::d3d11::copy::{copy_resource, copy_subresource_region, copy_subresource_region1, discard_resource, discard_view, discard_view1, update_subresource, update_subresource1};
 use crate::d3d11::map::{map, unmap};
 use crate::d3d11::query::{begin, end, get_data, get_predication, set_predication};
-use crate::d3d11::raster::{om_get_blend_state, om_get_depth_stencil_state, om_set_blend_state, om_set_depth_stencil_state, rs_get_scissor_rects, rs_get_state, rs_get_viewports, rs_set_scissor_rects, rs_set_state, rs_set_viewports};
+use crate::d3d11::raster::{om_get_blend_state, om_get_depth_stencil_state, om_set_blend_state, om_set_depth_stencil_state, rs_get_state, rs_set_state};
 use crate::d3d11::shader::{cs_get_shader, cs_set_shader, ds_get_shader, ds_set_shader, gs_get_shader, gs_set_shader, hs_get_shader, hs_set_shader, ia_get_input_layout, ia_set_input_layout, ps_get_shader, ps_set_shader, vs_get_shader, vs_set_shader};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
@@ -51,7 +54,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DrawInstanced", draw_instanced)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSSetConstantBuffers", gs_set_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSSetShader", gs_set_shader)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IASetPrimitiveTopology", ia_set_primitive_topology)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IASetPrimitiveTopology", narrow pure(contexts) ia_set_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSSetShaderResources", vs_set_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSSetSamplers", vs_set_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Begin", begin)),
@@ -71,8 +74,8 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Dispatch", dispatch)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DispatchIndirect", dispatch_indirect)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetState", rs_set_state)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetViewports", rs_set_viewports)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetScissorRects", rs_set_scissor_rects)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetViewports", narrow pure(contexts) rs_set_viewports)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetScissorRects", narrow pure(contexts) rs_set_scissor_rects)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CopySubresourceRegion", copy_subresource_region)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CopyResource", copy_resource)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::UpdateSubresource", update_subresource)),
@@ -110,7 +113,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IAGetIndexBuffer", ia_get_index_buffer)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSGetConstantBuffers", gs_get_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSGetShader", gs_get_shader)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IAGetPrimitiveTopology", ia_get_primitive_topology)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IAGetPrimitiveTopology", narrow pure(contexts) ia_get_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSGetShaderResources", vs_get_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSGetSamplers", vs_get_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetPredication", get_predication)),
@@ -122,8 +125,8 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMGetDepthStencilState", om_get_depth_stencil_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SOGetTargets", so_get_targets)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetState", rs_get_state)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetViewports", rs_get_viewports)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetScissorRects", rs_get_scissor_rects)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetViewports", narrow pure(contexts) rs_get_viewports)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetScissorRects", narrow pure(contexts) rs_get_scissor_rects)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSGetShaderResources", hs_get_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSGetShader", hs_get_shader)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSGetSamplers", hs_get_samplers)),
@@ -139,8 +142,8 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetConstantBuffers", cs_get_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearState", clear_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Flush", flush)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetType", get_type)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetContextFlags", get_context_flags)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetType", narrow pure(contexts) get_type)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetContextFlags", narrow pure(contexts) context_word)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::FinishCommandList", finish_command_list)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CopySubresourceRegion1", copy_subresource_region1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::UpdateSubresource1", update_subresource1)),
@@ -167,9 +170,9 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Missing("ID3D11DeviceContext2::UpdateTiles"),
         Slot::Missing("ID3D11DeviceContext2::ResizeTilePool"),
         Slot::Missing("ID3D11DeviceContext2::TiledResourceBarrier"),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IsAnnotationEnabled", annotation_status)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetMarkerInt", mark_with_number)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::BeginEventInt", mark_with_number)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::EndEvent", context_end_event)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IsAnnotationEnabled", narrow pure(contexts) annotation_status)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetMarkerInt", narrow pure(contexts) mark_with_number)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::BeginEventInt", narrow pure(contexts) mark_with_number)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::EndEvent", narrow pure(contexts) context_word)),
     ],
 };

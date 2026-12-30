@@ -2,8 +2,7 @@
 
 use core::fmt::Debug;
 
-use sake::end::{End, Unsupported};
-use sake::win::step::Halt;
+use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -157,15 +156,7 @@ pub(super) fn issuing<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Issuing<'a> {
     Issuing { objects: &mut ctx.dll_mut().objects, clock }
 }
 
-/// 返事を作らない所で、core の関数の止まり方を `api` の止まり方にする。番地の例外は、番地を読み書きしない関数からは出ない。
-pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
-    match halt {
-        Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
-        Halt::Exhausted(resource) => End::Limit(resource),
-        Halt::Broken(broken) => End::Broken(broken),
-        Halt::Fault(_) => state("番地の例外を返せない所で番地を読み書きした"),
-    }
-}
+pub(super) use sake::win::step::ended;
 
 /// 計測の方法の借りる状態。
 pub(super) fn marking<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Marking<'a> {
