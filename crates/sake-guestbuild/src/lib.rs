@@ -21,6 +21,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use std::thread;
+mod elf;
+pub use elf::{StackMark, LinuxCpu, linux_exe, Interpreter, linux_relative};
+mod dll;
+pub use dll::{import_library, DllEntry, Library, link_dll};
 
 /// 道具の道筋。
 #[must_use]
@@ -199,75 +203,6 @@ pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, language: L
     Ok(obj)
 }
 
-/// Linux の実行ファイルの、スタックの実行の印 (PT_GNU_STACK)。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum StackMark {
-    /// スタックは実行できない。
-    Data,
-    /// 印が無い (古い道具で作った実行ファイルの形。読めるページは全て実行できる)。
-    Absent,
-}
-
-/// Linux のゲストの CPU。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LinuxCpu {
-    /// i386。
-    I386,
-    /// Arm64。
-    Arm64,
-}
-
-/// `dir/<名前>.c` を、静的に結合した Linux の実行ファイル `exe` にする。C のランタイムを使わない。
-///
-/// # Errors
-///
-/// clang か ld.lld が失敗した。
-pub fn linux_exe(cpu: LinuxCpu, dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
-    let mark = match mark {
-        StackMark::Data => "noexecstack",
-        StackMark::Absent => "nognustack",
-    };
-    linux_link(cpu, dir, name, "-fno-pic", &["-static", "-z", mark], exe)
-}
-
-/// 番地の決まっていない Linux の実行ファイルの、動的リンカ。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Interpreter<'a> {
-    /// PT_INTERP を置かない。
-    Absent,
-    /// PT_INTERP に名前を置く。
-    Named(&'a str),
-}
-
-/// `dir/<名前>.c` を、番地の決まっていない (ET_DYN) Linux の実行ファイル `exe` にする。C のランタイムを使わない。
-///
-/// # Errors
-///
-/// clang か ld.lld が失敗した。
-pub fn linux_relative(cpu: LinuxCpu, dir: &Path, name: &str, interpreter: Interpreter<'_>, exe: &Path) -> Result<(), String> {
-    let interpreter = match interpreter {
-        Interpreter::Absent => "--no-dynamic-linker".to_owned(),
-        Interpreter::Named(path) => format!("--dynamic-linker={path}"),
-    };
-    linux_link(cpu, dir, name, "-fpie", &["-pie", &interpreter, "-z", "noexecstack"], exe)
-}
-
-/// `dir/<名前>.c` を、番地の扱い `code` で翻訳し、`link` で結合して `exe` にする。
-fn linux_link(cpu: LinuxCpu, dir: &Path, name: &str, code: &str, link: &[&str], exe: &Path) -> Result<(), String> {
-    let obj = exe.with_extension("o");
-    let (target, emulation): (&[&str], _) = match cpu {
-        LinuxCpu::I386 => (&["--target=i386-linux-gnu", "-march=i686", "-mno-sse"], "elf_i386"),
-        LinuxCpu::Arm64 => (&["--target=aarch64-linux-gnu"], "aarch64linux"),
-    };
-    run(Command::new(tool("clang"))
-        .args(target)
-        .args(["-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", code, "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
-        .arg(dir.join(format!("{name}.c")))
-        .arg("-o")
-        .arg(&obj))?;
-    run(Command::new(tool("ld.lld")).args(["-m", emulation, "--build-id=none"]).args(link).arg("-o").arg(exe).arg(&obj))
-}
-
 /// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、
 /// `out` にビルドしたもの (DLL など) も名前だけで資源に取り込める。
 ///
@@ -288,61 +223,6 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
     from.extend(scripts);
     make(&res, &from, Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/I"]).arg(out).arg("/FO").arg(&res).arg(&rc))?;
     Ok(Some(res))
-}
-
-/// `def` (.def) から `machine` の import ライブラリ `lib` を作る。
-///
-/// # Errors
-///
-/// llvm-dlltool が失敗した。
-pub fn import_library(machine: Machine, def: &Path, lib: &Path) -> Result<(), String> {
-    make(lib, &[def.to_path_buf()], Command::new(tool("llvm-dlltool")).args(["-m", machine.dlltool(), "-k", "-d"]).arg(def).arg("-l").arg(lib))
-}
-
-/// DLL の初期化の関数。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum DllEntry {
-    /// `DllMain` を置き、読み込みと各スレッドの始まり・終わりで呼ばせる。
-    DllMain,
-    /// 初期化の関数を置かない (入口の RVA が 0 で、読み込み側は何も呼ばない)。
-    Absent,
-}
-
-/// DLL の材料と出来上がり。
-#[derive(Clone, Copy, Debug)]
-pub struct Library<'a> {
-    /// 機械。
-    pub machine: Machine,
-    /// export を決める .def。
-    pub def: &'a Path,
-    /// 作る DLL。
-    pub dll: &'a Path,
-    /// 作る import ライブラリ。
-    pub implib: &'a Path,
-    /// 初期化の関数。
-    pub entry: DllEntry,
-}
-
-/// `library` の DLL と、その import ライブラリを作る。`extra` はコマンド行にそのまま足す (基底、転送の export など)。
-///
-/// # Errors
-///
-/// lld-link が失敗した。
-pub fn link_dll(library: Library<'_>, objects: &[PathBuf], libs: &[PathBuf], extra: &[&str]) -> Result<(), String> {
-    let Library { machine, def, dll, implib, entry } = library;
-    let entry = match entry {
-        DllEntry::DllMain => "/entry:DllMain",
-        DllEntry::Absent => "/noentry",
-    };
-    let from = [objects, libs, &[def.to_path_buf()]].concat();
-    make(dll, &from, Command::new(tool("lld-link"))
-        .args(["/nologo", machine.link(), "/dll", entry, "/nodefaultlib", "/dynamicbase", "/Brepro"])
-        .arg(format!("/def:{}", def.display()))
-        .arg(format!("/out:{}", dll.display()))
-        .arg(format!("/implib:{}", implib.display()))
-        .args(extra)
-        .args(objects)
-        .args(libs))
 }
 
 /// 入口 `entry` の `machine` のコンソールの実行ファイル `exe` を、追加の引数 `extra` で作る。
