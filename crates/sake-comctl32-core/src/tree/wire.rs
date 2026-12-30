@@ -137,6 +137,17 @@ pub fn plain_notice(header: Header) -> Vec<u8> {
     bytes(&[header.from, header.id, header.code])
 }
 
+/// NM_CUSTOMDRAW の NMTVCUSTOMDRAW (描き始め)。dwItemSpec と iLevel は Windows では前の値が残るので、記録の通り窓と
+/// クライアントの幅を置く。
+///
+/// # 契約
+/// - 後: 15 語 @test(tests::notifications_have_the_documented_size)
+#[must_use]
+pub fn custom_draw(header: Header, stage: u32, dc: u32, (width, height): (i32, i32)) -> Vec<u8> {
+    let (width, height) = (width.cast_unsigned(), height.cast_unsigned());
+    bytes(&[header.from, header.id, header.code, stage, dc, 0, 0, width, height, header.from, 0, 0, 0, 0, width])
+}
+
 /// 項目の番号をハンドルの語にする (無い項目は 0)。
 ///
 /// # 契約

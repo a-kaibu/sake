@@ -17,7 +17,11 @@ use sake_winapi::guest::Guest;
 
 use crate::Comctl32;
 
+mod draw;
+
 const API: &str = "TreeProc";
+/// PAINTSTRUCT の大きさ。
+const PAINTSTRUCT: usize = 64;
 /// WM_NOTIFY。
 const WM_NOTIFY: u32 = 0x004E;
 /// SB_VERT。
@@ -62,6 +66,26 @@ impl Carry<Comctl32> for Call {
             Self::Scrollbar { hwnd, shown } => {
                 let args = vec![Arg::Value(hwnd.0), Arg::Value(SB_VERT), Arg::Value(u32::from(shown))];
                 return call(ctx, "ShowScrollBar", args, keep.then()).map(Carried::Later);
+            }
+            Self::Tall(font) => {
+                let (tall, _) = sake_user32::controls::tall_and_leading(&mut ctx.on::<User>(), API, sake_gdi32::Hgdi(font))?;
+                value(tall.cast_unsigned())
+            }
+            Self::BeginPaint(hwnd) => {
+                let args = vec![Arg::Value(hwnd.0), Arg::Block(vec![0; PAINTSTRUCT])];
+                return call(ctx, "BeginPaint", args, keep.then()).map(Carried::Later);
+            }
+            Self::EndPaint { hwnd, block } => {
+                let args = vec![Arg::Value(hwnd.0), Arg::Block(block)];
+                return call(ctx, "EndPaint", args, keep.then()).map(Carried::Later);
+            }
+            Self::Invalidate(hwnd) => {
+                let args = vec![Arg::Value(hwnd.0), Arg::Value(0), Arg::Value(0)];
+                return call(ctx, "InvalidateRect", args, keep.then()).map(Carried::Later);
+            }
+            Self::Draw(canvas) => {
+                draw::draw(ctx, &canvas)?;
+                value(0)
             }
             Self::Delete(font) => {
                 sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));

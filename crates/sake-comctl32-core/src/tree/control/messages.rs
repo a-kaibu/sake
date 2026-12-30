@@ -64,7 +64,7 @@ pub(super) fn finish(control: &Control, message_hwnd: sake_winapi::args::Hwnd, f
         }
     }
     if needed != (facts.style & WS_VSCROLL != 0) {
-        return Ok(Step::Ask(Call::Scrollbar { hwnd: message_hwnd, shown: needed }, Next::Answer(value)));
+        return Ok(Step::Ask(Call::Scrollbar { hwnd: message_hwnd, shown: needed }, Next::Answer(message_hwnd, value)));
     }
     done(value)
 }
@@ -81,11 +81,15 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
             let Some(control) = state.trees.0.remove(&hwnd) else {
                 return done(0);
             };
-            return Ok(Step::Ask(Call::Delete(control.font), Next::Answer(0)));
+            return Ok(Step::Ask(Call::Delete(control.font), Next::Answer(hwnd, 0)));
         }
         _ => {}
     }
+    if super::paint::paints(number) {
+        return super::paint::start(state, message, facts);
+    }
     let control = held(state.trees, hwnd)?;
+    control.stale |= changes(number);
     match number {
         wm::DESTROY => {
             let flow = measured(control.tree.delete(None))?;
@@ -106,6 +110,12 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     }
 }
 
+/// 見た目を変えうるメッセージ (TVM_INSERTITEMA・DELETEITEM・EXPAND・SETINDENT・SELECTITEM・SETITEMA・SORTCHILDREN・
+/// ENSUREVISIBLE・SETITEMHEIGHT と、キーと焦点と大きさ)。
+const fn changes(message: u32) -> bool {
+    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE)
+}
+
 /// WM_CREATE: 様式と親を確かめて状態を作り、書体を作る。
 fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let style = facts.style & 0xFFFF;
@@ -118,7 +128,7 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let mut tree = Tree::default();
     tree.metrics.root_lines = style & TVS_LINESATROOT != 0;
     tree.metrics.buttons = style & TVS_HASBUTTONS != 0;
-    state.trees.0.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0 });
+    state.trees.0.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, stale: false });
     Ok(Step::Ask(Call::Font, Next::Fonted(message.hwnd)))
 }
 

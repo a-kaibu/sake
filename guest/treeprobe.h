@@ -19,6 +19,7 @@ IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT COLORREF WINAPI SetTextColor(HDC dc, COLORREF color);
 IMPORT COLORREF WINAPI SetBkColor(HDC dc, COLORREF color);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int how);
 
 #define WM_NOTIFY 0x004Eu
 #define WS_CHILD 0x40000000u
@@ -143,6 +144,10 @@ static inline HWND parent_window(WNDPROC proc, DWORD style) {
 }
 
 static inline void create(HWND parent, DWORD style, int width, int height) {
+    int at;
+    for (at = 0; at < 16; at++) {
+        items[at] = NULL;
+    }
     tree = CreateWindowExA(0, "SysTreeView32", "", WS_CHILD | style, 0, 0, width, height, parent, (HMENU)7, GetModuleHandleA(NULL), NULL);
 }
 

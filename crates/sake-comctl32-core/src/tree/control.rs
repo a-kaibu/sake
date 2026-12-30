@@ -20,6 +20,9 @@ mod items;
 mod keys;
 mod messages;
 mod notify;
+mod paint;
+
+pub use paint::{Canvas, Painting};
 
 /// 窓ごとの状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -34,6 +37,8 @@ pub struct Control {
     search: Vec<u8>,
     /// 打って探す字を最後に受けた時刻。
     typed: u32,
+    /// 見た目が変わりうるメッセージを扱って、まだ描き直しを頼んでいない。
+    stale: bool,
 }
 
 /// 窓ごとの木の一覧。
@@ -122,6 +127,21 @@ pub enum Call {
     },
     /// 書体を消す。
     Delete(u32),
+    /// 書体の tmHeight を問う。
+    Tall(u32),
+    /// BeginPaint。
+    BeginPaint(Hwnd),
+    /// EndPaint。
+    EndPaint {
+        /// 窓。
+        hwnd: Hwnd,
+        /// BeginPaint の返した PAINTSTRUCT。
+        block: Vec<u8>,
+    },
+    /// 木を描く。
+    Draw(Box<Canvas>),
+    /// InvalidateRect (窓の全体、地は消さない)。
+    Invalidate(Hwnd),
 }
 
 /// 頼みの答え。
@@ -198,10 +218,20 @@ pub enum Next {
     Pressed(Message),
     /// TVN_GETDISPINFO が戻ったら、TVITEM を書く。
     Displayed(Message, Box<items::Wanted>),
-    /// スクロールバーを直したら、答える。
-    Answer(u32),
+    /// 頼んだことが終わったら、窓 (状態があれば) の答えをする。
+    Answer(Hwnd, u32),
     /// 頼んだ関数の戻り値を答える。
     Returned,
+    /// BeginPaint が戻ったら、地の色を問う。
+    Began(Box<Painting>),
+    /// 地のブラシが届いた。
+    Coloured(Box<Painting>),
+    /// NM_CUSTOMDRAW が戻った。
+    Customised(Box<Painting>, u32),
+    /// 書体の高さが届いたら描く。
+    Lettered(Box<Painting>, u32),
+    /// 描き終えた。
+    Drawn(Box<Painting>),
 }
 
 /// 手続きの借りるもの。
@@ -267,6 +297,27 @@ impl Operation for TreeProc {
     /// # 契約
     /// - 後: 続きの通り @test(sake::guests treeview::the_default_host_matches_windows)
     fn resume(state: View<'_>, next: Next, reply: Replied) -> Stepped {
+        let View { trees, mut guest } = state;
+        let settled = match &next {
+            Next::Answer(hwnd, _) => Some(*hwnd),
+            Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message) | Next::Displayed(message, _) => Some(message.hwnd),
+            Next::Resumed(running, _) => Some(running.hwnd),
+            Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) => None,
+        };
+        let step = go(View { trees: &mut *trees, guest: guest.reborrow() }, next, reply)?;
+        // 手順を終える前に、見た目が変わりうるなら描き直しを頼む。
+        if let (Step::Done(answer), Some(hwnd)) = (&step, settled)
+            && let Some(control) = trees.get_mut(hwnd)
+            && core::mem::take(&mut control.stale)
+        {
+            return Ok(Step::Ask(Call::Invalidate(hwnd), Next::Answer(hwnd, answer.value)));
+        }
+        Ok(step)
+    }
+}
+
+/// 続き `next` を答え `reply` で進める。
+fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
         match (next, reply) {
             (Next::Start(message), Replied::Facts(Some(facts))) => messages::handle(state, message, facts),
             (Next::Fonted(hwnd), Replied::Value(font)) => messages::fonted(state, hwnd, font),
@@ -277,11 +328,15 @@ impl Operation for TreeProc {
             (Next::Pressed(message), Replied::Told { .. }) => Ok(Step::Ask(Call::Facts(message.hwnd), Next::Pressed(message))),
             (Next::Pressed(message), Replied::Facts(Some(facts))) => keys::pressed(state, message, facts),
             (Next::Displayed(message, wanted), Replied::Told { block, .. }) => items::read::displayed(state, message, *wanted, &block),
-            (Next::Answer(value), _) | (Next::Returned, Replied::Value(value)) => done(value),
+            (Next::Answer(_, value), _) | (Next::Returned, Replied::Value(value)) => done(value),
             (Next::Start(_) | Next::Resumed(..) | Next::Pressed(_), Replied::Facts(None)) => refused(Comctl32Case::TreeWindow),
+            (Next::Began(painting), Replied::Told { result, block }) => paint::began(state, *painting, result, block),
+            (Next::Coloured(painting), Replied::Value(brush)) => paint::coloured(state, *painting, brush),
+            (Next::Customised(painting, brush), Replied::Told { result, .. }) => paint::customised(state, *painting, brush, result),
+            (Next::Lettered(painting, brush), Replied::Value(tall)) => paint::lettered(state, *painting, brush, tall.cast_signed()),
+            (Next::Drawn(painting), _) => paint::drawn(*painting),
             _ => refused(Comctl32Case::TreeMessage),
         }
-    }
 }
 
 /// 数を答えの語にする。

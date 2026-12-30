@@ -43,7 +43,7 @@ pub(super) const fn tell(control: &Control, facts: Facts, block: Vec<u8>, next: 
 pub(super) fn focus(control: &mut Control, message: Message, facts: Facts) -> Stepped {
     control.search.clear();
     let code = if message.message == WM_SET_FOCUS { code::SET_FOCUS } else { code::KILL_FOCUS };
-    tell(control, facts, wire::plain_notice(header(message.hwnd.0, facts, code)), Next::Answer(0))
+    tell(control, facts, wire::plain_notice(header(message.hwnd.0, facts, code)), Next::Answer(message.hwnd, 0))
 }
 
 /// WM_KEYDOWN: TVN_KEYDOWN を知らせてから動く。

@@ -1,7 +1,7 @@
 //! 乱数で作った呼び出しの列を当てる性質。
 
 use proptest::prelude::*;
-use sake_geom::{Point, Rect};
+use sake_geom::Point;
 
 use super::super::flow::{Action, Flow, Fold};
 use super::super::keys::Stroke;
@@ -190,7 +190,7 @@ proptest! {
         let client = Client { width: 200, height };
         let look = Look { client, lines, show_selection, focused, tall: 15 };
         if let Ok(draws) = tree.paint(look) {
-            prop_assert_eq!(draws.first(), Some(&Draw::Fill(Rect { left: 0, top: 0, right: 200, bottom: height }, Ink::Window)));
+            let grounded = draws.iter().filter(|draw| matches!(draw, Draw::Fill(rect, Ink::Window) if rect.left == 0)).count();
             let labelled: Vec<ItemId> = draws.iter().filter_map(|draw| match draw {
                 Draw::Label { item, .. } => Some(*item),
                 Draw::Fill(..) | Draw::Focus { .. } => None,
@@ -204,6 +204,7 @@ proptest! {
                 seen.push(item);
                 top += tree.metrics.height;
             }
+            prop_assert_eq!(grounded, seen.len());
             prop_assert_eq!(labelled, seen);
         }
     }

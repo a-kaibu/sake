@@ -1,6 +1,6 @@
 //! 木の絵 (Windows 実機 guest/treepaint.golden)。
 //!
-//! - クライアントを窓の地の色で塗り、見える行を上から描く。
+//! - 親の WM_CTLCOLOREDIT のブラシで塗ったクライアントに、見える行を上から描く。行は左端から名前の右端までを窓の地の色で塗る。
 //! - 線 (TVS_HASLINES) は、座標が偶数の画素の点線。縦の線は項目の段の列を通り、横の線は列から名前の左端まで。
 //! - 開くボタン (TVS_HASBUTTONS) は列を中心にした一辺 9 の枠で、横の棒と、畳んでいれば縦の棒。
 //! - 行の中の列の中心は上の端から 10。線があるときの木の最初の根の項目だけは 8。
@@ -202,15 +202,16 @@ impl Tree {
     ///
     /// # 契約
     /// - 拒む: 落とし先があるときの、焦点の無い TVS_SHOWSELALWAYS の木の選んだ項目は [`Unmeasured`]
-    /// - 後: 地の塗りに続く、見える行の線、ボタン、名前 @test(tests::model::painting_covers_the_visible_rows)
+    /// - 後: 見える行ごとに、左端から名前の右端までの地の塗り、線、ボタン、名前 @test(tests::model::painting_covers_the_visible_rows)
     pub fn paint(&self, look: Look) -> Result<Vec<Draw>, Unmeasured> {
-        let whole = Rect { left: 0, top: 0, right: look.client.width, bottom: look.client.height };
-        let mut out = vec![Draw::Fill(whole, Ink::Window)];
+        let mut out = Vec::new();
         let mut top = 0_i32;
         for item in self.rows().into_iter().skip(self.top) {
             if top >= look.client.height {
                 break;
             }
+            let right = self.text_left(item).saturating_add(self.text_width(item));
+            out.push(Draw::Fill(Rect { left: 0, top, right, bottom: top.saturating_add(self.metrics.height) }, Ink::Window));
             self.branches(&mut out, item, top, look.lines);
             self.label(&mut out, item, top, look)?;
             top = top.saturating_add(self.metrics.height);
