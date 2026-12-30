@@ -2,10 +2,10 @@
 
 use sake::win::portable::WordOut;
 use sake::win::{leaf, Reply, state};
-use super::super::api::{E_INVALIDARG, made, works};
+use super::super::api::E_INVALIDARG;
 use super::super::cases::DwriteCase;
 use super::super::collection::{families, family_made, font_made, system_collection};
-use super::super::factory::{begun, string};
+use super::super::factory::string;
 use sake_dwrite_core::units::Origin;
 use super::super::fallback::Halt;
 use super::super::first::Work;
@@ -191,20 +191,4 @@ pub(crate) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start
     let wanted = Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() };
     let mapping = Mapping { factory, source: source.0, start: start.0, length: host_len(length.0), base, wanted, covered, font, answers: Vec::new(), queried: false, tongue: None, asking: Asking::Query };
     advance(ctx, mapping)
-}
-
-/// IDWriteFactory2::GetSystemFontFallback。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 工場の参照を一つ持つ、呼ぶたびに新しいオブジェクトを書いて S_OK。プロセスで初めてなら最後のエラーは 0 @test(sake::guests dwfall::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(crate) fn get_system_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    const FALLBACK: &str = "IDWriteFactory::GetSystemFontFallback";
-    if let Err(reply) = begun(ctx, FALLBACK, this.0, out)? {
-        return Ok(reply);
-    }
-    works(ctx, Work::Fallback)?;
-    referenced(ctx, FALLBACK, this.0)?;
-    made(ctx, out, Kind::Fallback { factory: this.0 })
 }

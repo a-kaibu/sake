@@ -7,7 +7,8 @@ use sake_winapi::args::{ComObject, Index};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::adapter::{DeviceType, Tables};
+use super::adapter::Tables;
+use crate::common::queries::DeviceType;
 use super::cases::D3d8Case;
 use super::fixed::{Deviced, device};
 use super::resource::{Resourcing, stopped};

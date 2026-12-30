@@ -54,9 +54,10 @@ impl Collect<'_> {
         }
     }
 
-    /// 公開の関数 `sig` が、同じ基本の型の引数を二つ以上取るなら覚える。
+    /// 公開の関数 `sig` が、同じ基本の型の引数を二つ以上取るなら覚える。`extern "C"` の関数を呼ぶのは他の言語で、Rust の型は呼ぶ側に
+    /// 届かないので見ない。
     fn signature(&mut self, vis: &syn::Visibility, sig: &syn::Signature) {
-        if self.testing || !matches!(vis, syn::Visibility::Public(_)) {
+        if self.testing || sig.abi.is_some() || !matches!(vis, syn::Visibility::Public(_)) {
             return;
         }
         let mut found = Vec::new();

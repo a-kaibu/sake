@@ -1,0 +1,28 @@
+[package]
+name = "sake-node-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "sake-node の純粋な計算: JavaScript と受け渡すバイトの形、V8 に持たせた module の数え方、続きの時計"
+
+[dependencies]
+flux-rs.workspace = true
+kome.workspace = true
+sake-host.workspace = true
+sake-isa.workspace = true
+sake-meter.workspace = true
+sake-num.workspace = true
+sake-ordered.workspace = true
+sake-text.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

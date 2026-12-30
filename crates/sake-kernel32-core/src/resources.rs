@@ -62,6 +62,7 @@ pub fn pick(available: &[u16], wanted: Wanted, screen: Screen) -> Picked {
 }
 
 pub mod calls;
+pub mod enumerate;
 pub mod names;
 #[cfg(test)]
 mod tests;
