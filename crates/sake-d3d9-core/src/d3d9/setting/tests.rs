@@ -11,7 +11,6 @@ use crate::common::reclaim::Reclaiming;
 use crate::common::table::Object;
 use crate::d3d9::calling::refused;
 use crate::d3d9::cases::D3d9Case;
-use crate::d3d9::object::Buffer;
 use crate::d3d9::world::{AT, DEVICE, NOWHERE, World, answer};
 use sake_winapi::step::{Operation, Step};
 
@@ -20,11 +19,6 @@ const MADE: u32 = 3;
 const OUT: u32 = AT.wrapping_add(0x800);
 /// D3DFVF_XYZ。
 const XYZ: u32 = 2;
-
-fn world() -> World {
-    let buffer = Buffer { device: DEVICE, length: 16, usage: 0, form: 0, pool: 0, base: Va::new(0x9000) };
-    World::with([(BUFFER, Kind::IndexBuffer(buffer))])
-}
 
 fn pins(world: &World, at: u32) -> Option<u32> {
     world.objects.get(&at).map(|object| object.pins)
@@ -36,11 +30,14 @@ fn done(value: u32) -> (u32, Cleanup<Va>) {
 
 #[test]
 fn a_bound_object_is_held_until_replaced() {
-    let mut world = world();
+    let mut world = World::indexed(BUFFER);
     assert_eq!(set_value(&mut world.objects, DEVICE, Key::Indices, BUFFER.into()), Ok(Cleanup::default()));
     assert_eq!(pins(&world, BUFFER), Some(1));
     assert_eq!(set_value(&mut world.objects, DEVICE, Key::Indices, 0.into()), Ok(Cleanup::default()));
     assert_eq!(pins(&world, BUFFER), Some(0));
+    assert_eq!(set_value(&mut world.objects, DEVICE, Key::Indices, BUFFER.into()), Ok(Cleanup::default()));
+    assert_eq!(clear_value(&mut world.objects, DEVICE, Key::Indices), Ok(Cleanup::default()));
+    assert_eq!((pins(&world, BUFFER), clear_value(&mut world.objects, DEVICE, Key::Indices)), (Some(0), Ok(Cleanup::default())));
     assert_eq!(set_value(&mut world.objects, BUFFER, Key::Patch, 0.into()), Err(refused(D3d9Case::NotDevice)));
 }
 
@@ -49,7 +46,7 @@ proptest! {
 
     #[test]
     fn scenes_come_in_pairs(turns in prop::collection::vec(any::<bool>(), 0..16)) {
-        let mut world = world();
+        let mut world = World::indexed(BUFFER);
         let mut inside = false;
         for begin in turns {
             let turned = if begin { begin_scene(world.lent(), (ComObject(DEVICE),)) } else { end_scene(world.lent(), (ComObject(DEVICE),)) };
@@ -60,7 +57,7 @@ proptest! {
 
     #[test]
     fn a_numbered_state_reads_back(value in any::<u32>()) {
-        let mut world = world();
+        let mut world = World::indexed(BUFFER);
         let device = ComObject(DEVICE);
         prop_assert_eq!(SetRenderState::run(world.lent(), (device, Number(22), Number(value))), Ok(done(D3D_OK)));
         prop_assert_eq!(get_render_state(world.lent(), (device, Number(22), Va::new(OUT))), answer(D3D_OK));
@@ -87,7 +84,7 @@ proptest! {
 
     #[test]
     fn a_declaration_and_a_form_replace_each_other(fvf in prop_oneof![Just(0u32), Just(XYZ)]) {
-        let mut world = world();
+        let mut world = World::indexed(BUFFER);
         let device = ComObject(DEVICE);
         let form = |world: &mut World| get_fvf(world.lent(), (device, Va::new(OUT))).map(|found| (found, world.word(OUT)));
         prop_assert_eq!(SetFvf::run(world.lent(), (device, Flags(XYZ))), Ok(done(D3D_OK)));
@@ -102,7 +99,7 @@ proptest! {
 
 /// 並び `B` に書いた語は、同じ番号から読める。並びの外は何もしない。
 fn round_trip<B: Bank>(first: u32, words: &[u32]) -> Result<(), TestCaseError> {
-    let mut world = world();
+    let mut world = World::indexed(BUFFER);
     let width = B::REGISTERS.width;
     let count = u32::try_from(words.len()).unwrap_or_default().checked_div(width).unwrap_or_default();
     let length = sake_num::host_len(count.saturating_mul(width));
@@ -119,7 +116,7 @@ fn round_trip<B: Bank>(first: u32, words: &[u32]) -> Result<(), TestCaseError> {
 
 #[test]
 fn a_form_has_one_declaration() {
-    let mut world = world();
+    let mut world = World::indexed(BUFFER);
     let device = ComObject(DEVICE);
     let ask = |world: &mut World| GetVertexDeclaration::start(world.lent(), (device, Va::new(OUT)));
     assert!(matches!(ask(&mut world), Ok(Step::Done(found)) if found == Answer::new(D3D_OK)));
