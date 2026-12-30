@@ -1,6 +1,6 @@
 //! 手順の組み立て。どの知らせをどの順で出すか (guest/treeview.golden)。
 
-use super::super::order::Side;
+use super::super::order::{Side, stack};
 use super::super::{Declared, EXPANDED, EXPANDEDONCE, ItemId, Tree};
 use super::{Action, Flow, Fold, Notice, Step, Unmeasured};
 
@@ -105,7 +105,7 @@ impl Tree {
             };
             if !node.children().is_empty() {
                 opening(&mut steps, next, true);
-                pending.extend(node.children().iter().rev().copied());
+                stack(&mut pending, node.children());
             }
         }
         Ok(Flow::from_steps(steps, 1))

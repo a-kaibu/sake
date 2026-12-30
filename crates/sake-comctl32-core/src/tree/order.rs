@@ -10,13 +10,14 @@ impl Tree {
     #[must_use]
     pub fn rows(&self) -> Vec<ItemId> {
         let mut rows = Vec::new();
-        let mut pending: Vec<ItemId> = self.roots.iter().rev().copied().collect();
+        let mut pending = Vec::new();
+        stack(&mut pending, &self.roots);
         while let Some(item) = pending.pop() {
             rows.push(item);
             if let Some(node) = self.nodes.get(&item)
                 && node.state & EXPANDED != 0
             {
-                pending.extend(node.children.iter().rev().copied());
+                stack(&mut pending, &node.children);
             }
         }
         rows
@@ -117,6 +118,13 @@ impl Tree {
             None => self.roots = sorted,
         }
         Ok(true)
+    }
+}
+
+/// 後で先頭から取り出せるように、`items` を逆の順に積む。
+pub(super) fn stack(pending: &mut Vec<ItemId>, items: &[ItemId]) {
+    for item in items.iter().rev() {
+        pending.push(*item);
     }
 }
 
