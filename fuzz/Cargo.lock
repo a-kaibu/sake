@@ -1188,6 +1188,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",

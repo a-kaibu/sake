@@ -128,7 +128,7 @@ pub struct At {
 /// 表の一行を作る。
 ///
 /// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。呼ぶと Windows が DLL を読み込む関数の行は、終わりに `loads <動作>`
-/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。32bit からしか呼べない DLL の切り出した処理は `narrow pure(..)`。user32 の行は、user32 の crate の `row` で作る。
+/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。32bit からしか呼べない DLL の切り出した処理は `narrow pure(..)` か `narrow step(..)`。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
     ($dll:ident, $name:literal, pure($view:expr) $handler:expr $(, loads $deed:ident)?) => {
@@ -176,6 +176,9 @@ macro_rules! api {
     };
     ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr) => {
         $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
+    };
+    ($dll:ident, $name:literal, narrow step($view:expr) $operation:ty) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, step($view) $operation) }
     };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {

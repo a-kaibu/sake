@@ -2105,6 +2105,7 @@ dependencies = [
  "kome",
  "libm",
  "proptest",
+ "sake-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",
