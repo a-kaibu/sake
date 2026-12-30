@@ -216,6 +216,15 @@ fn write_back(state: &mut State<'_>, key: u32, (loan, lent): (Loan, Lent)) -> Re
     Ok(if turn_area(&mut state.guest, Way::Write, (&lent.side(format), &to), Size { width: lent.width, height: loan.height })? { Status::Ok } else { Status::InvalidParameter })
 }
 
+/// 画素の番号 `key` の貸し出し。貸し出していなければ、貸し出している間の答えを Win32Error にする。
+fn lent_loan(state: &mut State<'_>, key: u32) -> Result<Option<Loan>, Halt> {
+    let Some(sheet) = state.sheets.held.get_mut(&key) else { return Err(Halt::Broken(lost())) };
+    if sheet.loan.is_none() {
+        sheet.busy = Status::Win32Error;
+    }
+    Ok(sheet.loan)
+}
+
 /// ブロックを返した後に答える状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Returning(pub Status);
@@ -241,11 +250,7 @@ impl Operation for UnlockBits {
             Ok(found) => found.sheet,
             Err(status) => return Ok(Step::Done(answer(status))),
         };
-        let Some(sheet) = state.sheets.held.get_mut(&key) else { return Err(Halt::Broken(lost())) };
-        let Some(loan) = sheet.loan else {
-            sheet.busy = Status::Win32Error;
-            return Ok(Step::Done(answer(Status::Win32Error)));
-        };
+        let Some(loan) = lent_loan(&mut state, key)? else { return Ok(Step::Done(answer(Status::Win32Error))) };
         let lent = Lent::of(state.guest.words::<6>(data)?);
         let made = lent.kept & MADE != 0;
         if made && !state.pixels.contains(&lent.scan0) {
