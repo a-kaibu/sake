@@ -37,3 +37,22 @@ proptest! {
 fn a_press_on_the_dialog_is_refused() {
     assert_eq!(press(&Fake::new(1), DIALOG, DIALOG), Err(User32Case::DialogBackgroundPress));
 }
+
+proptest! {
+    #[test]
+    fn keys_go_to_message_boxes_only(message in 0x0100u32..=0x0109, boxed in any::<bool>(), inside in any::<bool>()) {
+        let sent = crate::dialog::fake::msg(DIALOG, message);
+        prop_assert_eq!(route(&sent, boxed, inside), if boxed { Ok(Route::Box) } else { Err(User32Case::ModalKeyboard) });
+        let press = crate::dialog::fake::msg(DIALOG, WM_LBUTTONDOWN);
+        prop_assert_eq!(route(&press, boxed, inside), Ok(if inside { Route::Press } else { Route::Dispatch }));
+    }
+
+    #[test]
+    fn the_owner_hears_of_idleness_once(owned in any::<bool>(), told in any::<bool>()) {
+        let mut fake = Fake::new(0);
+        fake.modal.owner = owned.then_some(Hwnd(8));
+        fake.modal.idle_told = told;
+        let sent = idle(&fake.modal, DIALOG);
+        prop_assert_eq!(sent, (owned && !told).then(|| send(Hwnd(8), WM_ENTERIDLE, 0, DIALOG.0)));
+    }
+}
