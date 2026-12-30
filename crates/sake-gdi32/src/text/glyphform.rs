@@ -12,6 +12,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
+use sake_num::{Absent, OrAbsent};
 use crate::text::TextDc;
 use sake::win::args::{DataLength, Hdc, Number};
 use super::{default_font, memfont_of, sysfont_of, system, system_error, wire};
@@ -28,6 +29,7 @@ use crate::api::dc_ref_of;
 use system::SystemError;
 
 
+use sake_gdi32_core::scaling::Rows;
 pub(super) use sake_gdi32_core::glyphform::{Form, LineBox, Shade, Smoothing, form, raster};
 use sake_gdi32_core::glyphform::{is_gray_measured, is_measured, packed};
 
@@ -102,7 +104,7 @@ pub(super) fn grayed(found: &system::Sized<'_>, glyph: u16, shade: Shade, lines:
 fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code: Code, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical)?;
     let found = system::sized(&gdi.system, face, logical)?;
-    let lines = LineBox { bottom: i64::from(metrics.descent).saturating_neg(), top: i64::from(metrics.ascent) };
+    let lines = LineBox::from(Rows { ascent: metrics.ascent, descent: metrics.descent });
     let gray = logical.quality() == ANTIALIASED_QUALITY && shade != Shade::Bit;
     if !gray && !is_measured(shade, found.size) {
         return Err(SystemError::Unmeasured);
@@ -187,10 +189,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: Code
         return Ok(Reply::Return(GDI_ERROR));
     };
     let (form, advance) = drawn(ctx.dll(), face, logical, code, shade).map_err(|error| system_error(api, error))?;
-    let (stride, need) = form.as_ref().map_or((0, 0), |form| {
-        let stride = shade.stride(form.rows.first().map_or(0, Vec::len));
-        (stride, stride.saturating_mul(form.rows.len()))
-    });
+    let (stride, need) = form.as_ref().map(|form| shade.need(form.rows.iter().map(Vec::len))).absent(Absent::Empty, (0, 0));
     let room = host_len(size);
     let filled = buffer != 0 && room != 0;
     if filled && room < need {
@@ -199,7 +198,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: Code
     if filled && form.is_none() {
         return Err(unsupported(api, Gdi32Case::BlankGlyphBuffer));
     }
-    let (width, height, left, top) = form.as_ref().map_or((1, 1, 0, 0), |form| (form.width, form.height, form.left, form.top));
+    let (width, height, left, top) = form.as_ref().map(|form| (form.width, form.height, form.left, form.top)).absent(Absent::Empty, (1, 1, 0, 0));
     let bytes = wire::glyphmetrics_bytes((width, height), (left, top), i64::from(advance)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(metrics), &bytes).or_unsupported(api, Gdi32Case::UnwritableGlyphMetrics)?;
     if filled {

@@ -2,10 +2,12 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/texttable.golden、docs/measured/gdi32.md)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::text::TextDc;
 use sake::guest::Va;
 use sake::win::args::{DataLength, Flags, Hdc, Number, Offset};
 use super::extents::read_units;
+use sake_gdi32_core::fontdata::{Part, glyph_set, share};
 use super::font::{Bound, Font};
 use super::sysface::{Face, FontFile};
 use super::system::{self, SystemFace};
@@ -151,16 +153,6 @@ impl Gdi {
     }
 }
 
-/// 長さ `len` の表の、`offset` からの `size` バイト (`whole` なら残りの全部) の数。
-///
-/// # 契約
-/// - 拒む: 表の終わりを過ぎる位置なら `None`
-/// - 後: 残りと頼んだ長さの小さい方 @kani(gdi_font_data_share) @test(sake::guests texttable::the_default_host_matches_windows)
-fn share(len: usize, offset: usize, size: usize, whole: bool) -> Option<usize> {
-    let rest = len.checked_sub(offset)?;
-    Some(if whole { rest } else { rest.min(size) })
-}
-
 /// GetFontData: フォントのファイルの表のバイト列。
 ///
 /// # 契約
@@ -183,29 +175,14 @@ fn get_font_data(ctx: &mut Ctx<'_, '_, Gdi>, (dc, table, offset, out, size): (Hd
     };
     let whole = out.get() == 0 || size.0 == 0;
     let offset = sake::guest::host_len(offset.0);
-    let Some((bytes, count)) = bytes.and_then(|bytes| Some((bytes, share(bytes.len(), offset, sake::guest::host_len(size.0), whole)?))) else {
+    let Some((bytes, count)) = bytes.and_then(|bytes| Some((bytes, share(Part { len: bytes.len(), offset, size: sake::guest::host_len(size.0) }, whole)?))) else {
         return Ok(Reply::Return(GDI_ERROR));
     };
     if !whole {
-        let part = bytes.get(offset..).and_then(|rest| rest.get(..count)).unwrap_or_default().to_vec();
+        let part = bytes.get(offset..).and_then(|rest| rest.get(..count)).absent_default(Absent::PastEnd).to_vec();
         written_true(ctx, API, out.get(), &part)?;
     }
     Ok(Reply::Return(u32::try_from(count).map_err(|_| unsupported(API, Gdi32Case::TooWide))?))
-}
-
-/// 字の範囲 `runs` (初めの字と数) の GLYPHSET の前の 4 語。
-///
-/// # 契約
-/// - 拒む: 長さか字の数が 32 ビットに収まらなければ `None`
-/// - 後: 長さ (16 バイトと、範囲ごとに 4 バイト)、旗 0、字の数の和、範囲の数 @kani(gdi_glyph_set) @test(sake::guests texttable::the_default_host_matches_windows)
-fn glyph_set(runs: &[(u16, u16)]) -> Option<[u32; 4]> {
-    let count = u32::try_from(runs.len()).ok()?;
-    let size = count.checked_mul(4)?.checked_add(16)?;
-    let mut glyphs = 0u32;
-    for (_, many) in runs {
-        glyphs = glyphs.checked_add(u32::from(*many))?;
-    }
-    Some([size, 0, glyphs, count])
 }
 
 /// GetFontUnicodeRanges: 面にある字の範囲 (GLYPHSET)。
@@ -221,7 +198,7 @@ fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> 
         return Ok(Reply::Return(0));
     }
     let runs = source(ctx, API, dc.0)?.table(*b"cmap").and_then(ttf::segments).ok_or(unsupported(API, Gdi32Case::UnmeasuredFontFacts))?;
-    let head = glyph_set(&runs).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+    let head = glyph_set(runs.iter().map(|run| run.1)).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     let [size, ..] = head;
     if out.get() != 0 {
         let mut bytes = Vec::new();
@@ -259,14 +236,13 @@ fn get_glyph_indices_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out, flags): 
     }
     let units = read_units(ctx, API, text.get(), len.0)?;
     let found = source(ctx, API, dc.0)?;
-    let mut bytes = Vec::with_capacity(units.len().saturating_mul(2));
-    for unit in units {
+    let bytes: Vec<u8> = units.into_iter().flat_map(|unit| {
         let glyph = match &found {
             Source::Registered(ttf, ..) => ttf::glyph_of(ttf, u32::from(unit)),
-            Source::Machine(_, face, ..) => face.cmap.binary_search_by_key(&u32::from(unit), |(code, _)| *code).ok().and_then(|at| face.cmap.get(at)).map_or(0, |(_, glyph)| *glyph),
+            Source::Machine(_, face, ..) => face.cmap.binary_search_by_key(&u32::from(unit), |(code, _)| *code).ok().and_then(|at| face.cmap.get(at)).map(|(_, glyph)| *glyph).absent(Absent::NotFound, 0),
         };
-        bytes.extend_from_slice(&told_glyph(glyph, flags.0).to_le_bytes());
-    }
+        told_glyph(glyph, flags.0).to_le_bytes()
+    }).collect();
     written_true(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(len.0))
 }

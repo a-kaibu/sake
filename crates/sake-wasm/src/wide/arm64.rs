@@ -70,6 +70,7 @@ impl Target for Arm64 {
                     arm64::Data::Two(values) => Data::Two(values),
                     arm64::Data::Vector(value) => Data::Vector(value),
                     arm64::Data::Pair(values) => Data::Pair(values),
+                    arm64::Data::Zeros => Data::Zeros,
                 };
                 Act::Store { addr, data, when }
             }

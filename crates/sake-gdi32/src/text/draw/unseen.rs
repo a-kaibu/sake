@@ -2,6 +2,7 @@
 //! (guest/defdraw.golden)。
 
 use crate::text::TextDc;
+use sake_gdi32_core::runs::Pen;
 use super::laid::Pace;
 use super::{Smoothing, Text, advance, laid};
 use sake_gdi32_core::textout;
@@ -56,14 +57,14 @@ fn end_of(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i3
     if extra != 0 || *pace != Pace::Natural {
         return Err(refuse());
     }
-    let mut width = 0i64;
+    let mut pen = Pen::default();
     for unit in units {
         let step = match (raster_of(gdi, TextDc::new(gdi, api, dc)?), code_page) {
             (Some(raster), _) => raster.unit_step(unit, false).map_err(|_| refuse())?,
             (None, CodePage::Western) => return Err(refuse()),
             (None, CodePage::Japanese) => metrics::charcode_width(u32::from(unit)).filter(|_| (0x20..=0x7E).contains(&unit)).map(i64::from).ok_or_else(refuse)?,
         };
-        width = width.saturating_add(step);
+        pen = pen.plus(step).ok_or_else(refuse)?;
     }
-    Ok((width, 0))
+    Ok((pen.0, 0))
 }
