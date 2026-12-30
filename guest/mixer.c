@@ -14,10 +14,12 @@
 
 typedef unsigned int UINT;
 typedef void *HMIXER;
+/* DWORD_PTR と UINT_PTR (番地の幅の整数)。 */
+typedef __SIZE_TYPE__ WORD_PTR;
 
 IMPORT UINT WINAPI mixerGetNumDevs(void);
-IMPORT UINT WINAPI mixerOpen(HMIXER *mixer, UINT id, DWORD callback, DWORD instance, DWORD flags);
-IMPORT UINT WINAPI mixerGetDevCapsA(UINT id, void *caps, UINT size);
+IMPORT UINT WINAPI mixerOpen(HMIXER *mixer, UINT id, WORD_PTR callback, WORD_PTR instance, DWORD flags);
+IMPORT UINT WINAPI mixerGetDevCapsA(WORD_PTR id, void *caps, UINT size);
 IMPORT UINT WINAPI mixerGetLineInfoA(HMIXER mixer, void *line, DWORD flags);
 IMPORT UINT WINAPI mixerClose(HMIXER mixer);
 IMPORT UINT WINAPI mixerGetLineControlsA(HMIXER mixer, void *controls, DWORD flags);
@@ -25,7 +27,12 @@ IMPORT UINT WINAPI mixerGetControlDetailsA(HMIXER mixer, void *details, DWORD fl
 IMPORT UINT WINAPI mixerSetControlDetails(HMIXER mixer, void *details, DWORD flags);
 
 #define MARK 1234u
+/* MIXERLINEA は 1 バイト詰めで、x64 では dwUser が 8 バイト。書かれた後は上の 4 バイトを抜いて 32 ビットと同じ並びにして読む。 */
+#ifdef _WIN64
+#define LINE_BYTES 172
+#else
 #define LINE_BYTES 168
+#endif
 #define LINE_WORDS (LINE_BYTES / 4)
 #define DESTINATION 0u
 #define SOURCE 1u
@@ -118,6 +125,7 @@ static void put_line(const char *name, const DWORD *words) {
 
 static UINT line_info(HMIXER mixer, DWORD *words, DWORD flags, DWORD destination, DWORD source, DWORD id) {
     int i;
+    UINT result;
     for (i = 0; i < LINE_WORDS; i++) {
         words[i] = 0xCCCCCCCCu;
     }
@@ -126,7 +134,21 @@ static UINT line_info(HMIXER mixer, DWORD *words, DWORD flags, DWORD destination
     words[2] = source;
     words[3] = id;
     SetLastError(MARK);
-    return mixerGetLineInfoA(mixer, words, flags);
+    result = mixerGetLineInfoA(mixer, words, flags);
+#ifdef _WIN64
+    if (result == 0) {
+        DWORD error = GetLastError();
+        if (words[6] != 0) {
+            put_value("user.high", words[6]);
+            put("\r\n");
+        }
+        for (i = 6; i < LINE_WORDS - 1; i++) {
+            words[i] = words[i + 1];
+        }
+        SetLastError(error);
+    }
+#endif
+    return result;
 }
 
 /* MIXERCONTROLA: 数の欄 (5 語)、短い名前、名前、Bounds (6 語)、Metrics (6 語)。 */
@@ -153,34 +175,49 @@ static void put_control(const DWORD *words) {
     put("\r\n");
 }
 
-/* MIXERCONTROLDETAILS (24 バイト) を作って値を 1 つ読む。 */
-static UINT details(HMIXER mixer, DWORD id, DWORD multiple, DWORD *value) {
-    DWORD block[6];
-    block[0] = 24;
+/* MIXERCONTROLDETAILS (24 バイト、x64 では 32 バイト) を作る。番地の欄は 8 バイトの境目にある。 */
+#ifdef _WIN64
+#define DETAILS_WORDS 8
+#else
+#define DETAILS_WORDS 6
+#endif
+static void details_block(DWORD *block, DWORD id, DWORD multiple, DWORD *value) {
+    int i;
+    for (i = 0; i < DETAILS_WORDS; i++) {
+        block[i] = 0;
+    }
+    block[0] = DETAILS_WORDS * 4;
     block[1] = id;
     block[2] = 1;
     block[3] = multiple;
+#ifdef _WIN64
+    block[5] = 4;
+    block[6] = (DWORD)(WORD_PTR)value;
+    block[7] = (DWORD)((WORD_PTR)value >> 32);
+#else
     block[4] = 4;
     block[5] = (DWORD)value;
+#endif
+}
+
+/* 値を 1 つ読む。 */
+static UINT details(HMIXER mixer, DWORD id, DWORD multiple, DWORD *value) {
+    DWORD block[DETAILS_WORDS];
+    details_block(block, id, multiple, value);
     SetLastError(MARK);
     return mixerGetControlDetailsA(mixer, block, 0);
 }
 
 static UINT set_details(HMIXER mixer, DWORD id, DWORD *value) {
-    DWORD block[6];
-    block[0] = 24;
-    block[1] = id;
-    block[2] = 1;
-    block[3] = 0;
-    block[4] = 4;
-    block[5] = (DWORD)value;
+    DWORD block[DETAILS_WORDS];
+    details_block(block, id, 0, value);
     SetLastError(MARK);
     return mixerSetControlDetails(mixer, block, 0);
 }
 
 /* 線のコントロールを全て書き、各コントロールの値を読む。 */
 static void controls(HMIXER mixer, const DWORD *line) {
-    DWORD list[6];
+    DWORD list[7];
     DWORD array[MAX_CONTROLS * CONTROL_WORDS];
     DWORD count = line[9] < MAX_CONTROLS ? line[9] : MAX_CONTROLS;
     DWORD value;
@@ -189,12 +226,18 @@ static void controls(HMIXER mixer, const DWORD *line) {
     for (i = 0; i < MAX_CONTROLS * CONTROL_WORDS; i++) {
         array[i] = 0xCCCCCCCCu;
     }
+#ifdef _WIN64
+    list[0] = 28;
+    list[5] = (DWORD)(WORD_PTR)array;
+    list[6] = (DWORD)((WORD_PTR)array >> 32);
+#else
     list[0] = 24;
+    list[5] = (DWORD)array;
+#endif
     list[1] = line[3];
     list[2] = 0;
     list[3] = count;
     list[4] = CONTROL_BYTES;
-    list[5] = (DWORD)array;
     SetLastError(MARK);
     result = mixerGetLineControlsA(mixer, list, 0);
     put_value("      controls", result);
@@ -343,7 +386,7 @@ void entry(void) {
             caps[i] = 0xCCCCCCCCu;
         }
         SetLastError(MARK);
-        result = mixerGetDevCapsA((UINT)mixer, caps, sizeof(caps));
+        result = mixerGetDevCapsA((WORD_PTR)mixer, caps, sizeof(caps));
         put_value("caps.handle", result);
         put_value(" ids", caps[0]);
         put_value(" destinations", caps[11]);

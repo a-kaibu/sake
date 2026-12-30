@@ -134,13 +134,18 @@ static void message(const char *name, HWAVEOUT wave, UINT msg) {
     end();
 }
 
-/* ミキサーの関数は x64 の表にまだ無いので、x64 では waveOut の部分だけを確かめる。 */
-#ifndef _WIN64
 /* ミキサーの音量のコントロール (番号 2・4・6) を読むか変える。ミキサーは NULL (装置の番号 0) か開いた HMIXER。 */
 static UINT control(void *mixer, DWORD id, DWORD *number, int set) {
+    /* x64 の MIXERCONTROLDETAILS は 32 バイトで、番地の欄は 8 バイトの境目にある。 */
+#ifdef _WIN64
+    DWORD details[8] = {32, 0, 1, 0, 0, 4, 0, 0};
+    details[6] = (DWORD)(__SIZE_TYPE__)number;
+    details[7] = (DWORD)((__SIZE_TYPE__)number >> 32);
+#else
     DWORD details[6] = {24, 0, 1, 0, 4, 0};
-    details[1] = id;
     details[5] = (DWORD)(__SIZE_TYPE__)number;
+#endif
+    details[1] = id;
     return set ? mixerSetControlDetails(mixer, details, 0) : mixerGetControlDetailsA(mixer, details, 0);
 }
 
@@ -178,7 +183,6 @@ static void mix(void) {
     value("mixer.close", mixerClose(mixer));
     end();
 }
-#endif
 
 static void text(MMRESULT error, UINT size) {
     WORD wide[300];
@@ -343,9 +347,7 @@ void entry(void) {
     waveOutClose(wave);
     message("message.closed", wave, 3);
     change("change.closed", wave, 0);
-#ifndef _WIN64
     mix();
-#endif
     change("restore", (HWAVEOUT)0, 0xFFFFFFFFu);
     show("volume.last", (HWAVEOUT)0);
     text(0, 256);
