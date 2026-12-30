@@ -71,6 +71,13 @@ pub(crate) trait Placed<A> {
     /// # 契約
     /// - 後: 翻訳した命令が占めるバイト @test(a_write_through_an_alias_rewrites_the_running_block)
     fn span(&self) -> Span<A>;
+    /// 入口の番地 (置き場を引く番地)。占めるバイトの先頭でなくてもよい。
+    ///
+    /// # 契約
+    /// - 後: 翻訳したコードを呼ぶ番地 @test(a_wide_loop_calling_lower_code_is_one_module)
+    fn entry(&self) -> A {
+        self.span().start
+    }
     /// ブロックだけの module。
     ///
     /// # 契約
@@ -250,7 +257,7 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
             self.engine.release(module);
             return false;
         };
-        self.discard(running.span.start);
+        self.discard(content.entry());
         if let Some(old) = self.blocks.insert(running, module, gate, content) {
             self.engine.release(old);
         }

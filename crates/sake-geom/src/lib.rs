@@ -4,6 +4,11 @@
 //! これらの型はここだけで定義する。二つの数を並べて渡すと、順を取り違えてもコンパイルが通る。呼ぶ側は
 //! `Size { width, height }` のように、どの数が何かを名前で書く。
 
+mod point;
+pub use point::{Point, Size, Component};
+mod wide;
+pub use wide::edge;
+
 // Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
 #[cfg(flux)]
 extern crate flux_core;
@@ -30,39 +35,6 @@ pub struct Rect<T> {
     pub right: T,
     /// 下。
     pub bottom: T,
-}
-
-/// 点。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Point<T> {
-    /// 横。
-    pub x: T,
-    /// 縦。
-    pub y: T,
-}
-
-/// 大きさ。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub struct Size<T> {
-    /// 幅。
-    pub width: T,
-    /// 高さ。
-    pub height: T,
-}
-
-impl<T> From<[T; 2]> for Size<T> {
-    /// 並び `[幅, 高さ]` の大きさ。
-    fn from([width, height]: [T; 2]) -> Self {
-        Size { width, height }
-    }
-}
-
-impl<T> From<Size<T>> for [T; 2] {
-    /// 並び `[幅, 高さ]`。
-    fn from(Size { width, height }: Size<T>) -> Self {
-        [width, height]
-    }
 }
 
 /// 始まりと長さで表す範囲 (番地・バイトの位置・添字)。
@@ -98,70 +70,6 @@ impl Rect<u32> {
     pub fn places(&self) -> impl Iterator<Item = (u32, u32)> {
         let Rect { left, top, right, bottom } = *self;
         (top..bottom).flat_map(move |y| (left..right).map(move |x| (x, y)))
-    }
-}
-
-impl<T> From<[T; 2]> for Point<T> {
-    /// 頂点の並び `[横, 縦]` の点。
-    fn from([x, y]: [T; 2]) -> Self {
-        Point { x, y }
-    }
-}
-
-/// 点を向きとして計算できる成分の型。あふれと特別な値の扱いは成分の型が決める。
-pub trait Component: Copy {
-    /// 和。
-    #[must_use]
-    fn plus(self, other: Self) -> Self;
-    /// 差。
-    #[must_use]
-    fn minus(self, other: Self) -> Self;
-    /// 積。
-    #[must_use]
-    fn product(self, other: Self) -> Self;
-    /// 符号を反した数。
-    #[must_use]
-    fn negated(self) -> Self;
-}
-
-impl<T: Component> core::ops::Add for Point<T> {
-    type Output = Point<T>;
-    fn add(self, other: Point<T>) -> Point<T> {
-        Point { x: self.x.plus(other.x), y: self.y.plus(other.y) }
-    }
-}
-
-impl<T: Component> core::ops::Sub for Point<T> {
-    type Output = Point<T>;
-    fn sub(self, other: Point<T>) -> Point<T> {
-        Point { x: self.x.minus(other.x), y: self.y.minus(other.y) }
-    }
-}
-
-impl<T: Component> core::ops::Neg for Point<T> {
-    type Output = Point<T>;
-    fn neg(self) -> Point<T> {
-        Point { x: self.x.negated(), y: self.y.negated() }
-    }
-}
-
-impl<T: Component> Point<T> {
-    /// 向きとしての `by` 倍。
-    #[must_use]
-    pub fn times(self, by: T) -> Point<T> {
-        Point { x: self.x.product(by), y: self.y.product(by) }
-    }
-
-    /// 向きとしての内積。
-    #[must_use]
-    pub fn along(self, other: Point<T>) -> T {
-        self.x.product(other.x).plus(self.y.product(other.y))
-    }
-
-    /// 向きとしての外積。自身から `other` への回り方が時計回り (縦は下向き) なら正。
-    #[must_use]
-    pub fn across(self, other: Point<T>) -> T {
-        self.x.product(other.y).minus(self.y.product(other.x))
     }
 }
 
@@ -348,65 +256,3 @@ impl Rect<i32> {
     }
 }
 
-impl Rect<i64> {
-    /// 左上と大きさから。
-    ///
-    /// # 契約
-    /// - 後: 左上が `corner`、右下が大きさを (上限で止めて) 足した点の矩形 @test(layouts_refuse_what_they_cannot_hold)
-    #[must_use]
-    pub const fn at(corner: Point<i64>, size: Size<i64>) -> Rect<i64> {
-        Rect { left: corner.x, top: corner.y, right: corner.x.saturating_add(size.width), bottom: corner.y.saturating_add(size.height) }
-    }
-
-    /// 平行に動かす。
-    ///
-    /// # 契約
-    /// - 後: 各点を `by` だけ動かした矩形 (上限で止める) @test(regions_hold_exactly_their_points)
-    #[must_use]
-    pub const fn shift(self, by: Point<i64>) -> Rect<i64> {
-        Rect {
-            left: self.left.saturating_add(by.x),
-            top: self.top.saturating_add(by.y),
-            right: self.right.saturating_add(by.x),
-            bottom: self.bottom.saturating_add(by.y),
-        }
-    }
-
-    /// `cut` に重ならない部分 (互いに重ならない 4 つまでの矩形。上・下の帯と、その間の左・右)。
-    ///
-    /// # 契約
-    /// - 後: `cut` に含まれない点をちょうど一度ずつ含む、空でない 4 つまでの矩形 @test(regions_hold_exactly_their_points)
-    #[must_use]
-    pub fn subtract(self, cut: Rect<i64>) -> Vec<Rect<i64>> {
-        self.pieces(cut).into_iter().filter(|piece| !piece.is_empty()).collect()
-    }
-
-    /// `cut` を除いた残りの、上・下・左・右の矩形 (重ならなければ一つ目が `self` そのもの)。空の矩形も入る。
-    ///
-    /// # 契約
-    /// - 後: `self` にあって `cut` に無い点はちょうど一つの矩形に、他の点はどの矩形にも入らない @kani(gdi_region_remove) @test(regions_hold_exactly_their_points)
-    #[must_use]
-    pub fn pieces(self, cut: Rect<i64>) -> [Rect<i64>; 4] {
-        let overlap = self.intersect(cut);
-        if overlap.is_empty() {
-            let none = Rect { left: 0, top: 0, right: 0, bottom: 0 };
-            return [self, none, none, none];
-        }
-        [
-            Rect { left: self.left, top: self.top, right: self.right, bottom: overlap.top },
-            Rect { left: self.left, top: overlap.bottom, right: self.right, bottom: self.bottom },
-            Rect { left: self.left, top: overlap.top, right: overlap.left, bottom: overlap.bottom },
-            Rect { left: overlap.right, top: overlap.top, right: self.right, bottom: overlap.bottom },
-        ]
-    }
-}
-
-/// `a` から `b` への辺の、点 `at` での値 (右側が正)。面の上で時計回りの三角形なら、三つ目の頂点で正。
-///
-/// # 契約
-/// - 後: 辺と点の外積 (上限で止める) @test(sake::guests d3d9draw::the_default_host_matches_windows)
-#[must_use]
-pub const fn edge(a: Point<i64>, b: Point<i64>, at: Point<i64>) -> i64 {
-    let across = b.x.saturating_sub(a.x).saturating_mul(at.y.saturating_sub(a.y));
-    across.saturating_sub(b.y.saturating_sub(a.y).saturating_mul(at.x.saturating_sub(a.x)))
-}

@@ -1,11 +1,13 @@
 //! 処理の関数の借りる状態。今の文脈が無ければ関数は何もせず、誤りは文脈に残る。
 
 use sake_mem::guest::Va;
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::context::Context;
 use crate::error::GlError;
+use crate::memory::Places;
 use crate::shared::Shared;
 
 #[cfg(test)]
@@ -45,6 +47,17 @@ impl View<'_> {
             names.push(u32::from_le_bytes(self.guest.read::<4>(Va::new(at))?));
         }
         Ok(Some(names))
+    }
+
+    /// `bytes` を番地 `start` へ書く。触れられなければ、その手前の `group` バイトの組の分だけを書いて止まる。
+    pub(crate) fn put_whole(&mut self, start: Va, bytes: &[u8], group: u32) -> Result<(), Halt> {
+        let written = self.guest.write(start, bytes);
+        if let Err(Halt::Fault(fault)) = written {
+            let places = Places { start: start.get(), stride: group };
+            let reached = bytes.get(..crate::number::index(places.before(fault.addr))).absent(Absent::PastEnd, &[]);
+            self.guest.write(start, reached)?;
+        }
+        written
     }
 
     /// 答えがあれば番地 `out` へ書く。

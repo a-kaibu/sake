@@ -25,10 +25,7 @@ pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Class, ComKind, K
 pub(in crate::d3d9) use kinds::interface;
 use sake_d3d9_core::d3d9::chain::Chain;
 use sake_d3d9_core::d3d9::device::Device;
-use sake_d3d9_core::d3d9::declaration::Declaration;
-use sake_d3d9_core::d3d9::shader::Shader;
 use sake_d3d9_core::d3d9::validator::Validator;
-use sake_d3d9_core::d3d9::block::Block;
 
 impl D3d9 {
     /// 装置 `device` の DEFAULT の資源のバイト数の和。

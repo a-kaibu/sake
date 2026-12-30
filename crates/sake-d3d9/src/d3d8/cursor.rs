@@ -12,7 +12,7 @@ use sake_user32::cursor::{Cursor, Hcursor, Xor};
 
 use super::D3d8;
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
-use super::screen::display_mode;
+use super::device::display_mode;
 
 /// GetFrontBuffer の借りる状態。
 pub(super) fn fronted<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Fronted<'a, super::object::Kind> {

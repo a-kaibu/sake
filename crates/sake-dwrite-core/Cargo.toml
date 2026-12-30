@@ -18,12 +18,12 @@ sake-winapi.workspace = true
 sake-core.workspace = true
 sake-kernel32-core.workspace = true
 kome.workspace = true
+sake-ordered.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true
 
 [dev-dependencies]
-sake-ordered.workspace = true
 proptest.workspace = true
 sake-testkit.workspace = true
 

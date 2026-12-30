@@ -58,10 +58,10 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
     blocks.iter().flat_map(|block| block.steps.iter().flat_map(move |step| changes(block, step).into_iter().map(|(input, _)| M::slot(input)))).collect()
 }
 
-/// 先頭のアドレスの順に並んだブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。
+/// 入口から始まるブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。
 ///
 /// # 契約
-/// - 前: `blocks` の最初が入口で、先頭は昇順 @caller
+/// - 前: `blocks` の最初が入口 @caller
 /// - 拒む: module にできないブロックがあるか、ブロックが無ければ `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
 pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>) -> Option<Vec<u8>> {

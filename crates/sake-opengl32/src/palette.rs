@@ -187,7 +187,7 @@ pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target
 /// - 拒む: 書けない番地は access violation
 /// - 後: 表の値。誤りと、文脈の無いときは何も書かない @test(sake::guests glcoltab::the_default_host_matches_windows)
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-pub(super) fn gl_get_color_table_parameter<T: super::query::Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+pub(super) fn gl_get_color_table_parameter<T: sake_gl::query::calls::Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask_both(ctx, |context, shared| context.table_value(shared, Ask { of: target, name }).map(|value| vec![Value::Int(value)]));
     store::<T>(ctx, at, values)
 }

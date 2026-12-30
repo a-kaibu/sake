@@ -11,18 +11,19 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use super::*;
 use crate::collections::Model;
 use crate::collections::tests::every_font;
+use crate::fonts::FontRow;
 use crate::rendering::{MACHINE, Params};
 
-/// 実体は 3、描画の設定は 4。
-struct Held(Look);
+/// ファイルは 2、実体は 3、描画の設定は 4、書体は 5。
+pub(crate) struct Held(pub(crate) Look);
 
 impl collections::Table for Held {
     fn collection(&self, _: ComObject) -> Option<(Model, bool)> {
         None
     }
 
-    fn font(&self, _: ComObject) -> Option<Look> {
-        None
+    fn font(&self, ComObject(this): ComObject) -> Option<Look> {
+        (this == 5).then_some(self.0)
     }
 
     fn face(&self, ComObject(this): ComObject) -> Option<Look> {
@@ -36,23 +37,33 @@ impl rendering::Table for Held {
     }
 }
 
+impl file::Table for Held {
+    fn file(&self, ComObject(this): ComObject) -> Option<(u32, &'static FontRow)> {
+        (this == 2).then_some((0x1000, self.0.row))
+    }
+
+    fn loader(&self, _: ComObject) -> bool {
+        false
+    }
+}
+
 impl Table for Held {}
 
-const OUT: u32 = 0x2000;
+pub(crate) const OUT: u32 = 0x2000;
 
-fn memory() -> BTreeMap<u32, u8> {
+pub(crate) fn memory() -> BTreeMap<u32, u8> {
     (OUT..OUT + 0x100).map(|at| (at, 0xAA)).collect()
 }
 
-fn glyphs<'a>(table: &'a Held, files: &'a [FontFile], memory: &'a mut BTreeMap<u32, u8>) -> Glyphs<'a> {
+pub(crate) fn glyphs<'a>(table: &'a Held, files: &'a [FontFile], memory: &'a mut BTreeMap<u32, u8>) -> Glyphs<'a> {
     Glyphs { table, files, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
 }
 
-fn read(memory: &BTreeMap<u32, u8>, from: u32, length: u32) -> Vec<u8> {
+pub(crate) fn read(memory: &BTreeMap<u32, u8>, from: u32, length: u32) -> Vec<u8> {
     (from..from.saturating_add(length)).map(|at| *memory.get(&at).unwrap()).collect()
 }
 
-fn held(at: prop::sample::Index) -> Held {
+pub(crate) fn held(at: prop::sample::Index) -> Held {
     Held(Look { row: at.get(&every_font()).to_owned(), added: 0 })
 }
 

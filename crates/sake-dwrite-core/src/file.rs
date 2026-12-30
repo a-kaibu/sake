@@ -5,6 +5,7 @@
 
 use core::iter;
 
+pub mod analyze;
 pub mod calls;
 #[cfg(kani)]
 mod proofs;

@@ -1,14 +1,14 @@
 //! ws2_32 (Windows ソケット) の関数と、その状態。
 
 pub mod address;
-mod bound;
 mod connected;
 mod datagram;
 mod selected;
 mod waits;
 pub mod cases;
 pub mod resolve;
-pub mod socket;
+mod shared;
+mod sockets;
 pub mod startup;
 
 use sake_save::Save;
@@ -17,6 +17,7 @@ use sake_ordered::BTreeMap;
 use kome::{ObjectId, ThreadId};
 use sake::win::api::{Api, Widths};
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 
 use sake_net_core::address::calls::Texts;
 
@@ -28,7 +29,7 @@ pub struct Ws2_32 {
     /// WSAStartup が成功して、まだ WSACleanup で返していない数。
     pub(crate) started: u32,
     /// ソケットの表。
-    sockets: socket::Table,
+    sockets: sake_net_core::sockets::Table,
     /// inet_ntoa の入れ物。
     texts: Texts,
     /// ソケットの呼び出しで止まっているスレッドの、続ける呼び出し。
@@ -44,10 +45,8 @@ sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Ho
 /// この DLL の関数の表。src/ws2_32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &resolve::APIS,
-    &socket::APIS,
-    &socket::options::APIS,
+    &sockets::APIS,
     &address::APIS,
-    &bound::APIS,
     &connected::APIS,
     &datagram::APIS,
     &selected::APIS,
@@ -59,6 +58,12 @@ impl sake::win::ctx::SetsLastError for Ws2_32 {}
 /// 32 ビットのプログラムの呼び出しだけを扱う行。
 const fn only_32_bit(api: Api) -> Api {
     Api { widths: Widths::Narrow, ..api }
+}
+
+/// 呼んだプロセスのメモリ。
+fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
 }
 
 /// 状態を借りない関数のビュー。

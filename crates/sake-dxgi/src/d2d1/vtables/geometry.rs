@@ -1,6 +1,5 @@
 //! ジオメトリと線の形の仮想関数の表。
 
-use crate::d2d1::factory::get_factory;
 use crate::d2d1::figures::figures;
 use sake_d2d1_core::figures as calls;
 use crate::d2d1::object::{add_ref, query_interface, release};
@@ -8,6 +7,8 @@ use crate::d2d1::sink::{open, sinks};
 use sake_d2d1_core::sink as sink_calls;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
+use crate::d2d1::held::held;
+use sake_d2d1_core::held as held_calls;
 
 /// 長方形。
 pub static ID2D1RECTANGLEGEOMETRY: Interface = Interface {
@@ -17,7 +18,7 @@ pub static ID2D1RECTANGLEGEOMETRY: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1RectangleGeometry::GetBounds"),
         Slot::Missing("ID2D1RectangleGeometry::GetWidenedBounds"),
         Slot::Missing("ID2D1RectangleGeometry::StrokeContainsPoint"),
@@ -43,7 +44,7 @@ pub static ID2D1ROUNDEDRECTANGLEGEOMETRY: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1RoundedRectangleGeometry::GetBounds"),
         Slot::Missing("ID2D1RoundedRectangleGeometry::GetWidenedBounds"),
         Slot::Missing("ID2D1RoundedRectangleGeometry::StrokeContainsPoint"),
@@ -69,7 +70,7 @@ pub static ID2D1ELLIPSEGEOMETRY: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1EllipseGeometry::GetBounds"),
         Slot::Missing("ID2D1EllipseGeometry::GetWidenedBounds"),
         Slot::Missing("ID2D1EllipseGeometry::StrokeContainsPoint"),
@@ -95,7 +96,7 @@ pub static ID2D1GEOMETRYGROUP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1GeometryGroup::GetBounds"),
         Slot::Missing("ID2D1GeometryGroup::GetWidenedBounds"),
         Slot::Missing("ID2D1GeometryGroup::StrokeContainsPoint"),
@@ -123,7 +124,7 @@ pub static ID2D1TRANSFORMEDGEOMETRY: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1TransformedGeometry::GetBounds"),
         Slot::Missing("ID2D1TransformedGeometry::GetWidenedBounds"),
         Slot::Missing("ID2D1TransformedGeometry::StrokeContainsPoint"),
@@ -150,7 +151,7 @@ pub static ID2D1PATHGEOMETRY1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1PathGeometry1::GetBounds"),
         Slot::Missing("ID2D1PathGeometry1::GetWidenedBounds"),
         Slot::Missing("ID2D1PathGeometry1::StrokeContainsPoint"),
@@ -203,7 +204,7 @@ pub static ID2D1STROKESTYLE1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStartCap", narrow pure(figures) calls::get_start_cap)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetEndCap", narrow pure(figures) calls::get_end_cap)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashCap", narrow pure(figures) calls::get_dash_cap)),

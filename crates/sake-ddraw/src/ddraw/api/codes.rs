@@ -1,12 +1,12 @@
 //! DirectDraw の戻り値と旗の値。
 
 
-pub(in crate::ddraw) const DD_OK: u32 = 0;
+pub(in crate::ddraw) use sake_ddraw_core::drivers::DD_OK;
 pub(in crate::ddraw) const E_NOTIMPL: u32 = 0x8000_4001;
 /// 表示装置か表示の合成が、写すための面を作れない。
 pub(in crate::ddraw) const E_OUTOFMEMORY: u32 = 0x8007_000e;
 pub(in crate::ddraw) const E_INVALIDARG: u32 = 0x8007_0057;
-pub(in crate::ddraw) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
+pub(in crate::ddraw) use sake_ddraw_core::drivers::DDERR_INVALIDPARAMS;
 /// 参照機に無い装置の GUID。
 pub(in crate::ddraw) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
 pub(in crate::ddraw) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
@@ -58,8 +58,6 @@ pub(in crate::ddraw) const DDCKEY_DESTOVERLAY: u32 = 0x4;
 pub(in crate::ddraw) const DDCKEY_SRCOVERLAY: u32 = 0x10;
 pub(in crate::ddraw) const DDERR_NOCOLORKEYHW: u32 = 0x8876_00dc;
 
-/// DDERR_UNSUPPORTED (E_NOTIMPL)。
-pub(in crate::ddraw) const DDERR_UNSUPPORTED: u32 = 0x8000_4001;
 
 /// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
 pub(in crate::ddraw) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
