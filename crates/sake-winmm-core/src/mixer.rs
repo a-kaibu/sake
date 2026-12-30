@@ -18,12 +18,14 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_ordered::BTreeMap;
 
+pub use self::setting::{Adjusting, SetControlDetails};
 pub use self::controls::{mixer_get_control_details_a, mixer_get_line_controls_a, mixer_set_control_details};
 use self::table::{DESTINATION_AT, LINE_ID_AT, MIXER_LINES, SOURCE_AT, caps_bytes, is_source};
 
 mod controls;
 #[cfg(kani)]
 mod proofs;
+mod setting;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -36,6 +38,7 @@ sake_core::cases! {
         ListTextOrObjectFlags = "MIXER_GETCONTROLDETAILSF_LISTTEXT・測っていない MIXER_OBJECTF の指定",
         MissingDestinationSource = "無い行き先の源",
         MissingLineControl = "無い線のコントロール",
+        MixerNotice = "値の変わったことをウィンドウへ知らせるミキサーの、値の変更",
         MixerHandlesExhausted = "HMIXER の値を使い切る",
         MixerWithoutDevice = "音の装置の無い機械のミキサー",
         NotifyOrObjectFlags = "通知や 測っていない MIXER_OBJECTF の指定",

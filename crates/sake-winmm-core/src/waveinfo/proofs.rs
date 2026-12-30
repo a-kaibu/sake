@@ -1,8 +1,9 @@
 //! waveOut の装置の番号・説明の大きさ・メッセージの性質。Windows 実機との照合は guest/waveinfo.c の縦断試験。
 
-use super::{Named, Route, Wish};
+use super::Named;
+use super::capabilities::{Chars, Wish};
 use super::messages::{Told, told};
-use sake_kernel32::folders::Chars;
+use crate::wave::open::Route;
 
 /// 写す大きさは求めた大きさで、構造体を越えない。W 版は構造体の大きさのときだけ写す。
 #[kani::proof]
