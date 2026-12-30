@@ -1,6 +1,7 @@
 //! 呼び出し側とやり取りする型。
 
 use super::Method;
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -131,12 +132,12 @@ pub enum Call {
         /// 番地。
         at: u32,
     },
-    /// pfnfdin。構造体は [`NOTE`] にある。
+    /// pfnfdin。構造体は [`NOTE`](super::NOTE) にある。
     Notify {
         /// 知らせの種類。
         kind: u32,
     },
-    /// pfnfdid。構造体は [`DECRYPT`] にある。
+    /// pfnfdid。構造体は置き場の [`Places::decrypt`](super::Places::decrypt) にある。
     Decrypt,
 }
 
@@ -213,7 +214,9 @@ pub struct Order {
     /// 書庫のパスの番地 (知らせの psz3)。
     pub path: u32,
     /// pvUser。
-    pub user: u32,
+    pub user: u64,
+    /// プログラムの番地の幅。
+    pub word: Word,
     /// 復号の関数が渡された。
     pub decrypt: bool,
     /// 書庫のパス (次の書庫を開くとき)。

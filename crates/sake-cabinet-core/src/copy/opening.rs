@@ -1,7 +1,7 @@
 //! 書庫を開いて見出しと前後の書庫の名前を読み、知らせるまで。
 
 use super::spanning::PATH;
-use super::{Act, Buffers, Call, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, PREVIOUS_DISK, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
+use super::{Act, Buffers, Call, Fault, Job, Load, NOTE, Decrypt, Note, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
 use crate::header::{HEADER, Probe, probe};
 
 /// 書庫を開くときの旗 (_O_BINARY)。
@@ -13,8 +13,6 @@ pub(super) const NAME_ROOM: u32 = 0x100;
 /// 見出しの固定の欄の長さ。
 const HEADER_BYTES: u32 = 36;
 const _: () = assert!(HEADER == 36);
-/// 呼び出しの初めに 0 にする、[`NOTE`] から置き場の終わりまで。
-pub(super) const CLEARED: [u8; 0x448] = [0; 0x448];
 /// 前の書庫がある旗。
 const PREVIOUS_FLAG: u16 = 1;
 /// 次の書庫がある旗。
@@ -25,7 +23,9 @@ impl Job {
     pub(super) fn start(&mut self) -> Act {
         let mut bytes = self.order.open.clone();
         bytes.push(0);
-        let stores = vec![Store { at: self.at(NOTE), bytes: CLEARED.to_vec() }, Store { at: self.at(SCRATCH), bytes }];
+        // 知らせの構造体から前の書庫のディスクの名前の置き場の前までを 0 にする。
+        let cleared = vec![0; sake_num::host_len(self.places().previous_disk.wrapping_sub(NOTE))];
+        let stores = vec![Store { at: self.at(NOTE), bytes: cleared }, Store { at: self.at(SCRATCH), bytes }];
         self.call(Phase::Opened, stores, Call::Open, Vec::new())
     }
 
@@ -108,7 +108,8 @@ impl Job {
             return self.fail(Fault::Corrupt);
         };
         // `names` の下の桁から、前の書庫、前のディスク、次の書庫、次のディスクの順。前のディスクの名前は知らせに使わない。
-        let slot = [Some(PREVIOUS), Some(PREVIOUS_DISK), Some(NEXT), Some(NEXT_DISK)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
+        let held = self.places();
+        let slot = [Some(held.previous), Some(held.previous_disk), Some(held.next), Some(held.next_disk)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
         let mut stores = Vec::new();
         if let Some(slot) = slot {
             let mut bytes = name.to_vec();
@@ -130,9 +131,9 @@ impl Job {
             let mut path = self.path.clone();
             path.push(0);
             stores.push(Store { at: self.at(PATH), bytes: path });
-            stores.push(long(self.at(NOTE + 12), self.at(PATH)));
+            stores.push(self.address(self.note(Note::Third), u64::from(self.at(PATH))));
         } else {
-            stores.push(long(self.at(NOTE + 12), self.order.path));
+            stores.push(self.address(self.note(Note::Third), u64::from(self.order.path)));
         }
         stores.extend(self.fields());
         self.call(Phase::Informed, stores, Call::Notify { kind: 0 }, Vec::new())
@@ -140,12 +141,12 @@ impl Job {
 
     /// psz1 と psz2 に次の書庫とディスクの名前。
     pub(super) fn named_fields(&self) -> Vec<Store> {
-        vec![long(self.at(NOTE + 4), self.at(NEXT)), long(self.at(NOTE + 8), self.at(NEXT_DISK))]
+        vec![self.address(self.note(Note::First), u64::from(self.at(self.places().next))), self.address(self.note(Note::Second), u64::from(self.at(self.places().next_disk)))]
     }
 
     /// pv と組の番号と書庫の番号。
     fn fields(&self) -> Vec<Store> {
-        vec![long(self.at(NOTE + 16), self.order.user), word(self.at(NOTE + 30), self.cabinet.set), word(self.at(NOTE + 32), self.cabinet.index)]
+        vec![self.address(self.note(Note::User), self.order.user), word(self.note(Note::Set), self.cabinet.set), word(self.note(Note::Cabinet), self.cabinet.index)]
     }
 
     /// 書庫を知らせた。
@@ -175,12 +176,12 @@ impl Job {
     /// 復号の知らせ (fdidtNEW_CABINET)。
     fn unlock_cabinet(&mut self, buffers: &Buffers) -> Act {
         let stores = vec![
-            long(self.at(super::DECRYPT), 0),
-            long(self.at(super::DECRYPT + 4), self.order.user),
-            long(self.at(super::DECRYPT + 8), buffers.header_at),
-            word(self.at(super::DECRYPT + 12), self.cabinet.header_reserve),
-            word(self.at(super::DECRYPT + 14), self.cabinet.set),
-            word(self.at(super::DECRYPT + 16), self.cabinet.index),
+            long(self.decrypt(Decrypt::Kind), 0),
+            self.address(self.decrypt(Decrypt::User), self.order.user),
+            self.address(self.decrypt(Decrypt::Reserve), u64::from(buffers.header_at)),
+            word(self.decrypt(Decrypt::Length), self.cabinet.header_reserve),
+            word(self.decrypt(Decrypt::Number), self.cabinet.set),
+            word(self.decrypt(Decrypt::Cabinet), self.cabinet.index),
         ];
         self.call(Phase::Unlocked, stores, Call::Decrypt, Vec::<Load>::new())
     }

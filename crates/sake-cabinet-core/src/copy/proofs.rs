@@ -1,6 +1,7 @@
 //! [`super`] の証明。
 
 use super::{Fault, Method, Room, text};
+use sake_winapi::word::Word;
 
 /// 名前は初めの NUL の前。NUL が無ければ名前は無い。
 #[kani::proof]
@@ -20,11 +21,12 @@ fn a_name_ends_at_the_first_nul() {
 #[kani::proof]
 fn every_method_has_input_and_output() {
     let window: u8 = kani::any();
+    let word: Word = kani::any();
     for method in [Method::Stored, Method::MsZip, Method::Lzx { window }] {
-        assert!(matches!(method.room(0), Room::Alloc(size) if size >= 0x8000));
-        assert!(method.room(1) == Room::Alloc(0x8000));
+        assert!(matches!(method.room(0, word), Room::Alloc(size) if size >= 0x8000));
+        assert!(method.room(1, word) == Room::Alloc(0x8000));
     }
-    let fifth = Method::Lzx { window }.room(4);
+    let fifth = Method::Lzx { window }.room(4, word);
     assert_eq!(fifth == Room::BadWindow, !(15..=21).contains(&window));
 }
 

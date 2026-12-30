@@ -1,7 +1,7 @@
 //! ファイルの表を順に読み、写すかを尋ね、閉じることを知らせ、終わりを知らせる。
 
 use super::opening::NAME_ROOM;
-use super::{Act, Buffers, Call, Entry, Fault, Job, NAME, NOTE, PREVIOUS, PREVIOUS_DISK, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
+use super::{Act, Buffers, Call, Entry, Fault, Job, Note, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
 
 /// まとまりの番号のうち、前の書庫から続くファイル (中身は前の書庫の FDICopy が写す)。
 const FROM_PREVIOUS: u16 = 0xfffd;
@@ -37,8 +37,8 @@ impl Job {
             return self.fail(Fault::Corrupt);
         }
         let mut stores = self.named_fields();
-        stores.push(long(self.at(NOTE), self.cabinet.table));
-        stores.push(word(self.at(NOTE + 34), self.cabinet.files));
+        stores.push(long(self.note(Note::Count), self.cabinet.table));
+        stores.push(word(self.note(Note::Folder), self.cabinet.files));
         self.call(Phase::Listed, stores, Call::Notify { kind: 5 }, Vec::new())
     }
 
@@ -93,7 +93,7 @@ impl Job {
         };
         let mut bytes = name.to_vec();
         bytes.push(0);
-        let stores = vec![Store { at: self.at(NAME), bytes }];
+        let stores = vec![Store { at: self.at(self.places().name), bytes }];
         let file = self.tables();
         self.call(Phase::EntrySought, stores, Call::Seek { file, offset: after, origin: 0 }, Vec::new())
     }
@@ -117,7 +117,7 @@ impl Job {
             return self.next_entry();
         }
         let mut stores = self.file_fields(self.entry.attribs);
-        stores.push(long(self.at(NOTE), self.entry.size));
+        stores.push(long(self.note(Note::Count), self.entry.size));
         self.call(Phase::Asked, stores, Call::Notify { kind: 2 }, Vec::new())
     }
 
@@ -125,7 +125,7 @@ impl Job {
     fn stop(&mut self) -> Act {
         match self.tell(Phase::EndTold) {
             Act::Call { mut stores, call, loads } => {
-                stores.push(long(self.at(NOTE + 8), self.at(PREVIOUS)));
+                stores.push(self.address(self.note(Note::Second), u64::from(self.at(self.places().previous))));
                 Act::Call { stores, call, loads }
             }
             end @ (Act::Done { .. } | Act::Refused(_)) => end,
@@ -135,23 +135,23 @@ impl Job {
     /// 前の書庫から続くファイルを知らせる (fdintPARTIAL_FILE)。psz2 と psz3 は前の書庫とそのディスクの名前。
     fn tell_partial(&mut self) -> Act {
         let mut stores = self.file_fields(self.entry.attribs);
-        stores.push(long(self.at(NOTE), self.entry.size));
-        stores.push(long(self.at(NOTE + 12), self.at(PREVIOUS_DISK)));
+        stores.push(long(self.note(Note::Count), self.entry.size));
+        stores.push(self.address(self.note(Note::Third), u64::from(self.at(self.places().previous_disk))));
         self.call(Phase::PartialTold, stores, Call::Notify { kind: 1 }, Vec::new())
     }
 
     /// ファイルの知らせに共通の欄 (psz1・psz2・pv・日付・時刻・属性・組・書庫・まとまり)。
     fn file_fields(&self, attribs: u16) -> Vec<Store> {
         vec![
-            long(self.at(NOTE + 4), self.at(NAME)),
-            long(self.at(NOTE + 8), self.at(PREVIOUS)),
-            long(self.at(NOTE + 16), self.order.user),
-            word(self.at(NOTE + 24), self.entry.date),
-            word(self.at(NOTE + 26), self.entry.time),
-            word(self.at(NOTE + 28), attribs),
-            word(self.at(NOTE + 30), self.cabinet.set),
-            word(self.at(NOTE + 32), self.cabinet.index),
-            word(self.at(NOTE + 34), self.entry.folder),
+            self.address(self.note(Note::First), u64::from(self.at(self.places().name))),
+            self.address(self.note(Note::Second), u64::from(self.at(self.places().previous))),
+            self.address(self.note(Note::User), self.order.user),
+            word(self.note(Note::Date), self.entry.date),
+            word(self.note(Note::Time), self.entry.time),
+            word(self.note(Note::Attribs), attribs),
+            word(self.note(Note::Set), self.cabinet.set),
+            word(self.note(Note::Cabinet), self.cabinet.index),
+            word(self.note(Note::Folder), self.entry.folder),
         ]
     }
 
@@ -171,11 +171,11 @@ impl Job {
     pub(super) fn close_entry(&mut self) -> Act {
         let mut stores = self.file_fields(self.entry.attribs & !RUN_AFTER);
         if core::mem::take(&mut self.quiet) {
-            let previous = self.at(NOTE + 8);
+            let previous = self.note(Note::Second);
             stores.retain(|store| store.at != previous);
         }
-        stores.push(long(self.at(NOTE), u32::from(self.entry.attribs & RUN_AFTER != 0)));
-        stores.push(long(self.at(NOTE + 20), self.entry.target));
+        stores.push(long(self.note(Note::Count), u32::from(self.entry.attribs & RUN_AFTER != 0)));
+        stores.push(self.address(self.note(Note::File), u64::from(self.entry.target)));
         // 知らせを受けた側が書き先を閉じる。
         self.entry.target = 0;
         self.call(Phase::TargetClosed, stores, Call::Notify { kind: 3 }, Vec::new())
@@ -200,10 +200,10 @@ impl Job {
         if reply.value == u32::MAX {
             return self.fail(Fault::Corrupt);
         }
-        let mut stores = vec![long(self.at(NOTE), reply.value), long(self.at(NOTE + 4), self.at(NAME)), word(self.at(NOTE + 34), 0)];
+        let mut stores = vec![long(self.note(Note::Count), reply.value), self.address(self.note(Note::First), u64::from(self.at(self.places().name))), word(self.note(Note::Folder), 0)];
         // 後の書庫の表を読み終えたときは、psz2 は直前の知らせのまま (guest/fdinext.golden の qb.second.skip)。
         if !self.continued {
-            stores.push(long(self.at(NOTE + 8), self.at(PREVIOUS)));
+            stores.push(self.address(self.note(Note::Second), u64::from(self.at(self.places().previous))));
         }
         self.call(Phase::Ended, stores, Call::Notify { kind: 5 }, Vec::new())
     }

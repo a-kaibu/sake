@@ -22,10 +22,10 @@ static TABLES: &[&[Api]] = &[&APIS];
 
 /// FDI の関数。
 pub static APIS: [Api; 4] = [
-    api!(Cabinet, "FDICreate", cdecl step(unpacker) Create),
-    api!(Cabinet, "FDIIsCabinet", cdecl step(unpacker) IsCabinet),
-    api!(Cabinet, "FDIDestroy", cdecl step(unpacker) Destroy),
-    api!(Cabinet, "FDICopy", cdecl step(unpacker) Copy),
+    api!(Cabinet, "FDICreate", cdecl portable step(unpacker) Create),
+    api!(Cabinet, "FDIIsCabinet", cdecl portable step(unpacker) IsCabinet),
+    api!(Cabinet, "FDIDestroy", cdecl portable step(unpacker) Destroy),
+    api!(Cabinet, "FDICopy", cdecl portable step(unpacker) Copy),
 ];
 
 /// FDI の関数が借りる状態。
