@@ -9,12 +9,12 @@ use crate::msdmo::Msdmo;
 
 /// メディアの型の関数。
 pub static APIS: [Api; 6] = [
-    api!(Msdmo, "MoCopyMediaType", narrow step(guest) CopyMediaType),
-    api!(Msdmo, "MoCreateMediaType", narrow step(guest) CreateMediaType),
-    api!(Msdmo, "MoDeleteMediaType", narrow step(guest) DeleteMediaType),
-    api!(Msdmo, "MoDuplicateMediaType", narrow step(guest) DuplicateMediaType),
-    api!(Msdmo, "MoFreeMediaType", narrow step(guest) FreeMediaType),
-    api!(Msdmo, "MoInitMediaType", narrow step(guest) InitMediaType),
+    api!(Msdmo, "MoCopyMediaType", step(guest) CopyMediaType),
+    api!(Msdmo, "MoCreateMediaType", step(guest) CreateMediaType),
+    api!(Msdmo, "MoDeleteMediaType", step(guest) DeleteMediaType),
+    api!(Msdmo, "MoDuplicateMediaType", step(guest) DuplicateMediaType),
+    api!(Msdmo, "MoFreeMediaType", step(guest) FreeMediaType),
+    api!(Msdmo, "MoInitMediaType", step(guest) InitMediaType),
 ];
 
 /// ゲストのメモリ。

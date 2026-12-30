@@ -2,10 +2,13 @@
 
 use sake_save::Save;
 use sake_winapi::alloc::Release;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{E_POINTER, FORMAT_SIZE, MsdmoCase, S_OK, disown, field};
+use sake_winapi::portable::MediaTypeAt;
+
+use super::shape::Type;
+use super::{E_POINTER, MsdmoCase, S_OK, disown, format_of};
 
 /// 放す途中。
 #[derive(Clone, Copy, Debug, Save)]
@@ -13,7 +16,7 @@ pub enum Releasing {
     /// 型 `at` の書式を放した。
     Format {
         /// 型。
-        at: u32,
+        at: Type,
     },
     /// 型を放した。
     Type,
@@ -30,17 +33,17 @@ enum Begun {
     Null,
     /// 書式のブロックを放すのを頼む。
     Ask(Release, Releasing),
-    /// 書式が無く、欄を消した型 `at`。
-    Bare(u32),
+    /// 書式が無く、欄を消した型。
+    Bare(Type),
 }
 
 /// 型 `at` を読み、書式があればそれを放すのを頼み、無ければ欄を消す。
-fn begin(guest: &mut Guest<'_>, at: Va) -> Result<Begun, Halt> {
-    let at = at.get();
-    if at == 0 {
+fn begin(guest: &mut Guest<'_>, at: MediaTypeAt) -> Result<Begun, Halt> {
+    let at = Type::of(at);
+    if at.at == 0 {
         return Ok(Begun::Null);
     }
-    let [_, format] = guest.words(field(at, FORMAT_SIZE))?;
+    let [_, format] = format_of(guest, at)?;
     if format != 0 {
         return Ok(Begun::Ask(Release { block: format }, Releasing::Format { at }));
     }
@@ -56,12 +59,12 @@ fn begin(guest: &mut Guest<'_>, at: Va) -> Result<Begun, Halt> {
 pub struct FreeMediaType;
 
 impl Operation for FreeMediaType {
-    type Args = (Va,);
+    type Args = (MediaTypeAt,);
     type State<'a> = Guest<'a>;
     type Ask = Release;
     type Next = Releasing;
 
-    fn start(mut guest: Guest<'_>, (at,): (Va,)) -> Result<Step<Release, Releasing>, Halt> {
+    fn start(mut guest: Guest<'_>, (at,): (MediaTypeAt,)) -> Result<Step<Release, Releasing>, Halt> {
         Ok(match begin(&mut guest, at)? {
             Begun::Null => Step::Done(Answer::new(E_POINTER)),
             Begun::Ask(release, next) => Step::Ask(release, next),
@@ -86,16 +89,16 @@ impl Operation for FreeMediaType {
 pub struct DeleteMediaType;
 
 impl Operation for DeleteMediaType {
-    type Args = (Va,);
+    type Args = (MediaTypeAt,);
     type State<'a> = Guest<'a>;
     type Ask = Release;
     type Next = Releasing;
 
-    fn start(mut guest: Guest<'_>, (at,): (Va,)) -> Result<Step<Release, Releasing>, Halt> {
+    fn start(mut guest: Guest<'_>, (at,): (MediaTypeAt,)) -> Result<Step<Release, Releasing>, Halt> {
         Ok(match begin(&mut guest, at)? {
             Begun::Null => Step::Done(Answer::new(E_POINTER)),
             Begun::Ask(release, next) => Step::Ask(release, next),
-            Begun::Bare(block) => Step::Ask(Release { block }, Releasing::Type),
+            Begun::Bare(made) => Step::Ask(Release { block: made.at }, Releasing::Type),
         })
     }
 
@@ -104,7 +107,7 @@ impl Operation for DeleteMediaType {
         match next {
             Releasing::Format { at } => {
                 disown(&mut guest, at)?;
-                Ok(Step::Ask(Release { block: at }, Releasing::Type))
+                Ok(Step::Ask(Release { block: at.at }, Releasing::Type))
             }
             Releasing::Type => Ok(Step::Done(Answer::new(S_OK))),
         }

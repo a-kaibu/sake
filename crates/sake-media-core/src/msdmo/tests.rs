@@ -3,8 +3,11 @@ use proptest::prelude::*;
 use kome::ProcessId;
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Memory, Va};
+use sake_winapi::portable::{MediaTypeAt, Portable as _, WordOut};
+use sake_winapi::word::Word;
 use sake_winapi::step::{Halt, Operation, Step};
 
+use super::shape::Type;
 use super::{CopyMediaType, CreateMediaType, DeleteMediaType, DuplicateMediaType, FreeMediaType, InitMediaType, S_OK};
 
 /// 番地 0 からの平らな入れ物。
@@ -85,72 +88,90 @@ where
     }
 }
 
-/// `at` に、前の 15 語が `head` で `size` バイトの書式を持つ型を置く。
-fn source(memory: &mut Flat, at: u32, head: u8, format: &[u8]) {
+fn width(wide: bool) -> Word {
+    if wide { Word::Wide } else { Word::Narrow }
+}
+
+fn typed(at: u32, wide: bool) -> MediaTypeAt {
+    MediaTypeAt::from_slot(u64::from(at), width(wide)).unwrap()
+}
+
+fn out(wide: bool) -> WordOut {
+    WordOut::from_slot(u64::from(OUT), width(wide)).unwrap()
+}
+
+/// `at` に、持ち主より前が `head` で `format` の書式を持つ型を置く。
+fn source(memory: &mut Flat, at: u32, wide: bool, head: u8, format: &[u8]) {
+    let fields = Type { at, width: width(wide) }.fields();
     let mut guest = Guest::sole(memory);
-    guest.write(Va::new(at), &[head; 64]).unwrap();
+    guest.write(Va::new(at), &vec![head; usize::try_from(fields.bytes).unwrap()]).unwrap();
     let size = u32::try_from(format.len()).unwrap();
-    let words: Vec<u8> = [size, SOURCE].iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
-    guest.write(Va::new(at.saturating_add(64)), &words).unwrap();
+    guest.write(Va::new(fields.format_size), &size.to_le_bytes()).unwrap();
+    let pointer: Vec<u8> = Type { at, width: width(wide) }.pointer(SOURCE);
+    guest.write(Va::new(fields.format), &pointer).unwrap();
     guest.write(Va::new(SOURCE), format).unwrap();
+}
+
+/// 型 `at` の持ち主・書式の大きさ・書式の番地。
+fn tail(memory: &mut Flat, at: u32, wide: bool) -> [u32; 3] {
+    let fields = Type { at, width: width(wide) }.fields();
+    [memory.word(fields.owner), memory.word(fields.format_size), memory.word(fields.format)]
 }
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
     #[test]
-    fn prop_init_points_at_a_new_format(size in 0..64_u32) {
+    fn prop_init_points_at_a_new_format(size in 0..64_u32, wide: bool) {
         let mut memory = Flat::new();
-        let value = allocate::<InitMediaType>(&mut memory, (Va::new(TO), DataLength(size)));
+        let value = allocate::<InitMediaType>(&mut memory, (typed(TO, wide), DataLength(size)));
         prop_assert_eq!(value, S_OK);
-        prop_assert_eq!(memory.word(TO.saturating_add(60)), 0);
-        prop_assert_eq!(memory.word(TO.saturating_add(64)), size);
-        prop_assert_eq!(memory.word(TO.saturating_add(68)), if size == 0 { 0 } else { BLOCKS[0] });
+        prop_assert_eq!(tail(&mut memory, TO, wide), [0, size, if size == 0 { 0 } else { BLOCKS[0] }]);
     }
 
     #[test]
-    fn prop_a_copy_has_the_same_head_and_format(head: u8, format in prop::collection::vec(any::<u8>(), 0..48), duplicate: bool) {
+    fn prop_a_copy_has_the_same_head_and_format(head: u8, format in prop::collection::vec(any::<u8>(), 0..48), duplicate: bool, wide: bool) {
         let mut memory = Flat::new();
-        source(&mut memory, FROM, head, &format);
+        source(&mut memory, FROM, wide, head, &format);
         let (made, block) = if duplicate {
-            prop_assert_eq!(allocate::<DuplicateMediaType>(&mut memory, (Va::new(OUT), Va::new(FROM))), S_OK);
+            prop_assert_eq!(allocate::<DuplicateMediaType>(&mut memory, (out(wide), typed(FROM, wide))), S_OK);
             (memory.word(OUT), BLOCKS[1])
         } else {
-            prop_assert_eq!(allocate::<CopyMediaType>(&mut memory, (Va::new(TO), Va::new(FROM))), S_OK);
+            prop_assert_eq!(allocate::<CopyMediaType>(&mut memory, (typed(TO, wide), typed(FROM, wide))), S_OK);
             (TO, BLOCKS[0])
         };
         prop_assert_eq!(&memory.range(Va::new(made), 60).to_vec(), &vec![head; 60]);
-        prop_assert_eq!(memory.word(made.saturating_add(60)), 0);
-        prop_assert_eq!(memory.word(made.saturating_add(68)), if format.is_empty() { 0 } else { block });
+        let size = u32::try_from(format.len()).unwrap();
+        prop_assert_eq!(tail(&mut memory, made, wide), [0, size, if format.is_empty() { 0 } else { block }]);
         if !format.is_empty() {
             prop_assert_eq!(&memory.range(Va::new(block), format.len()).to_vec(), &format);
         }
     }
 
     #[test]
-    fn prop_a_created_type_has_its_format(size in 0..64_u32) {
+    fn prop_a_created_type_has_its_format(size in 0..64_u32, wide: bool) {
         let mut memory = Flat::new();
-        prop_assert_eq!(allocate::<CreateMediaType>(&mut memory, (Va::new(OUT), DataLength(size))), S_OK);
+        prop_assert_eq!(allocate::<CreateMediaType>(&mut memory, (out(wide), DataLength(size))), S_OK);
         prop_assert_eq!(memory.word(OUT), BLOCKS[0]);
-        prop_assert_eq!(memory.word(BLOCKS[0].saturating_add(64)), size);
-        prop_assert_eq!(memory.word(BLOCKS[0].saturating_add(68)), if size == 0 { 0 } else { BLOCKS[1] });
+        prop_assert_eq!(tail(&mut memory, BLOCKS[0], wide), [0, size, if size == 0 { 0 } else { BLOCKS[1] }]);
     }
 
     #[test]
-    fn prop_freeing_releases_the_format_then_the_type(size in 0..64_u32, delete: bool) {
+    fn prop_freeing_releases_the_format_then_the_type(size in 0..64_u32, delete: bool, wide: bool) {
         let mut memory = Flat::new();
-        let format = vec![0; usize::try_from(size).unwrap()];
-        source(&mut memory, FROM, 0, &format);
-        let address = if size == 0 { 0 } else { SOURCE };
-        Guest::sole(&mut memory).write(Va::new(FROM.saturating_add(68)), &address.to_le_bytes()).unwrap();
-        let args = (Va::new(FROM),);
+        source(&mut memory, FROM, wide, 0, &vec![0; usize::try_from(size).unwrap()]);
+        let fields = Type { at: FROM, width: width(wide) }.fields();
+        if size == 0 {
+            Guest::sole(&mut memory).write(Va::new(fields.format), &[0; 4]).unwrap();
+        }
+        let args = (typed(FROM, wide),);
         let freed = if delete { release::<DeleteMediaType>(&mut memory, args) } else { release::<FreeMediaType>(&mut memory, args) };
         let mut want: Vec<u32> = if size == 0 { vec![] } else { vec![SOURCE] };
         if delete {
             want.push(FROM);
         }
         prop_assert_eq!(freed, want);
-        prop_assert_eq!(memory.word(FROM.saturating_add(68)), 0);
-        prop_assert_eq!(memory.word(FROM.saturating_add(64)), size);
+        let [_, kept, format] = tail(&mut memory, FROM, wide);
+        prop_assert_eq!((kept, format), (size, 0));
     }
 }

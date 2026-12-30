@@ -4,9 +4,11 @@ use sake_save::Save;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{MediaTypeAt, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{E_POINTER, FORMAT_SIZE, S_OK, TYPE_SIZE, blocks, disown, field, no_memory, point};
+use super::shape::{HEAD, Type};
+use super::{E_POINTER, S_OK, blocks, disown, format_of, no_memory, point};
 
 /// 写す書式のバイト数。
 ///
@@ -19,7 +21,7 @@ pub(super) const fn copied([size, format]: [u32; 2]) -> u32 {
 /// 写す元の書式。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Source {
-    /// 写す元の型。
+    /// 写す元の型の番地。
     from: u32,
     /// 写す書式のバイト数。
     size: u32,
@@ -29,16 +31,16 @@ pub struct Source {
 
 impl Source {
     /// 型 `from` の書式を読む。
-    fn read(guest: &mut Guest<'_>, from: u32) -> Result<Self, Halt> {
-        let [size, format] = guest.words(field(from, FORMAT_SIZE))?;
-        Ok(Self { from, size: copied([size, format]), format })
+    fn read(guest: &mut Guest<'_>, from: Type) -> Result<Self, Halt> {
+        let [size, format] = format_of(guest, from)?;
+        Ok(Self { from: from.at, size: copied([size, format]), format })
     }
 
     /// 型 `to` を、書式のブロック `made` (書式が無ければ 0) を持つ写しにする。
-    fn fill(self, guest: &mut Guest<'_>, to: u32, made: u32) -> Result<(), Halt> {
+    fn fill(self, guest: &mut Guest<'_>, to: Type, made: u32) -> Result<(), Halt> {
         point(guest, to, self.size, made)?;
-        let head: [u8; 60] = guest.read(Va::new(self.from))?;
-        guest.write(Va::new(to), &head)?;
+        let head = guest.read_vec(Va::new(self.from), sake_num::host_len(HEAD))?;
+        guest.write(Va::new(to.at), &head)?;
         if self.size != 0 {
             let bytes = guest.read_vec(Va::new(self.format), sake_num::host_len(self.size))?;
             guest.write(Va::new(made), &bytes)?;
@@ -51,7 +53,7 @@ impl Source {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Copying {
     /// 写す先。
-    to: u32,
+    to: Type,
     /// 写す元。
     source: Source,
 }
@@ -63,17 +65,17 @@ pub struct Copying {
 pub struct CopyMediaType;
 
 impl Operation for CopyMediaType {
-    type Args = (Va, Va);
+    type Args = (MediaTypeAt, MediaTypeAt);
     type State<'a> = Guest<'a>;
     type Ask = Allocate;
     type Next = Copying;
 
-    fn start(mut guest: Guest<'_>, (to, from): (Va, Va)) -> Result<Step<Allocate, Copying>, Halt> {
-        let (to, from) = (to.get(), from.get());
-        if to == 0 || from == 0 {
+    fn start(mut guest: Guest<'_>, (to, from): (MediaTypeAt, MediaTypeAt)) -> Result<Step<Allocate, Copying>, Halt> {
+        let (to, from) = (Type::of(to), Type::of(from));
+        if to.at == 0 || from.at == 0 {
             return Ok(Step::Done(Answer::new(E_POINTER)));
         }
-        let source = Source::read(&mut guest, from)?;
+        let source = Source::read(&mut guest, Type { at: from.at, width: to.width })?;
         disown(&mut guest, to)?;
         if source.size == 0 {
             source.fill(&mut guest, to, 0)?;
@@ -91,8 +93,9 @@ impl Operation for CopyMediaType {
 }
 
 /// 取る型と書式のブロックの大きさ。
-fn sizes(format: u32) -> Vec<u32> {
-    if format == 0 { vec![TYPE_SIZE] } else { vec![TYPE_SIZE, format] }
+fn sizes(made: Type, format: u32) -> Vec<u32> {
+    let bytes = made.fields().bytes;
+    if format == 0 { vec![bytes] } else { vec![bytes, format] }
 }
 
 /// 取ったブロックを、型と書式 (無ければ 0) にする。
@@ -110,7 +113,7 @@ fn typed(reply: Vec<u32>, format: u32) -> Result<(u32, u32), Halt> {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Creating {
     /// 型の番地の出力先。
-    out: u32,
+    out: WordOut,
     /// 書式の大きさ。
     size: u32,
 }
@@ -122,26 +125,28 @@ pub struct Creating {
 pub struct CreateMediaType;
 
 impl Operation for CreateMediaType {
-    type Args = (Va, DataLength);
+    type Args = (WordOut, DataLength);
     type State<'a> = Guest<'a>;
     type Ask = Allocate;
     type Next = Creating;
 
-    fn start(mut guest: Guest<'_>, (out, size): (Va, DataLength)) -> Result<Step<Allocate, Creating>, Halt> {
-        let (out, size) = (out.get(), size.0);
-        if out == 0 {
+    fn start(mut guest: Guest<'_>, (out, size): (WordOut, DataLength)) -> Result<Step<Allocate, Creating>, Halt> {
+        let size = size.0;
+        if out.at().get() == 0 {
             return Ok(Step::Done(Answer::new(E_POINTER)));
         }
-        guest.write(Va::new(out), &[0; 4])?;
-        Ok(Step::Ask(Allocate(sizes(size)), Creating { out, size }))
+        guest.write(out.at(), &out.encoded(0))?;
+        let shape = Type { at: 0, width: out.width() };
+        Ok(Step::Ask(Allocate(sizes(shape, size)), Creating { out, size }))
     }
 
     fn resume(mut guest: Guest<'_>, next: Creating, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Creating>, Halt> {
         let Some(reply) = reply else { return Ok(Step::Done(no_memory())) };
-        let (made, block) = typed(reply, next.size)?;
+        let (at, block) = typed(reply, next.size)?;
+        let made = Type { at, width: next.out.width() };
         disown(&mut guest, made)?;
         point(&mut guest, made, next.size, block)?;
-        guest.write(Va::new(next.out), &made.to_le_bytes())?;
+        guest.write(next.out.at(), &next.out.encoded(at))?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }
@@ -150,7 +155,7 @@ impl Operation for CreateMediaType {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Duplicating {
     /// 型の番地の出力先。
-    out: u32,
+    out: WordOut,
     /// 写す元。
     source: Source,
 }
@@ -162,27 +167,29 @@ pub struct Duplicating {
 pub struct DuplicateMediaType;
 
 impl Operation for DuplicateMediaType {
-    type Args = (Va, Va);
+    type Args = (WordOut, MediaTypeAt);
     type State<'a> = Guest<'a>;
     type Ask = Allocate;
     type Next = Duplicating;
 
-    fn start(mut guest: Guest<'_>, (out, from): (Va, Va)) -> Result<Step<Allocate, Duplicating>, Halt> {
-        let (out, from) = (out.get(), from.get());
-        if out == 0 || from == 0 {
+    fn start(mut guest: Guest<'_>, (out, from): (WordOut, MediaTypeAt)) -> Result<Step<Allocate, Duplicating>, Halt> {
+        let from = Type::of(from);
+        if out.at().get() == 0 || from.at == 0 {
             return Ok(Step::Done(Answer::new(E_POINTER)));
         }
-        guest.write(Va::new(out), &[0; 4])?;
-        let source = Source::read(&mut guest, from)?;
-        Ok(Step::Ask(Allocate(sizes(source.size)), Duplicating { out, source }))
+        guest.write(out.at(), &out.encoded(0))?;
+        let source = Source::read(&mut guest, Type { at: from.at, width: out.width() })?;
+        let shape = Type { at: 0, width: out.width() };
+        Ok(Step::Ask(Allocate(sizes(shape, source.size)), Duplicating { out, source }))
     }
 
     fn resume(mut guest: Guest<'_>, next: Duplicating, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Duplicating>, Halt> {
         let Some(reply) = reply else { return Ok(Step::Done(no_memory())) };
-        let (made, block) = typed(reply, next.source.size)?;
+        let (at, block) = typed(reply, next.source.size)?;
+        let made = Type { at, width: next.out.width() };
         disown(&mut guest, made)?;
         next.source.fill(&mut guest, made, block)?;
-        guest.write(Va::new(next.out), &made.to_le_bytes())?;
+        guest.write(next.out.at(), &next.out.encoded(at))?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }

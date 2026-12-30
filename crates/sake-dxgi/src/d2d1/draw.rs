@@ -9,11 +9,10 @@ use super::D2d1;
 use super::blend;
 use super::brush::{Linear, Stops, stops};
 use sake_d2d1_core::state::Modes;
-use super::factory::{E_INVALIDARG, reals};
+use super::factory::reals;
 use super::form::IGNORED;
-use super::image::Area;
 use super::object::{Thing, stranger, thing};
-use super::paint::{Canvas, Clip, Placed, Source};
+use super::paint::{Canvas, Placed, Source};
 use super::queue::{Queue, Step};
 use super::ramp::{Circle, Gradient, Radial, Ramp, Stop};
 use super::scene::WRONG_STATE;
@@ -22,7 +21,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, EnumNumber};
+use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
@@ -74,28 +73,6 @@ pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, u
         scene.record(fault, state.tags);
     }
     Ok(ready && !foreign && fault.is_none())
-}
-
-impl Target {
-    /// 誤り `code` を、今の印で覚える。
-    ///
-    /// # 契約
-    /// - 後: 覚えた誤りが無ければ `code` を覚える @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    pub(super) fn record(&mut self, code: u32) {
-        self.scene.record(code, self.state.tags);
-    }
-
-    /// 次の命令の描く決まり。
-    ///
-    /// # 契約
-    /// - 後: 残っている切り抜きの中に、今の変換と滑らかさで描く @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    pub(super) fn canvas(&self) -> Canvas {
-        let world = reals(self.state.matrix);
-        let matrix = super::cover::device(world, self.dots);
-        let scale = super::cover::device(sake_vector::matrix::IDENTITY, self.dots);
-        Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels.into())), matrix, world, scale, smooth: self.state.smoothing == 0 }
-    }
 }
 
 /// 描画先 `this` に、`plan` の決めた描く命令を順に足す。
@@ -225,47 +202,6 @@ pub(super) fn inked<P: IntoIterator<Item = Placed>>(dll: &D2d1, api: &'static st
         steps.push(Step::Fill(placed, Box::new(source)));
     }
     Ok(steps)
-}
-
-/// ID2D1RenderTarget::PushAxisAlignedClip。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の長方形か、有限でない縁なら `End`
-/// - 後: 変換した長方形を囲む切り抜きを積む。知らない滑らかさは E_INVALIDARG を覚えて積まない @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, EnumNumber)) -> Result<Reply, End>)]
-pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, mode): (ComObject, Va, EnumNumber)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::PushAxisAlignedClip";
-    drawn_rect(ctx, API, (this.0, rect), None, |ctx, rect| {
-        let held = change(ctx, API, this.0)?;
-        if mode.0 > sake_d2d1_core::state::LAST_SMOOTHING {
-            held.record(E_INVALIDARG);
-            return Ok(Reply::Return(0));
-        }
-        let canvas = Canvas { smooth: mode.0 == 0, ..held.canvas() };
-        let clip = Clip::new(&canvas, rect).map_err(|case| unsupported(API, D2d1Case::from(case)))?;
-        held.scene.push();
-        held.queue.add(Step::Push(clip));
-        Ok(Reply::Return(0))
-    })
-}
-
-/// ID2D1RenderTarget::PopAxisAlignedClip。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 一番内側の切り抜きを外し、滑らかな縁の画素を積む前の画素と混ぜる。切り抜きが無ければ D2DERR_PUSH_POP_UNBALANCED を覚える @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::PopAxisAlignedClip";
-    if ready(ctx, API, this.0, None)? {
-        let Target { scene, state, queue, .. } = change(ctx, API, this.0)?;
-        if scene.pop(state.tags) {
-            queue.add(Step::Pop);
-        }
-    }
-    Ok(Reply::Return(0))
 }
 
 /// 描画先 `this` の溜めた命令を画素にする。

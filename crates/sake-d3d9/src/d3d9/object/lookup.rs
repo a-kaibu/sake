@@ -80,15 +80,6 @@ impl D3d9 {
         Ok(buffer)
     }
 
-    /// 頂点かインデックスのバッファ `this` の種類と状態 (Lock は二つで同じ)。
-    pub(in crate::d3d9) fn buffer(&self, api: &'static str, this: u32) -> Result<(ComKind, &Buffer), End> {
-        let kind = self.kind(api, this)?;
-        let (Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer)) = kind else {
-            return Err(unsupported(api, D3d9Case::NotBuffer));
-        };
-        Ok((kind.com_kind(), buffer))
-    }
-
     /// スワップチェーン `this`。
     pub(in crate::d3d9) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::SwapChain(chain) = self.kind(api, this)? else {

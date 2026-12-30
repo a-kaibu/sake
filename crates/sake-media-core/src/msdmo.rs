@@ -14,13 +14,16 @@ use sake_winapi::alloc::Allocate;
 use sake_winapi::args::DataLength;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::MediaTypeAt;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 pub use self::copying::{CopyMediaType, CreateMediaType, DuplicateMediaType};
 pub use self::freeing::{DeleteMediaType, FreeMediaType, Releasing};
+pub use self::shape::Type;
 
 mod copying;
 mod freeing;
+mod shape;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -40,30 +43,23 @@ const E_POINTER: u32 = 0x8000_4003;
 /// E_OUTOFMEMORY。
 const E_OUTOFMEMORY: u32 = 0x8007_000E;
 
-/// 型のバイト数。
-const TYPE_SIZE: u32 = 72;
-/// `pUnk` の位置。その後に書式の大きさと番地が続く。
-const OWNER: u32 = 60;
-/// 書式の大きさの位置。
-const FORMAT_SIZE: u32 = 64;
-/// 書式の番地の位置。
-const FORMAT: u32 = 68;
-
-/// 型の中の欄の番地。
-const fn field(at: u32, offset: u32) -> Va {
-    Va::new(at.wrapping_add(offset))
+/// 型の後ろの欄を読む。
+fn format_of(guest: &mut Guest<'_>, of: Type) -> Result<[u32; 2], Halt> {
+    let [size] = guest.words(Va::new(of.fields().format_size))?;
+    let [format] = guest.words(Va::new(of.fields().format))?;
+    Ok([size, format])
 }
 
 /// `pUnk` と書式の番地を NULL にする。
-fn disown(guest: &mut Guest<'_>, at: u32) -> Result<(), Halt> {
-    guest.write(field(at, OWNER), &[0; 4])?;
-    guest.write(field(at, FORMAT), &[0; 4])
+fn disown(guest: &mut Guest<'_>, made: Type) -> Result<(), Halt> {
+    guest.write(Va::new(made.fields().owner), &made.pointer(0))?;
+    guest.write(Va::new(made.fields().format), &made.pointer(0))
 }
 
 /// 書式の大きさと番地を書く。
-fn point(guest: &mut Guest<'_>, at: u32, size: u32, format: u32) -> Result<(), Halt> {
-    guest.write(field(at, FORMAT_SIZE), &size.to_le_bytes())?;
-    guest.write(field(at, FORMAT), &format.to_le_bytes())
+fn point(guest: &mut Guest<'_>, made: Type, size: u32, format: u32) -> Result<(), Halt> {
+    guest.write(Va::new(made.fields().format_size), &size.to_le_bytes())?;
+    guest.write(Va::new(made.fields().format), &made.pointer(format))
 }
 
 /// ブロックが取れないときの答え: E_OUTOFMEMORY と ERROR_NOT_ENOUGH_MEMORY。
@@ -80,7 +76,7 @@ fn blocks<const N: usize>(reply: Vec<u32>) -> Result<[u32; N], Halt> {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Initializing {
     /// 型。
-    at: u32,
+    at: Type,
     /// 書式の大きさ。
     size: u32,
 }
@@ -92,14 +88,14 @@ pub struct Initializing {
 pub struct InitMediaType;
 
 impl Operation for InitMediaType {
-    type Args = (Va, DataLength);
+    type Args = (MediaTypeAt, DataLength);
     type State<'a> = Guest<'a>;
     type Ask = Allocate;
     type Next = Initializing;
 
-    fn start(mut guest: Guest<'_>, (at, size): (Va, DataLength)) -> Result<Step<Allocate, Initializing>, Halt> {
-        let (at, size) = (at.get(), size.0);
-        if at == 0 {
+    fn start(mut guest: Guest<'_>, (at, size): (MediaTypeAt, DataLength)) -> Result<Step<Allocate, Initializing>, Halt> {
+        let (at, size) = (Type::of(at), size.0);
+        if at.at == 0 {
             return Ok(Step::Done(Answer::new(E_POINTER)));
         }
         disown(&mut guest, at)?;
