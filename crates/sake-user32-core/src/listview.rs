@@ -3,8 +3,7 @@
 //! Windows 実機 (guest/listview.golden) で測った決まり:
 //! - 状態を一つ変えるときは、親に LVN_ITEMCHANGING (変える欄だけの新旧) を送り、親が 0 を返せば変えて、値が違うときだけ
 //!   LVN_ITEMCHANGED を送る。
-//! - フォーカスを別の項目へ移すときは、移す先の CHANGING の後に、今の項目のフォーカスを外す CHANGING と CHANGED を送り、
-//!   その後で移す先を変える。
+//! - フォーカスを別の項目へ移すときは、移す先の CHANGING の後に、今の項目のフォーカスを外す CHANGING と CHANGED を送り、後で移す先を変える。
 //! - 一つしか選べない一覧で項目を選ぶときは、先に他の選んだ項目かフォーカスのある項目の選びを外す。選んだ状態の項目を足すと
 //!   きは、その前にも選んだ項目の選びを外す。
 //! - 親がフォーカスを手放すのを拒むと、フォーカスは移らず、相手の他の欄だけが変わる (知らせの欄は尋ねたまま)。
@@ -23,6 +22,7 @@ mod mark;
 pub mod mouse;
 pub mod protocol;
 pub mod query;
+pub mod requests;
 pub mod rows;
 pub mod scroll;
 pub mod search;

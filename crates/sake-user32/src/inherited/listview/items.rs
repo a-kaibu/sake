@@ -19,12 +19,12 @@ use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview as model;
-use sake_user32_core::listview::Target;
+use sake_user32_core::listview::requests;
 use sake_user32_core::listview::Wanted;
 use super::note::Ask;
 use super::fetch::{Wanted as Receive, fetch};
 use super::note::Note;
-use super::{API, act::Act, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, NONE, text, notify, state::state_of, then};
+use super::{API, act::Act, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, text, notify, state::state_of, then};
 
 /// LVITEMA の測った欄の語の数。
 const ITEM_WORDS: usize = 9;
@@ -46,19 +46,12 @@ pub(super) fn set_state(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, lpa
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    let wanted = Wanted { mask, bits };
-    if !wanted.held() {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let states = list.states();
-    let target = if index == NONE { Target::All } else if list.row(index).is_some() { Target::One(index) } else { return Ok(Reply::Return(0)) };
-    let plans = model::set_state(&states, target, wanted, list.single).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    let nothing = list.single && index == NONE && wanted.selects();
-    // 呼び出しが FALSE になるのは、相手の項目の変更を親が拒んだときだけ。他の項目の選びを外すのを拒んでも、全ての項目の変更の
-    // 一つを拒んでも TRUE。
-    let steps = plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: target == Target::One(plan.target.item) })).collect();
-    seq::answering(ctx, steps, if nothing { 0 } else { TRUE })
+    let Some(stated) = requests::state_change(&list.states(), index, Wanted { mask, bits }, list.single).map_err(|case| unsupported(API, case))? else {
+        return Ok(Reply::Return(0));
+    };
+    let steps = stated.plans.into_iter().map(|(plan, counts)| then(hwnd, Act::Start { plan, counts })).collect();
+    seq::answering(ctx, steps, stated.answer)
 }
 
 /// LVM_INSERTCOLUMNA: 列を足す。
@@ -100,9 +93,7 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    if mask & LVIF_TEXT == 0 || mask & !(LVIF_TEXT | LVIF_PARAM | LVIF_STATE) != 0 || subitem != 0 {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
+    requests::insertable(requests::Fields { mask, subitem }).map_err(|case| unsupported(API, case))?;
     let cell = match cell_at(ctx, given, encoding)? {
         Ok(cell) => cell,
         Err(reply) => return Ok(reply),
@@ -114,11 +105,8 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
     list.rows.insert(at, Row { cells: vec![cell], state: 0, param });
     list.mark = model::mark_inserted(list.mark, item);
     let mut steps = Vec::new();
-    if mask & LVIF_STATE != 0 && model::Mask(state_mask).of(bits) != 0 {
-        let wanted = Wanted { mask: state_mask, bits };
-        if !wanted.held() {
-            return Err(unsupported(API, User32Case::ListItemForm));
-        }
+    let initial = requests::initial_state(mask, Wanted { mask: state_mask, bits }).map_err(|case| unsupported(API, case))?;
+    if let Some(wanted) = initial {
         let plans = model::inserted(&list.states(), item, wanted, list.single).ok_or(unsupported(API, User32Case::ListItemForm))?;
         steps.extend(plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })));
     }
@@ -133,9 +121,7 @@ pub(super) fn set_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encodin
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    if mask == 0 || mask & !(LVIF_TEXT | LVIF_PARAM) != 0 || (subitem != 0 && mask != LVIF_TEXT) {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
+    requests::settable(requests::Fields { mask, subitem }).map_err(|case| unsupported(API, case))?;
     edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param, wide: encoding == Encoding::Wide })
 }
 
@@ -184,9 +170,7 @@ pub(super) fn get_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encodin
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    if mask & !(LVIF_TEXT | LVIF_PARAM | LVIF_STATE) != 0 {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
+    requests::readable(mask).map_err(|case| unsupported(API, case))?;
     let Some(row) = state_of(ctx.dll_mut(), hwnd)?.row(item) else {
         return Ok(Reply::Return(0));
     };
