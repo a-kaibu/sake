@@ -1,11 +1,14 @@
 //! ジオメトリと線の形の仮想関数の表。
 
+use sake_d3d11_core::lives::Id;
+use crate::d2d1::object::droppings;
+use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use sake_d2d1_core::made::OpenSink;
 use crate::d2d1::figures::figures;
 use sake_d2d1_core::figures as calls;
-use crate::d2d1::object::{query_interface, release};
+use crate::d2d1::object::query_interface;
 use crate::d2d1::sink::sinks;
 use sake_d2d1_core::sink as sink_calls;
 use sake::win::api::api;
@@ -20,7 +23,7 @@ pub static ID2D1RECTANGLEGEOMETRY: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1RectangleGeometry::GetBounds"),
         Slot::Missing("ID2D1RectangleGeometry::GetWidenedBounds"),
@@ -46,7 +49,7 @@ pub static ID2D1ROUNDEDRECTANGLEGEOMETRY: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1RoundedRectangleGeometry::GetBounds"),
         Slot::Missing("ID2D1RoundedRectangleGeometry::GetWidenedBounds"),
@@ -72,7 +75,7 @@ pub static ID2D1ELLIPSEGEOMETRY: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1EllipseGeometry::GetBounds"),
         Slot::Missing("ID2D1EllipseGeometry::GetWidenedBounds"),
@@ -98,7 +101,7 @@ pub static ID2D1GEOMETRYGROUP: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1GeometryGroup::GetBounds"),
         Slot::Missing("ID2D1GeometryGroup::GetWidenedBounds"),
@@ -126,7 +129,7 @@ pub static ID2D1TRANSFORMEDGEOMETRY: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1TransformedGeometry::GetBounds"),
         Slot::Missing("ID2D1TransformedGeometry::GetWidenedBounds"),
@@ -153,7 +156,7 @@ pub static ID2D1PATHGEOMETRY1: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Missing("ID2D1PathGeometry1::GetBounds"),
         Slot::Missing("ID2D1PathGeometry1::GetWidenedBounds"),
@@ -183,7 +186,7 @@ pub static ID2D1GEOMETRYSINK: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetFillMode", narrow pure(sinks) sink_calls::set_fill_mode)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetSegmentFlags", narrow pure(sinks) sink_calls::set_segment_flags)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::BeginFigure", narrow pure(sinks) sink_calls::begin_figure)),
@@ -206,7 +209,7 @@ pub static ID2D1STROKESTYLE1: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::Release", step(droppings) Release<Id>)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStartCap", narrow pure(figures) calls::get_start_cap)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetEndCap", narrow pure(figures) calls::get_end_cap)),

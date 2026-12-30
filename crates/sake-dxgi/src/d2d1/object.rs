@@ -16,13 +16,12 @@ use super::path::Path;
 use super::stroke::Stroke;
 use super::surface::{SURFACE_REFS, Shared};
 use super::target::{Place, Target, returns};
-use sake::win::series::Method;
 use sake_d3d11_core::lives::Id;
 use sake_vector::real::Real;
 
 mod unknown;
 mod lookup;
-pub(super) use unknown::{answering, wanted_iid, query_interface, release};
+pub(super) use unknown::{answering, wanted_iid, query_interface, release, droppings};
 pub(super) use lookup::{stranger, given, owned, thing, create};
 
 /// 図形の集まり。
@@ -207,14 +206,14 @@ impl Object {
         }
     }
 
-    /// 消えるときに参照を返すゲストのオブジェクトの呼び出し。
+    /// 消えるときに Release を呼ぶ、呼んだプログラムのオブジェクト。
     ///
     /// # 契約
     /// - 後: 描画先は [`Target::returns`]、描画の設定を持つ描画の状態は設定の Release、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-    fn returns(&self) -> Vec<Method> {
+    fn returns(&self) -> Vec<u32> {
         match self {
             Object::Owned(_, Thing::Target(target)) => returns(target),
-            Object::Made(_, Body::Block(_, params)) if *params != 0 => vec![Method::release(*params)],
+            Object::Made(_, Body::Block(_, params)) if *params != 0 => vec![*params],
             Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => Vec::new(),
         }
     }
