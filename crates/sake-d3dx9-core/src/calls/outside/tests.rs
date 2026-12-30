@@ -30,4 +30,10 @@ proptest! {
         let sizeless = found(&Returned { value: at, blocks: Vec::new() }).is_err();
         prop_assert!(sizeless);
     }
+
+    #[test]
+    fn a_name_keeps_its_place(at in any::<u32>()) {
+        prop_assert_eq!(Text::Ansi(Va::new(at)).at(), Va::new(at));
+        prop_assert_eq!(Text::Wide(Va::new(at)).at(), Va::new(at));
+    }
 }
