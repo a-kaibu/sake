@@ -26,7 +26,7 @@ pub(super) const fn shown_unchanged(before: u32, after: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: 31 ビットに収まらない範囲は `Unsupported`、無いウィンドウは内部の不変条件の違反
-/// - 後: 縦の範囲が `vertical`、横の範囲が `horizontal` (無ければ既定) で、次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) @test(sake::wizard wizlines_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 縦の範囲が `vertical`、横の範囲が `horizontal` (無ければ既定) で、次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows) @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Extent, Option<Extent>) -> Result<(), End>)]
 pub(crate) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, horizontal: Option<Extent>) -> Result<(), End> {
     let range = |Extent { max, page }| match i32::try_from(max) {

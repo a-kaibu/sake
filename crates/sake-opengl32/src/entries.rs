@@ -3,11 +3,11 @@
 use sake::win::api::{Api, api};
 use sake::win::args::GlEnum;
 use sake_gl::command::Command;
-use sake_gl::buffer;
+use sake_gl::{array, buffer};
 use sake_gl::framebuffer::calls;
 use sake_gl::shader::calls as shaders;
 
-use super::commands::{Do, Tell};
+use super::commands::{Do};
 use super::view::view;
 use super::uniforms;
 use super::glsl::{gl_compile_shader, glsl};
@@ -16,7 +16,7 @@ use super::{arrays, borrowed, multi, palette};
 use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 207] = [
+pub static ENTRIES: [Api; 210] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -30,7 +30,7 @@ pub static ENTRIES: [Api; 207] = [
     api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
     api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),
     api!(Opengl32, "glActiveTexture", Do(|(unit,): (GlEnum,)| Command::ActiveTexture(unit.0))),
-    api!(Opengl32, "glClientActiveTexture", Tell(multi::client_active)),
+    api!(Opengl32, "glClientActiveTexture", narrow pure(view) array::calls::client_active_texture),
     api!(Opengl32, "glMultiTexCoord1d", Do(multi::given::<f64, 1>)),
     api!(Opengl32, "glMultiTexCoord1dv", multi::behind::<f64, 1>),
     api!(Opengl32, "glMultiTexCoord1f", Do(multi::given::<f32, 1>)),
@@ -64,7 +64,7 @@ pub static ENTRIES: [Api; 207] = [
     api!(Opengl32, "glMultiTexCoord4s", Do(multi::given::<i16, 4>)),
     api!(Opengl32, "glMultiTexCoord4sv", multi::behind::<i16, 4>),
     api!(Opengl32, "glActiveTextureARB", Do(|(unit,): (GlEnum,)| Command::ActiveTexture(unit.0))),
-    api!(Opengl32, "glClientActiveTextureARB", Tell(multi::client_active)),
+    api!(Opengl32, "glClientActiveTextureARB", narrow pure(view) array::calls::client_active_texture),
     api!(Opengl32, "glMultiTexCoord1dARB", Do(multi::given::<f64, 1>)),
     api!(Opengl32, "glMultiTexCoord1dvARB", multi::behind::<f64, 1>),
     api!(Opengl32, "glMultiTexCoord1fARB", Do(multi::given::<f32, 1>)),
@@ -224,6 +224,9 @@ pub static ENTRIES: [Api; 207] = [
     api!(Opengl32, "glVertexAttrib4Nubv", attributes::scaled_behind::<u8, 4>),
     api!(Opengl32, "glVertexAttrib4Nusv", attributes::scaled_behind::<u16, 4>),
     api!(Opengl32, "glVertexAttrib4Nuiv", attributes::scaled_behind::<u32, 4>),
+    api!(Opengl32, "glDisableVertexAttribArray", narrow pure(view) array::calls::disable_vertex_attrib_array),
+    api!(Opengl32, "glEnableVertexAttribArray", narrow pure(view) array::calls::enable_vertex_attrib_array),
+    api!(Opengl32, "glVertexAttribPointer", narrow pure(view) array::calls::vertex_attrib_pointer),
 ];
 
 /// [`ENTRIES`] の中の、2.x の関数の始まり。

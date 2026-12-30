@@ -15,7 +15,7 @@ pub struct Question<'a> {
 }
 
 /// 答えの番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Address {
     /// IPv4。
     V4([u8; 4]),
@@ -29,7 +29,7 @@ pub enum Address {
 }
 
 /// 答え一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Entry {
     /// 旗。
     pub flags: u32,

@@ -13,7 +13,7 @@ static void users(HANDLE module) {
     CALL3 caps = (CALL3)GetProcAddress(module, "XInputGetCapabilities");
     CALL3 battery = (CALL3)GetProcAddress(module, "XInputGetBatteryInformation");
     CALL3 stroke = (CALL3)GetProcAddress(module, "XInputGetKeystroke");
-    CALL3 sound = (CALL3)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
+    CALL_SOUND sound = (CALL_SOUND)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
     CALL5 audio = (CALL5)GetProcAddress(module, "XInputGetAudioDeviceIds");
     CALL2 hidden = (CALL2)GetProcAddress(module, (LPCSTR)100);
     int i;
@@ -51,7 +51,7 @@ static void users(HANDLE module) {
         }
         if (sound != NULL) {
             fill();
-            result("sound", user, ((CALL3)sound)(user, (DWORD)room, room + 16));
+            result("sound", user, sound(user, room, room + 16));
         }
         if (audio != NULL) {
             DWORD count1 = 8;
@@ -107,7 +107,7 @@ static void library(const char *name) {
         put(names[i]);
         put(named == NULL ? " none" : " ordinal=");
         for (n = 1; named != NULL && n < 120; n++) {
-            if (GetProcAddress(module, (LPCSTR)n) == named) {
+            if (GetProcAddress(module, (LPCSTR)(__UINTPTR_TYPE__)n) == named) {
                 put_hex(n);
                 break;
             }
@@ -115,7 +115,7 @@ static void library(const char *name) {
         put("\r\n");
     }
     for (n = 100; n < 112; n++) {
-        if (GetProcAddress(module, (LPCSTR)n) != NULL) {
+        if (GetProcAddress(module, (LPCSTR)(__UINTPTR_TYPE__)n) != NULL) {
             line("  ordinal", n);
         }
     }

@@ -1,6 +1,13 @@
 //! Direct3D 9 だけの計算と状態。
 
+pub mod adapter;
 pub mod bits;
+pub mod entry;
+pub mod factory;
+pub mod plain;
+pub mod clear;
+pub mod buffers;
+pub mod blit;
 pub mod block;
 pub mod calling;
 pub mod cases;
@@ -13,6 +20,9 @@ pub mod form;
 pub mod image;
 pub mod indices;
 pub mod layout;
+pub mod level;
+pub mod locking;
+pub mod lookup;
 pub mod making;
 pub mod object;
 pub mod present;
@@ -27,6 +37,7 @@ pub mod shader;
 pub mod sizes;
 pub mod state;
 pub mod surface;
+pub mod targets;
 pub mod tally;
 pub mod texture;
 pub mod validator;

@@ -145,7 +145,7 @@ void entry(void) {
     SetLastError(MARK);
     got = CheckSumMappedFile(NULL, 0x10, &header, &sum);
     add_text("null.base=");
-    add_number((DWORD)got);
+    add_number((DWORD)(__UINTPTR_TYPE__)got);
     add_error(GetLastError());
     add(' ');
     add_number(header);

@@ -1,6 +1,14 @@
 //! 機械の中の通信の表。全てのプロセスで一つで、ws2_32 が自分の状態の隣で借りる。ゲストが呼ぶ関数は持たない。
 
-use kome::{ObjectId, ProcessId, ThreadId};
+use core::fmt::Debug;
+
+use kome::{Deadline, Instant, ObjectId, ProcessId, ThreadId, WaitMode};
+use sake::end::End;
+use sake::win::ctx::{Ctx, DllState};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::wait::{Signals, Wait, Woken};
 use sake::win::api::Api;
 use sake::win::handles::NetOwner;
 use sake::win::leaf::Bell;
@@ -50,5 +58,30 @@ impl Sakenet {
     pub(crate) fn cleaned(&mut self, process: ProcessId) -> Vec<Bell> {
         self.machine.close_where(|owner| matches!(owner, NetOwner::Guest(held, _) if held == process));
         self.bells()
+    }
+}
+
+/// 通信の表を変えるのを待つスレッドを、鈴 `bell` と期限 `deadline` で止める。
+pub(crate) fn park<D, N>(ctx: &mut Ctx<'_, '_, D>, (bell, deadline): (ObjectId, Option<u64>), keep: Keep<N>) -> Result<Carried<(), N>, End>
+where
+    D: DllState<Side = Sakenet>,
+    N: Save + Clone + Debug + 'static,
+{
+    let (thread, process) = (ctx.thread(), ctx.process());
+    let (_, net, _) = ctx.neighbours();
+    net.blocked.insert((process, thread), bell);
+    let deadline = deadline.map(|at| Deadline::At(Instant::from_nanos(at))).absent(Absent::Unset, Deadline::Never);
+    let wait = Wait { signals: Signals::One(bell), mode: WaitMode::Any, deadline, alertable: false };
+    Ok(match wait.carry(ctx, keep)? {
+        Carried::Now(_, keep) => Carried::Now((), keep),
+        Carried::Later(reply) => Carried::Later(reply),
+    })
+}
+
+/// 鈴を待つ続きに届いた知らせ。
+pub(crate) const fn rung(arrived: Arrived<'_>) -> Result<(), End> {
+    match arrived {
+        Arrived::Woken(Woken::Signaled(_) | Woken::TimedOut) => Ok(()),
+        Arrived::Returned(..) | Arrived::Woken(_) => Err(state("鈴を待つ続きに、別の知らせが届いた")),
     }
 }

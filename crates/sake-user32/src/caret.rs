@@ -93,7 +93,7 @@ fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, En
 ///
 /// # 契約
 /// - 拒む: [`held_by`] の拒むもの
-/// - 後: [`held_by`] の答え @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 後: [`held_by`] の答え @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if crate::control::caret::hide(ctx, hwnd)? {
@@ -106,7 +106,7 @@ fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, En
 ///
 /// # 契約
 /// - 拒む: [`held_by`] の拒むもの
-/// - 後: [`held_by`] の答え @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 後: [`held_by`] の答え @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn show_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if crate::control::caret::show(ctx, hwnd)? {
@@ -119,7 +119,7 @@ fn show_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, En
 ///
 /// # 契約
 /// - 拒む: NULL と、無いウィンドウか別のスレッドのウィンドウ、挿入点の無いスレッドなら `End`
-/// - 後: `hwnd` のものなら TRUE、他は FALSE。どちらも最後のエラーを変えない @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 後: `hwnd` のものなら TRUE、他は FALSE。どちらも最後のエラーを変えない @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<Reply, End>)]
 fn held_by(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Reply, End> {
     let thread = ctx.thread();

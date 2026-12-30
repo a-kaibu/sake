@@ -385,9 +385,7 @@ pub(crate) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
     framed_steps(handle, Place::Behind, Painted::Nothing)
 }
 
-/// 他のアプリのウィンドウのハンドル (前面でない活性のウィンドウがあるときの前面のウィンドウと、
-/// Z 順でその前にあるウィンドウ。sake のウィンドウの番号は偶数なので、奇数のこの値と重ならない)。
-pub(crate) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
+pub(crate) use sake_user32_core::dialog::end::OTHER_APP_WINDOW;
 
 /// 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0。
 #[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey,)) -> Result<Reply, End>)]

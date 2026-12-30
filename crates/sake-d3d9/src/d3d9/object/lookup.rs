@@ -55,13 +55,6 @@ impl D3d9 {
         Ok(texture)
     }
 
-    /// 装置 `device` の写しの元と先のテクスチャ。
-    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Texture, &Texture), End>)]
-    pub(in crate::d3d9) fn copied_textures(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Texture, &Texture), End> {
-        self.device(api, device)?;
-        Ok((self.texture(api, from.0)?, self.texture(api, to.0)?))
-    }
-
     /// [`D3d9::texture`] の書き換えられる形。
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Texture, End>)]
     pub(in crate::d3d9) fn texture_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Texture, End> {
@@ -85,15 +78,6 @@ impl D3d9 {
             return Err(unsupported(api, D3d9Case::NotIndexBuffer));
         };
         Ok(buffer)
-    }
-
-    /// 頂点かインデックスのバッファ `this` の種類と状態 (Lock は二つで同じ)。
-    pub(in crate::d3d9) fn buffer(&self, api: &'static str, this: u32) -> Result<(ComKind, &Buffer), End> {
-        let kind = self.kind(api, this)?;
-        let (Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer)) = kind else {
-            return Err(unsupported(api, D3d9Case::NotBuffer));
-        };
-        Ok((kind.com_kind(), buffer))
     }
 
     /// スワップチェーン `this`。
@@ -122,26 +106,6 @@ impl D3d9 {
         Ok(validator)
     }
 
-    /// 面 `this` が一番大きい段の面なら、そのテクスチャと面の番号。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: テクスチャの 0 番の段の面なら `Some((テクスチャ, 面の番号))`、他の面なら `None` @test(sake::guests d3d9tex::the_default_host_matches_windows)
-    pub(in crate::d3d9) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<(u32, usize)>, End> {
-        match self.kind(api, this)? {
-            Kind::Surface(Surface::Level { texture, face, level: 0 }) => Ok(Some((*texture, *face))),
-            Kind::Surface(Surface::Level { .. } | Surface::Back { .. } | Surface::Own { .. }) => Ok(None),
-            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => Err(unsupported(api, D3d9Case::NotSurface)),
-        }
-    }
-
-    /// 装置 `device` の写しの元と先の面の中身。
-    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Image, &Image), End>)]
-    pub(in crate::d3d9) fn copied_images(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Image, &Image), End> {
-        self.device(api, device)?;
-        Ok((self.image(api, from.0)?, self.image(api, to.0)?))
-    }
-
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。
     pub(in crate::d3d9) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         let Kind::Surface(surface) = self.kind(api, this)? else {
@@ -151,26 +115,6 @@ impl D3d9 {
             Surface::Back { image, .. } | Surface::Own { image, .. } => Ok(image),
             Surface::Level { texture, face, level } => self.texture(api, *texture)?.image(Place { face: *face, level: *level }).ok_or(state("面の指すテクスチャの段が無い")),
         }
-    }
-
-    /// 面 `this` の、写す・塗る方法の規則が見る種類。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: 画素の置き場所・使い道・持ち主から決まる種類 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    pub(in crate::d3d9) fn class(&self, api: &'static str, this: u32) -> Result<Class, End> {
-        let image = self.image(api, this)?;
-        Ok(if matches!(image.pixels, Pixels::Depth(_)) {
-            Class::Depth
-        } else if image.shape.pool != POOL_DEFAULT {
-            Class::Memory
-        } else if image.shape.usage & USAGE_RENDERTARGET != 0 {
-            Class::Target
-        } else if self.keeper(this) == this {
-            Class::Plain
-        } else {
-            Class::Texture
-        })
     }
 
     /// [`D3d9::image`] の書き換えられる形。

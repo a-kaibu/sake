@@ -111,6 +111,8 @@ pub(super) enum Reading {
     Color,
     /// 法線の倍率。
     Normal,
+    /// 汎用の属性の正規化。
+    Unit,
 }
 
 impl Reading {
@@ -123,6 +125,7 @@ impl Reading {
             Reading::Number => part.number(),
             Reading::Color => part.color(),
             Reading::Normal => part.normal(),
+            Reading::Unit => part.unit(),
         }
     }
 }

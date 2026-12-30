@@ -5,13 +5,10 @@
 //! メモリに、できない面の中身はホストのメモリに置く ([`image`])。
 
 mod adapter;
-mod buffer;
 pub use sake_d3d9_core::d3d9::cases;
 mod chain;
-mod clear;
 use sake_user32::desk::Desk;
 use sake_save::Save;
-mod copy;
 mod cube;
 mod depth;
 mod device;
@@ -19,7 +16,6 @@ mod draw;
 mod factory;
 mod image;
 mod indexed;
-mod level;
 mod made;
 mod needs;
 mod object;
@@ -27,13 +23,10 @@ mod perf;
 mod present;
 #[cfg(kani)]
 mod proofs;
-mod rendertarget;
 mod reset;
 mod state;
-mod stretch;
 mod surface;
 mod texture;
-mod update;
 pub(crate) mod validator;
 mod volume;
 pub mod vtables;

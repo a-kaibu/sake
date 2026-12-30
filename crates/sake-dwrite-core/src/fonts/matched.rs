@@ -13,7 +13,7 @@ pub use crate::matching::{Shape, Undecided};
 ///
 /// # 契約
 /// - 拒む: 家族に模倣していない書体が無ければ `None`
-/// - 後: 上の順に、より合えば替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwmatch_matches_japanese_windows) @test(sake::guests dwtypomatch_matches_japanese_windows) @test(tests::a_match_is_one_of_the_given_fonts) @test(sake::guests dwfirstpick_matches_japanese_windows)
+/// - 後: 上の順に、より合えば替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests japan::dwmatch::the_japanese_host_matches_windows) @test(sake::guests japan::dwtypomatch::the_japanese_host_matches_windows) @test(tests::a_match_is_one_of_the_given_fonts) @test(sake::guests japan::dwfirstpick::the_japanese_host_matches_windows)
 #[must_use]
 pub fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
     first_of(family, family.real, wanted)

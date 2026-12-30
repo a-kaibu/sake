@@ -35,8 +35,8 @@ impl Files {
         if self.linked.contains(path) {
             self.detach(path);
         } else {
-            self.marks.remove(&self.linked.subject(path));
-            self.securities.removed(self.linked.subject(path).path());
+            self.marks.remove(self.linked.head(path));
+            self.securities.removed(self.linked.head(path));
         }
         self.stamps.forget(path, entry, now);
     }
@@ -49,7 +49,7 @@ impl Files {
     #[must_use]
     pub fn marks<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, storage: &mut N) -> Option<Marks> {
         self.discover(path, storage);
-        self.marks.get(&self.linked.subject(path)).copied()
+        self.marks.get(self.linked.head(path)).copied()
     }
 
     /// `path` を `opening` で開けない訳。
@@ -60,8 +60,8 @@ impl Files {
     #[must_use]
     pub fn obstacle<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, opening: Opening, storage: &mut N) -> Option<Obstacle> {
         self.discover(path, storage);
-        let subject = self.linked.subject(path);
-        self.clashing(path, opening, |file| self.linked.subject(&file.path) == subject)
+        let subject = self.linked.head(path);
+        self.clashing(path, opening, |file| self.linked.head(&file.path) == subject)
     }
 
     /// 名前 `path` を `opening` で消すか移せない訳。同じ中身の他の名前を開いていても、名前は消せて移せる
@@ -158,7 +158,7 @@ impl Files {
     /// `path` か上のどれかに記述子を置いたか。置いていなければ、根から受け継いだままである。
     #[must_use]
     pub fn governed(&self, path: &FoldedPath) -> bool {
-        self.securities.governed(self.linked.subject(path).path())
+        self.securities.governed(self.linked.head(path))
     }
 
     /// `path` (種類は `node`) の記述子。
@@ -167,7 +167,7 @@ impl Files {
     /// - 拒む: 受け継ぐ中身を測っていなければ `None`
     #[must_use]
     pub fn security(&self, path: &FoldedPath, node: Node) -> Option<Record> {
-        self.securities.of(self.linked.subject(path).path(), node)
+        self.securities.of(self.linked.head(path), node)
     }
 
     /// `path` に記述子 `record` を置く。
@@ -176,12 +176,12 @@ impl Files {
     /// - 拒む: 下の記述子の中身を測っていなければ偽
     #[must_use]
     pub fn set_security(&mut self, path: &FoldedPath, record: Record) -> bool {
-        self.securities.set(self.linked.subject(path).path(), record)
+        self.securities.set(self.linked.head(path), record)
     }
 
     /// `path` を移す前に、今の記述子を持つ。
     pub fn pin_security(&mut self, path: &FoldedPath, node: Node) {
-        self.securities.pin(self.linked.subject(path).path(), node);
+        self.securities.pin(self.linked.head(path), node);
     }
 
     /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。
@@ -190,7 +190,7 @@ impl Files {
     /// - 後: `path` を開いたものがあれば、その長さを `len` にする @test(open_files_follow_the_model)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
     pub fn replaced(&mut self, path: &FoldedPath, len: u64) {
-        if let Some(known) = self.lengths.get_mut(&self.linked.subject(path)) {
+        if let Some(known) = self.lengths.get_mut(self.linked.head(path)) {
             *known = len;
         }
     }

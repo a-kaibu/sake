@@ -25,7 +25,7 @@ pub(super) fn longs(values: [i64; 11]) -> Option<[i32; 11]> {
 /// TEXTMETRIC の 11 個の LONG を `bytes` の後ろに足す。
 ///
 /// # 契約
-/// - 後: 44 バイトを足す @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: 44 バイトを足す @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Vec<u8>, [i32; 11]))]
 fn push_longs(bytes: &mut Vec<u8>, longs: [i32; 11]) {
     for word in longs {
@@ -37,7 +37,7 @@ fn push_longs(bytes: &mut Vec<u8>, longs: [i32; 11]) {
 /// (Windows 実機 guest/fontfilew.ja-golden の metrics は padding まで 0 を書く)。
 ///
 /// # 契約
-/// - 後: 60 バイト @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: 60 バイト @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 pub(super) fn textmetricw_bytes(longs: [i32; 11], chars: [u16; 4], tail: [u8; 5]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(60);
     push_longs(&mut bytes, longs);

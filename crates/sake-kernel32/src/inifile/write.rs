@@ -112,7 +112,7 @@ pub fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> R
         core.files.finish_reading(key, 0, env.host);
         return Ok(Reply::Return(1));
     }
-    let transfer = writing(ctx, (key, token), 0, data)?;
+    let transfer = writing(ctx, (key, token), 0, sake::host::Payload::new(data))?;
     let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(key))? else { return Err(unsupported(API, Kernel32Case::ProfileNoSystemResources)) };
     ctx.dll_mut().profile_writes.insert(io, Stage::Done);
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Profile, answer: None }))

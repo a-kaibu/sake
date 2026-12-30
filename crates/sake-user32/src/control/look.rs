@@ -70,7 +70,7 @@ fn all(draws: Vec<Draw<Hgdi>>) -> Vec<Op> {
 /// 矩形 `whole` の沈んだ二重の縁。
 ///
 /// # 契約
-/// - 後: `ops` の後ろに二つの縁を足し、縁の内の矩形を返す @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: `ops` の後ろに二つの縁を足し、縁の内の矩形を返す @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 pub(crate) fn sunken(ops: &mut Vec<Op>, whole: Area) -> Area {
     let mut draws = Vec::new();
     let inside = drawing::sunken(&mut draws, whole);

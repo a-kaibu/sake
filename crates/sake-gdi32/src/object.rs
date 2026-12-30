@@ -53,7 +53,7 @@ const OBJ_COLORSPACE: u32 = 14;
 
 /// # 契約
 /// - 拒む: 測っていない番号なら `End`
-/// - 後: 標準のオブジェクトのハンドル。NULL を返すと測った番号 (-1・9・0x7FFFFFFF) は 0。最後のエラーは変えない @test(the_stock_scenario_translated_matches_windows)
+/// - 後: 標準のオブジェクトのハンドル。NULL を返すと測った番号 (-1・9・0x7FFFFFFF) は 0。最後のエラーは変えない @test(sake::translated guest::stock::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Index,)) -> Result<Reply, End>)]
 fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (Index,)) -> Result<Reply, End> {
     if ctx.dll().absent_stock(index.0) {
@@ -207,7 +207,7 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, 
 
 /// # 契約
 /// - 拒む: `get_object` の拒むもの
-/// - 後: `get_object` の A @test(sake::guests objectw::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 後: `get_object` の A @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(the_gdi_scenario_matches_windows)
 /// - 失敗: 変えうる ctx — `get_object` に従う
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi, DataLength, Va)) -> Result<Reply, End>)]
 fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
@@ -227,7 +227,7 @@ fn get_object_w(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLeng
 ///
 /// # 契約
 /// - 拒む: GDI が作ったことのある値でオブジェクトでないもの ([`gone_object`] の答える消したものを除く)、種類ごとの測っていない大きさ (ブラシは 1 から 7、4・8 ビットの DIB の 84 以上、パレットは 124 より大きい、色空間は 0・124・A か W の大きさでない)、書けない出力先なら `End`
-/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette::object`、色空間は `color_space_object`。ビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。4・8 ビットでない DIB は 84 以上なら DIBSECTION を書いて 84。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは、何も書かず、出力先が NULL なら LOGFONT の大きさ、他は 0 (guest/dialog.golden の font.after と guest/objectw.golden の font.gone) @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette::object`、色空間は `color_space_object`。ビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。4・8 ビットでない DIB は 84 以上なら DIBSECTION を書いて 84。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは、何も書かず、出力先が NULL なら LOGFONT の大きさ、他は 0 (guest/dialog.golden の font.after と guest/objectw.golden の font.gone) @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(the_gdi_scenario_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Form, Hgdi, u32, u32) -> Result<Reply, End>)]
 fn get_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, out: u32) -> Result<Reply, End> {
     let api = form.api();
@@ -345,7 +345,7 @@ enum Shape {
 /// オブジェクトの GetObject の形。
 ///
 /// # 契約
-/// - 後: オブジェクトから写した、GetObject が書くものの形 @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 後: オブジェクトから写した、GetObject が書くものの形 @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(the_gdi_scenario_matches_windows)
 fn shape_of(object: &Object) -> Shape {
     match object {
         Object::ColorSpace(_, Life::Deleted) => Shape::NotObject,
@@ -373,7 +373,7 @@ fn shape_of(object: &Object) -> Shape {
 ///
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
-/// - 後: `words` をリトルエンディアンで `out` へ書いた @test(the_stock_scenario_translated_matches_windows)
+/// - 後: `words` をリトルエンディアンで `out` へ書いた @test(sake::translated guest::stock::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &[u32], u32) -> Result<(), End>)]
 fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, words: &[u32], out: u32) -> Result<(), End> {
     let bytes: Vec<u8> = sake::guest::le_bytes(words);
@@ -385,7 +385,7 @@ fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, words: &[u32], out
 ///
 /// # 契約
 /// - 拒む: 1 から 7 の大きさ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら 12。他は LOGBRUSH の 12 バイトを大きさの分まで (0 なら何も) 書いて 12 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
+/// - 後: 出力先が NULL なら 12。他は LOGBRUSH の 12 バイトを大きさの分まで (0 なら何も) 書いて 12 (最後のエラーは変えない) @test(sake::translated guest::stock::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Brush, u32, u32) -> Result<Reply, End>)]
 fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, brush: Brush, size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {

@@ -86,7 +86,7 @@ const fn following(last: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: kome の失敗は `End`
-/// - 後: 塊の中身。読めない番地は access violation の答え @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 塊の中身。読めない番地は access violation の答え @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, DataLength) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn chunk(ctx: &mut Ctx<'_, '_, Quartz>, data: Va, size: DataLength) -> Result<Result<Vec<u8>, Reply>, End> {
@@ -119,7 +119,7 @@ pub(super) fn music_graph(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result<Reply
 ///
 /// # 契約
 /// - 拒む: 番号が 32 ビットを越えれば互換層の状態の誤り
-/// - 後: 0 でない、開いているどの動画とも違う番号 @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 0 でない、開いているどの動画とも違う番号 @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 番号を進めた後では止まらない
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, ()) -> Result<Reply, End>)]
 pub(super) fn mpeg_open(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result<Reply, End> {
@@ -133,7 +133,7 @@ pub(super) fn mpeg_open(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result<Reply, 
 ///
 /// # 契約
 /// - 拒む: 開いていない番号は互換層の状態の誤り
-/// - 後: 番号 `id` の動画は無い @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 番号 `id` の動画は無い @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
 pub(super) fn mpeg_close(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
@@ -145,7 +145,7 @@ pub(super) fn mpeg_close(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -
 ///
 /// # 契約
 /// - 拒む: 壊れた動画は `Unsupported`
-/// - 後: 続きを復号器へ渡す。読めない番地は access violation @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 続きを復号器へ渡す。読めない番地は access violation @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 渡す途中で壊れた組に当たる
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn mpeg_feed(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (MovieNumber, Va, DataLength)) -> Result<Reply, End> {
@@ -161,7 +161,7 @@ pub(super) fn mpeg_feed(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (MovieN
 ///
 /// # 契約
 /// - 拒む: 壊れた動画は `Unsupported`
-/// - 後: 足りない復号は終わりになる @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 足りない復号は終わりになる @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 最後の組が壊れている
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
 pub(super) fn mpeg_end(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
@@ -173,7 +173,7 @@ pub(super) fn mpeg_end(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> 
 ///
 /// # 契約
 /// - 拒む: 壊れた動画は `Unsupported`
-/// - 後: 長さが決まる。読めない番地は access violation @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 長さが決まる。読めない番地は access violation @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 壊れた組に当たる
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn mpeg_tail(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (MovieNumber, Va, DataLength)) -> Result<Reply, End> {
@@ -189,7 +189,7 @@ pub(super) fn mpeg_tail(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (MovieN
 ///
 /// # 契約
 /// - 拒む: 開いていない番号は互換層の状態の誤り
-/// - 後: 何も渡していない動画と同じで、長さだけが残る @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 何も渡していない動画と同じで、長さだけが残る @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
 pub(super) fn mpeg_rewind(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
@@ -201,7 +201,7 @@ pub(super) fn mpeg_rewind(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) 
 ///
 /// # 契約
 /// - 拒む: 開いていない番号は互換層の状態の誤り
-/// - 後: guest/crt/quartz/movie.h の FACTS の、並びの頭までの中身。書けない番地は access violation @test(the_japanese_host_matches_japanese_windows)
+/// - 後: guest/crt/quartz/movie.h の FACTS の、並びの頭までの中身。書けない番地は access violation @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va)) -> Result<Reply, End>)]
 pub(super) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber, Va)) -> Result<Reply, End> {
     let facts = stream(ctx, id)?.facts().map_err(refused)?;
@@ -235,7 +235,7 @@ pub(super) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber,
 ///
 /// # 契約
 /// - 拒む: 開いていない番号は互換層の状態の誤り
-/// - 後: 復号器の溜まりが足りていれば 1、他は 0 @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 復号器の溜まりが足りていれば 1、他は 0 @test(sake::guests japan::dsmovie::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
 pub(super) fn mpeg_full(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(stream(ctx, id)?.full())))

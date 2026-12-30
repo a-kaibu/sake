@@ -3,6 +3,7 @@
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d3d12_core::compiler::blob::{Blobs, State};
+use sake_d3d12_core::compiler::reflect::{Reflections, State as Reflecting};
 
 use super::D3dcompiler;
 
@@ -22,4 +23,16 @@ pub(super) fn calls<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> State<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     State { blobs: &mut dll.blobs, guest: Guest::new(env, process) }
+}
+
+/// 反映の表だけ。
+pub(super) fn reflections<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> &'a mut Reflections {
+    &mut ctx.dll_mut().reflections
+}
+
+/// 反映の表とゲストのメモリ。
+pub(super) fn reflecting<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> Reflecting<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Reflecting { reflections: &mut dll.reflections, guest: Guest::new(env, process) }
 }

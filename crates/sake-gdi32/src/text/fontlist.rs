@@ -135,7 +135,7 @@ const _: () = assert!(size_of::<Family>() <= 10 * size_of::<usize>(), "行は語
 /// TEXTMETRICA の最後の語 (文字集合のバイトと 0 の詰め物): LOGFONTA の文字集合 (6 語目の一番上のバイト) と同じ。
 ///
 /// # 契約
-/// - 後: `font` の文字集合の番号 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
+/// - 後: `font` の文字集合の番号 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests japan::fontfam::the_japanese_host_matches_windows)
 fn charset_word(font: &[u32; 7]) -> u32 {
     let [_, _, _, _, _, charset, _] = *font;
     let [_, _, _, charset] = charset.to_le_bytes();
@@ -145,7 +145,7 @@ fn charset_word(font: &[u32; 7]) -> u32 {
 /// NEWTEXTMETRICA (EX) の `len` バイト: TEXTMETRICA の 13 語、文字集合の語、TrueType の残りの語 `rest`、後ろは 0。
 ///
 /// # 契約
-/// - 後: 語を順に並べ、`len` バイトまで 0 で埋めたもの @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
+/// - 後: 語を順に並べ、`len` バイトまで 0 で埋めたもの @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests japan::fontfam::the_japanese_host_matches_windows)
 fn metric_bytes(font: &[u32; 7], metric: &[u32; 13], rest: &[u32], len: usize) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(len);
     for word in metric.iter().chain([&charset_word(font)]).chain(rest) {
@@ -159,7 +159,7 @@ impl Family {
     /// 呼び戻しの 1 つ目の引数 (ENUMLOGFONTA の 156 バイト)。
     ///
     /// # 契約
-    /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests fontfam_matches_japanese_windows)
+    /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests japan::fontfam::the_japanese_host_matches_windows)
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(156);
         for word in self.font {
@@ -174,7 +174,7 @@ impl Family {
     /// 呼び戻しの 2 つ目の引数 (NEWTEXTMETRICA の 72 バイト)。
     ///
     /// # 契約
-    /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残り、他は 0 @test(sake::guests fontfam_matches_japanese_windows)
+    /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残り、他は 0 @test(sake::guests japan::fontfam::the_japanese_host_matches_windows)
     fn metrics(&self) -> Vec<u8> {
         metric_bytes(self.font, self.metric, self.truetype.map(<[u32; 4]>::as_slice).absent(Absent::NotFound, &[]), FAMILY_METRIC_LEN)
     }
@@ -280,7 +280,7 @@ pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: 
 /// ANSI のコードページの Windows で測った書体の表。
 ///
 /// # 契約
-/// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_fontenum_scenario_on_japanese_windows_matches)
+/// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::translated translated::the_fontenum_scenario_on_japanese_windows_matches)
 fn rows_of(page: CodePage) -> &'static [Listed] {
     match page {
         CodePage::Japanese => &FONT_ROWS_932,
@@ -353,7 +353,7 @@ pub(crate) const fn name_matches(known: Option<&[u8]>, asked: Option<&[u8]>) -> 
 ///
 /// # 契約
 /// - 拒む: 932 でないコードページ (家族の列挙を測っていない)、測っていない名前なら `None`
-/// - 後: 名前 (`None` は NULL) が大文字と小文字 (ASCII) を除いて同じ測った列挙の番号の列 @test(sake::guests fontfam_matches_japanese_windows)
+/// - 後: 名前 (`None` は NULL) が大文字と小文字 (ASCII) を除いて同じ測った列挙の番号の列 @test(sake::guests japan::fontfam::the_japanese_host_matches_windows)
 fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u16]> {
     match page {
         CodePage::Japanese => FAMILY_LISTS_932.iter().find(|(known, _)| name_matches(*known, family)).map(|(_, rows)| *rows),
@@ -365,7 +365,7 @@ fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u1
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`
-/// - 後: 測った名前の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests fontfam_matches_japanese_windows)
+/// - 後: 測った名前の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests japan::fontfam::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
@@ -378,7 +378,7 @@ fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) 
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`
-/// - 後: 同じ引数の EnumFontFamiliesA と同じ書体を同じ順に呼び戻しへ渡し、同じ答え。最後のエラーは変えない @test(sake::guests fontsa_matches_japanese_windows)
+/// - 後: 同じ引数の EnumFontFamiliesA と同じ書体を同じ順に呼び戻しへ渡し、同じ答え。最後のエラーは変えない @test(sake::guests japan::fontsa::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
@@ -389,7 +389,7 @@ fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Resul
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `api` の `End`
-/// - 後: 測った名前の書体を順に呼び戻しへ渡す列挙を始める @test(sake::guests fontfam_matches_japanese_windows) @test(sake::guests fontsa_matches_japanese_windows)
+/// - 後: 測った名前の書体を順に呼び戻しへ渡す列挙を始める @test(sake::guests japan::fontfam::the_japanese_host_matches_windows) @test(sake::guests japan::fontsa::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, proc_addr, data): (Hdc, Va, Va, Param)) -> Result<Reply, End> {

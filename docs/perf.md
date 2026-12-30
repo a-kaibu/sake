@@ -18,9 +18,9 @@ CI の bench (`sake-ci bench counts`) が動かす。増えた数を拒むこと
 
 表はリポジトリに置かない。PR ごとに書き直す表が、並んだ PR の間の衝突の元だった。bench は PR では走らせず、main の毎時の run が、
 前に確かめたコミット (無ければ一つ前) を別の作業木に出し、その木の `sake-bench --update --table` で同じ機械が測った表を作って、
-今の main を `--table` で照らす。増えた数があれば落ち、減った数・新しい数・測らなくなった数・生成物の一覧の違いは CI の要約
-(`--summary`) に書く。増えるのを認める PR にはラベル `perf-increase` を付ける (比べる範囲にその PR があれば、増えた数は要約に書くだけ。
-付け忘れたら、付けてからジョブを再実行する)。
+今の main を `--table` で照らす。増えた数があれば落ち、減った数・新しい数・測らなくなった数・生成物の一覧の違いは CI の要約 (`--summary`) に書く。増えるのを認める PR にはラベル `perf-increase` を付ける。
+比較範囲がその PR の一つの squash merge だけなら増えた数も要約に書くだけになる。複数の変更をまとめて比べる場合は、別の変更の退行を
+隠さないためラベルで許さない。必要なら比較範囲を一つの変更に分けて確かめる。
 
 表はシナリオごとに一つのファイル (`<dir>/<シナリオ>.tsv`、一行が `数の名前<TAB>値`)。シナリオ (crates/sake-bench/src/scenarios.rs) ごとに、ホストの CPU の命令の数 (Cachegrind、1.05 倍まで)、
 確保の回数とバイト数、ホストとの境界の回数と運んだバイト、翻訳の内訳 (訳した・捨てた・置き場を空にした・
@@ -154,6 +154,16 @@ z3 のビット列の問いは 64 ビットの割り算と定数の積を比べ�
 被除数について確かめる: 試験 `constant_divisions_become_multiplications` (約 450 の除数、3 秒)、
 `constant_divisions_in_optimized_blocks_match_the_reference` (Wasm で参照実行器と比べる)。
 数のゲートの行は `codegen.div-const`・`codegen.idiv-const` (と、レジスタで割る `codegen.div-reg`)。
+
+## 一回ごとの確保の回数
+
+数のゲートは変更前より増えた分しか見ないので、前からある確保は素通りする。契約 `allocs-per-iteration`
+(crates/sake-bench/src/contracts/allocs.rs) は、繰り返しの場面ごとに「一回の繰り返しで確保する回数」を
+`PER_ITERATION` に書いておき、回数を倍にした差がそれと合わなければ落とす。増えれば退行で、減れば書いた数を
+下げる。ラベル perf-increase では通らない。よく呼ばれる API は、繰り返しの場面を足してここで縛る。
+
+落ちると、二つの場面を DHAT (`valgrind --tool=dhat`) の下で動かし直し、回数とともに増えた確保の呼び出し元を
+多い順に標準エラーへ書く。
 
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 

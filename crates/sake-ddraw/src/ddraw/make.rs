@@ -1,5 +1,6 @@
 //! 決めた計画 ([`super::create::plan`]) のとおりに面を作る: 画素のメモリを確保し、連鎖やミップマップの面をつなぐ。
 
+use crate::ddraw::faces::Interfaced as _;
 use sake_raster::geom::Size;
 use sake::guest::Va;
 use sake::win::args::ComObject;
@@ -48,7 +49,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
     // DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並びなので、後ろの欄を 0 にして読む。
     let mut bytes = read_in(ctx, API, desc.get(), size)?;
     bytes.resize(host_len(DESC_LEN), 0);
-    let desc = SurfaceDesc::read(&bytes)?;
+    let desc = SurfaceDesc::read(&bytes).ok_or(state("構造体の長さ"))?;
     let device = device(ctx.dll(), API, this.0)?;
     let (level, primary) = (device.level, device.primary);
     let exclusive = device.exclusive;
@@ -98,7 +99,7 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
             let windowed = plan.body == Body::Screen && !device(ctx.dll(), API, this)?.exclusive;
             let backing = if windowed { None } else { Some(backing(ctx, plane)?) };
             let owner = owned_by(ctx, API, this)?;
-            root(ctx, this, Surface::new(owner, plan, plane, backing, version))?
+            root(ctx, this, Surface::new(owner, plan.traits(), plane, backing, version))?
         }
         Group::Parts { levels, faces } => parts(ctx, this, plan, plane, (levels, faces))?,
     };
@@ -159,6 +160,16 @@ fn insert(ctx: &mut Ctx<'_, '_, Ddraw>, surface: Surface) -> Result<u32, End> {
     new_object(ctx, version.interface(), Kind::Surface(Box::new(surface)))
 }
 
+/// 画素のメモリを確保して、持ち主の参照を持つ面を作る。
+///
+/// # 契約
+/// - 拒む: DirectDraw でなければ `End`。場所が尽きれば `Limit`
+/// - 後: まだ連鎖にも組にも入っていない面 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
+fn fresh(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, version: SurfaceVersion) -> Result<Surface, End> {
+    let pixels = backing(ctx, plane)?;
+    Ok(Surface::new(owned_by(ctx, API, this)?, plan.traits(), plane, Some(pixels), version))
+}
+
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
 ///
 /// # 契約
@@ -172,9 +183,7 @@ fn chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, bac
     let count = backs.checked_add(1).ok_or(state("連鎖の面の数"))?;
     let mut ring = Vec::new();
     for position in 0..count {
-        let pixels = backing(ctx, plane)?;
-        let owner = owned_by(ctx, API, this)?;
-        let mut surface = Surface::new(owner, plan, plane, Some(pixels), version);
+        let mut surface = fresh(ctx, this, plan, plane, version)?;
         surface.chain = if position == 0 { Chain::Front { next: 0, backs } } else { Chain::Back { next: 0 } };
         surface.caps.caps = Link { caps: surface.caps.caps, position }.link_caps();
         ring.push(root(ctx, this, surface)?);
@@ -213,9 +222,7 @@ fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (le
         }
     }
     attached.extend(sublevels(ctx, this, plan, first, levels)?);
-    let pixels = backing(ctx, plane)?;
-    let owner = owned_by(ctx, API, this)?;
-    let mut surface = Surface::new(owner, plan, plane, Some(pixels), version);
+    let mut surface = fresh(ctx, this, plan, plane, version)?;
     surface.chain = Chain::Whole { parts: attached };
     let root = root(ctx, this, surface)?;
     renumber(ctx.dll_mut(), root)?;
@@ -288,6 +295,6 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let caps = Caps2 { caps2: caps2 | sublevel, ..plan.caps };
     let mipmaps = plan.mipmaps.and(Level { levels, level }.left());
     let pixels = backing(ctx, plane)?;
-    let surface = Surface::new(Owner::borrowed(this), plan, plane, Some(pixels), version);
+    let surface = Surface::new(Owner::borrowed(this), plan.traits(), plane, Some(pixels), version);
     insert(ctx, Surface { caps, mipmaps, key: None, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })
 }

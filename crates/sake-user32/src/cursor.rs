@@ -151,7 +151,7 @@ impl Cursors {
     /// スレッド `thread` の表示の数 (ShowCursor の数える数)。
     ///
     /// # 契約
-    /// - 後: 最後の ShowCursor の答え。呼んでいなければ [`FIRST_SHOWN`] @test(sake::guests cursorinfo_matches_japanese_windows)
+    /// - 後: 最後の ShowCursor の答え。呼んでいなければ [`FIRST_SHOWN`] @test(sake::guests japan::cursorinfo::the_japanese_host_matches_windows)
     pub(super) fn count(&self, thread: ThreadId) -> i32 {
         self.shown.get(&thread).copied().absent(Absent::Unset, FIRST_SHOWN)
     }
@@ -191,7 +191,7 @@ impl Cursors {
     ///
     /// # 契約
     /// - 拒む: 前のカーソルが無いか、消したなら `None`
-    /// - 後: 今のカーソルは `next`、答えは前のカーソル (無ければ `None`)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して `None` @test(the_cursor_scenario_translated_matches_windows)
+    /// - 後: 今のカーソルは `next`、答えは前のカーソル (無ければ `None`)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して `None` @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     #[flux_rs::spec(fn(&mut Self, ThreadId, Option<Hcursor>) -> Option<Hcursor>)]
     pub fn select(&mut self, thread: ThreadId, next: Option<Hcursor>) -> Option<Hcursor> {
         let previous = self.of(thread);
@@ -208,7 +208,7 @@ impl Cursors {
     /// 作ったカーソル `handle` を消す。
     ///
     /// # 契約
-    /// - 後: どのスレッドも選んでいなければ消して真。選んでいれば、選ばれなくなったときに消える印を付けて偽 @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    /// - 後: どのスレッドも選んでいなければ消して真。選んでいれば、選ばれなくなったときに消える印を付けて偽 @test(sake::translated guest::cursor::the_translated_run_matches_windows) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
     pub fn destroy(&mut self, handle: Hcursor) -> bool {
         if self.is_current(handle) {
             self.doomed.insert(handle);
@@ -230,8 +230,8 @@ impl Cursors {
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: 次の奇数のハンドルで置いて返す @test(the_cursor_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
-    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    /// - 後: 次の奇数のハンドルで置いて返す @test(sake::translated guest::cursor::the_translated_run_matches_windows) @test(sake::translated guest::rescursor::the_translated_run_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     pub fn insert(&mut self, cursor: Cursor) -> Option<Hcursor> {
         let handle = self.take()?;
         self.cursors.insert(handle, cursor);
@@ -242,7 +242,7 @@ impl Cursors {
     ///
     /// # 契約
     /// - 拒む: その組にまだ振っていなければ `None`
-    /// - 後: その組に [`Cursors::insert_icon`] が振ったハンドル @test(the_resicon_scenario_translated_matches_windows)
+    /// - 後: その組に [`Cursors::insert_icon`] が振ったハンドル @test(sake::translated guest::resicon::the_translated_run_matches_windows)
     #[must_use]
     pub fn shared_icon(&self, module: u32, name: &sake::pe::Key, size: IconSize) -> Option<Hcursor> {
         self.icons.get(&(module, name.clone(), size)).copied()
@@ -251,7 +251,7 @@ impl Cursors {
     /// 共有の資源のアイコンのハンドルか。
     ///
     /// # 契約
-    /// - 後: [`Cursors::insert_icon`] が振ったハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
+    /// - 後: [`Cursors::insert_icon`] が振ったハンドルなら真 @test(sake::translated guest::resicon::the_translated_run_matches_windows)
     #[must_use]
     pub fn is_shared_icon(&self, handle: Hcursor) -> bool {
         self.icons.values().any(|shared| *shared == handle)
@@ -261,8 +261,8 @@ impl Cursors {
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: 次の奇数のハンドルを (モジュール, 名前, 大きさ) の共有のアイコンにして返す @test(the_resicon_scenario_translated_matches_windows)
-    /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
+    /// - 後: 次の奇数のハンドルを (モジュール, 名前, 大きさ) の共有のアイコンにして返す @test(sake::translated guest::resicon::the_translated_run_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::translated guest::resicon::the_translated_run_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32, sake::pe::Key, IconSize) -> Option<Hcursor>)]
     pub fn insert_icon(&mut self, module: u32, name: sake::pe::Key, size: IconSize) -> Option<Hcursor> {
         let handle = self.take()?;
@@ -275,7 +275,7 @@ impl Cursors {
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests iconown::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     pub fn create_icon(&mut self, icon: super::picture::Picture) -> Option<Hcursor> {
         let handle = self.take()?;
         self.created.insert(handle, Own::Alive(icon));
@@ -339,7 +339,7 @@ impl Cursors {
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドル (共有のアイコンではない) @test(sake::guests seticon::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     pub fn make_icon(&mut self) -> Option<Hcursor> {
         self.take()
     }
@@ -357,8 +357,8 @@ impl Cursors {
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: 次の奇数のハンドル (最初は FIRST_CURSOR) @test(the_cursor_scenario_translated_matches_windows)
-    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    /// - 後: 次の奇数のハンドル (最初は FIRST_CURSOR) @test(sake::translated guest::cursor::the_translated_run_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     fn take(&mut self) -> Option<Hcursor> {
         let handle = Hcursor(if self.next == 0 { FIRST_CURSOR } else { self.next });
         self.next = handle.0.checked_add(2)?;
@@ -368,7 +368,7 @@ impl Cursors {
     /// スレッドの今のカーソル。
     ///
     /// # 契約
-    /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
+    /// - 後: 表にあればその値、無ければ [`ARROW`] @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     #[must_use]
     pub fn of(&self, thread: ThreadId) -> Option<Hcursor> {
         self.current.get(&thread).copied().absent(Absent::Unset, Some(ARROW))
@@ -377,7 +377,7 @@ impl Cursors {
     /// どれかのスレッドの今のカーソルか。
     ///
     /// # 契約
-    /// - 後: 表のどれかのスレッドの今のカーソルが `cursor` なら真 @test(the_cursor_scenario_translated_matches_windows)
+    /// - 後: 表のどれかのスレッドの今のカーソルが `cursor` なら真 @test(sake::translated guest::cursor::the_translated_run_matches_windows)
     fn is_current(&self, cursor: Hcursor) -> bool {
         self.current.values().any(|current| *current == Some(cursor))
     }
@@ -387,7 +387,7 @@ impl Cursors {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 二つの面。触れられなければ access violation の答え @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
+/// - 後: 二つの面。触れられなければ access violation の答え @test(sake::translated guest::cursor::the_translated_run_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 面を読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End>)]
 pub(super) fn read_planes(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32), [and, xor]: [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End> {
@@ -472,7 +472,7 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (Hicon,)) -> Result<Reply,
 ///
 /// # 契約
 /// - 拒む: 作っていないか消える印のついたカーソル (LoadCursorA の共有のカーソルは選べる) なら `End`
-/// - 後: 前のカーソル (無ければ 0)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して 0 @test(the_cursor_scenario_translated_matches_windows)
+/// - 後: 前のカーソル (無ければ 0)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して 0 @test(sake::translated guest::cursor::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<u32, End>)]
 pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32) -> Result<u32, End> {
     let at = ctx.at();

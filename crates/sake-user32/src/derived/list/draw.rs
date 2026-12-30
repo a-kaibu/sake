@@ -52,7 +52,7 @@ struct Pass {
 ///
 /// # 契約
 /// - 拒む: 子でない一覧は内部の不変条件の違反、DC を作れなければ `End`
-/// - 後: フォントを選んだ DC で、色を尋ね (`colored` なら)、項目を描かせ、画面へ見せて DC を消す段 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: フォントを選んだ DC で、色を尋ね (`colored` なら)、項目を描かせ、画面へ見せて DC を消す段 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Pass) -> Result<Vec<Step>, End>)]
 fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, pass: Pass) -> Result<Vec<Step>, End> {
@@ -74,7 +74,7 @@ fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, pass: Pass) -> Resu
 ///
 /// # 契約
 /// - 拒む: 見えていない一覧 (描かずに何を変えるか測っていない) は `End`
-/// - 後: 全体の領域 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 全体の領域 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 fn whole(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Region, End> {
     if !ctx.dll().windows.shown(hwnd) {
         return Err(unmeasured());
@@ -86,7 +86,7 @@ fn whole(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Region, End> {
 ///
 /// # 契約
 /// - 拒む: 無い番号 (-1 も)、フォーカスの印のある一覧、見えていない一覧なら `End`
-/// - 後: 選んだ項目を替え、このファイルの頭の列を始めて番号を返す @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 選んだ項目を替え、このファイルの頭の列を始めて番号を返す @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 選んだ項目を替えた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Result<Reply, End> {
@@ -109,7 +109,7 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Res
 ///
 /// # 契約
 /// - 拒む: 選んだ項目の無い一覧、見えていない一覧なら `End`
-/// - 後: クライアントの全体を (消去は求めずに) 更新の領域にし、印を描かせるか外させ、親に知らせる列を始めて 0 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: クライアントの全体を (消去は求めずに) 更新の領域にし、印を描かせるか外させ、親に知らせる列を始めて 0 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 印を替えた後で止まる
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Result<Reply, End> {
     let list = items(ctx.dll(), hwnd)?;
@@ -128,7 +128,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
 ///
 /// # 契約
 /// - 拒む: 残った消去か、一つの長方形でない更新の領域なら `End`
-/// - 後: このファイルの頭の列を始め、更新の領域を空にして 0 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: このファイルの頭の列を始め、更新の領域を空にして 0 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = whole(ctx, hwnd)?;

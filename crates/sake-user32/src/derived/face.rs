@@ -101,7 +101,7 @@ pub(super) const fn sides((width, height): (i64, i64)) -> [Area; 5] {
 /// 大きさ `(width, height)` の押しボタン (`default` なら既定の) の面を描く並び。
 ///
 /// # 契約
-/// - 後: 中・辺・四隅の画素の順の並び @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: 中・辺・四隅の画素の順の並び @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(bool, (u32, u32)) -> Vec<Op>)]
 pub(super) fn ops(default: bool, (width, height): (u32, u32)) -> Vec<Op> {
@@ -141,7 +141,7 @@ pub(super) struct Button {
 ///
 /// # 契約
 /// - 拒む: 測っていない大きさは `End`、無いウィンドウと子でないウィンドウは内部の不変条件の違反
-/// - 後: 今の値 @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: 今の値 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 pub(super) fn measured_button(user: &User, api: &'static str, hwnd: Hwnd) -> Result<Button, End> {
     let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
     let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };

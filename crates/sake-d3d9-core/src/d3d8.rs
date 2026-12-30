@@ -20,6 +20,7 @@ pub mod feed;
 pub mod fixed;
 pub mod held;
 pub mod draw;
+pub mod entry;
 pub mod equipment;
 pub mod framing;
 pub mod settle;
