@@ -19,6 +19,7 @@ use sake_d3d11_core::lives::{Cleanup, Id, Object, Refused, Remains};
 use super::vtables;
 use super::{Dxgi, E_NOINTERFACE};
 use sake::end::End;
+pub(crate) use sake::win::step::ended;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;

@@ -18,6 +18,7 @@ pub mod declaration;
 pub mod device;
 pub mod draw;
 pub mod form;
+pub mod framing;
 pub mod image;
 pub mod inquiry;
 pub mod indices;

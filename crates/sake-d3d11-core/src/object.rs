@@ -11,10 +11,13 @@ use crate::watches::Watches;
 pub mod asking;
 pub mod child;
 pub mod commands;
+pub mod context;
 pub mod describing;
+pub mod lookup;
 pub mod device;
 pub mod parts;
 pub mod resources;
+pub mod viewports;
 #[cfg(test)]
 mod testing;
 

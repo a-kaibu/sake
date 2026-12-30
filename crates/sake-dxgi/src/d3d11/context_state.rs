@@ -22,17 +22,6 @@ use crate::dxgi::object::{Kind, face, let_go, make, place, put, read_iid};
 use crate::dxgi::{Dxgi, E_INVALIDARG, S_FALSE};
 
 impl Dxgi {
-    /// 直ちの文脈 `primary` に D3D10 の形の状態が入っているか。
-    pub(super) fn ten_current(&self, primary: Id) -> Result<bool, End> {
-        let Some(current) = self.pipeline(primary)?.state else {
-            return Ok(false);
-        };
-        let Kind::Child(Child::ContextState(stored)) = &self.object(current)?.kind else {
-            return Err(state("文脈の状態の番号の相手が状態の物でない"));
-        };
-        Ok(stored.ten)
-    }
-
     /// 文脈 `id` の状態を、呼び出しが効くかによらず書き換える。
     fn resident(&mut self, id: Id) -> Result<&mut Pipeline<Id>, End> {
         let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {

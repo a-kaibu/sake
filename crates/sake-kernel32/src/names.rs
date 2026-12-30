@@ -4,20 +4,26 @@
 //! `GetFullPathNameA`・`GetModuleFileNameA`・`GetTempFileNameA`) は ANSI のまま (Windows 実機 guest/oemnames.golden と guest/oemmore.golden)。
 //! 受け取る側が [`NamePage`]、返す側が [`CodePage`] を取るので、取り違えはコンパイルの誤りになる。
 //! 環境変数の値・コマンド行・shell32 と winmm の名前は、いつも ANSI。
+//!
+//! 処理は [`sake_kernel32_core::files::file_apis`] にある。
 
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{Api, TRUE, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::names::{NameKind, NamePage};
+use sake_kernel32_core::files::file_apis::{are_file_apis_ansi, set_file_apis_to_ansi, set_file_apis_to_oem};
 
 /// 名前のコードページの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "AreFileApisANSI", portable are_file_apis_ansi),
-    api!(Kernel32, "SetFileApisToANSI", set_file_apis_to_ansi),
-    api!(Kernel32, "SetFileApisToOEM", portable set_file_apis_to_oem),
+    api!(Kernel32, "AreFileApisANSI", pure(name_kind) are_file_apis_ansi),
+    api!(Kernel32, "SetFileApisToANSI", narrow pure(name_kind) set_file_apis_to_ansi),
+    api!(Kernel32, "SetFileApisToOEM", pure(name_kind) set_file_apis_to_oem),
 ];
+
+/// 呼んだプロセスの、受け取る名前のコードページの種類。
+fn name_kind<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut NameKind {
+    &mut ctx.dll_mut().name_kind
+}
 
 /// 呼んだプロセスの、受け取る名前のコードページ。
 ///
@@ -26,27 +32,4 @@ pub static APIS: [Api; 3] = [
 #[must_use]
 pub fn name_page(ctx: &Ctx<'_, '_, Kernel32>) -> NamePage {
     NamePage { region: ctx.core().code_page, kind: ctx.dll().name_kind }
-}
-
-/// # 契約
-/// - 後: ANSI で読むなら TRUE、OEM で読むなら FALSE。最後のエラーは変えない (guest/sysmisc.golden の fileapis.ansi) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests oemnames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn are_file_apis_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().name_kind.answer()))
-}
-
-/// # 契約
-/// - 後: 受け取る名前を ANSI で読む。最後のエラーは変えない @test(sake::guests oemnames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn set_file_apis_to_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    ctx.dll_mut().name_kind = NameKind::Ansi;
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 後: 受け取る名前を OEM で読む。最後のエラーは変えない @test(sake::guests oemnames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn set_file_apis_to_oem(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    ctx.dll_mut().name_kind = NameKind::Oem;
-    Ok(Reply::Return(TRUE))
 }

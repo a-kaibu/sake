@@ -32,7 +32,7 @@ pub(crate) mod views;
 #[derive(Debug, Default, Save)]
 pub struct Dxgi {
     /// オブジェクトと、ゲストに見せたポインタの表。
-    objects: Objects<object::Kind>,
+    pub(crate) objects: Objects<object::Kind>,
     /// 消えたオブジェクトに付いていた、まだ手放していないゲストのオブジェクト。
     farewells: Vec<u32>,
     /// 順に入れ替える出し方の鎖を作ったことがあるか。

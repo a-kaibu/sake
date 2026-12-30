@@ -12,7 +12,7 @@
 //! 写しを持たない。
 
 pub(in crate::win) use self::maps::Maps;
-pub use self::maps::ended;
+pub use crate::win::step::ended;
 use crate::win::args::{DataLength, Number, Protection as Wanted};
 use kome::{BackingOffset, GuestRange, MapSource, Prot, ProcessId, Resource};
 use sake_kernel32_core::memory::alloc::{AllocKind, Kind, alloc_kind};

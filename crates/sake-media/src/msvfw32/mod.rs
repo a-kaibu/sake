@@ -4,7 +4,6 @@ use sake_gdi32::Gdi;
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 
-pub mod cases;
 pub(super) mod drawdib;
 mod needs;
 
