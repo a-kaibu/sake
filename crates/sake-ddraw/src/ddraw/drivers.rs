@@ -11,10 +11,10 @@ use crate::ddraw::cases::DdrawCase;
 
 /// 表示の装置の列挙の関数。
 pub static APIS: [Api; 4] = [
-    api!(Ddraw, "DirectDrawEnumerateA", step(listing) EnumerateA),
-    api!(Ddraw, "DirectDrawEnumerateW", pure(listing) enumerate_w),
-    api!(Ddraw, "DirectDrawEnumerateExA", step(listing) EnumerateExA),
-    api!(Ddraw, "DirectDrawEnumerateExW", pure(listing) enumerate_ex_w),
+    api!(Ddraw, "DirectDrawEnumerateA", narrow step(listing) EnumerateA),
+    api!(Ddraw, "DirectDrawEnumerateW", narrow pure(listing) enumerate_w),
+    api!(Ddraw, "DirectDrawEnumerateExA", narrow step(listing) EnumerateExA),
+    api!(Ddraw, "DirectDrawEnumerateExW", narrow pure(listing) enumerate_ex_w),
 ];
 
 /// 列挙の関数が借りるもの。
