@@ -19,6 +19,7 @@ use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion}
 use super::{Backing, Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
 use super::api::{surface_mut, write_out};
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
 use sake::guest::Va;
 use sake::win::api::unsupported;
 use crate::ddraw::cases::DdrawCase;
@@ -26,7 +27,6 @@ use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::ole32::com::Interface;
 use sake::win::{Reply, state};
-use kome::Resource;
 
 /// 方法の名前 (扱わない使い方の報告に使う)。
 const fn method_name(kind: &Kind, add: bool) -> &'static str {
@@ -86,10 +86,7 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 /// - 後: 参照を `count` 増やし、増やした後の数を返す @test(sake::guests ddshare::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<u32, End>)]
 pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
-    let at = counted(ctx.dll(), this);
-    let refs = retained(ctx.dll(), api, at, count)?;
-    set_refs(ctx.dll_mut(), at, refs);
-    Ok(refs)
+    ctx.dll_mut().table.retain(this, count).map_err(|halt| ended(api, halt))
 }
 
 /// 既にあるオブジェクト `object` をゲストへ渡す: 参照を一つ増やしてから番地を `out` へ書く (受け取った側が Release する COM の決まり)。
@@ -102,12 +99,6 @@ pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this:
 pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, object: u32) -> Result<(), End> {
     retain(ctx, api, object)?;
     write_out(ctx, api, out, &object.to_le_bytes())
-}
-
-/// 参照を `count` 増やした後の数 (まだ書かない)。
-fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
-    let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    sizes::lent(Refs(object.refs), count).ok_or(End::Limit(Resource::Objects))
 }
 
 /// 確かめた参照の数を書く (確かめた後なので失敗しない)。

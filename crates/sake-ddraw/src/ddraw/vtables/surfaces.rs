@@ -1,5 +1,7 @@
 //! IDirectDrawSurface の表。
 
+use sake_ddraw_core::clippers as clip_calls;
+use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::ask::query_interface_surface;
 use super::super::refs::add_ref;
 use super::super::cover::release;
@@ -9,8 +11,8 @@ use sake_ddraw_core::surface::calls;
 use super::super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, get_dd_interface};
 use super::super::lock::{get_dc, lock, release_dc, unlock};
 use super::super::flip::{flip, get_flip_status};
-use super::super::palettes::{get_color_key, get_palette, set_color_key, set_palette};
-use super::super::clippers::{get_clipper, set_clipper};
+use super::super::palettes::{set_color_key, set_palette};
+use super::super::clippers::{set_clipper};
 use super::super::transfer::{blt, blt_fast};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -35,12 +37,12 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetAttachedSurface", get_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetBltStatus", narrow pure(surfaces) calls::get_blt_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetCaps", narrow pure(surfaces) calls::surface_get_caps)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetClipper", get_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetClipper", narrow pure(surfaces) clip_calls::get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetColorKey", narrow pure(surfaces) pal_calls::get_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetDC", get_dc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetFlipStatus", get_flip_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetOverlayPosition", get_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetPalette", narrow pure(surfaces) pal_calls::get_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetPixelFormat", narrow pure(surfaces) calls::get_pixel_format)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetSurfaceDesc", narrow pure(surfaces) calls::get_surface_desc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Initialize", initialize_surface)),
@@ -79,12 +81,12 @@ pub static IDIRECTDRAWSURFACE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetAttachedSurface", get_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetBltStatus", narrow pure(surfaces) calls::get_blt_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetCaps", narrow pure(surfaces) calls::surface_get_caps)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetClipper", get_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetClipper", narrow pure(surfaces) clip_calls::get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetColorKey", narrow pure(surfaces) pal_calls::get_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetDC", get_dc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetFlipStatus", get_flip_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetOverlayPosition", get_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetPalette", narrow pure(surfaces) pal_calls::get_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetPixelFormat", narrow pure(surfaces) calls::get_pixel_format)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetSurfaceDesc", narrow pure(surfaces) calls::get_surface_desc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Initialize", initialize_surface)),
@@ -126,12 +128,12 @@ pub static IDIRECTDRAWSURFACE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetAttachedSurface", get_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetBltStatus", narrow pure(surfaces) calls::get_blt_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetCaps", narrow pure(surfaces) calls::surface_get_caps)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetClipper", get_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetClipper", narrow pure(surfaces) clip_calls::get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetColorKey", narrow pure(surfaces) pal_calls::get_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetDC", get_dc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetFlipStatus", get_flip_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetOverlayPosition", get_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetPalette", narrow pure(surfaces) pal_calls::get_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetPixelFormat", narrow pure(surfaces) calls::get_pixel_format)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetSurfaceDesc", narrow pure(surfaces) calls::get_surface_desc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Initialize", initialize_surface)),
@@ -174,12 +176,12 @@ pub static IDIRECTDRAWSURFACE4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetAttachedSurface", get_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetBltStatus", narrow pure(surfaces) calls::get_blt_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetCaps", narrow pure(surfaces) calls::surface_get_caps)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetClipper", get_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetClipper", narrow pure(surfaces) clip_calls::get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetColorKey", narrow pure(surfaces) pal_calls::get_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetDC", get_dc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetFlipStatus", get_flip_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetOverlayPosition", get_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetPalette", narrow pure(surfaces) pal_calls::get_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetPixelFormat", narrow pure(surfaces) calls::get_pixel_format)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetSurfaceDesc", narrow pure(surfaces) calls::get_surface_desc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Initialize", initialize_surface)),
@@ -227,12 +229,12 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetAttachedSurface", get_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetBltStatus", narrow pure(surfaces) calls::get_blt_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetCaps", narrow pure(surfaces) calls::surface_get_caps)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetClipper", get_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetClipper", narrow pure(surfaces) clip_calls::get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetColorKey", narrow pure(surfaces) pal_calls::get_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetDC", get_dc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetFlipStatus", get_flip_status)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetOverlayPosition", get_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetPalette", narrow pure(surfaces) pal_calls::get_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetPixelFormat", narrow pure(surfaces) calls::get_pixel_format)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::GetSurfaceDesc", narrow pure(surfaces) calls::get_surface_desc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Initialize", initialize_surface)),
