@@ -4,6 +4,7 @@ use sake::win::args::ComObject;
 use crate::cases::DsoundCase;
 use kome::Instant;
 use sake_dsound_core::frame::FrameLen;
+use sake_dsound_core::com::retain;
 use sake_dsound_core::device::ready_device;
 use sake_dsound_core::buffer::formats::{Primary, described, read_wave};
 use sake_dsound_core::wave::{self, Wave};
@@ -129,7 +130,7 @@ pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     if primary
         && let Some(&made) = ctx.dll().objects.iter().find_map(|(addr, object)| matches!(&object.kind, Kind::Buffer(buffer) if buffer.primary == Some(this.0)).then_some(addr))
     {
-        dretain(ctx, API, made)?;
+        retain(&mut ctx.dll_mut().objects, made).map_err(|halt| ended(API, halt))?;
         dwrite(ctx, API, out.get(), &made.to_le_bytes())?;
         return Ok(Reply::Return(DS_OK));
     }

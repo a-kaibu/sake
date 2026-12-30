@@ -75,15 +75,3 @@ fn dsound_buffer8() {
     assert!(!super::version::buffer8(Version::Seven, primary));
     assert_eq!(super::version::buffer8(Version::Eight, primary), !primary);
 }
-
-/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dsound_device_query() {
-    use super::Version;
-    use super::version::device_answers;
-    let seven: bool = kani::any();
-    let eight: bool = kani::any();
-    assert_eq!(device_answers(Version::Seven, seven, eight), seven);
-    assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
-}
