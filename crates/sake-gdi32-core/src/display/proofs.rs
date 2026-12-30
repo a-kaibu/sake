@@ -1,7 +1,7 @@
 //! 表示の装置の DC の Kani ハーネス。
 
 use super::{Delete, Display, Named, Opened, Release, delete_answer, is_display_driver, opened, release_answer};
-use sake::win::error::WinError;
+use sake_winapi::error::WinError;
 
 /// guest/createdc.golden の段階の移り変わり: 作ったままの DC だけを ReleaseDC が残し DeleteDC が消す。ReleaseDC の後の
 /// DeleteDC は断り、消した後の ReleaseDC は ERROR_DC_NOT_FOUND。CreateICA の DC は ReleaseDC が消す前から断る (guest/createic.golden)。
