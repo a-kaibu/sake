@@ -18,7 +18,7 @@ struct World {
     memory: BTreeMap<u32, u8>,
     lists: BTreeMap<u32, List>,
     destroyed: BTreeSet<u32>,
-    bench: (i32, i32),
+    bench: [i32; 2],
 }
 
 impl World {
@@ -48,7 +48,7 @@ proptest! {
     /// 覚えた並びの色・数・大きさ・枠を答え、壊すと帯を全て消して数は 0 になる。
     #[test]
     fn answers_and_destroys(list in list(), index in any::<u32>()) {
-        let mut world = World { bench: (3, 4), ..World::default() };
+        let mut world = World { bench: [3, 4], ..World::default() };
         world.lists.insert(HANDLE, list.clone());
         for at in 0..64_u32 {
             world.memory.insert(OUT.saturating_add(at), 0);
@@ -69,7 +69,7 @@ proptest! {
         }
         let expected: Vec<Hgdi> = [Some(list.image), list.mask].into_iter().flatten().collect();
         prop_assert_eq!(deleted, expected);
-        prop_assert_eq!(world.bench, (0, 0));
+        prop_assert_eq!(world.bench, [0, 0]);
         prop_assert_eq!(get_image_count(world.view(), (handle,)).map(|answer| answer.value), Ok(0));
         prop_assert!(matches!(get_bk_color(world.view(), (handle,)), Err(Halt::Refused(_))));
     }

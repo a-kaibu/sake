@@ -66,7 +66,7 @@ pub struct Lists<'a> {
     /// 壊した並びのハンドル。
     pub destroyed: &'a mut BTreeSet<u32>,
     /// 全ての並びが分け合う作業用のビットマップの大きさ。
-    pub bench: &'a mut (i32, i32),
+    pub bench: &'a mut [i32; 2],
 }
 
 impl Lists<'_> {
@@ -172,7 +172,7 @@ impl Operation for Destroy {
         state.lists.remove(&handle.0);
         state.destroyed.insert(handle.0);
         if state.lists.is_empty() {
-            *state.bench = (0, 0);
+            *state.bench = [0, 0];
         }
         Ok(Step::Ask(DeleteBitmap(image), mask.map(|mask| mask.0)))
     }
