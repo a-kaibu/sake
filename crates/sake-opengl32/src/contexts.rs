@@ -15,8 +15,6 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 
 use super::{Opengl32, needs};
 
-pub(super) use sake_gl::driver::Stage;
-
 /// 文脈の関数。
 pub static APIS: [Api; 7] = [
     api!(Opengl32, "wglCopyContext", narrow pure(wgl) calls::copy_context),
@@ -49,22 +47,30 @@ impl Carry<Opengl32> for AimOf {
     }
 }
 
+/// 面の頼みに答える。
+///
+/// # 契約
+/// - 拒む: 描く先の画素を読み書きできなければ `End`
+/// - 後: 頼みの答え @test(sake::guests gldib::the_default_host_matches_windows)
+pub(super) fn surfaced(ctx: &mut Ctx<'_, '_, Opengl32>, asked: Surfacing) -> Result<Surfaced, End> {
+    Ok(match asked {
+        Surfacing::Aim(dc) => Surfaced::Aim(needs::target(ctx, dc).ok()),
+        Surfacing::Read { api, dc, rows } => Surfaced::Rows(needs::target_rows(ctx, api, dc, rows)?),
+        Surfacing::Write { api, dc, first, rows } => {
+            needs::put_target_rows(ctx, api, dc, first, &rows)?;
+            Surfaced::Written
+        }
+        Surfacing::Cells { dc, format } => Surfaced::Cells(needs::cells(ctx, dc, format)),
+        Surfacing::Fail(error) => {
+            ctx.set_last_error(error)?;
+            Surfaced::Written
+        }
+    })
+}
+
 impl Carry<Opengl32> for Surfacing {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
-        let replied = match self {
-            Surfacing::Aim(dc) => Surfaced::Aim(needs::target(ctx, dc).ok()),
-            Surfacing::Read { api, dc, rows } => Surfaced::Rows(needs::target_rows(ctx, api, dc, rows)?),
-            Surfacing::Write { api, dc, first, rows } => {
-                needs::put_target_rows(ctx, api, dc, first, &rows)?;
-                Surfaced::Written
-            }
-            Surfacing::Cells { dc, format } => Surfaced::Cells(needs::cells(ctx, dc, format)),
-            Surfacing::Fail(error) => {
-                ctx.set_last_error(error)?;
-                Surfaced::Written
-            }
-        };
-        Ok(Carried::Now(replied, keep))
+        Ok(Carried::Now(surfaced(ctx, self)?, keep))
     }
 
     fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {

@@ -11,9 +11,7 @@ use sake::win::args::{Coord, Extent, GlEnum, GlInt};
 use super::commands::Do;
 use super::view::view;
 
-mod copy;
 
-pub(super) use copy::{copy_part, copy_whole};
 
 /// テクスチャの画像の関数。
 pub static APIS: [Api; 9] = [
