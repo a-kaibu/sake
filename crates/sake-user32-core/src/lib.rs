@@ -33,6 +33,7 @@ pub mod control;
 pub mod color;
 #[cfg(test)]
 mod corners;
+pub mod desktop_window;
 pub mod dialog;
 pub mod dde;
 pub mod dpi;
@@ -94,6 +95,7 @@ pub mod restyle;
 pub mod shift;
 pub mod hit;
 pub mod hung;
+pub mod inquiry;
 pub mod insets;
 pub mod imedesk; pub mod input;
 pub mod keyboard;
