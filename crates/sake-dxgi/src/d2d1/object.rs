@@ -23,7 +23,7 @@ use sake_vector::real::Real;
 mod unknown;
 mod lookup;
 pub(super) use unknown::{answering, wanted_iid, query_interface, add_ref, release};
-pub(super) use lookup::{stranger, given, made, thing, maker, create, hand_over};
+pub(super) use lookup::{stranger, given, made, thing, create};
 
 /// 図形の集まり。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
