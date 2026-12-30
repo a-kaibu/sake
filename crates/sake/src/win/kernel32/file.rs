@@ -27,6 +27,9 @@ use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::pipe::EndKey;
 use crate::win::kernel32::mapping::written;
+use request::Request;
+
+mod request;
 
 /// 開いたファイル `open` を読む (`reading`) か書くことが許されているか。
 ///
@@ -81,12 +84,6 @@ pub fn refuse(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, report: Report
         Refusal::LastError(value) => ctx.fail(error, value),
         Refusal::Status(status) => Ok(Reply::Return(status)),
     }
-}
-
-/// 同期の読み書きの、向きごとに違う部分。
-enum Request {
-    Read { buffer: Va, len: u32 },
-    Write { data: Payload },
 }
 
 /// 読み書きできるハンドルの指すもの。
@@ -200,11 +197,10 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
         if barred {
             return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
         }
-        let data = match abi::read_payload(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
-            Ok(data) => data,
+        match Request::written(ctx.process(), ctx.env(), buffer, host_len(len), file_state.is_some()).or_fault()? {
+            Ok(request) => request,
             Err(fault) => return refuse(ctx, api, report, WinError::of_buffer(fault, Side::In)),
-        };
-        Request::Write { data }
+        }
     };
     let (outgoing, direction) = match (request, file_state, stream) {
         (Request::Read { buffer, len }, Some((_, token, offset)), _) => {
@@ -213,8 +209,8 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
         (Request::Write { data }, Some((key, token, offset)), _) => {
             (Outgoing::Storage(writing(ctx, (key, token), offset, data)?), Direction::Write)
         }
-        (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data: data.bytes().to_vec() }, Direction::Write),
-        (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
+        (Request::Console { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
+        (Request::Read { .. } | Request::Write { .. } | Request::Console { .. }, _, _) => return Err(state("転送先の無い要求")),
     };
     let file = file_state.map(|(key, _, _)| key);
     let Some(io) = issue(ctx, outgoing, file)? else { return refuse(ctx, api, report, WinError::NO_SYSTEM_RESOURCES) };

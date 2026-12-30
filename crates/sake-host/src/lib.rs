@@ -190,7 +190,7 @@ impl HostPath {
 /// 大文字と小文字の違いを除いた道筋。同じファイルかどうかの照合と、道筋ごとの表の鍵に使う。[`HostPath::folded`] だけが
 /// 作るので、畳んでいない道筋で開いているファイルを照合する誤り (共有の衝突を見落とす) は型で書けない。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct FoldedPath(std::rc::Rc<[Wtf8]>);
+pub struct FoldedPath(Box<[Wtf8]>);
 
 impl FoldedPath {
     /// 畳んだ道筋を取り出す (道筋を自分で組み立てて鍵にする記憶域の表に使う)。
@@ -199,7 +199,7 @@ impl FoldedPath {
     /// - 後: 各々の名前を畳んだ道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn into_path(self) -> HostPath {
-        HostPath(self.0.to_vec())
+        HostPath(self.0.into_vec())
     }
 
     /// 畳んだ名前の列。

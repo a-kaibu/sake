@@ -25,7 +25,7 @@ pub const PER_ITERATION: [u16; 7] = [
     0,  // 互換層を通る API
     0,  // クリティカルセクションの出入り
     2,  // VirtualAlloc と VirtualFree
-    15, // CreateFileA と WriteFile と CloseHandle
+    23, // CreateFileA と WriteFile と CloseHandle
     1,  // WriteFile (ホストへ渡す内容の置き場)
 ];
 
