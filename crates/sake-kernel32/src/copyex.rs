@@ -24,12 +24,10 @@ use crate::secured::Doing;
 use sake::win::kernel32::look::marks_of_name;
 use sake::svc::attributes;
 use sake::win::args::Flags;
-use crate::folders::Chars;
-use crate::look::length_of;
+use crate::{folders::Chars, look::length_of, open::register};
 use crate::mapping::backed::{USER_MAPPED_FILE, held};
-use crate::open::register;
-use sake_winfiles::files::obstacle_error;
-use crate::link::same_file;
+use sake_winfiles::{files::obstacle_error, relocating::same_file};
+use sake::win::{kernel32::relocating::relocating, step::ended};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -75,11 +73,12 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
         return Err(unsupported(api, Kernel32Case::CopyFlags));
     }
     let fail = flags.0 & FAIL_IF_EXISTS != 0;
-    let Pair { from, to, folded_from, folded_to } = match read_pair(ctx, api, chars, from.get(), to.get())? {
+    let Pair { from, to } = match read_pair(ctx, api, chars, from.get(), to.get())? {
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
-    if same_file(ctx, &from, &to)? {
+    let (folded_from, folded_to) = (from.folded(), to.folded());
+    if same_file(relocating(ctx), &from, &to).map_err(|halt| ended(api, halt))? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
     // 元は読むために開き、他の読みと削除を許す。書くハンドルがあれば書きも許す。写し先は共有せずに開き、

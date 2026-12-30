@@ -51,6 +51,9 @@ sake_core::cases! {
         MipRange = "次の枚の最初の段まで作る見え方の GenerateMips (実機は 1 画素の段の外の記憶を読む)",
         OutsideResource = "資源の外へ出る箱",
         UpdateTarget = "DEFAULT でないか、標本が二つ以上の資源の更新",
+        SharedSurface = "中身のある共有の指定の CreateSurface",
+        SurfaceUsage = "測っていない使い道の CreateSurface",
+        SurfaceMemory = "CreateSurface の中身を確保できない",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }

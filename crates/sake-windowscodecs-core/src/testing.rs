@@ -30,6 +30,11 @@ pub(crate) fn source_memory() -> BTreeMap<u32, u8> {
 /// 1x1 の GIF。
 const GIF: &[u8] = b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;";
 
+/// `at` からの 1 語の書き先。まだ書いていないことが分かる値で埋める。
+pub(crate) fn blank_word(at: u32) -> BTreeMap<u32, u8> {
+    (at..at.wrapping_add(4)).map(|at| (at, 0xcc)).collect()
+}
+
 /// [`GIF`] を読み終えたデコーダー。
 pub(crate) fn decoding() -> Decoding {
     Decoding {

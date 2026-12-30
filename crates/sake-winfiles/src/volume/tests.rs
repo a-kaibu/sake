@@ -38,6 +38,10 @@ pub(crate) struct World {
     pub(crate) storage: Result<(), StorageError>,
 }
 
+pub(crate) fn path(parts: &[&str]) -> HostPath {
+    HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect())
+}
+
 impl World {
     pub(crate) fn new(name: &str, found: Result<Kind, WinError>) -> World {
         let units: Vec<u16> = name.encode_utf16().collect();

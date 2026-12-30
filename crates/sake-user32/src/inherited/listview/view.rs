@@ -24,7 +24,7 @@ use sake_user32_core::listview::scroll::Height;
 use sake_user32_core::listview::scroll::RowHeight;
 use sake_user32_core::listview::scroll::View;
 use sake_user32_core::listview::scroll::Width;
-use super::{API, images, state::ListView, NONE, state::state_of};
+use super::{API, state::ListView, NONE, state::state_of};
 
 /// 一覧の既定のフォントの高さ (Segoe UI 9 ポイント、96 DPI)。
 const DEFAULT_HEIGHT: i32 = -12;
@@ -95,7 +95,7 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let (width, _) = measure_wide(ctx, hwnd, &text)?;
-    let icon = images::width(state_of(ctx.dll_mut(), hwnd)?.images);
+    let icon = sake_user32_core::listview::images::width(state_of(ctx.dll_mut(), hwnd)?.images);
     Ok(Label { text: width, column, icon })
 }
 
@@ -115,7 +115,7 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     }
     let [left, top, right, bottom] = viewed(list, height).bounds(item, &widths);
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    let after = label::text_start(images::width(list.images));
+    let after = label::text_start(sake_user32_core::listview::images::width(list.images));
     let line = spot::Line { bounds: [left, top, right, bottom], column, after, full: list.extended.full_row() };
     let words = match spot::item_rect(line, code).map_err(|case| unsupported(API, case))? {
         spot::ItemRect::Words(words) => words,

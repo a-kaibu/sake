@@ -7,7 +7,7 @@ use sake_font::bytecode::Ppem;
 use sake_font::cleartype::{Image, Smear, emboldening, fitted_image};
 use sake_font::sysface::hinted::Stroke;
 
-use super::{Face, FontFile, SystemError, SystemFace, glyph_of, sized};
+use super::{Face, FontFile, SystemError, SystemFace, sized};
 use crate::text::font::Font;
 
 /// 測った書体の英語の名前。
@@ -51,7 +51,7 @@ pub(super) fn western_code(face: &Face, ppem: u32, byte: u8) -> Option<u32> {
         return None;
     }
     let code = u32::from(*sake_kernel32_core::codepage::wide(&[byte], CodePage::Western)?.first()?);
-    glyph_of(face, code).map(|_| code)
+    face.glyph_of(code).map(|_| code)
 }
 
 fn is_face(face: &Face) -> bool {
@@ -100,7 +100,7 @@ pub(super) fn is_measured(Drawn { face, ppem, quality, bold, glyph }: &Drawn<'_>
         };
         let Some(code) = code else { continue };
         let painted = !(unpainted(*ppem).contains(&code) || *bold && unpainted_emboldened(*ppem).contains(&code));
-        if painted && glyph_of(face, code) == Some(*glyph) {
+        if painted && face.glyph_of(code) == Some(*glyph) {
             return true;
         }
     }

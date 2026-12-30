@@ -22,7 +22,7 @@ mod frames;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::loads;
-use super::objects::{Face, Halt, Object, given, made, object, releasing, write, counting};
+use super::objects::{Face, Halt, Object, made, object, releasing, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::incoming;
 use super::needs;
