@@ -1,7 +1,7 @@
 /*
  * waveOut の繰り返し再生 (WHDR_BEGINLOOP・WHDR_ENDLOOP・dwLoops) と waveOutBreakLoop。
  *
- * 100 ミリ秒のバッファを送り、バッファが返った順と、初めの送信からの時間 (100 ミリ秒の単位に丸めた数) を書く。
+ * 100 ミリ秒のバッファを送り、返った順と、初めの送信 (empty.endless は再生の再開) からの時間を 100 ミリ秒単位で書く。
  */
 #include "winmm.h"
 #include "out.h"
@@ -52,14 +52,17 @@ static DWORD position(void) {
     return time.value;
 }
 
-/* `count` 個を送り、`limit` ミリ秒まで返った順と時刻を記録する。`breaking` が 0 でなければ、その時刻に繰り返しを抜ける。 */
-static void run(int count, DWORD limit, DWORD breaking) {
-    int i, done = 0, seen[4] = {0, 0, 0, 0};
-    DWORD start, now;
-    start = timeGetTime();
+static void submit(int count) {
+    int i;
     for (i = 0; i < count; i++) {
         line("  write", waveOutWrite(wave, &headers[i], sizeof headers[i]));
     }
+}
+
+/* `limit` ミリ秒まで返った順と時刻を記録する。`breaking` が 0 でなければ、その時刻に繰り返しを抜ける。 */
+static void observe(int count, DWORD start, DWORD limit, DWORD breaking) {
+    int i, done = 0, seen[4] = {0, 0, 0, 0};
+    DWORD now;
     for (;;) {
         now = timeGetTime() - start;
         if (breaking != 0 && now >= breaking) {
@@ -93,13 +96,16 @@ static void run(int count, DWORD limit, DWORD breaking) {
 
 static void scene(const char *name, int count, const DWORD *flags, const DWORD *loops, DWORD limit, DWORD breaking) {
     int i;
+    DWORD start;
     put(name);
     put("\r\n");
     open_wave();
     for (i = 0; i < count; i++) {
         prepare(i, flags[i], loops[i]);
     }
-    run(count, limit, breaking);
+    start = timeGetTime();
+    submit(count);
+    observe(count, start, limit, breaking);
 }
 
 /* 一時停止の間に送って抜ける。 */
@@ -160,17 +166,28 @@ static void late(void) {
     waveOutClose(wave);
 }
 
-/* 長さの無いバッファの、回数の多い繰り返し。 */
+/* 長さの無いバッファの、回数の多い繰り返し。再生中に二つ目を送ると、送信が繰り返しの処理に
+ * 待たされ、最初に完了を調べる時点で数十秒たっていることがある。両方とも一時停止中に送る。 */
 static void empty(void) {
     static const DWORD NONE[] = {BEGIN | END, 0};
+    const DWORD limit = 500;
     int i;
+    DWORD start;
     put("empty.endless\r\n");
     open_wave();
     for (i = 0; i < 2; i++) {
         prepare(i, NONE[i], 0xFFFFFFFFu);
     }
     headers[0].buffer_length = 0;
-    run(2, 500, 0);
+    if (waveOutPause(wave) != 0) {
+        ExitProcess(1);
+    }
+    submit(2);
+    start = timeGetTime();
+    if (waveOutRestart(wave) != 0 || timeGetTime() - start >= limit) {
+        ExitProcess(1);
+    }
+    observe(2, start, limit, 0);
 }
 
 void entry(void) {
