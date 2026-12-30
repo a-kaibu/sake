@@ -11,12 +11,11 @@ use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answering::{Stop, foreign, settled};
-use crate::cases::WindowscodecsCase;
 use crate::guestly::{method, words_at};
 use crate::object::Object;
 use crate::rect::{Words, clipped};
 use crate::refusal::Refusal;
-use crate::source::{Objects, Unread, facts, reads_guest};
+use crate::source::{Objects, facts, reads_guest};
 use crate::turning::Clipper;
 
 #[cfg(test)]
@@ -51,22 +50,13 @@ pub enum Initializing {
     Referenced(u32),
 }
 
-/// 源をたどって答えられない訳の止まり方。
-fn unread(unread: Unread) -> Stop {
-    match unread {
-        Unread::Refused(refusal) => Stop::Refused(refusal),
-        Unread::Foreign => Stop::Halted(Halt::Refused(WindowscodecsCase::ForeignSource.into())),
-        Unread::Stranger | Unread::Missing => Stop::Halted(foreign()),
-    }
-}
-
 impl State<'_> {
     /// 初期化の前の切り抜き `this` を、源 `under` の矩形 `rect` の上の切り抜きにする。
     fn held(&mut self, this: u32, under: u32, rect: Va) -> Result<(), Stop> {
         if under == 0 || rect.get() == 0 {
             return Err(Refusal::InvalidArgument.into());
         }
-        let size = facts(self.objects, under).map_err(unread)?.size;
+        let size = facts(self.objects, under).map_err(Stop::from)?.size;
         let rect = clipped(words_at(&mut self.guest, rect)?, size)?;
         self.objects.add_ref(under, foreign())?;
         *self.objects.kind_mut(this).ok_or_else(foreign)? = Object::Clipper(Some(Clipper { source: under, rect }));

@@ -14,8 +14,8 @@ use sake::win::args::{ComObject, DataLength, Flags, Offset};
 use sake::win::ctx::Ctx;
 use sake_save::Save;
 
-use super::{GET_PIXEL_FORMAT, GET_RESOLUTION, GET_SIZE, IID_CONVERTING};
-use super::{Call, create, passed, queried};
+use super::IID_CONVERTING;
+use super::{Call, create, queried};
 use crate::Windowscodecs;
 use crate::bitmap;
 use crate::objects::{Halt, Object, given, object};
@@ -113,9 +113,6 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
     let Object::GuestBitmap(lazy) = object(ctx, API, this)? else { return Err(sake::win::state("写していないビットマップ").into()) };
     let source = lazy.source;
     match call {
-        Call::Size(width, height) => passed(ctx, source, GET_SIZE, vec![sake::win::callback::Arg::Value(width.get()), sake::win::callback::Arg::Value(height.get())]),
-        Call::PixelFormat(out) => passed(ctx, source, GET_PIXEL_FORMAT, vec![sake::win::callback::Arg::Value(out.get())]),
-        Call::Resolution(across, down) => passed(ctx, source, GET_RESOLUTION, vec![sake::win::callback::Arg::Value(across.get()), sake::win::callback::Arg::Value(down.get())]),
         Call::Palette(out) => fill(ctx, source, this, Use::Palette(out)),
         Call::Pixels(rect, stride, size, out) => {
             given(Va::new(out))?;

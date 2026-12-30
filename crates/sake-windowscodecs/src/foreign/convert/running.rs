@@ -53,23 +53,6 @@ pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
     let (source, from, to) = (ready.source, ready.conversion.from(), ready.conversion.to());
     let same = from == to;
     let reply = match call {
-        Call::Size(width, height) => {
-            told_size(ctx, size, width, height)?;
-            Reply::Return(S_OK)
-        }
-        Call::PixelFormat(out) if same => passed(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Value(out.get())])?,
-        Call::PixelFormat(out) => {
-            given(out)?;
-            write(ctx, out, &guid_of(to))?;
-            Reply::Return(S_OK)
-        }
-        Call::Resolution(across, down) => {
-            if !same {
-                given(across)?;
-                given(down)?;
-            }
-            passed(ctx, source, GET_RESOLUTION, vec![Arg::Value(across.get()), Arg::Value(down.get())])?
-        }
         Call::Palette(palette) if same => passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)])?,
         Call::Palette(_) => return Ok(None),
         Call::Pixels(rect, stride, bytes, out) if same => {

@@ -20,7 +20,7 @@ use sake::win::state;
 use super::super::Windowscodecs;
 use super::super::objects::{Halt, Object, given};
 use super::{
-    ADD_REF, Call, COPY_PALETTE, GET_PIXEL_FORMAT, Start, asked, failed, passed, size_in, sized, told_size,
+    ADD_REF, Call, COPY_PALETTE, GET_PIXEL_FORMAT, Start, asked, failed, passed, size_in, sized, 
 };
 
 /// IWICBitmapSourceTransform::CopyPixels。
@@ -166,15 +166,6 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, contents: &[Ve
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, direct: Direct, call: Call) -> Result<Reply, Halt> {
     let source = direct.source;
     match call {
-        Call::Size(width, height) => {
-            told_size(ctx, direct.size, width, height)?;
-            Ok(Reply::Return(S_OK))
-        }
-        Call::PixelFormat(out) => {
-            given(out)?;
-            passed(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Value(out.get())])
-        }
-        Call::Resolution(across, down) => super::resolved(ctx, source, direct.turn.swaps(), (across, down)),
         Call::Palette(palette) => {
             given(Va::new(palette))?;
             passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)])
