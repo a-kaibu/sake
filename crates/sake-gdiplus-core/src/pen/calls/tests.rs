@@ -32,7 +32,7 @@ proptest! {
         let mut world = World { made: 0, pens: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
         prop_assert_eq!(create_pen(world.state(false), arguments(BASE)), Ok(status(Status::NotInitialized)));
         prop_assert_eq!(create_pen(world.state(true), arguments(0)), Ok(status(Status::InvalidParameter)));
-        let expected = Pen::of(color, width, unit);
+        let expected = Pen::of(Spec { color, width, unit });
         let unwritable = create_pen(world.state(true), arguments(1));
         prop_assert_eq!(unwritable, expected.map_or(Ok(status(Status::InvalidParameter)), |_| Err(fault())));
         prop_assert!(world.pens.is_empty() && world.made == 0);

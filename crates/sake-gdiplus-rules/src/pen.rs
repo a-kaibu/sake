@@ -22,6 +22,17 @@ pub struct Pen {
     unit: u32,
 }
 
+/// 作るペンの指定。
+#[derive(Clone, Copy, Debug)]
+pub struct Spec {
+    /// 色 (ARGB)。
+    pub color: u32,
+    /// 太さ。
+    pub width: Real,
+    /// 太さの単位の番号 (`GpUnit`)。
+    pub unit: u32,
+}
+
 /// 描く先の長さの単位 (UnitWorld)。
 const WORLD: u32 = 0;
 /// 画素 (UnitPixel)。
@@ -32,13 +43,13 @@ const DISPLAY: u32 = 1;
 const LAST_UNIT: u32 = 6;
 
 impl Pen {
-    /// 太さの単位が `unit` のペン。
+    /// 指定 `spec` のペン。
     ///
     /// # 契約
     /// - 拒む: 単位が 1 (UnitDisplay) か 6 より大きければ `None` @kani(gdiplus_pen_units)
     /// - 後: 色と太さをそのまま持つ @test(sake_gdiplus_rules::pen::tests::a_pen_answers_from_its_color_width_and_unit)
     #[must_use]
-    pub const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
+    pub const fn of(Spec { color, width, unit }: Spec) -> Option<Pen> {
         if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
     }
 
