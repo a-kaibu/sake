@@ -128,17 +128,19 @@ struct Listed {
 /// 番号の並びで描く呼び出し。数が 0 なら何も行わず、番号の型も確かめない。誤りは [`drawn`] の後に、逆向きの範囲の
 /// GL_INVALID_VALUE、知らない番号の型の GL_INVALID_ENUM。
 fn listed(mut state: View<'_>, Listed { primitive, count, kind, from, range }: Listed) -> Result<Option<Order>, Halt> {
-    let checked = state.taken(|context| {
+    let Some(count) = state.taken(|context| {
         let count = drawn(context, Drawn { primitive, count })?;
-        if let Some(range) = range {
-            range.ordered()?;
+        match range {
+            Some(range) => range.ordered().map(|()| count),
+            None => Ok(count),
         }
-        if count == 0 {
-            return Ok(None);
-        }
-        Ok(Some((count, PickKind::new(kind).ok_or(GlError::InvalidEnum)?)))
-    });
-    let Some(Some((count, kind))) = checked else { return Ok(None) };
+    }) else {
+        return Ok(None);
+    };
+    if count == 0 {
+        return Ok(None);
+    }
+    let Some(kind) = state.taken(|_| PickKind::new(kind).ok_or(GlError::InvalidEnum)) else { return Ok(None) };
     let bytes = state.indices(from, Listing { count, size: kind.size() })?;
     let picks = kind.picks(&bytes);
     if range.is_some_and(|range| !range.holds(&picks)) {
