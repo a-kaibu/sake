@@ -13,12 +13,14 @@ pub mod form;
 pub mod image;
 pub mod indices;
 pub mod layout;
+pub mod making;
 pub mod object;
 pub mod present;
 #[cfg(kani)]
 mod proofs;
 pub mod query;
 pub mod reset;
+pub mod resource;
 pub mod scale;
 pub mod shader;
 pub mod sizes;
@@ -28,3 +30,5 @@ pub mod tally;
 pub mod texture;
 pub mod validator;
 pub mod window;
+#[cfg(test)]
+mod world;

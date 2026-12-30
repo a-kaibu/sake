@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
@@ -16,7 +14,7 @@ const LENGTH: u32 = 0x3000;
 const OUT: u32 = 0x4000;
 
 fn state(memory: &mut BTreeMap<u32, u8>) -> Strings<'_> {
-    Strings { guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))), code_page: CodePage::Western }
+    Strings { guest: Guest::sole(memory), code_page: CodePage::Western }
 }
 
 fn word(memory: &BTreeMap<u32, u8>, at: u32) -> u32 {

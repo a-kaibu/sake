@@ -2,9 +2,6 @@ use proptest::prelude::*;
 use sake_winapi::args::{ComObject, EnumNumber, SingleBits};
 use sake_winapi::step::Answer;
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
@@ -61,20 +58,16 @@ proptest! {
 const IN: u32 = 0x1000;
 const OUT: u32 = 0x1100;
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn bytes() -> BTreeMap<u32, u8> {
     (IN..IN + 0x200).map(|at| (at, 0)).collect()
 }
 
 fn memory<'a>(table: &'a mut One, bytes: &'a mut BTreeMap<u32, u8>) -> Memory<'a> {
-    Memory { table, guest: Guest::new(bytes, process()) }
+    Memory { table, guest: Guest::sole(bytes) }
 }
 
 fn word(bytes: &mut BTreeMap<u32, u8>, at: u32) -> u32 {
-    u32::from_le_bytes(Guest::new(bytes, process()).read(Va::new(at)).unwrap())
+    u32::from_le_bytes(Guest::sole(bytes).read(Va::new(at)).unwrap())
 }
 
 proptest! {
@@ -100,7 +93,7 @@ proptest! {
         let kept = if accepted { (method, height, baseline) } else { (0, 0, 0) };
         prop_assert_eq!((word(&mut bytes, OUT), word(&mut bytes, OUT + 4), word(&mut bytes, OUT + 8)), kept);
         let given: Vec<u8> = [method, height, baseline, 0, 0].iter().flat_map(|word| word.to_le_bytes()).collect();
-        Guest::new(&mut bytes, process()).write(Va::new(IN), &given).unwrap();
+        Guest::sole(&mut bytes).write(Va::new(IN), &given).unwrap();
         prop_assert_eq!(set_line_spacing_2(memory(&mut table, &mut bytes), (ComObject(1), Va::new(IN))), Ok(answer));
         prop_assert_eq!(set_line_spacing_2(memory(&mut table, &mut bytes), (ComObject(1), Va::new(0))), Ok(Answer::new(0x8007_0057)));
         prop_assert_eq!(get_line_spacing_2(memory(&mut table, &mut bytes), (ComObject(1), Va::new(OUT))), Ok(Answer::new(0)));

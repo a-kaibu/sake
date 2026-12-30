@@ -1,8 +1,5 @@
 //! どの問い合わせでも成り立つ性質の試験。
 
-use std::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Handle, Number};
@@ -11,8 +8,6 @@ use sake_winapi::guest::{Guest, Ptr, Va};
 use super::{DEVICE_INFO, DEVICE_NAME, FAILED, PREPARSED_DATA, View, get_raw_input_device_info_a, get_raw_input_device_info_w, get_raw_input_buffer, get_raw_input_device_list, Pending, Waiting};
 use crate::rawdata::{KEYBOARD_DEVICE, MOUSE_DEVICE, Origin, Raw};
 
-/// 試験のメモリを持つプロセス。
-const INSTANCE: InstanceId = InstanceId::new(1);
 const SIZE_AT: u32 = 0x1000;
 const DATA_AT: u32 = 0x2000;
 /// 入れ物の後ろまで続くメモリの長さ。
@@ -56,7 +51,7 @@ proptest! {
         let mut memory = memory(room);
         let ask = if wide { get_raw_input_device_info_w } else { get_raw_input_device_info_a };
         let data_at = if data { DATA_AT } else { 0 };
-        let view = View { queue: None, wide_program: false, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+        let view = View { queue: None, wide_program: false, guest: Guest::sole(&mut memory) };
         let answer = ask(view, (Handle(handle), Number(command), Va::new(data_at), Va::new(SIZE_AT))).map(|answer| answer.value);
         let Ok(value) = answer else { return Err(proptest::test_runner::TestCaseError::fail("halted")) };
         let unit = if wide && command == DEVICE_NAME { 2 } else { 1 };
@@ -74,7 +69,7 @@ proptest! {
         let entry = if wide { 16 } else { 8 };
         let mut memory = memory(room);
         let list_at = if list { DATA_AT } else { 0 };
-        let view = View { queue: None, wide_program: wide, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+        let view = View { queue: None, wide_program: wide, guest: Guest::sole(&mut memory) };
         let answer = get_raw_input_device_list(view, (Ptr::new(list_at.into()), Va::new(SIZE_AT), Number(size))).map(|answer| answer.value);
         let Ok(value) = answer else { return Err(proptest::test_runner::TestCaseError::fail("halted")) };
         let written = written(&memory);
@@ -88,7 +83,7 @@ proptest! {
         let raw = Raw::Mouse { origin: Origin::Device, buttons: 0, dx: 1, dy: 1 };
         let mut fake = Fake((0..held).map(|serial| Waiting { serial, raw, wparam: 0 }).collect());
         let mut memory = memory(room);
-        let view = View { queue: Some(&mut fake), wide_program: false, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+        let view = View { queue: Some(&mut fake), wide_program: false, guest: Guest::sole(&mut memory) };
         let answer = get_raw_input_buffer(view, (Ptr::new(DATA_AT.into()), Va::new(SIZE_AT), Number(16))).map(|answer| answer.value);
         let Ok(value) = answer else { return Err(proptest::test_runner::TestCaseError::fail("halted")) };
         let each = 48u32;

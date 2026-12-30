@@ -44,5 +44,6 @@ pub fn plain_element([place, form]: Element) -> bool {
     (stream_low, stream_high) == (0, 0) && offset_low.is_multiple_of(4) && kind <= 4 && method == 0 && usage <= 13
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

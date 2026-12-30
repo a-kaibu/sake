@@ -96,5 +96,6 @@ pub fn read_words<E>(stage: Stage, mut next: impl FnMut() -> Result<u32, E>) -> 
     Err(Unread::Unmeasured)
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

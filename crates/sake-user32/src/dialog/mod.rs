@@ -112,13 +112,11 @@ const WM_INITDIALOG: u32 = 0x0110;
 const DM_GETDEFID: u32 = 0x0400;
 /// DM_SETDEFID。
 const DM_SETDEFID: u32 = 0x401;
-/// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
-const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 /// 覚えた基準の単位 (横, 縦)。
 const fn base((across, down): (i32, i32)) -> Base {
     Base { across, down }
 }
-/// [`SYSTEM_BASE_UNITS`] の横と縦。
+/// 系の書体の基準の単位の横と縦 (GetDialogBaseUnits)。
 const SYSTEM_UNITS: (i32, i32) = (8, 16);
 
 /// ダイアログの状態。
@@ -414,7 +412,7 @@ fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
 }
 
 /// テンプレートの書体のフォントと、その基準の単位。書体の無いテンプレートはフォントを作らず (番号は 0)、系の書体の基準の単位
-/// ([`SYSTEM_BASE_UNITS`]) で置く (Windows 実機 guest/dlgnofont.golden)。
+/// (横 8、縦 16) で置く (Windows 実機 guest/dlgnofont.golden)。
 ///
 /// # 契約
 /// - 拒む: 日本語の Windows の書体の無いテンプレート (測っていない)、ANSI でない書体の名前、基準の単位を決められない書体 ([`font_case`]) なら `End`

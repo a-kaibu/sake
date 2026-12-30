@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::portable::Portable as _;
@@ -68,7 +66,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn givers<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Givers<'a> {
-    Givers { table, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))), machine: &WESTERN }
+    Givers { table, guest: Guest::sole(memory), machine: &WESTERN }
 }
 
 fn out() -> WordOut {
