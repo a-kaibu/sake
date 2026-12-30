@@ -4,7 +4,8 @@
 
 use super::api::{add_ref, query_interface, release};
 use super::collection::{collections, faces};
-use super::face::{get_design_glyph_metrics, get_gdi_compatible_metrics, get_glyph_indices, get_recommended_rendering_mode, try_get_font_table};
+use super::face::glyphs;
+use sake_dwrite_core::faces::calls::{GetDesignGlyphMetrics, TryGetFontTable, get_gdi_compatible_metrics, get_glyph_indices, get_recommended_rendering_mode};
 use sake_dwrite_core::faces::{get_glyph_count, get_index, get_type, release_font_table};
 use super::family::givers;
 use sake_dwrite_core::giving::Give;
@@ -128,13 +129,13 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace::IsSymbolFont", pure(faces) is_symbol_font)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetMetrics", pure(faces) get_metrics)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphCount", pure(faces) get_glyph_count)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetDesignGlyphMetrics", get_design_glyph_metrics)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphIndices", get_glyph_indices)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::TryGetFontTable", try_get_font_table)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetDesignGlyphMetrics", step(glyphs) GetDesignGlyphMetrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphIndices", pure(glyphs) get_glyph_indices)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::TryGetFontTable", step(glyphs) TryGetFontTable)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::ReleaseFontTable", pure(faces) release_font_table)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphRunOutline", get_glyph_run_outline)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetRecommendedRenderingMode", get_recommended_rendering_mode)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", get_gdi_compatible_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetRecommendedRenderingMode", pure(glyphs) get_recommended_rendering_mode)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", pure(glyphs) get_gdi_compatible_metrics)),
         Slot::Missing("IDWriteFontFace::GetGdiCompatibleGlyphMetrics"),
         Slot::Missing("IDWriteFontFace1::GetMetrics"),
         Slot::Missing("IDWriteFontFace1::GetGdiCompatibleMetrics"),
