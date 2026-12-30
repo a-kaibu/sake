@@ -23,6 +23,9 @@ static LPARAM screen(POINT at) {
     return (LPARAM)(((DWORD)(at.y & 0xFFFF) << 16) | (DWORD)(at.x & 0xFFFF));
 }
 
+/* 0 でなければ TVN_KEYDOWN の戻り値を 1 にする。 */
+static BOOL answered;
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && msg == WM_NOTIFY) {
         const Notify *notify = (const Notify *)lparam;
@@ -51,6 +54,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             field("lparam", words[20]);
         }
         put("\r\n");
+        if (code == 0xFFFFFE64u && answered) {
+            return 1;
+        }
         if (code == 0xFFFFFFFEu || code == 0xFFFFFFFDu || code == 0xFFFFFFFBu) {
             return clicked;
         }
@@ -527,6 +533,30 @@ static void typing_focus(HWND parent) {
     }
 }
 
+/* 親が TVN_KEYDOWN に 1 を返したキーの後の字。 */
+static void answered_keys(HWND parent) {
+    static const UINT keys[3] = {0x6Au, 0x08u, 0x28u};
+    int at;
+    for (at = 0; at < 3; at++) {
+        open(parent, 0x0007u);
+        pump();
+        SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
+        put("answered:");
+        field("key", keys[at]);
+        put("\r\n");
+        answered = TRUE;
+        logging = TRUE;
+        field("  down", (DWORD)SendMessageA(tree, 0x0100u, keys[at], 1));
+        put("\r\n");
+        field("  b", (DWORD)SendMessageA(tree, 0x0102u, 0x62u, 1));
+        put("\r\n");
+        logging = FALSE;
+        answered = FALSE;
+        shown();
+        close_tree(parent);
+    }
+}
+
 void entry(void) {
     HWND parent;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -550,6 +580,7 @@ void entry(void) {
     cues(parent);
     put("== typing\r\n");
     typing_focus(parent);
+    answered_keys(parent);
     put("treemouse: end\r\n");
     ExitProcess(42);
 }
