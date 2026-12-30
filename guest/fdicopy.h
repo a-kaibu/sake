@@ -25,11 +25,13 @@ typedef struct {
 
 typedef void *(CDECL *Alloc)(DWORD);
 typedef void(CDECL *Free)(void *);
-typedef int(CDECL *Open)(char *, int, int);
-typedef unsigned(CDECL *Read)(int, void *, unsigned);
-typedef unsigned(CDECL *Write)(int, void *, unsigned);
-typedef int(CDECL *Close)(int);
-typedef long(CDECL *Seek)(int, long, int);
+/* ファイルの番号は INT_PTR (番地の幅の符号つき整数)。 */
+typedef __PTRDIFF_TYPE__ HF;
+typedef HF(CDECL *Open)(char *, int, int);
+typedef unsigned(CDECL *Read)(HF, void *, unsigned);
+typedef unsigned(CDECL *Write)(HF, void *, unsigned);
+typedef int(CDECL *Close)(HF);
+typedef long(CDECL *Seek)(HF, long, int);
 
 typedef void *(CDECL *Create)(Alloc, Free, Open, Read, Write, Close, Seek, int, ERF *);
 typedef BOOL(CDECL *Destroy)(void *);
@@ -40,7 +42,7 @@ typedef struct {
     char *second;
     char *third;
     void *user;
-    int file;
+    HF file;
     WORD date;
     WORD time;
     WORD attribs;
@@ -116,7 +118,7 @@ static void CDECL take(void *block) {
     finish();
 }
 
-static int CDECL open_file(char *name, int flags, int mode) {
+static HF CDECL open_file(char *name, int flags, int mode) {
     add_text("open ");
     add_text(name);
     note("flags", (DWORD)flags);
@@ -159,7 +161,7 @@ static int CDECL open_file(char *name, int flags, int mode) {
     return 5 + slot;
 }
 
-static const BYTE *contents(int file, DWORD *size) {
+static const BYTE *contents(HF file, DWORD *size) {
     if (part_count == 0) {
         *size = image_size;
         return image;
@@ -169,7 +171,7 @@ static const BYTE *contents(int file, DWORD *size) {
     return part->bytes;
 }
 
-static unsigned CDECL read_file(int file, void *buffer, unsigned count) {
+static unsigned CDECL read_file(HF file, void *buffer, unsigned count) {
     add_text("read");
     note("file", (DWORD)file);
     DWORD *position = &positions[(file - 5) % SLOTS];
@@ -202,7 +204,7 @@ static DWORD hash_of(const BYTE *bytes, DWORD length) {
     return hash;
 }
 
-static unsigned CDECL write_file(int file, void *buffer, unsigned count) {
+static unsigned CDECL write_file(HF file, void *buffer, unsigned count) {
     add_text("write");
     note("file", (DWORD)file);
     note("count", count);
@@ -211,7 +213,7 @@ static unsigned CDECL write_file(int file, void *buffer, unsigned count) {
     return writes_short ? count - 1 : count;
 }
 
-static int CDECL close_file(int file) {
+static int CDECL close_file(HF file) {
     add_text("close");
     note("file", (DWORD)file);
     finish();
@@ -221,7 +223,7 @@ static int CDECL close_file(int file) {
     return 0;
 }
 
-static long CDECL seek_file(int file, long offset, int origin) {
+static long CDECL seek_file(HF file, long offset, int origin) {
     add_text("seek");
     note("file", (DWORD)file);
     note("offset", (DWORD)offset);
@@ -265,7 +267,7 @@ static int CDECL told(int kind, NOTIFICATION *about) {
     if (kind == 4) {
         note("fdie", (DWORD)about->error);
     }
-    note("user", (DWORD)about->user);
+    note("user", (DWORD)(__SIZE_TYPE__)about->user);
     if (kind == 3) {
         note("file", (DWORD)about->file);
     }

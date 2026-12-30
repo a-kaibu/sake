@@ -1,12 +1,14 @@
-//! 呼び出し元が引数を捨てる呼び方 (cdecl) の 32 ビットの関数の行 (`api!(Dll, "名前", cdecl step(ビュー) 型)`)。
+//! 呼び出し元が引数を捨てる呼び方 (cdecl) の関数の行 (`api!(Dll, "名前", cdecl step(ビュー) 型)` は 32 ビットだけ、
+//! `cdecl portable step` は両方の幅)。
 //!
-//! 表の引数の数は 0 (戻るときに何も捨てない) なので、引数は呼び出しのスタックから読む。
+//! 32 ビットでは表の引数の数が 0 (戻るときに何も捨てない) なので、引数は呼び出しのスタックから読む。x64 は呼び出しの
+//! スロットから他の関数と同じように読む。
 
 use sake_save::Save;
 use sake_winapi::portable::stacked_bytes;
 use sake_winapi::step::Operation;
 
-use super::super::portable::PortableArgs;
+use super::super::portable::{PortableArgs, read};
 use super::{Carry, driven};
 use crate::end::{End, Unsupported};
 use crate::win::api::Call;
@@ -28,14 +30,18 @@ pub fn begin_stacked<D: SetsLastError + DllState, O: Operation<Ask: Carry<D>, Ne
 ) -> Result<Reply, End> {
     alone(
         |ctx: &mut Ctx<'_, '_, D>, ()| {
-            let first = ctx.stack_args()?;
-            let bytes = match ctx.read_vec_or_raise(first, stacked_bytes(<O::Args as PortableArgs>::ARGS))? {
-                Ok(bytes) => bytes,
-                Err(raised) => return Ok(raised),
+            let args = if call.is_slots() {
+                read::<O::Args>(call)?
+            } else {
+                let first = ctx.stack_args()?;
+                let bytes = match ctx.read_vec_or_raise(first, stacked_bytes(<O::Args as PortableArgs>::ARGS))? {
+                    Ok(bytes) => bytes,
+                    Err(raised) => return Ok(raised),
+                };
+                let slots: Vec<u64> = bytes.as_chunks::<4>().0.iter().map(|word| u64::from(u32::from_le_bytes(*word))).collect();
+                let args = <O::Args as PortableArgs>::from_slots(&slots, Word::Narrow).ok_or(state("引数の数が表と違う"))?;
+                args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.api.name, lost }))?
             };
-            let slots: Vec<u64> = bytes.as_chunks::<4>().0.iter().map(|word| u64::from(u32::from_le_bytes(*word))).collect();
-            let args = <O::Args as PortableArgs>::from_slots(&slots, Word::Narrow).ok_or(state("引数の数が表と違う"))?;
-            let args = args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.api.name, lost }))?;
             let step = O::start(view(ctx), args);
             driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
         },

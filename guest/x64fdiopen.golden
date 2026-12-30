@@ -1,0 +1,54 @@
+fdiopen: start
+module=1!0
+create alloc(804) =1 erf=0 0 0
+create.cpu0 alloc(804) =1 erf=0 0 0
+create.cpu1 alloc(804) =1 erf=0 0 0
+create.cpu7 alloc(804) =1 erf=0 0 0
+create.no.free alloc(804) =1 erf=0 0 0
+create.no.open alloc(804) =1 erf=0 0 0
+create.no.read alloc(804) =1 erf=0 0 0
+create.no.write alloc(804) =1 erf=0 0 0
+create.no.close alloc(804) =1 erf=0 0 0
+create.no.seek alloc(804) =1 erf=0 0 0
+create.no.erf =0 erf=9 9 9
+create.refused alloc(804)0 =0 erf=5 0 1
+handle alloc(804) =1 erf=0 0 0
+is.good read file(5) count(24) info=3412000002000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.only.header read file(5) count(24) info=3412000002000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.short0 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.short7 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.shorte read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.short15 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.short1c read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.short23 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.short35 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.signature read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.signature.end read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.version1.4 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=3 104 1
+is.version2.0 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=3 200 1
+is.version0.9 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=3 9 1
+is.version1.0 read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=3 100 1
+is.flags.1 read file(5) count(24) info=3412000002000500efbe0700000000000100000000000000 =1 erf=9 9 9
+is.flags.2 read file(5) count(24) info=3412000002000500efbe0700000000000000000002000000 =1 erf=9 9 9
+is.flags.3 read file(5) count(24) info=3412000002000500efbe0700000000000100000002000000 =1 erf=9 9 9
+is.flags.4 read file(5) count(24) info=3412000002000500efbe0700010000000000000000000000 =1 erf=9 9 9
+is.flags.5 read file(5) count(24) info=3412000002000500efbe0700010000000100000000000000 =1 erf=9 9 9
+is.flags.6 read file(5) count(24) info=3412000002000500efbe0700010000000000000002000000 =1 erf=9 9 9
+is.flags.7 read file(5) count(24) info=3412000002000500efbe0700010000000100000002000000 =1 erf=9 9 9
+is.flags.8 read file(5) count(24) info=3412000002000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.flags.8000 read file(5) count(24) info=3412000002000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.flags.ffff read file(5) count(24) info=3412000002000500efbe0700010000000100000002000000 =1 erf=9 9 9
+is.reserved read file(5) count(24) info=3412000002000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.size0 read file(5) count(24) info=0000000002000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.size.max read file(5) count(24) info=ffffffff02000500efbe0700000000000000000000000000 =1 erf=9 9 9
+is.empty read file(5) count(24) info=3412000000000000efbe0700000000000000000000000000 =1 erf=9 9 9
+is.far read file(5) count(24) info=34120000ffffffffefbe0700000000000000000000000000 =1 erf=9 9 9
+is.pieces read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.read.fails read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.signature.version read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=9 9 9
+is.version.flags read file(5) count(24) info=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =0 erf=3 104 1
+second alloc(804) =1 erf=0 0 0
+distinct
+destroy.second free(last) =1 erf=9 9 9
+destroy free(other) =1 erf=9 9 9
+fdiopen: end

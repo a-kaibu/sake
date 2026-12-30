@@ -3,7 +3,7 @@
 //! 出力の置き場には直前に展開したブロックが残る。同じブロックの中のファイルは読み直さず、前のブロックや別のまとまりを指せば
 //! まとまりの初めから読み直す。MSZIP の一致は出力の置き場を 32 KiB の窓として指すので、辞書は置き場の今の中身である。
 
-use super::{Act, Buffers, Call, DECRYPT, Fault, Folder, Job, Method, Phase, Refusal, Reply, Room, long, word};
+use super::{Act, Buffers, Call, Decrypt, Fault, Folder, Job, Method, Phase, Refusal, Reply, Room, long, word};
 use crate::lzx::Lzx;
 
 mod blocks;
@@ -186,11 +186,11 @@ impl Job {
         let reserve = u16::from(self.cabinet.folder_reserve);
         let at = if reserve == 0 { 0 } else { buffers.folder_at.wrapping_add(8) };
         let stores = vec![
-            long(self.at(DECRYPT), 1),
-            long(self.at(DECRYPT + 4), self.order.user),
-            long(self.at(DECRYPT + 8), at),
-            word(self.at(DECRYPT + 12), reserve),
-            word(self.at(DECRYPT + 14), self.entry.folder),
+            long(self.decrypt(Decrypt::Kind), 1),
+            self.address(self.decrypt(Decrypt::User), self.order.user),
+            self.address(self.decrypt(Decrypt::Reserve), u64::from(at)),
+            word(self.decrypt(Decrypt::Length), reserve),
+            word(self.decrypt(Decrypt::Number), self.entry.folder),
         ];
         self.call(Phase::FolderUnlocked, stores, Call::Decrypt, Vec::new())
     }

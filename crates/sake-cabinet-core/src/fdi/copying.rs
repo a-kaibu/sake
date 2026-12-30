@@ -1,15 +1,16 @@
 //! `FDICopy`: 手順 ([`crate::copy`]) の次の一手を、ゲストの関数の呼び出しとメモリの読み書きにする。
 
 use sake_save::Save;
-use sake_winapi::args::{Flags, Handle};
+use sake_winapi::args::Flags;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
+use sake_winapi::portable::{CodeAt, SizeT};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::cases::CabinetCase;
 use super::{Fdi, Unpacked, Unpacker, refused};
-use crate::copy::{Act, Call, DECRYPT, Job, Load, NOTE, OPEN_FLAGS, OPEN_MODE, Order, PATH_ROOM, Refusal, Reply, SCRATCH};
+use crate::copy::{Act, Call, Job, Load, NOTE, OPEN_FLAGS, OPEN_MODE, Order, PATH_ROOM, Refusal, Reply, SCRATCH, places};
 
 /// FDICopy の呼び出しの途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -30,24 +31,27 @@ pub struct Copying {
 pub struct Copy;
 
 impl Operation for Copy {
-    type Args = (Handle, Va, Va, Flags, Va, Va, Va);
+    type Args = (Va, Va, Va, Flags, CodeAt, CodeAt, SizeT);
     type State<'a> = Unpacker<'a>;
     type Ask = Invoke;
     type Next = Copying;
 
     fn start(mut state: Unpacker<'_>, (hfdi, cabinet, path, _flags, notify, decrypt, user): Self::Args) -> Unpacked<Copying> {
-        if hfdi.0 == 0 {
+        let hfdi = hfdi.get();
+        if hfdi == 0 {
             return Ok(Step::Done(Answer::new(FALSE)));
         }
-        state.fdi(hfdi.0)?;
+        state.fdi(hfdi)?;
         let mut open = text(&mut state, path)?;
         let folder_path = open.clone();
         open.extend(text(&mut state, cabinet)?);
         if open.len() >= PATH_ROOM {
             return Err(refused(CabinetCase::LongName));
         }
-        let job = Job::new(Order { block: hfdi.0, open, path: path.get(), user: user.get(), decrypt: decrypt.get() != 0, folder_path });
-        advance(state, Copying { hfdi: hfdi.0, job, notify: notify.get(), decrypt: decrypt.get(), loads: Vec::new() }, 0, &[])
+        let (notify, word) = (notify.at().get(), notify.width());
+        let decrypt = decrypt.at().get();
+        let job = Job::new(Order { block: hfdi, open, path: path.get(), user: user.0, word, decrypt: decrypt != 0, folder_path });
+        advance(state, Copying { hfdi, job, notify, decrypt, loads: Vec::new() }, 0, &[])
     }
 
     fn resume(mut state: Unpacker<'_>, copying: Copying, returned: Returned) -> Unpacked<Copying> {
@@ -78,7 +82,7 @@ fn target(fdi: Fdi, copying: &Copying, call: Call) -> (u32, Vec<u32>) {
         Call::Alloc { size } => (fdi.alloc, vec![size]),
         Call::Free { at } => (fdi.free, vec![at]),
         Call::Notify { kind } => (copying.notify, vec![kind, block.wrapping_add(NOTE)]),
-        Call::Decrypt => (copying.decrypt, vec![block.wrapping_add(DECRYPT)]),
+        Call::Decrypt => (copying.decrypt, vec![block.wrapping_add(places(copying.job.word()).decrypt)]),
     }
 }
 

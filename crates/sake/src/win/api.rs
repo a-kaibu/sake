@@ -184,6 +184,13 @@ macro_rules! api {
             ..$crate::win::api::api!($dll, $name, step($view) $operation)
         }
     };
+    ($dll:ident, $name:literal, cdecl portable step($view:expr) $operation:ty) => {
+        $crate::win::api::Api {
+            args: 0,
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin_stacked::<_, $operation>($view, loans, (win, env), call)),
+            ..$crate::win::api::api!($dll, $name, step($view) $operation)
+        }
+    };
     ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,

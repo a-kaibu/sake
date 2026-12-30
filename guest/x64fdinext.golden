@@ -1,0 +1,1467 @@
+fdinext: start
+alloc size=804
+== qa.all
+open c:\dir\qa1.cab flags=8000 mode=180 -> 5
+open c:\dir\qa1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+alloc size=8
+alloc size=8
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=qa2.cab 2=Disk 2 3=c:\dir\ user=55 set=514 cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=qa2.cab 2=Disk 2 user=55 set=514 cabinet=0 folder=3
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+notify kind=2 cb=64 1=qa0 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=77 origin=0
+alloc size=800c
+alloc size=8000
+alloc size=10
+alloc size=22b4
+read file=6 at=77 count=8
+read file=6 at=7f count=148a
+write file=64 count=64 hash=7ab4952b
+notify kind=3 cb=0 1=qa0 2= user=55 file=64 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=2 cb=c8 1=qa1 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+write file=65 count=c8 hash=a81a20c0
+notify kind=3 cb=0 1=qa1 2= user=55 file=65 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=63 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=73 count=100
+seek file=5 offset=77 origin=0
+notify kind=2 cb=11170 1=qa2 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=fffe
+write file=66 count=7ed4 hash=fcc9c464
+read file=6 at=1509 count=8
+read file=6 at=1511 count=2ef
+close file=5
+close file=6
+notify kind=4 cb=11170 1=qa2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=514 cabinet=1 folder=fffe
+open c:\dir\qa2.cab flags=8000 mode=180 -> 5
+open c:\dir\qa2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=43 origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=514 cabinet=1
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=7f origin=0
+read file=5 at=43 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=53 count=100
+seek file=5 offset=57 origin=0
+read file=6 at=7f count=8
+read file=6 at=87 count=ff0
+write file=66 count=8000 hash=7e203dd2
+read file=6 at=1077 count=8
+read file=6 at=107f count=2d8
+write file=66 count=129c hash=ba4e43ad
+notify kind=3 cb=0 1=qa2 2= user=55 file=66 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=fffd
+read file=5 at=57 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=67 count=100
+seek file=5 offset=6b origin=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=6b 1=qa3 2=qa1.cab user=55 set=514 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qa.skip.first
+open c:\dir\qa1.cab flags=8000 mode=180 -> 5
+open c:\dir\qa1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=qa2.cab 2=Disk 2 3=c:\dir\ user=55 set=514 cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=qa2.cab 2=Disk 2 user=55 set=514 cabinet=0 folder=3
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+notify kind=2 cb=64 1=qa0 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=2 cb=c8 1=qa1 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=77 origin=0
+read file=6 at=77 count=8
+read file=6 at=7f count=148a
+write file=65 count=c8 hash=a81a20c0
+notify kind=3 cb=0 1=qa1 2= user=55 file=65 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=63 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=73 count=100
+seek file=5 offset=77 origin=0
+notify kind=2 cb=11170 1=qa2 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=fffe
+write file=66 count=7ed4 hash=fcc9c464
+read file=6 at=1509 count=8
+read file=6 at=1511 count=2ef
+close file=5
+close file=6
+notify kind=4 cb=11170 1=qa2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=514 cabinet=1 folder=fffe
+open c:\dir\qa2.cab flags=8000 mode=180 -> 5
+open c:\dir\qa2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=43 origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=514 cabinet=1
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=7f origin=0
+read file=5 at=43 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=53 count=100
+seek file=5 offset=57 origin=0
+read file=6 at=7f count=8
+read file=6 at=87 count=ff0
+write file=66 count=8000 hash=7e203dd2
+read file=6 at=1077 count=8
+read file=6 at=107f count=2d8
+write file=66 count=129c hash=ba4e43ad
+notify kind=3 cb=0 1=qa2 2= user=55 file=66 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=fffd
+read file=5 at=57 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=67 count=100
+seek file=5 offset=6b origin=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=6b 1=qa3 2=qa1.cab user=55 set=514 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qa.skip.two
+open c:\dir\qa1.cab flags=8000 mode=180 -> 5
+open c:\dir\qa1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=qa2.cab 2=Disk 2 3=c:\dir\ user=55 set=514 cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=qa2.cab 2=Disk 2 user=55 set=514 cabinet=0 folder=3
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+notify kind=2 cb=64 1=qa0 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=2 cb=c8 1=qa1 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=63 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=73 count=100
+seek file=5 offset=77 origin=0
+notify kind=2 cb=11170 1=qa2 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=77 origin=0
+read file=6 at=77 count=8
+read file=6 at=7f count=148a
+write file=66 count=7ed4 hash=fcc9c464
+read file=6 at=1509 count=8
+read file=6 at=1511 count=2ef
+close file=5
+close file=6
+notify kind=4 cb=11170 1=qa2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=514 cabinet=1 folder=fffe
+open c:\dir\qa2.cab flags=8000 mode=180 -> 5
+open c:\dir\qa2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=43 origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=514 cabinet=1
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=7f origin=0
+read file=5 at=43 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=53 count=100
+seek file=5 offset=57 origin=0
+read file=6 at=7f count=8
+read file=6 at=87 count=ff0
+write file=66 count=8000 hash=7e203dd2
+read file=6 at=1077 count=8
+read file=6 at=107f count=2d8
+write file=66 count=129c hash=ba4e43ad
+notify kind=3 cb=0 1=qa2 2= user=55 file=66 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=fffd
+read file=5 at=57 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=67 count=100
+seek file=5 offset=6b origin=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=6b 1=qa3 2=qa1.cab user=55 set=514 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qa.skip.split
+open c:\dir\qa1.cab flags=8000 mode=180 -> 5
+open c:\dir\qa1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=qa2.cab 2=Disk 2 3=c:\dir\ user=55 set=514 cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=qa2.cab 2=Disk 2 user=55 set=514 cabinet=0 folder=3
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+notify kind=2 cb=64 1=qa0 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=77 origin=0
+read file=6 at=77 count=8
+read file=6 at=7f count=148a
+write file=64 count=64 hash=7ab4952b
+notify kind=3 cb=0 1=qa0 2= user=55 file=64 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=2 cb=c8 1=qa1 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+write file=65 count=c8 hash=a81a20c0
+notify kind=3 cb=0 1=qa1 2= user=55 file=65 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=0
+read file=5 at=63 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=73 count=100
+seek file=5 offset=77 origin=0
+notify kind=2 cb=11170 1=qa2 2= user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=0 folder=fffe
+seek file=5 offset=0 origin=1
+notify kind=5 cb=77 1=qa2 2= user=55 set=514 cabinet=0 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qa.second
+open c:\dir\qa2.cab flags=8000 mode=180 -> 5
+open c:\dir\qa2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=43 origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=514 cabinet=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=43 1= 2= user=55 set=514 cabinet=1 folder=3
+read file=5 at=43 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=53 count=100
+seek file=5 offset=57 origin=0
+notify kind=1 cb=11170 1=qa2 2=qa1.cab 3=Disk 1 user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=fffd
+read file=5 at=57 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=67 count=100
+seek file=5 offset=6b origin=0
+notify kind=2 cb=12c 1=qa3 2=qa1.cab user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=1
+seek file=6 offset=3b origin=0
+read file=6 at=3b count=8
+seek file=6 offset=1357 origin=0
+read file=6 at=1357 count=8
+read file=6 at=135f count=c3
+write file=64 count=12c hash=227cb1f6
+notify kind=3 cb=0 1=qa3 2=qa1.cab user=55 file=64 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=1
+read file=5 at=6b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=7b count=100
+seek file=5 offset=7f origin=0
+notify kind=2 cb=190 1=qa4 2=qa1.cab user=55 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=1
+write file=65 count=190 hash=f14c8c3d
+notify kind=3 cb=0 1=qa4 2=qa1.cab user=55 file=65 date=5d9a time=1430 attribs=20 set=514 cabinet=1 folder=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=7f 1=qa4 2=qa1.cab user=55 set=514 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+free
+free
+free
+free
+free
+free
+free
+alloc size=804
+== qb.first
+open c:\dir\qb1.cab flags=8000 mode=180 -> 5
+open c:\dir\qb1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+alloc size=8
+alloc size=8
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=qb2.cab 2=Disk 2 3=c:\dir\ user=55 set=412 cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=qb2.cab 2=Disk 2 user=55 set=412 cabinet=0 folder=2
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+notify kind=2 cb=64 1=qb0 2= user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=0 folder=0
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=63 origin=0
+alloc size=800c
+alloc size=8000
+alloc size=10
+alloc size=22b4
+read file=6 at=63 count=8
+read file=6 at=6b count=149a
+write file=64 count=64 hash=ed3f5614
+notify kind=3 cb=0 1=qb0 2= user=55 file=64 date=5d9a time=1430 attribs=20 set=412 cabinet=0 folder=0
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=2 cb=11170 1=qb1 2= user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=0 folder=fffe
+write file=65 count=7f9c hash=78b913a3
+read file=6 at=1505 count=8
+read file=6 at=150d count=cf3
+close file=5
+close file=6
+notify kind=4 cb=11170 1=qb2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=412 cabinet=1 folder=fffe
+open c:\dir\qb2.cab flags=8000 mode=180 -> 5
+open c:\dir\qb2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=52 origin=0
+notify kind=0 1=qb3.cab 2=Disk 3 3=c:\dir\ user=55 set=412 cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=8e origin=0
+read file=5 at=52 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=62 count=100
+seek file=5 offset=66 origin=0
+read file=6 at=8e count=8
+read file=6 at=96 count=5d9
+write file=65 count=8000 hash=23d27a1f
+read file=6 at=66f count=8
+read file=6 at=677 count=2ac
+write file=65 count=11d4 hash=149f149f
+notify kind=3 cb=0 1=qb1 2=Disk 3 user=55 file=65 date=5d9a time=1430 attribs=20 set=412 cabinet=1 folder=fffd
+read file=5 at=66 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=76 count=100
+seek file=5 offset=7a origin=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=7a 1=qb2 2=qb1.cab user=55 set=412 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qb.second
+open c:\dir\qb2.cab flags=8000 mode=180 -> 5
+open c:\dir\qb2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=52 origin=0
+notify kind=0 1=qb3.cab 2=Disk 3 3=c:\dir\ user=55 set=412 cabinet=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=52 1=qb3.cab 2=Disk 3 user=55 set=412 cabinet=1 folder=3
+read file=5 at=52 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=62 count=100
+seek file=5 offset=66 origin=0
+notify kind=1 cb=11170 1=qb1 2=qb1.cab 3=Disk 1 user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=1 folder=fffd
+read file=5 at=66 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=76 count=100
+seek file=5 offset=7a origin=0
+notify kind=2 cb=9c40 1=qb2 2=qb1.cab user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=1 folder=fffe
+seek file=6 offset=4a origin=0
+read file=6 at=4a count=8
+seek file=6 offset=923 origin=0
+read file=6 at=923 count=8
+read file=6 at=92b count=14a9
+write file=64 count=8000 hash=5a601190
+read file=6 at=1dd4 count=8
+read file=6 at=1ddc count=424
+close file=5
+close file=6
+notify kind=4 cb=9c40 1=qb3.cab 2=Disk 3 3=c:\dir\ fdie=0 user=55 set=412 cabinet=2 folder=fffe
+open c:\dir\qb3.cab flags=8000 mode=180 -> 5
+open c:\dir\qb3.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=412 cabinet=2
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=63 origin=0
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+read file=6 at=63 count=8
+read file=6 at=6b count=5d
+write file=64 count=1c40 hash=d7ecb93b
+notify kind=3 cb=0 1=qb2 2= user=55 file=64 date=5d9a time=1430 attribs=20 set=412 cabinet=2 folder=fffd
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=2 cb=12c 1=qb3 2=qb2.cab user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=2 folder=fffd
+write file=65 count=12c hash=86c3cf54
+notify kind=3 cb=0 1=qb3 2=qb2.cab user=55 file=65 date=5d9a time=1430 attribs=20 set=412 cabinet=2 folder=fffd
+seek file=5 offset=0 origin=1
+notify kind=5 cb=63 1=qb3 2=qb2.cab user=55 set=412 cabinet=2 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qb.second.skip
+open c:\dir\qb2.cab flags=8000 mode=180 -> 5
+open c:\dir\qb2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=52 origin=0
+notify kind=0 1=qb3.cab 2=Disk 3 3=c:\dir\ user=55 set=412 cabinet=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=52 1=qb3.cab 2=Disk 3 user=55 set=412 cabinet=1 folder=3
+read file=5 at=52 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=62 count=100
+seek file=5 offset=66 origin=0
+notify kind=1 cb=11170 1=qb1 2=qb1.cab 3=Disk 1 user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=1 folder=fffd
+read file=5 at=66 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=76 count=100
+seek file=5 offset=7a origin=0
+notify kind=2 cb=9c40 1=qb2 2=qb1.cab user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=1 folder=fffe
+read file=5 at=7a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=8a count=100
+seek file=5 offset=8e origin=0
+notify kind=2 cb=12c 1=qb3 2=qb1.cab user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=1 folder=fffe
+seek file=6 offset=4a origin=0
+read file=6 at=4a count=8
+seek file=6 offset=923 origin=0
+read file=6 at=923 count=8
+read file=6 at=92b count=14a9
+read file=6 at=1dd4 count=8
+read file=6 at=1ddc count=424
+close file=5
+close file=6
+notify kind=4 cb=12c 1=qb3.cab 2=Disk 3 3=c:\dir\ fdie=0 user=55 set=412 cabinet=2 folder=fffe
+open c:\dir\qb3.cab flags=8000 mode=180 -> 5
+open c:\dir\qb3.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=412 cabinet=2
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=63 origin=0
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+read file=6 at=63 count=8
+read file=6 at=6b count=5d
+write file=65 count=12c hash=86c3cf54
+notify kind=3 cb=0 1=qb3 2= user=55 file=65 date=5d9a time=1430 attribs=20 set=412 cabinet=2 folder=fffd
+seek file=5 offset=0 origin=1
+notify kind=5 cb=63 1=qb3 2= user=55 set=412 cabinet=2 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== qb.third
+open c:\dir\qb3.cab flags=8000 mode=180 -> 5
+open c:\dir\qb3.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=412 cabinet=2
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1= 2= user=55 set=412 cabinet=2 folder=2
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=4f origin=0
+notify kind=1 cb=9c40 1=qb2 2=qb2.cab 3=Disk 2 user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=2 folder=fffd
+read file=5 at=4f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5f count=100
+seek file=5 offset=63 origin=0
+notify kind=1 cb=12c 1=qb3 2=qb2.cab 3=Disk 2 user=55 date=5d9a time=1430 attribs=20 set=412 cabinet=2 folder=fffd
+seek file=5 offset=0 origin=1
+notify kind=5 cb=63 1=qb3 2=qb2.cab user=55 set=412 cabinet=2 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+free
+free
+free
+free
+free
+free
+free
+alloc size=804
+== st.first
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+alloc size=8
+alloc size=8
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+alloc size=8000
+alloc size=8000
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=st3.cab 2=Disk 3 3=c:\dir\ user=55 set=e7e cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=c7 origin=0
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+read file=6 at=c7 count=8
+read file=6 at=cf count=331
+close file=64
+close file=5
+close file=6
+=0 erf=7 0 1
+== st.skip.most
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+read file=5 at=54 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=64 count=100
+seek file=5 offset=6d origin=0
+notify kind=2 cb=5dc 1=stf1.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+read file=5 at=6d count=10
+seek file=5 offset=0 origin=1
+read file=5 at=7d count=100
+seek file=5 offset=86 origin=0
+notify kind=2 cb=c8 1=stf2.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+read file=5 at=86 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=96 count=100
+seek file=5 offset=9f origin=0
+notify kind=2 cb=384 1=stf3.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+read file=5 at=9f count=10
+seek file=5 offset=0 origin=1
+read file=5 at=af count=100
+seek file=5 offset=b8 origin=0
+notify kind=2 cb=64 1=stf4.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=64 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=st3.cab 2=Disk 3 3=c:\dir\ user=55 set=e7e cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=c7 origin=0
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+read file=5 at=63 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=73 count=100
+seek file=5 offset=7c origin=0
+read file=5 at=7c count=10
+seek file=5 offset=0 origin=1
+read file=5 at=8c count=100
+seek file=5 offset=95 origin=0
+read file=5 at=95 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=a5 count=100
+seek file=5 offset=ae origin=0
+read file=5 at=ae count=10
+seek file=5 offset=0 origin=1
+read file=5 at=be count=100
+seek file=5 offset=c7 origin=0
+read file=6 at=c7 count=8
+read file=6 at=cf count=331
+close file=68
+close file=5
+close file=6
+=0 erf=7 0 1
+== st.refuse
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+close file=64
+=0 erf=b 0 1
+== st.refuse.second
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=st3.cab 2=Disk 3 3=c:\dir\ user=55 set=e7e cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=c7 origin=0
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+read file=6 at=c7 count=8
+read file=6 at=cf count=331
+close file=64
+close file=5
+close file=6
+=0 erf=7 0 1
+== st.elsewhere
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open d:\other\st2.cab flags=8000 mode=180 -> 5
+open d:\other\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=st3.cab 2=Disk 3 3=d:\other\ user=55 set=e7e cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=c7 origin=0
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+read file=6 at=c7 count=8
+read file=6 at=cf count=331
+close file=64
+close file=5
+close file=6
+=0 erf=7 0 1
+== st.missing
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> -1
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=1 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> -1
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=1 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> -1
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=1 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> -1
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=1 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> -1
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=1 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> -1
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=1 user=55 set=e7e cabinet=1 folder=fffe
+close file=64
+=0 erf=b 0 1
+== st.wrong.index
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+close file=64
+=0 erf=b 0 1
+== st.mended
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=st3.cab 2=Disk 3 3=c:\dir\ user=55 set=e7e cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=c7 origin=0
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+read file=6 at=c7 count=8
+read file=6 at=cf count=331
+close file=64
+close file=5
+close file=6
+=0 erf=7 0 1
+== st.wrong.set
+open c:\dir\st1.cab flags=8000 mode=180 -> 5
+open c:\dir\st1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=st2.cab 2=Disk 2 3=c:\dir\ user=55 set=e7e cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=st2.cab 2=Disk 2 user=55 set=e7e cabinet=0 folder=5
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=12c 1=stf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=e7e cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=b8 origin=0
+read file=6 at=b8 count=8
+read file=6 at=c0 count=340
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+open c:\dir\st2.cab flags=8000 mode=180 -> 5
+open c:\dir\st2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+close file=5
+close file=6
+notify kind=4 cb=12c 1=st2.cab 2=Disk 2 3=c:\dir\ fdie=a user=55 set=e7e cabinet=1 folder=fffe
+close file=64
+=0 erf=b 0 1
+free
+free
+free
+free
+free
+alloc size=804
+== zp.first
+open c:\dir\zp1.cab flags=8000 mode=180 -> 5
+open c:\dir\zp1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+alloc size=8
+alloc size=8
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=zp2.cab 2=Disk 2 3=c:\dir\ user=55 set=8b8 cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=zp2.cab 2=Disk 2 user=55 set=8b8 cabinet=0 folder=2
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=64 1=zpf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=8b8 cabinet=0 folder=0
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=6d origin=0
+alloc size=800c
+alloc size=8000
+alloc size=10
+alloc size=22b4
+read file=6 at=6d count=8
+read file=6 at=75 count=1493
+write file=64 count=64 hash=f925a10e
+notify kind=3 cb=0 1=zpf0.bin 2= user=55 file=64 date=5d9a time=12cc attribs=20 set=8b8 cabinet=0 folder=0
+read file=5 at=54 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=64 count=100
+seek file=5 offset=6d origin=0
+notify kind=2 cb=11170 1=zpf1.bin 2= user=55 date=5d9a time=12cc attribs=20 set=8b8 cabinet=0 folder=fffe
+write file=65 count=7f9c hash=455057b4
+read file=6 at=1508 count=8
+read file=6 at=1510 count=2f0
+close file=5
+close file=6
+notify kind=4 cb=11170 1=zp2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=8b8 cabinet=1 folder=fffe
+open c:\dir\zp2.cab flags=8000 mode=180 -> 5
+open c:\dir\zp2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=43 origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=8b8 cabinet=1
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=75 origin=0
+read file=5 at=43 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=53 count=100
+seek file=5 offset=5c origin=0
+read file=6 at=75 count=8
+read file=6 at=7d count=1005
+write file=65 count=8000 hash=febbf1ff
+read file=6 at=1082 count=8
+read file=6 at=108a count=2c0
+write file=65 count=11d4 hash=1623cba3
+notify kind=3 cb=0 1=zpf1.bin 2= user=55 file=65 date=5d9a time=12cc attribs=20 set=8b8 cabinet=1 folder=fffd
+read file=5 at=5c count=10
+seek file=5 offset=0 origin=1
+read file=5 at=6c count=100
+seek file=5 offset=75 origin=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=75 1=zpf2.bin 2=zp1.cab user=55 set=8b8 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== zp.second
+open c:\dir\zp2.cab flags=8000 mode=180 -> 5
+open c:\dir\zp2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=43 origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=8b8 cabinet=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=43 1= 2= user=55 set=8b8 cabinet=1 folder=2
+read file=5 at=43 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=53 count=100
+seek file=5 offset=5c origin=0
+notify kind=1 cb=11170 1=zpf1.bin 2=zp1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8b8 cabinet=1 folder=fffd
+read file=5 at=5c count=10
+seek file=5 offset=0 origin=1
+read file=5 at=6c count=100
+seek file=5 offset=75 origin=0
+notify kind=2 cb=c8 1=zpf2.bin 2=zp1.cab user=55 date=5d9a time=12cc attribs=20 set=8b8 cabinet=1 folder=1
+seek file=6 offset=3b origin=0
+read file=6 at=3b count=8
+seek file=6 offset=134a origin=0
+read file=6 at=134a count=8
+read file=6 at=1352 count=5c
+write file=64 count=c8 hash=c0b1cf79
+notify kind=3 cb=0 1=zpf2.bin 2=zp1.cab user=55 file=64 date=5d9a time=12cc attribs=20 set=8b8 cabinet=1 folder=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=75 1=zpf2.bin 2=zp1.cab user=55 set=8b8 cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+free
+free
+free
+free
+free
+free
+free
+alloc size=804
+== lz.first
+open c:\dir\lz1.cab flags=8000 mode=180 -> 5
+open c:\dir\lz1.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+alloc size=8
+alloc size=8
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1=lz2.cab 2=Disk 2 3=c:\dir\ user=55 set=8ac cabinet=0
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1=lz2.cab 2=Disk 2 user=55 set=8ac cabinet=0 folder=3
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=2 cb=64 1=lzf0.bin 2= user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=0 folder=fffe
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=86 origin=0
+alloc size=9804
+alloc size=8000
+alloc size=2c
+alloc size=2efc
+alloc size=8105
+read file=6 at=86 count=8
+read file=6 at=8e count=372
+close file=5
+close file=6
+notify kind=4 cb=64 1=lz2.cab 2=Disk 2 3=c:\dir\ fdie=0 user=55 set=8ac cabinet=1 folder=fffe
+open c:\dir\lz2.cab flags=8000 mode=180 -> 5
+open c:\dir\lz2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=lz3.cab 2=Disk 3 3=c:\dir\ user=55 set=8ac cabinet=1
+seek file=6 offset=42 origin=0
+read file=6 at=42 count=8
+seek file=6 offset=95 origin=0
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+read file=6 at=95 count=8
+read file=6 at=9d count=363
+read file=6 at=400 count=8
+close file=5
+close file=6
+notify kind=4 cb=64 1=lz3.cab 2=Disk 3 3=c:\dir\ fdie=0 user=55 set=8ac cabinet=2 folder=fffe
+open c:\dir\lz3.cab flags=8000 mode=180 -> 5
+open c:\dir\lz3.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=8ac cabinet=2
+seek file=6 offset=33 origin=0
+read file=6 at=33 count=8
+seek file=6 offset=86 origin=0
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+read file=6 at=86 count=8
+read file=6 at=8e count=11b
+close file=64
+close file=5
+close file=6
+=0 erf=7 0 1
+== lz.second
+open c:\dir\lz2.cab flags=8000 mode=180 -> 5
+open c:\dir\lz2.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=33 count=100
+seek file=5 offset=3b origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=3b count=100
+seek file=5 offset=42 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=4a origin=0
+notify kind=0 1=lz3.cab 2=Disk 3 3=c:\dir\ user=55 set=8ac cabinet=1
+seek file=5 offset=0 origin=1
+notify kind=5 cb=4a 1=lz3.cab 2=Disk 3 user=55 set=8ac cabinet=1 folder=3
+read file=5 at=4a count=10
+seek file=5 offset=0 origin=1
+read file=5 at=5a count=100
+seek file=5 offset=63 origin=0
+notify kind=1 cb=64 1=lzf0.bin 2=lz1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=1 folder=ffff
+read file=5 at=63 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=73 count=100
+seek file=5 offset=7c origin=0
+notify kind=1 cb=708 1=lzf1.bin 2=lz1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=1 folder=ffff
+read file=5 at=7c count=10
+seek file=5 offset=0 origin=1
+read file=5 at=8c count=100
+seek file=5 offset=95 origin=0
+notify kind=1 cb=c8 1=lzf2.bin 2=lz1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=1 folder=ffff
+seek file=5 offset=0 origin=1
+notify kind=5 cb=95 1=lzf2.bin 2=lz1.cab user=55 set=8ac cabinet=1 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+== lz.last
+open c:\dir\lz3.cab flags=8000 mode=180 -> 5
+open c:\dir\lz3.cab flags=8000 mode=180 -> 6
+read file=5 at=0 count=24
+seek file=5 offset=0 origin=1
+read file=5 at=24 count=100
+seek file=5 offset=2c origin=0
+seek file=5 offset=0 origin=1
+read file=5 at=2c count=100
+seek file=5 offset=33 origin=0
+seek file=5 offset=0 origin=1
+seek file=5 offset=3b origin=0
+notify kind=0 1= 2= 3=c:\dir\ user=55 set=8ac cabinet=2
+seek file=5 offset=0 origin=1
+notify kind=5 cb=3b 1= 2= user=55 set=8ac cabinet=2 folder=3
+read file=5 at=3b count=10
+seek file=5 offset=0 origin=1
+read file=5 at=4b count=100
+seek file=5 offset=54 origin=0
+notify kind=1 cb=64 1=lzf0.bin 2=lz1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=2 folder=fffd
+read file=5 at=54 count=10
+seek file=5 offset=0 origin=1
+read file=5 at=64 count=100
+seek file=5 offset=6d origin=0
+notify kind=1 cb=708 1=lzf1.bin 2=lz1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=2 folder=fffd
+read file=5 at=6d count=10
+seek file=5 offset=0 origin=1
+read file=5 at=7d count=100
+seek file=5 offset=86 origin=0
+notify kind=1 cb=c8 1=lzf2.bin 2=lz1.cab 3=Disk 1 user=55 date=5d9a time=12cc attribs=20 set=8ac cabinet=2 folder=fffd
+seek file=5 offset=0 origin=1
+notify kind=5 cb=86 1=lzf2.bin 2=lz1.cab user=55 set=8ac cabinet=2 folder=0
+close file=5
+close file=6
+=1 erf=9 9 9
+free
+free
+free
+free
+free
+free
+free
+free
+fdinext: end

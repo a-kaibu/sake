@@ -2,9 +2,10 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_winapi::args::{Handle, Number};
+use sake_winapi::args::Number;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
+use sake_winapi::portable::{CodeAt, SizeT};
 use sake_winapi::step::{Answer, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
@@ -27,7 +28,7 @@ const ALLOC_FAIL: u32 = 5;
 pub struct Create;
 
 impl Operation for Create {
-    type Args = (Va, Va, Va, Va, Va, Va, Va, Number, Va);
+    type Args = (CodeAt, CodeAt, CodeAt, CodeAt, CodeAt, CodeAt, CodeAt, Number, Va);
     type State<'a> = Unpacker<'a>;
     type Ask = Invoke;
     type Next = Fdi;
@@ -37,13 +38,13 @@ impl Operation for Create {
             return Ok(Step::Done(Answer::new(FALSE)));
         }
         let fdi = Fdi {
-            alloc: alloc.get(),
-            free: free.get(),
-            open: open.get(),
-            read: read.get(),
-            write: write.get(),
-            close: close.get(),
-            seek: seek.get(),
+            alloc: alloc.at().get(),
+            free: free.at().get(),
+            open: open.at().get(),
+            read: read.at().get(),
+            write: write.at().get(),
+            close: close.at().get(),
+            seek: seek.at().get(),
             erf: erf.get(),
         };
         Ok(Step::Ask(Invoke { target: fdi.alloc, args: vec![Argument::Value(HANDLE_BYTES)] }, fdi))
@@ -74,14 +75,19 @@ pub struct Reading {
 pub struct IsCabinet;
 
 impl Operation for IsCabinet {
-    type Args = (Handle, Number, Va);
+    type Args = (Va, SizeT, Va);
     type State<'a> = Unpacker<'a>;
     type Ask = Invoke;
     type Next = Reading;
 
     fn start(state: Unpacker<'_>, (hfdi, file, info): Self::Args) -> Unpacked<Reading> {
-        let fdi = state.fdi(hfdi.0)?;
-        let args = vec![Argument::Value(file.0), Argument::Block(vec![0; HEADER]), Argument::Value(HEADER_BYTES)];
+        let fdi = state.fdi(hfdi.get())?;
+        // 32 ビットに収まらないファイルの番号 (INT_PTR の負の値) は、そのまま渡す。
+        let file = match u32::try_from(file.0) {
+            Ok(file) => Argument::Value(file),
+            Err(core::num::TryFromIntError { .. }) => Argument::LongPtr(file.0),
+        };
+        let args = vec![file, Argument::Block(vec![0; HEADER]), Argument::Value(HEADER_BYTES)];
         Ok(Step::Ask(Invoke { target: fdi.read, args }, Reading { erf: fdi.erf, info: info.get() }))
     }
 
@@ -128,19 +134,20 @@ fn free_next(free: u32, mut rest: Vec<u32>) -> Unpacked<Freeing> {
 pub struct Destroy;
 
 impl Operation for Destroy {
-    type Args = (Handle,);
+    type Args = (Va,);
     type State<'a> = Unpacker<'a>;
     type Ask = Invoke;
     type Next = Freeing;
 
     fn start(state: Unpacker<'_>, (hfdi,): Self::Args) -> Unpacked<Freeing> {
-        if hfdi.0 == 0 {
+        let hfdi = hfdi.get();
+        if hfdi == 0 {
             return Ok(Step::Done(Answer::new(FALSE)));
         }
-        let fdi = state.fdi(hfdi.0)?;
-        state.cabinets.opened.remove(&hfdi.0);
-        let mut rest = state.cabinets.buffers.remove(&hfdi.0).map(|buffers| buffers.owned()).absent_default(Absent::NotFound);
-        rest.push(hfdi.0);
+        let fdi = state.fdi(hfdi)?;
+        state.cabinets.opened.remove(&hfdi);
+        let mut rest = state.cabinets.buffers.remove(&hfdi).map(|buffers| buffers.owned()).absent_default(Absent::NotFound);
+        rest.push(hfdi);
         free_next(fdi.free, rest)
     }
 
