@@ -10,6 +10,7 @@ use sake_winapi::step::{Answer, KeepError, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::{Catalog, Done, Errand, Registry};
+pub(crate) use sheets::Sheets;
 use crate::activate::Aggregation;
 use crate::classobj::Classes;
 use crate::coinit::calls::Companions;
@@ -20,6 +21,8 @@ use crate::guid::Clsid;
 use crate::marshal::Marshals;
 use crate::request::{Request, Told};
 use crate::security::Security;
+
+mod sheets;
 
 /// 全てのオブジェクトの関数の表。QueryInterface・AddRef・Release・CreateInstance の番地は 0xA0 から。
 const TABLE: u32 = 0x20;
@@ -47,6 +50,8 @@ pub(crate) struct World {
     loads: Loads,
     /// 葉の DLL のクラス。
     pub(crate) leaf: Leaf,
+    /// ole32 の流れ。
+    pub(crate) sheets: Sheets,
     /// AddRef (と口の受け渡し) から Release を引いた数。
     pub(crate) counts: BTreeMap<u32, i64>,
     /// 呼んだスレッドの最後のエラー。
@@ -117,6 +122,7 @@ impl World {
             security: &mut self.security,
             companions: &mut self.loads,
             catalog: &self.leaf,
+            streams: &self.sheets,
             wmi_idle: true,
             thread: thread(),
         }
@@ -190,6 +196,7 @@ impl World {
                 Done::Made(Some(made))
             }
             Errand::Make { .. } => Done::Made(None),
+            Errand::Stream(ask) => Done::Stream(self.sheets.serve(ask)),
             Errand::Load(_) => panic!("模型に部品は無い"),
         }
     }

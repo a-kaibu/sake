@@ -3,7 +3,7 @@
 
 pub mod ops;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod transfer;
 
 use kome::{Deadline, ObjectId, ProcessId, ThreadId, WaitMode};

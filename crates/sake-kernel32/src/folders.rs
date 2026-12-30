@@ -14,6 +14,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
 use sake::host::{FoldedPath, Change, Create, HostPath, OpenHow, StorageError};
 use sake::win::ctx::Ctx;
@@ -24,7 +25,6 @@ use sake::win::kernel32::{Kernel32, notify};
 use crate::mapping::backed::follow_move;
 use sake_advapi32_core::inherit::Node;
 use crate::secured::Doing;
-use sake_save::Save;
 use sake::win::cases::Kernel32Case;
 use sake::win::{Env, Reply, Windows, abi, access_violation, state};
 use sake::win::abi::Guest;
@@ -129,15 +129,6 @@ pub enum Named {
     Fail(WinError),
     /// 名前を読めなかったときの access violation の答え。
     Raise(Reply),
-}
-
-/// 名前の文字の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Chars {
-    /// 既定の ANSI コードページのバイト (A 版の関数)。
-    Ansi,
-    /// UTF-16 (W 版の関数)。
-    Wide,
 }
 
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋にする。

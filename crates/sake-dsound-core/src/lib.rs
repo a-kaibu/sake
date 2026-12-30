@@ -7,13 +7,21 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod access;
+pub mod buffer;
+pub mod bytes;
 pub mod caps;
+pub mod cases;
 pub mod clock;
 pub mod cursor;
 pub mod frame;
 pub mod gain;
 pub mod lock;
+pub mod object;
 pub mod play;
+pub mod result;
+pub mod state;
+pub mod wave;
 
 #[cfg(kani)]
 mod proofs;

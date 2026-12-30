@@ -6,21 +6,23 @@
 mod tests;
 
 use sake_num::{Absent, OrAbsent as _};
-use sake::host::{FoldedPath, HostPath};
-use sake::text::Wtf8;
-use sake::win::cases::Kernel32Case;
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, PathError, SPACE, ascii_eq, is_device, separator};
+
+use crate::cases::Kernel32Case;
+use crate::files::name::{BACKSLASH, COLON, DOT, SPACE, ascii_eq, is_device, separator};
+
+/// パイプの名前の、区切りで分けた部分。大文字と小文字の違いは名前の鍵を作る側が除く。
+pub type Parts = Vec<Vec<u16>>;
 
 /// `?` の UTF-16 の単位。
 const QUESTION: u16 = 0x3F;
 
 /// 名前の指す所。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Place {
-    /// `\\.\pipe\` の下の名前 (大文字と小文字の違いを除いたもの)。
-    Pipe(FoldedPath),
+pub enum Place {
+    /// `\\.\pipe\` の下の名前 (大文字と小文字は書いたまま)。
+    Pipe(Parts),
     /// `\\localhost\pipe\` の下の名前。開くことはできるが、作ることはできない。
-    Host(FoldedPath),
+    Host(Parts),
     /// パイプの入れ物そのもの (`\\.\pipe`・`\\.\pipe\`)。区切りで終わるか。
     Root(bool),
     /// パイプでない装置。後ろに続く名前があるか。
@@ -34,7 +36,7 @@ pub(super) enum Place {
 /// # 契約
 /// - 拒む: 途中の部分が点か空白で終わる名前と、パイプの他の、コロンを含むか DOS の装置の名前で始まる装置は測っていない
 /// - 後: 装置の名前空間なら、最初の部分が `pipe` かで分ける。`\\localhost\pipe\` の下は [`Place::Host`]、他は [`Place::Elsewhere`] @test(pipe_names_read_like_windows) @test(sake::guests npname::the_default_host_matches_windows)
-pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
+pub fn place(text: &[u16]) -> Result<Place, Kernel32Case> {
     let doubled = text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator);
     if !doubled {
         return Ok(Place::Elsewhere);
@@ -62,15 +64,16 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
 ///
 /// # 契約
 /// - 後: 4 文字の頭が区切りも含めて `\\?\` か @test(pipe_names_read_like_windows)
-pub(super) fn exact(text: &[u16]) -> bool {
+#[must_use]
+pub fn exact(text: &[u16]) -> bool {
     text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])
 }
 
 /// WaitNamedPipe の名前の指す所。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Waited {
+pub enum Waited {
     /// パイプの名前。
-    Pipe(FoldedPath),
+    Pipe(Parts),
     /// `\\.\pipe\` で終わる、名前の空いたもの。
     Nameless,
     /// パイプの下でない名前。
@@ -81,7 +84,8 @@ pub(super) enum Waited {
 ///
 /// # 契約
 /// - 後: `\\.\pipe\` か `\\localhost\pipe\` の後ろの、`.` も `..` も終わりの点と空白も残した名前 (直後の重ねた区切りは一つ除く) @test(waited_names_read_as_written) @test(sake::guests npopen::the_default_host_matches_windows)
-pub(super) fn waited(text: &[u16]) -> Waited {
+#[must_use]
+pub fn waited(text: &[u16]) -> Waited {
     let parts = spread(text, false);
     let Some((head, rest)) = parts.split_at_checked(4) else { return Waited::Elsewhere };
     let [before, slash, host, pipes] = head else { return Waited::Elsewhere };
@@ -98,7 +102,7 @@ pub(super) fn waited(text: &[u16]) -> Waited {
                 Some((first, more)) if first.is_empty() => more,
                 Some(_) | None => names,
             };
-            Waited::Pipe(HostPath::new(names.iter().map(|part| Wtf8::from_units(part)).collect()).folded())
+            Waited::Pipe(names.to_vec())
         }
     }
 }
@@ -126,7 +130,7 @@ fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
 /// # 契約
 /// - 拒む: 途中の部分が点か空白で終わる名前は測っていない
 /// - 後: `.` と空の部分を除き、`..` で一つ戻し、終わりの点と空白を捨てた部分。区切りで終わる名前の後には空の部分がある @test(pipe_names_read_like_windows)
-fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
+fn folded_parts(text: &[u16]) -> Result<Parts, Kernel32Case> {
     let mut parts: Vec<Vec<u16>> = Vec::new();
     let mut open = false;
     let all = spread(text, false);
@@ -137,7 +141,7 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
             [] => open = at == last && !parts.is_empty(),
             [DOT] => {}
             [DOT, DOT] => drop(parts.pop()),
-            [.., DOT | SPACE] if at < last => return Err(PathError::Unsupported(Kernel32Case::NameEndsWithDotOrSpace)),
+            [.., DOT | SPACE] if at < last => return Err(Kernel32Case::NameEndsWithDotOrSpace),
             units => {
                 let kept = units.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map(|end| end.saturating_add(1)).absent(Absent::NotFound, 0);
                 if kept > 0 {
@@ -157,13 +161,13 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
 /// # 契約
 /// - 拒む: コロンを含むか DOS の装置の名前で始まる、パイプでない装置は測っていない
 /// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`] (区切りで終わるかを添える)。他は [`Place::Device`] @test(pipe_names_read_like_windows)
-fn device(parts: &[Vec<u16>]) -> Result<Place, PathError> {
+fn device(parts: &[Vec<u16>]) -> Result<Place, Kernel32Case> {
     let Some((first, rest)) = parts.split_first() else { return Ok(Place::Device(false)) };
     if ascii_eq(first, b"pipe") {
-        return Ok(if rest.iter().all(Vec::is_empty) { Place::Root(!rest.is_empty()) } else { Place::Pipe(HostPath::new(rest.iter().map(|part| Wtf8::from_units(part)).collect()).folded()) });
+        return Ok(if rest.iter().all(Vec::is_empty) { Place::Root(!rest.is_empty()) } else { Place::Pipe(rest.to_vec()) });
     }
     if first.contains(&COLON) || is_device(first) {
-        return Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace));
+        return Err(Kernel32Case::UncOrDeviceNamespace);
     }
     Ok(Place::Device(!rest.is_empty()))
 }
