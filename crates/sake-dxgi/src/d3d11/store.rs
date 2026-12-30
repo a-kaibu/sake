@@ -1,23 +1,13 @@
 //! 資源の中身の読み書き。段と枚の置き方は [`sake_d3d11_core::layout`]。
 
+pub(crate) use sake_d3d11_core::object::parts::Memory;
 use sake_d3d11_core::address::Window;
-use sake_save::Save;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::needs;
 use sake_d3d11_core::lives::Id;
 use sake_raster::shading::contents::Contents;
-
-/// 資源の中身のある所。
-#[derive(Debug, Save)]
-pub(crate) enum Memory {
-    /// ゲストから見えない資源。
-    Host(Contents),
-    /// 写像できる資源 (ゲストのメモリの領域)。
-    Guest(Va),
-}
 
 /// 資源 `id` の中身の `offset` から `len` バイト。
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32) -> Result<Vec<u8>, End>)]

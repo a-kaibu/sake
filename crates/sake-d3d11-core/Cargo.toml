@@ -9,7 +9,10 @@ description = "Direct3D 11 の、ゲストにも実行にも触れない計算�
 
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
+kome.workspace = true
+sake-mem.workspace = true
 sake-ordered.workspace = true
+sake-winapi.workspace = true
 flux-rs.workspace = true
 sake-num.workspace = true
 sake-raster.workspace = true

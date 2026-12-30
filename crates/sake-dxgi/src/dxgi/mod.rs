@@ -3,11 +3,12 @@
 //! Direct3D 11 の装置と資源は DXGI のインターフェイス (IDXGIDevice・IDXGIResource・IDXGISurface) も持ち、画面へ出す鎖は
 //! Direct3D 11 の資源を持つ。どちらの DLL のオブジェクトも一つの表 ([`object`]) に置き、`win/d3d11/` の処理の関数もこの状態を使う。
 
+pub(crate) use sake_d3d11_core::object::{Acquiring, Entering};
 use sake_user32::desk::Desk;
 use sake_d3d11_core::sharing::{Handles, Mutex};
 use sake_d3d11_core::lives::Objects;
 use sake_save::Save;
-use kome::{ObjectId, ThreadId};
+use kome::ThreadId;
 use sake_d3d11_core::lives::Id;
 use sake_ordered::BTreeMap;
 
@@ -45,24 +46,6 @@ pub struct Dxgi {
     pub(crate) mutexes: BTreeMap<Id, Mutex<Id, ThreadId>>,
     /// IDXGIKeyedMutex::AcquireSync で止めているスレッド。
     pub(crate) acquiring: BTreeMap<ThreadId, Acquiring>,
-}
-
-/// 共有の資源の錠を待つスレッド。
-#[derive(Clone, Copy, Debug, Save)]
-pub(crate) struct Acquiring {
-    /// 待っている錠の資源。
-    pub(crate) resource: Id,
-    /// 錠を渡されると立つ合図。
-    pub(crate) wake: ObjectId,
-}
-
-/// 装置の錠を待つスレッド。
-#[derive(Clone, Copy, Debug, Save)]
-pub(crate) struct Entering {
-    /// 待っている錠の装置。
-    pub(crate) device: Id,
-    /// 錠を渡されると立つ合図。
-    pub(crate) wake: ObjectId,
 }
 
 pub(crate) use self::adapter::SOFTWARE as SOFTWARE_ADAPTER;
