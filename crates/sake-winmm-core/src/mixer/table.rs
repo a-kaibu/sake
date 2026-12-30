@@ -1,6 +1,6 @@
 //! Windows 実機のミキサーの装置・線・コントロールの表と、ゲストへ書くバイト。
 
-use super::*;
+use super::LINE_SOURCE;
 
 /// Windows 実機の MIXERCAPSA。
 pub(super) struct Caps {
@@ -89,7 +89,7 @@ impl Control {
 /// # 契約
 /// - 後: 各語の 4 バイトを順に並べたもの @test(sake::guests mixer::the_default_host_matches_windows)
 pub(super) fn bytes(words: &[u32]) -> Vec<u8> {
-    sake::guest::le_bytes(words)
+    words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
 /// 名前と終わりの 0。

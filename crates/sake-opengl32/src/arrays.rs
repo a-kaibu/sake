@@ -1,7 +1,7 @@
 //! 頂点の配列の関数 (glVertexPointer・glDrawArrays など)。要素は、呼び出したときにゲストのメモリから読み、値を渡す呼び出しに直す。
 
 use sake_gl::memory::Places;
-use sake_gl::array::{Array, PickKind, PlaceName, Shape, Woven};
+use sake_gl::array::{PickKind, calls};
 use sake_gl::buffer::{Listing, Source};
 use sake_gl::command::Command;
 use sake_gl::context::Context;
@@ -15,87 +15,34 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::batch;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Coord, Extent, GlBits, GlEnum, GlInt};
+use sake::win::args::{Coord, Extent, GlEnum, GlInt};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::cases::Opengl32Case;
-use super::commands::Tell;
 use super::lists::read_list;
 use super::orders::{submit, taken};
-use super::query::{ask, ask_both};
+use super::query::ask_both;
+use super::view::view;
 
 /// 頂点の配列の関数。
 pub static APIS: [Api; 15] = [
     api!(Opengl32, "glArrayElement", gl_array_element),
-    api!(Opengl32, "glColorPointer", Tell(|context: &mut Context, (GlInt(size), GlEnum(kind), GlInt(stride), at): (GlInt, GlEnum, GlInt, Va)| context.arrays.point(Array::Color, Shape { size, kind, stride }, at.get()))),
-    api!(Opengl32, "glDisableClientState", Tell(|context: &mut Context, (GlEnum(array),): (GlEnum,)| enable(context, array, false))),
+    api!(Opengl32, "glColorPointer", narrow pure(view) calls::color_pointer),
+    api!(Opengl32, "glDisableClientState", narrow pure(view) calls::disable_client_state),
     api!(Opengl32, "glDrawArrays", gl_draw_arrays),
     api!(Opengl32, "glDrawElements", gl_draw_elements),
-    api!(Opengl32, "glEdgeFlagPointer", Tell(|context: &mut Context, (GlInt(stride), at): (GlInt, Va)| context.arrays.point(Array::Edge, Shape { size: 1, kind: FLAG, stride }, at.get()))),
-    api!(Opengl32, "glEnableClientState", Tell(|context: &mut Context, (GlEnum(array),): (GlEnum,)| enable(context, array, true))),
-    api!(Opengl32, "glGetPointerv", gl_get_pointerv),
-    api!(Opengl32, "glIndexPointer", Tell(|context: &mut Context, (GlEnum(kind), GlInt(stride), at): (GlEnum, GlInt, Va)| context.arrays.point(Array::Index, Shape { size: 1, kind, stride }, at.get()))),
-    api!(Opengl32, "glInterleavedArrays", gl_interleaved_arrays),
-    api!(Opengl32, "glNormalPointer", Tell(|context: &mut Context, (GlEnum(kind), GlInt(stride), at): (GlEnum, GlInt, Va)| context.arrays.point(Array::Normal, Shape { size: 3, kind, stride }, at.get()))),
-    api!(Opengl32, "glPopClientAttrib", Tell(|context: &mut Context, (): ()| context.pop_client())),
-    api!(Opengl32, "glPushClientAttrib", Tell(|context: &mut Context, (GlBits(mask),): (GlBits,)| context.push_client(mask))),
-    api!(Opengl32, "glTexCoordPointer", Tell(|context: &mut Context, (GlInt(size), GlEnum(kind), GlInt(stride), at): (GlInt, GlEnum, GlInt, Va)| context.arrays.point(Array::Coord, Shape { size, kind, stride }, at.get()))),
-    api!(Opengl32, "glVertexPointer", Tell(|context: &mut Context, (GlInt(size), GlEnum(kind), GlInt(stride), at): (GlInt, GlEnum, GlInt, Va)| context.arrays.point(Array::Vertex, Shape { size, kind, stride }, at.get()))),
+    api!(Opengl32, "glEdgeFlagPointer", narrow pure(view) calls::edge_flag_pointer),
+    api!(Opengl32, "glEnableClientState", narrow pure(view) calls::enable_client_state),
+    api!(Opengl32, "glGetPointerv", narrow pure(view) calls::get_pointerv),
+    api!(Opengl32, "glIndexPointer", narrow pure(view) calls::index_pointer),
+    api!(Opengl32, "glInterleavedArrays", narrow pure(view) calls::interleaved_arrays),
+    api!(Opengl32, "glNormalPointer", narrow pure(view) calls::normal_pointer),
+    api!(Opengl32, "glPopClientAttrib", narrow pure(view) calls::pop_client_attrib),
+    api!(Opengl32, "glPushClientAttrib", narrow pure(view) calls::push_client_attrib),
+    api!(Opengl32, "glTexCoordPointer", narrow pure(view) calls::tex_coord_pointer),
+    api!(Opengl32, "glVertexPointer", narrow pure(view) calls::vertex_pointer),
 ];
-
-/// 縁の配列の型 (GL_UNSIGNED_BYTE)。
-const FLAG: u32 = 0x1401;
-/// GL_FEEDBACK_BUFFER_POINTER。
-const FEEDBACK_PLACE: u32 = 0xdf0;
-/// GL_SELECTION_BUFFER_POINTER。
-const SELECTION_PLACE: u32 = 0xdf3;
-
-/// 語 `array` の配列を使うかを変える (glEnableClientState・glDisableClientState)。
-///
-/// # 契約
-/// - 後: いつも成功。配列でない語は何も変えない @test(sake::guests glarray::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Context, u32, bool) -> Result<(), GlError>)]
-const fn enable(context: &mut Context, array: u32, enabled: bool) -> Result<(), GlError> {
-    if let Some(array) = Array::new(array) {
-        context.arrays.enable(array, enabled);
-    }
-    Ok(())
-}
-
-/// # 契約
-/// - 拒む: 形の表の後の語は [`Opengl32Case::WeavePastTable`]
-/// - 後: いつも 0。まとめた並びを覚える。glBegin と glEnd の間は GL_INVALID_OPERATION、知らない形は GL_INVALID_ENUM、負の間は GL_INVALID_VALUE で何も覚えない @test(sake::guests glarray::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, Va)) -> Result<Reply, End>)]
-fn gl_interleaved_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(form), GlInt(stride), at): (GlEnum, GlInt, Va)) -> Result<Reply, End> {
-    let woven = Woven { form, stride };
-    let past = ask(ctx, |context| {
-        context.outside()?;
-        if woven.is_past_table() {
-            return Ok(true);
-        }
-        context.arrays.weave(woven, at.get()).map(|()| false)
-    });
-    if past == Some(true) { Err(unsupported("glInterleavedArrays", Opengl32Case::WeavePastTable)) } else { Ok(Reply::Return(0)) }
-}
-
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: いつも 0。配列の番地を書く。折り返しと選択の置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM、glBegin と glEnd の間は GL_INVALID_OPERATION で何も書かない @test(sake::guests glarray::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_get_pointerv(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), out): (GlEnum, Va)) -> Result<Reply, End> {
-    let place = ask(ctx, |context| {
-        context.outside()?;
-        if matches!(name, FEEDBACK_PLACE | SELECTION_PLACE) {
-            return Ok(0);
-        }
-        PlaceName::new(name).map(|name| context.arrays.place(name)).ok_or(GlError::InvalidEnum)
-    });
-    if let Some(place) = place && let Err(reply) = ctx.write_or_raise(out, &place.to_le_bytes())? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(0))
-}
 
 /// 使う配列の要素 `picks` を、順に読んで呼び出しに直す。並びがバッファにあれば、そのバッファから読む。
 ///

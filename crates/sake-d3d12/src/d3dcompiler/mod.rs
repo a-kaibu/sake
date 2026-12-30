@@ -11,23 +11,13 @@ pub mod cases {
     //! d3dcompiler_47 の、扱わない使い方 ([`sake_d3d12_core::compiler::cases`])。
     pub use sake_d3d12_core::compiler::cases::D3dcompilerCase;
 }
-mod compiling;
 use sake_user32::desk::Desk;
-use sake_shader::{disassemble, preprocess};
-mod disassembling;
-mod files;
-mod needs;
-mod preprocessing;
 pub(crate) mod reflect;
-pub(crate) mod task;
+mod source;
 mod views;
 pub mod vtables;
 
 use sake_save::Save;
-use sake::win::leaf::Continues;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use sake::end::End;
 
 use sake_d3d12_core::compiler::blob::Blobs;
 
@@ -40,21 +30,12 @@ pub struct D3dcompiler {
     reflections: sake_d3d12_core::compiler::reflect::Reflections,
 }
 
-sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task, over Desk, interfaces &vtables::INTERFACES);
-
-impl Continues for D3dcompiler {
-    fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, next: task::Task, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        task::returned(ctx, next, result, contents)
-    }
-}
+sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3dcompiler/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
-    &compiling::APIS,
-    &disassembling::APIS,
-    &files::APIS,
-    &preprocessing::APIS,
+    &source::APIS,
     &reflect::APIS,
 ];
 
