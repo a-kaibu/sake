@@ -4,7 +4,6 @@ use sake::win::args::{DataLength, Flags, MmioHandle, Offset, SeekOrigin};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
@@ -50,41 +49,6 @@ pub(super) fn mmio_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, from, count): (M
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Offset, SeekOrigin)) -> Result<Reply, End>)]
 pub(super) fn mmio_seek(ctx: &mut Ctx<'_, '_, Winmm>, (handle, offset, origin): (MmioHandle, Offset, SeekOrigin)) -> Result<Reply, End> {
     begin(ctx, handle.0, FAILED, Operation::Seek { offset: offset.0, origin: origin.0 })
-}
-
-/// # 契約
-/// - 拒む: 0 でない旗、[`opened`] の拒むもの、書けない MMIOINFO は `Unsupported`
-/// - 後: ファイルの状態を MMIOINFO に書いて 0。NULL と閉じた番号は何も書かずに 5 @test(sake::guests mmiowrite::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn mmio_get_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "mmioGetInfo";
-    if flags.0 != 0 {
-        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
-    }
-    first_use(ctx)?;
-    let Some(found) = opened(ctx.dll(), API, handle.0)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    let words = sake::guest::le_bytes(&found.file.words(handle.0));
-    abi::write_bytes(ctx.process(), ctx.env(), info, &words).or_unsupported(API, WinmmCase::UnwritableMmioInfo)?;
-    Ok(Reply::Return(DONE))
-}
-
-/// # 契約
-/// - 拒む: 0 でない旗、[`opened`] の拒むもの、読めない MMIOINFO は `Unsupported`
-/// - 後: 呼び手の進めた欄 ([`File::take`]) を取り込んで 0。NULL と閉じた番号は 5 @test(sake::guests mmiowrite::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn mmio_set_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "mmioSetInfo";
-    if flags.0 != 0 {
-        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
-    }
-    first_use(ctx)?;
-    let Some(mut found) = opened(ctx.dll(), API, handle.0)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    let given = read_info(ctx, API, info.get())?;
-    found.file.take(&given);
-    ctx.dll_mut().mmio.open.insert(handle.0, found);
-    Ok(Reply::Return(DONE))
 }
 
 /// # 契約

@@ -13,7 +13,9 @@ pub mod machine;
 #[cfg(kani)]
 mod machine_proofs;
 mod opening;
+pub mod calls;
 pub mod procs;
+pub mod table;
 mod riff;
 mod stream;
 pub mod want;
@@ -27,6 +29,10 @@ use sake_save::Save;
 sake_core::cases! {
     /// mmio の関数の進み方の、扱わない使い方。
     MmioCase {
+        UnwritableMmioInfo = "書けない MMIOINFO",
+        UnreadableMmioInfo = "読めない MMIOINFO",
+        UnopenedMmio = "開いていない HMMIO",
+        OtherMmioFlags = "測っていない mmio の旗",
         GrowCallersBuffer = "呼び手の入れ物を伸ばすメモリのファイル (Windows では壊れる)",
         MemoryFileMessage = "メモリのファイルへの知らせ",
         MmioBufferUnavailable = "確保できない mmio の入れ物",

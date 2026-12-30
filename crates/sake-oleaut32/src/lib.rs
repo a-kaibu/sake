@@ -12,7 +12,6 @@ extern crate flux_core;
 
 mod answer;
 mod bstr;
-pub mod cases;
 mod errinfo;
 mod needs;
 mod parse;

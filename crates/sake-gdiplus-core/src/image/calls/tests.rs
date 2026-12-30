@@ -15,7 +15,10 @@ use crate::cases::GdiplusCase;
 use crate::image::create::{Create, Dispose, Discarded};
 use crate::image::leave::{Discard, leave, share};
 use crate::image::sheets::Source;
+use crate::image::sheets::Loan;
 use crate::testing::{BASE, Mapped, PLACES};
+
+mod write;
 
 struct World {
     running: bool,

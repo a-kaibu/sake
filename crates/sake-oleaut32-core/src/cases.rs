@@ -1,6 +1,6 @@
 //! oleaut32 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// oleaut32 の、扱わない使い方。
     Oleaut32Case {
         ArithmeticTable = "算術符号の表 (DAC)",

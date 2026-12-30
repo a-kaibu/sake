@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod adapters;
 pub mod alloc;
 pub mod args;
+pub mod bstr;
 pub mod dllversion;
 pub mod error;
 pub mod guest;
