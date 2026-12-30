@@ -90,6 +90,18 @@ fn each_object_keeps_one_handle() {
     assert_ne!(station, desktop);
     assert_eq!(value(get_process_window_station(world.state(), ())), station);
     assert_eq!(value(get_thread_desktop(world.state(), (ThreadNumber(7),))), desktop);
-    assert_eq!(value(get_thread_desktop(world.state(), (ThreadNumber(0),))), Some(0));
-    assert!(matches!(get_thread_desktop(world.state(), (ThreadNumber(8),)), Err(Halt::Refused(_))));
+}
+
+proptest! {
+    /// 0 は NULL、プロセスのスレッドの番号は同じデスクトップ、他の番号は扱わない。
+    #[test]
+    fn only_a_thread_of_the_process_has_a_desktop(id in prop_oneof![Just(0u32), Just(7), any::<u32>()]) {
+        let mut world = World::new();
+        let answer = get_thread_desktop(world.state(), (ThreadNumber(id),));
+        match id {
+            0 => prop_assert_eq!(value(answer), Some(0)),
+            7 => prop_assert!(value(answer).is_some_and(|handle| handle != 0)),
+            _ => prop_assert!(matches!(answer, Err(Halt::Refused(_)))),
+        }
+    }
 }

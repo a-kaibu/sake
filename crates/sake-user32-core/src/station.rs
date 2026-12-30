@@ -14,7 +14,6 @@ mod tests;
 use sake_core::end::Case;
 use sake_kernel32_core::encoding::Encoding;
 use sake_kernel32_core::handles::{Object, Session};
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::{DataLength, Handle, Index, ThreadNumber};
 use sake_winapi::error::WinError;
@@ -158,7 +157,7 @@ impl View<'_> {
             }
         };
         let text = named.text(index.0).ok_or_else(|| refused(User32Case::OtherObjectInformation))?;
-        let len = u32::try_from(text.len()).ok().absent(Absent::PastEnd, u32::MAX);
+        let len = text.bytes().fold(0u32, |len, _| len.saturating_add(1));
         match sized(len, encoding, length.0) {
             Ok(size) => {
                 let bytes: Vec<u8> = match encoding {
