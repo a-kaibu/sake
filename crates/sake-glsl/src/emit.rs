@@ -232,7 +232,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
             own.push((variable.name.clone(), spelled("a_", &variable.name), variable.kind));
         }
     }
-    let multi = fixed::UNITS.iter().zip(vertex.multi).filter(|(_, used)| *used).map(|(unit, _)| (unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
+    let mut multi = Vec::new();
+    for (unit, used) in fixed::UNITS.iter().zip(vertex.multi) {
+        if used {
+            multi.push((unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
+        }
+    }
     for (name, text, kind) in colored.into_iter().chain(multi).chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
