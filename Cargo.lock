@@ -3021,6 +3021,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-tablegen",
  "sake-winapi",
 ]
