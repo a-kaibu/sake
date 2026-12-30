@@ -7,10 +7,10 @@ description: Ubuntu のパッケージを、時間を限って入れる
 inputs:
   has:
     description: もうあれば何もしない実行ファイルの名前かパス
-    default: /usr/lib/llvm-18/bin/lld-link
+    required: true
   packages:
     description: パッケージの名前 (空白区切り)
-    default: lld-18
+    required: true
 runs:
   using: composite
   steps:

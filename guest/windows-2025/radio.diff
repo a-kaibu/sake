@@ -1,0 +1,5 @@
+--- guest/radio.golden
++++ windows-2025/radio
+@@ -518 +518 @@
+-  msg=0x00000138 error=0x000004d2 lparam=0x00000000 text=0x00000000 back=0x00ffffff mode=0x00000002 font=0x00000002
++  msg=0x00000138 error=0x00000000 lparam=0x00000000 text=0x00000000 back=0x00ffffff mode=0x00000002 font=0x00000002
