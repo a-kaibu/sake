@@ -3,8 +3,9 @@
 //! QueryInterface・GetParent・GetBuffer が受ける IID を名前に変える。名前の無い IID はどのインターフェイスでもなく、
 //! どのオブジェクトも答えない (guest/dxgifirst.golden の nothing、guest/d3d11device.golden の other)。
 
-use sake::win::ole32::com::guid;
-use sake_d3d11_core::faces::Iid;
+use sake_num::guid;
+
+use super::Iid;
 
 /// IID と名前の表。
 const NAMES: [([u8; 16], Iid); 115] = [
@@ -179,8 +180,9 @@ const NAMES: [([u8; 16], Iid); 115] = [
 ///
 /// # 契約
 /// - 拒む: 表に無い IID は `None`
-/// - 後: 表の名前 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(every_name_is_found_once)
-pub(crate) fn iid(bytes: &[u8; 16]) -> Option<Iid> {
+/// - 後: 表の名前 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake_d3d11_core::faces::names::tests::every_name_is_found_once)
+#[must_use]
+pub fn iid(bytes: &[u8; 16]) -> Option<Iid> {
     NAMES.iter().find(|(known, _)| known == bytes).map(|(_, name)| *name)
 }
 

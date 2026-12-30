@@ -12,8 +12,6 @@ use sake::win::args::ComObject;
 
 use kome::Resource;
 
-use super::iid;
-use sake_d3d11_core::resource::MISC_STRUCTURED;
 use sake_d3d11_core::faces::{Face, Iid, Shape};
 use sake_d3d11_core::lives::{Cleanup, Id, Object, Refused, Remains};
 use super::vtables;

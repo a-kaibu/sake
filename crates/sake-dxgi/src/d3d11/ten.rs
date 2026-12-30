@@ -16,7 +16,7 @@ use crate::dxgi::object::ended;
 use sake_d3d11_core::object::lookup::profile;
 use super::create::{finish, words};
 use super::map::located;
-use crate::dxgi::object::{face, put, put_words};
+use crate::dxgi::object::put_words;
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 
 /// D3D10 の資源を作る: 説明を読んで `check` で確かめ、面 `seen` を書く。
@@ -79,27 +79,6 @@ pub(super) fn create_texture2d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, 
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture3d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     created(ctx, "ID3D10Device1::CreateTexture3D", args, ten::volume, Face::D3d10Volume)
-}
-
-/// D3D10 の資源の GetDevice。
-///
-/// # 契約
-/// - 拒む: 面でないか、書けない出力先なら `End`
-/// - 後: ID3D10Device の面を持つ装置 (D3D10 の装置と、その形の状態を作った D3D11 の装置) の資源なら面を返して参照を一つ増やし、ほかは NULL @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(sake::guests d3d11ctxten::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_device10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10DeviceChild::GetDevice";
-    let id = ctx.dll().id(API, this.0)?;
-    let device = ctx.dll().device_of(id)?;
-    let addr = if ctx.dll().answers_ten(device)? {
-        ctx.dll_mut().retain(device)?;
-        face(ctx, device, Face::Device10)?
-    } else {
-        0
-    };
-    put(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(0))
 }
 
 /// 資源 `this` の番 `sub` を写し、`out` へ、写せれば番地と歩幅の先頭 `count` 語を、写せなければ 0 を `count` 語書く。

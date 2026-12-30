@@ -1,5 +1,7 @@
 //! 直ちの文脈の仮想関数の表。
 
+use sake_d3d11_core::object::unknown::{AddRef, GetDevice, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
+use crate::dxgi::views::unknown;
 use sake_d3d11_core::object::binding::{ClearState, Compute, Domain, Flush, Geometry, GetBlendState, GetConstantBuffers, GetConstantBuffers1, GetDepthStencilState, GetIndexBuffer, GetInputLayout, GetRasterState, GetRenderTargets, GetRenderTargetsAndViews, GetSamplers, GetShader, GetShaderResources, GetStreamTargets, GetUnorderedViews, GetVertexBuffers, Hull, Pixel, SetBlendState, SetConstantBuffers, SetConstantBuffers1, SetDepthStencilState, SetIndexBuffer, SetInputLayout, SetRasterState, SetRenderTargets, SetRenderTargetsAndViews, SetSamplers, SetShader, SetShaderResources, SetStreamTargets, SetUnorderedViews, SetVertexBuffers, Vertex};
 use crate::dxgi::views::binding;
 use sake_d3d11_core::object::context::{get_type, context_word, mark_with_number, annotation_status, ia_set_primitive_topology, ia_get_primitive_topology};
@@ -11,13 +13,10 @@ use crate::d3d11::compute::{copy_structure_count, dispatch, dispatch_indirect};
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view, clear_unordered_access_view_float, clear_unordered_access_view_uint, clear_view};
 use crate::d3d11::command::{execute_command_list, finish_command_list};
 use crate::d3d11::context_state::swap_context_state;
-use crate::d3d11::context::get_device;
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_indexed_instanced_indirect, draw_instanced, draw_instanced_indirect, draw_vertices};
 use crate::d3d11::copy::{copy_resource, copy_subresource_region, copy_subresource_region1, discard_resource, discard_view, discard_view1, update_subresource, update_subresource1};
 use crate::d3d11::map::{map, unmap};
 use crate::d3d11::query::{begin, end, get_data, get_predication, set_predication};
-use crate::dxgi::object::{add_ref, drop_reference, query_interface};
-use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
 use sake::win::api::api;
 use crate::d3d11::resource::{get_resource_min_lod, set_resource_min_lod};
 use sake::win::ole32::com::{Interface, Slot};
@@ -27,13 +26,13 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
     name: "ID3D11DeviceContext2",
     slots: &[
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::AddRef", add_ref)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Release", drop_reference)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetDevice", get_device)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetPrivateData", get_private_data)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetPrivateData", set_private_data)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetDevice", narrow step(unknown) GetDevice)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetPrivateData", narrow step(unknown) GetPrivateData)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSSetConstantBuffers", narrow step(binding) SetConstantBuffers<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::PSSetShaderResources", narrow step(binding) SetShaderResources<Pixel>)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::PSSetShader", narrow step(binding) SetShader<Pixel>)),

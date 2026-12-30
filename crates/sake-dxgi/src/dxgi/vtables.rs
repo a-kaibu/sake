@@ -3,6 +3,8 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use sake_d3d11_core::object::unknown::{AddRef, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
+use crate::dxgi::views::unknown;
 use super::modes::get_display_mode_list;
 use crate::d3d11::device::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, trim};
 use crate::dxgi::views::{described, objects};
@@ -11,8 +13,7 @@ use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_s
 use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
 use super::status::{create_software_adapter, is_current, register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, shared_resource_adapter_luid, unregister_occlusion, unregister_stereo};
 use super::work::{create_surface, enqueue_set_event, offer_resources, query_residency, reclaim_resources};
-use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
-use super::private::{get_private_data, set_private_data, set_private_data_interface};
+use super::object::{get_owner, get_parent};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
 use crate::d3d11::sharing::get_shared_handle;
 use crate::d3d11::keyed::{acquire_sync, release_sync};
@@ -24,12 +25,12 @@ pub static IDXGIFACTORY2: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGIFactory2",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", enum_adapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", make_window_association)),
@@ -57,12 +58,12 @@ pub static IDXGIADAPTER2: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGIAdapter2",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::EnumOutputs", enum_outputs)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc", get_desc)),
@@ -77,12 +78,12 @@ pub static IDXGIOUTPUT: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGIOutput",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIOutput::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIOutput::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGIOutput::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIOutput::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetDesc", output_desc)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetDisplayModeList", get_display_mode_list)),
@@ -104,12 +105,12 @@ pub static IDXGISWAPCHAIN3: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGISwapChain3",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", get_owner)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", present)),
@@ -152,12 +153,12 @@ pub static IDXGIDEVICE3: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGIDevice3",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetAdapter", get_adapter)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::CreateSurface", create_surface)),
@@ -178,12 +179,12 @@ pub static IDXGIKEYEDMUTEX: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGIKeyedMutex",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetDevice", get_owner)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AcquireSync", acquire_sync)),
@@ -196,12 +197,12 @@ pub static IDXGIRESOURCE1: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGIResource1",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIResource1::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetDevice", get_owner)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetSharedHandle", get_shared_handle)),
@@ -218,12 +219,12 @@ pub static IDXGISURFACE2: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
     name: "IDXGISurface2",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGISurface2::QueryInterface", query_interface)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::AddRef", add_ref)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::Release", drop_reference)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateData", set_private_data)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetDevice", get_owner)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetDesc", describe_surface)),
