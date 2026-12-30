@@ -5,18 +5,17 @@
 //! WSAENOTSOCK。
 
 use sake_kernel32_core::handles::{Handle, SocketKey};
-use sake_save::Save;
 use sake_winapi::args::SocketHandle;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
-use super::select::{self, Selection};
+use super::select;
+use super::waiting::{Call, Next, Waiting};
 use super::{Opened, Winsock, connect, datagram, destination, failed, stream};
 use crate::cases::Ws2_32Case;
 use crate::inet::Endpoint;
 use crate::socket::{Family, Lookup};
-use crate::winsock::stream::{Failure, Filling};
 
 /// 待つ呼び出しが外へ頼むこと。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,80 +30,6 @@ pub enum SocketAsk {
 
 impl Ask for SocketAsk {
     type Reply = ();
-}
-
-/// 続ける呼び出し。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Call {
-    /// `at` (ナノ秒) に理由 `failure` で失敗する接続。
-    Connect {
-        /// 失敗が分かる時刻。
-        at: u64,
-        /// 失敗の理由。
-        failure: Failure,
-    },
-    /// 受け付け。
-    Accept {
-        /// 相手の番地の入れ物。
-        name: Va,
-        /// その長さの入れ物。
-        length: Va,
-    },
-    /// 送り。
-    Send {
-        /// 中身。
-        data: Va,
-        /// 長さ。
-        len: u32,
-    },
-    /// 受け。
-    Receive {
-        /// 入れ物。
-        data: Va,
-        /// 埋まり具合。
-        filling: Filling,
-        /// MSG_PEEK。
-        keep: bool,
-    },
-    /// 集合を見る (select)。[`Waiting`] のソケットは集合の初めのもの。
-    Select(Selection),
-    /// UDP の受け。
-    ReceiveFrom {
-        /// 入れ物。
-        data: Va,
-        /// 長さ。
-        len: u32,
-        /// MSG_PEEK。
-        keep: bool,
-        /// 送り手の番地の入れ物 (0 なら書かない)。
-        name: Va,
-        /// その長さの入れ物。
-        name_length: Va,
-    },
-    /// 呼ぶ側の返事を待つ、外への接続。
-    Dialing,
-}
-
-/// 呼び出し一つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Waiting {
-    /// 呼び出したソケットの番号。
-    pub socket: u32,
-    /// そのソケットの通し番号。
-    pub key: SocketKey,
-    /// 続ける呼び出し。
-    pub call: Call,
-}
-
-/// 頼みが済んだ後の続き。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Next {
-    /// 答える。
-    Finish(Answer),
-    /// 呼び出しを試す。
-    Attempt(Waiting),
-    /// 表が変わったので起こしてから、答える。
-    Changed(Answer),
 }
 
 /// 呼び出しの一度の試み。
@@ -293,7 +218,7 @@ macro_rules! blocking {
             type Args = $args;
             type State<'a> = $crate::sockets::blocking::Blocking<'a>;
             type Ask = $crate::sockets::blocking::SocketAsk;
-            type Next = $crate::sockets::blocking::Next;
+            type Next = $crate::sockets::waiting::Next;
 
             fn start(mut state: Self::State<'_>, args: Self::Args) -> Result<$crate::sockets::blocking::Flow, sake_winapi::step::Halt> {
                 $start(&mut state, args)

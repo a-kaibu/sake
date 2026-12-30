@@ -10,7 +10,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::blocking::{Blocking, Call, Flow, Next, Outcome, SocketAsk, Tried, Waiting, blocking, told_after};
+use super::blocking::{Blocking, Flow, Outcome, SocketAsk, Tried, blocking, told_after};
+use super::waiting::{Call, Next, Waiting};
 use super::{Opened, answered, done, error_of_denied, failed, put_name, told, too_short};
 use crate::cases::Ws2_32Case;
 use crate::inet::Transport;

@@ -13,7 +13,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, bad_buffer, blocking, told_after};
+use super::blocking::{Blocking, Flow, Outcome, Tried, bad_buffer, blocking, told_after};
+use super::waiting::{Call, Waiting};
 use super::stream::{self, MSG_PEEK, MSG_REFUSED, MSG_WAITALL};
 use super::{Opened, error_of_denied, failed, put_name, too_short};
 use crate::cases::Ws2_32Case;

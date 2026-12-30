@@ -15,6 +15,7 @@ pub mod make;
 pub mod options;
 pub mod select;
 pub mod stream;
+pub mod waiting;
 #[cfg(test)]
 mod tests;
 

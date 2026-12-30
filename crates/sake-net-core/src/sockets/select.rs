@@ -11,7 +11,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::blocking::{Blocking, Call, Flow, Tried, Waiting, blocking};
+use super::blocking::{Blocking, Flow, Tried, blocking};
+use super::waiting::{Call, Waiting};
 use super::listed::read_set;
 use super::failed;
 use crate::cases::Ws2_32Case;

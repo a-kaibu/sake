@@ -9,7 +9,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, bad_buffer, blocking};
+use super::blocking::{Blocking, Flow, Outcome, Tried, bad_buffer, blocking};
+use super::waiting::{Call, Waiting};
 use super::datagram::{self, Receiving, Sending};
 use super::{Opened, error_of_denied, failed};
 use crate::cases::Ws2_32Case;
