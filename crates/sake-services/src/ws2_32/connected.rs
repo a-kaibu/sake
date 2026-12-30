@@ -18,14 +18,14 @@ use sake::win::handles::{Handle, Object, SocketKey};
 use sake::win::state;
 use sake_net_core::inet::Transport;
 use sake_net_core::socket::Family;
-use sake_net_core::winsock::stream::{Connected, Dial, Failure};
+use sake_net_core::winsock::stream::{Connected, Dial};
 
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{Opened, answered, destination, error_of, opened, owner, put_name, too_short, traits};
+use crate::ws2_32::shared::{answered, destination, find, opened, owner, put_name, too_short, traits};
+use sake_net_core::sockets::{Opened, SOCKET_ERROR, error_of_denied as error_of, told};
 use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::datagram::{self};
 use crate::ws2_32::selected;
-use crate::ws2_32::socket::{SOCKET_ERROR, find};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 
 mod transfer;
@@ -63,16 +63,6 @@ pub(super) fn failed(ctx: &mut Ctx<'_, '_, Ws2_32>, error: WinError) -> Result<S
 pub(super) fn succeeded(ctx: &mut Ctx<'_, '_, Ws2_32>, value: u32) -> Result<Step, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Step::Done(Reply::Return(value)))
-}
-
-/// つながらなかった理由 `failure` の Windows のエラー。
-pub(super) const fn told(failure: Failure) -> WinError {
-    match failure {
-        Failure::Refused => WinError::WSA_CONNECTION_REFUSED,
-        Failure::Unreachable => WinError::WSA_NETWORK_UNREACHABLE,
-        Failure::NoAddress => WinError::WSA_ADDRESS_NOT_AVAILABLE,
-        Failure::TimedOut => WinError::WSA_TIMED_OUT,
-    }
 }
 
 /// 外へ頼んだ接続の成り行きを一度確かめる。
