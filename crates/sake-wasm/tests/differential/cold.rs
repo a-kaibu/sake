@@ -154,6 +154,20 @@ fn v8_translates_during_sustained_execution() {
     assert!(hot.compiled > 0);
 }
 
+/// 実行量を一周ずつ渡す。前の実行の入口へ戻っても短い周とは数えず、通算の回数で訳す。
+#[test]
+fn v8_counts_visits_but_forgets_recent_entries_between_runs() {
+    let (ram, cpu) = super::harness::program(&[0x40, 0xEB, 0xFD]);
+    let profile = TargetProfile::V8;
+    let mut translator = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
+    for _ in 0..profile.translate_after {
+        super::harness::same_for(&mut translator, &ram, cpu, None, 2);
+    }
+    assert_eq!(translator.stats().translated, 0);
+    super::harness::same_for(&mut translator, &ram, cpu, None, 2);
+    assert_eq!(translator.stats().compiled, 2);
+}
+
 /// 別のメモリへ移って置き場を空にしたら、冷たい入口の回数も忘れる: ループの頭へ translate_after より少なく
 /// 入るプログラムを二つのメモリで一度ずつ走らせても、どちらも参照実行器だけで走り何も翻訳しない。
 #[test]
