@@ -491,14 +491,14 @@ process_globals = []
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
 dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-font", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered", "sake-shape"]
 unsafe = false
-unexplained = 34
+unexplained = 30
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 18
-calculations = 96
+swappable = 2
+calculations = 60
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -933,7 +933,7 @@ process_globals = []
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num"]
+dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num", "sake-geom"]
 unsafe = false
 host_io = []
 io_paths = []
