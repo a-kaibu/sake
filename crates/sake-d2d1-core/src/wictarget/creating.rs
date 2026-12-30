@@ -5,9 +5,10 @@ use sake_vector::form::{self, DPI, Format, LARGEST};
 use sake_vector::real::Real;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
-use sake_winapi::invoke::{Argument, Invoke, Returned, Slot};
+use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use super::calls::invoke;
 use super::{Asked, Call, Create, Creating, Job, created};
 use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{given, put, refused, words};
@@ -18,8 +19,6 @@ mod tests;
 
 /// D2D1_RENDER_TARGET_TYPE_HARDWARE。WIC の描画先は作れない。
 const HARDWARE: u32 = 2;
-/// WICBitmapLockRead と WICBitmapLockWrite。
-const LOCK_BOTH: u32 = 3;
 
 /// 作る描画先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,27 +60,9 @@ pub enum Wicked {
 
 type Stepped = Result<Step<Wicking, Wicked>, Halt>;
 
-/// 呼び出し `call` をゲストの関数の呼び出しにする。
-fn invoke(shaper: &mut Shaper<'_>, call: Call) -> Result<Invoke, Halt> {
-    let out = || Argument::Block(vec![0; 4]);
-    let (object, slot, rest) = match call {
-        Call::AddRef(object) => (object, Slot::ADD_REF, Vec::new()),
-        Call::Release(object) => (object, Slot::RELEASE, Vec::new()),
-        Call::Size(source) => (source, Slot(3), vec![out(), out()]),
-        Call::Format(source) => (source, Slot(4), vec![Argument::Block(vec![0; 16])]),
-        Call::Lock { bitmap, size: [width, height] } => {
-            let whole = [0, 0, width, height].iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
-            (bitmap, Slot(8), vec![Argument::Block(whole), Argument::Value(LOCK_BOTH), out()])
-        }
-        Call::Data(lock) => (lock, Slot(5), vec![out(), out()]),
-        Call::Stride(lock) => (lock, Slot(4), vec![out()]),
-    };
-    Invoke::method(&mut shaper.guest, ComObject(object), slot, rest)
-}
-
 /// 方法を呼び、戻ったら `step` を続ける。
 fn calling(shaper: &mut Shaper<'_>, call: Call, step: Creating) -> Stepped {
-    Ok(Step::Ask(Wicking::Call(invoke(shaper, call)?), Wicked::Calling(step)))
+    Ok(Step::Ask(Wicking::Call(invoke(&mut shaper.guest, call)?), Wicked::Calling(step)))
 }
 
 /// NULL を書いて `code` を答える。

@@ -110,24 +110,7 @@ impl Rooms {
     }
 }
 
-/// 読めないファイルの答え。
-///
-/// # 契約
-/// - 後: Windows の答え @test(sake::guests wicpng::the_default_host_matches_windows) @kani(wic_faults_are_failures)
-pub(super) const fn faulted(fault: Fault) -> Refusal {
-    match fault {
-        Fault::Unknown => Refusal::ComponentNotFound,
-        Fault::Header => Refusal::UnknownImage,
-        Fault::Empty => Refusal::BadHeader,
-        Fault::Short => Refusal::StreamRead,
-        Fault::Pixels => Refusal::BadImage,
-        Fault::Argument => Refusal::InvalidArgument,
-        Fault::Overflow => Refusal::ValueOverflow,
-        Fault::Memory => Refusal::OutOfMemory,
-        Fault::Nothing => Refusal::FrameMissing,
-        Fault::Range => Refusal::ValueOutOfRange,
-    }
-}
+pub(super) use sake_windowscodecs_core::refusal::faulted;
 
 /// `base` から始まる中身 `data` のファイル。
 ///

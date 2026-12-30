@@ -1,5 +1,7 @@
 //! 失敗の答えとその HRESULT。全て Windows 実機 (guest/wicbitmap.golden・guest/wicedge.golden・guest/wicconvert.golden) で測った。
 
+use sake_image::Fault;
+
 #[cfg(kani)]
 mod proofs;
 
@@ -130,5 +132,25 @@ pub const fn code(refusal: Refusal) -> u32 {
         Refusal::ShortBuffer => of_windows(122),
         Refusal::TypeMismatch => 0x8002_0005,
         Refusal::TypeOverflow => 0x8002_000A,
+    }
+}
+
+/// 読めないファイルの答え。
+///
+/// # 契約
+/// - 後: Windows の答え @test(sake::guests wicpng::the_default_host_matches_windows) @kani(wic_faults_are_failures)
+#[must_use]
+pub const fn faulted(fault: Fault) -> Refusal {
+    match fault {
+        Fault::Unknown => Refusal::ComponentNotFound,
+        Fault::Header => Refusal::UnknownImage,
+        Fault::Empty => Refusal::BadHeader,
+        Fault::Short => Refusal::StreamRead,
+        Fault::Pixels => Refusal::BadImage,
+        Fault::Argument => Refusal::InvalidArgument,
+        Fault::Overflow => Refusal::ValueOverflow,
+        Fault::Memory => Refusal::OutOfMemory,
+        Fault::Nothing => Refusal::FrameMissing,
+        Fault::Range => Refusal::ValueOutOfRange,
     }
 }

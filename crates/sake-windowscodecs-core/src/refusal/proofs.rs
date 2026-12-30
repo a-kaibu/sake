@@ -1,6 +1,8 @@
 //! 失敗の HRESULT の性質。
 
-use super::{Refusal, code, of_windows};
+use sake_image::Fault;
+
+use super::{Refusal, code, faulted, of_windows};
 
 /// 失敗の答えはどれも失敗の HRESULT で、互いに違う。
 #[kani::proof]
@@ -47,4 +49,16 @@ fn wic_refusals_are_failures() {
     assert!((a == b) == (code(all[a]) == code(all[b])));
     let error: u32 = kani::any();
     assert_eq!(of_windows(error), 0x8007_0000 | (error & 0xffff));
+}
+
+/// 全ての読めない訳で: 答えは失敗の HRESULT で、違う訳は違う答え。
+#[kani::proof]
+#[kani::unwind(2)]
+fn wic_faults_are_failures() {
+    const FAULTS: [Fault; 10] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory, Fault::Nothing, Fault::Range];
+    let (a, b): (usize, usize) = (kani::any(), kani::any());
+    kani::assume(a < FAULTS.len() && b < FAULTS.len());
+    let (one, other) = (code(faulted(FAULTS[a])), code(faulted(FAULTS[b])));
+    assert!(one >= 0x8000_0000);
+    assert_eq!(one == other, a == b);
 }

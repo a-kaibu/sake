@@ -15,11 +15,10 @@ use sake::win::ole32::com::S_OK;
 mod drawing;
 mod compatible;
 pub(super) use sake_d2d1_core::canvases::{Place, Target};
-pub(super) use drawing::{renew, begin_draw, flush, end_draw};
+pub(super) use drawing::renew;
 pub(super) use compatible::{render_properties, create_compatible_render_target};
 
-/// D2DERR_RECREATE_TARGET。
-pub(super) const RECREATE_TARGET: u32 = 0x8899_000C;
+pub(super) use sake_d2d1_core::frames::RECREATE_TARGET;
 
 /// 描画先が持つ参照を返す、呼んだプログラムのオブジェクト。
 ///
