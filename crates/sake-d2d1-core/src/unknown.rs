@@ -93,7 +93,10 @@ pub fn asked(objects: &dyn Faces, this: u32, iid: [u8; 16]) -> Result<Found, Hal
     let class = objects.class(this).ok_or_else(|| refused(D2d1Case::NotObject))?;
     Ok(match wanted(class, iid).map_err(|what| refused(D2d1Case::from(what)))? {
         Wanted::Refused => Found::Refused,
-        Wanted::Face(face) => objects.face(this, face).map_or(Found::Missing(Showing { this, class, face }), Found::Known),
+        Wanted::Face(face) => match objects.face(this, face) {
+            Some(address) => Found::Known(address),
+            None => Found::Missing(Showing { this, class, face }),
+        },
     })
 }
 

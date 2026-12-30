@@ -82,4 +82,15 @@ proptest! {
         let other = add_ref(Counting { objects: &mut objects }, (ComObject(2),));
         prop_assert!(other.is_err());
     }
+
+    #[test]
+    fn a_renderer_counts_only_what_it_answers(iid in any::<u128>(), before in 0..1000u32) {
+        let mut objects = One(before);
+        let mut memory = memory(iid);
+        let querying = Querying { objects: &mut objects, guest: Guest::sole(&mut memory) };
+        let answer = query_renderer(querying, (ComObject(3), Va::new(0x100), Va::new(0x200))).unwrap();
+        let answered = [UNKNOWN, crate::interfaces::iids::PIXEL_SNAPPING, TEXT_RENDERER].contains(&iid);
+        let expected = if answered { (S_OK, 3, before.wrapping_add(1)) } else { (E_NOINTERFACE, 0, before) };
+        prop_assert_eq!((answer, words(&mut memory, 0x200, 1), objects.0), (Answer::new(expected.0), vec![expected.1], expected.2));
+    }
 }
