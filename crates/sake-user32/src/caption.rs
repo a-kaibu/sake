@@ -116,7 +116,7 @@ pub(super) fn get_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: Hwnd,
 ///
 /// # 契約
 /// - 拒む: ICON_SMALL・ICON_BIG の他の種類か、見えるウィンドウの小さいアイコンを替えるか大きいアイコンを無くすか (Windows で測っていない)、[`super::icons::copied`] の拒むハンドルか、ハンドルが尽きれば `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 覚えを替え ([`Icons::set`])、前のその種類のアイコンを返す。作るなら新しいハンドルの小さいアイコンを覚え、元が標準のアイコンなら ERROR_INVALID_HANDLE、資源のアイコンなら 0 を最後のエラーにする。元がアイコンでなければ作らない。題名の欄が見えていて大きいアイコンが替われば、最後に WM_NCUAHDRAWCAPTION を送る @test(sake::guests iconvis::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: 覚えを替え ([`Icons::set`])、前のその種類のアイコンを返す。作るなら新しいハンドルの小さいアイコンを覚え、元が標準のアイコンなら ERROR_INVALID_HANDLE、資源のアイコンなら 0 を最後のエラーにする。元がアイコンでなければ作らない。題名の欄が見えていて大きいアイコンが替われば、最後に WM_NCUAHDRAWCAPTION を送る @test(sake::guests iconvis::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
 /// - 失敗: 変えうる ctx — ハンドルを取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
@@ -197,7 +197,7 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
 ///
 /// # 契約
 /// - 拒む: [`style_change_answer`] の拒む形なら `End`
-/// - 後: 上の答え。STYLESTRUCT を読めなければアクセス違反 @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: 上の答え。STYLESTRUCT を読めなければアクセス違反 @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();

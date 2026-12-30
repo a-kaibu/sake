@@ -157,14 +157,17 @@ pub(super) fn own_window(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> bool {
     ctx.under().user.window(hwnd.0).is_some_and(|window| window.thread == thread)
 }
 
-/// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake_user32::imewnd::absent`])。
+/// ウィンドウ `hwnd` の様式。無いウィンドウは最後のエラー ([`sake_user32::imewnd::absent`])。
 ///
 /// # 契約
 /// - 拒む: [`sake_user32::imewnd::absent`] の拒むハンドルなら `End`
-/// - 後: ウィンドウがあれば `None`、無ければその最後のエラー @test(sake::guests flatform::the_default_host_matches_windows)
-pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
+/// - 後: 上の通り @test(sake::guests flatform::the_default_host_matches_windows)
+pub(super) fn style(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Result<u32, WinError>, End> {
     let user = &ctx.under().user;
-    if user.window(hwnd.0).is_some() { Ok(None) } else { sake_user32::imewnd::absent(user, hwnd.0).map(Some) }
+    match user.window(hwnd.0) {
+        Some(window) => Ok(Ok(window.style)),
+        None => sake_user32::imewnd::absent(user, hwnd.0).map(Err),
+    }
 }
 
 /// [`draw::make_strip`] を頼む。

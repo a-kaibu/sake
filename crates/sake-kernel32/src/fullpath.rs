@@ -51,7 +51,7 @@ pub fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
 ///
 /// # 契約
 /// - 拒む: `decode`・[`answer_units`] の拒む名前。[`full_units`] の拒む名前は `None`
-/// - 後: UTF-16 にした名前の [`full_units`] のバイトと、最後の部分の始まりのバイトの位置。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: UTF-16 にした名前の [`full_units`] のバイトと、最後の部分の始まりのバイトの位置。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(sake::guests japan::sjispath::the_japanese_host_matches_windows)
 pub fn full_name(name: &[u8], page: NamePage, current: &HostPath) -> Result<Option<Full<u8>>, PathError> {
     let Some(Full { bytes: units, part, joined }) = full_units(&decode(name, page)?, current) else { return Ok(None) };
     let part = match part {
@@ -78,7 +78,7 @@ fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End
 
 /// # 契約
 /// - 拒む: 名前が収まる大きさの NULL の入れ物と、既定の ANSI コードページで読めない名前なら `Unsupported`
-/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。NULL と空と空白だけの名前は 0 と ERROR_INVALID_NAME、32766 バイトを超える名前は 0 と ERROR_INVALID_PARAMETER、畳む前の長さが 259 を超える名前は 0 と ERROR_FILENAME_EXCED_RANGE (32766 を超えれば ERROR_INVALID_NAME) @test(sake::guests fullname::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。NULL と空と空白だけの名前は 0 と ERROR_INVALID_NAME、32766 バイトを超える名前は 0 と ERROR_INVALID_PARAMETER、畳む前の長さが 259 を超える名前は 0 と ERROR_FILENAME_EXCED_RANGE (32766 を超えれば ERROR_INVALID_NAME) @test(sake::guests fullname::the_default_host_matches_windows) @test(sake::guests japan::sjispath::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, WordOut)) -> Result<Reply, End>)]
 fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameA";

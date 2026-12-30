@@ -393,7 +393,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
 ///
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
-/// - 後: 離れを扱い、宛先 ([`mouse_target`]) があれば届けていない離れの WM_MOUSELEAVE と WM_MOUSEMOVE をこの順に積む。無ければ離れを扱うだけ @test(the_track_scenario_translated_matches_windows)
+/// - 後: 離れを扱い、宛先 ([`mouse_target`]) があれば届けていない離れの WM_MOUSELEAVE と WM_MOUSEMOVE をこの順に積む。無ければ離れを扱うだけ @test(sake::translated guest::track::the_translated_run_matches_windows)
 /// - 失敗: 変えうる env, user — `queue_input` の失敗
 #[flux_rs::spec(fn(&mut User, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
@@ -471,7 +471,7 @@ pub(super) fn inject(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> R
 ///
 /// # 契約
 /// - 拒む: 入力の機器の出来事でなければ `None`
-/// - 後: キーと文字は真、マウスは偽 @test(sake::wizard wizcues_matches_japanese_windows)
+/// - 後: キーと文字は真、マウスは偽 @test(sake::guests japan::wizcues::the_japanese_host_matches_windows)
 const fn from_keyboard(event: &InputEvent) -> Option<bool> {
     match event {
         InputEvent::Key { .. } | InputEvent::Text { .. } => Some(true),

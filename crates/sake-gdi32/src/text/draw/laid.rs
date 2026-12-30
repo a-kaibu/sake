@@ -69,7 +69,7 @@ pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, 
 ///
 /// # 契約
 /// - 拒む: 進みの列が短いか、和が溢れれば `None`
-/// - 後: [`dotted_line`]・[`blended_line`]・[`lit_line`] の並び @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
+/// - 後: [`dotted_line`]・[`blended_line`]・[`lit_line`] の並び @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
 pub(super) fn arranged(line: &system::Line, extra: i64, pace: &Pace) -> Option<Laid> {
     let setting = Setting { ascent: i64::from(line.ascent), height: i64::from(line.height) };
     let widths: Vec<i64> = line.steps.iter().copied().map(i64::from).collect();
@@ -119,7 +119,7 @@ fn blended_line(glyphs: &[cleartype::Image], pens: &typeset::Pens, setting: Sett
 /// 灯す画素の (列, 行) の列を並べる。
 ///
 /// # 契約
-/// - 後: ペンの位置に並べた画素 (行の高さの外は除く) と、文字の範囲の背景 @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: ペンの位置に並べた画素 (行の高さの外は除く) と、文字の範囲の背景 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 fn lit_line(glyphs: &[Vec<(i64, i64)>], pens: &typeset::Pens, setting: Setting) -> Laid {
     let mut solid = Solid::new(pens, setting);
     for (lit, &pen) in glyphs.iter().zip(pens.at()) {

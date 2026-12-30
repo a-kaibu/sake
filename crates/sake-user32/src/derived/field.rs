@@ -237,7 +237,7 @@ impl Field {
 ///
 /// # 契約
 /// - 拒む: 測った様式でなければ `None`
-/// - 後: 作ったばかりの、一行か複数行の欄 @test(sake::wizard wizedit_matches_japanese_windows) @kani(user_field_created)
+/// - 後: 作ったばかりの、一行か複数行の欄 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows) @kani(user_field_created)
 #[flux_rs::spec(fn(Creation) -> Option<Derived>)]
 pub(super) const fn created(creation: Creation) -> Option<Derived> {
     match (creation.style, creation.ex_style) {
@@ -264,7 +264,7 @@ impl Line {
     ///
     /// # 契約
     /// - 拒む: 無い文字と、桁あふれは `None`
-    /// - 後: 書式の長方形の左端に、前の文字の幅を足したもの。文字の数と同じ番号なら終わりの右端 @test(sake::wizard wizedit_matches_japanese_windows)
+    /// - 後: 書式の長方形の左端に、前の文字の幅を足したもの。文字の数と同じ番号なら終わりの右端 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Self, usize) -> Option<i32>)]
     pub(super) fn left_of(&self, count: usize) -> Option<i32> {
         field_rules::advance(self.room[0], self.widths.get(..count)?)
@@ -275,7 +275,7 @@ impl Line {
 ///
 /// # 契約
 /// - 拒む: 入力欄でなければ内部の不変条件の違反
-/// - 後: 今の状態 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 今の状態 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Field, End>)]
 pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
     match user.window(hwnd.0).map(|_| user.roles.of(hwnd)) {
@@ -291,7 +291,7 @@ pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
 ///
 /// # 契約
 /// - 拒む: 読めない文字、幅を測っていない文字、[`format`] の拒むものなら `End`
-/// - 後: 文字と、覚えた書体での幅と、書式の長方形 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 文字と、覚えた書体での幅と、書式の長方形 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field) -> Result<Line, End>)]
 pub(super) fn line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Line, End> {
@@ -309,7 +309,7 @@ pub(super) fn line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
 ///
 /// # 契約
 /// - 拒む: 題名の無い欄 (知らせを測っていない) と、[`super::view::command`] の拒むものなら `End`
-/// - 後: 親へ EN_UPDATE・EN_CHANGE・WM_NOTIFYFORMAT (NF_QUERY)・WM_QUERYUISTATE を送って 1 を返す列を始める @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 親へ EN_UPDATE・EN_CHANGE・WM_NOTIFYFORMAT (NF_QUERY)・WM_QUERYUISTATE を送って 1 を返す列を始める @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("作る入力欄が無い"))?;
     let Family::Child { parent, .. } = window.family else { return Err(state("子でない入力欄")) };
@@ -326,7 +326,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: 升の高さが [`CELL`] でない書体なら `End`
-/// - 後: 書体と余白を [`Field::dress`] で替えて 1。プロセスで最初なら最後のエラーを 0 にし、他は変えない @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 書体と余白を [`Field::dress`] で替えて 1。プロセスで最初なら最後のエラーを 0 にし、他は変えない @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, u32) -> Result<Reply, End>)]
 fn dress(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, font: u32) -> Result<Reply, End> {
@@ -391,7 +391,7 @@ const fn answer(field: Field, message: u32, wparam: u32, lparam: u32) -> Option<
 ///
 /// # 契約
 /// - 拒む: 台帳の外のページなら `End`
-/// - 後: 左・上・右・下を書いて 1。書けなければ access violation @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 左・上・右・下を書いて 1。書けなければ access violation @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4]) -> Result<Reply, End>)]
 fn answer_rect(ctx: &mut Ctx<'_, '_, User>, at: u32, room: [i32; 4]) -> Result<Reply, End> {
     match ctx.write_or_raise(Va::new(at), &sake::guest::le_bytes(&room.map(i32::cast_unsigned)))? {
@@ -404,7 +404,7 @@ fn answer_rect(ctx: &mut Ctx<'_, '_, User>, at: u32, room: [i32; 4]) -> Result<R
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージと、見えている間の WM_SIZE なら `End`
-/// - 後: 複数行の欄は [`memo::message`]。一行の欄は [`answer`] と [`changed`] の答え。WM_CREATE は [`create`]、WM_SETFONT は [`dress`]、EM_SETSEL は [`super::ink::slide`]、描画とフォーカスは [`super::ink`]。EM_GETRECT は書式の長方形を書いて 1、EM_POSFROMCHAR は文字の左端で縦は 0。隠れた欄の WM_SIZE と WM_MOVE は 0。他の測ったメッセージは DefWindowProcA と同じ @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 複数行の欄は [`memo::message`]。一行の欄は [`answer`] と [`changed`] の答え。WM_CREATE は [`create`]、WM_SETFONT は [`dress`]、EM_SETSEL は [`super::ink::slide`]、描画とフォーカスは [`super::ink`]。EM_GETRECT は書式の長方形を書いて 1、EM_POSFROMCHAR は文字の左端で縦は 0。隠れた欄の WM_SIZE と WM_MOVE は 0。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if field.many {
@@ -453,7 +453,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
 /// フォーカスを得るウィンドウ `hwnd` が入力欄なら、WM_IME_SETCONTEXT の後に送る段。
 ///
 /// # 契約
-/// - 後: 入力欄なら最後のエラーを ERROR_FILE_NOT_FOUND にして EM_GETPASSWORDCHAR を送る段、他は空 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 入力欄なら最後のエラーを ERROR_FILE_NOT_FOUND にして EM_GETPASSWORDCHAR を送る段、他は空 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Vec<Step>)]
 pub(crate) fn asked(user: &User, hwnd: Hwnd) -> Vec<Step> {
     if held(user, hwnd).is_ok() { vec![Step::Error(WinError::FILE_NOT_FOUND), Step::Send(Send::values(hwnd, Words { message: EM_GETPASSWORDCHAR, wparam: 0, lparam: 0 }))] } else { Vec::new() }

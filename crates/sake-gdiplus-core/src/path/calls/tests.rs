@@ -31,11 +31,6 @@ impl World {
         self.memory.read(at).unwrap_or(0xdead_beef)
     }
 
-    fn put(&mut self, at: u32, words: &[u32]) {
-        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        assert!(self.memory.put(at, &bytes).is_some());
-    }
-
     fn new_path(&mut self, fill: u32) -> GpPath {
         assert_eq!(create_path(self.state(true), (EnumNumber(fill), Va::new(OUT))), Ok(status(Status::Ok)));
         GpPath(self.word(OUT))
@@ -90,7 +85,7 @@ proptest! {
         type Create = fn(State<'_>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Answer, Halt>;
         let (create, real): (Create, fn(u32) -> Real) = if whole_points { (create_path2i, whole) } else { (create_path2, Real::from_bits) };
         let mut world = World::new();
-        world.put(POINTS, &points.iter().flatten().copied().collect::<Vec<_>>());
+        prop_assert!(world.memory.put_words(POINTS, &points.iter().flatten().copied().collect::<Vec<_>>()).is_some());
         prop_assert!(world.memory.put(TYPES, &types).is_some());
         let count = points.len();
         let length = DataLength(u32::try_from(count).unwrap_or(0));
@@ -156,7 +151,7 @@ proptest! {
         let (add, real): (Add, fn(u32) -> Real) = if whole_points { (add_path_polygon_i, whole) } else { (add_path_polygon, Real::from_bits) };
         let mut world = World::new();
         let path = world.new_path(0);
-        world.put(POINTS, &points.iter().flatten().copied().collect::<Vec<_>>());
+        prop_assert!(world.memory.put_words(POINTS, &points.iter().flatten().copied().collect::<Vec<_>>()).is_some());
         let length = DataLength(u32::try_from(points.len()).unwrap_or(0));
         let mut expected = Path::new(0);
         let status_of_rules = expected.add_polygon(&real_points(&points, real));

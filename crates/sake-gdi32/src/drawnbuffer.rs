@@ -48,7 +48,7 @@ impl Gdi {
     /// DC `dc` のビューポートの原点を `at` にする。
     ///
     /// # 契約
-    /// - 後: DC があれば原点が `at` @test(sake::wizard wizpaint_matches_japanese_windows)
+    /// - 後: DC があれば原点が `at` @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Hgdi, Point<i32>))]
     pub fn move_origin(&mut self, dc: Hgdi, at: Point<i32>) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -59,7 +59,7 @@ impl Gdi {
     /// [`Gdi::buffer`] の DC `dc` の切り取りを、`size` の全体から装置の座標の長方形 `hole` を抜いたものにする。
     ///
     /// # 契約
-    /// - 後: DC があれば、切り取りが全体から `hole` を抜いた領域 @test(sake::wizard wizmemo_matches_japanese_windows)
+    /// - 後: DC があれば、切り取りが全体から `hole` を抜いた領域 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Hgdi, Size<u32>, Area))]
     pub fn hollow(&mut self, dc: Hgdi, Size { width, height }: Size<u32>, hole: Area) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -82,7 +82,7 @@ impl Gdi {
 ///
 /// # 契約
 /// - 拒む: [`bit_blt`] の拒むもの
-/// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Hgdi, Hgdi, Size<u32>) -> Result<(), End>)]
 pub fn show_buffer(ctx: &mut Ctx<'_, '_, Gdi>, to: Hgdi, from: Hgdi, Size { width, height }: Size<u32>) -> Result<(), End> {
     let reply = bit_blt(ctx, (Hdc(to.0), Coord(0), Coord(0), Extent(width.cast_signed()), Extent(height.cast_signed()), Hdc(from.0), Coord(0), Coord(0), RasterOp(COPY)))?;

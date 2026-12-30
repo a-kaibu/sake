@@ -143,7 +143,7 @@ pub struct Writing {
 ///
 /// # 契約
 /// - 拒む: 読めない文字列と確保できない大きさは `Refused`。書けない出力先はアクセス違反
-/// - 後: NULL の文字列は出力先に NULL を書いて E_INVALIDARG。他は CoTaskMemAlloc のブロックに終わりの 0 までの写しを作り、番地を出力先に書いて S_OK。最後のエラーは変えない @test(sake-shlwapi-core::blocks::calls tests::the_copy_ends_with_a_zero) @test(sake::guests shlmisc::the_default_host_matches_windows) @test(sake::guests shlmisc_matches_japanese_windows)
+/// - 後: NULL の文字列は出力先に NULL を書いて E_INVALIDARG。他は CoTaskMemAlloc のブロックに終わりの 0 までの写しを作り、番地を出力先に書いて S_OK。最後のエラーは変えない @test(sake-shlwapi-core::blocks::calls tests::the_copy_ends_with_a_zero) @test(sake::guests shlmisc::the_default_host_matches_windows) @test(sake::guests japan::shlmisc::the_japanese_host_matches_windows)
 /// - 失敗: ブロックを取った後で止まりうる
 pub struct StrDup<F>(PhantomData<F>);
 
