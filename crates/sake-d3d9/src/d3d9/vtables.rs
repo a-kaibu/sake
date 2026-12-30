@@ -34,7 +34,8 @@ use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::adapters;
 use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
-use super::present::{present, present_chain};
+use super::made::presenting;
+use sake_d3d9_core::d3d9::showing::{FromChain, Present};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
 use super::surface::{get_surface_dc, release_surface_dc};
@@ -199,7 +200,7 @@ pub static IDIRECT3DSWAPCHAIN9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::QueryInterface", pure(calling) query_interface)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Release", step(calling) Releasing<LetGo>)),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Present", present_chain)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Present", step(presenting) Present<FromChain>)),
         Slot::Missing("IDirect3DSwapChain9::GetFrontBufferData"),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetBackBuffer", pure(calling) get_chain_back_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetRasterStatus", pure(watching) get_chain_raster_status)),

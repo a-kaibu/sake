@@ -16,6 +16,8 @@ use sake_kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use sake_save::Save;
 
 use super::D3d9;
+use sake_d3d9_core::d3d9::showing::{Face, Presenting};
+use sake::host::Shown;
 use sake_d3d9_core::d3d9::validator::Validator;
 use sake_d3d9_core::d3d9::validator::calls::NewValidator;
 use crate::counts::clean;
@@ -58,6 +60,18 @@ impl Carry<D3d9> for NewValidator {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("その場で済む検査器の頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for Face {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let (_, desk, _, env) = ctx.layers();
+        desk.show_face(env, self.window, Shown::Drawing(Box::new(self.drawing)))?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む出す頼みに、後からの知らせが届いた"))
     }
 }
 
@@ -134,4 +148,10 @@ pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
 /// 計測の方法の借りる状態。
 pub(super) fn marking<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Marking<'a> {
     Marking { sought: &mut ctx.dll_mut().tool_sought }
+}
+
+/// Present の借りる状態。
+pub(super) fn presenting<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Presenting<'a> {
+    let (d3d, desk, _, _) = ctx.layers();
+    Presenting { objects: &mut d3d.objects, windows: &desk.user.windows }
 }
