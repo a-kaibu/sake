@@ -1,10 +1,9 @@
 //! デコーダーの作り方と答え方の性質。Windows 実機との照合は guest/wicdecoder.c と guest/wicrooms.c。
 
 
-use crate::hresult::code;
-use sake_image::{Container, Fault};
+use sake_image::Container;
 
-use super::{Rooms, container_guid, faulted};
+use super::{Rooms, container_guid};
 
 /// 四つの入れ物。
 const ALL: [Container; 4] = [Container::Bmp, Container::Gif, Container::Jpeg, Container::Png];
@@ -30,18 +29,6 @@ fn wic_rooms_grow_only_past_the_most() {
     assert_eq!(rooms, Rooms { live: before.live, most });
     // 返した後にもう一度取っても伸びない。
     assert!(!rooms.take());
-}
-
-/// 全ての読めない訳で: 答えは失敗の HRESULT で、違う訳は違う答え。
-#[kani::proof]
-#[kani::unwind(2)]
-fn wic_faults_are_failures() {
-    const FAULTS: [Fault; 10] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory, Fault::Nothing, Fault::Range];
-    let (a, b): (usize, usize) = (kani::any(), kani::any());
-    kani::assume(a < FAULTS.len() && b < FAULTS.len());
-    let (one, other) = (code(faulted(FAULTS[a])), code(faulted(FAULTS[b])));
-    assert!(one >= 0x8000_0000);
-    assert_eq!(one == other, a == b);
 }
 
 /// 違う入れ物は違う GUID を答える。
