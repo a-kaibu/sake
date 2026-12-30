@@ -1,5 +1,6 @@
 //! 開いた mmio のファイルの状態 (MMIOINFO の欄) と、入れ物の中の位置と写す数の計算。
 
+mod info;
 mod transfer;
 pub use self::transfer::{Held, Growth, Transfer, Ending, Distance};
 #[cfg(kani)]
@@ -25,6 +26,7 @@ mod stream;
 pub mod want;
 pub use opening::{ASKING, PARSE};
 pub use riff::FLAGS_AT;
+pub use info::{error_ret_at, len as info_len};
 #[cfg(test)]
 mod tests;
 

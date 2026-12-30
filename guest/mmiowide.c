@@ -38,7 +38,7 @@ static void put_name(const BYTE *name) {
     }
 }
 
-static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
+static LRESULT CALLBACK procedure(MMIOINFO *info, UINT message, LPARAM first, LPARAM second) {
     const BYTE *name = (const BYTE *)first;
     put_value("  message", message);
     put_value(" second", (DWORD)second);

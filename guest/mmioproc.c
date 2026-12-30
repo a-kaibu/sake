@@ -28,7 +28,7 @@ static void copy(BYTE *to, const BYTE *from, LONG count) {
 }
 
 /* 位置 i のバイトが 5i+1 の、100 バイトのファイル。 */
-static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
+static LRESULT CALLBACK procedure(MMIOINFO *info, UINT message, LPARAM first, LPARAM second) {
     BYTE bytes[SIZE];
     LONG i;
     put_value("  message", message);

@@ -8306,6 +8306,86 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64mmiowide"
+about = "x64 の guest/mmiowide.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmioname"
+about = "x64 の guest/mmioname.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiofail"
+about = "x64 の guest/mmiofail.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiostep"
+about = "x64 の guest/mmiostep.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmioproc"
+about = "x64 の guest/mmioproc.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiofile"
+about = "x64 の guest/mmiofile.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiowrite"
+about = "x64 の guest/mmiowrite.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiolate"
+about = "x64 の guest/mmiolate.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiofirst"
+about = "x64 の guest/mmiofirst.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiomem"
+about = "x64 の guest/mmiomem.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64mcipause"
 about = "MCI の命令を x64 から使う (mcipause.c と同じ)"
 golden = true

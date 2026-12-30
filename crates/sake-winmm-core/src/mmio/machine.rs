@@ -6,6 +6,7 @@
 //! guest/mmiofail.golden・guest/mmiowrite.golden・guest/mmiofile.golden・guest/mmioname.golden) で測った。
 //! 開く・閉じるは [`super::opening`]、読み書きは [`super::stream`]、塊は [`super::riff`]。
 
+use sake_num::low_word;
 use super::MmioCase;
 
 use super::{DIRTY, File};
@@ -57,7 +58,7 @@ impl Machine<'_> {
             Call::Descend { at, parent, find } => self.descend(at, parent, find),
             Call::Ascend { at, chunk } => self.ascend(at, chunk),
             Call::CreateChunk { at, flags } => self.create_chunk(at, flags),
-            Call::Send { message, first, second } => self.tell(message, First::Value(first), second),
+            Call::Send { message, first, second } => self.tell(message, First::Passed { first, second }, 0),
         }
     }
 
@@ -86,7 +87,11 @@ impl Machine<'_> {
     pub(crate) fn tell(&mut self, message: u32, first: First, second: u32) -> Stepped<u32> {
         match self.device {
             Device::Memory => Err(Stop::Refuse(MmioCase::MemoryFileMessage)),
-            Device::Disk => self.disk(message, first, second),
+            // kernel32 のファイルの手続きは LPARAM の下の 32 ビット (LONG と DWORD) を使う。
+            Device::Disk => match first {
+                First::Passed { first, second } => self.disk(message, First::Value(low_word(first)), low_word(second)),
+                First::Value(_) | First::Zero | First::Name => self.disk(message, first, second),
+            },
             Device::Guest(procedure) => Ok(self.ask(Want::Message { procedure, message, first, second })?.value()),
         }
     }
@@ -128,7 +133,7 @@ impl Machine<'_> {
                     Ok(CANNOT_CLOSE)
                 }
             }
-            (_, First::Value(_) | First::Zero | First::Name) => Err(Stop::Refuse(MmioCase::OtherDiskMessage)),
+            (_, First::Value(_) | First::Passed { .. } | First::Zero | First::Name) => Err(Stop::Refuse(MmioCase::OtherDiskMessage)),
         }
     }
 
