@@ -51,7 +51,10 @@ impl Tree {
                 steps.push(Step::Tell(Notice::Expanding(item, Fold::Expand)));
                 return Ok(Flow::from_steps(steps, 0));
             }
-            Fold::Expand => opening(&mut steps, item, tell),
+            Fold::Expand => {
+                opening(&mut steps, item, tell);
+                steps.push(Step::RevealChildren(item));
+            }
             Fold::Collapse if !open => return Ok(Flow::answered(0)),
             Fold::Collapse => {
                 if tell {
@@ -110,6 +113,7 @@ impl Tree {
                 stack(&mut pending, node.children());
             }
         }
+        steps.push(Step::RevealChildren(item));
         Ok(Flow::from_steps(steps, 1))
     }
 

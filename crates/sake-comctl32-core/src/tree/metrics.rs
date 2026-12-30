@@ -188,6 +188,31 @@ impl Tree {
         }
     }
 
+    /// 開いた項目の下の行が見える所まで送る。動いたら真。
+    ///
+    /// # 契約
+    /// - 後: 下の最後の行が見えていれば送らない。外なら、項目の行と、最後の行が下の端に入る行の小さい方を上にする。畳んだ中の項目は末尾へ送る
+    ///   (guest/treemouse.golden の reveals) @test(tests::an_opened_item_shows_what_it_holds)
+    pub fn reveal_children(&mut self, item: ItemId, client: Client) -> bool {
+        let rows = self.rows();
+        let Some(row) = rows.iter().position(|other| *other == item) else {
+            return self.scroll_to(usize::MAX, client);
+        };
+        let level = self.level(item);
+        let mut last = row;
+        for (at, below) in rows.iter().enumerate().skip(row.saturating_add(1)) {
+            if self.level(*below) <= level {
+                break;
+            }
+            last = at;
+        }
+        let page = self.page(client).max(1);
+        if last >= self.top && last < self.top.saturating_add(page) {
+            return false;
+        }
+        self.scroll_to(row.min(last.saturating_add(1).saturating_sub(page)), client)
+    }
+
     /// 名前の左端。
     ///
     /// # 契約

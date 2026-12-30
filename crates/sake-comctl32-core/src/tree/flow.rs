@@ -73,6 +73,7 @@ enum Step {
     Remove(ItemId),
     Reveal(ItemId),
     RevealAnswering(ItemId),
+    RevealChildren(ItemId),
     Settle,
 }
 
@@ -145,6 +146,9 @@ impl Flow {
                     tree.reveal(item, client);
                 }
                 Step::RevealAnswering(item) => self.answer = u32::from(tree.reveal(item, client)),
+                Step::RevealChildren(item) => {
+                    tree.reveal_children(item, client);
+                }
                 Step::Settle => {
                     let top = tree.top;
                     tree.scroll_to(top, client);

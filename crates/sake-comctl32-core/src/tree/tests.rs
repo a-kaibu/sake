@@ -252,3 +252,24 @@ proptest::proptest! {
     }
 }
 
+
+/// guest/treemouse.golden の reveals: 行の高さ 18、高さ 40 (2 行) と 80 (4 行)。
+#[test]
+fn an_opened_item_shows_what_it_holds() {
+    let page = |height| Client { width: 183, height };
+    let mut tree = filled();
+    tree.mark(ItemId(1), EXPANDED, true);
+    tree.mark(ItemId(3), EXPANDED, true);
+    tree.mark(ItemId(5), EXPANDED, true);
+    assert!(tree.reveal_children(ItemId(3), page(80)));
+    assert_eq!(tree.top(), 4);
+    tree.scroll_to(0, page(40));
+    assert!(!tree.reveal_children(ItemId(1), page(80)));
+    tree.scroll_to(0, page(40));
+    assert!(tree.reveal_children(ItemId(5), page(40)));
+    assert_eq!(tree.top(), 2);
+    tree.mark(ItemId(1), EXPANDED, false);
+    tree.scroll_to(0, page(40));
+    assert!(tree.reveal_children(ItemId(5), page(40)));
+    assert_eq!(tree.top(), tree.rows().len() - 2);
+}

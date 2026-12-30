@@ -152,7 +152,7 @@ impl Operation for TreeProc {
         let View { trees, mut guest } = state;
         let settled = match &next {
             Next::Answer(hwnd, _) => Some(*hwnd),
-            Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message) | Next::Displayed(message, _) => Some(message.hwnd),
+            Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message, _) | Next::Displayed(message, _) => Some(message.hwnd),
             Next::Resumed(running, _) => Some(running.hwnd),
             Next::Mouse(press) => Some(press.hwnd()),
             Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) | Next::Focusing(_) | Next::Cue(_) => None,
@@ -178,11 +178,11 @@ fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
             (Next::Measured(message, pending), Replied::Value(width)) => items::insert::insert(state, message, *pending, width),
             (Next::Told(running), Replied::Told { result, .. }) => Ok(Step::Ask(Call::Facts(running.hwnd), Next::Resumed(running, result))),
             (Next::Resumed(running, result), Replied::Facts(Some(facts))) => notify::advance(state, *running, facts, result),
-            (Next::Pressed(message), Replied::Told { result, .. }) => keys::answered(state, message, result),
-            (Next::Pressed(message), Replied::Facts(Some(facts))) => keys::pressed(state, message, facts),
+            (Next::Pressed(message, _), Replied::Told { result, .. }) => keys::answered(state, message, result),
+            (Next::Pressed(message, swallowed), Replied::Facts(Some(facts))) => keys::pressed(state, message, swallowed, facts),
             (Next::Displayed(message, wanted), Replied::Told { block, .. }) => items::read::displayed(state, message, *wanted, &block),
             (Next::Answer(_, value), _) | (Next::Returned, Replied::Value(value)) => done(value),
-            (Next::Start(_) | Next::Resumed(..) | Next::Pressed(_), Replied::Facts(None)) => refused(Comctl32Case::TreeWindow),
+            (Next::Start(_) | Next::Resumed(..) | Next::Pressed(..), Replied::Facts(None)) => refused(Comctl32Case::TreeWindow),
             (Next::Began(painting), Replied::Told { result, block }) => paint::began(state, *painting, result, block),
             (Next::Coloured(painting), Replied::Value(brush)) => paint::coloured(state, *painting, brush),
             (Next::Customised(painting, brush), Replied::Told { result, .. }) => paint::customised(state, *painting, brush, result),

@@ -179,7 +179,8 @@ pub enum Next {
     /// 様子が届いたら、知らせの答えで手順を進める。
     Resumed(Box<Running>, u32),
     /// TVN_KEYDOWN が戻ったら、キーの動きをする。
-    Pressed(Message),
+    /// 二つ目は、親が 0 でない値を返して続く WM_CHAR をもう捨てることにしたか。
+    Pressed(Message, bool),
     /// TVN_GETDISPINFO が戻ったら、TVITEM を書く。
     Displayed(Message, Box<items::Wanted>),
     /// 頼んだことが終わったら、窓 (状態があれば) の答えをする。

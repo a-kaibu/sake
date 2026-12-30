@@ -72,7 +72,7 @@ fn focused(control: &Control, message: Message, facts: Facts) -> Stepped {
 pub(super) fn key_down(control: &Control, message: Message, facts: Facts) -> Stepped {
     let [first, second, ..] = message.wparam.to_le_bytes();
     let key = u16::from_le_bytes([first, second]);
-    tell(control, facts, wire::key_notice(header(message.hwnd.0, facts, code::KEY_DOWN), key), Next::Pressed(message))
+    tell(control, facts, wire::key_notice(header(message.hwnd.0, facts, code::KEY_DOWN), key), Next::Pressed(message, false))
 }
 
 /// キーの操作を親へ知らせて 0 を答える (WM_CHANGEUISTATE の UIS_CLEAR と UISF_HIDEFOCUS。guest/treemouse.golden の cues)。
