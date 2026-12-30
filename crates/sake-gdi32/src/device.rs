@@ -11,19 +11,18 @@ mod proofs;
 
 use sake_gdi32_core::mono::{self, Cells, SCREEN_BITS};
 use sake_num::{Absent, OrAbsent};
-use sake_num::Clamped;
-use sake::win::args::{DataLength, Hbitmap, Hdc, Index, Number};
+use sake::win::args::{Hbitmap, Hdc, Index, Number};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use kome::Resource;
 
-use sake_gdi32_core::making::{apply_mono_bits, apply_screen_bits};
+use sake_gdi32_core::bitmapbits;
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
 use sake_geom::Size;
-use sake_gdi32_core::dibits::{SCREEN_PLANES_BITS, bit_count, mono_bytes, pixel_bytes, screen_bytes};
+use sake_gdi32_core::dibits::{SCREEN_PLANES_BITS, bit_count, screen_bytes};
 use sake_gdi32_core::queries;
 use super::{Bitmap, Device, Format, Hgdi, Object, Spare};
 use sake::end::End;
@@ -40,8 +39,8 @@ use sake::run::Screen;
 pub static APIS: [Api; 6] = [
     api!(Gdi32, "GetDIBits", portable get_di_bits),
     api!(Gdi32, "SetDIBits", set_di_bits),
-    api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
-    api!(Gdi32, "SetBitmapBits", set_bitmap_bits),
+    api!(Gdi32, "GetBitmapBits", narrow pure(bits) bitmapbits::get_bitmap_bits),
+    api!(Gdi32, "SetBitmapBits", narrow pure(bits) bitmapbits::set_bitmap_bits),
     api!(Gdi32, "GetDeviceGammaRamp", narrow pure(ramps) queries::get_device_gamma_ramp),
     api!(Gdi32, "GetDeviceCaps", portable get_device_caps),
 ];
@@ -51,6 +50,23 @@ fn ramps<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> queries::Ramp<'a> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     queries::Ramp { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+/// ビット列を読み書きする関数の借りるもの。
+fn bits<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> bitmapbits::Bits<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    bitmapbits::Bits { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl bitmapbits::Table for Gdi {
+    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
+        self.bitmap(handle)
+    }
+
+    fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
+        self.device_mut(handle)
+    }
 }
 
 include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));
@@ -258,19 +274,6 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Res
     Ok(Reply::Return(told_cap(ctx.dll().windows.screen(), index).cast_unsigned()))
 }
 
-/// 32 ビットの装置のビットマップのビット列 (上の行から、一画素 4 バイトの青・緑・赤・上の 8 ビット)。
-///
-/// # 契約
-/// - 後: 画素ごとに青・緑・赤と上の 8 ビットの 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
-fn screen_bits(device: &Device) -> Vec<u8> {
-    let raws = device.every_raw();
-    let mut bytes = Vec::with_capacity(size_of_val(raws.as_slice()));
-    for raw in &raws {
-        bytes.extend_from_slice(&raw.to_le_bytes());
-    }
-    bytes
-}
-
 /// 詰めた DIB から読んだ画素 `pixels` の、32 ビットの装置のビットマップを作る (LoadBitmapA)。
 ///
 /// # 契約
@@ -299,62 +302,4 @@ pub fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, Size { width, height }: Size<u32>
     let device = Device { width, height, format: Format::Mono, pixels: colors, spare: Spare::Zero };
     let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(device), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(handle.0)
-}
-
-/// GetBitmapBits: ビットマップのビット列を読む。
-///
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`
-/// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。白黒は行を 16 ビットへ揃えたビット、32 ビットは上の行から一画素 4 バイトの青・緑・赤・上の 8 ビット。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, DataLength, Va)) -> Result<Reply, End>)]
-fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetBitmapBits";
-    let Some(Bitmap::Device(device)) = ctx.dll().bitmap(Hgdi(bitmap.0)) else {
-        return Ok(Reply::Return(0));
-    };
-    let bytes = match device.format {
-        Format::Mono => mono::bits(&device.pixels, Size { width: device.width, height: device.height }),
-        Format::Screen => screen_bits(device),
-    };
-    let total = bytes.len();
-    let want = if count.0.cast_signed() < 0 { total } else { usize::clamped(count.0).min(total) };
-    if bits.get() != 0 && want > 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits, bytes.get(..want).ok_or(state("ビットマップの画素の長さ"))?).or_none()?.is_none() {
-        return Err(unsupported(API, Gdi32Case::UnwritableOut));
-    }
-    Ok(Reply::Return(u32::clamped(want)))
-}
-
-/// SetBitmapBits: ビットマップのビット列を書く。
-///
-/// # 契約
-/// - 拒む: 読めないビット列なら `End`
-/// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests ddbtops::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, DataLength, Va)) -> Result<Reply, End>)]
-fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "SetBitmapBits";
-    let Some(Bitmap::Device(device)) = ctx.dll().bitmap(Hgdi(bitmap.0)) else {
-        return Ok(Reply::Return(0));
-    };
-    let total = match device.format {
-        Format::Mono => mono_bytes(Size { width: device.width, height: device.height }),
-        Format::Screen => pixel_bytes(device.pixels.len()),
-    };
-    let want = usize::clamped(count.0).min(total);
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), bits, want).or_unsupported(API, Gdi32Case::UnreadableBits)?;
-    let Some(device) = ctx.dll_mut().device_mut(Hgdi(bitmap.0)) else {
-        return Err(state("ビットマップの参照"));
-    };
-    match device.format {
-        Format::Mono => apply_mono_bits(device, &bytes),
-        Format::Screen => {
-            let mut whole = screen_bits(device);
-            for (slot, byte) in whole.iter_mut().zip(&bytes) {
-                *slot = *byte;
-            }
-            apply_screen_bits(device, &whole);
-        }
-    }
-    Ok(Reply::Return(u32::clamped(want)))
 }

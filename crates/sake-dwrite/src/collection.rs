@@ -1,7 +1,6 @@
 //! システムの書体の集まり (IDWriteFontCollection から IDWriteFontCollection3) と、それを返す工場の方法。
 
-use sake::win::portable::WordOut;
-use super::api::{created, made, works};
+use super::api::{created, works};
 use super::cases::DwriteCase;
 use super::first::Work;
 use super::fonts::{Collections, FamilyRow, JAPANESE, Look, WESTERN};
@@ -16,7 +15,6 @@ use core::fmt::Debug;
 use super::Dwrite;
 use sake::end::End;
 use sake::run::CodePage;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
@@ -166,14 +164,14 @@ pub(super) fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this
     created(ctx, Face::Main, Kind::Family { collection: this, row })
 }
 
-/// 家族 `home` の書体 `look` を新しく作り、`out` へ書いて S_OK を返す。
+/// 家族 `home` の書体 `look` を新しく作る。
 ///
 /// # 契約
-/// - 拒む: 家族か集まりをゲストが多く放して忘れていれば `End`。書けない出力先なら access violation
+/// - 拒む: 家族か集まりをゲストが多く放して忘れているか、COM の区画を作れなければ `End`
 /// - 後: 集まりと家族の参照を一つずつ持つ、参照 1 の書体のポインタ @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, WordOut, (Home, Look)) -> Result<Reply, End>)]
-pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: WordOut, (home, look): (Home, Look)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (Home, Look)) -> Result<u32, End>)]
+pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (home, look): (Home, Look)) -> Result<u32, End> {
     referenced(ctx, api, home.collection)?;
     referenced(ctx, api, home.family)?;
-    made(ctx, out, Kind::Font { home, look })
+    created(ctx, Face::Main, Kind::Font { home, look })
 }

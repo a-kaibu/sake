@@ -8,6 +8,7 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3d9_core::d3d9::watching::Watching;
+use sake_d3d9_core::d3d9::perf::Marking;
 use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
 use sake_d3d9_core::d3d9::query::calls::Issuing;
@@ -15,6 +16,8 @@ use sake_kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use sake_save::Save;
 
 use super::D3d9;
+use sake_d3d9_core::d3d9::validator::Validator;
+use sake_d3d9_core::d3d9::validator::calls::NewValidator;
 use crate::counts::clean;
 use sake_d3d9_core::common::reclaim::Reclaim;
 use super::object::{Buffer, Kind, Surface, new_child, new_object};
@@ -44,6 +47,17 @@ impl Carry<D3d9> for NewChild {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("その場で済む作る頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for NewValidator {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let kind = Kind::Validator(Box::new(Validator::new()));
+        Ok(Carried::Now(new_object(ctx, 1, kind)?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済む検査器の頼みに、後からの知らせが届いた"))
     }
 }
 
@@ -115,4 +129,9 @@ pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Fault(_) => state("番地の例外を返せない所で番地を読み書きした"),
     }
+}
+
+/// 計測の方法の借りる状態。
+pub(super) fn marking<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Marking<'a> {
+    Marking { sought: &mut ctx.dll_mut().tool_sought }
 }

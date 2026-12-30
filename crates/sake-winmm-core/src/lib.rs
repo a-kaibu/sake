@@ -16,10 +16,13 @@ pub mod layout;
 pub mod mmio;
 pub mod movie;
 pub mod riff;
+pub mod timecaps;
 pub mod timer;
 pub mod unit;
+pub mod volume;
 pub mod wasapi;
 pub mod wave;
+pub mod waveinfo;
 pub mod words;
 
 #[cfg(test)]
