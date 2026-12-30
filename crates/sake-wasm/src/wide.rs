@@ -19,10 +19,8 @@
 use sake_isa::Addr64;
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Block, Kind, Node, Step, Value};
-use sake_ssa::isa::{Entry, Statepoint, Word};
-use wasm_encoder::{BlockType, Instruction};
+use sake_ssa::isa::{Statepoint, Word};
 
-use crate::abi::Code;
 use crate::body::Body;
 use crate::region::Continuation;
 use crate::plan::{alloc_flags, inlined_with_uses, loaded_nodes, order, reach};
@@ -36,6 +34,7 @@ mod fast;
 pub mod head;
 mod places;
 mod region;
+mod straight;
 mod vector;
 mod writer;
 pub mod x64;
@@ -84,7 +83,7 @@ pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continua
         && let (Some(block), Some(way)) = (blocks.first(), ways.first())
         && !goes_to(*way, block.start())
     {
-        return straight(head, block);
+        return straight::module(head, block);
     }
     region::module(head, blocks, &ways, continuation)
 }
@@ -100,35 +99,6 @@ fn goes_to<W: Word + PartialEq + Copy>(way: Way<W>, start: W) -> bool {
         }
     }
     false
-}
-
-/// 先頭へ戻らない一つのブロック `block` の module。抜け道ごとに、入口から変わった状態を記憶へ書く。
-///
-/// # 契約
-/// - 拒む: [`module`] と同じ
-/// - 後: [`module`] と同じ @test(x64_modules_run_the_same_as_the_reference)
-fn straight<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>> {
-    let last = *block.steps.last()?;
-    let mut changes = None;
-    let sketch = Sketch::new(block, Some(last.after().next()), false, Some(&mut changes))?;
-    let reads_flags = sketch.reads(M::Input::FLAGS);
-    let needs = |input: M::Input| sketch.reads(input);
-    let room = Room::new::<M>(needs).with(sketch.values);
-    let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
-    let count = sketch.count;
-    let mut writer = sketch.draw(&room, Body::with_capacity(block.nodes.len().saturating_mul(16)), None)?;
-    writer.begin(!block.effects.is_empty(), &entries);
-    if reads_flags {
-        writer.materialize_flags();
-    }
-    crate::plan::short_of(&mut writer, count, false);
-    writer.op(Instruction::If(BlockType::Empty));
-    writer.exit(None, 0, Code::Short);
-    writer.op(Instruction::End);
-    writer.steps()?;
-    writer.depart(&last, count);
-    writer.op(Instruction::End);
-    room.wrap::<M>(head, &writer.code)
 }
 
 /// ブロックの本体を書く前に分かること。
@@ -277,6 +247,7 @@ fn input_read_slots<M: Target>(block: &Block<M>, reached: &[bool]) -> Vec<bool> 
 
 #[cfg(test)]
 mod tests {
+    use sake_ssa::isa::Entry as _;
     use super::*;
     use sake_ssa::arm64::Arm64;
     use sake_ssa::ir::Stop;
