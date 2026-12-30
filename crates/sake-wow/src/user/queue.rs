@@ -6,7 +6,7 @@ use sake::win::api::Dll::User32;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::win16::Win16;
-use sake_win16::message::Wide;
+use sake_win16::message::{Wide, answers_handle};
 use sake_win16_core::records::{self, Posted};
 use sake_win16_core::stack::Arg;
 use sake_win16_core::system::AfterFlat;
@@ -60,5 +60,7 @@ pub(super) fn pass_message(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16, name: &'
     let (Posted { hwnd, time, place: [x, y] }, thin) = records::thin_message(&guest::array(ctx, at)?);
     let wide = sake_win16::message::widen(&guest::seen(ctx)?, thin).map_err(unshaped)?;
     let fields = [guest::wide(ctx, u32::from(hwnd))?, wide.message, wide.word, wide.long, time, x, y];
-    Ok(Reply16::Flat(Flat { dll: User32, name, args: vec![Arg::Bytes(records::bytes(&fields))], back: AfterFlat::Plain, keep: Vec::new() }))
+    // DispatchMessage の答えは手続きの答え。TranslateMessage は BOOL。
+    let back = if name == "DispatchMessageA" && answers_handle(wide.message) { AfterFlat::Handle } else { AfterFlat::Plain };
+    Ok(Reply16::Flat(Flat { dll: User32, name, args: vec![Arg::Bytes(records::bytes(&fields))], back, keep: Vec::new() }))
 }

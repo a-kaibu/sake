@@ -193,7 +193,7 @@ fn create_window(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16,
     let menu = if style & 0xC000_0000 == 0x4000_0000 { menu } else { guest::wide(ctx, menu)? };
     let instance = guest::instance_of(ctx, instance);
     let args = [0, guest::resource_name(ctx, class)?, guest::far(ctx, title)?, style, place(x), place(y), place(width), place(height), guest::wide(ctx, parent)?, menu, instance, param];
-    Ok(user32("CreateWindowExA", &args, AfterFlat::Window))
+    Ok(user32("CreateWindowExA", &args, AfterFlat::Handle))
 }
 
 /// ダイアログの手続きを登録して、`name` を呼ぶ。
