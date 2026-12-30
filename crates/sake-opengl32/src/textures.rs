@@ -1,6 +1,6 @@
 //! テクスチャの値の関数 (glTexParameter・glTexEnv・glTexGen・glTexCoord と、それぞれを読む関数)。
 
-use sake_gl::query::Ask;
+use sake_gl::query::calls;
 use sake_gl::command::layout::Shape;
 use sake_gl::command::{Command, Given};
 use sake_gl::component::Component;
@@ -16,19 +16,19 @@ use sake::win::ctx::{Ctx, Then};
 use super::Opengl32;
 use super::commands::{Backward, Behind, Do};
 use super::lighting::vector;
-use super::query::{Written, ask, ask_both, store};
+use super::view::view;
 
 /// テクスチャの値の関数。
 pub static APIS: [Api; 55] = [
-    api!(Opengl32, "glGetTexEnvfv", get_env::<f32>),
-    api!(Opengl32, "glGetTexEnviv", get_env::<i32>),
-    api!(Opengl32, "glGetTexGendv", get_gen::<f64>),
-    api!(Opengl32, "glGetTexGenfv", get_gen::<f32>),
-    api!(Opengl32, "glGetTexGeniv", get_gen::<i32>),
-    api!(Opengl32, "glGetTexLevelParameterfv", get_level::<f32>),
-    api!(Opengl32, "glGetTexLevelParameteriv", get_level::<i32>),
-    api!(Opengl32, "glGetTexParameterfv", get_param::<f32>),
-    api!(Opengl32, "glGetTexParameteriv", get_param::<i32>),
+    api!(Opengl32, "glGetTexEnvfv", narrow pure(view) calls::get_tex_env::<f32>),
+    api!(Opengl32, "glGetTexEnviv", narrow pure(view) calls::get_tex_env::<i32>),
+    api!(Opengl32, "glGetTexGendv", narrow pure(view) calls::get_tex_gen::<f64>),
+    api!(Opengl32, "glGetTexGenfv", narrow pure(view) calls::get_tex_gen::<f32>),
+    api!(Opengl32, "glGetTexGeniv", narrow pure(view) calls::get_tex_gen::<i32>),
+    api!(Opengl32, "glGetTexLevelParameterfv", narrow pure(view) calls::get_tex_level::<f32>),
+    api!(Opengl32, "glGetTexLevelParameteriv", narrow pure(view) calls::get_tex_level::<i32>),
+    api!(Opengl32, "glGetTexParameterfv", narrow pure(view) calls::get_tex_parameter::<f32>),
+    api!(Opengl32, "glGetTexParameteriv", narrow pure(view) calls::get_tex_parameter::<i32>),
     api!(Opengl32, "glTexCoord1d", Do(|given: [f64; 1]| coords(&given))),
     api!(Opengl32, "glTexCoord1dv", Behind(|given: [f64; 1]| coords(&given))),
     api!(Opengl32, "glTexCoord1f", Do(|given: [f32; 1]| coords(&given))),
@@ -134,46 +134,4 @@ where
     [T; 4]: Layout,
 {
     vector::<T, _>(ctx, Shape::of_texture(name), at, |given| Command::TexParameter(target, name, given))
-}
-
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: テクスチャの合わせ方の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexenv::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn get_env<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |context| {
-        context.outside()?;
-        context.groups.env.get(Ask { of: target, name })
-    });
-    store::<T>(ctx, at, values)
-}
-
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: 座標の作り方の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexenv::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |context| {
-        context.outside()?;
-        context.groups.gens.get(Ask { of: axis, name })
-    });
-    store::<T>(ctx, at, values)
-}
-
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: 今のテクスチャの値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexname::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask_both(ctx, |context, shared| context.texture_value(shared, Ask { of: target, name }));
-    store::<T>(ctx, at, values)
-}
-
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: 段の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexlev::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End>)]
-fn get_level<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(name), at): (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask_both(ctx, |context, shared| context.level_value(shared, Ask { of: target, name }, level));
-    store::<T>(ctx, at, values)
 }
