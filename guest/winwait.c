@@ -30,12 +30,10 @@ typedef int(WINAPI *Close)(SOCKET socket);
 typedef int(WINAPI *Bind)(SOCKET socket, const void *address, int length);
 typedef int(WINAPI *Listen)(SOCKET socket, int backlog);
 typedef SOCKET(WINAPI *Accept)(SOCKET socket, void *address, int *length);
-typedef int(WINAPI *Name)(SOCKET socket, void *address, int *length);
 typedef int(WINAPI *Send)(SOCKET socket, const char *data, int length, int flags);
 typedef int(WINAPI *Recv)(SOCKET socket, char *data, int length, int flags);
 typedef int(WINAPI *Shutdown)(SOCKET socket, int how);
 typedef int(WINAPI *Control)(SOCKET socket, long command, DWORD *argument);
-typedef int(WINAPI *Option)(SOCKET socket, int level, int name, void *value, int *length);
 typedef WORD(WINAPI *Order)(WORD value);
 
 static Error last_error;
@@ -46,13 +44,10 @@ static Bind bind_to;
 static Listen listen_on;
 static Accept accept_from;
 static int(WINAPI *connect_to)(SOCKET socket, const void *address, int length);
-static Name sock_name;
-static Name peer_name;
 static Send send_to;
 static Recv recv_from;
 static Shutdown shut;
 static Control control;
-static Option option;
 static Order swap;
 
 static void report(const char *label, int value, int error) {
@@ -136,9 +131,7 @@ static void got(const char *label, SOCKET socket, int length, int flags) {
 IMPORT void *WINAPI CreateThread(void *attributes, DWORD stack, DWORD(WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(void *handle, DWORD ms);
 
-typedef int(WINAPI *Cleanup)(void);
 static Startup startup;
-static Cleanup cleanup;
 static SOCKET other;
 static const WORD port = 47300;
 
@@ -214,7 +207,7 @@ void entry(void) {
     HMODULE ws2 = LoadLibraryA("ws2_32.dll");
 #define LOAD(name, type, symbol) name = (type)GetProcAddress(ws2, symbol)
     LOAD(startup, Startup, "WSAStartup");
-    LOAD(cleanup, Cleanup, "WSACleanup");
+    (void)GetProcAddress(ws2, "WSACleanup");
     LOAD(last_error, Error, "WSAGetLastError");
     LOAD(set_error, SetError, "WSASetLastError");
     LOAD(make, Make, "socket");
@@ -223,13 +216,13 @@ void entry(void) {
     LOAD(listen_on, Listen, "listen");
     LOAD(accept_from, Accept, "accept");
     connect_to = (int(WINAPI *)(SOCKET, const void *, int))GetProcAddress(ws2, "connect");
-    LOAD(sock_name, Name, "getsockname");
-    LOAD(peer_name, Name, "getpeername");
+    (void)GetProcAddress(ws2, "getsockname");
+    (void)GetProcAddress(ws2, "getpeername");
     LOAD(send_to, Send, "send");
     LOAD(recv_from, Recv, "recv");
     LOAD(shut, Shutdown, "shutdown");
     LOAD(control, Control, "ioctlsocket");
-    LOAD(option, Option, "getsockopt");
+    (void)GetProcAddress(ws2, "getsockopt");
     LOAD(swap, Order, "htons");
 
     static unsigned char data[512];

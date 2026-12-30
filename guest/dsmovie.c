@@ -41,7 +41,7 @@ static void seeking_facts(void) {
     TIME v = -1, w = -1;
     double rate = 0.0;
     DWORD caps = 0;
-    GUID format;
+    GUID format = {0};
     HRESULT hr;
     hr = CALL2(seeking, 3, &caps); t(MAIN, "GetCapabilities"); f(MAIN, "hr", (DWORD)hr); f(MAIN, "caps", caps); end(MAIN);
     res("IsFormatSupported", CALL2(seeking, 5, &TIME_FORMAT));

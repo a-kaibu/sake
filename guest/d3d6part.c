@@ -337,6 +337,7 @@ static void mixed(void *depth) {
             data[5] = (DWORD)high;
             data[9] = data[10] = 100;
             data[11] = data[12] = (DWORD)-100;
+            off = 9;
             say("round", VIEW(view, transform_vertices)(view, 1, data, flags, &off));
             words(data + 9, 4);
             words(to, 2);

@@ -1,8 +1,10 @@
 //! ゲストのメモリの DIB の性質。
 
 use sake_geom::Point;
+use sake_winapi::guest::Va;
 
 use super::*;
+use crate::state::Dib;
 use crate::transfer::{Cut, scan_lines};
 
 const BITS: u32 = 0x1000;
@@ -79,5 +81,73 @@ proptest! {
         prop_assert_eq!(copied, Ok(u64::try_from(count).unwrap_or(0)));
         let pick = |px: i64, py: i64, _| at(px.saturating_sub(x).saturating_add(1), py.saturating_sub(y), seed);
         prop_assert_eq!(colors(&canvas, TARGET), expected(drawn, under, pick));
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_copy_preserves_all_four_bytes_and_the_row_order((left, right) in span(), (top, bottom) in span(), seed in any::<u32>(), top_down in any::<bool>()) {
+        // 未使用の上位バイトも画素の一部。行の順だけが DIB の向きによって変わる。
+        let values: Vec<_> = (0u32..36).map(|at| at.wrapping_mul(0x9e37_79b9).wrapping_add(seed)).collect();
+        let bytes: BTreeMap<_, _> = (BITS..).zip(values.iter().flat_map(|raw| raw.to_le_bytes())).collect();
+        let source = dib(top_down);
+        let bitmap = Pixels::Guest(Dib { layout: source.layout, bits: Va::new(BITS), mapped: 0x1000, palette: Vec::new() });
+        let dest = screen();
+        let area = Area { left, top, right, bottom };
+        let copied = read(bytes.clone(), |guest| source_pixels(&mut Fake::default(), guest, &bitmap, area, (&dest, Mix::Same, Placing::Copied)));
+        let columns = Cut { from: u32::try_from(left).unwrap(), len: u32::try_from(right.saturating_sub(left)).unwrap() };
+        let first = if top_down { top } else { 6i64.saturating_sub(bottom) };
+        let lines = Cut { from: u32::try_from(first).unwrap(), len: u32::try_from(bottom.saturating_sub(top)).unwrap() };
+        let stretched = read(bytes, |guest| source.picture(guest, columns, lines, &dest, Placing::Copied));
+        let mut expected = Vec::new();
+        for y in top..bottom {
+            let row = if top_down { y } else { 5i64.saturating_sub(y) };
+            for x in left..right {
+                expected.push(*values.get(usize::try_from(row.saturating_mul(6).saturating_add(x)).unwrap()).unwrap());
+            }
+        }
+        prop_assert_eq!(copied.as_ref(), Ok(&expected));
+        prop_assert_eq!(stretched, copied);
+    }
+
+    #[test]
+    fn overlapping_dibs_read_before_they_write(seed in any::<u32>(), source_up in any::<bool>(), target_up in any::<bool>(), dy in -5i64..6, left in 0i64..2, split in any::<bool>()) {
+        // 二つの DIB は同じメモリを指す。向きが違うときは、読み出した行の順を逆にしてから書く。
+        let values: Vec<_> = (0u32..36).map(|at| at.wrapping_mul(0x9e37_79b9).wrapping_add(seed)).collect();
+        let bytes = (BITS..).zip(values.iter().flat_map(|raw| raw.to_le_bytes())).collect();
+        let bitmap = |up| Dib { layout: dib(up).layout, bits: Va::new(BITS), mapped: 0x1000, palette: Vec::new() };
+        let mut canvas = Fake::default();
+        canvas.put(TARGET, Bitmap::Dib(bitmap(target_up)));
+        let mut to = target(&canvas, &dc(TARGET)).unwrap();
+        if split {
+            to.clip = crate::surface::Region::rect(Area { left: 0, top: 0, right: 6, bottom: 3 });
+            to.clip.add(Area { left: 0, top: 3, right: 6, bottom: 6 });
+        }
+        let from = Pixels::Guest(bitmap(source_up));
+        let area = Area { left, top: 0, right: 6, bottom: 6 };
+        let source = Source { pixels: &from, mix: Mix::Same, shift: (0, dy) };
+        let (copied, actual) = read(bytes, |guest| {
+            let count = blit(&mut canvas, guest, &to, area, source, (SRCCOPY, &Pattern::Solid(0)))?;
+            Ok((count, guest.read::<144>(Va::new(BITS))?))
+        }).unwrap();
+        let location = |y: i64, x, up| {
+            let line = if up { y } else { 5i64.saturating_sub(y) };
+            usize::try_from(line.saturating_mul(6).saturating_add(x)).unwrap()
+        };
+        let mut expected = values.clone();
+        let mut count = 0u64;
+        for y in 0i64..6 {
+            let row = y.saturating_add(dy);
+            if (0..6).contains(&row) {
+                for x in left..6 {
+                    *expected.get_mut(location(y, x, target_up)).unwrap() = *values.get(location(row, x, source_up)).unwrap();
+                    count = count.saturating_add(1);
+                }
+            }
+        }
+        prop_assert_eq!(copied, count);
+        prop_assert_eq!(actual.as_chunks::<4>().0.iter().copied().map(u32::from_le_bytes).collect::<Vec<_>>(), expected);
     }
 }

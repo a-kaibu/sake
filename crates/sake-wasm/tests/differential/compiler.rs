@@ -8,7 +8,7 @@ use sake_wasm::compiler::{Compiler, Passes};
 use sake_wasm::dispatch::Loader;
 
 use super::harness::{CODE, DATA, Wasmi, called_like_the_reference, direct, eager, program, same_for};
-
+mod round;
 /// 入力の長さと境界を動かして、値だけでなく作用・statepoint と止まる理由まで比べる。
 #[test]
 fn byte_input_matches_the_lift_from_memory() {

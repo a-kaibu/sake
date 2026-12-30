@@ -128,7 +128,9 @@ static __attribute__((noinline)) void walk(void) {
     line("captured.flags", *(const DWORD *)(context + FLAGS));
     line("captured.mxcsr", *(const DWORD *)(context + MXCSR));
     line("captured.cs", *(const unsigned short *)(context + SEG_CS));
-    value("captured.rip", field(RIP) - image);
+    /* walk の配置はコンパイラで変わる。取った RIP と最初の関数の開始位置は、
+     * ともに表の値と独立な walk の番地からの差で比べる。 */
+    value("captured.rip", field(RIP) - (QWORD)walk);
     top = field(RSP);
     for (depth = 0; depth < 8; depth++) {
         QWORD base = 0, frame = 0, pc = field(RIP);
@@ -139,7 +141,7 @@ static __attribute__((noinline)) void walk(void) {
             line("missing", depth);
             break;
         }
-        value("function", function->start);
+        value("function", depth == 0 ? image + function->start - (QWORD)walk : function->start);
         value("  base", base - image);
         routine = RtlVirtualUnwind((DWORD)depth % 3 + 1, base, pc, function, context, &data, &frame, NULL);
         value("  frame", frame - top);

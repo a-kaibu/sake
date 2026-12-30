@@ -10,7 +10,7 @@ runs:
       id: kept
       with:
         path: ${{ runner.temp }}/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/sake-ci/**', 'crates/sake-guestbuild/**', 'crates/sake-lint/**', 'rust-toolchain.toml') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/sake-ci/**', 'crates/sake-guestbuild/**', 'crates/sake-lint/**', 'rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml') }}
     - if: steps.kept.outputs.cache-hit != 'true'
       shell: bash
       env:
@@ -27,6 +27,6 @@ runs:
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/sake-ci/**', 'crates/sake-guestbuild/**', 'crates/sake-lint/**', 'rust-toolchain.toml') }}
+        key: ${{ steps.kept.outputs.cache-primary-key }}
     - shell: bash
       run: echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"

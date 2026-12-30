@@ -74,6 +74,7 @@ impl Tier<'_> {
                 });
             }
             Node::Select(c, a, b) => {
+                let (c, a, b) = self.selected(c, a, b);
                 self.value(a);
                 self.value(b);
                 self.value(c);
@@ -113,7 +114,7 @@ impl Tier<'_> {
         }
     }
 
-    /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由
+    /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (DONE + 未計上の `steps`) と理由
     /// `code` で返る。本筋で計算していない値は、ここで計算する。周の入口の EFLAGS は、周を繰り返した後なら
     /// 局所変数から書く ([`Tier::store_loop_flags`])。
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
@@ -142,8 +143,18 @@ impl Tier<'_> {
             crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, used);
         }
         if let (Some(step), Code::Next) = (step, code) {
+            if steps == 0 && let Some(partial) = self.partial {
+                // 周の共通の出口。端数が残れば関数のラベルへ Short を渡し、他は連結する。
+                self.op(Instruction::I32Const(Code::Short.number()));
+                self.op(Instruction::LocalGet(partial));
+                self.op(Instruction::BrIf(self.code.depth()));
+                self.op(Instruction::Drop);
+            }
             // つながらなければ chain が Next を返す。
             crate::emit::chain(&mut self.code, local(self.block, step.after().eip), used, self.chain);
+        } else if code == Code::Short {
+            // $short は関数の末尾に一つだけあり、直後の end がこの値を返す。
+            self.op(Instruction::I32Const(code.number()));
         } else {
             self.return_code(code);
         }
@@ -165,11 +176,16 @@ impl Tier<'_> {
             self.exit_if(None, 0, Code::Interpret);
             return;
         }
+        self.leave_before_start(Code::Interpret);
+    }
+
+    /// まだ一周も走っていなければ、入口の番地だけを戻して返せる。
+    pub(super) fn leave_before_start(&mut self, code: Code) {
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.konst(0);
         self.konst(self.block.start());
         self.op(Instruction::I32Store(at_state(abi::EIP)));
-        self.return_code(Code::Interpret);
+        self.return_code(code);
         self.op(Instruction::End);
     }
 

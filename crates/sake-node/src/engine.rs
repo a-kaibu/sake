@@ -8,7 +8,7 @@
 //! つなぎの表 (`env.links`) は JavaScript の `WebAssembly.Table` で、それを import するのはつなぎの
 //! module ([`sake_wasm::chain`]) だけ (ブロックはその `env.chain` を import する)。欄と印は
 //! [`imports::link`] が置き、[`imports::unlink`] が全て空にする。書き込みは、書いたブロックの先頭
-//! (状態の記憶の RUNNING。受け口と JavaScript が渡す) で、入口のブロックか、つないだブロックの
+//! (状態の記憶の RUNNING。受け口が渡す) で、入口のブロックか、つないだブロックの
 //! 命令 ([`Chain`]) に照らす。
 //!
 //! 番地の幅ごとに、JavaScript は状態の記憶・つなぎの表・受け口を一組ずつ使う (欄の印の幅と状態の記憶の置き方が違う)。

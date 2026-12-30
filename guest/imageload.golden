@@ -16,7 +16,7 @@ load ilplug.dll path=(null)
  links next self=0x00000000
  links previous self=0x00000000
  links next null=0x00000000
- size of image=0x00001e00
+ size matches copy=0x00000001
  size matches=0x00000000
  view
  state=0x00001000

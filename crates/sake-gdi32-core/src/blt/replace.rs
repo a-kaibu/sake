@@ -5,8 +5,8 @@ use sake_num::Clamped as _;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
-use super::broken;
-use crate::canvas::{Canvas, Pixels, band_of, read, write};
+use super::{Mix, Source, broken};
+use crate::canvas::{Canvas, Pixels, Target, band_of, read, write};
 use crate::dc::Hgdi;
 use crate::rows::{Rows, Strip, overlay};
 use crate::state::{Bitmap, Format};
@@ -17,6 +17,37 @@ use crate::windowed::Pane;
 /// `usize` にした座標。
 fn index(value: i64) -> Result<usize, Halt> {
     usize::try_from(value).map_err(|_| broken("面の外の画素"))
+}
+
+/// 32 ビットの DIB 同士の SRCCOPY で、読み書きする帯を丸ごと使うときはバイトのまま写す。
+/// 面が重なっても、いつもの転送と同じく書く前に全部読む。切り抜きが複数あるときは
+/// 一つ目を書いてから二つ目を読めないので、通常の道に任せる。
+pub(super) fn copy_dib(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, within: Area, source: Source<'_>) -> Result<Option<u64>, Halt> {
+    let (Pixels::Guest(src), Pixels::Guest(dst), [clip]) = (source.pixels, &target.pixels, target.clip.areas()) else { return Ok(None) };
+    if source.mix != Mix::Same || src.layout.depth() != Depth::Rgb32 || dst.layout.depth() != Depth::Rgb32 {
+        return Ok(None);
+    }
+    let part = clip.intersect(within);
+    let (dx, dy) = source.shift;
+    let from = part.shift(Point { x: dx, y: dy });
+    // 借りた面の stride は指定値。バイト数が一致しても、列の一部だけを写す場合は帯の先頭からは読めない。
+    if part.is_empty() || part.left != 0 || part.right != i64::from(dst.layout.width()) || from.left != 0 || from.right != i64::from(src.layout.width()) {
+        return Ok(None);
+    }
+    let (Ok(input), Ok(output)) = (band_of(source.pixels, from), band_of(&target.pixels, part)) else { return Ok(None) };
+    let count = cells(part);
+    if !fills_band(input.len, count) || !fills_band(output.len, count) {
+        return Ok(None);
+    }
+    let mut bytes = read(canvas, guest, source.pixels, input)?;
+    if src.layout.top_down() != dst.layout.top_down() && height_of(part) > 1 {
+        let mut lines = bytes.chunks_exact_mut(sake_num::host_len(src.layout.stride()).max(1));
+        while let (Some(first), Some(last)) = (lines.next(), lines.next_back()) {
+            first.swap_with_slice(last);
+        }
+    }
+    write(canvas, guest, &target.pixels, output, &bytes)?;
+    Ok(Some(count))
 }
 
 /// カラー装置ビットマップの矩形を `rows` の画素にし、その画素の上の 8 ビットも値の上の 8 ビットにする。

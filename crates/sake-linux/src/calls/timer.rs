@@ -161,10 +161,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn reading(&mut self, measured: Measured, now: u64) -> u64 {
         match measured {
             Measured::Steady => now,
-            Measured::Wall => {
-                let wall = since_1970(self.host.wall());
-                wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos)
-            }
+            Measured::Wall => since_1970(self.host.wall()).total_nanos(),
         }
     }
 

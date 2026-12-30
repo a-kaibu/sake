@@ -82,8 +82,8 @@ const fn homes(x87: &x87::Plan) -> u8 {
     x87.needs.loaded | if x87.loopable { x87.needs.written } else { 0 }
 }
 
-/// 作業用の i32 の局所変数の数 (status・entry・loop_a・loop_b・表の先頭・領域の先頭)。
-pub(super) const SCRATCH: u32 = 6;
+/// 作業用の i32 の局所変数の数 (status・entry・loop_a・loop_b・表の先頭・領域の先頭・partial)。
+pub(super) const SCRATCH: u32 = 7;
 
 impl xmm::Plan {
     /// 局所変数を置く: 半分の i64 を `halves` から count 個、写しの v128 を `vectors` から vector_count 個。

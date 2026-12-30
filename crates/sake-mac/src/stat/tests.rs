@@ -86,9 +86,12 @@ proptest! {
 
     /// マイクロ秒がどの数でも、ナノ秒を足し合わせて秒に直したものと同じ。
     #[test]
-    fn a_time_to_set_is_its_nanoseconds(seconds in -9_000_000_000_i64..9_000_000_000, micros in prop_oneof![-2_000_000_i32..2_000_000, any::<i32>()]) {
+    fn a_time_to_set_is_its_nanoseconds(
+        seconds in prop_oneof![any::<i64>(), -9_000_000_000_i64..9_000_000_000, Just(9_223_372_037), Just(-9_223_372_037)],
+        micros in prop_oneof![-2_000_000_i32..2_000_000, any::<i32>()],
+    ) {
         let nanos = i128::from(seconds).saturating_mul(BILLION).saturating_add(i128::from(micros).saturating_mul(1000));
-        prop_assume!(i64::try_from(nanos).is_ok());
+        let nanos = nanos.clamp(i128::from(i64::MIN), i128::from(i64::MAX));
         let mut value = [0; 16];
         value.get_mut(..8).unwrap().copy_from_slice(&seconds.to_le_bytes());
         value.get_mut(8..12).unwrap().copy_from_slice(&micros.to_le_bytes());

@@ -265,15 +265,15 @@ impl Selection<'_> {
 }
 
 /// 試験の土台のソース `file` の変更に関わる試験の全て。変えた行が表にある関数の中だけか、宣言を足しただけなら、その関数を通る試験。表に無い
-/// 関数 (新しい trait の実装は呼び手を変えずに効く) か、関数の外の行を変えたら、ファイルを通る試験 (無ければ crate の全て)。
+/// 関数か関数の外の行を変えたら、ファイルを通る試験。無ければ crate の全て。ただし src/bin の道具はライブラリに入らず、道具の中だけで広げる。
 fn supported(map: &Map, file: &File, package: &str) -> BTreeSet<Test> {
     let touched = if ends(&file.path, &["rs"]) { code::touched(file) } else { Touched { outside: true, ..Touched::default() } };
     let through: Vec<BTreeSet<Test>> = touched.functions.iter().map(|name| map.through(&file.path, name)).collect();
-    if !touched.outside && through.iter().all(|tests| !tests.is_empty()) {
-        return through.into_iter().flatten().collect();
-    }
+    if !touched.outside && through.iter().all(|tests| !tests.is_empty()) { return through.into_iter().flatten().collect(); }
     let own = map.through_file(&file.path);
-    if own.is_empty() { map.through_folder(&format!("crates/{package}/")) } else { own }
+    if !own.is_empty() { return own; }
+    let bin = format!("crates/{package}/src/bin/");
+    if file.path.starts_with(&bin) { map.through_folder(&bin) } else { map.through_folder(&format!("crates/{package}/")) }
 }
 
 /// `groups` の組を小さい順に見て、合わせて [`SWEPT`] 本に収まる組の、既定のホストのゲストの全て。
