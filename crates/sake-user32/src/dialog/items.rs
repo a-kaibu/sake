@@ -1,5 +1,7 @@
 //! ダイアログの項目の関数 (GetDlgItem・SetDlgItemTextA・GetDlgItemTextA・W、SendDlgItemMessageA・W、SetDlgItemTextW) と単位の関数 (MapDialogRect・GetDialogBaseUnits)。
 
+use sake_user32_core::sending::calls as sending;
+use sake_user32_core::wintext::calls as titles;
 use sake::win::args::FromArg;
 use sake::win::portable::{MessageWparam, ProcedureLparam};
 use sake::end::End;
@@ -61,7 +63,7 @@ fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Num
         Ok(child) => {
             // 子があれば最後のエラーを 0 にする (Windows 実機 guest/dialog.golden の settext.error)。
             ctx.set_last_error(WinError::SUCCESS)?;
-            super::super::wintext::set_window_text_a(ctx, (child, text))
+            super::super::wintext::run(ctx, "SetWindowTextA", |view| titles::set_window_text_a(view, (child, text)))
         }
         Err(reply) => Ok(reply),
     }
@@ -73,7 +75,7 @@ fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Num
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va, DataLength)) -> Result<Reply, End>)]
 fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (Hwnd, Number, Va, DataLength)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => super::super::wintext::get_window_text_a(ctx, (child, buffer, size)),
+        Ok(child) => super::super::wintext::run(ctx, "GetWindowTextA", |view| titles::get_window_text_a(view, (child, buffer, size))),
         Err(reply) => {
             if size.0 != 0
                 && let Err(fault) = ctx.write_or_raise(buffer, &[0])?
@@ -91,7 +93,7 @@ fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (H
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => super::super::msg::send_message_a(ctx, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0))),
+        Ok(child) => super::super::msg::run_sending(ctx, "SendMessageA", |view| sending::send_message_a(view, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0)))),
         Err(reply) => Ok(reply),
     }
 }
@@ -103,7 +105,7 @@ fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wpar
 fn set_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Number, Va)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, FALSE)? {
         // W 版は最後のエラーを変えない (A 版は 0 にする。guest/dlgtextw.golden の set.japanese)。
-        Ok(child) => super::super::wintext::set_window_text_w(ctx, (child, text)),
+        Ok(child) => super::super::wintext::run(ctx, "SetWindowTextW", |view| titles::set_window_text_w(view, (child, text))),
         Err(reply) => Ok(reply),
     }
 }
@@ -114,7 +116,7 @@ fn set_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Num
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va, DataLength)) -> Result<Reply, End>)]
 fn get_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (Hwnd, Number, Va, DataLength)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => super::super::wintext::get_window_text_w(ctx, (child, buffer, size)),
+        Ok(child) => super::super::wintext::run(ctx, "GetWindowTextW", |view| titles::get_window_text_w(view, (child, buffer, size))),
         Err(reply) => {
             if size.0 != 0
                 && let Err(fault) = ctx.write_or_raise(buffer, &[0, 0])?
@@ -132,7 +134,7 @@ fn get_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (H
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn send_dlg_item_message_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
-        Ok(child) => super::super::msgw::send_message_w(ctx, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0))),
+        Ok(child) => super::super::msg::run_sending(ctx, "SendMessageW", |view| sending::send_message_w(view, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0)))),
         Err(reply) => Ok(reply),
     }
 }

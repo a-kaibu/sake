@@ -22,7 +22,7 @@ use sake::win::{Reply, Windows};
 
 /// システムのファイルの保護の関数。
 pub static APIS: [Api; 1] = [
-    api!(Sfc, "SfcIsFileProtected", sfc_is_file_protected),
+    api!(Sfc, "SfcIsFileProtected", portable sfc_is_file_protected),
 ];
 
 /// 名前の指すファイルの場所。

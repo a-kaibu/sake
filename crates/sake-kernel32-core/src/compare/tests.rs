@@ -1,42 +1,21 @@
 use core::cmp::Ordering;
 
 use proptest::prelude::*;
-use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Flags, LocaleNumber};
-use sake_winapi::guest::{Access, Cause, Guest, MemFault, Memory, Va};
-use sake_winapi::step::Halt;
+use sake_winapi::guest::{Guest, Va};
 
 use super::*;
+use crate::testing::Bytes;
 
 #[derive(Default)]
 struct World {
-    bytes: BTreeMap<u32, u8>,
+    bytes: Bytes,
     sorting: Sorting,
-}
-
-impl Memory for World {
-    fn load(&mut self, _: kome::ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        for (next, slot) in (at.get()..).zip(into) {
-            *slot = *self.bytes.get(&next).ok_or(Halt::Fault(MemFault { addr: next, access: Access::Read, cause: Cause::NotPresent }))?;
-        }
-        Ok(())
-    }
-
-    fn store(&mut self, _: kome::ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        for (next, byte) in (at.get()..).zip(bytes) {
-            self.bytes.insert(next, *byte);
-        }
-        Ok(())
-    }
-
-    fn writable(&mut self, _: kome::ProcessId, _: Va, _: usize) -> Result<(), Halt> {
-        Ok(())
-    }
 }
 
 impl Collation for World {
     fn guest(&mut self) -> Guest<'_> {
-        Guest::sole(self)
+        Guest::sole(&mut self.bytes)
     }
 
     fn code_page(&self) -> CodePage {
@@ -53,15 +32,9 @@ impl Collation for World {
 }
 
 impl World {
-    fn put(&mut self, at: u32, bytes: &[u8]) {
-        for (next, byte) in (at..).zip(bytes) {
-            self.bytes.insert(next, *byte);
-        }
-    }
-
     fn put_wide(&mut self, at: u32, text: &str) {
         let bytes: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-        self.put(at, &bytes);
+        self.bytes.put(at, &bytes);
     }
 }
 
@@ -90,8 +63,8 @@ proptest! {
         let mut world = World::default();
         world.put_wide(FIRST, &first);
         world.put_wide(SECOND, &second);
-        world.put(FIRST + 0x100, format!("{first}\0").as_bytes());
-        world.put(SECOND + 0x100, format!("{second}\0").as_bytes());
+        world.bytes.put(FIRST + 0x100, format!("{first}\0").as_bytes());
+        world.bytes.put(SECOND + 0x100, format!("{second}\0").as_bytes());
         let units = |text: &str| text.encode_utf16().collect::<Vec<_>>();
         let order = linguistic_order(&units(&first), &units(&second), 0, CodePage::Western).unwrap();
         let args = (LocaleNumber(0x400), Flags(0), Va::new(FIRST), DataLength(u32::MAX), Va::new(SECOND), DataLength(u32::MAX));
@@ -120,8 +93,8 @@ proptest! {
     #[test]
     fn a_sort_key_is_written_whole(text in words()) {
         let mut world = World::default();
-        world.put(FIRST, format!("{text}\0").as_bytes());
-        world.put(TARGET, &[0xAA; 128]);
+        world.bytes.put(FIRST, format!("{text}\0").as_bytes());
+        world.bytes.put(TARGET, &[0xAA; 128]);
         let args = |room| (LocaleNumber(0x400), Flags(0x400), Va::new(FIRST), DataLength(u32::MAX), Va::new(TARGET), DataLength(room));
         prop_assert!(asks_for_key(0x400) && !asks_for_key(0));
         let length = sort_key_of(&mut world, args(128)).unwrap().value;

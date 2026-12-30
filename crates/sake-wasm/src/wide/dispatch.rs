@@ -174,6 +174,8 @@ impl Profile {
 
 /// 置いたブロックの中身。
 struct Content {
+    entry: Addr64,
+    /// 領域の全てのブロックが占めるバイト。呼び出し先が入口より低ければ、入口より前から始まる。
     span: Span<Addr64>,
     wasm: Vec<u8>,
     /// 不正確の印が立っていないと仮定した形で、立っていれば別の形になる。
@@ -183,6 +185,10 @@ struct Content {
 impl Placed<Addr64> for Content {
     fn span(&self) -> Span<Addr64> {
         self.span
+    }
+
+    fn entry(&self) -> Addr64 {
+        self.entry
     }
 
     fn wasm(&self) -> &[u8] {

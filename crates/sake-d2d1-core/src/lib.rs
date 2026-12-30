@@ -19,6 +19,7 @@ pub mod held;
 pub mod image;
 pub mod interfaces;
 pub mod layer;
+pub mod made;
 pub mod places;
 pub mod query;
 pub mod settings;

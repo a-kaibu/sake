@@ -127,7 +127,7 @@ fn lost_behind_view(ctx: &Ctx<'_, '_, Kernel32>, key: FileKey) -> bool {
     ctx.core().files.get(key).is_some_and(|open| ctx.dll().mappings.largest_on(open.path()).is_some())
 }
 
-pub use sake_kernel32_core::files::overlapped::{Outcome, words};
+pub use sake_kernel32_core::files::overlapped::{Outcome, Told, words};
 pub use sake_kernel32_core::files::overlapped::low_len;
 
 /// 転送を待ったままスレッドが終わった (要求は kome が取り消しを求める)。

@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod attach;
 pub mod blt;
 pub mod buffers;
 pub mod caps;
@@ -17,6 +18,7 @@ pub mod devices;
 pub mod display;
 pub mod drivers;
 pub mod execute;
+pub mod faces;
 pub mod figures;
 pub mod fog;
 pub mod hal;
@@ -27,6 +29,7 @@ pub mod listing;
 pub mod matrices;
 pub mod palette;
 pub mod pick;
+pub mod planes;
 #[cfg(kani)]
 mod proofs;
 pub mod quads;

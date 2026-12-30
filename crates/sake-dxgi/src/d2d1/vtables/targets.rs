@@ -1,7 +1,5 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
-use crate::d2d1::brush::bitmap::create_bitmap_brush;
-use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
@@ -10,10 +8,9 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
 use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
-use crate::d2d1::layer::{create_layer, pop_layer, push_layer};
+use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
 use crate::d2d1::surface::get_surface;
@@ -27,6 +24,8 @@ use sake_d2d1_core::drawing as drawings;
 use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
+use crate::d2d1::made::maker;
+use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
 
 /// ウィンドウの描画先。
 pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
@@ -40,13 +39,13 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", create_bitmap_brush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateRadialGradientBrush", create_radial_gradient_brush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLayer", create_layer)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", draw_line)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", draw_rectangle)),
@@ -109,12 +108,12 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapBrush"),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateRadialGradientBrush", create_radial_gradient_brush)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLayer", create_layer)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", draw_line)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", draw_rectangle)),

@@ -3,7 +3,7 @@
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_dwrite_core::rendering::{Rendering, Table};
-pub(super) use sake_dwrite_core::rendering::{MACHINE, Modes, Params};
+pub(super) use sake_dwrite_core::rendering::Params;
 
 use super::Dwrite;
 use super::object::Kind;

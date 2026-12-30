@@ -1,171 +1,46 @@
-//! IDirect3DDevice8: 作ることと、作ったときの値を返す方法。
+//! 装置を作る・作り直す方法 ([`sake_d3d9_core::d3d8::framing`]) と、装置の問い合わせに貸す状態と、頼みの運び方。
 //!
-//! 実機 (guest/d3d8init.golden): 窓の装置は大きさ 0 を描く窓のクライアント領域にするが、書き戻すのは裏の面の数だけ。D3DCAPS8 は振る舞いの
-//! 旗で変わる ([`super::adapter::TABLES`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
+//! D3DCAPS8 は振る舞いの旗で変わる ([`super::adapter::TABLES`])。画面と窓は user32 の持ち物で、切り替えは user32 の入口を呼ぶ。
 
-use sake_save::Save;
-use sake::win::step::Guest;
-use sake_d3d9_core::d3d8::held::Queried;
-use sake::guest::Va;
-use sake::win::args::{ComObject, Flags, Index, ValueType};
-use sake::win::args::Hwnd;
-use sake_ordered::BTreeMap;
+use core::fmt::Debug;
 
-use super::screen::display_mode;
-use super::screen::{self, Change, Finish};
-use super::adapter::TABLES;
-use sake_d3d9_core::d3d8::block::Block;
-use sake_d3d9_core::d3d8::chain::Chain;
-use super::chain::{build, build_depth, put_count, put_format, refuse};
-use super::image::{get_words, put_words};
-use super::object::{Kind, new_object, pin};
-use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
-use sake_d3d9_core::d3d8::device::{Behavior, SOFTWARE, behavior};
-use sake_d3d9_core::d3d8::shader::VertexShader;
-use super::state::{State, Values};
-use sake_d3d9_core::d3d8::state::Setup;
-use super::{D3D_OK, D3d8};
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use crate::d3d8::cases::D3d8Case;
+use sake::win::api::Dll;
+use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::state;
-use sake_d3d9_core::d3d8::cursor::CursorHandle;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d3d9_core::d3d8::create::Storage;
+use sake_d3d9_core::d3d8::equipment::Device;
+use sake_d3d9_core::d3d8::framing::{Framing, Request};
+use sake_d3d9_core::d3d8::held::Queried;
+use sake_d3d9_core::d3d8::switch::ScreenCall;
+use sake_save::Save;
 
-/// D3DCREATE_FPU_PRESERVE。
-pub(super) const FPU_PRESERVE: u32 = 2;
-/// 測った振る舞いの旗 (D3DCREATE_FPU_PRESERVE・D3DCREATE_MULTITHREADED・頂点の処理・D3DCREATE_DISABLE_DRIVER_MANAGEMENT)。
-const BEHAVIORS: u32 = 0x1F6;
-/// GetClipStatus の初めの値。
-const CLIP_STATUS: [u32; 2] = [0, 0xFFFF_FFFF];
+use super::D3d8;
+use super::adapter::TABLES;
+use super::image::Image;
+use super::object::{Kind, new_object, pin};
+use super::surface::guest_image;
+use crate::counts::clean;
 
-/// 装置の状態。
-#[derive(Debug, Default, Save)]
-pub(super) struct Device {
-    /// 作った IDirect3D8。
-    pub(super) factory: u32,
-    /// D3DDEVICE_CREATION_PARAMETERS (アダプター・種類・窓・振る舞い)。
-    pub(super) creation: [u32; 4],
-    /// 裏の面の並び。
-    pub(super) chain: Chain,
-    /// 自動の深度の面。
-    pub(super) auto_depth: Option<u32>,
-    /// 描く先。
-    pub(super) target: u32,
-    /// 据えている深度の面。
-    pub(super) depth: Option<u32>,
-    /// 番号のある状態。
-    pub(super) state: State,
-    /// 状態の塊。
-    pub(super) blocks: BTreeMap<u32, Block>,
-    /// 頂点シェーダー。
-    pub(super) vertex_shaders: BTreeMap<u32, VertexShader>,
-    /// 画素シェーダーのコード。
-    pub(super) pixel_shaders: BTreeMap<u32, Vec<u32>>,
-    /// パレット。
-    pub(super) palettes: BTreeMap<u32, Vec<u32>>,
-    /// D3DCLIPSTATUS8。
-    pub(super) clip_status: [u32; 2],
-    /// 据えた D3DGAMMARAMP。
-    pub(super) gamma: Option<Vec<u8>>,
-    /// 描いている間か (BeginScene から EndScene まで)。
-    pub(super) drawing: bool,
-    /// Reset に失敗して、まだ成功していないか。
-    pub(super) lost: bool,
-    /// 装置のマウスの印。
-    pub(super) cursor: Option<CursorHandle>,
-}
-
-impl Device {
-    /// 工場 `factory` が `creation` の頼みで作る、まだ面の無い装置。
-    ///
-    /// # 契約
-    /// - 後: 工場と作成の語の他は初めの値 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(super) fn of(factory: u32, creation: [u32; 4]) -> Device {
-        Device { factory, creation, ..Device::default() }
-    }
-}
-
-/// 装置 `this` に、頼み `frame` の裏の面と深度の面を作って据え、状態を `kept` の他は初めの値にする。
+/// 今の画面の大きさ。
 ///
 /// # 契約
-/// - 前: 装置の面は無く、値の持つ物の留めは外してある @caller
-/// - 拒む: 窓が無い、クライアント領域が空、尽きた資源なら `api` の `End`
-/// - 後: 初めの裏の面が描く先、自動の深度の面が深度の面で、ビューポートは全体。D3DRS_ZENABLE は深度の面のあるとき、D3DRS_SOFTWAREVERTEXPROCESSING はソフトウェアの処理のとき 1 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中の面まで作って止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Frame, Values) -> Result<(), End>)]
-pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, frame: Frame, kept: Values) -> Result<(), End> {
-    let [_, _, focus, flags] = ctx.dll().device(api, this)?.creation;
-    let (chain, shape) = build(ctx, api, this, focus, frame)?;
-    let depth = frame.depth.map(|format| build_depth(ctx, api, this, shape, format)).transpose()?;
-    let target = *chain.backs.first().ok_or(state("裏の面の無い装置"))?;
-    for surface in std::iter::once(target).chain(depth) {
-        pin(ctx.dll_mut(), api, surface)?;
-    }
-    let state = State::new(kept, Setup { width: shape.width, height: shape.height, depth: depth.is_some(), software: flags & SOFTWARE != 0 });
-    let device = ctx.dll_mut().device_mut(api, this)?;
-    (device.chain, device.auto_depth, device.target, device.depth) = (chain, depth, target, depth);
-    (device.state, device.clip_status, device.drawing, device.lost) = (state, CLIP_STATUS, false, false);
-    Ok(())
+/// - 後: ホストの画面の大きさ @test(sake::guests d3d8full::the_default_host_matches_windows)
+const fn screen_size(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 2] {
+    let (width, height) = ctx.under().user.desktop.screen().size();
+    [width.cast_unsigned(), height.cast_unsigned()]
 }
 
-/// IDirect3D8::CreateDevice。
+/// 今の画面の表示の形 (幅・高さ・更新の速さ・形式)。
 ///
 /// # 契約
-/// - 拒む: IDirect3D8 でない、測っていない頼みか振る舞いの旗、窓が無い、尽きた資源、読めない引数、書けない出力先なら `End`
-/// - 後: 裏の面の数を書き戻し、参照 1 の装置を書いて D3D_OK。拒む頼みは NULL を書いて INVALIDCALL。最後のエラーは、頼みを見た後ならどちらも ERROR_ACCESS_DENIED @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, focus, flags, present, out): (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3D8::CreateDevice";
-    ctx.dll().factory(API, this.0)?;
-    if adapter.0 != 0 || !matches!(kind.0, 1 | 2) {
-        return refuse(ctx, API, None, present.get(), out.get());
-    }
-    match behavior(flags.0) {
-        Behavior::Accepted => {}
-        Behavior::Refused => return refuse(ctx, API, None, present.get(), out.get()),
-        Behavior::Impure => {
-            ctx.set_last_error(WinError::SUCCESS)?;
-            return refuse(ctx, API, None, present.get(), out.get());
-        }
-    }
-    if flags.0 & !BEHAVIORS != 0 {
-        return Err(unsupported(API, D3d8Case::DeviceBehavior));
-    }
-    let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
-    let verdict = settle(words, Purpose::Device).map_err(|case| unsupported(API, case))?;
-    put_format(ctx, API, present.get(), words, verdict)?;
-    let frame = match verdict {
-        Verdict::Accepted(frame) => frame,
-        Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
-        Verdict::Unmoded => {
-            let finish = Finish::Refused { out: Some(out.get()) };
-            return screen::run(ctx, Change::new(None, Some(screen::screen_size(ctx)), None, finish));
-        }
-        Verdict::Corrected(count) => {
-            ctx.set_last_error(WinError::ACCESS_DENIED)?;
-            return refuse(ctx, API, Some(count), present.get(), out.get());
-        }
-    };
-    if frame.full {
-        let window = if frame.window == 0 { focus.0 } else { frame.window };
-        let cover = screen::covering(ctx, API, window, None)?;
-        let finish = Finish::Create { factory: this.0, creation: [adapter.0, kind.0, focus.0, flags.0], frame, present: present.get(), out: out.get() };
-        return screen::run(ctx, Change::new(None, Some([frame.width, frame.height]), Some(cover), finish));
-    }
-    let device = Device::of(this.0, [adapter.0, kind.0, focus.0, flags.0]);
-    let made = new_object(ctx, 1, Some(this.0), Kind::Device(Box::new(device)))?;
-    equip(ctx, API, made, frame, Values::new())?;
-    if flags.0 & FPU_PRESERVE == 0 {
-        super::needs::use_single_precision(ctx)?;
-    }
-    ctx.set_last_error(WinError::ACCESS_DENIED)?;
-    put_count(ctx, API, present.get(), frame.count)?;
-    put_words(ctx, API, out.get(), &[made])?;
-    Ok(Reply::Return(D3D_OK))
+/// - 後: 今の画面の大きさの 表の表示モード @test(sake::guests d3d8full::the_default_host_matches_windows)
+pub(super) const fn display_mode(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 4] {
+    let [width, height] = screen_size(ctx);
+    let [_, _, rate, format] = TABLES.display_mode;
+    [width, height, rate, format]
 }
 
 /// 装置の問い合わせ ([`sake_d3d9_core::d3d8::held`]) の借りる状態。
@@ -174,4 +49,74 @@ pub(super) fn queried<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Queried<'a, Kind> {
     let process = ctx.process();
     let (d3d, _, _, env) = ctx.layers();
     Queried { objects: &mut d3d.objects, tables: &TABLES, shown, guest: Guest::new(env, process) }
+}
+
+/// 装置を作る方法の借りる状態。
+pub(super) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Framing<'a, Kind> {
+    let screen = screen_size(ctx);
+    let process = ctx.process();
+    let (d3d, desk, _, env) = ctx.layers();
+    Framing { objects: &mut d3d.objects, full: &mut d3d.full, windows: &desk.user.windows, tables: &TABLES, screen, guest: Guest::new(env, process) }
+}
+
+/// user32 の入口の名前と引数。
+fn entry(call: ScreenCall) -> (&'static str, Vec<u32>) {
+    match call {
+        ScreenCall::Uncover { window, style, ex_style } => ("sake::Uncover", vec![window, style, ex_style]),
+        ScreenCall::Mode { width, height } => ("sake::ScreenMode", vec![width, height]),
+        ScreenCall::Cover { window } => ("sake::Cover", vec![window]),
+    }
+}
+
+/// 画面の切り替えの呼び出し `call` を始め、戻ったら `keep` の続きをする。
+///
+/// # 契約
+/// - 拒む: user32 の入口を呼べなければ `End`
+/// - 後: 入口の呼び出し @test(sake::guests d3d8full::the_default_host_matches_windows)
+pub(super) fn switch<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, D3d8>, call: ScreenCall, keep: Keep<N>) -> Result<Reply, End> {
+    let (name, args) = entry(call);
+    let target = ctx.entry_address(Dll::User32, name)?;
+    Ok(Reply::Call(Callback { target, args: args.into_iter().map(Arg::Value).collect(), then: keep.then() }))
+}
+
+/// 装置と共にある、参照 0 で留めが一つの面を作る。
+fn surface(ctx: &mut Ctx<'_, '_, D3d8>, device: u32, image: Image) -> Result<u32, End> {
+    let made = new_object(ctx, 0, Some(device), Kind::Surface(image))?;
+    pin(ctx.dll_mut(), "Direct3DCreate8", made)?;
+    Ok(made)
+}
+
+impl Carry<D3d8> for Request {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d8>, keep: Keep<N>) -> Result<Carried<Vec<u32>, N>, End> {
+        let made = match self {
+            Request::Call(call) => return Ok(Carried::Later(switch(ctx, call, keep)?)),
+            Request::Device { factory, creation } => vec![new_object(ctx, 1, Some(factory), Kind::Device(Box::new(Device::of(factory, creation))))?],
+            Request::Surfaces { device, list } => {
+                let mut made = Vec::with_capacity(list.len());
+                for (shape, storage) in list {
+                    let image = match storage {
+                        Storage::Guest => guest_image(ctx, shape)?,
+                        Storage::Hosted => Image::hosted(shape)?,
+                        Storage::Depth => Image::buried(shape)?,
+                    };
+                    made.push(surface(ctx, device, image)?);
+                }
+                made
+            }
+            Request::Chain { device, chain } => vec![new_object(ctx, 1, Some(device), Kind::Chain(chain))?],
+            Request::SinglePrecision => {
+                super::needs::use_single_precision(ctx)?;
+                Vec::new()
+            }
+            Request::Reclaim(cleanup) => {
+                clean(ctx, cleanup)?;
+                Vec::new()
+            }
+        };
+        Ok(Carried::Now(made, keep))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Vec<u32>, End> {
+        Ok(vec![arrived.result()?])
+    }
 }

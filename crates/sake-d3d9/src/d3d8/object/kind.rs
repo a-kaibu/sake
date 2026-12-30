@@ -16,6 +16,8 @@ use sake_d3d9_core::d3d8::device::Extent;
 use sake_d3d9_core::d3d8::fixed::{Deviced, Parts};
 use sake_d3d9_core::d3d8::resource::{Container, Described, Resource};
 
+use sake_d3d9_core::d3d8::equipment::{Device, Framed};
+use sake_d3d9_core::d3d8::image::POOL_DEFAULT;
 use super::Kind;
 use crate::d3d8::image::{Image, Place};
 
@@ -226,6 +228,28 @@ impl Handing for Kind {
         match self {
             Kind::Chain(chain) => Some(&chain.backs),
             Kind::Factory | Kind::Device(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+}
+
+impl Framed for Kind {
+    fn equipment(&self) -> Option<&Device> {
+        let Kind::Device(device) = self else { return None };
+        Some(device)
+    }
+
+    fn equipment_mut(&mut self) -> Option<&mut Device> {
+        let Kind::Device(device) = self else { return None };
+        Some(device)
+    }
+
+    fn volatile(&self) -> bool {
+        match self {
+            Kind::Chain(_) => true,
+            Kind::Surface(image) => image.shape.pool == POOL_DEFAULT,
+            Kind::Texture(texture) => texture.first().is_some_and(|shape| shape.pool == POOL_DEFAULT),
+            Kind::Vertices(buffer) | Kind::Indices(buffer) => buffer.pool == POOL_DEFAULT,
+            Kind::Factory | Kind::Device(_) | Kind::Level(_) | Kind::Volume(_) => false,
         }
     }
 }

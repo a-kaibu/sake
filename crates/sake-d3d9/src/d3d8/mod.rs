@@ -7,7 +7,6 @@
 mod adapter;
 mod buffer;
 pub mod cases;
-mod chain;
 mod cursor;
 mod device;
 mod factory;
@@ -21,11 +20,7 @@ mod paint;
 mod proofs;
 mod made;
 mod reclaim;
-mod reset;
 mod resource;
-mod screen;
-mod settle;
-mod state;
 mod surface;
 mod texture;
 pub mod vtables;
@@ -34,8 +29,6 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
-use sake_d3d9_core::common::{D3D_OK, INVALIDCALL};
-
 /// d3d8.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
 pub struct D3d8 {
@@ -43,10 +36,10 @@ pub struct D3d8 {
     objects: BTreeMap<u32, object::Object>,
     /// Direct3DCreate8 を呼んだことがあるか。初めの呼び出しだけが最後のエラーを 0 にする。
     created: bool,
-    full: BTreeMap<u32, screen::Full>,
+    full: BTreeMap<u32, sake_d3d9_core::d3d8::release::Full>,
 }
 
-sake::win::leaf::leaf!(D3d8, D3d8, continues screen::Next, over Desk, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D3d8, D3d8, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d8/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

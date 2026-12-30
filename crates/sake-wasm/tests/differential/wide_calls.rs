@@ -90,24 +90,68 @@ fn x(number: u8) -> Gpr {
     Gpr::X(Index::new(number).unwrap())
 }
 
-/// Arm64 の呼び出しを含むループは一つの module になり、呼び出し先が X30 を変えても参照実行器と同じに動く。
+/// X1 が回る数の Arm64 の組。
+fn arm64_pair(words: &[u32], rounds: u64) -> Pair<Arm64> {
+    let code: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes = memory::<Arm64>(&mut Rng::new(1), &code);
+    let mut cpu = Arm::new(CODE);
+    cpu.set(x(1), Size::X, rounds);
+    Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true)
+}
+
+/// Arm64 の呼び出しを含むループは、呼び出し先が高い番地でも低い番地でも一つの module になり、呼び出し先が X30 を変えても
+/// 参照実行器と同じに動く。
 #[test]
 fn arm64_call_loops_keep_actual_returns() {
-    // bl +16; subs x1,x1,#1; b.ne -8; brk #0; add x2,x2,x1; ret
-    let plain: [u32; 6] = [0x9400_0004, 0xF100_0421, 0x54FF_FFC1, 0xD420_0000, 0x8B01_0042, 0xD65F_03C0];
-    // 呼び出し先が復帰の番地を 8 だけ先 (brk) にする: add x30,x30,#8; ret
-    let changed: [u32; 6] = [0x9400_0004, 0xF100_0421, 0x54FF_FFC1, 0xD420_0000, 0x9100_23DE, 0xD65F_03C0];
-    for (name, words) in [("素直", plain), ("番地を変える", changed)] {
-        let code: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        let bytes = memory::<Arm64>(&mut Rng::new(1), &code);
-        let mut cpu = Arm::new(CODE);
-        cpu.set(x(1), Size::X, 4);
-        let mut pair: Pair<Arm64> = Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true);
-        every_budget(&mut pair, name, 30, None);
-        if name == "素直" {
-            let mut pair: Pair<Arm64> = Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true);
-            pair.cpu.set(x(1), Size::X, 1000);
-            pair.stays_in_one_module("呼び出し", 100_000);
+    // 呼び出し先は add x2,x2,x1; ret か、復帰の番地を 8 だけ先 (brk) にする add x30,x30,#8; ret。
+    for (callee, plain) in [(0x8B01_0042u32, true), (0x9100_23DE, false)] {
+        // 高い番地: 0: bl 4; subs x1,x1,#1; b.ne 0; brk    4: callee; ret
+        let above = [0x9400_0004, 0xF100_0421, 0x54FF_FFC1, 0xD420_0000, callee, 0xD65F_03C0];
+        // 低い番地: 0: b 3    1: callee; ret    3: bl 1; subs x1,x1,#1; b.ne 3; brk
+        let below = [0x1400_0003, callee, 0xD65F_03C0, 0x97FF_FFFE, 0xF100_0421, 0x54FF_FFC1, 0xD420_0000];
+        // 低い番地の形は、入口の分岐とループの二つの module になる。
+        for (words, modules) in [(&above[..], 1), (&below[..], 2)] {
+            every_budget(&mut arm64_pair(words, 4), &format!("{words:x?}"), 30, None);
+            if plain {
+                let mut pair = arm64_pair(words, 1000);
+                pair.run("呼び出し", None, 100_000);
+                let stats = pair.jit.stats();
+                assert!(stats.translated <= modules && stats.calls < 5, "{stats:?}");
+            }
         }
     }
+}
+
+/// 呼び出し先がループより低い番地にある x64 のプログラム: 0 の JMP でループへ入り、呼び出し先は 5 から。
+fn x64_lower_loop(callee: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(callee.len()).unwrap();
+    let mut code = vec![0xE9];
+    code.extend(length.to_le_bytes());
+    code.extend(callee);
+    // ループ: call 呼び出し先; dec rcx; jne ループ; hlt
+    code.push(0xE8);
+    code.extend(length.strict_add(5).wrapping_neg().to_le_bytes());
+    code.extend([0x48, 0xFF, 0xC9, 0x75, 0xF6, 0xF4]);
+    code
+}
+
+/// 低い番地の呼び出し先もループと同じ module になる。呼び出し先が自分の命令を書き換えても、参照実行器と同じに動く。
+#[test]
+fn a_wide_loop_calling_lower_code_is_one_module() {
+    // inc rbx の modrm を dec rbx (0xCB) にする: mov byte [rip+2],0xCB; inc rbx; ret
+    let rewriting = [0xC6, 0x05, 0x02, 0x00, 0x00, 0x00, 0xCB, 0x48, 0xFF, 0xC3, 0xC3];
+    for (name, callee) in [("素直", &PLAIN[..]), ("自分を書き換える", &rewriting)] {
+        let code = x64_lower_loop(callee);
+        every_budget(&mut x64_pair(&code, 4), name, 40, None);
+    }
+    let code = x64_lower_loop(&PLAIN);
+    let mut pair = x64_pair(&code, 1000);
+    pair.run("呼び出し", None, 100_000);
+    let stats = pair.jit.stats();
+    // 入口の JMP と、ループの二つの module だけで、周の中では表を引かない。
+    assert!(stats.translated <= 2 && stats.calls < 5, "{stats:?}");
+    // 入口より低い番地の呼び出し先をホストが書き換える (add rax,rcx を sub rax,rcx にする)。
+    pair.cpu = x64_pair(&code, 8).cpu;
+    pair.write(CODE + 6, &[0x29]);
+    pair.run("書き換え", None, 1000);
 }

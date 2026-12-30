@@ -1,5 +1,6 @@
 //! オブジェクトを作り、呼ばれた顔から本体とインターフェイスの版を引く。
 
+use crate::ddraw::faces::Interfaced as _;
 use super::*;
 
 /// 新しい COM の区画を作る。
@@ -76,7 +77,7 @@ pub(in crate::ddraw) fn draw_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static st
     }
     let face = new_object(ctx, version.interface(), Kind::DrawFace { core, version })?;
     set_refs(ctx.dll_mut(), face, 0);
-    crate::ddraw::api::body_mut(ctx.dll_mut(), api, core)?.faces.add(version, face)?;
+    crate::ddraw::faces::kept(crate::ddraw::api::body_mut(ctx.dll_mut(), api, core)?.faces.add(version, face))?;
     Ok(face)
 }
 
@@ -93,7 +94,7 @@ pub(in crate::ddraw) fn surface_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static
     }
     let face = new_object(ctx, version.interface(), Kind::SurfaceFace { core, version })?;
     set_refs(ctx.dll_mut(), face, 0);
-    surface_mut(ctx.dll_mut(), api, core)?.faces.add(version, face)?;
+    crate::ddraw::faces::kept(surface_mut(ctx.dll_mut(), api, core)?.faces.add(version, face))?;
     Ok(face)
 }
 
@@ -109,7 +110,7 @@ pub(in crate::ddraw) fn texture_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static
         return Ok(known);
     }
     let made = new_object(ctx, version.interface(), Kind::Texture { core })?;
-    surface_mut(ctx.dll_mut(), api, core)?.textures.add(version, made)?;
+    crate::ddraw::faces::kept(surface_mut(ctx.dll_mut(), api, core)?.textures.add(version, made))?;
     Ok(made)
 }
 

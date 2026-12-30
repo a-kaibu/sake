@@ -135,7 +135,10 @@ fn every_portable_function_is_called_by_an_x64_guest() {
     assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
     for (dll, name) in called {
         let own = (dll == Dll::Sake).then_some(&kernelbase);
-        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && calls(line, name))), "x64 のどのゲストも {name} を呼ばない");
+        // 名前を export しない関数は、序数の番地を引いて呼ぶ。
+        let numbered = ORDINALS.iter().find(|(owner, _, named)| (*owner, *named) == (dll, name)).map(|(_, ordinal, _)| format!("(LPCSTR){ordinal})"));
+        let found = |line: &str| calls(line, name) || numbered.as_deref().is_some_and(|number| line.contains("GetProcAddress(") && line.contains(number));
+        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && found(line))), "x64 のどのゲストも {name} を呼ばない");
     }
 }
 

@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 
-use super::{TemplateStyle, child_box, created, frame_bits, kept_frame, measured};
+use super::{TemplateStyle, child_box, child_style, child_template, created, frame_bits, kept_frame, measured};
 use crate::template::Styles;
 
 proptest! {
@@ -45,5 +45,15 @@ proptest! {
         prop_assert_eq!(made.left, at_origin.left.saturating_add(left));
         prop_assert_eq!(made.top, at_origin.top.saturating_add(top));
         prop_assert_eq!([made.right.saturating_sub(made.left), made.bottom.saturating_sub(made.top)], [width, height]);
+    }
+
+    /// 子のテンプレートは、足してもよい三つの印の他が測った様式のときだけで、作る様式は WS_VISIBLE を外して DS_3DLOOK を持つ。
+    #[test]
+    fn a_child_template_is_the_measured_one(style in prop_oneof![any::<u32>(), Just(0x4000_0440_u32), Just(0x5001_0444_u32)]) {
+        let style_bits = TemplateStyle(style);
+        prop_assert_eq!(child_template(style_bits), style & !0x1001_0004 == 0x4000_0440);
+        let made = child_style(style_bits);
+        prop_assert_eq!(made & 0x1000_0004, 4);
+        prop_assert_eq!(made & !0x1000_0004, style & !0x1000_0004);
     }
 }

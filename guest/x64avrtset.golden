@@ -1,0 +1,6 @@
+x64avrtset: start
+set=0x00000001 index=0x00000001 error=0x000004d2
+revert=0x00000001 index=0x00000000 error=0x000004d2
+revert.again=0x00000000 index=0x00000000 error=0x00000006
+set.missing=0x00000000 index=0x00000000 error=0x0000060e
+x64avrtset: exit
