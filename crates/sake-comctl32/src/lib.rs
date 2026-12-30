@@ -40,7 +40,7 @@ pub struct Comctl32 {
     /// 画像の並びを流れから読んだことがあるか (初めて読んだときだけ最後のエラーが 0 になる)。
     listed: bool,
     /// 作ったプロパティシートのページ (ハンドルごと)。
-    pages: sake_ordered::BTreeMap<u32, sheet::SheetPage>,
+    pages: sake_ordered::BTreeMap<u32, sake_comctl32_core::sheet::calls::SheetPage>,
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
     flat: sake_ordered::BTreeMap<sake::win::args::Hwnd, sake_comctl32_core::flat::calls::Flat>,
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
@@ -68,8 +68,6 @@ pub struct Comctl32 {
 pub enum Next {
     /// ImageList_Read が IStream::Read を呼んだ ([`imagelist::read_returned`])。
     Read(Box<imagelist::Reading>),
-    /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた ([`sheet::released`])。値はページ。
-    Released(u32),
     /// PropertySheetA の呼んだゲストか user32 の関数が戻った ([`propsheet::resumed`])。
     Sheet(propsheet::Stage),
     /// ToolbarWindow32 の手続きが呼んだ user32 の関数が戻った ([`toolbar::resumed`])。
@@ -91,7 +89,6 @@ impl Continues for Comctl32 {
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
-            Next::Released(page) => sheet::released(ctx, page),
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
             Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
             Next::Rebar(stage) => rebar::resumed(ctx, stage, result),
