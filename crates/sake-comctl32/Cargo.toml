@@ -20,6 +20,7 @@ kome.workspace = true
 sake.workspace = true
 sake-gdi32.workspace = true
 sake-user32.workspace = true
+sake-winapi.workspace = true
 sake-win64.workspace = true
 sake-save.workspace = true
 
