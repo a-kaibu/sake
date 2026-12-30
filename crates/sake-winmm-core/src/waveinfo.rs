@@ -114,7 +114,8 @@ impl<W: Opening> Waving<'_, W> {
     fn tell_volume(&mut self, out: Va) -> Result<Answer, Halt> {
         let volume = self.loudness.volume().word();
         let answer = self.tell(out, volume)?;
-        let error = self.loudness.succeeded(self.any_open());
+        let open = self.any_open();
+        let error = self.loudness.succeeded(open);
         Ok(Answer { error, ..answer })
     }
 }
