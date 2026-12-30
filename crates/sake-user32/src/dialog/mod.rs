@@ -28,8 +28,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{Hinstance, Param};
-use self::defdlg::{def_dlg_proc_a, def_dlg_proc_w};
-pub(crate) use self::defdlg::def_dlg_returned;
+use sake_user32_core::dialog::proc::{DefDlgProcA, DefDlgProcW, first_tab_stop};
 pub(super) mod items;
 pub(crate) mod modal;
 mod end;
@@ -85,8 +84,8 @@ pub static APIS: [Api; 11] = [
     row!(User32, "CreateDialogIndirectParamW", create_dialog_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxIndirectParamW", dialog_box_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", step(end::ending) EndDialog, crate::frame::FirstUse::BOTH),
-    row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "DefDlgProcW", def_dlg_proc_w, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcA", narrow step(defdlg::proceeding) DefDlgProcA, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcW", narrow step(defdlg::proceeding) DefDlgProcW, crate::frame::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。
@@ -166,18 +165,6 @@ pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> 
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
-}
-
-/// ダイアログの最初の WS_TABSTOP の子 (WS_VISIBLE があり WS_DISABLED が無いもの)。
-///
-/// # 契約
-/// - 拒む: 当てはまる子が無ければ `None`
-/// - 後: 子の並びの順で最初の、WS_TABSTOP と WS_VISIBLE があり WS_DISABLED が無い子 (Windows 実機 guest/dialog.golden の init.wparam) @test(sake::guests dialog::the_default_host_matches_windows)
-fn first_tab_stop(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
-    let window = user.windows.get(&hwnd)?;
-    window.children.iter().copied().find(|child| {
-        user.windows.get(child).is_some_and(|entry| entry.style & (WS_TABSTOP | WS_VISIBLE | super::family::WS_DISABLED) == WS_TABSTOP | WS_VISIBLE)
-    })
 }
 
 /// ホストが作るウィンドウの形。
@@ -535,7 +522,7 @@ fn init(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let style = ctx.dll().dialogs.get(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0.style;
     // 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず、WM_INITDIALOG の wParam は 0。
     let first = if style & super::family::WS_CHILD == 0 {
-        first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
+        first_tab_stop(&ctx.dll().windows, hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
     } else {
         0
     };
@@ -566,7 +553,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
             // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。
             if result != 0 && mode == Mode::Modal {
-                let focus = first_tab_stop(ctx.dll(), hwnd);
+                let focus = first_tab_stop(&ctx.dll().windows, hwnd);
                 modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
             }
             // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする

@@ -102,19 +102,6 @@ pub enum UserThen {
         /// 戻ってきたメッセージ。
         step: DialogStep,
     },
-    /// DefDlgProcA がダイアログの手続きを呼んだ続き ([`super::dialog::def_dlg_returned`])。
-    DefDlg {
-        /// ダイアログ。
-        hwnd: Hwnd,
-        /// メッセージ。
-        message: u32,
-        /// 引数。
-        wparam: u32,
-        /// 引数。
-        lparam: u32,
-        /// DefDlgProcW から呼んだ (既定の処理は W 版)。
-        wide: bool,
-    },
     /// DestroyWindow の続き。
     Destroy(Box<Destruction>),
     /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
@@ -156,7 +143,6 @@ impl Continues for User {
             UserThen::Sequence => super::seq::returned(ctx, thread, result, contents),
             UserThen::Retrieve(retrieve) => super::retrieve::returned(ctx, thread, retrieve, result),
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
-            UserThen::DefDlg { hwnd, message, wparam, lparam, wide } => super::dialog::def_dlg_returned(ctx, wide, hwnd, message, wparam, lparam, result),
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
             UserThen::PressLoop(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
