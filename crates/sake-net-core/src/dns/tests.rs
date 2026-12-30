@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::word::Word;
 
 use super::{Charset, Extraction, Item, Mark, Outcome, Placement, Record, Section, extract};
 
@@ -59,9 +60,12 @@ proptest! {
     }
 
     #[test]
-    fn blocks_hold_their_own_pointers(record in record(), at in 0..0x7000_0000_u32, next: u32) {
-        let block = record.block(Placement { at, next });
-        prop_assert_eq!(block.len(), record.block_length());
+    fn blocks_hold_their_own_pointers(record in record(), at in 0..0x7000_0000_u32, next: u32, wide: bool) {
+        let width = if wide { Word::Wide } else { Word::Narrow };
+        let size = if wide { 8 } else { 4 };
+        let align = if wide { 8 } else { 1 };
+        let block = record.block(Placement { at, next }, width);
+        prop_assert_eq!(block.len(), record.block_length(width));
         let word = |offset: usize| block.get(offset..).and_then(|rest| rest.first_chunk::<4>()).copied().map(u32::from_le_bytes);
         prop_assert_eq!(word(0), Some(next));
         // 番地の欄が指す先に、渡したバイトがある。
@@ -70,30 +74,36 @@ proptest! {
             Some(block.get(start..start.checked_add(bytes.len())?) == Some(bytes))
         };
         if let Some(name) = &record.name {
-            let found = word(4).and_then(|address| pointed(address, name));
+            let found = word(size).and_then(|address| pointed(address, name));
             prop_assert_eq!(found, Some(true));
         } else {
-            prop_assert_eq!(word(4), Some(0));
+            prop_assert_eq!(word(size), Some(0));
         }
-        let mut offset = 24usize;
+        let head = size.saturating_mul(2).saturating_add(16);
+        let mut offset = head;
         let mut counted = 0usize;
         for item in &record.items {
             match item {
                 Item::Bytes(bytes) => offset = offset.saturating_add(bytes.len()),
                 Item::Null => {
+                    offset = offset.saturating_sub(head).next_multiple_of(align).saturating_add(head);
                     prop_assert_eq!(word(offset), Some(0));
-                    offset = offset.saturating_add(4);
+                    offset = offset.saturating_add(size);
                 }
                 Item::Pointer { bytes, counted: counts } => {
+                    offset = offset.saturating_sub(head).next_multiple_of(align).saturating_add(head);
                     let found = word(offset).and_then(|address| pointed(address, bytes));
                     prop_assert_eq!(found, Some(true));
-                    offset = offset.saturating_add(4);
+                    offset = offset.saturating_add(size);
                     if *counts {
                         counted = counted.saturating_add(bytes.len());
                     }
                 }
             }
         }
-        prop_assert_eq!(usize::from(record.data_length()), offset.saturating_sub(24).saturating_add(counted));
+        if record.items.iter().any(|item| !matches!(item, Item::Bytes(_))) {
+            offset = offset.saturating_sub(head).next_multiple_of(align).saturating_add(head);
+        }
+        prop_assert_eq!(usize::from(record.data_length(width)), offset.saturating_sub(head).saturating_add(counted));
     }
 }

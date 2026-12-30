@@ -83,6 +83,8 @@ width_shaped! {
     UrlComponentsAt,
     /// 文字列の番地の並びを指す引数。一つの番地の幅が違う。
     StringListAt,
+    /// DNS_RECORD を指す引数。番地の欄の大きさが違うので、欄の場所が幅で違う。
+    DnsRecordAt,
     /// SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX の書き戻し先。中の番地の幅の欄がある。
     ProcessorInfoAt,
     /// CRITICAL_SECTION の番地。
