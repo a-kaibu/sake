@@ -34,6 +34,8 @@ sake::win::leaf::leaf!(Uxtheme, Uxtheme, over Gdi);
 static TABLES: &[&[sake::win::api::Api]] = &[
     &button::APIS,
     &buffered::APIS,
+    &buffered::asking::APIS,
+    &buffered::pixels::APIS,
     &dark::APIS,
     &themes::APIS,
 ];
