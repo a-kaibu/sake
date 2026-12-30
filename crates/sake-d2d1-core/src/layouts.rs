@@ -189,7 +189,7 @@ impl Operation for DrawText {
             return Err(refused(D2d1Case::UnmeasuredText));
         }
         let held = painter.painting.drawn(this.0).ok_or_else(|| refused(D2d1Case::NotObject))?;
-        let [across, _] = per_dip(held.dots);
+        let [across, _] = per_dip(held.drawing_dots());
         let gdi = (measuring.0 != 0).then(|| Compatible { pixels: across.bits(), matrix: held.state.matrix, natural: measuring.0 == NATURAL_GDI });
         let [wide, high] = extent([left, top, right, bottom].map(Real::from_bits));
         let job = Job { target: this.0, brush: brush.0, layout: 0, origin: [left, top], options: options.0, factory: None };

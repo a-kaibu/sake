@@ -177,7 +177,7 @@ pub fn pop_layer(painter: Painter<'_>, (this,): (ComObject,)) -> Result<Answer, 
     if ready(painter.painting, this.0, None).map_err(refused)? {
         let held = target(painter.painting, this.0).map_err(refused)?;
         if held.scene.pop_layer(held.state.tags) {
-            held.queue.add(Step::PopLayer);
+            held.add(Step::PopLayer).map_err(refused)?;
         }
     }
     DONE

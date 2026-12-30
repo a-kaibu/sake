@@ -9,8 +9,10 @@ use sake_ordered::BTreeMap;
 use crate::step::{Answer, Halt};
 
 mod forward;
+mod painting;
 mod readable;
 pub use forward::sole_process;
+pub use painting::Painting;
 #[cfg(test)]
 mod tests;
 
