@@ -43,5 +43,14 @@ pub fn dib_section_rest(depth: Depth, Stored { width, height, stride }: Stored) 
         Depth::Rgb24 | Depth::Rgb32 => (BI_RGB, [0, 0, 0], 0),
     };
     let [red, green, blue] = fields;
-    Some([40, width, height, u32::from(depth.bits()) << 16 | 1, compression, stride.wrapping_mul(height), 0, 0, used, used, red, green, blue, 0, 0])
+    Some([40, width, height, planes_and_bits(depth), compression, stride.wrapping_mul(height), 0, 0, used, used, red, green, blue, 0, 0])
+}
+
+/// BITMAPINFOHEADER の planes (1) とビット数の語。
+///
+/// # 契約
+/// - 後: 下の 16 ビットが 1、上がビット数 @kani(gdi_dib_section_rest)
+#[must_use]
+pub fn planes_and_bits(depth: Depth) -> u32 {
+    u32::from(depth.bits()) << 16 | 1
 }

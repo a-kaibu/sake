@@ -15,7 +15,7 @@ use sake_gdi32_core::objects::{self, Gone, Kind, Table};
 use super::{Bitmap, Brush, Format, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use crate::colorspace::{self, ColorSpace};
 use sake_gdi32_core::family::Family;
-use sake_gdi32_core::sectioned::{Stored, dib_section_rest};
+use sake_gdi32_core::sectioned::{Stored, dib_section_rest, planes_and_bits};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
@@ -360,7 +360,7 @@ fn shape_of(object: &Object) -> Shape {
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
         Object::Bitmap(Bitmap::Dib(dib), _) => {
             let layout = dib.layout;
-            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), Stored { width: layout.width(), height: layout.height(), stride: layout.stride() }))
+            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), planes_and_bits(layout.depth()), dib.bits.get()], dib_section_rest(layout.depth(), Stored { width: layout.width(), height: layout.height(), stride: layout.stride() }))
         }
         Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object((bitmap.width, bitmap.height), bitmap.format)),
         Object::Bitmap(Bitmap::Artwork(artwork), _) => Shape::Device(device::object((artwork.width, artwork.height), Format::Screen)),

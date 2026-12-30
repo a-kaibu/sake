@@ -1,6 +1,8 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use sake_gdi32_core::measures::{entry_bytes, table_colors};
+use sake_gdi32_core::tile::table_len;
 use sake_gdi32_core::selecting::{Choice, Entries, Selecting, choice, entries_of, no_pixels};
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
@@ -205,13 +207,13 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 if usage == DibUsage::Palette => return Err(unsupported(API, Gdi32Case::DibPalColors)),
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
-            let cap = 1u32 << depth.bits();
+            let cap = table_colors(depth).ok_or(state("色表の無い深さ"))?;
             let count = if used == 0 { cap } else { used };
             if count > cap {
                 return Err(unsupported(API, Gdi32Case::ColorsBeyondBitCount));
             }
             let table = info.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?;
-            let bytes = abi::read_vec(ctx.core().process, ctx.env(), table, host_len(count.saturating_mul(4))).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
+            let bytes = abi::read_vec(ctx.core().process, ctx.env(), table, host_len(table_len(count))).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
@@ -423,7 +425,7 @@ fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, c
 fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
     let (bitmap, first, end) = table_range(ctx, API, dc.0, start.0, count.0)?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), colors, end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), colors, entry_bytes(first..end)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
     let palette = ctx.dll_mut().palette_mut(bitmap).ok_or(state("色表が無い"))?;
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
@@ -453,8 +455,9 @@ fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
     }
     if matches!(selected, Some(Bitmap::Default)) {
         let rest = super::device::MONO_TABLE.get(host_len(start.0)..).filter(|rest| !rest.is_empty()).ok_or(unsupported(API, Gdi32Case::RangeBeyondColorTable))?;
-        let written: Vec<u8> = rest.iter().take(host_len(count.0)).flat_map(|quad| quad.bytes()).collect();
-        let colors_written = sake::guest::len32(written.len() / 4).ok_or(state("色表の長さ"))?;
+        let quads: Vec<_> = rest.iter().take(host_len(count.0)).collect();
+        let written: Vec<u8> = quads.iter().flat_map(|quad| quad.bytes()).collect();
+        let colors_written = sake::guest::len32(quads.len()).ok_or(state("色表の長さ"))?;
         abi::write_bytes(ctx.core().process, ctx.env(), colors, &written).or_unsupported(API, Gdi32Case::UnwritableOut)?;
         return Ok(Reply::Return(colors_written));
     }

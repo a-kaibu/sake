@@ -30,6 +30,7 @@ pub mod letters;
 pub mod line;
 pub mod look;
 pub mod making;
+pub mod measures;
 pub mod metafile;
 pub mod mono;
 pub mod objects;

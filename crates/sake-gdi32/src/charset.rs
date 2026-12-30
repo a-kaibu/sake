@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_gdi32_core::measures::{low_word, primary_language};
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Flags, Param};
 use super::Gdi;
@@ -99,8 +100,8 @@ pub(super) enum Place {
 /// # 契約
 /// - 後: LOCALE_NEUTRAL・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT は機械のコードページ。測った範囲 (順番 0 と 1、0xA0 より前の言語、0x20 より前の地域) の番号は表のコードページか `Unknown`。範囲の外と、日本語の機械での言語 0 の他の番号は `Unmeasured` @kani(gdi_charset_place) @test(sake::guests charset::the_default_host_matches_windows)
 pub(super) fn place(locale: u32, pages: CodePage) -> Place {
-    let [low, high, sort, top] = locale.to_le_bytes();
-    let primary = u16::from_le_bytes([low, high]) & 0x3FF;
+    let [_, high, sort, top] = locale.to_le_bytes();
+    let primary = primary_language(locale);
     if top != 0 || sort > 1 || primary >= 0xA0 || high >= 0x80 {
         return Place::Unmeasured;
     }
@@ -124,7 +125,7 @@ pub(super) fn place(locale: u32, pages: CodePage) -> Place {
 fn translate_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (source, info, flags): (Param, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "TranslateCharsetInfo";
     let found = match flags.0 {
-        SOURCE_CHARSET => set_of(Key::Charset(source.0 & 0xFFFF)),
+        SOURCE_CHARSET => set_of(Key::Charset(u32::from(low_word(source.0)))),
         SOURCE_CODEPAGE => set_of(Key::Page(source.0)),
         SOURCE_SIGNATURE if source.0 == 0 => None,
         SOURCE_SIGNATURE => {

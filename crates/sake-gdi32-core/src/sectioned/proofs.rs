@@ -24,6 +24,7 @@ fn gdi_dib_section_rest() {
         Some(rest) => {
             assert!(!matches!(depth, Depth::Indexed4 | Depth::Indexed8));
             assert!(rest[0] == 40 && rest[1] == width && rest[2] == height);
+            assert_eq!(rest[3], planes_and_bits(depth));
             assert_eq!(rest[3], u32::from(depth.bits()) << 16 | 1);
             assert_eq!(rest[5], stride.wrapping_mul(height));
             assert!(rest[6] == 0 && rest[7] == 0 && rest[9] == rest[8] && rest[13] == 0 && rest[14] == 0);

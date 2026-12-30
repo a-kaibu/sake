@@ -73,7 +73,7 @@ pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, arg
 /// - 後: 新しいビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32, Pixels) -> Result<Hgdi, End>)]
 pub(super) fn color_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u32, pixels: Pixels) -> Result<Hgdi, End> {
-    sake_gdi32::device::insert_packed(&mut ctx.on::<Gdi>(), width, height, pixels).map(Hgdi)
+    sake_gdi32::device::insert_packed(&mut ctx.on::<Gdi>(), sake_geom::Size { width, height }, pixels).map(Hgdi)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の白黒の装置のビットマップを gdi32 に作る。
@@ -83,7 +83,7 @@ pub(super) fn color_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: 
 /// - 後: 新しいビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32, Pixels) -> Result<Hgdi, End>)]
 pub(super) fn mask_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u32, pixels: Pixels) -> Result<Hgdi, End> {
-    sake_gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), width, height, pixels.colors).map(Hgdi)
+    sake_gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), sake_geom::Size { width, height }, pixels.colors).map(Hgdi)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。
@@ -173,7 +173,7 @@ pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<W
 /// - 後: 画素が全て 0 の帯のビットマップ @test(sake::guests imageops::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
 pub(super) fn make_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, size: (u32, u32)) -> Result<Hgdi, End> {
-    draw::make_strip(&mut ctx.on::<Gdi>(), api, grain, size)
+    draw::make_strip(&mut ctx.on::<Gdi>(), api, grain, sake_geom::Size { width: size.0, height: size.1 })
 }
 
 /// [`draw::stamp_strip`] を頼む。

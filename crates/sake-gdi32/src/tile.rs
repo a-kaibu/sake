@@ -7,12 +7,13 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
+use sake_gdi32_core::measures::pixel_count;
 use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use sake_gdi32_core::family::Family;
 use sake_gdi32_core::brushing::{BS_PATTERN, Cells, Painting, Tile, white_of};
-use sake_gdi32_core::tile::{color_entries, table_len};
+use sake_gdi32_core::tile::{Table, after_table, color_entries, table_len};
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
 use super::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use super::{Bitmap, Brush, Dib, Gdi, Hgdi, Object};
@@ -44,7 +45,7 @@ const UNKNOWN_USAGE: u32 = 3;
 fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Painting> {
     let band = layout.band(0..layout.height())?;
     let white = white_of(layout.depth(), palette);
-    let count = host_len(layout.width().saturating_mul(layout.height()));
+    let count = pixel_count(sake_geom::Size { width: layout.width(), height: layout.height() });
     let (mut words, mut whites) = (Vec::with_capacity(count), Vec::with_capacity(count));
     let mut row = Vec::new();
     for y in 0..layout.height() {
@@ -137,7 +138,7 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
     let count = color_entries(depth, header_word(&header, 32)).ok_or(unsupported(api, Gdi32Case::PackedColorsUsed))?;
     let table = packed.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
     let palette = color_table(ctx, api, table, count)?;
-    let bits = table.checked_add(table_len(count)).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
+    let bits = after_table(Table { at: table, count }).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits), host_len(layout.bytes())).or_unsupported(api, Gdi32Case::UnreadablePixels)?;
     let cells = cells_of(&bytes, layout, &palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
     let tile = Tile { width: layout.width(), height: layout.height(), cells: Cells::Color(cells), depth, style: BS_DIBPATTERN };
