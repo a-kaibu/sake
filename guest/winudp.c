@@ -5,7 +5,7 @@
  */
 #include "row.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 typedef void *HMODULE;
 typedef unsigned short WORD;
 
@@ -223,9 +223,9 @@ void entry(void) {
     connect_to = (int(WINAPI *)(SOCKET, const void *, int))GetProcAddress(ws2, "connect");
     LOAD(sock_name, Name, "getsockname");
     LOAD(send_data, Send, "send");
-    LOAD(recv_data, Recv, "recv");
-    LOAD(send_to, SendTo, "sendto");
-    LOAD(recv_from, RecvFrom, "recvfrom");
+    recv_data = (Recv)GetProcAddress(ws2, "recv");
+    send_to = (SendTo)GetProcAddress(ws2, "sendto");
+    recv_from = (RecvFrom)GetProcAddress(ws2, "recvfrom");
     LOAD(control, Control, "ioctlsocket");
     (void)GetProcAddress(ws2, "getsockopt");
     LOAD(swap, Order, "htons");

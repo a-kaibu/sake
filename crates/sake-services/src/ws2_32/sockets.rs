@@ -12,22 +12,22 @@ use sake_net_core::sockets::bound::{Naming, bind, getpeername, getsockname, list
 use sake_net_core::sockets::make::{Making, Marks, closesocket, socket};
 use sake_net_core::sockets::options::{Options, getsockopt, ioctlsocket, setsockopt};
 
-use crate::ws2_32::{Calling, Ringing as _, Ws2_32, calling, guest, only_32_bit};
+use crate::ws2_32::{Calling, Ringing as _, Ws2_32, calling, guest};
 
 /// その場で答えの出るソケットの関数。
 pub static APIS: [Api; 12] = [
-    api!(Ws2_32, "__WSAFDIsSet", narrow pure(guest) is_set),
-    only_32_bit(api!(Ws2_32, "freeaddrinfo", step(guest) FreeAddrInfo)),
-    api!(Ws2_32, "getpeername", narrow pure(naming) getpeername),
-    api!(Ws2_32, "shutdown", narrow pure(calling) shutdown::<Calling>),
-    api!(Ws2_32, "bind", narrow pure(naming) bind),
-    api!(Ws2_32, "closesocket", narrow pure(winsock) closesocket),
-    api!(Ws2_32, "getsockname", narrow pure(naming) getsockname),
-    api!(Ws2_32, "getsockopt", narrow pure(options) getsockopt),
-    api!(Ws2_32, "ioctlsocket", narrow pure(options) ioctlsocket),
-    api!(Ws2_32, "listen", narrow pure(winsock) listen),
-    api!(Ws2_32, "setsockopt", narrow pure(options) setsockopt),
-    api!(Ws2_32, "socket", narrow pure(making) socket::<Made>),
+    api!(Ws2_32, "__WSAFDIsSet", pure(guest) is_set),
+    api!(Ws2_32, "freeaddrinfo", step(guest) FreeAddrInfo),
+    api!(Ws2_32, "getpeername", pure(naming) getpeername),
+    api!(Ws2_32, "shutdown", pure(calling) shutdown::<Calling>),
+    api!(Ws2_32, "bind", pure(naming) bind),
+    api!(Ws2_32, "closesocket", pure(winsock) closesocket),
+    api!(Ws2_32, "getsockname", pure(naming) getsockname),
+    api!(Ws2_32, "getsockopt", pure(options) getsockopt),
+    api!(Ws2_32, "ioctlsocket", pure(options) ioctlsocket),
+    api!(Ws2_32, "listen", pure(winsock) listen),
+    api!(Ws2_32, "setsockopt", pure(options) setsockopt),
+    api!(Ws2_32, "socket", pure(making) socket::<Made>),
 ];
 
 /// ソケットの状態と、ゲストのメモリを借りる。

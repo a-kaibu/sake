@@ -328,7 +328,7 @@ static void ordinals(void) {
     DWORD i;
     for (i = 0; i < sizeof(ORDINALS) / sizeof(ORDINALS[0]); i++) {
         put("ordinal.");
-        line(ORDINALS[i].name, GetProcAddress(module, (LPCSTR)ORDINALS[i].ordinal) == GetProcAddress(module, ORDINALS[i].name));
+        line(ORDINALS[i].name, GetProcAddress(module, (LPCSTR)(__UINTPTR_TYPE__)ORDINALS[i].ordinal) == GetProcAddress(module, ORDINALS[i].name));
     }
 }
 
