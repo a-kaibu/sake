@@ -3,7 +3,7 @@
 //!
 //! 入れ物を確かめる規則 ([`sake_d3d12_core::compiler::container`]) と部品の選び方 ([`part`]) は純粋な関数で、Windows 実機の出力 (guest/d3dparts.golden・
 //! d3dstrip.golden・d3dbox.golden) で確かめる。D3DReflect は、本体 ([`program`])・反映の情報 ([`resources`])・署名 ([`signature`]) を
-//! 純粋な関数で読んで一つにまとめ ([`reflection`])、ゲストのオブジェクト ([`pieces`]) として答える。
+//! 純粋な関数で読んで一つにまとめ ([`reflection`])、ゲストのオブジェクト ([`reflect`]) として答える。
 
 mod api;
 pub(crate) mod blob;
@@ -12,17 +12,12 @@ pub mod cases {
     pub use sake_d3d12_core::compiler::cases::D3dcompilerCase;
 }
 mod compiling;
-#[cfg(kani)]
-use sake_shader::body;
 use sake_user32::desk::Desk;
-use sake_shader::{disassemble, preprocess, program, reflection, resources, signature};
+use sake_shader::{disassemble, preprocess};
 mod disassembling;
 mod files;
 mod needs;
-mod pieces;
 mod preprocessing;
-#[cfg(kani)]
-mod proofs;
 pub(crate) mod reflect;
 pub(crate) mod task;
 mod views;
@@ -42,7 +37,7 @@ pub struct D3dcompiler {
     /// 作った ID3DBlob。
     blobs: Blobs,
     /// 作った反映。
-    reflections: reflect::Reflections,
+    reflections: sake_d3d12_core::compiler::reflect::Reflections,
 }
 
 sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task, over Desk, interfaces &vtables::INTERFACES);
