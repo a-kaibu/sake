@@ -5,77 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// S 式。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Node {
-    Atom(String),
-    List(Vec<Node>),
-}
+mod node;
 
-impl Node {
-    pub fn atom(&self) -> Option<&str> {
-        if let Self::Atom(atom) = self { Some(atom) } else { None }
-    }
-
-    pub fn list(&self) -> &[Self] {
-        if let Self::List(items) = self { items } else { &[] }
-    }
-
-    /// `|` で囲む名前なら、中の名前。
-    pub fn name(&self) -> Option<&str> {
-        self.atom().map(|atom| atom.trim_matches('|'))
-    }
-
-    /// `(_ 名前 数...)` の形の、名前と数。
-    fn indexed(&self) -> Option<(&str, Vec<u32>)> {
-        let [mark, name, numbers @ ..] = self.list() else { return None };
-        let numbers = numbers.iter().map(|number| number.atom()?.parse().ok()).collect::<Option<Vec<u32>>>()?;
-        (mark.atom() == Some("_")).then_some((name.atom()?, numbers))
-    }
-
-    /// 型 `(_ BitVec 幅)` の幅。
-    pub fn width(&self) -> Option<u32> {
-        match self.indexed()? {
-            ("BitVec", numbers) => numbers.first().copied(),
-            _ => None,
-        }
-    }
-}
-
-/// 次の字句と、その後の文。
-fn token(text: &str) -> Option<(&str, &str)> {
-    let text = text.trim_start();
-    let first = text.chars().next()?;
-    let end = match first {
-        '(' | ')' => 1,
-        '"' | '|' => text[1..].find(first)? + 2,
-        _ => text.find(|c: char| c.is_whitespace() || "()|\"".contains(c)).unwrap_or(text.len()),
-    };
-    Some(text.split_at(end))
-}
-
-/// `text` の S 式の並び (行の終わりの ` ; ` からの注を除く)。
-pub fn parse(text: &str) -> Result<Vec<Node>, String> {
-    let text: Vec<&str> = text.lines().map(|line| line.split(" ; ").next().unwrap_or(line)).collect();
-    let text = text.join("\n");
-    let (mut rest, mut open) = (text.as_str(), vec![Vec::new()]);
-    while let Some((token, after)) = token(rest) {
-        rest = after;
-        let done = match token {
-            "(" => {
-                open.push(Vec::new());
-                continue;
-            }
-            ")" => Node::List(open.pop().ok_or("括弧が合わない")?),
-            atom => Node::Atom(atom.to_owned()),
-        };
-        open.last_mut().ok_or("括弧が合わない")?.push(done);
-    }
-    match <[_; 1]>::try_from(open) {
-        Ok([nodes]) if rest.trim().is_empty() => Ok(nodes),
-        _ => Err("括弧が合わない".to_owned()),
-    }
-}
+pub use self::node::{Node, parse};
 
 /// Rust の式。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -354,45 +286,4 @@ impl Scope {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Scope, bare, parse};
-
-    /// 幅 64 の `a`・`b` と幅 1 の `c` の式。
-    fn rust(text: &str) -> Result<String, String> {
-        let mut scope = Scope::default();
-        for (name, width) in [("a", 64), ("b", 64), ("c", 1)] {
-            scope.declare(name, width);
-        }
-        scope.term(&parse(text)?[0]).map(|term| term.text)
-    }
-
-    #[test]
-    fn expressions_become_rust() {
-        for (smt, wanted) in [
-            ("(bvadd a #x0000000000000001)", "a.wrapping_add(0x1_u64)"),
-            ("((_ extract 31 0) (bvadd a b))", "(a as u32).wrapping_add((b as u32))"),
-            ("((_ extract 3 0) a)", "((a as u8) & 0xf_u8)"),
-            ("((_ zero_extend 63) c)", "(c as u64)"),
-            ("(concat c (concat c c))", "((((signed((c as u128), 1) as u8) & 0x3_u8) << 1) | c)"),
-            ("(bvshl a #x0000000000000040)", "0x0_u64"),
-            // 定数で始まる式は、定数ではない (RORV の左へのシフト)。
-            (
-                "(bvshl a (bvsub #x0000000000000040 b))",
-                "(if 0x40_u64.wrapping_sub(b) < 64 { a << 0x40_u64.wrapping_sub(b) } else { 0 })",
-            ),
-            ("(not (= a (_ bv5 64)))", "(!(a == 0x5_u64))"),
-            ("(bvsrem ((_ zero_extend 63) c) #x0000000000000010)", "((c as u64) & 0xf_u64)"),
-        ] {
-            assert_eq!(rust(smt).as_deref(), Ok(wanted), "{smt}");
-        }
-    }
-
-    #[test]
-    fn unknown_expressions_are_refused() {
-        for smt in ["(bvudiv a b)", "(= a c)", "d", "(and a b)", "((_ rotate_left 3) a)", "(ite a b b)"] {
-            assert!(rust(smt).is_err(), "{smt}");
-        }
-        assert!(parse("(a").is_err() && parse("a)").is_err());
-        assert_eq!((bare("(a + b)"), bare("(a) + (b)")), ("a + b", "(a) + (b)"));
-    }
-}
+mod tests;
