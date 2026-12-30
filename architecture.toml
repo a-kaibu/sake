@@ -955,7 +955,7 @@ process_globals = []
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num", "sake-geom"]
+dependencies = ["sake-kernel32", "sake-ole32", "sake-ole32-core", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num", "sake-geom"]
 unsafe = false
 host_io = []
 io_paths = []
