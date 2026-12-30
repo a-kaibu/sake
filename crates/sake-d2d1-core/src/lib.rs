@@ -9,6 +9,7 @@ pub mod bbrush;
 pub mod cases;
 pub mod cleartype;
 pub mod dc;
+pub mod drawing;
 pub mod factory;
 pub mod image;
 pub mod interfaces;

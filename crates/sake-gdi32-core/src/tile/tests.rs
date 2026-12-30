@@ -1,6 +1,6 @@
 //! 模様の位置と読み方の性質。
 
-use super::{Axis, Reading, Run, Step, color_entries, lead, pixel, table_len, wrap};
+use super::{Table, after_table, Axis, Reading, Run, Step, color_entries, lead, pixel, table_len, wrap};
 use crate::surface::Depth;
 use proptest::prelude::*;
 
@@ -93,5 +93,13 @@ proptest! {
     #[test]
     fn the_table_is_four_bytes_an_entry(entries in prop_oneof![0u32..300, any::<u32>()]) {
         prop_assert_eq!(u64::from(table_len(entries)), u64::from(entries).saturating_mul(4).min(u64::from(u32::MAX)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_pixels_follow_the_table(at in any::<u32>(), count in 0u32..300) {
+        let past = u64::from(at).saturating_add(u64::from(table_len(count)));
+        prop_assert_eq!(after_table(Table { at, count }).map(u64::from), u32::try_from(past).is_ok().then_some(past));
     }
 }

@@ -1530,6 +1530,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-geom",
  "sake-image",
  "sake-kernel32",
  "sake-num",

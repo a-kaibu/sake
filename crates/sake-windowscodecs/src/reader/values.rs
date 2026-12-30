@@ -73,18 +73,3 @@ pub(crate) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, bytes: &[u8]) -> Resu
     Ok(addr)
 }
 
-/// IWICMetadataQueryReader::GetEnumerator。
-///
-/// # 契約
-/// - 拒む: 読み手でなければ `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。名前を初めから並べる、参照 1 の IEnumString を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_enumerator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICMetadataQueryReader::GetEnumerator";
-    let source = reader_at(ctx, API, this.0)?.source;
-    settled(given(out).and_then(|()| {
-        retain(ctx, API, source.owner)?;
-        hand_out(ctx, Object::Names(Listing { source, at: 0, copied: false }), out)
-    }))
-}
