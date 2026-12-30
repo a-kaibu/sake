@@ -29,5 +29,8 @@ sake_core::cases! {
         BufferBind = "口の種類の旗の無いバッファ",
         ClassLinkage = "シェーダのクラスの結び付き",
         NotShader = "段の合うシェーダか頂点の並びでないオブジェクト",
+        TargetCount = "8 より多い描く先",
+        ReadOnlyDepth = "書くのを止めた深さの見え方",
+        KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }
