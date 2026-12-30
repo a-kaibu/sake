@@ -2,7 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::api::unsupported;
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 

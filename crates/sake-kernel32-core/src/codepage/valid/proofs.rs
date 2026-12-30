@@ -1,11 +1,11 @@
 //! IsValidCodePage の Kani ハーネス。
 
-use sake::win::args::Flags;
-use sake::win::args::LocaleNumber;
-use crate::codepage::valid::MEASURED;
-use crate::codepage::valid::MEASURED_LOCALES;
-use crate::codepage::valid::measured_locale_validity;
-use crate::codepage::valid::measured_validity;
+use sake_winapi::args::Flags;
+use sake_winapi::args::LocaleNumber;
+use super::MEASURED;
+use super::MEASURED_LOCALES;
+use super::measured_locale_validity;
+use super::measured_validity;
 
 /// 表は番号の小さい順で重ならず、測った番号はその答えを、測っていない番号は `None` を返す。
 #[kani::proof]

@@ -7,6 +7,11 @@ use sake_gl::command::Command;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::order::Order;
+use sake_gl::order::perform::Perform;
+use core::fmt::Debug;
+use sake_save::Save;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 
 use sake::end::End;
 use sake::win::Reply;
@@ -137,4 +142,15 @@ fn call(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Result<(), End> {
         context.leave_list();
     }
     Ok(())
+}
+
+impl Carry<Opengl32> for Perform {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let reply = submit(ctx, self.0)?;
+        Ok(if matches!(reply, Reply::Return(0)) { Carried::Now((), keep) } else { Carried::Later(reply) })
+    }
+
+    fn received(_arrived: Arrived<'_>) -> Result<(), End> {
+        Err(state("描く呼び出しの頼みは、その場で済む"))
+    }
 }
