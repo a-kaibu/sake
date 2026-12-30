@@ -17,6 +17,9 @@ pub use crate::guest::{PAGE, align_up};
 
 pub use sake_kernel32_core::sync::{SectionKey, SectionProtect, ViewKind};
 
+pub mod shell;
+pub use self::shell::sections;
+
 pub mod table;
 pub(in crate::win) use self::table::{Mappings, release};
 

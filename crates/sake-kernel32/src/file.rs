@@ -28,7 +28,8 @@ use sake_kernel32_core::notice::Area;
 use sake_kernel32_core::pipe::calls::transfer::Transfer as PipeTransfer;
 use sake::win::kernel32::overlapped::Status;
 use sake::win::kernel32::pipe::Rights;
-use crate::mapping::backed::{Cut, USER_MAPPED_FILE, cut, held};
+use crate::mapping::backed::{USER_MAPPED_FILE, held};
+use sake_kernel32_core::mapping::span::{Cut, Truncation, cut};
 use sake::win::kernel32::file::{Asked, granted, issue, refuse, transfer, whole_bytes};
 
 /// 関数の表。
@@ -135,7 +136,7 @@ pub fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, r
     };
     let path = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.path().clone();
     let size = ctx.core().files.length(key).ok_or(state("開いたファイルの長さが無い"))?;
-    match cut(held(ctx, &path), size, len) {
+    match cut(Truncation { held: held(ctx, &path), file: size, len }) {
         Cut::Free => {}
         Cut::Refused => return refuse(ctx, api, report, USER_MAPPED_FILE),
         Cut::Unmeasured => return Err(unsupported(api, Kernel32Case::CutBehindMapping)),
