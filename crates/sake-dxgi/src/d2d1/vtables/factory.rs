@@ -1,12 +1,14 @@
 //! 工場の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::object::droppings;
+use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::dc::create_dc_render_target;
 use crate::d2d1::wictarget::create_wic_render_target;
 use crate::d2d1::device::create_device;
 use crate::d2d1::factory::{create_drawing_state_block, get_desktop_dpi, reload_system_metrics};
-use crate::d2d1::object::{query_interface, release};
+use crate::d2d1::object::query_interface;
 use crate::d2d1::straight::create_surface_target;
 use crate::d2d1::window::create_hwnd_render_target;
 use sake::win::api::api;
@@ -21,7 +23,7 @@ pub static ID2D1FACTORY2: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1Factory2::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::ReloadSystemMetrics", portable reload_system_metrics)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::GetDesktopDpi", portable get_desktop_dpi)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRectangleGeometry", step(shaper) CreateRectangleGeometry)),

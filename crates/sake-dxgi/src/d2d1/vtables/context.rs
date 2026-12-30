@@ -1,5 +1,7 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::object::droppings;
+use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
@@ -9,7 +11,7 @@ use sake_d2d1_core::settings as setting_calls;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
-use crate::d2d1::object::{query_interface, release};
+use crate::d2d1::object::query_interface;
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
 use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
 use crate::d2d1::state::view::drawing;
@@ -32,7 +34,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_from_wic)),
@@ -163,7 +165,7 @@ pub static ID2D1DEVICE: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1Device::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1Device::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Device::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1Device::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1Device::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext", step(maker) CreateDeviceContext)),
         Slot::Missing("ID2D1Device::CreatePrintControl"),
