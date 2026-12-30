@@ -1,7 +1,7 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
 use crate::d2d1::window::hosted;
-use sake_d2d1_core::hosted::{CheckWindowState, Resize};
+use sake_d2d1_core::hosted::{CheckWindowState, Resize, CreateCompatibleRenderTarget};
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
@@ -19,7 +19,6 @@ use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
 use crate::d2d1::surface::get_surface;
-use crate::d2d1::target::create_compatible_render_target;
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::state::view::drawing;
@@ -54,7 +53,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", narrow step(hosted) CreateCompatibleRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),
@@ -122,7 +121,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", narrow step(hosted) CreateCompatibleRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),

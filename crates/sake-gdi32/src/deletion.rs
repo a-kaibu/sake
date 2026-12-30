@@ -12,7 +12,7 @@ use super::{Bitmap, Gdi, Hgdi, Object};
 use crate::cases::Gdi32Case;
 
 /// 消す・戻す関数の借りる表。
-pub(crate) fn freeing<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn freeing::Table {
+pub(crate) fn freeing<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut (dyn freeing::Table + 'static) {
     ctx.dll_mut()
 }
 
