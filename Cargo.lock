@@ -1816,12 +1816,14 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-winapi",
+ "zerocopy",
 ]
 
 [[package]]

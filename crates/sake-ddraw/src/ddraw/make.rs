@@ -49,7 +49,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
     // DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並びなので、後ろの欄を 0 にして読む。
     let mut bytes = read_in(ctx, API, desc.get(), size)?;
     bytes.resize(host_len(DESC_LEN), 0);
-    let desc = SurfaceDesc::read(&bytes)?;
+    let desc = SurfaceDesc::read(&bytes).ok_or(state("構造体の長さ"))?;
     let device = device(ctx.dll(), API, this.0)?;
     let (level, primary) = (device.level, device.primary);
     let exclusive = device.exclusive;
@@ -99,7 +99,7 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
             let windowed = plan.body == Body::Screen && !device(ctx.dll(), API, this)?.exclusive;
             let backing = if windowed { None } else { Some(backing(ctx, plane)?) };
             let owner = owned_by(ctx, API, this)?;
-            root(ctx, this, Surface::new(owner, plan, plane, backing, version))?
+            root(ctx, this, Surface::new(owner, plan.traits(), plane, backing, version))?
         }
         Group::Parts { levels, faces } => parts(ctx, this, plan, plane, (levels, faces))?,
     };
@@ -175,7 +175,7 @@ fn chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, bac
     for position in 0..count {
         let pixels = backing(ctx, plane)?;
         let owner = owned_by(ctx, API, this)?;
-        let mut surface = Surface::new(owner, plan, plane, Some(pixels), version);
+        let mut surface = Surface::new(owner, plan.traits(), plane, Some(pixels), version);
         surface.chain = if position == 0 { Chain::Front { next: 0, backs } } else { Chain::Back { next: 0 } };
         surface.caps.caps = Link { caps: surface.caps.caps, position }.link_caps();
         ring.push(root(ctx, this, surface)?);
@@ -216,7 +216,7 @@ fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (le
     attached.extend(sublevels(ctx, this, plan, first, levels)?);
     let pixels = backing(ctx, plane)?;
     let owner = owned_by(ctx, API, this)?;
-    let mut surface = Surface::new(owner, plan, plane, Some(pixels), version);
+    let mut surface = Surface::new(owner, plan.traits(), plane, Some(pixels), version);
     surface.chain = Chain::Whole { parts: attached };
     let root = root(ctx, this, surface)?;
     renumber(ctx.dll_mut(), root)?;
@@ -289,6 +289,6 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let caps = Caps2 { caps2: caps2 | sublevel, ..plan.caps };
     let mipmaps = plan.mipmaps.and(Level { levels, level }.left());
     let pixels = backing(ctx, plane)?;
-    let surface = Surface::new(Owner::borrowed(this), plan, plane, Some(pixels), version);
+    let surface = Surface::new(Owner::borrowed(this), plan.traits(), plane, Some(pixels), version);
     insert(ctx, Surface { caps, mipmaps, key: None, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })
 }

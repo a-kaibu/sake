@@ -60,7 +60,7 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (C
         surface_mut(ctx.dll_mut(), API, this.0)?.key = None;
         return Ok(Reply::Return(DD_OK));
     }
-    let ColorKey { low, high } = ColorKey::read(&read_in(ctx, API, key.get(), ColorKey::LEN)?)?;
+    let ColorKey { low, high } = ColorKey::read(&read_in(ctx, API, key.get(), ColorKey::LEN)?).ok_or(state("構造体の長さ"))?;
     // 実機: DDCKEY_COLORSPACE の無いキーは high を見ない (ddflags.golden の setkey.range、d3d7ckey.golden の keyrange・keylow)。
     // 範囲のキーは、転送が範囲を扱えないので拒む。
     if flags.0 & DDCKEY_COLORSPACE != 0 && low != high {

@@ -104,8 +104,8 @@ fn round_trips<T: Layout>(bytes: &[u8], short: usize) -> Result<(), TestCaseErro
     let wide = usize::try_from(T::LEN).unwrap();
     let exact = &bytes[..wide];
     prop_assert_eq!(T::read(exact).unwrap().bytes(), exact.to_vec());
-    prop_assert!(T::read(&exact[..short.checked_rem(wide).unwrap()]).is_err());
-    prop_assert!(T::read(&bytes[..wide.wrapping_add(1)]).is_err());
+    prop_assert!(T::read(&exact[..short.checked_rem(wide).unwrap()]).is_none());
+    prop_assert!(T::read(&bytes[..wide.wrapping_add(1)]).is_none());
     Ok(())
 }
 
