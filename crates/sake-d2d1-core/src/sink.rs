@@ -11,6 +11,7 @@ use sake_winapi::args::{self, ComObject, DataLength, EnumNumber};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::cases::E_INVALIDARG;
 use crate::arguments::{drawable, known_fill};
 use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
@@ -19,8 +20,6 @@ use crate::places::{Table, word_bytes};
 #[cfg(test)]
 mod tests;
 
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 /// 線の旗 (D2D1_PATH_SEGMENT) の全て。
 const SEGMENT_FLAGS: u32 = 3;
 /// 図形の最後の始め方 (D2D1_FIGURE_BEGIN_HOLLOW)。

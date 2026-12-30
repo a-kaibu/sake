@@ -11,7 +11,7 @@ use super::super::headers::{ADD_IF_NEW, add_lines};
 use super::super::redirect::{MOST_HOPS, Place, Reject, Server, Target, followed, moving, resolve};
 use super::super::strings::{Kind, read, read_counted};
 use super::super::transfer::Journey;
-use super::super::{Entry, Header, Node, case};
+use super::super::{Entry, Header, Hinternet, Node, case};
 use super::{Endpoint, Sending};
 use crate::WininetCase;
 
@@ -126,7 +126,7 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
 /// # 契約
 /// - 拒む: HTTPS、番地でない相手、キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
 /// - 後: 接続を始めて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read)
-pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Number, Va, Number, Va, Number)) -> Result<Option<WinError>, Halt> {
+pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number)) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {
         Ok(plan) => plan,
         Err(error) => return Ok(Some(error)),

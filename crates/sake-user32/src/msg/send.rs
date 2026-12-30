@@ -42,6 +42,14 @@ pub struct CopiedBack {
     wparam: u64,
 }
 
+impl CopiedBack {
+    /// 番地 `at` の、メッセージ `message` と `wparam` の構造体。
+    #[must_use]
+    pub const fn new(at: u64, message: MessageNumber, wparam: MessageWparam) -> Self {
+        Self { at, message: message.0, wparam: wparam.0 }
+    }
+}
+
 impl Passing {
     /// LPARAM の写しを作ったなら、書き戻し先。
     #[must_use]

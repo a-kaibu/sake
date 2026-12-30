@@ -46,7 +46,7 @@ pub(crate) fn listed(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, chain: V
     for [effect, enabled, outputs] in descriptors(&bytes) {
         if outputs != u32::from(channels) {
             // 音量メーターはチャンネルの数を変えられず、Windows は列を断る (guest/xaudiometer.golden の source.mono)。
-            if ctx.dll().meters.contains_key(&effect) {
+            if ctx.dll().meters.contains(effect) {
                 return Ok(Err(Reply::Return(super::super::REFUSED)));
             }
             return Err(unsupported(api, Xaudio2Case::EffectChannels));

@@ -16,6 +16,15 @@ pub use self::object::{MutexRef, NetOwner, Object, Signal, SocketKey, ThreadRef}
 pub use crate::sync::EndKey;
 pub use sake_winapi::args::Handle;
 
+/// 呼んだプロセスのハンドルの表と、生きているスレッド。
+pub trait Session {
+    /// ハンドルの表。
+    fn handles(&mut self) -> &mut Handles;
+
+    /// スレッド ID が `id` の生きているスレッドがあるか。
+    fn has_thread(&self, id: u32) -> bool;
+}
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 use sake_save::Save;

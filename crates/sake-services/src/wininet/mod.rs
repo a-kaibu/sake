@@ -1,6 +1,6 @@
 //! wininet の関数の表と、状態を借りるビュー。処理は `sake-wininet-core`。
 
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_save::Save;
@@ -32,24 +32,24 @@ sake::win::leaf::leaf!(Wininet, Wininet, beside Sakenet, hooks sake::win::leaf::
 static TABLES: &[&[Api]] = &[&url::APIS, &HTTP];
 
 static HTTP: [Api; 18] = [
-    only_32_bit(api!(Wininet, "InternetOpenA", pure(wire) handles::open_a)),
-    only_32_bit(api!(Wininet, "InternetOpenW", pure(wire) handles::open_w)),
-    only_32_bit(api!(Wininet, "InternetConnectA", pure(wire) handles::connect_a)),
-    only_32_bit(api!(Wininet, "InternetConnectW", pure(wire) handles::connect_w)),
-    only_32_bit(api!(Wininet, "HttpOpenRequestA", pure(wire) handles::open_request_a)),
-    only_32_bit(api!(Wininet, "HttpOpenRequestW", pure(wire) handles::open_request_w)),
-    only_32_bit(api!(Wininet, "InternetCloseHandle", step(sending) CloseHandle)),
-    only_32_bit(api!(Wininet, "HttpSendRequestA", step(sending) SendRequestA)),
-    only_32_bit(api!(Wininet, "InternetReadFile", step(sending) ReadFile)),
-    only_32_bit(api!(Wininet, "InternetQueryDataAvailable", step(sending) QueryDataAvailable)),
-    only_32_bit(api!(Wininet, "HttpAddRequestHeadersA", pure(wire) headers::add_a)),
-    only_32_bit(api!(Wininet, "HttpAddRequestHeadersW", pure(wire) headers::add_w)),
-    only_32_bit(api!(Wininet, "HttpQueryInfoA", pure(asking) query::query_a)),
-    only_32_bit(api!(Wininet, "HttpQueryInfoW", pure(asking) query::query_w)),
-    only_32_bit(api!(Wininet, "InternetQueryOptionA", pure(asking) options::query_a)),
-    only_32_bit(api!(Wininet, "InternetQueryOptionW", pure(asking) options::query_w)),
-    only_32_bit(api!(Wininet, "InternetSetOptionA", pure(wire) options::set)),
-    only_32_bit(api!(Wininet, "InternetSetOptionW", pure(wire) options::set)),
+    api!(Wininet, "InternetOpenA", pure(wire) handles::open_a),
+    api!(Wininet, "InternetOpenW", pure(wire) handles::open_w),
+    api!(Wininet, "InternetConnectA", pure(wire) handles::connect_a),
+    api!(Wininet, "InternetConnectW", pure(wire) handles::connect_w),
+    api!(Wininet, "HttpOpenRequestA", pure(wire) handles::open_request_a),
+    api!(Wininet, "HttpOpenRequestW", pure(wire) handles::open_request_w),
+    api!(Wininet, "InternetCloseHandle", step(sending) CloseHandle),
+    api!(Wininet, "HttpSendRequestA", step(sending) SendRequestA),
+    api!(Wininet, "InternetReadFile", step(sending) ReadFile),
+    api!(Wininet, "InternetQueryDataAvailable", step(sending) QueryDataAvailable),
+    api!(Wininet, "HttpAddRequestHeadersA", pure(wire) headers::add_a),
+    api!(Wininet, "HttpAddRequestHeadersW", pure(wire) headers::add_w),
+    api!(Wininet, "HttpQueryInfoA", pure(asking) query::query_a),
+    api!(Wininet, "HttpQueryInfoW", pure(asking) query::query_w),
+    api!(Wininet, "InternetQueryOptionA", pure(asking) options::query_a),
+    api!(Wininet, "InternetQueryOptionW", pure(asking) options::query_w),
+    api!(Wininet, "InternetSetOptionA", pure(wire) options::set),
+    api!(Wininet, "InternetSetOptionW", pure(wire) options::set),
 ];
 
 impl sake::win::ctx::SetsLastError for Wininet {}
@@ -78,9 +78,4 @@ fn asking<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> query::Asking<'a> {
     let process = ctx.process();
     let (wininet, core, env) = ctx.parts();
     query::Asking { wire: Wire { guest: Guest::new(env, process), handles: &mut wininet.handles }, code_page: core.code_page }
-}
-
-/// 32 ビットのプログラムの呼び出しだけを扱う行。
-const fn only_32_bit(api: Api) -> Api {
-    Api { widths: Widths::Narrow, ..api }
 }

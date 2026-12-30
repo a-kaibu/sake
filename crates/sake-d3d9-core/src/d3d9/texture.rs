@@ -240,5 +240,7 @@ pub struct Request {
     pub levels: u32,
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

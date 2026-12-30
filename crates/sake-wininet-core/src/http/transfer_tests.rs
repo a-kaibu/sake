@@ -15,7 +15,7 @@ use sake_winapi::step::{Operation, Step};
 
 use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
 use super::transfer::{Exchanges, Goal, Journey, Line, Pumped};
-use super::{Entry, Handles, Node, Timeouts, Wire};
+use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 
 const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
@@ -127,7 +127,7 @@ impl World {
     fn read_all(&mut self, request: u32) -> Option<Vec<u8>> {
         let mut body = Vec::new();
         loop {
-            let args = (Number(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
+            let args = (Hinternet(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
             if self.drive::<ReadFile>(args)? != 1 {
                 return None;
             }
@@ -156,7 +156,7 @@ impl Parts<'_> {
 fn send(world: &mut World, request: u32, body: &[u8], pieces: Vec<usize>) -> Option<u32> {
     world.reply = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), body].concat();
     world.pieces = pieces;
-    world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0)))
+    world.drive::<SendRequestA>((Hinternet(request), Va::new(0), Number(0), Va::new(0), Number(0)))
 }
 
 proptest! {
@@ -223,7 +223,7 @@ proptest! {
         world.reply = [format!("HTTP/1.1 {status} Moved\r\nLocation: {name}\r\nContent-Length: {}\r\n\r\n", first.len()).as_bytes(), &first].concat();
         world.later = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", second.len()).as_bytes(), &second].concat();
         world.pieces = pieces;
-        prop_assert_eq!(world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
+        prop_assert_eq!(world.drive::<SendRequestA>((Hinternet(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
         prop_assert_eq!(world.read_all(request), Some(second));
         let path = match world.handles.get(request) {
             Some(Entry { node: Node::Request { path, .. }, .. }) => path.clone(),
@@ -239,7 +239,7 @@ proptest! {
         let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
         let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
         world.reply = [format!("HTTP/1.1 302 Moved\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat();
-        prop_assert_eq!(world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(0));
+        prop_assert_eq!(world.drive::<SendRequestA>((Hinternet(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(0));
     }
 
     #[test]
@@ -251,7 +251,7 @@ proptest! {
         if read {
             prop_assert_eq!(world.read_all(request), Some(body));
         }
-        prop_assert_eq!(world.drive::<CloseHandle>((Number(session),)), Some(1));
+        prop_assert_eq!(world.drive::<CloseHandle>((Hinternet(session),)), Some(1));
         let mut rest = [0; 8];
         prop_assert!(world.net.receive(peer(1), &mut rest, false).is_ok_and(|length| length == 0) || world.net.receive(peer(1), &mut rest, false).is_err());
     }

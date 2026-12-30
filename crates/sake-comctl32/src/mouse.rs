@@ -1,25 +1,26 @@
-//! マウスの離れの追跡 (comctl32 の `_TrackMouseEvent`)。
-//!
-//! Windows 実機 (808) で user32 の TrackMouseEvent と同じ問いをして、同じ答えだった (guest/trackcc.golden と guest/track.golden)。
+//! マウスの離れの追跡の表と、その頼みの運び方 ([`sake_comctl32_core::mouse`])。
+
+use core::fmt::Debug;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use crate::{Comctl32, needs};
 use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_comctl32_core::mouse::{Track, TrackMouseEvent};
+use sake_save::Save;
+
+use crate::{Comctl32, needs};
 
 /// マウスの離れの追跡の関数。
-pub static APIS: [Api; 1] = [
-    api!(Comctl32, "_TrackMouseEvent", track_mouse_event),
-];
+pub static APIS: [Api; 1] = [api!(Comctl32, "_TrackMouseEvent", narrow step(needs::stateless) TrackMouseEvent)];
 
-/// `_TrackMouseEvent(event)`。
-///
-/// # 契約
-/// - 拒む: user32 の TrackMouseEvent の拒むもの
-/// - 後: user32 の TrackMouseEvent の答え @test(sake::guests trackcc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
-fn track_mouse_event(ctx: &mut Ctx<'_, '_, Comctl32>, (event,): (Va,)) -> Result<Reply, End> {
-    needs::track_mouse(ctx, event.get())
+impl Carry<Comctl32> for Track {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        needs::track_mouse(ctx, self.0.get()).map(Carried::Later)
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("user32 に任せた関数が続きに戻った"))
+    }
 }

@@ -51,15 +51,6 @@ pub struct Sizing {
 /// 源を呼んだ後の続き。
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Step {
-    /// 切り抜きの初期化が、源の大きさを聞いた。
-    Clip {
-        /// 切り抜き。
-        this: u32,
-        /// 源。
-        source: u32,
-        /// 頼まれた矩形の語。
-        words: [i32; 4],
-    },
     /// 向きの変換の初期化が、[`IID_PLANAR`] を尋ねた。
     Planar(Start),
     /// [`IID_TRANSFORM`] を尋ねた。
