@@ -90,6 +90,7 @@ pub mod windowrects;
 pub mod inputask;
 pub mod scrollread;
 pub mod inputcase;
+pub mod invalidate;
 pub mod touch;
 pub mod progress;
 pub mod queue;
