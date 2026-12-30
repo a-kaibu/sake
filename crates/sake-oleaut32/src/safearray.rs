@@ -15,133 +15,76 @@ pub(crate) mod make;
 pub(crate) mod redim;
 pub(crate) mod release;
 
-use sake_save::Save;
 use sake::end::End;
+use sake::win::step::{Guest, Halt, concluded};
 use sake::guest::Va;
 use sake::win::api::unsupported;
 use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Oleaut32;
+use crate::needs::guest;
 
-use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
+use super::answer::{DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
 
-use sake_oleaut32_core::descriptor::{Data, HEAD, bounds_len, indices_len};
-use sake_oleaut32_core::layout::{self, Bound, Owned};
+use sake_oleaut32_core::layout::{Bound, Owned};
+use sake_oleaut32_core::safearray::{self as core, Fail};
+pub(crate) use sake_oleaut32_core::safearray::Array;
 
-/// 番地 `at` の範囲 `count` 個 (置いてある順)。
+/// core の途中の終わり `result` を、このクレートの終わり方にする。
 ///
 /// # 契約
-/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 拒む: 触れられなければ access violation の答え、扱わない使い方と kome の失敗なら `End`
+/// - 後: 値 @test(sake::guests sause::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Result<T, Fail>) -> Result<T, Stop>)]
+pub(super) fn lift<T>(ctx: &mut Ctx<'_, '_, Oleaut32>, result: Result<T, Fail>) -> Result<T, Stop> {
+    match result {
+        Ok(value) => Ok(value),
+        Err(Fail::Code(code)) => Err(failed(code)),
+        Err(Fail::Halt(halt)) => Err(match concluded(ctx, "SAFEARRAY", Err(halt)) {
+            Ok(reply) => Stop::Answer(reply),
+            Err(end) => Stop::End(end),
+        }),
+    }
+}
+
+/// 番地 `at` の範囲 `count` 個。
+///
+/// # 契約
+/// - 拒む: [`core::bounds_at`] の拒むもの
 /// - 後: 数と下限の組 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u16) -> Result<Vec<Bound>, Stop>)]
 fn bounds_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<Bound>, Stop> {
-    let bytes = bytes_at(ctx, at, bounds_len(count))?;
-    Ok(bytes.as_chunks::<8>().0.iter().map(|bytes| Bound::from_bytes(*bytes)).collect())
+    let read = core::bounds_at(&mut guest(ctx), at, count);
+    lift(ctx, read.map_err(Fail::Halt))
 }
 
-/// 番地 `at` の 32 ビットの添字 `count` 個。
+/// 番地 `at` の記述。
 ///
 /// # 契約
-/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 符号付きの添字 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u16) -> Result<Vec<i32>, Stop>)]
-fn indices_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<i32>, Stop> {
-    let bytes = bytes_at(ctx, at, indices_len(count))?;
-    Ok(bytes.as_chunks::<4>().0.iter().map(|bytes| i32::from_le_bytes(*bytes)).collect())
+/// - 拒む: [`Array::read`] の拒むもの
+/// - 後: 記述の欄 @test(sake::guests sause::the_default_host_matches_windows)
+fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32, null: u32) -> Result<Array, Stop> {
+    let read = Array::read(&mut guest(ctx), Va::new(at), null);
+    lift(ctx, read)
 }
 
-/// ゲストの記述の、範囲の前までの欄。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(super) struct Array {
-    /// 記述の番地。
-    at: u32,
-    dims: u16,
-    /// FADF_* の旗。
-    features: u16,
-    /// 要素の大きさ。
-    element: u32,
-    /// 錠の数。
-    locks: u32,
-    /// データの番地 (無ければ 0)。
-    data: u32,
+/// 書き込み `write` をする。
+///
+/// # 契約
+/// - 拒む: 書けなければ access violation の答え
+/// - 後: 書いた @test(sake::guests sause::the_default_host_matches_windows)
+fn written(ctx: &mut Ctx<'_, '_, Oleaut32>, write: impl FnOnce(&mut Guest<'_>) -> Result<(), Halt>) -> Result<(), Stop> {
+    let done = write(&mut guest(ctx));
+    lift(ctx, done.map_err(Fail::Halt))
 }
 
-impl Array {
-    /// 番地 `at` の記述。
-    ///
-    /// # 契約
-    /// - 拒む: NULL なら `null` の答え、触れられなければ access violation の答え、kome の失敗なら `End`
-    /// - 後: 記述の欄 @test(sake::guests sause::the_default_host_matches_windows)
-    /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-    #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<Array, Stop>)]
-    fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32, null: u32) -> Result<Array, Stop> {
-        if at == 0 {
-            return Err(failed(null));
-        }
-        let [kind, element, locks, data] = ctx.read_or_raise::<[u32; 4]>(Va::new(at))?.map_err(Stop::Answer)?;
-        let [first, second, third, fourth] = kind.to_le_bytes();
-        Ok(Array { at, dims: u16::from_le_bytes([first, second]), features: u16::from_le_bytes([third, fourth]), element, locks, data })
-    }
-
-    /// 旗 `flag` のどれかが立っているか。
-    const fn has(self, flag: u16) -> bool {
-        self.features & flag != 0
-    }
-
-    /// データの番地と要素の大きさ。
-    const fn stored(self) -> Data {
-        Data { at: self.data, element: self.element }
-    }
-
-    /// 範囲の置き場所。
-    const fn bounds(self) -> Va {
-        after(self.at, HEAD)
-    }
-
-    /// 旗を `features` にする。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-    /// - 後: 記述の旗を書いた @test(sake::guests sause::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, u16) -> Result<(), Stop>)]
-    fn set_features(self, ctx: &mut Ctx<'_, '_, Oleaut32>, features: u16) -> Result<(), Stop> {
-        put(ctx, after(self.at, 2), &features.to_le_bytes())
-    }
-
-    /// 錠の数を `locks` にする。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-    /// - 後: 記述の錠の数を書いた @test(sake::guests sause::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, u32) -> Result<(), Stop>)]
-    fn set_locks(self, ctx: &mut Ctx<'_, '_, Oleaut32>, locks: u32) -> Result<(), Stop> {
-        put(ctx, after(self.at, 8), &locks.to_le_bytes())
-    }
-
-    /// データの番地を `data` にする。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-    /// - 後: 記述のデータの番地を書いた @test(sake::guests sause::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, u32) -> Result<(), Stop>)]
-    fn set_data(self, ctx: &mut Ctx<'_, '_, Oleaut32>, data: u32) -> Result<(), Stop> {
-        put(ctx, after(self.at, 12), &data.to_le_bytes())
-    }
-
-    /// 要素の持つ、放すもの。
-    ///
-    /// # 契約
-    /// - 拒む: レコードの配列 (FADF_RECORD) は `api` の `Unsupported`。数の配列なら `None`
-    /// - 後: [`layout::owned`] @test(sake::guests saown::the_default_host_matches_windows)
-    fn owned(self, api: &'static str) -> Result<Option<Owned>, Stop> {
-        if self.has(layout::RECORD) {
-            return Err(unsupported(api, Oleaut32Case::RecordArray).into());
-        }
-        Ok(layout::owned(self.features))
-    }
+/// 要素の持つ、放すもの。
+///
+/// # 契約
+/// - 拒む: レコードの配列は `Unsupported`
+/// - 後: [`Array::owned`] @test(sake::guests saown::the_default_host_matches_windows)
+fn owned(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array) -> Result<Option<Owned>, Stop> {
+    lift(ctx, array.owned().map_err(Fail::Halt))
 }
 
 /// 0 で埋めた `size` バイトのブロック。
