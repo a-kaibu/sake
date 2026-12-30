@@ -4,82 +4,14 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
-use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::faces::Face;
-use sake_d3d11_core::resource::{Resource, Shape};
-use sake_d3d11_core::ten::{self, Profile};
+use sake_d3d11_core::resource::Shape;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
-use crate::dxgi::object::ended;
-use sake_d3d11_core::object::lookup::profile;
-use super::create::{finish, words};
 use super::map::located;
 use crate::dxgi::object::put_words;
 use crate::dxgi::{Dxgi, E_INVALIDARG};
-
-/// D3D10 の資源を作る: 説明を読んで `check` で確かめ、面 `seen` を書く。
-///
-/// # 契約
-/// - 拒む: 装置でない、測っていない段・組、読み書きできない番地なら `End`
-/// - 後: [`finish`] の答え @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-fn created<const N: usize>(
-    ctx: &mut Ctx<'_, '_, Dxgi>,
-    api: &'static str,
-    (this, desc, data, out): (ComObject, Va, Va, Va),
-    check: fn([u32; N], Profile) -> Result<Resource<()>, Refused>,
-    seen: Face,
-) -> Result<Reply, End> {
-    let profile = profile(&ctx.dll().objects, this.0).map_err(|halt| ended(api, halt))?;
-    let checked = words(ctx, api, desc.get())?.ok_or(Refused::Bad).and_then(|words| check(words, profile));
-    finish(ctx, api, this.0, checked, (data, out, seen))
-}
-
-/// ID3D10Device1::CreateBuffer。
-///
-/// # 契約
-/// - 拒む: [`created`] の拒むもの
-/// - 後: 受ける説明なら ID3D10Buffer の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    created(ctx, "ID3D10Device1::CreateBuffer", args, ten::buffer, Face::D3d10Buffer)
-}
-
-/// ID3D10Device1::CreateTexture1D。
-///
-/// # 契約
-/// - 拒む: [`created`] の拒むもの
-/// - 後: 受ける説明なら ID3D10Texture1D の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_texture1d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    created(ctx, "ID3D10Device1::CreateTexture1D", args, ten::linear, Face::D3d10Line)
-}
-
-/// ID3D10Device1::CreateTexture2D。
-///
-/// # 契約
-/// - 拒む: [`created`] の拒むもの
-/// - 後: 受ける説明なら ID3D10Texture2D の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_texture2d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    created(ctx, "ID3D10Device1::CreateTexture2D", args, ten::plane, Face::D3d10Plane)
-}
-
-/// ID3D10Device1::CreateTexture3D。
-///
-/// # 契約
-/// - 拒む: [`created`] の拒むもの
-/// - 後: 受ける説明なら ID3D10Texture3D の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_texture3d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    created(ctx, "ID3D10Device1::CreateTexture3D", args, ten::volume, Face::D3d10Volume)
-}
 
 /// 資源 `this` の番 `sub` を写し、`out` へ、写せれば番地と歩幅の先頭 `count` 語を、写せなければ 0 を `count` 語書く。
 ///

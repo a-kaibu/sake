@@ -1,4 +1,5 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use sake_d3d11_core::object::creating::{CreateBuffer, CreateTexture1D, CreateTexture2D, CreateTexture2D1, CreateTexture3D, CreateTexture3D1};
 use sake_d3d11_core::object::polling::{CreateDeferredContext};
 use crate::dxgi::views::creating;
 use sake_d3d11_core::object::capabilities::{check_feature_support, check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
@@ -20,10 +21,10 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::QueryInterface", narrow step(unknown) QueryInterface)),
         Slot::Api(api!(D3d11, "ID3D11Device3::AddRef", narrow step(unknown) AddRef)),
         Slot::Api(api!(D3d11, "ID3D11Device3::Release", narrow step(unknown) Release)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBuffer", create_buffer)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture1D", create_texture1d)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D", create_texture2d)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D", create_texture3d)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBuffer", narrow step(creating) CreateBuffer)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture1D", narrow step(creating) CreateTexture1D)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D", narrow step(creating) CreateTexture2D)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D", narrow step(creating) CreateTexture3D)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView", narrow step(creating) CreateShaderResourceView)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateUnorderedAccessView", narrow step(creating) CreateUnorderedAccessView)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView", narrow step(creating) CreateRenderTargetView)),
@@ -71,8 +72,8 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext2", narrow step(creating) CreateDeferredContext)),
         Slot::Missing("ID3D11Device3::GetResourceTiling"),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", narrow pure(described) check_multisample_quality_levels1)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", create_texture2d1)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D1", create_texture3d1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", narrow step(creating) CreateTexture2D1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D1", narrow step(creating) CreateTexture3D1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", narrow step(creating) CreateRasterizerState2)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView1", narrow step(creating) CreateShaderResourceView1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateUnorderedAccessView1", narrow step(creating) CreateUnorderedAccessView1)),
