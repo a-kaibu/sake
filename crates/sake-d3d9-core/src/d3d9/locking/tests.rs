@@ -12,7 +12,7 @@ const OUT: u32 = AT;
 const RECT: u32 = AT.wrapping_add(0x100);
 
 fn surface() -> World {
-    World::with([(SURFACE, plain(POOL_SYSTEMMEM))])
+    World::with([(SURFACE, plain(POOL_SYSTEMMEM, MEMORY))])
 }
 
 /// 左上が (`left`, `top`) の 1×1 の矩形を `RECT` に置く。
@@ -66,7 +66,7 @@ proptest! {
 
     #[test]
     fn a_surface_says_what_it_is(pool in 0u32..4) {
-        let mut world = World::with([(SURFACE, plain(pool))]);
+        let mut world = World::with([(SURFACE, plain(pool, MEMORY))]);
         let this = ComObject(SURFACE);
         prop_assert_eq!(surface_type(world.lent(), (this,)), answer(TYPE_SURFACE));
         prop_assert_eq!(get_surface_desc(world.lent(), (this, Va::new(OUT))), answer(D3D_OK));
