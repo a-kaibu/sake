@@ -17,7 +17,7 @@ use crate::msdmo::cases::MsdmoCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::msdmo::Msdmo;
-use shape::Type;
+use shape::{HEAD, Type};
 
 #[cfg(kani)]
 mod proofs;
@@ -156,7 +156,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Msdmo>, to: Type, from: u32) -> Result<(), Stop> {
     let format = format_of(ctx, source)?;
     let size = copied(format);
     let made = initialize(ctx, to, size)?;
-    let head = ctx.read_vec_or_raise(Va::new(from), host_len(to.fields().head))?.map_err(Stop::Reply)?;
+    let head = ctx.read_vec_or_raise(Va::new(from), host_len(HEAD))?.map_err(Stop::Reply)?;
     put(ctx, to.at, &head)?;
     if size != 0 {
         let [_, source] = format;

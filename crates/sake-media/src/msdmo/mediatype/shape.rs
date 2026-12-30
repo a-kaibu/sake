@@ -13,13 +13,14 @@ pub(super) struct Type {
     pub(super) width: Word,
 }
 
+/// 持ち主より前の欄 (二つの GUID、三つの語、書式の GUID) のバイト数。x64 の持ち主の前の詰め物は含まない。
+pub(super) const HEAD: u32 = 60;
+
 /// 型の後ろの欄の番地と長さ。二つの GUID、三つの語、書式の GUID の後に、持ち主・書式の大きさ・書式の番地が番地の幅の境に並ぶ。
 #[derive(Clone, Copy)]
 pub(super) struct Fields {
     /// 持ち主 `pUnk` の番地。
     pub(super) owner: u32,
-    /// 持ち主より前の欄のバイト数。x64 は番地の幅の境まで詰め物を含む。
-    pub(super) head: u32,
     /// 書式の大きさの欄の番地。
     pub(super) format_size: u32,
     /// 書式の番地の欄の番地。
@@ -38,8 +39,8 @@ impl Type {
     pub(super) const fn fields(self) -> Fields {
         let at = self.at;
         match self.width {
-            Word::Narrow => Fields { owner: at.wrapping_add(60), head: 60, format_size: at.wrapping_add(64), format: at.wrapping_add(68), bytes: 72 },
-            Word::Wide => Fields { owner: at.wrapping_add(64), head: 64, format_size: at.wrapping_add(72), format: at.wrapping_add(80), bytes: 88 },
+            Word::Narrow => Fields { owner: at.wrapping_add(60), format_size: at.wrapping_add(64), format: at.wrapping_add(68), bytes: 72 },
+            Word::Wide => Fields { owner: at.wrapping_add(64), format_size: at.wrapping_add(72), format: at.wrapping_add(80), bytes: 88 },
         }
     }
 

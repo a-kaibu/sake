@@ -1,7 +1,7 @@
 /*
  * x64 の msdmo の DMO_MEDIA_TYPE (Mo*MediaType)。型は 88 バイトで、持ち主・書式の大きさ・書式の番地が 64・72・80 バイト目にある。
- * 構造体は 0xCC で埋めてから渡し、22 個の 4 バイトの語を書く。書式の番地は、NULL なら 0、呼んだ側のブロックなら =、他は新しいブロックの
- * HeapSize (呼んだ側の型から写したときは、その後に初めのバイト)。新しいブロックの中身と、作った型の持ち主より前の語は決まらないので書かない。持ち主は 0 か u (渡したもの) で書く。
+ * 構造体は 0xCC で埋めてから渡す。呼んだ側の型は 16 個の 4 バイトの語 (持ち主の前の詰め物まで)、関数が作った新しいブロックは 15 個を書く。書式の番地は、NULL なら 0、呼んだ側のブロックなら =、他は新しいブロックの
+ * HeapSize (呼んだ側の型から写したときは、その後に初めのバイト)。新しいブロックの中身と、新しいブロックの詰め物と、作った型の持ち主より前の語は決まらないので書かない。x64 は 4 GiB 近い書式も取れて sake の 32 ビットの番地の空間には取れないので、大きすぎる書式の答えは 32 ビットの guest/mediatype.c で確かめる。持ち主は 0 か u (渡したもの) で書く。
  */
 #include "out.h"
 
@@ -26,7 +26,7 @@ typedef struct {
 
 static int owner_object;
 
-static void show(const char *label, long got, const TYPE *type, const void *known, int from) {
+static void show(const char *label, long got, const TYPE *type, const void *known, int from, int to) {
     const DWORD *words = (const DWORD *)type;
     int at;
     DWORD error = GetLastError();
@@ -35,7 +35,7 @@ static void show(const char *label, long got, const TYPE *type, const void *know
     put_hex((DWORD)got);
     put(" error=");
     put_hex(error);
-    for (at = from; type != NULL && at < 16; at++) {
+    for (at = from; type != NULL && at < to; at++) {
         put(" ");
         put_hex(words[at]);
     }
@@ -104,31 +104,25 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("x64mediatype: start\r\n");
     SetLastError(1234u);
-    show("init.null", MoInitMediaType(NULL, 0), NULL, NULL, 0);
+    show("init.null", MoInitMediaType(NULL, 0), NULL, NULL, 0, 0);
     fill(&type);
-    show("init.5", MoInitMediaType(&type, 5), &type, NULL, 0);
-    show("free", MoFreeMediaType(&type), &type, NULL, 0);
-    fill(&type);
-    show("init.huge", MoInitMediaType(&type, 0xFFFFFFF0u), &type, NULL, 0);
+    show("init.5", MoInitMediaType(&type, 5), &type, NULL, 0, 16);
+    show("free", MoFreeMediaType(&type), &type, NULL, 0, 16);
     sample(&from, 5, block());
     fill(&type);
-    show("copy", MoCopyMediaType(&type, &from), &type, from.format, 0);
-    show("copy.free", MoFreeMediaType(&type), &type, NULL, 0);
-    from.size = 0xFFFFFFF0u;
-    fill(&type);
-    show("copy.huge", MoCopyMediaType(&type, &from), &type, from.format, 0);
-    from.size = 5;
-    show("create.null", MoCreateMediaType(NULL, 0), NULL, NULL, 0);
+    show("copy", MoCopyMediaType(&type, &from), &type, from.format, 0, 16);
+    show("copy.free", MoFreeMediaType(&type), &type, NULL, 0, 16);
+    show("create.null", MoCreateMediaType(NULL, 0), NULL, NULL, 0, 0);
     got = MoCreateMediaType((void **)&made, 5);
-    show("create.5", got, made, NULL, 16);
+    show("create.5", got, made, NULL, 16, 16);
     line("create.size ", (DWORD)HeapSize(GetProcessHeap(), 0, made));
-    show("delete", MoDeleteMediaType(made), NULL, NULL, 0);
+    show("delete", MoDeleteMediaType(made), NULL, NULL, 0, 0);
     made = NULL;
     got = MoDuplicateMediaType((void **)&made, &from);
-    show("duplicate", got, made, from.format, 0);
+    show("duplicate", got, made, from.format, 0, 15);
     line("duplicate.size ", (DWORD)HeapSize(GetProcessHeap(), 0, made));
-    show("duplicate.delete", MoDeleteMediaType(made), NULL, NULL, 0);
-    show("duplicate.null", MoDuplicateMediaType(NULL, &from), NULL, NULL, 0);
+    show("duplicate.delete", MoDeleteMediaType(made), NULL, NULL, 0, 0);
+    show("duplicate.null", MoDuplicateMediaType(NULL, &from), NULL, NULL, 0, 0);
     put("x64mediatype: exit\r\n");
     ExitProcess(42);
 }

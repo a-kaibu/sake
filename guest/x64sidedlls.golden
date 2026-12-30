@@ -5,7 +5,7 @@ hid =0x1100cb88
 hid =0x30000011
 proxy=0x00000001 error=0x00000000
 proxy =0x00000001
-proxy =0xeeeeeeee
+proxy =0x00000000
 proxy =0x00000000
 proxy =0x00000000
 proxy =0x00000000
@@ -13,7 +13,7 @@ proxy =0x00000000
 proxy =0x00000000
 proxy =0x00000000
 proxy.null=0x00000000 error=0x00000057
-dpi.null=0x80070006 error=0x000004d2
+dpi.null=0x80070006 error=0x00000006
 policy=0x00000000 error=0x000004d2
 policy.kind =0x00000000
 policy.null=0x00000057 error=0x000004d2

@@ -3,7 +3,7 @@
 use sake::win::word::Word;
 
 use super::copied;
-use super::shape::Type;
+use super::shape::{HEAD, Type};
 
 /// 任意の書式の欄で、写すのは大きさも番地もある書式だけ。欄は型の終わりの三つに、番地の幅の間隔で隙間なく並ぶ。
 #[kani::proof]
@@ -16,7 +16,7 @@ fn dmo_copied_format() {
     let at: u32 = kani::any();
     let width = if kani::any() { Word::Wide } else { Word::Narrow };
     let fields = Type { at, width }.fields();
-    assert_eq!(fields.owner, at.wrapping_add(fields.head));
+    assert_eq!(fields.owner, at.wrapping_add(if width == Word::Wide { 64 } else { HEAD }));
     assert_eq!(fields.format_size, fields.owner.wrapping_add(width.size()));
     assert_eq!(fields.format, fields.format_size.wrapping_add(width.size()));
     assert_eq!(at.wrapping_add(fields.bytes), fields.format.wrapping_add(width.size()));
