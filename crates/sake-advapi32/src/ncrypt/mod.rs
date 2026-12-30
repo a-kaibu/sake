@@ -2,6 +2,7 @@
 
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::{HandleOut, WordOut};
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -9,6 +10,7 @@ use sake::win::args::Flags;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::word_args;
+use sake_cng_core::Placed;
 use sake_cng_core::storage::{self, Enumeration, INVALID_HANDLE, INVALID_PARAMETER, NULL_REF, StorageProviders, SUCCESS};
 use sake_save::Save;
 
@@ -18,7 +20,7 @@ pub mod keys;
 mod named;
 pub mod properties;
 
-use crate::cng_guest::{Refusal, name_at};
+use crate::cng_guest::{Refusal, name_at, pointers};
 use cases::NcryptCase;
 use sake_cng_core::ncrypt::{Flagged, NcryptKeys};
 
@@ -27,6 +29,7 @@ word_args! {
     /// 提供者・鍵・秘密のハンドル (NCRYPT_HANDLE)。
     ObjectHandle,
 }
+sake::portable_low!(ObjectHandle);
 
 /// ncrypt の状態 (プロセスごと)。
 #[derive(Debug, Default, Save)]
@@ -45,28 +48,28 @@ sake::win::leaf::leaf!(Ncrypt, Ncrypt);
 static TABLES: &[&[Api]] = &[&APIS];
 
 static APIS: [Api; 22] = [
-    api!(Ncrypt, "NCryptCreatePersistedKey", keys::create_persisted_key),
-    api!(Ncrypt, "NCryptDecrypt", keys::decrypt),
-    api!(Ncrypt, "NCryptDeleteKey", delete_key),
-    api!(Ncrypt, "NCryptDeriveKey", keys::derive_key),
-    api!(Ncrypt, "NCryptEncrypt", keys::encrypt),
-    api!(Ncrypt, "NCryptEnumAlgorithms", enum_algorithms),
-    api!(Ncrypt, "NCryptEnumKeys", named::enum_keys),
-    api!(Ncrypt, "NCryptEnumStorageProviders", properties::enum_storage_providers),
-    api!(Ncrypt, "NCryptExportKey", keys::export_key),
-    api!(Ncrypt, "NCryptFinalizeKey", keys::finalize_key),
-    api!(Ncrypt, "NCryptFreeBuffer", free_buffer),
-    api!(Ncrypt, "NCryptFreeObject", free_object),
-    api!(Ncrypt, "NCryptGetProperty", properties::get_property),
-    api!(Ncrypt, "NCryptImportKey", keys::import_key),
-    api!(Ncrypt, "NCryptIsAlgSupported", is_alg_supported),
-    api!(Ncrypt, "NCryptIsKeyHandle", is_key_handle),
-    api!(Ncrypt, "NCryptOpenKey", named::open_key),
-    api!(Ncrypt, "NCryptOpenStorageProvider", open_storage_provider),
-    api!(Ncrypt, "NCryptSecretAgreement", keys::secret_agreement),
-    api!(Ncrypt, "NCryptSetProperty", properties::set_property),
-    api!(Ncrypt, "NCryptSignHash", keys::sign_hash),
-    api!(Ncrypt, "NCryptVerifySignature", keys::verify_signature),
+    api!(Ncrypt, "NCryptCreatePersistedKey", portable keys::create_persisted_key),
+    api!(Ncrypt, "NCryptDecrypt", portable keys::decrypt),
+    api!(Ncrypt, "NCryptDeleteKey", portable delete_key),
+    api!(Ncrypt, "NCryptDeriveKey", portable keys::derive_key),
+    api!(Ncrypt, "NCryptEncrypt", portable keys::encrypt),
+    api!(Ncrypt, "NCryptEnumAlgorithms", portable enum_algorithms),
+    api!(Ncrypt, "NCryptEnumKeys", portable named::enum_keys),
+    api!(Ncrypt, "NCryptEnumStorageProviders", portable properties::enum_storage_providers),
+    api!(Ncrypt, "NCryptExportKey", portable keys::export_key),
+    api!(Ncrypt, "NCryptFinalizeKey", portable keys::finalize_key),
+    api!(Ncrypt, "NCryptFreeBuffer", portable free_buffer),
+    api!(Ncrypt, "NCryptFreeObject", portable free_object),
+    api!(Ncrypt, "NCryptGetProperty", portable properties::get_property),
+    api!(Ncrypt, "NCryptImportKey", portable keys::import_key),
+    api!(Ncrypt, "NCryptIsAlgSupported", portable is_alg_supported),
+    api!(Ncrypt, "NCryptIsKeyHandle", portable is_key_handle),
+    api!(Ncrypt, "NCryptOpenKey", portable named::open_key),
+    api!(Ncrypt, "NCryptOpenStorageProvider", portable open_storage_provider),
+    api!(Ncrypt, "NCryptSecretAgreement", portable keys::secret_agreement),
+    api!(Ncrypt, "NCryptSetProperty", portable properties::set_property),
+    api!(Ncrypt, "NCryptSignHash", portable keys::sign_hash),
+    api!(Ncrypt, "NCryptVerifySignature", portable keys::verify_signature),
 ];
 
 impl sake::win::ctx::SetsLastError for Ncrypt {}
@@ -83,6 +86,30 @@ fn put(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, at: Va, word: u32) -> R
     Ok(())
 }
 
+/// ハンドルの出力先 `out` に `handle` を、呼んだ幅で書く。
+///
+/// # 契約
+/// - 拒む: 書けない番地は `Unsupported`
+/// - 後: 32 ビットは 4 バイト、x64 は 8 バイトを書く @test(sake::guests x64ncrypt::the_default_host_matches_windows)
+fn give_handle(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, out: HandleOut, handle: u32) -> Result<(), End> {
+    if abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(handle)).or_fault()?.is_err() {
+        return Err(unsupported(api, NcryptCase::UnwritableOutput));
+    }
+    Ok(())
+}
+
+/// 番地の出力先 `out` に `pointer` を、呼んだ幅で書く。
+///
+/// # 契約
+/// - 拒む: 書けない番地は `Unsupported`
+/// - 後: 32 ビットは 4 バイト、x64 は 8 バイトを書く @test(sake::guests x64ncrypt::the_default_host_matches_windows)
+fn give_pointer(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, out: WordOut, pointer: u32) -> Result<(), End> {
+    if abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(pointer)).or_fault()?.is_err() {
+        return Err(unsupported(api, NcryptCase::UnwritableOutput));
+    }
+    Ok(())
+}
+
 /// `NCryptOpenStorageProvider(提供者の出力先, 名前, 旗)`。
 ///
 /// # 契約
@@ -90,16 +117,16 @@ fn put(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, at: Va, word: u32) -> R
 /// - 後: 出力先が NULL なら INVALID_PARAMETER。他は [`storage::open_status`] の答えで、成功はハンドルを、失敗は 0 を書く。
 ///   最後のエラーは、成功なら 0 @test(sake::guests ncrypt::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ハンドルを開いた後で書けずに止まる
-fn open_storage_provider(ctx: &mut Ctx<'_, '_, Ncrypt>, (out, name, Flags(flags)): (Va, Va, Flags)) -> Result<Reply, End> {
+fn open_storage_provider(ctx: &mut Ctx<'_, '_, Ncrypt>, (out, name, Flags(flags)): (HandleOut, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptOpenStorageProvider";
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let name = name_at(ctx, Refusal { api: API, case: NcryptCase::UnreadableName.into() }, name)?;
     let status = storage::open_status(name.as_deref(), flags);
     let handle = if status == SUCCESS { ctx.dll_mut().providers.open().ok_or(unsupported(API, NcryptCase::HandlesExhausted))? } else { 0 };
-    put(ctx, API, out, handle)?;
+    give_handle(ctx, API, out, handle)?;
     if status == SUCCESS {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -156,6 +183,19 @@ fn is_alg_supported(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), name
     Ok(Reply::Return(storage::supported_status(&name, flags)))
 }
 
+/// 提供者と鍵の出力先のどちらかが使えなければ、その答え。
+///
+/// # 契約
+/// - 拒む: [`refused_provider`] の拒むもの
+/// - 後: 提供者の答えが先で、次に NULL の出力先は INVALID_PARAMETER、他は `None` @test(sake::guests ncryptkey::the_default_host_matches_windows)
+fn refused_key_call(ctx: &Ctx<'_, '_, Ncrypt>, api: &'static str, (provider, out): (u32, HandleOut)) -> Result<Option<Reply>, End> {
+    Ok(match refused_provider(ctx, api, provider)? {
+        Some(refused) => Some(refused),
+        None if out.at().get() == 0 => Some(Reply::Return(INVALID_PARAMETER)),
+        None => None,
+    })
+}
+
 /// 提供者 `handle` が使えなければ、その答え。
 ///
 /// # 契約
@@ -178,23 +218,24 @@ fn refused_provider(ctx: &Ctx<'_, '_, Ncrypt>, api: &'static str, handle: u32) -
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER (どちらも何も書かない)。[`storage::listed`] の失敗は
 ///   数と並びに 0 を書き、成功はヒープに並びを作って書く @test(sake::guests ncrypt::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 並びを確保した後で書けずに止まる
-fn enum_algorithms(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), Flags(operations), count, list, Flags(flags)): (ObjectHandle, Flags, Va, Va, Flags)) -> Result<Reply, End> {
+fn enum_algorithms(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), Flags(operations), count, list, Flags(flags)): (ObjectHandle, Flags, Va, WordOut, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptEnumAlgorithms";
     if let Some(refused) = refused_provider(ctx, API, provider)? {
         return Ok(refused);
     }
-    if count.get() == 0 || list.get() == 0 {
+    if count.get() == 0 || list.at().get() == 0 {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let rows = match storage::listed(Enumeration { operations, flags }) {
         Ok(rows) => rows,
         Err(status) => {
             put(ctx, API, count, 0)?;
-            put(ctx, API, list, 0)?;
+            give_pointer(ctx, API, list, 0)?;
             return Ok(Reply::Return(status));
         }
     };
-    publish(ctx, API, Listing { rows: rows.len(), made: |base| storage::listing(&rows, base) }, (count, list))
+    let pointers = pointers(list.width());
+    publish(ctx, API, Listing { rows: rows.len(), made: |base| storage::listing(&rows, Placed { base, pointers }) }, (count, list))
 }
 
 /// ヒープに置く並び: 行の数と、置く番地から並びを作る関数。
@@ -211,7 +252,7 @@ struct Listing<F: Fn(u32) -> Option<Vec<u8>>> {
 /// - 拒む: 尽きたヒープ、書けない出力先は `Unsupported`
 /// - 後: ヒープの並びの番地と行の数を書く @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptprop::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 並びを確保した後で書けずに止まる
-fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, listing: Listing<F>, (count, list): (Va, Va)) -> Result<Reply, End> {
+fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, listing: Listing<F>, (count, list): (Va, WordOut)) -> Result<Reply, End> {
     let exhausted = || unsupported(api, NcryptCase::HeapExhausted);
     let size = (listing.made)(0).and_then(|bytes| u32::try_from(bytes.len()).ok()).ok_or_else(exhausted)?;
     let block = ctx.heap_alloc(size)?.ok_or_else(exhausted)?;
@@ -221,7 +262,7 @@ fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'
     }
     let number = u32::try_from(listing.rows).map_err(|_| exhausted())?;
     put(ctx, api, count, number)?;
-    put(ctx, api, list, block)?;
+    give_pointer(ctx, api, list, block)?;
     Ok(Reply::Return(SUCCESS))
 }
 

@@ -1,42 +1,9 @@
-//! 名前とパターンの照合 (PathMatchSpecW)。規則は Windows 実機 (guest/x64shell.golden の match) で測った。
+//! 照合の関数の表。処理は `sake_shlwapi_core::spec::calls`。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::ctx::Ctx;
-use sake_kernel32::codepage::{Length, read_units};
-use sake_kernel32_core::ctype::upper;
-use sake_shlwapi_core::spec::matches;
+use sake::win::api::{Api, api};
+use sake_shlwapi_core::spec::calls::path_match_spec_w;
 
-use super::Shlwapi;
-use crate::cases::ShlwapiCase;
+use crate::needs::guest;
 
 /// 照合の関数。
-pub static APIS: [Api; 1] = [api!(Shlwapi, "PathMatchSpecW", portable path_match_spec_w)];
-
-/// 大文字に揃えた、終わりの 0 の前までの文字列。
-///
-/// # 契約
-/// - 拒む: NULL と読めない文字列は `Unsupported`
-/// - 後: 単位ごとの大文字 @test(sake::guests x64shell::the_default_host_matches_windows)
-fn folded(ctx: &mut Ctx<'_, '_, Shlwapi>, at: Va) -> Result<Vec<u16>, End> {
-    let broken = || unsupported("PathMatchSpecW", ShlwapiCase::UnreadablePath);
-    if at.get() == 0 {
-        return Err(unsupported("PathMatchSpecW", ShlwapiCase::UnmeasuredNullPath));
-    }
-    let mut units = read_units(ctx.process(), ctx.env(), at.get(), Length::Terminated)?.ok_or_else(broken)?;
-    units.pop();
-    Ok(units.into_iter().map(upper).collect())
-}
-
-/// `PathMatchSpecW(名前, パターンの列)`。
-///
-/// # 契約
-/// - 拒む: NULL と読めない文字列は `Unsupported`
-/// - 後: [`matches`] なら TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests x64shell::the_default_host_matches_windows)
-fn path_match_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (name, spec): (Va, Va)) -> Result<Reply, End> {
-    let name = folded(ctx, name)?;
-    let spec = folded(ctx, spec)?;
-    Ok(Reply::Return(u32::from(matches(&name, &spec))))
-}
+pub static APIS: [Api; 1] = [api!(Shlwapi, "PathMatchSpecW", pure(guest) path_match_spec_w)];

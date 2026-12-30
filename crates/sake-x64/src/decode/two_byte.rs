@@ -5,7 +5,7 @@ use sake_cpu::decode::Cursor;
 use sake_cpu::decode::mmx::touches_mm;
 use sake_cpu::decode::sse::Mandatory;
 
-use crate::inst::{BitIndex, BitOp, Count, Op, Place, Rep, Trap, Value};
+use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, Trap, Value};
 use crate::state::{Reg, Width};
 
 use super::mmx::mmx;
@@ -41,7 +41,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
         }
         0x80..=0x8F => {
             let offset = imm32(cur)?;
-            Op::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, rip, offset) }
+            Op::Branch(Branch::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, rip, offset) })
         }
         0x90..=0x9F => {
             let modrm = modrm(cur, prefixes)?;

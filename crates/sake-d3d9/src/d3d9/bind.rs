@@ -204,7 +204,7 @@ const fn shader_key(stage: Stage) -> Key {
 /// - 後: `shader` が据わる (NULL なら何も)。前に据えていた参照の無いシェーダーは消える @test(sake::guests d3d9bind::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Stage, u32, u32) -> Result<Reply, End>)]
 fn set_shader(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, this: u32, shader: u32) -> Result<Reply, End> {
-    if shader != 0 && ctx.dll().shader(api, shader)?.stage != stage {
+    if shader != 0 && ctx.dll().shader(api, shader)?.stage() != stage {
         return Err(unsupported(api, D3d9Case::NotShader));
     }
     set_value(ctx, api, this, shader_key(stage), shader.into())?;

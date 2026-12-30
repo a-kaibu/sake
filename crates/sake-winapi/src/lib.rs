@@ -7,10 +7,12 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod adapters;
 pub mod alloc;
 pub mod args;
 pub mod error;
 pub mod guest;
+pub mod invoke;
 pub mod portable;
 pub mod step;
 pub mod wait;

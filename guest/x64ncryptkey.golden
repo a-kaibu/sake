@@ -1,0 +1,183 @@
+== create
+null provider=80090026 u
+no out=80090027
+no algorithm=800706f4!0 u
+nonsense=80090029 u
+lower case=80090029 u
+silent=0 h
+overwrite=0 h
+machine=0 h
+flags 1=80090009 u
+spec 1=0 h
+spec 2=0 h
+spec 5=0 h
+ecdsa spec 1=0 h
+== rsa
+create=0 h
+unfinished is key=1
+unfinished export=8009000b 0 untouched
+unfinished sign=80090026!0 0 untouched
+unfinished verify=80090026
+finalize flags 1=80090009!0
+finalize silent=0!0
+finalize twice=80090026!0
+finished is key=1
+finalize null=80090026
+finalize provider=80090026
+public size=0 9b untouched
+public=0 9b written
+public small=80090028 9b untouched
+private=80090029 0 untouched
+full=80090029 0 untouched
+as ecc=8009000a 0 untouched
+nonsense=80090027 0 untouched
+no type=80090027 5555 untouched
+silent=0 9b written
+flags 1=80090009 0 untouched
+sign size=0!0 80 untouched
+sign pkcs1=0!0 80 written verify=0
+sign pss=0!0 80 written verify=0
+sign small=80090028!0 80 untouched
+sign no flags=80090009!0 5555 untouched
+sign no padding=80090027!0 80 untouched
+sign silent=0!0 80 written verify=0
+sign flags 1=80090009!0 0 untouched
+verify other=80090006
+free=0
+== ecdsa
+create=0 h
+finalize=0!0
+public=0 48 written
+private=80090029 0 untouched
+as rsa=8009000a 0 untouched
+sign size=0!0 40 untouched
+sign=0!0 40 written verify=0
+sign sha1=0!0 40 written verify=0
+sign sha512=0!0 40 written verify=0
+sign padding=80090027!0 0 untouched
+sign small=80090028!0 40 untouched
+delete=0
+deleted is key=0
+create=0 h
+finalize=0!0
+public=0 68 written
+private=80090029 0 untouched
+as rsa=8009000a 0 untouched
+sign size=0!0 60 untouched
+sign=0!0 60 written verify=0
+sign sha1=0!0 60 written verify=0
+sign sha512=0!0 60 written verify=0
+sign padding=80090027!0 0 untouched
+sign small=80090028!0 60 untouched
+delete=0
+deleted is key=0
+create=0 h
+finalize=0!0
+public=0 8c written
+private=80090029 0 untouched
+as rsa=8009000a 0 untouched
+sign size=0!0 84 untouched
+sign=0!0 84 written verify=0
+sign sha1=0!0 84 written verify=0
+sign sha512=0!0 84 written verify=0
+sign padding=80090027!0 0 untouched
+sign small=80090028!0 84 untouched
+delete=0
+deleted is key=0
+== import
+rsa=0 h
+imported is key=1
+imported export=0 11b same
+imported private=80090029 0 untouched
+imported verify=0
+imported pss=0
+imported bad=80090006
+imported sign=8009000d!0 0 untouched
+imported finalize=80090026!0
+public type=0 h
+null provider=80090026 u
+no type=80090027 u
+nonsense=80090029 u
+no blob=800706f4 u
+short=80090005 u
+extra=80090005 u
+as ecc=80090027 u
+silent=0 h
+flags 1=80090009 u
+flags 8=0 h
+p256=0 h
+p256 verify=0
+p256 export=0 48 same
+p384=0 h
+p521=0 h
+free rsa=0
+free p256=0
+== import errors
+p256 short=80090027 u
+p256 extra=0 h
+p256 as rsa=80090005 u
+p256 public type=0 h
+tiny=80090005 u
+public tiny=80090027 u
+== import rsa private
+import=0 h
+is key=1
+public=0 9b same
+private=80090029 0 untouched
+sign=0!0 80 written verify=0
+finalize=80090026!0
+short=80090029 u
+extra=0 h
+free=0
+== import p256 private
+import=0 h
+is key=1
+public=0 48 same
+private=80090029 0 untouched
+sign=0!0 40 written verify=0
+finalize=80090026!0
+short=80090029 u
+extra=80090029 u
+free=0
+== unfinished
+create ecdsa=0 h
+export=8009000b 0 untouched
+sign=80090027!0 0 untouched
+verify=80090026
+free=0
+== more flags
+rsa=0 h
+public type=0 11b same
+full=80090029 0 untouched
+silent=0
+flags 0=80090009
+flags 1=80090009
+no padding=80090027
+other hash=80090027
+short=80090027
+free=0
+create=0 h
+finalize=0!0
+public type=0 48 written
+sign silent=0!0 40 written verify=0
+sign flags 1=80090009!0 0 untouched
+sign flags 2=0!0 40 written verify=0
+sign flags 8=0!0 40 written verify=0
+verify bad=80090006
+verify short=80090027
+verify flags 1=80090009
+delete flags 1=80090009
+still key=1
+delete silent=0
+create rsa=0 h
+free unfinished=0
+== not keys
+finalize null=80090026
+export null=80090026 5555 untouched
+sign null=80090026 5555 untouched
+verify null=80090026
+delete null=80090026
+export provider=80090026 5555 untouched
+delete provider=80090026
+create after=0 h
+delete unfinished=0

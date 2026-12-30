@@ -31,8 +31,9 @@ use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::{Colors, Planes};
 
 use super::list_of;
-use sake_comctl32_core::layout::{Images, frame};
-use sake_comctl32_core::pixels::{CLR_NONE, scaled, under};
+use sake_comctl32_core::layout::{Images, area, frame};
+use sake_comctl32_core::pixels::{Back, CLR_NONE, scaled, under, xored};
+use sake_raster::geom::Size;
 use super::making::{NOT_ADDED, make_room};
 use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
@@ -56,7 +57,7 @@ pub(super) fn painted(color: [u8; 4], clear: bool, covering: bool, back: [u8; 4]
     if !clear {
         return color;
     }
-    (u32::from_le_bytes(color) ^ u32::from_le_bytes(back)).to_le_bytes()
+    xored(color, Back(back))
 }
 
 /// 形 `grain` の帯に色 `color` を置いて読み戻した色。
@@ -81,7 +82,7 @@ fn colors_of(icon: &Planes) -> Option<Vec<[u8; 4]>> {
     match &icon.colors {
         Colors::Artwork => None,
         Colors::None => {
-            let area = host_len(icon.size.0.saturating_mul(icon.size.1));
+            let area = host_len(area(Size::from([icon.size.0, icon.size.1])));
             Some(icon.mask.iter().skip(area).take(area).map(|color| bytes(color, 0)).collect())
         }
         Colors::Drawn(Pixels { colors, spare }) => {
@@ -109,8 +110,8 @@ fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon
     let mut colors = colors_of(&planes).ok_or(unsupported(API, Comctl32Case::IconArtwork))?;
     let mut mask: Vec<Rgb> = planes.mask.iter().take(colors.len()).copied().collect();
     if planes.size != (width, height) {
-        let from = sake_raster::geom::Size { width: host_len(planes.size.0), height: host_len(planes.size.1) };
-        let to = sake_raster::geom::Size { width: host_len(width), height: host_len(height) };
+        let from = Size { width: host_len(planes.size.0), height: host_len(planes.size.1) };
+        let to = Size { width: host_len(width), height: host_len(height) };
         let fit = |plane: &[Rgb]| {
             let clear: Vec<bool> = plane.iter().map(|color| color.red != 0).collect();
             masked(&clear, from, to).into_iter().map(|clear| if clear { WHITE } else { BLACK }).collect::<Vec<Rgb>>()

@@ -105,6 +105,25 @@ fn arm64_pair_stores_are_one_access() {
     }
 }
 
+/// DC ZVA は、塊の中のどの番地を渡しても 64 バイトの塊を 0 にする。表に載った頁なら import を呼ばず、載っていなければ受け渡しの
+/// 領域の 32 バイトで二度呼ぶ。書けない塊は参照実行器へ戻り、走っているブロックの命令を消せば命令の後で返る。
+#[test]
+fn arm64_zero_blocks_are_written_by_the_block() {
+    // dc zva, x0
+    for (addr, table, calls, code) in [
+        (DATA, Table::Full, 0, Code::Next),
+        (DATA + 0x7F, Table::Full, 0, Code::Next),
+        (DATA + 0xFFF, Table::Full, 0, Code::Next),
+        (DATA + 0x45, Table::Empty, 2, Code::Next),
+        (0x5A00_0000_0000_0000 | DATA, Table::Full, 2, Code::Next),
+        (READ_ONLY + 8, Table::Full, 2, Code::Interpret),
+        (CODE + 0x100, Table::Full, 2, Code::Next),
+        (CODE + 4, Table::Full, 2, Code::Next),
+    ] {
+        assert_eq!(once(0xD50B_7420, addr, table), (code, calls), "{addr:#x} {table:?}");
+    }
+}
+
 /// 札 (番地の上の 8 ビット) のある番地の読み書きも、参照実行器へ戻らずに、札を除いた番地で終わる。OS の番地 (ビット 55 が 1) は完了しない。
 #[test]
 fn tagged_arm64_addresses_stay_in_the_block() {

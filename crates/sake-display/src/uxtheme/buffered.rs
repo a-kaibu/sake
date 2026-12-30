@@ -2,14 +2,13 @@
 //!
 //! 全て Windows 実機 (808、guest/bufpaint.golden) で測った。規則は docs/measured/uxtheme.md。
 
-pub(super) 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::Resource;
 
-use sake::win::args::{Alpha, Bool32, BufferFormat, Hdc, PaintBuffer};
+use sake::win::args::{Bool32, BufferFormat, Hdc, PaintBuffer};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -20,22 +19,18 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::buffer::Buffer;
 use sake::win::geom::{Point, Rect};
-use sake::win::state;
 use crate::uxtheme::{Uxtheme, needs};
 
-use sake_uxtheme_core::buffered::{self as rules, Change, Form};
+use sake_uxtheme_core::buffered::{self as rules, Form};
 use sake_gdi32::surface::Depth;
 
-/// 描画のバッファの関数。
-pub static APIS: [Api; 10] = [
+pub(super) mod asking;
+pub(super) mod pixels;
+
+/// 描画のバッファを始めて終える関数。
+pub static APIS: [Api; 4] = [
     api!(Uxtheme, "BeginBufferedPaint", begin_buffered_paint),
     api!(Uxtheme, "EndBufferedPaint", end_buffered_paint),
-    api!(Uxtheme, "GetBufferedPaintDC", get_buffered_paint_dc),
-    api!(Uxtheme, "GetBufferedPaintTargetDC", get_buffered_paint_target_dc),
-    api!(Uxtheme, "GetBufferedPaintTargetRect", get_buffered_paint_target_rect),
-    api!(Uxtheme, "GetBufferedPaintBits", get_buffered_paint_bits),
-    api!(Uxtheme, "BufferedPaintClear", buffered_paint_clear),
-    api!(Uxtheme, "BufferedPaintSetAlpha", buffered_paint_set_alpha),
     api!(Uxtheme, "BufferedPaintInit", buffered_paint_init),
     api!(Uxtheme, "BufferedPaintUnInit", buffered_paint_un_init),
 ];
@@ -198,132 +193,6 @@ fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (PaintBu
         }
     }
     needs::close_buffer(ctx, ended.buffer)?;
-    cleared(ctx, S_OK)
-}
-
-/// `GetBufferedPaintDC(paint)`。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルは `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: バッファの DC、NULL なら 0。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
-fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
-    called(ctx);
-    let dc = paint(ctx, "GetBufferedPaintDC", handle.0)?.map(|paint| paint.buffer.dc()).absent(Absent::NotFound, 0);
-    cleared(ctx, dc)
-}
-
-/// `GetBufferedPaintTargetDC(paint)`。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルは `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 写す先の DC、NULL なら 0。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
-fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
-    called(ctx);
-    let dc = paint(ctx, "GetBufferedPaintTargetDC", handle.0)?.map(|paint| paint.target).absent(Absent::NotFound, 0);
-    cleared(ctx, dc)
-}
-
-/// `GetBufferedPaintTargetRect(paint, rect)`。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルと書けない `rect` は `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: `rect` が NULL なら最後のエラーを変えずに E_POINTER。ハンドルが NULL なら書かずに E_FAIL。他は始めたときの四角を書いて S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va)) -> Result<Reply, End>)]
-fn get_buffered_paint_target_rect(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBuffer, Va)) -> Result<Reply, End> {
-    const API: &str = "GetBufferedPaintTargetRect";
-    called(ctx);
-    if rect.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    let Some(area) = paint(ctx, API, handle.0)?.map(|paint| paint.area) else {
-        return cleared(ctx, E_FAIL);
-    };
-    answer_at(ctx, API, rect.get(), &area.bytes())?;
-    cleared(ctx, S_OK)
-}
-
-/// `GetBufferedPaintBits(paint, bits, row)`。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルと書けないポインタは `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: ポインタが NULL なら最後のエラーを変えずに E_POINTER。ハンドルが NULL なら書かずに E_FAIL。BPBF_COMPATIBLEBITMAP なら NULL と 0 を書いて E_FAIL。他は画素の番地と一行の画素の数を書いて S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va, Va)) -> Result<Reply, End>)]
-fn get_buffered_paint_bits(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, bits, row): (PaintBuffer, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetBufferedPaintBits";
-    called(ctx);
-    if bits.get() == 0 || row.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    let Some(paint) = paint(ctx, API, handle.0)? else {
-        return cleared(ctx, E_FAIL);
-    };
-    let (start, width, result) = if paint.form.lends_bits() { (paint.buffer.bits().get(), paint.buffer.layout().width(), S_OK) } else { (0, 0, E_FAIL) };
-    answer_at(ctx, API, bits.get(), &start.to_le_bytes())?;
-    answer_at(ctx, API, row.get(), &width.to_le_bytes())?;
-    cleared(ctx, result)
-}
-
-/// `BufferedPaintClear(paint, rect)`。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルと読めない `rect` は `Unsupported`、画素を読み書きできなければ `End`
-/// - 後: ハンドルが NULL なら E_FAIL。左右か上下の逆の `rect` は E_INVALIDARG。他は `rect` (NULL なら全体) と重なる画素を 0 にして S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va)) -> Result<Reply, End>)]
-fn buffered_paint_clear(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBuffer, Va)) -> Result<Reply, End> {
-    repaint(ctx, "BufferedPaintClear", handle.0, rect.get(), Change::Erase)
-}
-
-/// `BufferedPaintSetAlpha(paint, rect, alpha)`。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルと読めない `rect` は `Unsupported`、画素を読み書きできなければ `End`
-/// - 後: ハンドルが NULL なら E_FAIL。左右か上下の逆の `rect` は E_INVALIDARG。装置のビットマップと白黒のバッファは E_FAIL。他は `rect` (NULL なら全体) と重なる画素の上の 8 ビットだけを `alpha` にして S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va, Alpha)) -> Result<Reply, End>)]
-fn buffered_paint_set_alpha(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect, alpha): (PaintBuffer, Va, Alpha)) -> Result<Reply, End> {
-    let [alpha, _, _, _] = alpha.0.to_le_bytes();
-    repaint(ctx, "BufferedPaintSetAlpha", handle.0, rect.get(), Change::Alpha(alpha))
-}
-
-/// 画素の一部を変える ([`buffered_paint_clear`] と [`buffered_paint_set_alpha`])。
-///
-/// # 契約
-/// - 拒む: 知らないハンドルと読めない `rect` は `Unsupported`、画素を読み書きできなければ `End`
-/// - 後: 二つの関数の答え @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, u32, Change) -> Result<Reply, End>)]
-fn repaint(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32, rect: u32, change: Change) -> Result<Reply, End> {
-    called(ctx);
-    let area = rect_at(ctx, api, rect)?;
-    let Some(paint) = paint(ctx, api, handle)? else {
-        return cleared(ctx, E_FAIL);
-    };
-    if area.is_some_and(rules::turned) {
-        return cleared(ctx, E_INVALIDARG);
-    }
-    if !change.fits(paint.form) {
-        return cleared(ctx, E_FAIL);
-    }
-    let Some(part) = paint.part(area) else {
-        return cleared(ctx, S_OK);
-    };
-    let (start, layout) = (paint.buffer.bits(), paint.buffer.layout());
-    let process = ctx.process();
-    for y in part.top..part.bottom {
-        const OUTSIDE: &str = "描画のバッファの画素の帯";
-        let band = layout.span(y, part.left..part.right).ok_or(state(OUTSIDE))?;
-        let at = Va::new(band.address(start.get()).ok_or(state(OUTSIDE))?);
-        let len = usize::try_from(band.len).map_err(|_| state(OUTSIDE))?;
-        let mut bytes = abi::read_vec(process, ctx.env(), at, len).or_unsupported(api, UxthemeCase::UnwritablePaintAnswer)?;
-        for x in part.left..part.right {
-            let raw = band.get(&bytes, Point { x, y }).ok_or(state(OUTSIDE))?;
-            band.put(&mut bytes, Point { x, y }, change.raw(raw)).ok_or(state(OUTSIDE))?;
-        }
-        abi::write_bytes(process, ctx.env(), at, &bytes).or_unsupported(api, UxthemeCase::UnwritablePaintAnswer)?;
-    }
     cleared(ctx, S_OK)
 }
 

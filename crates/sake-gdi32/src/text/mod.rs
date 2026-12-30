@@ -6,7 +6,7 @@
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
 pub mod font;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent};
 pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
 use sake::win::args::{DataLength, Extent, Hdc, Number};
@@ -361,10 +361,10 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Resul
 /// - 後: 字ごとの [`draw::laid::spaced`] の進みの和 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
 fn raster_ends(font: &raster::Raster, api: &'static str, text: &[u8], extra: i32) -> Result<Vec<i64>, End> {
     let mut ends = Vec::with_capacity(text.len());
-    let mut end = 0i64;
+    let mut end = sake_gdi32_core::runs::Pen::default();
     for (step, bytes) in font.steps(text, extra != 0).map_err(|case| unsupported(api, case))? {
-        end = end.checked_add(draw::spaced(step, i64::from(extra))).ok_or(unsupported(api, Gdi32Case::TooWide))?;
-        ends.extend(core::iter::repeat_n(end, bytes));
+        end = end.forward(sake_gdi32_core::typeset::Spacing { width: step, extra: i64::from(extra) }).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+        ends.extend(core::iter::repeat_n(end.0, bytes));
     }
     Ok(ends)
 }
@@ -413,11 +413,11 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
         let extra = i64::from(dc_ref_of(ctx.dll(), API, dc.0)?.attributes.extra());
         let measured = metrics::measure_memfont(ttf, logical, &text, extra, cumulative).map_err(|error| memfont_error(API, error))?;
         let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, Gdi32Case::FontSizeUndetermined))?;
-        (measured.width, m.first().copied().unwrap_or(0), measured.cumulative_by_byte)
+        (measured.width, m.first().copied().absent(Absent::Empty, 0), measured.cumulative_by_byte)
     } else if let Some(font) = raster_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) {
         let ends = raster_ends(font, API, &text, dc_ref_of(ctx.dll(), API, dc.0)?.attributes.extra())?;
         let [height, ..] = font.longs;
-        (ends.last().copied().unwrap_or(0), height, ends)
+        (ends.last().copied().absent(Absent::Empty, 0), height, ends)
     } else {
         let measured = metrics::measure_system(&text, cumulative).ok_or(unsupported(API, Gdi32Case::ControlCharacter))?;
         (i64::from(measured.width.cast_signed()), i64::from(metrics::HEIGHT), measured.cumulative_by_byte)
@@ -425,7 +425,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     let fitted = if fit.get() == 0 || endless {
         len.0
     } else {
-        u32::try_from(extents::fitting(&widths, maxwidth.0)).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
+        u32::try_from(sake_gdi32_core::runs::fitting(&widths, maxwidth.0)).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
     };
     if fit.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), fit, &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));
@@ -498,7 +498,7 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength
     let room = usize::clamped(size.0).saturating_sub(1);
     let shown = room.min(face.len());
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
-    bytes.extend_from_slice(face.get(..shown).unwrap_or(&[]));
+    bytes.extend_from_slice(face.get(..shown).absent_default(Absent::PastEnd));
     bytes.push(0);
     abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(u32::clamped(shown)))

@@ -33,6 +33,8 @@ mod shapes;
 mod sizes;
 mod tuples;
 mod words;
+#[cfg(test)]
+mod tests;
 
 use sake_mem::guest::{Ptr, Va};
 use sake_win64::types::{Kind, narrow_word};
@@ -42,7 +44,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{CredentialAt, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -136,7 +138,7 @@ macro_rules! portable_address {
     };
 }
 
-crate::portable_as!(Single; SingleBits);
+crate::portable_as!(Single; SingleBits, sake_vector::real::Real);
 
 /// x64 の可変長引数の列の番地 (一つの引数は 8 バイト)。処理の関数の引数の終わりに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,7 +162,7 @@ crate::portable_low! {
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,
-    GlEnum, GlInt, TimerNumber, DeviceNumber, Revision, SidKind,
+    GlEnum, GlInt, TimerNumber, DeviceNumber, FeatureLevel, Revision, SidKind,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);
@@ -187,4 +189,10 @@ impl Portable for Ptr {
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(Ptr::new(slot))
     }
+}
+
+/// 32 ビットのスタックに `words` 語の引数があるときの、そのバイト数。
+#[must_use]
+pub fn stacked_bytes(words: u8) -> usize {
+    usize::from(words).saturating_mul(4)
 }

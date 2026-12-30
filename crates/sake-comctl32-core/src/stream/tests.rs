@@ -1,6 +1,6 @@
 //! 流れの見出しと部分の順の性質。
 
-use super::{CHUNK, Kind, MAGIC, Opening, Part, Strip, Unread, VERSION, after, chunk, opening};
+use super::{Bits, CHUNK, Kind, MAGIC, Opening, Part, Progress, Strip, Unread, VERSION, after, chunk, opening};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 /// 見出しの 28 バイト。
@@ -62,5 +62,18 @@ proptest! {
     fn headers_of_empty_lists_are_unmeasured(capacity in 0u16..3, width in 0u16..3, height in 0u16..3) {
         let read = opening(&head(1, capacity, [width, height], 0, 0x21));
         prop_assert_eq!(read == Opening::Unmeasured, capacity == 0 || width == 0 || height == 0);
+    }
+
+    #[test]
+    fn a_row_is_the_share_of_one_line(row in 0u32..10_000, rows in 0u32..10_000) {
+        let len = row.saturating_mul(rows);
+        let got = Bits { len, rows }.row();
+        prop_assert_eq!(got, if rows == 0 { 0 } else { row });
+    }
+
+    #[test]
+    fn reading_lowers_what_is_left(left: u32, got: u32) {
+        let rest = Progress { left, got }.remaining();
+        prop_assert_eq!(u64::from(rest), u64::from(left.max(got).saturating_sub(got)));
     }
 }

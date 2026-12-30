@@ -40,7 +40,8 @@ fn instructions(case: &Case<Cpu>, count: usize) -> Vec<Op> {
 
 /// 命令の種類。SSE は、その中の種類と、二つの XMM の演算の種類も。
 fn names(op: &Op) -> Vec<String> {
-    let mut names = vec![kind(op)];
+    let first = if let Op::Branch(branch) = op { kind(branch) } else if let Op::Stack(stack) = op { kind(stack) } else { kind(op) };
+    let mut names = vec![first];
     if let Op::Sse(op) = op {
         names.push(format!("Sse.{}", kind(op)));
         if let Sse::Binary { op, .. } = op {

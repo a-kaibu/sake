@@ -7,21 +7,22 @@
 
 use sake_kernel32_core::memory::regions::Wide;
 use sake_kernel32_core::thread::frames::{Clear, Select};
-use kome::{ProcessId, ThreadId};
-use sake_isa::Addr64;
+use kome::ThreadId;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_mem::guest::host_len;
-use sake_win64::context::{CONTEXT, PARAMETERS, Record, capture, decode, load_registers, store_registers};
+use sake_win64::context::{PARAMETERS, Record, capture, decode, load_registers, store_registers};
 use sake_win64::unwind::{self, Failure, Function, Handler};
 use sake_x64::{Cpu, Reg};
+
+mod walk;
+use walk::{Memory, Placed, Walk};
 
 use super::exception::named;
 use super::gate::near;
 use crate::end::{End, Exception, Unsupported};
-use crate::guest::Va;
-use crate::pe::{Functions, exception_table};
-use crate::win::env::abi::{self, GuestError};
+use crate::pe::exception_table;
+use crate::win::env::abi::GuestError;
 use crate::win::cases::Kernel32Case;
 use crate::win::{Env, Windows, access_violation, state};
 
@@ -92,81 +93,6 @@ enum Next {
     Raise(Box<(Cpu, Record)>),
     /// 例外を覚えてプロセスを終える。
     End(Exception),
-}
-
-/// 置いた x64 のイメージ一つと、その関数の表。
-#[derive(Clone, Copy)]
-struct Placed {
-    base: u32,
-    table: Functions,
-}
-
-/// ゲストのメモリを読み書きする手。
-struct Memory<'a, 'e> {
-    process: ProcessId,
-    env: &'a mut Env<'e>,
-    /// 口を呼んだ所 (4 GiB より上の番地を言うときに添える)。
-    rip: u64,
-}
-
-impl Memory<'_, '_> {
-    fn at(&self, addr: u64) -> Result<Va, GuestError> {
-        Ok(Va::new(near(self.rip, addr)?))
-    }
-
-    fn read<const N: usize>(&mut self, addr: u64) -> Result<[u8; N], GuestError> {
-        let at = self.at(addr)?;
-        let mut out = [0; N];
-        abi::read_into(self.process, self.env, at, &mut out)?;
-        Ok(out)
-    }
-
-    fn word(&mut self, addr: u64) -> Result<u64, GuestError> {
-        self.read(addr).map(u64::from_le_bytes)
-    }
-
-    fn write(&mut self, addr: u64, bytes: &[u8]) -> Result<(), GuestError> {
-        let at = self.at(addr)?;
-        abi::write_bytes(self.process, self.env, at, bytes)
-    }
-
-    fn context(&mut self, addr: u64) -> Result<Vec<u8>, GuestError> {
-        let at = self.at(addr)?;
-        abi::read_vec(self.process, self.env, at, CONTEXT)
-    }
-
-    /// 表の `index` 番目の項目。
-    fn entry(&mut self, image: Placed, index: u32) -> Result<Option<Function>, GuestError> {
-        let Some(rva) = image.table.entry(index) else { return Ok(None) };
-        Ok(Some(Function::from_bytes(self.read(Wide { base: u64::from(image.base), offset: u64::from(rva) }.address())?)))
-    }
-}
-
-/// 巻き戻しが読むプログラム。
-struct Walk<'m, 'a, 'e> {
-    memory: &'m mut Memory<'a, 'e>,
-    image: Placed,
-    /// 表の項目を読めなかった理由。
-    failed: Option<GuestError>,
-}
-
-impl unwind::Guest<GuestError> for Walk<'_, '_, '_> {
-    fn load(&mut self, at: Addr64, out: &mut [u8]) -> Result<(), GuestError> {
-        let at = self.memory.at(at.get())?;
-        abi::read_into(self.memory.process, self.memory.env, at, out)
-    }
-
-    fn function(&mut self, rva: u32) -> Option<Function> {
-        let (memory, image) = (&mut *self.memory, self.image);
-        match image.table.search(rva, |index| memory.entry(image, index)) {
-            Ok(found) => found.map(|(_, function)| function),
-            // 表を読めなければ、巻き戻しは壊れた情報として止まる。読めなかった理由は呼んだ側へ渡す。
-            Err(failed) => {
-                self.failed = Some(failed);
-                None
-            }
-        }
-    }
 }
 
 impl Windows {

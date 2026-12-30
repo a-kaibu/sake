@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::{Change, LastError, NAMES, Property, Query, null_object, provider_property, set_provider_property};
-use crate::Padding;
+use crate::{Padding, Pointers};
 use crate::ncrypt::{BUFFER_TOO_SMALL, Creation, Export, Flagged, NO_PERMISSION, NcryptKeys, Opening, Signing};
 use crate::storage::{INVALID_HANDLE, NOT_SUPPORTED, SUCCESS};
 
@@ -14,7 +14,7 @@ fn units(name: &str) -> Vec<u16> {
 
 /// 出力先の大きさ `room` で値を読む問い。
 fn query(property: Property, room: Option<usize>) -> Query {
-    Query { property: Some(property), room, size: room.unwrap_or(0), counted: true, flags: 0 }
+    Query { property: Some(property), room, size: room.unwrap_or(0), counted: true, flags: 0, pointers: Pointers::Four }
 }
 
 /// 値を書く。

@@ -6,7 +6,6 @@
 //! - 足した画像の、マスクが白い画素は 0 (背景の色があればその色) になる。マスクの NULL は全て黒と同じ。
 //! - 背景の実の色を決めると、帯の左上の画素に色を置いて戻すので、その画素の上の 8 ビットが 0 になる。
 
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::{Reply, state};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -19,8 +18,8 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use sake_comctl32_core::layout::{Adding, Capacity, capacities, expanse, frame, room};
-use sake_comctl32_core::pixels::{CLR_NONE, Cell, Hidden, Key, under};
+use sake_comctl32_core::layout::{Adding, Capacity, Cut, Images, capacities, expanse, frame, room};
+use sake_comctl32_core::pixels::{CLR_NONE, Cell, Hidden, Key, cleared, colour_bits, under};
 use super::{List, list_of};
 
 mod editing;
@@ -54,7 +53,7 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
     if flags > 0xFF {
         return Err(Comctl32Case::ListFlags);
     }
-    let grain = match flags & 0xFE {
+    let grain = match colour_bits(flags) {
         0 | 4 => Grain::Section(Depth::Indexed4),
         8 => Grain::Section(Depth::Indexed8),
         0x10 => Grain::Section(Depth::Rgb555),
@@ -129,7 +128,7 @@ pub(super) fn tint(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &Li
 /// - 後: 左上の画素の上の 8 ビットだけが 0 @test(sake::guests imageextra::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &List) -> Result<(), End>)]
 pub(super) fn touch_corner(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &List) -> Result<(), End> {
-    needs::edit_strip(ctx, api, list.image, [0, 0, 1, 1], |_, _, old| old & 0x00FF_FFFF)
+    needs::edit_strip(ctx, api, list.image, [0, 0, 1, 1], |_, _, old| cleared(old))
 }
 
 /// `ImageList_Create(幅, 高さ, 印, 始めの数, 増やす数)`。
@@ -217,27 +216,28 @@ fn target(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: ImageList, ima
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
 fn append(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, Target { handle, mut list, image }: Target, mask: Option<Hgdi>) -> Result<Reply, End> {
     let (width, _) = needs::strip_size(ctx, api, image)?;
-    let more = solid_width(api, &list).map(|each| width.checked_div(each).absent(Absent::DividedByZero, 0))?;
+    let cut = Cut { width, each: solid_width(api, &list)? };
+    let more = cut.pictures();
     if more == 0 {
         return Ok(Reply::Return(NOT_ADDED));
     }
     let first = list.count;
     make_room(ctx, api, &mut list, more)?;
     for step in 0..more {
-        let (to, size) = frame(first.saturating_add(step), list.size);
+        let (to, size) = frame(Images(first).after(step), list.size);
         let (from, _) = frame(0, list.size);
-        let from = (size.0.saturating_mul(step.min(i32::MAX.cast_unsigned()).cast_signed()), from.1);
+        let from = (cut.left(step), from.1);
         let place = Place { to, size, from };
         needs::stamp_strip(ctx, api, Side::Bitmap(list.image), Side::Bitmap(image), place, Stamp::Copy)?;
         if let (Some(strip), Some(mask)) = (list.mask, mask) {
             needs::stamp_strip(ctx, api, Side::Bitmap(strip), Side::Bitmap(mask), place, Stamp::Copy)?;
             needs::stamp_strip(ctx, api, Side::Bitmap(list.image), Side::Bitmap(strip), Place { to, size, from: to }, Stamp::Without)?;
             if list.background != CLR_NONE {
-                tint(ctx, api, &list, first.saturating_add(step), under(list.background))?;
+                tint(ctx, api, &list, Images(first).after(step), under(list.background))?;
             }
         }
     }
-    list.count = first.saturating_add(more);
+    list.count = Images(first).after(more);
     let first_touch = std::mem::replace(&mut list.untouched, false);
     ctx.dll_mut().lists.insert(handle.0, list);
     if first_touch {

@@ -4,7 +4,9 @@
 //! Windows 実機 (guest/sysfont.golden、msgothic.ttc の MS Gothic・MS PGothic・MS UI Gothic) で測った寸法に従う。
 //! 太字の合成の寸法と画素は CI の Windows (guest/textsys.golden) で測った。斜体の合成と、測っていない形の面は `SystemError` で断る。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
+use sake_gdi32_core::scaling::{Em, Glyph, Rows, Widths, WinLine, across, emboldened};
 use super::bytecode::Ppem;
 pub(crate) use self::chars::{Chars, wide_chars};
 pub(super) use self::letter::Letter;
@@ -109,7 +111,7 @@ pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> 
 /// - 後: 一致すれば [`named`] の面、別名 ([`SUBSTITUTES_WESTERN`]・[`SUBSTITUTES_JAPANESE`]) は指す面 @test(sake::guests dlghelp::the_default_host_matches_windows)、932 で日本語の文字集合 ([`charset`]) を頼んだ機械に無い名前 (空の名前も) は
 ///   [`super::substitute::stand_in`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests facefall_matches_japanese_windows)
 pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
-    let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
+    let name = face.split(|&byte| byte == 0).next().absent_default(Absent::Empty);
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
     if let Some(face) = held(files, &want, code_page) {
         return Some(face);
@@ -231,20 +233,6 @@ pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
     }
 }
 
-/// em の単位の値 `units` を em の画素の数 `ppem` の大きさの画素にする (半分は切り上げ)。
-///
-/// Windows 実機 (guest/sysfont.golden): 送り幅・tmAscent・tmAveCharWidth・tmMaxCharWidth は全て
-/// (値 × ppem + unitsPerEm / 2) / unitsPerEm の切り捨て。
-///
-/// # 契約
-/// - 拒む: unitsPerEm が 0 か、32 ビットに収まらなければ `None`
-/// - 後: (`units` × `ppem` + `upm` / 2) / `upm` @kani(gdi_system_scaled) @test(sake::guests sysfont::the_default_host_matches_windows)
-pub(super) fn scaled(units: u32, ppem: u32, upm: u16) -> Option<i32> {
-    let upm = u32::from(upm);
-    let value = units.checked_mul(ppem)?.checked_add(upm.checked_div(2)?)?.checked_div(upm)?;
-    i32::try_from(value).ok()
-}
-
 /// tmPitchAndFamily: PANOSE の (bFamilyType, bSerifStyle) と等幅か。
 ///
 /// Windows 実機 (guest/sysfont.golden): 文字と表示 (2)・普通のゴシック (11) の面は、等幅なら FF_MODERN、
@@ -356,20 +344,6 @@ const fn western_dialog_ppem(asked: u32) -> u32 {
     }
 }
 
-/// 横の em の画素の数: 論理フォントの幅 `width` が 0 なら縦 `y` と同じ、正なら平均の幅が `width` 画素になる大きさ。
-///
-/// # 契約
-/// - 拒む: 負の幅か、割り切れない大きさ (測っていない) か、平均の幅が正でなければ `None`
-/// - 後: 平均の幅 `average` (em の単位 `upm`) が `width` 画素ちょうどになる em の画素の数 @kani(gdi_system_across) @test(sake::guests glyphbold_matches_japanese_windows)
-fn across(width: i32, y: u32, average: i16, upm: u16) -> Option<u32> {
-    let (width, average) = (u32::try_from(width).ok()?, u32::from(u16::try_from(average).ok()?));
-    if width == 0 {
-        return Some(y);
-    }
-    let units = width.checked_mul(u32::from(upm))?;
-    (units.checked_rem(average)? == 0).then(|| units.checked_div(average))?
-}
-
 impl Sized<'_> {
     /// 文字 `code` (Unicode の符号位置) のグリフの番号と送り幅。
     ///
@@ -390,8 +364,7 @@ impl Sized<'_> {
     /// - 拒む: [`Sized::rows`] の拒むもの、32 ビットに収まらなければ `Unsized`
     /// - 後: 行の上と下の画素の数の和 @test(the_pgothic_dialog_font_has_measured_base_units)
     pub(super) fn height(&self) -> Result<i32, SystemError> {
-        let (ascent, descent) = self.rows()?;
-        ascent.checked_add(descent).ok_or(SystemError::Unsized)
+        self.rows()?.height().ok_or(SystemError::Unsized)
     }
 
     /// グリフ `glyph` の送り幅。`doubled` は、等幅の面の全角を半角の画素の数の 2 倍にするか ([`doubles`])。文字の分からないグリフなら `None`。
@@ -425,7 +398,7 @@ impl Sized<'_> {
     /// - 拒む: LTSH の無い可変の幅の面は `Unmeasured`、太字の幅が溢れれば `Undrawable`
     /// - 後: hmtx に比例しない大きさでは、命令の送り幅 `outline` (太字は 1 画素広い)、他は `advance` @test(sake::guests glyphchar_matches_japanese_windows)
     pub(super) fn outlined(&self, glyph: u16, outline: i32, advance: i32) -> Result<i32, SystemError> {
-        if self.instructed(glyph) { self.emboldened(outline).ok_or(SystemError::Undrawable) } else { Ok(advance) }
+        if self.instructed(glyph) { emboldened(outline, self.bold).ok_or(SystemError::Undrawable) } else { Ok(advance) }
     }
 
     /// 面に無い文字の代わりに描くグリフの番号と送り幅: 既定の文字 (U+FF65) の、面のファイルのグリフ。
@@ -447,7 +420,7 @@ impl Sized<'_> {
     /// - 後: 像か命令の送り幅に、[`Sized::emboldened`] の太字の分を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows) @test(sake::wizard wiztext_matches_japanese_windows)
     fn designed(&self, glyph: u16) -> Result<i32, SystemError> {
         let strikes = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)).zip(self.size.square());
-        let advance = match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
+        let advance = match strikes.map(|(strikes, ppem)| strikes.dots(ppem, glyph)).absent(Absent::NotFound, Err(StrikeError::NoStrike)) {
             Ok(dots) => i32::from(dots.advance),
             // 描ける命令の外を使う面 (Segoe UI・Verdana) は、命令の決めた幅を hdmx か全ての命令の実行 ([`FontFile::instructed_advance`]) で引く。
             Err(StrikeError::NoStrike | StrikeError::NoGlyph) => match self.file.hinted(self.face, glyph, self.size) {
@@ -456,7 +429,7 @@ impl Sized<'_> {
             },
             Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
         };
-        self.emboldened(advance).ok_or(SystemError::Unsized)
+        emboldened(advance, self.bold).ok_or(SystemError::Unsized)
     }
 
     /// 文字 `code` (Unicode の符号位置) のグリフの番号。
@@ -468,32 +441,16 @@ impl Sized<'_> {
         glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)
     }
 
-    /// 画素の数の送り幅 `width` を、太字の合成なら 1 画素広げた送り幅。
-    ///
-    /// # 契約
-    /// - 拒む: 溢れれば `None`
-    /// - 後: 太字の合成でも、画素の数が 0 の送り幅は 0 のまま @test(sake::guests uspkeep::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, i32) -> Option<i32>)]
-    fn emboldened(&self, width: i32) -> Option<i32> {
-        width.checked_add(i32::from(self.bold && width != 0))
-    }
-
     /// em の単位の幅 `units` の画素の数。等幅の面の、平均の幅の 2 倍の幅 (全角) は、`doubled` なら平均の幅の画素の数の 2 倍。太字の合成は [`Sized::emboldened`]。
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `Unsized`、`doubled` で幅が変わるのに `doubled` が無ければ `Unmeasured`
     /// - 後: 等幅の面の全角で `doubled` が真なら平均の幅の [`scaled`] の 2 倍、他は [`scaled`] の値に、[`Sized::emboldened`] の太字の分を足したもの @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows)
     fn widened(&self, units: u32, doubled: Option<bool>) -> Result<i32, SystemError> {
-        let scaled = |units: u32| scaled(units, self.size.wide, self.face.upm);
-        let average = u32::try_from(self.face.average_width).ok();
-        let half = average.filter(|average| self.face.fixed_pitch && average.checked_mul(2) == Some(units));
-        let plain = scaled(units).ok_or(SystemError::Unsized)?;
-        let twice = match half {
-            Some(average) => scaled(average).and_then(|half| half.checked_mul(2)).ok_or(SystemError::Unsized)?,
-            None => plain,
-        };
+        let glyph = Glyph { units, average: i32::from(self.face.average_width), fixed: self.face.fixed_pitch };
+        let Widths { plain, twice } = Em { ppem: self.size.wide, upm: self.face.upm }.widened(glyph).ok_or(SystemError::Unsized)?;
         let width = if twice == plain || !doubled.ok_or(SystemError::Unmeasured)? { plain } else { twice };
-        self.emboldened(width).ok_or(SystemError::Unsized)
+        emboldened(width, self.bold).ok_or(SystemError::Unsized)
     }
 
     /// 行の基線から上と下の画素の数 (tmAscent と tmDescent)。
@@ -501,17 +458,15 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `Unsized`
     /// - 後: MS Shell Dlg 2 は [`ShellFont`] の値、VDMX にその大きさのある面はその値 ([`FontFile::device_rows`])、他は usWinAscent と usWinDescent の [`scaled`] @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
-    fn rows(&self) -> Result<(i32, i32), SystemError> {
+    fn rows(&self) -> Result<Rows, SystemError> {
         if let Some(shell) = self.shell {
-            return Ok((shell.ascent, shell.descent));
+            return Ok(Rows { ascent: shell.ascent, descent: shell.descent });
         }
         if let Some((above, below)) = self.file.device_rows(self.face, self.size.tall) {
-            return Ok((i32::from(above), i32::from(below)));
+            return Ok(Rows { ascent: i32::from(above), descent: i32::from(below) });
         }
-        let above = u32::from(self.face.win_ascent);
-        let below = self.face.win_line.checked_sub(above).ok_or(SystemError::Unsized)?;
-        let rows = |units: u32| scaled(units, self.size.tall, self.face.upm).ok_or(SystemError::Unsized);
-        Ok((rows(above)?, rows(below)?))
+        let line = WinLine { ascent: u32::from(self.face.win_ascent), line: self.face.win_line };
+        line.rows(Em { ppem: self.size.tall, upm: self.face.upm }).ok_or(SystemError::Unsized)
     }
 
     /// グリフ `glyph` の送り幅 (em の単位)。
@@ -632,11 +587,11 @@ pub fn glyph_of(face: &Face, code: u32) -> Option<u16> {
     }
 }
 
+pub(super) use sake_gdi32_core::smooth::CLEARTYPE_QUALITIES;
+
 /// 描く大きさの上限 (em の画素の数): 太字の合成と、そうでない面のまま。
 const LARGEST_BOLD: u32 = 100;
 const LARGEST: u32 = 200;
-/// ClearType で描く品質 (DEFAULT・DRAFT・PROOF・CLEARTYPE・CLEARTYPE_NATURAL)。
-pub(super) const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 
 /// 品質 `quality` のフォントを、埋め込みのビットマップのある大きさでビットマップの点で描くか。`gray` はその大きさで面の gasp が灰色の
 /// なめらかさを許すか ([`Face::grays`])。
@@ -784,8 +739,9 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
     let charset = charset(logical.charset(), face.code_page).ok_or(SystemError::Unmeasured)?;
     let units = |value: i32| u32::try_from(value).map_err(|_| SystemError::Unmeasured);
     let ppem = i32::try_from(sized.size.tall).map_err(|_| SystemError::Unsized)?;
-    let (ascent, descent) = sized.rows()?;
-    let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
+    let rows = sized.rows()?;
+    let Rows { ascent, descent } = rows;
+    let height = rows.height().ok_or(SystemError::Unsized)?;
     if let Some(shell) = sized.shell {
         return Ok(Metrics {
             height,
@@ -806,7 +762,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         height,
         ascent,
         descent,
-        internal: height.checked_sub(ppem).ok_or(SystemError::Unsized)?,
+        internal: rows.leading(ppem).ok_or(SystemError::Unsized)?,
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),

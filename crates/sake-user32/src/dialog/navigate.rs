@@ -25,7 +25,7 @@ use sake::win::{Reply, state};
 use super::super::control::{WM_GETDLGCODE, button::{BM_SETDONTCLICK, BM_SETSTYLE, VK_SPACE}};
 use super::super::accel::WM_COMMAND;
 use super::super::family::{Family, WS_DISABLED};
-use sake_user32_core::keys::VK_SHIFT;
+use sake_user32_core::{dialog::command_id, keys::VK_SHIFT};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::{Hwnd, Message};
 use super::{DM_GETDEFID, WS_TABSTOP};
@@ -413,7 +413,7 @@ fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>
 /// - 拒む: その番号の子が WS_DISABLED なら `End`
 /// - 後: ダイアログへの WM_COMMAND (番号、子か NULL) の段 @test(sake::guests dlgspy::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows)
 fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
-    let child = super::child_by_id(user, dialog, id);
+    let child = super::child_by_id(&user.windows, dialog, id);
     if child.and_then(|child| user.window(child.0)).is_some_and(|window| window.style & WS_DISABLED != 0) {
         return Err(unsupported(API, User32Case::DisabledDialogCommand));
     }
@@ -439,7 +439,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer: u32) -> Result<
             let focus = Hwnd(input.message.hwnd);
             if answer & DLGC_DEFPUSHBUTTON != 0 {
                 let Some(Family::Child { id, .. }) = ctx.dll().window(focus.0).map(|window| window.family) else { return Ok(Vec::new()) };
-                return Ok(vec![Step::tell(input.dialog, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: focus.0 })]);
+                return Ok(vec![Step::tell(input.dialog, Words { message: WM_COMMAND, wparam: command_id(id), lparam: focus.0 })]);
             }
             Ok(vec![ask(input.dialog, DM_GETDEFID, 0, 0), follow(Act::Chosen(input.dialog))])
         }

@@ -1,6 +1,7 @@
 //! 描く位置の計算の試験。期待する値は Windows 実機の出力から写した。
 
-use super::{Cell, Under, glyph_run, leftmost, lifted, slid, starts, tops, Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
+use super::rules::{Part, Rule, averaged, strikethrough, underline};
+use super::{Cell, Under, glyph_run, leftmost, lifted, slid, starts, tops, Width, is_bare, settled_scripts, spots};
 use crate::scripts::script_of;
 use crate::shaping::Drawn;
 use proptest::prelude::*;

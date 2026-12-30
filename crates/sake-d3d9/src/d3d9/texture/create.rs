@@ -1,6 +1,7 @@
 //! テクスチャを作る。
 
 use super::*;
+use super::super::image::hosted;
 
 /// 作る段の形。拒む引数なら `None`。
 ///
@@ -63,7 +64,7 @@ pub(super) fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, form: Form, shapes: &[Sh
     // 立体の段は、Lock できなくても UpdateTexture が写す先なので、ゲストのメモリに置く。
     let hidden = form != Form::Volume && shapes.iter().any(|shape| matches!((shape.usage, shape.pool), (0 | USAGE_RENDERTARGET | USAGE_AUTOGEN | AUTOGEN_TARGET, POOL_DEFAULT)));
     if hidden {
-        return Ok((None, all.map(|shape| Image::hosted(*shape)).collect::<Result<_, End>>()?));
+        return Ok((None, all.map(|shape| hosted(*shape)).collect::<Result<_, End>>()?));
     }
     let sizes = shapes.iter().map(|shape| shape.bytes()).collect::<Result<Vec<_>, End>>()?;
     let layout = Faces(form.faces()).layout(&sizes).ok_or(state("テクスチャの全ての段のバイト数"))?;
