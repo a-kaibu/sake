@@ -98,10 +98,7 @@ pub fn parse(name: &[u16]) -> Parsed {
     if name.iter().any(|&unit| is(unit, b'*') || is(unit, b'?')) {
         return refused(Some(0));
     }
-    let (drive, rest) = match name {
-        [first, colon, rest @ ..] if letter(*first) && is(*colon, b':') => (Some(*first), rest),
-        _ => (None, name),
-    };
+    let (drive, rest) = drive_prefix(name);
     if drive.is_some() && rest.first().is_some_and(|&unit| !is(unit, b'\\')) {
         return Parsed::Unmeasured;
     }
@@ -134,4 +131,16 @@ pub fn parse(name: &[u16]) -> Parsed {
         Some(_) if parts.is_empty() => Parsed::Drive,
         Some(_) => Parsed::Below(parts),
     }
+}
+
+/// 先頭の `文字:` と、その後。
+fn drive_prefix(name: &[u16]) -> (Option<u16>, &[u16]) {
+    if let Some((&first, after)) = name.split_first()
+        && let Some((&colon, rest)) = after.split_first()
+        && letter(first)
+        && is(colon, b':')
+    {
+        return (Some(first), rest);
+    }
+    (None, name)
 }
