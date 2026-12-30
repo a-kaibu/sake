@@ -3,7 +3,8 @@
 use sake::win::step::Guest;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake_windowscodecs_core::proxy::calls::{GetColorCount, Of1, Of2, Of3, Of4, Of5, Of6, Of8, PassedOn, Relay, SetResolution, State, WriteSource};
+use sake_windowscodecs_core::relay::Relay;
+use sake_windowscodecs_core::proxy::calls::{GetColorCount, Of1, Of2, Of3, Of4, Of5, Of6, Of8, PassedOn, SetResolution, State, WriteSource};
 
 use super::Windowscodecs;
 

@@ -11,8 +11,9 @@ use sake_core::end::Broken;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answering::{Stop, settled};
-use crate::grid::Grid;
+use crate::guestly::{method, words_at};
 use crate::refusal::Refusal;
+use crate::relay::Relayed;
 use crate::words::{Halves, supplied};
 
 #[cfg(test)]
@@ -72,55 +73,9 @@ pub struct State<'a> {
     pub guest: Guest<'a>,
 }
 
-impl State<'_> {
-    /// 物 `this` の今の表の `slot` 番目のメソッドを、`args` で呼ぶ頼み。
-    fn method(&mut self, slot: u32, this: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
-        let table = u32::from_le_bytes(self.guest.read::<4>(Va::new(this))?);
-        let target = u32::from_le_bytes(self.guest.read::<4>(Va::new(Grid { at: table, stride: 4 }.row(slot)))?);
-        Ok(Invoke { target, args })
-    }
-}
-
 /// 引数を断る答え。
-const fn refused() -> Result<Answer, Halt> {
-    settled(Err(Stop::Refused(Refusal::InvalidArgument)))
-}
-
-/// 引数を確かめてメソッドを呼び、その答えをそのまま返す方法。
-pub trait Relayed {
-    /// 引数の組。
-    type Args: PortableArgs;
-
-    /// 呼ぶメソッド。引数を断るなら `None`。
-    ///
-    /// # Errors
-    ///
-    /// 矩形や表を読めなければ access violation。
-    fn call(state: State<'_>, args: Self::Args) -> Result<Option<Invoke>, Halt>;
-}
-
-/// [`Relayed`] の方法 `M`。
-pub struct Relay<M>(PhantomData<M>);
-
-impl<M: Relayed> Operation for Relay<M> {
-    type Args = M::Args;
-    type State<'a> = State<'a>;
-    type Ask = Invoke;
-    type Next = ();
-
-    /// # 契約
-    /// - 拒む: 引数の拒みは E_INVALIDARG
-    /// - 後: [`Relayed::call`] の呼び出し @test(sake::guests wicproxy::the_default_host_matches_windows) @test(sake_windowscodecs_core::proxy::calls::tests::the_method_in_the_table_is_called)
-    fn start(state: State<'_>, args: M::Args) -> Result<Step<Invoke, ()>, Halt> {
-        match M::call(state, args)? {
-            Some(call) => Ok(Step::Ask(call, ())),
-            None => Ok(Step::Done(refused()?)),
-        }
-    }
-
-    fn resume(_: State<'_>, (): (), returned: Returned) -> Result<Step<Invoke, ()>, Halt> {
-        Ok(Step::Done(Answer::new(returned.value)))
-    }
+fn refused() -> Result<Step<Invoke, ()>, Halt> {
+    Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?))
 }
 
 /// メソッドの番号 `SLOT` を同じ引数で呼ぶ方法。`NEEDED` は 0 を拒む引数 (下の位から)。
@@ -128,15 +83,16 @@ pub struct PassedOn<const SLOT: u32, const NEEDED: u32, A>(PhantomData<A>);
 
 impl<const SLOT: u32, const NEEDED: u32, A: Words + PortableArgs> Relayed for PassedOn<SLOT, NEEDED, A> {
     type Args = A;
+    type State<'a> = State<'a>;
 
     /// # 契約
     /// - 拒む: `NEEDED` の位の引数が 0 なら呼ばない。`this` の表を読めなければ access violation
     /// - 後: 今の表の `SLOT` 番目を引数のまま呼ぶ @test(sake_windowscodecs_core::proxy::calls::tests::the_method_in_the_table_is_called)
-    fn call(mut state: State<'_>, args: A) -> Result<Option<Invoke>, Halt> {
+    fn call(mut state: State<'_>, args: A) -> Result<Step<Invoke, ()>, Halt> {
         let words = args.words();
         match words.first() {
-            Some(&this) if supplied(&words, NEEDED) => state.method(SLOT, this, words.iter().copied().map(Argument::Value).collect()).map(Some),
-            Some(_) | None => Ok(None),
+            Some(&this) if supplied(&words, NEEDED) => Ok(Step::Ask(method(&mut state.guest, this, SLOT, words.iter().copied().map(Argument::Value).collect())?, ())),
+            Some(_) | None => refused(),
         }
     }
 }
@@ -146,16 +102,17 @@ pub struct SetResolution;
 
 impl Relayed for SetResolution {
     type Args = Of5;
+    type State<'a> = State<'a>;
 
     /// # 契約
     /// - 拒む: `this` の NULL と、[`Halves::fine`] でない解像度は呼ばない。`this` の表を読めなければ access violation
     /// - 後: 同じ引数で呼ぶ @test(sake::guests wicproxy::the_default_host_matches_windows)
-    fn call(mut state: State<'_>, args: Of5) -> Result<Option<Invoke>, Halt> {
+    fn call(mut state: State<'_>, args: Of5) -> Result<Step<Invoke, ()>, Halt> {
         let (this, x, x_high, y, y_high) = args;
         if this.0 == 0 || !(Halves { low: x.0, high: x_high.0 }).fine() || !(Halves { low: y.0, high: y_high.0 }).fine() {
-            return Ok(None);
+            return refused();
         }
-        state.method(SET_RESOLUTION, this.0, args.words().into_iter().map(Argument::Value).collect()).map(Some)
+        Ok(Step::Ask(method(&mut state.guest, this.0, SET_RESOLUTION, args.words().into_iter().map(Argument::Value).collect())?, ()))
     }
 }
 
@@ -164,29 +121,24 @@ pub struct WriteSource;
 
 impl Relayed for WriteSource {
     type Args = (ComObject, ComObject, Va);
+    type State<'a> = State<'a>;
 
     /// # 契約
     /// - 拒む: `this` と源の NULL、左上が負の矩形は呼ばない。矩形か `this` の表を読めなければ access violation
     /// - 後: 空の矩形は NULL にして渡す @test(sake::guests wicproxy::the_default_host_matches_windows) @test(sake_windowscodecs_core::proxy::calls::tests::an_empty_rectangle_is_passed_as_null)
-    fn call(mut state: State<'_>, (this, source, rect): Self::Args) -> Result<Option<Invoke>, Halt> {
+    fn call(mut state: State<'_>, (this, source, rect): Self::Args) -> Result<Step<Invoke, ()>, Halt> {
         if this.0 == 0 || source.0 == 0 {
-            return Ok(None);
+            return refused();
         }
         let mut passed = 0;
         if rect.get() != 0 {
-            let bytes = state.guest.read::<16>(rect)?;
-            let (edges, _) = bytes.as_chunks::<4>();
-            let mut words = [0; 4];
-            for (word, edge) in words.iter_mut().zip(edges) {
-                *word = i32::from_le_bytes(*edge);
-            }
-            match drawable(words) {
+            match drawable(words_at(&mut state.guest, rect)?) {
                 Some(true) => passed = rect.get(),
                 Some(false) => {}
-                None => return Ok(None),
+                None => return refused(),
             }
         }
-        state.method(WRITE_SOURCE, this.0, [this.0, source.0, passed].map(Argument::Value).to_vec()).map(Some)
+        Ok(Step::Ask(method(&mut state.guest, this.0, WRITE_SOURCE, [this.0, source.0, passed].map(Argument::Value).to_vec())?, ()))
     }
 }
 
@@ -208,10 +160,10 @@ impl Operation for GetColorCount {
     /// - 後: メソッドに自分の場所 (初めは 0) を渡し、戻ったら成否に関わらず場所の値を出力先へ書いて、メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows) @test(sake_windowscodecs_core::proxy::calls::tests::the_count_is_copied_out)
     fn start(mut state: State<'_>, (this, out): Self::Args) -> Result<Step<Invoke, Counted>, Halt> {
         if this.0 == 0 || out.get() == 0 {
-            return Ok(Step::Done(refused()?));
+            return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?));
         }
         let args = vec![Argument::Value(this.0), Argument::Block(vec![0; 4])];
-        Ok(Step::Ask(state.method(GET_COLOR_COUNT, this.0, args)?, Counted(out)))
+        Ok(Step::Ask(method(&mut state.guest, this.0, GET_COLOR_COUNT, args)?, Counted(out)))
     }
 
     fn resume(mut state: State<'_>, Counted(out): Counted, returned: Returned) -> Result<Step<Invoke, Counted>, Halt> {

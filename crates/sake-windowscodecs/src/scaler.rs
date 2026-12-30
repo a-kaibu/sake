@@ -22,8 +22,10 @@ use super::objects::{Halt, Object, given, object, object_mut, release, retain, s
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::buffer::scaled;
 use sake_windowscodecs_core::refusal::Refusal;
-use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
+use super::source::{self, copy_palette, copy_pixels, sourced};
 use super::Windowscodecs;
+use sake_windowscodecs_core::relay::Relay;
+use sake_windowscodecs_core::source::calls as sourcing;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -40,9 +42,9 @@ pub static IWICBITMAPSCALER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapScaler::Initialize", initialize)),

@@ -3,6 +3,8 @@
 //! どの作る方法も、出力先へまず NULL を書いてから引数を確かめる (Windows 実機 guest/dwfactory.golden・dwparams.golden の null out は、
 //! 引数が誤っていても access violation)。
 
+use sake::win::Reply;
+use sake::win::callback::Arg;
 use super::first::Work;
 use sake_dwrite_core::unknown::ids::{Class, E_NOINTERFACE, factory_face};
 use sake_dwrite_core::unknown::{Own, Owners, Table};
@@ -19,9 +21,6 @@ use sake::win::error::WinError;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::factory::{CreateFactory, Factories, Wanted};
-use sake::win::Reply;
-use sake::win::ole32::com::S_OK;
-use sake::win::portable::WordOut;
 use sake_save::Save;
 use core::fmt::Debug;
 
@@ -58,28 +57,17 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, kind: Kind) -> 
     Ok(addr)
 }
 
-/// 新しいオブジェクトを自分のインターフェイスのポインタで作り、出力先へ書いて S_OK を返す。
+/// オブジェクト `object` の方法 `slot` の呼び先と、this を足した引数。
 ///
 /// # 契約
-/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)。出力先に書けなければ access violation
-/// - 後: 参照 1 の新しいオブジェクトのポインタを `out` に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, WordOut, Kind) -> Result<Reply, End>)]
-pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: WordOut, kind: Kind) -> Result<Reply, End> {
-    let addr = created(ctx, Face::Main, kind)?;
-    answered(ctx, out, addr)
-}
-
-/// ポインタを出力先へ書いて S_OK を返す。
-///
-/// # 契約
-/// - 拒む: 出力先に書けなければ access violation
-/// - 後: `out` に `addr` を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, WordOut, u32) -> Result<Reply, End>)]
-pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: WordOut, addr: u32) -> Result<Reply, End> {
-    Ok(match ctx.write_or_raise(out.at(), &out.encoded(addr))? {
-        Ok(()) => Reply::Return(S_OK),
-        Err(reply) => reply,
-    })
+/// - 失敗: 読めない表は例外の返り方
+/// - 後: 呼び先と、先頭が `object` の引数 @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwdraw::the_default_host_matches_windows)
+pub(super) fn aimed(ctx: &mut Ctx<'_, '_, Dwrite>, object: u32, slot: u32, args: Vec<Arg>) -> Result<Result<(u32, Vec<Arg>), Reply>, End> {
+    let target = match ctx.method_at(ComObject(object), slot)? {
+        Ok(target) => target,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok((target, core::iter::once(Arg::Value(object)).chain(args).collect())))
 }
 
 /// DWriteCreateFactory の借りる状態。

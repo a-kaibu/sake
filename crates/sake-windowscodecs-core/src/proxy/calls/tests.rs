@@ -7,6 +7,8 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
 use super::*;
+use crate::relay::Relay;
+use crate::grid::Grid;
 use crate::testing::word;
 
 /// 物と、表と、矩形と、出力先。

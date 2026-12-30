@@ -63,10 +63,17 @@ IMPORT BOOL WINAPI ReleaseCapture(void);
 IMPORT HWND WINAPI GetAncestor(HWND h, UINT kind);
 IMPORT HWND WINAPI GetWindow(HWND h, UINT kind);
 IMPORT HWND WINAPI GetTopWindow(HWND h);
+IMPORT void *WINAPI GetProcessWindowStation(void);
+IMPORT void *WINAPI GetThreadDesktop(DWORD thread);
+IMPORT BOOL WINAPI GetUserObjectInformationA(void *object, int index, void *data, DWORD length, DWORD *needed);
+IMPORT BOOL WINAPI GetUserObjectInformationW(void *object, int index, void *data, DWORD length, DWORD *needed);
 IMPORT BOOL WINAPI IsChild(HWND parent, HWND h);
 IMPORT HWND WINAPI GetLastActivePopup(HWND h);
 IMPORT HWND WINAPI FindWindowW(const WCHAR *cls, const WCHAR *title);
 IMPORT int WINAPI GetClassNameA(HWND h, char *name, int size);
+IMPORT BOOL WINAPI GetWindowInfo(HWND h, void *info);
+IMPORT UINT WINAPI RealGetWindowClassA(HWND h, char *name, UINT size);
+IMPORT UINT WINAPI RealGetWindowClassW(HWND h, WCHAR *name, UINT size);
 IMPORT int WINAPI GetWindowTextA(HWND h, char *text, int size);
 IMPORT int WINAPI GetWindowTextW(HWND h, WCHAR *text, int size);
 IMPORT int WINAPI GetWindowTextLengthA(HWND h);
@@ -210,6 +217,7 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT void * WINAPI MonitorFromWindow(HWND h, DWORD flags);
 IMPORT void * WINAPI MonitorFromRect(const RECT *r, DWORD flags);
 IMPORT BOOL WINAPI GetMonitorInfoW(void *monitor, MONITORINFO *info);
+IMPORT BOOL WINAPI GetMonitorInfoA(void *monitor, MONITORINFO *info);
 IMPORT BOOL WINAPI PeekMessageW(MSG *m, HWND h, UINT first, UINT last, UINT remove);
 IMPORT HBRUSH WINAPI CreateSolidBrush(DWORD color);
 IMPORT BOOL WINAPI DeleteObject(void *object);
@@ -530,6 +538,39 @@ static void clipboard(void) {
     line("close", CloseClipboard());
 }
 
+static void station(void) {
+    void *station = GetProcessWindowStation();
+    void *desktop = GetThreadDesktop(GetCurrentThreadId());
+    char kind[32];
+    WCHAR wide[32];
+    DWORD needed = 0;
+    line("station_same", station != NULL && GetProcessWindowStation() == station);
+    line("desktop_same", desktop != NULL && GetThreadDesktop(GetCurrentThreadId()) == desktop);
+    line("type_a", GetUserObjectInformationA(station, 3, kind, sizeof(kind), &needed));
+    line("type_a_size", needed);
+    line("type_a_first", kind[0]);
+    line("type_w", GetUserObjectInformationW(desktop, 3, wide, sizeof(wide), &needed));
+    line("type_w_size", needed);
+    line("type_w_first", wide[0]);
+    line("type_short", GetUserObjectInformationA(station, 3, kind, 4, &needed));
+    line("type_short_size", needed);
+}
+
+static void identity(void) {
+    DWORD info[15] = {60};
+    HWND narrow = CreateWindowExA(0, "STATIC", "narrow", 0x40000000u, 0, 0, 10, 10, window, NULL, GetModuleHandleW(NULL), NULL);
+    char text[32];
+    WCHAR wide[32];
+    line("window_info", GetWindowInfo(window, info));
+    line("window_info_borders", info[12]);
+    line("window_info_version", info[14] >> 16);
+    line("real_class_a", RealGetWindowClassA(narrow, text, 32) != 0);
+    line("real_class_cut", RealGetWindowClassA(narrow, text, 3));
+    line("real_class_w", RealGetWindowClassW(narrow, wide, 32) != 0);
+    line("real_class_w_short", RealGetWindowClassW(narrow, wide, 1));
+    DestroyWindow(narrow);
+}
+
 static void monitors(void) {
     MONITORINFO info = {sizeof(MONITORINFO), {0}, {0}, 0};
     RECT r = {0, 0, 10, 10};
@@ -537,6 +578,7 @@ static void monitors(void) {
     line("monitor", monitor != NULL);
     line("same_monitor", MonitorFromRect(&r, 2) == monitor);
     line("monitor_info", GetMonitorInfoW(monitor, &info));
+    line("monitor_info_a", GetMonitorInfoA(monitor, &info));
     line("primary", info.flags);
     line("face", GetSysColor(15));
     line("caption", GetSystemMetrics(4) > 0);
@@ -709,12 +751,14 @@ void entry(void) {
     painting();
     scrolling();
     state();
+    identity();
     keys();
     messages();
     pictures();
     menus();
     clipboard();
     monitors();
+    station();
     copies();
     layouts();
     properties();

@@ -12,12 +12,9 @@ use crate::end::End;
 use crate::host::{Change, HostPath, StorageError};
 use crate::text::Wtf8;
 
-/// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
-pub const WINDOWS: &str = "Windows";
+pub use sake_winfiles::directories::{SYSTEM_WOW64, WINDOWS};
 /// [`SYSTEM`] の、記憶域に置かれた綴り (guest/searchpath.golden の long [c:\windows\SYSTEM32])。
 const SYSTEM_STORED: &str = "System32";
-/// Windows のディレクトリの下の 32 ビットのシステムのディレクトリの名前 (guest/wow64dir.golden)。
-pub const SYSTEM_WOW64: &str = "SysWOW64";
 
 /// Windows のディレクトリの下の一時のディレクトリの名前。
 pub const TEMP: &str = "Temp";

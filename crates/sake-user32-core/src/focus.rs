@@ -15,6 +15,12 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::marks::WindowMarks;
 
+/// スレッドのフォーカスを見せる状態。
+pub trait Focused {
+    /// スレッド `thread` のフォーカスのあるウィンドウ。
+    fn focus(&self, thread: kome::ThreadId) -> Option<Hwnd>;
+}
+
 /// スレッドのキーボードのフォーカス。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Focus(Option<Hwnd>);

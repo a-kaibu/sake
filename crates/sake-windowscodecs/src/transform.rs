@@ -5,15 +5,18 @@
 use sake_image::Turn;
 
 use super::Windowscodecs;
+use sake_windowscodecs_core::relay::Relay;
+use sake_windowscodecs_core::source::calls as sourcing;
+use sake::win::step::Guest;
+use sake_windowscodecs_core::turning::calls;
 use super::cases::WindowscodecsCase;
 use super::foreign;
-pub(crate) use sake_windowscodecs_core::turning::{Clipper, Turner, Turning};
+pub(crate) use sake_windowscodecs_core::turning::{Turner, Turning};
 use super::objects::{Halt, Object, given, object, object_mut, release, retain, settled, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::holds::Kind;
-use sake_windowscodecs_core::rect;
 use sake_windowscodecs_core::refusal::Refusal;
-use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
+use super::source::{self, copy_palette, copy_pixels, sourced};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -30,12 +33,12 @@ pub static IWICBITMAPCLIPPER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapClipper::Initialize", clipper_initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapClipper::Initialize", step(clipping) calls::InitializeClipper)),
     ],
 };
 
@@ -47,9 +50,9 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFlipRotator::Initialize", flip_initialize)),
@@ -62,50 +65,6 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
 /// - 後: NULL でなく、WIC の物の表に無いか、ゲストの作った源を読む物なら真 @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
 pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
     under != 0 && (ctx.dll().objects.kind_ref(under).is_none() || source::reads_guest(ctx, under))
-}
-
-/// IWICBitmapClipper::Initialize。
-///
-/// # 契約
-/// - 拒む: 切り抜きでない物なら `End`。矩形を読めなければ access violation。ゲストの作った源は [`foreign::clip`] で大きさを聞く
-/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源か矩形の NULL・空の矩形・はみ出す矩形は E_INVALIDARG。他は源の参照を一つ持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @kani(wic_rectangles_are_checked)
-/// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
-fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect): (ComObject, ComObject, Va)) -> Result<Reply, End> {
-    if guest_source(ctx, under.0) {
-        const API: &str = "IWICBitmapClipper::Initialize";
-        return match object(ctx, API, this.0)? {
-            Object::Clipper(None) => match given(rect).and_then(|()| foreign::clip(ctx, this.0, under.0, rect)) {
-                Ok(reply) => Ok(reply),
-                Err(halt) => settled(Err(halt)),
-            },
-            Object::Clipper(Some(_)) | Object::GuestClipper(_) => settled(Err(Refusal::WrongState.into())),
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
-        };
-    }
-    settled(clipped(ctx, this.0, under.0, rect))
-}
-
-/// [`clipper_initialize`] の中身。
-///
-/// # 契約
-/// - 拒む: [`clipper_initialize`] の拒むもの
-/// - 後: 切り抜きは初期化した @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va) -> Result<(), Halt>)]
-fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va) -> Result<(), Halt> {
-    const API: &str = "IWICBitmapClipper::Initialize";
-    let Object::Clipper(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
-    if state.is_some() {
-        return Err(Refusal::WrongState.into());
-    }
-    given(Va::new(under))?;
-    given(rect)?;
-    let size = source::outside(ctx, API, under)?.size;
-    let rect = rect::clipped(source::words_at(ctx, rect, size)?, size)?;
-    retain(ctx, API, under)?;
-    *object_mut(ctx, API, this)? = Object::Clipper(Some(Clipper { source: under, rect }));
-    Ok(())
 }
 
 /// IWICBitmapFlipRotator::Initialize。
@@ -163,4 +122,11 @@ fn turned(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, options: 
     }
     *object_mut(ctx, API, this)? = Object::Turner(Turning::Ready(turner));
     Ok(())
+}
+
+/// 切り抜きの初期化の行が借りる状態。
+fn clipping<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
 }

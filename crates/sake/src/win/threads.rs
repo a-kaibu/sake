@@ -273,6 +273,16 @@ impl Core {
     }
 }
 
+impl sake_kernel32_core::handles::Session for Core {
+    fn handles(&mut self) -> &mut sake_kernel32_core::handles::Handles {
+        &mut self.handles
+    }
+
+    fn has_thread(&self, id: u32) -> bool {
+        self.thread_with_id(id).is_some()
+    }
+}
+
 /// 試験のための、一つのプロセスの互いに違うスレッド。
 #[cfg(test)]
 pub(in crate::win) fn some_threads<const N: usize>() -> [ThreadId; N] {

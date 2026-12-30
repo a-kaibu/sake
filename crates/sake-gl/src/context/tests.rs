@@ -44,6 +44,21 @@ fn only_the_first_error_is_kept() {
 }
 
 #[test]
+fn a_driver_context_keeps_the_error_from_before_begin() {
+    let mut context = context();
+    context.groups.exact = true;
+    context.record(GlError::InvalidEnum);
+    context.drawing = Some(Primitive::Points);
+    assert_eq!(context.ask_error(), None);
+    context.drawing = None;
+    assert_eq!((context.ask_error(), context.ask_error()), (Some(GlError::InvalidEnum), None));
+    context.drawing = Some(Primitive::Points);
+    assert_eq!(context.ask_error(), None);
+    context.drawing = None;
+    assert_eq!(context.ask_error(), Some(GlError::InvalidOperation));
+}
+
+#[test]
 fn steps_change_the_selected_matrix() {
     let moved = Matrix::translation(1.0, 2.0, 3.0);
     for (mode, limit) in [(MatrixMode::Modelview, 32), (MatrixMode::Projection, 10), (MatrixMode::Texture, 10)] {

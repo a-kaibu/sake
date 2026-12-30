@@ -13,6 +13,8 @@ use sake_image::{Format, Palette, Rect, Size};
 pub use sake_windowscodecs_core::bitmap::Held;
 pub(super) use sake_windowscodecs_core::bitmap::{Bitmap, Pixels};
 use super::Windowscodecs;
+use sake_windowscodecs_core::relay::Relay;
+use sake_windowscodecs_core::source::calls as sourcing;
 use super::cases::WindowscodecsCase;
 use super::format::guid_of;
 use super::foreign::{lazy, view};
@@ -25,7 +27,7 @@ use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
 use sake_windowscodecs_core::lock::{Access, Locks};
 use sake_windowscodecs_core::rect::inside;
 use sake_windowscodecs_core::refusal::Refusal;
-use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
+use super::source::{self, Rows, copy_palette, copy_pixels, sourced};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -52,9 +54,9 @@ pub static IWICBITMAP: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmap::Lock", lock)),

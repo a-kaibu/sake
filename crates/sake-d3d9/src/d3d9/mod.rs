@@ -9,7 +9,6 @@ pub use sake_d3d9_core::d3d9::cases;
 mod chain;
 use sake_user32::desk::Desk;
 use sake_save::Save;
-mod cube;
 mod depth;
 mod device;
 mod draw;
@@ -21,18 +20,14 @@ mod needs;
 mod object;
 mod perf;
 mod present;
-#[cfg(kani)]
-mod proofs;
 mod reset;
 mod state;
 mod surface;
-mod texture;
 pub(crate) mod validator;
-mod volume;
 pub mod vtables;
 
 use sake_d3d9_core::common::table::Table;
-use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL};
 
 /// d3d9.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

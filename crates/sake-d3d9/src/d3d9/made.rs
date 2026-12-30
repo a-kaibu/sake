@@ -7,6 +7,8 @@ use sake::win::step::Halt;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d3d9_core::d3d9::watching::Watching;
+use sake_d3d9_core::d3d9::perf::Marking;
 use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
 use sake_d3d9_core::d3d9::query::calls::Issuing;
@@ -19,6 +21,11 @@ use sake_d3d9_core::common::reclaim::Reclaim;
 use super::object::{Buffer, Kind, Surface, new_child, new_object};
 use sake_d3d9_core::d3d9::image::{Image, Pixels};
 use sake_d3d9_core::d3d9::setting::vertex::NewImplied;
+use sake_d3d9_core::d3d9::surface::Shape;
+use sake_d3d9_core::d3d9::texture::{Request, Texture};
+use sake_d3d9_core::d3d9::texturing::{Planning, images, room};
+
+use super::adapter::TABLES;
 
 impl Carry<D3d9> for NewChild {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
@@ -27,6 +34,7 @@ impl Carry<D3d9> for NewChild {
             Wanted::Ready(kind) => kind,
             Wanted::Vertices(shape) => Kind::VertexBuffer(placed(ctx, device, shape)?),
             Wanted::Indices(shape) => Kind::IndexBuffer(placed(ctx, device, shape)?),
+            Wanted::Textured { request, shapes } => Kind::Texture(textured(ctx, api, device, request, &shapes)?),
             Wanted::Plain(shape) => {
                 let base = ctx.surface_memory(shape.total_bytes().ok_or(state("面のバイト数"))?)?;
                 Kind::Surface(Surface::Own { device, image: Image::new(shape, Pixels::Guest(base)) })
@@ -61,6 +69,16 @@ impl Carry<D3d9> for NewImplied {
     }
 }
 
+/// 装置 `device` の、段の形 `shapes` の画素の全て 0 のテクスチャ。Lock できるものは一つの領域に段を置く。
+fn textured(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, request: Request, shapes: &[Shape]) -> Result<Texture, End> {
+    let placed = match room(request.form, shapes).map_err(|halt| ended(api, halt))? {
+        Some(layout) => Some((ctx.surface_memory(layout.size)?, layout)),
+        None => None,
+    };
+    let levels = images(request.form, shapes, placed.as_ref().map(|(base, layout)| (*base, layout))).map_err(|halt| ended(api, halt))?;
+    Ok(Texture::new((device, placed.map(|(base, _)| base)), request, levels))
+}
+
 /// 装置 `device` の、中身の全て 0 の領域を取ったバッファ。
 fn placed(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, Buffered { length, usage, form, pool }: Buffered) -> Result<Buffer, End> {
     Ok(Buffer { device, length, usage, form, pool, base: ctx.surface_memory(length)? })
@@ -71,6 +89,17 @@ pub(super) fn calling<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Calling<'a> {
     let process = ctx.process();
     let (d3d, _, _, env) = ctx.layers();
     Calling { objects: &mut d3d.objects, guest: Guest::new(env, process) }
+}
+
+/// テクスチャを作る方法の借りる状態。
+pub(super) fn planning<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Planning<'a> {
+    Planning { calling: calling(ctx), tables: &TABLES }
+}
+
+/// 答えの表と今の時刻も読む方法の借りる状態。
+pub(super) fn watching<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Watching<'a> {
+    let now = ctx.now().nanos();
+    Watching { calling: calling(ctx), tables: &TABLES, now }
 }
 
 /// クエリの Issue の借りる状態。
@@ -87,4 +116,9 @@ pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Fault(_) => state("番地の例外を返せない所で番地を読み書きした"),
     }
+}
+
+/// 計測の方法の借りる状態。
+pub(super) fn marking<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Marking<'a> {
+    Marking { sought: &mut ctx.dll_mut().tool_sought }
 }

@@ -18,7 +18,7 @@ use sake_raster::geom::Size;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 pub(super) use sake_d3d9_core::d3d9::locking::spot::Spot;
-pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels};
+pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_DEFAULT, POOL_MANAGED, Pixels};
 
 mod types;
 
@@ -83,18 +83,6 @@ pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
 pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(api, D3d9Case::UnwritableOut)
-}
-
-/// 語 `words` を番地 `out` に小さい端で書く。書けなければ、実機と同じアクセス違反の例外にする。
-///
-/// # 契約
-/// - 拒む: ホストが止めれば `End`
-/// - 後: `out` からの全ての語。書けない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9bind::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, &[u32]) -> Result<Result<(), Reply>, End>)]
-pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32]) -> Result<Result<(), Reply>, End> {
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    let at = ctx.at();
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_raise(at)
 }
 
 /// 番地 `from` の `N` 語。読めなければ、実機と同じアクセス違反の例外にする。

@@ -11,6 +11,8 @@ use crate::error::GlError;
 use crate::value::Value;
 use crate::view::View;
 
+mod attribute;
+pub use attribute::{get_vertex_attrib, get_vertex_attrib_pointer};
 #[cfg(test)]
 mod tests;
 

@@ -18,8 +18,6 @@ use sake::win::Reply;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake::run::Screen;
-use crate::Rect;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
@@ -27,14 +25,7 @@ pub static APIS: [Api; 1] = [
 ];
 
 pub use sake_user32_core::window::DESKTOP;
-/// デスクトップの様式 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN)。
-pub(super) const DESKTOP_STYLE: u32 = 0x9600_0000;
-/// デスクトップのクラスの名前 (番号 32769)。
-pub(super) const DESKTOP_CLASS: &[u8] = b"#32769";
-/// デスクトップのクラスのアトム。
-pub(super) const DESKTOP_ATOM: u32 = 0x8001;
-/// GetWindowInfo が見せるデスクトップの拡張の様式 (GWL_EXSTYLE は 0、guest/deskinfo.golden)。
-pub(super) const DESKTOP_INFO_EX_STYLE: u32 = 0xE000_0800;
+pub(super) use sake_user32_core::desktop_window::{DESKTOP_ATOM, DESKTOP_STYLE};
 /// 最初のウィンドウのハンドル。
 const FIRST_HWND: u32 = 0x0001_0002;
 /// GWL_STYLE。
@@ -42,15 +33,7 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// GWL_EXSTYLE。
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 
-/// 画面 `screen` のデスクトップの長方形 (画面の全体、ウィンドウとクライアントで同じ)。
-///
-/// # 契約
-/// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
-#[must_use]
-pub const fn desktop_rect(screen: Screen) -> Rect {
-    let (right, bottom) = screen.size();
-    Rect { left: 0, top: 0, right, bottom }
-}
+pub use sake_user32_core::monitors::screen_rect as desktop_rect;
 
 /// デスクトップの GetWindowLongA の番号 `index` の値。
 ///
@@ -157,7 +140,7 @@ impl User {
             caption_icons: sake_user32_core::captionicons::CaptionIcons::default(),
             next_hwnd: 0,
             access: sake_user32_core::accesskeys::AccessKeys::default(),
-            station: super::station::Handed::default(),
+            station: sake_user32_core::station::Handed::default(),
         }
     }
 }

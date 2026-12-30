@@ -6,10 +6,12 @@ use sake_vector::paint::Source;
 use sake_vector::picture::{Drawing, Extend};
 
 use super::*;
+use crate::References;
 use crate::canvases::{Place, Target};
 use crate::tests::put;
 
 const TARGET: ComObject = ComObject(1);
+const LAYER: ComObject = ComObject(2);
 const BRUSH: ComObject = ComObject(3);
 const FOREIGN: ComObject = ComObject(4);
 const FAULTY: ComObject = ComObject(5);
@@ -17,6 +19,7 @@ const SHAPE: ComObject = ComObject(6);
 const ELSEWHERE: ComObject = ComObject(7);
 const OPEN: ComObject = ComObject(8);
 const STYLE: ComObject = ComObject(9);
+const WRITER: ComObject = ComObject(11);
 const RECT: Va = Va::new(0x100);
 const NONE: Va = Va::new(0);
 const ANSWER: Result<Answer, Halt> = Ok(Answer::new(0));
@@ -28,6 +31,15 @@ struct World {
     target: Target,
     /// ブラシの番地 3 は、描く源のビットマップとしても引ける。
     image: Image,
+    /// 増やした参照の番地。
+    added: Vec<u32>,
+}
+
+impl References for World {
+    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
+        self.added.push(at);
+        Ok(())
+    }
 }
 
 impl Targets for World {
@@ -76,6 +88,18 @@ impl Painting for World {
         }
         Ok((&self.image, [Real::ONE; 2]))
     }
+
+    fn layer(&self, at: u32) -> Result<(), D2d1Case> {
+        if at == LAYER.0 { Ok(()) } else { Err(D2d1Case::NotObject) }
+    }
+
+    fn renderer(&self, at: u32) -> Result<Renderer, D2d1Case> {
+        if at == WRITER.0 { Ok(Renderer { target: TARGET.0, brush: BRUSH.0 }) } else { Err(D2d1Case::NotObject) }
+    }
+
+    fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case> {
+        if brush == BRUSH.0 { Ok([Real::ONE; 2]) } else { Err(D2d1Case::UnmeasuredLayer) }
+    }
 }
 
 /// 描き始めたなら `begun`。
@@ -88,7 +112,7 @@ fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
     let mut memory: BTreeMap<u32, u8> = (0x100..0x118).map(|at| (at, 0)).collect();
     // 左上 (0, 0)、右下 (8, 8)、角の半径 (2, 2)。楕円では中心と半径。
     put(&mut memory, 0x100, &[0, 0, 0x4100_0000, 0x4100_0000, 0x4000_0000, 0x4000_0000]);
-    (World { target, image: Image::new([8, 8], format).unwrap() }, memory)
+    (World { target, image: Image::new([8, 8], format).unwrap(), added: Vec::new() }, memory)
 }
 
 fn painter<'a>(world: &'a mut World, memory: &'a mut BTreeMap<u32, u8>) -> Painter<'a> {
@@ -214,5 +238,41 @@ proptest! {
         let canvas = canvas_of(&mut held, TARGET.0).unwrap();
         let drawing = Drawing { image: held.image.clone(), scale: [Real::ONE; 2], opacity: Real::ONE, linear: false, opaque: false, extend: [Extend::Clamp; 2] };
         prop_assert!(spread(&canvas, drawing, None, None).unwrap().is_some());
+    }
+
+    #[test]
+    fn layers_are_pushed_and_held(begun in any::<bool>(), layer in prop::sample::select(vec![0u32, LAYER.0]), brush in prop::sample::select(vec![0u32, BRUSH.0, 1]), options in 0u32..3) {
+        let (mut world, mut memory) = world(begun);
+        let identity = 0x3F80_0000;
+        let words = [0, 0, 0x4100_0000, 0x4100_0000, 0, 0, identity, 0, 0, identity, 0, 0, identity, brush, options];
+        memory.extend((0x200..0x23C).map(|at| (at, 0)));
+        put(&mut memory, 0x200, &words);
+        let answer = push_layer(painter(&mut world, &mut memory), (TARGET, Va::new(0x200), ComObject(layer)));
+        let pushed = begun && options <= 1 && brush != 1;
+        prop_assert_eq!(answer.is_ok(), !begun || options > 1 || brush != 1);
+        prop_assert_eq!(world.target.scene.depth() == 1, pushed);
+        let held = if pushed && layer == LAYER.0 { vec![layer; 2] } else { Vec::new() };
+        prop_assert_eq!(&world.added, &held);
+        prop_assert_eq!(&world.target.held, &held);
+        let unknown = push_layer(painter(&mut world, &mut memory), (TARGET, Va::new(0x200), ComObject(6)));
+        prop_assert!(unknown.is_err());
+    }
+
+    #[test]
+    fn rules_are_filled(thickness in 1u8..4, measuring in 0u32..3, direction in 0u32..2) {
+        let (mut world, mut memory) = world(true);
+        let thick = real(thickness).bits();
+        memory.extend((0x300..0x320).map(|at| (at, 0)));
+        let at = Va::new(0x300);
+        put(&mut memory, 0x300, &[real(8).bits(), thick, 0, 0, direction, 0, 0, measuring]);
+        let line = (WRITER, NONE, Real::ZERO, real(4), at, ComObject(0));
+        prop_assert_eq!(draw_underline(painter(&mut world, &mut memory), line).is_ok(), direction == 0);
+        prop_assert_eq!(world.target.queue.pending(), direction == 0);
+        put(&mut memory, 0x300, &[real(8).bits(), thick, 0, direction, 0, 0, measuring]);
+        prop_assert_eq!(draw_strikethrough(painter(&mut world, &mut memory), line).is_ok(), direction == 0);
+        let effect = (WRITER, NONE, Real::ZERO, real(4), at, ComObject(1));
+        prop_assert!(draw_underline(painter(&mut world, &mut memory), effect).is_err());
+        let missing = (WRITER, NONE, Real::ZERO, real(4), NONE, ComObject(0));
+        prop_assert!(draw_strikethrough(painter(&mut world, &mut memory), missing).is_err());
     }
 }

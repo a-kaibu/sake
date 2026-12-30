@@ -16,7 +16,6 @@ mod compose;
 pub mod drawing;
 mod face;
 mod factory;
-mod fallback;
 mod family;
 mod file;
 use sake_dwrite_core::first;
@@ -27,7 +26,7 @@ mod held;
 mod ink;
 mod layout;
 pub mod layoutvtables;
-pub mod mapchars;
+mod mapchars;
 use sake_dwrite_core::measure;
 mod measuring;
 mod needs;
@@ -74,8 +73,6 @@ pub struct Dwrite {
 /// 呼んだゲストの方法の続き。
 #[derive(Debug, Save)]
 pub enum Next {
-    /// 文字を書体へ割り当てる頼みが、渡す側の方法を呼んだ ([`mapchars::source_answered`])。
-    Mapping(Box<mapchars::Mapping>),
     /// レイアウトを描く頼みが、描き手の方法を呼んだ ([`drawing::answered`])。
     Drawing(Box<drawing::Drawing>),
     /// 行の中のオブジェクトを測る頼みが、オブジェクトの方法を呼んだ ([`measuring::answered`])。
@@ -88,7 +85,6 @@ impl Continues for Dwrite {
     #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
-            Next::Mapping(mapping) => mapchars::source_answered(ctx, *mapping, result, contents),
             Next::Drawing(drawing) => drawing::answered(ctx, *drawing, result, contents),
             Next::Measuring(measuring) => measuring::answered(ctx, *measuring, result, contents),
         }

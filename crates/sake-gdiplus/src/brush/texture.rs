@@ -2,24 +2,25 @@
 //!
 //! 筆は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ。写しを確保できないときの他は、どの関数も最後のエラーを変えない (guest/gdiptex.golden)。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpBrush, GpImage, GpMatrix};
-use crate::cases::GdiplusCase;
+use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpBrush, GpImage};
 use sake::win::ctx::Ctx;
+use sake_gdiplus_core::brush::calls;
+use sake_vector::real::Real;
+
 use crate::Gdiplus;
-use crate::brush::Brush;
-use crate::brush::kind::{change_kind, held_kind, tell_kind};
-use crate::brush::turning::{Turning, give_turn, multiply_turn, set_turn, straighten_brush, turn_brush};
+use crate::brush::{Brush, view};
+use crate::cases::GdiplusCase;
 use crate::image::part::cut_image;
-use crate::image::{Image, share_image};
+use crate::image::share_image;
 use crate::matrix::Matrix;
 use crate::objects;
-use sake_vector::real::Real;
 use crate::status::{Answer, Status};
+
+pub(crate) use sake_gdiplus_rules::brush::Texture;
 
 /// 絵の筆の関数。
 pub static APIS: [Api; 15] = [
@@ -29,38 +30,21 @@ pub static APIS: [Api; 15] = [
     api!(Gdiplus, "GdipCreateTextureIA", create_texture_ia),
     api!(Gdiplus, "GdipCreateTextureIAI", create_texture_ia_i),
     api!(Gdiplus, "GdipGetTextureImage", get_texture_image),
-    api!(Gdiplus, "GdipGetTextureTransform", get_texture_transform),
-    api!(Gdiplus, "GdipGetTextureWrapMode", get_texture_wrap_mode),
-    api!(Gdiplus, "GdipMultiplyTextureTransform", multiply_texture_transform),
-    api!(Gdiplus, "GdipResetTextureTransform", reset_texture_transform),
-    api!(Gdiplus, "GdipRotateTextureTransform", rotate_texture_transform),
-    api!(Gdiplus, "GdipScaleTextureTransform", scale_texture_transform),
-    api!(Gdiplus, "GdipSetTextureTransform", set_texture_transform),
-    api!(Gdiplus, "GdipSetTextureWrapMode", set_texture_wrap_mode),
-    api!(Gdiplus, "GdipTranslateTextureTransform", translate_texture_transform),
+    api!(Gdiplus, "GdipGetTextureTransform", narrow pure(view) calls::texture::get_texture_transform),
+    api!(Gdiplus, "GdipGetTextureWrapMode", narrow pure(view) calls::texture::get_texture_wrap_mode),
+    api!(Gdiplus, "GdipMultiplyTextureTransform", narrow pure(view) calls::texture::multiply_texture_transform),
+    api!(Gdiplus, "GdipResetTextureTransform", narrow pure(view) calls::texture::reset_texture_transform),
+    api!(Gdiplus, "GdipRotateTextureTransform", narrow pure(view) calls::texture::rotate_texture_transform),
+    api!(Gdiplus, "GdipScaleTextureTransform", narrow pure(view) calls::texture::scale_texture_transform),
+    api!(Gdiplus, "GdipSetTextureTransform", narrow pure(view) calls::texture::set_texture_transform),
+    api!(Gdiplus, "GdipSetTextureWrapMode", narrow pure(view) calls::texture::set_texture_wrap_mode),
+    api!(Gdiplus, "GdipTranslateTextureTransform", narrow pure(view) calls::texture::translate_texture_transform),
 ];
 
 /// 塗り方の番号の最小 (WrapModeTile)。
 const TILE: u32 = 0;
 /// 塗り方の番号の最大 (WrapModeClamp)。
 const CLAMP: u32 = 4;
-
-/// 絵の筆。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Texture {
-    /// 筆の持つ絵。
-    pub(crate) image: Image,
-    /// 塗り方の番号 (`GpWrapMode`)。
-    pub(crate) wrap: u32,
-    /// 筆から塗る面への行列。
-    pub(crate) matrix: Matrix,
-}
-
-impl Turning for Texture {
-    fn turned(&mut self) -> &mut Matrix {
-        &mut self.matrix
-    }
-}
 
 /// 絵 `image` の長方形 `area` (無ければ全体) を塗り方 `wrap` で並べる筆を作り、ポインタを `out` へ書く。
 ///
@@ -151,7 +135,7 @@ fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y,
 /// `GdipGetTextureImage(筆, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: [`held_kind`] と [`share_image`] と [`objects::give_object`] の拒むもの
+/// - 拒む: [`objects::held_object`] と [`share_image`] と [`objects::give_object`] の拒むもの
 /// - 後: 筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は筆の絵の写しのポインタを書いて Ok。写しを変えても筆は変わらない @test(sake::guests gdiptex::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
@@ -159,106 +143,12 @@ fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    match held_kind::<Texture>(ctx, API, brush.0)? {
-        Ok(texture) => {
+    match objects::held_object::<Brush>(ctx, API, brush.0)? {
+        Ok(Brush::Texture(texture)) => {
             share_image(ctx, texture.image)?;
             objects::give_object(ctx, API, texture.image, out)
         }
+        Ok(Brush::Solid { .. } | Brush::Hatch { .. } | Brush::Line(_) | Brush::PathGradient(_)) => Err(unsupported(API, GdiplusCase::AnotherBrush)),
         Err(status) => Ok(status.reply()),
     }
-}
-
-/// `GdipGetTextureTransform(筆, 行列)`。
-///
-/// # 契約
-/// - 拒む: [`give_turn`] の拒むもの
-/// - 後: [`give_turn`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
-fn get_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
-    give_turn::<Texture>(ctx, "GdipGetTextureTransform", handles)
-}
-
-/// `GdipGetTextureWrapMode(筆, INT の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`tell_kind`] の拒むもの
-/// - 後: [`tell_kind`] の答えで、塗り方の番号 @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
-fn get_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetTextureWrapMode", brush.0, out, |texture: &Texture| [texture.wrap])
-}
-
-/// `GdipMultiplyTextureTransform(筆, 行列, 順)`。
-///
-/// # 契約
-/// - 拒む: [`multiply_turn`] の拒むもの
-/// - 後: [`multiply_turn`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
-fn multiply_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
-    multiply_turn::<Texture>(ctx, "GdipMultiplyTextureTransform", args)
-}
-
-/// `GdipResetTextureTransform(筆)`。
-///
-/// # 契約
-/// - 拒む: [`straighten_brush`] の拒むもの
-/// - 後: [`straighten_brush`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
-fn reset_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
-    straighten_brush::<Texture>(ctx, "GdipResetTextureTransform", brush.0)
-}
-
-/// `GdipRotateTextureTransform(筆, 角, 順)`。
-///
-/// # 契約
-/// - 拒む: [`turn_brush`] の拒むもの
-/// - 後: [`turn_brush`] の答えで、回転を掛ける @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
-fn rotate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
-    turn_brush::<Texture, _>(ctx, "GdipRotateTextureTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
-}
-
-/// `GdipScaleTextureTransform(筆, x, y, 順)`。
-///
-/// # 契約
-/// - 拒む: [`turn_brush`] の拒むもの
-/// - 後: [`turn_brush`] の答えで、倍率を掛ける @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
-fn scale_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
-    turn_brush::<Texture, _>(ctx, "GdipScaleTextureTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
-}
-
-/// `GdipSetTextureTransform(筆, 行列)`。
-///
-/// # 契約
-/// - 拒む: [`set_turn`] の拒むもの
-/// - 後: [`set_turn`] の答えで、筆の行列を渡された行列に替える @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
-fn set_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
-    set_turn::<Texture, _>(ctx, "GdipSetTextureTransform", handles, |_, by| *by)
-}
-
-/// `GdipSetTextureWrapMode(筆, 塗り方)`。
-///
-/// # 契約
-/// - 拒む: [`change_kind`] の拒むもの
-/// - 後: 筆が NULL なら InvalidParameter、他は Ok。塗り方は、4 より大きければ変わらない @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
-fn set_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetTextureWrapMode", brush.0, |texture: &mut Texture| {
-        if wrap.0 <= CLAMP {
-            texture.wrap = wrap.0;
-        }
-        Ok(())
-    })
-}
-
-/// `GdipTranslateTextureTransform(筆, x, y, 順)`。
-///
-/// # 契約
-/// - 拒む: [`turn_brush`] の拒むもの
-/// - 後: [`turn_brush`] の答えで、平行移動を掛ける @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
-fn translate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
-    turn_brush::<Texture, _>(ctx, "GdipTranslateTextureTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))
 }

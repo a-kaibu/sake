@@ -78,7 +78,6 @@ mod hung;
 pub mod hotkey;
 mod reparent;
 pub mod threadinfo;
-mod wininfo;
 mod words;
 pub(crate) mod wintext;
 pub mod syscolor;
@@ -289,7 +288,7 @@ pub struct User {
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
     /// 渡したデスクトップとウィンドウステーションのハンドル。
-    pub station: station::Handed,
+    pub station: sake_user32_core::station::Handed,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。
     pub exposed: BTreeMap<Hwnd, sake_gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。

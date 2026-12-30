@@ -7,6 +7,8 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod attributes;
+pub mod brush;
 pub mod cap;
 pub mod cases;
 pub mod format;
@@ -14,5 +16,7 @@ pub mod graphics;
 pub mod matrix;
 pub mod objects;
 pub mod path;
+pub mod pen;
+pub mod region;
 #[cfg(test)]
 mod testing;

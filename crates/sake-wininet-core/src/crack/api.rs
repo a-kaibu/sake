@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use super::read::{Parts, Slot, url};
 use super::write::Output;
@@ -25,6 +26,8 @@ pub struct Call {
     pub flags: u32,
     /// URL_COMPONENTS。
     pub parts: Va,
+    /// 呼んだプログラムの番地の幅。
+    pub width: Word,
 }
 
 /// ポインタを返す先の、呼んだ側の URL とは別の入れ物に要るバイトの数。フラグがあり、ポインタを求める部分がある A の呼び出しだけが
@@ -40,7 +43,7 @@ pub fn scratch_size(guest: &mut Guest<'_>, call: Call, wide: bool) -> Result<Opt
     if wide || call.url.get() == 0 || call.parts.get() == 0 {
         return Ok(None);
     }
-    let Some(parts) = Parts::read(guest, call.parts)? else { return Ok(None) };
+    let Some(parts) = Parts::read(guest, call.parts, call.width)? else { return Ok(None) };
     let flagged = Mode::of(call.flags).is_some_and(|mode| mode != Mode::Plain);
     if !(flagged && parts.has(Slot::is_pointer) && parts.has(Slot::holds)) {
         return Ok(None);
@@ -62,7 +65,7 @@ pub fn crack_url(mut guest: Guest<'_>, call: Call, wide: bool, scratch: Option<V
     if call.url.get() == 0 || call.parts.get() == 0 {
         return invalid;
     }
-    let (Some(parts), Some(mode)) = (Parts::read(&mut guest, call.parts)?, Mode::of(call.flags)) else { return invalid };
+    let (Some(parts), Some(mode)) = (Parts::read(&mut guest, call.parts, call.width)?, Mode::of(call.flags)) else { return invalid };
     if mode != Mode::Plain && !parts.has(Slot::holds) {
         return invalid;
     }
