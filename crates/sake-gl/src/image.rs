@@ -1,6 +1,8 @@
 //! ゲストのメモリの画像の並びと、要素の型ごとの変え方 (glReadPixels・glDrawPixels・glBitmap、kikizake の opengl の
 //! read-*・draw-*・bitmap-*、Windows 実機)。
 
+use crate::memory::Places;
+use sake_mem::guest::Va;
 use sake_geom::Size;
 use crate::texture::upload::Elements;
 use sake_geom::Span;
@@ -171,6 +173,17 @@ pub struct Piece {
     pub len: u64,
     /// 初めのバイトの中の、初めの画素のビット (一画素が一ビットの画像だけ。他は 0)。
     pub bit: u8,
+}
+
+impl Piece {
+    /// 画像の先頭 `base` からの、この一部の番地。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットで回る足し算の番地 @test(sake::guests gldib::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn address(&self, base: Va) -> Va {
+        Va::new(Places::bytes(base.get()).wrapped(self.at))
+    }
 }
 
 impl Image {

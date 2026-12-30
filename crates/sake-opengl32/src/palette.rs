@@ -23,7 +23,7 @@ use sake_num::{Absent, OrAbsent};
 
 use super::Opengl32;
 use super::cases::Opengl32Case;
-use super::images::{Pixels, drafted, pixels_at, place, write_part};
+use super::images::{Pixels, drafted, pixels_at, write_part};
 use super::orders::submit;
 use super::query::{ask, ask_both, store};
 use super::teximages::{colors_of, lines_at};
@@ -174,7 +174,7 @@ pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target
         Ok(Some((piece, bytes, image.unit(false))))
     });
     if let Some((piece, bytes, unit)) = made.absent(Absent::Unset, None)
-        && let Some(reply) = write_part(ctx, place(out, &piece), &bytes, unit)?
+        && let Some(reply) = write_part(ctx, piece.address(out), &bytes, unit)?
     {
         return Ok(reply);
     }

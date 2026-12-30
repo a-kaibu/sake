@@ -4,7 +4,7 @@ use sake_geom::Span;
 use sake_mem::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::image::{Image, Packing, Piece, PixelFormat};
+use crate::image::{Image, Packing, PixelFormat};
 use crate::memory::{Bits, Places};
 use crate::number::{index, word};
 use crate::order::Order;
@@ -16,11 +16,6 @@ mod tests;
 
 /// 32 × 32 の 1 ビットの画像。
 const PATTERN: Image = Image { width: 32, height: 32, format: PixelFormat::ColorIndex, packing: Packing::Bits };
-
-/// 画像の先頭 `base` からの、一行の一部 `piece` の番地 (32 ビットで回る)。
-const fn place(base: Va, piece: &Piece) -> Va {
-    Va::new(Places::bytes(base.get()).wrapped(piece.at))
-}
 
 /// `glPolygonStipple(mask)`。模様は呼び出したときに、下の行から読む。
 #[derive(Debug)]
@@ -34,7 +29,7 @@ impl Makes for PolygonStipple {
         let mut pattern = [0u32; 32];
         for (row, bits) in (0..).zip(&mut pattern) {
             let piece = PATTERN.piece(&store, row, Span { start: 0, len: 32 });
-            let bytes = state.guest.read_vec(place(from, &piece), index(word(piece.len)))?;
+            let bytes = state.guest.read_vec(piece.address(from), index(word(piece.len)))?;
             *bits = store.gathered(&bytes, usize::from(piece.bit));
         }
         Ok(Some(Order::Stipple(pattern)))
@@ -50,7 +45,7 @@ pub fn get_polygon_stipple(mut state: View<'_>, (out,): (Va,)) -> Result<Answer,
     let Some((store, pattern)) = state.act(|context, _| Ok((context.pack, context.groups.stipple))) else { return Ok(Answer::new(0)) };
     for (row, bits) in (0..).zip(pattern) {
         let piece = PATTERN.piece(&store, row, Span { start: 0, len: 32 });
-        state.put_bits(place(out, &piece), store.scattered(bits, usize::from(piece.bit), piece.len))?;
+        state.put_bits(piece.address(out), store.scattered(bits, usize::from(piece.bit), piece.len))?;
     }
     Ok(Answer::new(0))
 }
