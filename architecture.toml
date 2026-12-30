@@ -650,9 +650,9 @@ thread_locals = []
 process_globals = []
 
 [component.sake-imagehlp-core]
-about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-pe"]
-optional = ["proptest"]
+about = "imagehlp の計算と、呼んだプロセスのメモリだけに触れる関数。実行の文脈は知らない"
+dependencies = ["sake-num", "flux-rs", "sake-pe", "sake-winapi", "sake-core"]
+optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
