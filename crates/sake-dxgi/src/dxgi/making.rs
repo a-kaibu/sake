@@ -1,5 +1,7 @@
 //! 面を見せる頼み ([`Making`]) の運び方。その場で済む。
 
+use sake_d3d11_core::object::binding::{Reserving, Sealing};
+use super::object::let_go;
 use sake_d3d11_core::object::creating::Building;
 use super::needs;
 use core::fmt::Debug;
@@ -46,5 +48,35 @@ impl Carry<Dxgi> for Building {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("資源を作る頼みは後から届かない"))
+    }
+}
+
+impl Carry<Dxgi> for Reserving {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Building::Reserve(self.0).carry(ctx, keep)
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("区画を取る頼みは後から届かない"))
+    }
+}
+
+impl Carry<Dxgi> for Sealing {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        match self {
+            Sealing::Free(regions) => {
+                regions.into_iter().try_for_each(|region| ctx.free_pages(region))?;
+                Ok(Carried::Now(0, keep))
+            }
+            Sealing::Show(making) => making.carry(ctx, keep),
+            Sealing::Drop(dropped) => {
+                dropped.into_iter().try_for_each(|id| let_go(ctx, id))?;
+                Ok(Carried::Now(0, keep))
+            }
+        }
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("列を閉じる頼みは後から届かない"))
     }
 }

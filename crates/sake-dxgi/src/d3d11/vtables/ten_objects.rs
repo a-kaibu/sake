@@ -1,4 +1,5 @@
 //! 仮想関数の表: Direct3D 10 の資源・見え方・状態・シェーダ。
+use sake_d3d11_core::object::binding::{MapBuffer10, MapLine10, MapPlane10, MapVolume10, UnmapBuffer10, UnmapTexture10};
 use sake_d3d11_core::object::binding::{Begin10, End10};
 use sake_d3d11_core::object::polling::{get_data10};
 use crate::dxgi::views::binding;
@@ -22,8 +23,8 @@ pub static ID3D10BUFFER: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Buffer::GetType", narrow pure(described) resource_type)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::GetEvictionPriority", narrow pure(described) get_eviction_priority)),
-        Slot::Api(api!(D3d11, "ID3D10Buffer::Map", map_buffer10)),
-        Slot::Api(api!(D3d11, "ID3D10Buffer::Unmap", unmap_buffer10)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::Map", narrow step(binding) MapBuffer10)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::Unmap", narrow step(binding) UnmapBuffer10)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::GetDesc", narrow pure(described) resource_desc10)),
     ],
 };
@@ -43,8 +44,8 @@ pub static ID3D10TEXTURE1D: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Texture1D::GetType", narrow pure(described) resource_type)),
         Slot::Api(api!(D3d11, "ID3D10Texture1D::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D10Texture1D::GetEvictionPriority", narrow pure(described) get_eviction_priority)),
-        Slot::Api(api!(D3d11, "ID3D10Texture1D::Map", map_line10)),
-        Slot::Api(api!(D3d11, "ID3D10Texture1D::Unmap", unmap_texture10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::Map", narrow step(binding) MapLine10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::Unmap", narrow step(binding) UnmapTexture10)),
         Slot::Api(api!(D3d11, "ID3D10Texture1D::GetDesc", narrow pure(described) resource_desc10)),
     ],
 };
@@ -64,8 +65,8 @@ pub static ID3D10TEXTURE2D: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Texture2D::GetType", narrow pure(described) resource_type)),
         Slot::Api(api!(D3d11, "ID3D10Texture2D::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D10Texture2D::GetEvictionPriority", narrow pure(described) get_eviction_priority)),
-        Slot::Api(api!(D3d11, "ID3D10Texture2D::Map", map_plane10)),
-        Slot::Api(api!(D3d11, "ID3D10Texture2D::Unmap", unmap_texture10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::Map", narrow step(binding) MapPlane10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::Unmap", narrow step(binding) UnmapTexture10)),
         Slot::Api(api!(D3d11, "ID3D10Texture2D::GetDesc", narrow pure(described) resource_desc10)),
     ],
 };
@@ -85,8 +86,8 @@ pub static ID3D10TEXTURE3D: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Texture3D::GetType", narrow pure(described) resource_type)),
         Slot::Api(api!(D3d11, "ID3D10Texture3D::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D10Texture3D::GetEvictionPriority", narrow pure(described) get_eviction_priority)),
-        Slot::Api(api!(D3d11, "ID3D10Texture3D::Map", map_volume10)),
-        Slot::Api(api!(D3d11, "ID3D10Texture3D::Unmap", unmap_texture10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::Map", narrow step(binding) MapVolume10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::Unmap", narrow step(binding) UnmapTexture10)),
         Slot::Api(api!(D3d11, "ID3D10Texture3D::GetDesc", narrow pure(described) resource_desc10)),
     ],
 };

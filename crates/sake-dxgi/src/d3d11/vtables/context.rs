@@ -1,5 +1,6 @@
 //! 直ちの文脈の仮想関数の表。
 
+use sake_d3d11_core::object::binding::{FinishCommandList, Map, Unmap};
 use sake_d3d11_core::object::binding::{ClearDepthStencilView, ClearRenderTargetView, ClearUnorderedAccessViewFloat, ClearUnorderedAccessViewUint, ClearView, CopyResource, CopyStructureCount, CopySubresourceRegion, CopySubresourceRegion1, Dispatch, DispatchIndirect, Draw, DrawIndexed, DrawIndexedInstanced, DrawIndexedInstancedIndirect, DrawInstanced, DrawInstancedIndirect, GenerateMips, ResolveSubresource, UpdateSubresource, UpdateSubresource1};
 use sake_d3d11_core::object::binding::{Begin, End, ExecuteCommandList, GetPredication, SetPredication};
 use sake_d3d11_core::object::polling::{discard_resource, discard_view, discard_view1, get_data, get_resource_min_lod, set_resource_min_lod};
@@ -12,9 +13,7 @@ use crate::dxgi::views::binding;
 use sake_d3d11_core::object::context::{get_type, context_word, mark_with_number, annotation_status, ia_set_primitive_topology, ia_get_primitive_topology};
 use sake_d3d11_core::object::viewports::{rs_set_viewports, rs_get_viewports, rs_set_scissor_rects, rs_get_scissor_rects};
 use crate::dxgi::views::contexts;
-use crate::d3d11::command::{finish_command_list};
 use crate::d3d11::context_state::swap_context_state;
-use crate::d3d11::map::{map, unmap};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -37,8 +36,8 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSSetShader", narrow step(binding) SetShader<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DrawIndexed", narrow step(binding) DrawIndexed)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Draw", narrow step(binding) Draw)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Map", map)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Unmap", unmap)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Map", narrow step(binding) Map)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Unmap", narrow step(binding) Unmap)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::PSSetConstantBuffers", narrow step(binding) SetConstantBuffers<Pixel>)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IASetInputLayout", narrow step(binding) SetInputLayout)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::IASetVertexBuffers", narrow step(binding) SetVertexBuffers)),
@@ -137,7 +136,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Flush", narrow step(binding) Flush)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetType", narrow pure(contexts) get_type)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetContextFlags", narrow pure(contexts) context_word)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::FinishCommandList", finish_command_list)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::FinishCommandList", narrow step(binding) FinishCommandList)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CopySubresourceRegion1", narrow step(binding) CopySubresourceRegion1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::UpdateSubresource1", narrow step(binding) UpdateSubresource1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardResource", narrow pure(polling) discard_resource)),
