@@ -1,5 +1,6 @@
 //! CoCreateInstance で作る DirectDraw とクリッパ。作った物は Initialize を呼ぶまで使えない (guest/ddcom.golden)。
 
+use crate::ddraw::faces::Interfaced as _;
 use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
