@@ -673,7 +673,7 @@ process_globals = []
 
 [component.sake-input]
 about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-user32-core", "sake-imm32-core", "sake-input-core", "sake-num", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-user32-core", "sake-imm32-core", "sake-input-core", "sake-xinput-core", "sake-num", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1544,6 +1544,17 @@ process_globals = []
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-xinput-core]
+about = "XInput の関数の処理。ゲストの実行には触れない"
+dependencies = ["flux-rs", "kome", "sake-save", "sake-winapi"]
+optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

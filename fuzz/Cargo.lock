@@ -1351,6 +1351,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-user32-core",
+ "sake-xinput-core",
 ]
 
 [[package]]
@@ -2203,6 +2204,16 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-xinput-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
