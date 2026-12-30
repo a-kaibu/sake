@@ -2,6 +2,8 @@
 
 pub mod bits;
 pub mod block;
+pub mod calling;
+pub mod cases;
 pub mod chain;
 pub mod copy;
 pub mod declaration;
