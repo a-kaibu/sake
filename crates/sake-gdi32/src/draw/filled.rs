@@ -6,7 +6,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_raster::gdi::figure::Figure;
 use sake_raster::gdi::path::{Loops, Path};
 
-use super::clip::combine_clip;
+use sake_gdi32_core::clipping::combine_clip;
 use super::*;
 use sake::win::args::{Hdc, Number};
 use sake::win::ctx::Ctx;
@@ -141,7 +141,7 @@ pub(crate) fn select_clip_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Num
     let Some(mode) = Mode::of(mode.0) else { return Ok(Reply::Return(FALSE)) };
     match region(ctx, API, dc)? {
         Ok(region) => {
-            combine_clip(ctx, API, dc.0, region, mode)?;
+            combine_clip(ctx.dll_mut(), (dc, mode), region).map_err(|halt| stopped(API, halt))?;
             Ok(Reply::Return(TRUE))
         }
         Err(reply) => Ok(reply),

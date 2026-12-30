@@ -5,6 +5,9 @@ use sake_ordered::BTreeMap;
 
 use super::Canvas;
 use crate::brushing::Tile;
+use crate::clipping;
+use crate::regions::Regions;
+use crate::surface::Held;
 use crate::dash::ChosenPen;
 use crate::dc::{Attributes, Hgdi};
 use crate::state::{Bitmap, ChosenFont, DcState, Device, Made, Surface};
@@ -19,11 +22,12 @@ pub struct Fake {
     pen: Option<Pen>,
     brush: Option<Brush>,
     state: Option<(Hgdi, DcState)>,
+    regions: BTreeMap<Hgdi, Held>,
 }
 
 impl Default for Fake {
     fn default() -> Self {
-        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None }
+        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None, regions: BTreeMap::new() }
     }
 }
 
@@ -107,4 +111,34 @@ pub fn dc(bitmap: Hgdi) -> DcState {
         font: ChosenFont::new(Hgdi(5)),
         system: None,
     })
+}
+
+impl Regions for Fake {
+    fn region(&self, handle: Hgdi) -> Option<&Held> {
+        self.regions.get(&handle)
+    }
+
+    fn region_mut(&mut self, handle: Hgdi) -> Option<&mut Held> {
+        self.regions.get_mut(&handle)
+    }
+
+    fn add_region(&mut self, region: Held) -> Option<Hgdi> {
+        let handle = Hgdi(0x100_u32.saturating_add(sake_num::Clamped::clamped(self.regions.len())));
+        self.regions.insert(handle, region);
+        Some(handle)
+    }
+}
+
+impl clipping::Table for Fake {
+    fn dc(&self, dc: Hgdi) -> Option<&DcState> {
+        self.state.as_ref().filter(|(known, _)| *known == dc).map(|(_, state)| state)
+    }
+
+    fn dc_mut(&mut self, dc: Hgdi) -> Option<&mut DcState> {
+        self.state.as_mut().filter(|(known, _)| *known == dc).map(|(_, state)| state)
+    }
+
+    fn windows(&self) -> &WindowSurfaces {
+        &self.surfaces
+    }
 }
