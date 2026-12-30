@@ -37,20 +37,20 @@ use crate::{Comctl32, needs};
 
 /// 画像の並びの関数。
 pub static APIS: [Api; 15] = [
-    api!(Comctl32, "ImageList_Add", narrow step(lists) Making<Add>),
-    api!(Comctl32, "ImageList_AddMasked", narrow step(lists) Making<AddMasked>),
+    api!(Comctl32, "ImageList_Add", step(lists) Making<Add>),
+    api!(Comctl32, "ImageList_AddMasked", step(lists) Making<AddMasked>),
     api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
     api!(Comctl32, "ImageList_Destroy", step(lists) Destroy),
     api!(Comctl32, "ImageList_Draw", step(lists) Draw),
-    api!(Comctl32, "ImageList_DrawEx", narrow step(lists) DrawEx),
-    api!(Comctl32, "ImageList_GetBkColor", narrow pure(lists) get_bk_color),
+    api!(Comctl32, "ImageList_DrawEx", step(lists) DrawEx),
+    api!(Comctl32, "ImageList_GetBkColor", pure(lists) get_bk_color),
     api!(Comctl32, "ImageList_GetIconSize", pure(lists) get_icon_size),
-    api!(Comctl32, "ImageList_GetImageCount", narrow pure(lists) get_image_count),
-    api!(Comctl32, "ImageList_GetImageInfo", narrow pure(lists) get_image_info),
+    api!(Comctl32, "ImageList_GetImageCount", pure(lists) get_image_count),
+    api!(Comctl32, "ImageList_GetImageInfo", pure(lists) get_image_info),
     api!(Comctl32, "ImageList_Read", narrow step(reading::reader) ImageListRead, loads Metrics),
     api!(Comctl32, "ImageList_Remove", step(lists) Making<Remove>),
     api!(Comctl32, "ImageList_ReplaceIcon", step(lists) ReplaceIcon),
-    api!(Comctl32, "ImageList_SetBkColor", narrow step(lists) Making<SetBkColor>),
+    api!(Comctl32, "ImageList_SetBkColor", step(lists) Making<SetBkColor>),
     api!(Comctl32, "ImageList_SetIconSize", step(lists) Making<SetIconSize>),
 ];
 

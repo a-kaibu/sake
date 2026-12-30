@@ -1,5 +1,7 @@
 //! 覚えた並びを尋ねて壊す。
 
+use sake_winapi::args::FromArg;
+use sake_winapi::portable::ImageInfoAt;
 use proptest::prelude::*;
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::Grain;
@@ -45,7 +47,7 @@ proptest! {
         prop_assert_eq!(get_image_count(world.view(), (handle,)).map(|answer| answer.value), Ok(list.count));
         prop_assert_eq!(get_icon_size(world.view(), (handle, Va::new(OUT), Va::new(OUT.saturating_add(4)))).map(|answer| answer.value), Ok(1));
         prop_assert_eq!(world.view().guest.words::<2>(Va::new(OUT)), Ok(list.size));
-        let inside = get_image_info(world.view(), (handle, Index(index), Va::new(OUT)));
+        let inside = get_image_info(world.view(), (handle, Index(index), ImageInfoAt::from_arg(OUT)));
         prop_assert_eq!(inside.map(|answer| answer.value), Ok(u32::from(index < list.count)));
 
         let mut deleted = Vec::new();
