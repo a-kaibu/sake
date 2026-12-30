@@ -250,7 +250,6 @@ impl Default for Gdi {
     }
 }
 
-
 impl Gdi {
     /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。
     ///
