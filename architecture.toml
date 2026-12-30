@@ -156,7 +156,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-geom", "sake-ordered", "sake-win64"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-geom", "sake-ordered", "sake-win64", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -166,7 +166,7 @@ process_globals = []
 
 [component.sake-comctl32-core]
 about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

@@ -740,6 +740,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-win64",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -751,6 +752,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

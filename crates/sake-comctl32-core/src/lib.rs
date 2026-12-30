@@ -19,3 +19,4 @@ extern crate flux_core;
 
 #[cfg(kani)]
 mod proofs;
+pub mod version;
