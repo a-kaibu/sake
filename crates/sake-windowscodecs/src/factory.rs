@@ -36,7 +36,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
 mod bitmaps;
-mod created;
+pub(crate) mod created;
 
 use created::factories;
 use sake_windowscodecs_core::factory::calls;

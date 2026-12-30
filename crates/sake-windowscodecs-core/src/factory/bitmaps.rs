@@ -96,9 +96,9 @@ pub struct State<'a> {
 type Stepped = Result<Step<Wanted, Next>, Halt>;
 
 /// 途中の拒みの答え。`fresh` なら部品の表を初めて読んだので最後のエラーを 0 にする。
-fn refused(stop: Stop, fresh: bool) -> Stepped {
+pub(super) fn answered(stop: Stop, fresh: bool) -> Result<Answer, Halt> {
     let answer = settled(Err(stop))?;
-    Ok(Step::Done(if fresh { Answer::fail(WinError::SUCCESS, answer.value) } else { answer }))
+    Ok(if fresh { Answer::fail(WinError::SUCCESS, answer.value) } else { answer })
 }
 
 /// 工場で、出力先が NULL でないこと。
@@ -119,7 +119,7 @@ const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
 }
 
 /// 番地の GUID の形式。知らない形式は部品の表を引いて断る。
-fn format_at(state: &mut State<'_>, at: Va, fresh: &mut bool) -> Result<Format, Stop> {
+pub(super) fn format_at(state: &mut State<'_>, at: Va, fresh: &mut bool) -> Result<Format, Stop> {
     let guid = state.guest.read::<16>(at)?;
     if let Some(format) = format_of(guid) {
         return Ok(format);
@@ -140,7 +140,7 @@ fn making(size: Size, format: Format, palette: Option<Palette>, held: Held, out:
 
 /// ブロックを取った後と、物を作った後。
 fn resume(mut state: State<'_>, next: Next, reply: Option<u32>) -> Stepped {
-    let Some(reply) = reply else { return refused(Stop::Refused(Refusal::OutOfMemory), false) };
+    let Some(reply) = reply else { return answered(Stop::Refused(Refusal::OutOfMemory), false).map(Step::Done) };
     match next {
         Next::Blank { size, format, stride, now, out } => {
             let palette = matches!(format, Format::Index(_)).then(Palette::default);
@@ -187,7 +187,7 @@ impl Operation for CreateBitmap {
         });
         match planned {
             Ok((wanted, next)) => Ok(Step::Ask(wanted, next)),
-            Err(stop) => refused(stop, fresh),
+            Err(stop) => answered(stop, fresh).map(Step::Done),
         }
     }
 
@@ -225,7 +225,7 @@ impl Operation for CreateBitmapFromMemory {
         });
         match planned {
             Ok((wanted, next)) => Ok(Step::Ask(wanted, next)),
-            Err(stop) => refused(stop, fresh),
+            Err(stop) => answered(stop, fresh).map(Step::Done),
         }
     }
 
