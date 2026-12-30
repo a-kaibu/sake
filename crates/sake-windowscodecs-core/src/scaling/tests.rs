@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use proptest::prelude::*;
-use sake_image::{Format, Held, Interpolation, Scaler, Shrink, Size};
+use sake_image::{Depth, Format, Held, Interpolation, Scaler, Shrink, Size};
 
 use super::*;
 use crate::testing::kinds;
@@ -30,5 +30,17 @@ proptest! {
         let new = State::New;
         prop_assert_eq!(new.ready().err(), Some(Refusal::NotInitialized));
         prop_assert_eq!(new.format(), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn whole_lines_are_asked_only_for_eight_bit_colors_and_grays(depth in prop_oneof![Just(Depth::One), Just(Depth::Two), Just(Depth::Four), Just(Depth::Eight)]) {
+        let indexed = !native(Format::Index(depth));
+        prop_assert!(indexed);
+        let wide = !native(Format::Rgba64) && !native(Format::Cmyk32) && !native(Format::Alpha8);
+        prop_assert!(wide);
+        let plain = native(Format::Bgr24) && native(Format::Gray8) && native(Format::Pbgra32);
+        prop_assert!(plain);
     }
 }
