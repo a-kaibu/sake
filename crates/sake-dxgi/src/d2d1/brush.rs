@@ -10,7 +10,7 @@ pub(in crate::d2d1) mod radial;
 pub(in crate::d2d1) mod bitmap;
 pub(super) mod stops;
 pub(super) mod view;
-pub(super) use stops::{Stops, stops, create_gradient_stop_collection};
+pub(super) use stops::{Stops, stops};
 
 /// 単色のブラシ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

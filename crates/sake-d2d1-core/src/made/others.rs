@@ -16,7 +16,7 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 const WRONG_DOMAIN: u32 = 0x8899_0015;
 
 /// 出力先に NULL を書いて `failure` を返す。
-fn refuse(mut guest: Guest<'_>, out: Va, failure: u32) -> Made {
+pub(super) fn refuse(mut guest: Guest<'_>, out: Va, failure: u32) -> Made {
     put(&mut guest, out, &[0])?;
     Ok(Step::Done(Answer::new(failure)))
 }
