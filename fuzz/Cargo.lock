@@ -976,6 +976,7 @@ dependencies = [
  "sake-user32",
  "sake-usp10-core",
  "sake-uxtheme-core",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1786,6 +1787,7 @@ dependencies = [
  "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-save",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -1891,8 +1893,10 @@ name = "sake-uxtheme-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
