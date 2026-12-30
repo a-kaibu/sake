@@ -35,3 +35,5 @@ exact	crates/sake-advapi32-core/src/lsa/by_name.rs#LookupNames::resume crates/sa
 fragment	crates/sake-advapi32-core/src/lsa/query.rs#QueryInformationPolicy::start crates/sake-advapi32-core/src/lsa/rights.rs#EnumerateAccountRights::start	ハンドルの確かめは call の granted に抽出済みで、残りは断るときに NTSTATUS をそのまま答える形だけ。確かめる順と書く所は関数ごとに違う。意図した写し
 exact	crates/sake-rpcrt4-core/src/uuid/tests.rs#guest crates/sake-user32-core/src/dpi/sizes/tests.rs#guest crates/sake-wtsapi32-core/src/server/tests.rs#guest	試験のゲストを作る一行。純粋な crate の試験は互いに依存せず、試験の支えのために crate の依存を増やさない
 exact	crates/sake-d3d9-core/src/d3d8/held/tests.rs#Thing::remains crates/sake-d3d9-core/src/d3d8/lock/tests.rs#Face::remains crates/sake-d3d9-core/src/d3d8/resource/tests.rs#Thing::remains crates/sake-d3d9-core/src/d3d8/surfaces/tests.rs#Held::remains	試験の別々の偽の種類が Counting の約束を満たす一行で、どちらも消すと何も残さない。意図した写し
+exact	crates/sake-advapi32-core/src/testing.rs#process crates/sake-shlwapi-core/src/testing.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない
+exact	crates/sake-dnsapi-core/src/tests.rs#wide crates/sake-shlwapi-core/src/spec/calls/tests.rs#wide	試験で UTF-16 の文字列のバイトを作る一行。試験の支えのために crate の依存を増やさない

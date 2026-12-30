@@ -12,7 +12,19 @@ use sake_kernel32::look::{Looked, look};
 use sake_kernel32::compare;
 use sake::win::args::Hwnd;
 
+use sake_winapi::guest::Guest;
+
 use super::Shlwapi;
+
+/// 呼んだプロセスのメモリの口。
+pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Guest<'a> {
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    Guest::new(env, process)
+}
+
+/// 状態もメモリも使わない関数の借りるもの。
+pub(super) const fn stateless(_: &mut Ctx<'_, '_, Shlwapi>) {}
 
 /// スレッド `thread` が COM を初期化しているか (ole32 の CoInitialize の回数)。
 ///

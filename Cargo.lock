@@ -2978,6 +2978,7 @@ dependencies = [
  "sake-save",
  "sake-shlwapi-core",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2985,11 +2986,14 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]
