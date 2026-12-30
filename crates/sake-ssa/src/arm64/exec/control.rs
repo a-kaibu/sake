@@ -1,11 +1,11 @@
 //! 分岐、戻り先、システムの命令。
 
-use sake_arm64::exec::fixed;
+use sake_arm64::exec::{LINE, fixed};
 use sake_arm64::fp::Status;
 use sake_arm64::inst::{Branch, JumpKind, MemSize, System, SystemRegister, WritableRegister};
 use sake_arm64::{Gpr, Index, Size};
 use crate::ir::{Bin, Value};
-use crate::arm64::Effect;
+use crate::arm64::{Data, Effect};
 use super::{ArmExec};
 
 impl ArmExec<'_> {
@@ -82,7 +82,12 @@ impl ArmExec<'_> {
                 let addr = self.reg(rt);
                 self.b.effect(Effect::Load { size: MemSize::B1, addr });
             }
-            System::ZeroBlock(_) | System::InvalidateCode(_) => return None,
+            System::ZeroBlock(rt) => {
+                let at = self.reg(rt);
+                let addr = self.b.bin_c(Bin::And, at, !(LINE - 1));
+                self.store(addr, Data::Zeros);
+            }
+            System::InvalidateCode(_) => return None,
         }
         Some(())
     }

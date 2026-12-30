@@ -60,7 +60,7 @@ impl Counting<Private> for Kind {
             Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Volume(_) | Kind::Declaration(_) | Kind::Shader(_) => {}
             Kind::Device(device) => remains.pinned = device.pinned(),
             Kind::StateBlock(block) => remains.pinned = objects_in(&block.values),
-            Kind::Query(query) => forget_query(table, query.device, this)?,
+            Kind::Query(query) => forget_query(table, query.device(), this)?,
             Kind::SwapChain(chain) => {
                 remains.pinned = chain.backs.all();
                 for back in &remains.pinned {

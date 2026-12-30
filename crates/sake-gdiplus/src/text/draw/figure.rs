@@ -64,7 +64,7 @@ impl Text<'_> {
                 match style {
                     Style::Fine => {
                         for spot in &run.spots {
-                            letters.push(sized.fine(spot.glyph, (quarter.of(spot.x), quarter.of(line.base))).ok_or(GdiplusCase::UndrawableLetter)?);
+                            letters.push(sized.fine(spot.glyph, sake_geom::Point { x: quarter.of(spot.x), y: quarter.of(line.base) }).ok_or(GdiplusCase::UndrawableLetter)?);
                         }
                     }
                     Style::Bare => {

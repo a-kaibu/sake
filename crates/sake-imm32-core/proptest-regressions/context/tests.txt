@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0cd1ae4f1a5561939b4c3a5b196ebccae38790b3f42bfe023fded68f0dd78247 # shrinks to calls = [Associate(2, 131073)]

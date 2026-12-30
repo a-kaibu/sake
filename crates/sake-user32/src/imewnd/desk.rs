@@ -1,0 +1,42 @@
+//! imm32 の見る user32 の状態 ([`sake_user32_core::imedesk::Desk`])。
+
+use kome::ThreadId;
+use sake::win::error::WinError;
+use sake_user32_core::cases::User32Case;
+use sake_user32_core::imedesk::Desk;
+use sake_user32_core::send::Windows;
+use sake_user32_core::stray::absent;
+
+use super::{Known, default_window};
+use crate::{Hwnd, User};
+
+impl Windows for User {
+    fn thread_of(&self, hwnd: Hwnd) -> Option<ThreadId> {
+        self.window(hwnd.0).map(|window| window.thread)
+    }
+}
+
+impl Desk for User {
+    fn focus(&self, thread: ThreadId) -> Option<Hwnd> {
+        self.queues.get(&thread).and_then(|queue| queue.focus.hwnd())
+    }
+
+    fn association(&self, hwnd: Hwnd) -> Option<u32> {
+        self.ime_contexts.get(&hwnd).copied()
+    }
+
+    fn associate(&mut self, hwnd: Hwnd, context: Option<u32>) {
+        match context {
+            Some(context) => self.ime_contexts.insert(hwnd, context),
+            None => self.ime_contexts.remove(&hwnd),
+        };
+    }
+
+    fn default_window(&mut self, thread: ThreadId) -> Result<Option<Hwnd>, kome::Resource> {
+        default_window(self, thread)
+    }
+
+    fn stray(&self, hwnd: Hwnd) -> Result<WinError, User32Case> {
+        absent(&Known { ime: &self.ime_windows, inherited: &self.inherited }, hwnd)
+    }
+}

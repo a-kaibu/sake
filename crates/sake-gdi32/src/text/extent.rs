@@ -29,6 +29,7 @@ use super::font::Font;
 use super::raster::{self, raster_of};
 use sake_num::{Absent, OrAbsent};
 use super::smooth::bytes_trace;
+use sake_gdi32_core::runs::{Plain, Total};
 use super::system::SystemFace;
 use super::{control, default_font, linked, memfont_error, memfont_of, metrics, raster_ends, sansserif, sans_serif_of, sysfont_of, system, system_advance, system_codes, system_error, truetype, wire};
 
@@ -82,7 +83,7 @@ fn japanese_code(unit: Unit) -> Option<u32> {
         Some(_) | None => return None,
     };
     let found = decoded.ok().and_then(|units| units.first().copied());
-    Some(u32::from(found.unwrap_or(REPLACEMENT)))
+    Some(u32::from(found.absent(Absent::Empty, REPLACEMENT)))
 }
 
 /// 幅を測った第一バイトか。
@@ -177,7 +178,7 @@ impl Ruler<'_> {
     #[flux_rs::spec(fn(&Self, &Gdi, &str, &[u8]) -> Result<i32, End>)]
     fn width(&self, gdi: &Gdi, api: &'static str, bytes: &[u8]) -> Result<i32, End> {
         let too_wide = || unsupported(api, Gdi32Case::TooWide);
-        let mut width = 0i32;
+        let mut width = Total::default();
         match *self {
             Ruler::System(face, logical) if face.code_page == CodePage::Japanese => {
                 let mut rest = units(bytes);
@@ -188,17 +189,17 @@ impl Ruler<'_> {
                         let code = japanese_code(unit).ok_or_else(|| unsupported(api, Gdi32Case::NonAsciiCharacter))?;
                         system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error))?
                     };
-                    width = width.checked_add(advance).ok_or_else(too_wide)?;
+                    width = width.plus(advance).ok_or_else(too_wide)?;
                 }
             }
             Ruler::System(face, logical) => return western_width(gdi, api, face, logical, bytes),
             Ruler::Raster => {
                 for &byte in bytes {
-                    width = width.checked_add(raster_width(api, byte)?).ok_or_else(too_wide)?;
+                    width = width.plus(raster_width(api, byte)?).ok_or_else(too_wide)?;
                 }
             }
         }
-        Ok(width)
+        Ok(width.0)
     }
 }
 
@@ -209,12 +210,12 @@ impl Ruler<'_> {
 /// - 後: 文字の送り幅の和 @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u8]) -> Result<i32, End>)]
 fn western_width(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, bytes: &[u8]) -> Result<i32, End> {
-    let mut width = 0i32;
+    let mut width = Total::default();
     for code in system_codes(gdi, api, face, logical, bytes)? {
         let advance = system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error))?;
-        width = width.checked_add(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+        width = width.plus(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     }
-    Ok(width)
+    Ok(width.0)
 }
 
 /// ビットマップの書体のバイト `byte` の幅。
@@ -337,7 +338,7 @@ pub fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32,
             metrics::measure_memfont(ttf, logical, bytes, extra, false).map_err(|error| memfont_error(api, error))?.width
         };
         let measured = truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
-        return Ok((narrow(width)?, narrow(measured.first().copied().unwrap_or(0))?));
+        return Ok((narrow(width)?, narrow(measured.first().copied().absent(Absent::Empty, 0))?));
     }
     if let Some(ruler) = Ruler::of(gdi, api, dc)? {
         let width = if bytes.is_empty() { 0 } else { ruler.width(gdi, api, bytes)? };
@@ -347,15 +348,14 @@ pub fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32,
     if let Some(font) = raster_of(gdi, TextDc::new(gdi, api, dc)?) {
         let ends = raster_ends(font, api, bytes, extra)?;
         let [height, ..] = font.longs;
-        return Ok((ends.last().copied().map_or(Ok(0), narrow)?, narrow(height)?));
+        return Ok((ends.last().copied().map(narrow).absent(Absent::Empty, Ok(0))?, narrow(height)?));
     }
     default_font(gdi, api, TextDc::new(gdi, api, dc)?)?;
     let (width, chars) = if bytes.is_empty() { (0, 0) } else {
         let measured = metrics::measure_system(bytes, false).ok_or(unsupported(api, Gdi32Case::ControlCharacter))?;
         (measured.width, measured.chars)
     };
-    let spaced = width.wrapping_add(u32::from_le_bytes(extra.to_le_bytes()).wrapping_mul(chars));
-    Ok((spaced.cast_signed(), metrics::HEIGHT.cast_signed()))
+    Ok((Plain { width, chars }.spaced(extra), metrics::HEIGHT.cast_signed()))
 }
 
 /// 字の並びの大きさの共通の処理 (GetTextExtentPoint32A と GetTextExtentPointA)。

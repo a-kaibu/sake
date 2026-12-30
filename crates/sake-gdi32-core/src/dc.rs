@@ -4,9 +4,11 @@
 
 pub mod brush_origin;
 pub mod calls;
+mod lent;
 pub mod mapping;
 mod table;
 
+pub use lent::Lent;
 pub use table::Dcs;
 mod miter;
 

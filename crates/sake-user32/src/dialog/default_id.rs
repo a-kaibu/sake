@@ -49,7 +49,7 @@ pub(super) fn root(user: &User, dialog: Hwnd) -> Hwnd {
 /// - 後: モジュールの説明の段を始め、終われば TRUE @test(sake::guests dlgdefid::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32) -> Result<Reply, End> {
-    let steps = match super::child_by_id(ctx.dll(), dialog, id) {
+    let steps = match super::child_by_id(&ctx.dll().windows, dialog, id) {
         Some(to) => vec![ask(to, WM_GETDLGCODE, 0, 0), follow(Act::Retarget { dialog, to, id })],
         None => moved(ctx, dialog, id, None)?,
     };

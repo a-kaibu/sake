@@ -10,7 +10,7 @@ use super::verify::{Fault, Warning, verify};
 use super::{Body, DESCRIPTOR_UNFLAGGED, Descriptor, Elements, Layout, Parameter, Range, Root, Sampler, Version};
 
 /// 版。
-fn version() -> impl Strategy<Value = Version> {
+pub(crate) fn version() -> impl Strategy<Value = Version> {
     prop_oneof![Just(Version::V10), Just(Version::V11), Just(Version::V12)]
 }
 
@@ -68,7 +68,7 @@ fn numbered(mut root: Root<Body>) -> Root<Body> {
 }
 
 /// 検査を通る記述。
-fn accepted() -> impl Strategy<Value = Root<Body>> {
+pub(crate) fn accepted() -> impl Strategy<Value = Root<Body>> {
     (vec((0u32..8, body()), 0..5), vec(sampler(), 0..3), 0u32..0x80)
         .prop_map(|(parameters, samplers, flags)| numbered(Root { parameters: parameters.into_iter().map(|(visibility, body)| Parameter { visibility, body }).collect(), samplers, flags }))
 }
@@ -97,7 +97,7 @@ fn kept(mut root: Root<Body>, version: Version) -> Root<Body> {
 }
 
 /// `root` を版 `version` の塊にする。
-fn blob(root: &Root<Body>, version: Version) -> Vec<u8> {
+pub(crate) fn blob(root: &Root<Body>, version: Version) -> Vec<u8> {
     let verified = verify(asked(root)).expect("検査を通る記述");
     let part = rts0::encode(&verified, version).expect("32 ビットに収まる");
     assemble(&[(rts0::TAG, &part)]).expect("32 ビットに収まる")

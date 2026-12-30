@@ -18,6 +18,7 @@ sake-ordered.workspace = true
 sake-save.workspace = true
 sake-shlwapi-core.workspace = true
 sake-user32.workspace = true
+sake-winapi.workspace = true
 sake.workspace = true
 
 [lints]

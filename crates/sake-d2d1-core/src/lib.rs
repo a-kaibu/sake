@@ -8,6 +8,7 @@ mod proofs;
 mod tests;
 pub mod arguments;
 pub mod bbrush;
+pub mod bitmaps;
 pub mod cases;
 pub mod cleartype;
 pub mod dc;

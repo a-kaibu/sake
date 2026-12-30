@@ -44,7 +44,7 @@
 - D3DStripShader の旗: 1 は RDEF・STAT、2 は SDBG・SPDB・RPLY、4 は SMID・SDTL・PERF・CRPT、8 は PRIV、16 は RTS0。他の旗は見ない。NULL の出力先だけは E_FAIL。旗が 0 でも新しい入れ物を作る。
 - D3DSetBlobPart が置けるのは 10 (PRIV) と 12 (ILDN) だけ。同じ印の区画を全て除いて最後に置く。残す区画に同じ印が並ぶと、どれも最初のものの中身になる (数と順は変わらない。D3DStripShader はそれぞれの中身を残す)。置けない番号・旗・NULL か 0 バイトの中身は、検査和より先に D3DERR_INVALIDCALL。
 
-## 反映 (guest/d3dreflect.golden、guest/d3dreflectbad.golden、guest/d3dreflectkin.golden、guest/d3dreflectedge.golden)
+## 反映 (guest/d3dreflect.golden、guest/d3dreflectbad.golden、guest/d3dreflectkin.golden、guest/d3dreflectedge.golden、guest/d3dreflectsign.golden)
 
 - D3DReflect が作れるのは ID3D11ShaderReflection と ID3D12ShaderReflection の二つの IID だけ (IUnknown と 10・10.1 の IID は E_INVALIDARG)。どちらも同じ仮想関数の表で、違いは割り当ての構造体の後ろに空間と番号が付くことだけ。できた反映の QueryInterface は IUnknown と両方の IID に答える。
 - 確かめる順は、入れ物、検査和、IID、要る区画、NULL の出力先。要る区画 (入力の署名・出力の署名・本体) が一つでも無ければ E_INVALIDARG。

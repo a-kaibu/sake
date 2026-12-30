@@ -5,7 +5,9 @@ use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
-use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
+use crate::d2d1::bitmap::{copy_from_render_target, create_bitmap};
+use crate::d2d1::bitmap::view::bitmaps;
+use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1, stop_collections};
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
@@ -168,13 +170,13 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSize", bitmap_get_size)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelSize", bitmap_get_pixel_size)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelFormat", bitmap_get_pixel_format)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetDpi", bitmap_get_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromBitmap", copy_from_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSize", narrow pure(bitmaps) bitmap_calls::get_size)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelSize", narrow pure(bitmaps) bitmap_calls::get_pixel_size)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelFormat", narrow pure(bitmaps) bitmap_calls::get_pixel_format)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetDpi", narrow pure(bitmaps) bitmap_calls::get_dpi)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromBitmap", narrow pure(bitmaps) bitmap_calls::copy_from_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromRenderTarget", copy_from_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", copy_from_memory)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", narrow pure(bitmaps) bitmap_calls::copy_from_memory)),
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", get_options)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", get_surface)),

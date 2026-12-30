@@ -1,6 +1,7 @@
 //! Arm64 のブロック: 持ち上げ・簡約・重複ロードの削減が、参照実行器 (sake-arm64) と止まり方・状態・メモリまで一致し、簡約の
 //! 前後が全ての入口の状態で同値である。
 
+use proptest::prelude::*;
 use sake_ordered::BTreeSet;
 
 use sake_arm64::exec::{fetch_decode, step};
@@ -51,9 +52,9 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
     assert!(kept.wrapping_mul(10) < lifted.wrapping_mul(8), "値 {lifted} 個が {kept} 個にしか減らない");
     let kinds = [
         "Data(Address", "Data(AddSub", "Data(AddSubCarry", "Data(Logic", "Data(MoveWide", "Data(Bitfield", "Data(Extract", "Data(ShiftBy", "Data(Divide", "Data(Unary", "Data(MultiplyAdd",
-        "Data(MultiplyAddLong", "Data(MultiplyHigh", "Data(Select", "Data(Compare", "Branch(Always", "Branch(If", "Branch(Compare", "Branch(Test", "Branch(Register", "Memory(Load", "Memory(Store",
+        "Data(MultiplyAddLong", "Data(MultiplyHigh", "Data(Select", "Data(Compare", "Data(Crc", "Branch(Always", "Branch(If", "Branch(Compare", "Branch(Test", "Branch(Register", "Memory(Load", "Memory(Store",
         "Memory(LoadPair", "Memory(StorePair", "Memory(LoadAcquire", "Memory(StoreRelease", "Memory(LoadExclusive", "Memory(LoadExclusivePair", "Memory(StoreExclusive", "Memory(StoreExclusivePair",
-        "Memory(Atomic", "Memory(CompareSwap", "Memory(CompareSwapPair", "System(Hint(Nop", "System(Barrier(Memory", "System(ClearExclusive", "System(Read", "System(Write", "System(DataCache",
+        "Memory(Atomic", "Memory(CompareSwap", "Memory(CompareSwapPair", "System(Hint(Nop", "System(Barrier(Memory", "System(ClearExclusive", "System(Read", "System(Write", "System(DataCache", "System(ZeroBlock",
         "Vector(Logic", "Vector(Lanes", "Vector(Pairs", "Vector(Across", "Vector(AcrossLong", "Vector(PairsLong", "Vector(Unary", "Vector(Shift", "Vector(Narrow", "Vector(NarrowHigh", "Vector(Widen",
         "Vector(Long", "Vector(Wide", "Arrange(Reverse", "Arrange(Permute", "Arrange(Extract", "Arrange(Table", "Arrange(Duplicate", "Arrange(FromGpr", "Arrange(InsertGpr", "Arrange(InsertLane",
         "Arrange(ToGpr", "Arrange(Immediate", "Arrange(LogicImmediate", "VectorMemory(Load", "VectorMemory(Store", "VectorMemory(LoadPair", "VectorMemory(StorePair", "VectorMemory(LoadStructure",
@@ -62,7 +63,8 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
     ];
     // 不正確の印が立っていないという仮定が当たっても外れても、同じに動く。
     sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});
-    let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
+    // レジスタを一つ持つ命令の名前は、その番号まで続く。
+    let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.iter().any(|name: &String| name.strip_prefix(kind).is_some_and(|rest| rest.is_empty() || rest.starts_with('(')))).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?} ({seen:?})");
 }
 
@@ -85,6 +87,27 @@ fn program(words: &[u32]) -> Flat {
         slot.copy_from_slice(&word.to_le_bytes());
     }
     Flat { base: CODE, read_only: READ_ONLY, bytes }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// CRC32 と CRC32C の全ての幅の持ち上げは、簡約の後も参照実行器と同じ値になる。
+    #[test]
+    fn arm64_crc32_matches_the_reference(crc in any::<u64>(), value in any::<u64>()) {
+        // crc32b/h/w/x と crc32cb/ch/cw/cx の w0, w1, (w か x)2
+        for word in [0x1AC2_4020u32, 0x1AC2_4420, 0x1AC2_4820, 0x9AC2_4C20, 0x1AC2_5020, 0x1AC2_5420, 0x1AC2_5820, 0x9AC2_5C20] {
+            let ram = program(&[word]);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1);
+            let mut cpu = Cpu::new(CODE);
+            cpu.set(Gpr::X(Index::new(1).unwrap()), Size::X, crc);
+            cpu.set(Gpr::X(Index::new(2).unwrap()), Size::X, value);
+            let entry = cpu;
+            step(&mut cpu, &mut ram.clone()).unwrap();
+            prop_assert_eq!(eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu);
+        }
+    }
 }
 
 /// 命令の種類だけで決めた区切りは、持ち上げが実際に終わる所と同じ。
