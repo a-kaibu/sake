@@ -68,6 +68,7 @@ mod child;
 pub(super) mod children;
 use super::{Family, Hwnd, Life, Rect, Role};
 use sake_user32_core::placing::Placing;
+use sake_user32_core::dialog::window::{DS_ABSALIGN, DS_CENTER, TemplateStyle, created, frame_bits, kept_frame, measured};
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
@@ -92,38 +93,14 @@ pub static APIS: [Api; 11] = [
 
 /// RT_DIALOG。
 const RT_DIALOG: u16 = 5;
-/// DS_3DLOOK。
-const DS_3DLOOK: u32 = 0x0004;
 /// DS_FIXEDSYS (DS_SETFONT と一緒に DS_SHELLFONT。[`shell_face`])。
 const DS_FIXEDSYS: u32 = 0x0008;
-/// DS_MODALFRAME。
-const DS_MODALFRAME: u32 = 0x0080;
-/// DS_CONTEXTHELP (DS_MODALFRAME と一緒のものを測った。WS_EX_CONTEXTHELP を足す)。
-const DS_CONTEXTHELP: u32 = 0x2000;
-/// WS_EX_CONTEXTHELP。
-const WS_EX_CONTEXTHELP: u32 = 0x0400;
-/// DS_CENTER。
-const DS_CENTER: u32 = 0x0800;
-/// DS_ABSALIGN: 位置を画面の左上から測る。
-const DS_ABSALIGN: u32 = 0x0001;
-/// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER・DS_CONTEXTHELP)。
-const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP | DS_ABSALIGN;
-/// 題名の欄とシステムメニューのあるポップアップの様式 (WS_POPUP・WS_CAPTION・WS_SYSMENU。Windows 実機 guest/dxmenu.golden の style・ex: 拡張の
-/// 様式に WS_EX_WINDOWEDGE が付く)。
-const MENU_POPUP: u32 = 0x80C8_0000;
-/// 題名の欄の無い、ダイアログの枠だけのポップアップの様式 (WS_POPUP・WS_DLGFRAME。Windows 実機 guest/dlgnofont.golden の thin: 拡張の
-/// 様式に WS_EX_WINDOWEDGE が付く)。
-const THIN_POPUP: u32 = 0x8040_0000;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_TABSTOP。
 const WS_TABSTOP: u32 = 0x0001_0000;
-/// WS_EX_DLGMODALFRAME。
-pub(super) const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
-/// WS_EX_CONTROLPARENT。
-const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// DWLP_MSGRESULT。
 const DWLP_MSGRESULT: usize = 0;
 /// DWLP_DLGPROC。
@@ -546,16 +523,15 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if style & super::family::WS_CHILD != 0 {
         return child::create(ctx, opening);
     }
-    let lone_help = style & DS_CONTEXTHELP != 0 && style & DS_MODALFRAME == 0;
-    if style & 0xFFFF & !DS_MEASURED != 0 || lone_help || template.ex_style != 0 {
+    if !measured(Styles { style, ex_style: template.ex_style }) {
         return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
     }
     let center = style & DS_CENTER != 0;
     let (handle, units) = template_font(ctx, template)?;
-    let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
+    let upper = frame_bits(style);
     let [_, _, width, height] = to_pixels(Units { x: 0, y: 0, cx: i32::from(template.units.cx), cy: i32::from(template.units.cy) }, base(units));
-    let (frame_style, frame_ex) = if matches!(upper & !super::frame::WS_CLIPSIBLINGS, MENU_POPUP | THIN_POPUP) {
-        (upper, super::frame::WS_EX_WINDOWEDGE)
+    let (frame_style, frame_ex) = if let Some(edge) = kept_frame(upper) {
+        (upper, edge)
     } else {
         let frame = super::frame::placement(API, Styles { style: upper, ex_style: 0 }, super::frame::Given { x: 0, y: 0, cx: width.cast_unsigned(), cy: height.cast_unsigned() }, super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
         (frame.style, frame.ex_style)
@@ -592,20 +568,14 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     };
     let window = placed(Point { x: left, y: top }, outer);
     let client = insets.inner(window);
-    let mut ex_style = frame_ex | WS_EX_CONTROLPARENT;
-    if style & DS_MODALFRAME != 0 {
-        ex_style |= WS_EX_DLGMODALFRAME;
-    }
-    if style & DS_CONTEXTHELP != 0 {
-        ex_style |= WS_EX_CONTEXTHELP;
-    }
+    let made = created(Styles { style: frame_style, ex_style: frame_ex }, TemplateStyle(style));
     let disabled = match mode {
         Mode::Modal => owner,
         Mode::Modeless => None,
     };
     let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
     let shape = Shape {
-        class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
+        class: SystemClass::Dialog, style: made.style, ex_style: made.ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;

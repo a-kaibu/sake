@@ -1,9 +1,11 @@
 //! ダイアログの単位と書体の高さの換え方。
 
+pub mod number;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+pub mod window;
 
 use crate::styles::WS_BORDER;
 use crate::template::Styles;
@@ -29,6 +31,15 @@ pub const fn default_id_answer(id: Option<u32>) -> u32 {
         Some(id) => DC_HASDEFID << 16 | (id & 0xFFFF),
         None => DC_HASDEFID << 16 | IDOK,
     }
+}
+
+/// WM_COMMAND の wParam の下の語に入る、ボタンの番号 `id`。
+///
+/// # 契約
+/// - 後: 番号の下位の 16 ビット @test(a_command_carries_the_low_word)
+#[must_use]
+pub const fn command_id(id: u32) -> u32 {
+    id & 0xFFFF
 }
 
 /// ダイアログの単位で書いた位置と大きさ。

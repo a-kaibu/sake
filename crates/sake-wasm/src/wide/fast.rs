@@ -45,6 +45,8 @@ pub(super) enum Access {
     StoreVector(u32),
     /// v128 の局所変数二つを、続く 32 バイトに書く。
     StoreVectors([u32; 2]),
+    /// 0 を続く 64 バイトに書く。
+    StoreZeros,
 }
 
 impl Access {
@@ -52,12 +54,13 @@ impl Access {
     ///
     /// # 契約
     /// - 後: 触れるバイト数 @flux @test(x64_accesses_take_the_fast_path)
-    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 32})]
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 64})]
     pub(super) const fn bytes(self) -> u32 {
         match self {
             Access::Load(Read::Word(size)) | Access::Store(size, _) => size.bytes(),
             Access::Load(Read::Vector) | Access::StorePair(_) | Access::StoreVector(_) => 16,
             Access::StoreVectors(_) => 32,
+            Access::StoreZeros => 64,
         }
     }
 }
@@ -98,7 +101,7 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
     let (tag, done) = match access {
         Access::Load(Read::Word(_)) => (0, BlockType::Result(ValType::I64)),
         Access::Load(Read::Vector) => (0, BlockType::Result(ValType::V128)),
-        Access::Store(..) | Access::StorePair(_) | Access::StoreVector(_) | Access::StoreVectors(_) => (WRITE_TAG, BlockType::Empty),
+        Access::Store(..) | Access::StorePair(_) | Access::StoreVector(_) | Access::StoreVectors(_) | Access::StoreZeros => (WRITE_TAG, BlockType::Empty),
     };
     code.push(Instruction::Block(done));
     code.push(Instruction::Block(BlockType::Empty));
@@ -156,6 +159,14 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
             code.push(Instruction::LocalGet(PLACE));
             code.push(Instruction::LocalGet(high));
             code.push(Instruction::V128Store(guest(16, 0)));
+        }
+        Access::StoreZeros => {
+            code.push(Instruction::LocalSet(PLACE));
+            for offset in [0, 16, 32, 48] {
+                code.push(Instruction::LocalGet(PLACE));
+                code.push(Instruction::V128Const(0));
+                code.push(Instruction::V128Store(guest(offset, 0)));
+            }
         }
     }
     code.push(Instruction::Br(1));

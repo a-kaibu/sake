@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use super::{text_start, text_width};
 use super::*;
 use crate::listview::scroll::Width;
 
@@ -28,5 +29,21 @@ proptest! {
             Ok(x) if x < widths.first().copied().unwrap_or(0) => prop_assert_eq!(found, Some(0)),
             Ok(_) | Err(_) => prop_assert_eq!(found, None),
         }
+    }
+}
+
+proptest! {
+    /// 像の後ろの文字は、像の幅だけ右にずれる。
+    #[test]
+    fn the_text_starts_after_the_image(icon in 0_u32..1000) {
+        prop_assert_eq!(text_start(icon), text_start(0).saturating_add(icon));
+        prop_assert_eq!(text_start(0), 2);
+    }
+
+    /// 一字ずつの和は、広い数で足した和と同じで、収まらなければ答えない。
+    #[test]
+    fn letter_widths_add_up(letters in proptest::collection::vec(prop_oneof![0_i32..100, Just(i32::MAX)], 0..5)) {
+        let wide: i64 = letters.iter().map(|&letter| i64::from(letter)).sum();
+        prop_assert_eq!(text_width(&letters), i32::try_from(wide).ok());
     }
 }

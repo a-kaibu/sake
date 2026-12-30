@@ -2,6 +2,7 @@
 
 use super::{BLUE, GREEN, RED, THRESHOLDS, kept, level, tone, white};
 use super::Channels;
+use sake_geom::Point;
 use sake_raster::color::Rgb;
 
 /// 三つの明るさの表は、0 から始まって減らず、最後の値の和が 65535 (どの色の和も 16 ビットからあふれない)。
@@ -34,10 +35,10 @@ fn gdi_halftone_ends() {
         1 => Channels::Rgb565,
         _ => Channels::Full,
     };
-    assert!(!white(tone(Rgb { red: 0, green: 0, blue: 0 }, from), x, y));
+    assert!(!white(tone(Rgb { red: 0, green: 0, blue: 0 }, from), Point { x, y }));
     let lightest = Rgb { red: 255, green: 255, blue: 255 };
-    assert!(white(tone(lightest, from), x, y));
+    assert!(white(tone(lightest, from), Point { x, y }));
     let (red, green, blue): (u8, u8, u8) = kani::any();
     let color = Rgb { red, green, blue };
-    assert!(white(tone(color, from), x, y) == (level(kept(color, from)) >= THRESHOLDS[(y % 16) as usize][(x % 16) as usize]));
+    assert!(white(tone(color, from), Point { x, y }) == (level(kept(color, from)) >= THRESHOLDS[(y % 16) as usize][(x % 16) as usize]));
 }

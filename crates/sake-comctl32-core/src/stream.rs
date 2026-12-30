@@ -24,6 +24,46 @@ pub const MAGIC: u32 = 0x4C49;
 /// 見出しの版。
 pub const VERSION: u32 = 0x0101;
 
+/// 帯の画素の大きさと行の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bits {
+    /// 画素のバイト数。
+    pub len: u32,
+    /// 行の数。
+    pub rows: u32,
+}
+
+impl Bits {
+    /// 一行のバイト数。
+    ///
+    /// # 契約
+    /// - 後: バイト数を行の数で割った商。行が無ければ 0 @test(sake-comctl32-core::stream tests::a_row_is_the_share_of_one_line)
+    #[must_use]
+    pub fn row(self) -> u32 {
+        self.len.checked_div(self.rows).absent(Absent::DividedByZero, 0)
+    }
+}
+
+/// 残りの画素と、今読めたバイト数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Progress {
+    /// 読む前の残り。
+    pub left: u32,
+    /// 読めた数。
+    pub got: u32,
+}
+
+impl Progress {
+    /// 読んだ後の残り。
+    ///
+    /// # 契約
+    /// - 後: 残りから読めた数を引いた数 (0 より下がらない) @test(sake-comctl32-core::stream tests::reading_lowers_what_is_left)
+    #[must_use]
+    pub const fn remaining(self) -> u32 {
+        self.left.saturating_sub(self.got)
+    }
+}
+
 /// 流れの見出し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Head {

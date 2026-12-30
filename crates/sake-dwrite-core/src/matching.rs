@@ -226,5 +226,8 @@ pub fn ranking(shapes: &[Shape], wanted: Shape) -> Vec<Chosen> {
     order
 }
 
+#[cfg(kani)]
+pub mod proofs;
+
 #[cfg(test)]
 mod tests;

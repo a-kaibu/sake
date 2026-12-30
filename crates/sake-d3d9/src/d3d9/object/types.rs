@@ -1,5 +1,7 @@
 //! 装置の物の形。
 
+use sake_d3d9_core::common::table;
+
 use super::*;
 
 /// SetPrivateData で持たせたもの。
@@ -11,30 +13,17 @@ pub(in crate::d3d9) enum Private {
     Object(u32),
 }
 
-impl Private {
-    /// 参照を一つ持つオブジェクト。
-    pub(super) fn object(self) -> Option<u32> {
+impl table::Held for Private {
+    fn referenced(&self) -> Option<u32> {
         match self {
             Private::Bytes(_) => None,
-            Private::Object(object) => Some(object),
+            Private::Object(object) => Some(*object),
         }
     }
 }
 
 /// 一つのオブジェクト。
-#[derive(Debug, Save)]
-pub(in crate::d3d9) struct Object {
-    /// 見せる参照の数。
-    pub(super) refs: u32,
-    /// 参照の数に現れない留めの数。
-    pub(super) pins: u32,
-    /// 持たせたデータ。
-    pub(in crate::d3d9) private: BTreeMap<Guid, Private>,
-    /// 優先の度合い (SetPriority)。
-    pub(in crate::d3d9) priority: u32,
-    /// 種類と状態。
-    pub(super) kind: Kind,
-}
+pub(in crate::d3d9) type Object = table::Object<Kind, Private>;
 
 /// 面の持ち主と中身。
 #[derive(Debug, Save)]

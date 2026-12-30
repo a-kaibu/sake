@@ -2,17 +2,16 @@
 
 use sake_d3d9_core::d3d9::sizes::total;
 use sake_save::Save;
-use sake_ordered::BTreeMap;
 
 use super::D3d9;
 use super::block::Block;
 use super::chain::Chain;
 use super::code::Stage;
-use super::declaration::Declaration;
+use sake_d3d9_core::d3d9::declaration::Declaration;
 use super::device::{Device, USAGE_RENDERTARGET};
 use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
-use super::query::Query;
-use super::shader::Shader;
+use sake_d3d9_core::d3d9::query::Query;
+use sake_d3d9_core::d3d9::shader::Shader;
 use super::texture::{Form, Place, Texture};
 use super::validator::Validator;
 use super::vtables;
@@ -23,8 +22,7 @@ use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_d3d9_core::common::Guid;
-use sake_d3d9_core::common::lives::{self, Link};
+use sake_d3d9_core::common::lives;
 use sake_d3d9_core::d3d9::reset::Held;
 use sake::win::ole32::com::Interface;
 use sake::win::state;
@@ -114,7 +112,8 @@ impl D3d9 {
     /// 作った区画 `addr` を、見せる参照 `refs` のオブジェクトとして覚える。
     #[flux_rs::spec(fn(&mut Self, u32, u32, Kind))]
     pub(super) fn adopt(&mut self, addr: u32, refs: u32, kind: Kind) {
-        self.objects.insert(addr, Object { refs, pins: 0, private: BTreeMap::new(), priority: 0, kind });
+        let owner = kind.owner();
+        self.objects.insert(addr, Object::new(refs, owner, kind));
     }
 }
 

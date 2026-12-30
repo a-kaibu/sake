@@ -8,6 +8,31 @@ pub const SMALLEST: u32 = 40;
 /// PROPSHEETPAGE の受け取る最大の大きさ。
 const LARGEST: u32 = 4096;
 
+/// PROPSHEETPAGEW を写すときに残す旗。
+const FLAGS_WIDE: u32 = 0x0000_3FFF;
+
+/// PROPSHEETPAGEW の写しに書く旗。
+///
+/// # 契約
+/// - 後: 下の 14 ビットだけの旗 @test(sake-comctl32-core::sheet tests::wide_copies_keep_the_low_flags)
+#[must_use]
+pub const fn narrowed(flags: u32) -> u32 {
+    flags & FLAGS_WIDE
+}
+
+/// 参照の数に足す数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counted(pub u32);
+
+/// 数 `value` に `by` を足した参照の数。
+///
+/// # 契約
+/// - 後: 32 ビットで回り込む和 (-1 を足せば一つ減る) @test(sake-comctl32-core::sheet tests::counting_up_and_down_returns)
+#[must_use]
+pub const fn recounted(value: u32, Counted(by): Counted) -> u32 {
+    value.wrapping_add(by)
+}
+
 /// 受け取る旗。
 pub const FLAGS_KNOWN: u32 = 0x0007_FFFF;
 
