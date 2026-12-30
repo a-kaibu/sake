@@ -22,7 +22,8 @@ use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::connected;
 use crate::ws2_32::resolve;
 use crate::ws2_32::selected::{self, Selection};
-use crate::ws2_32::socket::{SOCKET_ERROR, held};
+use crate::ws2_32::shared::held;
+use sake_net_core::sockets::SOCKET_ERROR;
 use sake_net_core::winsock::stream::Failure;
 
 /// 続ける呼び出し。
@@ -108,7 +109,8 @@ fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let waiting = ctx.dll_mut().waiting.remove(&thread).ok_or(state("止まった呼び出しの覚えが無い"))?;
     let handle = Handle(waiting.socket);
-    let open = matches!(ctx.dll().sockets.lookup(handle, held(ctx, handle)), Lookup::Open(key) if key == waiting.key);
+    let pointed = held(ctx, handle);
+    let open = matches!(ctx.dll().sockets.lookup(handle, pointed), Lookup::Open(key) if key == waiting.key);
     // select は閉じたソケットを自分で数える。
     if !open && !matches!(waiting.call, Call::Select(_)) {
         let error = match waiting.call {

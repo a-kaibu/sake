@@ -1,5 +1,7 @@
 //! DWriteCreateFactory の処理 (Windows 実機 guest/dwfactory.golden)。工場の区画と面を決めるのは殻で、[`Wanted`] で頼む。
 
+pub mod makers;
+pub mod substitution;
 #[cfg(test)]
 mod tests;
 

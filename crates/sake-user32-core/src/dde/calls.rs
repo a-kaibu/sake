@@ -7,6 +7,7 @@ mod strings;
 
 use kome::ThreadId;
 use sake_core::end::Case;
+use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Handle, Number};
 use sake_winapi::error::WinError;
@@ -37,6 +38,12 @@ fn refused(case: DdeCase) -> Halt {
     Halt::Refused(Case::from(case))
 }
 
+/// GetSystemMetrics と共にする、プロセスで一度だけの準備。最初の実体を作る DdeInitialize が済ませる (guest/dde5.golden)。
+pub trait MetricsPreparation {
+    /// 準備が済んだことにする。
+    fn first_instance(&mut self);
+}
+
 /// DDEML の状態と呼んだスレッドと、そのメモリ。
 pub struct View<'a> {
     /// DDEML の状態。
@@ -45,6 +52,10 @@ pub struct View<'a> {
     pub thread: ThreadId,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
+    /// ANSI のコードページ。
+    pub page: CodePage,
+    /// GetSystemMetrics と共にする準備。
+    pub metrics: &'a mut dyn MetricsPreparation,
 }
 
 impl Dde {
@@ -90,7 +101,7 @@ impl Dde {
 ///
 /// 読み書きできない番地か、別のスレッドの実体。
 pub fn initialize(view: View<'_>, (at, callback, _filter, reserved): (Va, Ptr, Flags, Number)) -> Result<Answer, Halt> {
-    let View { dde, thread, mut guest } = view;
+    let View { dde, thread, mut guest, metrics, .. } = view;
     if reserved.0 != 0 {
         return Ok(Answer::new(INVALID_PARAMETER));
     }
@@ -104,7 +115,51 @@ pub fn initialize(view: View<'_>, (at, callback, _filter, reserved): (Va, Ptr, F
     guest.write(at, &id.to_le_bytes())?;
     dde.last = id;
     dde.instances.insert(id, Instance { thread, error: 0, callback: callback != Ptr::new(0) });
-    Ok(if first { Answer::fail(WinError::SUCCESS, 0) } else { Answer::new(0) })
+    if !first {
+        return Ok(Answer::new(0));
+    }
+    metrics.first_instance();
+    Ok(Answer::fail(WinError::SUCCESS, 0))
+}
+
+/// `DdeCreateStringHandleA`。
+///
+/// # Errors
+///
+/// [`create`] と同じ。
+pub fn create_a(view: View<'_>, args: (Number, Va, Flags)) -> Result<Answer, Halt> {
+    let strings = Strings { wide: false, page: view.page };
+    create(view, strings, args)
+}
+
+/// `DdeCreateStringHandleW`。
+///
+/// # Errors
+///
+/// [`create`] と同じ。
+pub fn create_w(view: View<'_>, args: (Number, Va, Flags)) -> Result<Answer, Halt> {
+    let strings = Strings { wide: true, page: view.page };
+    create(view, strings, args)
+}
+
+/// `DdeQueryStringA`。
+///
+/// # Errors
+///
+/// [`query`] と同じ。
+pub fn query_a(view: View<'_>, args: (Number, Handle, Va, Number, Flags)) -> Result<Answer, Halt> {
+    let strings = Strings { wide: false, page: view.page };
+    query(view, strings, args)
+}
+
+/// `DdeQueryStringW`。
+///
+/// # Errors
+///
+/// [`query`] と同じ。
+pub fn query_w(view: View<'_>, args: (Number, Handle, Va, Number, Flags)) -> Result<Answer, Halt> {
+    let strings = Strings { wide: true, page: view.page };
+    query(view, strings, args)
 }
 
 /// `DdeUninitialize(実体)`。

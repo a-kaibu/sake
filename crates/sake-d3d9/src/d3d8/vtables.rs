@@ -10,12 +10,12 @@ pub use self::device::{IDIRECT3DDEVICE8};
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d8::{blocks, bound, clear, drawing, copying, create, lock, release, surfaces, targets};
 use sake_d3d9_core::d3d8::{buffer, query};
-use super::chain::create_additional_swap_chain;
+use sake_d3d9_core::d3d8::framing;
 use super::paint::presenter;
 use sake_d3d9_core::d3d8::present;
 use super::cursor::fronted;
 use sake_d3d9_core::d3d8::cursor;
-use super::device::{create_device, queried};
+use super::device::{framing, queried};
 use sake_d3d9_core::d3d8::held;
 use super::factory::adapters;
 use sake_d3d9_core::d3d8::factory;
@@ -25,7 +25,6 @@ use sake_d3d9_core::d3d8::fixed as calls;
 use super::misc::odds;
 use sake_d3d9_core::d3d8::misc;
 use sake_d3d9_core::d3d8::render;
-use super::reset::{reset};
 use super::resource::{releasable, resourcing};
 use sake_d3d9_core::d3d8::resource;
 use sake_d3d9_core::d3d8::shader;
@@ -52,7 +51,7 @@ pub static IDIRECT3D8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3D8::CheckDepthStencilMatch", pure(adapters) factory::check_depth_stencil_match::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3D8::GetDeviceCaps", pure(adapters) factory::get_adapter_caps::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterMonitor", pure(adapters) factory::get_adapter_monitor::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3D8::CreateDevice", create_device)),
+        Slot::Api(api!(D3d8, "IDirect3D8::CreateDevice", step(framing) framing::CreateDevice<Kind>)),
     ],
 };
 

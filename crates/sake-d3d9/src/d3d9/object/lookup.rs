@@ -96,23 +96,6 @@ impl D3d9 {
         Ok((kind.com_kind(), buffer))
     }
 
-    /// 状態のブロック `this`。
-    pub(in crate::d3d9) fn block(&self, api: &'static str, this: u32) -> Result<&Block, End> {
-        let Kind::StateBlock(block) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotStateBlock));
-        };
-        Ok(block)
-    }
-
-    /// [`D3d9::block`] の書き換えられる形。
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Block, End>)]
-    pub(in crate::d3d9) fn block_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Block, End> {
-        let Kind::StateBlock(block) = self.kind_mut(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotStateBlock));
-        };
-        Ok(block)
-    }
-
     /// スワップチェーン `this`。
     pub(in crate::d3d9) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::SwapChain(chain) = self.kind(api, this)? else {
@@ -128,14 +111,6 @@ impl D3d9 {
             return Err(unsupported(api, D3d9Case::NotSwapChain));
         };
         Ok(chain)
-    }
-
-    /// 頂点かピクセルのシェーダー `this`。
-    pub(in crate::d3d9) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
-        let Kind::Shader(shader) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotShader));
-        };
-        Ok(shader)
     }
 
     /// 検査 `this` の書き換えられる状態。

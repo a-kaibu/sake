@@ -1,7 +1,6 @@
 //! DirectWrite の値の範囲・準備の順・地域の名前の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
 use super::color::uncolored;
-use super::factory::{Method, method_of};
 use sake_dwrite_core::units::character;
 use super::fallback::{Bond, Group, Language, Link, Opening};
 use sake_dwrite_core::groups::{group_at, within};
@@ -11,20 +10,6 @@ use super::real;
 use super::text::measured;
 use sake::win::Reply;
 use sake::win::ole32::com::IID_IUNKNOWN;
-
-/// 五つの方法だけがあり、NLS に尋ねるかと名前の形を見るかが分かれる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_substitution_methods() {
-    let number: u32 = kani::any();
-    let expected = match number {
-        2 => Some(Method::Keep),
-        0 | 3 => Some(Method::Culture),
-        1 | 4 => Some(Method::Script),
-        _ => None,
-    };
-    assert_eq!(method_of(number), expected);
-}
 
 /// 任意の IID のうち、IUnknown と `ids` だけに面があり、IUnknown は `unknown`、`ids` は主な面。
 fn answers_only(ids: &[[u8; 16]], unknown: Face) {

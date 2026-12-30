@@ -55,7 +55,7 @@ pub use self::far::{Far, answer};
 /// 復帰先へのつなぎを持たないブロック `blocks` の module ([`joined`])。
 ///
 /// # 契約
-/// - 前: 先頭は昇順 @caller
+/// - 前: 最初が入口で、中で移る分岐は並びの後か入口へのもの @caller
 /// - 拒む: [`joined`] と同じ
 /// - 後: [`joined`] と同じ @test(x64_modules_run_the_same_as_the_reference)
 #[must_use]
@@ -68,7 +68,7 @@ pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u
 /// ([`region`]) の module。
 ///
 /// # 契約
-/// - 前: 先頭は昇順 @caller
+/// - 前: 最初が入口で、中で移る分岐は並びの後か入口へのもの @caller
 /// - 拒む: 約束の成り立たないブロックか、命令の無いブロックがあるか、ブロックが無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `env.chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
 #[must_use]

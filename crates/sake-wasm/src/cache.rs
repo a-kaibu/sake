@@ -167,9 +167,10 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 拒む: 同じ先頭のブロックを置いていなければ `None` (新しいブロックは置く)
     /// - 後: `running` のブロックを、まだ世代を確かめず使ってもいないものとして置く。同じ先頭の古いブロックは外し、その module @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T) -> Option<M> {
-        let old = self.remove(running.span.start);
+        let start = content.entry();
+        let old = self.remove(start);
         self.bytes = self.bytes.saturating_add(content.wasm().len());
-        self.entries.insert(running.span.start, Entry { module, content, watch: running.watch, gate, checked: None, used: false, called: false });
+        self.entries.insert(start, Entry { module, content, watch: running.watch, gate, checked: None, used: false, called: false });
         old
     }
 

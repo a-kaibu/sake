@@ -1,7 +1,6 @@
 //! Direct3D 9 の規則の証明: Clear の範囲、装置の設定の語、版の番号。Windows 実機との照合は
 //! guest/d3d9init.c・d3d9caps.c・d3d9pure.c の縦断試験。
 
-use super::bind::takes_frequency;
 use super::clear::clipped;
 use sake_d3d9_core::d3d9::copy::{extent};
 use super::device::dialog_answer;
@@ -44,13 +43,4 @@ fn d3d9_clear_rects() {
 fn d3d9_dialog_answers() {
     let scene: bool = kani::any();
     assert_eq!(dialog_answer(scene), if scene { 0x8876_086C } else { 0 });
-}
-
-/// 受ける割合は、0 でなく、インデックスと実体の印の両方は無く、実体の印は 0 番の流れに付かないもの。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_stream_frequencies() {
-    let (stream, setting): (u32, u32) = (kani::any(), kani::any());
-    let (indexed, instanced) = (setting >> 30 & 1 == 1, setting >> 31 == 1);
-    assert_eq!(takes_frequency(stream, setting), setting != 0 && !(indexed && instanced) && !(instanced && stream == 0));
 }
