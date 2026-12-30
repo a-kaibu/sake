@@ -14,6 +14,7 @@ pub mod execute;
 pub mod fileinfo;
 pub mod fileop;
 pub mod folders;
+pub mod item;
 pub mod itemlist;
 pub mod mkdir;
 pub mod store;

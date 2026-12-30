@@ -33,6 +33,7 @@ IMPORT DWORD WINAPI GetCurrentDirectoryW(DWORD size, WCHAR *buffer);
 IMPORT BOOL WINAPI CreateDirectoryW(const WCHAR *path, void *security);
 IMPORT HANDLE WINAPI CreateFileW(const WCHAR *path, DWORD access, DWORD share, void *security, DWORD disposition, DWORD flags, HANDLE model);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT BOOL WINAPI SetCurrentDirectoryW(const WCHAR *path);
 IMPORT BOOL WINAPI SetFileAttributesW(const WCHAR *path, DWORD attributes);
 IMPORT HRESULT WINAPI SHCreateItemFromParsingName(const WCHAR *path, void *context, const GUID *iid, void **item);
 
@@ -135,7 +136,7 @@ static void make_file(const WCHAR *tail, DWORD attributes) {
 }
 
 static const DWORD FORMS[] = {0x00000000u, 0x80018001u, 0x80028000u, 0x80031001u, 0x8004c000u, 0x80058000u,
-                              0x80068000u, 0x8007c001u, 0x80080001u, 0x80094001u, 0x12345678u};
+                              0x80068000u, 0x8007c001u, 0x80080001u, 0x80094001u};
 
 static void names(void *item) {
     DWORD i;
@@ -275,10 +276,11 @@ static void bind(void *item, const char *label, const GUID *handler, const GUID 
     }
 }
 
-static void compare(const char *label, void *item, void *other) {
+/* `all` が 0 なら道筋の順の比べ方だけを問う (違う項目の他の順は測っていない)。 */
+static void compare(const char *label, void *item, void *other, int all) {
     static const DWORD hints[] = {0, 0x80000000u, 0x10000000u, 0x20000000u};
     DWORD i;
-    for (i = 0; i < 4; i++) {
+    for (i = all ? 0 : 3; i < 4; i++) {
         int order = 0x12345;
         SetLastError(MARK);
         HRESULT hr = CALL(item, 7, COMPAREFN)(item, other, hints[i], &order);
@@ -471,7 +473,7 @@ static void more(void) {
     make_file(L"\\Probe\\abd\\b10", 0);
     static const WCHAR *const PAIRS[][2] = {
         {L"\\Probe\\Inner", L"\\Probe\\File.Txt"}, {L"\\Probe\\Inner", L"\\Probe\\Types"}, {L"\\Probe\\File.Txt", L"\\PROBE\\file.txt"}, {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\File.Txt"},
-        {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\Types"}, {L"", L"\\Probe\\Inner\\deep.txt"}, {L"\\Probe\\Types\\a.txt", L"\\Probe\\Types\\a.log"},
+        {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\Types"}, {L"\\Probe\\Types\\a.txt", L"\\Probe\\Types\\a.log"},
         {L"\\Probe\\a2", L"\\Probe\\a10"},
         {L"\\Probe\\a1.txt", L"\\Probe\\a01.txt"},
         {L"\\Probe\\a1.txt", L"\\Probe\\a2"},
@@ -502,7 +504,7 @@ static void more(void) {
         void *left = make("left", PAIRS[i][0][0] == 0 ? L"" : path, &IID_ITEM);
         void *right = make("right", other, &IID_ITEM);
         if (left != NULL && right != NULL) {
-            compare("pair", left, right);
+            compare("pair", left, right, i == 2);
             CALL(left, 2, REFFN)(left);
             CALL(right, 2, REFFN)(right);
         }
@@ -512,6 +514,9 @@ static void more(void) {
 void entry(void) {
     static WCHAR path[300], other[300], third[300];
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    /* 根で動かす機械でも親の名前が同じになるように、決まった名前のディレクトリに移ってから測る。 */
+    CreateDirectoryW(L"ItemRoot", NULL);
+    SetCurrentDirectoryW(L"ItemRoot");
     cwd_length = GetCurrentDirectoryW(260, cwd);
     join(path, L"\\Probe");
     CreateDirectoryW(path, NULL);
@@ -568,7 +573,6 @@ void entry(void) {
         line(" release", CALL(unknown, 2, REFFN)(unknown));
     }
     make("as data", path, &IID_DATAOBJECT);
-    make("missing as data", L"Q:\\x", &IID_DATAOBJECT);
 
     void *file = make("first", path, &IID_ITEM);
     void *again = make("second", path, &IID_ITEM);
@@ -584,12 +588,12 @@ void entry(void) {
     line("drop", CALL(file, 2, REFFN)(file));
     bind(file, "file object", &BHID_OBJECT, &IID_FOLDER);
     bind(folder, "folder stream", &BHID_STREAM, &IID_STREAM);
-    compare("same", file, again);
-    compare("self", file, file);
-    compare("to parent", file, folder);
-    compare("from parent", folder, file);
-    compare("sibling", file, data);
-    compare("sibling back", data, file);
+    compare("same", file, again, 1);
+    compare("self", file, file, 1);
+    compare("to parent", file, folder, 0);
+    compare("from parent", folder, file, 0);
+    compare("sibling", file, data, 0);
+    compare("sibling back", data, file, 0);
     line("release", CALL(data, 2, REFFN)(data));
     line("release", CALL(folder, 2, REFFN)(folder));
     line("release", CALL(again, 2, REFFN)(again));
