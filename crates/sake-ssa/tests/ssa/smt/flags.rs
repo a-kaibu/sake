@@ -99,7 +99,7 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
     assert_eq!(answers, vec!["unsat"; queries.len()]);
 }
 
-/// wide の prior が u32 に入らない場合、または x64 の placeholder が入らない場合は Refused。
+/// wide の prior が u32 に入らない場合、または x64 の statepoint の旗の欄が u32 に入らない場合は Refused。
 #[test]
 fn wide_lazy_flag_validity_is_visible_to_smt() {
     let mut queries = Vec::new();

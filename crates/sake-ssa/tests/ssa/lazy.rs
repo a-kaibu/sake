@@ -169,6 +169,14 @@ fn entry_flags_need(block: &sake_ssa::ir::Block, need: &[u32]) -> (Option<usize>
     (entry, entry.map_or(0, |at| need[at]))
 }
 
+fn vary_flags(block: &sake_ssa::ir::Block, rng: &mut Rng, flags_need: u32) -> (u32, Vec<u32>, Vec<u32>) {
+    let regs: [u32; 8] = std::array::from_fn(|_| rng.word());
+    let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
+    let flags = rng.word();
+    let other = (flags & flags_need) | (rng.word() & !flags_need);
+    (flags, values(block, regs, flags, &loads), values(block, regs, other, &loads))
+}
+
 /// 種 `seed` のブロックの要るビットの見積もりが健全。状態の書き方ごとの命令の数と、入口の状態フラグを要らないか。
 pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
     use sake_ssa::demand::{ALL, FlagsWrite, demand, demand_at, flags_write, state_uses, writes_prior};
@@ -199,11 +207,7 @@ pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
         assert_eq!(demand_at(&block, roots.iter().copied(), target), need[at], "種 {seed}: 値 {target:?}");
     }
     for _ in 0..8 {
-        let regs: [u32; 8] = std::array::from_fn(|_| rng.word());
-        let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
-        let flags = rng.word();
-        let other = (flags & flags_need) | (rng.word() & !flags_need);
-        let (one, two) = (values(&block, regs, flags, &loads), values(&block, regs, other, &loads));
+        let (flags, one, two) = vary_flags(&block, rng, flags_need);
         // 前の EFLAGS を書かない遅延した形は、全ての状態フラグを決め、他のビットは入口の EFLAGS のまま。入口の EFLAGS そのものが
         // 前の値なら、全ての状態フラグを決める演算は必ず書かない。
         for lazy in block.steps.iter().filter_map(|step| step.lazy) {
@@ -226,11 +230,7 @@ pub(super) fn materialized_demand_covers(seed: u64, rng: &mut Rng) {
     let roots = block.steps.iter().flat_map(|step| materialized_uses(&block, step).into_iter().flatten());
     let need = demand(&block, roots);
     let (_, flags_need) = entry_flags_need(&block, &need);
-    let regs = std::array::from_fn(|_| rng.word());
-    let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
-    let flags = rng.word();
-    let other = (flags & flags_need) | (rng.word() & !flags_need);
-    let (one, two) = (values(&block, regs, flags, &loads), values(&block, regs, other, &loads));
+    let (_, one, two) = vary_flags(&block, rng, flags_need);
     for step in &block.steps {
         let observed = |values: &[u32]| match flags_write(&block, step) {
             FlagsWrite::Unchanged => None,

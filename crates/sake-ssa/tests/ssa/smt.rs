@@ -203,7 +203,7 @@ fn smt_finds_a_wrong_transformation() {
         let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         let mut wrong = simplify(&block);
         let last = wrong.steps.len().checked_sub(1).unwrap();
-        // 遅延形では状態の旗の欄は placeholder。演算の決めない DF を反転する。
+        // 遅延形では statepoint の旗の欄は実際のフラグを表さない。演算の決めない DF を反転する。
         let (flags, bit) = match wrong.steps[last].lazy {
             Some(lazy) => (lazy.prior, Flags::DF),
             None => (wrong.steps[last].after.flags, Flags::CF),

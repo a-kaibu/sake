@@ -129,7 +129,7 @@ fn value<M: Isa>(prefix: char, step: &Step<M>, form: Form) -> String {
     format!("(let ((fa {a}) (fb {b}) (fp {prior})) (let ((fr {result})) {flags}))")
 }
 
-/// 64ビットの評価器が prior (x64 では placeholder も) の u32 変換を拒む場合は、
+/// 64ビットの評価器が prior (x64 では statepoint の旗の欄も) の u32 変換を拒む場合は、
 /// 成功する側と同じ結果とみなしてはならない。
 fn valid<M: Isa>(prefix: char, step: &Step<M>, form: Form) -> String {
     if M::Word::BITS == 32 {
