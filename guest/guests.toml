@@ -3430,6 +3430,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64immctx"
+about = "x64 の imm32 のゲスト (`guest/x64immctx.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "x64immstatus"
+about = "x64 の imm32 のゲスト (`guest/x64immstatus.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "immctx"
 about = "IME の入力文脈を外す (ImmGetContext・ImmAssociateContext)を確かめるゲスト (`guest/immctx.c`)。"
 golden = true
@@ -14292,6 +14305,12 @@ machine = "x64"
 name = "loaddwm"
 about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
 golden = true
+
+[[guest]]
+name = "x64psapi"
+about = "x64 の psapi のゲスト (`guest/x64psapi.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "procmem"
