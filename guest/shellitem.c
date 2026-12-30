@@ -55,6 +55,16 @@ static WCHAR lower(WCHAR c) {
     return c >= 'A' && c <= 'Z' ? (WCHAR)(c + 32) : c;
 }
 
+static int ends(const char *text, DWORD used, const char *tail) {
+    DWORD n = length(tail), i;
+    for (i = 0; i < n; i++) {
+        if (n > used || text[used - n + i] != tail[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void show_text(const WCHAR *text) {
     static char narrow[600];
     DWORD i = 0, used = 0, same = 0;
@@ -73,6 +83,22 @@ static void show_text(const WCHAR *text) {
         i++;
     }
     narrow[used] = 0;
+    if (used >= 8 && ends(narrow, used, "\\Desktop")) {
+        put("[<desktop>]");
+        return;
+    }
+    if (used >= 8 && narrow[0] == 'f' && narrow[4] == ':') {
+        DWORD from = used;
+        while (from > 6 && !(narrow[from] == '/' && lower(narrow[from + 1]) == 'p' && lower(narrow[from + 2]) == 'r')) {
+            from--;
+        }
+        if (from > 6) {
+            put("[file:///<cwd>");
+            put(narrow + from);
+            put("]");
+            return;
+        }
+    }
     put("[");
     put(narrow);
     put("]");
@@ -146,23 +172,29 @@ static void attributes(void *item) {
         put_hex(MASKS[i]);
         put(" hr=");
         put_hex((DWORD)hr);
-        put(" error=");
-        put_hex(GetLastError());
         line(" found", found);
     }
 }
 
+static int is_cwd(const WCHAR *path) {
+    DWORD i = 0;
+    while (i < cwd_length && path[i] != 0 && lower(path[i]) == lower(cwd[i])) {
+        i++;
+    }
+    return i == cwd_length && path[i] == 0;
+}
+
+/* 親を、作業ディレクトリまで (その外の道筋なら初めの親の無い所まで) たどる。 */
 static void parents(void *item) {
     void *current = item;
     DWORD depth;
-    for (depth = 0; depth < 16; depth++) {
+    int stop = 0;
+    for (depth = 0; depth < 6 && !stop; depth++) {
         void *parent = (void *)0xccccccccu;
         SetLastError(MARK);
         HRESULT hr = CALL(current, 4, PARENTFN)(current, &parent);
         put(" parent hr=");
         put_hex((DWORD)hr);
-        put(" error=");
-        put_hex(GetLastError());
         put(parent == NULL ? " null" : "");
         if (hr < 0) {
             put("\r\n");
@@ -178,6 +210,7 @@ static void parents(void *item) {
         if (CALL(parent, 5, NAMEFN)(parent, 0x80028000u, &name) >= 0) {
             put(" parsing=");
             show_text(name);
+            stop = is_cwd(name);
             CoTaskMemFree(name);
         }
         DWORD found = 0;
@@ -256,8 +289,89 @@ static void compare(const char *label, void *item, void *other) {
         put_hex(hints[i]);
         put(" order=");
         put_hex((DWORD)order);
-        put(" ");
-        show("compare", hr);
+        line(" compare", (DWORD)hr);
+    }
+}
+
+
+/* 表示名が拡張子を隠すか。 */
+static void shown(const WCHAR *tail) {
+    static WCHAR path[300];
+    join(path, tail);
+    make_file(tail, 0);
+    void *item = (void *)0;
+    if (SHCreateItemFromParsingName(path, NULL, &IID_ITEM, &item) < 0) {
+        put("no item\r\n");
+        return;
+    }
+    WCHAR *name = (WCHAR *)(void *)0;
+    if (CALL(item, 5, NAMEFN)(item, 0, &name) >= 0) {
+        put("shown ");
+        show_text(name);
+        put("\r\n");
+        CoTaskMemFree(name);
+    }
+    CALL(item, 2, REFFN)(item);
+}
+
+static const WCHAR *const TYPES[] = {
+    L"\\Probe\\Types\\a.txt",  L"\\Probe\\Types\\a.log",  L"\\Probe\\Types\\a.ini", L"\\Probe\\Types\\a.inf",
+    L"\\Probe\\Types\\a.dat",  L"\\Probe\\Types\\a.bin",  L"\\Probe\\Types\\a.tmp", L"\\Probe\\Types\\a.bak",
+    L"\\Probe\\Types\\a.cfg",  L"\\Probe\\Types\\a.xml",  L"\\Probe\\Types\\a.json", L"\\Probe\\Types\\a.csv",
+    L"\\Probe\\Types\\a.htm",  L"\\Probe\\Types\\a.html", L"\\Probe\\Types\\a.url", L"\\Probe\\Types\\a.lnk",
+    L"\\Probe\\Types\\a.exe",  L"\\Probe\\Types\\a.dll",  L"\\Probe\\Types\\a.sys", L"\\Probe\\Types\\a.bat",
+    L"\\Probe\\Types\\a.cmd",  L"\\Probe\\Types\\a.com",  L"\\Probe\\Types\\a.reg", L"\\Probe\\Types\\a.bmp",
+    L"\\Probe\\Types\\a.png",  L"\\Probe\\Types\\a.jpg",  L"\\Probe\\Types\\a.jpeg", L"\\Probe\\Types\\a.gif",
+    L"\\Probe\\Types\\a.ico",  L"\\Probe\\Types\\a.tif",  L"\\Probe\\Types\\a.wav", L"\\Probe\\Types\\a.mp3",
+    L"\\Probe\\Types\\a.ogg",  L"\\Probe\\Types\\a.mid",  L"\\Probe\\Types\\a.avi", L"\\Probe\\Types\\a.mpg",
+    L"\\Probe\\Types\\a.mp4",  L"\\Probe\\Types\\a.wmv",  L"\\Probe\\Types\\a.zip", L"\\Probe\\Types\\a.cab",
+    L"\\Probe\\Types\\a.pdf",  L"\\Probe\\Types\\a.rtf",  L"\\Probe\\Types\\a.doc", L"\\Probe\\Types\\a.sav",
+    L"\\Probe\\Types\\a.b.txt", L"\\Probe\\Types\\.txt",  L"\\Probe\\Types\\.hidden", L"\\Probe\\Types\\a.TXT",
+};
+
+static void more(void) {
+    static WCHAR path[300], other[300];
+    DWORD i;
+    join(path, L"\\Probe\\Types");
+    CreateDirectoryW(path, NULL);
+    for (i = 0; i < sizeof TYPES / sizeof TYPES[0]; i++) {
+        shown(TYPES[i]);
+    }
+    join(path, L"\\Probe\\dir.txt");
+    CreateDirectoryW(path, NULL);
+    describe("dotted folder", path);
+    make_file(L"\\Probe\\readonly.txt", 1);
+    make_file(L"\\Probe\\hide.txt", 2);
+    make_file(L"\\Probe\\system.txt", 4);
+    join(path, L"\\Probe\\readonly.txt");
+    describe("readonly", path);
+    join(path, L"\\Probe\\hide.txt");
+    describe("hide", path);
+    join(path, L"\\Probe\\system.txt");
+    describe("system", path);
+    describe("empty item", L"");
+    describe("url item", L"http://example.com/a");
+    make_file(L"\\Probe\\Inner\\deep.txt", 0);
+    make_file(L"\\Probe\\a2", 0);
+    make_file(L"\\Probe\\a10", 0);
+    make_file(L"\\Probe\\B1", 0);
+    static const WCHAR *const PAIRS[][2] = {
+        {L"\\Probe\\Inner", L"\\Probe\\File.Txt"},     {L"\\Probe\\Inner", L"\\Probe\\Types"},
+        {L"\\Probe\\a2", L"\\Probe\\a10"},             {L"\\Probe\\a2", L"\\Probe\\B1"},
+        {L"\\Probe\\File.Txt", L"\\PROBE\\file.txt"}, {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\File.Txt"},
+        {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\Types"}, {L"", L"\\Probe\\Inner\\deep.txt"},
+        {L"\\Probe\\Types\\a.txt", L"\\Probe\\Types\\a.log"},
+    };
+    for (i = 0; i < sizeof PAIRS / sizeof PAIRS[0]; i++) {
+        join(path, PAIRS[i][0]);
+        join(other, PAIRS[i][1]);
+        void *left = make("left", path, &IID_ITEM);
+        void *right = make("right", other, &IID_ITEM);
+        if (left != NULL && right != NULL) {
+            compare("pair", left, right);
+            CALL(left, 2, REFFN)(left);
+            CALL(right, 2, REFFN)(right);
+        }
     }
 }
 
@@ -355,6 +469,7 @@ void entry(void) {
     line("release", CALL(folder, 2, REFFN)(folder));
     line("release", CALL(again, 2, REFFN)(again));
     line("release", CALL(file, 2, REFFN)(file));
+    more();
     CoUninitialize();
     ExitProcess(42);
 }
