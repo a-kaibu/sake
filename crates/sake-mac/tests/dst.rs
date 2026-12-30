@@ -79,8 +79,9 @@ proptest! {
 /// 一つのゲストの種を、既存の試験の組に重複なく分ける。
 fn seed_part(seeds: std::ops::Range<u64>, part: usize) -> std::ops::Range<u64> {
     assert!(part < PARTS);
-    let parts = u64::try_from(PARTS).unwrap();
-    let part = u64::try_from(part).unwrap();
+    // PARTS は 4、part はその未満なので変換は飽和しない。
+    let parts = u64::try_from(PARTS).unwrap_or(u64::MAX);
+    let part = u64::try_from(part).unwrap_or(u64::MAX);
     let count = seeds.end.saturating_sub(seeds.start);
     let (each, extra) = (count.div_euclid(parts), count.rem_euclid(parts));
     let start = seeds.start.saturating_add(each.saturating_mul(part)).saturating_add(extra.min(part));
