@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Base, Units, centered, font_height, sunken_border, to_pixels};
+use super::{Base, Units, centered, command_id, font_height, sunken_border, to_pixels};
 use crate::template::Styles;
 
 proptest! {
@@ -22,6 +22,12 @@ proptest! {
         let high = low.saturating_add(width);
         let left = centered(low..high, size).unwrap();
         prop_assert!(left >= low && left.saturating_add(size) <= high);
+    }
+
+    /// WM_COMMAND の番号は下の語だけ。
+    #[test]
+    fn a_command_carries_the_low_word(id: u32) {
+        prop_assert_eq!(u64::from(command_id(id)), u64::from(id) % 0x1_0000);
     }
 
     /// 書体が大きいほど、高さ (負の値) は小さくなる。

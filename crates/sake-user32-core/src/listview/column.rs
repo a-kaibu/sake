@@ -104,9 +104,27 @@ pub fn header_width(fit: Fitting) -> Option<u32> {
     }
 }
 
+/// LVS_SHAREIMAGELISTS (一覧はイメージリストを壊さない)。
+pub const LVS_SHAREIMAGELISTS: u32 = 0x0040;
+/// LVS_EDITLABELS (ラベルを押すと編集を始める)。
+pub const LVS_EDITLABELS: u32 = 0x0200;
+/// LVS_NOCOLUMNHEADER (見出しを置かない)。
+pub const LVS_NOCOLUMNHEADER: u32 = 0x4000;
+/// LVS_NOSORTHEADER (見出しを押しても並べ替えない)。
+pub const LVS_NOSORTHEADER: u32 = 0x8000;
+
+/// 様式 `rest` から、測った四つの指定を除いた残り。
+///
+/// # 契約
+/// - 後: 上の四つの印だけを除いたもの @test(the_measured_options_are_the_only_ones_removed)
+#[must_use]
+pub const fn without_options(rest: u32) -> u32 {
+    rest & !(LVS_SHAREIMAGELISTS | LVS_EDITLABELS | LVS_NOCOLUMNHEADER | LVS_NOSORTHEADER)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, rest_width, width_asked};
+    use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, rest_width, width_asked, without_options};
     use proptest::prelude::*;
 
     proptest! {
@@ -142,6 +160,11 @@ mod tests {
     }
 
     proptest! {
+        #[test]
+        fn the_measured_options_are_the_only_ones_removed(style: u32) {
+            prop_assert_eq!(without_options(style), style & !0xC240);
+        }
+
         #[test]
         fn the_rest_and_the_others_fill_the_client(client: u32, others in proptest::collection::vec(0u32..5000, 0..4)) {
             let total: u64 = others.iter().map(|&width| u64::from(width)).sum();
