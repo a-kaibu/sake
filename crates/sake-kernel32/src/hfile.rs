@@ -22,7 +22,9 @@ use crate::folders::Chars;
 use crate::open::create_file;
 use sake_kernel32_core::files::hfile::{Opening, SHARE_READ, SHARE_WRITE, created_attributes, open_mode};
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING};
-use crate::seek::move_pointer;
+use sake::win::kernel32::seeking::seeking;
+use sake::win::step::concluded;
+use sake_winfiles::seek::set_file_pointer;
 use sake::win::report::{HFILE_ERROR, Report};
 use sake_cpu::exec::Access;
 
@@ -94,15 +96,16 @@ fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, (file,): (Hfile,)) -> Result<Reply, E
 /// 位置を動かす。
 ///
 /// # 契約
-/// - 拒む: `move_pointer` の拒むもの
+/// - 拒む: [`set_file_pointer`] の拒むもの
 /// - 後: 起点が 0 から 2 なら、上の半分の指し先の無い SetFilePointer の答え。他の起点は最後のエラーを変えずに HFILE_ERROR @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `move_pointer` の失敗
+/// - 失敗: 変えうる ctx — [`set_file_pointer`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Offset, SeekOrigin)) -> Result<Reply, End>)]
 fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (Hfile, Offset, SeekOrigin)) -> Result<Reply, End> {
     if origin.0 > LAST_ORIGIN {
         return Ok(Reply::Return(HFILE_ERROR));
     }
-    move_pointer(ctx, "_llseek", (Handle(file.0), offset, Va::new(0), origin))
+    let moved = set_file_pointer(seeking(ctx), (Handle(file.0), offset, Va::new(0), origin));
+    concluded(ctx, "_llseek", moved)
 }
 
 /// 今の位置へ書く (`_lwrite` と `_hwrite`)。

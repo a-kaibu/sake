@@ -59,16 +59,12 @@ impl Sheet for World {
     }
 
     fn read(&mut self, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        for (byte, address) in into.iter_mut().zip(at.get()..) {
-            *byte = self.memory.get(&address).copied().unwrap_or(0);
-        }
+        crate::testing::load(&self.memory, at, into);
         Ok(())
     }
 
     fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        for (&byte, address) in bytes.iter().zip(at.get()..) {
-            self.memory.insert(address, byte);
-        }
+        crate::testing::store(&mut self.memory, at, bytes);
         Ok(())
     }
 
