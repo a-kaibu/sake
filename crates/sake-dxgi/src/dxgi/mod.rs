@@ -21,7 +21,6 @@ mod dropping;
 mod making;
 #[cfg(kani)]
 mod proofs;
-pub(crate) mod status;
 pub(crate) mod swap;
 mod work;
 pub mod vtables;

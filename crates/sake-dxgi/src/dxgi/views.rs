@@ -9,6 +9,7 @@ use sake_d3d11_core::object::creating::Creating;
 use sake_d3d11_core::object::linking::Linking;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::object::machine::Machine;
+use sake_d3d11_core::object::watching::Watching;
 use sake_gdi32::windowed::refresh::FREQUENCY;
 use sake_kernel32::memstatus::PHYSICAL_LIMIT;
 use sake_user32::display::SIZES;
@@ -90,4 +91,11 @@ pub(crate) fn machine<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Machine<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Machine { objects: &dll.objects, guest: Guest::new(env, process), screen: [screen.left, screen.top, screen.right, screen.bottom], sizes: &SIZES, refresh: FREQUENCY, primary: PRIMARY, shared: PHYSICAL_LIMIT }
+}
+
+/// 知らせの登録と窓との関係の方法の、オブジェクトの表とゲストのメモリ。
+pub(crate) fn watching<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Watching<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Watching { objects: &mut dll.objects, guest: Guest::new(env, process) }
 }

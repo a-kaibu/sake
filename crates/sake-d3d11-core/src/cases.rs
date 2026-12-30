@@ -60,6 +60,11 @@ sake_core::cases! {
         NotAdapter = "アダプタでないオブジェクト",
         ModeFlags = "測っていない旗の GetDisplayModeList",
         ModeFormat = "画面へ出せるかを測っていない形の GetDisplayModeList",
+        NotChain = "画面へ出す鎖でないオブジェクト",
+        ChainFullscreen = "全画面",
+        ChainWindow = "無いウィンドウ",
+        EventHandle = "イベントでないハンドル",
+        FrameStatistics = "出力のあるアダプタの鎖の、出した画面の統計",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }
