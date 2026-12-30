@@ -4,11 +4,12 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use sake_user32_core::cursorcalls::{self, FIRST_SHOWN};
 use sake_user32_core::icon::plane_len;
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake::win::args::{Bool32, Coord, Extent, Hicon, Hinstance};
+use sake::win::args::{Coord, Extent, Hicon, Hinstance};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -27,9 +28,9 @@ use sake::win::Reply;
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
     row!(User32, "CreateCursor", create_cursor),
-    row!(User32, "ShowCursor", portable show_cursor),
+    row!(User32, "ShowCursor", pure(shown) cursorcalls::show_cursor),
     row!(User32, "DestroyCursor", portable destroy_cursor),
-    row!(User32, "GetCursor", get_cursor),
+    row!(User32, "GetCursor", narrow pure(current) cursorcalls::get_cursor, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SetCursor", portable set_cursor, crate::frame::FirstUse::CALLED),
     row!(User32, "PtInRect", narrow pure(crate::input::api::asked::guest) sake_user32_core::inputask::pt_in_rect, crate::frame::FirstUse::UNMEASURED),
 ];
@@ -133,18 +134,6 @@ pub struct Cursors {
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
-}
-
-/// カーソルの表示の数の始め (Windows 実機 guest/showcursor.golden: 最初の ShowCursor(FALSE) は -2)。
-pub const FIRST_SHOWN: i32 = -1;
-
-/// ShowCursor の後の表示の数: 見せるなら 1 増やし、隠すなら 1 減らす (32 ビットで回る)。
-///
-/// # 契約
-/// - 後: `show` なら `count + 1`、他は `count - 1` (32 ビットで回る) @kani(user_cursor_shown_after)
-#[must_use]
-pub const fn shown_after(count: i32, show: bool) -> i32 {
-    if show { count.wrapping_add(1) } else { count.wrapping_sub(1) }
 }
 
 impl Cursors {
@@ -446,22 +435,6 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (Hicon,)) -> Result<Re
     Ok(Reply::Return(if cursors.destroy(handle) { TRUE } else { FALSE }))
 }
 
-/// # 契約
-/// - 後: 呼んだスレッドの表示の数を [`shown_after`] で変えて新しい数を返す。最後のエラーは変えない (Windows 実機 guest/showcursor.golden) @test(sake::guests showcursor::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Bool32,)) -> Result<Reply, End>)]
-fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (Bool32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let count = ctx.dll_mut().cursors.shown.entry(at.thread).or_insert(FIRST_SHOWN);
-    *count = shown_after(*count, show.0 != 0);
-    Ok(Reply::Return(count.cast_unsigned()))
-}
-
-/// 呼んだスレッドの今のカーソル (無ければ NULL)。
-fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let at = ctx.at();
-    Ok(Reply::Return(ctx.dll().cursors.of(at.thread).map(|cursor| cursor.0).absent(Absent::Unset, 0)))
-}
-
 /// 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (Hicon,)) -> Result<Reply, End> {
@@ -486,4 +459,18 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32
     }
     let previous = ctx.dll_mut().cursors.select(at.thread, next);
     Ok(previous.map(|cursor| cursor.0).absent(Absent::Unset, 0))
+}
+
+/// ShowCursor の変える、呼んだスレッドの表示の数。
+fn shown<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> &'a mut i32 {
+    let thread = ctx.at().thread;
+    let (user, _, _, _) = ctx.layers();
+    user.cursors.shown.entry(thread).or_insert(FIRST_SHOWN)
+}
+
+/// GetCursor の答える、呼んだスレッドの今のカーソル。
+fn current(ctx: &mut Ctx<'_, '_, User>) -> Option<u32> {
+    let thread = ctx.at().thread;
+    let (user, _, _, _) = ctx.layers();
+    user.cursors.of(thread).map(|cursor| cursor.0)
 }
