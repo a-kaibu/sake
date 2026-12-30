@@ -24,6 +24,7 @@ pub mod made;
 pub mod paints;
 pub mod places;
 pub mod query;
+pub mod release;
 pub mod settings;
 pub mod sink;
 pub mod state;

@@ -9,7 +9,6 @@ use super::object::{Object, Thing, create, stranger, thing};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::series::Method;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 
@@ -22,21 +21,21 @@ pub(super) use compatible::{render_properties, create_compatible_render_target};
 /// D2DERR_RECREATE_TARGET。
 pub(super) const RECREATE_TARGET: u32 = 0x8899_000C;
 
-/// 描画先が持つ描画の設定の参照を返す呼び出し。
+/// 描画先が持つ参照を返す、呼んだプログラムのオブジェクト。
 ///
 /// # 契約
 /// - 後: 設定の参照二つと、使い始めた設定の参照一つと、WIC のビットマップとロックの参照と、持つレイヤーの参照の Release @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
-pub(super) fn returns(target: &Target) -> Vec<Method> {
-    let held = (target.params != 0).then(|| [Method::release(target.params), Method::release(target.params)]);
-    let cached = (target.cached != 0).then(|| Method::release(target.cached));
+pub(super) fn returns(target: &Target) -> Vec<u32> {
+    let held = (target.params != 0).then_some([target.params, target.params]);
+    let cached = (target.cached != 0).then_some(target.cached);
     let wic = match target.place {
         Place::Wic { source, held, .. } => {
-            let lock = held.map(|held| [Method::release(held.lock), Method::release(held.lock)]);
-            lock.into_iter().flatten().chain(Some(Method::release(source))).collect()
+            let lock = held.map(|held| [held.lock, held.lock]);
+            lock.into_iter().flatten().chain(Some(source)).collect()
         }
         Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Vec::new(),
     };
-    let layers = target.held.iter().map(|&layer| Method::release(layer));
+    let layers = target.held.iter().copied();
     held.into_iter().flatten().chain(cached).chain(wic).chain(layers).collect()
 }
 
