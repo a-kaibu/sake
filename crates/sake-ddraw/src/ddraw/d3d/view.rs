@@ -36,14 +36,6 @@ pub(super) fn viewport_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u3
     ddraw.viewport_mut(this).map_err(|halt| ended(api, halt))
 }
 
-/// 消える装置の、付いていたビューポート `view` を、どの装置にも付いていない物にする。
-#[flux_rs::spec(fn(&mut Ddraw, u32))]
-pub(in crate::ddraw) fn detached(ddraw: &mut Ddraw, view: u32) {
-    if let Some(crate::ddraw::Object { kind: Kind::Viewport(viewport), .. }) = ddraw.objects.get_mut(&view) {
-        viewport.device = None;
-    }
-}
-
 /// IDirect3D2・3::CreateViewport。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn create_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, outer): (ComObject, Va, ComObject)) -> Result<Reply, End> {

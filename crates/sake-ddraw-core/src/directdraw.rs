@@ -26,6 +26,20 @@ impl Table {
         }
     }
 
+    /// [`Table::directdraw`] の書き換える形。
+    ///
+    /// # Errors
+    ///
+    /// DirectDraw の本体でないか、Initialize の前なら扱わない使い方。
+    pub fn directdraw_mut(&mut self, this: u32) -> Result<&mut Device, Halt> {
+        let core = self.core_of(this);
+        match self.kind_mut(core)? {
+            Kind::Device(device) if device.pending => Err(Halt::Refused(DdrawCase::Uninitialized.into())),
+            Kind::Device(device) => Ok(device),
+            Kind::Surface(_) | Kind::DrawFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::ExecuteBuffer(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::SurfaceFace { .. } => Err(Halt::Refused(DdrawCase::OtherDirectDrawKind.into())),
+        }
+    }
+
     /// DirectDraw のインターフェイス `this` の版。
     ///
     /// # Errors

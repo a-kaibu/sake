@@ -42,6 +42,7 @@ pub mod planes;
 #[cfg(kani)]
 mod proofs;
 pub mod quads;
+pub mod release;
 pub mod sampling;
 pub mod scene;
 pub mod sizes;
