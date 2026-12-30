@@ -21,6 +21,7 @@ oneshot.elapsed=0x00000001
 oneshot.got_id=0x00000001
 oneshot.msg=0x00000000
 oneshot.user=0x1234abcd
+oneshot.user.whole=0x00000001
 oneshot.dw1=0x00000000
 oneshot.dw2=0x00000000
 oneshot.other_thread=0x00000001

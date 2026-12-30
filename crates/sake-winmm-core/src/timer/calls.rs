@@ -3,8 +3,8 @@
 use kome::{Deadline, Instant, ProcessId, SignalOp, ThreadId, WaitMode};
 use sake_kernel32_core::wait::signals::Signals;
 use sake_save::Save;
-use sake_winapi::args::{Flags, Handle, Millis, Param, TimerNumber};
-use sake_winapi::guest::Va;
+use sake_winapi::args::{Flags, Handle, Millis, TimerNumber};
+use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::wait::{Signals as Waited, Wait, Woken};
 
@@ -41,10 +41,13 @@ enum Way {
 }
 
 impl Way {
-    /// 手続きかイベントのハンドルの語 `word` の知らせ方。
-    const fn of(self, word: u32) -> Notify {
+    /// 手続きかイベントのハンドルを渡す、番地の幅の引数 `value` の知らせ方。ハンドルは下の 32 ビット (x64 の擬似ハンドルは
+    /// 符号を広げた値)、手続きは 4 GiB を超えれば、呼べない番地 (すべて 1) にする。
+    const fn of(self, value: u64) -> Notify {
+        let [first, second, third, fourth, ..] = value.to_le_bytes();
+        let word = u32::from_le_bytes([first, second, third, fourth]);
         match self {
-            Self::Call => Notify::Call(word),
+            Self::Call => Notify::Call(if value > 0xFFFF_FFFF { u32::MAX } else { word }),
             Self::Set => Notify::Set(Handle(word)),
             Self::Pulse => Notify::Pulse(Handle(word)),
             Self::Silent => Notify::Silent,
@@ -90,7 +93,7 @@ impl Ask for Spawn {
 }
 
 /// timeSetEvent の引数。
-pub type SetArgs = (Millis, Millis, Va, Param, Flags);
+pub type SetArgs = (Millis, Millis, SizeT, SizeT, Flags);
 
 /// timeSetEvent の借りる状態。
 pub struct Setting<'a> {
@@ -139,7 +142,7 @@ impl Operation for TimeSetEvent {
         let Some(span) = span(delay.0) else { return Ok(Step::Done(Answer::new(0))) };
         let due = due_after(state.now, span).ok_or(Halt::Broken(sake_core::end::Broken::State("時計の期限")))?;
         let period = periodic.then_some(span);
-        state.add(Event { due, period, notify: way.of(callback.get()), user: user.0, synchronous })
+        state.add(Event { due, period, notify: way.of(callback.0), user: user.0, synchronous })
     }
 
     fn resume(state: Setting<'_>, Waiting { event }: Waiting, service: Service) -> Result<Step<Spawn, Waiting>, Halt> {
