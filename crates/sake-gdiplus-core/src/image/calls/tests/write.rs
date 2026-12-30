@@ -7,11 +7,11 @@ use super::*;
 use crate::image::pixel::{PutPixel, SetPalette, get_pixel};
 
 /// 画素の置き場所と、確保される置き場所。
-const PIXELS: u32 = BASE + 0x40;
-const COPY: u32 = BASE + 0x80;
+pub(super) const PIXELS: u32 = BASE + 0x40;
+pub(super) const COPY: u32 = BASE + 0x80;
 
 /// 一辺 3 の 32ARGB の画素を `users` 個の絵が分け合う状態。絵のポインタは 9 と 10。
-fn world(users: u32, busy: Status, lent: bool) -> Option<World> {
+pub(super) fn world(users: u32, busy: Status, lent: bool) -> Option<World> {
     let format = PixelFormat::of(0x0026_200a)?;
     let plane = Plane { format, width: 3, height: 3, stride: 12, scan0: PIXELS };
     let loan = lent.then_some(Loan { x: 0, y: 0, height: 1 });

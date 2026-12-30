@@ -19,6 +19,7 @@ use crate::image::sheets::Source;
 use crate::image::sheets::Loan;
 use crate::testing::{BASE, Mapped, PLACES};
 
+mod lock;
 mod write;
 
 struct World {

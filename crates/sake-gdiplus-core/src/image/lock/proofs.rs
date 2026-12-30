@@ -2,7 +2,7 @@
 
 use super::inside;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
-use crate::image::sheet::Plane;
+use sake_gdiplus_rules::pixel::plane::Plane;
 
 /// 受け取るのは、空でなく、64 ビットで数えても画素の中に収まる長方形だけで、値は変えない。
 #[kani::proof]
