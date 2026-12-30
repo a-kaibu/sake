@@ -16,6 +16,7 @@ use super::{Hwnd, User};
 use sake_user32_core::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
 use super::input::late;
 use super::queue::Last;
+use sake_user32_core::fixed;
 use sake_user32_core::queue::calls;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
@@ -29,8 +30,8 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetCaretBlinkTime", portable get_caret_blink_time, crate::frame::FirstUse::SIZED),
-    row!(User32, "GetDoubleClickTime", portable get_double_click_time),
+    row!(User32, "GetCaretBlinkTime", pure(crate::desktop::nothing) fixed::get_caret_blink_time, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetDoubleClickTime", pure(crate::desktop::nothing) fixed::get_double_click_time),
     row!(User32, "GetInputState", get_input_state),
     row!(User32, "GetMessageExtraInfo", pure(last) calls::get_message_extra_info),
     row!(User32, "GetMessagePos", pure(last) calls::get_message_pos),
@@ -159,16 +160,4 @@ fn set_message_extra_info(ctx: &mut Ctx<'_, '_, User>, (value,): (Number,)) -> R
     super::msg::ensure_queue_in(ctx, thread)?;
     let queue = super::msg::queue(ctx.dll_mut(), thread)?;
     Ok(Reply::Return(queue.last.put_extra(value.0)))
-}
-
-/// # 契約
-/// - 後: 点滅の間隔 530 ミリ秒 (変える関数は無い)。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-const fn get_caret_blink_time(_: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(super::control::caret::BLINK_MILLIS))
-}
-
-/// # 契約
-/// - 後: 二度押しの時間 500 ミリ秒 (取り出しが二度押しを決める時間と同じ)。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-const fn get_double_click_time(_: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(super::retrieve::DOUBLE_CLICK_TIME))
 }

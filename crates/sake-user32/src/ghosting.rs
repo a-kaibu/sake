@@ -4,19 +4,9 @@
 //! それを止める。sake は幽霊の窓を作らない (窓が応答するかを時間で決めない) ので、止める働きは何も変えない。Windows 実機
 //! (guest/noghost.golden、808) では何度呼んでも最後のエラーを変えない。
 
-use sake::end::End;
 use sake::win::api::Api;
-use sake::win::ctx::Ctx;
-use crate::User;
-use sake::win::Reply;
 
 /// 幽霊の窓の関数。
 pub static APIS: [Api; 1] = [
-    row!(User32, "DisableProcessWindowsGhosting", disable_process_windows_ghosting),
+    row!(User32, "DisableProcessWindowsGhosting", narrow pure(crate::desktop::nothing) sake_user32_core::fixed::disable_ghosting, crate::frame::FirstUse::UNMEASURED),
 ];
-
-/// # 契約
-/// - 後: 何もしない (sake は幽霊の窓を作らない)。最後のエラーを変えない (二度目も) @test(sake::guests noghost::the_default_host_matches_windows)
-const fn disable_process_windows_ghosting(_: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(0))
-}
