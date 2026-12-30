@@ -17,7 +17,7 @@ use sake_user32_core::restack::Unmeasured;
 use sake_user32_core::showing::Told;
 
 use super::api::{WM_ERASEBKGND, WM_NCPAINT};
-use super::quiet::{taken, word};
+use super::quiet::taken;
 use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::cases::User32Case;
 use crate::group::yield_steps;
@@ -89,13 +89,13 @@ pub(crate) const fn placing(message: u32, one: &Told<Hwnd>) -> Step {
 
 /// [`placing`] の、位置と大きさが `rect` のもの。
 const fn placing_at(message: u32, one: &Told<Hwnd>, rect: [i32; 4]) -> Step {
-    let pos = WindowPos { hwnd: one.window, after: word(one.behind), rect, flags: one.flags };
+    let pos = WindowPos { hwnd: one.window, after: one.behind.word(), rect, flags: one.flags };
     Step::Send(Send { hwnd: one.window, message, wparam: Param::Value(0), lparam: Param::Pos(pos), check: Check::Nothing })
 }
 
 /// `one` の、置き場所を今のウィンドウから作る WM_WINDOWPOSCHANGED の段。
 pub(crate) const fn placed(one: &Told<Hwnd>) -> Step {
-    let lparam = Param::Placed { hwnd: one.window, after: word(one.behind), flags: one.flags };
+    let lparam = Param::Placed { hwnd: one.window, after: one.behind.word(), flags: one.flags };
     Step::Send(Send { hwnd: one.window, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam, check: Check::Nothing })
 }
 

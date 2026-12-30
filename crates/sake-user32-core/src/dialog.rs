@@ -12,6 +12,7 @@ pub mod open;
 pub mod press;
 pub mod proc;
 pub mod relay;
+pub mod show;
 pub mod state;
 pub mod tab;
 pub mod text;

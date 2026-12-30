@@ -130,6 +130,16 @@ impl Focused for Fake {
     }
 }
 
+impl crate::dialog::show::Stage for Fake {
+    fn guest(&self, _: Hwnd) -> bool {
+        false
+    }
+
+    fn ime_host(&self) -> Option<Hwnd> {
+        None
+    }
+}
+
 impl Keyboard for Fake {
     fn down(&self, _: ThreadId, _: Vk) -> bool {
         false

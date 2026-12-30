@@ -33,3 +33,10 @@ fn user_dialog_centered() {
     let after = high - (left + size);
     assert!(after - before == 0 || after - before == 1);
 }
+
+/// 見せるダイアログの旗は、前面なら記録の無い 0x40000000 が付くだけ違う。
+#[kani::proof]
+fn user_dialog_shown_flags() {
+    assert_eq!(super::show::shown_flags(true), 0x1000_1857);
+    assert_eq!(super::show::shown_flags(false), super::show::shown_flags(true) | 0x4000_0000);
+}

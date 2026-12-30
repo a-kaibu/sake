@@ -104,6 +104,21 @@ pub enum Act {
     Translate(Msg),
     /// ウィンドウの持つキャレットの点滅を反転する。
     Blink(Hwnd),
+    /// 背景を DC に消す WM_ERASEBKGND を送る。
+    Erase(Hwnd),
+    /// 面をホストへ見せる。
+    Present(Hwnd),
+    /// ウィンドウと見える子孫を見せる。
+    ShowFamily(Hwnd),
+    /// 子を更新の領域にする。
+    Expose(Hwnd),
+    /// `from` の WM_NCACTIVATE (0) を送り、0 の答えは扱わない。
+    Yield {
+        /// 活性を手放すウィンドウ。
+        from: Hwnd,
+        /// 受け取るウィンドウ (lParam)。
+        to: Hwnd,
+    },
 }
 
 /// 列を順に行い、終われば `value` を返す頼み。
