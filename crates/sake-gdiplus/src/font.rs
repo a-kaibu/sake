@@ -7,7 +7,6 @@ pub(super) mod add;
 pub(super) mod collection;
 pub(super) mod family;
 mod logfont;
-mod machine;
 #[cfg(kani)]
 mod proofs;
 
@@ -23,7 +22,6 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::text::sysface::Face;
 use crate::Gdiplus;
 use sake_gdiplus_rules::font::cells::Cells;
-use crate::font::collection::give_handle;
 use crate::font::family::use_cells;
 use crate::graphics::Graphics;
 use sake_gdiplus_rules::page::Length;
@@ -35,6 +33,16 @@ use crate::status::{Answer, Status};
 mod getters;
 
 use getters::{get_family, get_font_height, get_font_height_given_dpi, get_font_size, get_font_style, get_font_unit, get_log_font_a, get_log_font_w};
+
+/// 32 ビットの値 `value` (ポインタか数) を `out` へ書く。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 書いて Ok。書けなければ access violation @test(sake::guests gdipfont::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32, Va) -> Result<Reply, End>)]
+fn give_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, value: u32, out: Va) -> Result<Reply, End> {
+    Ok(Reply::after(ctx.write_or_raise(out, &value.to_le_bytes())?, Status::Ok.reply()))
+}
 
 /// フォントの関数。
 pub static APIS: [Api; 13] = [

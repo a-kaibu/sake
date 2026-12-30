@@ -37,6 +37,11 @@ impl Mapped {
         Some(u32::from_le_bytes(self.bytes.get(range)?.try_into().ok()?))
     }
 
+    /// 初めから `at` バイトの後の `len` バイト。外なら `None`。
+    pub(crate) fn bytes(&self, at: usize, len: usize) -> Option<&[u8]> {
+        self.bytes.get(at..at.checked_add(len)?)
+    }
+
     /// `at` から 32 ビットの値を順に置く。全部が領域に入らなければ `None`。
     pub(crate) fn put_words(&mut self, at: u32, words: &[u32]) -> Option<()> {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();

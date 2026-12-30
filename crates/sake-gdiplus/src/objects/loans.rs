@@ -2,20 +2,6 @@
 
 use super::*;
 
-/// 新しい物 `object` を表に加える。
-///
-/// # 契約
-/// - 拒む: [`upcoming`] の拒むもの
-/// - 後: 新しい物のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, T) -> Result<u32, End>)]
-pub(crate) fn adopt<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, object: T) -> Result<u32, End> {
-    let (handle, next) = upcoming(ctx, api)?;
-    let objects = &mut ctx.dll_mut().objects;
-    objects.made = next;
-    T::table_mut(objects).insert(handle, object);
-    Ok(handle)
-}
-
 /// 新しい物 `object` を表に加え、ポインタを `out` へ書く。
 ///
 /// # 契約
