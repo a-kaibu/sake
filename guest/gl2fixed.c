@@ -62,7 +62,7 @@ static DWORD program;
 /* 角の番号 `at` の色と座標と位置。 */
 static void corner(int at, float x, float y) {
     static const float COLORS[6][4] = {{1.0f, 0.0f, 0.0f, 0.2f}, {0.0f, 0.4f, 0.0f, 0.4f}, {0.0f, 0.0f, 0.3f, 0.6f},
-                                       {0.25f, 0.25f, 0.0f, 0.8f}, {0.0f, 0.2f, 0.45f, 1.0f}, {0.35f, 0.0f, 0.15f, 0.1f}};
+                                       {0.25f, 0.25f, 0.0f, 0.8f}, {0.0f, 0.21f, 0.45f, 1.0f}, {0.35f, 0.0f, 0.15f, 0.1f}};
     glColor4f(COLORS[at][0], COLORS[at][1], COLORS[at][2], COLORS[at][3]);
     glTexCoord2f(0.1f * (float)at, 0.9f - 0.1f * (float)at);
     multi2f(0x84C1, 0.05f * (float)at, 0.7f);

@@ -54,6 +54,11 @@ const fn whole(corners: [usize; 3]) -> Part {
     Part::Triangle { corners, boundary: [true; 3] }
 }
 
+/// 四角形 (GL_QUADS) の二つの三角形。互換パックは、二つ目と四つ目の頂点を結ぶ対角線で分ける (guest/gl2fixed.golden)。
+const fn quad([a, b, c, d]: [usize; 4]) -> [Part; 2] {
+    [Part::Triangle { corners: [a, b, d], boundary: [true, false, true] }, Part::Triangle { corners: [b, c, d], boundary: [true, true, false] }]
+}
+
 /// `count` 個の頂点の形 `primitive` の分け方。
 ///
 /// # 契約
@@ -71,7 +76,7 @@ pub(super) fn parts(primitive: Primitive, count: usize) -> Vec<Part> {
         Primitive::Triangles => (0..count / 3).map(|triple| triple.saturating_mul(3)).map(|at| whole([at, next(at), after(at)])).collect(),
         Primitive::TriangleStrip => (0..count.saturating_sub(2)).map(|at| whole(if at % 2 == 0 { [at, next(at), after(at)] } else { [next(at), at, after(at)] })).collect(),
         Primitive::TriangleFan => (1..count.saturating_sub(1)).map(|at| whole([0, at, next(at)])).collect(),
-        Primitive::Quads => (0..count / 4).map(|quad| quad.saturating_mul(4)).flat_map(|at| halves([at, next(at), after(at), after(next(at))])).collect(),
+        Primitive::Quads => (0..count / 4).map(|quad| quad.saturating_mul(4)).flat_map(|at| quad([at, next(at), after(at), after(next(at))])).collect(),
         Primitive::QuadStrip => (0..count.saturating_sub(2) / 2).map(|quad| quad.saturating_mul(2)).flat_map(|at| halves([at, next(at), after(next(at)), after(at)])).collect(),
         Primitive::Polygon => {
             let last = count.saturating_sub(2);
