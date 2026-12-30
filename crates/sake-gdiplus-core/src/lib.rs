@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod attributes;
 pub mod cap;
 pub mod cases;
 pub mod format;
