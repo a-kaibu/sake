@@ -33,14 +33,14 @@ const TYPE_INDEXBUFFER: u32 = 7;
 /// D3DFMT_VERTEXDATA。
 const VERTEXDATA: u32 = 100;
 
-fn vertex_of(objects: &Table<Kind, Private>, this: u32) -> Result<&Buffer, Halt> {
+pub(super) fn vertex_of(objects: &Table<Kind, Private>, this: u32) -> Result<&Buffer, Halt> {
     let Kind::VertexBuffer(buffer) = kind(objects, this)? else {
         return Err(refused(D3d9Case::NotVertexBuffer));
     };
     Ok(buffer)
 }
 
-fn index_of(objects: &Table<Kind, Private>, this: u32) -> Result<&Buffer, Halt> {
+pub(super) fn index_of(objects: &Table<Kind, Private>, this: u32) -> Result<&Buffer, Halt> {
     let Kind::IndexBuffer(buffer) = kind(objects, this)? else {
         return Err(refused(D3d9Case::NotIndexBuffer));
     };
