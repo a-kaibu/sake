@@ -167,8 +167,8 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, direct: Direct, cal
     let source = direct.source;
     match call {
         Call::Palette(palette) => {
-            given(Va::new(palette))?;
-            passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)])
+            given(palette)?;
+            passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette.get())])
         }
         Call::Pixels(rect, stride, bytes, out) => {
             given(Va::new(out))?;

@@ -113,7 +113,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
     let Object::GuestBitmap(lazy) = object(ctx, API, this)? else { return Err(sake::win::state("写していないビットマップ").into()) };
     let source = lazy.source;
     match call {
-        Call::Palette(out) => fill(ctx, source, this, Use::Palette(out)),
+        Call::Palette(out) => fill(ctx, source, this, Use::Palette(out.get())),
         Call::Pixels(rect, stride, size, out) => {
             given(Va::new(out))?;
             fill(ctx, source, this, Use::Pixels { rect: rect.get(), stride, size, out })

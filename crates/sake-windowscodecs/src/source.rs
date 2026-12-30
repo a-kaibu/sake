@@ -158,7 +158,7 @@ pub(super) fn sourced<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::Sta
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::Palette(out.get()))? {
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::Palette(Va::new(out.get())))? {
         return Ok(reply);
     }
     // 初期化していない切り抜きと向きの変換は、出力先が NULL でも NOTINITIALIZED。
