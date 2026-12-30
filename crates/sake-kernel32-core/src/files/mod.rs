@@ -2,6 +2,7 @@
 
 pub mod attributes;
 pub mod dosname;
+pub mod file_apis;
 pub mod dostime;
 pub mod drives;
 pub mod finalpath;

@@ -118,7 +118,7 @@ pub(crate) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size:
 /// - 拒む: 2^32 バイト以上なら `ValueOverflow`、ブロックを取れなければ `OutOfMemory`
 /// - 後: 0 のブロック @test(sake::guests wicbitmap::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u64) -> Result<Held, Halt>)]
-pub(crate) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64) -> Result<Held, Halt> {
+pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64) -> Result<Held, Halt> {
     let bytes = u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?;
     let at = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     Ok(Held { at, stride })

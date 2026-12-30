@@ -7,7 +7,7 @@ use sake::win::state;
 use sake::win::step::halted;
 use crate::counts::clean;
 use sake_d3d9_core::d3d9::setting;
-pub(super) use sake_d3d9_core::d3d9::state::{Key, State, Words};
+pub(super) use sake_d3d9_core::d3d9::state::{Key, Words};
 
 /// 装置 `device` の状態 `key` に値 `words` を据える。ブロックを記録しているときは装置の値を変えず、ブロックに足す。
 ///

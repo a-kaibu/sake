@@ -33,7 +33,7 @@ pub struct Adapters<'a> {
 /// # 契約
 /// - 拒む: IDirect3D9 でなければ止まる
 /// - 後: `this` は IDirect3D9 @test(tests::only_a_factory_answers)
-fn factory(objects: &Table<Kind, Private>, this: ComObject) -> Result<(), Halt> {
+pub(super) fn factory(objects: &Table<Kind, Private>, this: ComObject) -> Result<(), Halt> {
     if matches!(kind(objects, this.0)?, Kind::Factory) { Ok(()) } else { Err(refused(D3d9Case::NotFactory)) }
 }
 
