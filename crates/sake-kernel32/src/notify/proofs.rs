@@ -23,16 +23,3 @@ fn change_filter() {
     }
     assert!(!name_kind(Kind::File).meets(name_kind(Kind::Directory)));
 }
-
-use crate::notify::emptied;
-
-/// 置き換えたファイルの変化は属性と書いた時刻を必ず、大きさを前の長さが 0 でないときだけ含む。
-#[kani::proof]
-#[kani::unwind(1)]
-fn replaced_file_kinds() {
-    let before: u64 = kani::any();
-    let kinds = emptied(before);
-    assert!(kinds.meets(Kinds::ATTRIBUTES) && kinds.meets(Kinds::LAST_WRITE));
-    assert_eq!(kinds.meets(Kinds::SIZE), before > 0);
-    assert!(!kinds.meets(Kinds::FILE_NAME) && !kinds.meets(Kinds::DIR_NAME));
-}

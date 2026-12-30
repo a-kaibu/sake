@@ -97,7 +97,7 @@ impl Parser {
     /// 名前 `word` への代入か、一つ足すか引く文。`;` の前まで。
     pub(crate) fn assignment(&mut self, word: &[u8], before: Option<Operator>) -> Result<Statement, Refused> {
         let (target, kind) = self.target(word)?;
-        let current = Expr { node: Node::Name(target.clone()), kind };
+        let current = target.read(kind);
         let step = match before {
             Some(operator) => Some(operator),
             None => STEPS.iter().find(|(mark, _)| self.eat(mark)).map(|&(_, operator)| operator),

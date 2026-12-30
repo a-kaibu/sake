@@ -3,7 +3,7 @@
 use crate::Refused;
 use crate::kind::Kind;
 use crate::parse::Parser;
-use crate::tree::{Expr, Node, Statement};
+use crate::tree::{Expr, Node, Place, Statement};
 
 /// 条件が合わなければ繰り返しから出る文。
 fn unless(condition: Expr) -> Statement {
@@ -38,7 +38,7 @@ impl Parser {
     /// 二回目からだけ `after` を実行する文。`continue` もここへ戻る。
     fn from_second(name: String, after: Vec<Statement>, out: &mut Vec<Statement>) {
         out.push(Statement::If(Expr { node: Node::Name(name.clone()), kind: Kind::Bool }, after, Vec::new()));
-        out.push(Statement::Assign(name, Expr { node: Node::Literal(b"true".to_vec()), kind: Kind::Bool }));
+        out.push(Statement::Assign(Place::whole(name, Kind::Bool), Expr { node: Node::Literal(b"true".to_vec()), kind: Kind::Bool }));
     }
 
     /// `while` の後。

@@ -38,15 +38,15 @@ pub(crate) struct Asked {
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Asked) -> Result<Option<Reply>, End>)]
 pub(crate) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: Asked) -> Result<Option<Reply>, End> {
     let Asked { handle, from, to, room, flags } = asked;
-    if ctx.dll().added.is_empty() {
+    if ctx.dll().handles.added.is_empty() {
         return Ok(None);
     }
     let (source, given) = shape(ctx, api, from)?;
     let wished = if flags & SUGGEST_TAG == 0 { None } else { Some(short(ctx, api, to)?) };
     if handle != 0 {
-        let Some(whom) = ctx.dll().own_opened(handle) else { return Ok(None) };
-        let open = ctx.dll().opened_own.get(&handle).map(|open| open.whom).absent(Absent::NotFound, whom);
-        let Some(size) = ctx.dll().own_named(handle).and_then(|added| added.size(wished)) else { return Ok(Some(Reply::Return(NOTPOSSIBLE))) };
+        let Some(whom) = ctx.dll().handles.own_opened(handle) else { return Ok(None) };
+        let open = ctx.dll().handles.opened_own.get(&handle).map(|open| open.whom).absent(Absent::NotFound, whom);
+        let Some(size) = ctx.dll().handles.own_named(handle).and_then(|added| added.size(wished)) else { return Ok(Some(Reply::Return(NOTPOSSIBLE))) };
         if wished.is_none() && room < size {
             return Ok(Some(Reply::Return(INVALPARAM)));
         }
@@ -56,8 +56,8 @@ pub(crate) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: 
     }
     let implied = wished.is_none() && source == u32::from(TAG_PCM);
     let (wished, flags) = if implied { (Some(source), flags | SUGGEST_TAG) } else { (wished, flags) };
-    let state = ctx.dll();
-    let whoms = |global: bool| -> Vec<Whom> { state.both(global, source, wished).into_iter().map(|(_, whom)| whom).collect() };
+    let state = &ctx.dll().handles;
+    let whoms = |global: bool| -> Vec<Whom> { state.both(global, Pair { from: source, to: wished }).into_iter().map(|(_, whom)| whom).collect() };
     let (before, after) = (whoms(false), whoms(true));
     if before.is_empty() && after.is_empty() {
         return Ok(None);
@@ -94,8 +94,8 @@ pub(crate) fn short(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, at: u32) 
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, OpenArgs) -> Result<Option<Reply>, End>)]
 pub(crate) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: OpenArgs) -> Result<Option<Reply>, End> {
-    let opened = ctx.dll().opened_own.get(&args.driver).copied();
-    if opened.is_none() && (args.driver != 0 || args.filter != 0 || args.flags & OPEN_ASYNC != 0 || ctx.dll().added.is_empty()) {
+    let opened = ctx.dll().handles.opened_own.get(&args.driver).copied();
+    if opened.is_none() && (args.driver != 0 || args.filter != 0 || args.flags & OPEN_ASYNC != 0 || ctx.dll().handles.added.is_empty()) {
         return Ok(None);
     }
     if args.filter != 0 {
@@ -109,8 +109,8 @@ pub(crate) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: Ope
     // 同じ種類どうしは変換器、違えば圧縮器の仕事で、駆動部は PCM でない側の種類で探す。
     let kind = if source == target { SUPPORT_CONVERTER } else { SUPPORT_CODEC };
     let tag = if source == u32::from(TAG_PCM) { target } else { source };
-    let state = ctx.dll();
-    let (mut candidates, after) = (state.openers(false, tag, kind), state.openers(true, tag, kind));
+    let state = &ctx.dll().handles;
+    let (mut candidates, after) = (state.openers(false, Want { tag, kind }), state.openers(true, Want { tag, kind }));
     if let Some(open) = opened
         && state.added.get(&open.serial).is_none_or(|added| added.support & kind == 0)
     {
@@ -126,7 +126,7 @@ pub(crate) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: Ope
         }
         candidates.extend(after);
     }
-    let handle = ctx.dll_mut().issue_stream().ok_or(unsupported(api, Msacm32Case::StreamsRunOut))?;
+    let handle = ctx.dll_mut().handles.issue_stream().ok_or(unsupported(api, Msacm32Case::StreamsRunOut))?;
     // PCM の形式の後ろの cbSize は 0。
     let placed = Formats { given, room };
     let second = placed.second();

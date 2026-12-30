@@ -14,11 +14,13 @@ use crate::shared::Shared;
 
 #[cfg(test)]
 mod tests;
+mod active;
 mod attribute;
 mod query;
 mod uniform;
 
 pub use query::{attached_shaders, get_program, get_shader, get_shader_source, program_log, shader_log};
+pub use active::{active_attribute, active_uniform};
 pub use attribute::{attribute_location, bind_attribute};
 pub use uniform::{get_uniform, uniform_location};
 
@@ -45,6 +47,15 @@ impl Glsl<'_> {
                 None
             }
         }
+    }
+
+    /// プログラム `program` の場所を尋ねる名前を読む。有効な一覧を決めきれないプログラムの場所は答えない。
+    fn asked(&mut self, program: u32, name: Va) -> Result<Option<Vec<u8>>, Halt> {
+        let name = self.guest.c_string(name, MOST_SOURCE)?;
+        if self.act(|_, shaders| shaders.unsettled(program)) == Some(true) {
+            return Err(Halt::Refused(GlCase::UnsettledActive.into()));
+        }
+        Ok(name)
     }
 
     /// 値を答える。できなければ 0。

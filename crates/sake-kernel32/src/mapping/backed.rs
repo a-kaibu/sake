@@ -6,14 +6,14 @@
 //! 読み込みの途中の書き込みは覚えておいて、読み終えた中身の上に書く。
 
 use sake::end::End;
-use sake::host::{FoldedPath, Transfer};
+use sake::host::Transfer;
 use sake::win::api::unsupported;
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
-pub use sake::win::kernel32::mapping::shell::follow_move;
+pub use sake::win::kernel32::mapping::shell::{held, held_below};
+pub use sake_winfiles::relocating::rules::USER_MAPPED_FILE;
 use sake::win::kernel32::file::{whole_bytes, issue};
 use sake::win::kernel32::mapping::backed::SectionRead;
 use sake::win::kernel32::mapping::sections;
@@ -21,9 +21,6 @@ use sake::win::leaf::{Finished, called};
 use sake::win::step::ended;
 use sake::win::{Answered, state, Outgoing, Pending, Reply, Whole};
 use sake_kernel32_core::mapping::create::{self, Load};
-
-/// ERROR_USER_MAPPED_FILE
-pub(crate) const USER_MAPPED_FILE: WinError = WinError::code::<1224>();
 
 /// ファイルを裏にする写像の中身の読み込みを出して、呼んだスレッドを待たせる。[`settled`] が答える。
 ///
@@ -41,18 +38,6 @@ pub(super) fn load_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, fi
     };
     ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
-}
-
-/// `path` のディレクトリの下のファイルを裏にする写像があるか。
-///
-/// # 契約
-/// - 後: 裏のファイルの道筋が `path` の下 (`path` そのものは除く) の写像があれば真 @test(sake::guests filemapro::the_default_host_matches_windows)
-pub(crate) fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> bool {
-    let dll = ctx.dll();
-    let backed = dll.mappings.sections.values().filter_map(|section| section.file.as_ref());
-    backed.chain(dll.section_reads.values().filter_map(|read| read.path.as_ref())).any(|file| {
-        file.parts().len() > path.parts().len() && file.parts().starts_with(path.parts())
-    })
 }
 
 /// 写像の中身の読み込みが終端した。中身を実体に入れて写像を作り、答えを返す。ファイルはゲストのものなので閉じない。
@@ -79,21 +64,4 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -
         ctx.dll_mut().mappings.get_mut(key).ok_or(state("作った写像が無い"))?.file = read.path;
     }
     Ok(Answered { value: answer.value, error: answer.error.ok_or(state("写像の答えの最後のエラーが無い"))? })
-}
-
-/// 道筋 `path` のファイルを裏にする写像 (読み込みの途中のものも) のうち最も大きいものの大きさ。
-///
-/// # 契約
-/// - 拒む: そのファイルを裏にする写像が無ければ `None`
-/// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
-#[must_use]
-pub fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
-    let dll = ctx.dll();
-    let mut largest = dll.mappings.largest_on(path);
-    for read in dll.section_reads.values() {
-        if read.path.as_ref() == Some(path) {
-            largest = largest.max(Some(read.len));
-        }
-    }
-    largest
 }

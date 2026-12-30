@@ -19,7 +19,7 @@ use super::*;
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Option<Reply>, End>)]
 pub(crate) fn open(ctx: &mut Ctx<'_, '_, Msacm32>, id: u32, out: u32) -> Result<Option<Reply>, End> {
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let found = state.own_listed(id).and_then(|serial| state.added.get(&serial).map(|added| (serial, added.whom)));
     let Some((serial, whom)) = found else { return Ok(None) };
     start(ctx, Operation::Open { serial, whom, out }).map(Some)
@@ -33,7 +33,7 @@ pub(crate) fn open(ctx: &mut Ctx<'_, '_, Msacm32>, id: u32, out: u32) -> Result<
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Option<Reply>, End>)]
 pub(crate) fn close(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, flags: u32) -> Result<Option<Reply>, End> {
-    let Some(open) = ctx.dll().opened_own.get(&handle).copied() else { return Ok(None) };
+    let Some(open) = ctx.dll().handles.opened_own.get(&handle).copied() else { return Ok(None) };
     if flags != 0 {
         return Ok(Some(Reply::Return(INVALFLAG)));
     }
@@ -48,7 +48,7 @@ pub(crate) fn close(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, flags: u32) -> 
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (u32, u32, u32), Text) -> Result<Option<Reply>, End>)]
 pub(crate) fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (id, out, flags): (u32, u32, u32), kind: Text) -> Result<Option<Reply>, End> {
-    let Some((whom, local)) = ctx.dll().own_named(id).map(|added| (added.whom, local_part(added.support))) else { return Ok(None) };
+    let Some((whom, local)) = ctx.dll().handles.own_named(id).map(|added| (added.whom, local_part(added.support))) else { return Ok(None) };
     if flags != 0 {
         return Ok(Some(Reply::Return(INVALFLAG)));
     }
@@ -65,7 +65,7 @@ pub(crate) fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (id, o
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32), (u32, u32), Text) -> Result<Option<Reply>, End>)]
 pub(crate) fn describe_tag(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, out, flags): (u32, u32, u32), (index, tag): (u32, u32), kind: Text) -> Result<Option<Reply>, End> {
     const LARGEST: u32 = 2;
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let pick = if handle != 0 {
         state.own_opened(handle).map(Pick::Own).absent(Absent::NotFound, Pick::Other)
     } else if flags == LARGEST {

@@ -27,6 +27,9 @@ pub(super) const GRAYSCALE: u32 = 2;
 /// D2D1_TEXT_ANTIALIAS_MODE_ALIASED。
 pub(super) const ALIASED: u32 = 3;
 
+/// DWRITE_FONT_SIMULATIONS の太字。
+pub(super) const BOLD: u32 = 1;
+
 /// DWRITE_FONT_SIMULATIONS の斜体。
 pub(super) const OBLIQUE: u32 = 2;
 

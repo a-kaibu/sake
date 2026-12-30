@@ -9,8 +9,9 @@
  * 長方形・スレッドを書く。実行のたびに変わる値 (番地、ハンドル、時刻) は書かず、ハンドルはどのウィンドウかを書く。
  */
 #include "winlog.h"
+#include "mciparams.h"
 
-IMPORT DWORD WINAPI mciSendCommandA(DWORD id, UINT msg, DWORD flags, DWORD param);
+IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, WORD_PTR flags, void *params);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *text, int size);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
 IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
@@ -27,12 +28,13 @@ IMPORT HWND WINAPI GetFocus(void);
 #define CLIP "mciclip.mpg"
 #define MM_MCINOTIFY 0x03B9u
 
+/* MCI_OPEN_PARMS の欄を、番地の幅の語の並びで持つ。 */
 typedef struct {
-    DWORD callback;
-    DWORD device;
-    LPCSTR type;
-    LPCSTR element;
-    LPCSTR alias;
+    WORD_PTR callback;
+    WORD_PTR device;
+    WORD_PTR type;
+    WORD_PTR element;
+    WORD_PTR alias;
 } OPEN;
 
 static HWND top;
@@ -68,12 +70,12 @@ static void settle(const char *name, DWORD span) {
     } while (GetTickCount() - start < span);
 }
 
-static DWORD send(const char *name, UINT msg, DWORD flags, void *param) {
+static DWORD send(const char *name, UINT msg, DWORD flags, WORD_PTR *param) {
     DWORD result;
     put(name);
     put(".call\r\n");
     SetLastError(MARK);
-    result = mciSendCommandA(device, msg, flags, (DWORD)param);
+    result = mci_call(mciSendCommandA, device, msg, flags, param);
     put(name);
     put("=");
     put_hex(result);
@@ -129,54 +131,64 @@ static void inner(const char *name) {
 static void standing(const char *name) {
     put(name);
     put(".standing");
+#ifndef _WIN64
+    /* GetForegroundWindow と GetFocus は x64 の表に無いので、x64 では前面とフォーカスを書かない。 */
     put_window(" foreground", GetForegroundWindow());
     put_window(" focus", GetFocus());
+#endif
     put("\r\n");
 }
 
 static DWORD open_clip(const char *name, LPCSTR type, LPCSTR element) {
     OPEN open;
     DWORD result;
-    open.callback = (DWORD)child;
+    open.callback = (WORD_PTR)child;
     open.device = 0;
-    open.type = type;
-    open.element = element;
-    open.alias = NULL;
+    open.type = (WORD_PTR)type;
+    open.element = (WORD_PTR)element;
+    open.alias = 0;
     device = 0;
-    result = send(name, 0x803, 0x2200, &open);
+    result = send(name, 0x803, 0x2200, &open.callback);
     put(name);
-    line(".device", open.device);
-    device = open.device;
+    line(".device", (DWORD)open.device);
+    device = (DWORD)open.device;
     return result;
 }
 
 static void close_clip(const char *name) {
-    DWORD param = 0;
+    WORD_PTR param = 0;
     send(name, 0x804, 0, &param);
 }
 
 /* hide なら、閉じる前に映す先を隠す (体験版 7766 の順)。 */
 static void play(const char *name, DWORD wait, int hide) {
-    DWORD window[4];
-    DWORD area[5];
-    DWORD from[3];
+    WORD_PTR window[4];
+    WORD_PTR area[5];
+    WORD_PTR from[3];
     DWORD start;
-    DWORD param;
+    WORD_PTR param;
     if (open_clip(name, "mpegvideo", CLIP) != 0) {
         return;
     }
     inner(name);
-    window[0] = (DWORD)child;
-    window[1] = (DWORD)child;
+    window[0] = (WORD_PTR)child;
+    window[1] = (WORD_PTR)child;
     window[2] = 0;
     window[3] = 0;
     send("window", 0x841, 0x150000, window);
     inner("window");
     area[0] = 0;
-    GetClientRect(child, (RECT *)&area[1]);
+    {
+        RECT whole;
+        GetClientRect(child, &whole);
+        area[1] = (DWORD)whole.left;
+        area[2] = (DWORD)whole.top;
+        area[3] = (DWORD)whole.right;
+        area[4] = (DWORD)whole.bottom;
+    }
     send("put", 0x842, 0x50000, area);
     inner("put");
-    from[0] = (DWORD)child;
+    from[0] = (WORD_PTR)child;
     from[1] = 0;
     from[2] = 0;
     notified = 0;

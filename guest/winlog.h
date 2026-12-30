@@ -119,8 +119,8 @@ static inline void put_window(const char *name, HWND hwnd) {
 static inline void put_named(const char *name, DWORD value) {
     int i;
     for (i = 0; i < WATCHED; i++) {
-        if (value != 0 && (DWORD)watched[i] == value) {
-            put_window(name, (HWND)value);
+        if (value != 0 && (DWORD)(__SIZE_TYPE__)watched[i] == value) {
+            put_window(name, (HWND)(__SIZE_TYPE__)value);
             return;
         }
     }
@@ -129,8 +129,8 @@ static inline void put_named(const char *name, DWORD value) {
 
 /* WINDOWPOS の後ろの窓 (-2 から 1 は値、他は名前)。 */
 static inline void put_after(const char *name, HWND hwnd) {
-    if ((DWORD)hwnd + 2u <= 3u) {
-        put_value(name, (DWORD)hwnd);
+    if ((DWORD)(__SIZE_TYPE__)hwnd + 2u <= 3u) {
+        put_value(name, (DWORD)(__SIZE_TYPE__)hwnd);
     } else {
         put_window(name, hwnd);
     }
@@ -216,8 +216,8 @@ static inline void put_arguments(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_value(" style", (DWORD)create->style);
         put_value(" ex_style", create->ex_style);
         put_window(" parent", create->parent);
-        put_value(" menu", (DWORD)create->menu);
-        put_value(" param", (DWORD)create->create_params);
+        put_value(" menu", (DWORD)(__SIZE_TYPE__)create->menu);
+        put_value(" param", (DWORD)(__SIZE_TYPE__)create->create_params);
         break;
     }
     case WM_STYLECHANGING:
@@ -358,7 +358,7 @@ static inline void put_family(const char *name, HWND hwnd) {
     put_window(" child", answer);
     put_value(":", error);
     SetLastError(MARK);
-    answer = (HWND)GetWindowLongA(hwnd, GWL_HWNDPARENT);
+    answer = (HWND)(__SIZE_TYPE__)GetWindowLongA(hwnd, GWL_HWNDPARENT);
     error = GetLastError();
     put_window(" long_parent", answer);
     put_value(":", error);

@@ -158,7 +158,7 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Option<K
 
 /// 二つの道筋の組。
 fn pair(from: &HostPath, to: &HostPath) -> Pair {
-    Pair { folded_from: from.folded(), folded_to: to.folded(), from: from.clone(), to: to.clone() }
+    Pair { from: from.clone(), to: to.clone() }
 }
 
 /// kernel32 の関数の答えが TRUE か。
