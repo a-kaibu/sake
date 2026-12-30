@@ -8,5 +8,8 @@
 extern crate flux_core;
 
 pub mod cases;
+pub mod format;
 pub mod matrix;
 pub mod objects;
+#[cfg(test)]
+mod testing;
