@@ -221,6 +221,7 @@ impl Plan {
 #[cfg(test)]
 mod tests;
 
+pub mod calls;
 mod vertices;
 
 use vertices::*;
