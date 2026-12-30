@@ -31,7 +31,7 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Ext
 }
 
 /// 純粋な関数の答えを呼んだプログラムへ返す形にする。
-fn replied(ctx: &mut Ctx<'_, '_, Gdi>, answer: Answer) -> Result<Reply, End> {
+pub(super) fn replied(ctx: &mut Ctx<'_, '_, Gdi>, answer: Answer) -> Result<Reply, End> {
     match answer.error {
         Some(error) => ctx.fail(error, answer.value),
         None => Ok(Reply::Return(answer.value)),

@@ -43,6 +43,10 @@ impl clipping::Table for Gdi {
     fn standard_space(&self) -> Hgdi {
         crate::dcattr::default_color_space()
     }
+
+    fn halftone_palette(&self, handle: Hgdi) -> bool {
+        Gdi::halftone_palette(self, handle)
+    }
 }
 
 /// クラスのブラシ (WNDCLASS の hbrBackground の 0 でない値)。

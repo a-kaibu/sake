@@ -159,6 +159,10 @@ impl clipping::Table for Fake {
     fn standard_space(&self) -> Hgdi {
         Hgdi(8)
     }
+
+    fn halftone_palette(&self, _handle: Hgdi) -> bool {
+        false
+    }
 }
 
 impl Remembering for Fake {
