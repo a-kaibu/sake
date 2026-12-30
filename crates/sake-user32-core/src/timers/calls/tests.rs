@@ -1,10 +1,6 @@
 //! SetTimer と KillTimer を任意の順で呼んだときの性質。
 
 use proptest::prelude::*;
-use sake_gdi32_core::windowed::WindowSurfaces;
-use sake_geom::{Point, Rect};
-use sake_host::screen::Screen;
-use sake_text::Wide;
 use sake_winapi::args::{Hwnd, Millis};
 use sake_winapi::guest::Va;
 use sake_winapi::error::WinError;
@@ -15,9 +11,8 @@ use sake_winapi::word::{FALSE, TRUE};
 use super::{Timing, kill_timer, set_timer, timer_reply};
 use crate::cases::User32Case;
 use crate::stray::Handles;
-use crate::testing::thread_of;
+use crate::testing::{thread_of, windows_of};
 use crate::timers::TimerTable;
-use crate::window::{Family, Life, NewWindow};
 use crate::windows::Windows;
 
 /// 呼んだスレッドのウィンドウ、別のスレッドのウィンドウ、無い番号、一覧の番号、IME のウィンドウの番号。
@@ -41,14 +36,7 @@ impl Handles for Held {
 
 /// 二つのスレッドのウィンドウがある表。
 fn windows() -> Windows {
-    let mut windows = Windows::default();
-    let mut surfaces = WindowSurfaces::new(Screen::Xga);
-    let at = Rect { left: 0, top: 0, right: 1, bottom: 1 }.wrapped(Point { x: 0, y: 0 });
-    for (hwnd, thread) in [(OWN, 1), (OTHERS, 2)] {
-        let new = NewWindow { atom: 0xC001, thread: thread_of(thread), proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: false, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() };
-        windows.open(&mut surfaces, hwnd, new);
-    }
-    windows
+    windows_of(&[(OWN, 1), (OTHERS, 2)])
 }
 
 /// 呼んだスレッド 1 の借りる状態。

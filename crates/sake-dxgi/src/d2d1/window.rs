@@ -64,20 +64,6 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
-/// ID2D1HwndRenderTarget::GetHwnd。
-///
-/// # 契約
-/// - 拒む: ウィンドウの描画先のポインタでなければ `End`
-/// - 後: ウィンドウの番号 @test(sake::guests d2dtarget::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
-    match target(ctx.dll(), API, this.0)?.place {
-        Place::Window { hwnd, .. } => Ok(Reply::Return(hwnd)),
-        Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => Err(stranger(API)),
-    }
-}
-
 /// ID2D1HwndRenderTarget::CheckWindowState。
 ///
 /// # 契約

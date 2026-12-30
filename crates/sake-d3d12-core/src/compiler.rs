@@ -4,6 +4,11 @@
 //! (印・中身の大きさ・中身) からなる。Windows は番地の計算を 32 ビットのまま行い、最後の区画の終わりが全体の大きさを 1 だけ
 //! 超えるのと、大きさがあふれて区画の頭の中に戻るのを断らない (guest/d3dbox.golden)。
 
+pub mod blob;
+pub mod cases;
+pub mod container;
+pub mod parts;
+
 /// D3DERR_INVALIDCALL。
 pub const INVALID_CALL: u32 = 0x8876_086C;
 /// E_OUTOFMEMORY。

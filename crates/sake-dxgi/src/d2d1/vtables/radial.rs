@@ -2,12 +2,13 @@
 
 
 
-use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::brush::view::values;
 use sake::win::api::api;
 use sake_d2d1_core::values as brush_values;
 use sake::win::ole32::com::{Interface, Slot};
+use crate::d2d1::held::held;
+use sake_d2d1_core::held as held_calls;
 
 /// 円形グラデーションのブラシ。
 pub static ID2D1RADIALGRADIENTBRUSH: Interface = Interface {
@@ -17,7 +18,7 @@ pub static ID2D1RADIALGRADIENTBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::QueryInterface", query_interface)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::AddRef", add_ref)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::SetTransform", narrow pure(values) brush_values::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::GetOpacity", narrow pure(values) brush_values::get_opacity)),

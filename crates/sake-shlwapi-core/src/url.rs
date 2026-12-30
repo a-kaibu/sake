@@ -44,7 +44,7 @@ pub const fn is_slash(unit: u16) -> bool {
 /// スキームに使える文字 (英数字と `+`・`-`・`.`) か。
 ///
 /// # 契約
-/// - 後: ASCII の英数字と三つの記号なら真 @kani(url_units) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: ASCII の英数字と三つの記号なら真 @kani(url_units) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub const fn in_scheme(unit: u16) -> bool {
     matches!(unit, 0x2B | 0x2D | 0x2E | 0x30..=0x39 | 0x41..=0x5A | 0x61..=0x7A)
@@ -53,7 +53,7 @@ pub const fn in_scheme(unit: u16) -> bool {
 /// ドライブの文字 (ASCII と U+00C0 から U+00FF の英字) か。
 ///
 /// # 契約
-/// - 後: 英字なら真 (U+00D7 と U+00F7 は記号) @kani(url_units) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: 英字なら真 (U+00D7 と U+00F7 は記号) @kani(url_units) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub const fn is_drive_letter(unit: u16) -> bool {
     matches!(unit, 0x41..=0x5A | 0x61..=0x7A | 0xC0..=0xD6 | 0xD8..=0xF6 | 0xF8..=0xFF)
@@ -62,7 +62,7 @@ pub const fn is_drive_letter(unit: u16) -> bool {
 /// ファイルの名前の文字 `unit` の書き方。
 ///
 /// # 契約
-/// - 後: タブと改行は書かず、`\` は `/`、他の制御文字・空白・`"#%&<>?[]^`{|}`・U+007F から U+00FF は `%` と 16 進、他はそのまま @kani(url_units) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: タブと改行は書かず、`\` は `/`、他の制御文字・空白・`"#%&<>?[]^`{|}`・U+007F から U+00FF は `%` と 16 進、他はそのまま @kani(url_units) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub const fn spelled(unit: u16) -> Spelled {
     let [byte, _] = unit.to_le_bytes();
@@ -102,7 +102,7 @@ fn find(text: &[u16], from: usize, to: usize, wanted: fn(u16) -> bool) -> usize 
 ///
 /// # 契約
 /// - 拒む: 初めの `:` の前が 2 字より短いか、[`in_scheme`] でない文字を含めば `None`
-/// - 後: 初めの `:` の位置 @kani(url_scheme_ends) @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
+/// - 後: 初めの `:` の位置 @kani(url_scheme_ends) @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid)
 #[must_use]
 pub fn scheme_end(url: &[u16]) -> Option<usize> {
     let end = find(url, 0, url.len(), |unit| !in_scheme(unit));
@@ -130,7 +130,7 @@ pub fn starts_with(text: &[u16], word: &str) -> bool {
 /// スキームの列 `scheme` の種類。
 ///
 /// # 契約
-/// - 後: 大小を区別せず、名前の表の種類 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: 大小を区別せず、名前の表の種類 @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub fn kind_of(scheme: &[u16]) -> Kind {
     let is = |word: &str| scheme.len() == word.len() && starts_with(scheme, word);
@@ -148,7 +148,7 @@ pub fn kind_of(scheme: &[u16]) -> Kind {
 /// `at` の位置から、ドライブの文字と `:`、または区切りの他の文字と `|` が並ぶか。
 ///
 /// # 契約
-/// - 後: 次が `|` なら区切りの他のどの文字でも真 (guest/urlchars.h の `file-bar`・`unc-bar`)、次が `:` なら [`is_drive_letter`] のとき真 @kani(url_drives) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: 次が `|` なら区切りの他のどの文字でも真 (guest/urlchars.h の `file-bar`・`unc-bar`)、次が `:` なら [`is_drive_letter`] のとき真 @kani(url_drives) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub fn is_drive(text: &[u16], at: usize) -> bool {
     let Some(unit) = unit_at(text, at) else { return false };

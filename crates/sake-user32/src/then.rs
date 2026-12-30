@@ -12,7 +12,6 @@ use super::derived::stream::Streaming;
 use super::dialog::DialogStep;
 use super::msgwait::MsgWait;
 use super::paint::PaintSender;
-use super::props::PropWalk;
 use super::retrieve::{Out, Retrieve};
 use super::wintext::other::Text;
 use super::{Destruction, Filter, Hwnd, Point, User};
@@ -118,8 +117,6 @@ pub enum UserThen {
     },
     /// DestroyWindow の続き。
     Destroy(Box<Destruction>),
-    /// EnumPropsA・EnumPropsW・EnumPropsExA・EnumPropsExW の次のプロパティ ([`super::props`])。
-    Props(PropWalk),
     /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
     Hook(HookAfter),
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
@@ -166,7 +163,6 @@ impl Continues for User {
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::TabImages(then) => super::inherited::tab::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
-            UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::Timeout { out } => super::msg::timeout_returned(ctx, out, result),
         }
     }

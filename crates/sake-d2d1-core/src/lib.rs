@@ -15,6 +15,7 @@ pub mod dc;
 pub mod drawing;
 pub mod factory;
 pub mod figures;
+pub mod held;
 pub mod image;
 pub mod interfaces;
 pub mod layer;

@@ -22,6 +22,7 @@ pub mod query;
 pub mod reset;
 pub mod resource;
 pub mod scale;
+pub mod setting;
 pub mod shader;
 pub mod sizes;
 pub mod state;
