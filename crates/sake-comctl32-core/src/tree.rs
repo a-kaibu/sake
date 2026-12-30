@@ -4,12 +4,15 @@
 //! [`flow`] だけが変える。
 
 use sake_ordered::BTreeMap;
+use sake_num::OrAbsent as _;
 use sake_save::Save;
 
 pub mod flow;
+pub mod control;
 pub mod keys;
 pub mod metrics;
 mod order;
+pub mod wire;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +35,8 @@ pub enum Declared {
     /// 0: 実際の子だけを数える。
     #[default]
     Counted,
+    /// 1: 子が無くても開く知らせを出す。
+    Yes,
     /// 親に問う (I_CHILDRENCALLBACK)。
     Asked,
 }
@@ -58,6 +63,8 @@ pub struct Content {
     pub children: Declared,
     /// アプリの値 (lParam)。
     pub param: u32,
+    /// 名前の欄の幅 (書体で測った文字の幅と余白)。名前を問う項目は 0。
+    pub width: i32,
 }
 
 /// 木の中の一つの項目。
@@ -155,6 +162,20 @@ impl Tree {
     /// - 後: その番号の項目の中身 @test(tests::random_operations_keep_the_tree_consistent)
     pub fn content_mut(&mut self, item: ItemId) -> Option<&mut Content> {
         self.nodes.get_mut(&item).map(|node| &mut node.content)
+    }
+
+    /// # 契約
+    /// - 後: 名前の欄の幅。無い項目は 0 @test(tests::random_operations_keep_the_tree_consistent)
+    #[must_use]
+    pub fn text_width(&self, item: ItemId) -> i32 {
+        self.node(item).map(|node| node.content.width).absent(sake_num::Absent::NotFound, 0)
+    }
+
+    /// # 契約
+    /// - 後: 一番上に見える行の番号 @test(tests::random_operations_keep_the_tree_consistent)
+    #[must_use]
+    pub const fn top(&self) -> usize {
+        self.top
     }
 
     /// # 契約

@@ -3,7 +3,7 @@
 use sake_save::Save;
 
 use super::metrics::Client;
-use super::{EXPANDED, EXPANDEDONCE, ItemId, Tree};
+use super::{EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Tree};
 
 mod build;
 
@@ -60,6 +60,8 @@ enum Step {
     Tell(Notice),
     SetExpanded(ItemId, Fold),
     MarkOnce(ItemId),
+    /// 選びは動かさず、項目の選びの印だけを下ろす。
+    Deselect(ItemId),
     Move(Option<ItemId>),
     Changed(Option<ItemId>, Action),
     Forget(ItemId),
@@ -75,14 +77,6 @@ enum Step {
 pub enum Unmeasured {
     /// 無い項目。
     NoItem,
-    /// 畳んだ中の項目を選ぶ。
-    SelectHidden,
-    /// 開いていない項目を畳む。
-    CollapseClosed,
-    /// 子を持つと申告しながら子の無い項目を開く。
-    DeclaredWithoutChildren,
-    /// 次の兄弟の無い、選んでいる項目を消す。
-    DeleteLastSelected,
     /// 測っていないキー。
     Key,
 }
@@ -137,6 +131,7 @@ impl Flow {
                 }
                 Step::SetExpanded(item, fold) => tree.mark(item, EXPANDED, fold == Fold::Expand),
                 Step::MarkOnce(item) => tree.mark(item, EXPANDEDONCE, true),
+                Step::Deselect(item) => tree.mark(item, SELECTED, false),
                 Step::Move(to) => tree.move_caret(to),
                 Step::Changed(old, action) => return Some(Notice::Changed { old, action }),
                 Step::Forget(item) => tree.mark(item, EXPANDEDONCE | EXPANDED, false),

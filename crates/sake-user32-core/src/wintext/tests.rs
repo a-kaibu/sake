@@ -131,3 +131,12 @@ proptest! {
         prop_assert_eq!(ansi, if cut { Err(User32Case::TruncateDoubleByteTitle) } else { Ok(prefix) });
     }
 }
+
+proptest! {
+    /// ASCII の字の WM_CHAR は変換されず、他の文字を運ぶメッセージは変換される。
+    #[test]
+    fn ascii_characters_convert_to_themselves(message in 0_u32..0x400, wparam in any::<u64>()) {
+        let answer = super::converts(sake_winapi::args::MessageNumber(message), sake_winapi::portable::MessageWparam(wparam));
+        prop_assert_eq!(answer, super::carries_text(message) && !(message == 0x0102 && wparam < 0x80));
+    }
+}
