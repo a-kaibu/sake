@@ -13,7 +13,6 @@ use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
-use sake_gdi32::text::sysface::{Face, FontFile};
 use sake_gdi32::api;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_ole32::flow;
@@ -54,23 +53,6 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(unsupported(api, GdiplusCase::UnopenableFontFile)),
     }
-}
-
-/// 英語の名前が `name` の、機械の書体のファイルと面。
-///
-/// # 契約
-/// - 拒む: 読み込んだファイルに無いか、二つ以上の面があれば `None`
-/// - 後: その名前のただ一つの面 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-pub(super) fn system_face<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, name: &[u16]) -> Option<(&'a FontFile, &'a Face)> {
-    let mut only = None;
-    for file in &ctx.under().gdi.system {
-        for face in &file.faces {
-            if face.english == name && only.replace((file, face)).is_some() {
-                return None;
-            }
-        }
-    }
-    only
 }
 
 /// ole32 の流れ `stream` の位置。
