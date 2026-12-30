@@ -19,6 +19,7 @@ pub mod endpoint;
 pub mod frame;
 pub mod gain;
 pub mod lock;
+pub mod notify;
 pub mod object;
 pub mod play;
 pub mod result;

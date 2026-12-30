@@ -7,7 +7,7 @@
 use super::api::{add_ref, create_sound_buffer, duplicate_sound_buffer, query_interface, release};
 use super::view::devices;
 use sake_dsound_core::device;
-use super::notify::set_notification_positions;
+use sake_dsound_core::notify as notify_core;
 use super::buffer::buffers;
 use sake_dsound_core::buffer::{controls, formats, locking, playing, queries};
 use sake::win::api::api;
@@ -170,7 +170,7 @@ pub static IDIRECTSOUNDNOTIFY: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", query_interface)),
         Slot::Api(api!(Dsound, "IDirectSoundNotify::AddRef", add_ref)),
         Slot::Api(api!(Dsound, "IDirectSoundNotify::Release", release)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", set_notification_positions)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", narrow step(buffers) notify_core::SetNotificationPositions)),
     ],
 };
 
@@ -182,7 +182,7 @@ pub static IDIRECTSOUNDNOTIFY_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", query_interface)),
         Slot::Api(api!(Dsound, "IDirectSoundNotify::AddRef", add_ref)),
         Slot::Api(api!(Dsound, "IDirectSoundNotify::Release", release)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", set_notification_positions)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", narrow step(buffers) notify_core::SetNotificationPositions)),
     ],
 };
 
