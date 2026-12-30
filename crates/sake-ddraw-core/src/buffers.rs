@@ -268,5 +268,6 @@ pub fn words_of(stride: u32) -> usize {
     usize::clamped(stride / 4)
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
