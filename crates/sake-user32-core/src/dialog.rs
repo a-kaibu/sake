@@ -1,5 +1,6 @@
 //! ダイアログの単位と書体の高さの換え方。
 
+pub mod calls;
 pub mod number;
 #[cfg(kani)]
 mod proofs;

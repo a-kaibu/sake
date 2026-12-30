@@ -1734,6 +1734,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-core",
+ "sake-gdi32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",

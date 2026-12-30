@@ -898,6 +898,7 @@ dependencies = [
  "kome",
  "libm",
  "sake-core",
+ "sake-gdi32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",

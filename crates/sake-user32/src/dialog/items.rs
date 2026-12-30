@@ -136,7 +136,7 @@ pub(super) fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) 
     if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd, value)? {
         return Ok(Err(reply));
     }
-    match child_by_id(ctx.dll(), Hwnd(hwnd), id) {
+    match child_by_id(&ctx.dll().windows, Hwnd(hwnd), id) {
         Some(child) => Ok(Ok(child)),
         None => Ok(Err(ctx.fail(WinError::CONTROL_ID_NOT_FOUND, value)?)),
     }
