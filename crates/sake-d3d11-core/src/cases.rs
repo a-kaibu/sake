@@ -8,5 +8,7 @@ sake_core::cases! {
         NotQuery = "問い合わせでないオブジェクト",
         NotView = "種類の合う見え方でないオブジェクト",
         NotInstance = "シェーダのクラスの結び付き",
+        NotResource = "資源でないオブジェクト",
+        BufferUsage = "鎖の裏の面の使い道",
     }
 }
