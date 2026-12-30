@@ -5,7 +5,7 @@ use sake_cpu::exec::{BlockLimit, Gate};
 use sake_guestmem::backing::Backing;
 use sake_meter::Meter;
 
-use super::stages::{Heads, baseline, lift};
+use super::stages::{Heads, Work, baseline, lift};
 use super::{Broken, Content, Engine, Tier, Translator};
 use crate::compiler::{Error as CompileError, Shape};
 use crate::emit::TargetProfile;
@@ -74,7 +74,8 @@ impl<E, M> Translator<E, M> {
         }
         let heads = self.heads.get_or_insert_with(|| Heads::new(profile));
         let starts = heads.starts(bus, eip, gate, empty);
-        let (block, shape) = lift(bus, &starts, gate, heads, shape, &mut self.shelf.stats, meter)?;
+        let mut work = Work { stats: &mut self.shelf.stats, recycle: &mut self.recycle };
+        let (block, shape) = lift(bus, &starts, gate, heads, shape, &mut work, meter)?;
         if shape == Shape::Extended && block.sync.x87 {
             self.remember(eip, shape);
         }

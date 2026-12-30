@@ -78,11 +78,34 @@ impl Seen {
     }
 
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
+    ///
+    /// 式の節は番号二つずつを一語に並べて混ぜる。フィールドごとに混ぜるより乗算の回数が少なく、
+    /// 連続した値の番号でも上位のビットが十分に散る。定数・入力・パックの節は形が機械ごとに違うので通常のハッシュを使う。
     pub(super) fn start<W: Hash, I: Hash, V: Hash>(node: Node<W, I, V>, mask: usize) -> usize {
-        let mut mix = Mix::default();
-        node.hash(&mut mix);
+        const BIN: u64 = 3 << 32;
+        const UN: u64 = 4 << 32;
+        const SELECT: u64 = 5 << 32;
+        const WIDE: u64 = 6 << 32;
+        let pair = |a: Value, b: Value| u64::from(a.0) | u64::from(b.0) << 32;
+        let two = |x: u64, y: u64| {
+            let mut mix = Mix::default();
+            mix.write_u64(x);
+            mix.write_u64(y);
+            mix.finish()
+        };
+        let hash = match node {
+            Node::Bin(op, a, b) => two(pair(a, b), BIN | op.code()),
+            Node::Un(op, a) => two(u64::from(a.0), UN | op.code()),
+            Node::Select(c, a, b) => two(pair(c, a), u64::from(b.0) | SELECT),
+            Node::Wide(op, hi, lo, divisor) => two(pair(hi, lo), u64::from(divisor.0) | WIDE | op.code() << 40),
+            Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Packed(_) => {
+                let mut mix = Mix::default();
+                node.hash(&mut mix);
+                mix.finish()
+            }
+        };
         // 上のビットほどよく混ざる。
-        let [a, b, c, d, ..] = mix.finish().to_be_bytes();
+        let [a, b, c, d, ..] = hash.to_be_bytes();
         crate::ir::position(u32::from_be_bytes([a, b, c, d])) & mask
     }
 

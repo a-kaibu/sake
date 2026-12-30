@@ -6,7 +6,7 @@ use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, EffectId, Node, Stop, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
-use sake_ssa::simplify::simplify_owned;
+use sake_ssa::simplify::{simplify_dedupe_owned_recycling, simplify_owned};
 use sake_cpu::{Reg, Width};
 use sake_cpu::ieee::Size;
 use sake_ssa::ir::{Effect, Float, Input, Span};
@@ -82,5 +82,8 @@ pub(super) fn malformed_blocks_are_refused() {
         assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
         assert_eq!(dedupe_loads_changed(broken), None, "不正なブロックを変えた: {at}");
         assert_eq!(dedupe_loads(broken), *broken, "不正なブロックの戻り値: {at}");
+        let (unchanged, deduped) = simplify_dedupe_owned_recycling(broken.clone(), None);
+        assert!(!deduped, "不正なブロックで読み出しを除いた: {at}");
+        assert_eq!(unchanged, *broken, "不正なブロックの一括処理: {at}");
     }
 }

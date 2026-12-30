@@ -35,7 +35,7 @@ use crate::emit::at;
 use sake_guestmem::PAGE;
 
 mod locate;
-use self::locate::locate_const;
+use self::locate::{locate_const, relocate};
 pub(crate) use self::locate::{locate};
 const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
 /// 頁の中の位置のビット。
@@ -159,12 +159,20 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
 /// 動的な TLB の読み出し、保護、頁の跨ぎ、遅い経路は同じ。
 #[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases, Option<u32>) -> ())]
 pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases, known: Option<u32>) {
+    open_known_reuse(code, access, addr, entry, bases, known, false);
+}
+
+/// open_known と同じ。`reuse` なら `entry` が既に同じ番地の項目と分かっているので、項目を探す命令を省く。
+#[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases, Option<u32>, bool) -> ())]
+pub(crate) fn open_known_reuse(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases, known: Option<u32>, reuse: bool) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
         Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) | Access::StoreTen { .. } => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
-    if let Some(known) = known {
+    if reuse {
+        relocate(code, access.tag(), addr, access.bytes(), entry, bases, known);
+    } else if let Some(known) = known {
         locate_const(code, access.tag(), known, access.bytes(), entry, bases);
     } else {
         locate(code, access.tag(), addr, access.bytes(), entry, bases);

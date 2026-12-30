@@ -142,7 +142,9 @@ fn roots_marked_during_remap_match_the_independent_root_walk() {
             assert_eq!(simplify_owned(raw.clone()), raw);
             return;
         }
-        let (nodes, map) = fold(&raw).unwrap();
+        let folded_once = fold(&raw).unwrap();
+        let map = folded_once.map;
+        let nodes = folded_once.table.nodes;
         let mut live = alloc::vec![false; nodes.len()];
         let folded = rebuild(&raw, nodes, |value| mapped_root(&map, &mut live, value));
         let mut expected = alloc::vec![false; folded.nodes.len()];

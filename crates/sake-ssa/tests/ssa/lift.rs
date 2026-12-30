@@ -5,7 +5,7 @@ use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, Node, Stop, Value};
 use sake_ssa::lift::{lift, lift_recycling};
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
-use sake_ssa::simplify::{simplify, simplify_owned, simplify_owned_recycling};
+use sake_ssa::simplify::{simplify, simplify_dedupe_owned_recycling, simplify_owned, simplify_owned_recycling};
 
 use sake_ssa::ir::{Effect, State, Step};
 
@@ -108,6 +108,12 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         assert!(removed.effects.len() < simple.effects.len() || removed == simple, "種 {seed}: 読み出しを除かずにブロックが変わった");
         let deduped = simplify(&removed);
         compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
+        let (fused, fused_deduped) = simplify_dedupe_owned_recycling(block.clone(), None);
+        assert_eq!(fused_deduped, removed.effects.len() < simple.effects.len(), "種 {seed}: 一括の読み出し除去の有無");
+        assert!(fused.well_formed(), "種 {seed}: 一括の簡約で約束が崩れた");
+        assert_eq!(fused.steps.len(), deduped.steps.len(), "種 {seed}: 一括の簡約で命令が変わった");
+        assert_eq!(fused.effects.len(), deduped.effects.len(), "種 {seed}: 一括の簡約で作用が変わった");
+        compare(&fused, &case).unwrap_or_else(|error| panic!("種 {seed} (一括の簡約と重複ロードの削減): {error}"));
         for (name, simplified) in [("簡約", &simple), ("重複ロードの削減", &deduped)] {
             if let Some(twice) = shared_twice(simplified) {
                 panic!("種 {seed} ({name}): 同じ値 {twice:?} が二つ残った (共有の表が同じ値を見つけない)");
@@ -135,8 +141,14 @@ pub(super) fn rewrites_match(seed: u64, case: &super::harness::Case) -> Block {
     compare(&block, case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
     let simple = simplify(&block);
     compare(&simple, case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
-    let deduped = simplify(&dedupe_loads(&simple));
+    let removed = dedupe_loads_changed(&simple);
+    let expect_deduped = removed.is_some();
+    let deduped = simplify(&removed.unwrap_or_else(|| simple.clone()));
     compare(&deduped, case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
+    let (fused, fused_deduped) = simplify_dedupe_owned_recycling(block.clone(), None);
+    assert_eq!(fused_deduped, expect_deduped, "種 {seed}: 一括の読み出し除去の有無");
+    assert!(fused.well_formed(), "種 {seed}: 一括の簡約で約束が崩れた");
+    compare(&fused, case).unwrap_or_else(|error| panic!("種 {seed} (一括の簡約と重複ロードの削減): {error}"));
     block
 }
 

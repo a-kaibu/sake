@@ -37,6 +37,30 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u3
     finish_location(code, addr, entry, bases, None);
 }
 
+/// 既に `entry` に入っている同じ番地の項目を使い、印だけを確かめ直す。
+///
+/// # 契約
+/// - 前: `entry` は `addr` の頁の表の項目の番地 (先に locate が置いたもの) @caller
+/// - 後: locate と同じ。項目を探す命令は省く @test(repeated_accesses_to_one_address_reuse_the_tlb_entry)
+#[flux_rs::spec(fn(&mut Body, u32, u32, u32{bytes: 1 <= bytes && bytes <= 4096}, u32, Bases, Option<u32>) -> ())]
+pub(super) fn relocate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u32, bases: Bases, known: Option<u32>) {
+    code.push(Instruction::LocalGet(entry));
+    code.push(Instruction::I32Load(guest(tag, 2)));
+    if let Some(known) = known {
+        let page = known.wrapping_add(bytes.saturating_sub(1)) & !IN_PAGE;
+        code.push(Instruction::I32Const(page.cast_signed()));
+    } else {
+        code.push(Instruction::LocalGet(addr));
+        if bytes > 1 {
+            code.push(Instruction::I32Const(bytes.saturating_sub(1).cast_signed()));
+            code.push(Instruction::I32Add);
+        }
+        code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
+        code.push(Instruction::I32And);
+    }
+    finish_location(code, addr, entry, bases, known);
+}
+
 /// 印が一致しなければ遅い経路へ抜ける。一致すれば実際の領域の番地を積む。
 #[flux_rs::spec(fn(&mut Body, u32, u32, Bases, Option<u32>) -> ())]
 pub(super) fn finish_location(code: &mut Body, addr: u32, entry: u32, bases: Bases, known: Option<u32>) {

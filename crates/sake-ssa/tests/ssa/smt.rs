@@ -6,7 +6,7 @@ use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
 use sake_ssa::isa::Isa;
 use sake_ssa::lift::lift;
-use sake_ssa::simplify::simplify;
+use sake_ssa::simplify::{simplify, simplify_dedupe_owned_recycling};
 use sake_ssa::smt::{equivalence, outcome};
 
 use super::harness::{CODE, case, length, sse_case, stack_case, z3};
@@ -115,6 +115,19 @@ fn dedupe_loads_is_equivalent_on_stack_blocks() {
         })
         .collect();
     all_same_outcome(&pairs, 50);
+}
+
+/// スタックの枠を読み書きするブロックで、融合した簡約と重複ロードの削減の前後は同じ結果になる。
+#[test]
+fn fused_simplify_dedupe_is_equivalent_on_stack_blocks() {
+    let mut pairs = Vec::new();
+    for seed in 0..40u64 {
+        let case = stack_case(seed.wrapping_add(90_000));
+        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
+        let (fused, _) = simplify_dedupe_owned_recycling(block.clone(), None);
+        pairs.push((format!("種 {seed}"), block, fused));
+    }
+    all_same_outcome(&pairs, 10);
 }
 
 /// メモリの模型つきの問いは違いを見逃さない: 読み出しを定数にした、書き込みを除いた、書き込みの

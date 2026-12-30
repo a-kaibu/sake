@@ -193,6 +193,7 @@ impl<'a> Sketch<'a> {
             status: at(0),
             chain: head.chain(),
             entry: at(1),
+            located: None,
             kept: style.region.map(|region| region.untouched.regs()).absent(Absent::Omitted, [false; 8]),
             flags: head.flags(),
             loop_full: full,
