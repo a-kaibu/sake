@@ -1,9 +1,9 @@
 //! IDirect3DSurface9 と、面を作る・写す装置の方法。
 
 use sake::guest::Va;
-use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Hdc, Number};
+use sake::win::args::{ComObject, D3dFormat, D3dPool, Hdc, Number};
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
-use super::image::{Extent, Image, POOL_DEFAULT, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
+use super::image::{Extent, Image, POOL_DEFAULT, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, copy_to_memory, lend_dc, return_dc};
 use super::object::{Kind, Surface, give_child};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -11,53 +11,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-
-/// D3DRTYPE_SURFACE。
-const TYPE_SURFACE: u32 = 1;
-
-/// IDirect3DSurface9::GetType — D3DRTYPE_SURFACE。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 1 @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn surface_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll().image("IDirect3DSurface9::GetType", this.0)?;
-    Ok(Reply::Return(TYPE_SURFACE))
-}
-
-/// IDirect3DSurface9::GetDesc。
-///
-/// # 契約
-/// - 拒む: 面でないか、書けない出力先なら `End`
-/// - 後: `out` に D3DSURFACE_DESC @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSurface9::GetDesc";
-    let desc = ctx.dll().image(API, this.0)?.desc();
-    put_words(ctx, API, out.get(), &desc)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DSurface9::LockRect。規則は [`lock_image`]。
-///
-/// # 契約
-/// - 拒む: [`lock_image`] が拒めば `End`
-/// - 後: [`lock_image`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, rect, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
-    lock_image(ctx, "IDirect3DSurface9::LockRect", Spot::Surface(this.0), out.get(), rect.get(), flags.0)
-}
-
-/// IDirect3DSurface9::UnlockRect。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 面は Lock していない @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(unlock_image(ctx.dll_mut(), "IDirect3DSurface9::UnlockRect", Spot::Surface(this.0))?))
-}
 
 /// IDirect3DSurface9::GetDC。規則は [`lend_dc`]。
 ///
