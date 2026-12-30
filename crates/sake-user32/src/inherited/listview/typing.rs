@@ -10,14 +10,14 @@ use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
 use sake_user32_core::listview as model;
-use sake_user32_core::listview::keys::{self, Listing};
-use sake_user32_core::listview::scroll::View;
-use sake_user32_core::listview::search::{self, Outcome, Typed};
+use sake_user32_core::listview::keyboard::{self, Cursor, Found, Replied, Scan};
+use sake_user32_core::listview::search::{Outcome, Typed};
 
 use sake_user32_core::listview::act::{Act, Typing};
-use super::keyboard::{held, steps_of};
+use super::act::steps;
+use super::keyboard::held;
 use sake_user32_core::listview::notice::{Ask, Note};
-use super::{API, WM_NOTIFY, notify, state::count, state_of, text, then};
+use super::{API, WM_NOTIFY, notify, state_of, text, then};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};
 use crate::{Encoding, User};
@@ -50,9 +50,8 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> 
     match outcome {
         Outcome::Nothing => Ok(Reply::Return(0)),
         Outcome::Space => {
-            let states = list.states();
-            let pressed = keys::typed_space(Listing { states: &states, mark: list.mark, single: list.single, view: View::default() }, control);
-            let steps = steps_of(list, hwnd, pressed);
+            let todos = keyboard::typed_space(list, control);
+            let steps = steps(list, hwnd, todos);
             seq::answering(ctx, steps, 0)
         }
         Outcome::Search(query) => {
@@ -100,10 +99,13 @@ fn give_back(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<(), End> {
 /// 項目 `item` を選ぶ段。
 fn chosen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, height: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let view = list.view(height);
-    let states = list.states();
-    let pressed = search::go(Listing { states: &states, mark: list.mark, single: list.single, view }, item);
-    Ok(steps_of(list, hwnd, pressed))
+    let todos = keyboard::chosen(list, Found { item, height });
+    Ok(steps(list, hwnd, todos))
+}
+
+/// 項目の数が 32 ビットを超えた。
+const fn overflowed() -> End {
+    sake::win::state("一覧の項目の数が 32 ビットを超えた")
 }
 
 /// 探す段を一つ進める。
@@ -112,59 +114,54 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
         Typing::Replied { typed, height } => {
             give_back(ctx, typed)?;
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            // lvfi.lParam が -1 なら一覧が探す。他は親の答えた項目で、項目の番号でなければ見つからない。
-            match (answer, model::next(&list.states(), None, model::FOCUSED)) {
-                (u32::MAX, Some(focus)) => Ok(vec![then(hwnd, Act::Typing(Typing::Look { rank: 0, focus, height, buffer: 0 }))]),
-                (item, _) if item < count(list)? => chosen(ctx, hwnd, item, height),
-                _ => Ok(Vec::new()),
+            match keyboard::replied(list, answer).ok_or_else(overflowed)? {
+                Replied::Search { focus } => Ok(vec![then(hwnd, Act::Typing(Typing::Look { rank: 0, focus, height, buffer: 0 }))]),
+                Replied::Choose(item) => chosen(ctx, hwnd, item, height),
+                Replied::Nothing => Ok(Vec::new()),
             }
         }
-        Typing::Look { rank, focus, height, buffer } => look(ctx, hwnd, (rank, focus, height), buffer),
+        Typing::Look { rank, focus, height, buffer } => look(ctx, hwnd, (Cursor { rank, focus }, height), buffer),
         Typing::Answered { rank, focus, height, buffer } => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let encoding = if list.unicode { Encoding::Wide } else { Encoding::Ansi };
-            let query = list.search.query();
-            let item = search::order(search::From { count: count(list)?, focus }, query.after).get(sake::guest::host_len(rank)).copied();
             let Ok(held) = text::read(ctx, answer, encoding)? else {
                 return Err(unsupported(API, User32Case::UnreadableWritableMemory));
             };
-            match item {
-                Some(item) if search::starts(&held, &query.needle) => {
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            match keyboard::matched(list, Cursor { rank, focus }, &held).ok_or_else(overflowed)? {
+                Some(item) => {
                     give_back(ctx, buffer)?;
                     chosen(ctx, hwnd, item, height)
                 }
-                _ => look(ctx, hwnd, (rank.saturating_add(1), focus, height), buffer),
+                None => look(ctx, hwnd, (Cursor { rank: rank.saturating_add(1), focus }, height), buffer),
             }
         }
     }
 }
 
-/// 探す順の `rank` 番目から、文字を持つ項目を比べ、持たない項目は親に問う。
-fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (rank, focus, height): (u32, u32, u32), buffer: u32) -> Result<Vec<Step>, End> {
+/// 探す順の `at` から、持つ文字を比べ、持たない項目は親に問う。
+fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (at, height): (Cursor, u32), buffer: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let query = list.search.query();
-    let order = search::order(search::From { count: count(list)?, focus }, query.after);
     let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
-    for (rank, &item) in (0u32..).zip(&order).skip(sake::guest::host_len(rank)) {
-        match list.row(item).and_then(|row| row.cell(0)) {
-            Some(held) if search::starts(held, &query.needle) => {
-                give_back(ctx, buffer)?;
-                return chosen(ctx, hwnd, item, height);
-            }
-            Some(_) => {}
-            None => {
-                let buffer = if buffer == 0 {
-                    let size = if unicode { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
-                    ctx.heap_alloc_zeroed(size)?.ok_or(unsupported(API, User32Case::ListItemForm))?
-                } else {
-                    buffer
-                };
-                let ask = Ask { item, subitem: 0, buffer, room: ROOM };
-                let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText });
-                return Ok(vec![send, then(hwnd, Act::Typing(Typing::Answered { rank, focus, height, buffer }))]);
-            }
+    match keyboard::scan(list, at).ok_or_else(overflowed)? {
+        Scan::Found(item) => {
+            give_back(ctx, buffer)?;
+            chosen(ctx, hwnd, item, height)
+        }
+        Scan::Ask { rank, item } => {
+            let buffer = if buffer == 0 {
+                let size = if unicode { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
+                ctx.heap_alloc_zeroed(size)?.ok_or(unsupported(API, User32Case::ListItemForm))?
+            } else {
+                buffer
+            };
+            let ask = Ask { item, subitem: 0, buffer, room: ROOM };
+            let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText });
+            Ok(vec![send, then(hwnd, Act::Typing(Typing::Answered { rank, focus: at.focus, height, buffer }))])
+        }
+        Scan::Missed => {
+            give_back(ctx, buffer)?;
+            Ok(Vec::new())
         }
     }
-    give_back(ctx, buffer)?;
-    Ok(Vec::new())
 }
