@@ -4,6 +4,8 @@
 //! sake は利用者 `sake` の道筋を、項目の数を Windows で測った数に合わせて [`encode`] の形で書き、[`append_item`] はその形だけを
 //! 読む。項目の数は guest/shpaths.golden の loc.items: 文書とドライブの一覧は 1 つ、他はコンピューター、ドライブ、根からの部分ごとに 1 つ。
 
+use sake_winapi::error::WinError;
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent as _};
 
 /// ゲストのメモリの上の ITEMIDLIST の、番地 `at` にある長さ `size` の項目。
@@ -184,6 +186,30 @@ pub fn first_located(seen: &mut u64, number: u32) -> bool {
     let first = *seen & bit == 0;
     *seen |= bit;
     first
+}
+
+/// ITEMIDLIST を求めた呼び出し。
+#[derive(Clone, Copy, Debug)]
+pub struct Located {
+    /// CSIDL_FLAG_CREATE を付けた。
+    pub creating: bool,
+    /// このプロセスで番号の初めての問い合わせ。
+    pub first: bool,
+    /// ネットワークのフォルダー。
+    pub network: bool,
+}
+
+impl Located {
+    /// 番地の幅 `word` のプロセスに残る最後のエラー。x64 の Windows はネットワークのフォルダーでは初めての
+    /// 問い合わせでも ERROR_NO_TOKEN を残す (Windows Server 2025 の guest/x64sysicons.golden)。
+    #[must_use]
+    pub const fn error(self, word: Word) -> WinError {
+        match (self.creating, self.first, self.network, word) {
+            (true, ..) => WinError::ALREADY_EXISTS,
+            (false, true, false, _) | (false, true, true, Word::Narrow) => WinError::SUCCESS,
+            (false, true, true, Word::Wide) | (false, false, ..) => WinError::NO_TOKEN,
+        }
+    }
 }
 
 /// CSIDL の引数を番号 (下の 8 ビット) と旗 (他) に分ける。
