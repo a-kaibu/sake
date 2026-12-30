@@ -156,7 +156,7 @@ pub fn move_file_w(state: &mut dyn Relocating, names: (Va, Va)) -> Result<Answer
 ///
 /// # Errors
 /// [`move_file_ex`] の拒むもの。
-pub fn move_file_with_progress_a(state: &mut dyn Relocating, (from, to, _progress, _data, flags): (Va, Va, Va, Va, Flags)) -> Result<Answer, Halt> {
+pub fn move_file_with_progress_a(state: &mut dyn Relocating, (from, to, _progress, _data, flags): (Va, Va, CodeAt, Va, Flags)) -> Result<Answer, Halt> {
     move_file_ex(state, Chars::Ansi, (from, to, flags))
 }
 
