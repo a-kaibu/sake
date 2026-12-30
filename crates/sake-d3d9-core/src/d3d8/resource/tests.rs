@@ -99,7 +99,7 @@ impl<K> World<K> {
     }
 
     fn word(&mut self, at: u32) -> u32 {
-        u32::from_le_bytes(self.lent().guest.read(Va::new(at)).expect("読める番地"))
+        crate::testing::word(self.lent().guest, at)
     }
 
     /// `from` からの `N` 語。

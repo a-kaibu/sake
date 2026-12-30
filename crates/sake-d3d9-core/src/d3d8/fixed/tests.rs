@@ -109,9 +109,7 @@ impl World {
     }
 
     pub(crate) fn put(&mut self, at: u32, words: &[u32]) {
-        for (at, byte) in (at..).zip(words.iter().flat_map(|word| word.to_le_bytes())) {
-            self.env.insert(at, byte);
-        }
+        crate::testing::put(&mut self.env, at, words);
     }
 
     pub(crate) fn read<const N: usize>(&mut self, at: u32) -> [u32; N] {
