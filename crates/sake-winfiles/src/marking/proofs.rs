@@ -1,8 +1,9 @@
 //! SetFileAttributesA が覚える印の種類ごとの決め方。Windows との照合は guest/fileattr.c の縦断試験。
 
+use sake_kernel32_core::files::attributes::{Attributes, Marks};
+
 use super::marks_of;
-use crate::svc::attributes::{Attributes, Marks};
-use crate::win::kernel32::look::Kind;
+use crate::volume::Kind;
 
 /// ファイルはどの立つ所でも残る印を覚え、ディレクトリは TEMPORARY のときだけ拒む。
 #[kani::proof]
