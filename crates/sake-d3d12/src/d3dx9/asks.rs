@@ -10,7 +10,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_winapi::invoke::{Invoke, Returned};
 
-use super::{D3dx9, needs};
+use super::{D3dx9, needs, reading};
 use super::constants::ID3DXCONSTANTTABLE;
 use super::math::api::stack::ID3DXMATRIXSTACK;
 
@@ -36,6 +36,15 @@ impl Carry<D3dx9> for Need {
                     return Ok(Carried::Later(reply));
                 }
                 0
+            }
+            Need::Note(error) => {
+                ctx.set_last_error(error)?;
+                0
+            }
+            Need::Read(text) => return reading::read(ctx, text, keep),
+            Need::Resource { module, name } => {
+                let found = reading::look_up(ctx, keep.api(), module, name)?;
+                return Ok(Carried::Now(found, keep));
             }
         };
         Ok(Carried::Now(Returned { value: reply, blocks: Vec::new() }, keep))

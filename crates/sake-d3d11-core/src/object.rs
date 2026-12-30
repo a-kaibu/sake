@@ -9,6 +9,7 @@ use crate::lives::{self, Id};
 use crate::watches::Watches;
 
 pub mod asking;
+pub mod binding;
 pub mod child;
 pub mod commands;
 pub mod context;

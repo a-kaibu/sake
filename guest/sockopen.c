@@ -8,7 +8,7 @@
 #include "out.h"
 #include "sock.h"
 
-#define INVALID_SOCKET 0xFFFFFFFFu
+#define INVALID_SOCKET ((SOCKET)-1)
 
 IMPORT int WINAPI WSAStartup(unsigned short version, void *data);
 IMPORT int WINAPI WSACleanup(void);

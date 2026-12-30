@@ -11,11 +11,11 @@ use sake_save::Save;
 use sake_winapi::alloc::Allocate;
 
 use crate::sakenet::{park, rung};
-use crate::ws2_32::{Ws2_32, only_32_bit, waits};
+use crate::ws2_32::{Ws2_32, waits};
 
 /// 名前から住所を引く関数。
 pub static APIS: [Api; 1] = [
-    only_32_bit(api!(Ws2_32, "getaddrinfo", step(naming) GetAddrInfo, loads Unmeasured)),
+    api!(Ws2_32, "getaddrinfo", step(naming) GetAddrInfo, loads Unmeasured),
 ];
 
 /// `getaddrinfo` が借りる状態。

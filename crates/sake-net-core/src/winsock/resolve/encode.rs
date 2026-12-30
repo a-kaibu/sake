@@ -1,10 +1,17 @@
 //! 答えをゲストの addrinfo と sockaddr の並びにする。
 
+use sake_winapi::word::Word;
+
 use super::{Address, Entry};
 use super::{INET, INET6};
 
-/// ADDRINFOA (32 ビット) の大きさ。
-pub(super) const HEADER: u32 = 32;
+/// 幅 `word` の ADDRINFOA の大きさ。
+pub(super) const fn header(word: Word) -> u32 {
+    match word {
+        Word::Narrow => 32,
+        Word::Wide => 48,
+    }
+}
 
 /// ゲストの置き場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,10 +41,10 @@ pub(super) fn sockaddr(entry: &Entry) -> Vec<u8> {
 ///
 /// 番地が 32 ビットを超える置き場所は `None`。
 #[must_use]
-pub fn encoded(entry: &Entry, place: Place) -> Option<Vec<u8>> {
+pub fn encoded(entry: &Entry, place: Place, word: Word) -> Option<Vec<u8>> {
     let address = sockaddr(entry);
     let length = u32::try_from(address.len()).ok()?;
-    let start = place.at.checked_add(HEADER)?;
+    let start = place.at.checked_add(header(word))?;
     let name = match &entry.canonical {
         Some(_) => start.checked_add(length)?,
         None => 0,
@@ -46,7 +53,13 @@ pub fn encoded(entry: &Entry, place: Place) -> Option<Vec<u8>> {
         Address::V4(_) => INET,
         Address::V6 { .. } => INET6,
     };
-    let mut block: Vec<u8> = [entry.flags, family, entry.socktype, entry.protocol, length, name, start, place.next].into_iter().flat_map(u32::to_le_bytes).collect();
+    let mut block: Vec<u8> = [entry.flags, family, entry.socktype, entry.protocol].into_iter().flat_map(u32::to_le_bytes).collect();
+    for field in [length, name, start, place.next] {
+        match word {
+            Word::Narrow => block.extend_from_slice(&field.to_le_bytes()),
+            Word::Wide => block.extend_from_slice(&u64::from(field).to_le_bytes()),
+        }
+    }
     block.extend(address);
     if let Some(canonical) = &entry.canonical {
         block.extend_from_slice(canonical);

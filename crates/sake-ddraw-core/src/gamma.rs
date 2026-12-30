@@ -30,5 +30,6 @@ pub fn identity() -> Vec<u8> {
     (0..RAMP_LEN).map(palette::identity_level).collect()
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

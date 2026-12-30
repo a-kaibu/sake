@@ -1,5 +1,6 @@
 //! 引き方の性質。実機の答えとの一致は guest/winaddr.golden が確かめる。
 
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::services::SERVICES;
@@ -57,11 +58,22 @@ proptest! {
         }
     }
 
+    /// 64 ビットのブロックは、長さと三つの番地が 8 バイト。
+    #[test]
+    fn wide_blocks_hold_eight_byte_fields(octets: [u8; 4], port: u16, at in 1u32..0x7000_0000, next: u32) {
+        let entry = Entry { flags: 4, socktype: 1, protocol: 6, address: Address::V4(octets), port, canonical: None };
+        let block = encoded(&entry, Place { at, next }, Word::Wide).unwrap();
+        let (fields, _) = block.get(16..48).unwrap().as_chunks::<8>();
+        let fields: Vec<u64> = fields.iter().map(|field| u64::from_le_bytes(*field)).collect();
+        prop_assert_eq!(fields, vec![16, 0, u64::from(at.wrapping_add(48)), u64::from(next)]);
+        prop_assert_eq!(block.len(), 64);
+    }
+
     /// ブロックの語は、置き場所と番地と名前を指す。
     #[test]
     fn blocks_point_into_themselves(octets: [u8; 4], port: u16, at in 1u32..0x7000_0000, next: u32, name in proptest::option::of("[a-z.]{0,12}")) {
         let entry = Entry { flags: 4, socktype: 1, protocol: 6, address: Address::V4(octets), port, canonical: name.clone().map(String::into_bytes) };
-        let block = encoded(&entry, Place { at, next }).unwrap();
+        let block = encoded(&entry, Place { at, next }, Word::Narrow).unwrap();
         let (words, _) = block.as_chunks::<4>();
         let words: Vec<u32> = words.iter().take(8).map(|word| u32::from_le_bytes(*word)).collect();
         let pointed = name.as_ref().map_or(0, |_| at.wrapping_add(48));

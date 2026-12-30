@@ -1,10 +1,16 @@
 //! 文脈を扱う wgl の関数。
 
+use core::fmt::Debug;
+use core::marker::PhantomData;
+
 use kome::ThreadId;
 use sake_gdi32_core::dc::Hgdi;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Coord, Extent, GlBits};
 use sake_winapi::error::WinError;
+use sake_winapi::guest::Guest;
+use sake_winapi::portable::PortableArgs;
+use sake_save::Save;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::Driver;
@@ -31,7 +37,6 @@ impl sake_winapi::args::FromArg for Hglrc {
 sake_winapi::portable_low!(Hglrc);
 
 /// wgl の関数の借りる状態。
-#[derive(Debug)]
 pub struct Wgl<'a> {
     /// opengl32 の状態。
     pub driver: &'a mut Driver,
@@ -39,6 +44,10 @@ pub struct Wgl<'a> {
     pub thread: ThreadId,
     /// ドライバーのある機械 (2.x) か。
     pub exact: bool,
+    /// opengl32 がプロセスに載っているか。
+    pub loaded: bool,
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
 }
 
 /// 失敗の理由にする最後のエラー。
@@ -90,22 +99,58 @@ fn seen(aim: Option<Aim>) -> Result<Aim, Halt> {
     aim.ok_or(Halt::Refused(GlCase::WholeWindowDc.into()))
 }
 
+/// DC を受け取る関数。DC が何かを尋ねてから答える。
+pub trait OnAim {
+    /// 引数の組。
+    type Args: PortableArgs;
+    /// 尋ねている間に持つ値。
+    type Kept: Save + Clone + Debug + 'static;
+
+    /// 尋ねる DC と、持つ値。
+    fn split(args: Self::Args) -> (Hgdi, Self::Kept);
+
+    /// DC が `aim` のときの答え。
+    ///
+    /// # Errors
+    ///
+    /// 読み書きできない番地か、扱わない使い方。
+    fn answer(state: &mut Wgl<'_>, aim: Aim, kept: Self::Kept) -> Result<Answer, Halt>;
+}
+
+/// [`OnAim`] の関数。
+#[derive(Debug)]
+pub struct Aimed<T>(PhantomData<T>);
+
+impl<T: OnAim> Operation for Aimed<T> {
+    type Args = T::Args;
+    type State<'a> = Wgl<'a>;
+    type Ask = AimOf;
+    type Next = T::Kept;
+
+    fn start(_state: Wgl<'_>, args: T::Args) -> Result<Step<AimOf, T::Kept>, Halt> {
+        let (dc, kept) = T::split(args);
+        Ok(Step::Ask(AimOf(dc), kept))
+    }
+
+    fn resume(mut state: Wgl<'_>, kept: T::Kept, aim: Option<Aim>) -> Result<Step<AimOf, T::Kept>, Halt> {
+        Ok(Step::Done(T::answer(&mut state, seen(aim)?, kept)?))
+    }
+}
+
 /// wglCreateContext。
 #[derive(Debug)]
 pub struct CreateContext;
 
-impl Operation for CreateContext {
+impl OnAim for CreateContext {
     type Args = (Hgdi,);
-    type State<'a> = Wgl<'a>;
-    type Ask = AimOf;
-    type Next = ();
+    type Kept = ();
 
-    fn start(_state: Wgl<'_>, (dc,): (Hgdi,)) -> Result<Step<AimOf, ()>, Halt> {
-        Ok(Step::Ask(AimOf(dc), ()))
+    fn split((dc,): (Hgdi,)) -> (Hgdi, ()) {
+        (dc, ())
     }
 
-    fn resume(state: Wgl<'_>, (): (), aim: Option<Aim>) -> Result<Step<AimOf, ()>, Halt> {
-        Ok(Step::Done(reply(state.driver.create(seen(aim)?)?)))
+    fn answer(state: &mut Wgl<'_>, aim: Aim, (): ()) -> Result<Answer, Halt> {
+        Ok(reply(state.driver.create(aim)?))
     }
 }
 
@@ -113,22 +158,20 @@ impl Operation for CreateContext {
 #[derive(Debug)]
 pub struct MakeCurrent;
 
-impl Operation for MakeCurrent {
+impl OnAim for MakeCurrent {
     type Args = (Hgdi, Hglrc);
-    type State<'a> = Wgl<'a>;
-    type Ask = AimOf;
-    type Next = (Hgdi, u32);
+    type Kept = (Hgdi, u32);
 
-    fn start(_state: Wgl<'_>, (dc, context): (Hgdi, Hglrc)) -> Result<Step<AimOf, (Hgdi, u32)>, Halt> {
-        Ok(Step::Ask(AimOf(dc), (dc, context.0)))
+    fn split((dc, context): (Hgdi, Hglrc)) -> (Hgdi, (Hgdi, u32)) {
+        (dc, (dc, context.0))
     }
 
-    fn resume(state: Wgl<'_>, (dc, context): (Hgdi, u32), aim: Option<Aim>) -> Result<Step<AimOf, (Hgdi, u32)>, Halt> {
-        let answer = state.driver.make_current(state.thread, dc, seen(aim)?, ContextHandle(context))?;
+    fn answer(state: &mut Wgl<'_>, aim: Aim, (dc, context): (Hgdi, u32)) -> Result<Answer, Halt> {
+        let answer = state.driver.make_current(state.thread, dc, aim, ContextHandle(context))?;
         if let Some((context, _)) = state.driver.current_state(state.thread) {
             context.groups.exact = state.exact;
         }
-        Ok(Step::Done(reply(answer)))
+        Ok(reply(answer))
     }
 }
 

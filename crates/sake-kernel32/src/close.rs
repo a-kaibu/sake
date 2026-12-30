@@ -86,9 +86,8 @@ pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) ->
                 let now = file_time(ctx);
                 file_removed(ctx, &path, now)?;
             }
-            let (dll, core, env) = ctx.parts();
             // 閉じたハンドルの錠は外れる。
-            crate::lockex::freed(dll, core, env)?;
+            sake_winfiles::locking::freed(ctx).map_err(|halt| sake::win::step::ended("CloseHandle", halt))?;
             crate::overlapped::closed(ctx, key)?;
         }
         Object::Event(event) => sake::win::kernel32::namespace::close(ctx, Shared::Event(event.object))?,

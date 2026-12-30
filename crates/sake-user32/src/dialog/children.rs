@@ -21,7 +21,8 @@ use super::super::seq::Done;
 use super::super::{Encoding, Family, Hwnd};
 use crate::api::SYSTEM_CLASSES;
 use crate::class::class_key;
-use super::{DialogStep, WS_EX_NOPARENTNOTIFY, modal, modal_mut, step};
+use sake_user32_core::dialog::guestchild;
+use super::{DialogStep, modal, step};
 use crate::cases::User32Case;
 use crate::then::UserThen;
 use crate::User;
@@ -29,8 +30,6 @@ use crate::User;
 const API: &str = "DialogBoxParamA";
 /// WM_GETDLGCODE。
 const WM_GETDLGCODE: u32 = 0x0087;
-/// DLGC_DEFPUSHBUTTON。
-const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
 
 /// 作っている途中の、ゲストのクラスの子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -70,16 +69,7 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Res
         None => None,
     };
     let Building { next, child, .. } = building.ok_or(state("作っている子が無い"))?;
-    if code & DLGC_DEFPUSHBUTTON != 0 {
-        let Some(Family::Child { id, .. }) = ctx.dll().window(child.0).map(|window| window.family) else {
-            return Err(state("作った子が無い"));
-        };
-        let modal = modal_mut(ctx.dll_mut(), hwnd)?;
-        if modal.def_chosen {
-            return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
-        }
-        (modal.def_id, modal.def_chosen) = (id, true);
-    }
+    guestchild::default_by_code(ctx.dll_mut(), hwnd, child, code).map_err(|case| unsupported(API, case))?;
     fill(ctx, hwnd, next)
 }
 
@@ -153,12 +143,7 @@ fn class_made(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>) -> Result<Op
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &[u16], bool) -> Result<u32, End>)]
 fn placed_text(ctx: &mut Ctx<'_, '_, User>, units: &[u16], wide: bool) -> Result<u32, End> {
-    let mut bytes = if wide {
-        units.iter().flat_map(|unit| unit.to_le_bytes()).collect()
-    } else {
-        ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?
-    };
-    bytes.extend_from_slice(if wide { &[0, 0] } else { &[0] });
+    let bytes = guestchild::terminated(units, wide, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
     let size = u32::try_from(bytes.len()).map_err(|_| state("項目の文字列が長すぎる"))?;
     let block = ctx.heap_alloc(size)?.ok_or(state("項目の文字列を置くヒープが取れない"))?;
     if ctx.write_or_raise(Va::new(block), &bytes)?.is_err() {
@@ -181,8 +166,7 @@ fn guest_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, (class,
     let (units, wide) = (modal.units, modal.wide);
     let [x, y, cx, cy] = item.pixels(units);
     let blocks = (placed_text(ctx, &class, wide)?, placed_text(ctx, &text, wide)?);
-    let style = item.style | super::super::family::WS_CHILD;
-    let ex_style = item.ex_style | WS_EX_NOPARENTNOTIFY;
+    let Styles { style, ex_style } = guestchild::made(Styles { style: item.style, ex_style: item.ex_style });
     let args = [ex_style, blocks.0, blocks.1, style, x.cast_unsigned(), y.cast_unsigned(), cx.cast_unsigned(), cy.cast_unsigned(), hwnd.0, item.id, instance, 0];
     let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
     // SysListView32 は CreateWindowEx と同じ作り方 (知らせの形式の問いを含む)。

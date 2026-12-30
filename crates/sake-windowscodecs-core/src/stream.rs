@@ -8,6 +8,7 @@ use sake_ole32_core::flow::Spot;
 use sake_save::Save;
 
 pub mod calls;
+pub mod io;
 
 /// 流れの中身と位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

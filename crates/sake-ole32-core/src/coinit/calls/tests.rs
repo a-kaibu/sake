@@ -8,7 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::{Companions, Entering, co_initialize, co_initialize_ex, ole_initialize, ro_initialize};
-use crate::coinit::{Apartment, Com, Counts, OleRelease, ole_release, release_step};
+use crate::coinit::{Apartment, Com, Counts, Entered, OleRelease, ole_release, release_step};
 use crate::errinfo::Errors;
 
 /// 初めて入った種類の並び。
@@ -19,6 +19,8 @@ impl Companions for Loaded {
     fn entered(&mut self, apartment: Apartment) {
         self.0.push(apartment);
     }
+
+    fn unmeasured(&mut self) {}
 }
 
 /// 一回の呼び出し。
@@ -42,6 +44,17 @@ fn turn() -> impl Strategy<Value = Turn> {
 }
 
 proptest! {
+    /// 複数のスレッドのアパートメントが居るかは、入っているスレッドの種類だけで決まる。
+    #[test]
+    fn one_multi_thread_is_enough(threads in prop::collection::vec(any::<bool>(), 0..5)) {
+        let mut com = Com::default();
+        for (serial, multi) in (1_u64..).zip(&threads) {
+            let apartment = if *multi { Apartment::Multi } else { Apartment::Single };
+            com.entered.insert(ThreadId::saved(1, NonZeroU32::MIN, InstanceId::new(serial)), Entered { apartment, count: NonZeroU32::MIN });
+        }
+        prop_assert_eq!(com.has_multi(), threads.contains(&true));
+    }
+
     /// 任意の順の初期化と解放で、種類は初めての呼び出しが決め、答えと回数は (種類, 回数) の単純な模型と一致する。
     #[test]
     fn a_thread_counts_its_apartment(turns in prop::collection::vec(turn(), 0..24)) {

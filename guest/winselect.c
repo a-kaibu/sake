@@ -6,7 +6,7 @@
  */
 #include "row.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 typedef void *HMODULE;
 typedef unsigned short WORD;
 
@@ -136,7 +136,7 @@ static __attribute__((unused)) void accepted(const char *label, SOCKET listener,
     *out_socket = got;
     add_text(label);
     add('=');
-    add_text(got == 0xFFFFFFFFu ? "invalid" : "socket");
+    add_text(got == (SOCKET)-1 ? "invalid" : "socket");
     if (error != (int)MARK) {
         add('!');
         add_number((DWORD)error);
@@ -267,20 +267,19 @@ static void ask(const char *label, const char *r, const char *w, const char *e, 
     finish();
 }
 
-IMPORT void *WINAPI CreateThread(void *attributes, DWORD stack, DWORD(WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 
 static SOCKET other;
 
 static DWORD WINAPI later_send(void *argument) {
     Sleep(200);
     send_to(other, "late", 4, 0);
-    return (DWORD)argument;
+    return (DWORD)(__UINTPTR_TYPE__)argument;
 }
 
 static DWORD WINAPI later_close(void *argument) {
     Sleep(200);
     close_socket(other);
-    return (DWORD)argument;
+    return (DWORD)(__UINTPTR_TYPE__)argument;
 }
 
 static void threaded(DWORD(WINAPI *body)(void *)) {
@@ -313,14 +312,14 @@ void entry(void) {
     LOAD(sock_name, Name, "getsockname");
     LOAD(peer_name, Name, "getpeername");
     LOAD(send_to, Send, "send");
-    LOAD(recv_from, Recv, "recv");
+    recv_from = (Recv)GetProcAddress(ws2, "recv");
     LOAD(shut, Shutdown, "shutdown");
     LOAD(control, Control, "ioctlsocket");
     LOAD(option, Option, "getsockopt");
     LOAD(swap, Order, "htons");
 
     LOAD(select_of, Select, "select");
-    LOAD(is_set, IsSet, "__WSAFDIsSet");
+    is_set = (IsSet)GetProcAddress(ws2, "__WSAFDIsSet");
     static unsigned char data[512];
     startup(0x0202, data);
     SOCKET listener = server(port, 127, 1, 5);

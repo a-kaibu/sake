@@ -2,20 +2,10 @@
 
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::step::ended;
-use sake_gl::driver::calls::{unmeasured, win_error};
+use sake_gl::driver::calls::win_error;
 use sake::win::ctx::{Ctx, SetsLastError};
-use sake_gl::surface::Unmeasured;
 
 pub(crate) use sake_gl::surface::{Aim, Answer, Seen, Target};
-
-/// 測っていない使い方の `api` の呼び出しを止める。
-///
-/// # 契約
-/// - 後: 使い方ごとの [`sake_gl::cases::GlCase`] @test(sake::guests wglctx::the_default_host_matches_windows)
-pub(crate) fn halted(api: &'static str) -> impl FnOnce(Unmeasured) -> End {
-    move |what| ended(api, unmeasured(what))
-}
 
 /// 答えを呼び出したスレッドに返す。
 pub(crate) trait Respond {

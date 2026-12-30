@@ -28,8 +28,10 @@ use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::image as reading;
-use super::load::write_rows;
+use super::reading;
+use sake::win::step::{ended, halted};
+use sake_d3dx9_core::calls::{self, blocks_made};
+use super::shader::memory;
 use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::{DEVICE9EX, Shape}};
 
 mod begin;
@@ -46,7 +48,6 @@ pub use job::{Job, Step};
 use memory::*;
 use named::*;
 use paint::*;
-pub(super) use paint::blocks_made;
 pub(super) use returned::returned;
 pub use types::{Ask, Made, Reading, ResourceName, Source, Surface};
 

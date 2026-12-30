@@ -60,14 +60,6 @@ pub(crate) fn resolve(ctx: &mut Ctx<'_, '_, User>, module: u32, resource: Option
     Ok(handle.0)
 }
 
-/// 様式 `style`・縁の幅 `edge` の、アイコン `icon` のある Static を作る大きさ。
-///
-/// # 契約
-/// - 後: アイコンが在り SS_CENTERIMAGE でなければ [`static_extent`]、他は `None` (テンプレートの大きさ) @test(sake::guests staticicon::the_default_host_matches_windows)
-pub(crate) fn created_size(icon: u32, style: u32, edge: i32) -> Option<Size<i32>> {
-    (icon != 0 && style & SS_CENTERIMAGE == 0).then(|| static_extent(edge))
-}
-
 /// 共有の資源のアイコン `icon` の面。
 ///
 /// # 契約
