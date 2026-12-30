@@ -1,6 +1,6 @@
 //! 取り込む変数 (定数の文字列を指す) と、その定数の文字列。
 
-use super::{CONSTANT_STRINGS, CONSTANTS};
+use super::page::{CONSTANT_STRINGS, CONSTANTS};
 
 /// 8 ビットの文字の定数の文字列の旗 (clang が作るもの)。
 const CONSTANT_FLAGS: u64 = 0x07C8;
