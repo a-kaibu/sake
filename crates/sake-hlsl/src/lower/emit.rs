@@ -84,6 +84,24 @@ fn spread(lanes: &[(u8, u8)]) -> [u8; 4] {
     [0, 1, 2, 3].map(|to| lanes.iter().find(|own| own.0 == to).map(|own| own.1).absent(Absent::NotFound, first))
 }
 
+/// 二つの書き先の (書き先の成分, 引数の番号) を合わせたもの。
+///
+/// # 契約
+/// - 拒む: 同じ書き先の成分が違う番号の引数を読むなら `None`
+/// - 後: どちらの組も含み、書き先の成分は一つずつ @test(shared_lanes_hold_both_targets)
+#[flux_rs::spec(fn(&[(u8, u8)], &[(u8, u8)]) -> Option<Vec<(u8, u8)>>)]
+fn shared(first: &[(u8, u8)], second: &[(u8, u8)]) -> Option<Vec<(u8, u8)>> {
+    let mut all = first.to_vec();
+    for &(to, from) in second {
+        match all.iter().find(|own| own.0 == to) {
+            Some(&(_, other)) if other != from => return None,
+            Some(_) => {}
+            None => all.push((to, from)),
+        }
+    }
+    Some(all)
+}
+
 /// 番号の語。
 type Index = (u32, Option<(u32, u8)>);
 
@@ -191,7 +209,33 @@ impl Writer<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BTreeMap, Seats, Writer};
+    use proptest::prelude::*;
+
+    use super::{BTreeMap, Seats, Writer, shared, spread};
+
+    /// `sincos(float2, s, c)` を一つの出力の .xz と .yw へ書くと、引数は .xxyy で読む。
+    #[test]
+    fn interleaved_targets_read_their_own_sources() {
+        let lanes = shared(&[(0, 0), (2, 1)], &[(1, 0), (3, 1)]).unwrap();
+        assert_eq!(spread(&lanes), [0, 0, 1, 1]);
+        assert_eq!(shared(&[(0, 0)], &[(0, 1)]), None);
+    }
+
+    proptest! {
+        #[test]
+        fn shared_lanes_hold_both_targets(first in prop::collection::btree_map(0u8..4, 0u8..4, 0..4), second in prop::collection::btree_map(0u8..4, 0u8..4, 0..4)) {
+            let [a, b] = [&first, &second].map(|own| own.iter().map(|(&to, &from)| (to, from)).collect::<Vec<_>>());
+            let agree = first.iter().all(|(to, from)| second.get(to).is_none_or(|other| other == from));
+            match shared(&a, &b) {
+                Some(all) => {
+                    prop_assert!(agree);
+                    let held = a.iter().chain(&b).all(|own| all.contains(own));
+                    prop_assert!(held);
+                }
+                None => prop_assert!(!agree),
+            }
+        }
+    }
 
     #[test]
     fn a_missing_value_marks_the_writer() {

@@ -1,6 +1,7 @@
 //! 命令を順に実行する。
 
 use super::*;
+use crate::shading::wave;
 
 /// 進めるのを止めた訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +81,10 @@ impl Machine<'_> {
                 Step::Quotient(quotient, rest, a, b) => self.both([quotient, rest], &live, |machine, part| {
                     let (a, b) = (machine.integer(a, part), machine.integer(b, part));
                     [pair(&a, &b, |a, b| a.checked_div(b).absent(Absent::DividedByZero, u32::MAX)), pair(&a, &b, |a, b| a.checked_rem(b).absent(Absent::DividedByZero, u32::MAX))]
+                }),
+                Step::SinCos(sine, cosine, from) => self.both([sine, cosine], &live, |machine, part| {
+                    let angle = machine.read(from, part);
+                    [each(&angle, |word| wave::sine_cosine(word)[0]), each(&angle, |word| wave::sine_cosine(word)[1])]
                 }),
                 Step::Choose(to, test, a, b) => self.parts(to, &live, |machine, part| {
                     let mask = each(&machine.read(test, part), |word| truth(word != 0));

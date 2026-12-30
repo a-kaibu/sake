@@ -194,6 +194,59 @@ fn exponent(a: vec4<u32>) -> vec4<u32> {
     return flush(vec4<u32>(exponent_one(value.x), exponent_one(value.y), exponent_one(value.z), exponent_one(value.w)));
 }
 
+// wave::sine_cosine と同じ表と、同じ順の計算。
+const SINES = array<u32, 32>(
+    0x00000000u, 0x3e47c5c2u, 0x3ec3ef16u, 0x3f0e39dau, 0x3f3504f3u, 0x3f54db32u, 0x3f6c835eu, 0x3f7b14bfu,
+    0x3f800000u, 0x3f7b14beu, 0x3f6c835eu, 0x3f54db30u, 0x3f3504f3u, 0x3f0e39d9u, 0x3ec3ef10u, 0x3e47c5c1u,
+    0xb3bbbd2eu, 0xbe47c5cdu, 0xbec3ef15u, 0xbf0e39dbu, 0xbf3504f5u, 0xbf54db34u, 0xbf6c8361u, 0xbf7b14beu,
+    0xbf800000u, 0xbf7b14beu, 0xbf6c835du, 0xbf54db2fu, 0xbf3504efu, 0xbf0e39dbu, 0xbec3ef15u, 0xbe47c5bcu,
+);
+
+const COSINES = array<u32, 32>(
+    0x3f800000u, 0x3f7b14beu, 0x3f6c835eu, 0x3f54db31u, 0x3f3504f3u, 0x3f0e39d9u, 0x3ec3ef15u, 0x3e47c5bcu,
+    0xb33bbd2eu, 0xbe47c5c2u, 0xbec3ef18u, 0xbf0e39dcu, 0xbf3504f3u, 0xbf54db32u, 0xbf6c8360u, 0xbf7b14bfu,
+    0xbf800000u, 0xbf7b14beu, 0xbf6c835eu, 0xbf54db30u, 0xbf3504f1u, 0xbf0e39d6u, 0xbec3ef0bu, 0xbe47c5c6u,
+    0x324cde2eu, 0x3e47c5c8u, 0x3ec3ef1bu, 0x3f0e39ddu, 0x3f3504f7u, 0x3f54db31u, 0x3f6c835fu, 0x3f7b14bfu,
+);
+
+fn kept_real(value: f32) -> f32 {
+    return bitcast<f32>(flush(vec4<u32>(bitcast<u32>(value))).x);
+}
+
+fn wave_one(word: u32) -> vec2<u32> {
+    if (word & 0x7fffffffu) > 0x7f800000u {
+        return vec2<u32>(word | 0x00400000u);
+    }
+    if (word & 0x7fffffffu) == 0x7f800000u {
+        return vec2<u32>(0xffc00000u);
+    }
+    let value = kept_real(bitcast<f32>(word));
+    let turns = kept_real(value * bitcast<f32>(0x3e22f983u));
+    let point = kept_real(turns - floor(turns)) * 32.0;
+    let whole = floor(point);
+    let rest = kept_real((point - whole) * bitcast<f32>(0x3e490fdbu));
+    let square = kept_real(rest * rest);
+    let sine = kept_real(rest - kept_real(kept_real(square * rest) / 6.0));
+    let cosine = kept_real(1.0 + kept_real(square * kept_real(-0.5 + kept_real(square * (1.0 / 24.0)))));
+    let at = u32(whole) & 31u;
+    let ahead = bitcast<f32>(SINES[at]);
+    let across = bitcast<f32>(COSINES[at]);
+    var made = bitcast<u32>(kept_real(kept_real(ahead * cosine) + kept_real(across * sine)));
+    let other = bitcast<u32>(kept_real(kept_real(across * cosine) - kept_real(ahead * sine)));
+    if (word & 0x7f800000u) == 0u {
+        made = word & 0x80000000u;
+    }
+    return vec2<u32>(made, other);
+}
+
+fn sine(a: vec4<u32>) -> vec4<u32> {
+    return vec4<u32>(wave_one(a.x).x, wave_one(a.y).x, wave_one(a.z).x, wave_one(a.w).x);
+}
+
+fn cosine(a: vec4<u32>) -> vec4<u32> {
+    return vec4<u32>(wave_one(a.x).y, wave_one(a.y).y, wave_one(a.z).y, wave_one(a.w).y);
+}
+
 // 64 ビットの数は vec2<u32>(上の語, 下の語) で表す。
 fn product(a: u32, b: u32) -> vec2<u32> {
     let a0 = a & 0xffffu;
