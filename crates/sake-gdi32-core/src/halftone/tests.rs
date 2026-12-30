@@ -3,6 +3,7 @@
 use super::smooth::{Tones, smoothed};
 use super::{Channels, tone, white};
 use proptest::prelude::*;
+use sake_geom::{Point, Size};
 use sake_raster::color::Rgb;
 
 /// 端の値が多く混ざる明るさ。
@@ -16,7 +17,7 @@ fn colour() -> impl Strategy<Value = Rgb> {
 
 /// 明るさ `level` の面で、16x16 の一区画のうち白くなる画素の数。
 fn whites(level: u8, left: u32, top: u32) -> usize {
-    (0..16).flat_map(|y| (0..16).map(move |x| (x, y))).filter(|&(x, y)| white(level, left.saturating_add(x), top.saturating_add(y))).count()
+    (0..16).flat_map(|y| (0..16).map(move |x| (x, y))).filter(|&(x, y)| white(level, Point { x: left.saturating_add(x), y: top.saturating_add(y) })).count()
 }
 
 /// 1 から 12 画素四方の模様と、暗い方が明るい方以下の二つの明るさ。
@@ -54,7 +55,7 @@ proptest! {
     /// ならしは画素の数を変えず、どの画素も二つの明るさの間で、暗い画素は暗いままか中間になる。
     #[test]
     fn smoothing_stays_between_the_two_tones((width, height, lit, tones) in pattern()) {
-        let levels = smoothed(&lit, width, height, tones);
+        let levels = smoothed(&lit, Size { width, height }, tones);
         prop_assert_eq!(levels.len(), lit.len());
         for (level, lit) in levels.iter().zip(&lit) {
             prop_assert!(tones.dark <= *level && *level <= tones.light);
@@ -69,7 +70,7 @@ proptest! {
         // 縦の縞は、どの 2x2 も上下が同じ色。
         let lit: Vec<bool> = (0..height).flat_map(|_| column.iter().copied()).collect();
         let plain: Vec<u8> = lit.iter().map(|&lit| if lit { tones.light } else { tones.dark }).collect();
-        prop_assert_eq!(smoothed(&lit, column.len(), height, tones), plain);
+        prop_assert_eq!(smoothed(&lit, Size { width: column.len(), height }, tones), plain);
     }
 }
 
@@ -91,6 +92,6 @@ proptest! {
         let band = |(x, y): (usize, usize)| (1..3).contains(&if across { y } else { x });
         let lit: Vec<bool> = cells.iter().map(|&(x, y)| band((x, y)) && (x ^ y) & 1 == 0).collect();
         let expected: Vec<u8> = cells.iter().map(|&cell| if band(cell) { 106 } else { 10 }).collect();
-        prop_assert_eq!(smoothed(&lit, width, height, tones), expected);
+        prop_assert_eq!(smoothed(&lit, Size { width, height }, tones), expected);
     }
 }
