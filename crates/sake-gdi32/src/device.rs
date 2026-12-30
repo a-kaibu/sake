@@ -280,8 +280,8 @@ fn screen_bits(device: &Device) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 画素の数が幅 × 高さでなければ `End` (内部の不変条件の違反)、オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 画面と同じ 32 ビットのビットマップのハンドル @test(sake::guests loadbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, super::packed::Pixels) -> Result<u32, End>)]
-pub fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, pixels: super::packed::Pixels) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Size<u32>, super::packed::Pixels) -> Result<u32, End>)]
+pub fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, Size { width, height }: Size<u32>, pixels: super::packed::Pixels) -> Result<u32, End> {
     if !mono::fills(pixels.colors.len(), Size { width, height }) {
         return Err(state("詰めた DIB の画素の数"));
     }
@@ -295,8 +295,8 @@ pub fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, pixels
 /// # 契約
 /// - 拒む: 画素の数が幅 × 高さでないか、黒でも白でもない色なら `End` (内部の不変条件の違反)、オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 白黒のビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, Vec<Rgb>) -> Result<u32, End>)]
-pub fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, colors: Vec<Rgb>) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Size<u32>, Vec<Rgb>) -> Result<u32, End>)]
+pub fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, Size { width, height }: Size<u32>, colors: Vec<Rgb>) -> Result<u32, End> {
     if !mono::fills(colors.len(), Size { width, height }) || colors.iter().any(|color| *color != WHITE && *color != BLACK) {
         return Err(state("白黒の詰めた DIB の画素"));
     }

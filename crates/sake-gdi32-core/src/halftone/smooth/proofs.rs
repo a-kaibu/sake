@@ -1,6 +1,7 @@
 //! 1 ビットの模様のならしの証明。
 
 use super::{Tones, around, smoothed};
+use sake_geom::Size;
 
 /// 任意の二つの明るさと、その間の任意の今の明るさで、直した明るさも二つの間に収まる。
 #[kani::proof]
@@ -39,7 +40,7 @@ fn gdi_smooth_around() {
 fn gdi_smooth_small() {
     let lit: [bool; 9] = kani::any();
     let tones = Tones { dark: 33, light: 178 };
-    let levels = smoothed(&lit, 3, 3, tones);
+    let levels = smoothed(&lit, Size { width: 3, height: 3 }, tones);
     assert!(levels.len() == 9);
     let at: usize = kani::any();
     kani::assume(at < 9);

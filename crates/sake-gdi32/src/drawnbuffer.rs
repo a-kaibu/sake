@@ -1,6 +1,7 @@
 //! 画面へ一度に写すために描きためるメモリ DC (Common-Controls 6 の BUTTON の WM_PAINT。guest/wizpaint.ja-golden: 親と自分に渡す
 //! DC の切り取りの箱はボタンの大きさで、測るときに GetObjectType は OBJ_MEMDC、WindowFromDC は NULL だった)。
 
+use sake_gdi32_core::measures::pixel_count;
 use sake_raster::geom::{Point, Size};
 use super::device::BLACK;
 use super::draw::bit_blt;
@@ -21,9 +22,10 @@ impl Gdi {
     /// - 拒む: 番号が尽きれば `None`
     /// - 後: 作ったときの属性の、`width` × `height` のビットマップだけを描く先にするメモリ DC @test(buffers_leave_nothing_behind)
     /// - 失敗: 変えうる self.objects — ビットマップを登録した後で DC の番号が尽きる
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Option<Hgdi>)]
-    pub fn buffer(&mut self, width: u32, height: u32) -> Option<Hgdi> {
-        let pixels = vec![BLACK; sake::guest::host_len(width.saturating_mul(height))];
+    #[flux_rs::spec(fn(&mut Self, Size<u32>) -> Option<Hgdi>)]
+    pub fn buffer(&mut self, size: Size<u32>) -> Option<Hgdi> {
+        let Size { width, height } = size;
+        let pixels = vec![BLACK; pixel_count(size)];
         let bitmap = self.insert(Object::Bitmap(Bitmap::Device(Device { width, height, format: Format::Screen, pixels, spare: Spare::Zero }), None))?;
         let dc = self.new_dc(Surface::Bitmap(self.default_bitmap()), None);
         let dc = self.insert(Object::Dc(dc))?;
@@ -58,8 +60,8 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があれば、切り取りが全体から `hole` を抜いた領域 @test(sake::wizard wizmemo_matches_japanese_windows)
-    #[flux_rs::spec(fn(&mut Self, Hgdi, (u32, u32), Area))]
-    pub fn hollow(&mut self, dc: Hgdi, (width, height): (u32, u32), hole: Area) {
+    #[flux_rs::spec(fn(&mut Self, Hgdi, Size<u32>, Area))]
+    pub fn hollow(&mut self, dc: Hgdi, Size { width, height }: Size<u32>, hole: Area) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.clip = Some(Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })).without(hole).into());
         }
@@ -81,22 +83,22 @@ impl Gdi {
 /// # 契約
 /// - 拒む: [`bit_blt`] の拒むもの
 /// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::wizard wizpaint_matches_japanese_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
-pub fn show_buffer(ctx: &mut Ctx<'_, '_, Gdi>, to: Hgdi, from: Hgdi, (width, height): (u32, u32)) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hgdi, Hgdi, Size<u32>) -> Result<(), End>)]
+pub fn show_buffer(ctx: &mut Ctx<'_, '_, Gdi>, to: Hgdi, from: Hgdi, Size { width, height }: Size<u32>) -> Result<(), End> {
     let reply = bit_blt(ctx, (Hdc(to.0), Coord(0), Coord(0), Extent(width.cast_signed()), Extent(height.cast_signed()), Hdc(from.0), Coord(0), Coord(0), RasterOp(COPY)))?;
     if matches!(reply, sake::win::Reply::Return(sake::win::api::TRUE)) { Ok(()) } else { Err(state("描きためた画素を写せない")) }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BLACK, Gdi, Rgb};
+    use super::{BLACK, Gdi, Rgb, Size};
 
     /// 描きためる DC は黒で始まり、消せばビットマップも残らない。
     #[test]
     fn buffers_leave_nothing_behind() {
         let mut gdi = Gdi::default();
         let before = gdi.objects.len();
-        let dc = gdi.buffer(3, 2).expect("DC");
+        let dc = gdi.buffer(Size { width: 3, height: 2 }).expect("DC");
         assert_eq!(gdi.objects.len(), before + 2);
         assert!(gdi.plain(dc, BLACK));
         assert!(!gdi.plain(dc, Rgb { red: 1, green: 0, blue: 0 }));
