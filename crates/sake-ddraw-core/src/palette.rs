@@ -1,5 +1,6 @@
 //! DirectDraw の色表: 作るときの旗の受け付け、項目の範囲と大きさ、書き換えられる項目。
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 

@@ -8,7 +8,7 @@
 pub(crate) use sake_ddraw_core::held::{Device, Device7, Early, StateBlock, VertexBuffer7, VertexBufferVersion};
 pub(crate) use sake_ddraw_core::objects::{Kind, Object, Table};
 pub(crate) use sake_ddraw_core::surface::Surface;
-pub(crate) use sake_ddraw_core::planes::{Backing, Chain, ClipList, Clipper, Entries, Held, Owner, Palette};
+pub(crate) use sake_ddraw_core::planes::{Backing, Chain, Clipper, Entries, Held, Owner, Palette};
 
 pub use sake_ddraw_core::cases;
 mod classes;
