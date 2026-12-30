@@ -1,20 +1,20 @@
 //! ファイルを開く・閉じる関数と、入れ物を替える関数の進み方。
 
-use crate::cases::WinmmCase;
-use sake::win::error::WinError;
+use super::MmioCase;
+use sake_winapi::error::WinError;
 
-use sake_winmm_core::mmio::{ALLOCATED, Held};
+use super::{ALLOCATED, Held};
 use super::machine::Machine;
-use super::want::{CLOSE, DONE, Device, Disk, EMPTY_BUFFER, FAILED, FILE_NOT_FOUND, FROM_HERE, First, OPEN, Opening, Step, Stop, Want};
+use super::want::{CLOSE, DONE, Device, Disk, EMPTY_BUFFER, FAILED, FILE_NOT_FOUND, FROM_HERE, First, OPEN, Opening, Stepped, Stop, Want};
 
 /// mmioOpen の旗: 完全な名前にする・消す・在るか調べる。
-pub(super) const PARSE: u32 = 0x100;
+pub const PARSE: u32 = 0x100;
 const DELETE: u32 = 0x200;
 const EXIST: u32 = 0x4000;
 /// ファイルを開かずに終わる旗。
-pub(super) const ASKING: u32 = PARSE | DELETE | EXIST;
+pub const ASKING: u32 = PARSE | DELETE | EXIST;
 /// mmioClose の MMIO_FHOPEN。
-pub(super) const KEEP_HANDLE: u32 = 0x10;
+pub const KEEP_HANDLE: u32 = 0x10;
 
 impl Machine<'_> {
     /// mmioOpen: 入れ物を確保し、手続きへ知らせる。
@@ -24,7 +24,7 @@ impl Machine<'_> {
     /// - 後: 開ければ 0 で、入れ物の先頭の位置が手続きの位置。手続きの 0 でない答えはそのまま返し、確保した入れ物を放す @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, bool) -> Result<u32, Stop>)]
-    pub(super) fn open(&mut self, named: bool) -> Step<u32> {
+    pub(crate) fn open(&mut self, named: bool) -> Stepped<u32> {
         const DEFAULT_BUFFER: u32 = 8192;
         let mut size = self.file.size;
         if self.file.flags & ALLOCATED != 0 && size == 0 {
@@ -51,7 +51,7 @@ impl Machine<'_> {
     /// - 後: 開ければ 0 でハンドルを adwInfo の一つ目に置く。渡されたハンドルは今の位置を尋ねるだけで、答えに関わらず 0。調べる・消す・完全な名前にする旗は開かずに答える。失敗は 0x101 @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, bool) -> Result<u32, Stop>)]
-    pub(super) fn disk_open(&mut self, named: bool) -> Step<u32> {
+    pub(crate) fn disk_open(&mut self, named: bool) -> Stepped<u32> {
         let flags = self.file.flags;
         if !named {
             let [handle, ..] = self.file.info;
@@ -90,7 +90,7 @@ impl Machine<'_> {
     /// - 後: 書き出せなければ 0x106、手続きの 0 でない答えはそのまま返す (どちらもファイルは開いたまま)。他は確保した入れ物を放して 0 @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Stop>)]
-    pub(super) fn close(&mut self, flags: u32) -> Step<u32> {
+    pub(crate) fn close(&mut self, flags: u32) -> Stepped<u32> {
         let mut answer = self.write_back()?;
         if answer == DONE && self.device != Device::Memory {
             answer = self.tell(CLOSE, First::Value(flags), 0)?;
@@ -108,7 +108,7 @@ impl Machine<'_> {
     /// - 後: 確保したときだけ MMIO_ALLOCBUF の旗が立つ @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<(), Stop>)]
-    pub(super) fn renew(&mut self, buffer: u32, size: u32) -> Step<()> {
+    pub(crate) fn renew(&mut self, buffer: u32, size: u32) -> Stepped<()> {
         self.file.released();
         let mut place = buffer;
         if buffer == 0 && size != 0 {
@@ -116,7 +116,7 @@ impl Machine<'_> {
                 place = self.ask(Want::Allocate { size })?.value();
             }
             if place == 0 {
-                return Err(Stop::Refuse(WinmmCase::MmioBufferUnavailable));
+                return Err(Stop::Refuse(MmioCase::MmioBufferUnavailable));
             }
             self.file.flags |= ALLOCATED;
         }
@@ -131,7 +131,7 @@ impl Machine<'_> {
     /// - 後: 確保した入れ物なら放して最後のエラーを 0 にし、旗を下ろす。呼び手の入れ物には触れない @test(sake::guests mmiofile::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
-    pub(super) fn release(&mut self) -> Step<()> {
+    pub(crate) fn release(&mut self) -> Stepped<()> {
         if self.file.flags & ALLOCATED != 0 {
             self.ask(Want::Free { at: self.file.buffer })?;
             self.ask(Want::Error(WinError::SUCCESS))?;
@@ -147,7 +147,7 @@ impl Machine<'_> {
     /// - 後: 書き出して空にし (失敗は 0x106 で入れ物は前のまま)、確保した前の入れ物を放して、新しい入れ物にする。メモリのファイルは書き出さず、入れ物の先頭の位置を変えない @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
-    pub(super) fn set_buffer(&mut self, buffer: u32, size: u32) -> Step<u32> {
+    pub(crate) fn set_buffer(&mut self, buffer: u32, size: u32) -> Stepped<u32> {
         let answer = self.flush(EMPTY_BUFFER)?;
         if answer != DONE {
             return Ok(answer);

@@ -11,15 +11,7 @@ mod chunks;
 use self::chunks::{mmio_descend, mmio_ascend, mmio_create_chunk, mmio_string_to_fourcc_a, mmio_string_to_fourcc_w};
 mod buffered;
 use self::buffered::{mmio_close, mmio_read, mmio_write, mmio_seek, mmio_get_info, mmio_set_info, mmio_set_buffer, mmio_flush, mmio_advance};
-pub(super) mod machine;
-mod opening;
-mod procs;
-mod riff;
 pub(crate) mod run;
-mod stream;
-mod want;
-#[cfg(kani)]
-mod proofs;
 
 use sake_save::Save;
 use sake::win::args::Flags;
@@ -36,11 +28,11 @@ use sake::win::error::WinError;
 use sake_winmm_core::riff::Chunk;
 use sake_winmm_core::mmio::open::Handles;
 use sake_winmm_core::mmio::{ALLOCATED, File, INFO_WORDS};
-use self::opening::ASKING;
-use self::procs::{DISK, MEMORY, Procedures, Request, extension};
-use self::riff::FLAGS_AT;
+use sake_winmm_core::mmio::want::{DONE, Device, FAILED, Call as Operation};
+use sake_winmm_core::mmio::{ASKING, FLAGS_AT};
+use sake_winmm_core::mmio::procs::{DISK, MEMORY, Procedures, Request, extension};
+use sake_winmm_core::mmio::fourcc::fourcc;
 use self::run::{Asked, Job, advance};
-use self::want::{DONE, Device, FAILED, Operation};
 use super::Winmm;
 use super::api::read_words;
 use super::needs::{self, Entry};
@@ -100,19 +92,6 @@ pub struct Mmio {
     /// 空でない名前を一度でも大文字にした (初めては最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。
     /// guest/mmiofirst.golden の upper、guest/mmioname.golden の ext.plus)。
     raised: bool,
-}
-
-/// 名前の文字 (`text` の先頭の 4 文字。足りなければ空白) の FOURCC。
-///
-/// # 契約
-/// - 後: 4 文字に足りない所を空白にし、`upper` なら ASCII の小文字を大文字にした、小さい端の語 @kani(winmm_fourcc_padding) @test(sake::guests mmiomem::the_default_host_matches_windows)
-#[must_use]
-pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
-    let mut code = [b' '; 4];
-    for (slot, byte) in code.iter_mut().zip(text) {
-        *slot = if upper { byte.to_ascii_uppercase() } else { *byte };
-    }
-    u32::from_le_bytes(code)
 }
 
 /// プロセスで初めての mmio の呼び出しなら、最後のエラーを 0 にする。
