@@ -106,7 +106,7 @@ fn exhaustive_dc_bitmap_lifetimes() {
                 match op {
                     Op::Select(slot) => {
                         let bitmap = bitmaps[slot];
-                        let conflict = bitmap != stock && histories[i ^ 1].contains(&bitmap);
+                        let conflict = bitmap != stock && histories[usize::from(i == 0)].contains(&bitmap);
                         let expected = if conflict { None } else {
                             histories[i].last_mut().map(|old| std::mem::replace(old, bitmap))
                         };

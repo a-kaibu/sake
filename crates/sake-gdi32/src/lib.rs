@@ -74,7 +74,8 @@ use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
 use self::text::font::Font;
-use self::family::{Family, Handles};
+use self::family::family_of;
+use sake_gdi32_core::family::{FIRST_HANDLE, Handles, STOCK_BASE, stock, system_brush_handle};
 pub use sake_gdi32_core::objects::Life;
 use sake_gdi32_core::dash;
 
@@ -86,12 +87,6 @@ use self::surface::{Held, Region};
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/stock_japanese_table.rs"));
 
-/// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。
-const STOCK_BASE: u32 = 0x0090_0000;
-/// システムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
-const SYSTEM_BRUSH_BASE: u32 = 0x0091_0000;
-/// 作ったオブジェクトの最初のハンドル。
-const FIRST_HANDLE: u32 = 0x0100_0000;
 /// 標準のオブジェクトの最後の番号 (DEFAULT_BITMAP)。
 const LAST_STOCK: u32 = 21;
 /// WHITE_BRUSH の番号 (DC の作成時に選ばれているブラシ)。
@@ -282,18 +277,6 @@ impl Default for Gdi {
     }
 }
 
-/// 標準のオブジェクトの番号のハンドル。
-const fn stock(index: u32) -> Hgdi {
-    Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
-}
-
-/// システムの色 `index` の消えないブラシのハンドル。
-///
-/// # 契約
-/// - 後: 標準のオブジェクトのハンドルの範囲の中の、番号ごとに違うハンドル @kani(gdi_system_brush_handles)
-const fn system_brush_handle(index: u8) -> Hgdi {
-    Hgdi(SYSTEM_BRUSH_BASE.wrapping_add(u32::from_le_bytes([index, 0, 0, 0]).wrapping_mul(4)))
-}
 
 impl Gdi {
     /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。
@@ -532,7 +515,7 @@ impl Gdi {
     /// - 後: 次の番号に種類の番号を足したハンドルで登録し、そのハンドルを返す。前に返したハンドルは二度と返さない @test(the_gdi_scenario_matches_windows) @kani(gdi_handle_families)
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
-        let handle = self.handles.coming(Family::of(&object))?;
+        let handle = self.handles.coming(family_of(&object))?;
         let next = self.handles.advanced()?;
         if let Object::Dc(dc) = &object && let Some(bitmap) = dc.state().bitmap() {
             if !self.available_bitmap(bitmap, handle) {

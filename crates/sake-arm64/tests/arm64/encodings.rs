@@ -2,7 +2,7 @@
 
 use sake_arm64::decode::decode;
 
-use crate::cases::Numbers;
+use crate::numbers::Numbers;
 
 /// 命令の形の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
