@@ -18,7 +18,7 @@ pub(super) mod counts;
 mod lookup;
 mod kinds;
 
-pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, ComKind, Kind, Object, Private, Surface, VolumeLevel};
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Private, Surface, VolumeLevel};
 pub(in crate::d3d9) use kinds::interface;
 use sake_d3d9_core::d3d9::chain::Chain;
 use sake_d3d9_core::d3d9::device::Device;
