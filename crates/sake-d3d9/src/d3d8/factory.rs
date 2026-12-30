@@ -7,7 +7,8 @@ use core::fmt::Debug;
 
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_d3d9_core::d3d8::entry::{Direct3dCreate8, NewFactory};
+use sake_d3d9_core::common::entry::NewFactory;
+use sake_d3d9_core::d3d8::entry::Direct3dCreate8;
 use sake_save::Save;
 use sake_d3d9_core::d3d8::factory::Adapters;
 use sake_user32::monitors::PRIMARY;

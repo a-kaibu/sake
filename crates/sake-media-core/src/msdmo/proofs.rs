@@ -1,8 +1,8 @@
 //! 写す書式の大きさと、型の欄の番地の性質。Windows 実機との照合は guest/mediatype.c と guest/x64mediatype.c の縦断試験。
 
-use sake::win::word::Word;
+use sake_winapi::word::Word;
 
-use super::copied;
+use super::copying::copied;
 use super::shape::{HEAD, Type};
 
 /// 任意の書式の欄で、写すのは大きさも番地もある書式だけ。欄は型の終わりの三つに、番地の幅の間隔で隙間なく並ぶ。

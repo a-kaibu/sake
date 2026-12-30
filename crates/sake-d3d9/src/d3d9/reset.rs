@@ -16,7 +16,7 @@ use sake::win::leaf::Loans;
 use sake::win::state;
 use sake_d3d9_core::d3d9::reset::{WhileLost, clears_last_error, cooperative_level, failed_words, refuses, used_interval_one, while_lost};
 
-use super::adapter::DISPLAY_MODE;
+use super::adapter::TABLES;
 use super::cases::D3d9Case;
 use super::chain::{build_backs, settle};
 use super::depth::automatic_depth;
@@ -69,7 +69,7 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d9>, (this, present): (ComObject, Va
     };
     if refuses(&words) || ctx.dll().blocks_reset(this.0, chain) {
         ctx.dll_mut().device_mut(API, this.0)?.lost = true;
-        let [_, _, _, display] = DISPLAY_MODE;
+        let [_, _, _, display] = TABLES.display_mode;
         put_words(ctx, API, present.get(), &failed_words(words, display))?;
         return Ok(Reply::Return(INVALIDCALL));
     }

@@ -329,7 +329,7 @@ process_globals = []
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "libm", "sake-kernel32-core", "sake-gdi32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi", "zerocopy"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -818,7 +818,7 @@ process_globals = []
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-geom", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-float", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["libm", "proptest"]
 unsafe = false
 host_io = []

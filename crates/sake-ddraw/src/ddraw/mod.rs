@@ -6,9 +6,8 @@
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
 mod held;
-mod planes;
 pub(crate) use held::{Early, Device7, VertexBuffer7, VertexBufferVersion, Device};
-pub(crate) use planes::Surface;
+pub(crate) use sake_ddraw_core::surface::Surface;
 pub(crate) use sake_ddraw_core::planes::{Backing, Chain, ClipList, Clipper, Entries, Held, Owner, Palette};
 
 pub mod cases;
@@ -27,7 +26,7 @@ mod lineup;
 pub(crate) mod modes;
 mod needs;
 pub mod d3d;
-mod desc;
+use sake_ddraw_core::wire as desc;
 pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
@@ -45,11 +44,7 @@ pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
-use self::attach::{Links, Role};
-use sake_raster::surface::plane::{Format, Plane};
-use self::create::Plan;
-use self::desc::{Caps2, PixelFormat};
-use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
+use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion};
 
 use sake::win::args::Hwnd;
 

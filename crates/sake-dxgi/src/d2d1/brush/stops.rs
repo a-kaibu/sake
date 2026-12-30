@@ -1,13 +1,13 @@
 //! グラデーションの色の並びの物と、その生成と値を読む方法。色の扱いの判定は [`sake_d2d1_core::stops`]。
 
-use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d2d1_core::stops::{Listed, Made, State, StopCollections};
 use sake_save::Save;
 
 use crate::d2d1::D2d1;
-use crate::d2d1::object::{Object, Thing, stranger, thing};
+use crate::d2d1::cases::D2d1Case;
+use crate::d2d1::object::{Object, Thing, owned};
 
 /// 色の並びの一つの色 (D2D1_GRADIENT_STOP) の語の数。
 const STOP_WORDS: usize = 5;
@@ -49,10 +49,14 @@ pub(in crate::d2d1) struct Stops {
 }
 
 
-/// 方法 `api` を呼んだ色の並び `this`。
-pub(in crate::d2d1) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Stops, End> {
-    match thing(dll, api, this)?.1 {
+/// 色の並び `this`。
+///
+/// # 契約
+/// - 拒む: 色の並びでなければ `NotObject`
+/// - 後: その番地の物 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+pub(in crate::d2d1) fn held_stops(dll: &D2d1, this: u32) -> Result<&Stops, D2d1Case> {
+    match owned(dll, this)?.1 {
         Thing::Stops(stops) => Ok(stops),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Shared(_) | Thing::Layer(_) => Err(D2d1Case::NotObject),
     }
 }

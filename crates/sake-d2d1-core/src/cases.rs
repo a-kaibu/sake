@@ -61,3 +61,8 @@ impl From<crate::Unmeasured> for D2d1Case {
         }
     }
 }
+
+/// D2DERR_WRONG_RESOURCE_DOMAIN。
+pub const WRONG_DOMAIN: u32 = 0x8899_0015;
+/// D2DERR_WRONG_FACTORY。
+pub const WRONG_FACTORY: u32 = 0x8899_0012;
