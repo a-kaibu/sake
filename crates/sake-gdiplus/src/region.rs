@@ -1,176 +1,30 @@
-//! GDI+ の領域 (GpRegion) を作る・消す・問い合わせる関数。どの関数も最後のエラーを変えない (guest/gdippen.golden、guest/gdipgfx.golden)。
+//! GDI+ の領域 (GpRegion) の 7 個の関数の表。処理は [`sake_gdiplus_core::region::calls`] にある。
 
-use sake_save::Save;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use crate::cases::GdiplusCase;
-use sake::win::args::{GpGraphics, GpRegion};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_gdiplus_core::region::calls;
+
 use crate::Gdiplus;
-use crate::graphics::Graphics;
-use sake_gdiplus_rules::page::Page;
-use crate::objects::{self, whole};
-use sake_vector::real::Real;
-use sake_gdiplus_rules::bounds::bounding;
-use crate::status::{Answer, Status};
+
+pub(crate) use sake_gdiplus_rules::region::Region;
+
+/// 領域の関数が借りる状態。
+fn regions<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (gdiplus, _, _, env) = ctx.layers();
+    let running = gdiplus.running != 0;
+    let (made, regions, graphics) = gdiplus.objects.region_shelf();
+    calls::State { running, made, regions, graphics, guest: Guest::new(env, process) }
+}
 
 /// 領域の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdiplus, "GdipCreateRegion", create_region),
-    api!(Gdiplus, "GdipCreateRegionRect", create_region_rect),
-    api!(Gdiplus, "GdipCreateRegionRectI", create_region_rect_i),
-    api!(Gdiplus, "GdipDeleteRegion", delete_region),
-    api!(Gdiplus, "GdipGetRegionBounds", get_region_bounds),
-    api!(Gdiplus, "GdipGetRegionBoundsI", get_region_bounds_i),
-    api!(Gdiplus, "GdipIsEmptyRegion", is_empty_region),
+    api!(Gdiplus, "GdipCreateRegion", narrow pure(regions) calls::create_region),
+    api!(Gdiplus, "GdipCreateRegionRect", narrow pure(regions) calls::create_region_rect),
+    api!(Gdiplus, "GdipCreateRegionRectI", narrow pure(regions) calls::create_region_rect_i),
+    api!(Gdiplus, "GdipDeleteRegion", narrow pure(regions) calls::delete_region),
+    api!(Gdiplus, "GdipGetRegionBounds", narrow pure(regions) calls::get_region_bounds),
+    api!(Gdiplus, "GdipGetRegionBoundsI", narrow pure(regions) calls::get_region_bounds_i),
+    api!(Gdiplus, "GdipIsEmptyRegion", narrow pure(regions) calls::is_empty_region),
 ];
-
-/// 限りの無い領域の境の長方形 (-2^22 から 2^22)。
-const LIMITS: [Real; 4] = [Real::from_bits(0xca80_0000), Real::from_bits(0xca80_0000), Real::from_bits(0x4b00_0000), Real::from_bits(0x4b00_0000)];
-
-/// 領域。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Region {
-    /// 限りの無い領域。
-    Everything,
-    /// 長方形 (x, y, 幅, 高さ)。作る関数は値を確かめない。
-    Rect([Real; 4]),
-    /// 長方形 (x, y, 幅, 高さ) を合わせた所。一つも無ければ空。
-    Rects(Vec<[Real; 4]>),
-}
-
-/// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。
-///
-/// # 契約
-/// - 拒む: [`objects::give_object`] の拒むもの、kome の失敗なら `End`
-/// - 後: 起きていなければ GdiplusNotInitialized、長方形か出力先が NULL なら InvalidParameter、他は値を確かめずに持つ領域のポインタを書いて Ok。読み書きできなければ access violation @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va), fn(u32) -> Real) -> Result<Reply, End>)]
-fn give_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): (Va, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
-    if let Some(status) = objects::refused_pointers(ctx, &[out, rect]) {
-        return Ok(status.reply());
-    }
-    match ctx.read_or_raise::<[u32; 4]>(rect)? {
-        Ok(words) => objects::give_object(ctx, api, Region::Rect(words.map(real)), out),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// `GdipCreateRegion(出力先)`。
-///
-/// # 契約
-/// - 拒む: [`objects::give_object`] の拒むもの
-/// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は限りの無い領域のポインタを書いて Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
-fn create_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
-    match objects::refused_output(ctx, out) {
-        Some(status) => Ok(status.reply()),
-        None => objects::give_object(ctx, "GdipCreateRegion", Region::Everything, out),
-    }
-}
-
-/// `GdipCreateRegionRect(長方形, 出力先)`。
-///
-/// # 契約
-/// - 拒む: [`give_rect`] の拒むもの
-/// - 後: [`give_rect`] の答え @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
-fn create_region_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -> Result<Reply, End> {
-    give_rect(ctx, "GdipCreateRegionRect", (rect, out), Real::from_bits)
-}
-
-/// `GdipCreateRegionRectI(整数の長方形, 出力先)`。
-///
-/// # 契約
-/// - 拒む: [`give_rect`] の拒むもの
-/// - 後: [`give_rect`] の答えで、整数は最も近い REAL に直す @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
-fn create_region_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -> Result<Reply, End> {
-    give_rect(ctx, "GdipCreateRegionRectI", (rect, out), whole)
-}
-
-/// `GdipDeleteRegion(領域)`。
-///
-/// # 契約
-/// - 拒む: [`objects::discard_object`] の拒むもの
-/// - 後: 領域が NULL なら InvalidParameter、他は消して Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion,)) -> Result<Reply, End>)]
-fn delete_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region,): (GpRegion,)) -> Result<Reply, End> {
-    objects::discard_object::<Region>(ctx, "GdipDeleteRegion", region.0)
-}
-
-/// 問い合わせる領域と、描く先の単位。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] の拒むもの
-/// - 後: 領域か描く先か出力先が NULL なら InvalidParameter @test(sake::guests gdipgfx::the_default_host_matches_windows)
-fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics): (u32, u32), out: Va) -> Result<Result<(Region, Page), Status>, End> {
-    let region = match objects::held_for_output::<Region>(ctx, api, region, out)? {
-        Ok(region) => region,
-        Err(status) => return Ok(Err(status)),
-    };
-    let graphics = match objects::held_object::<Graphics>(ctx, api, graphics)? {
-        Ok(graphics) => graphics,
-        Err(status) => return Ok(Err(status)),
-    };
-    if !graphics.placing().is_identity() {
-        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
-    }
-    Ok(Ok((region, graphics.page)))
-}
-
-/// 領域の境の長方形を、`word` で語に直して書く。
-///
-/// # 契約
-/// - 拒む: [`seen_region`] の拒むもの、kome の失敗なら `End`
-/// - 後: どれかが NULL なら InvalidParameter、他は、作ったときの長方形 (限りの無い領域なら [`LIMITS`]) を書いて Ok。描く先の単位にはよらない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32, Va), fn(Real) -> u32) -> Result<Reply, End>)]
-fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics, out): (u32, u32, Va), word: fn(Real) -> u32) -> Result<Reply, End> {
-    let rect = match seen_region(ctx, api, (region, graphics), out)? {
-        Ok((Region::Everything, _)) => LIMITS,
-        Ok((Region::Rect(rect), _)) => rect,
-        Ok((Region::Rects(rects), _)) => bounding(&rects),
-        Err(status) => return Ok(status.reply()),
-    };
-    Ok(Reply::after(ctx.write_or_raise(out, rect.map(|value| word(value).to_le_bytes()).as_flattened())?, Status::Ok.reply()))
-}
-
-/// `GdipIsEmptyRegion(領域, 描く先, BOOL の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`seen_region`] の拒むもの
-/// - 後: どれかが NULL なら InvalidParameter、他は、描く先の単位で塗ると一つも画素が無いかを書いて Ok。限りの無い領域は空でない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
-fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
-    let (region, page) = match seen_region(ctx, "GdipIsEmptyRegion", (region.0, graphics.0), out)? {
-        Ok(seen) => seen,
-        Err(status) => return Ok(status.reply()),
-    };
-    let empty = match region {
-        Region::Everything => false,
-        Region::Rect(rect) => page.misses(rect),
-        Region::Rects(rects) => rects.into_iter().all(|rect| page.misses(rect)),
-    };
-    Ok(Reply::after(ctx.write_or_raise(out, &u32::from(empty).to_le_bytes())?, Status::Ok.reply()))
-}
-
-/// `GdipGetRegionBounds(領域, 描く先, 長方形の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`tell_bounds`] の拒むもの
-/// - 後: [`tell_bounds`] の答えで、REAL の値 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
-fn get_region_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
-    tell_bounds(ctx, "GdipGetRegionBounds", (region.0, graphics.0, out), Real::bits)
-}
-
-/// `GdipGetRegionBoundsI(領域, 描く先, 整数の長方形の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`tell_bounds`] の拒むもの
-/// - 後: [`tell_bounds`] の答えで、値をそれぞれ [`Real::to_int`] で丸めた整数 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
-fn get_region_bounds_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
-    tell_bounds(ctx, "GdipGetRegionBoundsI", (region.0, graphics.0, out), Real::to_int)
-}

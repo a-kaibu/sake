@@ -110,6 +110,16 @@ impl Objects {
         (&mut self.made, &mut self.paths)
     }
 
+    /// ペンを渡す先: これまでに渡した物の数と、ペンの表。
+    pub(super) const fn pen_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Pen>) {
+        (&mut self.made, &mut self.pens)
+    }
+
+    /// 領域の関数が使う表: これまでに渡した物の数、領域の表、描く先の表。
+    pub(super) const fn region_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Region>, &BTreeMap<u32, Graphics>) {
+        (&mut self.made, &mut self.regions, &self.graphics)
+    }
+
     /// ポインタ `handle` の族。
     pub(super) fn family(&self, handle: u32) -> Option<&Family> {
         self.families.get(&handle)

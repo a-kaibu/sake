@@ -14,5 +14,7 @@ pub mod graphics;
 pub mod matrix;
 pub mod objects;
 pub mod path;
+pub mod pen;
+pub mod region;
 #[cfg(test)]
 mod testing;
