@@ -4,7 +4,8 @@ use sake_d2d1_core::stops::Made;
 use sake_vector::color::Spaces;
 use super::brush::{Linear, Look, Stops};
 use super::brush::radial::RadialBrush;
-use super::device::{Device, known_device};
+use super::device::Device;
+use sake_d2d1_core::made::known_device;
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, reals};
 use sake_d2d1_core::canvases::PLAIN_STATE;
@@ -243,9 +244,9 @@ fn d2d_radial_brushes_hold_their_stops() {
 #[kani::unwind(1)]
 fn d2d_device_properties() {
     let [threading, level, options, other]: [u32; 4] = kani::any();
-    let answer = known_device([threading, level, options]);
+    let answer = known_device([threading, level, options].into());
     assert!(answer == (matches!(threading, 0 | 1) && matches!(level, 0..=3)));
-    assert!(known_device([threading, level, other]) == answer);
+    assert!(known_device([threading, level, other].into()) == answer);
 }
 
 /// 全ての工場: 初めの装置の上限は 128 MiB で、元の装置は渡したもの。
