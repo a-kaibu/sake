@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_gdi32_core::measures::{backwards, pixel_count};
 use sake_gdi32_core::figures::Pair;
 use sake_gdi32_core::dc::Value;
 use sake_num::{Absent, OrAbsent};
@@ -87,13 +88,15 @@ impl Stamp {
 /// - 拒む: 並びを作れない大きさなら `api` の `Unsupported`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 形 `grain` のビットマップのハンドル (4 ビットの色表は VGA の 16 色、8 ビットは中間調のパレットの 256 色) @test(sake::guests imageops::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 画素のメモリを確保した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
-pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, (width, height): (u32, u32)) -> Result<Hgdi, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, sake_geom::Size<u32>) -> Result<Hgdi, End>)]
+pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, size: sake_geom::Size<u32>) -> Result<Hgdi, End> {
+    let sake_geom::Size { width, height } = size;
     let bad = unsupported(api, Gdi32Case::DibBadSize);
     let layout = |depth: Depth| Layout::new(Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? }, depth);
     let bitmap = match grain {
         Grain::Screen | Grain::Mono => {
-            let cells = host_len(layout(Depth::Rgb32).ok_or(bad)?.bytes()) / 4;
+            layout(Depth::Rgb32).ok_or(bad)?;
+            let cells = pixel_count(size);
             let format = if grain == Grain::Mono { Format::Mono } else { Format::Screen };
             Bitmap::Device(super::super::Device { width, height, format, pixels: vec![device::BLACK; cells], spare: Spare::Zero })
         }
@@ -162,7 +165,7 @@ pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi
     let held = matches!(object, Object::Bitmap(_, Some(_)));
     let size = strip_size(ctx, api, source)?;
     let (width, height) = (size.0.cast_signed(), size.1.cast_signed());
-    let copy = make_strip(ctx, api, grain, size)?;
+    let copy = make_strip(ctx, api, grain, sake_geom::Size { width: size.0, height: size.1 })?;
     if !held || grain != Grain::Mono {
         stamp_strip(ctx, api, Side::Bitmap(copy), Side::Bitmap(source), Place { to: (0, 0), size: (width, height), from: (0, 0) }, Stamp::Copy)?;
     }
@@ -243,7 +246,7 @@ pub fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, m
     let mask = on_bitmap(ctx, api, mask)?;
     let raw = to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     let shift = place.shift();
-    let within = place.onto().intersect(mask.pixels.layout().bounds().shift(Point { x: shift.x.wrapping_neg(), y: shift.y.wrapping_neg() }));
+    let within = place.onto().intersect(mask.pixels.layout().bounds().shift(backwards(shift)));
     for part in target.clip.intersect(within).areas() {
         let from = part.shift(shift);
         let mut covers = source_pixels(ctx, api, &mask.pixels, from, (&mask.pixels, Mix::Same, Placing::Copied))?.into_iter();

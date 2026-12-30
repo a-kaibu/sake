@@ -188,7 +188,7 @@ fn look(theme: Theme, part: u32, state: u32, area: Area) -> Option<Vec<Op>> {
             let square = area.left.checked_add(SIDE)? == area.right && area.top.checked_add(SIDE)? == area.bottom;
             square.then(|| vec![Op::Picture(area, Picture::square(sprite))])
         }
-        Theme::Progress => progress::ops(Part::numbered(part, state)?, area),
+        Theme::Progress => progress::ops(Part::numbered(progress::Numbered { part, state })?, area),
     }
 }
 
