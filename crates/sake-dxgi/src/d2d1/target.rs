@@ -25,7 +25,7 @@ use sake_vector::real::Real;
 
 mod drawing;
 mod compatible;
-pub(super) use drawing::{get_bitmap, renew, begin_draw, flush, end_draw};
+pub(super) use drawing::{renew, begin_draw, flush, end_draw};
 pub(super) use compatible::{render_properties, create_compatible_render_target};
 
 /// D2DERR_RECREATE_TARGET。

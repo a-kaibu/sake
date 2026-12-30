@@ -3,7 +3,6 @@
 //! sake は利用者がコンソールで使っている Windows と同じく、切れているサービスのセッション 0 と、つながっているコンソールの
 //! セッション 1 を持ち、プロセスはセッション 1 で動く。答えの形と失敗は Windows 実機 (guest/wtsquery.golden) で測った。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 /// サービスのセッションの番号。
@@ -378,40 +377,10 @@ pub fn query(asked: Asked, names: &Names<'_>, clock: &Clock) -> Result<Answer, R
     Ok(Answer { bytes, told })
 }
 
-/// `WTSEnumerateSessions` が入れ物に書くもの。
-#[derive(Clone, Copy, Debug)]
-pub struct Listing {
-    /// 入れ物の番地。
-    pub base: u32,
-    /// 名前の形。
-    pub form: Form,
-}
-
-impl Listing {
-    /// 一覧のセッションの数。
-    pub const COUNT: u32 = 2;
-
-    /// 番地 `base` の入れ物の中身: WTS_SESSION_INFO (番号、名前の番地、状態) の並びと、続けて名前。
-    ///
-    /// # 契約
-    /// - 後: 名前の番地は入れ物の中の、その名前の始まり
-    #[must_use]
-    pub fn bytes(self) -> Vec<u8> {
-        let sessions = [Session::Services, Session::Console];
-        let head = sessions.len().saturating_mul(12);
-        let mut names = Vec::new();
-        let mut entries = Vec::new();
-        for session in sessions {
-            let at = sake_num::len32(head.saturating_add(names.len())).absent(Absent::PastEnd, 0);
-            entries.extend(words(&[session.id(), self.base.wrapping_add(at), session.state()]));
-            names.extend(self.form.text(session.station()));
-        }
-        entries.extend(names);
-        entries
-    }
-}
-
+mod listing;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+pub use listing::Listing;

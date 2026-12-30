@@ -31,17 +31,27 @@ pub struct CProof {
     pub unwind: usize,
 }
 
-/// 証明と、その本文の語と、書いてあるファイルの道と語。変えた関数の一つごとに全ての証明へ問うので、語に分けるのは一度だけにする。
+/// 証明と、その本文の語と、書いてあるファイルの道と、そのファイルがパスの頭に書く名前。変えた関数の一つごとに全ての証明へ問うので、語に分けるのは一度だけにする。
 struct Written<'a> {
     proof: Proof,
     body: BTreeSet<&'a str>,
     path: &'a str,
-    file: Rc<BTreeSet<&'a str>>,
+    paths: Rc<BTreeSet<&'a str>>,
 }
 
 /// `text` の語。
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !in_name(c))
+}
+
+/// `text` のコメントでない行が `名前::` と書く名前。他の crate を使うファイルは、その crate の名前をここに持つ。語で数えると、コメントの
+/// `sake の` や `sake-gl` が crate `sake` の利用になり、`sake` の関数を変えるたびに関係のない crate の証明を解いた。
+fn roots(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter(|line| !line.trim_start().starts_with("//")).flat_map(|line| {
+        let mut parts = line.split("::").collect::<Vec<_>>();
+        parts.pop();
+        parts.into_iter().filter_map(|part| words(part).last()).filter(|name| !name.is_empty())
+    })
 }
 
 /// Rust の全ての証明。
@@ -50,12 +60,12 @@ fn written(repo: &Repo) -> Vec<Written<'_>> {
     for (path, file) in repo.under("crates/", "/proofs.rs") {
         let Some((package, module)) = module(path) else { continue };
         let lines: Vec<&str> = file.lines().collect();
-        let used = Rc::new(words(file).collect());
+        let used = Rc::new(roots(file).collect());
         found.extend(functions(file).into_iter().filter(|function| function.marks.contains(&"#[kani::proof]")).map(|function| Written {
             proof: Proof { package: package.to_owned(), name: format!("{module}::{}", function.name) },
             body: lines.iter().take(*function.lines.end()).skip(function.lines.start().saturating_sub(1)).flat_map(|line| words(line)).collect(),
             path,
-            file: Rc::clone(&used),
+            paths: Rc::clone(&used),
         }));
     }
     found
@@ -99,7 +109,7 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
             groups.push(pick(&|written| written.proof.package == package));
         }
         let imported = package.replace('-', "_");
-        let naming = |name: &str| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name));
+        let naming = |name: &str| pick(&|written| (written.proof.package == package || written.paths.contains(imported.as_str())) && written.body.contains(name));
         groups.extend(touched.functions.iter().map(|name| naming(name)));
         // 変種を足したら、そのファイルの型を使う証明を選ぶ。
         if variant::added(file) {
@@ -156,6 +166,12 @@ mod tests {
 
     const MENU: &str = "#[kani::proof]\n#[kani::unwind(3)]\nfn menu_holds() {\n    assert!(draw(any()) > 0);\n}\n\n#[kani::proof]\nfn other_holds() {\n    help();\n}\n\nfn help() {\n    1;\n}\n";
     const FAR: &str = "use sake_num::bits;\n#[kani::proof]\nfn far_holds() {\n    bits(draw);\n}\n";
+
+    #[test]
+    fn a_comment_naming_a_crate_is_not_a_use_of_it() {
+        let text = "//! sake::menu と同じ。\n// sake::draw\nuse sake_num::bits;\n/// sake の texture は sake-gl の試験が見る。\nfn f() { crate::a::b(\"sake\"); }\n";
+        assert_eq!(roots(text).collect::<BTreeSet<_>>(), BTreeSet::from(["sake_num", "crate", "a"]));
+    }
 
     fn sources() -> Repo {
         repo(&[

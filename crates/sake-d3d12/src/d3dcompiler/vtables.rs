@@ -1,6 +1,7 @@
 //! ID3DBlob と反映の仮想関数の表。並びは Windows SDK の d3dcommon.h・d3d11shader.h の宣言の順。
 
-use super::blob::{add_ref, get_buffer_pointer, get_buffer_size, query_interface, release};
+use sake_d3d12_core::compiler::blob::{Release, add_ref, get_buffer_pointer, get_buffer_size, query_interface};
+use super::views::{blobs, calls};
 use super::pieces::{
     buffer_get_desc, buffer_get_variable_by_index, buffer_get_variable_by_name, type_get_base_class, type_get_desc, type_get_interface_by_index,
     type_get_member_type_by_index, type_get_member_type_by_name, type_get_member_type_name, type_get_num_interfaces, type_get_sub_type,
@@ -21,11 +22,11 @@ pub static ID3DBLOB: Interface = Interface {
     module: sake::win::api::Dll::D3dcompiler,
     name: "ID3DBlob",
     slots: &[
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::QueryInterface", query_interface)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::AddRef", add_ref)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::Release", release)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferPointer", get_buffer_pointer)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferSize", get_buffer_size)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::QueryInterface", narrow pure(calls) query_interface)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::AddRef", narrow pure(blobs) add_ref)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::Release", narrow step(blobs) Release)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferPointer", narrow pure(blobs) get_buffer_pointer)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferSize", narrow pure(blobs) get_buffer_size)),
     ],
 };
 

@@ -1,14 +1,13 @@
 //! 探す処理の性質: 字の中の探す列は、初めの位置の番地を返し、準備で決まる最後のエラーを持つ。
 
 use proptest::prelude::{ProptestConfig, prop_assert_eq, proptest};
-use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{Finding, Prepared, Searching, StrRStrIW, StrStrA, StrStrW, prepared};
-use crate::testing::{place, process};
+use super::{Finding, Prepared, StrRStrIW, StrStrA, StrStrW, prepared};
+use crate::testing::{place, texts};
 
 /// `text` と `wanted` を置いたメモリ。番地は 0x1000 と 0x2000。
 fn memory(text: &str, wanted: &str, wide: bool) -> BTreeMap<u32, u8> {
@@ -20,14 +19,10 @@ fn memory(text: &str, wanted: &str, wide: bool) -> BTreeMap<u32, u8> {
     memory
 }
 
-fn searching(memory: &mut BTreeMap<u32, u8>) -> Searching<'_> {
-    Searching { guest: Guest::new(memory, process()), code_page: CodePage::Western }
-}
-
 /// 準備を `reply` で済ませた答え。
 fn finish<S: super::Search>(memory: &mut BTreeMap<u32, u8>, args: S::Args, reply: Prepared) -> Option<Answer> {
-    let Ok(Step::Ask(_, next)) = Finding::<S>::start(searching(memory), args) else { return None };
-    let Ok(Step::Done(answer)) = Finding::<S>::resume(searching(memory), next, reply) else { return None };
+    let Ok(Step::Ask(_, next)) = Finding::<S>::start(texts(memory), args) else { return None };
+    let Ok(Step::Done(answer)) = Finding::<S>::resume(texts(memory), next, reply) else { return None };
     Some(answer)
 }
 
@@ -57,7 +52,7 @@ proptest! {
     fn a_null_argument_asks_nothing(null_text: bool) {
         let args = if null_text { (Va::new(0), Va::new(0x2000)) } else { (Va::new(0x1000), Va::new(0)) };
         let mut memory = memory("a", "a", true);
-        prop_assert_eq!(Finding::<StrStrW>::start(searching(&mut memory), args), Ok(Step::Done(Answer::new(0))));
+        prop_assert_eq!(Finding::<StrStrW>::start(texts(&mut memory), args), Ok(Step::Done(Answer::new(0))));
     }
 
     #[test]

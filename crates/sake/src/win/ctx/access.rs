@@ -18,6 +18,11 @@ impl<'e, D: DllState> Ctx<'_, 'e, D> {
         (dll, self.side, core, self.env)
     }
 
+    /// 貸し出した状態、プロセスの核、大域のアトムの表 (kernel32)、ゲストのメモリを同時に借りる。
+    pub const fn lent_with_atoms(&mut self) -> (&mut D::Lent, &mut Core, &mut sake_kernel32_core::atoms::Atoms, &mut Env<'e>) {
+        (self.lent, &mut self.win.core, &mut self.win.own.kernel32.atoms, self.env)
+    }
+
     /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
     #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
     pub fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {

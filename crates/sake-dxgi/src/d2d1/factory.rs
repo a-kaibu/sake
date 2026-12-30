@@ -6,8 +6,8 @@ use sake_d2d1_core::places::Table;
 use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
 use sake_save::Save;
 use super::D2d1;
-use super::object::{Body, Object, answering, create, given, hand_over, maker, stranger};
-use sake::end::{Broken, End};
+use super::object::{Body, Object, answering, create, given, stranger};
+use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::series::{Method, methods};
@@ -48,11 +48,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: どのビットも変えない @kani(d2d_values_are_kept)
 pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
-}
-
-/// 並びの長さ `len` の語。
-pub(super) fn length(len: usize) -> Result<u32, End> {
-    u32::try_from(len).map_err(|_| End::Broken(Broken::State("Direct2D の並びが 32 ビットの数より長い")))
 }
 
 /// 番地 `addr` からの `count` 個の語。
@@ -199,19 +194,6 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
         return Ok(made);
     }
     methods(ctx, vec![Method::add_ref(params)], 0)
-}
-
-/// ID2D1Resource::GetFactory。
-///
-/// # 契約
-/// - 拒む: 工場か描画先の作った物のポインタでないか、NULL の出力先なら `End`
-/// - 後: 作った工場の参照を一つ増やしてポインタを書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_factory(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Resource::GetFactory";
-    given(API, &[out])?;
-    let factory = maker(ctx.dll(), API, this.0)?;
-    hand_over(ctx, API, factory, out, Reply::Return(0))
 }
 
 /// 番地 `out` へ語の並び `values` を書く、戻り値の無い方法の答え。
