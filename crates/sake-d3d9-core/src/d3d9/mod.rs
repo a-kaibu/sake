@@ -37,6 +37,7 @@ pub mod scale;
 pub mod setting;
 pub mod shader;
 pub mod leveling;
+pub mod showing;
 pub mod sizes;
 pub mod state;
 pub mod surface;

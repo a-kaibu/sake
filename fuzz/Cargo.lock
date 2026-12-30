@@ -962,6 +962,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-user32",
+ "sake-winapi",
  "zerocopy",
 ]
 
@@ -971,6 +972,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-core",
  "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
@@ -1203,6 +1205,7 @@ dependencies = [
  "sake-gdiplus-rules",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-vector",
  "sake-winapi",
 ]

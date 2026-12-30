@@ -1812,6 +1812,7 @@ dependencies = [
  "sake-save",
  "sake-testkit",
  "sake-user32",
+ "sake-winapi",
  "sake-windows",
  "zerocopy",
 ]
@@ -1823,6 +1824,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-core",
  "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
@@ -2118,6 +2120,7 @@ dependencies = [
  "sake-gdiplus-rules",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-vector",
  "sake-winapi",
 ]

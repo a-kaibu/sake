@@ -1,16 +1,16 @@
-//! 項目を足し替える関数の表と借りる状態。処理は [`sake_user32_core::menu::calls`]。MENUITEMINFO の関数は、番地の欄のある構造体なので
+//! 項目を足し替えて読む関数と、メニュー全体の欄の関数の表と借りる状態。処理は [`sake_user32_core::menu::calls`]。MENUITEMINFO と MENUINFO の関数は、番地の欄のある構造体なので
 //! 32 ビットのプログラムだけに出す。
 
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_user32_core::menu::calls::{Editing, flagged, items};
+use sake_user32_core::menu::calls::{Editing, flagged, items, names, whole};
 
 use crate::User;
 use crate::frame::FirstUse;
 
-/// 項目を足し替える関数。
-pub static APIS: [Api; 12] = [
+/// 項目とメニューの欄の関数。
+pub static APIS: [Api; 16] = [
     row!(User32, "AppendMenuA", pure(view) flagged::append_menu_a, FirstUse::CALLED),
     row!(User32, "AppendMenuW", pure(view) flagged::append_menu_w, FirstUse::CALLED),
     row!(User32, "InsertMenuA", pure(view) flagged::insert_menu_a, FirstUse::CALLED),
@@ -23,6 +23,10 @@ pub static APIS: [Api; 12] = [
     row!(User32, "SetMenuItemInfoW", narrow pure(view) items::set_menu_item_info_w, FirstUse::CALLED),
     row!(User32, "GetMenuItemInfoA", narrow pure(view) items::get_menu_item_info_a, FirstUse::CALLED),
     row!(User32, "GetMenuItemInfoW", narrow pure(view) items::get_menu_item_info_w, FirstUse::CALLED),
+    row!(User32, "GetMenuStringA", narrow pure(view) names::get_menu_string_a, FirstUse::CALLED),
+    row!(User32, "GetMenuStringW", pure(view) names::get_menu_string_w, FirstUse::CALLED),
+    row!(User32, "GetMenuInfo", narrow pure(view) whole::get_menu_info, FirstUse::UNMEASURED),
+    row!(User32, "SetMenuInfo", narrow pure(view) whole::set_menu_info, FirstUse::UNMEASURED),
 ];
 
 /// 関数の借りる状態。

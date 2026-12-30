@@ -9,6 +9,8 @@ mod tests;
 pub(super) mod edit;
 pub mod flagged;
 pub mod items;
+pub mod names;
+pub mod whole;
 pub(super) mod query;
 
 pub use self::edit::{create_menu, destroy_menu, get_menu_check_mark_dimensions, is_menu, set_menu_item_bitmaps};

@@ -10,7 +10,7 @@ pub(crate) use sake_ddraw_core::objects::{Kind, Object, Table};
 pub(crate) use sake_ddraw_core::surface::Surface;
 pub(crate) use sake_ddraw_core::planes::{Backing, Chain, ClipList, Clipper, Entries, Held, Owner, Palette};
 
-pub mod cases;
+pub use sake_ddraw_core::cases;
 mod classes;
 pub mod api;
 mod ask;

@@ -1,6 +1,6 @@
 //! ddraw の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// ddraw の、扱わない使い方。
     DdrawCase {
         Aggregation = "集約 (pUnkOuter)",

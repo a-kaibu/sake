@@ -2,63 +2,6 @@
 
 use super::*;
 
-/// IWICImagingFactory::CreateBitmap。
-///
-/// # 契約
-/// - 拒む: 工場でない物なら `End`。形式を読めないか出力先に書けなければ access violation
-/// - 後: 拒みは出力先の NULL、[`sake_windowscodecs_core::buffer::cached`]、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End>)]
-pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICImagingFactory::CreateBitmap";
-    settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
-        let now = cached(option.0)?;
-        let size = sized(width.0, height.0)?;
-        let format = format_at(ctx, API, format)?;
-        let held = bitmap::placed(ctx, format, size)?;
-        if now {
-            loads::bitmap(ctx)?;
-        }
-        let palette = matches!(format, Format::Index(_)).then(sake_image::Palette::default);
-        hand_out(ctx, Object::Bitmap(Bitmap { size, format, resolution: [0; 4], palette, locks: Locks::Free, pixels: Pixels::Held(held) }), out)
-    }))
-}
-
-/// 空でない大きさ。
-///
-/// # 契約
-/// - 拒む: 幅か高さが 0 なら `InvalidArgument`
-/// - 後: 渡した幅と高さ @test(sake::guests wicbitmap::the_default_host_matches_windows)
-pub(super) const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
-    if width == 0 || height == 0 { Err(Refusal::InvalidArgument) } else { Ok(Size { width, height }) }
-}
-
-/// IWICImagingFactory::CreateBitmapFromMemory。
-///
-/// # 契約
-/// - 拒む: 工場でない物なら `End`。画素を読めないか出力先に書けなければ access violation
-/// - 後: 断るときは出力先に NULL を書く。画素の NULL・0 の幅か高さ・一行に足りない行の幅は E_INVALIDARG、足りない大きさは WINCODEC_ERR_INSUFFICIENTBUFFER。他は渡した行の幅のままの写しを持つビットマップを作る (索引の形式もパレットは持たない) @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, stride, size, data, out): (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICImagingFactory::CreateBitmapFromMemory";
-    settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
-        write(ctx, out, &[0; 4])?;
-        given(data)?;
-        let picture = sized(width.0, height.0)?;
-        let format = format_at(ctx, API, format)?;
-        let row = format.row_bytes(width.0);
-        wide_enough(row, stride.0)?;
-        let lines = Lines { row, stride: stride.0, height: height.0 };
-        lines.long_enough(size.0)?;
-        let bytes = lines.span();
-        let pixels = read_many(ctx, data, usize::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?;
-        let held = bitmap::held(ctx, stride.0, bytes)?;
-        write(ctx, Va::new(held.at), &pixels)?;
-        hand_out(ctx, Object::Bitmap(Bitmap { size: picture, format, resolution: [0; 4], palette: None, locks: Locks::Free, pixels: Pixels::Held(held) }), out)
-    }))
-}
-
 /// IWICImagingFactory::CreateBitmapFromSource。
 ///
 /// # 契約

@@ -1,8 +1,6 @@
 //! IDWriteTextFormat の方法に貸す表と、引数の読み書き。方法は `sake-dwrite-core` にある。
 
-use kome::Resource;
 
-use sake_dwrite_core::shelf::bytes;
 use sake::win::step::Guest;
 use super::format::{Format, Formats, Memory, Table};
 use super::object::Kind;
@@ -11,7 +9,6 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::ComObject;
-use sake::win::abi::{self, Guest as _};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 
@@ -59,19 +56,6 @@ pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Re
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
     })
-}
-
-/// ゲストの `at` から、一つ `each` バイトの要素を `count` 個読む。
-///
-/// # 契約
-/// - 拒む: 大きさがホストの番地に収まらなければ `Limit`
-/// - 後: バイト列。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
-    let size = bytes(count, each).ok_or(End::Limit(Resource::BackingBytes))?;
-    let (process, place) = (ctx.process(), ctx.at());
-    abi::read_vec(process, ctx.env(), at, size).or_raise(place)
 }
 
 /// 名前の単位の数を、ゲストの 32 ビットの数で。
