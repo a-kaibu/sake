@@ -156,7 +156,7 @@ crate::portable_low! {
     CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
     Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
-    InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
+    InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,

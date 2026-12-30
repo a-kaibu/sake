@@ -91,7 +91,7 @@ fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
 impl Deviced for Kind {
     fn device(&mut self) -> Option<Parts<'_>> {
         let Kind::Device(device) = self else { return None };
-        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: &mut device.target, depth: &mut device.depth, factory: device.factory, creation: device.creation, drawing: &mut device.drawing, blocks: &mut device.blocks, lost: device.lost })
+        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: &mut device.target, depth: &mut device.depth, factory: device.factory, creation: device.creation, drawing: &mut device.drawing, blocks: &mut device.blocks, lost: device.lost, cursor: &mut device.cursor })
     }
 
     fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {

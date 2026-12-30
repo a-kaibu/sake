@@ -31,7 +31,7 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
-use sake_user32::cursor::Hcursor;
+use sake_d3d9_core::d3d8::cursor::CursorHandle;
 
 /// D3DCREATE_FPU_PRESERVE。
 pub(super) const FPU_PRESERVE: u32 = 2;
@@ -74,7 +74,7 @@ pub(super) struct Device {
     /// Reset に失敗して、まだ成功していないか。
     pub(super) lost: bool,
     /// 装置のマウスの印。
-    pub(super) cursor: Option<Hcursor>,
+    pub(super) cursor: Option<CursorHandle>,
 }
 
 impl Device {
