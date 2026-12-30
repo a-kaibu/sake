@@ -14,6 +14,7 @@ pub mod cap;
 pub mod cases;
 pub mod clip;
 pub mod codecs;
+pub mod font;
 pub mod format;
 pub mod graphics;
 pub mod image;

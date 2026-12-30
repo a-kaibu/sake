@@ -1038,9 +1038,13 @@ name = "sake-dsound-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
+ "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1184,6 +1188,7 @@ dependencies = [
  "libm",
  "sake",
  "sake-cpu",
+ "sake-font",
  "sake-gdi32",
  "sake-gdiplus-core",
  "sake-gdiplus-rules",
@@ -1206,12 +1211,14 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-core",
+ "sake-font",
  "sake-gdiplus-rules",
  "sake-geom",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-vector",
  "sake-winapi",
 ]

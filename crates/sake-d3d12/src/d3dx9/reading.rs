@@ -18,14 +18,9 @@ use sake_kernel32::folders::{Chars, Named};
 use sake_save::Save;
 use sake_winapi::invoke::Returned;
 
-use super::file::ResourceName;
+use super::resource::ResourceName;
 use super::{D3dx9, needs, resource};
 use crate::d3dx9::cases::D3dx9Case;
-
-/// D3DERR_INVALIDCALL。
-const INVALIDCALL: u32 = 0x8876_086C;
-/// D3DXERR_INVALIDDATA。
-const INVALIDDATA: u32 = 0x8876_0B59;
 
 /// 読み込みを待つ続きと、読み終えた中身。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -88,7 +83,7 @@ const fn waiting(io: IoId, file: FileKey) -> Reply {
 /// 画像の資源を引いて、core の頼みの答えにする。
 ///
 /// # 契約
-/// - 拒む: [`resource::picture`] と同じ
+/// - 拒む: [`resource::find`] と同じ
 /// - 後: 中身の番地と大きさ、無ければ 0 で最後のエラーを置く @test(sake::guests d3dxtexres::the_default_host_matches_windows)
 pub(super) fn look_up(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, module: u32, name: Text) -> Result<Returned, End> {
     let (chars, name) = spelled(name);
@@ -114,38 +109,13 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Resul
     Ok(Answered { value: 0, error: WinError::SUCCESS })
 }
 
-/// ファイル全体の読み込みを出す。出せなければ、呼び出しの答え (開けなければ D3DXERR_INVALIDDATA、空なら D3DERR_INVALIDCALL で、最後のエラーを残す)。
-///
-/// # 契約
-/// - 拒む: 読めない名前は access violation、読み込みを出せなければ `End`
-/// - 後: 出した読み込みか呼び出しの答え @test(sake::guests d3dximage::the_default_host_matches_windows) @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, chars: Chars, path: Va) -> Result<Result<(IoId, FileKey), Reply>, End> {
-    let path = match needs::named_path(ctx, api, path, chars)? {
-        Named::Path(path) => path,
-        Named::Fail(error) => return ctx.fail(error, INVALIDDATA).map(Err),
-        Named::Raise(reply) => return Ok(Err(reply)),
-    };
-    let error = match read_whole(ctx, &path, Writers::Allowed)? {
-        Ok(Started::Reading(io, file)) => return Ok(Ok((io, file))),
-        // d3dx は空のファイルを割り付けられず、ERROR_INVALID_HANDLE を残す。
-        Ok(Started::Empty) => return ctx.fail(WinError::INVALID_HANDLE, INVALIDCALL).map(Err),
-        Ok(Started::Missing) => WinError::FILE_NOT_FOUND,
-        Err(Unstarted::NoDirectory) => WinError::PATH_NOT_FOUND,
-        Err(Unstarted::Shared) => WinError::SHARING_VIOLATION,
-        Err(Unstarted::Unopenable) => WinError::ACCESS_DENIED,
-        Err(Unstarted::TooLarge | Unstarted::NoResources) => return Err(unsupported(api, D3dx9Case::UnreadableImage)),
-    };
-    ctx.fail(error, INVALIDDATA).map(Err)
-}
-
 /// 読み終えたファイルの中身を、閉じて受け取る。
 ///
 /// # 契約
 /// - 拒む: 表に無いファイルと、失敗か取消の終端と読む途中で変わったファイルは `End`
 /// - 後: 中身 @test(sake::guests d3dximage::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 閉じる前で止まる
-pub(super) fn contents<'data>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, Finished { io: _, file, outcome, data }: Finished<'data>) -> Result<&'data [u8], End> {
+fn contents<'data>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, Finished { io: _, file, outcome, data }: Finished<'data>) -> Result<&'data [u8], End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる画像のファイルが表に無い"))?;
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, D3dx9Case::UnreadableImage))?;
     needs::close_file(ctx, file);
