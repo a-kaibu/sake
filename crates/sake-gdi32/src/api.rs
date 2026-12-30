@@ -1,14 +1,14 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
-use sake::win::args::RecordableDc;
 use crate::cases::Gdi32Case;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pat_blt, pixelwise, clipping};
 use sake_gdi32_core::clipping;
+use sake_gdi32_core::dc::flushing;
 use sake_gdi32_core::dibsection::calls::{CreateDibSection, Sections};
-use super::deletion::freeing;
+use super::deletion::{deleting, freeing};
 use super::making::selection;
 use sake_gdi32_core::selecting::calls as calls_select;
 use sake_gdi32_core::{colortable, freeing as freed, pixels};
@@ -16,23 +16,23 @@ use self::colors::color_tables;
 
 mod colors;
 use super::pen;
+use super::attrs::dcs;
 use sake_gdi32_core::tools::calls;
 use sake_geom::Size;
 use super::surface::{Depth, Layout};
 use super::{Bitmap, DcState, Dib, Hgdi, Object};
 use sake::end::End;
-use sake::win::error::WinError;
 use sake::guest::{PageLen, Va, host_len};
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::abi::{self, Guest};
-use sake::win::{Reply, state};
+use sake::win::state;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 
 /// 実装している gdi32 の関数。
 pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateCompatibleDC", pure(selection) calls_select::create_compatible_dc),
-    api!(Gdi32, "DeleteDC", portable delete_dc),
+    api!(Gdi32, "DeleteDC", step(deleting) freed::dc::DeleteDc),
     api!(Gdi32, "CreateDIBSection", step(sections) CreateDibSection),
     api!(Gdi32, "SelectObject", step(selection) freed::Freeing<calls_select::SelectObject>),
     api!(Gdi32, "DeleteObject", step(freeing) freed::Freeing<freed::DeleteObject>),
@@ -80,7 +80,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PaintRgn", narrow pure(clipping) clipping::paint_rgn),
     api!(Gdi32, "InvertRgn", narrow pure(clipping) clipping::invert_rgn),
     api!(Gdi32, "FrameRgn", narrow pure(clipping) clipping::frame_rgn),
-    api!(Gdi32, "GdiFlush", portable gdi_flush),
+    api!(Gdi32, "GdiFlush", pure(dcs) flushing::gdi_flush),
     api!(Gdi32, "SetDIBColorTable", narrow pure(color_tables) colortable::set_dib_color_table),
     api!(Gdi32, "GetDIBColorTable", narrow pure(color_tables) colortable::get_dib_color_table),
 ];
@@ -88,39 +88,6 @@ pub static APIS: [Api; 52] = [
 /// そのハンドルの DC の現在の状態。
 pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
     gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, Gdi32Case::NotDc))
-}
-
-/// # 契約
-/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)なら `End`
-/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE。WMF の DC は ERROR_INVALID_HANDLE で FALSE、EMF の DC は消して TRUE @test(sake::guests gdimetafile::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
-fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
-    match super::metafile::recording_format(ctx.dll(), dc.0) {
-        // WMF の DC は消せない (guest/gdimeta.golden の deletedc)。
-        Some(super::metafile::Format::Windows) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
-        // EMF の DC は消せる (guest/gdimetafile.golden の memory.deletedc)。
-        Some(super::metafile::Format::Enhanced) => {
-            super::metafile::abandon(ctx, dc.0);
-            release_orphans(ctx)?;
-            return Ok(Reply::Return(TRUE));
-        }
-        None => {}
-    }
-    match ctx.dll().display(Hgdi(dc.0)).map(super::display::delete_answer) {
-        Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
-        Some(super::display::Delete::Remove) => {
-            ctx.dll_mut().delete_display(Hgdi(dc.0));
-            return Ok(Reply::Return(TRUE));
-        }
-        None => {}
-    }
-    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
-        return Ok(Reply::Return(FALSE));
-    }
-    dc_ref_of(ctx.dll(), "DeleteDC", dc.0)?.bitmap().ok_or(unsupported("DeleteDC", Gdi32Case::WindowDcReleasable))?;
-    ctx.dll_mut().retire_dc(Hgdi(dc.0));
-    release_orphans(ctx)?;
-    Ok(Reply::Return(TRUE))
 }
 
 /// DIB の画素のメモリの長さ (ページの倍数)。
@@ -188,20 +155,6 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = ctx.dll_mut().remove(bitmap) {
         ctx.free_pages(dib.bits)?;
-    }
-    Ok(())
-}
-
-/// 選んだまま消したもののうち、選んでいる DC が無くなったものを消し、DIB の画素のメモリを返す。
-///
-/// # 契約
-/// - 後: [`Gdi::orphans`] で消し、そのメモリを解放する @test(sake::guests gdirandom::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
-/// - 順序: オブジェクトを消してからメモリを解放する
-#[flux_rs::spec(fn(&mut Ctx<Gdi>) -> Result<(), End>)]
-pub(super) fn release_orphans(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
-    for bits in ctx.dll_mut().orphans() {
-        ctx.free_pages(bits)?;
     }
     Ok(())
 }

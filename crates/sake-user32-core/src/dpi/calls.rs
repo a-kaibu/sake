@@ -240,7 +240,7 @@ pub fn get_window(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// 止まらない。
-pub const fn awareness_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
+pub const fn awareness_of((): (), (raw,): (Handle,)) -> Result<Answer, Halt> {
     let Some(context) = Context::of(raw.0) else {
         return Ok(invalid(u32::MAX));
     };
@@ -252,7 +252,7 @@ pub const fn awareness_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, 
 /// # Errors
 ///
 /// 止まらない。
-pub const fn dpi_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
+pub const fn dpi_of((): (), (raw,): (Handle,)) -> Result<Answer, Halt> {
     let Some(context) = Context::of(raw.0) else {
         return Ok(invalid(0));
     };
@@ -264,7 +264,7 @@ pub const fn dpi_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> 
 /// # Errors
 ///
 /// 止まらない。
-pub fn equal(_view: View<'_>, (left, right): (Handle, Handle)) -> Result<Answer, Halt> {
+pub fn equal((): (), (left, right): (Handle, Handle)) -> Result<Answer, Halt> {
     let (Some(left), Some(right)) = (Context::of(left.0), Context::of(right.0)) else {
         return Ok(invalid(FALSE));
     };
@@ -276,7 +276,7 @@ pub fn equal(_view: View<'_>, (left, right): (Handle, Handle)) -> Result<Answer,
 /// # Errors
 ///
 /// 止まらない。
-pub const fn valid(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
+pub const fn valid((): (), (raw,): (Handle,)) -> Result<Answer, Halt> {
     let Some(_) = Context::of(raw.0) else {
         return Ok(invalid(FALSE));
     };

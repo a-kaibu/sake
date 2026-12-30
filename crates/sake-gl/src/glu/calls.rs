@@ -13,6 +13,7 @@ use crate::component::Component;
 use crate::matrix::{Matrix, Planes};
 use crate::view::View;
 
+pub mod images;
 #[cfg(test)]
 mod tests;
 
@@ -65,11 +66,7 @@ pub fn look_at(mut view: View<'_>, camera: Camera) -> Result<Answer, Halt> {
 
 /// 番地 `at` の窓 (左下と大きさ)。
 fn port(view: &mut View<'_>, at: Va) -> Result<Port, Halt> {
-    let bytes = view.guest.read::<16>(at)?;
-    let mut words = [0; 4];
-    for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *word = i32::from_le_bytes(*bytes);
-    }
+    let words = view.guest.words::<4>(at)?.map(u32::cast_signed);
     let [x, y, width, height] = words;
     Ok(Port { x, y, width, height })
 }

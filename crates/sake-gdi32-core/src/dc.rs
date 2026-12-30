@@ -4,6 +4,7 @@
 
 pub mod brush_origin;
 pub mod calls;
+pub mod flushing;
 mod lent;
 pub mod mapping;
 pub mod position;

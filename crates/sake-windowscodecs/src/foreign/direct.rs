@@ -18,7 +18,7 @@ use sake::win::state;
 use super::super::Windowscodecs;
 use super::super::objects::{Halt, given};
 use super::{
-    Call, COPY_PALETTE, GET_PIXEL_FORMAT, asked, failed, passed,
+    Call, GET_PIXEL_FORMAT, asked, failed, passed,
 };
 
 /// IWICBitmapSourceTransform::CopyPixels。
@@ -96,23 +96,15 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, contents: &[Ve
     passed(ctx, direct.transform, TURNED_COPY, args)
 }
 
-/// 絵の源の方法の答え。
+/// CopyPixels の答え。
 ///
 /// # 契約
-/// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG (矩形も行の幅も見ない)。他の方法の出力先とパレットの NULL も E_INVALIDARG
-/// - 後: 大きさは初期化のときのもの。形式・パレットは源の方法そのもの、解像度は縦横を入れ替えるなら出力先も入れ替える @test(sake::guests wicturned::the_default_host_matches_windows)
+/// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG (矩形も行の幅も見ない)
+/// - 後: 源の形式を聞いてから、向きを変えた写しのインターフェイスの CopyPixels を呼ぶ @test(sake::guests wicturned::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, direct: Direct, call: Call) -> Result<Reply, Halt> {
-    let source = direct.source;
-    match call {
-        Call::Palette(palette) => {
-            given(palette)?;
-            passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette.get())])
-        }
-        Call::Pixels(rect, stride, bytes, out) => {
-            given(Va::new(out))?;
-            let copying = Copying { direct, rect: rect.get(), stride, bytes, out };
-            then(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(copying))
-        }
-    }
+    let Call(rect, stride, bytes, out) = call;
+    given(Va::new(out))?;
+    let copying = Copying { direct, rect: rect.get(), stride, bytes, out };
+    then(ctx, direct.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(copying))
 }

@@ -14,17 +14,14 @@ mod com;
 mod needs;
 pub mod notify;
 mod playback;
-#[cfg(kani)]
-mod proofs;
 pub mod vtables;
-mod version;
 
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 pub(crate) use sake_dsound_core::object::{Kind, Object, Version};
 mod view;
-pub(crate) use sake_dsound_core::state::{Buffer, Device};
+pub(crate) use sake_dsound_core::state::{Buffer};
 
 use kome::{ObjectId, ThreadId};
 

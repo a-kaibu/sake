@@ -3,10 +3,7 @@
 //! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。指定する位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を、
 //! 移動と拡大の変換の下でも扱い、回転や傾きや反転の下では元の絵の全体を色を変えずに置く (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden・gdiprt.golden)。
 
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::ctx::Ctx;
+use sake_winapi::step::Halt;
 use sake_gdiplus_rules::paint::wrap::Wrap;
 use sake_gdiplus_rules::paint::fraction::Aim;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
@@ -18,25 +15,24 @@ use sake_vector::real::Real;
 use sake_gdiplus_rules::paint::slant::Slant;
 use sake_gdiplus_rules::matrix::Order;
 
+pub mod calls;
 mod placed;
-pub(crate) mod calls;
 mod refused;
 mod smooth;
 
 pub(super) use placed::Placed;
+
 use placed::{Laying, Sampling};
 use refused::{Drawn, refused};
 use smooth::{Frame, onto_pixels, smooth};
 
-use crate::Gdiplus;
-use crate::attributes::Adjust;
+use sake_gdiplus_rules::attributes::Adjust;
 use crate::cases::GdiplusCase;
-use crate::graphics::{Graphics, Target};
-use crate::image::sheet;
-use crate::objects;
+use sake_gdiplus_rules::graphics::Target;
 use crate::paint::ink::Ink;
-use crate::paint::{canvas_of, cover_ink};
-use crate::status::{Answer, Status};
+use crate::image::calls::keyed;
+use crate::paint::{Drawn as Painted, State, canvas_of, cover_ink};
+use sake_gdiplus_rules::status::Status;
 
 /// 最近傍の補間 (`InterpolationModeNearestNeighbor`)。
 const NEAREST: u32 = 5;
@@ -71,20 +67,19 @@ struct Place {
 ///   光の強さで混ぜるなら `DrawnGamma`、斜めの回転へ元の範囲を指定して双線形で描くか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
-fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant }: Place) -> Result<Reply, End> {
-    let held = match objects::held_object::<Graphics>(ctx, api, graphics)? {
-        Ok(held) => held,
-        Err(status) => return Ok(status.reply()),
+fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant }: Place) -> Result<Painted, Halt> {
+    let held = match crate::objects::held(state.image.graphics, graphics)? {
+        Ok(held) => held.clone(),
+        Err(status) => return Ok(Painted::Done(status)),
     };
-    let (plane, busy, loaded, resized, colors) = match sheet::held_sheet(ctx, api, image)? {
-        Ok(sheet) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resized, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
-        Err(status) => return Ok(status.reply()),
+    let (plane, busy, loaded, resized, colors) = match keyed(state.image.images, state.image.sheets, image)? {
+        Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resized, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
+        Err(status) => return Ok(Painted::Done(status)),
     };
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {
-            let Some([x, y, width @ (..=-1 | 1..), height @ (..=-1 | 1..)]) = whole_rect(part) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+            let Some([x, y, width @ (..=-1 | 1..), height @ (..=-1 | 1..)]) = whole_rect(part) else { return Err(Halt::Refused(GdiplusCase::ImageShape.into())) };
             Boxed { x, y, width, height }
         }
         None => Boxed { x: 0, y: 0, width: plane.width.cast_signed(), height: plane.height.cast_signed() },
@@ -97,48 +92,48 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
             let (width, height) = match size {
                 Some(size) => size,
                 // 大きさを省くと解像度で大きさが決まる。画素の数のままになる解像度の絵を、恒等の変換で描く形だけを測った。
-                None if resized || loaded && !held.placing().is_identity() => return Err(unsupported(api, GdiplusCase::ImageDpi)),
+                None if resized || loaded && !held.placing().is_identity() => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
                 None => (Real::from_int(plane.width.cast_signed()), Real::from_int(plane.height.cast_signed())),
             };
 (x, y, width, height, held.placing())
     };
     let real = [x, y, width, height];
-    let Some(target) = Aim::of(real) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+    let Some(target) = Aim::of(real) else { return Err(Halt::Refused(GdiplusCase::ImageShape.into())) };
     let (origin, extent) = ([taken.x, taken.y], [taken.width.unsigned_abs(), taken.height.unsigned_abs()]);
     let backward = taken.width < 0 || taken.height < 0;
     if target.boxed().is_some_and(|boxed| boxed.width == 0 || boxed.height == 0) {
-        return Ok(Status::Ok.reply());
+        return Ok(Painted::Done(Status::Ok));
     }
-    if let Some(busy) = busy { return Ok(busy.reply()); }
+    if let Some(busy) = busy { return Ok(Painted::Done(busy)); }
     if held.target == Target::Image(image) {
-        return Err(unsupported(api, GdiplusCase::ImageSource));
+        return Err(Halt::Refused(GdiplusCase::ImageSource.into()));
     }
     if size.is_none() {
         // 描く先の絵の解像度でも大きさが変わる。
         if let Target::Image(onto) = held.target {
-            match sheet::held_sheet(ctx, api, onto)? {
-                Ok(sheet) if sheet.resized => return Err(unsupported(api, GdiplusCase::ImageDpi)),
+            match keyed(state.image.images, state.image.sheets, onto)?.map(|(_, sheet)| sheet) {
+                Ok(sheet) if sheet.resized => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
                 Ok(_) => {}
-                Err(status) => return Ok(status.reply()),
+                Err(status) => return Ok(Painted::Done(status)),
             }
         }
     }
-    let canvas = match canvas_of(ctx, api, &held)? {
+    let canvas = match canvas_of(state, &held)? {
         Ok(canvas) => canvas,
-        Err(status) => return Ok(status.reply()),
+        Err(status) => return Ok(Painted::Done(status)),
     };
     if matches!(held.quality, 2 | 3) {
-        return Err(unsupported(api, GdiplusCase::DrawnGamma));
+        return Err(Halt::Refused(GdiplusCase::DrawnGamma.into()));
     }
     if !held.page.dots().equals(Real::ONE) {
-        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+        return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into()));
     }
     let straight = target.straight(&placing).filter(|_| !backward);
     let spans = match straight {
         Some([along, upright]) => {
             let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
             let down = Span::new(upright, Taken { origin: origin[1], length: extent[1] });
-            let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+            let (Some(across), Some(down)) = (across, down) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
             Some((across, down))
         }
         // 回転や傾きや反転は、描く画素ごとに元の画素を引く (guest/gdiprt.golden)。
@@ -159,35 +154,32 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         // 高品質の補間の Clamp は、外の色の混ぜ方が分かっていない。
         HQ_BILINEAR if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Tent),
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
-        _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
+        _ => return Err(Halt::Refused(GdiplusCase::ImageSampling.into())),
     };
     if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: straight.filter(|_| target.boxed().is_none()).map(|[across, upright]| [across.length, upright.length]) }) {
-        return Err(unsupported(api, case));
+        return Err(Halt::Refused(case.into()));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
     let (laying, area) = if matches!(sampling, Sampling::Cubic | Sampling::Stretched(_)) {
         let smoothed = device.and_then(|dest| Some((dest, smooth(sampling, Frame { dest, picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap })?)));
-        let Some((dest, laying)) = smoothed else { return Err(unsupported(api, GdiplusCase::ImageSampling)) };
+        let Some((dest, laying)) = smoothed else { return Err(Halt::Refused(GdiplusCase::ImageSampling.into())) };
         (laying, reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
     } else if let Some((across, down)) = spans {
-        let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
         if wide <= 0 || tall <= 0 {
-            return Ok(Status::Ok.reply());
+            return Ok(Painted::Done(Status::Ok));
         }
         (Laying::Straight { across, down }, reach([left, top, wide, tall].map(Real::from_int), ROUGH, canvas.size))
     } else {
         let source = Size { width: plane.width, height: plane.height };
-        let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&placing, Setting { dest, source, taken })) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&placing, Setting { dest, source, taken })) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
         // 元の範囲を指定した双線形は、軸に沿う変換で測った。斜めの回転は端の画素が分かっていない。
         if part.is_some() && sampling == Sampling::Bilinear && !tilted.square() {
-            return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+            return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into()));
         }
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };
     let ink = Ink::Image(Placed { plane, colors, laying, sampling, adjust: adjust.map(Box::new) });
-    Ok(match cover_ink(ctx, api, &canvas, &ink, area)? {
-        Ok(status) => status.reply(),
-        Err(raised) => raised,
-    })
+    cover_ink(state, &canvas, &ink, area)
 }

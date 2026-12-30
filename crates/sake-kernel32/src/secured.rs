@@ -1,8 +1,9 @@
 //! ファイルとフォルダーの DACL: 名前で引く対象を探し、開くのを断る。
 
 use sake_advapi32_core::access::Desired;
-use sake_advapi32_core::inherit::{ADD_FILE, ADD_FOLDER, Above, DELETE, DELETE_CHILD, FILES, LIST, Node, Opened};
+use sake_advapi32_core::inherit::{ADD_FILE, Above, DELETE_CHILD, LIST, Node, Opened};
 use sake::end::End;
+use sake_winfiles::changing::rules::permits;
 use sake::host::FoldedPath;
 use sake::svc::files::SecurityRights;
 use sake::win::{Core, Reply};
@@ -103,34 +104,13 @@ pub(super) fn refuses(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath, node: Opti
     Some(!files.security(path, node)?.grants(Desired(wanted), elevated)?)
 }
 
-/// ファイルを開かずに対象を使う操作。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Doing {
-    /// ファイルを新しく置く。
-    PutFile,
-    /// フォルダーを作る。
-    MakeFolder,
-    /// 消すか移し出す。
-    Remove(Node),
-    /// 中身を写す。
-    Read,
-}
+pub(super) use sake_winfiles::changing::rules::Doing;
 
-/// DACL が `path` に対する操作 `doing` を許すことを確かめる。
+/// DACL が `path` に対する操作 `doing` を許すことを確かめる ([`sake_winfiles::changing::rules::permits`])。
 ///
 /// # 契約
 /// - 拒む: DACL が操作を許さないときの答えは測っていないので `Unsupported`。判定や受け継ぐ中身を測っていない DACL も同じ
 /// - 後: ゲストが DACL を置いていない対象は、いつも許す
 pub(super) fn require(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, path: &FoldedPath, doing: Doing) -> Result<(), End> {
-    let elevated = ctx.core().start.elevated;
-    let files = &ctx.core().files;
-    let has = |path: &FoldedPath, node: Node, right: u32| !files.governed(path) || files.security(path, node).and_then(|record| record.grants(Desired(right), elevated)) == Some(true);
-    let of_parent = |right: u32| path.parent().is_none_or(|parent| has(&parent, Node::Folder, right));
-    let permitted = match doing {
-        Doing::PutFile => of_parent(ADD_FILE),
-        Doing::MakeFolder => of_parent(ADD_FOLDER),
-        Doing::Remove(node) => of_parent(DELETE_CHILD) || has(path, node, DELETE),
-        Doing::Read => has(path, Node::File, FILES.read),
-    };
-    if permitted { Ok(()) } else { Err(unsupported(api, Kernel32Case::UnmeasuredSecurity)) }
+    if permits(&ctx.core().files, ctx.core().start.elevated, path, doing) { Ok(()) } else { Err(unsupported(api, Kernel32Case::UnmeasuredSecurity)) }
 }

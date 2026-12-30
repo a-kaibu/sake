@@ -1,4 +1,4 @@
-//! システムの色 (user32 の `GetSysColor`)。表は Windows 実機の guest/dcstate.golden から build.rs が作る。
+//! システムの色 (user32 の `GetSysColor`)。処理と表は [`sake_user32_core::color`]。
 
 #[cfg(kani)]
 mod proofs;
@@ -9,11 +9,11 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::end::End;
 use sake::win::api::Api;
-use sake::win::error::WinError;
 use sake::win::Reply;
 use sake_gdi32::surface::Rgb;
 
-include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
+pub(crate) use sake_user32_core::color::SYSTEM_COLORS;
+use sake_user32_core::color::{get_sys_color, known};
 
 /// システムの色の番号 `index` の色。
 ///
@@ -27,7 +27,7 @@ pub fn system_color(index: u8) -> Rgb {
 
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "GetSysColor", portable get_sys_color, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetSysColor", pure(crate::desktop::nothing) get_sys_color, crate::frame::FirstUse::BOTH),
     row!(User32, "GetSysColorBrush", portable get_sys_color_brush),
 ];
 
@@ -36,29 +36,6 @@ pub static APIS: [Api; 2] = [
 #[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
 fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
     Ok(Reply::Return(known(index.0).map(|index| super::needs::system_brush(ctx, index)).absent(Absent::NotFound, 0)))
-}
-
-/// ゲストの色の番号 `index` のうち、表にあるもの。
-///
-/// # 契約
-/// - 拒む: 表の外 (負も) は `None`
-/// - 後: 表の番号はそのまま @kani(user_system_color_index)
-fn known(index: u32) -> Option<u8> {
-    match u8::try_from(index) {
-        Ok(index) if usize::from(index) < SYSTEM_COLORS.len() => Some(index),
-        Ok(_) | Err(_) => None,
-    }
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 表の番号なら測った色を返して最後のエラーは変えない。表の外 (負も) は ERROR_INVALID_PARAMETER で 0 @test(sake::guests dcstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
-fn get_sys_color(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
-    match usize::try_from(index.0).ok().and_then(|index| SYSTEM_COLORS.get(index)) {
-        Some(&color) => Ok(Reply::Return(color)),
-        None => ctx.fail(WinError::INVALID_PARAMETER, 0),
-    }
 }
 
 pub use sake_user32_core::color::Color;

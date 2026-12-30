@@ -31,12 +31,6 @@ impl clipping::Table for Gdi {
     }
 }
 
-/// 待つものが無いので TRUE。
-pub(crate) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
-    // 描画は関数の中で DIB のメモリへ書き終えているので、待つものは無い。
-    Ok(Reply::Return(TRUE))
-}
-
 /// クラスのブラシ (WNDCLASS の hbrBackground の 0 でない値)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClassBrush {

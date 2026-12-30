@@ -70,10 +70,6 @@ impl Selected for Gdi {
         self.is_deleted(object)
     }
 
-    fn holds_bitmap(&self, dc: Hgdi) -> Option<bool> {
-        self.dc_ref(dc).map(|state| state.bitmap().is_some())
-    }
-
     fn pick(&mut self, dc: Hgdi, object: Hgdi) -> Option<Hgdi> {
         self.pick(dc, object)
     }

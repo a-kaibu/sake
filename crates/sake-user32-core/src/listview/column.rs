@@ -3,6 +3,8 @@
 //! Windows 実機 (guest/dlglist.golden): LVCF_FMT の無い列は左寄せで、書式の欄は読まない。LVCF_SUBITEM で足す位置と同じ
 //! 副項目を指すと、LVCF_SUBITEM の無いときと同じに足し、副項目の文字はその列のもの。
 
+use crate::cases::User32Case;
+
 /// LVCF_WIDTH・LVCF_TEXT。
 const BASIC: u32 = 0x0006;
 /// LVCF_FMT。
@@ -82,6 +84,59 @@ pub fn rest_width(client: u32, others: &[u32]) -> Option<u32> {
     others.iter().try_fold(client, |left, &width| left.checked_sub(width))
 }
 
+/// 幅を替える列。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Widening {
+    /// 列の数。
+    pub count: usize,
+    /// 列の番号。
+    pub column: u32,
+    /// 親が UTF-16 の知らせを受けるか。
+    pub unicode: bool,
+    /// LVM_SETCOLUMNWIDTH の lParam。
+    pub lparam: u32,
+}
+
+/// LVM_SETCOLUMNWIDTH の指定。無い列は `None` (FALSE)。
+///
+/// # 契約
+/// - 拒む: ANSI の知らせを受ける親と、測っていない指定は `ListItemForm` @test(only_an_existing_column_of_a_unicode_parent_is_asked)
+pub fn widening(Widening { count, column, unicode, lparam }: Widening) -> Result<Option<WidthAsk>, User32Case> {
+    if !usize::try_from(column).is_ok_and(|at| at < count) {
+        return Ok(None);
+    }
+    if !unicode {
+        return Err(User32Case::ListItemForm);
+    }
+    width_asked(lparam).map(Some).ok_or(User32Case::ListItemForm)
+}
+
+/// LVSCW_AUTOSIZE_USEHEADER の列と、一覧のクライアントの幅。
+#[derive(Clone, Copy, Debug)]
+pub struct Sizing<'a> {
+    /// 列の幅 (並びの順)。
+    pub widths: &'a [u32],
+    /// 列の番号。
+    pub at: usize,
+    /// クライアントの幅。
+    pub client: u32,
+}
+
+/// 最後の列なら、他の列の残り。
+///
+/// # 契約
+/// - 拒む: 一列だけの一覧の最後の列と、他の列がはみ出すものは `ListItemForm` @test(only_the_last_column_takes_the_rest)
+pub fn last_rest(Sizing { widths, at, client }: Sizing<'_>) -> Result<Option<u32>, User32Case> {
+    if widths.len().checked_sub(1) != Some(at) {
+        return Ok(None);
+    }
+    if at == 0 {
+        return Err(User32Case::ListItemForm);
+    }
+    let others = widths.get(..at).ok_or(User32Case::ListItemForm)?;
+    rest_width(client, others).map(Some).ok_or(User32Case::ListItemForm)
+}
+
 /// LVSCW_AUTOSIZE_USEHEADER を決める幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fitting {
@@ -125,6 +180,8 @@ pub const fn without_options(rest: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, rest_width, width_asked, without_options};
+    use super::{Sizing, Widening, last_rest, widening};
+    use crate::cases::User32Case;
     use proptest::prelude::*;
 
     proptest! {
@@ -169,6 +226,32 @@ mod tests {
         fn the_rest_and_the_others_fill_the_client(client: u32, others in proptest::collection::vec(0u32..5000, 0..4)) {
             let total: u64 = others.iter().map(|&width| u64::from(width)).sum();
             prop_assert_eq!(rest_width(client, &others).map(u64::from), u64::from(client).checked_sub(total));
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn only_an_existing_column_of_a_unicode_parent_is_asked(count in 0usize..4, column in 0u32..6, unicode: bool, width in 0u32..100) {
+            let got = widening(Widening { count, column, unicode, lparam: width });
+            let present = usize::try_from(column).is_ok_and(|at| at < count);
+            let expected = match (present, unicode) {
+                (false, _) => Ok(None),
+                (true, false) => Err(User32Case::ListItemForm),
+                (true, true) => Ok(Some(WidthAsk::Fixed(width))),
+            };
+            prop_assert_eq!(got, expected);
+        }
+
+        #[test]
+        fn only_the_last_column_takes_the_rest(widths in proptest::collection::vec(0u32..100, 1..5), at in 0usize..5, client in 0u32..500) {
+            let got = last_rest(Sizing { widths: &widths, at, client });
+            if at.checked_add(1) != Some(widths.len()) {
+                prop_assert_eq!(got, Ok(None));
+            } else if at == 0 {
+                prop_assert_eq!(got, Err(User32Case::ListItemForm));
+            } else {
+                prop_assert_eq!(Some(got.ok().flatten()), widths.get(..at).map(|others| rest_width(client, others)));
+            }
         }
     }
 }

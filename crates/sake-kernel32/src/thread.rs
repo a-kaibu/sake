@@ -107,7 +107,7 @@ struct New {
 /// - 後: [`create_thread`] の答え @test(sake::guests threadflags::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 fn started(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, New { security, stack, start, parameter, flags, id_out }: New) -> Result<Reply, End> {
-    crate::folders::security::plain_security(ctx, api, security)?;
+    crate::folders::plain_security(ctx, api, security)?;
     let begin = if flags.0 & CREATE_SUSPENDED == 0 { kome::Start::Ready } else { kome::Start::Suspended };
     let stack = match reservation(ctx.core().stack, Asked::of(stack.0, flags)) {
         Ok(stack) => stack,
