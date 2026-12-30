@@ -51,7 +51,7 @@ pub struct Drawing<'a> {
 }
 
 /// 扱わない使い方 `case` で止まる。
-fn refused(case: D2d1Case) -> Halt {
+pub(crate) fn refused(case: D2d1Case) -> Halt {
     Halt::Refused(case.into())
 }
 
@@ -74,12 +74,12 @@ fn state<'b>(drawing: &'b mut Drawing<'_>, this: ComObject) -> Result<&'b mut St
 }
 
 /// 番地の並び `pointers` のどれかが NULL なら止まる。
-fn given(pointers: &[Va]) -> Result<(), Halt> {
+pub(crate) fn given(pointers: &[Va]) -> Result<(), Halt> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(refused(D2d1Case::NullPointer)) } else { Ok(()) }
 }
 
 /// 番地 `from` の `WORDS` 語。
-fn words<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; WORDS], Halt> {
+pub(crate) fn words<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; WORDS], Halt> {
     let mut read = [0; WORDS];
     let mut at = from.get();
     for word in &mut read {
@@ -94,7 +94,7 @@ fn words<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; WO
 /// # 契約
 /// - 拒む: NULL の番地は `NullPointer`
 /// - 後: 全て書くか、触れられなければ何も書かずに止まる @test(sake_d2d1_core::drawing::tests::answers_are_written_whole)
-fn put(guest: &mut Guest<'_>, out: Va, values: &[u32]) -> Result<(), Halt> {
+pub(crate) fn put(guest: &mut Guest<'_>, out: Va, values: &[u32]) -> Result<(), Halt> {
     given(&[out])?;
     let bytes: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()).collect();
     guest.write(out, &bytes)
