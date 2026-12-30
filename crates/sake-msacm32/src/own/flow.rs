@@ -2,6 +2,7 @@
 
 use sake_msacm32_core::script::{Shown, Values};
 use sake_save::Save;
+pub(super) use sake_msacm32_core::state::Begun;
 use super::manage;
 use sake_msacm32_core::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
 use sake::guest::{host_len, le_bytes};
@@ -51,19 +52,6 @@ pub(super) struct Beginning {
     pub(super) opened: Option<(u32, Whom)>,
     /// 決めなければ、順に試す駆動部。
     pub(super) candidates: Vec<Candidate>,
-}
-
-/// 開いた流れ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Begun {
-    /// 駆動部の番号。
-    pub(super) serial: u32,
-    /// 受け手。
-    pub(super) whom: Whom,
-    /// ACMDRVSTREAMINSTANCE の番地。
-    pub(super) at: u32,
-    /// 流れのために駆動部を開いたか。
-    pub(super) owned: bool,
 }
 
 /// 流れを開く手順の終わり。

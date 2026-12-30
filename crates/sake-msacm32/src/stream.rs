@@ -9,14 +9,11 @@ pub(super) use self::opening::{converts, OpenArgs, open_built_in};
 mod headers;
 use self::headers::{acm_stream_prepare_header, acm_stream_unprepare_header, acm_stream_convert};
 use sake_msacm32_core::host::Object;
-use sake_save::Save;
 use sake::win::args::{AcmHandle, DataLength, Flags};
-use sake_ordered::BTreeMap;
 
 use super::Msacm32;
-use sake_msacm32_core::adpcm::{Care, Strides};
-use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, put};
-use sake_msacm32_core::format::Conversion;
+use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, put};
+pub(super) use sake_msacm32_core::state::{Buffers, Stream};
 use super::own::{self, OwnFlow};
 use sake::end::End;
 use sake::guest::Va;
@@ -55,44 +52,6 @@ const CONVERT_BLOCKALIGN: u32 = 4;
 /// ACM_STREAMCONVERTF_START。
 const CONVERT_START: u32 = 0x10;
 const CONVERT_FLAGS: u32 = 0x34;
-/// 頭を用意したときの、元と先の番地と大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Buffers {
-    /// 元の番地。
-    pub(super) source: u32,
-    /// 元のバイト数。
-    pub(super) given: u32,
-    /// 先の番地。
-    pub(super) target: u32,
-    /// 先のバイト数。
-    pub(super) room: u32,
-}
-
-impl Buffers {
-    /// 用意した頭 `self` で、今の頭 `now` を変換できるか。
-    ///
-    /// # 契約
-    /// - 後: 番地が同じで、大きさが用意したとき以下で、先を後から空にしたのでなければ真 @kani(acm_prepared_buffers) @test(sake::guests acmstream::the_default_host_matches_windows)
-    const fn hold(&self, now: &Buffers) -> bool {
-        self.source == now.source && self.target == now.target && now.given <= self.given && now.room <= self.room && (now.room != 0 || self.room == 0)
-    }
-}
-
-/// 開いている流れ。
-#[derive(Debug, Save)]
-pub struct Stream {
-    /// 変換する駆動部。
-    place: Place,
-    /// 変換。
-    conversion: Conversion,
-    /// Microsoft ADPCM への圧縮の選び方。
-    care: Care,
-    /// IMA ADPCM への圧縮が持ち続ける歩幅の番号。
-    strides: Strides,
-    /// 用意した頭の番地から、そのときの番地と大きさへ。
-    prepared: BTreeMap<u32, Buffers>,
-}
-
 impl Msacm32 {
     /// 流れ `handle` が開いているか。
     ///
@@ -130,16 +89,6 @@ impl Msacm32 {
         let handle = Object::Stream.handle(self.streamed)?;
         self.streamed = self.streamed.saturating_add(1);
         Some(handle)
-    }
-}
-
-impl Stream {
-    /// 変換する駆動部。
-    ///
-    /// # 契約
-    /// - 後: 開いたときの駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
-    pub(super) const fn place(&self) -> Place {
-        self.place
     }
 }
 

@@ -5,7 +5,8 @@ use sake_ordered::BTreeMap;
 use super::*;
 use crate::foreign::Lazy;
 use crate::object::Face;
-use crate::testing::guest;
+use crate::source::Objects;
+use crate::testing::holding;
 
 const THIS: u32 = 0x10;
 const SOURCE: u32 = 0x30;
@@ -22,13 +23,9 @@ fn placed(pixels: Pixels, locks: Locks) -> Objects {
     objects
 }
 
-fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    State { objects, guest: guest(memory) }
-}
-
 /// 作った据え付けの物と、重ねた後の据え付けと、答え。
 fn run(objects: &mut Objects, memory: &mut BTreeMap<u32, u8>, rect: u32, flags: u32) -> (Option<Lock>, Locks, u32) {
-    let mut step = LockBitmap::start(lent(objects, memory), (ComObject(THIS), Va::new(rect), Flags(flags), Va::new(OUT)));
+    let mut step = LockBitmap::start(holding(objects, memory), (ComObject(THIS), Va::new(rect), Flags(flags), Va::new(OUT)));
     let mut made = None;
     loop {
         let (wanted, next) = match step {
@@ -50,7 +47,7 @@ fn run(objects: &mut Objects, memory: &mut BTreeMap<u32, u8>, rect: u32, flags: 
             }
             other @ (Wanted::Fill { .. } | Wanted::Load { .. } | Wanted::Placed { .. } | Wanted::Call(_) | Wanted::Return { .. }) => panic!("知らない頼み: {other:?}"),
         };
-        step = LockBitmap::resume(lent(objects, memory), next, supplied);
+        step = LockBitmap::resume(holding(objects, memory), next, supplied);
     }
 }
 
@@ -97,7 +94,7 @@ proptest! {
         let mut objects = Objects::default();
         objects.insert(Face::Bitmap, THIS, Object::GuestBitmap(Lazy { source: SOURCE }));
         let mut memory = BTreeMap::new();
-        let started = LockBitmap::start(lent(&mut objects, &mut memory), (ComObject(THIS), Va::new(0), Flags(flags), Va::new(OUT)));
+        let started = LockBitmap::start(holding(&mut objects, &mut memory), (ComObject(THIS), Va::new(0), Flags(flags), Va::new(OUT)));
         let asked = match started {
             Ok(Step::Ask(Wanted::Fill { this, source, out, .. }, _)) => Some((this, source, out)),
             _ => None,

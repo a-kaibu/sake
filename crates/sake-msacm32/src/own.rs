@@ -19,10 +19,9 @@ mod manage;
 pub mod run;
 
 use sake_msacm32_core::host::{Installed, Serial};
-use sake_save::Save;
-use sake_ordered::BTreeMap;
 
 use super::Msacm32;
+pub(super) use sake_msacm32_core::state::{Added, OpenOwn, OwnFlow, Tag};
 use super::driver::Place;
 use super::stream::Buffers;
 use sake::end::End;
@@ -62,75 +61,6 @@ const MOST_GLOBALS: usize = 2;
 const ERROR: u32 = 1;
 /// 元の種類を PCM に決めて勧めを聞く旗 (ACM_FORMATSUGGESTF_WFORMATTAG)。
 const SUGGEST_TAG: u32 = 0x0001_0000;
-
-/// 駆動部の扱う形式の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Tag {
-    /// dwFormatTag。
-    tag: u32,
-    /// cbFormatSize。
-    size: u32,
-}
-
-/// 足した駆動部。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Added {
-    /// 知らせの受け手。
-    whom: Whom,
-    /// 全てのプロセスの駆動部か (偽ならこのプロセスだけ)。
-    global: bool,
-    /// fdwSupport。
-    support: u32,
-    /// 形式の種類。番号の順。
-    tags: Vec<Tag>,
-}
-
-/// 開いた、足した駆動部。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct OpenOwn {
-    /// 足した順の番号。
-    serial: u32,
-    /// dwDriverId が DRV_OPEN の答えの受け手。
-    whom: Whom,
-}
-
-/// 足した駆動部で開いた流れ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct OwnFlow {
-    /// 開いた流れ。
-    begun: Begun,
-    /// 用意した頭の番地から、そのときの番地と大きさへ。
-    prepared: BTreeMap<u32, Buffers>,
-}
-
-impl OwnFlow {
-    /// 頭の無い流れ。
-    ///
-    /// # 契約
-    /// - 後: 用意した頭が無い @test(sake::guests acmuser::the_default_host_matches_windows)
-    const fn new(begun: Begun) -> OwnFlow {
-        OwnFlow { begun, prepared: BTreeMap::new() }
-    }
-}
-
-impl Added {
-    /// 形式 `tag` を扱うか。
-    ///
-    /// # 契約
-    /// - 後: 足したときに答えた種類のどれかなら真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    fn handles(&self, tag: u32) -> bool {
-        self.tags.iter().any(|known| known.tag == tag)
-    }
-
-    /// 種類 `tag` (決めなければどれでも) の形式の最も大きいバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: その種類を扱わなければ `None`
-    /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmuser::the_default_host_matches_windows)
-    fn size(&self, tag: Option<u32>) -> Option<u32> {
-        self.tags.iter().filter_map(|known| tag.is_none_or(|tag| known.tag == tag).then_some(known.size)).max()
-    }
-}
 
 /// 番号 `serial` の駆動部の HACMDRIVERID。
 ///

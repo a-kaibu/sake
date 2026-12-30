@@ -14,7 +14,7 @@ use crate::User;
 use sake_user32_core::mapping;
 pub(super) use sake_user32_core::windowrects::menu_field;
 pub(super) use sake_user32_core::styles::WS_DISABLED;
-pub(super) use sake_user32_core::ancestry::parent_word;
+pub(super) use sake_user32_core::ancestry::{listed, parent_word};
 use sake::win::Reply;
 use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
@@ -120,7 +120,7 @@ impl inquiry::Facts for User {
 pub static APIS: [Api; 11] = [
     row!(User32, "SetParent", super::reparent::set_parent),
     row!(User32, "GetWindow", pure(view) inquiry::get_window),
-    row!(User32, "GetDlgCtrlID", portable ids::get_dlg_ctrl_id, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetDlgCtrlID", pure(crate::place::states::window_state) sake_user32_core::windowstate::get_dlg_ctrl_id, crate::frame::FirstUse::SIZED),
     row!(User32, "GetClassNameA", pure(view) inquiry::get_class_name_a),
     row!(User32, "GetClassNameW", pure(view) inquiry::get_class_name_w),
     row!(User32, "MapWindowPoints", pure(view) inquiry::map_window_points),
@@ -137,27 +137,6 @@ pub(super) const WS_CHILD: u32 = 0x4000_0000;
 pub(super) const WM_ENABLE: u32 = 0x000A;
 /// WM_CANCELMODE。
 pub(super) const WM_CANCELMODE: u32 = 0x001F;
-
-/// 番号の語 (GetWindowLongA の GWL_ID と GetDlgCtrlID の答え)。
-///
-/// # 契約
-/// - 後: 子はその番号、親の無いウィンドウは 0 (Windows 実機 guest/dialog.golden の ctrlid.dlg) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
-#[must_use]
-pub(super) const fn id_word(family: Family) -> u32 {
-    match family {
-        Family::Child { id, .. } => id,
-        Family::Top | Family::Owned { .. } => 0,
-    }
-}
-
-/// EnumWindows と FindWindowA が見るウィンドウか (親の無いウィンドウだけ。子は親の下に隠れる)。
-///
-/// # 契約
-/// - 後: 親の無いウィンドウ (持ち主があってもよい) なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
-#[must_use]
-pub(super) const fn listed(family: Family) -> bool {
-    matches!(family, Family::Top | Family::Owned { .. })
-}
 
 /// 家族の位置 `family` のウィンドウが、WM_MOVE や WINDOWPOS の座標の元にする点 (画面の座標)。
 ///
@@ -296,4 +275,3 @@ mod tests;
 #[cfg(kani)]
 mod proofs;
 
-pub(crate) mod ids;

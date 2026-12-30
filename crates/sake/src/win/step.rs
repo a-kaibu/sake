@@ -25,7 +25,7 @@ use core::fmt::Debug;
 
 pub use sake_kept::Kept;
 use sake_save::{Input, LoadError, Save, Writer};
-pub use sake_winapi::guest::{Guest, Memory};
+pub use sake_winapi::{alloc::Blocks, guest::{Guest, Memory}};
 pub use self::columns::{args_of, classes_of, wide_args_of};
 pub use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::wait::Woken;

@@ -7,7 +7,7 @@ use sake_font::sysface::hinted::Run;
 
 use super::super::cleartype;
 use super::super::smooth::Smooth;
-use super::super::system::{Sized, SystemError, glyph_of};
+use super::super::system::{Sized, SystemError};
 
 /// 字の輪郭の左端と右端 (1/64 画素)。点の無いグリフはどちらも `None`。
 type Extent = (Option<i64>, Option<i64>);
@@ -55,7 +55,7 @@ fn western(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Option<Exten
     if !is("Verdana") && !is("Segoe UI") {
         return Ok(None);
     }
-    let shown = |byte: &u8| glyph_of(found.face, u32::from(*byte)) == Some(glyph);
+    let shown = |byte: &u8| found.face.glyph_of(u32::from(*byte)) == Some(glyph);
     if !(0x20..=0x7E_u8).any(|byte| !unmatched.contains(&byte) && shown(&byte)) {
         return Ok(None);
     }

@@ -9,107 +9,11 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
-use sake_save::Save;
 use sake_user32_core::listview as model;
-use sake_user32_core::listview::Change;
-use sake_user32_core::listview::Plan;
-use sake_user32_core::listview::Target;
-use sake_user32_core::listview::Wanted;
-use sake_user32_core::listview::keys;
-use sake_user32_core::listview::keys::Follow;
-use sake_user32_core::listview::keys::Held;
-use sake_user32_core::listview::{edits, protocol};
-use super::note::Note;
-use super::{API, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, state::ListView, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
-
-/// 親の答えを待って進める段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Act {
-    /// 親が HDN_ITEMCHANGINGW を通したら列の幅を替える。
-    Resize {
-        /// 列。
-        column: u32,
-        /// 幅。
-        width: u32,
-    },
-    /// 組を始める。`counts` なら、拒まれた呼び出しは FALSE。
-    Start {
-        plan: Plan,
-        counts: bool,
-    },
-    /// 相手の CHANGING の答えを受けた。
-    Asked {
-        plan: Plan,
-        counts: bool,
-    },
-    /// フォーカスを手放す項目の CHANGING の答えを受けた。
-    Released {
-        plan: Plan,
-        counts: bool,
-    },
-    /// 状態を `apply` で変えて、違えば `told` の欄の CHANGED を送る。
-    Commit {
-        apply: Change,
-        told: Change,
-    },
-    /// LVM_SETITEMA の CHANGING の答えを受けた。
-    Edit {
-        item: u32,
-        mask: u32,
-        subitem: u32,
-        text: u32,
-        param: u32,
-        /// `text` が UTF-16 か。
-        wide: bool,
-    },
-    /// 親の答えた文字を入れ物へ写す。`length` なら写した長さ、他は TRUE を答える。
-    Copy {
-        buffer: u32,
-        room: u32,
-        wanted: fetch::Wanted,
-        /// 呼び出し側が UTF-16 で受けるか。
-        wide: bool,
-        /// 親に貸した入れ物 (無ければ 0)。
-        lent: u32,
-    },
-    /// LVN_DELETEALLITEMS を送る。
-    DeleteAll,
-    /// LVN_DELETEALLITEMS の答えを受けた。
-    Cleared,
-    /// 終わりの項目を消す。
-    DropLast,
-    /// 知らせ終えた項目を消す。
-    Remove(u32),
-    /// 項目を足した後の LVN_INSERTITEM。
-    Inserted(u32),
-    /// LVN_KEYDOWN の答えを受けた。親が 0 を返せばキーの動きをする。
-    Pressed {
-        vk: u32,
-        held: Held,
-    },
-    /// 選んだ項目の選びを全て外す。
-    Clear,
-    /// フォーカスを外す CHANGING を送る。
-    Release {
-        item: u32,
-        then: Follow,
-    },
-    /// その答えを受けた。
-    Unfocus {
-        change: Change,
-        then: Follow,
-    },
-    /// フォーカスを手放した後の動き。
-    Follow(Follow),
-    /// キーの動きの後で、項目を見えるようにする。
-    Show(u32),
-    /// 親の WM_NOTIFYFORMAT の答えを受けた。
-    Format,
-    /// マウスのボタンの段。
-    Press(super::press::Press),
-    /// 打った字で項目を探す段。
-    Typing(super::typing::Typing),
-}
+use sake_user32_core::listview::act::{Act, Stuck, Table, Todo, advance};
+use sake_user32_core::listview::edits;
+use sake_user32_core::listview::notice::Note;
+use super::{API, LVIF_TEXT, items::cell_at, fetch, view::height_of, notify, keyboard::pressed_key, state::state_of, state::ListView, then, view::viewed, notify_from_header};
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
 ///
@@ -123,20 +27,11 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
     if !ctx.dll().inherited.contains_key(&hwnd) {
         return Ok(Vec::new());
     }
-    let refused = |counts: bool| if counts { vec![Step::Finish(0)] } else { Vec::new() };
     let height = height_of(ctx.dll(), hwnd)?;
-    let list = state_of(ctx.dll_mut(), hwnd)?;
     Ok(match act {
-        Act::Start { plan, counts } => planned(list, hwnd, protocol::start(&list.rows, plan, counts)),
-        Act::Asked { plan, counts } => planned(list, hwnd, protocol::asked(plan, counts, answer)),
-        Act::Released { plan, .. } => planned(list, hwnd, protocol::released(plan, answer)),
-        Act::Commit { apply, told } => match protocol::commit(&mut list.rows, &mut list.mark, apply, told) {
-            Some(was) => vec![notify(list, hwnd, Note::Changed { change: told, was }, Check::Nothing)],
-            None => Vec::new(),
-        },
         Act::Edit { item, mask, subitem, text, param, wide } => {
             if subitem == 0 && answer != 0 {
-                return Ok(refused(true));
+                return Ok(vec![Step::Finish(0)]);
             }
             let cell = if mask & LVIF_TEXT != 0 {
                 match cell_at(ctx, text, encoding_of(wide))? {
@@ -153,78 +48,47 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             }
         }
         Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
-        Act::DeleteAll => vec![notify(list, hwnd, Note::DeletingAll, Check::Answer), then(hwnd, Act::Cleared)],
-        Act::Cleared if answer == 0 => vec![then(hwnd, Act::DropLast)],
-        Act::Cleared => {
-            list.rows.clear();
-            list.mark = None;
-            list.top = Some(0);
-            Vec::new()
-        }
-        Act::DropLast => {
-            if let Some(last) = list.count()?.checked_sub(1) {
-                vec![notify(list, hwnd, Note::Deleting(last), Check::Nothing), then(hwnd, Act::Remove(last)), then(hwnd, Act::DropLast)]
-            } else {
-                list.top = Some(0);
-                Vec::new()
-            }
-        }
-        Act::Remove(item) => {
-            edits::remove(&mut list.rows, &mut list.mark, item);
-            Vec::new()
-        }
-        Act::Resize { column, width } => {
-            if answer != 0 {
-                return Err(unsupported(API, User32Case::NonDefaultAnswer));
-            }
-            let Some(one) = list.columns.get_mut(sake::guest::host_len(column)) else { return Ok(Vec::new()) };
-            one.width = width;
-            vec![notify_from_header(list, hwnd, HDN_ITEMCHANGED, column, width, Check::Nothing)]
-        }
-        Act::Format => {
-            list.unicode = edits::wants_wide(answer).map_err(|case| unsupported(API, case))?;
-            Vec::new()
-        }
-        Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
-        Act::Pressed { vk, held } => pressed_key(list, hwnd, (vk, held), (answer, height))?,
+        Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, (vk, held), (answer, height))?,
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
         Act::Show(item) => {
+            let list = state_of(ctx.dll_mut(), hwnd)?;
             if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
                 list.top = Some(viewed(list, height).shown(item));
             }
             Vec::new()
         }
-        Act::Clear => {
-            let states = list.states();
-            let plans = model::set_state(&states, Target::All, Wanted { mask: model::SELECTED, bits: 0 }, list.single).ok_or(sake::win::state("一覧の選びを外せない"))?;
-            starts(hwnd, plans)
-        }
-        Act::Release { item, then: follow } => {
-            let change = Change { item, mask: model::FOCUSED, bits: 0 };
-            vec![notify(list, hwnd, Note::Changing(change), Check::Answer), then(hwnd, Act::Unfocus { change, then: follow })]
-        }
-        Act::Unfocus { change, then: follow } => unfocused(hwnd, change, follow, answer),
         Act::Press(step) => super::press::act(ctx, hwnd, step, answer)?,
         Act::Typing(step) => super::typing::act(ctx, hwnd, step, answer)?,
-        Act::Follow(follow) => {
-            let states = list.states();
-            let plans = keys::follow(&states, follow, list.single).ok_or(sake::win::state("移る先の項目が無い"))?;
-            starts(hwnd, plans)
+        Act::Resize { .. } | Act::Start { .. } | Act::Asked { .. } | Act::Released { .. } | Act::Commit { .. } | Act::DeleteAll | Act::Cleared | Act::DropLast | Act::Remove(_) | Act::Inserted(_) | Act::Clear | Act::Release { .. } | Act::Unfocus { .. } | Act::Follow(_) | Act::Format => {
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            let table = Table { rows: &mut list.rows, mark: &mut list.mark, top: &mut list.top, columns: &mut list.columns, unicode: &mut list.unicode, single: list.single, head: list.head };
+            let todos = match advance(table, act, answer) {
+                Some(Ok(todos)) => todos,
+                Some(Err(Stuck::Case(case))) => return Err(unsupported(API, case)),
+                Some(Err(Stuck::State(why))) => return Err(sake::win::state(why)),
+                None => return Err(sake::win::state("状態だけで決まらない段")),
+            };
+            steps(list, hwnd, todos)
         }
     })
 }
 
-/// 状態を変える手順の次を、送る段にする。
-fn planned(list: &ListView, hwnd: Hwnd, moves: Vec<protocol::Move>) -> Vec<Step> {
-    moves.into_iter()
-        .map(|next| match next {
-            protocol::Move::Changing(change) => notify(list, hwnd, Note::Changing(change), Check::Answer),
-            protocol::Move::Asked { plan, counts } => then(hwnd, Act::Asked { plan, counts }),
-            protocol::Move::Released { plan, counts } => then(hwnd, Act::Released { plan, counts }),
-            protocol::Move::Commit { apply, told } => commit(hwnd, apply, told),
-            protocol::Move::Fail => Step::Finish(0),
-        })
-        .collect()
+/// core の続きを、送る段にする。
+pub(super) fn steps(list: &ListView, hwnd: Hwnd, todos: Vec<Todo>) -> Vec<Step> {
+    let mut out = Vec::new();
+    for todo in todos {
+        out.push(match todo {
+            Todo::Notify { note: Note::Heading { code, item, width, .. }, answer } => notify_from_header(list, hwnd, code, item, width, check_of(answer)),
+            Todo::Notify { note, answer } => notify(list, hwnd, note, check_of(answer)),
+            Todo::Then(act) => then(hwnd, act),
+            Todo::Finish(value) => Step::Finish(value),
+        });
+    }
+    out
+}
+
+const fn check_of(answer: bool) -> Check {
+    if answer { Check::Answer } else { Check::Nothing }
 }
 
 /// UTF-16 の呼び方か ANSI の呼び方か。

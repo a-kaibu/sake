@@ -134,7 +134,7 @@ impl Msacm32 {
         if let Some(place) = self.open.get(&object) {
             return Some((Subject::Opened, Some(*place)));
         }
-        self.streams.get(&object).map(|stream| (Subject::Stream, Some(stream.place())))
+        self.streams.get(&object).map(|stream| (Subject::Stream, Some(stream.place)))
     }
 }
 

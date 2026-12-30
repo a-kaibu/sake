@@ -9,15 +9,14 @@ use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
-use sake_save::Save;
 use sake_user32_core::listview as model;
 use sake_user32_core::listview::keys::{self, Listing};
 use sake_user32_core::listview::scroll::View;
 use sake_user32_core::listview::search::{self, Outcome, Typed};
 
-use super::act::Act;
+use sake_user32_core::listview::act::{Act, Typing};
 use super::keyboard::{held, steps_of};
-use super::note::{Ask, Note};
+use sake_user32_core::listview::notice::{Ask, Note};
 use super::{API, WM_NOTIFY, notify, state_of, text, then, view::viewed};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};
@@ -25,33 +24,6 @@ use crate::{Encoding, User};
 
 /// 親に文字を問う入れ物の大きさ (単位の数。実機の cchTextMax)。
 const ROOM: u32 = 0x104;
-
-/// 打った字で項目を探す段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Typing {
-    /// LVN_INCREMENTALSEARCH の答え (lvfi.lParam) を受けた。
-    Replied {
-        /// 打った字の入れ物。
-        typed: u32,
-        /// 項目の数え始めの位置と項目の段の高さ。
-        height: u32,
-    },
-    /// 探す順の `rank` 番目から項目を見る。
-    Look {
-        rank: u32,
-        focus: u32,
-        height: u32,
-        /// 親に文字を問う入れ物 (まだ無ければ 0)。
-        buffer: u32,
-    },
-    /// 親の答えた文字を見る。
-    Answered {
-        rank: u32,
-        focus: u32,
-        height: u32,
-        buffer: u32,
-    },
-}
 
 /// WM_CHAR: Ctrl と空白の後は文字を受け流して TRUE。フォーカスの無い一覧は何もしない。他は打った字で項目を探すか、空白の動きをする。
 ///

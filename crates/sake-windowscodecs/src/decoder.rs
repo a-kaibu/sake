@@ -46,6 +46,7 @@ mod methods;
 pub(super) use streams::{discard, file_flow, from_file, from_stream, of_stream, searched};
 pub(super) use methods::decoders;
 use sake_windowscodecs_core::decoder::calls;
+use sake_windowscodecs_core::decoder::frames as indexed;
 pub(crate) use sake_windowscodecs_core::decoder::state::Decoding;
 
 /// IWICBitmapDecoder。並びは wincodec.h の宣言の順。
@@ -65,8 +66,8 @@ pub static IWICBITMAPDECODER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", pure(decoders) calls::get_preview)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", pure(decoders) calls::get_color_contexts)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetThumbnail", pure(decoders) calls::get_thumbnail)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", frames::get_frame_count)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", frames::get_frame)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", step(counting) indexed::GetFrameCount)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", step(counting) indexed::GetFrame)),
     ],
 };
 

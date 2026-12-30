@@ -16,6 +16,7 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, Operation, Step, con
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
 use super::foreign::lazy;
+use super::objects::counting;
 use super::Windowscodecs;
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
@@ -120,13 +121,6 @@ pub(super) fn sourced<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::Sta
     calls::State { objects: &windowscodecs.objects, guest: Guest::new(env, process) }
 }
 
-/// CopyPalette の借りる状態。
-pub(super) fn copying<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> palettes::State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
-    palettes::State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
-}
-
 impl Carry<Windowscodecs> for palettes::Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<palettes::Supplied, N>, End> {
         match self {
@@ -155,7 +149,7 @@ impl Carry<Windowscodecs> for palettes::Wanted {
 /// - 後: [`CopyPalette`] の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
 pub(super) fn copy_palette_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: ComObject, out: Va) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
-    let outcome = match CopyPalette::start(copying(ctx), (this, out)) {
+    let outcome = match CopyPalette::start(counting(ctx), (this, out)) {
         Ok(Step::Done(answer)) => Ok(answer),
         Ok(Step::Ask(..)) => return Err(sake::win::state("写し終えたビットマップの CopyPalette が頼みを出した")),
         Err(halt) => Err(halt),

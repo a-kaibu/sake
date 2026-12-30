@@ -16,23 +16,14 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
-use sake_save::Save;
 use sake_user32_core::listview::rows::converted;
 
-use super::note::Ask;
-use super::{API, WM_NOTIFY, act::Act, state_of, text, then};
+use sake_user32_core::listview::notice::Ask;
+use sake_user32_core::listview::act::{Act, Wanted};
+use super::{API, WM_NOTIFY, state_of, text, then};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};
 use crate::{Encoding, User};
-
-/// 呼び出し側の受け取り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Wanted {
-    /// LVM_GETITEMTEXT: 写して長さを答える。
-    Text,
-    /// LVM_GETITEM: TRUE を答える。値は LVITEM の pszText の欄の番地。
-    Item(u32),
-}
 
 /// 項目の文字 `ask` を `encoding` の呼び出し側に渡す。
 ///
