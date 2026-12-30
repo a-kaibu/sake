@@ -177,7 +177,7 @@ process_globals = []
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num"]
+dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-num", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
