@@ -28,10 +28,10 @@ pub static APIS: [Api; 17] = [
     row!(User32, "GetThreadDpiAwarenessContext", portable get_thread_context, crate::frame::FirstUse::BOTH),
     row!(User32, "SetThreadDpiAwarenessContext", portable set_thread_context, crate::frame::FirstUse::BOTH),
     row!(User32, "GetWindowDpiAwarenessContext", portable get_window_context, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetAwarenessFromDpiAwarenessContext", portable get_awareness, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetDpiFromDpiAwarenessContext", portable get_context_dpi, crate::frame::FirstUse::BOTH),
-    row!(User32, "AreDpiAwarenessContextsEqual", portable are_equal, crate::frame::FirstUse::BOTH),
-    row!(User32, "IsValidDpiAwarenessContext", portable is_valid, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetAwarenessFromDpiAwarenessContext", pure(crate::desktop::nothing) calls::awareness_of, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDpiFromDpiAwarenessContext", pure(crate::desktop::nothing) calls::dpi_of, crate::frame::FirstUse::BOTH),
+    row!(User32, "AreDpiAwarenessContextsEqual", pure(crate::desktop::nothing) calls::equal, crate::frame::FirstUse::BOTH),
+    row!(User32, "IsValidDpiAwarenessContext", pure(crate::desktop::nothing) calls::valid, crate::frame::FirstUse::BOTH),
     row!(User32, "SetProcessDpiAwarenessContext", portable set_process_context, crate::frame::FirstUse::BOTH),
     row!(User32, "SetProcessDPIAware", portable set_process_aware, crate::frame::FirstUse::CALLED),
     row!(User32, "IsProcessDPIAware", portable is_process_aware, crate::frame::FirstUse::CALLED),
@@ -92,22 +92,6 @@ fn set_thread_context(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Re
 
 fn get_window_context(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd,)) -> Result<Reply, End> {
     aware(ctx, "GetWindowDpiAwarenessContext", calls::get_window, args)
-}
-
-fn get_awareness(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Reply, End> {
-    aware(ctx, "GetAwarenessFromDpiAwarenessContext", calls::awareness_of, args)
-}
-
-fn get_context_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Reply, End> {
-    aware(ctx, "GetDpiFromDpiAwarenessContext", calls::dpi_of, args)
-}
-
-fn are_equal(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Handle)) -> Result<Reply, End> {
-    aware(ctx, "AreDpiAwarenessContextsEqual", calls::equal, args)
-}
-
-fn is_valid(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Reply, End> {
-    aware(ctx, "IsValidDpiAwarenessContext", calls::valid, args)
 }
 
 fn set_process_context(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Reply, End> {

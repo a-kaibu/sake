@@ -6,11 +6,14 @@ mod keys;
 mod accesskeys;
 #[path = "build/oem.rs"]
 mod oem;
+#[path = "build/syscolor.rs"]
+mod syscolor;
 
 use sake_tablegen::{Done, emit, places};
 
 fn main() -> Done {
     let (guest, out) = places()?;
+    emit(&out, &guest.join("dcstate.golden"), "syscolor_table.rs", syscolor::system_colors)?;
     emit(&out, &guest.join("oemchar.golden"), "oem_table.rs", oem::generate)?;
     emit(&out, &guest.join("keynames.golden"), "keys_table.rs", keys::generate)?;
     emit(&out, &guest.join("dxutwin.golden"), "access_keys_table.rs", accesskeys::generate)
