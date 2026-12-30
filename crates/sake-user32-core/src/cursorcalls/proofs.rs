@@ -22,3 +22,18 @@ fn user_clip_release() {
     let rect: u32 = kani::any();
     assert_eq!(clip_cursor((), (Va::new(rect),)).is_ok(), rect == 0);
 }
+
+/// どの表示の数とカーソルでも、下にウィンドウが無いか負の数は見えない答え (0, 0)、0 以上は今のカーソルの見える答え (1, ハンドル) で、カーソルの無い 0 以上は答えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cursor_sight() {
+    let count: i32 = kani::any();
+    let current: Option<u32> = kani::any();
+    let expected = match current {
+        _ if count < 0 => Some((0, 0)),
+        Some(cursor) => Some((1, cursor)),
+        None => None,
+    };
+    assert_eq!(super::sight(Some(super::Shown { count, current })), expected);
+    assert_eq!(super::sight(None), Some((0, 0)));
+}

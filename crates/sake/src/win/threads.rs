@@ -274,6 +274,12 @@ impl Core {
     }
 }
 
+impl sake_kernel32_core::handles::ThreadIds for Core {
+    fn thread_with_id(&self, id: u32) -> Option<ThreadId> {
+        Core::thread_with_id(self, id)
+    }
+}
+
 impl sake_kernel32_core::handles::Session for Core {
     fn handles(&mut self) -> &mut sake_kernel32_core::handles::Handles {
         &mut self.handles
