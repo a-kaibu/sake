@@ -25,6 +25,7 @@ pub mod mixer;
 pub mod mmio;
 mod needs;
 pub mod timer;
+mod views;
 mod volume;
 mod waveinfo;
 pub mod wasapi;

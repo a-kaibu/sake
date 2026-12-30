@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake_winmm_core::errortext::{mci_get_error_string_a, mci_get_error_string_w, wave_out_get_error_text_a, wave_out_get_error_text_w};
 
-use super::needs::guest;
+use super::views::guest;
 
 /// エラーの文の関数。
 pub static APIS: [Api; 4] = [

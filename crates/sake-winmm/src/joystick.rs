@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake_winmm_core::joystick::{joy_get_dev_caps_a, joy_get_num_devs, joy_get_pos_ex};
 
-use super::needs::{guest, stateless};
+use super::views::{guest, stateless};
 
 /// ジョイスティックの関数。
 pub static APIS: [Api; 3] = [
