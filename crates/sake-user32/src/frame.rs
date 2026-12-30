@@ -33,19 +33,11 @@ pub static APIS: [Api; 8] = [
     row!(User32, "GetMenu", pure(rects) windowrects::get_menu, crate::frame::FirstUse::SIZED),
 ];
 
-/// WS_POPUP。
-pub const WS_POPUP: u32 = 0x8000_0000;
 /// WS_CLIPSIBLINGS。
 pub(super) const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
 pub(super) const WS_CLIPCHILDREN: u32 = 0x0200_0000;
-/// WS_SYSMENU。
-pub(super) const WS_SYSMENU: u32 = 0x0008_0000;
 pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
-/// WS_MINIMIZEBOX。
-pub(super) const WS_MINIMIZEBOX: u32 = 0x0002_0000;
-/// WS_MAXIMIZEBOX。
-pub(super) const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 /// WS_EX_WINDOWEDGE。
@@ -94,6 +86,8 @@ use sake_user32_core::stray::Strays;
 use sake_user32_core::windowrects;
 use sake_user32_core::insets::{Widths, framed, placed};
 use sake_user32_core::styles as style_bits;
+pub use sake_user32_core::styles::{WS_POPUP, is_captioned_popup};
+pub(super) use sake_user32_core::styles::{CAPTIONED_POPUP_BODY, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU};
 pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_HSCROLL, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL};
 
 /// 動いている実行ファイルの枠の太さの決まり方 `era` での、様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
@@ -223,10 +217,6 @@ fn rects<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> windowrects::View<'a> {
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
 /// 重なるウィンドウの作れる様式 (題名の欄・システムメニュー・最小化のボタン・描画だけに効く様式)。
-/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
-const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
-/// 題名の欄・システムメニュー・最小化のボタン (ポップアップの WS_CLIPSIBLINGS を除いた様式)。
-pub(super) const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 /// 重なるウィンドウの作れる様式。大きさを変える枠と最大化のボタン (WS_OVERLAPPEDWINDOW) も受ける (guest/thickframe.golden)。
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
@@ -354,4 +344,4 @@ mod tool;
 pub use self::tool::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;
-pub use self::styles::{VisiblePopup, is_captioned_popup, overlapped_style, visible_popup};
+pub use self::styles::{VisiblePopup, overlapped_style, visible_popup};

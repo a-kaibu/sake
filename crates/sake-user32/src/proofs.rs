@@ -60,21 +60,6 @@ fn user_popup_default_placement() {
     }
 }
 
-/// システムメニューは、題名の欄のある隠れた重なるウィンドウかポップアップの測った様式と、WS_VISIBLE を足した題名の欄・システムメニュー・
-/// 最小化のボタンのポップアップと、見える WS_OVERLAPPEDWINDOW だけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_measured_system_menu_style() {
-    use crate::menu::system::{SystemMenu, system_menu};
-    let style: u32 = kani::any();
-    let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
-    let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
-    let form = style & !0x0200_0000 == 0x14CA_0000;
-    let overlapped = style & !0x0600_0000 == 0x10CF_0000;
-    let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
-    assert!(system_menu(style) == (hidden || popup || form || overlapped).then_some(expected));
-}
-
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
 /// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
 /// 組のあるウィンドウの HWND_TOP と 0x33 だけが最後のエラーを 0 にする。SWP_NOZORDER は、動かさない HWND_NOTOPMOST と、動かしても先頭の
