@@ -15,7 +15,7 @@ use sake::win::error::WinError;
 use crate::Gdiplus;
 use crate::font::{BOLD, Font, ITALIC, STRIKEOUT, UNDERLINE};
 use crate::font::family::{Family, installed_collection, machine_family, machine_of};
-use crate::font::machine::{Found, Machine, Selected};
+use sake_gdiplus_core::font::machine::{Found, Machine, Selected};
 use crate::graphics::Graphics;
 use crate::needs;
 use crate::objects;
