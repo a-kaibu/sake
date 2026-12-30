@@ -11,9 +11,6 @@
 mod api;
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
 use sake_vector::{blend, figure, form, image, paint, path, picture, queue, ramp, stroke};
 mod bitmap;
 mod brush;
@@ -68,22 +65,7 @@ pub struct D2d1 {
 
 impl sake::win::ctx::SetsLastError for D2d1 {}
 
-/// ゲストの方法を呼んだ後の続き。
-#[derive(Clone, Debug, Save)]
-pub enum Next {
-    /// DrawText と DrawTextLayout の呼ぶ方法。
-    Layout(layout::Step),
-}
-
-impl sake::win::leaf::Continues for D2d1 {
-    fn returned(ctx: &mut Ctx<'_, '_, D2d1>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        match next {
-            Next::Layout(step) => layout::returned(ctx, step, result, contents),
-        }
-    }
-}
-
-sake::win::leaf::leaf!(D2d1, D2d1, continues Next, over Desk, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D2d1, D2d1, over Desk, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d2d1/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
