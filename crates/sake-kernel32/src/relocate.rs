@@ -10,7 +10,7 @@ mod proofs;
 
 use sake::win::portable::CodeAt;
 use sake::svc::attributes::{Attributes, Marks};
-use sake::win::kernel32::{needs, Kernel32, notify};
+use sake::win::kernel32::{needs, Kernel32, notify, stat::file_time};
 use sake_advapi32_core::inherit::Node;
 use crate::secured::Doing;
 use sake::win::kernel32::look::{Kind, marks_of_name, obstacle_at};
@@ -33,7 +33,6 @@ use sake_winfiles::files::obstacle_error;
 use crate::look::{kind_of, length_of};
 use crate::mapping::backed::{USER_MAPPED_FILE, held_below, follow_move, held};
 use sake::win::kernel32::path::Ending;
-use sake::win::kernel32::stat::file_time;
 
 pub mod ex;
 
