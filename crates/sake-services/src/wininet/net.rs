@@ -2,18 +2,17 @@
 
 use core::fmt::Debug;
 
-use kome::{Deadline, Instant, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode};
+use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 use sake::end::{End, or_limit};
-use sake_num::{Absent, OrAbsent as _};
 use sake::win::ctx::{Ctx, DllState};
 use sake::win::leaf::Loans;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::{Env, Windows, state};
 use sake_save::Save;
-use sake_winapi::wait::{Signals, Wait, Woken};
 use sake_wininet_core::http::send::NetAsk;
 
 use super::Wininet;
+use crate::sakenet::{park, rung};
 
 impl Carry<Wininet> for NetAsk {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Wininet>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
@@ -24,25 +23,14 @@ impl Carry<Wininet> for NetAsk {
             }
             Self::Wait(deadline) => {
                 let thread = ctx.thread();
-                let process = ctx.process();
                 let bell = bell(ctx, thread)?;
-                let (_, net, _) = ctx.neighbours();
-                net.blocked.insert((process, thread), bell);
-                let deadline = deadline.map(|at| Deadline::At(Instant::from_nanos(at))).absent(Absent::Unset, Deadline::Never);
-                let wait = Wait { signals: Signals::One(bell), mode: WaitMode::Any, deadline, alertable: false };
-                Ok(match wait.carry(ctx, keep)? {
-                    Carried::Now(_, keep) => Carried::Now((), keep),
-                    Carried::Later(reply) => Carried::Later(reply),
-                })
+                park(ctx, (bell, deadline), keep)
             }
         }
     }
 
     fn received(arrived: Arrived<'_>) -> Result<(), End> {
-        match arrived {
-            Arrived::Woken(Woken::Signaled(_) | Woken::TimedOut) => Ok(()),
-            Arrived::Returned(..) | Arrived::Woken(_) => Err(state("鈴を待つ続きに、別の知らせが届いた")),
-        }
+        rung(arrived)
     }
 }
 

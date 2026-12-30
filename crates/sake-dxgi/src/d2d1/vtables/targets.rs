@@ -8,7 +8,6 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::brush::create_gradient_stop_collection;
 use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::layer::{pop_layer, push_layer};
@@ -26,7 +25,7 @@ use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
-use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer};
+use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
 
 /// ウィンドウの描画先。
 pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
@@ -42,7 +41,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
@@ -110,7 +109,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapBrush"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),

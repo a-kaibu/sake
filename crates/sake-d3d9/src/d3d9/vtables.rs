@@ -6,9 +6,10 @@
 use super::buffer::{buffer_desc, buffer_type, create_index_buffer, create_vertex_buffer, index_buffer_desc, lock_buffer, unlock_buffer};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, get_chain_device, get_chain_display_mode, get_present_parameters, get_swap_chain};
 use super::clear::clear;
-use super::copy::{color_fill, update_surface};
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
+use sake_d3d9_core::d3d9::blit::surfaces::{color_fill, get_render_target_data, stretch_rect, update_surface};
+use sake_d3d9_core::d3d9::blit::textures::update_texture;
 use sake_d3d9_core::d3d9::locking::{add_dirty_cube_rect, add_dirty_rect, get_surface_desc, lock_cube, lock_surface, lock_texture, surface_type, unlock_cube, unlock_surface, unlock_texture};
 use sake_d3d9_core::d3d9::locking::volume::{add_dirty_box, get_volume_desc, lock_texture_box, lock_volume, unlock_texture_box, unlock_volume};
 use sake_d3d9_core::d3d9::level::{generate_mip_sub_levels, get_auto_gen_filter_type, get_lod, set_auto_gen_filter_type, set_lod};
@@ -36,10 +37,8 @@ use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
-use super::stretch::stretch_rect;
-use super::surface::{create_offscreen_plain_surface, get_render_target_data, get_surface_dc, release_surface_dc};
+use super::surface::{create_offscreen_plain_surface, get_surface_dc, release_surface_dc};
 use super::texture::{create_cube_texture, create_texture, get_level_count, get_level_desc, get_surface_level, texture_type};
-use super::update::update_texture;
 use super::validator::{begin, end, instruction};
 use sake::win::ole32::com::{Interface, Slot};
 

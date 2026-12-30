@@ -9,7 +9,10 @@ use sake_save::Save;
 
 use super::D2d1;
 use super::brush::radial::RadialBrush;
-use super::brush::{Linear, Solid};
+use super::brush::{Linear, Solid, Stops};
+use super::factory::DPI;
+use super::form::Format;
+use super::target::{Place, Target};
 use super::figure::Outline;
 use super::object::{Body, Group, Object, Thing, create};
 use super::path::Path;
@@ -29,19 +32,30 @@ impl Resources for D2d1 {
         }
     }
 
+    fn device_factory(&self, at: u32) -> Option<u32> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Device(device)) => Some(device.factory),
+            _ => None,
+        }
+    }
+
     fn collection(&self, at: u32) -> bool {
         matches!(self.objects.kind_ref(at), Some(Object::Owned(_, Thing::Stops(_))))
     }
 }
 
 /// 値から装置の物を組む。
-const fn thing(kept: Kept) -> Thing {
+fn thing(kept: Kept) -> Thing {
     match kept {
         Kept::Solid { look, color } => Thing::Solid(Solid { look, color }),
         Kept::Linear { look, start, end, stops } => Thing::Linear(Linear { look, start, end, stops }),
         Kept::Radial { look, center, offset, radius, stops } => Thing::Radial(RadialBrush { look, center, offset, radius, stops }),
         Kept::Bitmap(brush) => Thing::BitmapBrush(brush),
         Kept::Layer(size) => Thing::Layer(size),
+        Kept::Stops { stops, made, extend } => Thing::Stops(Stops { stops, made, extend }),
+        Kept::Context { factory } => {
+            Thing::Target(Box::new(Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2])))
+        }
     }
 }
 

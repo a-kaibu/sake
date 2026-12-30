@@ -4,7 +4,7 @@
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{DepthQuery, DeviceType, SampleQuery, TypeQuery};
 use sake_d3d9_core::d3d8::held::within;
-use super::factory::accepts;
+use sake_d3d9_core::d3d8::entry::accepts;
 use super::image::Shape;
 use sake_d3d9_core::d3d8::render::stage_key;
 use sake_d3d9_core::d3d8::state::Fixed;

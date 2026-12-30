@@ -6,10 +6,10 @@
 #[cfg(kani)]
 mod proofs;
 mod links;
-pub(super) use links::{Role, Link, Links, Shape};
+pub(super) use links::shape_of;
+pub(super) use sake_ddraw_core::attach::{Link, Links, Role};
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -57,10 +57,10 @@ fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Res
         }
     }
     let version = surface_version(ddraw, api, this)?;
-    if at == core_of(ddraw, this) || !Shape::of(onto).takes(Shape::of(other), version) {
+    if at == core_of(ddraw, this) || !shape_of(onto).takes(shape_of(other), version) {
         return Ok(Err(DDERR_CANNOTATTACHSURFACE));
     }
-    let role = Shape::of(onto).role(Shape::of(other));
+    let role = shape_of(onto).role(shape_of(other));
     let (above, below) = (onto.is(DDSCAPS_VIDEOMEMORY), other.is(DDSCAPS_VIDEOMEMORY));
     let unmeasured = match role {
         Role::Ring => above != below || other.links.latest(Role::Ring).is_some() || !matches!((&onto.chain, &other.chain), (Chain::None, Chain::None)),

@@ -195,6 +195,9 @@ impl Change {
     }
 }
 
+pub mod calls;
+pub mod paints;
+pub mod queries;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

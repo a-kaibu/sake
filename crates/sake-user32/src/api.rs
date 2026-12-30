@@ -21,7 +21,7 @@ use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
+use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, post_quit_message, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
@@ -44,7 +44,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "DestroyWindow", portable destroy_window),
     row!(User32, "DefWindowProcA", portable def_window_proc_row_a),
     row!(User32, "DefWindowProcW", portable def_window_proc_row_w, crate::frame::FirstUse::SIZED),
-    row!(User32, "SendMessageA", portable send_message_a),
+    row!(User32, "SendMessageA", step(sending) sake_user32_core::sending::calls::SendMessageA),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),

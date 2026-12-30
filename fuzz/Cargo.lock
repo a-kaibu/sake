@@ -748,6 +748,7 @@ name = "sake-comctl32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-geom",
  "sake-num",
  "sake-ordered",
@@ -863,6 +864,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1932,8 +1934,11 @@ name = "sake-uxtheme-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-core",
  "sake-gdi32-core",
+ "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-winapi",
