@@ -107,7 +107,7 @@ pub const DOT_EXE: [u16; 4] = [0x2E, 0x65, 0x78, 0x65];
 /// 働き `op` を文字列 `text` (終わりの 0 を含めない) に施す。
 ///
 /// # 契約
-/// - 後: [`rules`] の該当する関数の答えと、書き換えたバッファ @test(sake win::shlwapi::path::tests::the_rules_match_the_windows_grids) @kani(path_remove_file_spec_never_panics) @kani(path_add_extension_never_panics)
+/// - 後: [`rules`] の該当する関数の答えと、書き換えたバッファ @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids) @kani(path_remove_file_spec_never_panics) @kani(path_add_extension_never_panics)
 #[must_use]
 pub fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer) -> Answer {
     match op {

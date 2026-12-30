@@ -44,7 +44,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &identity::APIS,
     &memstream::APIS,
     &path::APIS,
-    &path::join::APIS,
     &search::APIS,
     &spec::APIS,
     &url::APIS,
