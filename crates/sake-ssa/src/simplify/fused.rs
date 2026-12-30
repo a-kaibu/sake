@@ -104,9 +104,10 @@ fn incorporate<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, ef
     }
 
     let mut missing = false;
-    let mut root = |value: Value| match final_map.get(value.index()).copied().flatten() {
-        Some(mapped) => mapped,
-        None => {
+    let mut root = |value: Value| {
+        if let Some(mapped) = final_map.get(value.index()).copied().flatten() {
+            mapped
+        } else {
             missing = true;
             value
         }

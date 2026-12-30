@@ -67,6 +67,18 @@ fn lazy_flag_differences_are_visible_to_all_smt_queries() {
     assert_eq!(answers, vec!["sat"; queries.len()]);
 }
 
+fn wide_recipes<M: Isa<Word = u64>>(queries: &mut Vec<String>, state: M::State, ops: impl IntoIterator<Item = M::LazyOp>, placeholder: u64) {
+    for op in ops {
+        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff_ffff_ffff, 1, 3), (u64::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
+            let lazy = wide_block::<M>(state, op, a, b, u64::from(prior), placeholder);
+            let mut eager = lazy.clone();
+            eager.steps[0].lazy = None;
+            eager.nodes[3] = Node::Const(u64::from(op.flags(a, b, prior)));
+            query(queries, &lazy, &eager);
+        }
+    }
+}
+
 /// 遅延と実体化の形が違っても、同じフラグなら同じ意味。
 #[test]
 fn all_lazy_flag_recipes_match_the_reference_in_smt() {
@@ -80,25 +92,9 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
             x86_query(&mut queries, &lazy, &eager);
         }
     }
-    for code in 1..=24 {
-        let op = <x64::X64 as Isa>::LazyOp::from_code(code).unwrap();
-        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff_ffff_ffff, 1, 3), (u64::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
-            let lazy = wide_block::<x64::X64>(x64_state(), op, a, b, u64::from(prior), 2);
-            let mut eager = lazy.clone();
-            eager.steps[0].lazy = None;
-            eager.nodes[3] = Node::Const(u64::from(op.flags(a, b, prior)));
-            query(&mut queries, &lazy, &eager);
-        }
-    }
-    for op in arm64::LazyNzcv::ALL {
-        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff_ffff_ffff, 1, 3), (u64::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
-            let lazy = wide_block::<arm64::Arm64>(arm_state(), op, a, b, u64::from(prior), 0);
-            let mut eager = lazy.clone();
-            eager.steps[0].lazy = None;
-            eager.nodes[3] = Node::Const(u64::from(op.flags(a, b, prior)));
-            query(&mut queries, &lazy, &eager);
-        }
-    }
+    let x64_ops = (1..=24).map(|code| <x64::X64 as Isa>::LazyOp::from_code(code).unwrap());
+    wide_recipes::<x64::X64>(&mut queries, x64_state(), x64_ops, 2);
+    wide_recipes::<arm64::Arm64>(&mut queries, arm_state(), arm64::LazyNzcv::ALL, 0);
     let answers = z3(&queries);
     assert_eq!(answers, vec!["unsat"; queries.len()]);
 }

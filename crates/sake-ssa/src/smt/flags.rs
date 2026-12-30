@@ -69,9 +69,12 @@ impl Form {
             }
         };
         let op = match self { Self::Bits => "bvadd", Self::Integers => "+" };
-        let result = conditions.into_iter().filter(|(bit, _)| mask & bit != 0).fold(old, |out, (bit, condition)| {
-            format!("({op} {out} (ite {condition} {} {}))", self.number(bit, 32), self.number(0, 32))
-        });
+        let mut result = old;
+        for (bit, condition) in conditions {
+            if mask & bit != 0 {
+                result = format!("({op} {result} (ite {condition} {} {}))", self.number(bit, 32), self.number(0, 32));
+            }
+        }
         match self {
             Self::Bits if word > 32 => format!("((_ zero_extend {}) {result})", word.saturating_sub(32)),
             Self::Bits | Self::Integers => result,
@@ -108,7 +111,7 @@ fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, Str
     alloc::vec![(sake_cpu::Flags::CF, carry), (sake_cpu::Flags::PF, format!("(not {parity})")), (sake_cpu::Flags::AF, adjust), (sake_cpu::Flags::ZF, zero), (sake_cpu::Flags::SF, sr), (sake_cpu::Flags::OF, overflow)]
 }
 
-/// 命令の後のフラグ。遅延した形があれば placeholder ではなく、その演算の意味を用いる。
+/// 命令の後のフラグ。遅延した形があれば statepoint の欄ではなく、その演算の意味を用いる。
 fn value<M: Isa>(prefix: char, step: &Step<M>, form: Form) -> String {
     let Some(lazy) = step.lazy else {
         return format!("{prefix}{}", step.after.flags().0);

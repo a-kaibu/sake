@@ -164,6 +164,11 @@ pub(super) fn broken_flags(seed: u64) -> (usize, usize) {
     counts
 }
 
+fn entry_flags_need(block: &sake_ssa::ir::Block, need: &[u32]) -> (Option<usize>, u32) {
+    let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
+    (entry, entry.map_or(0, |at| need[at]))
+}
+
 /// 種 `seed` のブロックの要るビットの見積もりが健全。状態の書き方ごとの命令の数と、入口の状態フラグを要らないか。
 pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
     use sake_ssa::demand::{ALL, FlagsWrite, demand, demand_at, flags_write, state_uses, writes_prior};
@@ -184,8 +189,7 @@ pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
         *count = count.strict_add(1);
     }
     let need = demand(&block, roots.iter().copied());
-    let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
-    let flags_need = entry.map_or(0, |at| need[at]);
+    let (entry, flags_need) = entry_flags_need(&block, &need);
     if let Some(at) = entry {
         assert_eq!(demand_at(&block, roots.iter().copied(), sake_ssa::ir::Value::at(at).unwrap()), flags_need, "種 {seed}");
     }
@@ -221,8 +225,7 @@ pub(super) fn materialized_demand_covers(seed: u64, rng: &mut Rng) {
     let (_, block) = simplified(seed);
     let roots = block.steps.iter().flat_map(|step| materialized_uses(&block, step).into_iter().flatten());
     let need = demand(&block, roots);
-    let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
-    let flags_need = entry.map_or(0, |at| need[at]);
+    let (_, flags_need) = entry_flags_need(&block, &need);
     let regs = std::array::from_fn(|_| rng.word());
     let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
     let flags = rng.word();
