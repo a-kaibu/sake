@@ -27,9 +27,9 @@ fragment	crates/sake-files/tests/macos/answers.rs#stat crates/sake-linux/src/cal
 exact	crates/sake-dst-unix/src/store.rs#Faulty<S>::next crates/sake-files/tests/macos/refused.rs#Failing::next	Store の口を中の置き場所へ渡す 2 行だけが同じ (失敗させる条件が違う)。試験の土台は試験の crate に依存できない。意図した写し
 fragment	crates/sake-user32-core/src/timers/tests.rs#threads crates/sake/tests/common/kernel.rs#a_thread_and	kome のスレッドを作る 3 手が同じだけで、sake-user32-core の試験は sake の試験の共通部を引けない。意図した写し
 fragment	crates/sake-user32/src/enumerate.rs#find_window crates/sake-user32/src/enumerate.rs#find_window_ex	名前と題の読みは wanted に抽出済みで、残るのは A・W の関数名を選び、wanted の早い返しをそのまま返す行だけ。意図した写し
-exact	crates/sake-geom/src/tests.rs#points crates/sake-user32-core/src/corners.rs#points	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
-exact	crates/sake-geom/src/tests.rs#rectangles crates/sake-user32-core/src/corners.rs#rectangles	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
-exact	crates/sake-geom/src/tests.rs#shifted crates/sake-user32-core/src/corners.rs#shifted crates/sake-user32/src/geometry_tests.rs#shifted	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
+exact	crates/sake-geom/src/tests/exhaustive.rs#points crates/sake-user32-core/src/corners.rs#points	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
+exact	crates/sake-geom/src/tests/exhaustive.rs#rectangles crates/sake-user32-core/src/corners.rs#rectangles	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
+exact	crates/sake-geom/src/tests/exhaustive.rs#shifted crates/sake-user32-core/src/corners.rs#shifted crates/sake-user32/src/geometry_tests.rs#shifted	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-kernel32-core/src/testing.rs#process crates/sake-shell32-core/src/change/tests.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない
 exact	crates/sake-advapi32-core/src/lsa/by_name.rs#LookupNames::resume crates/sake-advapi32-core/src/lsa/by_name.rs#LookupNames2::resume crates/sake-advapi32-core/src/lsa/by_sid.rs#LookupSids::resume crates/sake-advapi32-core/src/lsa/query.rs#QueryInformationPolicy::resume crates/sake-advapi32-core/src/lsa/rights.rs#EnumerateAccountRights::resume	割り当ての後の続きは call の finish の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
 fragment	crates/sake-advapi32-core/src/lsa/query.rs#QueryInformationPolicy::start crates/sake-advapi32-core/src/lsa/rights.rs#EnumerateAccountRights::start	ハンドルの確かめは call の granted に抽出済みで、残りは断るときに NTSTATUS をそのまま答える形だけ。確かめる順と書く所は関数ごとに違う。意図した写し

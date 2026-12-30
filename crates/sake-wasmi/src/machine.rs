@@ -17,56 +17,21 @@ use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::dispatch::Chain;
 use sake_wasm::helpers::BadCall;
 use wasmi::{Error, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedFunc, TypedResumableCall, TypedResumableCallHostTrap, Val};
+mod region;
+use region::WASM_PAGE;
+pub use region::WasmiRegion;
+mod failure;
+pub(crate) use failure::Access;
+pub use failure::Failure;
+use failure::shown;
+mod state;
+mod setup;
+pub(crate) use setup::{Setup, Placed};
+use setup::{Parts, build};
 
 /// 読み込んだブロック: module の `run` (呼び出しのたびに名前で引かない)。
 #[derive(Clone, Copy, Debug)]
 pub struct Block(pub(crate) TypedFunc<i64, i32>);
-
-/// 中断して答えるメモリのアクセス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Access<A> {
-    /// 読み出しか (偽なら書き込み)。
-    pub(crate) load: bool,
-    /// 番地。
-    pub(crate) addr: A,
-    /// バイト数。
-    pub(crate) len: u32,
-}
-
-impl<A: fmt::Debug> fmt::Display for Access<A> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {:x?} {}", if self.load { "load" } else { "store" }, self.addr, self.len)
-    }
-}
-
-impl<A: fmt::Debug> core::error::Error for Access<A> {}
-
-impl<A: fmt::Debug + Send + Sync + 'static> wasmi::errors::HostError for Access<A> {}
-
-/// 実行器の失敗。
-#[derive(Debug)]
-pub enum Failure {
-    /// wasmi の失敗 (読み込み・実行の中のトラップ)。
-    Wasmi(Error),
-    /// import の呼び出しが約束に合わない。
-    BadCall(BadCall),
-    /// 状態の記憶が読めない。
-    State,
-    /// つなぎの表の欄を空にできなかった。
-    Unlink,
-}
-
-impl From<Error> for Failure {
-    fn from(error: Error) -> Failure {
-        Failure::Wasmi(error)
-    }
-}
-
-impl From<wasmi::errors::LinkerError> for Failure {
-    fn from(error: wasmi::errors::LinkerError) -> Failure {
-        Failure::Wasmi(Error::from(error))
-    }
-}
 
 /// `env.guest` の先頭にある速い経路の表の写し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,13 +42,6 @@ enum Copied {
     Never,
     /// メモリ `space` の、項目の番地 `addr` の表の、変更の番号 `epoch` の内容。
     Table { space: Space, addr: usize, epoch: u64 },
-}
-
-/// `bus` の速い経路の表 (領域が `region_at` から始まる、写せるものだけ) と、その全てを写した後の覚え。
-fn shown<A, P, B: Backing<A, P>>(bus: &B, region_at: u32) -> (Option<Fast<'_>>, Copied) {
-    let ours = bus.fast().filter(|fast| fast.table.slots() == TLB_SLOTS && fast.region == region_at);
-    let copied = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
-    (ours, copied)
 }
 
 /// wasmi の Store と、その中のゲストのメモリの領域の記憶。
@@ -100,148 +58,13 @@ struct Common {
     cell: RefCell<Shared>,
 }
 
-/// Wasm の記憶の頁の大きさ。
-const WASM_PAGE: u64 = 1 << 16;
 /// 受け渡しの領域のバイト数の上限 ([`Scratch::bytes`])。メモリの import の一度のアクセスはこれを超えない。
 const SCRATCH_LEN: usize = 32;
-
-/// wasmi の実行器の Store の中の領域 ([`Region`])。
-pub struct WasmiRegion {
-    shared: Rc<Common>,
-    /// 領域の始まり ([`Setup::region_at`])。
-    base: u32,
-}
-
-impl WasmiRegion {
-    /// 始まりが `base` で長さが `whole` の領域の `at` から `len` バイトの、`env.guest` の中の範囲。
-    fn span(shared: &Shared, base: u32, whole: u64, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
-        if at.checked_add(u64::try_from(len).ok()?)? > whole {
-            return None;
-        }
-        let start = usize::try_from(u64::from(base).checked_add(at)?).ok()?;
-        let end = start.checked_add(len)?;
-        (end <= shared.guest.data(&shared.store).len()).then_some(start..end)
-    }
-}
-
-impl Region for WasmiRegion {
-    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), RegionFull>)]
-    fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
-        let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| RegionFull)?;
-        let Shared { store, guest } = &mut *shared;
-        let have = u64::try_from(guest.data(&*store).len()).map_err(|_| RegionFull)?;
-        let want = u64::from(self.base).checked_add(len).ok_or(RegionFull)?;
-        if want > have {
-            let pages = want.saturating_sub(have).div_ceil(WASM_PAGE);
-            guest.grow(&mut *store, pages).map_err(|_| RegionFull)?;
-        }
-        // 前の実行の領域が使った所には、その内容が残っている。
-        if len > self.shared.len.get() {
-            let start = u64::from(self.base).saturating_add(self.shared.len.get());
-            let old = usize::try_from(start).ok().zip(usize::try_from(want.min(have)).ok()).and_then(|(start, end)| guest.data_mut(&mut *store).get_mut(start..end));
-            if let Some(old) = old {
-                old.fill(0);
-            }
-            self.shared.len.set(len);
-        }
-        Ok(())
-    }
-
-    #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> bool)]
-    fn read(&self, at: u64, out: &mut [u8]) -> bool {
-        let Ok(shared) = self.shared.cell.try_borrow() else { return false };
-        let Some(range) = Self::span(&shared, self.base, self.shared.len.get(), at, out.len()) else { return false };
-        shared.guest.data(&shared.store).get(range).is_some_and(|bytes| {
-            out.copy_from_slice(bytes);
-            true
-        })
-    }
-
-    #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> bool)]
-    fn write(&mut self, at: u64, data: &[u8]) -> bool {
-        let Ok(mut shared) = self.shared.cell.try_borrow_mut() else { return false };
-        let Some(range) = Self::span(&shared, self.base, self.shared.len.get(), at, data.len()) else { return false };
-        let Shared { store, guest } = &mut *shared;
-        guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
-            bytes.copy_from_slice(data);
-            true
-        })
-    }
-
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> bool)]
-    fn zero(&mut self, at: u64, len: u64) -> bool {
-        let Ok(mut shared) = self.shared.cell.try_borrow_mut() else { return false };
-        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, self.base, self.shared.len.get(), at, len)) else { return false };
-        let Shared { store, guest } = &mut *shared;
-        guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
-            bytes.fill(0);
-            true
-        })
-    }
-}
-
-impl BlockRegion for WasmiRegion {
-    fn base(&self) -> u32 {
-        self.base
-    }
-}
 
 /// 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める。
 pub(crate) fn suspend<A: fmt::Debug + Send + Sync + 'static>(load: bool, addr: A, len: i32) -> Result<i32, Error> {
     let len = u32::try_from(len).map_err(|_| Error::new("負の長さ"))?;
     Err(Error::host(Access { load, addr, len }))
-}
-
-/// 幅ごとに違う所。
-#[derive(Clone, Copy)]
-pub(crate) struct Setup {
-    /// どの頁とも一致しない、表の一項目のバイト列 (長さは一項目の長さ)。
-    pub(crate) never: &'static [u8],
-    /// `env.guest` の中の領域の始まり (その前に速い経路の表の写しを置く。Wasm の頁の境)。
-    pub(crate) region_at: u32,
-    /// つなぎの module を作る ([`sake_wasm::chain`])。
-    pub(crate) chain: fn() -> Option<Vec<u8>>,
-    /// ブロックが import する、つなぎの module の関数の名前。
-    pub(crate) exports: &'static [&'static str],
-    /// ブロックの module が import する関数 (記憶とつなぎの関数の他) を linker に定義する。
-    pub(crate) define: fn(&mut Linker<()>) -> Result<(), Failure>,
-}
-
-/// 新しい Store の上の実行器の部品。
-struct Parts {
-    engine: wasmi::Engine,
-    linker: Linker<()>,
-    memory: Memory,
-    links: Table,
-    shared: Shared,
-}
-
-/// 新しい Store と、内容が `guest_bytes` (`env.guest` の先頭から) の `env.guest` と、import を全て
-/// 定義した linker。
-fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> {
-    let engine = wasmi::Engine::default();
-    let mut store = Store::new(&engine, ());
-    let memory = Memory::new(&mut store, MemoryType::new(1, None))?;
-    let pages = u64::try_from(guest_bytes.len()).map_err(|_| Failure::State)?.div_ceil(WASM_PAGE).max(u64::from(setup.region_at).div_ceil(WASM_PAGE));
-    let guest = Memory::new(&mut store, MemoryType::new(u32::try_from(pages).map_err(|_| Failure::State)?, None))?;
-    guest.data_mut(&mut store).get_mut(..guest_bytes.len()).ok_or(Failure::State)?.copy_from_slice(guest_bytes);
-    let mut linker = Linker::new(&engine);
-    linker.define("env", "state", memory)?;
-    linker.define("env", "guest", guest)?;
-    let links = Table::new(&mut store, TableType::new(RefType::Func, LINK_SLOTS, Some(LINK_SLOTS)), Ref::Func(Nullable::Null))?;
-    // 表を import するのはつなぎの module だけ。ブロックはその `chain` を import する。
-    let mut chaining = Linker::new(&engine);
-    chaining.define("env", "state", memory)?;
-    chaining.define("env", "guest", guest)?;
-    chaining.define("env", "links", links)?;
-    // 呼び口 (`call`) の表。wasmi は Rust からブロックを直に呼ぶので、欄を置かない。
-    chaining.define("env", "blocks", Table::new(&mut store, TableType::new(RefType::Func, 0, None), Ref::Func(Nullable::Null))?)?;
-    let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, (setup.chain)().ok_or(Failure::State)?)?)?;
-    for name in setup.exports {
-        linker.define("env", name, chain.get_func(&store, name).ok_or(Failure::State)?)?;
-    }
-    (setup.define)(&mut linker)?;
-    Ok(Parts { engine, linker, memory, links, shared: Shared { store, guest } })
 }
 
 /// 状態の記憶の中の、メモリの import が値を受け渡す領域。
@@ -251,19 +74,6 @@ pub(crate) struct Scratch {
     pub(crate) at: u32,
     /// バイト数 ([`SCRATCH_LEN`] 以下)。
     pub(crate) bytes: u32,
-}
-
-/// 番地の幅が決める、状態の記憶の置き場所。
-pub(crate) trait Placed: Linked + Send + Sync + 'static {
-    /// メモリの import の受け渡しの領域。
-    const SCRATCH: Scratch;
-
-    /// 走っているブロックの先頭。
-    ///
-    /// # 契約
-    /// - 拒む: 状態の記憶を読めなければ失敗
-    /// - 後: 状態の記憶に置かれた、走っているブロックの先頭 @test(a_write_through_an_alias_rewrites_the_running_block)
-    fn running(machine: &Machine) -> Result<Self, Failure>;
 }
 
 /// ブロックの呼び出しの結果。
@@ -436,180 +246,5 @@ impl Machine {
             self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
         }
         Ok(())
-    }
-
-    /// ブロック `block` を実行量 `budget` で呼び、返るまで、中断したアクセスにゲストのメモリで答える。書き込みは、状態の記憶が
-    /// 指す走っているブロック (入口のブロック `code` か、`chain` につないだブロック) に照らす。見張った頁を書いたら、その場で
-    /// つなぎを全て外す。
-    #[flux_rs::spec(fn<A, P, B>(&mut Self, Block, u64, &mut B, Running<A, P>, &Chain<A, P>) -> Result<Outcome<A>, Failure>)]
-    pub(crate) fn run<A: Placed, P: PageOf<A>, B: Backing<A, P>>(&mut self, block: Block, budget: u64, bus: &mut B, code: Running<A, P>, chain: &Chain<A, P>) -> Result<Outcome<A>, Failure> {
-        if self.broken {
-            return Err(Failure::Unlink);
-        }
-        self.copy_table(bus)?;
-        let (mut fault, mut unlinked) = (None, false);
-        let mut turn = self.begin(block, budget)?;
-        loop {
-            match turn {
-                Turn::Done(code) => return Ok(Outcome { code, fault, unlinked }),
-                Turn::Asked(access, trap) => {
-                    // 答えるときは Store を借りていない (ゲストのメモリの領域も同じ Store の中にある)。
-                    let running = if access.load { code } else { self.writing(code, chain)? };
-                    let answer = self.answer(access, bus, running, A::SCRATCH)?;
-                    if answer.watched {
-                        self.clear()?;
-                        unlinked = true;
-                    }
-                    fault = answer.fault.or(fault);
-                    turn = self.resume(trap, answer.status)?;
-                }
-            }
-        }
-    }
-
-    /// 書き込みを行ったブロックの命令。
-    fn writing<A: Placed, P: PageOf<A>>(&self, code: Running<A, P>, chain: &Chain<A, P>) -> Result<Running<A, P>, Failure> {
-        let running = A::running(self)?;
-        if running == code.span.start { Ok(code) } else { chain.running(running).ok_or(Failure::State) }
-    }
-
-    /// `block` を実行量 `budget` で呼び始める。
-    fn begin<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, block: Block, budget: u64) -> Result<Turn<A>, Failure> {
-        let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        turn(block.0.call_resumable(&mut shared.store, i64::clamped(budget))?)
-    }
-
-    /// 中断した呼び出しに `status` を答えて続ける。
-    fn resume<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, trap: TypedResumableCallHostTrap<i32>, status: i32) -> Result<Turn<A>, Failure> {
-        let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        turn(trap.resume(&mut shared.store, &[Val::I32(status)])?)
-    }
-
-    /// 中断したアクセスにゲストのメモリで答える。書き込みは、走っているブロックの命令 `running` に照らす。
-    fn answer<A: Address, P: PageOf<A>, B: Backing<A, P>>(&mut self, access: Access<A>, bus: &mut B, running: Running<A, P>, scratch: Scratch) -> Result<Answer<A>, Failure> {
-        if access.len > scratch.bytes {
-            return Err(Failure::State);
-        }
-        // 受け渡しの領域より長いアクセスは無いので、呼び出しごとに確保せず固定の長さの配列を使う。
-        let mut storage = [0u8; SCRATCH_LEN];
-        let len = usize::try_from(access.len).map_err(|_| Failure::State)?;
-        let buffer = storage.get_mut(..len).ok_or(Failure::State)?;
-        let fills = sake_wasm::abi::fills(len);
-        if access.load {
-            let read = bus.load(access.addr, buffer);
-            if read.is_ok() {
-                self.state_write(scratch.at, buffer)?;
-                if fills {
-                    self.missed(bus, access.addr, false)?;
-                }
-            }
-            return Ok(Answer { status: i32::from(read.is_err()), fault: read.err(), watched: false });
-        }
-        self.state_read(scratch.at, buffer)?;
-        let epoch = bus.watch_epoch();
-        let written = bus.store(access.addr, buffer);
-        let watched = bus.watch_epoch() != epoch;
-        if fills && written.is_ok() {
-            self.missed(bus, access.addr, true)?;
-        }
-        Ok(Answer { status: Stored::of(&written, access.addr, access.len, running, bus).number(), fault: written.err(), watched })
-    }
-
-    /// 状態の記憶の `at` から `out` の長さだけ読む。
-    #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> Result<(), Failure>)]
-    pub(crate) fn state_read(&self, at: u32, out: &mut [u8]) -> Result<(), Failure> {
-        let shared = self.shared.cell.try_borrow().map_err(|_| Failure::State)?;
-        let at = usize::try_from(at).map_err(|_| Failure::State)?;
-        let end = at.checked_add(out.len()).ok_or(Failure::State)?;
-        // 範囲を先に確かめ、失敗では `out` に書かない。
-        let bytes = self.memory.data(&shared.store).get(at..end).ok_or(Failure::State)?;
-        out.copy_from_slice(bytes);
-        Ok(())
-    }
-
-    /// 状態の記憶の `at` から `data` を書く。
-    pub(crate) fn state_write(&self, at: u32, data: &[u8]) -> Result<(), Failure> {
-        let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        let at = usize::try_from(at).map_err(|_| Failure::State)?;
-        let end = at.checked_add(data.len()).ok_or(Failure::State)?;
-        // 範囲を先に確かめ、失敗では何も書かない。
-        let Some(bytes) = self.memory.data_mut(&mut shared.store).get_mut(at..end) else { return Err(Failure::State) };
-        bytes.copy_from_slice(data);
-        Ok(())
-    }
-
-    /// 状態の記憶の `at` からの 4 バイト。
-    pub(crate) fn word(&self, at: u32) -> Result<u32, Failure> {
-        let mut bytes = [0; 4];
-        self.state_read(at, &mut bytes)?;
-        Ok(u32::from_le_bytes(bytes))
-    }
-
-    /// 状態の記憶の `at` からの 8 バイト。
-    pub(crate) fn word64(&self, at: u32) -> Result<u64, Failure> {
-        let mut bytes = [0; 8];
-        self.state_read(at, &mut bytes)?;
-        Ok(u64::from_le_bytes(bytes))
-    }
-
-    /// 速い経路の表の写しを `env.guest` の先頭へ書く。ブロックは呼び出しの間これを引く。表が無い、
-    /// 項目の数が違う、または表の領域がこの実行器の領域でなければ、何も載っていない表
-    /// ([`Setup::never`]) にする (全てのアクセスが遅い経路を通る)。前に写した表と同じメモリ・同じ番地・
-    /// 同じ変更の番号 ([`sake_guestmem::backing::FastTable::epoch`]) なら、写しは今も同じなので写し直さない
-    /// (ブロックの呼び出しごとに表の全体を写さない)。
-    ///
-    /// # 契約
-    /// - 拒む: Store を借りられない、または `env.guest` が表の写しより短ければ失敗
-    /// - 後: `env.guest` の先頭に `bus` の速い経路の表の写しがある。使えない表なら何も載っていない表。写したものを self.copied に覚える @test(sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path)
-    /// - 失敗: 変えうる self.copied, self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)。覚えは写す前に消す
-    fn copy_table<A, P, B: Backing<A, P>>(&mut self, bus: &B) -> Result<(), Failure> {
-        let (ours, wanted) = shown(bus, self.setup.region_at);
-        if wanted == self.copied {
-            return Ok(());
-        }
-        self.copied = Copied::Nothing;
-        let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        let Shared { store, guest } = &mut *shared;
-        let slots = usize::try_from(TLB_SLOTS).map_err(|_| Failure::State)?;
-        let bytes = self.setup.never.len();
-        let out = guest.data_mut(&mut *store).get_mut(..slots.saturating_mul(bytes)).ok_or(Failure::State)?;
-        if ours.is_some_and(|fast| fast.table.copy_to(out)) {
-            self.copied = wanted;
-        } else {
-            for (byte, never) in out.iter_mut().zip(self.setup.never.iter().cycle()) {
-                *byte = *never;
-            }
-            self.copied = Copied::Never;
-        }
-        Ok(())
-    }
-
-    /// 速い経路で外れて遅い経路で答えたアクセス ([`sake_wasm::abi::fills`]) の頁を表に載せ、写しを書き直す。
-    ///
-    /// # 契約
-    /// - 拒む: 表の写しを書けなければ失敗
-    /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを表と同じにする。写しが載せる前の表と同じで、一つの項目しか変わっていなければ、その項目だけを写す @test(sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same)
-    /// - 失敗: 変えうる bus, self.copied — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ (覚えは消えているので、次に写し直す)
-    /// - 順序: 表に載せてから写す
-    #[flux_rs::spec(fn<A, P, B>(&mut Self, &mut B, A, bool) -> Result<(), Failure>)]
-    fn missed<A, P, B: Backing<A, P>>(&mut self, bus: &mut B, addr: A, write: bool) -> Result<(), Failure> {
-        let current = shown(bus, self.setup.region_at).1 == self.copied;
-        let Filled::Only(slot) = bus.missed(addr, write) else { return self.copy_table(bus) };
-        let (Some(fast), wanted) = shown(bus, self.setup.region_at) else { return self.copy_table(bus) };
-        if !current {
-            return self.copy_table(bus);
-        }
-        let bytes = self.setup.never.len();
-        let at = usize::try_from(slot).ok().and_then(|slot| slot.checked_mul(bytes)).ok_or(Failure::State)?;
-        let end = at.checked_add(bytes).ok_or(Failure::State)?;
-        let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        let Shared { store, guest } = &mut *shared;
-        let out = guest.data_mut(&mut *store).get_mut(at..end).ok_or(Failure::State)?;
-        if fast.table.copy_entry(slot, out) {
-            self.copied = wanted;
-            return Ok(());
-        }
-        drop(shared);
-        self.copy_table(bus)
     }
 }
