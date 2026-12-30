@@ -2,7 +2,7 @@
 
 use crate::cases::GdiplusCase;
 use crate::objects::Point;
-use crate::paint::print::Rule;
+use sake_gdiplus_core::paint::print::Rule;
 use crate::text::Laid;
 use crate::text::NO_WRAP;
 use crate::text::Sign;

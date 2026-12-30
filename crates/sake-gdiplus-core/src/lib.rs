@@ -20,6 +20,7 @@ pub mod graphics;
 pub mod image;
 pub mod matrix;
 pub mod objects;
+pub mod paint;
 pub mod path;
 pub mod pen;
 pub mod region;

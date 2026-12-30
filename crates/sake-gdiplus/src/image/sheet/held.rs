@@ -78,21 +78,6 @@ pub(crate) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<O
     Ok(Some(block))
 }
 
-/// ポインタ `handle` の絵に描くための、その絵だけが使う画素の並びとパレット。
-///
-/// # 契約
-/// - 拒む: [`sole_sheet`] の拒むもの
-/// - 後: [`sole_sheet`] の画素。貸し出していれば GenericError の答え @test(sake::guests gdipbusy::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<(Plane, Palette), Reply>, End>)]
-pub(crate) fn open_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<(Plane, Palette), Reply>, End> {
-    let key = match sole_sheet(ctx, api, handle)? {
-        Ok(key) => key,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    let sheet = sheet_at(ctx, key)?;
-    Ok(if sheet.loan.is_some() { Err(Status::GenericError.reply()) } else { Ok((sheet.plane, sheet.palette.clone())) })
-}
-
 /// ポインタ `handle` の絵だけが使う画素の番号。写しと分け合っていれば、先に分ける。
 ///
 /// # 契約

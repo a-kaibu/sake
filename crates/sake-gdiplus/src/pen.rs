@@ -7,7 +7,7 @@ use sake_gdiplus_core::pen::calls;
 
 use crate::Gdiplus;
 
-pub(crate) use sake_gdiplus_rules::pen::{PIXEL, Pen, Spec};
+pub(crate) use sake_gdiplus_rules::pen::Pen;
 
 /// ペンの関数が借りる状態。
 fn pens<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
