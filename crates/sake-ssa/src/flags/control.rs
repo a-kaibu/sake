@@ -3,6 +3,7 @@
 use sake_cpu::Flags;
 use sake_cpu::alu::Cond;
 use sake_cpu::inst::{FlagOp, LoopKind};
+use sake_num::{Absent, OrAbsent as _};
 
 use crate::build::{Breadth, Builder};
 use crate::ir::{Bin, Value};
@@ -43,7 +44,7 @@ impl<B: Breadth> Status<B> {
         let ended = b.bin_n(Bin::Eq, left, 0);
         let more = b.not1(ended);
         let zf = match self.before {
-            Rep::Lazy { lazy, carry, .. } => crate::build::cond_lazy(b, Cond::E, lazy, carry).unwrap_or_else(|| {
+            Rep::Lazy { lazy, carry, .. } => crate::build::cond_lazy(b, Cond::E, lazy, carry).absent_with(Absent::Declined, || {
                 let flags = self.materialize::<M>(b);
                 b.flag(flags, Flags::ZF)
             }),

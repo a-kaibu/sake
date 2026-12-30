@@ -12,7 +12,7 @@ use sake_ssa::isa::{Word, X86};
 use sake_ssa::ir::{Kind, LazyKind, LazyOp, Lifted, Node, Value, Wide};
 use sake_ssa::lazy::materialize;
 use sake_ssa::lift::{lift, lift_bytes, lift_recycling};
-use sake_ssa::simplify::{simplify, simplify_owned, simplify_owned_recycling};
+use sake_ssa::simplify::{SimplifyDedupe, simplify, simplify_owned, simplify_owned_recycling};
 use sake_ssa::smt::{equivalence, outcome};
 use sake_ssa::x64;
 use sake_harness::Rng;
@@ -34,6 +34,10 @@ proptest! {
         let mut reuse = vec![Node::Const(0xDEAD_BEEF); junk];
         let raw = lift_recycling(&mut case.ram.clone(), CODE, None, BlockLimit::MAX, core::mem::take(&mut reuse));
         prop_assert_eq!(&raw, &block);
+        let (planned, _) = SimplifyDedupe::new(block.clone(), None).dedupe();
+        let fused = planned.finish();
+        prop_assert!(fused.well_formed() && fused.effects.len() <= block.effects.len());
+        prop_assert!(compare(&fused, &case).is_ok());
         let simple = simplify(&block);
         prop_assert_eq!(&simplify_owned_recycling(raw, Some(&mut reuse)), &simple);
         prop_assert_eq!(&simplify_owned(block), &simple);
@@ -211,6 +215,7 @@ proptest! {
         super::lazy::demand_covers(seed, &mut rng);
         super::lazy::broken_flags(seed);
         super::mmx::registers_match(seed, rng.next());
+        super::lazy::materialized_demand_covers(seed, &mut rng);
     }
 
     /// 64 ビットの CPU のブロックとその変換も、参照実行器と同じに動く。

@@ -27,13 +27,7 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u3
     code.push(Instruction::I32Add);
     code.push(Instruction::LocalTee(entry));
     code.push(Instruction::I32Load(guest(tag, 2)));
-    code.push(Instruction::LocalGet(addr));
-    if bytes > 1 {
-        code.push(Instruction::I32Const(bytes.saturating_sub(1).cast_signed()));
-        code.push(Instruction::I32Add);
-    }
-    code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
-    code.push(Instruction::I32And);
+    access_page(code, addr, bytes);
     finish_location(code, addr, entry, bases, None);
 }
 
@@ -50,15 +44,21 @@ pub(super) fn relocate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: 
         let page = known.wrapping_add(bytes.saturating_sub(1)) & !IN_PAGE;
         code.push(Instruction::I32Const(page.cast_signed()));
     } else {
-        code.push(Instruction::LocalGet(addr));
-        if bytes > 1 {
-            code.push(Instruction::I32Const(bytes.saturating_sub(1).cast_signed()));
-            code.push(Instruction::I32Add);
-        }
-        code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
-        code.push(Instruction::I32And);
+        access_page(code, addr, bytes);
     }
     finish_location(code, addr, entry, bases, known);
+}
+
+/// 動的な番地の、アクセスの最後のバイトの頁を積む。
+#[flux_rs::spec(fn(&mut Body, u32, u32{bytes: 1 <= bytes && bytes <= 4096}) -> ())]
+fn access_page(code: &mut Body, addr: u32, bytes: u32) {
+    code.push(Instruction::LocalGet(addr));
+    if bytes > 1 {
+        code.push(Instruction::I32Const(bytes.saturating_sub(1).cast_signed()));
+        code.push(Instruction::I32Add);
+    }
+    code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
+    code.push(Instruction::I32And);
 }
 
 /// 印が一致しなければ遅い経路へ抜ける。一致すれば実際の領域の番地を積む。

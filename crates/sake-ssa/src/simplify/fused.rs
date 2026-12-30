@@ -35,6 +35,13 @@ fn load_target<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, re
     if new == id { Some(original) } else { Some(table.add(Node::Load(new))) }
 }
 
+/// 三つの引数を付け替え、同じなら元の値を使う。
+fn remap_three(map: &[Option<Value>], current: Value, args: [Value; 3], rebuild: impl FnOnce([Value; 3]) -> Value) -> Option<Value> {
+    let [a, b, c] = args;
+    let mapped = [map.get(a.index()).copied().flatten()?, map.get(b.index()).copied().flatten()?, map.get(c.index()).copied().flatten()?];
+    Some(if mapped == args { current } else { rebuild(mapped) })
+}
+
 /// 除く読み出しの値を前の読み出しの値へ直接付け替え、残す作用の番号を付け直す。
 ///
 /// 変わらない節は共有の表へもう一度入れない。除かれた読み出しを使う節と、その先の節だけを、既に共有した
@@ -72,14 +79,8 @@ fn incorporate<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, ef
                 let a2 = final_map.get(a.index()).copied().flatten()?;
                 if a2 == a { current } else { table.un(op, a2) }
             }
-            Node::Select(c, a, b) => {
-                let (c2, a2, b2) = (final_map.get(c.index()).copied().flatten()?, final_map.get(a.index()).copied().flatten()?, final_map.get(b.index()).copied().flatten()?);
-                if c2 == c && a2 == a && b2 == b { current } else { table.select(c2, a2, b2) }
-            }
-            Node::Wide(op, hi, lo, divisor) => {
-                let (hi2, lo2, divisor2) = (final_map.get(hi.index()).copied().flatten()?, final_map.get(lo.index()).copied().flatten()?, final_map.get(divisor.index()).copied().flatten()?);
-                if hi2 == hi && lo2 == lo && divisor2 == divisor { current } else { table.wide(op, hi2, lo2, divisor2) }
-            }
+            Node::Select(c, a, b) => remap_three(&final_map, current, [c, a, b], |[c, a, b]| table.select(c, a, b))?,
+            Node::Wide(op, hi, lo, divisor) => remap_three(&final_map, current, [hi, lo, divisor], |[hi, lo, divisor]| table.wide(op, hi, lo, divisor))?,
             Node::Packed(op) => {
                 let mut missing = false;
                 let mut changed = false;
@@ -102,7 +103,14 @@ fn incorporate<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, ef
         return None;
     }
 
-    let mut root = |value: Value| final_map.get(value.index()).copied().flatten().unwrap_or(value);
+    let mut missing = false;
+    let mut root = |value: Value| match final_map.get(value.index()).copied().flatten() {
+        Some(mapped) => mapped,
+        None => {
+            missing = true;
+            value
+        }
+    };
     let mut new_effects = Vec::with_capacity(renumber.kept);
     for (k, effect) in effects.iter().enumerate() {
         if same.get(k).copied().flatten().is_some() {
@@ -120,7 +128,7 @@ fn incorporate<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, ef
             ..*step
         });
     }
-    Some((new_effects, new_steps))
+    (!missing).then_some((new_effects, new_steps))
 }
 
 /// 簡約と重複ロードの削減の途中。初めの簡約・重複の検査・残りの書き換えを、計測の段に分けられるようにする。

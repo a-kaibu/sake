@@ -11,6 +11,7 @@ use sake_ssa::smt::{equivalence, outcome};
 
 use super::harness::{CODE, case, length, sse_case, stack_case, z3};
 
+mod flags;
 mod sse;
 mod guest;
 
@@ -202,11 +203,20 @@ fn smt_finds_a_wrong_transformation() {
         let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         let mut wrong = simplify(&block);
         let last = wrong.steps.len().checked_sub(1).unwrap();
-        let flags = wrong.steps[last].after.flags;
-        let carry = Value(u32::try_from(wrong.nodes.len()).unwrap());
-        wrong.nodes.push(Node::Const(Flags::CF));
-        wrong.nodes.push(Node::Bin(Bin::Xor, flags, carry));
-        wrong.steps[last].after.flags = Value(carry.0.checked_add(1).unwrap());
+        // 遅延形では状態の旗の欄は placeholder。演算の決めない DF を反転する。
+        let (flags, bit) = match wrong.steps[last].lazy {
+            Some(lazy) => (lazy.prior, Flags::DF),
+            None => (wrong.steps[last].after.flags, Flags::CF),
+        };
+        let bit_value = Value(u32::try_from(wrong.nodes.len()).unwrap());
+        wrong.nodes.push(Node::Const(bit));
+        wrong.nodes.push(Node::Bin(Bin::Xor, flags, bit_value));
+        let different = Value(bit_value.0.checked_add(1).unwrap());
+        if let Some(lazy) = &mut wrong.steps[last].lazy {
+            lazy.prior = different;
+        } else {
+            wrong.steps[last].after.flags = different;
+        }
         queries.push(equivalence(&block, &wrong).unwrap());
         // 書き込む値の、幅の中の最下位ビットを変える。
         if let Some(at) = wrong.effects.iter().position(|effect| matches!(effect, Effect::Store { .. })) {

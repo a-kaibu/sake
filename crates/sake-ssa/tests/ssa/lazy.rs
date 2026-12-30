@@ -213,3 +213,27 @@ pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
     }
     (writes, flags_need & Flags::STATUS == 0)
 }
+
+/// 実体化するフラグの根が要る入口のビットを全て含む。需要の無いビットを変えても、
+/// 遅延した形を実際に計算した値は変わらない。
+pub(super) fn materialized_demand_covers(seed: u64, rng: &mut Rng) {
+    use sake_ssa::demand::{FlagsWrite, demand, flags_write, materialized_uses};
+    let (_, block) = simplified(seed);
+    let roots = block.steps.iter().flat_map(|step| materialized_uses(&block, step).into_iter().flatten());
+    let need = demand(&block, roots);
+    let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
+    let flags_need = entry.map_or(0, |at| need[at]);
+    let regs = std::array::from_fn(|_| rng.word());
+    let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
+    let flags = rng.word();
+    let other = (flags & flags_need) | (rng.word() & !flags_need);
+    let (one, two) = (values(&block, regs, flags, &loads), values(&block, regs, other, &loads));
+    for step in &block.steps {
+        let observed = |values: &[u32]| match flags_write(&block, step) {
+            FlagsWrite::Unchanged => None,
+            FlagsWrite::Value(value) => Some(values[value.index()]),
+            FlagsWrite::Lazy(lazy) => Some(lazy.op.apply(Operands { a: values[lazy.a.index()], b: values[lazy.b.index()] }, values[lazy.prior.index()])),
+        };
+        assert_eq!(observed(&one), observed(&two), "種 {seed}: 実体化するフラグの要るビット");
+    }
+}

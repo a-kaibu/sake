@@ -133,20 +133,15 @@ pub(crate) fn cond_lazy<M: Isa, B: crate::build::Breadth>(b: &mut Builder<M>, co
     };
     let of = |b: &mut Builder<M>| match lazy.op.kind {
         LazyKind::Logic => zero,
-        LazyKind::Add => {
+        LazyKind::Add | LazyKind::Sub => {
             let (a, bb) = (truncated::<M, B>(b, width, lazy.a), truncated::<M, B>(b, width, lazy.b));
             let r = lazy_result::<M, B>(b, lazy);
-            let ar = b.bin(Bin::Xor, a, r);
-            let br = b.bin(Bin::Xor, bb, r);
-            let both = b.bin(Bin::And, ar, br);
-            b.msb(width, both)
-        }
-        LazyKind::Sub => {
-            let (a, bb) = (truncated::<M, B>(b, width, lazy.a), truncated::<M, B>(b, width, lazy.b));
-            let r = lazy_result::<M, B>(b, lazy);
-            let ab = b.bin(Bin::Xor, a, bb);
-            let ar = b.bin(Bin::Xor, a, r);
-            let both = b.bin(Bin::And, ab, ar);
+            let (first, second) = if lazy.op.kind == LazyKind::Add {
+                (b.bin(Bin::Xor, a, r), b.bin(Bin::Xor, bb, r))
+            } else {
+                (b.bin(Bin::Xor, a, bb), b.bin(Bin::Xor, a, r))
+            };
+            let both = b.bin(Bin::And, first, second);
             b.msb(width, both)
         }
     };

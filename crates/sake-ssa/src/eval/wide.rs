@@ -97,7 +97,7 @@ pub trait Guest: Isa<Word = u64> {
     ///
     /// # 契約
     /// - 後: `cpu` のフラグだけを `flags` (statepoint のフラグの値と同じ形) にした状態 @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    fn with_flags(cpu: Self::Cpu, flags: u64) -> Self::Cpu;
+    fn with_flags(cpu: Self::Cpu, flags: u32) -> Self::Cpu;
 }
 
 /// `cpu` からブロックを実行する。メモリは `bus` を通して読み書きし、書き込みのたびに `rewritten(bus)` を問う。
@@ -137,7 +137,7 @@ pub fn eval_watched<M: Guest, B: Bus<Addr64>>(block: &Block<M>, cpu: &M::Cpu, bu
         if let Some(lazy) = step.lazy() {
             let prior = u32::try_from(machine.value(lazy.prior)?).map_err(|_| BROKEN)?;
             let flags = lazy.op.flags(machine.value(lazy.a)?, machine.value(lazy.b)?, prior);
-            now = M::with_flags(now, u64::from(flags));
+            now = M::with_flags(now, flags);
         }
         if changed {
             return Ok(Ran { steps: done.saturating_add(1), cpu: now, left: false, rewritten: true });

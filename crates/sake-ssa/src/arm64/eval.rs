@@ -87,8 +87,8 @@ impl Guest for Arm64 {
         cpu.nzcv.register()
     }
 
-    fn with_flags(mut cpu: Cpu, flags: u64) -> Cpu {
-        cpu.nzcv = sake_arm64::state::Nzcv::from_register(flags);
+    fn with_flags(mut cpu: Cpu, flags: u32) -> Cpu {
+        cpu.nzcv = sake_arm64::state::Nzcv::from_register(u64::from(flags));
         cpu
     }
 }

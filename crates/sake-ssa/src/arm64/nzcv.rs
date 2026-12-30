@@ -30,6 +30,10 @@ impl LazyNzcv {
 }
 
 impl LazyFlags for LazyNzcv {
+    fn recipe(self) -> crate::isa::FlagRecipe {
+        crate::isa::FlagRecipe::Arm64(self.kind, self.size.bits())
+    }
+
     #[flux_rs::spec(fn(Self) -> u32{v: v >= 1})]
     fn code(self) -> u32 {
         match (self.kind, self.size) {

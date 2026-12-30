@@ -110,6 +110,8 @@ pub struct State {
 const WORDS: usize = 18;
 
 impl Statepoint for State {
+    const FLAG_INDEX: usize = 16;
+    const FLAG_LAYOUT: crate::isa::FlagLayout = crate::isa::FlagLayout::X86;
     type Values = Chain<Chain<IntoIter<Value, 16>, IntoIter<Value, 2>>, IntoIter<Value, 16>>;
 
     fn values(self) -> Self::Values {
@@ -154,6 +156,10 @@ impl LazyOp<Width> {
 const WIDTHS: [Width; 4] = [Width::W8, Width::W16, Width::W32, Width::W64];
 
 impl LazyFlags for LazyOp<Width> {
+    fn recipe(self) -> crate::isa::FlagRecipe {
+        crate::isa::FlagRecipe::X86(self.kind, self.width.bits())
+    }
+
     #[flux_rs::spec(fn(Self) -> u32{v: v >= 1})]
     fn code(self) -> u32 {
         let kind: u32 = match self.kind {

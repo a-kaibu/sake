@@ -210,8 +210,13 @@ pub fn linear_equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, 
     }
     out.push_str("(assert (or false");
     for (x, y) in a.steps.iter().zip(&b.steps) {
-        for (xv, yv) in x.after.values().zip(y.after.values()) {
-            out.push_str(&alloc::format!("\n  (distinct a{} b{})", xv.0, yv.0));
+        for (at, (xv, yv)) in x.after.values().zip(y.after.values()).enumerate() {
+            if at == M::State::FLAG_INDEX && (x.lazy.is_some() || y.lazy.is_some()) {
+                let different = super::flags::difference(x, y, super::flags::Form::Integers);
+                out.push_str(&alloc::format!("\n  {different}"));
+            } else {
+                out.push_str(&alloc::format!("\n  (distinct a{} b{})", xv.0, yv.0));
+            }
         }
     }
     out.push_str("))\n");
