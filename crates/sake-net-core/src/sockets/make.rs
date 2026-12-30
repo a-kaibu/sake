@@ -28,8 +28,8 @@ pub struct Making<'a, M> {
 /// # Errors
 ///
 /// 測っていない組合せと、通し番号かハンドルの表の終わりは扱わない。
-pub fn socket<M: Marks>(mut state: Making<'_, M>, (family, kind, protocol): (AddressFamily, SocketKind, Protocol)) -> Result<Answer, Halt> {
-    let winsock = &mut state.winsock;
+pub fn socket<M: Marks>(state: Making<'_, M>, (family, kind, protocol): (AddressFamily, SocketKind, Protocol)) -> Result<Answer, Halt> {
+    let Making { winsock, mut marks } = state;
     if winsock.started == 0 {
         return Ok(failed(WinError::WSA_NOT_INITIALISED));
     }
@@ -42,7 +42,7 @@ pub fn socket<M: Marks>(mut state: Making<'_, M>, (family, kind, protocol): (Add
     let key = SocketKey(serial);
     let handle = winsock.handles.insert(Object::Socket(key)).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
     winsock.table.add(key, handle, (kind, Family::of(family.0)));
-    state.marks.socket_made();
+    marks.socket_made();
     Ok(Answer::fail(WinError::SUCCESS, handle.0))
 }
 
