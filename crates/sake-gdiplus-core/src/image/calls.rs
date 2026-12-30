@@ -38,15 +38,24 @@ pub struct State<'a> {
     pub guest: Guest<'a>,
 }
 
-/// ポインタ `handle` の絵の画素。
-fn sheet<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handle: u32) -> Result<Result<&'a Sheet, Status>, Halt> {
+/// ポインタ `handle` の絵の画素の番号と画素。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: NULL なら InvalidParameter、他は番号と画素 @test(sake_gdiplus_core::image::calls::tests::an_image_tells_its_plane_and_palette)
+pub(crate) fn keyed<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handle: u32) -> Result<Result<(u32, &'a Sheet), Status>, Halt> {
     match held(images, handle)? {
         Ok(image) => match sheets.held.get(&image.sheet) {
-            Some(found) => Ok(Ok(found)),
+            Some(found) => Ok(Ok((image.sheet, found))),
             None => Err(Halt::Broken(lost())),
         },
         Err(status) => Ok(Err(status)),
     }
+}
+
+/// ポインタ `handle` の絵の画素。
+fn sheet<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handle: u32) -> Result<Result<&'a Sheet, Status>, Halt> {
+    Ok(keyed(images, sheets, handle)?.map(|(_, sheet)| sheet))
 }
 
 /// 絵の画素についての 32 ビットの答え `ask` を `out` へ書く。

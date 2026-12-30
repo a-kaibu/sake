@@ -7,6 +7,7 @@ pub mod end;
 #[cfg(test)]
 mod fake;
 pub mod keyboard;
+pub mod layout;
 pub mod modal;
 pub mod navigate;
 pub mod number;

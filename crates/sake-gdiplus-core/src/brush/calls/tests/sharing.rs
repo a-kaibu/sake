@@ -15,7 +15,7 @@ use crate::image::leave::Discard;
 use crate::image::sheets::Sheets;
 
 fn state<'a>(world: &'a mut World, images: &'a mut BTreeMap<u32, Image>, sheets: &'a mut Sheets, pixels: &'a mut BTreeSet<u32>) -> sharing::State<'a> {
-    sharing::State { made: &mut world.made, brushes: &mut world.brushes, images, sheets, pixels, guest: world.memory.guest() }
+    sharing::State { running: true, made: &mut world.made, brushes: &mut world.brushes, images, sheets, pixels, guest: world.memory.guest() }
 }
 
 proptest! {

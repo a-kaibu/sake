@@ -33,6 +33,14 @@ pub(crate) fn call_user32<T, N: sake_save::Save + Clone + core::fmt::Debug + 'st
 /// - 後: 呼び出し @test(sake::guests toolbarshow::the_default_host_matches_windows)
 pub(crate) fn call<T, N: sake_save::Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Comctl32>, (dll, name): (sake::win::api::Dll, &str), args: Vec<u32>, keep: sake::win::step::Keep<N>) -> Result<sake::win::step::Carried<T, N>, End> {
     let target = ctx.whole().0.api_gate(dll, name)?;
+    Ok(call_guest(target, args, keep))
+}
+
+/// ゲストの関数 `target` を `args` で呼び、戻ったら `keep` の続き。
+///
+/// # 契約
+/// - 後: 呼び出し @test(sake::guests sheetinit::the_default_host_matches_windows)
+pub(crate) fn call_guest<T, N: sake_save::Save + Clone + core::fmt::Debug + 'static>(target: u32, args: Vec<u32>, keep: sake::win::step::Keep<N>) -> sake::win::step::Carried<T, N> {
     let args = args.into_iter().map(sake::win::callback::Arg::Value).collect();
-    Ok(sake::win::step::Carried::Later(sake::win::Reply::Call(sake::win::callback::Callback { target, args, then: keep.then() })))
+    sake::win::step::Carried::Later(sake::win::Reply::Call(sake::win::callback::Callback { target, args, then: keep.then() }))
 }

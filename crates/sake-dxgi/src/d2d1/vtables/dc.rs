@@ -1,5 +1,7 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::window::hosted;
+use sake_d2d1_core::hosted::{BindDc};
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
@@ -8,7 +10,6 @@ use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
-use crate::d2d1::dc::bind_dc;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::target::create_compatible_render_target;
 use crate::d2d1::frames::framing;
@@ -90,6 +91,6 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelSize", narrow pure(drawing) drawings::get_pixel_size)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::IsSupported", narrow pure(drawing) drawings::is_supported)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BindDC", bind_dc)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BindDC", narrow step(hosted) BindDc)),
     ],
 };
