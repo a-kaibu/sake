@@ -1,4 +1,4 @@
-//! 名前から住所を引く関数 (ws2_32 の `getaddrinfo`・`freeaddrinfo`)。
+//! 名前から住所を引く関数 (ws2_32 の `getaddrinfo`)。
 //!
 //! 引き方の規則は [`sake_net_core::winsock::resolve`]。よその機械の名前は、呼ぶ側が外との通信を引き受けていれば呼ぶ側に引かせ、
 //! 答えが来るまで呼んだスレッドを止める。引き受けていなければ引く相手 (DNS) がいないので、Windows 実機で誰も答えない名前
@@ -33,15 +33,12 @@ pub(super) struct Looking {
 }
 
 /// 名前から住所を引く関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 1] = [
     api!(Ws2_32, "getaddrinfo", getaddrinfo, loads Unmeasured),
-    api!(Ws2_32, "freeaddrinfo", freeaddrinfo),
 ];
 
 /// 読む名前の上限 (NI_MAXHOST)。
 const NAME_LIMIT: usize = 1025;
-/// ADDRINFOA の `ai_next` の位置。
-const NEXT: u32 = 28;
 
 /// Windows の番号。
 const fn number_of(failure: Failure) -> WinError {
@@ -163,23 +160,4 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
         Ok(entries) => answered(ctx, looking.found, &entries),
         Err(failure) => refused(ctx, failure),
     }
-}
-
-/// `freeaddrinfo(答え)`。
-///
-/// # 契約
-/// - 拒む: `getaddrinfo` の答えでない番地は `Unsupported`
-/// - 後: 並んだ答えのブロックを全て返す。最後のエラーは変えない @test(sake::guests winaddr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Va,)) -> Result<Reply, End>)]
-fn freeaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (found,): (Va,)) -> Result<Reply, End> {
-    const API: &str = "freeaddrinfo";
-    let mut at = found.get();
-    while at != 0 {
-        let next: [u8; 4] = abi::read_value(ctx.process(), ctx.env(), Va::new(at.wrapping_add(NEXT))).or_unsupported(API, Ws2_32Case::ResolveBadPointer)?;
-        if !ctx.heap_free(at) {
-            return Err(unsupported(API, Ws2_32Case::ResolveBadPointer));
-        }
-        at = u32::from_le_bytes(next);
-    }
-    Ok(Reply::Return(0))
 }

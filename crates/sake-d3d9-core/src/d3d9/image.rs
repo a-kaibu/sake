@@ -25,6 +25,8 @@ pub const USAGE_RENDERTARGET: u32 = 1;
 pub const USAGE_DEPTHSTENCIL: u32 = 2;
 /// D3DUSAGE_AUTOGENMIPMAP。
 pub const USAGE_AUTOGEN: u32 = 0x400;
+/// D3DUSAGE_DYNAMIC。
+pub const USAGE_DYNAMIC: u32 = 0x200;
 /// テクスチャの一番長い一辺。
 pub const LARGEST: u32 = 0x4000;
 /// 同時に据えられる描く先の数 (D3DCAPS9 の NumSimultaneousRTs)。

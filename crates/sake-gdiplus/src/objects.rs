@@ -105,6 +105,11 @@ impl Objects {
         (&mut self.graphics, &mut self.matrices, &mut self.states)
     }
 
+    /// 道を渡す先: これまでに渡した物の数と、道の表。
+    pub(super) const fn path_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Path>) {
+        (&mut self.made, &mut self.paths)
+    }
+
     /// ポインタ `handle` の族。
     pub(super) fn family(&self, handle: u32) -> Option<&Family> {
         self.families.get(&handle)

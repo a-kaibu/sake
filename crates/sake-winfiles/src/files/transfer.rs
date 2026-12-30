@@ -27,7 +27,7 @@ impl Files {
     /// - 後: その道筋の今の長さ @test(open_files_follow_the_model)
     #[must_use]
     pub fn known_length(&self, path: &FoldedPath) -> Option<u64> {
-        self.lengths.get(&self.linked.subject(path)).copied()
+        self.lengths.get(self.linked.head(path)).copied()
     }
 
     /// 次に読み書きする位置を変える。
@@ -82,16 +82,16 @@ impl Files {
     pub fn end_at<N: Namespace + ?Sized>(&mut self, key: FileKey, sake_geom::Span { start, len: done }: sake_geom::Span<u64>, wrote: Option<u64>, moves: bool, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
-        let subject = self.linked.subject(&file.path);
+        let subject = self.linked.head(&file.path);
         let end = start.saturating_add(done);
         if moves && done > 0 {
             file.position = end;
         }
         // 0 バイトの書き込みは、書いた時刻も長さも変えない (guest/chgkinds.golden の write.empty)。
         if let Some(now) = wrote.filter(|_| done > 0) {
-            let grew = self.lengths.get_mut(&subject).is_some_and(|len| end > std::mem::replace(len, (*len).max(end)));
+            let grew = self.lengths.get_mut(subject).is_some_and(|len| end > std::mem::replace(len, (*len).max(end)));
             file.unsent = file.unsent.after(grew);
-            self.stamps.wrote(subject.path(), now, file.pinned);
+            self.stamps.wrote(subject, now, file.pinned);
         }
         self.sweep(key, storage);
     }
@@ -106,15 +106,15 @@ impl Files {
     pub fn resize(&mut self, key: FileKey, Length { len, now }: Length) -> Option<Written> {
         let file = self.open.get_mut(&key)?;
         let mut sized = std::mem::replace(&mut file.unsent, Unsent::Nothing) == Unsent::Grown;
-        let subject = self.linked.subject(&file.path);
-        if let Some(known) = self.lengths.get_mut(&subject) {
+        let subject = self.linked.head(&file.path);
+        if let Some(known) = self.lengths.get_mut(subject) {
             sized |= *known != len;
             *known = len;
         }
         // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
         let path = file.path.clone();
         let pinned = file.pinned;
-        self.stamps.wrote(subject.path(), now, pinned);
+        self.stamps.wrote(subject, now, pinned);
         let archived = self.archive(&path);
         Some(Written { path, sized, archived })
     }
@@ -127,7 +127,7 @@ impl Files {
     pub fn set_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.pinned = file.pinned.after(wishes);
-        self.stamps.set(self.linked.subject(&file.path).path(), wishes, now);
+        self.stamps.set(self.linked.head(&file.path), wishes, now);
     }
 
     /// 道筋 `path` のファイルの覚えている印に ARCHIVE を足す (覚えていないファイルは作った直後と同じく ARCHIVE を持つ)。
@@ -135,7 +135,7 @@ impl Files {
     /// # 契約
     /// - 後: `path` の印がファイルの印なら ARCHIVE を足す。ディレクトリの印と覚えていない名前は変えない。足して印が変わったかを返す @test(sake::guests fileattr::the_default_host_matches_windows)
     pub(super) fn archive(&mut self, path: &FoldedPath) -> bool {
-        let Some(Marks::File(marks)) = self.marks.get_mut(&self.linked.subject(path)) else { return false };
+        let Some(Marks::File(marks)) = self.marks.get_mut(self.linked.head(path)) else { return false };
         let before = std::mem::replace(marks, marks.archived());
         before != *marks
     }

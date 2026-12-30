@@ -73,8 +73,7 @@ pub(super) fn put_name(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, name_at
     halted(api, sockets::put_name(&mut guest(ctx), name_at, name))
 }
 
-/// 番地と長さの入れ物へ `name` を書いて答える。
-pub(super) fn write_name(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, name_at: (Va, Va), name: Endpoint) -> Result<Reply, End> {
-    let answer = halted(api, sockets::write_name(&mut guest(ctx), name_at, name))?;
-    concluded(ctx, api, Ok(answer))
+/// fd_set `set` の番号。
+pub(super) fn read_set(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, set: Va) -> Result<Vec<u32>, End> {
+    halted(api, sockets::listed::read_set(&mut guest(ctx), set))
 }

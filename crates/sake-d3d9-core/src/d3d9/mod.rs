@@ -14,6 +14,7 @@ pub mod image;
 pub mod indices;
 pub mod layout;
 pub mod level;
+pub mod locking;
 pub mod lookup;
 pub mod making;
 pub mod object;

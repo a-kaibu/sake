@@ -1438,6 +1438,7 @@ dependencies = [
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
+ "serde_json",
 ]
 
 [[package]]
@@ -3216,6 +3217,8 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-core",
+ "sake-gdi32-core",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-winapi",

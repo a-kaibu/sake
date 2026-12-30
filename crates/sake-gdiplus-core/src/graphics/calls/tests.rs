@@ -40,11 +40,6 @@ impl World {
         self.memory.read(at).unwrap_or(0xdead_beef)
     }
 
-    fn put(&mut self, at: u32, words: [u32; 4]) {
-        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        assert!(self.memory.put(at, &bytes).is_some());
-    }
-
     fn held(&self) -> Graphics {
         self.graphics.get(&GRAPHICS.0).cloned().unwrap_or_else(|| Graphics::on(Target::Image(0)))
     }
@@ -164,8 +159,8 @@ proptest! {
             (begin_rect_container, |value| Real::from_int(value).bits())
         };
         let mut world = World::new(0);
-        world.put(DST, [0, 0, width, width].map(word));
-        world.put(SRC, [0, 0, width, width].map(word));
+        prop_assert!(world.memory.put_words(DST, &[0, 0, width, width].map(word)).is_some());
+        prop_assert!(world.memory.put_words(SRC, &[0, 0, width, width].map(word)).is_some());
         let arguments = (GRAPHICS, Va::new(DST), Va::new(SRC), EnumNumber(unit), Va::new(OUT));
         let stopped = State { running: false, ..world.state() };
         prop_assert_eq!(map(stopped, arguments), Ok(status(Status::NotInitialized)));
@@ -183,7 +178,7 @@ proptest! {
             prop_assert_eq!(found, Ok(status(Status::InvalidParameter)));
             prop_assert_eq!(world.held(), before.clone());
         }
-        world.put(DST, [0, 0, 0, 0].map(word));
+        prop_assert!(world.memory.put_words(DST, &[0, 0, 0, 0].map(word)).is_some());
         let flat = map(world.state(), (GRAPHICS, Va::new(DST), Va::new(SRC), EnumNumber(2), Va::new(OUT)));
         prop_assert_eq!(flat, Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())));
         prop_assert_eq!(map(world.state(), (GRAPHICS, Va::new(1), Va::new(SRC), EnumNumber(2), Va::new(OUT))), Err(fault()));
