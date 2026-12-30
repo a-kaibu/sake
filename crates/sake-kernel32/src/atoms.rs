@@ -47,6 +47,7 @@ pub fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'static str, 
         Err(Halt::Fault(fault)) => Ok(Err(fault)),
         Err(Halt::Refused(case)) => Err(End::Unsupported(Unsupported::Api { api, case })),
         Err(Halt::Exhausted(resource)) => Err(End::Limit(resource)),
+        Err(Halt::Storage(error)) => Err(End::Host(error)),
         Err(Halt::Broken(broken)) => Err(End::Broken(broken)),
     }
 }

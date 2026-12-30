@@ -44,6 +44,7 @@ pub const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End>
         Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
         Halt::Exhausted(resource) => Err(End::Limit(resource)),
+        Halt::Storage(error) => Err(End::Host(error)),
         Halt::Broken(broken) => Err(End::Broken(broken)),
     }
 }
@@ -55,6 +56,7 @@ pub const fn ended(api: &'static str, halt: Halt) -> End {
         Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
         Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
         Halt::Exhausted(resource) => End::Limit(resource),
+        Halt::Storage(error) => End::Host(error),
         Halt::Broken(broken) => End::Broken(broken),
     }
 }
