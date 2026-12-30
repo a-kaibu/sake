@@ -8,10 +8,8 @@
 
 pub mod convert;
 pub mod create;
-pub mod direct;
 pub mod lazy;
 pub mod sample;
-pub mod scale;
 
 use sake::win::args::ComObject;
 use sake_image::{Format, Size};
@@ -20,7 +18,6 @@ use sake_save::Save;
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::format_of;
-use super::source::Buffer;
 use super::objects::{Halt, Object, object};
 use sake::win::callback::{Callback, Then};
 use sake::guest::Va;
@@ -73,11 +70,9 @@ const IID_CONVERTING: [u8; 16] = guid(0x7543696A_BC8D_46B0_5F81_8D95728972BE);
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Step, u32, &[Vec<u8>]) -> Result<Reply, Halt>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
-        Step::Direct(step) => direct::returned(ctx, step, result, contents),
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
         Step::Create(step) => create::returned(ctx, step, result, contents),
         Step::Sample(step) => sample::returned(ctx, step, result, contents),
-        Step::Scale(step) => scale::returned(ctx, step, result, contents),
     }
 }
 

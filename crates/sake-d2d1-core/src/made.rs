@@ -28,7 +28,7 @@ pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_syst
 pub use devices::{CreateDevice, CreateDeviceAlone, DeviceProperties, MakingDevice, known_device};
 pub use pixels::CreateBitmap;
 pub use sinks::OpenSink;
-pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
+pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateLayer};
 pub use shapes::{
     Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
     CreateStrokeStyle, CreateStrokeStyle1, CreateTransformedGeometry, Factories, Shape, Shaper,

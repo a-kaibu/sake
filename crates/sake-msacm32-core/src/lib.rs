@@ -21,3 +21,4 @@ pub mod metrics;
 pub mod pcm;
 pub mod script;
 pub mod state;
+pub mod streams;

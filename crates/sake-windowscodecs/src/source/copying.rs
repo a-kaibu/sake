@@ -1,27 +1,24 @@
 //! 源の画素をゲストへ写す。
 
 use super::*;
+use sake::win::step::{Guest, concluded};
+use sake_windowscodecs_core::source::pixels::pasted as written;
 pub(crate) use sake_windowscodecs_core::source::Buffer;
 
-/// 詰めた一行を置き場の `at` に書く。`whole` でなければ、終わりのバイトの画素の無いビットは置き場のまま。
+/// 詰めた一行を置き場の `at` に書く ([`table::pixels::pasted`])。
 ///
 /// # 契約
 /// - 拒む: 読めないか書けなければ access violation の答え
 /// - 後: 行を書いた @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicguestconv::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &[u8], (Format, u32), bool) -> Result<(), Halt>)]
-pub(crate) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], (format, width): (Format, u32), whole: bool) -> Result<(), Halt> {
-    let kept = !sake_image::last_mask(format, width);
-    if whole || kept == 0 {
-        return write(ctx, at, line);
-    }
-    let row = row_len(format, width)?;
-    let end = last_byte(row).ok_or(state("行の長さ"))?;
-    let [old] = read::<[u8; 1]>(ctx, Va::new(Grid { at: at.get(), stride: 0 }.shifted(end).at))?;
-    let mut line = line.to_vec();
-    if let Some(last) = line.last_mut() {
-        *last = Tail { old, kept }.over(*last);
-    }
-    write(ctx, at, &line)
+pub(crate) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], picture: (Format, u32), whole: bool) -> Result<(), Halt> {
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    let written = written(&mut Guest::new(env, process), at, line, picture, whole);
+    written.map_err(|halt| match concluded(ctx, "IWICBitmapSource::CopyPixels", Err(halt)) {
+        Ok(reply) => Halt::Answer(reply),
+        Err(end) => Halt::End(end),
+    })
 }
 
 /// 読んだ行を、行の幅 `stride` の置き場 `out` へ書く。

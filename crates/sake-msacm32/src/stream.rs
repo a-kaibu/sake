@@ -4,39 +4,25 @@
 //! acmFormatSuggest は、引数を確かめた後で最後のエラーを 0 にする。
 
 mod opening;
-use self::opening::{touch, acm_stream_open};
+use self::opening::acm_stream_open;
 pub(super) use self::opening::{converts, open_built_in};
 pub(super) use sake_msacm32_core::drivers::OpenArgs;
-mod headers;
-use self::headers::{acm_stream_prepare_header, acm_stream_unprepare_header, acm_stream_convert};
-use sake::win::args::{AcmHandle, DataLength, Flags};
-
-use super::Msacm32;
-use super::driver::{INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, put};
-pub(super) use sake_msacm32_core::state::{Buffers, Stream};
-use super::own;
-use sake_msacm32_core::calls::{self, plain};
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
+pub(super) use sake_msacm32_core::state::Stream;
+use sake_msacm32_core::calls;
+use sake_msacm32_core::streams::{self, headers};
 use sake::win::api::{Api, api};
-use sake::win::ctx::Ctx;
 
 /// 流れの関数。
 pub static APIS: [Api; 7] = [
-    api!(Msacm32, "acmStreamClose", acm_stream_close),
-    api!(Msacm32, "acmStreamConvert", acm_stream_convert),
+    api!(Msacm32, "acmStreamClose", narrow step(super::view::streams) streams::Close),
+    api!(Msacm32, "acmStreamConvert", narrow step(super::view::streams) headers::Convert),
     api!(Msacm32, "acmStreamOpen", acm_stream_open, loads Unmeasured),
-    api!(Msacm32, "acmStreamPrepareHeader", acm_stream_prepare_header),
+    api!(Msacm32, "acmStreamPrepareHeader", narrow step(super::view::streams) headers::Prepare),
     api!(Msacm32, "acmStreamReset", narrow pure(super::view::handles) calls::stream_reset),
-    api!(Msacm32, "acmStreamSize", acm_stream_size),
-    api!(Msacm32, "acmStreamUnprepareHeader", acm_stream_unprepare_header),
+    api!(Msacm32, "acmStreamSize", narrow step(super::view::streams) streams::Size),
+    api!(Msacm32, "acmStreamUnprepareHeader", narrow step(super::view::streams) headers::Unprepare),
 ];
 
-/// ACMERR_UNPREPARED。
-const UNPREPARED: u32 = 0x202;
-/// ACMSTREAMHEADER のバイト数。
-const HEADER: u32 = 84;
 /// ACM_STREAMOPENF_QUERY・ACM_STREAMOPENF_ASYNC・ACM_STREAMOPENF_NONREALTIME。
 pub(super) const OPEN_QUERY: u32 = 1;
 pub(super) const OPEN_ASYNC: u32 = 2;
@@ -45,64 +31,3 @@ const OPEN_NONREALTIME: u32 = 4;
 const CALLBACKS: u32 = 0x0007_0000;
 /// WAVEFILTER のバイト数。
 const FILTER: u32 = 32;
-/// ACM_STREAMCONVERTF_BLOCKALIGN と、受け取る全ての旗 (START と END を加えたもの)。
-const CONVERT_BLOCKALIGN: u32 = 4;
-/// ACM_STREAMCONVERTF_START。
-const CONVERT_START: u32 = 0x10;
-const CONVERT_FLAGS: u32 = 0x34;
-/// acmStreamClose。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`plain`] の拒む答え、用意したままの頭があれば閉じずに MMSYSERR_INVALPARAM、他は閉じて MMSYSERR_NOERROR @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmmode::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
-fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
-    let answer = plain(ctx.dll().handles.streaming(handle.0), flags.0);
-    if answer != NOERROR {
-        return Ok(Reply::Return(answer));
-    }
-    if ctx.dll().handles.holds_header(handle.0) {
-        return Ok(Reply::Return(INVALPARAM));
-    }
-    if let Some(reply) = own::end(ctx, handle.0)? {
-        return Ok(reply);
-    }
-    if let Some(stream) = ctx.dll_mut().handles.streams.remove(&handle.0) {
-        touch(ctx, &stream.conversion)?;
-    }
-    Ok(Reply::Return(NOERROR))
-}
-
-/// acmStreamSize。
-///
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`
-/// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM。他は出力先を始めに 0 にし、開いていない流れは MMSYSERR_INVALHANDLE、2 以上の旗は MMSYSERR_NOTSUPPORTED、0 バイトは MMSYSERR_INVALPARAM、一つのまとまりに満たないか 32 ビットを越えれば ACMERR_NOTPOSSIBLE、他は向きに合う大きさを書いて MMSYSERR_NOERROR @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 出力先を 0 にした後で止まることがある
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, DataLength, Va, Flags)) -> Result<Reply, End>)]
-fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): (AcmHandle, DataLength, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "acmStreamSize";
-    if out.get() == 0 {
-        return Ok(Reply::Return(INVALPARAM));
-    }
-    put(ctx, API, out.get(), 0, 0)?;
-    if !ctx.dll().handles.streaming(handle.0) {
-        return Ok(Reply::Return(INVALHANDLE));
-    }
-    if flags.0 > 1 {
-        return Ok(Reply::Return(NOTSUPPORTED));
-    }
-    if bytes.0 == 0 {
-        return Ok(Reply::Return(INVALPARAM));
-    }
-    if let Some(reply) = own::size(ctx, handle.0, bytes.0, flags.0 == 1, out.get())? {
-        return Ok(reply);
-    }
-    let Some(conversion) = ctx.dll().handles.streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
-    let size = if flags.0 == 0 { conversion.forward(bytes.0) } else { conversion.backward(bytes.0) };
-    touch(ctx, &conversion)?;
-    let Some(size) = size else { return Ok(Reply::Return(NOTPOSSIBLE)) };
-    put(ctx, API, out.get(), 0, size)?;
-    Ok(Reply::Return(NOERROR))
-}

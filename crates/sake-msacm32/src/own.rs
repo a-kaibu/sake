@@ -12,14 +12,12 @@ use self::describing::{shape};
 pub(super) use self::describing::{open, close, describe, describe_tag};
 mod adding;
 use self::adding::{acm_driver_add_a, acm_driver_add_w, acm_driver_remove};
-mod heads;
 pub mod run;
 
 use super::Msacm32;
 pub(super) use sake_msacm32_core::state::{Candidate, OpenOwn, OwnFlow};
 pub(super) use sake_msacm32_core::state::handles::{Pair, Pick, Want};
 use sake_msacm32_core::script::Whom;
-use super::stream::Buffers;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
@@ -27,10 +25,9 @@ use sake::win::ctx::Ctx;
 use sake::win::leaf::Departure;
 
 use sake_msacm32_core::drivers::{Beginning, SUPPORT_CONVERTER, Suggestion};
-pub(super) use sake_msacm32_core::state::Begun;
-pub(super) use self::heads::{convert, end, prepare, size, unprepare};
-pub(super) use sake_msacm32_core::drivers::{FLAGS, GIVEN, KEPT, ROOM, Refreshed};
+pub(super) use sake_msacm32_core::drivers::Refreshed;
 use self::run::{Operation, depart, start};
+pub(crate) use self::run::start as drive;
 
 /// 駆動部を足す関数と外す関数。
 pub static APIS: [Api; 3] = [

@@ -1,4 +1,4 @@
-//! ゲストの作った源の上の切り抜き・向きの変換・毎回読むビットマップの CopyPixels。
+//! ゲストの作った源の上の切り抜き・向きの変換・毎回読むビットマップの CopyPixels。ほかの形は [`direct`] と [`scaled`]。
 //! 切り抜きとそのままの向きは源の CopyPixels そのもので、他の向きは大きさを聞いてから [`Plan`] の順に読む。
 //!
 //! 全て Windows 実機 (guest/wicguest.golden・guest/wicview.golden) で測った。
@@ -10,6 +10,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
+use super::direct::{self, Shown};
+use super::scaled;
 use super::{Call, Next, State, Wanted};
 use crate::answering::{Stop, given};
 use crate::foreign::Turner;
@@ -18,7 +20,7 @@ use crate::guestly::{failed, method, size_in, words_at};
 use crate::object::Object;
 use crate::rect::{Words, clipped, extent};
 use crate::refusal::Refusal;
-use crate::source::locks;
+use crate::source::{Buffer, locks};
 use crate::turned::{self, Piece, Plan, Slab, Space, Way};
 
 /// IWICBitmapSource の仮想関数の表の番号: GetSize。
@@ -57,17 +59,17 @@ pub struct Copying {
 }
 
 /// 進む先。
-type Stepped = Result<Step<Wanted, Next>, Stop>;
+pub(super) type Stepped = Result<Step<Wanted, Next>, Stop>;
 
 /// 源 `source` の `slot` 番目の方法を、this と `args` で呼んで、`next` に続ける。
-fn called(state: &mut State<'_>, source: u32, slot: u32, args: Vec<Argument>, next: Next) -> Stepped {
+pub(super) fn called(state: &mut State<'_>, source: u32, slot: u32, args: Vec<Argument>, next: Next) -> Stepped {
     let args = core::iter::once(Argument::Value(source)).chain(args).collect();
     let call = method(&mut state.guest, source, slot, args)?;
     Ok(Step::Ask(Wanted::Call(call), next))
 }
 
 /// WICRect の四つの語を置く引数。
-fn rect_block(words: [u32; 4]) -> Argument {
+pub(super) fn rect_block(words: [u32; 4]) -> Argument {
     Argument::Block(words.iter().flat_map(|word| word.to_le_bytes()).collect())
 }
 
@@ -110,6 +112,11 @@ pub(super) fn started(state: &mut State<'_>, call: Call) -> Result<Option<Step<W
             }
             None => return Ok(None),
         },
+        Some(Object::GuestDirect(direct) | Object::GuestDirectScaler(direct)) => {
+            let shown = Shown { direct: *direct, rect: rect.get(), stride, bytes: size, out: out.get() };
+            direct::started(state, shown)?
+        }
+        Some(Object::GuestScaler(_)) => scaled::started(state, scaled::Asked { this, rect, buffer: Buffer { stride, size }, out: out.get() })?,
         _ => return Ok(None),
     };
     Ok(Some(step))

@@ -19,19 +19,6 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use super::*;
 
-/// 変換 `conversion` の駆動部を使った後の最後のエラー。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 別のファイルの駆動部なら最後のエラーは 0、PCM どうしなら変わらない @test(sake::guests acmadpcm::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &Conversion) -> Result<(), End>)]
-pub(super) fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, conversion: &Conversion) -> Result<(), End> {
-    if conversion.by_codec() {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    Ok(())
-}
-
 /// 変換 `conversion` をする駆動部。`asked` があればその駆動部だけを見る。
 ///
 /// # 契約
