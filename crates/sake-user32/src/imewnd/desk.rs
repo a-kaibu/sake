@@ -53,3 +53,13 @@ impl sake_user32_core::sending::ImeDefault for ImeWindows {
         Ok(true)
     }
 }
+
+impl sake_winapi::device::Windowing for crate::User {
+    fn absence(&self, handle: u32) -> Result<Option<sake_winapi::error::WinError>, sake_core::end::Case> {
+        if self.window(handle).is_some() {
+            return Ok(None);
+        }
+        let known = super::Known { ime: &self.ime_windows, inherited: &self.inherited };
+        sake_user32_core::stray::absent(&known, crate::Hwnd(handle)).map(Some).map_err(Into::into)
+    }
+}

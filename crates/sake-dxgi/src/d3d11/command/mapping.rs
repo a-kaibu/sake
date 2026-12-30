@@ -62,18 +62,3 @@ pub(in crate::d3d11) fn unmap_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'stati
     }
     Ok(Reply::Return(0))
 }
-
-/// コマンドリストの主な面を書かずに返す (GetDevice などは装置の子の共通の方法)。
-///
-/// # 契約
-/// - 拒む: コマンドリストでなければ `End`
-/// - 後: 0 @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn get_list_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID3D11CommandList::GetContextFlags";
-    let id = ctx.dll().id(API, this.0)?;
-    if !matches!(&ctx.dll().object(id)?.kind, Kind::Child(Child::List(_))) {
-        return Err(unsupported(API, D3d11Case::NotCommandList));
-    }
-    Ok(Reply::Return(0))
-}

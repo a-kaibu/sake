@@ -16,7 +16,7 @@ use crate::work::{Called, Op, Errand, start};
 
 use sake_oleaut32_core::descriptor::{Elements, Job, detached};
 use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, FIXED_SIZE, Redim, size};
-use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, block, bounds_at, bytes_at, failed, free, put};
+use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, block, bounds_at, bytes_at, failed, free, put, read, written, owned};
 
 /// 作り直す関数。
 pub static APIS: [Api; 1] = [
@@ -45,7 +45,7 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound:
     if bound == 0 {
         return Err(failed(E_INVALIDARG));
     }
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    let array = read(ctx, array, E_INVALIDARG)?;
     if array.locks != 0 || array.has(FIXED_SIZE) {
         return Err(failed(DISP_E_ARRAYISLOCKED));
     }
@@ -58,7 +58,7 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound:
         return Err(failed(E_OUTOFMEMORY));
     };
     work.next(&[Op::Resize(Change { array, bound, old, new })]);
-    if array.data != 0 && let Some(owned) = array.owned(work.api())? {
+    if array.data != 0 && let Some(owned) = owned(ctx, array)? {
         work.next(&[Op::Elements(Elements::new(owned, array.stored(), new..old, Job::Drop))]);
     }
     Ok(())
@@ -103,12 +103,12 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: 
         let kept = bytes_at(ctx, Va::new(array.data), old.min(new))?;
         put(ctx, Va::new(data), &kept)?;
         if vector {
-            array.set_features(ctx, detached(array.features))?;
+            written(ctx, |guest| array.set_features(guest, detached(array.features)))?;
         } else {
             free(ctx, api, array.data)?;
         }
     }
-    array.set_data(ctx, data)
+    written(ctx, |guest| array.set_data(guest, data))
 }
 
 /// `SafeArrayRedim(配列, 新しい範囲)`。

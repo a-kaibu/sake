@@ -8,12 +8,9 @@
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
 pub(crate) use sake_d3d11_core::object::Kind;
-use sake::win::args::ComObject;
 
 use kome::Resource;
 
-use super::iid;
-use sake_d3d11_core::resource::MISC_STRUCTURED;
 use sake_d3d11_core::faces::{Face, Iid, Shape};
 use sake_d3d11_core::lives::{Cleanup, Id, Object, Refused, Remains};
 use super::vtables;

@@ -1914,6 +1914,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-core",
  "sake-cpu",
  "sake-font",
  "sake-gdi32",
@@ -1930,6 +1931,7 @@ dependencies = [
  "sake-scene",
  "sake-tablegen",
  "sake-user32-core",
+ "sake-winapi",
 ]
 
 [[package]]

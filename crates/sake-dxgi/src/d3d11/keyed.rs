@@ -13,15 +13,12 @@ use sake::win::kernel32::wait::deadline_after;
 use sake::win::ole32::com::S_OK;
 use sake::win::{Pending, Reply, state};
 use sake_d3d11_core::lives::Id;
-use sake_d3d11_core::resource::MISC_KEYED;
 use sake_d3d11_core::sharing::{Acquired, Key, Mutex};
 
-use super::Kind as Child;
 use super::bind::unbind;
 use super::cases::D3d11Case;
 use super::command::Command;
 use super::multithread::drop_wake;
-use crate::dxgi::object::Kind;
 use crate::dxgi::{Acquiring, Dxgi, INVALID_CALL};
 use sake_d3d11_core::pipeline::{Pipeline, Slot};
 
@@ -31,8 +28,7 @@ const TIMED_OUT: u32 = 0x102;
 impl Dxgi {
     /// 番号 `id` が錠付きの資源か。
     pub(crate) fn keyed(&self, id: Id) -> bool {
-        let Ok(root) = self.root(id) else { return false };
-        matches!(self.object(root).map(|object| &object.kind), Ok(Kind::Child(Child::Resource(resource))) if resource.misc & MISC_KEYED != 0)
+        sake_d3d11_core::object::shaping::keyed(&self.objects, id)
     }
 
     /// 番号 `id` が、錠を持っていない錠付きの資源か。

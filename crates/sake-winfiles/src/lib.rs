@@ -7,6 +7,9 @@ pub mod locking;
 pub mod longname;
 pub mod path;
 pub mod pipes;
+pub mod seek;
 pub mod stamps;
+#[cfg(test)]
+mod testing;
 pub mod volume;
 pub mod watches;

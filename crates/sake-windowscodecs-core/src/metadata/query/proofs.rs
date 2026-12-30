@@ -1,9 +1,9 @@
-//! 見つからない訳の答えの性質。Windows 実機との照合は guest/wicnames.c と guest/wicnumbers.c。
+//! 見つからない訳の答えと PROPVARIANT の性質。Windows 実機との照合は guest/wicnames.c と guest/wicnumbers.c。
 
-use crate::hresult::code;
 use sake_image::{Fault, Miss};
 
-use super::{laid, missed, vector};
+use super::{Words, laid, missed, vector};
+use crate::refusal::code;
 
 /// 測った訳は失敗の HRESULT で、違う訳は (読めない塊を除いて) 違う答え。測っていない訳だけが答えを持たない。
 #[kani::proof]
@@ -28,7 +28,7 @@ fn wic_misses_are_failures() {
 #[kani::unwind(17)]
 fn wic_variants_keep_their_words() {
     let (kind, first, second): (u8, u32, u32) = kani::any();
-    let one = laid(kind, first, second);
+    let one = laid(kind, Words { first, second });
     assert_eq!(one[..8], [kind, 0, 0, 0, 0, 0, 0, 0]);
     assert!(one[8..12] == first.to_le_bytes() && one[12..] == second.to_le_bytes());
     let many = vector(one);

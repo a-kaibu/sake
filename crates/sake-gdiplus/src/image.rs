@@ -9,11 +9,9 @@ pub(super) mod pixel;
 pub(super) mod sheet;
 pub(super) mod section;
 
-use sake::end::End;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
-use crate::status::Status;
 
 
 use sake::win::step::Guest;
@@ -46,12 +44,3 @@ pub static APIS: [Api; 12] = [
 ];
 
 pub(crate) use sake_gdiplus_rules::brush::Image;
-
-/// ポインタ `handle` の絵に描けるか。
-///
-/// # 契約
-/// - 拒む: [`sheet::held_sheet`] の拒むもの
-/// - 後: NULL なら InvalidParameter、他は [`PixelFormat::paints`] @test(sake::guests gdipgfx::the_default_host_matches_windows)
-pub(super) fn paintable(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<bool, Status>, End> {
-    Ok(sheet::held_sheet(ctx, api, handle)?.map(|sheet| sheet.plane.format.paints()))
-}

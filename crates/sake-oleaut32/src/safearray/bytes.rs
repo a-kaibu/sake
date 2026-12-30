@@ -7,7 +7,7 @@ use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 
 use sake_oleaut32_core::layout::{Bound, size};
-use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, Stop, bounds_at, bytes_at, failed, make, put};
+use super::{E_INVALIDARG, E_OUTOFMEMORY, Stop, bounds_at, bytes_at, failed, make, put, read};
 
 /// バイトの配列 `array` の中身。
 ///
@@ -20,7 +20,7 @@ pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array
     if array == 0 {
         return Err(unsupported(api, Oleaut32Case::ByteArrayShape).into());
     }
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    let array = read(ctx, array, E_INVALIDARG)?;
     if array.dims != 1 {
         return Err(unsupported(api, Oleaut32Case::ByteArrayShape).into());
     }
@@ -41,7 +41,7 @@ pub(crate) fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, contents:
         Ok(0) | Err(Stop::Answer(_)) => return Err(failed(E_OUTOFMEMORY)),
         made => made?,
     };
-    let array = Array::read(ctx, made, E_OUTOFMEMORY)?;
+    let array = read(ctx, made, E_OUTOFMEMORY)?;
     put(ctx, Va::new(array.data), contents)?;
     Ok(made)
 }

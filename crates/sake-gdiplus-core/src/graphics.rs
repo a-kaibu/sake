@@ -4,3 +4,4 @@
 //! どの関数も最後のエラーを変えない (guest/gdipgfx.golden)。
 
 pub mod calls;
+pub mod create;
