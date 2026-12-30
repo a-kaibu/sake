@@ -36,7 +36,8 @@ pub(super) use self::filled::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
-pub use self::raw::{Lent, Sheet, client_extent, lend, lend_unclipped, program_clip, put_raw_rows, raw_rows};
+pub use self::raw::{lend, lend_unclipped, program_clip, put_raw_rows, raw_rows, read_lent, write_lent};
+pub use sake_gdi32_core::lending::{Lent, Sheet};
 pub use self::clip::{ClassBrush, erase_background};
 use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;
@@ -196,14 +197,6 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     canvas::read(gdi, &mut sake::win::step::Guest::new(env, process), pixels, band).map_err(|halt| stopped("GDI の描画", halt))
-}
-
-/// 帯を書き戻す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band, &[u8]) -> Result<(), End>)]
-fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
-    let process = ctx.core().process;
-    let (gdi, _, _, env) = ctx.layers();
-    canvas::write(gdi, &mut sake::win::step::Guest::new(env, process), pixels, band, bytes).map_err(|halt| stopped("GDI の描画", halt))
 }
 
 /// 転送元を使わない ROP で、論理の矩形を塗る。
