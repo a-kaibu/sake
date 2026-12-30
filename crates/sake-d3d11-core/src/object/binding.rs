@@ -12,6 +12,7 @@ use sake_winapi::step::{Ask, Halt};
 use super::Kind;
 use super::child::Child;
 use super::commands::Command;
+use super::shaping::keyed;
 use super::lookup::{self, missing};
 use super::resources::{found, root_of};
 use crate::address::{self, Slots};
@@ -19,7 +20,7 @@ use crate::cases::D3d11CoreCase;
 use crate::dxbc::Stage;
 use crate::lives::{Id, Objects, Refused};
 use crate::pipeline::{Exchange, Slot};
-use crate::resource::{MISC_KEYED, Shape};
+use crate::resource::Shape;
 use crate::sharing::Mutex;
 use crate::states::Class;
 
@@ -128,8 +129,7 @@ fn locked_out(binding: &Binding<'_>, id: Id) -> bool {
         return false;
     };
     let root = root_of(&object.kind, id);
-    let keyed = matches!(binding.objects.get(root).map(|object| &object.kind), Some(Kind::Child(Child::Resource(resource))) if resource.misc & MISC_KEYED != 0);
-    keyed && !binding.mutexes.get(&root).is_some_and(|mutex| mutex.holds(id))
+    keyed(binding.objects, root) && !binding.mutexes.get(&root).is_some_and(|mutex| mutex.holds(id))
 }
 
 /// 口 `slot` の物を `new` に替える。新しい物を持ち、外れた物は `released` に足す。

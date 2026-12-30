@@ -1,5 +1,11 @@
-use crate::mapping::*;
-use sake::win::kernel32::mapping::*;
+use sake_winapi::error::WinError;
+
+use super::rules::*;
+use sake_geom::Span as Range;
+
+use super::span::*;
+use crate::handles::SectionRights;
+use crate::sync::{SectionProtect, ViewKind};
 
 /// guest/filemap.golden の create.* と guest/filemap2.golden の flags.* の指定。
 #[test]
@@ -43,14 +49,20 @@ fn view_accesses_match_the_golden() {
 /// guest/filemap.golden の view.offset*・view.too_long・view.odd_size と guest/filemap2.golden の odd.query の範囲。
 #[test]
 fn view_spans_match_the_golden() {
-    assert_eq!(span(0x21000, 0, 0, false), Span::Valid(0, 0x21000));
-    assert_eq!(span(0x21000, 0x10000, 0, false), Span::Valid(0x10000, 0x11000));
-    assert_eq!(span(0x21000, 0x20000, 0, false), Span::Valid(0x20000, 0x1000));
-    assert_eq!(span(0x21000, 0x1000, 0, false), Span::Refused(MAPPED_ALIGNMENT));
-    assert_eq!(span(0x21000, 0x30000, 0, false), Span::Refused(WinError::ACCESS_DENIED));
-    assert_eq!(span(0x21000, 0, 0x22000, false), Span::Refused(WinError::ACCESS_DENIED));
-    assert_eq!(span(0x21000, 0, 0x1234, false), Span::Valid(0, 0x2000));
-    assert_eq!(span(0x1001, 0, 0, false), Span::Valid(0, 0x2000));
-    assert_eq!(span(0x12345, 0x10000, 0x2345, true), Span::Valid(0x10000, 0x3000));
-    assert_eq!(span(0x12345, 0x10000, 0x2346, true), Span::Refused(WinError::ACCESS_DENIED));
+    let refused = |error| Span::Refused(error);
+    let cases = [
+        (0x21000, 0, 0, false, Span::Valid(0, 0x21000)),
+        (0x21000, 0x10000, 0, false, Span::Valid(0x10000, 0x11000)),
+        (0x21000, 0x20000, 0, false, Span::Valid(0x20000, 0x1000)),
+        (0x21000, 0x1000, 0, false, refused(MAPPED_ALIGNMENT)),
+        (0x21000, 0x30000, 0, false, refused(WinError::ACCESS_DENIED)),
+        (0x21000, 0, 0x22000, false, refused(WinError::ACCESS_DENIED)),
+        (0x21000, 0, 0x1234, false, Span::Valid(0, 0x2000)),
+        (0x1001, 0, 0, false, Span::Valid(0, 0x2000)),
+        (0x12345, 0x10000, 0x2345, true, Span::Valid(0x10000, 0x3000)),
+        (0x12345, 0x10000, 0x2346, true, refused(WinError::ACCESS_DENIED)),
+    ];
+    for (len, start, size, exact, expected) in cases {
+        assert_eq!(span(Window { len, range: Range { start, len: size }, exact }), expected, "{len:#x} {start:#x} {size:#x}");
+    }
 }

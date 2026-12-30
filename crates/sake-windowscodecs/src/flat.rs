@@ -2,42 +2,30 @@
 //!
 //! 全て Windows 実機 (guest/wicflat.golden・guest/wicsection.golden) で測った。
 
-use sake_image::{Format, Size};
-
 use super::Windowscodecs;
 use super::info::greeting;
 use sake_windowscodecs_core::factory::components;
-use super::bitmap::{Bitmap, Held, Pixels};
+use sake_windowscodecs_core::factory::section;
+use super::factory::created::bitmaps;
 use super::converter::{self, Converter};
-use super::factory::format_at;
-use super::needs;
-use super::objects::{Halt, Object, drop_reference, given, hand_out, made, settled, write};
-use super::hresult::{code, of_windows};
-use sake_windowscodecs_core::lock::Locks;
+use super::objects::{Object, drop_reference, made, settled, write};
+use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
-use sake_windowscodecs_core::grid::Grid;
-use sake_windowscodecs_core::mapping::Pixels as Mapped;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{AccessMask, ComObject, DataLength, Offset, Span};
-use sake::win::handles::Handle;
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
     api!(Windowscodecs, "WICConvertBitmapSource", convert_bitmap_source),
-    api!(Windowscodecs, "WICCreateBitmapFromSection", create_bitmap_from_section),
-    api!(Windowscodecs, "WICCreateBitmapFromSectionEx", create_bitmap_from_section_ex),
+    api!(Windowscodecs, "WICCreateBitmapFromSection", narrow step(bitmaps) section::CreateBitmapFromSection),
+    api!(Windowscodecs, "WICCreateBitmapFromSectionEx", narrow step(bitmaps) section::CreateBitmapFromSectionEx),
     api!(Windowscodecs, "WICCreateImagingFactory_Proxy", narrow step(greeting) components::CreateImagingFactory),
 ];
-
-/// 96 dpi の横と縦の解像度 (double の小さい桁の語から)。
-const SCREEN: [u32; 4] = [0, 0x4058_0000, 0, 0x4058_0000];
-/// 共有メモリのビットマップの、受け取るアクセス (WICSectionAccessLevelRead)。
-const SECTION_READ: u32 = 1;
 
 /// WICConvertBitmapSource。
 ///
@@ -60,56 +48,5 @@ fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, o
         drop_reference(ctx, API, made)?;
     }
     settled(initialized.and_then(|()| write(ctx, out, &made.to_le_bytes())))
-}
-
-/// WICCreateBitmapFromSection。
-///
-/// # 契約
-/// - 拒む: [`sectioned`] の拒むもの
-/// - 後: 読むアクセスの WICCreateBitmapFromSectionEx と同じ @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Span, Span, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_section(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, out): (Span, Span, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End> {
-    settled(sectioned(ctx, "WICCreateBitmapFromSection", (width.0, height.0, format), (section.0, stride.0, offset.0), SECTION_READ, out))
-}
-
-/// WICCreateBitmapFromSectionEx。
-///
-/// # 契約
-/// - 拒む: [`sectioned`] の拒むもの
-/// - 後: [`sectioned`] の答え @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_section_ex(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, access, out): (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End> {
-    settled(sectioned(ctx, "WICCreateBitmapFromSectionEx", (width.0, height.0, format), (section.0, stride.0, offset.0), access.0, out))
-}
-
-/// 共有メモリの上のビットマップを作る。
-///
-/// # 契約
-/// - 拒む: 形式を読めないか書けなければ access violation、見え方を作れない拒みは [`needs::map`]
-/// - 後: 拒みは、出力先の NULL・INVALID_HANDLE_VALUE の共有メモリ・0 の幅か高さ、知らない形式、読むでないアクセス、[`window`] の拒み、見え方を置けない訳 (最後のエラーもその訳) の順で、出力先は触らない。他は最後のエラーを 0 にし、共有メモリの画素をそのまま読む 96 dpi のビットマップを書いて S_OK。行の幅は確かめない @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, (u32, u32, Va), (u32, u32, u32), u32, Va) -> Result<(), Halt>)]
-fn sectioned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (width, height, format): (u32, u32, Va), (section, stride, offset): (u32, u32, u32), access: u32, out: Va) -> Result<(), Halt> {
-    given(out)?;
-    if section == u32::MAX || width == 0 || height == 0 {
-        return Err(Refusal::InvalidArgument.into());
-    }
-    let format: Format = format_at(ctx, api, format)?;
-    if access != SECTION_READ {
-        return Err(Refusal::InvalidArgument.into());
-    }
-    let range = Mapped { stride, height, offset }.view()?;
-    let view = match needs::map(ctx, api, section, range.low, range.len)? {
-        Ok(view) => view,
-        Err(error) => {
-            ctx.set_last_error(error)?;
-            return Err(Halt::Answer(Reply::Return(of_windows(error.number()))));
-        }
-    };
-    ctx.set_last_error(WinError::SUCCESS)?;
-    let held = Held { at: Grid { at: view, stride }.shifted(range.inner).at, stride };
-    hand_out(ctx, Object::Bitmap(Bitmap { size: Size { width, height }, format, resolution: SCREEN, palette: None, locks: Locks::Free, pixels: Pixels::Section { held, view } }), out)
 }
 

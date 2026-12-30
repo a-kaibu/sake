@@ -1,457 +1,67 @@
-//! 名前の付いた共有メモリ (kernel32 の CreateFileMappingA・OpenFileMappingA・MapViewOfFile・MapViewOfFileEx・
-//! UnmapViewOfFile)。
+//! 名前の付いた共有メモリの関数の表と、実行の文脈がいる部分。
 //!
-//! 写像 (セクション) はページファイルを裏にする kome の一つの実体で、見え方 (view) はその実体を利用者の範囲へ
-//! 置いたマッピング。同じ写像の見え方は同じ内容を共有し、FILE_MAP_COPY の見え方は kome の書き込み時の複製の
-//! 権限で置くので、書いたページだけがそのプロセスの新しい実体へ写る (guest/filemap.golden の view.copy.*)。
-//! 名前は [`crate::win::kernel32::objects`] の名前空間にあり、最後のハンドルが閉じると消える。写像そのものは
-//! 見え方が残る間は生きる (guest/filemap2.golden の views_only.*)。見え方の置き方・外し方・VirtualQuery の
-//! 見え方は [`crate::win::kernel32::vm`] の見え方の部分にある。
-//!
-//! 規則は全て Windows 実機で測った (guest/filemap.golden・guest/filemap2.golden・guest/sharemap.golden)。ファイルを裏にする
-//! 写像は [`backed`] にある。
+//! 写像を作る・開く・見え方を置く処理は [`sake_kernel32_core::mapping`] にある。見え方の置き方・外し方・VirtualQuery の見え方は
+//! [`crate::win::kernel32::vm`] の見え方の部分。ファイルを裏にする写像の中身の読み込みは [`backed`] にある。
 
 pub mod backed;
 
-#[cfg(test)]
-mod tests;
-
-#[cfg(kani)]
-mod proofs;
-
-use sake_kernel32_core::memory::regions::At as Offset;
-use sake_kernel32_core::memory::regions::Region;
-use sake_kernel32_core::counts::Word;
-use sake_kernel32_core::thread::frames::Clear;
-use sake::win::portable::ByteSize;
-use kome::BackingId;
-use sake::end::{End, or_limit};
-use sake::host::FoldedPath;
-use sake::win::{Answered, state, Reply};
-use sake::win::portable::SecurityIn;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::handles::{Handle, Object};
-use sake::win::kernel32::{Kernel32, needs};
-use sake::win::kernel32::objects::{Closed, ObjectName, Shared};
-use sake::win::kernel32::mapping::table::release;
-use sake::win::kernel32::mapping::{SectionKey, SectionProtect, SectionRights, ViewKind};
-use sake::guest::{PAGE, Va, align_up};
-use sake::win::args::{AccessMask, Bool32, DataLength, Number, Protection};
-use sake::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
-use sake::win::cases::Kernel32Case;
-use crate::objects::Name;
-use crate::mapping::backed::create_backed;
+use sake::win::handles::Handle;
+use sake::win::kernel32::Kernel32;
+use sake::win::kernel32::mapping::{SectionKey, sections};
+use sake::win::step::{concluded, ended};
+use sake_kernel32_core::mapping::calls::{self, flush_view_of_file, map_view_of_file, map_view_of_file_ex, open_file_mapping_a, open_file_mapping_w, unmap_view_of_file};
+use sake_kernel32_core::mapping::create::{Args, Asked, Made, create_mapping};
+use sake_kernel32_core::sync::named::NameAt;
+use crate::mapping::backed::load_backed;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
     api!(Kernel32, "CreateFileMappingA", create_file_mapping_a),
     api!(Kernel32, "CreateFileMappingW", portable create_file_mapping_w),
-    api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
-    api!(Kernel32, "OpenFileMappingW", portable open_file_mapping_w),
-    api!(Kernel32, "MapViewOfFile", portable map_view_of_file),
-    api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
-    api!(Kernel32, "UnmapViewOfFile", portable unmap_view_of_file),
-    api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
+    api!(Kernel32, "OpenFileMappingA", narrow pure(sections) open_file_mapping_a),
+    api!(Kernel32, "OpenFileMappingW", pure(sections) open_file_mapping_w),
+    api!(Kernel32, "MapViewOfFile", pure(sections) map_view_of_file),
+    api!(Kernel32, "MapViewOfFileEx", narrow pure(sections) map_view_of_file_ex),
+    api!(Kernel32, "UnmapViewOfFile", pure(sections) unmap_view_of_file),
+    api!(Kernel32, "FlushViewOfFile", narrow pure(sections) flush_view_of_file),
 ];
-
-/// INVALID_HANDLE_VALUE (ページファイルの写像)。
-const INVALID_HANDLE_VALUE: u32 = u32::MAX;
-
-/// SEC_COMMIT
-const SEC_COMMIT: u32 = 0x800_0000;
-
-/// SEC_RESERVE
-const SEC_RESERVE: u32 = 0x400_0000;
-
-/// SEC_IMAGE
-const SEC_IMAGE: u32 = 0x100_0000;
-
-/// SEC_NOCACHE
-const SEC_NOCACHE: u32 = 0x1000_0000;
-
-/// PAGE_GUARD
-const PAGE_GUARD: u32 = 0x100;
-
-/// FILE_MAP_COPY (SECTION_QUERY と同じ値)
-const FILE_MAP_COPY: u32 = 0x1;
-
-/// FILE_MAP_WRITE
-const FILE_MAP_WRITE: u32 = 0x2;
-
-/// FILE_MAP_READ
-const FILE_MAP_READ: u32 = 0x4;
-
-/// FILE_MAP_READ | FILE_MAP_WRITE
-const FILE_MAP_READ_WRITE: u32 = 0x6;
-
-/// FILE_MAP_EXECUTE (SECTION_MAP_EXECUTE_EXPLICIT)
-const FILE_MAP_EXECUTE: u32 = 0x20;
-
-/// FILE_MAP_ALL_ACCESS
-const FILE_MAP_ALL_ACCESS: u32 = 0xF_001F;
-
-/// ERROR_MAPPED_ALIGNMENT
-const MAPPED_ALIGNMENT: WinError = WinError::code::<1132>();
-
-/// ERROR_BAD_EXE_FORMAT
-const BAD_EXE_FORMAT: WinError = WinError::code::<193>();
-
-/// 見え方の先頭と位置の揃え (確保の粒度)。
-const VIEW_ALIGN: u32 = 0x1_0000;
-
-/// CreateFileMappingA の保護の指定の解釈。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SectionSpec {
-    /// 扱える指定: 写像の権限と、SEC_RESERVE (ページを予約だけで始める) か。
-    Valid(SectionProtect, bool),
-    /// Windows が拒む指定と、その最後のエラー。
-    Refused(WinError),
-    /// 測っていない指定。
-    Unsupported(Kernel32Case),
-}
-
-/// CreateFileMappingA の保護の指定 (`PAGE_*` と `SEC_*` の組) を解釈する。
-///
-/// # 契約
-/// - 後: 下の 8 ビットが PAGE_READONLY・READWRITE・WRITECOPY・EXECUTE_READ・EXECUTE_READWRITE で、上が 0・SEC_COMMIT・SEC_RESERVE なら扱える (SEC_RESERVE はページを予約だけで始める)。PAGE_NOACCESS と 0 は INVALID_PARAMETER。PAGE_READWRITE との SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は INVALID_PARAMETER、SEC_IMAGE は BAD_EXE_FORMAT (guest/filemap.golden の create.*、guest/filemap2.golden の flags.*)。他の組は測っていない @kani(section_specs_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-pub(crate) const fn section_spec(value: u32) -> SectionSpec {
-    let flags = Clear { flags: value, mask: 0xFF }.apply();
-    let page = match Word(value).low_byte() {
-        0x02 => Some(SectionProtect::ReadOnly),
-        0x04 => Some(SectionProtect::ReadWrite),
-        0x08 => Some(SectionProtect::WriteCopy),
-        0x20 => Some(SectionProtect::ExecuteRead),
-        0x40 => Some(SectionProtect::ExecuteReadWrite),
-        0x00 | 0x01 if flags == 0 => return SectionSpec::Refused(WinError::INVALID_PARAMETER),
-        _ => None,
-    };
-    let Some(page) = page else { return SectionSpec::Unsupported(Kernel32Case::UnmeasuredSectionProtect) };
-    match flags {
-        0 | SEC_COMMIT => SectionSpec::Valid(page, false),
-        SEC_RESERVE => SectionSpec::Valid(page, true),
-        _ if !matches!(page, SectionProtect::ReadWrite) => SectionSpec::Unsupported(Kernel32Case::UnmeasuredSectionProtect),
-        0xC00_0000 | SEC_NOCACHE | PAGE_GUARD => SectionSpec::Refused(WinError::INVALID_PARAMETER),
-        SEC_IMAGE => SectionSpec::Refused(BAD_EXE_FORMAT),
-        _ => SectionSpec::Unsupported(Kernel32Case::UnmeasuredSectionProtect),
-    }
-}
-
-/// OpenFileMappingA の権利の解釈。
-///
-/// # 契約
-/// - 拒む: 他の権利は測っていない (None)
-/// - 後: FILE_MAP_ALL_ACCESS はどの見え方も、FILE_MAP_READ と FILE_MAP_COPY は読む見え方だけ、FILE_MAP_WRITE は読み書きの見え方だけ、その両方はどちらも許す @kani(view_accesses_follow_the_measured_table) @test(sake::guests sharemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-pub(crate) const fn open_rights(access: u32) -> Option<SectionRights> {
-    match access {
-        FILE_MAP_ALL_ACCESS => Some(SectionRights::All),
-        FILE_MAP_READ | FILE_MAP_COPY => Some(SectionRights::Read),
-        FILE_MAP_WRITE => Some(SectionRights::Write),
-        FILE_MAP_READ_WRITE => Some(SectionRights::ReadWrite),
-        _ => None,
-    }
-}
-
-/// MapViewOfFile のアクセスから、求める見え方。
-///
-/// # 契約
-/// - 拒む: EXECUTE だけと他のビットは測っていない (None)
-/// - 後: 0 は NOACCESS。FILE_MAP_ALL_ACCESS は読み書き。WRITE を含めば読み書き (EXECUTE と組めば実行も)、READ を含めば読むだけ (EXECUTE と組めば実行も)、COPY だけなら書くまで共有 (EXECUTE と組めば実行も) (guest/filemap2.golden の rw.*・xrw.*) @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap2::the_default_host_matches_windows)
-pub(crate) const fn view_kind(access: u32) -> Option<ViewKind> {
-    if access == FILE_MAP_ALL_ACCESS {
-        return Some(ViewKind::Write);
-    }
-    if access & !(FILE_MAP_COPY | FILE_MAP_WRITE | FILE_MAP_READ | FILE_MAP_EXECUTE) != 0 {
-        return None;
-    }
-    let execute = access & FILE_MAP_EXECUTE != 0;
-    Some(match (access & FILE_MAP_WRITE != 0, access & FILE_MAP_READ != 0, access & FILE_MAP_COPY != 0, execute) {
-        (true, _, _, false) => ViewKind::Write,
-        (true, _, _, true) => ViewKind::ExecuteWrite,
-        (false, true, _, false) => ViewKind::Read,
-        (false, true, _, true) => ViewKind::ExecuteRead,
-        (false, false, true, false) => ViewKind::Copy,
-        (false, false, true, true) => ViewKind::ExecuteCopy,
-        (false, false, false, false) => ViewKind::NoAccess,
-        (false, false, false, true) => return None,
-    })
-}
-
-/// 見え方を置けるか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Allowed {
-    /// 置ける。
-    Yes,
-    /// ERROR_ACCESS_DENIED。
-    Denied,
-    /// 測っていない組。
-    Unmeasured,
-}
-
-/// 写像の権限 `section` とハンドルの権利 `rights` で、見え方 `kind` を置けるか。
-///
-/// # 契約
-/// - 後: 測った組の答え: READWRITE の写像は NOACCESS・読む・読み書き・書くまで共有を許し、実行して読むのは拒む。EXECUTE_READWRITE の写像は NOACCESS の他を許す。EXECUTE_READ の写像は読む・実行して読む・書くまで共有を許し、読み書きを拒む。READONLY と WRITECOPY の写像は読む・書くまで共有を許し、読み書きを拒み、READONLY は実行して読むのも拒む (guest/filemapro.golden の whole.execute)。読むだけのハンドルは読む・書くまで共有を許して読み書きを拒み、書くだけのハンドルはその逆 (guest/sharemap.golden の open.*)。(guest/filemap.golden の readonly.*・writecopy.*・view.execute、guest/filemap2.golden の rw.*・xrw.*・xr.*・wc.*・open.*)。他は測っていない @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-pub(crate) const fn allowed(section: SectionProtect, rights: SectionRights, kind: ViewKind) -> Allowed {
-    let by_section = match (section, kind) {
-        (SectionProtect::ReadWrite, ViewKind::NoAccess | ViewKind::Read | ViewKind::Write | ViewKind::Copy)
-        | (SectionProtect::ExecuteReadWrite, ViewKind::Read | ViewKind::Write | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::Copy | ViewKind::ExecuteCopy)
-        | (SectionProtect::ExecuteRead, ViewKind::Read | ViewKind::ExecuteRead | ViewKind::Copy)
-        | (SectionProtect::ReadOnly | SectionProtect::WriteCopy, ViewKind::Read | ViewKind::Copy) => Allowed::Yes,
-        (SectionProtect::ReadWrite | SectionProtect::ReadOnly, ViewKind::ExecuteRead)
-        | (SectionProtect::ExecuteRead | SectionProtect::ReadOnly | SectionProtect::WriteCopy, ViewKind::Write) => Allowed::Denied,
-        (SectionProtect::ReadWrite, ViewKind::ExecuteWrite | ViewKind::ExecuteCopy)
-        | (SectionProtect::ExecuteReadWrite, ViewKind::NoAccess)
-        | (SectionProtect::ExecuteRead | SectionProtect::ReadOnly, ViewKind::NoAccess | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy)
-        | (SectionProtect::WriteCopy, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
-    };
-    let by_rights = match (rights, kind) {
-        (SectionRights::All, _)
-        | (SectionRights::Read, ViewKind::Read | ViewKind::Copy)
-        | (SectionRights::Write, ViewKind::Write)
-        | (SectionRights::ReadWrite, ViewKind::Read | ViewKind::Write | ViewKind::Copy) => Allowed::Yes,
-        (SectionRights::Read, ViewKind::Write) | (SectionRights::Write, ViewKind::Read | ViewKind::Copy) => Allowed::Denied,
-        (SectionRights::Read | SectionRights::Write | SectionRights::ReadWrite, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
-    };
-    match (by_section, by_rights) {
-        (Allowed::Unmeasured, _) | (_, Allowed::Unmeasured) => Allowed::Unmeasured,
-        (Allowed::Denied, _) | (_, Allowed::Denied) => Allowed::Denied,
-        (Allowed::Yes, Allowed::Yes) => Allowed::Yes,
-    }
-}
-
-/// 見え方の範囲の解釈。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Span {
-    /// 写像の中の位置と、見え方の長さ (ページの倍数)。
-    Valid(u32, u32),
-    /// Windows が拒む範囲と、その最後のエラー。
-    Refused(WinError),
-    /// 測っていない範囲。
-    Unmeasured,
-}
-
-/// 大きさ `len` の写像 (`exact` ならファイルを裏にする) の、位置 `offset` から `size` バイト (0 は終わりまで) の見え方。
-///
-/// # 契約
-/// - 前: `len` は 0 でない @caller
-/// - 後: 位置が 64 KiB の倍数でなければ MAPPED_ALIGNMENT、写像の大きさを越える位置か範囲は ACCESS_DENIED。長さはページへ切り上げ、0 は写像の終わり (ページへ切り上げた終わり) まで (guest/filemap.golden の view.offset*・view.too_long・view.odd_size、guest/filemap2.golden の odd.*)。写像の大きさとページの切り上げの間で終わる範囲は、ファイルを裏にする写像なら ACCESS_DENIED (guest/filemapro.golden の whole.past_end_in_page)、ページファイルの写像は測っていない。揃っていなくて越える位置と、写像の終わりちょうどの位置は測っていない @kani(view_spans_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-pub(crate) const fn span(len: u32, offset: u32, size: u32, exact: bool) -> Span {
-    let past = offset > len;
-    if !offset.is_multiple_of(VIEW_ALIGN) {
-        return if past { Span::Unmeasured } else { Span::Refused(MAPPED_ALIGNMENT) };
-    }
-    if past {
-        return Span::Refused(WinError::ACCESS_DENIED);
-    }
-    if offset == len {
-        return Span::Unmeasured;
-    }
-    let Some(whole) = align_up(len, sake_mem::guest::To(PAGE)) else { return Span::Unmeasured };
-    let end = if size == 0 {
-        whole
-    } else {
-        match (Region { base: offset, len: size }).end() {
-            Some(end) if end <= len => end,
-            Some(end) if end <= whole && !exact => return Span::Unmeasured,
-            Some(_) | None => return Span::Refused(WinError::ACCESS_DENIED),
-        }
-    };
-    match align_up(end, sake_mem::guest::To(PAGE)) {
-        Some(end) => Span::Valid(offset, Offset { base: end, offset }.back()),
-        None => Span::Unmeasured,
-    }
-}
 
 /// `CreateFileMappingA`。
 ///
 /// # 契約
-/// - 拒む: `read_name` の拒む名前と [`create_mapping`] の拒むもの
-/// - 後: 既定の ANSI コードページの名前の [`create_mapping`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemapro::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`create_mapping`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End>)]
-fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End> {
-    const API: &str = "CreateFileMappingA";
-    let name = crate::objects::read_name(ctx, API, name.get())?;
-    create_mapping(ctx, API, [file.0, security.at().get(), protect.0, high.0, low.0], name)
+/// - 後: 既定の ANSI コードページの名前の [`create`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemapro::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Args) -> Result<Reply, End>)]
+fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): Args) -> Result<Reply, End> {
+    let asked = Asked { file, security: security.at().get(), protect: protect.0, high: high.0, low: low.0 };
+    create(ctx, "CreateFileMappingA", asked, NameAt::Ansi(name))
 }
 
 /// `CreateFileMappingW`。
 ///
 /// # 契約
-/// - 拒む: `read_name_wide` の拒む名前と [`create_mapping`] の拒むもの
-/// - 後: UTF-16 の名前の [`create_mapping`] の答え (A 版の同じ名前と同じ写像) @test(sake::guests filemapro::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`create_mapping`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End>)]
-fn create_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End> {
-    const API: &str = "CreateFileMappingW";
-    let name = crate::objects::read_name_wide(ctx, API, name.get())?;
-    create_mapping(ctx, API, [file.0, security.at().get(), protect.0, high.0, low.0], name)
+/// - 後: UTF-16 の名前の [`create`] の答え (A 版の同じ名前と同じ写像) @test(sake::guests filemapro::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Args) -> Result<Reply, End>)]
+fn create_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): Args) -> Result<Reply, End> {
+    let asked = Asked { file, security: security.at().get(), protect: protect.0, high: high.0, low: low.0 };
+    create(ctx, "CreateFileMappingW", asked, NameAt::Wide(name))
 }
 
-/// 写像を作る (`[ファイル, セキュリティ属性, 保護の指定, 大きさの上位, 大きさの下位]`)。
+/// 名前を読んで写像を作り、ファイルを裏にする写像なら中身の読み込みを出して待つ。
 ///
 /// # 契約
-/// - 拒む: セキュリティ属性の指定、4 GiB 以上の大きさ、測っていない保護の指定、同じ名前の写像があるのに拒む指定なら `End`。実体の参照の失敗と [`create_backed`] の拒むものは `End`
-/// - 後: 保護の指定を [`section_spec`] で解釈し、拒む指定は最後のエラーを付けて NULL。ファイルのハンドルなら [`create_backed`] の答え。ページファイルの大きさ 0 は ERROR_INVALID_PARAMETER で NULL、同じ名前の写像があれば (大きさと保護は見ずに) その新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。無ければ 0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0 (guest/filemap.golden の create.*・named.*)。資源が尽きれば ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 写像を作った後でハンドルが尽きれば止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 5], Name) -> Result<Reply, End>)]
-fn create_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, security, protect, high, low]: [u32; 5], name: Name) -> Result<Reply, End> {
-    if security != 0 {
-        return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
+/// - 後: [`create_mapping`] の答え。中身を読む写像は [`load_backed`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemapro::the_default_host_matches_windows)
+fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, asked: Asked, name: NameAt) -> Result<Reply, End> {
+    let name = sake::win::kernel32::namespace::read(ctx, api, name)?;
+    match create_mapping(sections(ctx), asked, name) {
+        Ok(Made::Done(answer)) => concluded(ctx, api, Ok(answer)),
+        Ok(Made::Load(load)) => load_backed(ctx, api, asked.file, load),
+        Err(halt) => concluded(ctx, api, Err(halt)),
     }
-    let name = match name.into_creation() {
-        Ok(name) => name,
-        Err(error) => return ctx.fail(error, 0),
-    };
-    let existing = name.as_ref().and_then(|name| ctx.dll().objects.find(name));
-    let spec = match section_spec(protect) {
-        SectionSpec::Unsupported(case) => return Err(unsupported(api, case)),
-        SectionSpec::Refused(_) if existing.is_some() => return Err(unsupported(api, Kernel32Case::RefusedSpecForExistingName)),
-        SectionSpec::Refused(error) => return ctx.fail(error, 0),
-        SectionSpec::Valid(page, reserve) => (page, reserve),
-    };
-    if file != INVALID_HANDLE_VALUE && file != 0 {
-        // ファイルを裏にする写像では SEC_RESERVE は効かない (guest/filemapro.golden の reserve)。
-        return create_backed(ctx, api, [file, high, low], spec.0, name);
-    }
-    if high != 0 {
-        return Err(unsupported(api, Kernel32Case::MappingOver4GiB));
-    }
-    if low == 0 {
-        if existing.is_some() {
-            return Err(unsupported(api, Kernel32Case::RefusedSpecForExistingName));
-        }
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    if let Some(shared) = existing {
-        let answered = existing_name(ctx, shared)?;
-        ctx.set_last_error(answered.error)?;
-        return Ok(Reply::Return(answered.value));
-    }
-    let Some(whole) = align_up(low, sake_mem::guest::To(PAGE)) else { return Err(unsupported(api, Kernel32Case::MappingOver4GiB)) };
-    let process = ctx.process();
-    let Ok(backing) = ctx.env().create_shared(process, u64::from(whole))? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
-    let handle = publish(ctx, backing, low, spec, name, None)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(handle.0))
-}
-
-/// `OpenFileMappingA`。
-///
-/// # 契約
-/// - 拒む: `read_name` の拒む名前と [`open_mapping`] の拒むもの
-/// - 後: 既定の ANSI コードページの名前の [`open_mapping`] の答え @test(sake::guests filemap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`open_mapping`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
-fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "OpenFileMappingA";
-    let name = crate::objects::read_name(ctx, API, name.get())?;
-    open_mapping(ctx, API, (access.0, inherit.0), name)
-}
-
-/// `OpenFileMappingW`。
-///
-/// # 契約
-/// - 拒む: `read_name_wide` の拒む名前と [`open_mapping`] の拒むもの
-/// - 後: UTF-16 の名前の [`open_mapping`] の答え (A 版の同じ名前と同じ写像) @test(sake::guests openw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`open_mapping`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
-fn open_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "OpenFileMappingW";
-    let name = crate::objects::read_name_wide(ctx, API, name.get())?;
-    open_mapping(ctx, API, (access.0, inherit.0), name)
-}
-
-/// 名前 `name` の写像を開く (OpenFileMappingA・OpenFileMappingW)。
-///
-/// # 契約
-/// - 拒む: 測っていない権利か継承する印なら `End`
-/// - 後: 名前が NULL なら ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND、空の名前とイベント・mutex・セマフォの名前なら ERROR_INVALID_HANDLE で NULL。写像なら権利 ([`open_rights`]) の新しいハンドルを返し、最後のエラーは変えない (guest/filemap.golden の named.open*・named.gone、guest/filemap2.golden の open.*・views_only.open・unmapped.open) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32), Name) -> Result<Reply, End>)]
-fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inherit): (u32, u32), name: Name) -> Result<Reply, End> {
-    let Some(rights) = open_rights(access) else { return Err(unsupported(api, Kernel32Case::UnmeasuredRights)) };
-    if inherit != 0 {
-        return Err(unsupported(api, Kernel32Case::InheritedMapping));
-    }
-    let name = match name.into_opening() {
-        Ok(name) => name,
-        Err(error) => return ctx.fail(error, 0),
-    };
-    match ctx.dll().objects.find(&name) {
-        None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
-        Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),
-        Some(Shared::Section(key)) => Ok(Reply::Return(section_handle(ctx, key, rights)?.0)),
-    }
-}
-
-/// # 契約
-/// - 拒む: [`map_view`] の拒むもの
-/// - 後: 利用者の範囲の空きへの [`map_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`map_view`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, ByteSize)) -> Result<Reply, End>)]
-fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (Handle, AccessMask, Number, Number, ByteSize)) -> Result<Reply, End> {
-    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, DataLength(size.0), Va::new(0)))
-}
-
-/// # 契約
-/// - 拒む: [`map_view`] の拒むもの
-/// - 後: 先頭 `base` (0 は空きを探す) への [`map_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`map_view`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End>)]
-fn map_view_of_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size, base): (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End> {
-    map_view(ctx, "MapViewOfFileEx", (mapping, access, high, low, size, base))
-}
-
-/// 写像のハンドル `mapping` の見え方を置く (`base` が 0 なら空きを探す)。
-///
-/// # 契約
-/// - 拒む: 疑似ハンドル、写像でない (NULL でない) ハンドル、測っていないアクセス・組・範囲、4 GiB を超える位置、利用者の範囲の外の先頭、見え方の置き方の失敗なら `End`
-/// - 後: NULL のハンドルは ERROR_INVALID_HANDLE、[`allowed`] が拒めば ERROR_ACCESS_DENIED、[`span`] が拒めばそのエラー、先頭が 64 KiB に揃っていなければ ERROR_MAPPED_ALIGNMENT、置く所が空いていなければ ERROR_INVALID_ADDRESS で NULL。他は見え方を置いて先頭を返し、最後のエラーは変えない (guest/filemap.golden の view.*・placed.*) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End>)]
-fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access, high, low, size, base): (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End> {
-    pseudo(api, mapping.0)?;
-    if mapping.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    let (key, rights) = match ctx.core().handles.get(mapping) {
-        Some(Object::Section(key, rights)) => (key, rights),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => {
-            return Err(unsupported(api, Kernel32Case::MapViewOfOtherHandle));
-        }
-    };
-    let Some(kind) = view_kind(access.0) else { return Err(unsupported(api, Kernel32Case::UnmeasuredViewAccess)) };
-    if high.0 != 0 && allowed(ctx.dll().mappings.get(key).ok_or(state("ハンドルの写像が無い"))?.protect, rights, kind) == Allowed::Yes {
-        return Err(unsupported(api, Kernel32Case::MappingOver4GiB));
-    }
-    match viewed(ctx, api, (key, rights, kind), (low.0, size.0, base.get()))? {
-        Ok(at) => Ok(Reply::Return(at)),
-        Err(error) => ctx.fail(error, 0),
-    }
-}
-
-/// 写像 `key` の、`low` から `size` バイト (0 は終わりまで) の見え方を置く (`base` が 0 なら空きを探す)。
-///
-/// # 契約
-/// - 拒む: 測っていない組と範囲、利用者の範囲の外の先頭、見え方の置き方の失敗なら `End`
-/// - 後: 見え方の先頭か、[`allowed`]・[`span`]・先頭の揃い・空きで断る Windows のエラー。最後のエラーは変えない @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (SectionKey, SectionRights, ViewKind), (u32, u32, u32)) -> Result<Result<u32, WinError>, End>)]
-fn viewed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (key, rights, kind): (SectionKey, SectionRights, ViewKind), (low, size, base): (u32, u32, u32)) -> Result<Result<u32, WinError>, End> {
-    let section = ctx.dll().mappings.get(key).ok_or(state("ハンドルの写像が無い"))?;
-    match allowed(section.protect, rights, kind) {
-        Allowed::Yes => {}
-        Allowed::Denied => return Ok(Err(WinError::ACCESS_DENIED)),
-        Allowed::Unmeasured => return Err(unsupported(api, Kernel32Case::UnmeasuredViewAccess)),
-    }
-    let (offset, len) = match span(section.len, low, size, section.file.is_some()) {
-        Span::Valid(offset, len) => (offset, len),
-        Span::Refused(error) => return Ok(Err(error)),
-        Span::Unmeasured => return Err(unsupported(api, Kernel32Case::UnmeasuredViewSpan)),
-    };
-    if !base.is_multiple_of(VIEW_ALIGN) {
-        return Ok(Err(MAPPED_ALIGNMENT));
-    }
-    needs::map_view(ctx, api, sake::win::kernel32::vm::View { section: key, offset, kind }, len, Va::new(base))
 }
 
 /// ハンドル `mapping` の写像の、64 KiB の倍数の位置 `low` から `size` バイト (0 は終わりまで) を読むだけの見え方。windowscodecs の
@@ -459,102 +69,16 @@ fn viewed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (key, rights, kind
 ///
 /// # 契約
 /// - 前: `low` は 64 KiB の倍数 @caller
-/// - 拒む: 測っていない組と範囲、見え方の置き方の失敗なら `End`
-/// - 後: 写像でないハンドルは INVALID_HANDLE、2 GiB 以上は INVALID_PARAMETER、写像の終わりから後は ACCESS_DENIED で断る。他は見え方の先頭 @test(sake::guests wicsection::the_default_host_matches_windows)
+/// - 後: [`calls::read_view`] の答え @test(sake::guests wicsection::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End>)]
-pub fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, sake_geom::Span { start: low, len: size }: sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End> {
-    let Some(Object::Section(key, rights)) = ctx.core().handles.get(Handle(mapping)) else { return Ok(Err(WinError::INVALID_HANDLE)) };
-    if size > i32::MAX.unsigned_abs() {
-        return Ok(Err(WinError::code::<87>()));
-    }
-    if low >= ctx.dll().mappings.get(key).ok_or(state("ハンドルの写像が無い"))?.len {
-        return Ok(Err(WinError::ACCESS_DENIED));
-    }
-    viewed(ctx, api, (key, rights, ViewKind::Read), (low, size, 0))
+pub fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, range: sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End> {
+    calls::read_view(sections(ctx), Handle(mapping), range).map_err(|halt| ended(api, halt))
 }
 
-/// # 契約
-/// - 拒む: 見え方でない確保 (VirtualAlloc の領域と空きの他) の中のアドレス、外す途中の失敗なら `End`
-/// - 後: 見え方の中のアドレスなら (途中でも) 見え方を全て外して TRUE で最後のエラーは変えない。他は ERROR_INVALID_ADDRESS で FALSE (guest/filemap.golden の unmap.*・closed.*) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn unmap_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base,): (Va,)) -> Result<Reply, End> {
-    match needs::unmap_view(ctx, base.get())? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(error) => ctx.fail(error, FALSE),
-    }
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 見え方かイメージの中の、終わりを越えない範囲 (大きさ 0 も) なら TRUE で最後のエラーは変えない。他は ERROR_INVALID_ADDRESS で FALSE @test(sake::guests flushview::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
-fn flush_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base, size): (Va, DataLength)) -> Result<Reply, End> {
-    if needs::view_flushes(ctx, base, size.0) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_ADDRESS, FALSE) }
-}
-
-/// 同じ名前のオブジェクト `shared` がもうあるときの写像の作成の答え。
+/// 写像のハンドルを閉じた (CloseHandle) ことを数える ([`calls::close`])。
 ///
 /// # 契約
-/// - 拒む: ハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
-/// - 後: 写像ならその新しいハンドルと ERROR_ALREADY_EXISTS、他は 0 と ERROR_INVALID_HANDLE (guest/filemap.golden の named.*) @test(sake::guests filemap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ハンドルを入れた後で登録が無いと分かれば止まる
-pub fn existing_name(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared) -> Result<Answered, End> {
-    match shared {
-        Shared::Section(key) => Ok(Answered { value: section_handle(ctx, key, SectionRights::All)?.0, error: WinError::ALREADY_EXISTS }),
-        Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_) => Ok(Answered { value: 0, error: WinError::INVALID_HANDLE }),
-    }
-}
-
-/// 中身の入った実体 `backing` を、大きさ `len` の新しい写像として表と名前空間に入れ、そのハンドルを返す。
-///
-/// # 契約
-/// - 前: `backing` は呼び出し元のプロセスが参照を持つ、`len` をページへ切り上げた大きさの実体。`name` の名前のオブジェクトは無い @caller
-/// - 拒む: 鍵かハンドルが尽きれば `End`
-/// - 後: 新しい写像とそのハンドル @test(sake::guests filemap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 写像を入れた後でハンドルが尽きれば止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, BackingId, u32, (SectionProtect, bool), Option<ObjectName>, Option<FoldedPath>) -> Result<Handle, End>)]
-pub fn publish(ctx: &mut Ctx<'_, '_, Kernel32>, backing: BackingId, len: u32, (protect, reserve): (SectionProtect, bool), name: Option<ObjectName>, file: Option<FoldedPath>) -> Result<Handle, End> {
-    let process = ctx.process();
-    let key = ctx.dll_mut().mappings.insert(backing, process, len, protect, reserve, file)?;
-    let handle = ctx.parts().1.handles.insert(Object::Section(key, SectionRights::All)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().objects.insert(Shared::Section(key), name).map_err(state)?;
-    Ok(handle)
-}
-
-/// 写像 `key` の新しいハンドルを権利 `rights` で作り、名前空間のハンドルの数を一つ増やす。
-///
-/// # 契約
-/// - 前: `key` は名前空間に登録した写像 @caller
-/// - 拒む: 実体の参照かハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
-/// - 後: 新しいハンドル。呼び出し元のプロセスは写像の実体の参照を持つ (初めて開いたプロセスなら一つ得る) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照かハンドルを得た後で止まる
-pub fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: SectionRights) -> Result<Handle, End> {
-    let process = ctx.process();
-    let section = ctx.dll().mappings.get(key).ok_or(state("開く写像が無い"))?;
-    if !section.holders.contains(&process) {
-        let backing = section.backing;
-        or_limit(ctx.env().kernel.retain_backing(process, backing))?.map_err(End::Limit)?;
-        ctx.dll_mut().mappings.get_mut(key).ok_or(state("開く写像が無い"))?.holders.insert(process);
-    }
-    let handle = ctx.parts().1.handles.insert(Object::Section(key, rights)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().objects.opened(Shared::Section(key)).map_err(state)?;
-    Ok(handle)
-}
-
-/// 写像のハンドルを閉じた (CloseHandle) ことを数え、最後のハンドルなら名前を消す。見え方も無ければ写像の実体を放す。
-///
-/// # 契約
-/// - 前: ハンドルは表から外した @caller
-/// - 拒む: 登録が無いか、実体を放せなければ `End`
-/// - 後: 名前空間のハンドルの数が一つ減る。最後のハンドルなら名前が消え、見え方も無ければ写像を表から外して実体の参照を放した (guest/filemap2.golden の views_only.*) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: [`calls::close`] の結果 @test(sake::guests filemap2::the_default_host_matches_windows)
 pub(crate) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey) -> Result<(), End> {
-    match ctx.dll_mut().objects.closed(Shared::Section(key)).map_err(state)? {
-        Closed::Open => Ok(()),
-        Closed::Last => {
-            if let Some(unused) = ctx.dll_mut().mappings.handles_closed(key)? {
-                release(ctx.env(), unused)?;
-            }
-            Ok(())
-        }
-    }
+    calls::close(sections(ctx), key).map_err(|halt| ended("CloseHandle", halt))
 }
