@@ -1,8 +1,6 @@
 //! クエリの方法を、装置とクエリを持つ小さな表で動かす。
 
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
@@ -39,7 +37,7 @@ impl World {
     }
 
     fn lent(&mut self) -> Calling<'_> {
-        Calling { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Calling { objects: &mut self.objects, guest: Guest::sole(&mut self.env) }
     }
 
     fn issue(&mut self, flags: u32) -> Result<Answer, Halt> {

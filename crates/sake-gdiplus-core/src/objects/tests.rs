@@ -1,8 +1,7 @@
 //! 表の引き方と渡し方の性質。
 
-use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
+use kome::ProcessId;
 use proptest::prelude::*;
 use sake_winapi::guest::{Access, Cause, MemFault, Memory};
 
@@ -84,8 +83,7 @@ proptest! {
     fn give_adds_an_object_only_when_the_pointer_can_be_written(made in prop_oneof![0_u32..4, Just(u32::MAX)], out in 1_u32..4, object: u8) {
         let mut memory = One { at: 1, written: Vec::new() };
         let (mut count, mut table) = (made, BTreeMap::new());
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let got = give(Shelf { made: &mut count, table: &mut table }, &mut Guest::new(&mut memory, process), object, Va::new(out));
+        let got = give(Shelf { made: &mut count, table: &mut table }, &mut Guest::sole(&mut memory), object, Va::new(out));
         match upcoming(made) {
             None => {
                 prop_assert_eq!(got, Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())));
