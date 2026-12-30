@@ -1,7 +1,6 @@
 //! 詰め幅の表の判定の証明。
 
 use super::listed;
-use crate::text::ttf::Reader;
 
 /// 副表が二つまでの任意の表で、形 0 の最初の副表の組の数だけが答えを決めること。
 #[kani::proof]
@@ -14,7 +13,7 @@ fn gdi_kerning_listed() {
     table[6] = 0;
     table[7] = 8;
     let word = |at: usize| u16::from_be_bytes([table[at], table[at + 1]]);
-    let answer = listed(&Reader { bytes: &table });
+    let answer = listed(&table);
     if word(0) != 0 {
         assert!(answer.is_none());
         return;
