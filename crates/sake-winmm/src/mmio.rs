@@ -6,16 +6,15 @@
 //! guest/mmiowide.golden。
 
 mod installing;
-use self::installing::{mmio_install_io_proc_a, mmio_install_io_proc_w, mmio_send_message};
+use self::installing::mmio_send_message;
 mod chunks;
 use self::chunks::{mmio_descend, mmio_ascend, mmio_create_chunk, mmio_string_to_fourcc_a, mmio_string_to_fourcc_w};
 mod buffered;
-use self::buffered::{mmio_close, mmio_read, mmio_write, mmio_seek, mmio_get_info, mmio_set_info, mmio_set_buffer, mmio_flush, mmio_advance};
+use self::buffered::{mmio_close, mmio_read, mmio_write, mmio_seek, mmio_set_buffer, mmio_flush, mmio_advance};
 pub(crate) mod run;
 
 use sake_save::Save;
 use sake::win::args::Flags;
-use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -26,11 +25,14 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake_winmm_core::riff::Chunk;
-use sake_winmm_core::mmio::open::Handles;
+use sake_winmm_core::mmio::calls::{BuiltIn, Handling, INVALID_HANDLE, InstallProcedure, get_info, set_info};
+use sake_winmm_core::mmio::table::{Hmmio, Mmio, Opened};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::state;
 use sake_winmm_core::mmio::{ALLOCATED, File, INFO_WORDS};
-use sake_winmm_core::mmio::want::{DONE, Device, FAILED, Call as Operation};
+use sake_winmm_core::mmio::want::{ Device, FAILED, Call as Operation};
 use sake_winmm_core::mmio::{ASKING, FLAGS_AT};
-use sake_winmm_core::mmio::procs::{DISK, MEMORY, Procedures, Request, extension};
+use sake_winmm_core::mmio::procs::{DISK, MEMORY, extension};
 use sake_winmm_core::mmio::fourcc::fourcc;
 use self::run::{Asked, Job, advance};
 use super::Winmm;
@@ -45,13 +47,13 @@ pub static APIS: [Api; 19] = [
     api!(Winmm, "mmioRead", mmio_read),
     api!(Winmm, "mmioWrite", mmio_write),
     api!(Winmm, "mmioSeek", mmio_seek),
-    api!(Winmm, "mmioGetInfo", mmio_get_info),
-    api!(Winmm, "mmioSetInfo", mmio_set_info),
+    api!(Winmm, "mmioGetInfo", narrow pure(handling) get_info),
+    api!(Winmm, "mmioSetInfo", narrow pure(handling) set_info),
     api!(Winmm, "mmioSetBuffer", mmio_set_buffer),
     api!(Winmm, "mmioFlush", mmio_flush),
     api!(Winmm, "mmioAdvance", mmio_advance),
-    api!(Winmm, "mmioInstallIOProcA", mmio_install_io_proc_a),
-    api!(Winmm, "mmioInstallIOProcW", mmio_install_io_proc_w),
+    api!(Winmm, "mmioInstallIOProcA", narrow step(installing) InstallProcedure),
+    api!(Winmm, "mmioInstallIOProcW", narrow step(installing) InstallProcedure),
     api!(Winmm, "mmioSendMessage", mmio_send_message),
     api!(Winmm, "mmioDescend", mmio_descend),
     api!(Winmm, "mmioAscend", mmio_ascend),
@@ -60,47 +62,19 @@ pub static APIS: [Api; 19] = [
     api!(Winmm, "mmioStringToFOURCCW", mmio_string_to_fourcc_w),
 ];
 
-/// MMSYSERR_INVALHANDLE。
-const INVALID_HANDLE: u32 = 5;
 /// NULL の HMMIO の mmioDescend の答え (Windows 実機 guest/mmiomem.golden の null.descend)。
 const DESCEND_INVALID_HANDLE: u32 = 0x102;
 /// NULL の HMMIO の mmioCreateChunk と mmioAscend の答え (guest/mmiowrite.golden の zero.create・zero.ascend)。
 const CHUNK_INVALID_HANDLE: u32 = 0x107;
 /// mmioStringToFOURCC の MMIO_TOUPPER。
 const MMIO_TOUPPER: u32 = 0x10;
-/// 開いたファイル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Opened {
-    /// 状態。
-    file: File,
-    /// 中身を持つもの。
-    device: Device,
-}
-
-/// プロセスの mmio の状態。
-#[derive(Debug, Default, Save)]
-pub struct Mmio {
-    /// 開いたファイル。
-    open: BTreeMap<u32, Opened>,
-    /// 据えた手続き。
-    procedures: Procedures,
-    /// 次の HMMIO (0 なら [`FIRST_MMIO`])。
-    next: u32,
-    /// mmio の関数を一度でも呼んだ (初めての呼び出しは最後のエラーを 0 にする。guest/mmiomem.golden の open、
-    /// guest/mmiofirst.golden の plain)。
-    used: bool,
-    /// 空でない名前を一度でも大文字にした (初めては最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。
-    /// guest/mmiofirst.golden の upper、guest/mmioname.golden の ext.plus)。
-    raised: bool,
-}
-
 /// プロセスで初めての mmio の呼び出しなら、最後のエラーを 0 にする。
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書く kome の失敗なら `End`
 /// - 後: 初めてなら最後のエラーが 0 で、以後は変えない @test(sake::guests mmiofirst::the_default_host_matches_windows)
 fn first_use(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    if core::mem::replace(&mut ctx.dll_mut().mmio.used, true) {
+    if !ctx.dll_mut().mmio.first_use() {
         return Ok(());
     }
     ctx.set_last_error(WinError::SUCCESS)
@@ -112,7 +86,7 @@ fn first_use(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 拒む: 最後のエラーを書く kome の失敗なら `End`
 /// - 後: 初めてなら最後のエラーが ERROR_SXS_KEY_NOT_FOUND で、以後は変えない @test(sake::guests mmiofirst::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
 fn first_raise(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    if core::mem::replace(&mut ctx.dll_mut().mmio.raised, true) {
+    if !ctx.dll_mut().mmio.first_raise() {
         return Ok(());
     }
     ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)
@@ -121,14 +95,32 @@ fn first_raise(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// 関数 `api` の引数の番号 `handle` のファイル。
 ///
 /// # 契約
-/// - 拒む: 渡したことの無い番号 (Windows では読めない番地になりうる) なら `api` の `Unsupported`
+/// - 拒む: [`Mmio::opened`] の拒む番号は `api` の `Unsupported`
 /// - 後: 開いていればそのファイル。NULL と閉じた番号は `None` @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
 fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
-    let found = winmm.mmio.open.get(&handle).copied();
-    if found.is_none() && handle != 0 && !Handles(winmm.mmio.next).issued(handle) {
-        return Err(unsupported(api, WinmmCase::UnopenedMmio));
+    winmm.mmio.opened(Hmmio(handle)).map_err(|case| unsupported(api, case))
+}
+
+/// mmio の関数の借りる状態。
+fn handling<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Handling<'a> {
+    let process = ctx.process();
+    let (winmm, _, env) = ctx.parts();
+    Handling { guest: sake::win::step::Guest::new(env, process), mmio: &mut winmm.mmio }
+}
+
+/// 手続きの表を借りる。
+fn installing<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> &'a mut Mmio {
+    &mut ctx.dll_mut().mmio
+}
+
+impl Carry<Winmm> for BuiltIn {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(built_in(ctx, if self.memory { MEMORY } else { DISK })?, keep))
     }
-    Ok(found)
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("手続きの番地はその場で分かる"))
+    }
 }
 
 /// 開いた `handle` のファイルで関数 `operation` を進め始める。
@@ -244,9 +236,7 @@ fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info
     if device == Device::Memory && flags.0 & ASKING != 0 {
         return Err(unsupported(api, WinmmCase::OtherMmioOpen));
     }
-    let mmio = &mut ctx.dll_mut().mmio;
-    let (handle, next) = Handles(mmio.next).issue().ok_or(unsupported(api, WinmmCase::MmioHandlesExhausted))?;
-    mmio.next = next;
+    let Hmmio(handle) = ctx.dll_mut().mmio.issue().ok_or(unsupported(api, WinmmCase::MmioHandlesExhausted))?;
     let asked = Some(Asked { info: info.get(), name: name.get(), wide });
     advance(ctx, Job { handle, device, operation: Operation::Open { named: name.get() != 0 }, start: file, past: Vec::new(), name: text, asked, waiting: None })
 }
