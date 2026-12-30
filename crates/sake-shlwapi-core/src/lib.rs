@@ -12,6 +12,7 @@ pub mod path;
 pub mod search;
 pub mod spec;
 pub mod url;
+pub mod view;
 
 #[cfg(test)]
 mod testing;

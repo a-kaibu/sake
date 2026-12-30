@@ -7,8 +7,9 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{Finding, Prepared, Searching, StrRStrIW, StrStrA, StrStrW, prepared};
+use super::{Finding, Prepared, StrRStrIW, StrStrA, StrStrW, prepared};
 use crate::testing::{place, process};
+use crate::view::Texts;
 
 /// `text` と `wanted` を置いたメモリ。番地は 0x1000 と 0x2000。
 fn memory(text: &str, wanted: &str, wide: bool) -> BTreeMap<u32, u8> {
@@ -20,8 +21,8 @@ fn memory(text: &str, wanted: &str, wide: bool) -> BTreeMap<u32, u8> {
     memory
 }
 
-fn searching(memory: &mut BTreeMap<u32, u8>) -> Searching<'_> {
-    Searching { guest: Guest::new(memory, process()), code_page: CodePage::Western }
+fn searching(memory: &mut BTreeMap<u32, u8>) -> Texts<'_> {
+    Texts { guest: Guest::new(memory, process()), code_page: CodePage::Western }
 }
 
 /// 準備を `reply` で済ませた答え。
