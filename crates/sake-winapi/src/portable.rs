@@ -44,7 +44,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{CredentialAt, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -162,7 +162,7 @@ crate::portable_low! {
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,
-    GlEnum, GlInt, TimerNumber, DeviceNumber, FeatureLevel, Revision, SidKind,
+    GlEnum, GlInt, TimerNumber, DeviceNumber, FeatureLevel, Revision, SidKind, Hcolorspace,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

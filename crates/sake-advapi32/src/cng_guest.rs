@@ -3,13 +3,15 @@
 use sake_advapi32_core::random::Stream;
 use sake::end::End;
 use sake::guest::{Va, host_len};
+use sake::win::word::Word;
+use sake::win::portable::PaddingAt;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::cases::Case;
 use sake::win::args::Capacity;
 use sake::win::ctx::{Ctx, DllState};
-use sake_cng_core::{Hash, InfoForm, Output, Padding};
+use sake_cng_core::{Hash, InfoForm, Output, Padding, Pointers};
 
 /// 読むバイト列の上限 (これより長いものは測っていない)。
 const BYTES_LIMIT: usize = 1 << 16;
@@ -61,6 +63,31 @@ pub(crate) fn word_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, a
     Ok(u32::from_le_bytes(*word))
 }
 
+/// `at` の番地の欄 (幅 `width`) を読む。
+///
+/// # 契約
+/// - 拒む: 読めないか、4 GiB から先の番地は `Unsupported`
+/// - 後: 番地 @test(sake::guests x64ncrypt::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+pub(crate) fn pointer_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, width: Word) -> Result<Va, End> {
+    match width {
+        Word::Narrow => Ok(Va::new(word_at(ctx, refusal, at)?)),
+        Word::Wide => {
+            let bytes = bytes_at(ctx, refusal, at, Capacity(8))?;
+            let Some(pointer) = bytes.first_chunk::<8>() else { return Err(refusal.end()) };
+            u32::try_from(u64::from_le_bytes(*pointer)).map(Va::new).map_err(|_| refusal.end())
+        }
+    }
+}
+
+/// 呼んだ幅の番地の欄。
+pub(crate) const fn pointers(width: Word) -> Pointers {
+    match width {
+        Word::Narrow => Pointers::Four,
+        Word::Wide => Pointers::Eight,
+    }
+}
+
 /// `at` へ書く。書けなければ `Unsupported`。
 pub(crate) fn write<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, bytes: &[u8]) -> Result<(), End> {
     match abi::write_bytes(ctx.process(), ctx.env(), at, bytes).or_fault()? {
@@ -105,14 +132,15 @@ fn text_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, limi
 /// - 拒む: 読めないもの、測っていないハッシュの名前、名前が NULL の PSS は `Unsupported`
 /// - 後: NULL なら無し。PKCS1 か PSS の形で読み、形を言わない旗では読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-fn padding_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, form: InfoForm) -> Result<Padding, End> {
+fn padding_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, info: PaddingAt, form: InfoForm) -> Result<Padding, End> {
+    let at = info.at();
     if at.get() == 0 {
         return Ok(Padding::None);
     }
     if form == InfoForm::Unread {
         return Ok(Padding::Unread);
     }
-    let name = Va::new(word_at(ctx, refusal, at)?);
+    let name = pointer_at(ctx, refusal, at, info.width())?;
     let hash = match name_at(ctx, refusal, name)? {
         Some(name) => Some(Hash::named(&name).ok_or(refusal.end())?),
         None => None,
@@ -121,12 +149,12 @@ fn padding_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, f
         return Ok(Padding::Pkcs1(hash));
     }
     let hash = hash.ok_or(refusal.end())?;
-    let salt = host_len(word_at(ctx, refusal, Va::new(at.get().wrapping_add(4)))?);
+    let salt = host_len(word_at(ctx, refusal, Va::new(pointers(info.width()).after_one(at.get())))?);
     Ok(Padding::Pss { hash, salt })
 }
 
 /// 署名と確かめの引数: 形 `form` で読んだ padding info と、ハッシュ。
-pub(crate) fn signed_input<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, form: InfoForm, (padding, hash, length): (Va, Va, Capacity)) -> Result<(Padding, Vec<u8>), End> {
+pub(crate) fn signed_input<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, form: InfoForm, (padding, hash, length): (PaddingAt, Va, Capacity)) -> Result<(Padding, Vec<u8>), End> {
     let padding = padding_at(ctx, refusal, padding, form)?;
     Ok((padding, bytes_at(ctx, refusal, hash, length)?))
 }

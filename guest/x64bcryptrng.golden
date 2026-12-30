@@ -1,0 +1,46 @@
+bcryptrng: start
+module=1!0
+open.rng=0 h
+open.lower=c00000bb u
+open.provider=0 h
+open.empty=c000000d u
+open.null.name=c000000d u
+open.null.out=c000000d u
+open.flags.bad=c000000d u
+open.flags.hmac=c000000d u
+open.flags.reusable=c000000d u
+open.mixed=c00000bb u
+open.provider.lower=0 h
+open.provider.empty=0 h
+handle=0 filled
+handle.again=0 filled
+handle.provider=0 filled
+handle.entropy=0 filled
+handle.preferred=c000000d same
+handle.zero=0 same
+handle.null=c000000d same
+handle.null.zero=c000000d same
+handle.flag4=c000000d same
+none=c0000008 same
+preferred=0 filled
+preferred.entropy=0 filled
+preferred.zero=0 same
+preferred.null=c000000d same
+preferred.null.zero=c000000d same
+preferred.flag4=c000000d same
+entropy.only=c0000008 same
+none.null=c0000008 same
+none.flag4=c0000008 same
+handle.null.flag4=c000000d same
+handle.large=0 filled
+close.null=c0000008
+close.flags=0
+close.rng=c0000008
+close.provider=0
+closed.handle=c0000008 same
+flags.open pppppppppppppppppppppppppppppppp
+flags.close oooooooooooooooooooooooooooooooo
+flags.handle oppppppppppppppppppppppppppppppp
+flags.preferred oopppppppppppppppppppppppppppppp
+flags.none hohhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+bcryptrng: end

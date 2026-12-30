@@ -13,7 +13,7 @@ use sake_d3d9_core::d3d9::surface::{Cuboid, Shape};
 use super::image::{Extent, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY, POOL_DEFAULT, known_lock, put_or_raise};
 use super::object::{Kind, VolumeLevel};
 use super::resource::identify;
-use super::texture::{Form, Place, Request, USAGE_DYNAMIC, create, give_level};
+use super::texture::{Form, Numbers, Place, Request, USAGE_DYNAMIC, create, give_level};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -44,7 +44,7 @@ pub(super) fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, h
 /// - 失敗: 変えうる ctx — 段のオブジェクトを作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    give_level(ctx, "IDirect3DVolumeTexture9::GetVolumeLevel", this.0, Place::of(0, level.0), out.get())
+    give_level(ctx, "IDirect3DVolumeTexture9::GetVolumeLevel", this.0, Place::of(Numbers { face: 0, level: level.0 }), out.get())
 }
 
 /// 立体の段のオブジェクト `this` の指す段。

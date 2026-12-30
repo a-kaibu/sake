@@ -65,7 +65,7 @@ impl ArmExec<'_> {
                 self.set(rd, size, value);
             }
             Data::Divide { signed, size, rd, rn, rm } => self.divide(signed, size, rd, rn, rm),
-            Data::Crc { .. } => return None,
+            Data::Crc { poly, width, rd, rn, rm } => self.crc(poly, width, rd, rn, rm),
             Data::Unary { op, size, rd, rn } => self.unary(op, size, rd, rn),
             Data::MultiplyAdd { op, size, rd, rn, rm, ra } => {
                 let (x, y) = (self.reg(rn), self.reg(rm));

@@ -11,6 +11,7 @@ description = "Direct3D 8 と 9 の、ゲストにも実行にも触れない計
 [dependencies]
 kome.workspace = true
 sake-core.workspace = true
+sake-gdi32-core.workspace = true
 sake-ordered.workspace = true
 sake-winapi.workspace = true
 sake-user32-core.workspace = true

@@ -68,6 +68,7 @@ mod child;
 pub(super) mod children;
 use super::{Family, Hwnd, Life, Rect, Role};
 use sake_user32_core::placing::Placing;
+use sake_user32_core::dialog::calls::child_by_id;
 use sake_user32_core::dialog::window::{DS_ABSALIGN, DS_CENTER, TemplateStyle, created, frame_bits, kept_frame, measured};
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
@@ -209,27 +210,6 @@ pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> 
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
-}
-
-/// 親 `parent` の、番号 `id` の (直の) 子。
-///
-/// # 契約
-/// - 拒む: 親が無いか、番号が `id` の子が無ければ `None`
-/// - 後: 子の並びの順で最初の、番号が `id` の子 @test(sake::guests dialog::the_default_host_matches_windows)
-fn child_by_id(user: &User, parent: Hwnd, id: u32) -> Option<Hwnd> {
-    let window = user.windows.get(&parent)?;
-    let children: Vec<(Hwnd, Family)> = window.children.iter().filter_map(|child| user.windows.get(child).map(|entry| (*child, entry.family))).collect();
-    first_item(&children, parent, id)
-}
-
-/// 子の並び `children` (番号と家族の位置) のうち、親 `parent` の番号 `id` の最初の子。
-///
-/// # 契約
-/// - 拒む: 当てはまる子が無ければ `None`
-/// - 後: 並びの順で最初の、家族の位置が (`parent` の子、番号 `id`) の子 (Windows 実機 guest/dialog.golden の item.ok・item.missing) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_item_lookup)
-#[must_use]
-pub fn first_item(children: &[(Hwnd, Family)], parent: Hwnd, id: u32) -> Option<Hwnd> {
-    children.iter().find(|(_, family)| *family == Family::Child { parent, id }).map(|(child, _)| *child)
 }
 
 /// ダイアログの最初の WS_TABSTOP の子 (WS_VISIBLE があり WS_DISABLED が無いもの)。

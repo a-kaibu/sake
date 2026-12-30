@@ -286,7 +286,7 @@ process_globals = []
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi", "sake-user32-core"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-gdi32-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi", "sake-user32-core"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -779,7 +779,7 @@ process_globals = []
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
+dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1173,7 +1173,7 @@ process_globals = []
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered", "sake-num"]
+dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered", "sake-num", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1183,7 +1183,7 @@ process_globals = []
 
 [component.sake-shlwapi-core]
 about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-tablegen", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs"]
@@ -1286,7 +1286,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 211
+calculations = 210
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

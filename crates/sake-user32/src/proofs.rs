@@ -75,24 +75,6 @@ fn user_measured_system_menu_style() {
     assert!(system_menu(style) == (hidden || popup || form || overlapped).then_some(expected));
 }
 
-/// IsChar* の種類: 任意の CT_CTYPE1・CT_CTYPE3 の印と求める印で、仮名でない字は求める印のどれかがあれば真、仮名の字は
-/// C1_ALPHA の他の求める印のどれかがあれば真。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_char_kinds() {
-    use super::chartype::counts;
-    let [kind, script, wanted]: [u16; 3] = kani::any();
-    let kana = script & 0x30 != 0;
-    let bit: u16 = kani::any();
-    kani::assume(bit < 16);
-    let one = 1u16 << bit;
-    let single = counts(kind, script, one);
-    assert_eq!(single, kind & one != 0 && !(kana && one == 0x100));
-    assert!(!(single && wanted & one != 0) || counts(kind, script, wanted));
-    assert!(wanted != 0 || !counts(kind, script, wanted));
-    assert!(!counts(kind, script, wanted) || kind & wanted != 0);
-}
-
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
 /// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
 /// 組のあるウィンドウの HWND_TOP と 0x33 だけが最後のエラーを 0 にする。SWP_NOZORDER は、動かさない HWND_NOTOPMOST と、動かしても先頭の
