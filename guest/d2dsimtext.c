@@ -63,7 +63,7 @@ static void one(float em, DWORD first, float x, float y) {
 }
 
 /* 文字の滑らかさ (既定、濃淡、なし) と、ビットマップのある大きさと無い大きさ。 */
-static void face(DWORD weight, DWORD style) {
+static void styled(DWORD weight, DWORD style) {
     static const float ems[] = {13.0f, 16.0f, 23.0f};
     static const DWORD modes[] = {0, 2, 3};
     DWORD i, m;
@@ -84,9 +84,9 @@ void entry(void) {
     paint_start("d2dsimtext");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     ink = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
-    face(700, 0);
-    face(400, 2);
-    face(700, 2);
+    styled(700, 0);
+    styled(400, 2);
+    styled(700, 2);
     release(ink);
     release(writer);
     release(target);
