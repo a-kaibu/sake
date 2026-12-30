@@ -14,6 +14,7 @@ pub mod cleartype;
 pub mod dc;
 pub mod drawing;
 pub mod factory;
+pub mod figures;
 pub mod image;
 pub mod interfaces;
 pub mod layer;
@@ -27,6 +28,16 @@ pub mod text;
 pub mod values;
 pub mod wic;
 pub mod wictarget;
+
+/// 番地で引く物の参照。
+pub trait References {
+    /// 番地 `at` の物の参照を一つ増やす。
+    ///
+    /// # Errors
+    ///
+    /// 物でなければ `NotObject`、数があふれれば資源の上限。
+    fn add_ref(&mut self, at: u32) -> Result<(), sake_winapi::step::Halt>;
+}
 
 /// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -7,6 +7,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::References;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 
@@ -39,7 +40,7 @@ pub struct Radial<'a> {
 }
 
 /// ブラシとレイヤーの物を番地で引く。どの方法も、その種類でなければ `None`。
-pub trait Brushes {
+pub trait Brushes: References {
     /// 番地 `at` のブラシ (どの種類でも) の濃さと変換。
     fn look(&mut self, at: u32) -> Option<&mut Look>;
     /// 番地 `at` の単色のブラシの色。
@@ -50,12 +51,6 @@ pub trait Brushes {
     fn radial(&mut self, at: u32) -> Option<Radial<'_>>;
     /// 番地 `at` のレイヤーの大きさ。
     fn layer(&self, at: u32) -> Option<[Real; 2]>;
-    /// 番地 `at` の物の参照を一つ増やす。
-    ///
-    /// # Errors
-    ///
-    /// 物でなければ `NotObject`、数があふれれば資源の上限。
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt>;
 }
 
 /// 値の方法の借りる状態。
