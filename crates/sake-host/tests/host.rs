@@ -149,3 +149,13 @@ mod host {
         }
     }
 }
+
+#[test]
+fn a_filled_payload_holds_what_was_written() {
+    let filled = sake_host::Payload::filled(4, |bytes| {
+        bytes.copy_from_slice(b"sake");
+        Ok::<(), ()>(())
+    });
+    assert_eq!(filled.map(|payload| payload.bytes().to_vec()), Ok(b"sake".to_vec()));
+    assert!(sake_host::Payload::filled(2, |_| Err("refused")).is_err_and(|why| why == "refused"));
+}

@@ -190,7 +190,7 @@ impl HostPath {
 /// 大文字と小文字の違いを除いた道筋。同じファイルかどうかの照合と、道筋ごとの表の鍵に使う。[`HostPath::folded`] だけが
 /// 作るので、畳んでいない道筋で開いているファイルを照合する誤り (共有の衝突を見落とす) は型で書けない。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct FoldedPath(Box<[Wtf8]>);
+pub struct FoldedPath(std::rc::Rc<[Wtf8]>);
 
 impl FoldedPath {
     /// 畳んだ道筋を取り出す (道筋を自分で組み立てて鍵にする記憶域の表に使う)。
@@ -199,7 +199,7 @@ impl FoldedPath {
     /// - 後: 各々の名前を畳んだ道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn into_path(self) -> HostPath {
-        HostPath(self.0.into_vec())
+        HostPath(self.0.to_vec())
     }
 
     /// 畳んだ名前の列。
@@ -302,49 +302,8 @@ pub enum Transfer {
     },
 }
 
-/// 書き込みの内容: 要求を出した時点のゲストのメモリの写し (一つの不変のバッファ) と、まだ書いていない
-/// 部分の始まり。
-///
-/// 非同期の書き込みの間にゲストは元のメモリを変え・解放しうるので、要求の時点の内容を持つ。短い転送の
-/// 続き ([`Transfer::after`]) と、ホストへ渡す写し (clone) はバッファを共有し、始まりだけを進める:
-/// N バイトを c バイトずつ終えるホストでも、写すのは最初の N バイトだけ (続きごとに残りを写すと
-/// O(N²/c)。レビュー ada52fb7 §2)。
-#[derive(Clone, Debug, Save)]
-#[save(valid = |payload: &Payload| payload.start <= payload.whole.len())]
-pub struct Payload {
-    whole: std::rc::Rc<[u8]>,
-    start: usize,
-}
-
-impl Payload {
-    /// `bytes` の全体。
-    ///
-    /// # 契約
-    /// - 後: `bytes` の全体を内容とする (写しは作らない) @test(a_continuation_starts_where_the_moved_bytes_end)
-    #[must_use]
-    pub fn new(bytes: Vec<u8>) -> Payload {
-        Payload { whole: bytes.into(), start: 0 }
-    }
-
-    /// まだ書いていない内容。
-    ///
-    /// # 契約
-    /// - 後: 始まりから終わりまでの内容 @test(a_continuation_starts_where_the_moved_bytes_end)
-    #[must_use]
-    pub fn bytes(&self) -> &[u8] {
-        self.whole.get(self.start..).absent(Absent::PastEnd, &[])
-    }
-
-    /// 先頭の `done` バイトの後 (バッファを共有する)。
-    ///
-    /// # 契約
-    /// - 拒む: `done` が長さを超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
-    /// - 後: 始まりを `done` 進めた内容。バッファは写さない @test(a_partly_completed_write_copies_its_data_once)
-    fn skip(&self, done: usize) -> Option<Payload> {
-        let start = self.start.checked_add(done).filter(|start| *start <= self.whole.len())?;
-        Some(Payload { whole: std::rc::Rc::clone(&self.whole), start })
-    }
-}
+mod payload;
+pub use payload::Payload;
 
 impl PartialEq for Payload {
     /// 内容が同じ (バッファの共有や始まりの位置によらない)。

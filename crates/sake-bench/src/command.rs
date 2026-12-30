@@ -26,7 +26,8 @@ use crate::contracts::evaluate;
 use crate::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
 use std::collections::BTreeSet;
 
-use crate::table::{Comparison, EXTENSION, INSTRUCTIONS, Increase, Table, compare, read, write};
+use crate::report::{append_summary, broken};
+use crate::table::{EXTENSION, INSTRUCTIONS, Increase, Table, compare, read, write};
 use sake_harness::Scratch;
 /// 表のディレクトリの中の、生成物の一覧のディレクトリ。
 const LISTINGS: &str = "codegen";
@@ -130,13 +131,7 @@ fn execute(args: &Args) -> Result<u8, String> {
         let lines: String = verdicts.iter().map(|verdict| verdict.json() + "\n").collect();
         std::fs::write(out, lines).map_err(|error| format!("{}: {error}", out.display()))?;
     }
-    let broken: Vec<_> = verdicts.iter().filter(|verdict| !verdict.holds()).collect();
-    if !broken.is_empty() {
-        eprintln!("sake-bench: {} の性能契約が破れた (診断は標準出力の JSON の行):", broken.len());
-        for verdict in &broken {
-            eprintln!("  {}/{}: {}", verdict.contract.rule, verdict.contract.case, verdict.contract.about);
-            println!("{}", verdict.json());
-        }
+    if broken(&verdicts, args.instructions) {
         return Ok(FAILED);
     }
     eprintln!("sake-bench: {} の性能契約を守った", verdicts.len());
@@ -192,24 +187,6 @@ fn execute(args: &Args) -> Result<u8, String> {
         }
         Ok(FAILED)
     }
-}
-
-/// 照らし合わせの結果 `comparison` を Markdown でファイル `out` の末尾へ足す (CI の要約)。
-fn append_summary(out: &Path, comparison: &Comparison) -> Result<(), String> {
-    use std::io::Write as _;
-    let mut text = String::from("### 性能の数 (変更前との差)\n\n");
-    if comparison.failures.is_empty() && comparison.notes.is_empty() {
-        text.push_str("変わった数は無い。\n");
-    }
-    for failure in &comparison.failures {
-        text.push_str(&format!("- ❌ {failure}\n"));
-    }
-    for note in &comparison.notes {
-        text.push_str(&format!("- {note}\n"));
-    }
-    text.push('\n');
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(out).map_err(|error| format!("{}: {error}", out.display()))?;
-    file.write_all(text.as_bytes()).map_err(|error| format!("{}: {error}", out.display()))
 }
 
 /// シナリオ `names` のそれぞれを Cachegrind の下で動かした、ホストの CPU の命令の数。CPU の数だけ同時に動かす

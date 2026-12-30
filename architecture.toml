@@ -89,9 +89,9 @@ process_globals = []
 
 [component.sake-bench]
 about = "性能を数で守るゲート (開発の道具 `sake-bench`): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
-dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows"]
+dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows", "serde_json"]
 unsafe = false
-host_io = ["build.rs", "src/command.rs", "src/main.rs"]
+host_io = ["build.rs", "src/command.rs", "src/main.rs", "src/report.rs", "src/sites.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

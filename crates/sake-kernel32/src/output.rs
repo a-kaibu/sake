@@ -85,7 +85,7 @@ pub fn held_by_reader<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, 
 pub fn write_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, data: Vec<u8>) -> Result<Option<IoId>, End> {
     let mut ctx = ctx.base::<Kernel32>();
     let token = ctx.core().files.get(file).ok_or(state("書き出すファイルが表に無い"))?.token();
-    let transfer = writing(&mut ctx, (file, token), 0, data)?;
+    let transfer = writing(&mut ctx, (file, token), 0, sake::host::Payload::new(data))?;
     issue(&mut ctx, Outgoing::Storage(transfer), Some(file))
 }
 

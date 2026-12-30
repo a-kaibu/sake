@@ -20,7 +20,7 @@ use crate::win::kernel32::needs;
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Create, FileToken, HostPath, OpenHow, StorageError, Stream, Transfer};
+use crate::host::{Create, FileToken, HostPath, OpenHow, Payload, StorageError, Stream, Transfer};
 use crate::svc::files::{self, FileKey, OpenFile, Opening, Share, Span, Usage};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
@@ -86,7 +86,7 @@ pub fn refuse(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, report: Report
 /// 同期の読み書きの、向きごとに違う部分。
 enum Request {
     Read { buffer: Va, len: u32 },
-    Write { data: Vec<u8> },
+    Write { data: Payload },
 }
 
 /// 読み書きできるハンドルの指すもの。
@@ -200,7 +200,7 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
         if barred {
             return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
         }
-        let data = match abi::read_vec(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
+        let data = match abi::read_payload(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
             Ok(data) => data,
             Err(fault) => return refuse(ctx, api, report, WinError::of_buffer(fault, Side::In)),
         };
@@ -213,7 +213,7 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
         (Request::Write { data }, Some((key, token, offset)), _) => {
             (Outgoing::Storage(writing(ctx, (key, token), offset, data)?), Direction::Write)
         }
-        (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
+        (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data: data.bytes().to_vec() }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
     let file = file_state.map(|(key, _, _)| key);
@@ -226,9 +226,8 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
 /// # 契約
 /// - 拒む: 写像の見え方へ書けなければ `End`
 /// - 後: 写像の見え方に `data` が見え、返した転送を出せばファイルへ同じ中身を書く @test(sake::guests filemapro::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (FileKey, FileToken), u64, Vec<u8>) -> Result<Transfer, End>)]
-pub fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Vec<u8>) -> Result<Transfer, End> {
-    let data = crate::host::Payload::new(data);
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (FileKey, FileToken), u64, Payload) -> Result<Transfer, End>)]
+pub fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Payload) -> Result<Transfer, End> {
     written(ctx, key, offset, &data)?;
     Ok(Transfer::Write { file: token, offset, data })
 }

@@ -78,24 +78,11 @@ impl Exe {
 /// 縦断シナリオのゲストが読むファイル。
 const HEADLESS_FILES: &[(&str, &[u8])] = &[("data.txt", sake_testkit::HEADLESS_DATA)];
 
-/// シナリオ `name` の、ファイルを置かず全てを一度に運ぶ形。
-///
-/// # 契約
-/// - 後: 名前 `name`、実行ファイル `exe`、実行器 `engine` の、ファイルも転送の区切りも無いシナリオ @test(the_scenarios_of_shard_0_exit)
-const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenario {
-    Scenario { name, exe: Exe::Built(exe), files: &[], engine, chunk: None }
-}
-
-/// 組み立てる実行ファイル `exe` を、ファイルを置かず一度に `chunk` バイトまで運ぶホストで動かすシナリオ。
-///
-/// # 契約
-/// - 後: 名前 `name`、組み立てる実行ファイル `exe`、実行器 `engine`、転送の区切り `chunk` のシナリオ @test(the_scenarios_of_shard_0_exit)
-const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: Option<u32>) -> Scenario {
-    Scenario { name, exe: Exe::Made(exe), files: &[], engine, chunk }
-}
+mod shapes;
+use shapes::{made, plain};
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 44] = [
+pub const SCENARIOS: [Scenario; 46] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -139,6 +126,8 @@ pub const SCENARIOS: [Scenario; 44] = [
     made("allocloop.2x.optimizing", synth::alloc_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("writeloop.1x.optimizing", synth::write_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
     made("writeloop.2x.optimizing", synth::write_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("rewriteloop.1x.optimizing", synth::rewrite_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("rewriteloop.2x.optimizing", synth::rewrite_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("write.quarter.whole", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, None),
     made("write.quarter.chunk4k", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, Some(4096)),
     made("write.full.whole", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, None),

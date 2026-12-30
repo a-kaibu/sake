@@ -21,6 +21,7 @@ use super::Env;
 use crate::win::{Reply, access_violation};
 use crate::end::End;
 use crate::guest::Va;
+use crate::host::Payload;
 use crate::mem::Memory;
 use crate::text::Wide;
 use crate::win::word::Word;
@@ -133,6 +134,15 @@ pub fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> 
     let mut bytes = vec![0u8; len];
     read_into(process, env, addr, &mut bytes)?;
     Ok(bytes)
+}
+
+/// [`read_vec`] と同じく読み、ホストへ渡す内容にする (確保は一度)。
+#[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Payload, GuestError>)]
+pub fn read_payload(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> Result<Payload, GuestError> {
+    if len > UNCHECKED {
+        probe(process, env, addr, len, sake_cpu::exec::Access::Read)?;
+    }
+    Payload::filled(len, |bytes| read_into(process, env, addr, bytes))
 }
 
 /// `addr` へ `bytes` を書く。
