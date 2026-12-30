@@ -7,7 +7,7 @@ use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, refuse};
 use super::needs;
-use super::object::{Object, create, release, stranger};
+use super::object::{Object, create, release};
 use super::made::shaper;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::state;
@@ -67,14 +67,6 @@ pub(super) fn turned_down(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, proper
         Ok(words) if known_device(words.into()) => Ok(None),
         Ok(_) => refuse(ctx, api, out, E_INVALIDARG).map(Some),
         Err(raised) => Ok(Some(raised)),
-    }
-}
-
-/// 方法 `api` を呼んだ装置 `this` の状態。
-pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
-    match dll.objects.kind_mut(this) {
-        Some(Object::Device(device)) => Ok(device),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 

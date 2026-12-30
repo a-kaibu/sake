@@ -33,6 +33,7 @@ pub mod state;
 pub mod stops;
 pub mod straight;
 pub mod surface;
+pub mod surfaces;
 pub mod canvases;
 pub mod text;
 pub mod unknown;
