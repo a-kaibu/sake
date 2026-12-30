@@ -507,6 +507,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/kani
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: kani
@@ -540,6 +541,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/kani
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: kani
