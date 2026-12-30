@@ -1,6 +1,14 @@
 //! 流れを何かの上に作る方法。
 
 use super::*;
+use crate::cases::WindowscodecsCase;
+use crate::hresult::code;
+use crate::objects::given;
+use sake::win::api::unsupported;
+use sake_windowscodecs_core::refusal::Refusal;
+use sake_num::Halves;
+use sake::win::ole32::flow::Spot;
+use sake::win::args::{AccessMask, DataLength, Offset};
 
 /// 流れ `number` を、ほかの流れを持つ `flow` で初期化する。
 ///
@@ -34,7 +42,7 @@ pub(super) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (
 ///
 /// # 契約
 /// - 拒む: IWICStream でない物と、ゲストの作った IStream なら `End`
-/// - 後: 流れの NULL は ERROR_INVALID_HANDLE の HRESULT、二度目は WINCODEC_ERR_WRONGSTATE。他は流れに参照を足し、`start` からの `size` バイト (64 ビット) の、自分の位置を持つ流れにして S_OK。元の流れに在るかは見ない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)
+/// - 後: 流れの NULL は ERROR_INVALID_HANDLE の HRESULT、二度目は WINCODEC_ERR_WRONGSTATE。他は流れに参照を足し、`start` からの `size` バイト (64 ビット) の、自分の位置を持つ流れにして S_OK。元の流れに在るかは見ない @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake_num::halves::tests::a_value_and_its_halves_name_each_other)
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Offset, Offset, DataLength, Offset)) -> Result<Reply, End>)]
 pub(super) fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_high, size, size_high): (ComObject, ComObject, Offset, Offset, DataLength, Offset)) -> Result<Reply, End> {
@@ -43,7 +51,7 @@ pub(super) fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, st
     if under.0 == 0 {
         return Ok(Reply::Return(code(Refusal::InvalidHandle)));
     }
-    let region = Flow::Region { under: under.0, start: joined(start.0, start_high.0), size: joined(size.0, size_high.0), at: Spot::At(0) };
+    let region = Flow::Region { under: under.0, start: Halves { low: start.0, high: start_high.0 }.whole(), size: Halves { low: size.0, high: size_high.0 }.whole(), at: Spot::At(0) };
     settled(flow::unset(ctx, number).and_then(|()| Ok(laid_over(ctx, API, number, under.0, region)?)))
 }
 
