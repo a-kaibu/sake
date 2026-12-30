@@ -17,9 +17,8 @@ use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
-use sake::win::error::WinError;
 use sake_gdi32::text::sysface::{Face, FontFile};
-use sake_gdi32::{Hgdi, Object, api};
+use sake_gdi32::api;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_ole32::flow;
 
@@ -34,26 +33,6 @@ use super::Gdiplus;
 pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool, End> {
     let (win, env) = ctx.whole();
     Ok(!win.notices(env, TlsReason::ThreadAttach)?.is_empty())
-}
-
-/// GDI のハンドル `dc` が DC か。
-///
-/// # 契約
-/// - 拒む: gdi32 に無いハンドルなら `None`
-/// - 後: DC なら真、他の GDI の物なら偽 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
-    ctx.under().gdi.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
-}
-
-/// DC `dc` にプログラムが選んでいる切り抜き。選んでいなければ限りが無い。
-///
-/// # 契約
-/// - 後: [`sake_gdi32::draw::program_clip`] の長方形を合わせた領域 @test(sake::guests gdipvis::the_default_host_matches_windows)
-pub(super) fn program_clip(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> clip::Area {
-    match sake_gdi32::draw::program_clip(&ctx.under().gdi, Hgdi(dc)) {
-        Some(rects) => covering(rects),
-        None => clip::Area::everything(),
-    }
 }
 
 /// gdi32 の長方形の並びを合わせた領域。
@@ -99,23 +78,6 @@ pub(super) fn read_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet
 pub(super) fn write_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet, rows: Range<u32>, values: &[u32]) -> Result<(), End> {
     let lent = lent(ctx, api, sheet)?;
     lent.write(&mut ctx.on::<Gdi>(), rows, values)
-}
-
-/// ウィンドウ `window` があるか。
-///
-/// # 契約
-/// - 後: user32 にウィンドウ `window` があれば真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
-    ctx.under().user.window(window).is_some()
-}
-
-/// 無いウィンドウ `window` の最後のエラー (user32 の [`sake_user32::imewnd::absent`])。
-///
-/// # 契約
-/// - 拒む: 既定の IME のウィンドウなら `Unsupported`
-/// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests gdipgfx::the_default_host_matches_windows)
-pub(super) fn absent_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> Result<WinError, End> {
-    sake_user32::imewnd::absent(&ctx.under().user, window)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。

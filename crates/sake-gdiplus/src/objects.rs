@@ -158,6 +158,11 @@ impl Objects {
         (tables, &mut self.fonts, &self.graphics)
     }
 
+    /// 描く先を作る関数が使う表: これまでに渡した物の数、描く先の表、絵の表。
+    pub(super) const fn creation_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Graphics>, &BTreeMap<u32, Image>) {
+        (&mut self.made, &mut self.graphics, &self.images)
+    }
+
     /// ポインタ `handle` の族。
     pub(super) fn family(&self, handle: u32) -> Option<&Family> {
         self.families.get(&handle)
