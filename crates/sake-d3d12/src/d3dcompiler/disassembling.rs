@@ -11,7 +11,7 @@ use sake::win::ctx::Ctx;
 use sake_d3d12_core::compiler::old_program;
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL, give};
-use super::container::open;
+use super::blob::open;
 use super::disassemble::{Look, Stop, text};
 use super::needs::c_text;
 
@@ -44,7 +44,7 @@ fn d3d_disassemble(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, comme
             Err(reply) => return Ok(reply),
         }
     }
-    let container = match open(ctx, data, size.0)? {
+    let container = match open(ctx, "D3DDisassemble", data, size.0)? {
         Ok(container) => container,
         Err(Reply::Return(_)) => return Ok(Reply::Return(E_FAIL)),
         Err(reply) => return Ok(reply),
