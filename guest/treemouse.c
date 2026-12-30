@@ -552,6 +552,10 @@ static void answered_keys(HWND parent) {
         put("\r\n");
         logging = FALSE;
         answered = FALSE;
+        /* 捨てる数がキーの分と戻り値の分で積まれるかを、続く二字で見る。 */
+        field("  a", (DWORD)SendMessageA(tree, 0x0102u, 0x61u, 1));
+        field("f", (DWORD)SendMessageA(tree, 0x0102u, 0x66u, 1));
+        put("\r\n");
         shown();
         close_tree(parent);
     }
