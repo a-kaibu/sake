@@ -1,7 +1,7 @@
 //! 変換を開く: 変換の選び方、旗、acmStreamOpen。
 
+use sake_msacm32_core::drivers::OpenArgs;
 use sake_msacm32_core::host::Listener;
-use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use sake_ordered::BTreeMap;
 use super::super::Msacm32;
@@ -117,25 +117,6 @@ pub(super) fn acm_stream_open(
         return Ok(reply);
     }
     open_built_in(ctx, args)
-}
-
-/// acmStreamOpen の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct OpenArgs {
-    /// HACMSTREAM を書く先。
-    pub(crate) out: u32,
-    /// HACMDRIVER。
-    pub(crate) driver: u32,
-    /// 元と先の形式。
-    pub(crate) from: u32,
-    pub(crate) to: u32,
-    /// WAVEFILTER。
-    pub(crate) filter: u32,
-    /// 知らせの受け手と、その値。
-    pub(crate) callback: u32,
-    pub(crate) instance: u32,
-    /// fdwOpen。
-    pub(crate) flags: u32,
 }
 
 /// Windows に入っている駆動部で流れを開く。引数の検めは済んでいる。

@@ -1,18 +1,20 @@
 //! 駆動部を足す・外す・開く・閉じる・説明を聞く手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
-use sake_msacm32_core::script::{Shown, Values};
-use sake_msacm32_core::host::{Block, Offset};
+use crate::script::{Shown, Values};
+use crate::host::{Block, Offset};
 use sake_save::Save;
-use sake_msacm32_core::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
-use super::{Added, LOCAL, Tag};
-use sake::guest::le_bytes;
-use sake_msacm32_core::cases::Msacm32Case;
-use crate::driver::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, SUPPORT_CODEC};
+use crate::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
+use super::LOCAL;
+use crate::state::{Added, Tag};
+use sake_mem::guest::le_bytes;
+use crate::cases::Msacm32Case;
+use crate::answers::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE};
+use crate::builtin::SUPPORT_CODEC;
 
 /// ACMDRIVERDETAILSW のバイト数。
-pub(super) const DETAILS_SIZE: u32 = 0x708;
+pub const DETAILS_SIZE: u32 = 0x708;
 /// ACMFORMATTAGDETAILSW のバイト数。
-pub(super) const TAG_SIZE: u32 = 0x78;
+pub const TAG_SIZE: u32 = 0x78;
 /// ACMDRVFORMATSUGGEST のバイト数。
 const SUGGEST_SIZE: u32 = 0x18;
 /// ACMDRVOPENDESCW のバイト数と、fccType ('audc')、dwVersion。
@@ -24,13 +26,13 @@ const SECTION: &str = "Drivers32\0";
 const SECTION_SIZE: u32 = 20;
 const _: () = assert!(SECTION.len() == 10);
 /// fdwSupport の ACMDRIVERDETAILS_SUPPORTF_CONVERTER。
-pub(super) const SUPPORT_CONVERTER: u32 = 2;
+pub const SUPPORT_CONVERTER: u32 = 2;
 /// MMSYSERR_ERROR。
 const ERROR: u32 = 1;
 /// ACMDM_DRIVER_ABOUT の、画面を出さずに扱うかだけを聞くウィンドウ。
 const ASK_ABOUT: u32 = u32::MAX;
 /// ACMDRIVERDETAILSW の fdwSupport と cFormatTags の語の番号。
-pub(super) const SUPPORT_AT: usize = 6;
+pub const SUPPORT_AT: usize = 6;
 const TAGS_AT: usize = 7;
 
 /// 閉じて外す知らせを送る。
@@ -64,7 +66,7 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         return Ok(Err(NODRIVER));
     }
     let whom = Whom { instance, ..whom };
-    let told = script.show(whom, DETAILS, Shown { block: block(&[DETAILS_SIZE], sake::guest::host_len(DETAILS_SIZE)), second: 0 })?;
+    let told = script.show(whom, DETAILS, Shown { block: block(&[DETAILS_SIZE], sake_num::host_len(DETAILS_SIZE)), second: 0 })?;
     if told.value != NOERROR {
         farewell(script, whom)?;
         return Ok(Err(told.value));
@@ -74,7 +76,7 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         return Err(Stop::Refuse(Msacm32Case::OwnSupport));
     }
     let mut tags = Vec::new();
-    let mut asked = block(&[TAG_SIZE], sake::guest::host_len(TAG_SIZE));
+    let mut asked = block(&[TAG_SIZE], sake_num::host_len(TAG_SIZE));
     for index in 0..word(&told.block, TAGS_AT) {
         let told = script.show(whom, TAG_DETAILS, Shown { block: with_word(asked, 1, index), second: 0 })?;
         if told.value != NOERROR {
@@ -157,27 +159,29 @@ pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32
 
 /// 勧めを聞く相手と引数。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Suggestion {
+pub struct Suggestion {
     /// 元の形式の番地とバイト数。
-    pub(super) from: u32,
-    pub(super) given: u32,
+    pub from: u32,
+    /// 元のバイト数。
+    pub given: u32,
     /// 写す先の番地とバイト数。
-    pub(super) to: u32,
-    pub(super) room: u32,
+    pub to: u32,
+    /// 先のバイト数。
+    pub room: u32,
     /// 駆動部へ渡す fdwSuggest。
-    pub(super) flags: u32,
+    pub flags: u32,
     /// 求めた種類の大きさを聞く駆動部と、その種類。
-    pub(super) sizer: Option<(Whom, u32)>,
+    pub sizer: Option<(Whom, u32)>,
     /// 初めに聞く駆動部。
-    pub(super) before: Vec<Whom>,
+    pub before: Vec<Whom>,
     /// Windows に入っている駆動部の答え: 関数の値と、書く位置と中身。聞かなければ `None`。
-    pub(super) built_in: Option<(u32, Vec<(u32, Vec<u8>)>)>,
+    pub built_in: Option<(u32, Vec<(u32, Vec<u8>)>)>,
     /// 終わりに聞く駆動部。
-    pub(super) after: Vec<Whom>,
+    pub after: Vec<Whom>,
     /// 全ての駆動部から探しているか。
-    pub(super) searching: bool,
+    pub searching: bool,
     /// 元が PCM なので、種類を PCM に決めて初めに聞いているか。
-    pub(super) implied: bool,
+    pub implied: bool,
 }
 
 /// 形式を勧めてもらう手順。
@@ -207,7 +211,7 @@ pub(super) fn suggest(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> 
 #[flux_rs::spec(fn(&mut Script, &Suggestion) -> Result<u32, _>)]
 fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     if let Some((whom, tag)) = asked.sizer {
-        let told = script.show(whom, TAG_DETAILS, Shown { block: block(&[TAG_SIZE, 0, tag], sake::guest::host_len(TAG_SIZE)), second: 1 })?;
+        let told = script.show(whom, TAG_DETAILS, Shown { block: block(&[TAG_SIZE, 0, tag], sake_num::host_len(TAG_SIZE)), second: 1 })?;
         if told.value != NOERROR {
             return Ok(told.value);
         }
