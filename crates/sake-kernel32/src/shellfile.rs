@@ -126,6 +126,18 @@ pub fn children(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath) -> Result<Vec<(
     Ok(children)
 }
 
+/// 道筋 `path` (種類 `kind`) の GetFileAttributes の答え。
+///
+/// # 契約
+/// - 後: ファイルはファイルの印、ディレクトリはディレクトリの印の属性 @test(sake::guests shellitem::the_default_host_matches_windows)
+pub fn attribute_bits(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, kind: Kind) -> u32 {
+    let marks = sake::win::kernel32::look::marks_of_name(ctx, &path.folded());
+    match kind {
+        Kind::File => crate::folders::file_bits(marks),
+        Kind::Directory => crate::folders::directory_bits(marks),
+    }
+}
+
 /// ディレクトリ `dir` の中の名前 `name` の道筋。
 #[must_use]
 pub fn child(dir: &HostPath, name: &Wtf8) -> HostPath {
