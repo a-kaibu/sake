@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::super::{Pool, RECORDS, Slot};
-use super::{Records, Stray};
+use super::{Critical, Records, Section, Stray};
 
 /// 番地の幅ごとの置き場の形。
 fn shapes() -> impl Strategy<Value = Pool> {
@@ -56,5 +56,20 @@ proptest! {
         prop_assert_eq!(address.map(|address| records.give_back(shape, address)), Some(Ok(())));
         prop_assert_eq!(records.take(shape), address);
         prop_assert_eq!(records.take(shape), None);
+    }
+
+    /// 待ったまま終わったスレッドは、待っていたセクションの数に一度だけ数える。
+    #[test]
+    fn a_thread_that_ends_while_waiting_is_remembered(cs in any::<u32>()) {
+        let (mut kernel, process) = crate::testing::process();
+        let made = kernel.create_thread(process, kome::Start::Ready);
+        prop_assert!(made.is_ok());
+        let Ok((thread, ..)) = made else { return Ok(()) };
+        let mut critical = Critical::default();
+        critical.sections.insert(cs, Section::default());
+        critical.waiting.insert(thread, cs);
+        critical.thread_ended(thread);
+        critical.thread_ended(thread);
+        prop_assert_eq!(critical.sections.get(&cs).map(|section| section.abandoned), Some(1));
     }
 }
