@@ -15755,6 +15755,11 @@ about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compu
 golden = true
 
 [[guest]]
+name = "d3d11sincos"
+about = "計算の段の sin と cos の語のゲスト (`guest/d3d11sincos.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11structured"
 about = "Direct3D 11 の計算の段の、構造の並びと生の並びのバッファのゲスト (`guest/d3d11structured.c`)。"
 golden = true
