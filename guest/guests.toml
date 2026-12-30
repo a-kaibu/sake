@@ -15451,6 +15451,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2attribget"
+about = "汎用の頂点属性の問い合わせのゲスト (`guest/gl2attribget.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2pointer"
 about = "汎用の頂点属性の配列のゲスト (`guest/gl2pointer.c`)。"
 golden = true
@@ -15699,6 +15705,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64dns"
+about = "x64 の dnsapi: 8 バイトの番地の欄を持つ DNS_RECORD (`guest/x64dns.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "wininethandles"
 about = "InternetOpen から HttpQueryInfo・InternetSetOption までの答えとエラー (通信はしない)"
 golden = true
@@ -15818,3 +15832,8 @@ about = "D3DXCreateEffect でコンパイル済みの効果を読み、ID3DXEffe
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "d3d8clip"
+about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
+golden = true

@@ -2,7 +2,10 @@
 
 use proptest::prelude::*;
 
-use super::{Answer, E_INVALIDARG, Request, S_OK, Security, TOO_LATE};
+use sake_winapi::args::Number;
+use sake_winapi::guest::Va;
+
+use super::{Answer, CO_E_NOTINITIALIZED, E_INVALIDARG, Request, S_OK, Securing, Security, TOO_LATE, co_initialize_security};
 
 fn requests() -> impl Strategy<Value = Request> {
     let count = prop_oneof![Just(-2), Just(-1), Just(0), Just(2)];
@@ -88,6 +91,27 @@ fn every_capability_pair_matches_the_model() {
                 let request = Request { count: -1, level, impersonation: 3, capabilities: 1u32.wrapping_shl(first) | 1u32.wrapping_shl(second), reserved: false };
                 assert_eq!(request.valid(), accepted(&request), "level {level} bits {first} {second}");
             }
+        }
+    }
+}
+
+proptest! {
+    /// 呼び出しは、COM を初期化していなければ何も変えず、していれば [`Security::initialize`] の答え。
+    #[test]
+    fn the_call_answers_as_the_state(initialized in any::<bool>(), level in 0..8_u32, impersonation in 0..6_u32, capabilities in 0..16_u32, calls in 1..4_usize) {
+        let mut security = Security::default();
+        let mut model = Security::default();
+        for _ in 0..calls {
+            let at = Va::new(0);
+            let args = (at, Number(0), at, Number(0), Number(level), Number(impersonation), at, Number(capabilities), Number(0));
+            let answer = co_initialize_security(Securing { security: &mut security, initialized }, args).unwrap();
+            if initialized {
+                let expected = model.initialize(Request { count: 0, level, impersonation, capabilities, reserved: false });
+                prop_assert_eq!((answer.value, answer.error.is_some()), (expected.result, expected.last_error.is_some()));
+            } else {
+                prop_assert_eq!(answer.value, CO_E_NOTINITIALIZED);
+            }
+            prop_assert_eq!(security, model);
         }
     }
 }

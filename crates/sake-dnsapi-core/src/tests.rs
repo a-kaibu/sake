@@ -5,6 +5,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::alloc::Release;
 use sake_winapi::args::{InfoClass, ValueType};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{DnsRecordAt, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation as _, Step};
 
 use crate::compare::{SetCompare, record_compare, set_detach};
@@ -59,6 +60,11 @@ fn record(memory: &mut BTreeMap<u32, u8>, at: u32, next: u32, address: u32) {
     put(memory, NAME, &narrow("a.example"));
 }
 
+/// 32 ビットのレコードの番地。
+fn at(address: u32) -> DnsRecordAt {
+    DnsRecordAt::narrow(Va::new(address))
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
@@ -91,9 +97,9 @@ proptest! {
         let mut memory = BTreeMap::new();
         record(&mut memory, FIRST, SECOND, one);
         record(&mut memory, SECOND, 0, other);
-        let same = record_compare(state(&mut memory), (Va::new(FIRST), Va::new(SECOND)));
+        let same = record_compare(state(&mut memory), (at(FIRST), at(SECOND)));
         prop_assert_eq!(same, Ok(Answer::new(u32::from(one == other))));
-        prop_assert_eq!(set_detach(state(&mut memory), (Va::new(FIRST),)), Ok(Answer::new(0)));
+        prop_assert_eq!(set_detach(state(&mut memory), (at(FIRST),)), Ok(Answer::new(0)));
     }
 
     #[test]
@@ -102,7 +108,7 @@ proptest! {
         record(&mut memory, FIRST, 0, address);
         record(&mut memory, SECOND, 0, address);
         put(&mut memory, OUT, &[0xaa; 4]);
-        let step = SetCompare::start(state(&mut memory), (Va::new(FIRST), Va::new(SECOND), Va::new(OUT), Va::new(0)));
+        let step = SetCompare::start(state(&mut memory), (at(FIRST), at(SECOND), WordOut::narrow(Va::new(OUT)), WordOut::narrow(Va::new(0))));
         let Ok(Step::Ask(sizes, next)) = step else { return Err(TestCaseError::fail("block request")) };
         prop_assert!(sizes.0.is_empty());
         let done = SetCompare::resume(state(&mut memory), next, Some(Vec::new()));
@@ -115,15 +121,15 @@ proptest! {
         let mut memory = BTreeMap::new();
         record(&mut memory, FIRST, 0, address);
         put(&mut memory, SECOND, &[0; 0x100]);
-        let step = CopyRecords::<true>::start(state(&mut memory), (Va::new(FIRST), ValueType(2), ValueType(2)));
+        let step = CopyRecords::<true>::start(state(&mut memory), (at(FIRST), ValueType(2), ValueType(2)));
         let Ok(Step::Ask(sizes, next)) = step else { return Err(TestCaseError::fail("block request")) };
         prop_assert_eq!(sizes.0.len(), 1);
         let done = CopyRecords::<true>::resume(state(&mut memory), next, Some(vec![SECOND]));
         prop_assert_eq!(done.map(|step| matches!(step, Step::Done(answer) if answer.value == SECOND)), Ok(true));
-        prop_assert_eq!(record_compare(state(&mut memory), (Va::new(FIRST), Va::new(SECOND))), Ok(Answer::new(1)));
+        prop_assert_eq!(record_compare(state(&mut memory), (at(FIRST), at(SECOND))), Ok(Answer::new(1)));
         let mut again = BTreeMap::new();
         record(&mut again, FIRST, 0, address);
-        let step = CopyRecords::<false>::start(state(&mut again), (Va::new(FIRST), ValueType(2), ValueType(9)));
+        let step = CopyRecords::<false>::start(state(&mut again), (at(FIRST), ValueType(2), ValueType(9)));
         prop_assert_eq!(step.map(|step| matches!(step, Step::Done(answer) if answer.value == 0)), Ok(true));
     }
 
@@ -153,7 +159,7 @@ proptest! {
     fn a_short_message_is_refused_without_blocks(length in 0u16..12) {
         let mut memory = BTreeMap::new();
         put(&mut memory, FIRST, &vec![0; usize::from(length)]);
-        let step = Extract::<true>::start(state(&mut memory), (Va::new(FIRST), MessageLength(length), Va::new(OUT)));
+        let step = Extract::<true>::start(state(&mut memory), (Va::new(FIRST), MessageLength(length), WordOut::narrow(Va::new(OUT))));
         prop_assert_eq!(step.map(|step| matches!(step, Step::Done(_))), Ok(true));
     }
 }

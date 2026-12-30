@@ -1,15 +1,12 @@
 //! ディレクトリを作る・消す関数とファイルを消す関数 (kernel32 の `CreateDirectoryA`・`RemoveDirectoryA`・
-//! `DeleteFileA`) と、現在のディレクトリ
-//! (`GetCurrentDirectoryA`・`SetCurrentDirectoryA`)。
+//! `DeleteFileA`) と、現在のディレクトリを移る `SetCurrentDirectoryA`。
 //!
 //! 名前は `CreateFileA` と同じく [`crate::win::kernel32::path::resolve`] で記憶域の道筋にし、変更は記憶域
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
 //! (guest/folders.golden)。
 
 pub mod security;
-pub mod system;
 pub mod tree;
-pub mod wide;
 
 #[cfg(kani)]
 mod proofs;
@@ -19,7 +16,7 @@ mod tests;
 
 use sake::end::End;
 use sake::host::{FoldedPath, Change, Create, HostPath, OpenHow, StorageError};
-use sake::win::ctx::{Ctx, Capacity};
+use sake::win::ctx::Ctx;
 use sake::svc::stamps::Entry;
 use sake::win::kernel32::look::{Kind, marks_of_name};
 use sake::win::portable::SecurityIn;
@@ -28,48 +25,35 @@ use crate::mapping::backed::follow_move;
 use sake_advapi32_core::inherit::Node;
 use crate::secured::Doing;
 use sake_save::Save;
-use sake::win::args::DataLength;
 use sake::win::cases::Kernel32Case;
 use sake::win::{Env, Reply, Windows, abi, access_violation, state};
 use sake::win::abi::Guest;
 use sake::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::names::NamePage;
 use crate::names::name_page;
-use sake::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, decode, ending_of, resolve, resolve_ending};
-use crate::path::{current_name, current_units, encode_units, resolve_wide, terminated};
+use sake::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, decode, ending_of, resolve, resolve_ending};
+use crate::path::resolve_wide;
 use kome::ProcessId;
 use sake::guest::Va;
-use sake::text::{Wide, Wtf8};
+use sake::text::Wide;
 use sake::svc::files::{Access, Opening, Share};
 use sake::svc::watches::Kinds;
-use crate::fullpath::{full_units, name_error};
 use crate::open::obstacle_error;
 use sake::win::kernel32::stat::file_time;
 use sake::svc::attributes;
 use sake::svc::attributes::{Attributes, Marks};
-use sake::win::kernel32::folders::{SYSTEM_WOW64, WINDOWS};
 
 /// ディレクトリとファイルを作る・消す関数。
-pub static APIS: [Api; 13] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "CreateDirectoryA", portable create_directory_a),
     api!(Kernel32, "CreateDirectoryW", portable create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", portable remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", portable remove_directory_w),
     api!(Kernel32, "DeleteFileA", portable delete_file_a),
     api!(Kernel32, "DeleteFileW", portable delete_file_w),
-    api!(Kernel32, "GetCurrentDirectoryA", portable get_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryA", portable set_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryW", portable set_current_directory_w),
-    api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
-    api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
-    api!(Kernel32, "GetSystemWow64DirectoryA", get_system_wow64_directory_a),
-    api!(Kernel32, "GetTempPathA", get_temp_path_a),
 ];
-
-/// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
-/// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
-pub(super) const SYSTEM: &str = "system32";
 
 /// ディレクトリの属性。
 pub(crate) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;
@@ -447,171 +431,6 @@ pub fn is_system_dll(path: &HostPath) -> bool {
         ["windows", file] => *file == IN_WINDOWS,
         ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && Windows::present_dll(file),
         _ => false,
-    }
-}
-
-/// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は
-/// 入れ物が先。名前のある欄で取り違えを防ぐ)。
-pub struct Out {
-    /// 入れ物の番地。
-    pub buffer: u32,
-    /// 入れ物の大きさ (名前の文字の形の単位)。
-    pub size: u32,
-}
-
-/// ディレクトリの名前 `name` を `buffer` (大きさ `size`) へ書く (GetCurrentDirectoryA・GetWindowsDirectoryA)。
-///
-/// # 契約
-/// - 拒む: [`write_name`] の拒むもの
-/// - 後: [`write_name`] で名前と終わりの 0 を書く (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, &[u8]) -> Result<Reply, End>)]
-fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out, name: &[u8]) -> Result<Reply, End> {
-    write_name(ctx, api, out, name.len(), &[name, &[0]].concat())
-}
-
-/// 長さ `length` 文字の名前を `buffer` (大きさ `size` 文字) へ書く。`text` は名前と終わりの 0 のバイト。
-///
-/// # 契約
-/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`。書けなければ例外
-/// - 後: 名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, usize, &[u8]) -> Result<Reply, End>)]
-pub fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
-    if buffer == 0 && size != 0 {
-        return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
-    }
-    let length = u32::try_from(length).map_err(|_| state("ディレクトリの名前の長さ"))?;
-    let (writes, returned) = directory_answer(length, size);
-    if writes && let Err(reply) = ctx.write_or_raise(Va::new(buffer), text)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(returned))
-}
-
-/// 長さ `length` の名前を大きさ `size` の入れ物へ書くか、返す値。
-///
-/// # 契約
-/// - 後: 名前と終わりの 0 が収まれば (書く, 名前の長さ)、収まらなければ (書かない, 終わりの 0 を含めた長さ) @test(sake::guests windir::the_default_host_matches_windows) @kani(directory_name_answer)
-const fn directory_answer(length: u32, size: u32) -> (bool, u32) {
-    if length >= size { (false, length.saturating_add(1)) } else { (true, length) }
-}
-
-/// 現在のディレクトリの名前を読む。
-///
-/// # 契約
-/// - 拒む: `write_directory` と `current_name` の拒むものなら `Unsupported`
-/// - 後: `write_directory` で現在のディレクトリの名前を書く @test(sake::guests curdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
-fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetCurrentDirectoryA";
-    let name = current_name(&ctx.dll().current_dir, ctx.core().code_page).map_err(|error| match error {
-        PathError::Unsupported(case) => unsupported(API, case),
-        PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
-    })?;
-    write_directory(ctx, API, Out { buffer: buffer.get(), size: size.0 }, &name)
-}
-
-/// Windows のディレクトリの名前を読む。
-///
-/// # 契約
-/// - 拒む: `write_directory` の拒むものなら `Unsupported`
-/// - 後: `write_directory` で `C:\\Windows` を書く @test(sake::guests windir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
-fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
-}
-
-/// GetTempPathA が順に読む環境変数 (Windows 実機 guest/temppath.golden: TMP、無ければ TEMP、無ければ USERPROFILE)。
-const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
-
-/// 一時のディレクトリの名前の元 (GetTempPathA・GetTempPathW)。
-pub(super) struct TempName {
-    /// 環境変数の値の単位。変数が無ければ [`TempName::full`] と同じ。
-    raw: Vec<u16>,
-    /// 値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ。終わりの区切りは足さない)。
-    full: Vec<u16>,
-}
-
-/// 一時のディレクトリの名前の元を探す。
-///
-/// # 契約
-/// - 拒む: 空の値、[`full_units`] の拒む値なら `api` の `Unsupported`
-/// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値とその完全な名前、どれも無ければ Windows のディレクトリの名前。存在しないディレクトリでもそのまま (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows) @test(sake::guests temppathw::the_default_host_matches_windows)
-fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName, End> {
-    let environment = &ctx.dll().environment;
-    let mut found = None;
-    for name in TEMP_VARIABLES {
-        found = environment.value(name, ctx.core().code_page).map_err(sake::win::state)?;
-        if found.is_some() {
-            break;
-        }
-    }
-    match found {
-        Some(value) if value.is_empty() => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
-        Some(value) => {
-            let raw = decode(&value, NamePage::ansi(ctx.core().code_page)).map_err(|error| name_error(api, error))?;
-            let full = full_units(&raw, &ctx.dll().current_dir).ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
-            Ok(TempName { raw, full })
-        }
-        None => {
-            let full = current_units(&HostPath::new(vec![Wtf8::from(WINDOWS)]));
-            Ok(TempName { raw: full.clone(), full })
-        }
-    }
-}
-
-/// 一時のディレクトリの名前。
-///
-/// # 契約
-/// - 拒む: [`temp_name`]・[`encode_units`]・`write_directory` の拒むもの
-/// - 後: [`temp_name`] の完全な名前に、区切りで終わらなければ `\\` を足した ANSI のバイトを `write_directory` で書く。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
-fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetTempPathA";
-    let mut units = temp_name(ctx, API)?.full;
-    if units.last() != Some(&BACKSLASH) {
-        units.push(BACKSLASH);
-    }
-    let name = encode_units(&units, ctx.core().code_page).map_err(|error| name_error(API, error))?;
-    write_directory(ctx, API, Out { buffer: buffer.get(), size: size.0 }, &name)
-}
-
-/// システムのディレクトリの名前を読む。
-///
-/// # 契約
-/// - 拒む: `write_directory` の拒むものなら `Unsupported`
-/// - 後: `write_directory` で `C:\\Windows\\system32` を書く @test(sake::guests windir::the_default_host_matches_windows)
-fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(size)): (Va, Capacity)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemDirectoryA", Chars::Ansi, &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size })
-}
-
-/// 32 ビットのシステムのディレクトリの名前を読む。
-///
-/// # 契約
-/// - 拒む: `write_directory` の拒むものなら `Unsupported`
-/// - 後: `write_directory` で `C:\\Windows\\SysWOW64` を書く @test(sake::guests wow64dir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
-fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemWow64DirectoryA", Chars::Ansi, &[WINDOWS, SYSTEM_WOW64], Out { buffer: buffer.get(), size: size.0 })
-}
-
-/// C: の根からの部分 `parts` のシステムのディレクトリの名前を、文字の形 `chars` で書く。
-///
-/// # 契約
-/// - 拒む: [`write_name`] の拒むものなら `Unsupported`
-/// - 後: [`write_name`] で `C:\\` に `parts` を区切りで繋いだ名前を書く (大きさと長さは文字の形の単位で数える) @test(sake::guests windir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, &[&str], Out) -> Result<Reply, End>)]
-fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, parts: &[&str], out: Out) -> Result<Reply, End> {
-    let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
-    let units = current_units(&path);
-    match chars {
-        Chars::Wide => write_name(ctx, api, out, units.len(), &terminated(&units)),
-        Chars::Ansi => {
-            let name = encode_units(&units, ctx.core().code_page).map_err(|error| match error {
-                PathError::Unsupported(case) => unsupported(api, case),
-                PathError::Guest(_) => state("システムのディレクトリの名前の誤り"),
-            })?;
-            write_directory(ctx, api, out, &name)
-        }
     }
 }
 

@@ -14,7 +14,6 @@ pub(super) mod turn;
 use sake_geom::Size;
 use sake_gdiplus_rules::pixel::plane::{Given, given, palette_bytes};
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -54,12 +53,7 @@ const BITMAP: u32 = 1;
 /// パレットの色の数の最大。
 const MOST_COLORS: u32 = 256;
 
-/// 絵。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Image {
-    /// 画素の番号 ([`sheet`])。
-    pub(crate) sheet: u32,
-}
+pub(crate) use sake_gdiplus_rules::brush::Image;
 
 /// `image` と同じ画素を分け合う絵を一つ増やす。
 ///

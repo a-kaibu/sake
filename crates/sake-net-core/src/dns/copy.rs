@@ -93,13 +93,14 @@ impl Converting {
         }
         // TKEY と TSIG の bPacketPointers は 0。
         if matches!(view.kind, 249 | 250) {
-            for byte in data.iter_mut().skip(36) {
+            // 四つの番地と 20 バイトの数の欄の後
+            for byte in data.iter_mut().skip(sake_num::host_len(shape.width.size()).saturating_mul(4).saturating_add(20)) {
                 *byte = 0;
             }
         }
         let owns = if shape.pointers { OWNS_DATA } else { 0 };
         let flags = view.flags & KEPT | to.number() << 3 | owns;
-        Some(Copied { kind: view.kind, length: shape.length, flags, ttl: view.ttl, reserved: view.reserved, name, data: Data { bytes: data, pointers } })
+        Some(Copied { kind: view.kind, length: shape.length, flags, ttl: view.ttl, reserved: view.reserved, name, data: Data { bytes: data, pointers, width: shape.width } })
     }
 }
 

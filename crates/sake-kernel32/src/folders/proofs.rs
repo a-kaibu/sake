@@ -1,29 +1,12 @@
-//! GetSystemDirectoryA などの書く・返す長さの決め方 (`directory_answer`) の全ての入力についての性質。ゲストのメモリの読み書きと Windows 実機との照合は guest/windir.c の縦断試験。
+//! ディレクトリを作る・消す関数の、エラーの写し方と属性の全ての入力についての性質。Windows 実機との照合は guest/folders.c の縦断試験。
 
 use sake::host::Change;
-use crate::folders::directory_answer;
 use crate::folders::guest_error;
 use crate::folders::wide_directory_error;
 use sake::host::StorageError;
 use sake::svc::attributes::Attributes;
 use sake::svc::attributes::Marks;
 use sake::win::error::WinError;
-
-/// 範囲: directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn directory_name_answer() {
-    let (length, size): (u32, u32) = (kani::any(), kani::any());
-    let (writes, returned) = directory_answer(length, size);
-    // 終端の 0 まで入るときだけ書き、書いたら名前の長さ、書かなければ要る大きさ (終端込み) を返す。
-    assert_eq!(writes, length < size);
-    if writes {
-        assert_eq!(returned, length);
-    } else {
-        assert_eq!(returned, length.saturating_add(1));
-        assert!(returned >= size || length == u32::MAX);
-    }
-}
 
 /// CreateDirectoryA・W のセキュリティ属性: NULL は読まず、他は幅ごとの記述子の欄を読み、全て 0 のバイトだけを NULL の記述子とする。
 #[kani::proof]

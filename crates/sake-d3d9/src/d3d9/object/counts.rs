@@ -16,10 +16,8 @@ use kome::Resource;
 use super::super::D3d9;
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
-use sake::win::ctx::Ctx;
 use sake::win::state;
 use crate::counts::Counted;
 pub(in crate::d3d9) use crate::counts::{pin, retain, unpin};
@@ -51,12 +49,4 @@ impl Counted for D3d9 {
             Refused::Broken(why) => state(why),
         }
     }
-}
-
-/// 在るオブジェクト `object` の参照を増やして `out` に書く。
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
-pub(in crate::d3d9) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
-    retain(ctx.dll_mut(), api, object)?;
-    crate::d3d9::image::put_words(ctx, api, out, &[object])?;
-    Ok(Reply::Return(crate::d3d9::D3D_OK))
 }

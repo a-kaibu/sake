@@ -2,7 +2,7 @@
 
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_d2d1_core::paints::{Painter, Painting};
+use sake_d2d1_core::paints::{Painter, Painting, Renderer};
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::figure::{Figure, Outline};
 use sake_vector::image::Image;
@@ -90,6 +90,13 @@ impl Painting for D2d1 {
         match owned(self, brush)?.1 {
             Thing::Solid(solid) => Ok([solid.color[3], solid.look.opacity]),
             Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(D2d1Case::UnmeasuredLayer),
+        }
+    }
+
+    fn renderer(&self, at: u32) -> Result<Renderer, D2d1Case> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Renderer(painter)) => Ok(Renderer { target: painter.target, brush: painter.brush }),
+            Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..)) | None => Err(D2d1Case::NotObject),
         }
     }
 }

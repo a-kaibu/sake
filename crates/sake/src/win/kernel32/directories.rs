@@ -1,0 +1,36 @@
+//! ディレクトリの名前を読む処理 ([`sake_winfiles::directories`]) の触る所を、呼び出しの文脈にする。
+
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::environ::Environment;
+pub use sake_winfiles::directories::{
+    Directories, Out, get_current_directory_a, get_current_directory_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name,
+};
+use sake_winapi::guest::Guest;
+
+use crate::host::HostPath;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+
+/// 呼び出しの文脈を、ディレクトリの名前の処理の触る所にする。
+pub fn directories<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Directories {
+    ctx
+}
+
+impl Directories for Ctx<'_, '_, Kernel32> {
+    fn guest(&mut self) -> Guest<'_> {
+        let process = self.process();
+        Guest::new(self.env(), process)
+    }
+
+    fn code_page(&self) -> CodePage {
+        self.core().code_page
+    }
+
+    fn current_dir(&self) -> &HostPath {
+        &self.dll().current_dir
+    }
+
+    fn environment(&self) -> &Environment {
+        &self.dll().environment
+    }
+}
