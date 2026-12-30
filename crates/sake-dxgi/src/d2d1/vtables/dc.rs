@@ -11,11 +11,13 @@ use crate::d2d1::factory::get_factory;
 use crate::d2d1::layer::{create_layer, pop_layer, push_layer};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::object::{add_ref, query_interface, release};
-use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
+use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
 use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
+use crate::d2d1::state::view::drawing;
 use sake::win::api::api;
+use sake_d2d1_core::drawing as drawings;
 use sake::win::ole32::com::{Interface, Slot};
 
 /// DC の描画先。
@@ -53,16 +55,16 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", draw_text_layout)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGlyphRun", draw_glyph_run)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTransform", state_set_transform)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTransform", state_get_transform)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetAntialiasMode", set_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetAntialiasMode", get_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTextAntialiasMode", set_text_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTextAntialiasMode", get_text_antialias_mode)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTransform", narrow pure(drawing) drawings::set_transform)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTransform", narrow pure(drawing) drawings::get_transform)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetAntialiasMode", narrow pure(drawing) drawings::set_antialias_mode)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetAntialiasMode", narrow pure(drawing) drawings::get_antialias_mode)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTextAntialiasMode", narrow pure(drawing) drawings::set_text_antialias_mode)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTextAntialiasMode", narrow pure(drawing) drawings::get_text_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTextRenderingParams", set_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTags", set_tags)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTags", get_tags)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTags", narrow pure(drawing) drawings::set_tags)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushLayer", push_layer)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopLayer", pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Flush", flush)),
@@ -73,13 +75,13 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Clear", clear)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::EndDraw", end_draw)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelFormat", state_get_pixel_format)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetDpi", set_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetDpi", state_get_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetSize", state_get_size)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelSize", state_get_pixel_size)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetMaximumBitmapSize", get_maximum_bitmap_size)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::IsSupported", is_supported)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetDpi", narrow pure(drawing) drawings::set_dpi)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetDpi", narrow pure(drawing) drawings::get_dpi)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetSize", narrow pure(drawing) drawings::get_size)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelSize", narrow pure(drawing) drawings::get_pixel_size)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::IsSupported", narrow pure(drawing) drawings::is_supported)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BindDC", bind_dc)),
     ],
 };

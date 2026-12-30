@@ -17,9 +17,11 @@ use crate::child::{WM_PARENTNOTIFY, notify, show_steps};
 use crate::control::SystemClass;
 use crate::seq::{self, Done, Effect, Step};
 use crate::then::UserThen;
-use crate::{Family, Hwnd, Rect, Role, User};
+use crate::{Family, Hwnd, Role, User};
 
 use super::owner::Opening;
+use sake_geom::Point;
+use sake_user32_core::dialog::window::child_box;
 use sake_user32_core::template::Template;
 use super::{DialogStep, Mode, Modal, Shape, insert, template_font, Units, base, to_pixels};
 
@@ -64,13 +66,11 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let parent = owner.ok_or(state("子のダイアログの親が無い"))?;
     let (font, units) = template_font(ctx, template)?;
     let origin = ctx.dll().window(parent.0).map(|window| (window.client().left, window.client().top)).ok_or(state("子のダイアログの親が無い"))?;
-    let [x, y, width, height] = to_pixels(
+    let pixels = to_pixels(
         Units { x: i32::from(template.units.x), y: i32::from(template.units.y), cx: i32::from(template.units.cx), cy: i32::from(template.units.cy) },
         base(units),
     );
-    let left = origin.0.saturating_add(x);
-    let top = origin.1.saturating_add(y);
-    let window = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+    let window = child_box(Point { x: origin.0, y: origin.1 }, pixels);
     let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,

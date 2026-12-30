@@ -126,13 +126,4 @@ impl Kind {
             Kind::Declaration(_) => Some(Held::Declaration),
         }
     }
-
-    /// 参照を数えるときの、他のオブジェクトとのつながり。
-    pub(super) const fn link(&self) -> Link {
-        match (self, self.owner()) {
-            (Kind::Surface(Surface::Level { texture, .. }) | Kind::Volume(VolumeLevel { texture, .. }), _) => Link::Part(*texture),
-            (_, Some(owner)) => Link::Owned(owner),
-            (_, None) => Link::Alone,
-        }
-    }
 }

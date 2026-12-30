@@ -1,5 +1,6 @@
 //! user32 のコントロールの絵: 塗り・点・文字の順の並び ([`Op`]) を DC に描く。並びは user32 の `control::look` が決める。
 
+use sake_gdi32_core::measures::inverted;
 use crate::mapping::Mapped as _;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -199,7 +200,7 @@ fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
             return Ok(old);
         }
         let Rgb { red, green, blue } = from_raw(old, depth, target.pixels.palette()).ok_or_else(refuse)?;
-        to_raw(Rgb { red: red ^ mask.red, green: green ^ mask.green, blue: blue ^ mask.blue }, depth, target.pixels.palette()).ok_or_else(refuse)
+        to_raw(inverted(Rgb { red, green, blue }, mask), depth, target.pixels.palette()).ok_or_else(refuse)
     })
 }
 

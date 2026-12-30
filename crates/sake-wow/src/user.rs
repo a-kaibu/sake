@@ -1,24 +1,30 @@
 //! USER の関数。
 
+mod format;
+mod menu;
+mod queue;
+
+use format::wsprintf;
+use menu::{append_menu, at_menu, change_menu};
+use queue::{pass_message, take_message};
+pub(crate) use queue::message_back;
+
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::Dll::{self, Gdi32, Kernel32, User32};
 use sake::win::api::unsupported;
 use sake::win::cases::Win16Case;
 use sake::win::ctx::Ctx;
-use sake_user32_core::printf::{Argument, arguments};
 use sake::win::state;
 use sake::win::win16::{Win16, needs};
 use sake_win16::layout::{self, PAINT, POINT, RECT};
-use sake_win16::message::Wide;
-use sake_win16_core::menu::Change;
-use sake_win16_core::records::{self, Posted, WindowClass, int};
+use sake_win16_core::records::{self, WindowClass, int};
 use sake_win16_core::stack::Arg;
 use sake_win16_core::system::{AfterFlat, Procedure, ProcedureKind};
 
 use crate::gate::{Api16, Call, Call16, Flat, Handler16, Reply16, Returned};
 use crate::guest;
-use crate::message::{self, unshaped};
+use crate::message;
 use crate::thunk::{Dc, Outcome, Param};
 use crate::window;
 
@@ -152,91 +158,9 @@ pub(crate) static USER: &[Api16] = &[
     own!("CHANGEMENU", &[Handle, Word, Long, Word, Word], change_menu),
 ];
 
-/// 項目が別のメニューを開く (MF_POPUP)。
-const MF_POPUP: u32 = 0x10;
-/// 項目がビットマップ (MF_BITMAP)。
-const MF_BITMAP: u32 = 0x4;
-/// 項目が区切り (MF_SEPARATOR)。
-const MF_SEPARATOR: u32 = 0x800;
-/// 項目をプログラムが描く (MF_OWNERDRAW)。
-const MF_OWNERDRAW: u32 = 0x100;
-
-/// 項目の番号と中身を 32 ビットの値にする。番号は MF_POPUP ならメニューのハンドル。中身はビットマップならハンドル、区切りと
-/// 自分で描く項目なら積んだ値、他は文字列の番地。
-///
-/// # 契約
-/// - 拒む: 文字列の指す所が無ければ `End`
-/// - 後: 番号と中身 @test(sake::win16gui menus_are_built_with_narrow_values)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, u32, u32, u32) -> Result<(u32, u32), End>)]
-fn menu_item(ctx: &mut Ctx<'_, '_, Win16>, flags: u32, id: u32, item: u32) -> Result<(u32, u32), End> {
-    let id = if flags & MF_POPUP == 0 { id } else { guest::wide(ctx, id)? };
-    let item = if flags & MF_BITMAP != 0 {
-        guest::wide(ctx, item)?
-    } else if flags & (MF_SEPARATOR | MF_OWNERDRAW) != 0 {
-        item
-    } else {
-        guest::far(ctx, item)?
-    };
-    Ok((id, item))
-}
-
 /// user32 の `name` を `args` で呼び、答えをそのまま返す。
 fn user32(name: &'static str, args: &[u32], back: AfterFlat) -> Reply16 {
     Reply16::Flat(Flat { dll: User32, name, args: args.iter().copied().map(Arg::Value).collect(), back, keep: Vec::new() })
-}
-
-/// 末尾へ項目を足す。
-///
-/// # 契約
-/// - 拒む: 引数の数が違うか、文字列の指す所が無ければ `End`
-/// - 後: AppendMenuA の答え @test(sake::win16gui menus_are_built_with_narrow_values)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16) -> Result<Reply16, End>)]
-fn append_menu(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16, End> {
-    let [menu, flags, id, item] = call.args[..] else { return Err(state("引数の数")) };
-    let (id, item) = menu_item(ctx, flags, id, item)?;
-    Ok(user32("AppendMenuA", &[guest::wide(ctx, menu)?, flags, id, item], AfterFlat::Plain))
-}
-
-/// 指す項目の所へ入れるか、指す項目を変える。
-///
-/// # 契約
-/// - 拒む: 引数の数が違うか、文字列の指す所が無ければ `End`
-/// - 後: `name` の答え @test(sake::win16gui menus_are_built_with_narrow_values)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16, &str) -> Result<Reply16, End>)]
-fn at_menu(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16, name: &'static str) -> Result<Reply16, End> {
-    let [menu, at, flags, id, item] = call.args[..] else { return Err(state("引数の数")) };
-    let (id, item) = menu_item(ctx, flags, id, item)?;
-    Ok(user32(name, &[guest::wide(ctx, menu)?, at, flags, id, item], AfterFlat::Plain))
-}
-
-/// Windows 3.0 より前からの ChangeMenu。操作のビットで今の関数のどれかになる (Windows 3.1 SDK の文書。16 ビットだけの関数で
-/// 実機未確認)。
-///
-/// # 契約
-/// - 拒む: 引数の数が違うか、文字列の指す所が無ければ `End`
-/// - 後: MF_APPEND は AppendMenuA、MF_DELETE は DeleteMenu、MF_REMOVE は RemoveMenu、MF_CHANGE は ModifyMenuA、他は
-///   InsertMenuA。操作のビットは除いて渡す @test(sake::win16gui menus_are_built_with_narrow_values)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16) -> Result<Reply16, End>)]
-fn change_menu(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16, End> {
-    let [menu, at, item, id, flags] = call.args[..] else { return Err(state("引数の数")) };
-    let menu = guest::wide(ctx, menu)?;
-    let (change, rest) = Change::of(flags);
-    Ok(match change {
-        Change::Delete => user32("DeleteMenu", &[menu, at, rest], AfterFlat::Plain),
-        Change::Remove => user32("RemoveMenu", &[menu, at, rest], AfterFlat::Plain),
-        Change::Append => {
-            let (id, item) = menu_item(ctx, rest, id, item)?;
-            user32("AppendMenuA", &[menu, rest, id, item], AfterFlat::Plain)
-        }
-        Change::Modify => {
-            let (id, item) = menu_item(ctx, rest, id, item)?;
-            user32("ModifyMenuA", &[menu, at, rest, id, item], AfterFlat::Plain)
-        }
-        Change::Insert => {
-            let (id, item) = menu_item(ctx, rest, id, item)?;
-            user32("InsertMenuA", &[menu, at, rest, id, item], AfterFlat::Plain)
-        }
-    })
 }
 
 /// 手続きの無いタイマー (WM_TIMER を送る) を置く。
@@ -351,99 +275,4 @@ pub(crate) fn defaulted_back(ctx: &mut Ctx<'_, '_, Win16>, returned: &Returned) 
     let wide = guest::bytes(ctx, *at, layout::wide_len(fields))?;
     guest::narrowed_to(ctx, far, fields, &wide)?;
     Ok(returned.value)
-}
-
-/// MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない。
-///
-/// # 契約
-/// - 拒む: 引数の数が違うか、読み書きできない番地か、kome の失敗なら `End`
-/// - 後: MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない @test(sake::win16gui messages_travel_through_the_queue)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16, &str) -> Result<Reply16, End>)]
-fn take_message(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16, name: &'static str) -> Result<Reply16, End> {
-    let (&[far, hwnd, first, last], rest) = call.args.split_first_chunk::<4>().ok_or(state("引数の数"))?;
-    let mut args = vec![Arg::Bytes(vec![0; records::MESSAGE]), Arg::Value(guest::wide(ctx, hwnd)?), Arg::Value(first), Arg::Value(last)];
-    args.extend(rest.iter().copied().map(Arg::Value));
-    let peek = u32::from(!rest.is_empty());
-    Ok(Reply16::Flat(Flat { dll: User32, name, args, back: AfterFlat::Message, keep: vec![far, peek] }))
-}
-
-/// 取り出した MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない。
-///
-/// # 契約
-/// - 拒む: 写しを読めないか、書けなければ `End`
-/// - 後: 取り出した MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない @test(sake::win16gui messages_travel_through_the_queue)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Returned) -> Result<u32, End>)]
-pub(crate) fn message_back(ctx: &mut Ctx<'_, '_, Win16>, returned: &Returned) -> Result<u32, End> {
-    let (&[to, peek], Some(&at)) = (&returned.keep[..], returned.scratch.first()) else { return Err(state("MSG")) };
-    if peek == 1 && returned.value == 0 {
-        return Ok(0);
-    }
-    let wide: [u8; records::MESSAGE] = guest::array(ctx, at)?;
-    let [hwnd, message, word, long, time, x, y] = records::words(&wide)[..] else { return Err(state("MSG")) };
-    let thin = sake_win16::message::narrow(&mut guest::seen(ctx)?, Wide { message, word, long }).map_err(unshaped)?;
-    let hwnd = guest::narrow(ctx, hwnd)?;
-    let to = Va::new(guest::far(ctx, to)?);
-    guest::put(ctx, to, &records::message(Posted { hwnd, time, place: [x, y] }, thin))?;
-    Ok(returned.value)
-}
-
-/// MSG を 32 ビットの形にして `name` を呼ぶ。
-///
-/// # 契約
-/// - 拒む: 引数の数が違うか、読み書きできない番地か、kome の失敗なら `End`
-/// - 後: MSG を 32 ビットの形にして `name` を呼ぶ @test(sake::win16gui messages_travel_through_the_queue)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16, &str) -> Result<Reply16, End>)]
-fn pass_message(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16, name: &'static str) -> Result<Reply16, End> {
-    let at = Va::new(guest::far(ctx, call.only()?)?);
-    let (Posted { hwnd, time, place: [x, y] }, thin) = records::thin_message(&guest::array(ctx, at)?);
-    let wide = sake_win16::message::widen(&guest::seen(ctx)?, thin).map_err(unshaped)?;
-    let fields = [guest::wide(ctx, u32::from(hwnd))?, wide.message, wide.word, wide.long, time, x, y];
-    Ok(Reply16::Flat(Flat { dll: User32, name, args: vec![Arg::Bytes(records::bytes(&fields))], back: AfterFlat::Plain, keep: Vec::new() }))
-}
-
-/// 引数の幅だけを変えて、並びを受け取る 32 ビットの関数に書かせる。
-///
-/// # 契約
-/// - 拒む: 引数の数が違うか、読み書きできない番地か、後の Windows の書式か、kome の失敗なら `End`
-/// - 後: 引数の幅を広げて wvsprintfA に書かせ、書いた文字の数を返す @test(sake::win16 strings_are_copied_and_formatted)
-#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16) -> Result<Reply16, End>)]
-fn wsprintf(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16, End> {
-    let mut rest = Rest(call.rest);
-    let (to, format) = (rest.long(ctx)?, rest.long(ctx)?);
-    let template = guest::string16(ctx, format)?;
-    let mut wide = Vec::new();
-    for argument in arguments(&template).ok_or(unsupported("wsprintf", Win16Case::LaterFormat))? {
-        wide.push(match argument {
-            Argument::Signed => int(rest.word(ctx)?),
-            Argument::Unsigned => rest.word(ctx)?,
-            Argument::Long => rest.long(ctx)?,
-            Argument::Text => {
-                let text = rest.long(ctx)?;
-                guest::far(ctx, text)?
-            }
-        });
-    }
-    let args = vec![Arg::Value(guest::far(ctx, to)?), Arg::Value(guest::far(ctx, format)?), Arg::Bytes(records::bytes(&wide))];
-    Ok(Reply16::Flat(Flat { dll: User32, name: "wvsprintfA", args, back: AfterFlat::Plain, keep: Vec::new() }))
-}
-
-/// 可変個の引数の、まだ読んでいない所。
-struct Rest(Va);
-
-impl Rest {
-    /// 次の語。
-    #[flux_rs::spec(fn(&mut Self, &mut Ctx<Win16>) -> Result<u32, End>)]
-    fn word(&mut self, ctx: &mut Ctx<'_, '_, Win16>) -> Result<u32, End> {
-        let value = u16::from_le_bytes(guest::array(ctx, self.0)?);
-        self.0 = self.0.wrapping_add(2);
-        Ok(u32::from(value))
-    }
-
-    /// 次の二語。
-    #[flux_rs::spec(fn(&mut Self, &mut Ctx<Win16>) -> Result<u32, End>)]
-    fn long(&mut self, ctx: &mut Ctx<'_, '_, Win16>) -> Result<u32, End> {
-        let value = u32::from_le_bytes(guest::array(ctx, self.0)?);
-        self.0 = self.0.wrapping_add(4);
-        Ok(value)
-    }
 }
