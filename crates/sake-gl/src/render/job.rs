@@ -161,10 +161,13 @@ impl Job {
                 },
                 Err(_) => None,
             }),
-            Job::Whole(new, _) => return whole(context, *new).map(|passed| passed.map(|()| self)),
-            Job::Part(old, _) => return part(context, shared, *old).map(|passed| passed.map(|()| self)),
+            Job::Whole(new, _) => whole(context, *new)?,
+            Job::Part(old, _) => part(context, shared, *old)?,
         };
-        Ok(passed.map(|()| self))
+        Ok(match passed {
+            Some(()) => Some(self),
+            None => None,
+        })
     }
 
     /// 面に触れる関数の名前。
