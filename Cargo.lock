@@ -3534,6 +3534,7 @@ dependencies = [
  "sake-save",
  "sake-testkit",
  "sake-user32",
+ "sake-winapi",
  "sake-winmm-core",
 ]
 

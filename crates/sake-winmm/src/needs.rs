@@ -2,7 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 mod files;
-pub(super) use self::files::{Entry, entry, find_file, read_wide_name, wide_text};
+pub(super) use self::files::{Entry, entry, find_file};
 use sake_user32::seq::Words;
 use sake_user32::User;
 use std::rc::Rc;
