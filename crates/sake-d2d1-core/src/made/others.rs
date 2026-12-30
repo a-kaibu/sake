@@ -35,7 +35,7 @@ fn bitmap_brush(mut maker: Maker<'_>, (this, held, modes, properties, out): (Com
         return refuse(maker.guest, out, E_INVALIDARG);
     }
     let look = look(&mut maker.guest, properties)?;
-    ask(device, Kept::Bitmap(BitmapBrush { look, modes, bitmap: held.0 }), out)
+    ask(device, Kept::Bitmap(BitmapBrush { look, modes, bitmap: held.0, source: None }), out)
 }
 
 /// ID2D1RenderTarget::CreateBitmapBrush。
@@ -73,6 +73,39 @@ impl Operation for CreateContextBitmapBrush {
     /// - 後: 補間の方式は D2D1_INTERPOLATION_MODE の範囲で、他は [`CreateBitmapBrush`] と同じ @test(sake_d2d1_core::made::tests::bitmap_brushes_are_checked) @test(sake::guests d2dbbrush::the_default_host_matches_windows)
     fn start(maker: Maker<'_>, args: Self::Args) -> Made {
         bitmap_brush(maker, args, Sampling::Interpolation)
+    }
+
+    fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
+        placed(maker.guest, next, address)
+    }
+}
+
+/// ID2D1DeviceContext::CreateImageBrush (ビットマップの画像)。
+pub struct CreateImageBrush;
+
+impl Operation for CreateImageBrush {
+    type Args = (ComObject, ComObject, Va, Va, Va);
+    type State<'a> = Maker<'a>;
+    type Ask = Keeping;
+    type Next = Placed;
+
+    /// # 契約
+    /// - 拒む: 描画先でないか、ビットマップでない画像か、NULL の記述か出力先
+    /// - 後: 別の装置のビットマップは D2DERR_WRONG_RESOURCE_DOMAIN、範囲の外の方式は E_INVALIDARG で出力先に NULL。他は元の範囲を持つブラシを頼む @test(sake_d2d1_core::made::tests::image_brushes_keep_their_source) @test(sake::guests d2dibrush::the_default_host_matches_windows)
+    fn start(mut maker: Maker<'_>, (this, held, described, properties, out): Self::Args) -> Made {
+        let device = device(&maker, this)?;
+        given(&[described, out])?;
+        if held.0 != 0 && maker.resources.bitmap_device(held.0).ok_or_else(|| refused(D2d1Case::NotObject))? != device {
+            return refuse(maker.guest, out, WRONG_DOMAIN);
+        }
+        let [left, top, right, bottom, across, down, sampling] = words::<7>(&mut maker.guest, described)?;
+        let modes = Modes { across, down, sampling };
+        if !modes.acceptable(Sampling::Interpolation) {
+            return refuse(maker.guest, out, E_INVALIDARG);
+        }
+        let look = look(&mut maker.guest, properties)?;
+        let source = Some([left, top, right, bottom].map(Real::from_bits));
+        ask(device, Kept::Bitmap(BitmapBrush { look, modes, bitmap: held.0, source }), out)
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {

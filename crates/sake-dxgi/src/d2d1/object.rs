@@ -112,6 +112,7 @@ impl Thing {
             Thing::Solid(_) => Class::Solid,
             Thing::Linear(_) => Class::Linear,
             Thing::Radial(_) => Class::Radial,
+            Thing::BitmapBrush(brush) if brush.source.is_some() => Class::ImageBrush,
             Thing::BitmapBrush(_) => Class::BitmapBrush,
             Thing::Stops(_) => Class::Stops,
             Thing::Layer(_) => Class::Layer,

@@ -26,7 +26,7 @@ use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
-use sake_d2d1_core::made::{CreateBitmap, CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
+use sake_d2d1_core::made::{CreateBitmap, CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
 use crate::d2d1::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
 use crate::d2d1::clips::clipping;
@@ -102,7 +102,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", narrow step(surfacing) CreateBitmapFromSurface)),
         Slot::Missing("ID2D1DeviceContext::CreateEffect"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", step(maker) CreateContextStopCollection)),
-        Slot::Missing("ID2D1DeviceContext::CreateImageBrush"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateImageBrush", step(maker) CreateImageBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", step(maker) CreateContextBitmapBrush)),
         Slot::Missing("ID2D1DeviceContext::CreateCommandList"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsDxgiFormatSupported", narrow pure(settings) setting_calls::is_dxgi_format_supported)),
