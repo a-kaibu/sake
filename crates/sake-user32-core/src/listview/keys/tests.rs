@@ -110,4 +110,17 @@ proptest! {
         prop_assert_eq!(plans[0].target, Change { item, mask: SELECTED, bits });
         prop_assert_eq!(plans[1].target, Change { item, mask: FOCUSED, bits: FOCUSED });
     }
+
+    #[test]
+    fn a_taken_key_only_swallows_its_character(vk in 0u32..48, held in held(), taken in any::<bool>(), empty in any::<bool>()) {
+        let after = notified(Swallow::default(), Notified { vk, held, taken, empty });
+        if taken {
+            prop_assert_eq!(after, After { swallow: Swallow::default().answered(vk, held), forget_typed: false, reaction: Reaction::Nothing });
+        } else {
+            prop_assert_eq!(after.swallow, Swallow::default());
+            prop_assert_eq!(after.forget_typed, (0x21..=0x28).contains(&vk));
+            let expected = if vk == 0x0D && !empty { Reaction::Activate } else { Key::of(vk).map_or(Reaction::Nothing, Reaction::Press) };
+            prop_assert_eq!(after.reaction, expected);
+        }
+    }
 }

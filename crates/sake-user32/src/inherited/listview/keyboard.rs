@@ -13,36 +13,29 @@ use sake_user32_core::listview::Change;
 use sake_user32_core::listview::keys;
 use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
-use sake_user32_core::listview::keys::Key;
+use sake_user32_core::listview::keys::Notified;
 use sake_user32_core::listview::keys::Listing;
 use sake_user32_core::listview::keys::Pressed;
+use sake_user32_core::listview::keys::Reaction;
 use super::note::Note;
 use super::{act::Act, state::ListView, commit, notify, state::state_of, step_of, then, view::viewed};
 
-/// 仮想キー。
-const VK_RETURN: u32 = 0x0D;
-
-/// 打った字を消す移るキー (VK_PRIOR から VK_DOWN)。
-const NAVIGATION: core::ops::RangeInclusive<u32> = 0x21..=0x28;
-
-/// LVN_KEYDOWN の答えを受けた後の段。親が 0 でない値を返せば何もしない。
+/// LVN_KEYDOWN の答えを受けた後の段。
 pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
-    if answer != 0 {
-        list.swallow = list.swallow.answered(vk, held);
-    } else if NAVIGATION.contains(&vk) {
+    let after = keys::notified(list.swallow, Notified { vk, held, taken: answer != 0, empty: list.rows.is_empty() });
+    list.swallow = after.swallow;
+    if after.forget_typed {
         list.search.reset();
     }
-    Ok(if answer != 0 {
-        Vec::new()
-    } else if vk == VK_RETURN && !list.rows.is_empty() {
-        vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)]
-    } else if let Some(key) = Key::of(vk) {
-        let view = viewed(list, height);
-        let states = list.states();
-        let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
-        steps_of(list, hwnd, pressed)
-    } else {
-        Vec::new()
+    Ok(match after.reaction {
+        Reaction::Nothing => Vec::new(),
+        Reaction::Activate => vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)],
+        Reaction::Press(key) => {
+            let view = viewed(list, height);
+            let states = list.states();
+            let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
+            steps_of(list, hwnd, pressed)
+        }
     })
 }
 
