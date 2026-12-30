@@ -7,6 +7,8 @@
 mod direct;
 mod draw;
 mod form;
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 pub use direct::{Direct3dVersion, Maker, TextureVersion};
