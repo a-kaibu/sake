@@ -15,7 +15,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         DWORD code = notify->code;
         put("  notify");
         field("code", code);
-        if (code == 0xFFFFFE6Fu || code == 0xFFFFFE6Eu || code == 0xFFFFFE6Bu || code == 0xFFFFFE6Au || code == 0xFFFFFE69u) {
+        if (code == 0xFFFFFE6Fu || code == 0xFFFFFE6Eu || code == 0xFFFFFE6Bu || code == 0xFFFFFE6Au || code == 0xFFFFFE69u || code == 0xFFFFFE68u) {
             const DWORD *words = (const DWORD *)(notify + 1);
             field("action", words[0]);
             field("x", words[21]);
@@ -180,6 +180,43 @@ static void others(HWND parent) {
     DestroyWindow(tree);
 }
 
+/* 焦点の無い木の名前でない所の押し、右の押し、ボタンのダブルクリック。 */
+static void unfocused(HWND parent) {
+    static const int xs[3] = {3, 140, 45};
+    int at;
+    for (at = 0; at < 3; at++) {
+        open(parent, 0x0007u);
+        SetFocus(parent);
+        press("left.unfocused", 0x0201u, 0x0202u, 1, xs[at], at == 2 ? 75 : 26);
+        SetFocus(parent);
+        press("right.unfocused", 0x0204u, 0x0205u, 2, xs[at], at == 2 ? 75 : 26);
+        SetFocus(parent);
+        press("double.unfocused", 0x0203u, 0x0202u, 1, xs[at], at == 2 ? 75 : 26);
+        DestroyWindow(tree);
+    }
+    open(parent, 0x0007u);
+    press("double.button", 0x0203u, 0x0202u, 1, 8, 8);
+    press("right.button", 0x0204u, 0x0205u, 2, 8, 8);
+    DestroyWindow(tree);
+}
+
+/* 行の多い木の送り。 */
+static void tall(HWND parent) {
+    int at;
+    open(parent, 0x0007u);
+    for (at = 0; at < 30; at++) {
+        insert((HANDLE)0xFFFF0000u, "more", 9, 0);
+    }
+    send("page.down", 0x0115u, 3, 0);
+    send("page.down.again", 0x0115u, 3, 0);
+    send("page.up", 0x0115u, 2, 0);
+    send("wheel.down.part", 0x020Au, 0xFFC40000u, point(10, 10));
+    send("wheel.up.part", 0x020Au, 0x003C0000u, point(10, 10));
+    send("wheel.down.two", 0x020Au, 0xFF100000u, point(10, 10));
+    send("wheel.down.third", 0x020Au, 0xFFD80000u, point(10, 10));
+    DestroyWindow(tree);
+}
+
 static void scrolls(HWND parent) {
     open(parent, 0x0007u);
     expand(1);
@@ -213,6 +250,10 @@ void entry(void) {
     drags(parent);
     put("== others\r\n");
     others(parent);
+    put("== unfocused\r\n");
+    unfocused(parent);
+    put("== tall\r\n");
+    tall(parent);
     put("== scrolls\r\n");
     scrolls(parent);
     put("treemouse: end\r\n");

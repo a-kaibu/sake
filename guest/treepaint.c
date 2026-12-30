@@ -27,7 +27,11 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                 int at;
                 field("stage", words[0]);
                 field("same", (DWORD)((HDC)words[1] == memory));
-                for (at = 2; at < 12; at++) {
+                /* 矩形、状態、lParam、文字と地の色。dwItemSpec と iLevel は描き始めでは定まらないので書かない。 */
+                for (at = 2; at < 11; at++) {
+                    if (at == 6) {
+                        continue;
+                    }
                     put(" ");
                     put_hex(words[at]);
                 }
@@ -207,6 +211,18 @@ static void visible(void) {
     put("== visible\r\n");
     clear();
     GetClientRect(tree, &client);
+    screen = GetDC(tree);
+    BitBlt(memory, 0, 0, client.right, client.bottom, screen, 0, 0, SRCCOPY);
+    ReleaseDC(tree, screen);
+    dump();
+    SetFocus(tree);
+    select_item(9, 4);
+    expand(5);
+    while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+        DispatchMessageA(&msg);
+    }
+    put("== visible.changed\r\n");
+    clear();
     screen = GetDC(tree);
     BitBlt(memory, 0, 0, client.right, client.bottom, screen, 0, 0, SRCCOPY);
     ReleaseDC(tree, screen);
