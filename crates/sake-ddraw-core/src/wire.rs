@@ -8,23 +8,19 @@ use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 use sake_save::{Input, LoadError, Save, Writer};
 
-use super::query::DescForm;
-use sake_ddraw_core::creation::{CapsWords, Holding, answers};
-use sake::end::End;
-use sake::guest::host_len;
-use sake::win::state;
+use crate::creation::{CapsWords, Holding, answers};
+use crate::faces::DescForm;
 
 /// DDSURFACEDESC2 の大きさ (sizeof)。
-pub(super) const DESC_LEN: u32 = <SurfaceDesc as Layout>::LEN;
+pub const DESC_LEN: u32 = <SurfaceDesc as Layout>::LEN;
 /// DDPIXELFORMAT の大きさ (sizeof)。
-pub(super) const FORMAT_LEN: u32 = <PixelFormat as Layout>::LEN;
+pub const FORMAT_LEN: u32 = <PixelFormat as Layout>::LEN;
 /// DDBLTFX の大きさ (sizeof)。
-pub(super) const FX_LEN: u32 = <BltFx as Layout>::LEN;
+pub const FX_LEN: u32 = <BltFx as Layout>::LEN;
 
 const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100 && <ColorKey as Layout>::LEN == 8 && <Caps2 as Layout>::LEN == 16);
 
-pub(crate) use wire::{Caps2, PixelFormat};
-pub(super) use wire::{BltFx, ColorKey, SurfaceDesc};
+pub use repr::{BltFx, Caps2, ColorKey, PixelFormat, SurfaceDesc};
 
 /// ゲストのメモリと同じバイト列で書く (並びは Windows の定めなので変わらない)。
 impl Save for SurfaceDesc {
@@ -33,32 +29,38 @@ impl Save for SurfaceDesc {
     }
 
     fn load(input: Input<'_>) -> Result<SurfaceDesc, LoadError> {
-        SurfaceDesc::read(&<Vec<u8>>::load(input)?).map_err(|_| LoadError::Malformed)
+        SurfaceDesc::read(&<Vec<u8>>::load(input)?).ok_or(LoadError::Malformed)
     }
 }
 
 /// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は生ポインタを読むので、ここは Flux にそれを許して検査する。
 /// 読み書きの論理は置かない。 @test(any_ddraw_struct_round_trips)
 #[flux_rs::opts(allow_raw_deref = "ok")]
-mod wire {
+mod repr {
     use sake_save::Save;
     use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 
     /// DDCOLORKEY。
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
     #[repr(C)]
-    pub(in crate::ddraw) struct ColorKey {
+    pub struct ColorKey {
+        /// dwColorSpaceLowValue。
         pub low: u32,
+        /// dwColorSpaceHighValue。
         pub high: u32,
     }
 
     /// DDPIXELFORMAT。
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Save)]
     #[repr(C)]
-    pub(crate) struct PixelFormat {
+    pub struct PixelFormat {
+        /// dwSize。
         pub size: u32,
+        /// dwFlags (DDPF_*)。
         pub flags: u32,
+        /// dwFourCC。
         pub four_cc: u32,
+        /// dwRGBBitCount (深度の形式では dwZBufferBitDepth)。
         pub bits: u32,
         /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
         pub masks: [u32; 4],
@@ -67,10 +69,14 @@ mod wire {
     /// DDSCAPS2。
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Save)]
     #[repr(C)]
-    pub(crate) struct Caps2 {
+    pub struct Caps2 {
+        /// dwCaps。
         pub caps: u32,
+        /// dwCaps2。
         pub caps2: u32,
+        /// dwCaps3。
         pub caps3: u32,
+        /// dwCaps4。
         pub caps4: u32,
     }
 
@@ -78,23 +84,40 @@ mod wire {
     /// ddckCKDestOverlay・dwTextureStage)。
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
     #[repr(C)]
-    pub(in crate::ddraw) struct SurfaceDesc {
+    pub struct SurfaceDesc {
+        /// dwSize。
         pub size: u32,
+        /// dwFlags (DDSD_*)。
         pub flags: u32,
+        /// dwHeight。
         pub height: u32,
+        /// dwWidth。
         pub width: u32,
+        /// lPitch (圧縮の面では dwLinearSize)。
         pub pitch: u32,
+        /// dwBackBufferCount。
         pub back_buffers: u32,
+        /// dwMipMapCount。
         pub mipmaps: u32,
+        /// dwAlphaBitDepth。
         pub alpha_bits: u32,
+        /// dwReserved。
         pub reserved: u32,
+        /// lpSurface。
         pub surface: u32,
+        /// ddckCKDestOverlay。
         pub dest_overlay: ColorKey,
+        /// ddckCKDestBlt。
         pub dest_blt: ColorKey,
+        /// ddckCKSrcOverlay。
         pub src_overlay: ColorKey,
+        /// ddckCKSrcBlt。
         pub src_blt: ColorKey,
+        /// ddpfPixelFormat。
         pub format: PixelFormat,
+        /// ddsCaps。
         pub caps: Caps2,
+        /// dwTextureStage。
         pub texture_stage: u32,
     }
 
@@ -102,7 +125,8 @@ mod wire {
     /// 二つの色のキー。
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
     #[repr(C)]
-    pub(in crate::ddraw) struct BltFx {
+    pub struct BltFx {
+        /// dwSize。
         pub size: u32,
         /// dwDDFX (DDBLTFX_*)。
         pub effects: u32,
@@ -110,7 +134,9 @@ mod wire {
         pub rest: [u32; 18],
         /// dwFillColor (共用体 dwFillDepth・dwFillPixel・lpDDSPattern)。
         pub fill_color: u32,
+        /// ddckDestColorkey。
         pub dest_key: ColorKey,
+        /// ddckSrcColorkey。
         pub src_key: ColorKey,
     }
 }
@@ -121,16 +147,17 @@ const _: () = assert!(size_of::<SurfaceDesc>() == 124 && size_of::<PixelFormat>(
 const _: () = assert!(size_of::<ColorKey>() == 8 && size_of::<Caps2>() == 16);
 
 /// ゲストと受け渡す構造体。
-pub(super) trait Layout: FromBytes + IntoBytes + Immutable {
+pub trait Layout: FromBytes + IntoBytes + Immutable {
     /// 大きさ (sizeof)。
     const LEN: u32;
 
-    /// ちょうど [`Layout::LEN`] バイトの `bytes` を読む。
-    fn read(bytes: &[u8]) -> Result<Self, End>
+    /// ちょうど [`Layout::LEN`] バイトの `bytes` を読む。長さが違えば `None`。
+    #[must_use]
+    fn read(bytes: &[u8]) -> Option<Self>
     where
         Self: Sized,
     {
-        Self::read_from_bytes(bytes).map_err(|_| state("構造体の長さ"))
+        Self::read_from_bytes(bytes).ok()
     }
 
     /// ゲストへ書くバイト列 ([`Layout::LEN`] バイト)。
@@ -145,7 +172,8 @@ impl Layout for ColorKey {
 
 impl PixelFormat {
     /// 大きさの欄のほかが同じか。
-    pub(super) fn same(&self, other: &PixelFormat) -> bool {
+    #[must_use]
+    pub fn same(&self, other: &PixelFormat) -> bool {
         PixelFormat { size: other.size, ..*self } == *other
     }
 }
@@ -164,7 +192,8 @@ impl Caps2 {
     ///
     /// # 契約
     /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
-    pub(super) fn answers(self, asked: Caps2) -> bool {
+    #[must_use]
+    pub fn answers(self, asked: Caps2) -> bool {
         answers(Holding { has: self.words(), asked: asked.words() })
     }
 }
@@ -178,9 +207,10 @@ impl SurfaceDesc {
     ///
     /// # 契約
     /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
-    pub(super) fn bytes_of(&self, form: DescForm) -> Vec<u8> {
+    #[must_use]
+    pub fn bytes_of(&self, form: DescForm) -> Vec<u8> {
         let mut bytes = self.bytes();
-        bytes.truncate(host_len(form.size()));
+        bytes.truncate(sake_num::host_len(form.size()));
         bytes
     }
 }
@@ -194,7 +224,8 @@ impl BltFx {
     ///
     /// # 契約
     /// - 後: ラスター演算の番号 @test(sake::guests ddmix::the_default_host_matches_windows)
-    pub(super) const fn rop(&self) -> u32 {
+    #[must_use]
+    pub const fn rop(&self) -> u32 {
         let [rop, ..] = self.rest;
         rop
     }
@@ -204,5 +235,7 @@ impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

@@ -20,6 +20,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_raster::surface::plane::{Cell, Format};
 
 use super::api::{DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOCOLORKEYHW, E_NOTIMPL, E_OUTOFMEMORY};
+use sake_ddraw_core::surface::Traits;
 use super::desc::{Caps2, FORMAT_LEN, PixelFormat, SurfaceDesc};
 use super::faces::DrawVersion;
 use super::formats::{DDPF_FOURCC, DDPF_RGB, DISPLAY, Known, VIDEO_ALIGN, known};
@@ -86,6 +87,14 @@ pub(crate) struct Plan {
     pub(super) stage: Option<u32>,
     /// 記述にそのまま残る旗。
     pub(super) kept: u32,
+}
+
+impl Plan {
+    /// 面が持つ性質。
+    pub(super) const fn traits(&self) -> Traits {
+        let Plan { body: _, group: _, caps, described, mipmaps, key, stage, kept } = *self;
+        Traits { caps, described, mipmaps, key, stage, kept }
+    }
 }
 
 /// 深度でない面の形式。

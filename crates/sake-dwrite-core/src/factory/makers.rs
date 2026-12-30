@@ -50,6 +50,8 @@ pub enum Wanted {
     Params(Work, Params),
     /// 新しい数字の置き換えを作る。
     Substitution,
+    /// 代わりの書体を渡す準備をして、工場の参照を一つ持つ新しい代わりの書体の決まりを作る。
+    Fallback(ComObject),
     /// 最後のエラーを (あれば) 変えてから、投げる仕組みの準備をする。
     Thrown(Option<WinError>),
 }
@@ -240,4 +242,18 @@ impl Custom for Downsampled {
     fn given(args: Self::Args) -> (ComObject, WordOut, Params, Modes) {
         fitted(args, Modes::New)
     }
+}
+
+operation! {
+    /// IDWriteFactory2::GetSystemFontFallback。
+    ///
+    /// 後: 工場の参照を一つ持つ、呼ぶたびに新しいオブジェクトを書いて S_OK。プロセスで初めてなら最後のエラーは 0。
+    GetSystemFontFallback((ComObject, WordOut)) = system_fallback
+}
+
+/// # 契約
+/// - 後: 工場の代わりの書体の決まりを頼む @test(tests::the_fallback_is_wanted_of_a_factory) @test(sake::guests dwfall::the_default_host_matches_windows)
+fn system_fallback(mut makers: Makers<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Wanted, Made>, Halt> {
+    begun(&mut makers, this, out)?;
+    Ok(Step::Ask(Wanted::Fallback(this), Made::Written(out, None)))
 }

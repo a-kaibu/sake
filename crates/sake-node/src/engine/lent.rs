@@ -1,5 +1,7 @@
 //! 呼び返しの間だけ貸す、ゲストのメモリと演算。
 
+use sake_node_core::wire::Width;
+
 use super::*;
 
 /// 受け渡しの領域の大きさ (abi の SCRATCH から先のバイト数と同じ)。
@@ -131,26 +133,23 @@ pub(crate) fn wide_compute(code: u32, values: [u64; 3]) -> Option<u64> {
     (WIDE_LENT.with(Cell::get)?.compute)(code, values)
 }
 
+/// `jit_load` の、読めなかった答え (どの 32 ビットの値とも違う)。
+const FAILED: i64 = 0x1_0000_0000;
+
 /// 受け口の `jit_load`: `len` (1・2・4) バイトを読んだ値、失敗なら 1 << 32、約束に合わない
 /// 呼び出しなら -1。
 ///
 /// # 契約
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub(crate) fn load_word(addr: u32, len: u32) -> i64 {
-    let kept = match len {
-        1 => 0xFF,
-        2 => 0xFFFF,
-        4 => u32::MAX,
-        _ => return -1,
-    };
+    let Some(width) = Width::of(len) else { return -1 };
     match memory(true, addr, len, 0) {
         0 => SCRATCH.with(|scratch| {
             let Ok(scratch) = scratch.try_borrow() else { return -1 };
             let [b0, b1, b2, b3, ..] = *scratch;
-            let word = u32::from_le_bytes([b0, b1, b2, b3]);
-            i64::from(word & kept)
+            i64::from(width.read([b0, b1, b2, b3]))
         }),
-        1 => 1 << 32,
+        1 => FAILED,
         _ => -1,
     }
 }
@@ -161,7 +160,7 @@ pub(crate) fn load_word(addr: u32, len: u32) -> i64 {
 /// # 契約
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub(crate) fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
-    if !matches!(len, 1 | 2 | 4) {
+    if Width::of(len).is_none() {
         return -1;
     }
     let filled = SCRATCH.with(|scratch| {

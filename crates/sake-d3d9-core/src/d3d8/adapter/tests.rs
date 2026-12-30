@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::common::queries::DepthQuery;
 
 static CAPS_TABLE: [Caps; 2] = [Caps { kind: 1, answer: Answer::Ok, words: [7; CAPS] }, Caps { kind: 2, answer: Answer::InvalidDevice, words: [0; CAPS] }];
 
@@ -10,12 +11,9 @@ pub(crate) static TABLES: Tables = Tables {
     modes: &[[640, 480, 60], [800, 600, 70]],
     display_mode: [1024, 768, 64, 22],
     display_formats: &[22, 23],
-    depth_formats: &[80, 75],
-    uses: &[(0, 3), (1, 1)],
     adapter_caps: &CAPS_TABLE,
     types: &[((1, 22), [[Answer::Ok, Answer::NotAvailable]; 7])],
-    formats: &[((1, 22, 21), [Answer::Ok; 17])],
-    depths: &[((1, 22, 22), [Answer::NotAvailable; 7])],
+    columns: Columns { uses: &[(0, 3), (1, 1)], formats: &[((1, 22, 21), [Answer::Ok; 17])], depth_formats: &[80, 75], depths: &[((1, 22, 22), [Answer::NotAvailable; 7])] },
     samples: &[((1, 21, 1), [Answer::Ok; 18])],
     device_caps: &[(0x40, &[(3, 5)])],
 };
@@ -54,10 +52,10 @@ proptest! {
         prop_assert_eq!(TABLES.device_type(TypeQuery { device: hal, display: 22, back: 23, windowed }), Some(answer));
         prop_assert_eq!(TABLES.device_type(TypeQuery { device: hal, display: 22, back: 24, windowed }), None);
         let wanted = Wanted { usage: 1, resource: 1, format: 21 };
-        prop_assert_eq!(TABLES.device_format(FormatQuery { device: hal, display: 22, wanted }), Some(Answer::Ok));
+        prop_assert_eq!(TABLES.columns.device_format(FormatQuery { device: hal, display: 22, wanted }), Some(Answer::Ok));
         prop_assert_eq!(TABLES.creatable(Wanted { usage: 0, resource: 3, format: 21 }), Some(true));
         prop_assert_eq!(TABLES.creatable(Wanted { usage: 2, resource: 3, format: 21 }), None);
-        prop_assert_eq!(TABLES.depth_match(DepthQuery { device: hal, display: 22, target: 22, depth: 75 }), Some(Answer::NotAvailable));
+        prop_assert_eq!(TABLES.columns.depth_match(DepthQuery { device: hal, display: 22, target: 22, depth: 75 }), Some(Answer::NotAvailable));
         prop_assert_eq!(TABLES.samples(SampleQuery { device: hal, format: 21, windowed: true, count }).is_some(), count < 18);
     }
 }

@@ -1,137 +1,15 @@
-//! GUID と文字列 (ole32 の `StringFromGUID2`・`StringFromCLSID`・`StringFromIID`・`IIDFromString`・`IsEqualGUID`)。
-//!
-//! 全て Windows 実機 (guest/guidtext.golden) で測った。COM を初期化していなくても働き、最後のエラーは変えない。
-//! - 文字列は `{8-4-4-4-12}` の大文字の十六進で 38 字。StringFromGUID2 は終わりの 0 までの 39 字を書いて 39 を返し、入れ物の
-//!   大きさが 39 より小さければ (負も) 何も書かずに 0。
-//! - StringFromCLSID と StringFromIID は作業の割り当て器 (CoTaskMemAlloc) の 78 バイトのブロックへ書いて S_OK。
-//! - IIDFromString は、NULL なら 0 の GUID を書いて S_OK、38 字でなければ何も書かずに E_INVALIDARG。38 字なら `{` で始まらなければ何も
-//!   書かずに CO_E_IIDSTRING、`{` で始まれば CLSIDFromString と同じに部品ごとに読めたところまで書き ([`braced`])、正しい形なら
-//!   S_OK で他は CO_E_IIDSTRING。ProgID は引かない。
-//! - IsEqualGUID は 16 バイトの全てが同じなら TRUE。
+//! GUID と文字列の関数の表の行。処理は [`sake_ole32_core::guid::calls`]。
 
-use sake::win::portable::WordOut;
-use sake_num::{Absent, OrAbsent as _};
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::DataLength;
-use sake::win::cases::Ole32Case;
-use sake::win::ctx::Ctx;
-use sake::win::ole32::Ole32;
-use crate::clsid::write;
-use sake::win::ole32::com::{S_OK, com_out};
-use sake_ole32_core::guid::{BRACED_LEN, Clsid, OPEN, TEXT_BYTES, TEXT_COUNT, TEXT_UNITS, braced, equality, holds_text, text_bytes};
+use sake::win::api::{Api, api};
+use sake_ole32_core::guid::calls::{AllocatedText, iid_from_string, is_equal_guid, string_from_guid2};
+
+use crate::needs::guest;
 
 /// GUID と文字列の関数。
 pub static APIS: [Api; 5] = [
-    api!(Ole32, "IIDFromString", portable iid_from_string),
-    api!(Ole32, "IsEqualGUID", portable is_equal_guid),
-    api!(Ole32, "StringFromCLSID", portable string_from_clsid),
-    api!(Ole32, "StringFromGUID2", portable string_from_guid2),
-    api!(Ole32, "StringFromIID", portable string_from_iid),
+    api!(Ole32, "IIDFromString", pure(guest) iid_from_string),
+    api!(Ole32, "IsEqualGUID", pure(guest) is_equal_guid),
+    api!(Ole32, "StringFromCLSID", step(guest) AllocatedText),
+    api!(Ole32, "StringFromGUID2", pure(guest) string_from_guid2),
+    api!(Ole32, "StringFromIID", step(guest) AllocatedText),
 ];
-
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// CO_E_IIDSTRING。
-const CO_E_IIDSTRING: u32 = 0x8004_01F4;
-
-/// ゲストの `at` の GUID を読む。
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Clsid, End>)]
-fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: u32) -> Result<Clsid, End> {
-    abi::read_value::<Clsid>(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, Ole32Case::UnreadableGuid)
-}
-
-/// `StringFromGUID2(GUID, 入れ物, 大きさ)`。
-///
-/// # 契約
-/// - 拒む: 読めない GUID、書けない入れ物は `Unsupported`
-/// - 後: 大きさが 39 以上なら [`sake_ole32_core::guid::text_of`] を書いて 39、小さければ (負も) 何も書かず 0。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
-fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (Va, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "StringFromGUID2";
-    if !holds_text(capacity.0.cast_signed()) {
-        return Ok(Reply::Return(0));
-    }
-    let id = read_guid(ctx, API, id.get())?;
-    write(ctx, API, out.get(), &text_bytes(&id), TEXT_COUNT)
-}
-
-/// `StringFromCLSID(GUID, 文字列の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`allocated_text`] の拒むもの
-/// - 後: [`allocated_text`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`allocated_text`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, WordOut)) -> Result<Reply, End>)]
-fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, WordOut)) -> Result<Reply, End> {
-    allocated_text(ctx, "StringFromCLSID", id.get(), out)
-}
-
-/// `StringFromIID(GUID, 文字列の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`allocated_text`] の拒むもの
-/// - 後: [`allocated_text`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`allocated_text`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, WordOut)) -> Result<Reply, End>)]
-fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, WordOut)) -> Result<Reply, End> {
-    allocated_text(ctx, "StringFromIID", id.get(), out)
-}
-
-/// 番地 `id` の GUID の文字列を作業の割り当て器のブロックに置き、その番地を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 読めない GUID、取れないブロック、書けない出力先は `Unsupported`
-/// - 後: CoTaskMemFree で返せる 78 バイトのブロックに [`sake_ole32_core::guid::text_of`] を書いて S_OK。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, WordOut) -> Result<Reply, End>)]
-fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out: WordOut) -> Result<Reply, End> {
-    let id = read_guid(ctx, api, id)?;
-    let block = ctx.heap_alloc(TEXT_BYTES)?.ok_or(unsupported(api, Ole32Case::HeapExhausted))?;
-    write(ctx, api, block, &text_bytes(&id), S_OK)?;
-    com_out(ctx.process(), ctx.env(), api, out.at().get(), &out.encoded(block))?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// `IIDFromString(文字列, GUID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 書けない出力先、読めない文字列は `Unsupported`
-/// - 後: NULL は 0 の GUID と S_OK、38 単位でなければ何も書かず E_INVALIDARG、`{` で始まらなければ何も書かず CO_E_IIDSTRING、他は
-///   [`braced`] の書く分と、正しい形なら S_OK で他は CO_E_IIDSTRING。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
-fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IIDFromString";
-    if text.get() == 0 {
-        return write(ctx, API, out.get(), &[0; 16], S_OK);
-    }
-    // 39 単位までに終わりの 0 が無ければ、38 単位より長い。
-    let text = abi::read_wide(ctx.process(), ctx.env(), text, TEXT_UNITS).or_unsupported(API, Ole32Case::UnreadableText)?;
-    let Some(text) = text.filter(|text| text.units().len() == BRACED_LEN) else {
-        return Ok(Reply::Return(E_INVALIDARG));
-    };
-    if text.units().first() != Some(&OPEN) {
-        return Ok(Reply::Return(CO_E_IIDSTRING));
-    }
-    let read = braced(text.units());
-    let answer = if read.whole { S_OK } else { CO_E_IIDSTRING };
-    write(ctx, API, out.get(), read.id.get(..read.written).absent(Absent::PastEnd, &read.id), answer)
-}
-
-/// `IsEqualGUID(GUID, GUID)`。
-///
-/// # 契約
-/// - 拒む: 読めない GUID は `Unsupported`
-/// - 後: 16 バイトの全てが同じなら 1、他は 0。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
-fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IsEqualGUID";
-    let left = read_guid(ctx, API, left.get())?;
-    let right = read_guid(ctx, API, right.get())?;
-    Ok(Reply::Return(equality(&left, &right)))
-}
-

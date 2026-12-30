@@ -41,4 +41,16 @@ proptest! {
         prop_assert_eq!(place(&mut host, 0x808e), at);
         prop_assert_eq!(host.context.ask_error(), None);
     }
+
+    /// 属性の配列は番号 16 未満だけで、誤りは何も変えない。
+    #[test]
+    fn attribute_arrays_are_kept(index in 0u32..40, size in 0i32..6) {
+        let mut host = Host::new();
+        vertex_attrib_pointer(host.view(), (GlEnum(index), GlInt(size), FLOAT, GlEnum(0), GlInt(0), AT)).unwrap();
+        let fine = index < 16 && (1..=4).contains(&size);
+        prop_assert_eq!(host.context.ask_error(), (!fine).then_some(GlError::InvalidValue));
+        enable_vertex_attrib_array(host.view(), (GlEnum(index),)).unwrap();
+        disable_vertex_attrib_array(host.view(), (GlEnum(index),)).unwrap();
+        prop_assert_eq!(host.context.ask_error(), (index >= 16).then_some(GlError::InvalidValue));
+    }
 }
