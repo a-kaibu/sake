@@ -1,54 +1,39 @@
 //! IDirect3DViewport・2・3: 描く範囲と、切り取る箱と、背景と、照らす光。
 
 mod lights;
-pub(in crate::ddraw) use lights::{add_light, delete_light, next_light, query_interface_part};
+pub(in crate::ddraw) use lights::{add_light, delete_light};
 
 pub(crate) use sake_ddraw_core::scene::Viewport;
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
 use sake::guest::Va;
-use sake::win::args::{ComObject, Number};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake_ddraw_core::devices::Edition;
-use sake_ddraw_core::view::{Part, Walk, Window, fits, walked};
-use sake_raster::geom::Size;
 
 use super::early::{any_early, any_early_mut, give, root_owner};
-use super::{E_INVALIDARG, E_NOINTERFACE, any_device7};
+use super::E_INVALIDARG;
 use crate::ddraw::Ddraw;
-use crate::ddraw::ask::{read_iid, refuse};
-use crate::ddraw::api::{DD_OK, kind, kind_mut, read_word, read_words, surface, write_out, write_words};
-use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::refs::{core_of, drop_ref, lend, retain};
+use crate::ddraw::api::DD_OK;
+use crate::ddraw::refs::{core_of, drop_ref, retain};
 use crate::ddraw::vtables::IDIRECT3DVIEWPORT3;
 use crate::ddraw::Kind;
 
-/// 視野を決めていないビューポート。
-const D3DERR_VIEWPORTDATANOTSET: u32 = 0x8876_0305;
-/// 装置に付けていないビューポート。
-const D3DERR_VIEWPORTHASNODEVICE: u32 = 0x8876_0306;
-/// 選んだビューポートの無い装置。
-const D3DERR_NOCURRENTVIEWPORT: u32 = 0x8876_0307;
 /// 既にビューポートを照らす光。
 const D3DERR_LIGHTHASVIEWPORT: u32 = 0x8876_02EF;
 /// ビューポートの光でない。
 const D3DERR_LIGHTNOTINTHISVIEWPORT: u32 = 0x8876_02F0;
-/// D3DVIEWPORT と D3DVIEWPORT2 の大きさ。
-const SIZE: u32 = 44;
 
 /// ビューポート `this` の状態。
 pub(super) fn viewport<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Viewport, End> {
-    let Kind::Viewport(viewport) = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    Ok(viewport)
+    ddraw.viewport(this).map_err(|halt| ended(api, halt))
 }
 
 /// [`viewport`] の書き換える形。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Viewport, End>)]
 pub(super) fn viewport_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Viewport, End> {
-    let Kind::Viewport(viewport) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    Ok(viewport)
+    ddraw.viewport_mut(this).map_err(|halt| ended(api, halt))
 }
 
 /// 消える装置の、付いていたビューポート `view` を、どの装置にも付いていない物にする。
@@ -109,29 +94,6 @@ pub(in crate::ddraw) fn delete_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, vie
     Ok(Reply::Return(DD_OK))
 }
 
-/// 並びをたどった先をゲストへ渡す。尽きれば NULL を書いて DD_OK、たどれなければ NULL を書いて E_INVALIDARG。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, Option<u32>, Va) -> Result<Reply, End>)]
-fn hand(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, found: Option<u32>, out: Va) -> Result<Reply, End> {
-    match found {
-        Some(at) if at != 0 => {
-            lend(ctx, api, out.get(), at)?;
-            Ok(Reply::Return(DD_OK))
-        }
-        Some(_) | None => {
-            write_out(ctx, api, out.get(), &[0; 4])?;
-            Ok(Reply::Return(if found.is_some() { DD_OK } else { E_INVALIDARG }))
-        }
-    }
-}
-
-/// IDirect3DDevice2・3::NextViewport。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va, Number)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn next_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, from, out, flag): (ComObject, ComObject, Va, Number)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice3::NextViewport";
-    let found = walked(&any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?.viewports, Walk { from: from.0, flag: flag.0 });
-    hand(ctx, API, found, out)
-}
-
 /// IDirect3DDevice2・3::SetCurrentViewport。この装置に付いていなければ E_INVALIDARG。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_current_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, view): (ComObject, ComObject)) -> Result<Reply, End> {
@@ -144,98 +106,5 @@ pub(in crate::ddraw) fn set_current_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     if let Some(before) = any_early_mut(ctx.dll_mut(), API, core)?.current.replace(view.0) {
         drop_ref(ctx, before)?;
     }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DDevice2・3::GetCurrentViewport。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_current_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice3::GetCurrentViewport";
-    let Some(view) = any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?.current else { return Ok(Reply::Return(D3DERR_NOCURRENTVIEWPORT)) };
-    lend(ctx, API, out.get(), view)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// ビューポート `this` の視野を読む。`scaled` は D3DVIEWPORT の形で、決めていなければ深度の 0 と 1 だけを書く。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (ComObject, Va), bool) -> Result<Reply, End>)]
-fn read_window(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, out): (ComObject, Va), scaled: bool) -> Result<Reply, End> {
-    let window = viewport(ctx.dll(), api, this.0)?.window;
-    if read_word(ctx, api, out.get())? != SIZE {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let Some(window) = window else {
-        if scaled {
-            write_words(ctx, api, out.get().wrapping_add(36), &[0, 0x3f80_0000])?;
-        }
-        return Ok(Reply::Return(D3DERR_VIEWPORTDATANOTSET));
-    };
-    let words = if scaled { window.as_scaled() } else { window.as_boxed() };
-    write_words(ctx, api, out.get().wrapping_add(4), &words)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DViewport3::GetViewport。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, args: (ComObject, Va)) -> Result<Reply, End> {
-    read_window(ctx, "IDirect3DViewport3::GetViewport", args, true)
-}
-
-/// IDirect3DViewport3::GetViewport2。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_viewport2(ctx: &mut Ctx<'_, '_, Ddraw>, args: (ComObject, Va)) -> Result<Reply, End> {
-    read_window(ctx, "IDirect3DViewport3::GetViewport2", args, false)
-}
-
-/// ビューポート `this` の視野を決める。装置に付いていなければ D3DERR_VIEWPORTHASNODEVICE、大きさが違うか、描画先からはみ出すか、
-/// 空の視野なら E_INVALIDARG で前のまま。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (ComObject, Va), bool) -> Result<Reply, End>)]
-fn write_window(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, given): (ComObject, Va), scaled: bool) -> Result<Reply, End> {
-    let Some(device) = viewport(ctx.dll(), api, this.0)?.device else { return Ok(Reply::Return(D3DERR_VIEWPORTHASNODEVICE)) };
-    if read_word(ctx, api, given.get())? != SIZE {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let [_, x, y, width, height, a, b, c, d, e, f] = read_words(ctx, api, given.get())?;
-    let target = &surface(ctx.dll(), api, any_device7(ctx.dll(), api, device)?.surface)?.plane;
-    let area = [x, y, width, height];
-    let inside = fits(area, Size { width: target.width(), height: target.height() });
-    let window = if scaled { Window::scaled(area, [a, b]) } else { Window::boxed(area, [a, b, c, d, e, f]) };
-    let Some(window) = window.filter(|_| inside) else { return Ok(Reply::Return(E_INVALIDARG)) };
-    viewport_mut(ctx.dll_mut(), api, this.0)?.window = Some(window);
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DViewport3::SetViewport。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, args: (ComObject, Va)) -> Result<Reply, End> {
-    write_window(ctx, "IDirect3DViewport3::SetViewport", args, true)
-}
-
-/// IDirect3DViewport3::SetViewport2。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn set_viewport2(ctx: &mut Ctx<'_, '_, Ddraw>, args: (ComObject, Va)) -> Result<Reply, End> {
-    write_window(ctx, "IDirect3DViewport3::SetViewport2", args, false)
-}
-
-/// IDirect3DViewport3::SetBackground。番号 0 は E_INVALIDARG。知らない番号は何もせず DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn set_background(ctx: &mut Ctx<'_, '_, Ddraw>, (this, handle): (ComObject, Number)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DViewport3::SetBackground";
-    viewport(ctx.dll(), API, this.0)?;
-    if handle.0 == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if matches!(ctx.dll().objects.get(&handle.0), Some(crate::ddraw::Object { kind: Kind::Material(_), .. })) {
-        viewport_mut(ctx.dll_mut(), API, this.0)?.background = Some(handle.0);
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DViewport3::GetBackground。背景の番号と、有るかを書く。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_background(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, valid): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DViewport3::GetBackground";
-    let background = viewport(ctx.dll(), API, this.0)?.background;
-    write_words(ctx, API, out.get(), &[background.absent(Absent::Unset, 0)])?;
-    write_words(ctx, API, valid.get(), &[u32::from(background.is_some())])?;
     Ok(Reply::Return(DD_OK))
 }

@@ -1,11 +1,9 @@
 //! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
-mod overlay;
-pub(super) use overlay::{initialize_surface, set_surface_desc, blt_batch, add_overlay_dirty_rect, get_overlay_position, set_overlay_position, enum_overlay_z_orders, update_overlay, update_overlay_display, update_overlay_z_order};
 
 use sake_raster::geom::Size;
-use sake::win::args::{ComObject, Coord, DataLength, Flags, Param};
+use sake::win::args::{ComObject, Flags};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::handles::Handle as KernelHandle;
 use super::api::*;
@@ -14,7 +12,7 @@ use sake_ddraw_core::borrow::Surfaces;
 use sake_winapi::guest::Guest;
 use super::refs::lend;
 use sake_raster::surface::plane::{Format, Plane};
-use super::{Backing, DDSCAPS_VIDEOMEMORY, Surface};
+use super::{Backing, Surface};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;

@@ -2,42 +2,17 @@
 //!
 //! 実機: どの面からも得られるが、表を読み書きできるのは主面だけで、旗も 0 だけを受け取る (guest/ddgamma.golden)。決めた表は同じ主面で読み直せて、主面を作り直すと画面の表に戻る (guest/ddramp.golden)。
 
-use sake_ddraw_core::gamma::{RAMP_LEN, identity};
+use sake_ddraw_core::gamma::RAMP_LEN;
 use sake::guest::Va;
 use super::api::surface_mut;
 use sake::win::args::{ComObject, Flags};
-use super::api::{DD_OK, E_INVALIDARG, read_in, surface, write_out};
+use super::api::{DD_OK, E_INVALIDARG, read_in};
 use super::screen::present;
-use super::{DDSCAPS_PRIMARYSURFACE, Ddraw};
+use super::Ddraw;
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-
-/// 面 `this` が、旗 `flags` で表を扱えるか。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 主面で、旗が 0 なら真 @test(sake::guests ddgamma::the_default_host_matches_windows)
-fn adjustable(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32) -> Result<bool, End> {
-    Ok(surface(ctx.dll(), api, this)?.is(DDSCAPS_PRIMARYSURFACE) && flags == 0)
-}
-
-/// # 契約
-/// - 拒む: 面でないか、書けない出力先なら `End`
-/// - 後: 主面なら、この面に [`set_gamma_ramp`] で決めた表 (まだなら明るさを変えない表) を書いて DD_OK。主面でない、旗が 0 でない、NULL の出力先なら E_INVALIDARG @test(sake::guests ddgamma::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
-pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (ComObject, Flags, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawGammaControl::GetGammaRamp";
-    if !adjustable(ctx, API, this.0, flags.0)? || out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let ramp = match &surface(ctx.dll(), API, this.0)?.gamma.ramp {
-        Some(ramp) => ramp.clone(),
-        None => identity(),
-    };
-    write_out(ctx, API, out.get(), &ramp)?;
-    Ok(Reply::Return(DD_OK))
-}
 
 /// 表は主面に持つ。排他の協調レベルの主面の画素は、この表に通って画面に出る。
 ///
@@ -47,7 +22,7 @@ pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, ramp): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawGammaControl::SetGammaRamp";
-    if !adjustable(ctx, API, this.0, flags.0)? {
+    if !ctx.dll().gamma_adjustable(this, flags).map_err(|halt| ended(API, halt))? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if ramp.get() != 0 {

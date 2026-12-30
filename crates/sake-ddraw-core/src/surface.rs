@@ -219,5 +219,6 @@ pub fn describe(surface: &Surface, pointer: u32, form: DescForm) -> SurfaceDesc 
 }
 
 pub mod calls;
+pub mod overlay;
 #[cfg(test)]
 mod tests;
