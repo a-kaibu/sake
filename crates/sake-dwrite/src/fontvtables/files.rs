@@ -1,7 +1,12 @@
 //! フォントのファイル、ローダー、地域の文字列、代わりのフォントの仮想関数の表。
 
 use super::super::api::{add_ref, query_interface, release};
-use super::super::file::{analyze, files, get_loader};
+use super::super::file::files;
+use super::super::face::glyphs;
+use super::super::family::givers;
+use sake_dwrite_core::file::analyze::Analyze;
+use sake_dwrite_core::giving::Give;
+use sake_dwrite_core::giving::calls::LoaderOfFile;
 use sake_dwrite_core::file::calls::{get_file_path_from_key, get_file_path_length_from_key, get_last_write_time_from_key, get_reference_key};
 use super::super::mapchars::map_characters;
 use super::super::strings::strings;
@@ -18,8 +23,8 @@ pub static IDWRITEFONTFILE: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFile::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFontFile::Release", portable release)),
         Slot::Api(api!(Dwrite, "IDWriteFontFile::GetReferenceKey", pure(files) get_reference_key)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFile::GetLoader", get_loader)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFile::Analyze", analyze)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFile::GetLoader", step(givers) Give<LoaderOfFile>)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFile::Analyze", step(glyphs) Analyze)),
     ],
 };
 
