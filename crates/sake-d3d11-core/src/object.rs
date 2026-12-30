@@ -10,6 +10,7 @@ use crate::watches::Watches;
 
 pub mod child;
 pub mod commands;
+pub mod describing;
 pub mod device;
 pub mod parts;
 

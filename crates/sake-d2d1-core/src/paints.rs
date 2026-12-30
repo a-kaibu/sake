@@ -3,6 +3,7 @@
 use sake_vector::blend;
 use sake_vector::figure::{Figure, Outline};
 use sake_vector::form::IGNORED;
+use sake_vector::image::Image;
 use sake_vector::paint::{Canvas, Placed};
 use sake_vector::queue::Step;
 use sake_vector::real::Real;
@@ -18,10 +19,12 @@ use crate::cases::{D2d1Case, WRONG_DOMAIN, WRONG_FACTORY};
 use crate::drawing::{given, refused, words};
 
 mod lines;
+mod pictures;
 #[cfg(test)]
 mod tests;
 
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
+pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer, spread};
 
 /// D2DERR_INCOMPATIBLE_BRUSH_TYPES。
 const INCOMPATIBLE_BRUSHES: u32 = 0x8899_0018;
@@ -54,6 +57,12 @@ pub trait Painting: Targets {
     ///
     /// ブラシでないか、測っていない使い方。
     fn inked(&self, brush: u32, canvas: &Canvas, placed: Vec<Placed>) -> Result<Vec<Step>, D2d1Case>;
+    /// 描く源にするビットマップ `bitmap` の画素と、1/96 インチあたりの画素の数。
+    ///
+    /// # Errors
+    ///
+    /// ビットマップでないか、測っていない使い方。
+    fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case>;
 }
 
 /// 描く方法の借りる状態。

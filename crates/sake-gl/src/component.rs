@@ -23,6 +23,14 @@ pub trait Component: Copy {
         self.color()
     }
 
+    /// 汎用の属性の正規化した成分。
+    ///
+    /// # 契約
+    /// - 後: 符号の付いた整数は最も大きい値で割って -1 で止めた値、ほかは色と同じ @test(components_are_scaled_as_measured)
+    fn unit(self) -> f32 {
+        self.color()
+    }
+
     /// 倍率を掛けない値。
     ///
     /// # 契約
@@ -33,6 +41,10 @@ pub trait Component: Copy {
 impl Component for i8 {
     fn color(self) -> f32 {
         narrow((2.0 * f64::from(self) + 1.0) / 255.0)
+    }
+
+    fn unit(self) -> f32 {
+        narrow((f64::from(self) / f64::from(i8::MAX)).max(-1.0))
     }
 
     fn number(self) -> f32 {
@@ -59,6 +71,10 @@ impl Component for i16 {
         narrow((2.0 * f64::from(self) + 1.0) / 65535.0)
     }
 
+    fn unit(self) -> f32 {
+        narrow((f64::from(self) / f64::from(i16::MAX)).max(-1.0))
+    }
+
     fn number(self) -> f32 {
         f32::from(self)
     }
@@ -77,6 +93,10 @@ impl Component for u16 {
 impl Component for i32 {
     fn color(self) -> f32 {
         narrow(2.0 * f64::from(self.number()) + 1.0) * INT_SCALE
+    }
+
+    fn unit(self) -> f32 {
+        narrow((f64::from(self) / f64::from(i32::MAX)).max(-1.0))
     }
 
     fn number(self) -> f32 {
@@ -127,6 +147,8 @@ mod tests {
         assert_eq!([i16::MIN.color(), i16::MIN.normal(), 1i16.normal(), u16::MAX.color()], [-1.0, -1.0, (3.0f64 / 65535.0).normal(), 1.0]);
         assert_eq!([u32::MAX.color().to_bits(), 0i32.color().to_bits(), i32::MIN.color().to_bits(), 0x0100_0001i32.color().to_bits()], [0x3f80_0004, 0x2f80_0004, 0xbf80_0004, 0x3c00_0004]);
         assert_eq!([(-3i8).number(), 200u8.number(), (-300i16).number(), 40_000u16.number(), i32::MAX.number(), u32::MAX.number()], [-3.0, 200.0, -300.0, 40_000.0, 2_147_483_648.0, 4_294_967_296.0]);
+        assert_eq!([0i8.unit(), (-128i8).unit(), 64i8.unit(), 255u8.unit()], [0.0, -1.0, (64.0f64 / 127.0).number(), 1.0]);
+        assert_eq!([i16::MIN.unit(), 163i16.unit(), i32::MIN.unit(), i32::MAX.unit()], [-1.0, (163.0f64 / 32767.0).number(), -1.0, 1.0]);
         assert_eq!([0.1f64.color(), 0.1f32.color(), 0.1f64.number(), 0.1f32.number(), 0.1f32.normal()], [0.1; 5]);
     }
 }

@@ -1,7 +1,9 @@
 use proptest::prelude::*;
+use sake_winapi::args::EnumNumber;
 use sake_ordered::BTreeMap;
-use sake_vector::form::Format;
+use sake_vector::form::{Format, PREMULTIPLIED};
 use sake_vector::paint::Source;
+use sake_vector::picture::{Drawing, Extend};
 
 use super::*;
 use crate::canvases::{Place, Target};
@@ -24,6 +26,8 @@ const FAULT: u32 = 0x8898_2F80;
 /// 番地 1 は工場 1 の描画先。物の装置は 4 だけが違う。
 struct World {
     target: Target,
+    /// ブラシの番地 3 は、描く源のビットマップとしても引ける。
+    image: Image,
 }
 
 impl Targets for World {
@@ -65,18 +69,26 @@ impl Painting for World {
         }
         Ok(placed.into_iter().map(|placed| Step::Fill(placed, Box::new(Source::Solid(blend::solid([Real::ONE; 4], Real::ONE))))).collect())
     }
+
+    fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
+        if bitmap != BRUSH.0 {
+            return Err(D2d1Case::NotObject);
+        }
+        Ok((&self.image, [Real::ONE; 2]))
+    }
 }
 
 /// 描き始めたなら `begun`。
 fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
-    let mut target = Target::new(1, Place::Bitmap(2), ([64, 64], Format { code: 87, alpha: 1 }), [Real::from_int(96); 2]);
+    let format = Format { code: 87, alpha: PREMULTIPLIED };
+    let mut target = Target::new(1, Place::Bitmap(2), ([64, 64], format), [Real::from_int(96); 2]);
     if begun {
         target.scene.begin(target.state.tags);
     }
     let mut memory: BTreeMap<u32, u8> = (0x100..0x118).map(|at| (at, 0)).collect();
     // 左上 (0, 0)、右下 (8, 8)、角の半径 (2, 2)。楕円では中心と半径。
     put(&mut memory, 0x100, &[0, 0, 0x4100_0000, 0x4100_0000, 0x4000_0000, 0x4000_0000]);
-    (World { target }, memory)
+    (World { target, image: Image::new([8, 8], format).unwrap() }, memory)
 }
 
 fn painter<'a>(world: &'a mut World, memory: &'a mut BTreeMap<u32, u8>) -> Painter<'a> {
@@ -169,5 +181,38 @@ proptest! {
         let line = (TARGET, Real::ZERO, Real::ZERO, real(8), real(8), BRUSH, real(width), ComObject(style));
         prop_assert_eq!(draw_line(painter(&mut world, &mut memory), line), ANSWER);
         prop_assert_eq!(world.target.queue.pending(), drawn);
+    }
+
+    #[test]
+    fn bitmaps_and_images_queue_steps(begun in any::<bool>(), sampling in 0u32..3, composite in 0u32..2) {
+        let shown = (TARGET, BRUSH, NONE, Real::ONE, EnumNumber(sampling), NONE);
+        let drawn = begun && sampling <= 1;
+        let (mut held, mut memory) = world(begun);
+        prop_assert_eq!(draw_bitmap(painter(&mut held, &mut memory), shown), ANSWER);
+        prop_assert_eq!(held.target.queue.pending(), drawn);
+        prop_assert_eq!(fault(&held).is_some(), !drawn);
+
+        let (mut held, mut memory) = world(begun);
+        let asked = (TARGET, BRUSH, RECT, Real::ONE, EnumNumber(sampling), RECT, NONE);
+        prop_assert_eq!(draw_interpolated_bitmap(painter(&mut held, &mut memory), asked).is_ok(), sampling <= 1);
+        let viewed = (TARGET, BRUSH, RECT, Real::ONE, EnumNumber(0), RECT, RECT);
+        prop_assert!(draw_interpolated_bitmap(painter(&mut held, &mut memory), viewed).is_err());
+
+        let (mut held, mut memory) = world(begun);
+        let image = (TARGET, BRUSH, NONE, NONE, EnumNumber(0), EnumNumber(composite));
+        prop_assert_eq!(draw_image(painter(&mut held, &mut memory), image), ANSWER);
+        prop_assert_eq!(held.target.queue.pending(), begun);
+
+        let (mut held, mut memory) = world(begun);
+        if begun {
+            prop_assert!(held.target.scene.push_layer(1, held.target.state.tags));
+        }
+        prop_assert_eq!(pop_layer(painter(&mut held, &mut memory), (TARGET,)), ANSWER);
+        prop_assert_eq!(held.target.scene.depth(), 0);
+        prop_assert_eq!(held.target.queue.pending(), begun);
+
+        let canvas = canvas_of(&mut held, TARGET.0).unwrap();
+        let drawing = Drawing { image: held.image.clone(), scale: [Real::ONE; 2], opacity: Real::ONE, linear: false, opaque: false, extend: [Extend::Clamp; 2] };
+        prop_assert!(spread(&canvas, drawing, None, None).unwrap().is_some());
     }
 }

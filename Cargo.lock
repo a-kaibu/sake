@@ -1669,6 +1669,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-mem",
  "sake-num",
  "sake-ordered",
@@ -1999,6 +2000,7 @@ dependencies = [
  "sake-testkit",
  "sake-user32",
  "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]

@@ -26,6 +26,7 @@ pub(crate) mod status;
 pub(crate) mod swap;
 mod work;
 pub mod vtables;
+pub(crate) mod views;
 
 /// dxgi.dll と d3d11.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

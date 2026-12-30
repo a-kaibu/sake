@@ -9,15 +9,13 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Place, Target};
+use crate::cases::E_INVALIDARG;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
 use crate::state::{LAST_SMOOTHING, Modes};
 
 #[cfg(test)]
 mod tests;
-
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// 描画先を番地で引く。
 pub trait Targets {
