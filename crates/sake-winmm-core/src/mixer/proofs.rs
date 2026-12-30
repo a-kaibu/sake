@@ -1,7 +1,7 @@
 //! ミキサーの受ける呼び出しの形の証明。Windows 実機との照合は guest/mixer.c と guest/dxsound.c の縦断試験。
 
-use super::{notified};
 use super::controls::{selection, single_value};
+use super::notified;
 
 /// 知らせる相手は CALLBACK_WINDOW のウィンドウだけで、旗 0 は相手も渡す値も無いときだけ受ける。
 #[kani::proof]

@@ -1,4 +1,4 @@
-//! build.rs が Windows 実機の golden からミキサーの表を作る前の確かめ (crates/sake-winmm/build/)。
+//! build.rs が Windows 実機の golden からミキサーの表を作る前の確かめ (crates/sake-winmm-core/build/)。
 
 #[cfg(test)]
 #[path = "../build/mixer.rs"]

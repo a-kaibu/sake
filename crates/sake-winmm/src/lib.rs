@@ -65,7 +65,7 @@ pub struct Winmm {
     /// WAVE の装置 ([`mciwave`])。
     pub(crate) decks: mciwave::WaveDecks,
     /// ミキサー ([`mixer`])。
-    pub mixers: mixer::Mixers,
+    pub mixers: sake_winmm_core::mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
     /// プロセスの音の大きさ ([`volume`])。
