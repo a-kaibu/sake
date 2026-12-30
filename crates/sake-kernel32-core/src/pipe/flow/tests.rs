@@ -84,7 +84,7 @@ impl Fake {
         Self { pipes: Pipes::default(), me, other, object, event, dead: BTreeSet::new(), signals: Vec::new(), released: Vec::new(), writes: BTreeMap::new(), posted: Vec::new(), unwritable: None }
     }
 
-    fn lamp(&self, overlapped: bool) -> Lamp {
+    pub(crate) fn lamp(&self, overlapped: bool) -> Lamp {
         Lamp { object: self.object, process: self.me, overlapped }
     }
 
