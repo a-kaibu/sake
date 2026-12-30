@@ -26,7 +26,9 @@ pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET,
     ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
 };
-use super::layout::{draw_strikethrough, draw_underline, query_renderer, renderer_glyph_run};
+use super::layout::{query_renderer, renderer_glyph_run};
+use super::paints::painter;
+use sake_d2d1_core::paints as paint_calls;
 use super::object::{add_ref, query_interface, release};
 use super::style::{get_text_rendering_params, set_block_params};
 use super::figures::figures;
@@ -49,8 +51,8 @@ pub static IDWRITETEXTRENDERER: Interface = Interface {
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetCurrentTransform", narrow pure(held) held_calls::current_transform)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetPixelsPerDip", narrow pure(held) held_calls::pixels_per_dip)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawGlyphRun", renderer_glyph_run)),
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawUnderline", draw_underline)),
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawStrikethrough", draw_strikethrough)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawUnderline", narrow pure(painter) paint_calls::draw_underline)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawStrikethrough", narrow pure(painter) paint_calls::draw_strikethrough)),
         Slot::Missing("IDWriteTextRenderer::DrawInlineObject"),
     ],
 };

@@ -3,7 +3,7 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, get_chain_device, get_chain_display_mode, get_present_parameters, get_swap_chain};
+use super::chain::create_additional_swap_chain;
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
 use sake_d3d9_core::d3d9::buffers::{IndexBuffer, VertexBuffer, buffer_desc, buffer_type, index_buffer_desc, lock_buffer, unlock_buffer};
@@ -28,17 +28,19 @@ use sake_d3d9_core::d3d9::setting::{begin_scene, end_scene};
 use sake_d3d9_core::d3d9::resource::private::{FreePrivateData, SetPrivateData, get_private_data};
 use sake_d3d9_core::d3d9::resource::{LetGo, add_ref, get_container, get_device, get_priority, get_volume_container, pre_load, query_interface, set_priority};
 use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
-use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor};
-use super::reset::{reset, test_cooperative_level};
+use super::device::create_device;
+use super::reset::reset;
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::adapters;
 use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
-use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
+use super::present::{present, present_chain};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
 use super::surface::{get_surface_dc, release_surface_dc};
-use super::made::planning;
+use super::made::{planning, watching};
+use sake_d3d9_core::d3d9::watching::{get_chain_display_mode, get_chain_raster_status, get_device_caps, get_display_mode, get_raster_status};
+use sake_d3d9_core::d3d9::inquiry::{get_back_buffer, get_chain_back_buffer, get_chain_device, get_creation_parameters, get_direct3d, get_number_of_swap_chains, get_present_parameters, get_render_target, get_swap_chain, set_dialog_box_mode, show_cursor, test_cooperative_level};
 use sake_d3d9_core::d3d9::leveling::{CubeSurface, Levelled, SurfaceLevel, VolumeSlice, get_level_count, get_level_desc, texture_type};
 use sake_d3d9_core::d3d9::texturing::{CubeTexture, FlatTexture, Textured, VolumeTexture};
 use super::validator::{begin, end, instruction};
@@ -199,11 +201,11 @@ pub static IDIRECT3DSWAPCHAIN9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Release", step(calling) Releasing<LetGo>)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Present", present_chain)),
         Slot::Missing("IDirect3DSwapChain9::GetFrontBufferData"),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetBackBuffer", get_chain_back_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetRasterStatus", get_chain_raster_status)),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetDisplayMode", get_chain_display_mode)),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetDevice", get_chain_device)),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetPresentParameters", get_present_parameters)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetBackBuffer", pure(calling) get_chain_back_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetRasterStatus", pure(watching) get_chain_raster_status)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetDisplayMode", pure(watching) get_chain_display_mode)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetDevice", pure(calling) get_chain_device)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetPresentParameters", pure(calling) get_present_parameters)),
     ],
 };
 

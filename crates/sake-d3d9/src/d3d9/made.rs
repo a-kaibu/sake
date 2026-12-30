@@ -7,6 +7,7 @@ use sake::win::step::Halt;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d3d9_core::d3d9::watching::Watching;
 use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
 use sake_d3d9_core::d3d9::query::calls::Issuing;
@@ -92,6 +93,12 @@ pub(super) fn calling<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Calling<'a> {
 /// テクスチャを作る方法の借りる状態。
 pub(super) fn planning<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Planning<'a> {
     Planning { calling: calling(ctx), tables: &TABLES }
+}
+
+/// 答えの表と今の時刻も読む方法の借りる状態。
+pub(super) fn watching<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Watching<'a> {
+    let now = ctx.now().nanos();
+    Watching { calling: calling(ctx), tables: &TABLES, now }
 }
 
 /// クエリの Issue の借りる状態。
