@@ -98,7 +98,6 @@ static void list(DWORD program) {
 }
 
 static void refusals(ask asked, DWORD program, DWORD unlinked, DWORD shader) {
-    static int count;
     line("past", 0);
     one(asked, program, 32, 64);
     line("room -1", 0);
@@ -119,9 +118,6 @@ static void refusals(ask asked, DWORD program, DWORD unlinked, DWORD shader) {
     one(asked, shader, 0, 64);
     line("unlinked", 0);
     one(asked, unlinked, 0, 64);
-    count = 0;
-    asked(program, 0, 64, NULL, &count, (DWORD *)&count, NULL);
-    value("no name", (DWORD)count);
 }
 
 static void floats_at(const char *name, DWORD program, int location) {
@@ -212,6 +208,14 @@ void entry(void) {
         list(program);
         line("uniform refusals", 0);
         refusals(active_uniform, program, unlinked, shader);
+        {
+            /* 名前を写す所が無くても大きさと型は答える。属性の方は互換パックが止まる。 */
+            static int size;
+            static DWORD type;
+            active_uniform(program, 0, 64, NULL, &size, &type, NULL);
+            value("no name", type);
+            line(" size", (DWORD)size);
+        }
         line("attribute refusals", 0);
         refusals(active_attrib, program, unlinked, shader);
         values(program, unlinked, shader);
