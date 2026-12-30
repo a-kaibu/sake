@@ -24,7 +24,7 @@ impl Form {
     /// 字の歩き方。
     ///
     /// # 契約
-    /// - 後: A の形の歩き方。W はどの単位も一つの字 @test(sake::guests pathgrid_matches_japanese_windows)
+    /// - 後: A の形の歩き方。W はどの単位も一つの字 @test(sake::guests japan::pathgrid::the_japanese_host_matches_windows)
     pub(super) const fn walk(self) -> Walk {
         match self {
             Form::Ansi(walk) => walk,

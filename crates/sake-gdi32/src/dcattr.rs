@@ -103,7 +103,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: ブラシでないか単色でないか、番号の色か、DC ごとに色の変わる DC_BRUSH なら `None`
-    /// - 後: ブラシの色 @test(sake::wizard wizpaint_matches_japanese_windows)
+    /// - 後: ブラシの色 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&Gdi, Hgdi) -> Option<super::surface::Rgb>)]
     #[must_use]
     pub fn plain_brush(&self, handle: Hgdi) -> Option<super::surface::Rgb> {

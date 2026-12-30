@@ -38,7 +38,7 @@ pub(super) enum Fit {
 ///
 /// # 契約
 /// - 拒む: `bytes + 1` が 32 ビットを超えれば `None`
-/// - 後: `size <= units` なら `WideShort(bytes + 1)`、`size < bytes` なら `AnsiShort(bytes)`、他は `Written(bytes)` @kani(expand_fit_rule) @test(sake::guests expandenv_matches_japanese_windows)
+/// - 後: `size <= units` なら `WideShort(bytes + 1)`、`size < bytes` なら `AnsiShort(bytes)`、他は `Written(bytes)` @kani(expand_fit_rule) @test(sake::guests japan::expandenv::the_japanese_host_matches_windows)
 pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
     if size <= units {
         return match bytes.checked_add(1) {
@@ -53,7 +53,7 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 ///
 /// # 契約
 /// - 拒む: 932 で変換できないバイトか、1252 の表に戻らない文字は `None`
-/// - 後: 既定の ANSI コードページ `code_page` で UTF-16 にした単位の数と、それを ANSI に戻したバイト @test(sake::guests expandenv_matches_japanese_windows)
+/// - 後: 既定の ANSI コードページ `code_page` で UTF-16 にした単位の数と、それを ANSI に戻したバイト @test(sake::guests japan::expandenv::the_japanese_host_matches_windows)
 fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
     let units = wide(text, code_page)?;
     let back = ansi(&units, code_page)?;
@@ -72,7 +72,7 @@ fn refused(case: Kernel32Case) -> Halt {
 /// 読み書きできないか、扱わない使い方か、内部の障害。
 ///
 /// # 契約
-/// - 後: 上の通り @test(a_string_expands_into_a_large_enough_buffer) @test(sake::guests expandenv_matches_japanese_windows)
+/// - 後: 上の通り @test(a_string_expands_into_a_large_enough_buffer) @test(sake::guests japan::expandenv::the_japanese_host_matches_windows)
 pub fn expand_environment_strings_a(mut state: Variables<'_>, (source, dest, size): (Va, Va, DataLength)) -> Result<Answer, Halt> {
     if (dest.get() == 0) != (size.0 == 0) {
         return Err(refused(Kernel32Case::ExpandUnmeasuredDestination));

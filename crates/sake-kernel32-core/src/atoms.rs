@@ -53,7 +53,7 @@ impl Atoms {
     ///
     /// # 契約
     /// - 拒む: 無ければ `None`
-    /// - 後: 大文字と小文字を区別せずに同じ名前の生きているアトム @test(the_atoms_scenario_translated_matches_windows)
+    /// - 後: 大文字と小文字を区別せずに同じ名前の生きているアトム @test(sake::translated guest::atoms::the_translated_run_matches_windows)
     #[must_use]
     pub fn find(&self, name: &[u16]) -> Option<u16> {
         for (index, entry) in self.entries.iter().enumerate() {
@@ -70,7 +70,7 @@ impl Atoms {
     ///
     /// # 契約
     /// - 拒む: 番号が尽きるか参照の数があふれれば `None`
-    /// - 後: 同じ名前があればその参照の数を 1 増やし、無ければ最後に消した番号 (無ければ次の番号) に参照の数 1 で置き、その番号を返す @test(the_atoms_scenario_translated_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
+    /// - 後: 同じ名前があればその参照の数を 1 増やし、無ければ最後に消した番号 (無ければ次の番号) に参照の数 1 で置き、その番号を返す @test(sake::translated guest::atoms::the_translated_run_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
     /// - 失敗: 何も変えない @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
     #[flux_rs::spec(fn(&mut Self, &[u16]) -> Option<u16>)]
     pub fn add(&mut self, name: &[u16]) -> Option<u16> {
@@ -95,7 +95,7 @@ impl Atoms {
     ///
     /// # 契約
     /// - 拒む: 生きている名前のアトムでなければ `false`
-    /// - 後: 参照の数を 1 減らし、0 なら消してその位置を使い直す番号の最後に積み、`true` @test(the_atoms_scenario_translated_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
+    /// - 後: 参照の数を 1 減らし、0 なら消してその位置を使い直す番号の最後に積み、`true` @test(sake::translated guest::atoms::the_translated_run_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
     /// - 失敗: 何も変えない @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
     #[flux_rs::spec(fn(&mut Self, u16) -> bool)]
     pub fn delete(&mut self, atom: u16) -> bool {
@@ -122,7 +122,7 @@ impl Atoms {
     ///
     /// # 契約
     /// - 拒む: 生きている名前のアトムでなければ `None`
-    /// - 後: その名前 @test(the_atoms_scenario_translated_matches_windows)
+    /// - 後: その名前 @test(sake::translated guest::atoms::the_translated_run_matches_windows)
     #[must_use]
     pub fn name(&self, atom: u16) -> Option<&[u16]> {
         let entry = self.entries.get(index_of(atom)?)?.as_ref()?;

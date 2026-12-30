@@ -36,7 +36,7 @@ impl Em {
 ///
 /// # 契約
 /// - 拒む: `upm` が 0 か、32 ビットに収まらなければ `None`
-/// - 後: `units` × `ppem` / `upm` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_outline_scaled) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: `units` × `ppem` / `upm` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_outline_scaled) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 #[must_use]
     pub fn signed(self, units: i32) -> Option<i32> {
         if self.upm == 0 {
@@ -49,7 +49,7 @@ impl Em {
     ///
     /// # 契約
     /// - 拒む: `divisor` が 0 か、[`Em::signed`] が拒むなら `None`
-    /// - 後: [`Em::signed`] @kani(gdi_em_portion) @test(sake::guests outlinetm_matches_japanese_windows)
+    /// - 後: [`Em::signed`] @kani(gdi_em_portion) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
     #[must_use]
     pub fn portion(self, divisor: u16) -> Option<i32> {
         self.signed(i32::from(self.upm.checked_div(divisor)?))
@@ -98,7 +98,7 @@ pub struct Widths {
 ///
 /// # 契約
 /// - 拒む: 負の幅か、割り切れない大きさ (測っていない) か、平均の幅が正でなければ `None`
-/// - 後: 平均の幅 `average` (em の単位 `upm`) が `width` 画素ちょうどになる em の画素の数 @kani(gdi_system_across) @test(sake::guests glyphbold_matches_japanese_windows)
+/// - 後: 平均の幅 `average` (em の単位 `upm`) が `width` 画素ちょうどになる em の画素の数 @kani(gdi_system_across) @test(sake::guests japan::glyphbold::the_japanese_host_matches_windows)
 #[must_use]
 pub fn across(width: i32, y: u32, average: i16, upm: u16) -> Option<u32> {
     let (width, average) = (u32::try_from(width).ok()?, u32::from(u16::try_from(average).ok()?));
@@ -197,7 +197,7 @@ pub fn bolder(width: i32, bold: bool) -> i32 {
 ///
 /// # 契約
 /// - 拒む: 縮めると 0 未満なら `None`
-/// - 後: [`emboldening`] の分だけ縮めた em @kani(gdi_shrunk) @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: [`emboldening`] の分だけ縮めた em @kani(gdi_shrunk) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 #[must_use]
 pub fn shrunk(ppem: u32) -> Option<(u32, u32)> {
     let (over, up) = emboldening(ppem);

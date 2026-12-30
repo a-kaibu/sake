@@ -33,7 +33,7 @@ pub const fn overlapped_style(style: u32) -> Option<u32> {
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。
 ///
 /// # 契約
-/// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が `CAPTIONED_POPUP` なら真 @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が `CAPTIONED_POPUP` なら真 @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
 #[must_use]
 pub const fn is_captioned_popup(style: u32) -> bool {
     style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP

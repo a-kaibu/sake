@@ -33,7 +33,7 @@ enum Bring {
 ///
 /// # 契約
 /// - 拒む: 前面でない隠れたウィンドウ、他のアプリが前面、の順に見た最初の違い @kani(user_foreground_bring)
-/// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`]、活性のウィンドウが無ければ [`Bring::Claim`] @test(the_sdlwindow_scenario_translated_matches_windows) @kani(user_foreground_bring)
+/// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`]、活性のウィンドウが無ければ [`Bring::Claim`] @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows) @kani(user_foreground_bring)
 const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
     // もう前面なら、隠れていても何も送らない (guest/dlgstart.golden)。
     let front = !behind && matches!(active, Some(active) if active.0 == hwnd.0);
@@ -127,7 +127,7 @@ fn claim_steps(hwnd: Hwnd) -> Vec<Step> {
 /// WS_EX_TOPMOST のウィンドウの Z 順は変わらないので、描き直しと WM_WINDOWPOSCHANGED は無い (guest/dxclick.golden)。
 ///
 /// # 契約
-/// - 後: 前面にする効果と、Windows と同じ順に送る段 @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+/// - 後: 前面にする効果と、Windows と同じ順に送る段 @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
 pub(crate) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
     let mut steps = vec![

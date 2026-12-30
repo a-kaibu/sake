@@ -109,7 +109,7 @@ enum Class {
 ///
 /// # 契約
 /// - 拒む: 測っていない文字は `None`
-/// - 後: 上の列挙子の通り @kani(user_document_class) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 上の列挙子の通り @kani(user_document_class) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> Option<Class>)]
 const fn class_of(letter: u16) -> Option<Class> {
@@ -188,7 +188,7 @@ const fn splits(before: Class, after: Class) -> Option<bool> {
 ///
 /// # 契約
 /// - 拒む: 測っていない文字か組は `None`
-/// - 後: 二つの種類 ([`class_of`]) の [`splits`] @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 二つの種類 ([`class_of`]) の [`splits`] @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u16, u16) -> Option<bool>)]
 const fn splits_between(before: u16, after: u16) -> Option<bool> {
@@ -241,7 +241,7 @@ pub struct Page {
 ///
 /// # 契約
 /// - 拒む: 分け方を測っていない文字の所で分ける行は Refusal::Wrap、行の高さを測っていない文書 (二行目からが日本語になる段落と、前にも日本語の文書を読んだ欄の、最後の空の行) は Refusal::Line、桁の溢れる文書は Refusal::TooLarge
-/// - 後: 上から順の行と、その高さの和。段落の終わりと、最後の終わりの後の空の行も数える。最初の日本語の文字のある行からが日本語の高さで、最後の空の行だけは書体の高さ @test(the_line_heights_of_a_document) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 上から順の行と、その高さの和。段落の終わりと、最後の終わりの後の空の行も数える。最初の日本語の文字のある行からが日本語の高さで、最後の空の行だけは書体の高さ @test(the_line_heights_of_a_document) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&[u16], &[i32], Page) -> Result<Laid, Refusal>)]
 pub fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, Refusal> {
     let (mut rows, mut top) = (Vec::new(), 0i32);
@@ -284,7 +284,7 @@ pub fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, Refusal>
 ///
 /// # 契約
 /// - 拒む: 分け方を測っていない文字の所で分けるなら Refusal::Wrap、桁が溢れれば Refusal::TooLarge
-/// - 後: 残りが空なら 0、他は 1 以上。入りきらなければ、入る所までの最後の分けられる所まで (無ければ入る所まで) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 残りが空なら 0、他は 1 以上。入りきらなければ、入る所までの最後の分けられる所まで (無ければ入る所まで) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&[u16], &[i32], i32) -> Result<usize, Refusal>)]
 fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, Refusal> {
     let (mut x, mut split) = (0i32, Ok(None));
@@ -437,7 +437,7 @@ pub struct Shown<'a> {
 ///
 /// # 契約
 /// - 拒む: 幅の和かタブの位置が溢れれば [`Refusal::TooLarge`]
-/// - 後: リンクとタブで分けた文字の列と、リンクの下線。タブは次の止まる所へ進む @test(links_and_tabs_split_the_drawn_text) @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: リンクとタブで分けた文字の列と、リンクの下線。タブは次の止まる所へ進む @test(links_and_tabs_split_the_drawn_text) @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 pub fn items(Shown { letters, widths, rows, links }: Shown<'_>, bottom: i64) -> Result<Vec<Item>, Refusal> {
     let mut found = Vec::new();
     for &Row { head, count, cell } in rows {
@@ -476,7 +476,7 @@ pub fn items(Shown { letters, widths, rows, links }: Shown<'_>, bottom: i64) -> 
 /// 幅 `width` のクライアントに並べる条件。
 ///
 /// # 契約
-/// - 後: 左右の [`MARGIN`] を除いた幅と、前にも日本語の文書を読んだか (`kept`) @test(sake::wizard wizlines_matches_japanese_windows) @test(the_page_leaves_the_margins)
+/// - 後: 左右の [`MARGIN`] を除いた幅と、前にも日本語の文書を読んだか (`kept`) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows) @test(the_page_leaves_the_margins)
 #[flux_rs::spec(fn(bool, i32) -> Page)]
 #[must_use]
 pub const fn page(kept: bool, width: i32) -> Page {
@@ -512,7 +512,7 @@ pub const fn needs_bar(Heights { document: height, client }: Heights) -> Option<
 /// `rows` 行の、一番長い段落の幅が `widest` を越えない文書が、幅 `width`・高さ `height` の欄に折り返さずに入り、縦の棒が要らないか。
 ///
 /// # 契約
-/// - 後: `widest` が左右の [`MARGIN`] の内側に入り、行の数 × [`TALL_ROW`] が `height` より小さければ真 @kani(user_view_roomy) @test(sake::wizard rich20ja_matches_japanese_windows)
+/// - 後: `widest` が左右の [`MARGIN`] の内側に入り、行の数 × [`TALL_ROW`] が `height` より小さければ真 @kani(user_view_roomy) @test(sake::guests japan::rich20ja::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Extent, Size<i32>) -> bool)]
 pub const fn roomy(Extent { rows, widest }: Extent, Size { width, height }: Size<i32>) -> bool {

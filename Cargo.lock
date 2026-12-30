@@ -1667,12 +1667,15 @@ name = "sake-d3d11-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-mem",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
+ "sake-winapi",
 ]
 
 [[package]]

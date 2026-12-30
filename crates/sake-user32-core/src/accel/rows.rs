@@ -53,7 +53,7 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Row>, User32Case> {
 /// CreateAcceleratorTableA が覚える、ANSI の一バイト `byte` の文字の行のキー。
 ///
 /// # 契約
-/// - 後: 一バイトの文字列として UTF-16 にした単位 (932 の先頭のバイトは文字にならず 0) @kani(user_accel_ansi_unit) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: 一バイトの文字列として UTF-16 にした単位 (932 の先頭のバイトは文字にならず 0) @kani(user_accel_ansi_unit) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests japan::accelmake::the_japanese_host_matches_windows)
 #[must_use]
 pub fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
     match pages {
@@ -69,7 +69,7 @@ pub fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
 /// CopyAcceleratorTableA が書く、上位のバイトが `high` の UTF-16 の単位を ANSI にした `encoded` の、文字の行のキー。
 ///
 /// # 契約
-/// - 後: 一バイトの文字なら下位のバイトだけを替え (上位のバイトは UTF-16 のまま)、932 の二バイトの文字なら先頭のバイトを下位に置く。似た文字も無ければ `?` の一バイト @kani(user_accel_ansi_key) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: 一バイトの文字なら下位のバイトだけを替え (上位のバイトは UTF-16 のまま)、932 の二バイトの文字なら先頭のバイトを下位に置く。似た文字も無ければ `?` の一バイト @kani(user_accel_ansi_key) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests japan::accelmake::the_japanese_host_matches_windows)
 #[must_use]
 pub const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
     u16::from_le_bytes(match encoded {
@@ -82,7 +82,7 @@ pub const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
 /// CreateAcceleratorTableA・W が覚える文字の行のキー。
 ///
 /// # 契約
-/// - 後: UTF-16 はそのまま。ANSI は下位のバイトだけの [`ansi_unit`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: UTF-16 はそのまま。ANSI は下位のバイトだけの [`ansi_unit`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests japan::accelmake::the_japanese_host_matches_windows)
 fn stored_key(text: KeyText, key: u16) -> u16 {
     let [low, _] = key.to_le_bytes();
     match text {
@@ -94,7 +94,7 @@ fn stored_key(text: KeyText, key: u16) -> u16 {
 /// CopyAcceleratorTableA・W が書く文字の行のキー。
 ///
 /// # 契約
-/// - 後: UTF-16 はそのまま。ANSI は最も近い文字の [`ansi_key`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: UTF-16 はそのまま。ANSI は最も近い文字の [`ansi_key`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests japan::accelmake::the_japanese_host_matches_windows)
 fn copied_key(text: KeyText, key: u16) -> u16 {
     let [_, high] = key.to_le_bytes();
     match text {
