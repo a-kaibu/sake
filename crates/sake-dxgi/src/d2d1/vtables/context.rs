@@ -1,12 +1,13 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::handing::handing;
+use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::settings::settings;
 use sake_d2d1_core::settings as setting_calls;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::object::{add_ref, query_interface, release};
-use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
 use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
 use crate::d2d1::state::view::drawing;
@@ -63,15 +64,15 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetAntialiasMode", narrow pure(drawing) drawings::get_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextAntialiasMode", narrow pure(drawing) drawings::set_text_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextAntialiasMode", narrow pure(drawing) drawings::get_text_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextRenderingParams", set_text_rendering_params)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", state_get_text_rendering_params)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextRenderingParams", narrow step(handing) SetTextRenderingParams)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", narrow step(handing) GetTextRenderingParams)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", flush)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", save_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", restore_drawing_state)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", narrow step(handing) SaveDrawingState)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", narrow step(handing) RestoreDrawingState)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Clear", narrow pure(painter) paint_calls::clear)),

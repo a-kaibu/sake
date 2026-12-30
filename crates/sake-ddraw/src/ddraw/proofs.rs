@@ -47,16 +47,6 @@ fn ddraw_search_flags() {
     assert_eq!(found == Some(Search::Creatable), flags & 0x18 == 0x08 && found.is_some());
 }
 
-/// 面に付けたデータの写し: 渡された大きさが足りるときだけ DD_OK。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_private_data_needs_room() {
-    let (needed, room): (u32, u32) = kani::any();
-    let result = super::surface::private_room(needed, room);
-    assert_eq!(result == 0, needed <= room);
-    assert!(result == 0 || result == 0x8876_02b2);
-}
-
 /// 出力先へ書くのは、集約でなく出力先が NULL でないときだけ。受けるのは旗も集約も無く出力先があるときだけ。
 #[kani::proof]
 #[kani::unwind(1)]

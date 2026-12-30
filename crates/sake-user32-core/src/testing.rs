@@ -4,13 +4,17 @@ use kome::{InstanceId, ProcessId, ThreadId};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::{Point, Rect};
 use sake_host::screen::Screen;
+use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
 use sake_text::Wide;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Guest;
 
+use crate::menu::Menus;
+use crate::menu::calls::Editing;
 use crate::stray::{ComboLists, ImeNumbers, Strays};
 use crate::window::{Family, Life, NewWindow};
+use crate::windowmenu::WindowMenus;
 use crate::windows::Windows;
 
 /// 番号 `number` のスレッド。
@@ -67,4 +71,9 @@ pub(crate) fn memory_at(at: u32, words: &[u32]) -> BTreeMap<u32, u8> {
 /// `memory` を持つ一つ目のプロセスのメモリ。
 pub(crate) fn guest_of(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
     Guest::new(memory, ProcessId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1)))
+}
+
+/// 表と行と 1252 の、項目を足し替える関数の状態。
+pub(crate) fn editing<'a>(menus: &'a mut Menus, bars: &'a WindowMenus, memory: &'a mut BTreeMap<u32, u8>) -> Editing<'a> {
+    Editing { menus, bars, guest: guest_of(memory), code_page: CodePage::Western }
 }

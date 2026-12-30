@@ -4,12 +4,9 @@
 use kome::Resource;
 
 use sake::end::End;
-use sake::host::Shown;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
 use sake_gdi32::{Dib, Lent};
-use sake_raster::drawing::Drawing;
-use sake::win::args::Hwnd;
 
 use super::D3d9;
 
@@ -38,27 +35,6 @@ pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
 /// - 後: 今あるウィンドウのクライアント領域の幅と高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u32)> {
     Some(ctx.under().user.window(hwnd)?.client().size())
-}
-
-/// ウィンドウ `hwnd` が見えているか。無ければ `None`。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `None`
-/// - 後: ウィンドウの見える・見えない @test(sake::guests d3d9chain::the_default_host_matches_windows)
-pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
-    Some(ctx.under().user.window(hwnd)?.visible())
-}
-
-/// 見えているウィンドウ `hwnd` のクライアント領域を `drawing` にしてホストへ見せる。
-///
-/// # 契約
-/// - 前: ウィンドウは見えていて、`drawing` はクライアント領域の大きさで、四つ目のバイトは 0 @caller
-/// - 拒む: ウィンドウが無ければ `End`
-/// - 後: 面は `drawing` @test(sake::guests d3d9state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
-pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
-    let (_, desk, _, env) = ctx.layers();
-    desk.show_face(env, Hwnd(hwnd), Shown::Drawing(Box::new(drawing)))
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。

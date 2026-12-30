@@ -13,7 +13,7 @@ use sake_dwrite_core::giving::Give;
 use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FaceOfFont, FilesOfFace, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
 use sake_dwrite_core::fonts::calls::{GetInformationalStrings, has_character};
 use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get_font_family_model, get_metrics, get_simulations, get_stretch, get_style, get_weight, is_symbol_font};
-use super::outline::get_glyph_run_outline;
+use sake_dwrite_core::outline::calls::GetGlyphRunOutline;
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -133,7 +133,7 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphIndices", pure(glyphs) get_glyph_indices)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::TryGetFontTable", step(glyphs) TryGetFontTable)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::ReleaseFontTable", pure(faces) release_font_table)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphRunOutline", get_glyph_run_outline)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphRunOutline", step(glyphs) GetGlyphRunOutline)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetRecommendedRenderingMode", pure(glyphs) get_recommended_rendering_mode)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", pure(glyphs) get_gdi_compatible_metrics)),
         Slot::Missing("IDWriteFontFace::GetGdiCompatibleGlyphMetrics"),
