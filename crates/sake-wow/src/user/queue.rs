@@ -12,8 +12,11 @@ use sake_win16_core::stack::Arg;
 use sake_win16_core::system::AfterFlat;
 
 use crate::gate::{Call16, Flat, Reply16, Returned};
-use crate::guest;
+use crate::{guest, window};
 use crate::message::unshaped;
+
+/// タイマーのメッセージ。
+const WM_TIMER: u32 = 0x0113;
 
 /// MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない。
 ///
@@ -42,6 +45,8 @@ pub(crate) fn message_back(ctx: &mut Ctx<'_, '_, Win16>, returned: &Returned) ->
     }
     let wide: [u8; records::MESSAGE] = guest::array(ctx, at)?;
     let [hwnd, message, word, long, time, x, y] = records::words(&wide)[..] else { return Err(state("MSG")) };
+    // WM_TIMER の lParam はタイマーの手続き。16 ビットの側へは far の番地で渡す。
+    let long = if message == WM_TIMER { window::far_procedure(ctx, long)? } else { long };
     let thin = sake_win16::message::narrow(&mut guest::seen(ctx)?, Wide { message, word, long }).map_err(unshaped)?;
     let hwnd = guest::narrow(ctx, hwnd)?;
     let to = Va::new(guest::far(ctx, to)?);
@@ -59,7 +64,8 @@ pub(super) fn pass_message(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16, name: &'
     let at = Va::new(guest::far(ctx, call.only()?)?);
     let (Posted { hwnd, time, place: [x, y] }, thin) = records::thin_message(&guest::array(ctx, at)?);
     let wide = sake_win16::message::widen(&guest::seen(ctx)?, thin).map_err(unshaped)?;
-    let fields = [guest::wide(ctx, u32::from(hwnd))?, wide.message, wide.word, wide.long, time, x, y];
+    let long = if wide.message == WM_TIMER { window::flat_procedure(ctx, wide.long)? } else { wide.long };
+    let fields = [guest::wide(ctx, u32::from(hwnd))?, wide.message, wide.word, long, time, x, y];
     // DispatchMessage の答えは手続きの答え。TranslateMessage は BOOL。
     let back = if name == "DispatchMessageA" && answers_handle(wide.message) { AfterFlat::Handle } else { AfterFlat::Plain };
     Ok(Reply16::Flat(Flat { dll: User32, name, args: vec![Arg::Bytes(records::bytes(&fields))], back, keep: Vec::new() }))

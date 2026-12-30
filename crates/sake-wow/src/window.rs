@@ -47,7 +47,7 @@ pub(crate) fn far_procedure(ctx: &mut Ctx<'_, '_, Win16>, proc_addr: u32) -> Res
 /// - 拒む: 入口が尽きれば `End`
 /// - 後: 0 は 0、[`far_procedure`] の作った入口は元の手続き、他は 16 ビットの手続きを呼ぶ入口 @test(sake::win16gui a_subclassed_window_keeps_its_procedure)
 #[flux_rs::spec(fn(&mut Ctx<Win16>, u32) -> Result<u32, End>)]
-fn flat_procedure(ctx: &mut Ctx<'_, '_, Win16>, far: u32) -> Result<u32, End> {
+pub(crate) fn flat_procedure(ctx: &mut Ctx<'_, '_, Win16>, far: u32) -> Result<u32, End> {
     if far == 0 {
         return Ok(0);
     }
