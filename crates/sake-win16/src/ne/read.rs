@@ -85,7 +85,7 @@ fn header(at: &mut Cursor<'_>) -> Option<Header> {
 ///
 /// # 契約
 /// - 後: 1 から 0x10000 までの長さ @kani(sizes_name_sixty_four_kilobytes_by_zero)
-fn full(len: u16) -> usize {
+pub(super) fn full(len: u16) -> usize {
     if len == 0 { 0x1_0000 } else { usize::from(len) }
 }
 
