@@ -9,61 +9,15 @@
 //! 両方で同じなので消える)。破れた契約は、規則・場面・観測・期待・再現の手順を一行の JSON で返す
 //! ([`Verdict::json`])。docs/perf.md に一覧と使い方。
 
-
 use sake_meter::profile::Names;
 use sake_meter::{Frame, Phase};
 
 use crate::table::Table;
-
-/// 期待。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Expect {
-    /// ちょうど 0 (一回ごとの差なら、増えも減りもしない)。
-    Zero,
-    /// この値以下。
-    AtMost(i128),
-    /// この値に等しい。
-    Equal(i128),
-}
-
-impl Expect {
-    /// `observed` が期待どおりか。
-    ///
-    /// # 契約
-    /// - 後: Zero なら 0、AtMost(n) なら n 以下、Equal(n) なら n のとき `true` @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-    #[must_use]
-    pub const fn holds(self, observed: i128) -> bool {
-        match self {
-            Expect::Zero => observed == 0,
-            Expect::AtMost(limit) => observed <= limit,
-            Expect::Equal(value) => observed == value,
-        }
-    }
-
-    /// 期待の書き方 (診断の `expected` の値)。
-    ///
-    /// # 契約
-    /// - 後: `== 0`・`<= n`・`== n` @test(sake-bench tests::a_broken_contract_reports_one_json_line)
-    #[must_use]
-    pub fn text(self) -> String {
-        match self {
-            Expect::Zero => "== 0".to_owned(),
-            Expect::AtMost(limit) => format!("<= {limit}"),
-            Expect::Equal(value) => format!("== {value}"),
-        }
-    }
-}
-
-/// 一つの確かめ: 観測した値と期待。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Check {
-    /// 観測の名前 (表の数の名前、または差・比の説明)。
-    pub name: String,
-    /// 観測した値 (差は負にもなる)。
-    pub observed: i128,
-    /// 期待。
-    pub expect: Expect,
-}
+mod verdict;
+pub use verdict::{Expect, Check, Verdict, value};
+mod steady;
+use steady::{steady, unchanged, per_call};
+pub use steady::{nudge, phase_calls};
 
 /// 一つの契約。
 #[derive(Clone, Copy, Debug)]
@@ -80,129 +34,6 @@ pub struct Contract {
     pub check: fn(&Table) -> Vec<Check>,
     /// 自己試験: 守っている表を、この契約が破れたと言うべき形に変える。
     pub breaks: &'static [fn(&mut Table)],
-}
-
-/// 一つの契約を確かめた結果。
-#[derive(Clone, Debug)]
-pub struct Verdict {
-    /// 契約。
-    pub contract: Contract,
-    /// 確かめ。
-    pub checks: Vec<Check>,
-}
-
-impl Verdict {
-    /// 破れた確かめ。
-    ///
-    /// # 契約
-    /// - 後: 期待どおりでない確かめ (確かめの順) @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-    pub fn broken(&self) -> impl Iterator<Item = &Check> {
-        self.checks.iter().filter(|check| !check.expect.holds(check.observed))
-    }
-
-    /// 契約を守ったか。
-    ///
-    /// # 契約
-    /// - 後: 破れた確かめが無ければ `true` @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-    #[must_use]
-    pub fn holds(&self) -> bool {
-        self.broken().next().is_none()
-    }
-
-    /// 診断の一行の JSON: 規則・場面・結果・破れた観測と期待・証拠 (シナリオと再現の手順)。守っていれば
-    /// 観測と期待の全てを書く。
-    ///
-    /// # 契約
-    /// - 後: `{"rule":…,"case":…,"result":"ok"|"contract_violation","about":…,"observed":{…},"expected":{…},"evidence":{"scenarios":[…],"reproduce":…}}` @test(sake-bench tests::a_broken_contract_reports_one_json_line)
-    #[must_use]
-    pub fn json(&self) -> String {
-        let holds = self.holds();
-        let shown: Vec<&Check> = if holds { self.checks.iter().collect() } else { self.broken().collect() };
-        let mut out = String::new();
-        out.push_str(&format!("{{\"rule\":{},\"case\":{},\"result\":\"{}\",\"about\":{}", quote(self.contract.rule), quote(self.contract.case), if holds { "ok" } else { "contract_violation" }, quote(self.contract.about)));
-        let fields = |out: &mut String, key: &str, value: fn(&Check) -> String| {
-            out.push_str(&format!(",\"{key}\":{{"));
-            for (index, check) in shown.iter().enumerate() {
-                out.push_str(&format!("{}{}:{}", if index == 0 { "" } else { "," }, quote(&check.name), value(check)));
-            }
-            out.push('}');
-        };
-        fields(&mut out, "observed", |check| check.observed.to_string());
-        fields(&mut out, "expected", |check| quote(&check.expect.text()));
-        let scenarios: Vec<String> = self.contract.scenarios.iter().map(|name| quote(name)).collect();
-        let reproduce: Vec<String> = self.contract.scenarios.iter().map(|name| format!("target/release/sake-bench --no-instructions --only {name}")).collect();
-        out.push_str(&format!(",\"evidence\":{{\"scenarios\":[{}],\"reproduce\":{}}}}}", scenarios.join(","), quote(&reproduce.join(" && "))));
-        out
-    }
-}
-
-/// JSON の文字列。
-///
-/// # 契約
-/// - 後: 引用符で囲み、引用符・逆斜線・制御文字を逃がした JSON の文字列 @test(sake-bench tests::a_broken_contract_reports_one_json_line)
-fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if u32::from(c) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", u32::from(c)));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-/// 表の値 (無ければ 0)。
-///
-/// # 契約
-/// - 後: (scenario, name) の値。行が無ければ 0 @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-#[must_use]
-pub fn value(table: &Table, scenario: &str, name: &str) -> i128 {
-    table.get(&(scenario.to_owned(), name.to_owned())).map_or(0, |value| i128::from(*value))
-}
-
-/// 段 `phase` に入った回数の行の名前 (記録器の枠の名前と同じ)。
-///
-/// # 契約
-/// - 後: `calls [段] <段の名前>` @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-#[must_use]
-pub fn phase_calls(phase: Phase) -> String {
-    format!("calls {}", Names::default().label(Frame::Phase(phase)))
-}
-
-/// 一回ごとに変わってよい数: 実行した命令の数と、翻訳したコードが実行した命令の数。ホストの CPU の
-/// 命令の数は数のゲートが見る。バイト数の行は即値の符号の長さで数バイト変わるので、[`BYTES_SLACK`] まで許す。
-const PER_ITERATION_GROWS: [&str; 4] = ["steps", "jit.compiled", "jit.optimized_steps", crate::table::INSTRUCTIONS];
-/// 回数の即値の符号の長さで変わってよいバイト数。
-const BYTES_SLACK: i128 = 16;
-
-/// 回数だけ違う二つのシナリオ `once` と `twice` の、一回ごとに増えてはならない全ての行の差。
-///
-/// # 契約
-/// - 後: 両方の表の行の名前の和のうち、増えてよい数を除いた各行の差 (twice − once)。バイト数の行は差の絶対値から BYTES_SLACK を引いた値 (0 未満なら 0) @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-fn steady(table: &Table, once: &str, twice: &str) -> Vec<Check> {
-    let names: std::collections::BTreeSet<&str> = table.keys().filter(|(scenario, _)| scenario == once || scenario == twice).map(|(_, name)| name.as_str()).collect();
-    names
-        .into_iter()
-        .filter(|name| !PER_ITERATION_GROWS.contains(name))
-        .map(|name| {
-            let diff = value(table, twice, name).saturating_sub(value(table, once, name));
-            let observed = if name.contains("bytes") { diff.saturating_abs().saturating_sub(BYTES_SLACK).max(0) } else { diff };
-            Check { name: format!("{name} (一回ごとの差)"), observed, expect: Expect::Zero }
-        })
-        .collect()
-}
-
-/// 名前 `names` の行の差 (twice − once) が 0。
-///
-/// # 契約
-/// - 後: names の各行について、差を観測とし 0 を期待する確かめ @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-fn unchanged(table: &Table, once: &str, twice: &str, names: &[&str]) -> Vec<Check> {
-    names.iter().map(|name| Check { name: format!("{name} (一回ごとの差)"), observed: value(table, twice, name).saturating_sub(value(table, once, name)), expect: Expect::Zero }).collect()
 }
 
 /// 翻訳の数: 訳し直し・捨て・置き場を空にした回数・参照実行器へ落ちた回数。
@@ -237,21 +68,6 @@ pub const REFERENCE_STEP_INSTRUCTIONS: i128 = 950;
 
 /// 繰り返しの一回の中の API の呼び出しの数 (どちらの繰り返しも二つ)。
 const CALLS_PER_ITERATION: i128 = 2;
-
-/// 回数だけ違う二つのシナリオの、API の一回の呼び出しあたりのホストの命令の数 (差を呼び出しの数で割る)。
-///
-/// # 契約
-/// - 後: (twice − once の命令の数) を CALLS × CALLS_PER_ITERATION で割った値 @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
-fn per_call(table: &Table, once: &str, twice: &str) -> i128 {
-    let calls = i128::from(crate::synth::CALLS).saturating_mul(CALLS_PER_ITERATION);
-    value(table, twice, crate::table::INSTRUCTIONS).saturating_sub(value(table, once, crate::table::INSTRUCTIONS)).checked_div(calls).unwrap_or(0)
-}
-
-/// 表の一行を `delta` だけ変える (自己試験)。
-pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
-    let cell = table.entry((scenario.to_owned(), name.to_owned())).or_insert(0);
-    *cell = cell.saturating_add_signed(delta);
-}
 
 /// 全ての契約。
 pub const CONTRACTS: [Contract; 11] = [

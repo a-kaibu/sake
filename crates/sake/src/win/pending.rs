@@ -41,11 +41,6 @@ pub enum LoaderResume {
 pub enum Pending {
     /// 純粋な crate に書いた関数の待ち。続きはスレッドの状態が持つ ([`super::step`])。
     Step,
-    /// クリティカルセクションの待機。起こされたら入り直す。
-    Section {
-        /// 待っているクリティカルセクション。
-        cs: u32,
-    },
     /// 名前のパイプの空きを待つスレッド ([`kernel32::pipe::waits`])。
     PipeName,
     /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
@@ -59,13 +54,6 @@ pub enum Pending {
     FileLock {
         /// OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
         notice: Notice,
-    },
-    /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
-    Park {
-        /// 待っている語の番地。
-        address: u32,
-        /// 列が空になれば 0 にする語のビット。
-        mark: u32,
     },
     /// 位置を渡す読み書き (続きは [`kernel32::Kernel32::overlaps`])。
     Overlapped {
@@ -128,8 +116,6 @@ impl Pending {
             Pending::Pipe { notice, .. } => notice?.event,
             Pending::Step
             | Pending::PipeName
-            | Pending::Section { .. }
-            | Pending::Park { .. }
             | Pending::Overlapped { .. }
             | Pending::Loader { .. }
             | Pending::Heap { .. }

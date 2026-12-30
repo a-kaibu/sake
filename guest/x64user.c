@@ -92,6 +92,18 @@ IMPORT BOOL WINAPI GetKeyboardState(unsigned char *state);
 IMPORT void * WINAPI GetKeyboardLayout(DWORD thread);
 IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
 IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
+IMPORT BOOL WINAPI OemToCharA(const char *from, char *to);
+IMPORT BOOL WINAPI CharToOemA(const char *from, char *to);
+IMPORT BOOL WINAPI OemToCharBuffA(const char *from, char *to, DWORD length);
+IMPORT BOOL WINAPI CharToOemBuffA(const char *from, char *to, DWORD length);
+IMPORT char *WINAPI CharLowerA(char *text);
+IMPORT DWORD WINAPI CharLowerBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharLowerW(WCHAR *text);
+IMPORT DWORD WINAPI CharLowerBuffW(WCHAR *text, DWORD length);
+IMPORT char *WINAPI CharUpperA(char *text);
+IMPORT DWORD WINAPI CharUpperBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharUpperW(WCHAR *text);
+IMPORT DWORD WINAPI CharUpperBuffW(WCHAR *text, DWORD length);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
 IMPORT BOOL WINAPI IsCharAlphaA(char c);
 IMPORT BOOL WINAPI IsCharAlphaNumericA(char c);
@@ -482,6 +494,25 @@ static void monitors(void) {
 }
 
 /* ほかの三つの登録の関数も、64 ビットの構造体を読む。 */
+/* 一バイトの写し (大文字と小文字、OEM と ANSI)。 */
+static void copies(void) {
+    char text[4] = {'a', 'B', 'c', 0};
+    char other[4] = {0, 0, 0, 0};
+    WCHAR wide[4] = {'a', 'B', 'c', 0};
+    line("char_upper_a", CharUpperA(text) == text && text[0] == 'A' && text[2] == 'C');
+    line("char_lower_a", CharLowerA(text) == text && text[0] == 'a' && text[1] == 'b');
+    line("char_upper_buff_a", CharUpperBuffA(text, 3));
+    line("char_lower_buff_a", CharLowerBuffA(text, 3));
+    line("char_upper_w", CharUpperW(wide) == wide && wide[0] == 'A' && wide[2] == 'C');
+    line("char_lower_w", CharLowerW(wide) == wide && wide[0] == 'a' && wide[1] == 'b');
+    line("char_upper_buff_w", CharUpperBuffW(wide, 3));
+    line("char_lower_buff_w", CharLowerBuffW(wide, 3));
+    line("oem_to_char", OemToCharA(text, other) && other[0] == 'a' && other[2] == 'c');
+    line("char_to_oem", CharToOemA(text, other) && other[1] == 'b');
+    line("oem_to_char_buff", OemToCharBuffA(text, other, 3) && other[2] == 'c');
+    line("char_to_oem_buff", CharToOemBuffA(text, other, 3) && other[0] == 'a');
+}
+
 static void classes(HINSTANCE instance) {
     static const WCHAR wide_name[] = {'s', 'a', 'k', 'e', '_', 'w', 0};
     WNDCLASSW w = {0};
@@ -518,6 +549,7 @@ void entry(void) {
     menus();
     clipboard();
     monitors();
+    copies();
     DestroyWindow(window);
     ExitProcess(42);
 }

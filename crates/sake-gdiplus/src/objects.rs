@@ -31,19 +31,12 @@ use crate::status::{Answer, Status};
 
 /// 平面の点。
 pub(super) use sake_gdiplus_rules::Point;
-use sake_gdiplus_rules::numbering::next_handle;
+pub(super) use sake_gdiplus_core::objects::whole;
+use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
 pub(super) use loans::{adopt, give_object, held_generic, is_generic, adopt_generic, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
-
-/// 写しを作る関数が一度に受け取る点の数の上限 (256 MiB)。これより多い点の写しを GDI+ が確保できるかは、そのときの空きで決まる。
-const MOST_POINTS: usize = 0x0200_0000;
-
-/// ゲストの INT を最も近い REAL に直す。
-pub(super) fn whole(value: u32) -> Real {
-    Real::from_int(value.cast_signed())
-}
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -96,6 +89,11 @@ impl Objects {
     /// 渡した物を全て消す (GDI+ が終わると、残ったポインタは使えない)。
     pub(super) fn clear(&mut self) {
         *self = Objects { made: self.made, states: self.states, ..Objects::default() };
+    }
+
+    /// 行列を渡す先: これまでに渡した物の数と、行列の表。
+    pub(super) const fn matrix_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Matrix>) {
+        (&mut self.made, &mut self.matrices)
     }
 
     /// ポインタ `handle` の族。
@@ -163,9 +161,9 @@ pub(super) fn refused_output(ctx: &Ctx<'_, '_, Gdiplus>, out: Va) -> Option<Stat
 /// NULL を受け取らないポインタ `pointers` の確かめ。
 ///
 /// # 契約
-/// - 後: 起きていなければ GdiplusNotInitialized、起きていてどれかが NULL なら InvalidParameter、他は `None` @test(sake::guests gdipmat::the_default_host_matches_windows)
+/// - 後: [`sake_gdiplus_core::objects::refused`] の答え @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub(super) fn refused_pointers(ctx: &Ctx<'_, '_, Gdiplus>, pointers: &[Va]) -> Option<Status> {
-    stopped(ctx).or(if pointers.iter().any(|pointer| pointer.get() == 0) { Some(Status::InvalidParameter) } else { None })
+    sake_gdiplus_core::objects::refused(ctx.dll().running != 0, pointers)
 }
 
 /// ポインタ `handle` の物。
@@ -198,10 +196,9 @@ pub(super) fn held_for_output<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'stat
 /// - 拒む: 番号が尽きれば `ObjectsRunOut` の `End`
 /// - 後: まだ渡していないポインタ @kani(gdiplus_matrix_handles_differ)
 fn upcoming(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<(u32, u32), End> {
-    let made = ctx.dll().objects.made;
-    match (next_handle(made), made.checked_add(1)) {
-        (Some(handle), Some(next)) => Ok((handle, next)),
-        (None, _) | (_, None) => Err(unsupported(api, GdiplusCase::ObjectsRunOut)),
+    match sake_gdiplus_core::objects::upcoming(ctx.dll().objects.made) {
+        Some(next) => Ok(next),
+        None => Err(unsupported(api, GdiplusCase::ObjectsRunOut)),
     }
 }
 

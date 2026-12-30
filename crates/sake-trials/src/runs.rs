@@ -20,6 +20,11 @@ use sake_guestbuild::tool::{at, fresh, output, read, remove, tell, walk, write};
 use sha2::{Digest as _, Sha256};
 use crate::store::Store;
 use crate::{BENCH, SCENES, TRIALS, baseline};
+mod library;
+use library::{Fonts, Library};
+pub use library::install;
+mod scenes;
+pub use scenes::{stages, store};
 
 /// 展開した体験版 (`<sha>/` と、取った層のダイジェスト `<sha>.layer`)。
 const GAMES: &str = "target/trials";
@@ -35,123 +40,6 @@ const STAGES: &str = "docs/trial-stages.tsv";
 
 fn absolute(path: impl AsRef<Path>) -> Result<PathBuf, String> {
     std::path::absolute(path.as_ref()).map_err(at(path.as_ref()))
-}
-
-/// 中身を確かめた、機械のフォントが過不足なく揃ったディレクトリ。体験版の実行はこれを受け取る。
-struct Fonts(PathBuf);
-
-impl Fonts {
-    /// `folder` が `wanted` (名前と SHA-256) のフォントをちょうど持つか確かめる。sake は欠けたフォントがあっても止まらず、
-    /// 別の字の寸法で先へ進むので、命令の数が黙って変わる。
-    ///
-    /// # 契約
-    ///
-    /// - 後: 返すのは `folder` の絶対の道筋 @test(only_the_exact_fonts_are_taken)
-    /// - 拒む: 欠けたフォント、SHA-256 の違うフォント、`wanted` に無いフォントのファイル (.ttc .ttf .fon) @test(only_the_exact_fonts_are_taken)
-    fn checked(folder: &Path, wanted: &[(&str, [u8; 32])]) -> Result<Self, String> {
-        let again = "(sake-ci fonts で置き直す)";
-        for (name, sum) in wanted {
-            let path = folder.join(name);
-            let bytes = fs::read(&path).map_err(|error| format!("{} が読めない {again}: {error}", path.display()))?;
-            if Sha256::digest(&bytes).as_slice() != sum {
-                return Err(format!("{} の中身が決めた物と違う {again}", path.display()));
-            }
-        }
-        for entry in fs::read_dir(folder).map_err(at(folder))? {
-            let path = entry.map_err(at(folder))?.path();
-            let font = path.extension().and_then(|kind| kind.to_str()).is_some_and(|kind| ["ttc", "ttf", "fon"].iter().any(|font| kind.eq_ignore_ascii_case(font)));
-            if font && !wanted.iter().any(|(name, _)| path.file_name().is_some_and(|file| file == *name)) {
-                return Err(format!("{} は決めたフォントでない", path.display()));
-            }
-        }
-        absolute(folder).map(Self)
-    }
-
-    fn machine() -> Result<Self, String> {
-        Self::checked(Path::new(FOLDER), &MACHINE_FONTS)
-    }
-}
-
-/// 写しを作る所。
-struct Library {
-    installs: BTreeMap<String, std::collections::BTreeSet<String>>,
-}
-
-impl Library {
-    /// `trials` を置き場から取る。取った後に書かれたもの (体験版を直に動かしたゲームのセーブなど) があれば、実行が変わるので取り直す。
-    fn open(trials: &[&Trial]) -> Result<Self, String> {
-        let games = Path::new(GAMES);
-        fs::create_dir_all(games).map_err(at(games))?;
-        let mut store = None;
-        for trial in trials {
-            let (dir, mark) = (games.join(&trial.sha), games.join(format!("{}.layer", trial.sha)));
-            let Some(layer) = &trial.layer else {
-                // まだ置き場に置いていない行は、手元で展開したものだけで動かす。
-                if dir.is_dir() {
-                    continue;
-                }
-                return Err(format!("{} の層がまだ無い (sake-trials store のダイジェストを {TRIALS} に書く)", trial.sha));
-            };
-            if !is_untouched(&dir, &mark, layer)? {
-                if store.is_none() {
-                    store = Some(Store::open("pull")?);
-                }
-                if let Some(store) = &store {
-                    store.pull(layer, games, &dir)?;
-                }
-                write(&mark, layer)?;
-            }
-        }
-        Ok(Self { installs: table::installs(&read(Path::new("docs/trial-installs.tsv"))?)? })
-    }
-
-    /// 体験版のまっさらな写しを作り、実行ファイルの絶対の道筋を返す。インストーラーで入れる体験版は、入れた後の置き方にする。
-    fn copy(&self, trial: &Trial, kind: &str) -> Result<PathBuf, String> {
-        let work = Path::new(COPIES).join(format!("{}.{kind}", trial.sha));
-        fresh(&work)?;
-        output(Command::new("cp").arg("-a").arg(Path::new(GAMES).join(&trial.sha).join(".")).arg(&work))?;
-        if let Some(kept) = self.installs.get(&trial.sha) {
-            install(&work, kept)?;
-        }
-        absolute(work.join(&trial.exe))
-    }
-
-    fn discard(trial: &Trial, kind: &str) -> Result<(), String> {
-        remove(&Path::new(COPIES).join(format!("{}.{kind}", trial.sha)))
-    }
-}
-
-/// 取った体験版 `dir` が、層 `layer` を取ったときのままか。
-fn is_untouched(dir: &Path, mark: &Path, layer: &str) -> Result<bool, String> {
-    if !dir.is_dir() || !mark.is_file() || read(mark)? != layer {
-        return Ok(false);
-    }
-    let changed = |path: &Path| fs::metadata(path).and_then(|data| data.modified()).map_err(at(path));
-    let taken = changed(mark)?;
-    for path in walk(dir)? {
-        if changed(&path)? > taken {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-/// 写し `work` に `kept` のファイルだけを残し、空になったディレクトリも消す。無いファイルがあれば何も消さない。
-pub fn install(work: &Path, kept: &std::collections::BTreeSet<String>) -> Result<(), String> {
-    let kept: std::collections::BTreeSet<PathBuf> = kept.iter().map(|name| name.split('/').fold(work.to_owned(), |path, part| path.join(part))).collect();
-    if let Some(missing) = kept.iter().find(|path| !path.is_file()) {
-        return Err(format!("{} が無い", missing.display()));
-    }
-    for path in walk(work)? {
-        if !path.is_dir() {
-            if !kept.contains(&path) {
-                fs::remove_file(&path).map_err(at(&path))?;
-            }
-        } else if path != work && fs::read_dir(&path).map_err(at(&path))?.next().is_none() {
-            fs::remove_dir(&path).map_err(at(&path))?;
-        }
-    }
-    Ok(())
 }
 
 /// `trials` を CPU の数だけ並べて `work` に渡し、結果を渡した順に返す。
@@ -282,119 +170,13 @@ fn remove_file(path: &Path) -> Result<(), String> {
     if path.exists() { fs::remove_file(path).map_err(at(path)) } else { Ok(()) }
 }
 
-/// 体験版の場面。
-enum Scene {
-    /// 判定しない (理由は excluded.txt)。
-    Excluded,
-    /// sake の動かす台本。
-    Program(String),
-}
-
-/// 体験版の場面を読む。形が正しくなければ理由。
-fn scene(trial: &Trial) -> Result<Scene, String> {
-    let dir = Path::new(SCENES).join(&trial.sha);
-    let (excluded, plan) = (dir.join("excluded.txt").is_file(), dir.join("plan.txt"));
-    if excluded {
-        return if plan.exists() { Err(format!("判定しない体験版 {} に台本がある", trial.sha)) } else { Ok(Scene::Excluded) };
-    }
-    let program = plan::program(&read(&plan)?, &read(&dir.join("windows.txt"))?, &trial.screen);
-    program.map(Scene::Program).map_err(|why| format!("{}: {why}", trial.sha))
-}
-
-/// 体験版が題名の画面に着くか。画面は成人向けのことがあるので、絵を書く口を持たない node/stage.mjs で動かす。
-fn play(library: &Library, fonts: &Fonts, trial: &Trial, program: &str) -> Result<Reached, String> {
-    let dir = absolute(Path::new(OUTPUTS).join("stages").join(&trial.sha))?;
-    fresh(&dir)?;
-    let (plan, report) = (dir.join("program.txt"), dir.join("report.txt"));
-    write(&plan, program)?;
-    let exe = library.copy(trial, "stages")?;
-    let mut node = Command::new("timeout");
-    node.args([&STAGE_SECONDS.to_string(), "node", "node/stage.mjs", WASM]).arg(&exe).arg(&fonts.0).arg(&plan).args([&trial.codepage, &trial.screen]).arg(&report);
-    let status = logged(&mut node, &dir.join("run.log"))?;
-    Library::discard(trial, "stages")?;
-    // timeout は、時間が来て止めたときに 124 で終わる。
-    if status.code() == Some(124) {
-        return Ok(stage::timed_out(STAGE_SECONDS));
-    }
-    let text = if report.is_file() { read(&report)? } else { String::new() };
-    stage::reached(&text).ok_or_else(|| format!("測定の報告が無いか途中で終わった ({})", dir.display()))
-}
-
-/// 題名の画面に着くか。判定しない体験版は台帳に載せず、合格にも不合格にも数えない。
-pub fn stages(all: &[Trial], trials: &[&Trial], update: bool) -> Result<bool, String> {
-    let mut programs = BTreeMap::new();
-    for trial in all {
-        if let Scene::Program(program) = scene(trial)? {
-            programs.insert(trial.sha.as_str(), program);
-        }
-    }
-    let judged: Vec<(&Trial, &String)> = trials.iter().filter_map(|trial| Some((*trial, programs.get(trial.sha.as_str())?))).collect();
-    let ran: Vec<&Trial> = judged.iter().map(|(trial, _)| *trial).collect();
-    let (fonts, library) = (Fonts::machine()?, Library::open(&ran)?);
-    let reached = each(&ran, |trial| play(&library, &fonts, trial, programs.get(trial.sha.as_str()).ok_or("台本が無い")?))?;
-    let path = Path::new(STAGES);
-    let mut ledger = stage::ledger(&read(path)?)?;
-    if update {
-        ledger.extend(ran.iter().zip(&reached).map(|(trial, reached)| (trial.sha.clone(), reached.stage)));
-        write(path, &stage::write_ledger(all.iter().map(|trial| trial.sha.as_str()), &ledger))?;
-    }
-    let mut fine = true;
-    for unknown in ledger.keys().filter(|sha| !programs.contains_key(sha.as_str())) {
-        fine = false;
-        eprintln!("FAIL      {STAGES} の {unknown} は判定する体験版でない");
-    }
-    let mut rows = String::new();
-    for (trial, Reached { stage, stopped }) in ran.iter().zip(&reached) {
-        let want = ledger.get(&trial.sha).copied();
-        let verdict = stage::verdict(want, *stage);
-        let told = format!("{} {}: {} → {} ({stopped})", trial.sha, verdict.unwrap_or_else(|why| why), want.map_or("-", stage::Stage::name), stage.name());
-        if verdict.is_ok() { println!("ok        {told}") } else { eprintln!("FAIL      {told}") }
-        fine &= verdict.is_ok();
-        rows.push_str(&format!("| {} | {} | {} |\n", trial.engine, stage.name(), told.replace('|', "\\|")));
-    }
-    tell("GITHUB_STEP_SUMMARY", &format!("| エンジン | 段 | 台帳との比べ |\n| --- | --- | --- |\n{rows}"))?;
-    Ok(fine)
-}
-
-/// 置き場に無い体験版を、目録から落として置く。一覧の層と違うものを置いたら偽 (出したダイジェストを一覧に書いてコミットする)。
-pub fn store(trials: &[Trial]) -> Result<bool, String> {
-    let (store, scratch) = (Store::open("pull,push")?, Path::new("target/trials-store"));
-    fs::create_dir_all(scratch).map_err(at(scratch))?;
-    let mut pushed = String::new();
-    for trial in trials {
-        if let Some(layer) = &trial.layer
-            && store.has(layer)?
-        {
-            println!("ok        {} は置き場にある", trial.sha);
-            continue;
-        }
-        let fetched = output(Command::new(SAKE).args(["prof", "fetch", &trial.sha, "--cache", "target/mirror"]))?;
-        let fetched = String::from_utf8(fetched).map_err(|_| "展開した所の名前が UTF-8 でない")?;
-        // 一行目が展開したディレクトリ。続く行は実行ファイルの一覧。
-        let dir = Path::new(fetched.lines().next().ok_or("展開した所が分からない")?);
-        if !dir.join(&trial.exe).is_file() {
-            return Err(format!("{}: 実行ファイル {} が {} に無い", trial.sha, trial.exe, dir.display()));
-        }
-        let layer = store.push(&trial.sha, dir, scratch)?;
-        println!("{} を置いた ({layer})", trial.sha);
-        if trial.layer.as_ref() != Some(&layer) {
-            pushed.push_str(&format!("{}\t{layer}\n", trial.sha));
-        }
-    }
-    if pushed.is_empty() {
-        return Ok(true);
-    }
-    eprintln!("FAIL      {TRIALS} の layer の欄に書いてコミットする:\n{pushed}");
-    tell("GITHUB_STEP_SUMMARY", &format!("## {TRIALS} に書く層のダイジェスト\n\n```\n{pushed}```\n"))?;
-    Ok(false)
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
     use std::fs;
 
-    use super::{Fonts, absolute, install, is_untouched};
+    use super::{Fonts, absolute, install};
+    use super::library::is_untouched;
     use sake_guestbuild::tool::walk;
 
     #[test]

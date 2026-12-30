@@ -1,4 +1,4 @@
-//! 16 ビットのプログラムのアイコンの Static (SS_ICON): 資源の番号を書いた項目と、STM_SETICON・STM_GETICON の番号。
+//! 16 ビットのプログラムのアイコンの Static (SS_ICON): 資源の番号を書いた項目と、STM_SETICON・STM_GETICON の番号。ハンドルを答えるメッセージ。
 
 use self::dialog16::returns_seven;
 use sake_testkit::ne::{Program, Word};
@@ -59,10 +59,10 @@ fn template() -> Vec<u8> {
     bytes
 }
 
-/// 項目にメッセージ `message` を wParam が位置 `word` の語 (無ければ 0) で送る。
-fn send(program: &mut Program, message: u16, word: Option<u16>) {
+/// 項目 `item` にメッセージ `message` を wParam が位置 `word` の語 (無ければ 0) で送る。
+fn send(program: &mut Program, item: u16, message: u16, word: Option<u16>) {
     program.push_argument(HWND);
-    program.push(PICTURE);
+    program.push(item);
     program.push(message);
     match word {
         Some(at) => program.push_at(at),
@@ -70,6 +70,34 @@ fn send(program: &mut Program, message: u16, word: Option<u16>) {
     }
     program.push_long(0);
     program.call("USER", "SENDDLGITEMMESSAGE");
+}
+
+/// ハンドルを答えるメッセージ (WM_GETFONT、WM_SETICON、WM_GETICON) の答えが、渡した 16 ビットの番号のまま返ることを確かめる。
+fn handles_come_back_narrow(program: &mut Program, icon: u16) {
+    let font = program.room(2);
+    // SYSTEM_FONT
+    program.push(13);
+    program.call("GDI", "GETSTOCKOBJECT");
+    program.store(Word::Ax, font);
+    // WM_SETFONT、WM_GETFONT を OK のボタン (番号 1) へ。
+    send(program, 1, 0x0030, Some(font));
+    send(program, 1, 0x0031, None);
+    program.expect_same(Word::Ax, font);
+    program.expect(Word::Dx, 0);
+    // WM_SETICON (ICON_BIG) の後の WM_GETICON。
+    program.push_argument(HWND);
+    program.push(0x0080);
+    program.push(1);
+    program.push(0);
+    program.push_at(icon);
+    program.call("USER", "SENDMESSAGE");
+    program.push_argument(HWND);
+    program.push(0x007F);
+    program.push(1);
+    program.push_long(0);
+    program.call("USER", "SENDMESSAGE");
+    program.expect_same(Word::Ax, icon);
+    program.expect(Word::Dx, 0);
 }
 
 #[test]
@@ -92,12 +120,13 @@ fn a_sixteen_bit_program_swaps_a_static_icon() {
     program.call("USER", "LOADICON");
     program.store(Word::Ax, icon);
     // 雛形の "#3" は資源の番号 3 のアイコンで、読み込んだものと同じ番号。
-    send(&mut program, GET_ICON, None);
+    send(&mut program, PICTURE, GET_ICON, None);
     program.expect_same(Word::Ax, icon);
-    send(&mut program, SET_ICON, Some(icon));
+    send(&mut program, PICTURE, SET_ICON, Some(icon));
     program.expect_same(Word::Ax, icon);
-    send(&mut program, GET_ICON, None);
+    send(&mut program, PICTURE, GET_ICON, None);
     program.expect_same(Word::Ax, icon);
+    handles_come_back_narrow(&mut program, icon);
     program.push_argument(HWND);
     program.push(7);
     program.call("USER", "ENDDIALOG");

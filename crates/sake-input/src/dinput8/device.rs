@@ -32,12 +32,6 @@ const DIERR_HASEVENT: u32 = 0x8007_0005;
 /// 取得している間は変えられない。
 pub(crate) const DIERR_ACQUIRED: u32 = 0x8007_00AA;
 
-/// DISCL_EXCLUSIVE・DISCL_NONEXCLUSIVE・DISCL_FOREGROUND・DISCL_BACKGROUND。
-const EXCLUSIVE: u32 = 1;
-const NONEXCLUSIVE: u32 = 2;
-const FOREGROUND: u32 = 4;
-const BACKGROUND: u32 = 8;
-const NOWINKEY: u32 = 0x10;
 
 /// 取得。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
