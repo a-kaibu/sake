@@ -17,7 +17,7 @@ use crate::lives::Id;
 #[derive(Clone, Debug, Save)]
 pub struct Handed {
     /// 出力先。
-    out: Va,
+    pub(super) out: Va,
 }
 
 type Given = Result<Step<Making, Handed>, Halt>;
@@ -34,7 +34,7 @@ const fn ask(id: Id, face: Face, out: Va) -> Step<Making, Handed> {
 }
 
 /// 番地を書いて終わる。
-fn written(mut unknown: Unknown<'_>, next: Handed, address: u32) -> Given {
+pub(super) fn written(mut unknown: Unknown<'_>, next: Handed, address: u32) -> Given {
     unknown.guest.write(next.out, &address.to_le_bytes())?;
     Ok(Step::Done(Answer::new(0)))
 }

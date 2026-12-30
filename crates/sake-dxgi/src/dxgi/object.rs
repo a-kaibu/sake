@@ -8,7 +8,6 @@
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
 pub(crate) use sake_d3d11_core::object::Kind;
-use sake::win::args::ComObject;
 
 use kome::Resource;
 

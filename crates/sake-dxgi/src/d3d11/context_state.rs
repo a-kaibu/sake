@@ -37,22 +37,6 @@ impl Dxgi {
         };
         Ok(stored)
     }
-
-    /// 装置 `device` の今の機能の段。状態を入れ替えていれば、入れた状態の段。
-    ///
-    /// # 契約
-    /// - 拒む: 装置でなければ `End`
-    /// - 後: 直ちの文脈に入れた状態の段、入れていなければ作ったときの段 @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
-    pub(super) fn level_now(&self, api: &'static str, this: u32) -> Result<u32, End> {
-        let (device, found) = self.device(api, this)?;
-        let Some(current) = self.pipeline(self.immediate(device)?)?.state else {
-            return Ok(found.level());
-        };
-        let Kind::Child(Child::ContextState(stored)) = &self.object(current)?.kind else {
-            return Err(state("文脈の状態の番号の相手が状態の物でない"));
-        };
-        Ok(stored.level)
-    }
 }
 
 /// ID3D11Device1::CreateDeviceContextState の引数。

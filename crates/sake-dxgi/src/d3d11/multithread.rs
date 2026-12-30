@@ -6,7 +6,7 @@ use kome::{Deadline, ObjectId, Interruptible, SignalMode, SignalOp, SignalSpec, 
 use sake::end::{End, or_limit};
 use sake::win::{Pending, Reply};
 use sake::win::api::{Dll, unsupported};
-use sake::win::args::{ComObject, Number};
+use sake::win::args::ComObject;
 use sake::win::ctx::{Ctx, DllState};
 use sake::win::leaf::{Hooks, Waits, enter};
 use sake::win::state;
@@ -118,28 +118,4 @@ pub(super) fn leave_lock(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> 
         ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
     }
     Ok(Reply::Return(0))
-}
-
-/// ID3D10Multithread::SetMultithreadProtected。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 0 でなければ守り、前の旗を返す @test(sake::guests d3d10mt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(super) fn set_protected(ctx: &mut Ctx<'_, '_, Dxgi>, (this, on): (ComObject, Number)) -> Result<Reply, End> {
-    let device = ctx.dll().locked_device("ID3D10Multithread::SetMultithreadProtected", this.0)?;
-    let before = ctx.dll_mut().device_at_mut(device)?.protect(on.0 != 0);
-    Ok(Reply::Return(u32::from(before)))
-}
-
-/// ID3D10Multithread::GetMultithreadProtected。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 守りの旗 @test(sake::guests d3d10mt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_protected(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Multithread::GetMultithreadProtected";
-    let device = ctx.dll().locked_device(API, this.0)?;
-    Ok(Reply::Return(u32::from(ctx.dll_mut().device_at_mut(device)?.protected())))
 }

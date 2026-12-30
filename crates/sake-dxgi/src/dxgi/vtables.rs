@@ -3,17 +3,20 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use sake_d3d11_core::object::offering::{offer_resources, query_residency, reclaim_resources};
+use sake_d3d11_core::object::settings::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, succeed_on_device};
+use sake_d3d11_core::object::unknown::{GetOwner, GetParent};
+use crate::dxgi::views::described;
+use crate::dxgi::views::objects;
+use crate::dxgi::views::offering;
 use sake_d3d11_core::object::unknown::{AddRef, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
 use crate::dxgi::views::unknown;
 use super::modes::get_display_mode_list;
-use crate::d3d11::device::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, trim};
-use crate::dxgi::views::{described, objects};
 use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write_eviction_priority};
 use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
 use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
 use super::status::{create_software_adapter, is_current, register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, shared_resource_adapter_luid, unregister_occlusion, unregister_stereo};
-use super::work::{create_surface, enqueue_set_event, offer_resources, query_residency, reclaim_resources};
-use super::object::{get_owner, get_parent};
+use super::work::{create_surface, enqueue_set_event};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
 use crate::d3d11::sharing::get_shared_handle;
 use crate::d3d11::keyed::{acquire_sync, release_sync};
@@ -31,7 +34,7 @@ pub static IDXGIFACTORY2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetParent", get_parent)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", enum_adapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", make_window_association)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", get_window_association)),
@@ -64,7 +67,7 @@ pub static IDXGIADAPTER2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetParent", get_parent)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::EnumOutputs", enum_outputs)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc", get_desc)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::CheckInterfaceSupport", check_interface_support)),
@@ -84,7 +87,7 @@ pub static IDXGIOUTPUT: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIOutput::GetParent", get_parent)),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetDesc", output_desc)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetDisplayModeList", get_display_mode_list)),
         Slot::Missing("IDXGIOutput::FindClosestMatchingMode"),
@@ -111,8 +114,8 @@ pub static IDXGISWAPCHAIN3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetParent", get_parent)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", get_owner)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetParent", narrow step(unknown) GetParent)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", narrow step(unknown) GetOwner)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", present)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetBuffer", get_buffer)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetFullscreenState", set_fullscreen_state)),
@@ -159,18 +162,18 @@ pub static IDXGIDEVICE3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetParent", get_parent)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetAdapter", get_adapter)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::CreateSurface", create_surface)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::QueryResourceResidency", query_residency)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetGPUThreadPriority", set_thread_priority)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetGPUThreadPriority", get_thread_priority)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetMaximumFrameLatency", set_frame_latency)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetMaximumFrameLatency", get_frame_latency)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::OfferResources", offer_resources)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::ReclaimResources", reclaim_resources)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::QueryResourceResidency", narrow pure(offering) query_residency)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetGPUThreadPriority", narrow pure(objects) set_thread_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetGPUThreadPriority", narrow pure(described) get_thread_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetMaximumFrameLatency", narrow pure(objects) set_frame_latency)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetMaximumFrameLatency", narrow pure(described) get_frame_latency)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::OfferResources", narrow pure(offering) offer_resources)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::ReclaimResources", narrow pure(offering) reclaim_resources)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::EnqueueSetEvent", enqueue_set_event)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::Trim", trim)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::Trim", narrow pure(described) succeed_on_device)),
     ],
 };
 
@@ -185,8 +188,8 @@ pub static IDXGIKEYEDMUTEX: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetParent", get_parent)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetDevice", get_owner)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetParent", narrow step(unknown) GetParent)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetDevice", narrow step(unknown) GetOwner)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AcquireSync", acquire_sync)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::ReleaseSync", release_sync)),
     ],
@@ -203,8 +206,8 @@ pub static IDXGIRESOURCE1: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::GetParent", get_parent)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::GetDevice", get_owner)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetParent", narrow step(unknown) GetParent)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetDevice", narrow step(unknown) GetOwner)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetSharedHandle", get_shared_handle)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetUsage", narrow pure(described) get_usage)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
@@ -225,8 +228,8 @@ pub static IDXGISURFACE2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateData", narrow step(unknown) SetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::GetParent", get_parent)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::GetDevice", get_owner)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetParent", narrow step(unknown) GetParent)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetDevice", narrow step(unknown) GetOwner)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetDesc", describe_surface)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::Map", map_surface)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::Unmap", unmap_surface)),
