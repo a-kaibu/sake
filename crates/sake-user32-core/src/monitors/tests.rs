@@ -84,7 +84,7 @@ proptest! {
         let taken = size == 40 || size == named;
         prop_assert_eq!(value(answer), Some(u32::from(taken)));
         if taken {
-            prop_assert_eq!((world.word(12), world.word(28), world.word(36)), (1024, 728, 1));
+            prop_assert_eq!((world.word(16), world.word(32), world.word(36)), (768, 728, 1));
             if size == 40 {
                 prop_assert_eq!(world.word(40), 0xAAAA_AAAA);
             }
