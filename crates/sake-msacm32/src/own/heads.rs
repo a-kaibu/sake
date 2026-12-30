@@ -2,26 +2,7 @@
 
 use super::flow::Head;
 use super::run::{Operation, start};
-use super::{Begun, Buffers, Ctx, End, OwnFlow, Msacm32, Reply};
-
-impl OwnFlow {
-    /// 用意したままの頭があるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでもあれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate) const fn holds(&self) -> bool {
-        !self.prepared.is_empty()
-    }
-
-    /// 番地 `at` の頭を用意したときの元と先。
-    ///
-    /// # 契約
-    /// - 拒む: 用意したままの頭でなければ `None`
-    /// - 後: 用意したときの元と先 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate) fn head(&self, at: u32) -> Option<Buffers> {
-        self.prepared.get(&at).copied()
-    }
-}
+use super::{Begun, Buffers, Ctx, End, Msacm32, Reply};
 
 /// 足した駆動部の流れ `handle`。
 ///
