@@ -11,6 +11,8 @@
 
 typedef void *HMMIO;
 
+/* mmsystem.h の構造体は 1 バイト詰め。 */
+#pragma pack(push, 1)
 typedef struct {
     DWORD flags;
     DWORD io_proc_code;
@@ -29,6 +31,7 @@ typedef struct {
     DWORD reserved2;
     HMMIO mmio;
 } MMIOINFO;
+#pragma pack(pop)
 
 typedef struct {
     DWORD id;
@@ -181,7 +184,7 @@ static void open(const char *name, LONG size) {
     put_value(" proc", info.io_proc != NULL);
     put_value(" size", (DWORD)info.buffer_size);
     put_value(" buffer", info.buffer == image);
-    put_value(" next", (DWORD)info.next);
+    put_value(" next", (DWORD)(__SIZE_TYPE__)info.next);
     put_value(" mmio", info.mmio == NULL);
     put("\r\n");
 }

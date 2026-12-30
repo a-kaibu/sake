@@ -394,7 +394,7 @@ void entry(void) {
     handle = CreateFileA("mmiofile.tmp", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     SetFilePointer(handle, 20, NULL, 0);
     zero(&info, sizeof info);
-    info.info[0] = (DWORD)handle;
+    info.info[0] = (DWORD)(__SIZE_TYPE__)handle;
     SetLastError(MARK);
     mmio = mmioOpenA(NULL, &info, MMIO_READ | MMIO_ALLOCBUF);
     answer("handle.open", mmio != NULL);
@@ -407,7 +407,7 @@ void entry(void) {
     answer("handle.alive", (DWORD)ReadFile(handle, room, 4, &got, NULL));
     end();
     zero(&info, sizeof info);
-    info.info[0] = (DWORD)handle;
+    info.info[0] = (DWORD)(__SIZE_TYPE__)handle;
     info.io_proc_code = FOURCC('D', 'O', 'S', ' ');
     SetLastError(MARK);
     mmio = mmioOpenA(NULL, &info, MMIO_READ);

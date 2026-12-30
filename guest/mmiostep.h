@@ -57,7 +57,7 @@ static inline void put_fields(const MMIOINFO *info) {
     put_value(" disk", (DWORD)info->disk_offset);
 }
 
-static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
+static LRESULT CALLBACK procedure(MMIOINFO *info, UINT message, LPARAM first, LPARAM second) {
     LONG i;
     LONG count;
     if (++told > 1000) {

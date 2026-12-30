@@ -57,6 +57,8 @@ macro_rules! width_shaped {
 }
 
 width_shaped! {
+    /// MMIOINFO を指す引数。pIOProc・htask・入れ物の番地と hmmio が番地の幅。
+    MmioInfoAt,
     /// WAVEHDR を指す引数。lpData・dwUser・lpNext・reserved が番地の幅なので、欄の場所は幅で決まる。
     WaveHeaderAt,
     /// MIXERLINEA を指す引数。dwUser が番地の幅なので、後ろの欄の場所は幅で決まる。
