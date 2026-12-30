@@ -438,10 +438,26 @@ static void cues(HWND parent) {
             SendMessageA(tree, 0x0101u, keys[at], 0);
             logging = FALSE;
         }
-        put("cue.other:\r\n");
+        {
+            static const UINT sent[7][2] = {{0x0102u, 0x61u}, {0x0102u, 0x62u}, {0x0104u, 0x41u}, {0x0104u, 0x28u}, {0x0104u, 0x26u}, {0x0104u, 0x12u}, {0x0102u, 0x20u}};
+            for (at = 0; at < 7; at++) {
+                put("cue.other:");
+                field("message", sent[at][0]);
+                field("key", sent[at][1]);
+                put("\r\n");
+                SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
+                logging = TRUE;
+                field("  answer", (DWORD)SendMessageA(tree, sent[at][0], sent[at][1], 0));
+                put("\r\n");
+                logging = FALSE;
+            }
+        }
+        SetFocus(parent);
+        put("cue.unfocused:\r\n");
         logging = TRUE;
-        SendMessageA(tree, 0x0102u, 0x61u, 0);
-        SendMessageA(tree, 0x0104u, 0x41u, 0);
+        field("  down", (DWORD)SendMessageA(tree, 0x0100u, 0x28u, 0));
+        field("  char", (DWORD)SendMessageA(tree, 0x0102u, 0x62u, 0));
+        put("\r\n");
         logging = FALSE;
         close_tree(parent);
         /* 二巡目は親の状態を隠した形へ戻してから問う。 */
