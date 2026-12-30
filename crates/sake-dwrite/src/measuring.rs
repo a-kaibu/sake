@@ -1,220 +1,52 @@
-//! 行の中のオブジェクトと切り詰めの印を測ってから、頼まれた寸法か描画を答える。
-//!
-//! 決まりは Windows 実機 (guest/dwinline.golden) で測った:
-//! - 性質を変えた後の初めの寸法か描画で、行の中のオブジェクトの GetMetrics と GetBreakConditions を範囲ごとに呼び、オブジェクトごとに
-//!   GetMetrics をもう一度呼ぶ。切り詰めの印の GetMetrics は一度、行を切り詰めるなら二度。測った値は性質を変えるまで使う。
-//! - 測った値を持つ間は、範囲ごとに一つオブジェクトの参照を持つ。印は行を切り詰めるときだけ持つ。新しい参照を持った後で前の参照を放す。
+//! 寸法と描画の方法 ([`sake_dwrite_core::measuring`]) に、オブジェクトの表と機械の書体を貸し、頼みを運ぶ。
 
-use sake::win::args::ComObject;
+use core::fmt::Debug;
+
+use super::Dwrite;
+use super::api::{aimed, works};
+use super::collection::machine;
+use super::compose::page_of;
+use super::drawing::painted_layout;
+use super::first::Work;
+use super::mapchars::{fallbacks, user_tongue};
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::callback::Arg;
+use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::{leaf, state};
-use sake_num::{Absent, OrAbsent as _};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_dwrite_core::measuring::{Got, Measurer, Want};
 use sake_save::Save;
 
-use super::cases::DwriteCase;
-use super::compose::{composed, measured_answer};
-use super::layout::measured::{GET_METRICS, Item, Measured, Words};
-use super::object::Kind;
-use super::textlayout::layout_at;
-use super::{Dwrite, Next};
-
-mod steps;
-
-use steps::{held_of, inline_objects, signed, steps, unmeasured};
-
-/// 関数の名前。
-const API: &str = "IDWriteTextLayout";
-
-/// IUnknown::AddRef の仮想関数の番号。
-const ADD_REF: u32 = 1;
-/// IUnknown::Release の仮想関数の番号。
-const RELEASE: u32 = 2;
-/// IDWriteInlineObject::GetBreakConditions の仮想関数の番号。
-const GET_BREAK_CONDITIONS: u32 = 6;
-
-/// 測った後に答える頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Asked {
-    /// IDWriteTextLayout::GetMetrics。
-    Metrics {
-        this: u32,
-        out: u32,
-    },
-    /// IDWriteTextLayout2::GetMetrics。
-    Metrics1 {
-        this: u32,
-        out: u32,
-    },
-    /// GetLineMetrics。`more` は IDWriteTextLayout3 の版。
-    Lines {
-        this: u32,
-        out: u32,
-        room: u32,
-        total: u32,
-        more: bool,
-    },
-    /// GetClusterMetrics。
-    Clusters {
-        this: u32,
-        out: u32,
-        room: u32,
-        total: u32,
-    },
-    /// Draw。
-    Draw {
-        this: u32,
-        context: u32,
-        renderer: u32,
-        origin: [u32; 2],
-    },
+/// 寸法と描画の方法に貸すオブジェクトの表と機械の表と呼び出し元のメモリ。
+pub(super) fn measurer<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Measurer<'a> {
+    let (process, page) = (ctx.process(), ctx.core().code_page);
+    let (dwrite, under, _, env) = ctx.layers();
+    Measurer { table: dwrite, fallbacks: fallbacks(page), user: user_tongue(page), machine: machine(page), files: &under.system, page: page_of(page), guest: Guest::new(env, process) }
 }
 
-impl Asked {
-    /// 頼まれたレイアウト。
-    const fn this(self) -> u32 {
+impl Carry<Dwrite> for Want {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<Got, N>, End> {
         match self {
-            Self::Metrics { this, .. } | Self::Metrics1 { this, .. } | Self::Lines { this, .. } | Self::Clusters { this, .. } | Self::Draw { this, .. } => this,
-        }
-    }
-}
-
-/// オブジェクトの呼び出し一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Step {
-    /// AddRef。
-    AddRef(u32),
-    /// 行の中のオブジェクトの GetMetrics。
-    Metrics(u32),
-    /// GetBreakConditions。
-    Breaks(u32),
-    /// 切り詰めの印の GetMetrics。
-    SignMetrics(u32),
-    /// Release。
-    Release(u32),
-}
-
-/// 測りの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Phase {
-    /// 寸法と条件を読む。
-    Reading,
-    /// 切り詰めた行の印を読み直す。
-    Trimming,
-    /// 前の参照を放す。
-    Releasing,
-}
-
-/// 測っている途中のレイアウト。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Measuring {
-    /// 測った後に答える頼み。
-    asked: Asked,
-    /// 残りの呼び出し (終わりから)。
-    rest: Vec<Step>,
-    /// 答えを待っている呼び出し。
-    waiting: Step,
-    /// 測った値。
-    measured: Measured,
-    /// 測った値と共に持つ参照。
-    held: Vec<u32>,
-    /// 段。
-    phase: Phase,
-}
-
-/// 頼み `asked` を、測るものがあれば測ってから答える。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタと、[`measured_answer`] の `End`
-/// - 後: 測る呼び出しを始めるか、[`measured_answer`] の答え @test(sake::guests dwinline::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Asked) -> Result<Reply, End>)]
-pub(super) fn answer(ctx: &mut Ctx<'_, '_, Dwrite>, asked: Asked) -> Result<Reply, End> {
-    let layout = layout_at(ctx, API, asked.this())?;
-    if !unmeasured(layout) {
-        return measured_answer(ctx, asked);
-    }
-    let held = held_of(layout);
-    let rest = steps(layout);
-    let items = inline_objects(layout).iter().map(|object| Item { object: *object, ..Item::default() }).collect();
-    let measuring = Measuring { asked, rest, waiting: Step::AddRef(0), measured: Measured { items, sign: None }, held, phase: Phase::Reading };
-    next(ctx, measuring)
-}
-
-/// 次の呼び出し。呼び出しが尽きたら次の段へ進む。
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Measuring) -> Result<Reply, End>)]
-fn next(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring) -> Result<Reply, End> {
-    let Some(step) = measuring.rest.pop() else { return advanced(ctx, measuring) };
-    measuring.waiting = step;
-    let (object, slot, blocks): (u32, u32, &[usize]) = match step {
-        Step::AddRef(object) => (object, ADD_REF, &[]),
-        Step::Metrics(object) | Step::SignMetrics(object) => (object, GET_METRICS, &[16]),
-        Step::Breaks(object) => (object, GET_BREAK_CONDITIONS, &[4, 4]),
-        Step::Release(object) => (object, RELEASE, &[]),
-    };
-    let target = match ctx.method_at(ComObject(object), slot)? {
-        Ok(target) => target,
-        Err(reply) => return Ok(reply),
-    };
-    let args = core::iter::once(Arg::Value(object)).chain(blocks.iter().map(|size| Arg::Block(vec![0; *size]))).collect();
-    Ok(leaf::call(ctx, target, args, &Next::Measuring(Box::new(measuring))))
-}
-
-/// 段の終わり: 切り詰める印を読み直し、測った値をレイアウトに据えて、前の参照を放し、頼みに答える。
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Measuring) -> Result<Reply, End>)]
-fn advanced(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring) -> Result<Reply, End> {
-    let this = measuring.asked.this();
-    if measuring.phase == Phase::Releasing {
-        return measured_answer(ctx, measuring.asked);
-    }
-    let mut layout = layout_at(ctx, API, this)?.clone();
-    if measuring.phase == Phase::Reading && signed(&layout) {
-        layout.measured = Some(measuring.measured.clone());
-        if composed(ctx, API, &layout)?.is_ok_and(|composed| composed.lines.iter().any(|line| line.sign.is_some())) {
-            let sign = layout.format.sign;
-            measuring.phase = Phase::Trimming;
-            measuring.held.push(sign);
-            measuring.rest = vec![Step::SignMetrics(sign), Step::AddRef(sign)];
-            return next(ctx, measuring);
-        }
-    }
-    let Some(Kind::Layout(layout)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(API, DwriteCase::NotObject)) };
-    let old = core::mem::replace(&mut layout.held, measuring.held.clone());
-    layout.measured = Some(measuring.measured.clone());
-    measuring.phase = Phase::Releasing;
-    measuring.rest = old.into_iter().rev().map(Step::Release).collect();
-    next(ctx, measuring)
-}
-
-/// オブジェクトの答え `result` と引数の中身 `contents` を受けて、次の呼び出しへ進む。
-///
-/// # 契約
-/// - 拒む: 中身の足りない答えなら `End`
-/// - 後: 失敗した寸法は全て 0、失敗した条件は中立 @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`next`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Measuring, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    let failed = result.cast_signed() < 0;
-    let words: Vec<u32> = if failed { Vec::new() } else { contents.concat().as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect() };
-    let sizes: Words = words.first_chunk().copied().absent_default(Absent::PastEnd);
-    match measuring.waiting {
-        Step::Metrics(object) => {
-            for item in measuring.measured.items.iter_mut().filter(|item| item.object == object) {
-                item.metrics = sizes;
+            Self::Call { object, slot, blocks } => {
+                let (target, args) = match aimed(ctx, object, slot, blocks.iter().map(|size| Arg::Block(vec![0; *size])).collect())? {
+                    Ok(aimed) => aimed,
+                    Err(reply) => return Ok(Carried::Later(reply)),
+                };
+                Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
             }
-        }
-        Step::Breaks(object) => {
-            for item in measuring.measured.items.iter_mut().filter(|item| item.object == object) {
-                item.conditions = words.first_chunk().copied().absent_default(Absent::PastEnd);
+            Self::Shaping => {
+                works(ctx, Work::Shaping)?;
+                Ok(Carried::Now(Got::Done, keep))
             }
+            Self::Draw { this, context, renderer, origin } => painted_layout(ctx, this, context, renderer, origin).map(Carried::Later),
         }
-        Step::SignMetrics(_) => measuring.measured.sign = Some(sizes),
-        Step::AddRef(_) | Step::Release(_) => {}
     }
-    if !failed && matches!(measuring.waiting, Step::Metrics(_) | Step::SignMetrics(_)) && words.len() < 4 {
-        return Err(state("行の中のオブジェクトの寸法"));
+
+    fn received(arrived: Arrived<'_>) -> Result<Got, End> {
+        match arrived {
+            Arrived::Returned(result, contents) => Ok(Got::Returned { result, contents: contents.to_vec() }),
+            Arrived::Woken(_) => Err(state("行の中のオブジェクトの戻りを待つ続きに、待ちの解けた知らせが届いた")),
+        }
     }
-    next(ctx, measuring)
 }
