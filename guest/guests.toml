@@ -12593,6 +12593,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "uxunbegin0"
+about = "DC の書き戻し先の無い BeginBufferedPaint の後の BufferedPaintUnInit の最後のエラー (`guest/uxunbegin0.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "uxuninit"
 about = "BufferedPaintInit と BufferedPaintUnInit が最後のエラーを変える条件 (`guest/uxuninit.c`)。"
 golden = true

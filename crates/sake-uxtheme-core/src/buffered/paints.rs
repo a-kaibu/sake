@@ -73,7 +73,7 @@ impl<S> Paint<S> {
 /// 描画のバッファの状態 (プロセスごと)。
 #[derive(Debug, Save)]
 pub struct Buffered<S> {
-    /// BufferedPaintInit の回数から BufferedPaintUnInit の回数を引いた数。BufferedPaintInit を一度も呼んでいなければ `None`。
+    /// BufferedPaintInit の回数から BufferedPaintUnInit の回数を引いた数。BufferedPaintInit も BeginBufferedPaint もまだ呼んでいなければ `None`。
     pub(super) inits: Option<u32>,
     /// 始めたバッファの数 (ハンドルを決める)。
     pub(super) begun: u32,

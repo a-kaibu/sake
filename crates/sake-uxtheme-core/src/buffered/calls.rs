@@ -141,6 +141,7 @@ impl<S: Surface + 'static> Operation for Begin<S> {
         if dc.at().get() == 0 {
             return Ok(Step::Done(Answer::new(0)));
         }
+        view.buffered.inits = Some(view.buffered.inits.absent(Absent::Omitted, 0));
         let area = rect_at(&mut view.guest, rect.get())?.filter(|area| !area.is_empty());
         let params = params_at(&mut view.guest, params)?;
         let Params { sized, exclude, blend } = params.absent(Absent::Omitted, Params { sized: true, exclude: 0, blend: 0 });
@@ -247,8 +248,8 @@ pub fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     Ok(cleared(S_OK))
 }
 
-/// `BufferedPaintUnInit()`。BufferedPaintInit の数が残っていなければ E_FAIL。Init もバッファの開始もまだ無いプロセスでは、最後のエラーを
-/// 変えない (guest/uxuninit.c)。他は 0 にする。
+/// `BufferedPaintUnInit()`。BufferedPaintInit の数が残っていなければ E_FAIL。BufferedPaintInit も BeginBufferedPaint もまだ呼んでいない
+/// プロセスでは、最後のエラーを変えない (guest/uxuninit.c・guest/uxunbegin.c)。他は 0 にする。
 ///
 /// # Errors
 ///
@@ -256,7 +257,7 @@ pub fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
 pub const fn un_init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     view.themes.called();
     let Some(inits) = view.buffered.inits else {
-        return Ok(if view.buffered.begun == 0 { Answer::new(E_FAIL) } else { cleared(E_FAIL) });
+        return Ok(Answer::new(E_FAIL));
     };
     let result = match left(inits) {
         Some(remaining) => {

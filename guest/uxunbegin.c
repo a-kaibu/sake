@@ -1,5 +1,5 @@
 /*
- * 写す先の無い BeginBufferedPaint が、後の BufferedPaintUnInit の最後のエラーの扱いを変えるかを、プロセスで初めての呼び出しから問う。
+ * 写す先の無い BeginBufferedPaint と、DC の書き戻し先の無い BeginBufferedPaint が、後の BufferedPaintUnInit の最後のエラーの扱いを変えるかを、プロセスで初めての呼び出しから問う。
  */
 #include "row.h"
 
