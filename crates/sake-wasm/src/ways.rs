@@ -106,7 +106,7 @@ impl Order {
 
 /// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号 (入口か、`from` より後)。
 pub(crate) fn inside<M: Isa>(blocks: &[Block<M>], from: usize, target: M::Word) -> Option<usize> {
-    let at = blocks.binary_search_by_key(&target, Block::start).ok()?;
+    let at = blocks.iter().position(|block| block.start() == target)?;
     (at == 0 || at > from).then_some(at)
 }
 
