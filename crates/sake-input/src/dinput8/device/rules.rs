@@ -4,6 +4,7 @@ use sake_save::Save;
 use super::super::object::Edition;
 use sake::win::error::WinError;
 use sake::win::args::Hwnd;
+use sake_input_core::dinput::level::{Cooperative, cooperative};
 use super::*;
 
 /// 協調レベル。
@@ -92,16 +93,12 @@ pub(crate) enum LevelAnswer {
 /// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
 /// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ DIERR_INVALIDPARAM。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは E_HANDLE。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は E_NOTIMPL。他はその協調レベルで、DISCL_NOWINKEY は装置の状態にもウィンドウに届くキーにも出ない (止めるのはシェルのキーで、ゲストから見えない) @test(sake::guests dinputlevel::the_default_host_matches_windows) @kani(dinput_cooperative_level)
 pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
-    if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND | NOWINKEY) != 0 {
-        return LevelAnswer::Fail(DIERR_INVALIDPARAM);
-    }
-    match (flags & (EXCLUSIVE | NONEXCLUSIVE), flags & (FOREGROUND | BACKGROUND)) {
-        (NONEXCLUSIVE, BACKGROUND) if flags & NOWINKEY == 0 => LevelAnswer::Set(Level::Background),
-        (NONEXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
-        (EXCLUSIVE | NONEXCLUSIVE, FOREGROUND | BACKGROUND) if hwnd.0 == 0 => LevelAnswer::Fail(E_HANDLE),
-        (NONEXCLUSIVE, FOREGROUND) => LevelAnswer::Set(Level::Foreground(hwnd)),
-        (EXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
-        (EXCLUSIVE, FOREGROUND) => LevelAnswer::Unmeasured,
-        _ => LevelAnswer::Fail(DIERR_INVALIDPARAM),
+    match cooperative(flags, hwnd.0 == 0) {
+        Cooperative::Background => LevelAnswer::Set(Level::Background),
+        Cooperative::Foreground => LevelAnswer::Set(Level::Foreground(hwnd)),
+        Cooperative::Invalid => LevelAnswer::Fail(DIERR_INVALIDPARAM),
+        Cooperative::Windowless => LevelAnswer::Fail(E_HANDLE),
+        Cooperative::Unsupported => LevelAnswer::Fail(DIERR_UNSUPPORTED),
+        Cooperative::Unmeasured => LevelAnswer::Unmeasured,
     }
 }

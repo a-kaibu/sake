@@ -31,9 +31,10 @@ use sake::win::args::DataLength;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
+use sake_user32_core::chartype::ansi_unit;
 use sake::win::abi::{self, Guest};
 use sake::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
-use sake::win::kernel32::codepage::{CP932_INFO, encode_into, western, western_unit};
+use sake::win::kernel32::codepage::{CP932_INFO, encode_into, western};
 use sake_kernel32::codepage::{Length, read_bytes, read_units};
 use sake::end::End;
 use sake::guest::Va;
@@ -94,31 +95,6 @@ impl Letter {
             Self::Lower => lower(unit),
             Self::Upper => upper(unit),
         }
-    }
-}
-
-/// 日本語の設定の、932 の一バイトの文字。
-///
-/// # 契約
-/// - 拒む: 932 の先頭のバイトか文字の無いバイトなら `None`
-/// - 後: 測った 932 の表の文字 @test(the_charlower_scenario_translated_matches_windows)
-fn japanese_unit(byte: u8) -> Option<u16> {
-    if cp932::is_lead(byte) {
-        return None;
-    }
-    let (unit, _) = cp932::decode_one(byte, &[], Invalid::Fail).ok()?;
-    Some(unit)
-}
-
-/// ANSI コードページの一バイトの文字。
-///
-/// # 契約
-/// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
-/// - 後: 1252 か 932 の表の文字 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> Option<u16> {
-    match pages {
-        CodePage::Western => Some(western_unit(byte)),
-        CodePage::Japanese => japanese_unit(byte),
     }
 }
 

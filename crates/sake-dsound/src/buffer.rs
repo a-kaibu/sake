@@ -19,7 +19,7 @@ use sake::win::args::{ComObject, DataLength};
 use crate::cases::DsoundCase;
 use sake::win::ole32::com::IID_IUNKNOWN;
 use super::wave::{Verdict, Wave};
-use super::version::caps_flags;
+use sake_dsound_core::caps::caps_flags;
 use super::api::{DSERR_ALLOCATED, DS_OK, DSERR_INVALIDCALL, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, describes_buffer, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Version};
 

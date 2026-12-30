@@ -15,7 +15,7 @@ use crate::pipe::names::{Waited, waited};
 use sake::guest::Va;
 use sake::win::args::Millis;
 use crate::folders::Chars;
-use crate::park::signal_of;
+use sake::win::kernel32::ports::signal_of;
 use sake::win::kernel32::wait::deadline_after;
 use sake::win::kernel32::pipe::waits::Waiter;
 

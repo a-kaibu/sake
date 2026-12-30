@@ -1,13 +1,12 @@
 //! ブラシとレイヤーの値の方法 ([`sake_d2d1_core::values`]) の借りる状態。
 
 use sake::win::ctx::Ctx;
-use sake::win::step::{Guest, Halt};
+use sake::win::step::Guest;
 use sake_d2d1_core::bbrush::BitmapBrush;
 use sake_d2d1_core::values::{Brushes, Linear, Radial, Values};
 use sake_vector::brush::Look;
 use sake_vector::real::Real;
 
-use crate::d2d1::cases::D2d1Case;
 
 use super::radial::RadialBrush;
 use super::{Linear as LinearBrush, Solid};
@@ -50,10 +49,6 @@ impl Brushes for D2d1 {
     fn layer(&self, at: u32) -> Option<[Real; 2]> {
         let Some(Object::Owned(_, Thing::Layer(size))) = self.objects.kind_ref(at) else { return None };
         Some(*size)
-    }
-
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
-        self.objects.add_ref(at, Halt::Refused(D2d1Case::NotObject.into())).map(|_| ())
     }
 }
 

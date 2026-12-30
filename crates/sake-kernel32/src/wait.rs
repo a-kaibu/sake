@@ -5,7 +5,6 @@ mod proofs;
 
 use kome::WaitOutcome;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::{Api, api, pseudo, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::{Ctx, DllState};
@@ -117,13 +116,10 @@ pub(crate) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)
 /// - 後: 待っていた関数の答え @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests iocp::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — それぞれの待ちの続きの失敗
 pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending, outcome: WaitOutcome) -> Result<Reply, End> {
-    let thread = ctx.thread();
     if matches!(outcome, WaitOutcome::Interrupted) {
         return Err(state("中断を受け付けない待機が中断された"));
     }
     match pending {
-        Pending::Section { .. } => crate::sync::woken(outcome),
-        Pending::Park { address, mark } => crate::park::woken(ctx, thread, (Va::new(address), mark), outcome),
         Pending::Overlapped { io } => crate::overlapped::woken(ctx, io),
         Pending::PipeName => crate::pipe::waits::woken(ctx, outcome),
         Pending::Pipe { outs, notice } => crate::pipe::woken(ctx, outs, notice, outcome),

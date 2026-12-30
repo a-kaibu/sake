@@ -1,24 +1,58 @@
-//! クリティカルセクション (kernel32 の `InitializeCriticalSection`・`DeleteCriticalSection`) と、ゲストの中で動く
-//! 出入り (sake の kernelbase.dll、guest/crt/kernelbase.c) が待つ・起こすときに呼ぶ口 (モジュール sake の
-//! `SectionWait`・`SectionWake`)。
-//!
-//! 所有の状態は Windows (Vista 以降) と同じくゲストの `RTL_CRITICAL_SECTION` の欄だけが持つ (LockCount・
-//! RecursionCount・OwningThread、一度でもスレッドが待ったセクションは LockSemaphore も -1)。互換層が持つのは、
-//! セクションごとの自動で戻る合図 (待つスレッドを起こす) だけ。抜けるスレッドは待つスレッドがあれば一つを
-//! 起こし、起きたスレッドは入り直す (Windows と同じく、起こしたスレッドへ所有を渡さない)。
+//! クリティカルセクションの関数の処理 ([`sake_kernel32_core::critical::calls`]) の触る所を、呼び出しの文脈にする。
 
+use kome::{ObjectId, SignalMode, SignalSpec, ThreadId};
+pub use sake_kernel32_core::critical::calls::Criticals;
+use sake_kernel32_core::critical::records::Critical;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 
-use crate::win::state;
-use crate::end::End;
-use crate::win::kernel32::Kernel32;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::park::Benches;
+use crate::win::kernel32::{Kernel32, needs};
 
-/// 待ったまま終わったスレッドを覚える。Windows と同じくゲストの LockCount の待つスレッドの数は減らさない
-/// (guest/tls.golden の process.detach.section.lock_count)。削除はその数を待つスレッドに数えない。
-#[flux_rs::spec(fn(&mut Kernel32, u32) -> Result<(), End>)]
-pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), End> {
-    if let Some(section) = kernel32.sections.get_mut(&cs) {
-        section.abandoned = section.abandoned.checked_add(1).ok_or(state("待ったまま終わったスレッドの数"))?;
-    }
-    Ok(())
+/// 表の行が処理の関数に渡す状態。
+pub fn critical<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Criticals {
+    ctx
 }
 
+impl Criticals for Ctx<'_, '_, Kernel32> {
+    fn critical(&mut self) -> &mut Critical {
+        &mut self.dll_mut().critical
+    }
+
+    fn width(&self) -> Word {
+        needs::word(self)
+    }
+
+    fn guest(&mut self) -> Guest<'_> {
+        let process = self.process();
+        Guest::new(self.env(), process)
+    }
+
+    fn caller(&self) -> ThreadId {
+        self.thread()
+    }
+
+    fn create_wake(&mut self) -> Result<ObjectId, Halt> {
+        let process = self.process();
+        Ok(self.env().kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1))?)
+    }
+
+    fn wake(&mut self, signal: ObjectId) -> Result<(), Halt> {
+        Benches::raise(self, signal)
+    }
+
+    fn release(&mut self, signal: ObjectId) -> Result<(), Halt> {
+        let process = self.process();
+        self.env().kernel.release_object(process, signal)?;
+        Ok(())
+    }
+
+    fn system_block(&mut self, len: u32) -> Result<Va, Halt> {
+        match needs::system_block(self, len).map_err(crate::win::step::stopped)? {
+            Ok(base) => Ok(base),
+            Err(resource) => Err(Halt::Exhausted(resource)),
+        }
+    }
+}

@@ -234,7 +234,7 @@ pub const fn unary(op: Unary, size: Size, value: u64) -> u64 {
 /// # 契約
 /// - 後: `crc` を `value` の下位 `width` で進めた CRC @test(crc_matches_the_published_check_values)
 #[must_use]
-pub(crate) const fn crc32(poly: CrcPoly, width: MemSize, crc: u32, value: u64) -> u32 {
+pub const fn crc32(poly: CrcPoly, width: MemSize, crc: u32, value: u64) -> u32 {
     let poly = match poly {
         CrcPoly::Ieee => 0xEDB8_8320,
         CrcPoly::Castagnoli => 0x82F6_3B78,
