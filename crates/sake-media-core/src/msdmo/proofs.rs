@@ -1,6 +1,7 @@
 //! 写す書式の大きさの性質。Windows 実機との照合は guest/mediatype.c の縦断試験。
 
-use super::{FORMAT, FORMAT_SIZE, OWNER, TYPE_SIZE, copied};
+use super::copying::copied;
+use super::{FORMAT, FORMAT_SIZE, OWNER, TYPE_SIZE};
 
 /// 任意の書式の欄で、写すのは大きさも番地もある書式だけ。欄は型の終わりの三語に隙間なく並ぶ。
 #[kani::proof]
