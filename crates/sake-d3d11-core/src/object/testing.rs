@@ -43,6 +43,11 @@ pub(super) fn words(memory: &BTreeMap<u32, u8>) -> Vec<u32> {
     words
 }
 
+/// D3D11 の装置の種類。
+pub(super) fn a_device() -> Kind {
+    Kind::Device(Box::new(Device { level: 0xB000, flags: 0, raise: 0, urgency: 0, latency: 3, ten: None, protected: None, gate: Gate::default() }))
+}
+
 /// 装置と、その直ちの文脈と D3D10 の状態のための二つ目の文脈。装置は面 [`THIS`] (主な面) と [`ROOM`] (ID3D10Device の面)。
 pub(super) fn contexts(ten: Option<u32>) -> (Objects<Kind>, Id, Id) {
     let mut objects = Objects::default();

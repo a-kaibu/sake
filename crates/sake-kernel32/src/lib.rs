@@ -223,8 +223,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &verify::APIS,
     &version::APIS,
     &volume::APIS,
-    &volume::drivetype::APIS,
-    &volume::information::APIS,
     &wait::APIS,
     &waitable::APIS,
     &zone::APIS,

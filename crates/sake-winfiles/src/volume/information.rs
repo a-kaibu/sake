@@ -1,6 +1,6 @@
 //! ボリュームの情報 (kernel32 の `GetVolumeInformationA`・`GetVolumeInformationW`)。
 //!
-//! sake の機械の C: は、Windows を入れたときの既定のラベル "Windows" の NTFS ([`crate::volume`] と同じ機械の決まり)。
+//! sake の機械の C: は、Windows を入れたときの既定のラベル "Windows" の NTFS ([`super`] と同じ機械の決まり)。
 //! 旗と部分の名前の最も長い長さは Windows 実機の NTFS と同じ値 (guest/volinfo.golden の flags・longest)、通し番号は機械ごとの値なので
 //! sake の機械の決まりの値。
 //!
@@ -8,24 +8,13 @@
 //! ERROR_MORE_DATA。ラベル、通し番号、ファイルシステムの順に進み、入れ物が足りなければそこで ERROR_BAD_LENGTH で止まる。A 版は
 //! 文字を終わりにまとめて書くので、途中で止まればラベルも書かない。
 
-use sake::win::args::DataLength;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::kernel32::Kernel32;
-use crate::folders::Chars;
-use sake::win::{Reply, state};
+use sake_winapi::args::DataLength;
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Halt};
 
 use super::place::{Place, Target, look};
-use super::put;
-
-/// ボリュームの情報の関数。
-pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetVolumeInformationA", get_volume_information_a),
-    api!(Kernel32, "GetVolumeInformationW", get_volume_information_w),
-];
+use super::{Chars, FALSE, TRUE, Volumes, put};
 
 /// C: のラベル。
 const LABEL: &[u8] = b"Windows";
@@ -127,27 +116,19 @@ pub(super) const fn room(given: bool, size: u32, least: u32, length: u32) -> Roo
     }
 }
 
+/// `GetVolumeInformation` の引数。
+type Asked = (Va, Va, DataLength, Va, Va, Va, Va, DataLength);
+
 /// A 版か W 版の GetVolumeInformation。
 ///
 /// # 契約
-/// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反の返事
+/// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反
 /// - 後: 名前が C: の根なら、[`writes`] の決めたものを NULL でない出力先へ書き、全て書けば TRUE (最後のエラーは変えない)、途中で止まればその理由で FALSE。他は [`refusal`] のエラーで FALSE @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
-fn get_volume_information(
-    ctx: &mut Ctx<'_, '_, Kernel32>,
-    api: &'static str,
-    chars: Chars,
-    (root, label, label_size, serial, longest, flags, system, system_size): (Va, Va, DataLength, Va, Va, Va, Va, DataLength),
-) -> Result<Reply, End> {
-    match look(ctx, api, root, chars)? {
-        Ok(place) => {
-            if let Some(error) = refusal(place) {
-                return ctx.fail(error, FALSE);
-            }
-        }
-        Err(reply) => return Ok(reply),
+fn volume_information(state: &mut dyn Volumes, chars: Chars, (root, label, label_size, serial, longest, flags, system, system_size): Asked) -> Result<Answer, Halt> {
+    if let Some(error) = refusal(look(state, root, chars)?) {
+        return Ok(Answer::fail(error, FALSE));
     }
-    let length = |text: &[u8]| u32::try_from(text.len()).map_err(|_| state("ボリュームの文字の長さ"));
+    let length = |text: &[u8]| u32::try_from(text.len()).map_err(|_| Halt::Broken(sake_core::end::Broken::State("ボリュームの文字の長さ")));
     let written = writes(chars, room(label.get() != 0, label_size.0, LEAST_LABEL, length(LABEL)?), room(system.get() != 0, system_size.0, LEAST_SYSTEM, length(SYSTEM)?));
     let outputs = [
         (written.label, label, spelled(LABEL, chars)),
@@ -157,30 +138,28 @@ fn get_volume_information(
         (written.system, system, spelled(SYSTEM, chars)),
     ];
     for (write, out, bytes) in outputs {
-        if write && let Err(reply) = put(ctx, out, &bytes)? {
-            return Ok(reply);
+        if write {
+            put(state, out, &bytes)?;
         }
     }
-    match written.error {
-        Some(error) => ctx.fail(error, FALSE),
-        None => Ok(Reply::Return(TRUE)),
-    }
+    Ok(match written.error {
+        Some(error) => Answer::fail(error, FALSE),
+        None => Answer::new(TRUE),
+    })
 }
 
-/// # 契約
-/// - 拒む: `get_volume_information` の拒むもの
-/// - 後: `get_volume_information` の答え (名前は既定の ANSI コードページ) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `get_volume_information` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
-fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
-    get_volume_information(ctx, "GetVolumeInformationA", Chars::Ansi, args)
+/// `GetVolumeInformationA` (名前は既定の ANSI コードページ)。
+///
+/// # Errors
+/// [`look`] の拒むものと書けない出力先。
+pub fn get_volume_information_a(state: &mut dyn Volumes, args: Asked) -> Result<Answer, Halt> {
+    volume_information(state, Chars::Ansi, args)
 }
 
-/// # 契約
-/// - 拒む: `get_volume_information` の拒むもの
-/// - 後: `get_volume_information` の答え (名前は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `get_volume_information` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
-fn get_volume_information_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
-    get_volume_information(ctx, "GetVolumeInformationW", Chars::Wide, args)
+/// [`get_volume_information_a`] の UTF-16 版。
+///
+/// # Errors
+/// [`look`] の拒むものと書けない出力先。
+pub fn get_volume_information_w(state: &mut dyn Volumes, args: Asked) -> Result<Answer, Halt> {
+    volume_information(state, Chars::Wide, args)
 }

@@ -5,21 +5,14 @@
 //! 読み捨てる。英字でなくても 1 文字と `:` で始まる名前は (無い) ドライブで、長い部分が `:` で終われば使えない名前。
 //! 他は普通のファイルの名前として解き、在るものを記憶域に問う。
 
+use sake_kernel32_core::cases::Kernel32Case;
 use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+use sake_winapi::step::Halt;
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::kernel32::Kernel32;
-use crate::folders::{Chars, read_text};
-use sake::win::kernel32::look::Kind;
-use crate::look::kind_of;
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, separator};
-use crate::path::resolve_wide;
+use super::{Chars, Kind, Volumes, read_text};
+use crate::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, resolve_wide, separator};
 
 /// 名前の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,39 +148,36 @@ const fn root_of(drive: u16) -> Target {
     if is_c(drive) { Target::Root } else { Target::OtherDrive }
 }
 
-/// A 版か W 版の関数 `api` の名前 `root` (NULL なら現在のドライブの根) の指すもの。
+/// A 版か W 版の関数の名前 `root` (NULL なら現在のドライブの根) の指すもの。
 ///
 /// # 契約
-/// - 拒む: 測っていない形、`read_text` と `resolve_wide` の扱わない名前は `api` の `Unsupported`。記憶域の失敗は `End`
-/// - 後: [`spelling`] で決まるもの、またはファイルの名前として解いて記憶域に在るもの。読めなければ access violation の返事 @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Place, Reply>, End>)]
-pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, root: Va, chars: Chars) -> Result<Result<Place, Reply>, End> {
+/// - 拒む: 測っていない形、`read_text` と `resolve_wide` の扱わない名前。記憶域の失敗は [`Halt::Storage`]
+/// - 後: [`spelling`] で決まるもの、またはファイルの名前として解いて記憶域に在るもの。読めなければ access violation @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+pub(super) fn look(state: &mut dyn Volumes, root: Va, chars: Chars) -> Result<Place, Halt> {
     if root.get() == 0 {
-        return Ok(Ok(Place { target: Target::Root, closed: true }));
+        return Ok(Place { target: Target::Root, closed: true });
     }
-    let text = match read_text(ctx, api, root.get(), chars)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    let closed = match spelling(text.units()) {
-        Spelling::Known(place) => return Ok(Ok(place)),
-        Spelling::Unmeasured => return Err(unsupported(api, Kernel32Case::DriveNameUnmeasured)),
+    let text = read_text(state, root, chars)?;
+    let unmeasured = || Halt::Refused(Kernel32Case::DriveNameUnmeasured.into());
+    let closed = match spelling(&text) {
+        Spelling::Known(place) => return Ok(place),
+        Spelling::Unmeasured => return Err(unmeasured()),
         Spelling::Path(closed) => closed,
     };
-    let path = match resolve_wide(&text, &ctx.dll().current_dir) {
+    let path = match resolve_wide(&sake_text::Wide::new(text), state.current_dir()) {
         Ok(path) => path,
-        Err(PathError::Guest(WinError::INVALID_NAME)) => return Ok(Ok(Place { target: Target::Invalid, closed })),
-        Err(PathError::Guest(_)) => return Err(unsupported(api, Kernel32Case::DriveNameUnmeasured)),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
+        Err(PathError::Guest(WinError::INVALID_NAME)) => return Ok(Place { target: Target::Invalid, closed }),
+        Err(PathError::Guest(_)) => return Err(unmeasured()),
+        Err(PathError::Unsupported(case)) => return Err(Halt::Refused(case.into())),
     };
     if path.parts().is_empty() {
-        return Ok(Ok(Place { target: Target::Root, closed }));
+        return Ok(Place { target: Target::Root, closed });
     }
-    let target = match kind_of(ctx, &path, Ending::Name)? {
+    let target = match state.kind_of(&path, Ending::Name)? {
         Ok(Kind::Directory) => Target::Directory,
         Ok(Kind::File) => Target::File,
         Err(WinError::FILE_NOT_FOUND) => Target::NoFile,
         Err(_) => Target::NoPath,
     };
-    Ok(Ok(Place { target, closed }))
+    Ok(Place { target, closed })
 }

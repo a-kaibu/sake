@@ -7615,6 +7615,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64filetitle"
+about = "x64 の GetFileTitle の A と W のゲスト (`guest/x64filetitle.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "filetitlew"
 about = "comdlg32 の GetFileTitleW を、短い道筋の全てと手で選んだ道筋・大きさ・全ての UTF-16 の単位に通す格子のゲスト (`guest/filetitlew.c`、中身は `guest/filetitle.h`)。一度の実行が重いので振る舞いの性質試験は作らず、同じ本体の filetitle が確かめる。"
 golden = true
@@ -10481,6 +10489,14 @@ golden = true
 name = "msimg"
 about = "msimg32 の三つの関数と gdi32 の同じ関数のゲスト (`guest/msimg.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64msimg"
+about = "x64 の msimg32 の描画と gdi32 の同じ関数のゲスト (`guest/x64msimg.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
