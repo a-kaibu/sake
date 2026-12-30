@@ -5,8 +5,8 @@
 //! 実機 (guest/wmi.golden) と同じ。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::ole32::wmi::Class;
-use sake::text::Wide;
+
+use super::Class;
 
 /// クラスの名前。
 const CLASSES: [(&str, Class); 5] = [
@@ -26,11 +26,9 @@ const NAMESPACE: &str = r"root\cimv2";
 ///
 /// # 契約
 /// - 後: 前置き `\\.\` が有っても無くても、大文字と小文字を区別せずに root\cimv2 なら真 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
-pub(crate) fn is_namespace(path: &Wide) -> bool {
-    path.ascii().is_some_and(|path| {
-        let name = path.strip_prefix(THIS_MACHINE.as_bytes()).absent(Absent::NotFound, &path);
-        name.eq_ignore_ascii_case(NAMESPACE.as_bytes())
-    })
+pub(super) fn is_namespace(path: &[u8]) -> bool {
+    let name = path.strip_prefix(THIS_MACHINE.as_bytes()).absent(Absent::NotFound, path);
+    name.eq_ignore_ascii_case(NAMESPACE.as_bytes())
 }
 
 /// 名前 `name` のクラス。
@@ -38,8 +36,7 @@ pub(crate) fn is_namespace(path: &Wide) -> bool {
 /// # 契約
 /// - 拒む: 表に無い名前は `None` (Windows に在るかは分からない)
 /// - 後: 大文字と小文字を区別せずに同じ名前のクラス @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
-pub(crate) fn named(name: &Wide) -> Option<Class> {
-    let name = name.ascii()?;
+pub(super) fn named(name: &[u8]) -> Option<Class> {
     for (known, class) in CLASSES {
         if name.eq_ignore_ascii_case(known.as_bytes()) {
             return Some(class);
@@ -67,8 +64,7 @@ const fn properties(class: Class) -> &'static [(&'static str, &'static str)] {
 /// # 契約
 /// - 拒む: 表に無い項目は `None` (クラスに在るかは分からない)
 /// - 後: 大文字と小文字を区別せずに同じ名前の項目の値 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
-pub(crate) fn property(class: Class, name: &Wide) -> Option<&'static str> {
-    let name = name.ascii()?;
+pub(super) fn property(class: Class, name: &[u8]) -> Option<&'static str> {
     for (known, value) in properties(class) {
         if name.eq_ignore_ascii_case(known.as_bytes()) {
             return Some(value);
@@ -80,25 +76,20 @@ pub(crate) fn property(class: Class, name: &Wide) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::{CLASSES, Class, is_namespace, named, properties, property};
-    use sake::text::Wide;
-
-    fn wide(text: &str) -> Wide {
-        Wide::new(text.encode_utf16().collect())
-    }
 
     /// 測った名前だけに答え、他は分からないと答える。
     #[test]
     fn only_the_measured_names_are_answered() {
         for path in [r"\\.\root\cimv2", r"root\cimv2", r"ROOT\CIMV2"] {
-            assert!(is_namespace(&wide(path)), "{path}");
+            assert!(is_namespace(path.as_bytes()), "{path}");
         }
         for path in ["", r"root", r"root\cimv2\", r"\\other\root\cimv2", r"root\wmi"] {
-            assert!(!is_namespace(&wide(path)), "{path}");
+            assert!(!is_namespace(path.as_bytes()), "{path}");
         }
-        assert_eq!(named(&wide("win32_computersystem")), Some(Class::ComputerSystem));
-        assert_eq!(named(&wide("Win32_Processor")), None);
-        assert_eq!(property(Class::ComputerSystem, &wide("model")), Some("Virtual Machine"));
-        assert_eq!(property(Class::ComputerSystem, &wide("SerialNumber")), None);
+        assert_eq!(named(b"win32_computersystem"), Some(Class::ComputerSystem));
+        assert_eq!(named(b"Win32_Processor"), None);
+        assert_eq!(property(Class::ComputerSystem, b"model"), Some("Virtual Machine"));
+        assert_eq!(property(Class::ComputerSystem, b"SerialNumber"), None);
     }
 
     /// どの値も空でない ASCII の文字列。

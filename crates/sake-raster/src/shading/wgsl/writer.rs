@@ -174,6 +174,10 @@ impl Writer<'_> {
                 let (a, b) = (made.integer(a, part), made.integer(b, part));
                 [format!("quotient({a}, {b})"), format!("remainder({a}, {b})")]
             }),
+            Step::SinCos(sine, cosine, from) => self.both([sine, cosine], |made, part| {
+                let angle = made.read(from, part);
+                [format!("sine({angle})"), format!("cosine({angle})")]
+            }),
             Step::Choose(to, test, a, b) => self.parts(to, |made, part| format!("choose(truth({} != vec4<u32>()), {}, {})", made.read(test, part), made.read(a, part), made.read(b, part))),
             Step::Dot(width, to, a, b) => {
                 let sum = inner(*width, |part| (self.read(a, part), self.read(b, part)), |op, a: &String, b: &String| binary(op, a, b));

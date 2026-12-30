@@ -112,6 +112,13 @@ impl Reader {
                 17 => Step::Dot(4, write(words, saturate)?, read(words)?, read(words)?),
                 50 => Step::Mad(write(words, saturate)?, read(words)?, read(words)?, read(words)?),
                 35 | 82 => Step::IntMad(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?),
+                77 => {
+                    let (sine, cosine) = (write(words, saturate)?, write(words, saturate)?);
+                    if sine.moved.is_some() || cosine.moved.is_some() {
+                        return None;
+                    }
+                    Step::SinCos(sine, cosine, read(words)?)
+                }
                 38 | 81 => {
                     let (high, low) = paired(words, saturate)?;
                     Step::Product(opcode == 38, high, low, integer(words)?, integer(words)?)

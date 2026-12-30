@@ -3,7 +3,8 @@ use std::num::NonZeroU32;
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{Flags, Handle, Number};
+use sake_winapi::args::{Flags, Number};
+use sake_winapi::portable::{CodeAt, SizeT};
 use sake_winapi::guest::{Guest, Memory, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -49,7 +50,7 @@ fn done<N: core::fmt::Debug>(step: Result<Step<Invoke, N>, Halt>) -> u32 {
 
 /// pfnalloc が `hfdi` を返した FDICreate。
 fn created(cabinets: &mut Cabinets, memory: &mut BTreeMap<u32, u8>, functions: [u32; 7], hfdi: u32) -> u32 {
-    let [alloc, free, open, read, write, close, seek] = functions.map(Va::new);
+    let [alloc, free, open, read, write, close, seek] = functions.map(|at| CodeAt::narrow(Va::new(at)));
     let args = (alloc, free, open, read, write, close, seek, Number(1), Va::new(ERF));
     let Ok(Step::Ask(call, next)) = Create::start(state(cabinets, memory), args) else { panic!("pfnalloc を呼ばない") };
     assert_eq!(call, Invoke { target: functions[0], args: vec![Argument::Value(0x804)] });
@@ -73,10 +74,10 @@ proptest! {
         let (mut cabinets, mut memory) = (Cabinets::default(), BTreeMap::new());
         mapped(&mut memory, ERF, 12);
         created(&mut cabinets, &mut memory, functions, hfdi);
-        let Ok(Step::Ask(call, next)) = Destroy::start(state(&mut cabinets, &mut memory), (Handle(hfdi),)) else { panic!("pfnfree を呼ばない") };
+        let Ok(Step::Ask(call, next)) = Destroy::start(state(&mut cabinets, &mut memory), (Va::new(hfdi),)) else { panic!("pfnfree を呼ばない") };
         prop_assert_eq!(call, Invoke { target: functions[1], args: vec![Argument::Value(hfdi)] });
         prop_assert_eq!(done(Destroy::resume(state(&mut cabinets, &mut memory), next, returned(0, Vec::new()))), 1);
-        prop_assert!(matches!(Destroy::start(state(&mut cabinets, &mut memory), (Handle(hfdi),)), Err(Halt::Refused(_))));
+        prop_assert!(matches!(Destroy::start(state(&mut cabinets, &mut memory), (Va::new(hfdi),)), Err(Halt::Refused(_))));
     }
 
     /// FDIIsCabinet の答えと書き込みは、読んだ中身の見出しの判定どおり。
@@ -94,7 +95,7 @@ proptest! {
         mapped(&mut memory, ERF, 12);
         mapped(&mut memory, INFO, 64);
         created(&mut cabinets, &mut memory, [1, 2, 3, 4, 5, 6, 7], 0x500);
-        let start = IsCabinet::start(state(&mut cabinets, &mut memory), (Handle(0x500), Number(9), Va::new(INFO)));
+        let start = IsCabinet::start(state(&mut cabinets, &mut memory), (Va::new(0x500), SizeT(9), Va::new(INFO)));
         let Ok(Step::Ask(call, next)) = start else { panic!("pfnread を呼ばない") };
         prop_assert_eq!(call.target, 4);
         let answer = done(IsCabinet::resume(state(&mut cabinets, &mut memory), next, returned(count, vec![bytes.clone()])));
@@ -109,8 +110,9 @@ proptest! {
     fn unopened_handles(hfdi in any::<u32>()) {
         let (mut cabinets, mut memory) = (Cabinets::default(), BTreeMap::new());
         let null = Va::new(0);
-        let copy = Copy::start(state(&mut cabinets, &mut memory), (Handle(hfdi), null, null, Flags(0), null, null, null));
-        let destroy = Destroy::start(state(&mut cabinets, &mut memory), (Handle(hfdi),));
+        let code = CodeAt::narrow(null);
+        let copy = Copy::start(state(&mut cabinets, &mut memory), (Va::new(hfdi), null, null, Flags(0), code, code, SizeT(0)));
+        let destroy = Destroy::start(state(&mut cabinets, &mut memory), (Va::new(hfdi),));
         if hfdi == 0 {
             prop_assert_eq!(done(copy), 0);
             prop_assert_eq!(done(destroy), 0);
@@ -134,7 +136,7 @@ proptest! {
         for at in path..path.wrapping_add(len) {
             memory.insert(at, b'a');
         }
-        let args = (Handle(0x500), Va::new(name), Va::new(path), Flags(0), Va::new(8), Va::new(0), Va::new(0));
+        let args = (Va::new(0x500), Va::new(name), Va::new(path), Flags(0), CodeAt::narrow(Va::new(8)), CodeAt::narrow(Va::new(0)), SizeT(0));
         match Copy::start(state(&mut cabinets, &mut memory), args) {
             Ok(Step::Ask(call, _)) => {
                 prop_assert!(len < 0x200);

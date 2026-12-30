@@ -8,7 +8,8 @@ use sake_save::Save;
 use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::guest::{Stepped, called};
+use super::guest::Stepped;
+use crate::guestly::called;
 use super::{Next, State};
 use crate::answering::given;
 use crate::foreign::Direct;
@@ -37,7 +38,7 @@ pub struct Shown {
 /// 置き場の NULL は E_INVALIDARG (矩形も行の幅も見ない)。他は源の形式を聞く。
 pub(super) fn started(state: &mut State<'_>, shown: Shown) -> Stepped {
     given(shown.out)?;
-    called(state, shown.direct.source, GET_PIXEL_FORMAT, vec![Argument::Block(vec![0; 16])], Next::Shown(shown))
+    called(&mut state.guest, shown.direct.source, GET_PIXEL_FORMAT, vec![Argument::Block(vec![0; 16])], Next::Shown(shown))
 }
 
 /// 形式を聞いた後: 源の失敗はそのまま返し、他は写しのインターフェイスの CopyPixels を呼ぶ。
@@ -57,5 +58,5 @@ pub(super) fn formatted(state: &mut State<'_>, shown: Shown, returned: &Returned
         Argument::Value(bytes),
         Argument::Value(out),
     ];
-    called(state, direct.transform, TURNED_COPY, args, Next::Passed)
+    called(&mut state.guest, direct.transform, TURNED_COPY, args, Next::Passed)
 }

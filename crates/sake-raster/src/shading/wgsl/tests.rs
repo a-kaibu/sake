@@ -83,6 +83,7 @@ fn plain() -> BoxedStrategy<Step> {
         (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::IntMad(to, a, b, c)),
         (any::<bool>(), writes(), writes(), reads(), reads()).prop_map(|(signed, high, low, a, b)| Step::Product(signed, high, low, a, b)),
         (writes(), writes(), reads(), reads()).prop_map(|(quotient, rest, a, b)| Step::Quotient(quotient, rest, a, b)),
+        (writes(), writes(), reads()).prop_map(|(sine, cosine, from)| Step::SinCos(sine, cosine, from)),
         (2usize..=PARTS, writes(), reads(), reads()).prop_map(|(width, to, a, b)| Step::Dot(width, to, a, b)),
         (writes(), reads(), 0usize..3, parts(), 0usize..3, proptest::option::of(reads())).prop_map(|(to, at, view, parts, sampler, level)| {
             Step::Sample(Sample { to, at, view, parts, sampler, lod: level.map_or(Lod::Slopes, Lod::Given) })
