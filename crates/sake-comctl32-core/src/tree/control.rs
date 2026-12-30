@@ -23,10 +23,11 @@ mod messages;
 mod mouse;
 mod notify;
 mod paint;
+mod press;
 mod scroll;
 mod steps;
 
-pub use mouse::Press;
+pub use press::Press;
 pub use paint::{Canvas, Name, Painting};
 pub use steps::{Forward, Call, Replied, Message, After, Running, Next};
 

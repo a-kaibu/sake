@@ -1,19 +1,17 @@
 //! マウスの押し (guest/treemouse.golden)。名前の上の押しと右の押しは、上げか引きずりを待ってから知らせる。
 
 use sake_geom::Point;
-use sake_save::Save;
-use sake_winapi::args::Hwnd;
 use sake_winapi::step::{Halt, Step};
 
 use super::super::flow::{Action, Fold};
 use super::super::metrics::{dragged, hit};
-use super::super::{Declared, EXPANDED, ItemId};
+use super::super::{Declared, EXPANDED};
 use super::{After, Call, Facts, Forward, Message, Next, Replied, Running, Stepped, View, client, done, held, measured, notify, refused};
+use super::press::{Press, RIGHT_DOWN, Stage};
 use crate::cases::Comctl32Case;
 
 const LEFT_DOWN: u32 = 0x0201;
 const LEFT_DOUBLE: u32 = 0x0203;
-const RIGHT_DOWN: u32 = 0x0204;
 const MOUSE_MOVE: u32 = 0x0200;
 const MIDDLE_DOUBLE: u32 = 0x0209;
 const MOUSE_LAST: u32 = 0x020E;
@@ -25,89 +23,6 @@ const DOUBLE_CLICK: u32 = 0xFFFF_FFFD;
 const RIGHT_CLICK: u32 = 0xFFFF_FFFB;
 /// TVS_DISABLEDRAGDROP。
 const TVS_DISABLEDRAGDROP: u32 = 0x0010;
-
-/// 押しの扱いの、次に答えを待つ所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Stage {
-    /// SetFocus が戻った。
-    Focused,
-    /// 焦点を移した後の窓の様子が届いた。
-    Refocused,
-    /// SetCapture か WaitMessage が戻った。
-    Captured,
-    /// 押した点を画面の座標にした。
-    Located,
-    /// PeekMessageW が戻った。
-    Peeked,
-    /// 待ちの間に届いたマウス以外のメッセージを配った (PostQuitMessage なら投函し直した)。
-    Dispatched,
-    /// ReleaseCapture が戻った。真は引きずり。
-    Released(bool),
-    /// 待ち終えた後の窓の様子が届いた。
-    Ready(bool),
-    /// 引きずりの知らせが戻った。
-    Dragged,
-    /// 押しの知らせが戻った。
-    Told,
-    /// 様子が届いた。値は知らせの戻り値。
-    Answered(u32),
-    /// GetMessagePos が戻った。
-    Positioned,
-    /// 焦点を移し終えたら 0。
-    Ended,
-}
-
-/// 押しの扱いの途中。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Press {
-    message: Message,
-    stage: Stage,
-    /// 押した所の項目と TVHT_*。
-    item: Option<ItemId>,
-    flags: u32,
-    /// 押した点の画面の座標。
-    down: Option<Point<i32>>,
-    /// TVS_DISABLEDRAGDROP。
-    fixed: bool,
-}
-
-impl Press {
-    /// 押しを受けた窓。
-    ///
-    /// # 契約
-    /// - 後: 窓 @test(sake::guests treemouse::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn hwnd(&self) -> Hwnd {
-        self.message.hwnd
-    }
-
-    const fn right(&self) -> bool {
-        self.message.message == RIGHT_DOWN
-    }
-
-    const fn double(&self) -> bool {
-        self.message.message == LEFT_DOUBLE
-    }
-
-    const fn labelled(&self) -> bool {
-        self.flags & hit::LABEL != 0
-    }
-
-    /// 右の押しは、ボタンでない項目の行なら、その項目を落とし先にする。
-    const fn aimed(&self) -> bool {
-        self.right() && self.item.is_some() && self.flags & hit::BUTTON == 0
-    }
-
-    /// 上げか引きずりを待つ押しか: 右の押しと、名前の上の左の押し。
-    const fn waits(&self) -> bool {
-        self.right() || (!self.double() && self.labelled() && !self.fixed)
-    }
-
-    fn then(mut self, stage: Stage, call: Call) -> Stepped {
-        self.stage = stage;
-        Ok(Step::Ask(call, Next::Mouse(Box::new(self))))
-    }
-}
 
 /// マウスの押しか、送りのメッセージか。
 pub(super) const fn handles(message: u32) -> bool {
@@ -209,31 +124,66 @@ fn located(mut press: Press, block: &[u8]) -> Stepped {
 }
 /// 続きを進める。
 pub(super) fn resume(state: View<'_>, press: Press, reply: Replied) -> Stepped {
-    let hwnd = press.hwnd();
-    match (press.stage, reply) {
-        (Stage::Focused, _) => press.then(Stage::Refocused, Call::Facts(hwnd)),
-        (Stage::Refocused | Stage::Ready(false), Replied::Facts(Some(facts))) => notice(state, press, facts),
-        (Stage::Captured, _) if press.down.is_none() => press.then(Stage::Located, Call::Screen { hwnd, at: Point::from_words(press.message.lparam) }),
-        (Stage::Captured | Stage::Dispatched, _) => press.then(Stage::Peeked, Call::Peek),
-        (Stage::Located, Replied::Told { block, .. }) => located(press, &block),
-        (Stage::Peeked, Replied::Told { result: 0, .. }) => press.then(Stage::Captured, Call::Wait),
-        (Stage::Peeked, Replied::Told { block, .. }) => peeked(press, block),
-        (Stage::Ended, _) => done(0),
-        (Stage::Released(dragged), _) => press.then(Stage::Ready(dragged), Call::Facts(hwnd)),
-        (Stage::Ready(true), Replied::Facts(Some(facts))) => begun(state, press, facts),
-        (Stage::Told, Replied::Told { result, .. }) => press.then(Stage::Answered(result), Call::Facts(hwnd)),
-        (Stage::Answered(0), Replied::Facts(Some(facts))) => act(state, press, facts),
-        (Stage::Dragged, _) | (Stage::Answered(_), Replied::Facts(Some(_))) => {
-            unaim(state, press)?;
-            done(0)
+    match reply {
+        Replied::Facts(Some(facts)) => arrived(state, press, facts),
+        Replied::Told { result, block } => told(state, press, result, &block),
+        Replied::Value(value) => returned(state, press, value),
+        Replied::Facts(None) => refused(Comctl32Case::TreeWindow),
+    }
+}
+
+/// 窓の様子が届いた。
+fn arrived(state: View<'_>, press: Press, facts: Facts) -> Stepped {
+    match press.stage {
+        Stage::Refocused | Stage::Ready(false) => notice(state, press, facts),
+        Stage::Ready(true) => begun(state, press, facts),
+        Stage::Answered(0) => act(state, press, facts),
+        Stage::Answered(_) => ended(state, press),
+        Stage::Focused | Stage::Captured | Stage::Located | Stage::Peeked | Stage::Dispatched | Stage::Released(_) | Stage::Dragged | Stage::Told | Stage::Positioned | Stage::Ended => {
+            refused(Comctl32Case::TreeMessage)
         }
-        (Stage::Positioned, Replied::Value(position)) => {
+    }
+}
+
+/// 入れ物を持つ呼び出し (PeekMessageW・ClientToScreen・DispatchMessageW・知らせ) が戻った。
+fn told(state: View<'_>, press: Press, result: u32, block: &[u8]) -> Stepped {
+    match press.stage {
+        Stage::Peeked if result == 0 => press.then(Stage::Captured, Call::Wait),
+        Stage::Peeked => peeked(press, block),
+        Stage::Located => located(press, block),
+        Stage::Told => {
+            let hwnd = press.hwnd();
+            press.then(Stage::Answered(result), Call::Facts(hwnd))
+        }
+        Stage::Focused | Stage::Refocused | Stage::Captured | Stage::Dispatched | Stage::Released(_) | Stage::Ready(_) | Stage::Dragged | Stage::Answered(_) | Stage::Positioned | Stage::Ended => {
+            returned(state, press, result)
+        }
+    }
+}
+
+/// 入れ物の無い呼び出しか、戻り値を使わない呼び出しが戻った。
+fn returned(state: View<'_>, press: Press, value: u32) -> Stepped {
+    let hwnd = press.hwnd();
+    match press.stage {
+        Stage::Focused => press.then(Stage::Refocused, Call::Facts(hwnd)),
+        Stage::Captured if press.down.is_none() => press.then(Stage::Located, Call::Screen { hwnd, at: Point::from_words(press.message.lparam) }),
+        Stage::Captured | Stage::Dispatched => press.then(Stage::Peeked, Call::Peek),
+        Stage::Released(dragged) => press.then(Stage::Ready(dragged), Call::Facts(hwnd)),
+        Stage::Ended => done(0),
+        Stage::Dragged => ended(state, press),
+        Stage::Positioned => {
             unaim(state, press)?;
-            let call = Call::Send { to: Forward::Default, hwnd, message: CONTEXT_MENU, wparam: hwnd.0, lparam: position };
+            let call = Call::Send { to: Forward::Default, hwnd, message: CONTEXT_MENU, wparam: hwnd.0, lparam: value };
             Ok(Step::Ask(call, Next::Answer(hwnd, 0)))
         }
-        _ => refused(Comctl32Case::TreeMessage),
+        Stage::Refocused | Stage::Located | Stage::Peeked | Stage::Ready(_) | Stage::Told | Stage::Answered(_) => refused(Comctl32Case::TreeMessage),
     }
+}
+
+/// 落とし先を下ろして 0。
+fn ended(state: View<'_>, press: Press) -> Stepped {
+    unaim(state, press)?;
+    done(0)
 }
 
 /// 右の押しで示した落とし先を下ろす。
@@ -247,16 +197,16 @@ fn unaim(state: View<'_>, press: Press) -> Result<(), Halt> {
 }
 
 /// 待ちの間に取り出したメッセージ: ボタンの上げ下げか、幅を超えた動きで待ちを終え、マウス以外は配る。
-fn peeked(press: Press, block: Vec<u8>) -> Stepped {
-    let Some((message, at)) = taken(&block) else {
+fn peeked(press: Press, block: &[u8]) -> Stepped {
+    let Some((message, at)) = taken(block) else {
         return refused(Comctl32Case::TreeMessage);
     };
     match message {
         LEFT_DOWN..=MIDDLE_DOUBLE => press.then(Stage::Released(false), Call::Release),
         MOUSE_MOVE if press.labelled() && !press.fixed && press.down.is_some_and(|down| dragged(down, at)) => press.then(Stage::Released(true), Call::Release),
         MOUSE_MOVE..=MOUSE_LAST => press.then(Stage::Peeked, Call::Peek),
-        QUIT => press.then(Stage::Released(false), Call::Quit(block)),
-        _ => press.then(Stage::Dispatched, Call::Dispatch(block)),
+        QUIT => press.then(Stage::Released(false), Call::Quit(block.to_vec())),
+        _ => press.then(Stage::Dispatched, Call::Dispatch(block.to_vec())),
     }
 }
 
