@@ -12,11 +12,13 @@
 
 mod entries;
 mod folder;
+mod layout;
 mod method;
 mod opening;
 mod reserve;
 mod spanning;
 
+pub use layout::{Decrypt, Note, Places, address, noted, places};
 pub use opening::{OPEN_FLAGS, OPEN_MODE};
 
 use sake_num::{Absent, OrAbsent};
@@ -35,18 +37,6 @@ pub use types::{Fault, Buffers, Load, Store, Call, Refusal, Act, Reply, Order};
 pub const SCRATCH: u32 = 0;
 /// 知らせの構造体 (FDINOTIFICATION)。
 pub const NOTE: u32 = 0x200;
-/// ファイルの名前。
-const NAME: u32 = 0x228;
-/// 前の書庫の名前。
-const PREVIOUS: u32 = 0x328;
-/// 次の書庫の名前。
-const NEXT: u32 = 0x428;
-/// 次のディスクの名前。
-const NEXT_DISK: u32 = 0x528;
-/// 復号の知らせの構造体 (FDIDECRYPT)。
-pub const DECRYPT: u32 = 0x628;
-/// 前の書庫のディスクの名前。
-const PREVIOUS_DISK: u32 = 0x648;
 /// 書庫を開く名前の長さの上限 (NUL を含めて置き場の 0x200 バイト)。
 pub const PATH_ROOM: usize = 0x200;
 
@@ -94,6 +84,12 @@ impl Job {
     pub fn new(order: Order) -> Self {
         let path = order.folder_path.clone();
         Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0, lzx: None, next: None, held: 0, pieces: 0, continued: false, quiet: false, path }
+    }
+
+    /// 呼んだプログラムの番地の幅。
+    #[must_use]
+    pub const fn word(&self) -> sake_winapi::word::Word {
+        self.order.word
     }
 
     /// 前の一手の答えを受けて、次の一手を答える。初めの呼び出しの答えは読まない。
@@ -156,6 +152,26 @@ impl Job {
     /// HFDI のブロックの中の番地。
     const fn at(&self, offset: u32) -> u32 {
         self.order.block.wrapping_add(offset)
+    }
+
+    /// 幅の置き場。
+    const fn places(&self) -> Places {
+        places(self.order.word)
+    }
+
+    /// 知らせの構造体の欄の番地。
+    const fn note(&self, field: Note) -> u32 {
+        self.at(noted(field, self.order.word))
+    }
+
+    /// 復号の知らせの構造体の欄の番地。
+    const fn decrypt(&self, field: Decrypt) -> u32 {
+        self.at(self.places().decrypt.wrapping_add(field.offset(self.order.word)))
+    }
+
+    /// 番地の欄へ書くもの。
+    fn address(&self, at: u32, value: u64) -> Store {
+        address(at, value, self.order.word)
     }
 
     /// 呼び出しの一手。

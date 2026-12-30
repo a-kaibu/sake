@@ -95,6 +95,12 @@ pub enum Supplied {
     Finished(u32),
 }
 
+impl From<Invoke> for Wanted {
+    fn from(invoke: Invoke) -> Self {
+        Self::Call(invoke)
+    }
+}
+
 impl Ask for Wanted {
     type Reply = Supplied;
 }

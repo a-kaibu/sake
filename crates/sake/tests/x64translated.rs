@@ -27,6 +27,8 @@ mod translated {
         translated: Duration,
         teardown: Duration,
         narrow_compiled: u64,
+        // 翻訳したコードで終えたゲスト命令の数と、読み込みへ進めた翻訳の入口の数。
+        // 後者は同じ番地の再翻訳も含み、一つの入口にいくつもの SSA ブロックをまとめることがある。
         wide_compiled: u64,
         wide_blocks: u64,
         lane: Duration,
@@ -90,13 +92,20 @@ mod translated {
         // ゲストは互いに無関係なので、空いた数だけのスレッドで分けて走らせる (ゲストが増えても試験の時間の予算に収める)。
         let workers = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
         let start = Instant::now();
+        let pending = std::sync::Mutex::new(guests.iter().copied());
         let timing = std::thread::scope(|scope| {
-            let lanes: Vec<_> = (0..workers).map(|first| {
-                let guests = &guests;
+            let lanes: Vec<_> = (0..workers).map(|_| {
+                let pending = &pending;
                 scope.spawn(move || {
                     let start = Instant::now();
                     let mut timing = Timing::default();
-                    for guest in guests.iter().skip(first).step_by(workers) {
+                    loop {
+                        // 次のゲストを一つ取るだけ。比較を走らせる間は錠を持たない。
+                        let guest = {
+                            let mut guard = pending.lock().unwrap();
+                            guard.next()
+                        };
+                        let Some(guest) = guest else { break };
                         compare(guest, &mut timing);
                     }
                     timing.lane = start.elapsed();

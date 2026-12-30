@@ -12,6 +12,7 @@ pub mod paint;
 pub mod program;
 mod run;
 pub mod texture;
+mod wave;
 pub mod wgsl;
 
 #[cfg(kani)]

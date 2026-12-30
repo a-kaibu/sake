@@ -25,11 +25,13 @@ typedef struct {
 
 typedef void *(CDECL *Alloc)(DWORD);
 typedef void(CDECL *Free)(void *);
-typedef int(CDECL *Open)(char *, int, int);
-typedef unsigned(CDECL *Read)(int, void *, unsigned);
-typedef unsigned(CDECL *Write)(int, void *, unsigned);
-typedef int(CDECL *Close)(int);
-typedef long(CDECL *Seek)(int, long, int);
+/* ファイルの番号は INT_PTR (番地の幅の符号つき整数)。 */
+typedef __PTRDIFF_TYPE__ HF;
+typedef HF(CDECL *Open)(char *, int, int);
+typedef unsigned(CDECL *Read)(HF, void *, unsigned);
+typedef unsigned(CDECL *Write)(HF, void *, unsigned);
+typedef int(CDECL *Close)(HF);
+typedef long(CDECL *Seek)(HF, long, int);
 
 typedef struct {
     long size;
@@ -43,7 +45,7 @@ typedef struct {
 } INFO;
 
 typedef void *(CDECL *Create)(Alloc, Free, Open, Read, Write, Close, Seek, int, ERF *);
-typedef BOOL(CDECL *IsCabinet)(void *, int, INFO *);
+typedef BOOL(CDECL *IsCabinet)(void *, HF, INFO *);
 typedef BOOL(CDECL *Destroy)(void *);
 
 static Create create;
@@ -86,7 +88,7 @@ static void CDECL take(void *block) {
     add_text(block == given ? " free(last)" : " free(other)");
 }
 
-static int CDECL open_file(char *name, int flags, int mode) {
+static HF CDECL open_file(char *name, int flags, int mode) {
     add_text(" open ");
     add_text(name);
     note("flags", (DWORD)flags);
@@ -95,7 +97,7 @@ static int CDECL open_file(char *name, int flags, int mode) {
     return 5;
 }
 
-static unsigned CDECL read_file(int file, void *buffer, unsigned count) {
+static unsigned CDECL read_file(HF file, void *buffer, unsigned count) {
     add_text(" read");
     note("file", (DWORD)file);
     note("count", count);
@@ -114,20 +116,20 @@ static unsigned CDECL read_file(int file, void *buffer, unsigned count) {
     return got;
 }
 
-static unsigned CDECL write_file(int file, void *buffer, unsigned count) {
+static unsigned CDECL write_file(HF file, void *buffer, unsigned count) {
     (void)buffer;
     add_text(" write");
     note("file", (DWORD)file);
     return count;
 }
 
-static int CDECL close_file(int file) {
+static int CDECL close_file(HF file) {
     add_text(" close");
     note("file", (DWORD)file);
     return 0;
 }
 
-static long CDECL seek_file(int file, long offset, int origin) {
+static long CDECL seek_file(HF file, long offset, int origin) {
     add_text(" seek");
     note("file", (DWORD)file);
     note("offset", (DWORD)offset);

@@ -1,6 +1,7 @@
 //! 呼び出しに答える試験の相手。
 
 use sake_ordered::BTreeMap;
+use sake_winapi::word::Word;
 use crate::copy::{Act, Buffers, Call, Fault, Job, NOTE, Order, Refusal, Reply, SCRATCH};
 use super::{BLOCK, HEAP, MEMORY};
 
@@ -117,7 +118,7 @@ impl Host {
 
     /// 手順を終わりまで進める。`spoil` 番目の呼び出しは失敗させる。
     pub(super) fn run(&mut self, buffers: &mut Buffers, decrypt: bool, spoil: Option<(usize, Spoil)>) -> Result<Option<(Fault, u32)>, Refusal> {
-        let mut job = Job::new(Order { block: BLOCK, open: b"c:\\a.cab".to_vec(), path: 0x80, user: 0x55, decrypt, folder_path: b"c:\\".to_vec() });
+        let mut job = Job::new(Order { block: BLOCK, open: b"c:\\a.cab".to_vec(), path: 0x80, user: 0x55, word: Word::Narrow, decrypt, folder_path: b"c:\\".to_vec() });
         let mut value = 0;
         let mut loaded = Vec::new();
         for _ in 0..100_000 {

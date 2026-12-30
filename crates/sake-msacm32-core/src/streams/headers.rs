@@ -5,7 +5,8 @@ use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::{Call, Drive, Driven, Turn, View, own_flow, put, used};
+use super::{own_flow, used};
+use crate::driven::{Call, Drive, Driven, Turn, View, put};
 use crate::adpcm::Strides;
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE};
 use crate::calls::plain;

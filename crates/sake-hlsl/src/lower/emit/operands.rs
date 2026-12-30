@@ -151,7 +151,9 @@ impl Writer<'_> {
                 let (first, second) = if matches!(own.op, Op::IMUL | Op::UMUL) { (second, first) } else { (first, second) };
                 let one = writer.target(first.as_ref());
                 let two = writer.target(second.as_ref());
-                if one.is_empty() { two } else { one }
+                // 読む引数は一つの並べ替えで両方の書き先に使う。合わない組み合わせは実機で確かめていないので翻訳を拒む。
+                let both = shared(&one, &two);
+                writer.kept(both, one)
             } else {
                 writer.target(first.as_ref())
             };

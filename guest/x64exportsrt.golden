@@ -2767,4 +2767,31 @@ ws2_32.dll functions=0x000001f4 names=0x000000c4
  setsockopt
  shutdown
  socket
+cabinet.dll functions=0x0000002d names=0x0000001a
+ CloseCompressor
+ CloseDecompressor
+ Compress
+ CreateCompressor
+ CreateDecompressor
+ Decompress
+ DeleteExtractedFiles
+ DllGetVersion
+ Extract
+ FCIAddFile
+ FCICreate
+ FCIDestroy
+ FCIFlushCabinet
+ FCIFlushFolder
+ FDICopy
+ FDICreate
+ FDIDestroy
+ FDIIsCabinet
+ FDITruncateCabinet
+ GetDllVersion
+ QueryCompressorInformation
+ QueryDecompressorInformation
+ ResetCompressor
+ ResetDecompressor
+ SetCompressorInformation
+ SetDecompressorInformation
 x64exportsrt: end

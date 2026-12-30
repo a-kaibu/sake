@@ -131,14 +131,6 @@ impl<T: Copy> Counted<T> {
         self.objects.insert(addr, (1, value));
     }
 
-    /// オブジェクトが一つも無いか。
-    ///
-    /// # 契約
-    /// - 後: 参照の残るオブジェクトが無ければ真 @test(sake::guests wmimods::the_default_host_matches_windows)
-    pub(in crate::win) const fn counted_none(&self) -> bool {
-        self.objects.is_empty()
-    }
-
     /// `addr` のオブジェクトの値を `value` に置き換える (参照の数は変えない)。
     ///
     /// # 契約
