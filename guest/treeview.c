@@ -586,6 +586,37 @@ static void pauses(HWND parent) {
     }
 }
 
+/* 投函した字は取り出した時刻を持つので、間を置くと探す文字列が始め直しになる。 */
+static void pump(void) {
+    MSG msg;
+    while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+        DispatchMessageA(&msg);
+    }
+}
+
+static void posted(HWND parent) {
+    static const DWORD waits[5] = {100, 700, 900, 1100, 2100};
+    int at;
+    for (at = 0; at < 5; at++) {
+        open(parent, 0x0007u, 200);
+        logging = FALSE;
+        SetFocus(tree);
+        pump();
+        PostMessageA(tree, 0x0102u, 'b', 1);
+        pump();
+        Sleep(waits[at]);
+        put("wait:");
+        field("ms", waits[at]);
+        put("\r\n");
+        PostMessageA(tree, 0x0102u, 'a', 1);
+        pump();
+        searching("search");
+        field("caret", number(next(9u, NULL)));
+        put("\r\n");
+        DestroyWindow(tree);
+    }
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_TREEVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -625,6 +656,8 @@ void entry(void) {
     declared(parent);
     put("== pauses\r\n");
     pauses(parent);
+    put("== posted\r\n");
+    posted(parent);
     put("treeview: end\r\n");
     ExitProcess(42);
 }
