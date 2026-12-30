@@ -6,6 +6,8 @@ use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::{Grain, Share};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
+use sake_winapi::portable::ImageInfoAt;
+use sake_winapi::word::Word;
 use sake_winapi::args::ImageList;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -30,8 +32,6 @@ mod tests;
 const TRUE: u32 = 1;
 /// Win32 の FALSE。
 const FALSE: u32 = 0;
-/// `IMAGEINFO` の枠の位置。
-const RECT_AT: u32 = 16;
 
 /// 画像の並び。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -144,7 +144,7 @@ pub fn get_icon_size(mut state: Lists<'_>, (handle, width, height): (ImageList, 
 /// # Errors
 ///
 /// NULL の並び (Windows で測っていない) と [`Lists::list`] の拒むもの、書けなければ例外。
-pub fn get_image_info(mut state: Lists<'_>, (handle, index, info): (ImageList, sake_winapi::args::Index, Va)) -> Result<Answer, Halt> {
+pub fn get_image_info(mut state: Lists<'_>, (handle, index, info): (ImageList, sake_winapi::args::Index, ImageInfoAt)) -> Result<Answer, Halt> {
     let list = state.list(handle)?.ok_or(Halt::Refused(Comctl32Case::UnknownList.into()))?;
     // 負の番号は符号の無い値で数の外になる (数は 16 ビット)。
     if index.0 >= list.count {
@@ -154,9 +154,13 @@ pub fn get_image_info(mut state: Lists<'_>, (handle, index, info): (ImageList, s
         Some(mask) => mask.0,
         None => 0,
     };
-    let handles = [list.image.0, mask].map(u32::to_le_bytes).concat();
+    // ハンドルは番地の幅で、x64 の上の 32 ビットは 0。枠は二つのハンドルと使わない二つの欄の後。
+    let (handles, rect_at) = match info.width() {
+        Word::Narrow => ([list.image.0, mask].map(u32::to_le_bytes).concat(), 16),
+        Word::Wide => ([u64::from(list.image.0), u64::from(mask)].map(u64::to_le_bytes).concat(), 24),
+    };
     let rect = cell(index.0, list.size.into()).map(u32::to_le_bytes).concat();
-    for (at, bytes) in [(info, handles), (info.wrapping_add(RECT_AT), rect)] {
+    for (at, bytes) in [(info.at(), handles), (info.at().wrapping_add(rect_at), rect)] {
         state.guest.write(at, &bytes)?;
     }
     Ok(Answer::new(TRUE))

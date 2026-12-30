@@ -8306,6 +8306,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64imageshape"
+about = "x64 の guest/imageshape.c。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64mmiowide"
 about = "x64 の guest/mmiowide.c (winmm の mmio の関数)。"
 golden = true
@@ -12971,6 +12979,12 @@ exit = 42
 name = "bufwindow"
 about = "uxtheme の描画のバッファを、見えるウィンドウの DC へ写すゲスト (`guest/bufwindow.c`)。"
 golden = true
+
+[[guest]]
+name = "imageshape"
+about = "comctl32 の画像の並びの、番地の幅で呼び方か構造体の形が変わる関数を問うゲスト (`guest/imageshape.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "imageops"
