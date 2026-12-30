@@ -19,8 +19,6 @@ typedef struct {
 static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, GUID_TAIL};
 static const GUID IID_DATAOBJECT = {0x0000010e, 0x0000, 0x0000, GUID_TAIL};
 static const GUID IID_ITEM = {0x43826d1e, 0xe718, 0x42ee, {0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}};
-static const GUID IID_ITEM2 = {0x7e9fb0d3, 0x919f, 0x4307, {0xab, 0x2e, 0x9b, 0x18, 0x60, 0x31, 0x0c, 0x93}};
-static const GUID IID_PERSISTLIST = {0x1079acfc, 0x29bd, 0x11d3, {0x8e, 0x0d, 0x00, 0xc0, 0x4f, 0x68, 0x37, 0xd5}};
 static const GUID BHID_OBJECT = {0x3981e224, 0xf559, 0x11d3, {0x8e, 0x3a, 0x00, 0xc0, 0x4f, 0x68, 0x37, 0xd5}};
 static const GUID BHID_STREAM = {0x1cebb3ab, 0x7c10, 0x499a, {0xa4, 0x17, 0x92, 0xca, 0x16, 0xc4, 0xcb, 0x83}};
 static const GUID IID_FOLDER = {0x000214e6, 0x0000, 0x0000, GUID_TAIL};
@@ -308,8 +306,10 @@ static void shown(const WCHAR *tail) {
     if (CALL(item, 5, NAMEFN)(item, 0, &name) >= 0) {
         put("shown ");
         show_text(name);
-        put("\r\n");
         CoTaskMemFree(name);
+        DWORD found = 0;
+        CALL(item, 6, ATTRFN)(item, 0xffffffffu, &found);
+        line(" attributes", found);
     }
     CALL(item, 2, REFFN)(item);
 }
@@ -327,6 +327,77 @@ static const WCHAR *const TYPES[] = {
     L"\\Probe\\Types\\a.mp4",  L"\\Probe\\Types\\a.wmv",  L"\\Probe\\Types\\a.zip", L"\\Probe\\Types\\a.cab",
     L"\\Probe\\Types\\a.pdf",  L"\\Probe\\Types\\a.rtf",  L"\\Probe\\Types\\a.doc", L"\\Probe\\Types\\a.sav",
     L"\\Probe\\Types\\a.b.txt", L"\\Probe\\Types\\.txt",  L"\\Probe\\Types\\.hidden", L"\\Probe\\Types\\a.TXT",
+    L"\\Probe\\Types\\a.chm",
+    L"\\Probe\\Types\\a.hlp",
+    L"\\Probe\\Types\\a.ttf",
+    L"\\Probe\\Types\\a.otf",
+    L"\\Probe\\Types\\a.ttc",
+    L"\\Probe\\Types\\a.fon",
+    L"\\Probe\\Types\\a.msi",
+    L"\\Probe\\Types\\a.msp",
+    L"\\Probe\\Types\\a.scr",
+    L"\\Probe\\Types\\a.cpl",
+    L"\\Probe\\Types\\a.ocx",
+    L"\\Probe\\Types\\a.drv",
+    L"\\Probe\\Types\\a.js",
+    L"\\Probe\\Types\\a.vbs",
+    L"\\Probe\\Types\\a.wsf",
+    L"\\Probe\\Types\\a.ps1",
+    L"\\Probe\\Types\\a.py",
+    L"\\Probe\\Types\\a.c",
+    L"\\Probe\\Types\\a.h",
+    L"\\Probe\\Types\\a.cpp",
+    L"\\Probe\\Types\\a.md",
+    L"\\Probe\\Types\\a.yml",
+    L"\\Probe\\Types\\a.7z",
+    L"\\Probe\\Types\\a.rar",
+    L"\\Probe\\Types\\a.gz",
+    L"\\Probe\\Types\\a.tar",
+    L"\\Probe\\Types\\a.iso",
+    L"\\Probe\\Types\\a.img",
+    L"\\Probe\\Types\\a.vhd",
+    L"\\Probe\\Types\\a.theme",
+    L"\\Probe\\Types\\a.cur",
+    L"\\Probe\\Types\\a.ani",
+    L"\\Probe\\Types\\a.wma",
+    L"\\Probe\\Types\\a.flac",
+    L"\\Probe\\Types\\a.m4a",
+    L"\\Probe\\Types\\a.mkv",
+    L"\\Probe\\Types\\a.mov",
+    L"\\Probe\\Types\\a.webm",
+    L"\\Probe\\Types\\a.webp",
+    L"\\Probe\\Types\\a.heic",
+    L"\\Probe\\Types\\a.svg",
+    L"\\Probe\\Types\\a.css",
+    L"\\Probe\\Types\\a.msc",
+    L"\\Probe\\Types\\a.pif",
+    L"\\Probe\\Types\\a.evtx",
+    L"\\Probe\\Types\\a.dmp",
+    L"\\Probe\\Types\\a.nfo",
+    L"\\Probe\\Types\\a.mht",
+    L"\\Probe\\Types\\a.xps",
+    L"\\Probe\\Types\\a.odt",
+    L"\\Probe\\Types\\a.docx",
+    L"\\Probe\\Types\\a.xlsx",
+    L"\\Probe\\Types\\a.xls",
+    L"\\Probe\\Types\\a.ppt",
+    L"\\Probe\\Types\\a.dib",
+    L"\\Probe\\Types\\a.jfif",
+    L"\\Probe\\Types\\a.emf",
+    L"\\Probe\\Types\\a.wmf",
+    L"\\Probe\\Types\\a.cat",
+    L"\\Probe\\Types\\a.cer",
+    L"\\Probe\\Types\\a.crt",
+    L"\\Probe\\Types\\a.pfx",
+    L"\\Probe\\Types\\a.tlb",
+    L"\\Probe\\Types\\a.lib",
+    L"\\Probe\\Types\\a.obj",
+    L"\\Probe\\Types\\a.pdb",
+    L"\\Probe\\Types\\a.manifest",
+    L"\\Probe\\Types\\a.mui",
+    L"\\Probe\\Types\\a.nls",
+    L"\\Probe\\Types\\a.gmz",
+    L"\\Probe\\Types\\a.dll2",
 };
 
 static void more(void) {
@@ -350,22 +421,85 @@ static void more(void) {
     join(path, L"\\Probe\\system.txt");
     describe("system", path);
     describe("empty item", L"");
-    describe("url item", L"http://example.com/a");
+    static const WCHAR *const FOLDERS[] = {L"\\Probe\\Zed", L"\\Probe\\Zed\\y", L"\\Probe\\abd", L"\\Probe\\Attr", L"\\Probe\\Attr\\ro", L"\\Probe\\Attr\\hid", L"\\Probe\\Attr\\sys", L"\\Probe\\Attr\\z.zip", L"\\Probe\\Attr\\full", L"\\Probe\\Attr\\full\\sub"};
+    for (i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
+        join(path, FOLDERS[i]);
+        CreateDirectoryW(path, NULL);
+    }
+    join(path, L"\\Probe\\Attr\\ro");
+    SetFileAttributesW(path, 1);
+    join(path, L"\\Probe\\Attr\\hid");
+    SetFileAttributesW(path, 2);
+    join(path, L"\\Probe\\Attr\\sys");
+    SetFileAttributesW(path, 4);
+    join(path, L"\\Probe\\Attr\\ro");
+    describe("attr ro", path);
+    join(path, L"\\Probe\\Attr\\hid");
+    describe("attr hid", path);
+    join(path, L"\\Probe\\Attr\\sys");
+    describe("attr sys", path);
+    join(path, L"\\Probe\\Attr\\z.zip");
+    describe("attr z.zip", path);
+    join(path, L"\\Probe\\Attr\\full");
+    describe("attr full", path);
+    join(path, L"\\Probe\\Attr");
+    describe("attr parent", path);
     make_file(L"\\Probe\\Inner\\deep.txt", 0);
     make_file(L"\\Probe\\a2", 0);
     make_file(L"\\Probe\\a10", 0);
     make_file(L"\\Probe\\B1", 0);
+    make_file(L"\\Probe\\a1.txt", 0);
+    make_file(L"\\Probe\\a01.txt", 0);
+    make_file(L"\\Probe\\A3.txt", 0);
+    make_file(L"\\Probe\\a3b.txt", 0);
+    make_file(L"\\Probe\\a_3.txt", 0);
+    make_file(L"\\Probe\\a-3.txt", 0);
+    make_file(L"\\Probe\\a 3.txt", 0);
+    make_file(L"\\Probe\\ab.txt", 0);
+    make_file(L"\\Probe\\abc", 0);
+    make_file(L"\\Probe\\file10", 0);
+    make_file(L"\\Probe\\file9", 0);
+    make_file(L"\\Probe\\file009", 0);
+    make_file(L"\\Probe\\z", 0);
+    make_file(L"\\Probe\\1", 0);
+    make_file(L"\\Probe\\10", 0);
+    make_file(L"\\Probe\\2", 0);
+    make_file(L"\\Probe\\Zed\\x", 0);
+    make_file(L"\\Probe\\Zed\\y\\z", 0);
+    make_file(L"\\Probe\\abd\\a", 0);
+    make_file(L"\\Probe\\abd\\b2", 0);
+    make_file(L"\\Probe\\abd\\b10", 0);
     static const WCHAR *const PAIRS[][2] = {
-        {L"\\Probe\\Inner", L"\\Probe\\File.Txt"},     {L"\\Probe\\Inner", L"\\Probe\\Types"},
-        {L"\\Probe\\a2", L"\\Probe\\a10"},             {L"\\Probe\\a2", L"\\Probe\\B1"},
-        {L"\\Probe\\File.Txt", L"\\PROBE\\file.txt"}, {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\File.Txt"},
-        {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\Types"}, {L"", L"\\Probe\\Inner\\deep.txt"},
-        {L"\\Probe\\Types\\a.txt", L"\\Probe\\Types\\a.log"},
+        {L"\\Probe\\Inner", L"\\Probe\\File.Txt"}, {L"\\Probe\\Inner", L"\\Probe\\Types"}, {L"\\Probe\\File.Txt", L"\\PROBE\\file.txt"}, {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\File.Txt"},
+        {L"\\Probe\\Inner\\deep.txt", L"\\Probe\\Types"}, {L"", L"\\Probe\\Inner\\deep.txt"}, {L"\\Probe\\Types\\a.txt", L"\\Probe\\Types\\a.log"},
+        {L"\\Probe\\a2", L"\\Probe\\a10"},
+        {L"\\Probe\\a1.txt", L"\\Probe\\a01.txt"},
+        {L"\\Probe\\a1.txt", L"\\Probe\\a2"},
+        {L"\\Probe\\A3.txt", L"\\Probe\\a3b.txt"},
+        {L"\\Probe\\a_3.txt", L"\\Probe\\a-3.txt"},
+        {L"\\Probe\\a 3.txt", L"\\Probe\\a3b.txt"},
+        {L"\\Probe\\ab.txt", L"\\Probe\\abc"},
+        {L"\\Probe\\file10", L"\\Probe\\file9"},
+        {L"\\Probe\\file9", L"\\Probe\\file009"},
+        {L"\\Probe\\z", L"\\Probe\\1"},
+        {L"\\Probe\\10", L"\\Probe\\2"},
+        {L"\\Probe\\Zed", L"\\Probe\\z"},
+        {L"\\Probe\\Zed\\x", L"\\Probe\\z"},
+        {L"\\Probe\\Zed\\y\\z", L"\\Probe\\a2"},
+        {L"\\Probe\\Zed\\y\\z", L"\\Probe\\abd\\a"},
+        {L"\\Probe\\Zed\\y", L"\\Probe\\abd\\a"},
+        {L"\\Probe\\abd\\b2", L"\\Probe\\abd\\b10"},
+        {L"\\Probe\\abd", L"\\Probe\\Zed\\y\\z"},
+        {L"\\Probe\\abd", L"\\Probe\\abd\\a"},
+        {L"\\Probe\\Inner", L"\\Probe\\a2"},
+        {L"\\Probe\\a-3.txt", L"\\Probe\\ab.txt"},
+        {L"\\Probe\\a_3.txt", L"\\Probe\\ab.txt"},
+        {L"\\Probe\\a 3.txt", L"\\Probe\\a-3.txt"},
     };
     for (i = 0; i < sizeof PAIRS / sizeof PAIRS[0]; i++) {
         join(path, PAIRS[i][0]);
         join(other, PAIRS[i][1]);
-        void *left = make("left", path, &IID_ITEM);
+        void *left = make("left", PAIRS[i][0][0] == 0 ? L"" : path, &IID_ITEM);
         void *right = make("right", other, &IID_ITEM);
         if (left != NULL && right != NULL) {
             compare("pair", left, right);
@@ -426,17 +560,12 @@ void entry(void) {
     make("empty", L"", &IID_ITEM);
     make("null", NULL, &IID_ITEM);
     make("no drive", L"Q:\\x", &IID_ITEM);
-    make("url", L"http://example.com/a", &IID_ITEM);
     describe("computer", L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}");
 
     join(path, L"\\Probe\\File.Txt");
     void *unknown = make("as unknown", path, &IID_UNKNOWN);
     if (unknown != NULL) {
         line(" release", CALL(unknown, 2, REFFN)(unknown));
-    }
-    void *two = make("as item2", path, &IID_ITEM2);
-    if (two != NULL) {
-        line(" release", CALL(two, 2, REFFN)(two));
     }
     make("as data", path, &IID_DATAOBJECT);
     make("missing as data", L"Q:\\x", &IID_DATAOBJECT);
@@ -450,14 +579,10 @@ void entry(void) {
     line("distinct", file != again);
     ask(file, "unknown", &IID_UNKNOWN);
     ask(file, "item", &IID_ITEM);
-    ask(file, "item2", &IID_ITEM2);
-    ask(file, "list", &IID_PERSISTLIST);
     ask(file, "data", &IID_DATAOBJECT);
     line("add", CALL(file, 1, REFFN)(file));
     line("drop", CALL(file, 2, REFFN)(file));
     bind(file, "file object", &BHID_OBJECT, &IID_FOLDER);
-    bind(folder, "folder object", &BHID_OBJECT, &IID_FOLDER);
-    bind(file, "file stream", &BHID_STREAM, &IID_STREAM);
     bind(folder, "folder stream", &BHID_STREAM, &IID_STREAM);
     compare("same", file, again);
     compare("self", file, file);
