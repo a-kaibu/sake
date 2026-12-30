@@ -44,3 +44,12 @@ pub(crate) fn call_guest<T, N: sake_save::Save + Clone + core::fmt::Debug + 'sta
     let args = args.into_iter().map(sake::win::callback::Arg::Value).collect();
     sake::win::step::Carried::Later(sake::win::Reply::Call(sake::win::callback::Callback { target, args, then: keep.then() }))
 }
+
+/// 呼んだゲストの関数の戻り値と、読み戻した中身。
+///
+/// # 契約
+/// - 拒む: 待ちの解けた知らせは `End`
+/// - 後: 戻り @test(sake::guests imagelist::the_default_host_matches_windows)
+pub(crate) fn invoked(arrived: sake::win::step::Arrived<'_>) -> Result<sake_winapi::invoke::Returned, End> {
+    <sake_winapi::invoke::Invoke as sake::win::step::Carry<Comctl32>>::received(arrived)
+}
