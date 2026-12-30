@@ -11,7 +11,7 @@ use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, 
 const CLIENT: Client = Client { width: 183, height: 100 };
 
 fn content(name: &str, param: u32) -> Content {
-    Content { text: Text::Held(name.as_bytes().to_vec()), image: 0, selected_image: 0, children: Declared::Counted, param }
+    Content { text: Text::Held(name.as_bytes().to_vec()), image: 0, selected_image: 0, children: Declared::Counted, param, width: 30 }
 }
 
 /// guest/treeview.c の fill の木。項目の番号は lParam と同じ順に振られる。

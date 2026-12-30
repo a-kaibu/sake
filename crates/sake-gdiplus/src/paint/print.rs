@@ -41,7 +41,8 @@ use sake_gdiplus_rules::paint::mix::{Deep, deep};
 use sake_gdiplus_rules::paint::row::Scattered;
 use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
 use crate::pen::{PIXEL, Pen};
-use sake_gdiplus_rules::paint::mix::{Blend, Mixer, Tones, low_word, recast};
+use sake_gdiplus_rules::paint::mix::{Blend, Mixer, Tones, recast};
+use sake_num::low_word;
 use crate::status::{Answer, Status};
 use sake_vector::real::Real;
 

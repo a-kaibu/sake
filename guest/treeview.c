@@ -518,6 +518,7 @@ static void typing(HWND parent, DWORD style) {
     searching("search.space");
     send("type.b", 0x0102u, 'b', 1);
     searching("search.b");
+    SetFocus(parent);
     DestroyWindow(tree);
 }
 
@@ -582,6 +583,7 @@ static void pauses(HWND parent) {
         put("\r\n");
         SendMessageA(tree, 0x0102u, 'a', 1);
         searching("search");
+        SetFocus(parent);
         DestroyWindow(tree);
     }
 }
@@ -613,6 +615,7 @@ static void posted(HWND parent) {
         searching("search");
         field("caret", number(next(9u, NULL)));
         put("\r\n");
+        SetFocus(parent);
         DestroyWindow(tree);
     }
 }

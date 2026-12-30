@@ -11,7 +11,9 @@ use sake_save::Save;
 use sake_user32_core::stray::Strays;
 use sake_user32_core::wintext::calls::{self, Titles, Turn};
 use sake_user32_core::wintext::{Held, Roles, Room, TitleAsk};
-pub(crate) use sake_user32_core::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH, carries_text, title_count};
+pub(crate) use sake_user32_core::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH, converts, title_count};
+use sake::win::args::MessageNumber;
+use sake::win::portable::MessageWparam;
 pub(crate) use sake_user32_core::wintext::Room as TitleRoom;
 use sake::win::args::Lresult;
 
@@ -100,11 +102,11 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, api: &'static str, turn: impl FnO
 /// 文字種 `encoding` の関数か手続き `api` が、ウィンドウ `handle` のメッセージ `message` を変えずに扱えるか確かめる。
 ///
 /// # 契約
-/// - 拒む: 文字を運ぶメッセージ ([`carries_text`]) で、ウィンドウの文字種が `encoding` と違えば `Unsupported` (変換を測っていない)
-/// - 後: 無いウィンドウか、文字種の同じウィンドウか、文字を運ばないメッセージなら `Ok(())` @test(sake::guests widewin::the_default_host_matches_windows)
-pub(super) fn same_encoding(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, handle: Hwnd, message: u32) -> Result<(), End> {
+/// - 拒む: 中身の変わるメッセージ ([`converts`]) で、ウィンドウの文字種が `encoding` と違えば `Unsupported` (変換を測っていない)
+/// - 後: 無いウィンドウか、文字種の同じウィンドウか、中身の変わらないメッセージなら `Ok(())` @test(sake::guests widewin::the_default_host_matches_windows)
+pub(super) fn same_encoding(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, handle: Hwnd, (message, wparam): (MessageNumber, MessageWparam)) -> Result<(), End> {
     match ctx.dll().encoding(handle) {
-        Some(own) if own != encoding && carries_text(message) => Err(unsupported(api, User32Case::OtherEncodingText)),
+        Some(own) if own != encoding && converts(message, wparam) => Err(unsupported(api, User32Case::OtherEncodingText)),
         Some(_) | None => Ok(()),
     }
 }

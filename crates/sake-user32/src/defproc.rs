@@ -298,7 +298,7 @@ pub(super) fn def_window_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Messag
 fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam), copied: Option<&Copied>) -> Result<Reply, End> {
     let at = ctx.at();
     let api = encoding.def_proc();
-    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
+    super::wintext::same_encoding(ctx, api, encoding, hwnd, (message, sake::win::portable::MessageWparam(u64::from(wparam.0))))?;
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
     let Some((atom, frame, client_rect)) = ctx.dll().window(hwnd.0).map(|window| (window.atom, window.window, window.client())) else {
         return Ok(Reply::Return(0));

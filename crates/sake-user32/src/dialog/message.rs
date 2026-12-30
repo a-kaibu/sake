@@ -112,6 +112,6 @@ fn is_dialog_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, msg
         crate::control::caret::blink(ctx, target)?;
         return Ok(Reply::Return(TRUE));
     }
-    super::super::wintext::same_encoding(ctx, api, encoding, target, message.message)?;
+    super::super::wintext::same_encoding(ctx, api, encoding, target, (sake::win::args::MessageNumber(message.message), sake::win::portable::MessageWparam(u64::from(wparam))))?;
     send(ctx, target, message.message, Arg::Value(wparam), Arg::Value(lparam), Then::Value(TRUE))
 }

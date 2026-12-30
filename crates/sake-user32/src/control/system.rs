@@ -20,6 +20,8 @@ const STATUS_PROC: &str = "StatusProc";
 const COMBO_EX_PROC: &str = "ComboExProc";
 /// sakecomctl32 のツールチップの手続き。
 const TOOLTIP_PROC: &str = "ToolTipProc";
+/// sakecomctl32 の木の一覧の手続き。
+const TREE_PROC: &str = "TreeProc";
 
 /// クラス `class` を (無ければ) 登録し、(アトム、手続きの番地) を返す。
 ///
@@ -54,6 +56,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::StatusBar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, STATUS_PROC)?,
         SystemClass::ComboBoxEx => crate::needs::api_gate(ctx, Dll::Sakecomctl32, COMBO_EX_PROC)?,
         SystemClass::ToolTip => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TOOLTIP_PROC)?,
+        SystemClass::TreeView => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TREE_PROC)?,
         SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu | SystemClass::ScrollBar => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
@@ -70,6 +73,8 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::StatusBar => (crate::sysclass::TOOLBAR_STYLE | 1, crate::sysclass::TOOLBAR_BACKGROUND),
         // CS_GLOBALCLASS (guest/comboex.golden の class style。ツールチップは comctl32 のクラスはどのモジュールからも作れる)。
         SystemClass::ComboBoxEx | SystemClass::ToolTip => (0x4000, 0),
+        // CS_GLOBALCLASS | CS_DBLCLKS (guest/treeview.golden の class style)。
+        SystemClass::TreeView => (0x4008, 0),
         // CS_PARENTDC: これらの子の DC は親のクライアントで切り抜く (Windows 実機 docs/measured/user32.md)。
         SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::ScrollBar => (sake_user32_core::styles::CS_PARENTDC, 0),
         SystemClass::Dialog | SystemClass::Progress | SystemClass::ListView | SystemClass::Header | SystemClass::Screen => (0, 0),
@@ -95,6 +100,7 @@ pub(crate) fn system_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: 
         b"REBARWINDOW32" => Some(SystemClass::Rebar),
         b"MSCTLS_STATUSBAR32" => Some(SystemClass::StatusBar),
         b"COMBOBOXEX32" => Some(SystemClass::ComboBoxEx),
+        b"SYSTREEVIEW32" => Some(SystemClass::TreeView),
         crate::sysclass::TOOLTIPS_KEY => Some(SystemClass::ToolTip),
         _ => None,
     };

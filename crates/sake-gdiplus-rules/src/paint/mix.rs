@@ -7,7 +7,7 @@
 mod proofs;
 
 use crate::pixel::spot::{pixel, set_pixel};
-use sake_num::{Absent, OrAbsent as _};
+use sake_num::{Absent, OrAbsent as _, low_word};
 use crate::pixel::convert::{self, Alpha, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::{Chooser, Palette};
@@ -50,13 +50,6 @@ pub const fn deep(format: PixelFormat) -> Deep {
 #[must_use]
 pub fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
     convert::turned(Way::Read, (from, &Palette::default()), to, value, |_| None).absent(Absent::Declined, value)
-}
-
-/// 32 ビットの色の値。
-#[must_use]
-pub const fn low_word(value: u64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
 }
 
 /// 不透明度を掛けた色 `source` の下に残る `under`。

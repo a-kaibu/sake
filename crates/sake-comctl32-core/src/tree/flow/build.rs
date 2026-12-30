@@ -117,7 +117,7 @@ impl Tree {
     ///
     /// # 契約
     /// - 拒む: 無い項目は [`Unmeasured::NoItem`]
-    /// - 後: 同じ項目なら知らせ無しで答え 1。他は SELCHANGING、畳んだ親の展開、移し、SELCHANGED、見える所まで送る @test(super::super::tests::flows_follow_the_record)
+    /// - 後: 同じ項目なら知らせ無しで答え 1。他は SELCHANGING、前の項目の選びの印を下ろし、畳んだ親の展開、移し、SELCHANGED、見える所まで送る @test(super::super::tests::flows_follow_the_record)
     pub fn select(&self, item: Option<ItemId>, action: Action) -> Result<Flow, Unmeasured> {
         if let Some(item) = item {
             self.node(item).ok_or(Unmeasured::NoItem)?;
@@ -126,6 +126,9 @@ impl Tree {
             return Ok(Flow::answered(1));
         }
         let mut steps = vec![Step::Tell(Notice::Changing { new: item, action })];
+        if let Some(old) = self.caret() {
+            steps.push(Step::Deselect(old));
+        }
         if let Some(item) = item {
             self.opening_parents(item, &mut steps)?;
         }
@@ -165,9 +168,14 @@ impl Tree {
         let heir = self.heir(item);
         removing(self, &mut steps, &subtree);
         if chosen {
-            steps.push(Step::Tell(Notice::Changing { new: heir, action: Action::Message }));
+            // 受け継ぐ項目が無いとき (最後の項目) は、選びの知らせを出さない。
+            if heir.is_some() {
+                steps.push(Step::Tell(Notice::Changing { new: heir, action: Action::Message }));
+            }
             steps.push(Step::Move(heir));
-            steps.push(Step::Changed(None, Action::Message));
+            if heir.is_some() {
+                steps.push(Step::Changed(None, Action::Message));
+            }
         }
         steps.push(Step::Settle);
         Ok(Flow::from_steps(steps, 1))

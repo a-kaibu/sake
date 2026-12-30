@@ -143,7 +143,7 @@ pub(crate) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
         Err(reply) => return Ok(reply),
     };
     let owner = window.thread;
-    crate::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
+    crate::wintext::same_encoding(ctx, api, encoding, hwnd, (message, wparam))?;
     let words = match procedure_words(ctx, api, message, wparam, lparam)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),

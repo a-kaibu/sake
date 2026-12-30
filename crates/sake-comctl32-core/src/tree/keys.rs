@@ -2,7 +2,7 @@
 
 use super::flow::{Action, Flow, Fold, Unmeasured};
 use super::metrics::Client;
-use super::{EXPANDED, ItemId, Tree};
+use super::{Declared, EXPANDED, ItemId, Tree};
 
 const VK_BACK: u32 = 0x08;
 const VK_RETURN: u32 = 0x0D;
@@ -46,6 +46,8 @@ impl Tree {
                     self.line(stroke.key == VK_DOWN, client);
                     Ok(Flow::answered(0))
                 }
+                // 一番上を見せているときの Ctrl+Home は何も変えない (guest/treeview.golden の ctrl.home)。
+                VK_HOME if !stroke.shift && self.top() == 0 => Ok(Flow::answered(0)),
                 _ => Err(Unmeasured::Key),
             };
         }
@@ -59,9 +61,8 @@ impl Tree {
         let page = self.page(client).saturating_sub(1).max(1);
         let target = match (stroke.key, at) {
             (VK_DOWN, Some(at)) => rows.get(at.saturating_add(1)).copied(),
-            (VK_UP, None) => rows.first().copied(),
             (VK_UP, Some(at)) => at.checked_sub(1).and_then(|at| rows.get(at).copied()),
-            (VK_DOWN, None) | (VK_HOME, _) => rows.first().copied(),
+            (VK_DOWN | VK_UP, None) | (VK_HOME, _) => rows.first().copied(),
             (VK_END, _) => rows.last().copied(),
             (VK_NEXT, Some(at)) => last.and_then(|last| rows.get(at.saturating_add(page).min(last)).copied()),
             (VK_PRIOR, Some(at)) => rows.get(at.saturating_sub(page)).copied(),
@@ -82,7 +83,7 @@ impl Tree {
         let caret: ItemId = self.caret().ok_or(Unmeasured::Key)?;
         let node = self.node(caret).ok_or(Unmeasured::NoItem)?;
         let open = node.state() & EXPANDED != 0;
-        let branch = !node.children().is_empty();
+        let branch = !node.children().is_empty() || node.content.children != Declared::Counted;
         match key {
             VK_MULTIPLY => self.open_all(caret),
             VK_ADD if branch => self.fold(caret, Fold::Expand, Action::Keyboard),

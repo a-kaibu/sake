@@ -103,6 +103,16 @@ pub const fn low_half(value: u32) -> u16 {
     u16::from_le_bytes([low, high])
 }
 
+/// 64 ビットの値の下の 32 ビット。
+///
+/// # 契約
+/// - 後: 下の 32 ビット @test(sake::guests treeview::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
+#[must_use]
+pub const fn low_word(value: u64) -> u32 {
+    let [a, b, c, d, ..] = value.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
+}
+
 /// 256 個の表 `table` の、`at` 番目。どのバイトも表の中を指す。
 ///
 /// # 契約

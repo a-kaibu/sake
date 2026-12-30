@@ -1,5 +1,6 @@
 //! 32 ビットの ANSI の構造体の語の並び (TVITEMA・TVINSERTSTRUCTA・NMTREEVIEWA・NMTVDISPINFOA・NMTVKEYDOWN)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::ItemId;
 
 /// TVITEMA の語の数。
@@ -68,7 +69,7 @@ impl Item {
 /// 知らせの項目。`None` は全ての欄が 0。
 #[must_use]
 fn shown(item: Option<Item>) -> [u32; ITEM_WORDS] {
-    item.map_or([0; ITEM_WORDS], Item::words)
+    item.map(Item::words).absent(Absent::Omitted, [0; ITEM_WORDS])
 }
 
 /// NMHDR。
@@ -142,7 +143,7 @@ pub fn plain_notice(header: Header) -> Vec<u8> {
 /// - 後: 項目の番号か 0 @test(tests::items_round_trip)
 #[must_use]
 pub fn handle(item: Option<ItemId>) -> u32 {
-    item.map_or(0, |item| item.0)
+    item.map(|item| item.0).absent(Absent::NotFound, 0)
 }
 
 #[cfg(test)]
