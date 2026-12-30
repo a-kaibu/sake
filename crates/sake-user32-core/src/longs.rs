@@ -1,29 +1,6 @@
 //! ウィンドウの値 (GetWindowLong・GetWindowLongPtr) の幅の計算。
 
-/// 64 ビットの値の、二つの語。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Halves {
-    /// 下の 32 ビット。
-    pub low: u32,
-    /// 上の 32 ビット。
-    pub high: u32,
-}
-
-impl Halves {
-    /// 値を語に分ける。
-    #[must_use]
-    pub const fn of(value: u64) -> Self {
-        let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
-        Self { low: u32::from_le_bytes([a, b, c, d]), high: u32::from_le_bytes([e, f, g, h]) }
-    }
-
-    /// 二つの語を並べた値。
-    #[must_use]
-    pub const fn whole(self) -> u64 {
-        let ([a, b, c, d], [e, f, g, h]) = (self.low.to_le_bytes(), self.high.to_le_bytes());
-        u64::from_le_bytes([a, b, c, d, e, f, g, h])
-    }
-}
+pub use sake_num::Halves;
 
 /// LONG の値を、符号で LONG_PTR に伸ばしたもの。
 #[must_use]

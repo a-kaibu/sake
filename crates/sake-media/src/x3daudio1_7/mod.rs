@@ -5,9 +5,7 @@
 
 use sake_save::Save;
 
-mod api;
-pub(crate) mod calculate;
-pub mod cases;
+pub(crate) mod api;
 
 
 /// X3DAudio の状態。計算の素は全てアプリのハンドルと構造体にあり、DLL は何も覚えない。
@@ -20,3 +18,5 @@ sake::win::leaf::leaf!(X3daudio1_7, X3daudio);
 static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
 ];
+
+impl sake::win::ctx::SetsLastError for X3daudio {}

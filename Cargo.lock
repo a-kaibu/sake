@@ -2405,6 +2405,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-variant",
+ "sake-winfiles",
 ]
 
 [[package]]
@@ -3500,6 +3501,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-testkit",
  "sake-text",
  "sake-winapi",
 ]

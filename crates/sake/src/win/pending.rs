@@ -50,11 +50,6 @@ pub enum Pending {
         /// 読み書きの OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
         notice: Option<Notice>,
     },
-    /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
-    FileLock {
-        /// OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
-        notice: Notice,
-    },
     /// 位置を渡す読み書き (続きは [`kernel32::Kernel32::overlaps`])。
     Overlapped {
         /// kome の要求。
@@ -109,10 +104,9 @@ impl Pending {
     ///
     /// # 契約
     /// - 拒む: 保持していなければ `None`
-    /// - 後: 済んでいない錠かパイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
+    /// - 後: 済んでいないパイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
     pub(in crate::win) fn held_event(self) -> Option<kome::ObjectId> {
         match self {
-            Pending::FileLock { notice } => notice.event,
             Pending::Pipe { notice, .. } => notice?.event,
             Pending::Step
             | Pending::PipeName

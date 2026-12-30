@@ -59,24 +59,10 @@ use sake_gl::glu::GluString;
 pub struct Opengl32 {
     /// 文脈と描く先と画素の形式。
     pub(crate) driver: Driver,
-    /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
-    pub(crate) asked: bool,
     /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
     texts: Vec<(GlString, Va)>,
     /// glu32 の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
     glu_texts: Vec<(GluString, Va)>,
-}
-
-impl Opengl32 {
-    /// opengl32 が載っていないときと同じ状態にする (プロセスが放した)。
-    ///
-    /// # 契約
-    /// - 後: 選んだ形式と文脈は無い。SetPixelFormat を呼んだことと、文字列の番地だけが残る @test(sake::guests pixopen::the_default_host_matches_windows)
-    pub(crate) fn unload(&mut self) {
-        let texts = core::mem::take(&mut self.texts);
-        let glu_texts = core::mem::take(&mut self.glu_texts);
-        *self = Opengl32 { asked: self.asked, texts, glu_texts, ..Opengl32::default() };
-    }
 }
 
 /// 本体の出来事のうち受けるもの。
@@ -86,7 +72,7 @@ const HOOKS: Hooks = Hooks {
         Ok(())
     }),
     unloaded: Some(|loans, process| {
-        lent(loans, process)?.unload();
+        lent(loans, process)?.driver.unload();
         Ok(())
     }),
     ..Hooks::NONE

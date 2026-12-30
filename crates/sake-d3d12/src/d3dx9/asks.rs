@@ -37,6 +37,10 @@ impl Carry<D3dx9> for Need {
                 }
                 0
             }
+            Need::Note(error) => {
+                ctx.set_last_error(error)?;
+                0
+            }
             Need::Read(text) => return reading::read(ctx, text, keep),
             Need::Resource { module, name } => {
                 let found = reading::look_up(ctx, keep.api(), module, name)?;

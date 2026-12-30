@@ -1,89 +1,24 @@
-//! gdi32 の画素の形式の関数 (ChoosePixelFormat など) の中身。gdi32 が、opengl32 を載せてから呼ぶ ([`super::entries::ENTRIES`])。規則は [`super::formats`] と
-//! 同じで、違うのは GetPixelFormat の最後のエラー。全て Windows 実機 (guest/pixfmt.golden・guest/pixopen.golden) で測った。
+//! gdi32 の SwapBuffers。gdi32 が、opengl32 を載せてから呼ぶ ([`super::entries::ENTRIES`])。
 
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
-use sake::win::step::ended;
 use sake_gdi32::Hgdi;
 
-use sake_gl::surface::{MAIN_PLANE, Refused};
+use sake_gl::surface::MAIN_PLANE;
 
-use super::answers::{Aim, Answer, Respond};
-use super::formats;
+use super::answers::Respond;
 use super::paint::flip;
-use super::{Opengl32, needs};
-
-/// opengl32 が載っていなければ、Windows の gdi32 は呼び出しの間だけ読み込んで放すので、`call` の後に読み込んでいる間だけ続く状態を捨てる
-/// (guest/pixfmt.golden)。
-///
-/// # 契約
-/// - 拒む: `call` の拒むもの
-/// - 後: `call` の答え。opengl32 が載っていれば `call` の変えた状態が残る @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-fn while_loaded(ctx: &mut Ctx<'_, '_, Opengl32>, call: impl FnOnce(&mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End>) -> Result<Reply, End> {
-    let reply = call(ctx)?;
-    if !ctx.view().table_loaded("opengl32") {
-        ctx.dll_mut().unload();
-    }
-    Ok(reply)
-}
-
-/// # 契約
-/// - 拒む: 消した DC なら `End`。読めない求めは access violation
-/// - 後: 求めに最も近い形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Va)) -> Result<Reply, End>)]
-pub(super) fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| formats::choose_format(ctx, "ChoosePixelFormat", args))
-}
-
-/// # 契約
-/// - 拒む: 書けない入れ物は access violation
-/// - 後: 形式の数で、入れ物に形式の 40 バイトを書く。DC と番号と大きさの外れは 0 とその最後のエラー @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| formats::describe_pixel_format(ctx, "DescribePixelFormat", args))
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 選んだ形式。選んでいないか DC でなければ 0 で、プロセスで SetPixelFormat を一度でも呼んだ後だけ最後のエラーが ERROR_INVALID_PIXEL_FORMAT @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| {
-        let chosen = match needs::aim(ctx, "GetPixelFormat", dc)? {
-            Aim::Live { target, .. } => ctx.dll().driver.chosen(target),
-            Aim::Ended | Aim::NotDc => None,
-        };
-        match chosen {
-            Some(number) => Answer::quiet(number.get()),
-            None if ctx.dll().asked => Answer::fail(Refused::InvalidPixelFormat),
-            None => Answer::quiet(0),
-        }
-        .reply(ctx)
-    })
-}
+use super::Opengl32;
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`
-/// - 後: 選べたら 1。選べなければ 0 とその理由の最後のエラー @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| {
-        let aim = needs::aim(ctx, "SetPixelFormat", dc)?;
-        let state = ctx.dll_mut();
-        state.asked = true;
-        state.driver.set(aim, index.0).map_err(|halt| ended("SetPixelFormat", halt))?.reply(ctx)
-    })
-}
-
-/// # 契約
-/// - 拒む: 消した DC なら `End`
-/// - 後: 入れ替えたら (メモリ DC はいつも) 1。裏の面の無いウィンドウは 0、形式を選んでいないウィンドウと DC でないハンドルは 0 と ERROR_INVALID_HANDLE @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
+/// - 後: 入れ替えたら (メモリ DC はいつも) 1。裏の面の無いウィンドウは 0、形式を選んでいないウィンドウと DC でないハンドルは 0 と ERROR_INVALID_HANDLE。opengl32 が載っていなければ、呼び出しの後に状態を捨てる (guest/pixfmt.golden) @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 pub(super) fn swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| {
-        flip(ctx, "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
-    })
+    let reply = flip(ctx, "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)?;
+    if !ctx.view().table_loaded("opengl32") {
+        ctx.dll_mut().driver.unload();
+    }
+    Ok(reply)
 }
