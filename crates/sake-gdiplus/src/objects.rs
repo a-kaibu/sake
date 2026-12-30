@@ -36,7 +36,7 @@ use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{adopt, give_object, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
+pub(super) use loans::{adopt, give_object, give_nothing, held_mut, tell, discard_object, read_rows, read_points};
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -111,8 +111,8 @@ impl Objects {
     }
 
     /// 絵の関数が使う表: これまでに渡した物の数、絵の表。
-    pub(super) const fn image_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Image>) {
-        (&mut self.made, &mut self.images)
+    pub(super) const fn image_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Image>, &BTreeMap<u32, Graphics>) {
+        (&mut self.made, &mut self.images, &self.graphics)
     }
 
     /// 切り抜きの関数が使う描く先の表。
@@ -189,14 +189,6 @@ objects! {
     Collection => collections,
     Font => fonts,
     Attributes => attributes,
-}
-
-/// GDI+ が起きていなければ、その状態。
-///
-/// # 契約
-/// - 後: 起動の数が 0 なら GdiplusNotInitialized、他は `None` @test(sake::guests gdipmat::the_default_host_matches_windows)
-pub(super) fn stopped(ctx: &Ctx<'_, '_, Gdiplus>) -> Option<Status> {
-    if ctx.dll().running == 0 { Some(Status::NotInitialized) } else { None }
 }
 
 /// 新しい物を `out` へ渡す関数の始めの確かめ。

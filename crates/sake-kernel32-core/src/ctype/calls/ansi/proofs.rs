@@ -1,7 +1,8 @@
 //! ANSI の文字の種類と写しの純な関数の証明。
 
-use super::{Region, narrowed, region, western_back, western_unit};
-use sake::run::CodePage;
+use super::{Region, narrowed, region, western_back};
+use crate::codepage::western_unit;
+use crate::codepage::CodePage;
 
 /// 全ての地域で、測った四つだけに答え、0 は実行の既定のコードページ、0x7777 だけが誤りであること。
 #[kani::proof]

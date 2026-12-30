@@ -19,7 +19,7 @@ use sake_kernel32_core::compare::{asks_for_key, compare_string_a, compare_string
 
 pub use sake_kernel32_core::compare::{Unordered, cstr, linguistic_order};
 
-use crate::ctype::ansi::{Mapping, map_bytes};
+use sake::win::kernel32::typing::{Mapping, map_bytes, typing};
 
 /// 文字列を比べる関数。
 pub static APIS: [Api; 7] = [
@@ -49,5 +49,6 @@ fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, args @ (locale, flags, sourc
         let answer = sort_key_of(collation(ctx), args);
         return step::concluded(ctx, "LCMapStringA", answer);
     }
-    map_bytes(ctx, "LCMapStringA", Mapping { locale: locale.0, flags: flags.0, text: source.get(), len: source_len.0, dest: target.get(), room: target_len.0 })
+    let answer = map_bytes(typing(ctx), Mapping { locale: locale.0, flags: flags.0, text: source.get(), len: source_len.0, dest: target.get(), room: target_len.0 });
+    step::concluded(ctx, "LCMapStringA", answer)
 }

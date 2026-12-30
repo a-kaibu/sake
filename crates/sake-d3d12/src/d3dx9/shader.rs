@@ -19,7 +19,7 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// ゲストのメモリを貸す。
-fn memory<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Guest<'a> {
+pub(super) fn memory<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Guest<'a> {
     let (_, guest, _) = thread::with_memory(ctx);
     guest
 }

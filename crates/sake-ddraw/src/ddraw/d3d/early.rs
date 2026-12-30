@@ -4,7 +4,7 @@
 //! 参照は面が数える (guest/d3d6make.golden)。
 
 mod states;
-pub(in crate::ddraw) use states::{get_render_state_early, set_render_state_early, get_texture_early, get_stats_early, get_light_state, set_light_state};
+pub(in crate::ddraw) use states::{set_render_state_early, get_texture_early};
 
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
@@ -16,8 +16,8 @@ use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use sake_ddraw_core::texels::Texels;
 use sake_ddraw_core::matrices::Matrices;
-use sake_ddraw_core::tracking::{Counts, Executed, STATS_BYTES};
-use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
+use sake_ddraw_core::tracking::{Counts, Executed};
+use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
 use sake::win::args::{Index, Number, ValueType};
@@ -26,7 +26,7 @@ use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_o
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, write_words, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::{Direct3dVersion, Known, TextureVersion};
