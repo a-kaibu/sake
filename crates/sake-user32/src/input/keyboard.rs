@@ -1,16 +1,16 @@
 //! キーボードの配列の関数の表の行。規則と処理は [`sake_user32_core::keyboard`]。LoadKeyboardLayoutA は配列を読み込む関数として
-//! 表に載り、SetKeyboardState は待ち行列を作るので、引数の確かめと読み取りだけを呼ぶ。
+//! 表に載る。SetKeyboardState は待ち行列を作る頼みを出す ([`sake_user32_core::queued`])。
 
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, TRUE};
+use sake::win::api::Api;
 use sake::win::args::Flags;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Guest, concluded};
 use sake_user32_core::keyboard::calls::{self, Keyboard};
 use sake_user32_core::keyboard::names;
-use sake_user32_core::keys::Keys;
+use sake_user32_core::queued;
 
 use crate::User;
 use crate::frame::FirstUse;
@@ -47,7 +47,7 @@ pub static APIS: [Api; 22] = [
     row!(User32, "GetKeyboardLayoutList", pure(keyboard) names::layout_list, FirstUse::CALLED),
     row!(User32, "ActivateKeyboardLayout", pure(keyboard) names::activate, FirstUse::CALLED),
     row!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
-    row!(User32, "SetKeyboardState", set_keyboard_state),
+    row!(User32, "SetKeyboardState", narrow step(crate::msg::queuing) queued::SetKeyboardState<crate::seq::Step>, FirstUse::UNMEASURED),
 ];
 
 /// # 契約
@@ -58,21 +58,4 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Flags)) -> Res
     let process = ctx.core().process;
     let outcome = calls::load_layout(&mut Guest::new(ctx.env(), process), args);
     concluded(ctx, "LoadKeyboardLayoutA", outcome)
-}
-
-/// # 契約
-/// - 拒む: 256 バイトを読めなければ `Unsupported`。待ち行列を作る kome の失敗なら `End`
-/// - 後: 呼んだスレッドだけの同期のキーの状態を [`Keys::set_from`] の形にして TRUE (最後のエラーは変えない)。待ち行列の無いスレッドには待ち行列を作る @test(sake::guests kbstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn set_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (state,): (Va,)) -> Result<Reply, End> {
-    let thread = ctx.at().thread;
-    let process = ctx.core().process;
-    let read = calls::read_state(&mut Guest::new(ctx.env(), process), state);
-    let bytes = match read {
-        Ok(bytes) => bytes,
-        Err(halt) => return concluded(ctx, "SetKeyboardState", Err(halt)),
-    };
-    crate::msg::ensure_queue_in(ctx, thread)?;
-    crate::msg::queue(ctx.dll_mut(), thread)?.keys = Keys::set_from(bytes);
-    Ok(Reply::Return(TRUE))
 }

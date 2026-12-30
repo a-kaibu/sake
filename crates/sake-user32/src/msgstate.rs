@@ -9,17 +9,18 @@
 //! - GetInputState は、キーかボタンの新しい印があれば 1 で、その二つを降ろす。GetQueueStatus で降ろした後は 0。
 //! - 時刻・位置・追加の語は、取り出す (取り除かなくても) たびに替わる。まだ取り出していなければ 0。SetMessageExtraInfo は前の値を返す。
 
-use sake::win::args::{Flags, Number};
+use sake::win::args::Flags;
+use sake_user32_core::queued;
 use kome::{Instant, ThreadId};
 
 use super::{Hwnd, User};
-use sake_user32_core::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
+use sake_user32_core::changes::{QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
 use super::input::late;
 use super::queue::Last;
 use sake_user32_core::fixed;
 use sake_user32_core::queue::calls;
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -32,12 +33,12 @@ mod proofs;
 pub static APIS: [Api; 8] = [
     row!(User32, "GetCaretBlinkTime", pure(crate::desktop::nothing) fixed::get_caret_blink_time, crate::frame::FirstUse::SIZED),
     row!(User32, "GetDoubleClickTime", pure(crate::desktop::nothing) fixed::get_double_click_time),
-    row!(User32, "GetInputState", get_input_state),
+    row!(User32, "GetInputState", narrow step(crate::msg::queuing) queued::GetInputState<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetMessageExtraInfo", pure(last) calls::get_message_extra_info),
     row!(User32, "GetMessagePos", pure(last) calls::get_message_pos),
     row!(User32, "GetMessageTime", pure(last) calls::get_message_time),
     row!(User32, "GetQueueStatus", get_queue_status),
-    row!(User32, "SetMessageExtraInfo", set_message_extra_info),
+    row!(User32, "SetMessageExtraInfo", narrow step(crate::msg::queuing) queued::SetMessageExtraInfo<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// GetQueueStatus の知っている種類。
@@ -131,33 +132,8 @@ fn get_queue_status(ctx: &mut Ctx<'_, '_, User>, (flags,): (Flags,)) -> Result<R
 }
 
 /// # 契約
-/// - 拒む: 列を作れなければ `End`
-/// - 後: キーかボタンの新しい印があれば 1、無ければ 0。その二つの印を降ろす。最後のエラーは変えない @test(sake::guests inputstate::the_default_host_matches_windows)
-fn get_input_state(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    super::msg::ensure_queue_in(ctx, thread)?;
-    let now = ctx.now();
-    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-    let found = queue.changes().pending(QS_KEY | QS_MOUSEBUTTON) != 0;
-    queue.asked(QS_KEY | QS_MOUSEBUTTON, now);
-    Ok(Reply::Return(if found { TRUE } else { FALSE }))
-}
-
-/// 呼んだスレッドが最後に取り出したメッセージの値。
-///
-/// # 契約
 /// - 後: 最後の値。列が無いかまだ取り出していなければどれも 0 @test(sake::guests msgstate::the_default_host_matches_windows)
 fn last(ctx: &Ctx<'_, '_, User>) -> Last {
     ctx.dll().queues.get(&ctx.thread()).map_or_default(|queue| queue.last)
 }
 
-/// # 契約
-/// - 拒む: 列を作れなければ `End`
-/// - 後: 追加の語を `value` にして前の値を返す。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
-fn set_message_extra_info(ctx: &mut Ctx<'_, '_, User>, (value,): (Number,)) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    super::msg::ensure_queue_in(ctx, thread)?;
-    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-    Ok(Reply::Return(queue.last.put_extra(value.0)))
-}
