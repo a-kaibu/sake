@@ -15,17 +15,14 @@ mod tests;
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
-use sake_ordered::BTreeMap;
 
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, TRUE, unsupported};
 use sake::win::ctx::Ctx;
-use sake::guest::Va;
 use sake::win::{Reply, state};
-use sake_save::Save;
 
 use crate::accel::WS_MINIMIZE;
-use crate::api::{own_window_or_fail, window_or_fail};
+use crate::api::own_window_or_fail;
 use crate::cases::User32Case;
 use crate::family;
 use crate::frame::{WS_CLIPCHILDREN, captioned};
@@ -34,25 +31,33 @@ use crate::input::{self, Focused, OTHER_APP_THREAD, Place, WM_ACTIVATE, WM_WINDO
 use crate::place::WM_NCCALCSIZE;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Rect, User};
+use sake_user32_core::iconic::{OUTSIDE, SW_SHOWMINIMIZED, SW_SHOWNORMAL, View, get_window_placement};
+use sake_user32_core::stray::Strays;
+
+pub(crate) use sake_user32_core::iconic::{Iconics, Order, Parked};
+
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let user: &User = user;
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    View { windows: &user.windows, strays, iconics: &user.iconics, guest: sake::win::step::Guest::new(env, process) }
+}
 
 /// 最小化と、置き場所の関数。
 pub static APIS: [Api; 3] = [
     row!(User32, "OpenIcon", open_icon),
     row!(User32, "CloseWindow", close_window),
-    row!(User32, "GetWindowPlacement", portable get_window_placement),
+    row!(User32, "GetWindowPlacement", pure(view) get_window_placement),
 ];
 
 /// SW_SHOWNORMAL・SW_SHOWMINIMIZED・SW_SHOW・SW_MINIMIZE・SW_SHOWMINNOACTIVE・SW_RESTORE。
-const SW_SHOWNORMAL: u32 = 1;
-const SW_SHOWMINIMIZED: u32 = 2;
 const SW_SHOW: u32 = 5;
 const SW_MINIMIZE: u32 = 6;
 const SW_SHOWMINNOACTIVE: u32 = 7;
 const SW_RESTORE: u32 = 9;
 /// WM_QUERYOPEN。
 pub(crate) const WM_QUERYOPEN: u32 = 0x0013;
-/// 最小化したウィンドウの左上 (横も縦も)。
-const OUTSIDE: i32 = -32000;
 /// 最小化したウィンドウの長方形 (160x28)。
 const PARKED: Rect = Rect { left: OUTSIDE, top: OUTSIDE, right: OUTSIDE + 160, bottom: OUTSIDE + 28 };
 /// SWP_FRAMECHANGED と SWP_NOCOPYBITS と、最小化と元に戻すことを知らせる名前の無い旗。
@@ -63,17 +68,6 @@ const SWP_NOACTIVATE: u32 = 0x0010;
 const SWP_SHOWWINDOW: u32 = 0x0040;
 /// WM_NCCALCSIZE の WINDOWPOS の旗に足るもの。
 const SWP_CALC: u32 = seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
-/// WINDOWPLACEMENT の長さ。
-const PLACEMENT_LEN: u32 = 44;
-
-/// 最小化で Z 順を変えるか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Order {
-    /// 一番後ろへ下げる (SW_MINIMIZE・SW_SHOWMINNOACTIVE)。
-    Lowered,
-    /// 変えない (SW_SHOWMINIMIZED・CloseWindow)。
-    Kept,
-}
 
 /// 最小化の後の活性。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,41 +131,6 @@ const fn restore_flags(order: Order) -> Flags {
     Flags { changing: SWP_STATE, calc: SWP_STATE | SWP_CALC | done, changed: SWP_STATE | done }
 }
 
-/// 最小化したことのあるウィンドウの控え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Parked {
-    /// 最小化してある。
-    Minimized {
-        /// 最小化する前の長方形。
-        normal: Rect,
-        /// Z 順を変えたか。
-        order: Order,
-    },
-    /// 元に戻した。
-    Restored,
-}
-
-/// 最小化したことのあるウィンドウ。元に戻しても、壊すまで覚える (GetWindowPlacement の答えが変わる)。
-#[derive(Debug, Default, Save)]
-pub struct Iconics(BTreeMap<Hwnd, Parked>);
-
-impl Iconics {
-    /// ウィンドウ `hwnd` を最小化してあるか。
-    pub(crate) fn minimized(&self, hwnd: Hwnd) -> bool {
-        matches!(self.0.get(&hwnd), Some(Parked::Minimized { .. }))
-    }
-
-    /// 最小化してあるウィンドウ (番号の小さいものから)。利用者が戻せる形は見える最上位が一つだけ ([`measured`])。
-    pub(crate) fn first_minimized(&self) -> Option<Hwnd> {
-        self.0.iter().find_map(|(hwnd, parked)| matches!(parked, Parked::Minimized { .. }).then_some(*hwnd))
-    }
-
-    /// 壊したウィンドウを忘れる。
-    pub(crate) fn forget(&mut self, hwnd: Hwnd) {
-        self.0.remove(&hwnd);
-    }
-}
-
 impl User {
     /// 最小化したウィンドウ `hwnd` への、最小化している間を測っていない呼び出し `api` を止める。
     pub(crate) fn refuse_minimized(&self, api: &'static str, hwnd: Hwnd) -> Result<(), End> {
@@ -185,7 +144,7 @@ pub(crate) fn park(user: &mut User, hwnd: Hwnd, order: Order) -> Result<(), End>
     let window = user.windows.get_mut(hwnd).ok_or(state("最小化するウィンドウが無い"))?;
     window.style |= WS_MINIMIZE;
     let normal = window.window;
-    user.iconics.0.insert(hwnd, Parked::Minimized { normal, order });
+    user.iconics.park(hwnd, normal, order);
     user.placing.insert(hwnd, PARKED);
     for target in core::iter::once(hwnd).chain(user.windows.descendants(hwnd)) {
         if let Some(paint) = user.paints.get_mut(target) {
@@ -198,7 +157,7 @@ pub(crate) fn park(user: &mut User, hwnd: Hwnd, order: Order) -> Result<(), End>
 
 /// 最小化したウィンドウ `hwnd` を元に戻したものにし、最小化する前の長方形を移す先にする (メッセージは送らない)。
 pub(crate) fn unpark(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
-    let Some(Parked::Minimized { normal, .. }) = user.iconics.0.insert(hwnd, Parked::Restored) else {
+    let Some(Parked::Minimized { normal, .. }) = user.iconics.unpark(hwnd) else {
         return Err(state("元に戻すウィンドウを最小化していない"));
     };
     let window = user.windows.get_mut(hwnd).ok_or(state("元に戻すウィンドウが無い"))?;
@@ -252,7 +211,7 @@ pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
     if !(active || user.desktop.activation.other_app_front()) || !measured(user, hwnd) {
         return Err(unsupported(api, User32Case::RestoreOtherForm));
     }
-    let Some(Parked::Minimized { normal, order }) = user.iconics.0.get(&hwnd).copied() else {
+    let Some(Parked::Minimized { normal, order }) = user.iconics.parked(hwnd) else {
         return Err(state("元に戻すウィンドウを最小化していない"));
     };
     let [changing, calc, changed] = moved_steps(hwnd, normal, restore_flags(order));
@@ -355,34 +314,4 @@ fn close_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, 
     }
     ctx.dll().refuse_minimized(API, hwnd)?;
     minimize(ctx, API, hwnd, (Order::Kept, After::Active), (TRUE, None))
-}
-
-fn get_window_placement(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) -> Result<Reply, End> {
-    const API: &str = "GetWindowPlacement";
-    let window = match window_or_fail(ctx, hwnd.0, FALSE)? {
-        Ok(window) if !window.visible() || !family::listed(window.family) => return Err(unsupported(API, User32Case::PlacementOtherWindow)),
-        Ok(window) if window.style & crate::frame::WS_MAXIMIZE != 0 => return Err(unsupported(API, User32Case::ZoomedPlacement)),
-        Ok(window) => window.window,
-        Err(reply) => return Ok(reply),
-    };
-    if !matches!(ctx.read_or_raise::<[u32; 1]>(out)?, Ok([PLACEMENT_LEN])) {
-        return Err(unsupported(API, User32Case::PlacementShape));
-    }
-    let words = placement(ctx.dll().iconics.0.get(&hwnd).copied(), window);
-    if ctx.write_or_raise(out, &sake::guest::le_bytes(&words))?.is_err() {
-        return Err(unsupported(API, User32Case::PlacementShape));
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// 控え `parked` と今の長方形 `window` からの、WINDOWPLACEMENT の 11 語。ptMinPosition は、一度でも最小化していれば画面の外を指す。
-const fn placement(parked: Option<Parked>, window: Rect) -> [u32; 11] {
-    let (show, least, normal) = match parked {
-        Some(Parked::Minimized { normal, .. }) => (SW_SHOWMINIMIZED, OUTSIDE, normal),
-        Some(Parked::Restored) => (SW_SHOWNORMAL, OUTSIDE, window),
-        None => (SW_SHOWNORMAL, -1, window),
-    };
-    let least = least.cast_unsigned();
-    let Rect { left, top, right, bottom } = normal;
-    [PLACEMENT_LEN, 0, show, least, least, u32::MAX, u32::MAX, left.cast_unsigned(), top.cast_unsigned(), right.cast_unsigned(), bottom.cast_unsigned()]
 }

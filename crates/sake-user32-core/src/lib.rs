@@ -97,6 +97,7 @@ pub mod restyle;
 pub mod shift;
 pub mod hit;
 pub mod hung;
+pub mod iconic;
 pub mod inquiry;
 pub mod insets;
 pub mod imedesk; pub mod input;
