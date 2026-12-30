@@ -99,6 +99,21 @@ impl<'a> Linkage<'a> {
         made
     }
 
+    /// [`Shaded::varyings`] の位置のうち、画素の段の入力のレジスタ `register` のもの。
+    ///
+    /// # 契約
+    /// - 後: 位置は値の数より小さい @test(stages_carry_values_from_vertex_to_pixel)
+    #[must_use]
+    pub fn read_from(&self, register: usize) -> Vec<usize> {
+        let mut found = Vec::new();
+        for (at, (held, _)) in self.pixel.reads.iter().enumerate() {
+            if *held == register {
+                found.push(at);
+            }
+        }
+        found
+    }
+
     /// 画素を画素の段に通す。`values` は画素ごとの、[`Shaded::varyings`] の順の値。
     ///
     /// # 契約

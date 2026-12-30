@@ -3,6 +3,7 @@
 use crate::relational;
 use crate::Refused;
 use crate::builtins;
+use crate::fixed;
 use crate::kind::{Kind, Operator};
 use crate::parse::Parser;
 use crate::tokens::Token;
@@ -65,6 +66,18 @@ impl Parser {
                 self.shader.positioned = true;
                 return found("i.gl_Vertex", Kind::Vec4, false);
             }
+            b"gl_FrontColor" if vertex => {
+                self.shader.fronted = true;
+                return found("o.gl_FrontColor", Kind::Vec4, true);
+            }
+            b"gl_Color" if !vertex => {
+                self.shader.fronted = true;
+                return found("i.gl_FrontColor", Kind::Vec4, false);
+            }
+            b"gl_TexCoord" => {
+                let text = if vertex { "o.gl_TexCoord" } else { "i.gl_TexCoord" };
+                return Ok(Named { text: text.to_owned(), kind: Kind::Vec4, writable: vertex, length: Some(u16::from(self.shader.coords)) });
+            }
             b"gl_Color" if vertex => {
                 self.shader.colored = true;
                 return found("i.gl_Color", Kind::Vec4, false);
@@ -74,6 +87,10 @@ impl Parser {
                 return found("gl_ModelViewProjectionMatrix", Kind::Mat4, false);
             }
             _ => {}
+        }
+        if let Some((unit, held)) = fixed::UNITS.iter().zip(&mut self.shader.multi).find(|(unit, _)| vertex && unit.as_bytes() == name) {
+            *held = true;
+            return found(&format!("i.{unit}"), Kind::Vec4, false);
         }
         if let Some(local) = self.locals.iter().rev().find(|local| local.variable.name == name) {
             return Ok(Named { text: local.text.clone(), kind: local.variable.kind, writable: !local.constant, length: local.variable.length });

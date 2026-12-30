@@ -23,6 +23,27 @@ pub(super) enum Part {
     },
 }
 
+impl Part {
+    /// 形 `primitive` のこの一つの、平らな色を決める頂点 (仕様の表)。多角形は初めの頂点、他は元の形の最後の頂点。
+    ///
+    /// # 契約
+    /// - 後: この一つの角か、同じ四角形の角 @test(parts_name_only_given_vertices)
+    pub(super) fn provoking(self, primitive: Primitive) -> usize {
+        match self {
+            Part::Point(at) => at,
+            Part::Line { ends: [_, to], .. } => to,
+            Part::Triangle { corners: [first, second, third], .. } => match primitive {
+                Primitive::Polygon => first,
+                // 四角形の四番目の頂点は、番号の一番大きいもの。
+                Primitive::Quads => (first / 4).saturating_mul(4).saturating_add(3),
+                // 帯の四角形の四番目は、`2i + 3`。
+                Primitive::QuadStrip => (first / 2).saturating_mul(2).saturating_add(3),
+                Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop | Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan => first.max(second).max(third),
+            },
+        }
+    }
+}
+
 /// 四つの頂点 `a` `b` `c` `d` を回る四角形の、二つの三角形。
 const fn halves([a, b, c, d]: [usize; 4]) -> [Part; 2] {
     [Part::Triangle { corners: [a, b, c], boundary: [true, true, false] }, Part::Triangle { corners: [a, c, d], boundary: [false, true, true] }]
@@ -78,6 +99,7 @@ mod tests {
                         Part::Line { ends, .. } => ends,
                         Part::Triangle { corners, .. } => corners,
                     };
+                    prop_assert!(part.provoking(primitive) < count);
                     prop_assert!(named.iter().all(|at| *at < count));
                 }
                 if primitive == P::Polygon && count >= 3 {

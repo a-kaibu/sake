@@ -184,6 +184,12 @@ pub struct Shader {
     pub(crate) calls: Vec<usize>,
     /// 固定の機能の行列 `gl_ModelViewProjectionMatrix` を使う。
     pub(crate) transformed: bool,
+    /// `gl_TexCoord` の要素の数。使わなければ 0。
+    pub(crate) coords: u8,
+    /// 段の間の色 (頂点の `gl_FrontColor` か画素の `gl_Color`) を使う。
+    pub(crate) fronted: bool,
+    /// 使う `gl_MultiTexCoord0` と `gl_MultiTexCoord1`。
+    pub(crate) multi: [bool; 2],
     /// 固定の機能の色 `gl_Color` を使う。
     pub(crate) colored: bool,
     /// 固定の位置 `gl_Vertex` を使う。

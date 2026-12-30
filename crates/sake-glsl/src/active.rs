@@ -64,6 +64,7 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
             every.push(global.variable.name.clone());
         }
     }
+    every.extend([b"gl_FrontColor".to_vec(), b"gl_TexCoord".to_vec()]);
     let carried = outputs(vertex, uniforms, &every)?;
     let mut listed = Vec::new();
     for uniform in uniforms {
@@ -74,7 +75,8 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
     }
     let read = |name: &[u8]| carried.sources.contains(&Source::Attribute(name.to_vec()));
     let mut attributes = Vec::new();
-    for name in [b"gl_Color".as_slice(), b"gl_Vertex"] {
+    let [first, second] = crate::fixed::UNITS;
+    for name in [b"gl_Color".as_slice(), first.as_bytes(), second.as_bytes(), b"gl_Vertex"] {
         if read(name) {
             attributes.push(Listed { name: name.to_vec(), kind: Kind::Vec4, size: None });
         }

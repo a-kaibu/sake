@@ -24,6 +24,9 @@ mod pictures;
 
 use self::parts::{Part, parts};
 
+/// 段の間の色の、画素の段の入力のレジスタ。位置の次の一番初めに置く (`sake_glsl::link`)。
+const FRONT: usize = 1;
+
 /// 持っている値 `values` の固定の行列の所に、`transform` の列を入れた定数のレジスタ。
 fn constants(built: &Built, values: &[[u32; 4]], transform: &Matrix) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
@@ -45,6 +48,8 @@ fn inputs(built: &Built, locations: &[Option<u32>], vertex: &Vertex, generics: &
     let input = |(name, location): (&Vec<u8>, &Option<u32>)| match (name.as_slice(), *location) {
         (b"gl_Vertex", _) | (_, Some(0)) => vertex.corner.clip,
         (b"gl_Color", _) => vertex.corner.color,
+        (b"gl_MultiTexCoord0", _) => vertex.corner.coords,
+        (b"gl_MultiTexCoord1", _) => vertex.corner.second,
         (_, Some(location)) => generic.and_then(|held| held.get(crate::number::index(location))).copied().absent(Absent::PastEnd, FIRST_COORDS),
         (_, None) => FIRST_COORDS,
     };
@@ -99,9 +104,11 @@ impl Context {
             moved.push(Vertex { corner: Corner { clip: made.position, ..vertex.corner }, back: None, generic: vertex.generic });
             varyings.push(made.varyings);
         }
+        // `glShadeModel(GL_FLAT)` が平らにするのは固定の名前の色だけ。画素の段の入力のレジスタ 1 が、その色。
+        let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT) } else { Vec::new() };
         let groups = unfixed(groups);
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
-        painter.pen.program(Programmed::new(built, constants, pictures, varyings));
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }
@@ -120,6 +127,7 @@ impl Painter<'_> {
             Corner { color: [one(0), one(1), 0.0, 1.0], ..corner }
         };
         for part in parts(primitive, vertices.len()) {
+            self.pen.provoke(part.provoking(primitive));
             match part {
                 Part::Point(index) => {
                     let Some(corner) = at(index).filter(Corner::seen) else { continue };

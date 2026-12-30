@@ -1,5 +1,7 @@
 //! 文の実行。定数の条件の枝は一方だけを進み、回数の分かる繰り返しは展開し、他は合わせる。
 
+use crate::kind::Kind;
+use super::memory::carried;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
@@ -226,12 +228,16 @@ pub(super) fn outputs(shader: &Shader, uniforms: &[Uniform], passed: &[Vec<u8>])
             machine.declare(&name, cells);
         }
     }
+    if shader.stage == Stage::Vertex && shader.coords != 0 {
+        let width = usize::from(Kind::Vec4.components()).saturating_mul(usize::from(shader.coords));
+        machine.declare("o.gl_TexCoord", vec![Cell::constant(Known::Opaque); width]);
+    }
     let alive = machine.run(&shader.body, true);
     let end = alive.then(|| core::mem::take(&mut machine.env));
     let mut sources = machine.discards.clone();
     if let Some(env) = met(end, machine.exits.returned.take()) {
         let mut names = vec!["o.gl_Position".to_owned(), "o_color".to_owned()];
-        names.extend(passed.iter().map(|name| format!("o.v_{}", String::from_utf8_lossy(name))));
+        names.extend(passed.iter().map(|name| carried(name)));
         for name in names {
             if let Some(cells) = env.get(&name) {
                 sources.extend(gathered(cells));
