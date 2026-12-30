@@ -1551,9 +1551,7 @@ dependencies = [
  "sake-gdi32",
  "sake-geom",
  "sake-kernel32",
- "sake-num",
  "sake-ordered",
- "sake-raster",
  "sake-save",
  "sake-user32",
  "sake-win64",
@@ -2070,6 +2068,7 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-win16",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2138,6 +2137,7 @@ dependencies = [
  "sake-testkit",
  "sake-vector",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

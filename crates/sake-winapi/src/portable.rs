@@ -44,7 +44,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -155,7 +155,7 @@ impl Portable for VaList {
 
 crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
-    CodePageNumber, DataLength, GpBrush, GpFamily, GpCollection, GpImage, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
+    CodePageNumber, DataLength, GpBrush, GpFamily, GpCollection, GpFont, GpImage, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
     Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ErrorCode, HostLong, HostShort, InAddr, WsaVersion,
     AddressFamily, SocketKind, Protocol, SocketHandle, SockOptLevel, SockOptName, IoctlCode,

@@ -22,7 +22,7 @@ use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use sake_shell32_core::itemlist::{item_at, Shown, append_item, encode, first_located, items, split_csidl};
+use sake_shell32_core::itemlist::{item_at, Shown, append_item, encode, first_located, items, split_csidl, Located};
 use crate::shell32::{Shell32, needs};
 use crate::shell32::folder::{CREATE, DRIVES, NETWORK, UNKNOWN_NUMBERS};
 use sake_shell32_core::folders::{Asked, Folder};
@@ -67,7 +67,7 @@ fn shown_of(folder: Option<Folder>, network: bool, documents: &str, word: Word) 
 /// # 契約
 /// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、取れないヒープ、書けない出力先は `End`
 /// - 後: 知らない番号は `out` に NULL を書いて E_INVALIDARG。他は ITEMIDLIST を置き、最後のエラーは作る指定なら ERROR_ALREADY_EXISTS、
-///   番号の初めての問い合わせなら 0、以後は ERROR_NO_TOKEN @test(sake::guests shpaths::the_default_host_matches_windows) @test(sake::guests shlocs::the_default_host_matches_windows) @test(sake::guests shfolder::the_default_host_matches_windows)
+///   [`Located::error`] @test(sake::guests shpaths::the_default_host_matches_windows) @test(sake::guests shlocs::the_default_host_matches_windows) @test(sake::guests shfolder::the_default_host_matches_windows)
 fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: WordOut) -> Result<Reply, End> {
     let (number, flags) = split_csidl(csidl);
     if flags & !CREATE != 0 {
@@ -93,7 +93,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Wo
         needs::present(ctx, folder.parts(word))?;
         ctx.dll_mut().lookups.after(folder, if creating { Asked::Create } else { Asked::Current });
     }
-    ctx.set_last_error(if creating { WinError::ALREADY_EXISTS } else if first { WinError::SUCCESS } else { WinError::NO_TOKEN })?;
+    ctx.set_last_error(Located { creating, first, network: number == NETWORK }.error(word))?;
     Ok(Reply::Return(0))
 }
 

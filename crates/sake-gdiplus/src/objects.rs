@@ -38,7 +38,7 @@ use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{give_object, give_nothing, held_mut, tell, discard_object, read_rows, read_points};
+pub(super) use loans::{give_object, give_nothing, held_mut, read_rows, read_points};
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -152,6 +152,12 @@ impl Objects {
         Tables { made: &mut self.made, families: &mut self.families, collections: &mut self.collections, lent: &mut self.lent, installed: &mut self.installed, code_page }
     }
 
+    /// フォントの関数が使う表: 族と集まりの表、フォントの表、描く先の表。
+    pub(super) const fn typeface_shelf(&mut self, code_page: CodePage) -> (Tables<'_>, &mut BTreeMap<u32, Font>, &BTreeMap<u32, Graphics>) {
+        let tables = Tables { made: &mut self.made, families: &mut self.families, collections: &mut self.collections, lent: &mut self.lent, installed: &mut self.installed, code_page };
+        (tables, &mut self.fonts, &self.graphics)
+    }
+
     /// ポインタ `handle` の族。
     pub(super) fn family(&self, handle: u32) -> Option<&Family> {
         self.families.get(&handle)
@@ -227,15 +233,6 @@ pub(super) fn held_object<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static s
         Some(object) => Ok(Ok(object.clone())),
         None => Err(unsupported(api, GdiplusCase::UnknownObject)),
     }
-}
-
-/// 出力先 `out` へ書く関数の、ポインタ `handle` の物。
-///
-/// # 契約
-/// - 拒む: [`held_object`] の拒むもの
-/// - 後: 出力先が NULL なら InvalidParameter、他は [`held_object`] の答え @test(sake::guests gdipmat::the_default_host_matches_windows)
-pub(super) fn held_for_output<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out: Va) -> Result<Result<T, Status>, End> {
-    if out.get() == 0 { Ok(Err(Status::InvalidParameter)) } else { held_object(ctx, api, handle) }
 }
 
 /// 次に渡すポインタと、それを渡した後の数。

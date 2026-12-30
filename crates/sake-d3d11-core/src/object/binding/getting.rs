@@ -29,32 +29,35 @@ pub(super) type Got = Result<Step<Making, Handing>, Halt>;
 pub struct Handing {
     /// 待っている面の番地を書く番地。
     at: Va,
-    /// 残りの出力先と物 (後ろから書く)。
-    rest: Vec<(Va, Option<Id>)>,
-    /// 初めに番地を作る面。
-    face: Face,
-    /// 答えにする別の面。
-    then: Option<Face>,
+    /// 残りの出力先 (後ろから書く)。
+    rest: Vec<Out>,
     /// 物を書き終えた後に書くもの。
     after: Vec<(Va, Vec<u8>)>,
 }
 
-/// 渡し方。
+/// 渡し方。主な面を作ってから、`then` があればその面の番地を答える。
 #[derive(Clone, Copy)]
 pub(super) struct Shown {
-    pub(super) face: Face,
+    pub(super) then: Option<Face>,
+}
+
+/// 物を一つ書く出力先。
+#[derive(Clone, Debug, Save)]
+pub struct Out {
+    /// 番地。
+    pub(super) at: Va,
+    /// 書く物。空の口は NULL を書く。
+    pub(super) bound: Option<Id>,
+    /// 答えにする別の面。
     pub(super) then: Option<Face>,
 }
 
 /// 残りの出力先 `rest` を順に書く。空の口は NULL を書き、物があれば面を頼んで止まる。
-pub(super) fn pour(mut binding: Binding<'_>, mut rest: Vec<(Va, Option<Id>)>, shown: Shown, after: Vec<(Va, Vec<u8>)>) -> Got {
-    while let Some((at, bound)) = rest.pop() {
+pub(super) fn pour(mut binding: Binding<'_>, mut rest: Vec<Out>, after: Vec<(Va, Vec<u8>)>) -> Got {
+    while let Some(Out { at, bound, then }) = rest.pop() {
         match bound {
             None => binding.guest.write(at, &0u32.to_le_bytes())?,
-            Some(id) => {
-                let next = Handing { at, rest, face: shown.face, then: shown.then, after };
-                return Ok(Step::Ask(Making { which: Which::Known(id), face: shown.face, then: shown.then }, next));
-            }
+            Some(id) => return Ok(Step::Ask(Making { which: Which::Known(id), face: Face::Main, then }, Handing { at, rest, after })),
         }
     }
     for (at, bytes) in after {
@@ -66,27 +69,27 @@ pub(super) fn pour(mut binding: Binding<'_>, mut rest: Vec<(Va, Option<Id>)>, sh
 /// 番地を書いて、残りを続ける。
 pub(super) fn went_on(mut binding: Binding<'_>, next: Handing, address: u32) -> Got {
     binding.guest.write(next.at, &address.to_le_bytes())?;
-    pour(binding, next.rest, Shown { face: next.face, then: next.then }, next.after)
+    pour(binding, next.rest, next.after)
 }
 
 /// 文脈 `context` の `count` 個の口の物と、`out` から並ぶ出力先。後ろから書けるよう逆順に並べる。
-pub(super) fn bound<F: Fn(u32) -> Slot>(binding: &Binding<'_>, context: Id, (out, count): (Va, u32), slot: F) -> Result<Vec<(Va, Option<Id>)>, Halt> {
+pub(super) fn bound<F: Fn(u32) -> Slot>(binding: &Binding<'_>, context: Id, (out, count): (Va, u32), shown: Shown, slot: F) -> Result<Vec<Out>, Halt> {
     let pipeline = lookup::pipeline(binding.objects, context)?;
     let mut places = Vec::new();
     for at in 0..count {
         let place = Table { base: out.get(), stride: 4 }.at(at).filter(|place| *place != 0).ok_or_else(|| Halt::Refused(D3d11CoreCase::BadPointer.into()))?;
-        places.push((Va::new(place), pipeline.at(slot(at))));
+        places.push(Out { at: Va::new(place), bound: pipeline.at(slot(at)), then: shown.then });
     }
     places.reverse();
     Ok(places)
 }
 
 /// 口 `slot` の物を `out` へ書く出力先。`out` が NULL なら無い。
-pub(super) fn single(binding: &Binding<'_>, context: Id, slot: Slot, out: Va) -> Result<Vec<(Va, Option<Id>)>, Halt> {
+pub(super) fn single(binding: &Binding<'_>, context: Id, slot: Slot, out: Va, shown: Shown) -> Result<Vec<Out>, Halt> {
     if out.get() == 0 {
         return Ok(Vec::new());
     }
-    Ok(vec![(out, lookup::pipeline(binding.objects, context)?.at(slot))])
+    Ok(vec![Out { at: out, bound: lookup::pipeline(binding.objects, context)?.at(slot), then: shown.then }])
 }
 
 /// 出力先が NULL でない語を、後で書くものにする。
@@ -112,7 +115,7 @@ pub(super) fn bytes<I: IntoIterator<Item = u32>>(words: I) -> Vec<u8> {
 /// 定数のバッファを `out` へ、見せる範囲を `firsts` と `counts` へ書く。
 fn buffers<S: Staged>(binding: Binding<'_>, (this, start, count, out): (ComObject, u32, u32, Va), (firsts, counts): (Va, Va), shown: Shown) -> Got {
     let context = slots_of(&binding, this, BUFFERS, (start, count))?;
-    let places = bound(&binding, context, (out, count), |at| Slot::Constants(S::STAGE, Slots { start, count: 0 }.nth(at)))?;
+    let places = bound(&binding, context, (out, count), shown, |at| Slot::Constants(S::STAGE, Slots { start, count: 0 }.nth(at)))?;
     let known = &lookup::pipeline(binding.objects, context)?.ranges;
     let mut lists = [Vec::new(), Vec::new()];
     for (slot, _) in (start..BUFFERS).zip(0..count) {
@@ -122,29 +125,29 @@ fn buffers<S: Staged>(binding: Binding<'_>, (this, start, count, out): (ComObjec
         }
     }
     let after = [firsts, counts].into_iter().zip(lists).filter(|(at, _)| at.get() != 0).collect();
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// 標本の取り方を書く。
 fn samplers<S: Staged>(binding: Binding<'_>, (this, start, count, out): (ComObject, u32, u32, Va), shown: Shown) -> Got {
     let context = slots_of(&binding, this, SAMPLERS, (start, count))?;
-    let places = bound(&binding, context, (out, count), |at| Slot::Sampler(S::STAGE, Slots { start, count: 0 }.nth(at)))?;
-    pour(binding, places, shown, Vec::new())
+    let places = bound(&binding, context, (out, count), shown, |at| Slot::Sampler(S::STAGE, Slots { start, count: 0 }.nth(at)))?;
+    pour(binding, places, Vec::new())
 }
 
 /// シェーダの資源の見え方を書く。
 fn resources<S: Staged>(binding: Binding<'_>, (this, start, count, out): (ComObject, u32, u32, Va), shown: Shown) -> Got {
     let context = slots_of(&binding, this, RESOURCES, (start, count))?;
-    let places = bound(&binding, context, (out, count), |at| Slot::Resource(S::STAGE, Slots { start, count: 0 }.nth(at)))?;
-    pour(binding, places, shown, Vec::new())
+    let places = bound(&binding, context, (out, count), shown, |at| Slot::Resource(S::STAGE, Slots { start, count: 0 }.nth(at)))?;
+    pour(binding, places, Vec::new())
 }
 
 /// 主な面を渡す。
-pub(super) const MAIN: Shown = Shown { face: Face::Main, then: None };
+pub(super) const MAIN: Shown = Shown { then: None };
 
 /// 主な面を作ってから、D3D10 の面 `face` を渡す。
 pub(super) const fn ten(face: Face) -> Shown {
-    Shown { face: Face::Main, then: Some(face) }
+    Shown { then: Some(face) }
 }
 
 /// 引数が (面, 最初の口, 数, 出力先) の渡し方を並べる。

@@ -5,6 +5,7 @@
 //! - 塊の名前は `/名前`、同じ種類の二つ目からは `/[1]名前`。値の名前は `/言葉`・`/{str=…}`・`/{ushort=…}`・`/{}`。
 //! - 読めない塊に当たれば、数は書かずにその答えで止まり、そこから先へは進めない。
 
+use sake_windowscodecs_core::object::releasing;
 use super::Windowscodecs;
 pub(crate) use sake_windowscodecs_core::metadata::state::Listing;
 use super::reader::listings;
@@ -16,7 +17,7 @@ use sake_windowscodecs_core::metadata::duplicate::CloneListing;
 use sake_windowscodecs_core::metadata::listing::NextNames;
 use duplicated::enumerations;
 use super::cases::WindowscodecsCase;
-use super::objects::{Object, made, object, release, retain, counting};
+use super::objects::{Object, made, object, releasing, retain, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake::end::End;
 use sake::win::api::{Dll, api, unsupported};
@@ -30,7 +31,7 @@ pub static IENUMSTRING: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Next", step(counting) NextNames)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Skip", pure(listings) calls::skip)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Reset", pure(listings) calls::reset)),

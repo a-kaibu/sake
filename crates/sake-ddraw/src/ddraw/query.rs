@@ -4,24 +4,19 @@
 //! 大きさ欄の合わない構造は E_INVALIDARG (ddcaps.golden)。能力の値は参照機の答えを写す。
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
-mod display;
 mod identity;
 pub use sake_ddraw_core::faces::DescForm;
-pub(super) use display::{mode_desc, get_display_mode, get_monitor_frequency, get_scan_line, get_vertical_blank_status};
-pub(super) use identity::{get_caps, get_device_identifier};
+
+pub(super) use identity::get_caps;
 
 use crate::ddraw::faces::Interfaced as _;
-use sake_ddraw_core::listing::Row;
 use sake_ddraw_core::caps;
-use sake_ddraw_core::listing;
 use sake::guest::Va;
-use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{ComObject, DataLength, Flags, Hdc, Millis};
 use crate::ddraw::cases::DdrawCase;
-use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, CO_E_NOTINITIALIZED, device, device_mut, kind_mut, laid_out, not_initialized, read_word, surface, write_out};
-use super::faces::{DrawVersion, SurfaceVersion};
+use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, read_word, surface, write_out};
+use super::faces::SurfaceVersion;
 use super::refs::{draw_version, lend, new_object, surface_face};
-use super::refs::core_of;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
 use sake_gdi32::Lent;
 use sake::end::End;
@@ -32,53 +27,6 @@ use sake::win::Reply;
 
 /// 主面は写せない。
 const DDERR_CANTDUPLICATE: u32 = 0x8876_0247;
-
-/// モードの記述の 0 でない語の位置と値。実機の配置 (ddrate.golden)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 大きさ・旗 0x4100e・縦横・行のバイト数・周波数と、色のマスクのある画素の形式。位置は小さい順 @kani(ddraw_mode_words) @test(sake::guests ddrate::the_default_host_matches_windows)
-pub(super) const fn mode_words((width, height, bpp): (u32, u32, u32), rate: u32, form: DescForm) -> [(usize, u32); 12] {
-    [
-        (0, form.size()),
-        (4, 0x4100e),
-        (8, height),
-        (12, width),
-        (16, listing::row_bytes(Row { width, bpp })),
-        (24, rate),
-        (0x48, 0x20),
-        (0x4c, 0x40),
-        (0x54, bpp),
-        (0x58, 0x00ff_0000),
-        (0x5c, 0x0000_ff00),
-        (0x60, 0x0000_00ff),
-    ]
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機どおり DD_OK。個数は呼んだ側の値のまま @test(sake::guests ddcaps::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _codes): (ComObject, Va, Va)) -> Result<Reply, End> {
-    device(ctx.dll(), "IDirectDraw7::GetFourCCCodes", this.0)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機の答え — caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、
-///   なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, total, free): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::GetAvailableVidMem";
-    device(ctx.dll(), API, this.0)?;
-    let caps_word = read_word(ctx, API, caps.get())?;
-    // 実機 (ddenum.golden): free は total よりちょうど 0xe10000 少ない。
-    let (total_v, free_v) = if caps_word & 0x1000 != 0 { (0xffff_0000_u32, 0xff1e_0000_u32) } else { (0xc000_0000_u32, 0xbf1f_0000_u32) };
-    write_out(ctx, API, total.get(), &total_v.to_le_bytes())?;
-    write_out(ctx, API, free.get(), &free_v.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
 
 /// # 契約
 /// - 拒む: DirectDraw 本体でない、書けない出力先なら `End`
@@ -92,15 +40,6 @@ pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObj
     let face = if version.held() { surface_face(ctx, API, primary, version.surface())? } else { primary };
     lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff @test(sake::guests ddquery::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    device(ctx.dll(), "IDirectDraw7::FlipToGDISurface", this.0)?;
-    Ok(Reply::Return(0x8876_00ff))
 }
 
 /// GetDC の DC `hdc` を開いている面。
@@ -173,38 +112,6 @@ pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc
     lend(ctx, API, out.get(), face)?;
     write_out(ctx, API, device_dc.get(), &screen.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::Initialize";
-    if not_initialized(ctx.dll(), this.0) {
-        let core = core_of(ctx.dll(), this.0);
-        if let Kind::Device(device) = kind_mut(ctx.dll_mut(), API, core)? {
-            device.pending = false;
-        }
-        return Ok(Reply::Return(DD_OK));
-    }
-    device(ctx.dll(), API, this.0)?;
-    // 実機: GUID に関わらず 0x88760005 (ddrest.golden)。
-    Ok(Reply::Return(0x8876_0005))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 排他でなければ DDERR_NOEXCLUSIVEMODE (0x887600e1)。排他なら縮めるものの無いエミュレーションでは DD_OK @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::Compact";
-    // 実機: 排他でないとき 0x887600e1 (ddrest.golden)。
-    if device(ctx.dll(), API, this.0)?.exclusive {
-        Ok(Reply::Return(DD_OK))
-    } else {
-        Ok(Reply::Return(0x8876_00e1))
-    }
 }
 
 /// # 契約

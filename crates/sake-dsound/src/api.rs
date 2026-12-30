@@ -3,11 +3,11 @@
 
 mod devices;
 pub(super) use sake_dsound_core::bytes::u32_at;
-pub(super) use sake_dsound_core::result::{DSERR_CONTROLUNAVAIL, DS_OK, E_INVALIDARG};
+pub(super) use sake_dsound_core::result::{DSERR_ALREADYINITIALIZED, DSERR_INVALIDCALL, DS_OK, E_INVALIDARG};
 use self::devices::{direct_sound_create, direct_sound_create8, direct_sound_enumerate_a};
 pub(super) use self::devices::{names_device, activate};
 mod buffers;
-pub(super) use self::buffers::{create_sound_buffer, describes_buffer, duplicate_sound_buffer};
+pub(super) use self::buffers::{create_sound_buffer, duplicate_sound_buffer};
 mod unknown;
 pub(super) use self::unknown::{query_interface, add_ref, release};
 use crate::cases::DsoundCase;
@@ -31,14 +31,8 @@ pub static APIS: [Api; 3] = [
 ];
 
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-/// DSERR_ALLOCATED。
-pub(super) const DSERR_ALLOCATED: u32 = 0x8878_000A;
 /// E_NOTIMPL。
 const E_NOTIMPL: u32 = 0x8000_4001;
-pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
-/// 二次バッファのバイト数の範囲 (DSBSIZE_MIN から DSBSIZE_MAX、Windows 実機 guest/dsoundrandom.golden の create)。
-const BUFFER_BYTES: std::ops::RangeInclusive<u32> = 4..=0x0FFF_FFFF;
-pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 /// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。
 pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
 pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;

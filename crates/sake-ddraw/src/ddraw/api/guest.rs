@@ -17,15 +17,6 @@ pub(in crate::ddraw) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>,
     }
 }
 
-/// `N` バイトの構造を零で作り、`fields` の (バイトの位置, 語) を小さい端で置く。
-pub(in crate::ddraw) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N], End> {
-    let mut out = [0u8; N];
-    for &(at, word) in fields {
-        out.get_mut(at..at.saturating_add(4)).ok_or(state("構造の欄の位置"))?.copy_from_slice(&word.to_le_bytes());
-    }
-    Ok(out)
-}
-
 /// ゲストのメモリへ 32 ビットの語 `words` を小さい端で並べて書く。書けなければ扱わない使い方。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u32]) -> Result<(), End>)]
 pub(in crate::ddraw) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, words: &[u32]) -> Result<(), End> {

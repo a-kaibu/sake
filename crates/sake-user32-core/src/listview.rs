@@ -21,6 +21,7 @@ pub mod keys;
 pub mod label;
 mod mark;
 pub mod mouse;
+pub mod protocol;
 pub mod query;
 pub mod rows;
 pub mod scroll;

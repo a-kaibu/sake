@@ -17,7 +17,8 @@ use super::view::view;
 use sake_gl::texture::table;
 use super::uniforms;
 use super::glsl::glsl;
-use super::{borrowed, multi};
+use super::multi;
+use sake_gl::driver::swap::{self, Swap};
 
 use super::{attributes, extensions::blit_order};
 use super::contexts::wgl;
@@ -30,7 +31,7 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
     api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
     api!(Opengl32, "SetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiSetFormat>>),
-    api!(Opengl32, "SwapBuffers", borrowed::swap_buffers),
+    api!(Opengl32, "SwapBuffers", narrow step(wgl) Swap<swap::Borrowed>),
     api!(Opengl32, "glAddSwapHintRectWIN", narrow pure(wgl) wgl_calls::add_swap_hint_rect),
     api!(Opengl32, "glColorSubTableEXT", narrow pure(view) table::color_sub_table),
     api!(Opengl32, "glColorTableEXT", narrow pure(view) table::color_table),

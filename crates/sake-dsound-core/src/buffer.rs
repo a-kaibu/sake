@@ -12,6 +12,10 @@ use crate::object::{Kind, Object};
 use crate::state::Buffer;
 
 pub mod controls;
+pub mod formats;
+pub mod locking;
+pub mod playback;
+pub mod playing;
 pub mod queries;
 #[cfg(test)]
 mod tests;
@@ -24,6 +28,8 @@ pub struct Buffers<'a> {
     pub objects: &'a mut BTreeMap<u32, Object>,
     /// 今の時刻。
     pub now: Instant,
+    /// 書き込み位置からの錠がこのプロセスで一度でも成功したか。
+    pub cursor_locked: &'a mut bool,
 }
 
 /// 扱わない使い方の失敗。
@@ -75,6 +81,18 @@ pub fn coop_level(objects: &BTreeMap<u32, Object>, device: u32) -> Result<u32, H
     match objects.get(&device).map(|object| &object.kind) {
         Some(Kind::Device(device)) => Ok(device.coop_level),
         Some(Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. }) | None => Err(refused(DsoundCase::PrimaryOutlivesDevice)),
+    }
+}
+
+/// 番地 `target` のバッファを書き換えられる形で返す。
+///
+/// # Errors
+///
+/// バッファでなければ内部の障害 (呼ぶ側が先にバッファと確かめている)。
+fn buffer_mut(objects: &mut BTreeMap<u32, Object>, target: u32) -> Result<&mut Buffer, Halt> {
+    match objects.get_mut(&target).map(|object| &mut object.kind) {
+        Some(Kind::Buffer(buffer)) => Ok(buffer),
+        Some(Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. }) | None => Err(Halt::Broken(sake_core::end::Broken::State("確かめた音のバッファが無い"))),
     }
 }
 

@@ -43,3 +43,5 @@ exact	crates/sake-gdiplus-core/src/image/lock.rs#LockBits::resume crates/sake-gd
 exact	crates/sake-gdiplus-core/src/image/create.rs#Create::resume crates/sake-gdiplus-core/src/image/create.rs#CreateFromGraphics::resume	確保の続きは made の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
 exact	crates/sake-gdiplus-core/src/font/calls/tests.rs#terminated crates/sake-kernel32-core/src/environ/calls/wide.rs#ended	NUL で終わる UTF-16 のバイトを作る一行。片方は試験の入力で、製品の crate をまたいで共通にする先が無い
 fragment	crates/sake-gdiplus-core/src/brush/calls/make.rs#cut crates/sake-gdiplus-core/src/image/sole.rs#begin	絵のポインタを calls::keyed で引いて NULL の答えを返す 4 行は共通の入り口を呼ぶだけで、続きは筆の切り出しと画素の分割で別。意図した写し
+fragment	crates/sake-gdiplus-core/src/font/calls/tests.rs#World::state crates/sake-gdiplus-core/src/font/typeface/calls/tests.rs#World::state	試験の世界が族と集まりの表を借りる欄の並び。借りる状態の型が違うので、それぞれが書く
+exact	crates/sake-windowscodecs/src/objects/lifetime.rs#Wanted::received crates/sake-windowscodecs/src/scaler.rs#Wanted::received	Carry は頼みの型ごとに実装する。中身は Invoke への委譲 1 行だけで、返す型が方法ごとの Supplied なので一つにまとめられない

@@ -88,16 +88,3 @@ pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (ComObje
     present(ctx, core_of(ctx.dll(), this.0))?;
     Ok(Reply::Return(DD_OK))
 }
-
-/// DD_OK (Flip は即座に終わる。垂直同期を待つ実装ではない)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
-pub(super) fn get_flip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::GetFlipStatus";
-    surface(ctx.dll(), API, this.0)?;
-    // 実機: flags が 0 だと DDERR_INVALIDPARAMS、1 だと DD_OK (ddflip.golden)。
-    Ok(Reply::Return(if flags.0 == 0 {
-        DDERR_INVALIDPARAMS
-    } else {
-        DD_OK
-    }))
-}

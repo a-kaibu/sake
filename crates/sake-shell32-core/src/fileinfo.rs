@@ -1,9 +1,14 @@
 //! SHGetFileInfo が書く SHFILEINFOA の欄 (guest/seldir.golden)。
 
-/// SHFILEINFOA の szDisplayName の位置。
-const DISPLAY_AT: u32 = 12;
-/// SHFILEINFOA の szTypeName の位置。
-const TYPE_AT: u32 = 272;
+use sake_winapi::word::Word;
+
+/// 幅 `word` の SHFILEINFOA の hIcon の大きさ。後ろの欄はその分だけ後ろにある。
+const fn icon_room(word: Word) -> u32 {
+    match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
+    }
+}
 
 /// SHFILEINFOA に書く値。
 pub struct Filled<'a> {
@@ -16,16 +21,18 @@ pub struct Filled<'a> {
 }
 
 impl Filled<'_> {
-    /// 番地 `info` の構造体への書き込みを、書く順に返す: 先頭の 12 バイト (hIcon 0、番号、属性 0)、表示する名前、種類の名前。
+    /// 番地 `info` の構造体への書き込みを、書く順に返す: 先頭の欄 (hIcon 0、番号、属性 0)、表示する名前、種類の名前。
     ///
     /// # 契約
     /// - 後: 欄の番地と中身 @test(sake::guests seldir::the_default_host_matches_windows)
     #[must_use]
-    pub fn writes(&self, info: u32) -> [(u32, Vec<u8>); 3] {
-        let mut head = vec![0; 4];
+    pub fn writes(&self, info: u32, word: Word) -> [(u32, Vec<u8>); 3] {
+        let icon = icon_room(word);
+        let mut head = vec![0; sake_num::host_len(icon)];
         head.extend_from_slice(&self.index.to_le_bytes());
         head.extend_from_slice(&[0; 4]);
-        [(info, head), (info.wrapping_add(DISPLAY_AT), self.name.to_vec()), (info.wrapping_add(TYPE_AT), self.kind.to_vec())]
+        let display = info.wrapping_add(icon).wrapping_add(8);
+        [(info, head), (display, self.name.to_vec()), (display.wrapping_add(260), self.kind.to_vec())]
     }
 }
 

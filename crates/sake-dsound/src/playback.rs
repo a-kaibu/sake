@@ -50,6 +50,14 @@ pub(super) fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut 
     }
 }
 
+/// バッファ `target` の状態と、ホストへ出力を知らせる入口を同時に借りる。
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(&mut Buffer, &mut Env), End>)]
+pub(super) fn lent<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, target: u32) -> Result<(&'a mut Buffer, &'a mut Env<'e>), End> {
+    let (dsound, _, env) = ctx.parts();
+    let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(state("音のバッファが無い")) };
+    Ok((buffer.as_mut(), env))
+}
+
 /// 既に渡した区間を除き、折り返した回数も含めて順に出力する。自然終了なら流れを閉じる。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
@@ -71,19 +79,11 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
         ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));
         sent = sent.passed(count);
     }
-    let (dsound, _, env) = ctx.parts();
-    let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(state("音のバッファが無い")) };
+    let (buffer, env) = lent(ctx, target)?;
     if ended {
         close(buffer, env, target);
     } else {
         buffer.output = Some(sent.0);
     }
     Ok(())
-}
-
-/// 移動で飛ばした区間を鳴らさず、次の出力を移動先から始める。
-pub(super) fn seek(buffer: &mut Buffer) {
-    if buffer.output.is_some() {
-        buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));
-    }
 }

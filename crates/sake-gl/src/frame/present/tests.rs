@@ -41,3 +41,24 @@ proptest! {
         prop_assert_eq!(frame.pixels(Plane::Back), before.pixels(Plane::Back));
     }
 }
+
+proptest! {
+    /// 据えた行は読み戻すと同じになり、足りない行は 0。
+    #[test]
+    fn seated_rows_read_back(size in (1..6_u32, 1..6_u32), words in prop::collection::vec(prop::collection::vec(any::<u32>(), 1..8), 0..6)) {
+        let mut frame = Frame::new(Number::new(7).unwrap().format(), Size { width: size.0, height: size.1 });
+        painted(size, Plane::Front, &mut frame, 1000);
+        let before = frame.lines(Plane::Front, 0..size.1);
+        frame.seat(0..size.1, words.clone());
+        let after = frame.lines(Plane::Front, 0..size.1);
+        for (y, line) in (0..).zip(&after) {
+            for (x, pixel) in line.iter().enumerate() {
+                let expected = match words.get(crate::number::index(y)) {
+                    Some(row) => row.get(x).copied().or_else(|| before.get(crate::number::index(y)).and_then(|row| row.get(x)).copied()),
+                    None => Some(0),
+                };
+                prop_assert_eq!(Some(*pixel), expected);
+            }
+        }
+    }
+}

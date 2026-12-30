@@ -23,6 +23,7 @@ mod linkage;
 mod map;
 pub(crate) mod multithread;
 mod query;
+mod rebinding;
 mod resolve;
 pub(crate) mod resource;
 mod shrink;
