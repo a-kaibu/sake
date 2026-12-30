@@ -87,7 +87,12 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Shell32>, (this, out): (ComObject
     let Some(parent) = item.parent() else {
         return put(ctx, out, &0_u32.to_le_bytes(), Reply::Return(core::MK_E_NOOBJECT));
     };
+    let source = object(ctx, API, this.0)?;
+    let inherits = ctx.dll().items.hidden_below(source) || matches!(kind(ctx, API, &item)?, Kind::Node(node) if node.folder && node.hidden);
     let created = open(ctx, parent)?;
+    if inherits {
+        ctx.dll_mut().items.inherit_hidden(created).ok_or(unsupported(API, Shell32Case::NotShellItem))?;
+    }
     put(ctx, out, &created.to_le_bytes(), Reply::Return(S_OK))
 }
 
@@ -103,7 +108,11 @@ pub(super) fn get_attributes(ctx: &mut Ctx<'_, '_, Shell32>, (this, mask, out): 
     if out.get() == 0 {
         return Err(unsupported(API, Shell32Case::NullItemOutput));
     }
-    let kind = kind(ctx, API, &item)?;
+    let mut kind = kind(ctx, API, &item)?;
+    let source = object(ctx, API, this.0)?;
+    if let Kind::Node(node) = &mut kind {
+        node.hidden |= ctx.dll().items.hidden_below(source);
+    }
     let full = core::attributes(&item, kind).ok_or(unsupported(API, Shell32Case::UnmeasuredExtension))?;
     let (result, found) = core::answer(full, mask.0);
     put(ctx, out, &found.to_le_bytes(), Reply::Return(result))
@@ -149,10 +158,10 @@ pub(super) fn bind_to_handler(ctx: &mut Ctx<'_, '_, Shell32>, (this, context, ha
     let Kind::Node(node) = kind(ctx, API, &item)? else {
         return Err(unsupported(API, Shell32Case::ItemHandler));
     };
-    if handler == BHID_SFOBJECT && !node.folder {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    } else if handler != BHID_STREAM || !node.folder {
+    let measured = (handler == BHID_SFOBJECT && !node.folder) || (handler == BHID_STREAM && node.folder);
+    if !measured {
         return Err(unsupported(API, Shell32Case::ItemHandler));
     }
+    ctx.set_last_error(WinError::SUCCESS)?;
     put(ctx, out, &0_u32.to_le_bytes(), Reply::Return(core::E_FAIL))
 }

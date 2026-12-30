@@ -76,6 +76,9 @@ subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3dfiles, d3dpreinc, 
 // kernel32 のハンドル・待ち・スレッドの覚え・メモリの記録は、保存と実行の区切りを挟んでも変わらない。
 subjects!(fiber, filemap, fls, flsorder, guard, heap, kernelrandom, othermem, pool, process, semaphore, signalwait, sleepex, srwlock, suspend, syncex, threadname, timerapc, tls, vquery, vwalk, waitaddr, waitmany, waittimer, tpio, tpioedge, hookown, termthread, procmisc, thrlocale, procw, heaplock, procmem);
 
+// shell32: 道筋から作った項目と、ウィンドウのプロパティの保管所は、保存と実行の区切りを挟んでも変わらない。
+subjects!(shellitem, winprops);
+
 // wininet: InternetCrackUrl の入れ物は、保存と実行の区切りを挟んでも使える。
 subjects!(crackurl2);
 

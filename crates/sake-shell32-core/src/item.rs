@@ -10,6 +10,8 @@ mod attributes;
 mod names;
 mod order;
 mod parse;
+#[cfg(kani)]
+mod proofs;
 mod table;
 
 pub use self::attributes::{Facts, Kind, answer, attributes};

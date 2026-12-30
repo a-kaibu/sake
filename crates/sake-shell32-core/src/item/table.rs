@@ -19,6 +19,8 @@ pub struct Alias {
 struct Held {
     references: u32,
     item: Item,
+    /// 隠しのフォルダーの項目から親をたどって作った (親も隠しの属性を答える)。
+    hidden_below: bool,
     /// IUnknown として渡すポインタ (問われるまで作らない)。
     unknown: Option<u32>,
 }
@@ -34,7 +36,7 @@ pub struct Items {
 impl Items {
     /// 番地 `object` の新しい項目 (参照 1)。
     pub fn open(&mut self, object: u32, item: Item) {
-        self.objects.insert(object, Held { references: 1, item, unknown: None });
+        self.objects.insert(object, Held { references: 1, item, hidden_below: false, unknown: None });
     }
 
     /// ポインタ `pointer` (IShellItem か IUnknown) の項目のオブジェクト。作っていなければ `None`。
@@ -48,6 +50,18 @@ impl Items {
     #[must_use]
     pub fn item(&self, object: u32) -> Option<&Item> {
         self.objects.get(&object).map(|held| &held.item)
+    }
+
+    /// オブジェクト `object` が、隠しのフォルダーの親として作った項目か。
+    #[must_use]
+    pub fn hidden_below(&self, object: u32) -> bool {
+        self.objects.get(&object).is_some_and(|held| held.hidden_below)
+    }
+
+    /// オブジェクト `object` を、隠しのフォルダーの親として作った項目にする。
+    pub fn inherit_hidden(&mut self, object: u32) -> Option<()> {
+        self.objects.get_mut(&object)?.hidden_below = true;
+        Some(())
     }
 
     /// 項目の IUnknown のポインタ (作っていなければ `None`)。
