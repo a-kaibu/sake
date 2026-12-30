@@ -63,7 +63,20 @@ static void number(const char *label, DWORD value) {
     add_number(value);
 }
 
-/* 番地は値を書かず、NULL か、同じブロックの中か、ほかを指すかを書く。 */
+/* 型 `type` のデータの位置 `at` が番地の欄なら、指すものの種類 (1: 名前、2: バイト)。 */
+static int pointing(int type, DWORD at) {
+    switch (type) {
+    case 5: case 39: case 15: case 33: case 47: return at == 0;
+    case 6: case 14: return at == 0 || at == 8;
+    case 16: return at == 8 || at == 16;
+    case 35: return at >= 8 && at <= 32;
+    case 46: return at == 24;
+    case 249: case 250: return at == 0 ? 1 : at <= 24 ? 2 : 0;
+    default: return 0;
+    }
+}
+
+/* 番地は値を書かず、指すものの中身を書く。wDataLength の内だけを読む。 */
 static void dump(const char *label, const RECORD *record) {
     add_text(label);
     if (record == 0) {
@@ -75,17 +88,30 @@ static void dump(const char *label, const RECORD *record) {
     number(" n", record->length);
     number(" f", record->flags);
     add(' ');
-    for (DWORD i = 0; i < record->length && i < 64; i += 8) {
-        SIZE_T value = *(const SIZE_T *)(record->data.bytes + i);
-        SIZE_T base = (SIZE_T)record;
-        if (value >= base && value < base + 0x1000) {
-            add_text("p+");
-            add_number((DWORD)(value - base));
-        } else {
-            add_hex((DWORD)(value >> 32), 8);
-            add_hex((DWORD)value, 8);
+    int wide = (record->flags >> 3 & 3) == 1;
+    DWORD i = 0;
+    while (i < record->length && i < 64) {
+        int kind = i % 8 == 0 ? pointing(record->type, i) : 0;
+        if (kind == 0) {
+            add_hex(record->data.bytes[i], 2);
+            i++;
+            continue;
         }
-        add(',');
+        const BYTE *to = *(const BYTE *const *)(record->data.bytes + i);
+        add('[');
+        if (to == 0) {
+            add_text("null");
+        } else if (kind == 2) {
+            for (int j = 0; j < 4; j++) add_hex(to[j], 2);
+        } else {
+            for (int j = 0; j < 40; j++) {
+                DWORD unit = wide ? ((const WCHAR *)to)[j] : to[j];
+                if (unit == 0) break;
+                add((char)unit);
+            }
+        }
+        add(']');
+        i += 8;
     }
     finish();
 }
@@ -131,6 +157,22 @@ static void copies(void) {
                 finish();
                 DnsRecordListFree(copy, 1);
             }
+        }
+    }
+}
+
+/* TKEY と TSIG の複写の wDataLength。 */
+static void keyed_lengths(void) {
+    for (int type = 249; type <= 250; type++) {
+        for (DWORD length = 56; length <= 80; length += 8) {
+            used = 0;
+            RECORD *source = typed(type);
+            source->length = (WORD)length;
+            RECORD *copy = DnsRecordCopyEx(source, 1, 1);
+            number("keyed", (DWORD)type);
+            number("", length);
+            number("", copy == 0 ? 0 : copy->length);
+            finish();
         }
     }
 }
@@ -204,6 +246,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     names();
     copies();
+    keyed_lengths();
     sets();
     extracts();
     ExitProcess(42);

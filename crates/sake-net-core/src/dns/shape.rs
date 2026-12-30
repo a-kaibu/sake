@@ -246,6 +246,8 @@ impl Layout {
 fn keyed(layout: Layout, source: usize, [packet, key, other]: [usize; 3]) -> Shape {
     let buffer = |at, length| Slot::Buffer { at, length };
     let owner = Slot::Text { at: 0, rule: Rule::Name, required: false };
+    // x64 の複写の wDataLength は構造体の大きさ (番地 4 つと 24 バイト)
+    let source = if layout.pointer == 8 { layout.pointers(4).saturating_add(24) } else { source };
     made(vec![owner, buffer(layout.pointers(1), packet), buffer(layout.pointers(2), key), buffer(layout.pointers(3), other), bytes(layout.pointers(4), 20)], source, Comparing::Raw)
 }
 
