@@ -7,7 +7,6 @@ mod datagram;
 mod selected;
 mod waits;
 pub mod cases;
-mod needs;
 pub mod resolve;
 pub mod socket;
 pub mod startup;
@@ -16,6 +15,8 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::{ObjectId, ThreadId};
+
+use sake_net_core::address::calls::Texts;
 
 use crate::sakenet::Sakenet;
 
@@ -26,8 +27,8 @@ pub struct Ws2_32 {
     pub(crate) started: u32,
     /// ソケットの表。
     sockets: socket::Table,
-    /// スレッドごとの inet_ntoa の入れ物 (プロセスのヒープのブロック)。スレッドの終わりに返す。
-    texts: BTreeMap<ThreadId, u32>,
+    /// inet_ntoa の入れ物。
+    texts: Texts,
     /// ソケットの呼び出しで止まっているスレッドの、続ける呼び出し。
     waiting: BTreeMap<ThreadId, waits::Waiting>,
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
@@ -54,31 +55,9 @@ static TABLES: &[&[sake::win::api::Api]] = &[
 impl sake::win::ctx::SetsLastError for Ws2_32 {}
 
 impl Ws2_32 {
-    /// 終わったスレッド `thread` の inet_ntoa の入れ物を、覚えから外す。
-    ///
-    /// # 契約
-    /// - 後: `thread` の入れ物だけが覚えから無くなる @test(an_ended_thread_leaves_only_its_text)
-    fn text_left(&mut self, thread: ThreadId) -> Option<u32> {
-        self.texts.remove(&thread)
-    }
-
     /// 終わったスレッド `thread` の鈴を、覚えから外す。
     fn bell_left(&mut self, thread: ThreadId) -> Option<ObjectId> {
         self.waiting.remove(&thread);
         self.bells.remove(&thread)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Ws2_32;
-
-    /// 終わったスレッドの入れ物だけが一度だけ外れ、他のスレッドの入れ物は残る。
-    #[test]
-    fn an_ended_thread_leaves_only_its_text() {
-        let [ended, other] = sake_testkit::some_threads().unwrap();
-        let mut ws2 = Ws2_32::default();
-        ws2.texts.extend([(ended, 0x1000), (other, 0x3000)]);
-        assert_eq!([ended, ended, other].map(|thread| ws2.text_left(thread)), [Some(0x1000), None, Some(0x3000)]);
     }
 }
