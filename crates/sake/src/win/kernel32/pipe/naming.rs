@@ -9,6 +9,7 @@ use sake_kernel32_core::sync::EndKey;
 use sake_text::Wtf8;
 use sake_winapi::guest::Guest;
 use sake_winfiles::path::{PathError, decode};
+use sake_winfiles::pipes::PathNaming;
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -55,7 +56,7 @@ impl Naming<FoldedPath> for Ctx<'_, '_, Kernel32> {
 }
 
 /// パイプを作り開く関数の触る状態を借りる。
-pub fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Naming<FoldedPath> {
+pub fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn PathNaming {
     ctx
 }
 

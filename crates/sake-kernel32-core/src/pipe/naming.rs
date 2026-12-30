@@ -116,7 +116,7 @@ pub type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Se
 ///
 /// # 契約
 /// - 後: 名前を既定の ANSI コードページで読む [`create`] @test(a_name_is_read_in_both_forms)
-pub fn create_named_pipe_a<N: PartialEq + Clone>(state: &mut dyn Naming<N>, args: NewPipe) -> Result<Answer, Halt> {
+pub fn create_named_pipe_a<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, args: NewPipe) -> Result<Answer, Halt> {
     create(state, Chars::Ansi, args)
 }
 
@@ -128,7 +128,7 @@ pub fn create_named_pipe_a<N: PartialEq + Clone>(state: &mut dyn Naming<N>, args
 ///
 /// # 契約
 /// - 後: 名前を UTF-16 で読む [`create`] @test(a_name_is_read_in_both_forms)
-pub fn create_named_pipe_w<N: PartialEq + Clone>(state: &mut dyn Naming<N>, args: NewPipe) -> Result<Answer, Halt> {
+pub fn create_named_pipe_w<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, args: NewPipe) -> Result<Answer, Halt> {
     create(state, Chars::Wide, args)
 }
 
@@ -136,7 +136,7 @@ pub fn create_named_pipe_w<N: PartialEq + Clone>(state: &mut dyn Naming<N>, args
 ///
 /// 最後のエラーは、新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS (向きの他の作りと数は最初のパイプのまま)。
 /// 断る順は、引数、名前、数、向き。
-fn create<N: PartialEq + Clone>(state: &mut dyn Naming<N>, chars: Chars, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Answer, Halt> {
+fn create<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, chars: Chars, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Answer, Halt> {
     let failed = |error| Ok(Answer::fail(error, INVALID_HANDLE_VALUE));
     if let Some(refused) = refused(Asked { open: open.0, mode: mode.0, most: most.0 }) {
         return failed(match refused {
@@ -192,7 +192,7 @@ fn create<N: PartialEq + Clone>(state: &mut dyn Naming<N>, chars: Chars, (name, 
 ///
 /// # 契約
 /// - 後: 置ける量が大きさ (0 なら 4096) のパイプの二つの端 @test(a_nameless_pipe_hands_out_two_ends)
-pub fn create_pipe<N: PartialEq + Clone>(state: &mut dyn Naming<N>, (read_at, write_at, attributes, size): (HandleOut, HandleOut, SecurityIn, DataLength)) -> Result<Answer, Halt> {
+pub fn create_pipe<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, (read_at, write_at, attributes, size): (HandleOut, HandleOut, SecurityIn, DataLength)) -> Result<Answer, Halt> {
     let inherit = !attributes.is_null() && inherits(state.guest(), attributes)?;
     let size = room(size.0);
     let own = state.own_pid();

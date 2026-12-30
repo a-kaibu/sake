@@ -12,8 +12,8 @@ pub mod later;
 pub mod waits;
 
 use kome::{Interruptible, WaitOutcome, WaitStart};
-use sake::end::{End, or_limit};
 use sake::host::FoldedPath;
+use sake::end::{End, or_limit};
 use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
@@ -25,11 +25,11 @@ use sake::win::{Pending, Reply, state};
 use sake_kernel32_core::pipe::calls::{self, Waiting};
 use sake_kernel32_core::pipe::calls::transfer::Transfer;
 use sake::win::kernel32::pipe::naming::naming;
-use sake_kernel32_core::pipe::naming::create_pipe;
+use sake_winfiles::pipes::create_pipe;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreatePipe", pure(naming) create_pipe::<FoldedPath>),
+    api!(Kernel32, "CreatePipe", pure(naming) create_pipe),
     Api { widths: Widths::Narrow, ..api!(Kernel32, "PeekNamedPipe", step(calls) calls::ops::PeekNamedPipe<FoldedPath>) },
 ];
 
