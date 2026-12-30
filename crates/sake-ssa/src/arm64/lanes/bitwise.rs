@@ -45,9 +45,14 @@ impl ArmExec<'_> {
     }
 
     /// 要素ごとの繰り上がりのない積の、要素の幅の下位。
-    pub(super) fn carryless_product(&mut self, lane: Lane, a: V128, b: V128) -> V128 {
+    /// 幅 `source` より上が 0 (`lane` と同じならそのまま) なので、積に寄与するビットだけ数える。
+    ///
+    /// # 契約
+    /// - 前: `b` の `source` より上のビットは 0、`source` は `lane` 以下 @caller
+    /// - 後: 要素ごとの繰り上がりのない積 @test(arm64_vector_bit_operations_match_the_reference)
+    pub(super) fn carryless_product(&mut self, lane: Lane, source: Lane, a: V128, b: V128) -> V128 {
         let mut product = self.constant(0);
-        for at in 0..lane.bits() {
+        for at in 0..source.bits() {
             let mask = self.bit_mask(lane, b, at);
             let moved = self.moved(Shift::Left, lane, a, at);
             let term = self.both(VectorBin::And, moved, mask);

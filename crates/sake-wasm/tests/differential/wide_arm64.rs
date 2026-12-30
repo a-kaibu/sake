@@ -191,3 +191,5 @@ fn arm64_zero_equality_uses_eqz_and_matches_the_reference() {
         }
     }
 }
+
+mod pmull;
