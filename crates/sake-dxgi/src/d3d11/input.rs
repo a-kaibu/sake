@@ -6,7 +6,7 @@
 use sake_d3d11_core::address::Slots;
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
-use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Offset, ValueType};
+use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Offset};
 use sake_d3d11_core::pipeline::{STREAMS, Slot};
 use super::bind::{attach, change, hand, pointers, spread, within};
 use super::constants::buffer;
@@ -122,33 +122,6 @@ pub(super) fn ia_get_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, forma
             put(ctx, API, out.get(), &word.to_le_bytes())?;
         }
     }
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::IASetPrimitiveTopology。
-///
-/// # 契約
-/// - 拒む: 文脈でなければ `End`
-/// - 後: 頂点のつなぎ方が渡した語 (どの値でも) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 文脈の状態を書く
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType)) -> Result<Reply, End>)]
-pub(super) fn ia_set_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, topology): (ComObject, ValueType)) -> Result<Reply, End> {
-    let context = ctx.dll().context("ID3D11DeviceContext::IASetPrimitiveTopology", this.0)?;
-    ctx.dll_mut().pipeline_mut(context)?.topology = topology.0;
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::IAGetPrimitiveTopology。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、書けない出力先なら `End`
-/// - 後: 頂点のつなぎ方を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn ia_get_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::IAGetPrimitiveTopology";
-    let context = ctx.dll().context(API, this.0)?;
-    let known = ctx.dll().pipeline(context)?.topology;
-    put(ctx, API, out.get(), &known.to_le_bytes())?;
     Ok(Reply::Return(0))
 }
 

@@ -3,11 +3,12 @@
 //! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
+use crate::dxgi::object::ended;
+use sake_d3d11_core::object::lookup;
 use sake_d3d11_core::address::{self, Slots, Table};
 use sake::win::args::{ComObject, DataLength, Index};
 use sake_num::{Absent, OrAbsent as _};
 use super::command::{Command, submit};
-use super::Kind as Child;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::pipeline::{Change, Exchange, Fit, Pipeline, Placed, RESOURCES, Seen, Slot, TARGETS, Targets, Unseen, VIEWS, fit};
 use sake_d3d11_core::view::Role;
@@ -19,7 +20,7 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Kind, face, let_go, put};
+use crate::dxgi::object::{face, let_go, put};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use sake::win::state;
@@ -35,23 +36,12 @@ const KEEP: u32 = u32::MAX;
 impl Dxgi {
     /// 番号 `id` の文脈の状態。
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline<Id>, End> {
-        match &self.object(id)?.kind {
-            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
-            Kind::Child(Child::Deferred(deferred)) => Ok(&deferred.pipeline),
-            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
-        }
+        lookup::pipeline(&self.objects, id).map_err(|halt| ended("ID3D11DeviceContext", halt))
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
     pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline<Id>, End> {
-        if self.detached(id)? {
-            self.discarded = Some(id);
-        }
-        match &mut self.object_mut(id)?.kind {
-            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
-            Kind::Child(Child::Deferred(deferred)) => Ok(&mut deferred.pipeline),
-            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
-        }
+        lookup::pipeline_mut(&mut self.objects, &mut self.discarded, id).map_err(|halt| ended("ID3D11DeviceContext", halt))
     }
 }
 
