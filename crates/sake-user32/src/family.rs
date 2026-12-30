@@ -18,6 +18,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake_user32_core::{mapping, styles};
 pub(super) use sake_user32_core::styles::WS_DISABLED;
+pub(super) use sake_user32_core::ancestry::{parent_answer, parent_word};
 use sake::win::{Reply, state};
 use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
@@ -133,33 +134,6 @@ pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Result<Option<
 /// [`sibling`] が兄弟を辿れない (`hwnd` が並びに無いか、兄弟を指さない番号)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct NotSibling;
-
-/// 親の語 (GetWindowLongA の GWL_HWNDPARENT の答え)。
-///
-/// # 契約
-/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、guest/dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_long_words)
-#[must_use]
-pub(super) const fn parent_word(family: Family) -> u32 {
-    match family {
-        Family::Child { parent, .. } => parent.0,
-        Family::Owned { owner } => owner.0,
-        Family::Top => 0,
-    }
-}
-
-/// GetParent の答え: 様式 `style` のウィンドウの親か持ち主。
-///
-/// # 契約
-/// - 後: 子は親の番号。持ち主のあるウィンドウは、WS_POPUP なら持ち主の番号 (Windows 実機 guest/ownedpop.golden の parent)、重なるウィンドウなら 0。どちらも無ければ 0 @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
-#[must_use]
-pub(super) const fn parent_answer(family: Family, style: u32) -> u32 {
-    match family {
-        Family::Owned { owner } => {
-            if style & super::frame::WS_POPUP == 0 { 0 } else { owner.0 }
-        }
-        Family::Child { .. } | Family::Top => parent_word(family),
-    }
-}
 
 /// GetWindow の GW_OWNER の答え。
 ///
