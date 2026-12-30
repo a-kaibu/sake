@@ -10,7 +10,7 @@ use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
-use crate::d2d1::layout::{draw_text, draw_text_layout};
+use sake_d2d1_core::layouts::{DrawText, DrawTextLayout};
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use sake_d2d1_core::glyphs::DrawGlyphRun;
@@ -60,8 +60,8 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1DCRenderTarget::FillMesh"),
         Slot::Missing("ID2D1DCRenderTarget::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", draw_text)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", draw_text_layout)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", narrow step(painter) DrawText)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", narrow step(painter) DrawTextLayout)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGlyphRun", narrow step(painter) DrawGlyphRun)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTransform", narrow pure(drawing) drawings::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTransform", narrow pure(drawing) drawings::get_transform)),
