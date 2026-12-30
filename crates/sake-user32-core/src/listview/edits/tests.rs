@@ -2,12 +2,12 @@ use proptest::prelude::*;
 
 use super::{Cell, Edit, apply, remove, wants_wide};
 use crate::cases::User32Case;
-use crate::listview::testing::rows;
+use crate::listview::rows::Row;
 
 proptest! {
     #[test]
     fn an_edit_tells_only_about_the_first_column(subitem in 0u32..3, item in 0u32..4, param in any::<u32>()) {
-        let mut rows = rows(2);
+        let mut rows = Row::blank(2);
         let edit = Edit { item, mask: 0x0001 | 0x0004, subitem, cell: Cell::Set(Some(vec![65])), param };
         let told = apply(&mut rows, edit);
         let present = usize::try_from(item).is_ok_and(|item| item < 2);
@@ -18,7 +18,7 @@ proptest! {
 
     #[test]
     fn removing_a_row_moves_the_mark(count in 1usize..5, item in 0u32..8, at in 0u32..8) {
-        let mut rows = rows(count);
+        let mut rows = Row::blank(count);
         let mut mark = Some(at);
         remove(&mut rows, &mut mark, item);
         let removed = usize::try_from(item).is_ok_and(|item| item < count);

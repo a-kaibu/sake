@@ -10,8 +10,7 @@
 //! - 親がフォーカスを手放すのを拒むと、フォーカスは移らず、相手の他の欄だけが変わる (知らせの欄は尋ねたまま)。
 //! - -1 (全ての項目) で選ぶときとフォーカスを外すときは全ての項目に CHANGING を送り、選びを外すときは選んだ項目だけに送る。
 //!   親が一つを拒んでも TRUE。一つしか選べない一覧の全ての選びは何もせず FALSE。
-//! - 項目を消すときは、先に選びを外し、フォーカスがあって他の項目があれば次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM を
-//!   送る。
+//! - 項目を消すときは、先に選びを外し、フォーカスがあって他の項目があれば次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM を送る。
 
 use sake_save::Save;
 pub mod column;
@@ -28,8 +27,6 @@ pub mod rows;
 pub mod scroll;
 pub mod search;
 pub mod spot;
-#[cfg(test)]
-mod testing;
 #[cfg(test)]
 mod tests;
 pub use mark::{Removed, mark_deleted, mark_inserted};

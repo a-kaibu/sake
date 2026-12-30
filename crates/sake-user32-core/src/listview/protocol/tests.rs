@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::{Move, asked, commit, released, start};
 use crate::listview::{Change, FOCUSED, Plan, SELECTED};
-use crate::listview::testing::rows;
+use crate::listview::rows::Row;
 
 fn plan(item: u32, release: Option<u32>) -> Plan {
     let change = |item| Change { item, mask: FOCUSED | SELECTED, bits: FOCUSED | SELECTED };
@@ -12,7 +12,7 @@ fn plan(item: u32, release: Option<u32>) -> Plan {
 proptest! {
     #[test]
     fn a_plan_for_a_missing_row_does_nothing(count in 0usize..4, item in 0u32..8, counts in any::<bool>()) {
-        let moves = start(&rows(count), plan(item, None), counts);
+        let moves = start(&Row::blank(count), plan(item, None), counts);
         prop_assert_eq!(moves.is_empty(), usize::try_from(item).is_ok_and(|item| item >= count));
     }
 
@@ -38,7 +38,7 @@ proptest! {
 
     #[test]
     fn a_commit_reports_only_a_difference(item in 0u32..4, state in 0u32..4, mark in proptest::option::of(0u32..4)) {
-        let mut rows = rows(4);
+        let mut rows = Row::blank(4);
         let mut kept = mark;
         let change = Change { item, mask: FOCUSED | SELECTED, bits: state };
         let was = commit(&mut rows, &mut kept, change, change);
