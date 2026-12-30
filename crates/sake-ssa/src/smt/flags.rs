@@ -183,10 +183,23 @@ fn value<M: Isa>(prefix: char, step: &Step<M>, form: Form) -> String {
     };
     let word = M::Word::BITS;
     let a = form.cut(&format!("{prefix}{}", lazy.a.0), bits, word);
+    let shift = matches!(kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
     let b = form.cut(&format!("{prefix}{}", lazy.b.0), bits, word);
+    let b = if shift && !arm && matches!(form, Form::Bits) {
+        let mask = if bits == 64 { 63 } else { 31 };
+        format!("(bvand {b} {})", form.number(mask, bits))
+    } else {
+        b
+    };
     let prior = form.cut(&format!("{prefix}{}", lazy.prior.0), 32, word);
     let result = form.result(kind, bits);
     let flags = form.merge(lazy.op.defines(), conditions(form, kind, bits, arm), word);
+    let flags = if shift && !arm && matches!(form, Form::Bits) {
+        let unchanged = if word > 32 { format!("((_ zero_extend {}) fp)", word.saturating_sub(32)) } else { String::from("fp") };
+        format!("(ite (= fb {}) {unchanged} {flags})", form.number(0, bits))
+    } else {
+        flags
+    };
     format!("(let ((fa {a}) (fb {b}) (fp {prior})) (let ((fr {result})) {flags}))")
 }
 

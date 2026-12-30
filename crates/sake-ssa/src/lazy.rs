@@ -10,7 +10,7 @@ use sake_cpu::Reg;
 use sake_cpu::inst::Atomicity;
 
 use crate::build::{Builder, Shift3};
-use crate::ir::{Block, LazyKind, LazyOp, State, Step, Stop};
+use crate::ir::{Bin, Block, LazyKind, LazyOp, State, Step, Stop};
 
 /// 引数 `a` を置くレジスタ。
 pub const A: Reg = Reg::Eax;
@@ -28,6 +28,14 @@ pub fn materialize(op: LazyOp) -> Block {
     let (regs, prior) = b.entry();
     let (a, bb) = (regs[0], regs[1]);
     let zero = b.c(0);
+    let (a, bb, zero_count) = if matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar) {
+        let a = b.bin_c(Bin::And, a, op.width.mask());
+        let bb = b.bin_n(Bin::And, bb, 31);
+        let zero_count = b.bin(Bin::Eq, bb, zero);
+        (a, bb, Some(zero_count))
+    } else {
+        (a, bb, None)
+    };
     let (_, status) = match op.kind {
         LazyKind::Add => b.add(op.width, a, bb, zero),
         LazyKind::Sub => b.sub(op.width, a, bb, zero),
@@ -45,6 +53,10 @@ pub fn materialize(op: LazyOp) -> Block {
         LazyKind::Sar => b.shift(Shift3::Sar, op.width, a, bb),
     };
     let flags = b.with(prior, op.defines(), status);
+    let flags = match zero_count {
+        Some(zero_count) => b.select(zero_count, prior, flags),
+        None => flags,
+    };
     let eip = b.c(0);
     let after = State { regs, flags, eip };
     let step = Step { first: 0, end: 0, after, atomicity: Atomicity::Plain, lazy: None };

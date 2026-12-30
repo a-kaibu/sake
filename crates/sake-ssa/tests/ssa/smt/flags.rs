@@ -3,7 +3,7 @@
 use sake_cpu::{Flags, Width, inst::Atomicity};
 use sake_ssa::{arm64, x64};
 use sake_ssa::ir::{Block, Kind, Lazy, LazyKind, LazyOp, Node, State, Step, Stop, V128, Value};
-use sake_ssa::isa::{Entry, Isa, LazyFlags};
+use sake_ssa::isa::{Entry, FlagRecipe, Isa, LazyFlags};
 use sake_ssa::smt::{equivalence, linear_equivalence, outcome};
 use super::super::harness::z3;
 
@@ -70,11 +70,24 @@ fn lazy_flag_differences_are_visible_to_all_smt_queries() {
 fn wide_recipes<M: Isa<Word = u64>>(queries: &mut Vec<String>, state: M::State, ops: impl IntoIterator<Item = M::LazyOp>, placeholder: u64) {
     for op in ops {
         for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff_ffff_ffff, 1, 3), (u64::MAX, 1, 0xffff_ffff), (u64::MAX, 0, 3), (u64::from(u32::MAX), 0, 3), (0x80, 0x7f, 0x812)] {
+            let b = if let FlagRecipe::X86(LazyKind::Shl | LazyKind::Shr | LazyKind::Sar, bits) = op.recipe() {
+                let mask = if bits == 64 { 63 } else { 31 };
+                (b & mask).max(1)
+            } else {
+                b
+            };
             let lazy = wide_block::<M>(state, op, a, b, u64::from(prior), placeholder);
             let mut eager = lazy.clone();
             eager.steps[0].lazy = None;
             eager.nodes[3] = Node::Const(u64::from(op.flags(a, b, prior)));
-            query(queries, &lazy, &eager);
+            let shift = matches!(op.recipe(), FlagRecipe::X86(LazyKind::Shl | LazyKind::Shr | LazyKind::Sar, _));
+            if shift {
+                assert!(lazy.well_formed() && eager.well_formed());
+                queries.push(equivalence(&lazy, &eager).unwrap());
+                assert!(linear_equivalence(&lazy, &eager).is_err());
+            } else {
+                query(queries, &lazy, &eager);
+            }
         }
     }
 }
@@ -86,8 +99,8 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
     for op in LazyOp::ALL {
         // シフトは引数が幅に収まり回数が 0 でないのが契約 (0 ならフラグを変えないので遅延の形にならない)。
         let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
-        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff, 1, 3), (u32::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
-            let b = if shift { b % 31 + 1 } else { b };
+        for (a, b, prior) in [(0, 0u32, 0), (0x7fff_ffff, 1, 3), (u32::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
+            let b = if shift { (b % 31).wrapping_add(1) } else { b };
             let a = if shift { a & op.width.mask() } else { a };
             let lazy = x86_block(op, a, b, prior, 2);
             let mut eager = lazy.clone();
@@ -102,7 +115,7 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
             }
         }
     }
-    let x64_ops = (1..=40).map(|code| <x64::X64 as Isa>::LazyOp::from_code(code).unwrap());
+    let x64_ops = (1..=64).map(|code| <x64::X64 as Isa>::LazyOp::from_code(code).unwrap());
     wide_recipes::<x64::X64>(&mut queries, x64_state(), x64_ops, 2);
     wide_recipes::<arm64::Arm64>(&mut queries, arm_state(), arm64::LazyNzcv::ALL, 0);
     let answers = z3(&queries);
@@ -152,5 +165,55 @@ fn wide_lazy_flag_validity_is_visible_to_smt() {
     let placeholder = wide_block::<arm64::Arm64>(arm_state(), op, 0, 0, 0, 0x1_0000_0000);
     let mut queries = Vec::new();
     query(&mut queries, &good, &placeholder);
+    assert_eq!(z3(&queries), vec!["unsat"; queries.len()]);
+}
+
+/// 定数の 0 でない回数だけを遅延できる。値の置き換えでその契約を失ってはいけない。
+#[test]
+fn lazy_shifts_require_a_normalized_nonzero_constant() {
+    let mut queries = Vec::new();
+    for kind in [LazyKind::Shl, LazyKind::Shr, LazyKind::Sar] {
+        for width in [Width::W8, Width::W16, Width::W32] {
+            let op = LazyOp { kind, width, keeps_carry: false };
+            for b in [0, 1, 8, 16, 31, 32, 33, 64, u32::MAX] {
+                let block = x86_block(op, 0x8000_0081, b, Flags::CF | Flags::DF | 2, 2);
+                let valid = (1..=31).contains(&b);
+                assert_eq!(block.well_formed(), valid);
+                assert_eq!(block.checked_times().is_some(), valid);
+                if valid {
+                    let rewritten = sake_ssa::simplify::simplify_dedupe_owned_recycling(block.clone(), None).0;
+                    assert!(rewritten.well_formed());
+                    assert_eq!(rewritten.steps[0].lazy.and_then(|lazy| rewritten.constant(lazy.b)), Some(b));
+                    queries.push(equivalence(&block, &rewritten).unwrap());
+                } else {
+                    assert!(equivalence(&block, &block).is_err());
+                    assert!(outcome(&block, &block).is_err());
+                    assert!(linear_equivalence(&block, &block).is_err());
+                }
+            }
+            let mut dynamic = x86_block(op, 0, 1, 3, 2);
+            dynamic.nodes[1] = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Ecx));
+            assert!(!dynamic.well_formed());
+        }
+        for width in [sake_x64::Width::W8, sake_x64::Width::W16, sake_x64::Width::W32, sake_x64::Width::W64] {
+            let op = LazyOp { kind, width, keeps_carry: false };
+            let max = if width == sake_x64::Width::W64 { 63 } else { 31 };
+            for b in [0, 1, 31, 32, 63, 64, 65, u64::MAX] {
+                let block = wide_block::<x64::X64>(x64_state(), op, 0x8000_0000_8000_0081, b, 3, 2);
+                let valid = (1..=max).contains(&b);
+                assert_eq!(block.well_formed(), valid);
+                assert_eq!(block.checked_times().is_some(), valid);
+                if valid {
+                    let rewritten = sake_ssa::simplify::simplify_dedupe_owned_recycling(block.clone(), None).0;
+                    assert!(rewritten.well_formed());
+                    assert_eq!(rewritten.steps[0].lazy.and_then(|lazy| rewritten.constant(lazy.b)), Some(b));
+                    queries.push(equivalence(&block, &rewritten).unwrap());
+                } else {
+                    assert!(equivalence(&block, &block).is_err());
+                    assert!(linear_equivalence(&block, &block).is_err());
+                }
+            }
+        }
+    }
     assert_eq!(z3(&queries), vec!["unsat"; queries.len()]);
 }
