@@ -11,43 +11,32 @@ use super::objects::creating;
 use sake_windowscodecs_core::metadata::creating as creations;
 use sake_num::{Absent, OrAbsent};
 
-use sake_image::{Container, Entry, Found, Kind, Miss, Place, Value};
+use sake_image::{Container, Entry, Kind, Place};
 
 use super::Windowscodecs;
 pub(super) use sake_windowscodecs_core::metadata::state::{Asked, MetaReader, Source};
 use sake::win::step::Guest;
 use sake_windowscodecs_core::metadata::calls;
+use sake_windowscodecs_core::metadata::query;
 pub(super) use sake_windowscodecs_core::metadata::listing::Stir;
-use super::cases::WindowscodecsCase;
-use super::decoder::{Decoding, container_guid, faulted};
+use super::decoder::{Decoding, container_guid};
 use super::frame;
-use super::loads;
-use super::needs;
-use super::objects::{Face, Halt, Object, given, made, object, releasing, retain, settled, shown, write, counting};
+use super::objects::{Halt, Object, releasing, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::ComObject;
+use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::companions::Deed;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 
-#[cfg(kani)]
-use naming::missed;
-#[cfg(kani)]
-use values::vector;
-
 mod values;
-mod naming;
+mod querying;
 
 pub(super) use values::{placed};
-use values::{VT_UNKNOWN, laid, variant};
-use naming::named;
+use querying::querying;
 
 
 /// IWICMetadataQueryReader。並びは wincodec.h の宣言の順。
@@ -60,7 +49,7 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", pure(listings) calls::get_container_format)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", pure(listings) calls::get_location)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", get_metadata_by_name)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", step(querying) query::GetMetadataByName)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", step(creating) creations::GetEnumerator)),
     ],
 };
@@ -131,15 +120,6 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
     Ok(())
 }
 
-/// `this` の読み手。
-///
-/// # 契約
-/// - 拒む: 読み手のポインタでなければ `NotWicObject` で止まる
-/// - 後: 読み手の写し @test(sake::guests wicmeta::the_default_host_matches_windows)
-fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<MetaReader, End> {
-    if let Object::Reader(reader) = object(ctx, api, this)? { Ok(reader.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
-}
-
 /// 表の行が借りる状態。
 pub(crate) fn listings<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
     let process = ctx.process();
@@ -183,17 +163,3 @@ impl calls::Listings for Windowscodecs {
         }
     }
 }
-
-/// IWICMetadataQueryReader::GetMetadataByName。
-///
-/// # 契約
-/// - 拒む: 読み手でない物と、答えを測っていない塊と名前なら `End`。読めないか書けなければ access violation
-/// - 後: 名前の NULL は E_INVALIDARG。見つかれば値を書いて S_OK (書く所の NULL は書かないだけ)、無ければその訳の答え @test(sake::guests wicnames::the_default_host_matches_windows) @test(sake::guests wicnumbers::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 塊を探した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-fn get_metadata_by_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    settled(named(ctx, this.0, name, out))
-}
-
-#[cfg(kani)]
-mod proofs;
