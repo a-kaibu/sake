@@ -3,9 +3,9 @@
 
 mod devices;
 pub(super) use sake_dsound_core::bytes::u32_at;
-pub(super) use sake_dsound_core::result::{DSERR_ALREADYINITIALIZED, DSERR_INVALIDCALL, DS_OK, E_INVALIDARG};
+pub(super) use sake_dsound_core::result::{DSERR_INVALIDCALL, DSERR_NODRIVER, DS_OK, E_INVALIDARG};
 use self::devices::{direct_sound_create, direct_sound_create8, direct_sound_enumerate_a};
-pub(super) use self::devices::{names_device, activate};
+pub(super) use self::devices::activate;
 mod buffers;
 pub(super) use self::buffers::{create_sound_buffer, duplicate_sound_buffer};
 mod unknown;
@@ -33,10 +33,6 @@ pub static APIS: [Api; 3] = [
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// E_NOTIMPL。
 const E_NOTIMPL: u32 = 0x8000_4001;
-/// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。
-pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
-pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
-pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
 /// IID_IDirectSound。
 pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279AFA83_4981_11CE_A521_0020AF0BE560);
