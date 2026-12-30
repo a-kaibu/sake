@@ -5,6 +5,7 @@ use sake_winapi::args::{Bool32, ComObject, Index, Number, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
+use super::copy_out;
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, E_INVALIDARG};
@@ -31,10 +32,8 @@ pub fn set_material(mut state: Surfaces<'_>, (this, data): (ComObject, Va)) -> R
 /// # Errors
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
-pub fn get_material(mut state: Surfaces<'_>, (this, data): (ComObject, Va)) -> Result<Answer, Halt> {
-    let material = state.table.device7(this.0)?.material;
-    state.put_words(data, &material)?;
-    Ok(Answer::new(DD_OK))
+pub fn get_material(state: Surfaces<'_>, (this, data): (ComObject, Va)) -> Result<Answer, Halt> {
+    copy_out(state, (this, data), |device| device.material)
 }
 
 /// 光を据える。方向が零の方向光と、theta が phi より大きいスポットは E_INVALIDARG (d3d7light.golden)。
