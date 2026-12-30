@@ -2079,6 +2079,7 @@ dependencies = [
  "sake-font",
  "sake-geom",
  "sake-host",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
