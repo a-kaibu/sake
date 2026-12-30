@@ -27,6 +27,9 @@ pub(super) const GRAYSCALE: u32 = 2;
 /// D2D1_TEXT_ANTIALIAS_MODE_ALIASED。
 pub(super) const ALIASED: u32 = 3;
 
+/// DWRITE_FONT_SIMULATIONS の斜体。
+pub(super) const OBLIQUE: u32 = 2;
+
 /// DWRITE_MEASURING_MODE の NATURAL (丸めない設計の送り幅)。
 pub(super) const MEASURED_NATURAL: u32 = 0;
 

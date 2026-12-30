@@ -102,12 +102,50 @@ pub fn fitted_image(contours: &[Vec<Point>], dropout: Dropout, smear: Option<Sme
     })
 }
 
+/// 分数 `top` / `bottom` に最も近い整数 (半分は 0 から遠い方)。`bottom` は正。
+fn outward(top: i64, bottom: i64) -> i64 {
+    let size = floor_div(top.saturating_abs().saturating_mul(2).saturating_add(bottom), bottom.saturating_mul(2));
+    size.saturating_mul(top.signum())
+}
+
 /// [`placed`] の、半分を 0 から遠い方へ丸める版 (対称なグリッドフィットの印の無い大きさの DirectWrite)。
 fn placed_outward(units: i16, ppem: u32, upm: u16) -> i64 {
-    let upm = i64::from(upm);
-    let doubled = i64::from(units).saturating_mul(i64::from(ppem)).saturating_mul(128);
-    let size = floor_div(doubled.saturating_abs().saturating_add(upm), upm.saturating_mul(2));
-    size.saturating_mul(doubled.signum())
+    outward(i64::from(units).saturating_mul(i64::from(ppem)).saturating_mul(64), i64::from(upm))
+}
+
+/// 斜体の模倣の傾きの分子。分母は [`SLANT_UNITS`]。
+const SLANT: i64 = 87;
+/// 斜体の模倣の傾きの分母。
+const SLANT_UNITS: i64 = 256;
+
+/// 輪郭を置く書体: em の単位の数と、斜体の模倣をするか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Em {
+    /// em の単位の数。0 でない。
+    pub upm: u16,
+    /// 斜体を模倣して、上の点ほど右へずらすか。
+    pub oblique: bool,
+}
+
+impl From<u16> for Em {
+    fn from(upm: u16) -> Em {
+        Em { upm, oblique: false }
+    }
+}
+
+impl Em {
+    /// 輪郭の点を、em が `ppem` 画素の大きさの 1/64 画素 (y は上向き) に置く。斜体の模倣は、点の横を丸めた後に、
+    /// 高さの 87 / 256 を同じように丸めて足す (CI の Windows の guest/d2doblique.golden で測った)。
+    fn spot(self, point: OutlinePoint, ppem: u32) -> (i64, i64) {
+        let x = placed_outward(point.x, ppem, self.upm);
+        let lean = if self.oblique {
+            let high = i64::from(point.y).saturating_mul(SLANT).saturating_mul(i64::from(ppem)).saturating_mul(64);
+            outward(high, i64::from(self.upm).saturating_mul(SLANT_UNITS))
+        } else {
+            0
+        };
+        (x.saturating_add(lean), placed_outward(point.y, ppem, self.upm))
+    }
 }
 
 /// 標本を取る所のずれ (64 分の 1 画素)。
@@ -129,8 +167,8 @@ pub struct Offset {
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: 上の 1、2 の手順の標本の像の、画素ごとの三色の 0 から 255 の濃さ。灯りの無い輪郭は空の像 @test(the_alphas_match_the_measured_texture)
 #[must_use]
-pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, offset: Offset) -> Option<Image> {
-    Some(Samples::of(&spans(contours, upm, dropout, ppem, offset)?, 0).map_or_default(|samples| samples.alphas()))
+pub fn coverage(contours: &[Vec<OutlinePoint>], em: impl Into<Em>, dropout: Dropout, ppem: u32, offset: Offset) -> Option<Image> {
+    Some(Samples::of(&spans(contours, em.into(), dropout, ppem, offset)?, 0).map_or_default(|samples| samples.alphas()))
 }
 
 /// [`coverage`] の、行ごとの三色の窓の数を `tone` で直す版 (中間の ClearType の強さ)。
@@ -139,18 +177,18 @@ pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem
 /// - 拒む: [`coverage`] の拒むもの
 /// - 後: [`bits::Samples::toned`] の濃さ。灯りの無い輪郭は空の像 @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
 #[must_use]
-pub fn toned_coverage<F: Fn([u32; 3]) -> [u32; 3]>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, offset: Offset, tone: F) -> Option<Image> {
-    Some(Samples::of(&spans(contours, upm, dropout, ppem, offset)?, 0).map_or_default(|samples| samples.toned(tone)))
+pub fn toned_coverage<F: Fn([u32; 3]) -> [u32; 3]>(contours: &[Vec<OutlinePoint>], em: impl Into<Em>, dropout: Dropout, ppem: u32, offset: Offset, tone: F) -> Option<Image> {
+    Some(Samples::of(&spans(contours, em.into(), dropout, ppem, offset)?, 0).map_or_default(|samples| samples.toned(tone)))
 }
 
 /// [`coverage`] の、行ごとの灯りの範囲。
-fn spans(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<(i64, Vec<scan::Span>)>> {
+fn spans(contours: &[Vec<OutlinePoint>], em: Em, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<(i64, Vec<scan::Span>)>> {
     let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
-        let place = |point: &OutlinePoint| Point {
-            x: placed_outward(point.x, ppem, upm).saturating_mul(ACROSS).saturating_add(right.saturating_mul(64)),
-            y: placed_outward(point.y, ppem, upm).saturating_mul(DOWN).saturating_sub(down.saturating_mul(64)),
-            on: point.on,
+        let place = |point: &OutlinePoint| {
+            let (x, y) = em.spot(*point, ppem);
+            let x = x.saturating_mul(ACROSS).saturating_add(right.saturating_mul(64));
+            Point { x, y: y.saturating_mul(DOWN).saturating_sub(down.saturating_mul(64)), on: point.on }
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
@@ -169,13 +207,14 @@ pub const GRAY: i64 = 4;
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: 灯りのある画素ごとの標本の数 @test(sake::guests d2dgray::the_default_host_matches_windows)
 #[must_use]
-pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<((i64, i64), u8)>> {
+pub fn gray(contours: &[Vec<OutlinePoint>], em: impl Into<Em>, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<((i64, i64), u8)>> {
+    let em = em.into();
     let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
-        let place = |point: &OutlinePoint| Point {
-            x: placed_outward(point.x, ppem, upm).saturating_mul(GRAY).saturating_add(right.saturating_mul(64)),
-            y: placed_outward(point.y, ppem, upm).saturating_mul(GRAY).saturating_sub(down.saturating_mul(64)),
-            on: point.on,
+        let place = |point: &OutlinePoint| {
+            let (x, y) = em.spot(*point, ppem);
+            let x = x.saturating_mul(GRAY).saturating_add(right.saturating_mul(64));
+            Point { x, y: y.saturating_mul(GRAY).saturating_sub(down.saturating_mul(64)), on: point.on }
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
@@ -207,8 +246,12 @@ pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, Offset { right,
 /// - 拒む: [`solid`] の拒むもの
 /// - 後: 丸めた座標の [`solid`] @test(sake::guests d2dgray::the_default_host_matches_windows)
 #[must_use]
-pub fn aliased(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32) -> Option<Vec<(i64, i64)>> {
-    let place = |point: &OutlinePoint| Point { x: placed_outward(point.x, ppem, upm), y: placed_outward(point.y, ppem, upm), on: point.on };
+pub fn aliased(contours: &[Vec<OutlinePoint>], em: impl Into<Em>, ppem: u32) -> Option<Vec<(i64, i64)>> {
+    let em = em.into();
+    let place = |point: &OutlinePoint| {
+        let (x, y) = em.spot(*point, ppem);
+        Point { x, y, on: point.on }
+    };
     let placed: Vec<Vec<Point>> = contours.iter().map(|contour| contour.iter().map(place).collect()).collect();
     solid(&placed, Dropout::Off)
 }
