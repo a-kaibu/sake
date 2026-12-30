@@ -1,0 +1,68 @@
+//! PropSheetDlgProc のメッセージの振り分けと、続きの振り分け。
+
+use sake_winapi::args::{Hwnd, MessageNumber};
+use sake_winapi::portable::{MessageLparam, MessageWparam};
+use sake_winapi::step::Operation;
+
+use super::messages::{
+    IDCANCEL, IDOK, PSBTN_APPLYNOW, PSBTN_CANCEL, PSBTN_OK, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_COMMAND, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, opening, placing, refused, switching, words};
+use crate::cases::Comctl32Case;
+
+/// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
+pub struct SheetProc;
+
+impl Operation for SheetProc {
+    type Args = (Hwnd, MessageNumber, MessageWparam, MessageLparam);
+    type State<'a> = Sheets<'a>;
+    type Ask = Request;
+    type Next = Next;
+
+    fn start(mut state: Sheets<'_>, (hwnd, number, wparam, lparam): Self::Args) -> Procedure {
+        // 32 ビットの呼び出しの引数は下の語が値。
+        let (hwnd, value, pointer) = (hwnd.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
+        match number.0 {
+            WM_INITDIALOG => {
+                let [instance, caption, callback, page, list, pages, wide] = words::<7>(&mut state.guest, pointer)?;
+                let sheet = Sheet { instance, caption, callback, page, list, pages, wide: wide != 0 };
+                call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
+            }
+            // ページの見せ隠しの間の背景の消去は、WM_CTLCOLORDLG を送らずに 0 を答える (guest/sheettabs.golden の erased 0)。
+            WM_ERASEBKGND if state.sheets.get(&hwnd).is_some_and(|open| open.switching) => done(1),
+            // 切り替えで隠したページには、次の描画の消去の前に WM_NCPAINT が届く (guest/sheettabs.golden)。
+            WM_PAINT if state.sheets.get(&hwnd).is_some_and(|open| open.hidden != 0) => switching::uncovered(&mut state, hwnd),
+            PSM_PRESSBUTTON if value == PSBTN_OK => closing::begin(&state, hwnd, closing::Intent::Accept),
+            PSM_PRESSBUTTON if value == PSBTN_CANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
+            PSM_SETCURSEL if pointer == 0 => switching::switch(&state, hwnd, value),
+            PSM_PRESSBUTTON if value == PSBTN_APPLYNOW => closing::begin(&state, hwnd, closing::Intent::Apply),
+            PSM_CHANGED => apply::changed(&state, hwnd, value),
+            PSM_GETCURRENTPAGEHWND => apply::current(&state, hwnd),
+            PSM_FIRST..=PSM_LAST => Err(refused(Comctl32Case::SheetMessage)),
+            // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
+            WM_COMMAND if value == IDOK => closing::begin(&state, hwnd, closing::Intent::Accept),
+            WM_COMMAND if value == IDCANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
+            _ => done(0),
+        }
+    }
+
+    fn resume(state: Sheets<'_>, next: Next, reply: Told) -> Procedure {
+        resumed(state, next, reply)
+    }
+}
+
+/// 呼んだ関数が戻った後の `next` を、役割の段で続ける。
+///
+/// # 契約
+/// - 拒む: 測っていない形
+/// - 後: 次の呼び出し @test(sake::guests sheetinit::the_default_host_matches_windows)
+pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedure {
+    match next {
+        Next::Opening(stage) => opening::resumed(&mut state, stage, reply),
+        Next::Placing(stage) => placing::resumed(&mut state, stage, reply),
+        Next::Activation(stage) => activation::resumed(&mut state, stage, reply),
+        Next::Closing(stage) => closing::resumed(&mut state, stage, reply),
+        Next::Apply(stage) => apply::resumed(&mut state, stage, reply),
+        Next::Switching(stage) => switching::resumed(&mut state, stage, reply),
+    }
+}

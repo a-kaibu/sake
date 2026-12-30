@@ -40,6 +40,8 @@ pub enum Library {
     Gdi32,
     /// uxtheme.dll。
     Uxtheme,
+    /// sake の user32 の口 (sakeuser32.dll)。
+    Sakeuser32,
 }
 
 impl Function {

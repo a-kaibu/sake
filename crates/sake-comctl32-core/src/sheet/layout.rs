@@ -15,7 +15,7 @@ pub struct Extent {
 use sake_save::Save;
 
 /// 左上と大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Area {
     /// 左。
     pub x: i32,
