@@ -3,7 +3,7 @@
 use super::super::api::procedure_args;
 use super::super::{Encoding, Hwnd};
 use crate::cases::User32Case;
-use crate::wintext::carries_text;
+use crate::wintext::converts;
 use crate::User;
 use sake::end::End;
 use sake::guest::Va;
@@ -50,7 +50,7 @@ fn aware_of_wide(user: &User, hwnd: Hwnd, proc: Va) -> bool {
 }
 
 /// # 契約
-/// - 拒む: NULL の手続き、A で登録したクラスの手続き ([`aware_of_wide`] のものの他) へ文字を運ぶメッセージ ([`carries_text`]、変換を測っていない) を渡すなら `End`
+/// - 拒む: NULL の手続き、A で登録したクラスの手続き ([`aware_of_wide`] のものの他) へ中身の変わるメッセージ ([`converts`]、変換を測っていない) を渡すなら `End`
 /// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。最後のエラーを変えない (guest/wideclass.golden の call) @test(sake::guests wideclass::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -58,7 +58,7 @@ pub(crate) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
     if proc.get() == 0 {
         return Err(unsupported(API, User32Case::NullWindowProc));
     }
-    if carries_text(message.0)
+    if converts(message, sake::win::portable::MessageWparam(u64::from(wparam.0)))
         && !aware_of_wide(ctx.dll(), hwnd, proc)
         && ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Ansi))
     {

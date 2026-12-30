@@ -1,15 +1,12 @@
 //! A と W の関数の、文字列の読み書きの違い。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::run::CodePage;
-use sake::win::abi::{self, Guest};
-use sake::win::api::unsupported;
+use sake_core::end::Case;
+use sake_kernel32_core::codepage::cp932::{self, Invalid};
+use sake_kernel32_core::codepage::{CodePage, cp932_bytes, western_fit, western_unit};
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Halt, refuse_fault};
+
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{cp932_bytes, western_fit, western_unit};
-use crate::User;
 
 /// 文字列を読む最も長い単位の数。
 const TEXT_LIMIT: usize = 4096;
@@ -24,34 +21,23 @@ pub enum Text {
 }
 
 impl Text {
-    /// 既定の ANSI コードページの A の関数の単位。
+    /// 番地 `at` の 0 で終わる文字列を UTF-16 で読む。
+    ///
+    /// # Errors
+    ///
+    /// 読めないか長すぎる文字列、932 で正しくない CP932 は扱わない。
     ///
     /// # 契約
-    /// - 後: スレッドの既定のコードページの `Ansi` @test(sake::guests menuwide::the_default_host_matches_windows)
-    pub const fn narrow(ctx: &Ctx<'_, '_, User>) -> Text {
-        Text::Ansi(ctx.core().code_page)
-    }
-
-    /// ゲストの 0 で終わる文字列を UTF-16 にする。
-    ///
-    /// # 契約
-    /// - 拒む: 読めない・長すぎる文字列、932 で CP932 として正しくない文字列、kome の失敗なら `End`
-    /// - 後: W はそのままの単位、A はコードページで変換した単位 (1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests insertmenu::the_default_host_matches_windows)
-    /// - 失敗: 変えうる ctx — 読む途中で止まる @test(sake::guests menuwide::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &mut Ctx<User>, &str, u32) -> Result<Vec<u16>, End>)]
-    pub fn read(self, ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<Vec<u16>, End> {
-        let refused = unsupported(api, User32Case::UnreadableOrLongName);
-        let process = ctx.core().process;
+    /// - 後: ワイドはそのまま、ANSI はコードページで広げる @test(names_read_in_the_code_page) @test(sake::guests menuwide::the_default_host_matches_windows)
+    pub fn read(self, guest: &mut Guest<'_>, at: Va) -> Result<Vec<u16>, Halt> {
+        let refused = || Halt::Refused(Case::from(User32Case::UnreadableOrLongName));
         match self {
-            Text::Wide => {
-                let Ok(Some(text)) = abi::read_wide(process, ctx.env(), Va::new(at), TEXT_LIMIT).or_fault()? else { return Err(refused) };
-                Ok(text.units().to_vec())
-            }
+            Text::Wide => refuse_fault(guest.wide_string(at, TEXT_LIMIT), User32Case::UnreadableOrLongName)?.ok_or_else(refused),
             Text::Ansi(pages) => {
-                let Ok(Some(bytes)) = abi::read_c_string(process, ctx.env(), Va::new(at), TEXT_LIMIT).or_fault()? else { return Err(refused) };
+                let bytes = refuse_fault(guest.c_string(at, TEXT_LIMIT), User32Case::UnreadableOrLongName)?.ok_or_else(refused)?;
                 match pages {
                     CodePage::Western => Ok(bytes.iter().map(|&byte| western_unit(byte)).collect()),
-                    CodePage::Japanese => cp932::decode(&bytes, Invalid::Fail).map_err(|_| unsupported(api, User32Case::NameInvalidCp932In932)),
+                    CodePage::Japanese => cp932::decode(&bytes, Invalid::Fail).map_err(|_| Halt::Refused(Case::from(User32Case::NameInvalidCp932In932))),
                 }
             }
         }
@@ -85,6 +71,7 @@ impl Text {
     ///
     /// # 契約
     /// - 後: `length` は文字列の単位の数。`written` は [`fitting`] の数 (932 で 2 バイトの文字の途中になるなら [`whole`] の数) で、`bytes` はその単位と終わりの 0。入れ物が 0 個なら何も書かない @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
+    #[must_use]
     pub fn copy(self, units: &[u16], capacity: Option<usize>) -> Copied {
         let mut bytes = self.encoded(units);
         let width = self.width();
@@ -143,3 +130,5 @@ pub struct Copied {
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;

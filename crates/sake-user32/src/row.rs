@@ -16,6 +16,9 @@ macro_rules! row {
             ..ROW
         }
     }};
+    ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr, $first:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..row!($dll, $name, pure($view) $handler, $first) }
+    };
     ($dll:ident, $name:literal, step($view:expr) $operation:ty) => {
         row!($dll, $name, step($view) $operation, $crate::frame::FirstUse::UNMEASURED)
     };

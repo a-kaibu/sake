@@ -33,7 +33,7 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — [`get`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
-    let text = Text::narrow(ctx);
+    let text = Text::Ansi(ctx.core().code_page);
     get(ctx, "GetMenuStringA", text, args)
 }
 

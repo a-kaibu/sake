@@ -1,6 +1,7 @@
 //! comctl32 の帯が user32 に頼むもの: 画面の書体 (Segoe UI の 9 ポイント) とその文字の寸法、CREATESTRUCT の様式。
 
 use sake::end::End;
+use sake_num::OrAbsent as _;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -97,4 +98,35 @@ pub fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, change: impl FnOnce(u32, 
     };
     (window.style, window.ex_style) = change(window.style, window.ex_style);
     true
+}
+
+/// 手続きが見る、そのウィンドウのスレッドの入力の様子。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Input {
+    /// ウィンドウに鍵盤の焦点があるか。
+    pub focused: bool,
+    /// Shift を押しているか。
+    pub shift: bool,
+    /// Ctrl を押しているか。
+    pub control: bool,
+    /// 最後に取り出したメッセージの時刻。
+    pub time: u32,
+}
+
+/// ウィンドウ `hwnd` のスレッドの入力の様子。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウは `None`
+/// - 後: 焦点、Shift と Ctrl、時刻 @test(sake::guests treeview::the_default_host_matches_windows)
+#[must_use]
+pub fn input(user: &User, hwnd: sake::win::args::Hwnd) -> Option<Input> {
+    let thread = user.window(hwnd.0)?.thread;
+    let queue = user.queues.get(&thread);
+    let down = |vk| queue.is_some_and(|queue| queue.keys.key_state(sake_input_core::key::Vk(vk)) & 0x8000 != 0);
+    Some(Input {
+        focused: queue.is_some_and(|queue| queue.focus.hwnd() == Some(hwnd)),
+        shift: down(0x10),
+        control: down(0x11),
+        time: queue.map(|queue| queue.last.time).absent(sake_num::Absent::Unset, 0),
+    })
 }

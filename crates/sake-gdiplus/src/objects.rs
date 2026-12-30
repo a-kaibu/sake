@@ -110,6 +110,11 @@ impl Objects {
         (&mut self.made, &mut self.paths)
     }
 
+    /// 切り抜きの関数が使う描く先の表。
+    pub(super) const fn graphics_table(&mut self) -> &mut BTreeMap<u32, Graphics> {
+        &mut self.graphics
+    }
+
     /// 筆の関数が使う表: これまでに渡した物の数、筆、行列、道の表。
     pub(super) const fn brush_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Brush>, &mut BTreeMap<u32, Matrix>, &BTreeMap<u32, Path>) {
         (&mut self.made, &mut self.brushes, &mut self.matrices, &self.paths)

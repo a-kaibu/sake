@@ -166,7 +166,7 @@ process_globals = []
 
 [component.sake-comctl32-core]
 about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-core", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "libm", "sake-core", "sake-gdi32-core", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -818,7 +818,7 @@ process_globals = []
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-float", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-cpu", "sake-float", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["libm", "proptest"]
 unsafe = false
 host_io = []
