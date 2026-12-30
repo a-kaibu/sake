@@ -1,55 +1,22 @@
 //! 面の色のキーと色表: 色のキー、色表を面に付けること、色表の色。
 
 use super::screen::{present, repaint};
-use super::surface::pixels_of;
 use sake_ddraw_core::palette;
 use sake::win::args::{ComObject, DataLength, Flags, Index};
 use super::api::*;
 use super::refs::{drop_ref, retain, surface_version};
 use sake_ddraw_core::creation::DDSCAPS2_MIPMAPSUBLEVEL;
 use super::faces::SurfaceVersion;
-use super::desc::{ColorKey, Layout};
 use super::{Entries, Palette};
 use sake::end::End;
 use sake::win::kernel32::vm::ended;
-use sake_ddraw_core::palette::calls::{entry_range, key_flags};
+use sake_ddraw_core::palette::calls::entry_range;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::guest::Va;
 use sake::win::{Reply, state};
 
-const DDERR_NOTONMIPMAPSUBLEVEL: u32 = 0x8876_025b;
-
-/// # 契約
-/// - 拒む: 面でない、主面、読めないキーなら `End`。IDirectDrawSurface7 のミップマップの下の段は DDERR_NOTONMIPMAPSUBLEVEL @test(sake::guests ddparts::the_default_host_matches_windows)。
-///   次に [`key_flags`] の誤りと、DDCKEY_COLORSPACE の低い値と高い値の違うキーは DDERR_NOCOLORKEYHW
-/// - 後: 面の転送元の色のキーを、渡された低い値のままにして DD_OK。NULL ならキーを外す @test(sake::guests ddflags::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — キーを読むために借りる。面は変えない
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
-pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (ComObject, Flags, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::SetColorKey";
-    let current = surface(ctx.dll(), API, this.0)?;
-    pixels_of(current, API)?;
-    if current.caps.caps2 & DDSCAPS2_MIPMAPSUBLEVEL != 0 && surface_version(ctx.dll(), API, this.0)? == SurfaceVersion::Seventh {
-        return Ok(Reply::Return(DDERR_NOTONMIPMAPSUBLEVEL));
-    }
-    // 実機: NULL はキーを外して DD_OK (ddraw.golden の keynone)。
-    if let Some(error) = key_flags(flags.0) {
-        return Ok(Reply::Return(error));
-    }
-    if key.get() == 0 {
-        surface_mut(ctx.dll_mut(), API, this.0)?.key = None;
-        return Ok(Reply::Return(DD_OK));
-    }
-    let ColorKey { low, high } = ColorKey::read(&read_in(ctx, API, key.get(), ColorKey::LEN)?).ok_or(state("構造体の長さ"))?;
-    // 実機: DDCKEY_COLORSPACE の無いキーは high を見ない (ddflags.golden の setkey.range、d3d7ckey.golden の keyrange・keylow)。
-    // 範囲のキーは、転送が範囲を扱えないので拒む。
-    if flags.0 & DDCKEY_COLORSPACE != 0 && low != high {
-        return Ok(Reply::Return(DDERR_NOCOLORKEYHW));
-    }
-    surface_mut(ctx.dll_mut(), API, this.0)?.key = Some(low);
-    Ok(Reply::Return(DD_OK))
-}
+use sake_ddraw_core::codes::DDERR_NOTONMIPMAPSUBLEVEL;
 
 /// # 契約
 /// - 拒む: 面でないか、色表でないハンドルなら `End`。8 ビットの面と 256 色の色表の組でなければ DDERR_INVALIDPIXELFORMAT、

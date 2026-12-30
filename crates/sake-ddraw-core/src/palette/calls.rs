@@ -9,7 +9,10 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
-use crate::codes::{DD_OK, DDCKEY_COLORSPACE, DDCKEY_DESTBLT, DDCKEY_DESTOVERLAY, DDCKEY_SRCBLT, DDCKEY_SRCOVERLAY, DDERR_ALREADYINITIALIZED, DDERR_INVALIDPARAMS, DDERR_NOCOLORKEY, DDERR_NOCOLORKEYHW, DDERR_NOPALETTEATTACHED, E_FAIL};
+use crate::codes::{DD_OK, DDCKEY_COLORSPACE, DDCKEY_DESTBLT, DDCKEY_DESTOVERLAY, DDCKEY_SRCBLT, DDCKEY_SRCOVERLAY, DDERR_ALREADYINITIALIZED, DDERR_INVALIDPARAMS, DDERR_NOCOLORKEY, DDERR_NOCOLORKEYHW, DDERR_NOPALETTEATTACHED, DDERR_NOTONMIPMAPSUBLEVEL, E_FAIL};
+use crate::creation::DDSCAPS2_MIPMAPSUBLEVEL;
+use crate::device7::broken;
+use crate::faces::SurfaceVersion;
 use crate::objects::Table;
 use crate::palette::{Run, colors, span};
 use crate::planes::Entries;
@@ -35,6 +38,41 @@ pub const fn key_flags(flags: u32) -> Option<u32> {
     } else {
         None
     }
+}
+
+/// 面の転送元の色のキーを、渡された低い値のままにして DD_OK。NULL ならキーを外す。
+///
+/// # Errors
+///
+/// 面でない、主面、読めないキーなら扱わない使い方。
+///
+/// # 契約
+/// - 後: IDirectDrawSurface7 のミップマップの下の段は DDERR_NOTONMIPMAPSUBLEVEL、次に [`key_flags`] の誤り。DDCKEY_COLORSPACE の低い値と高い値の違うキーは、転送が範囲を扱えないので DDERR_NOCOLORKEYHW @test(sake::guests ddflags::the_default_host_matches_windows) @test(sake::guests ddparts::the_default_host_matches_windows)
+pub fn set_color_key(mut state: Surfaces<'_>, (this, flags, key): (ComObject, Flags, Va)) -> Result<Answer, Halt> {
+    let current = state.table.surface(this.0)?;
+    if current.backing.is_none() {
+        return Err(Halt::Refused(DdrawCase::PrimaryDirectAccess.into()));
+    }
+    let sublevel = current.caps.caps2 & DDSCAPS2_MIPMAPSUBLEVEL != 0;
+    if sublevel && state.table.surface_version(this.0)? == SurfaceVersion::Seventh {
+        return Ok(Answer::new(DDERR_NOTONMIPMAPSUBLEVEL));
+    }
+    // 実機: NULL はキーを外して DD_OK (ddraw.golden の keynone)。
+    if let Some(error) = key_flags(flags.0) {
+        return Ok(Answer::new(error));
+    }
+    if key.get() == 0 {
+        state.table.surface_mut(this.0)?.key = None;
+        return Ok(Answer::new(DD_OK));
+    }
+    let bytes = state.read(key, host_len(ColorKey::LEN))?;
+    let ColorKey { low, high } = ColorKey::read(&bytes).ok_or(broken("構造体の長さ"))?;
+    // 実機: DDCKEY_COLORSPACE の無いキーは high を見ない (ddflags.golden の setkey.range、d3d7ckey.golden の keyrange・keylow)。
+    if flags.0 & DDCKEY_COLORSPACE != 0 && low != high {
+        return Ok(Answer::new(DDERR_NOCOLORKEYHW));
+    }
+    state.table.surface_mut(this.0)?.key = Some(low);
+    Ok(Answer::new(DD_OK))
 }
 
 /// 低い値と高い値を共にキーにした DDCOLORKEY を書いて DD_OK。宛先のキーと、決めていない転送元のキーは DDERR_NOCOLORKEY、ほかの旗は
