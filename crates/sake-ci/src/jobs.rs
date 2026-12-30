@@ -52,6 +52,25 @@ fn profiles_changed(change: &Change) -> bool {
     change.file("Cargo.toml").is_some_and(|file| profiles(&file.old) != profiles(&file.new))
 }
 
+/// Node の計測にだけ使い、計測する二つの実行ファイルを作るときには読まないもの。
+#[must_use]
+pub fn external_to_binaries(path: &str) -> bool {
+    path.starts_with("node/") || path.starts_with("crates/sake-node/tests/") || matches!(path, "README.md" | "docs/browser.md" | "docs/measurements.md" | "docs/bench.json" | "docs/memory-budget.json" | "crates/sake-testkit/src/bin/sake-guest.rs")
+}
+
+/// 性能のゲートのうち、変更が届くもの。どちらにも入る crate や作り方を変えたら、前後を両方で比べる。
+fn bench_parts(change: &Change, both: bool) -> &'static str {
+    if !both && !change.files.is_empty() {
+        if change.paths().all(|path| external_to_binaries(path) || path.starts_with("crates/sake-node/src/")) {
+            return r#"["node"]"#;
+        }
+        if change.paths().all(|path| path.starts_with("crates/sake-bench/src/") || path.starts_with("crates/sake-census/src/")) {
+            return r#"["counts"]"#;
+        }
+    }
+    r#"["node","counts"]"#
+}
+
 /// ci.yml のジョブの名前 -> 本文。
 fn bodies(text: Option<&str>) -> BTreeMap<&str, Vec<&str>> {
     let mut found: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
@@ -160,6 +179,7 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
         Choice::Some(count) => count,
     };
     plan.insert("test-shares", shares(count, TESTS_PER_JOB));
+    plan.insert("bench-parts", bench_parts(change, everything || edited.contains("bench")).to_owned());
     plan.insert("kani-shares", shares(selected.proofs, PROOFS_PER_JOB));
     plan.insert("chosen-trials", benched.into_iter().collect::<Vec<_>>().join(" "));
     plan.insert("chosen-stages", staged.into_iter().collect::<Vec<_>>().join(" "));
