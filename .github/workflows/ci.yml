@@ -665,7 +665,13 @@ jobs:
       - name: 実機の比較 (guest/*.golden)
         env:
           CHOSEN: ${{ matrix.chosen }}
-        run: read -ra chosen <<< "$CHOSEN" && native-guest windows windows-2025 "${chosen[@]}"
+        run: |
+          read -ra chosen <<< "$CHOSEN"
+          # 組の名前の列は引数だけで渡す。ゲストの環境ブロックの大きさを組ごとに変えず、分割前の全件照合と揃える。
+          if [[ ${chosen[0]:-} == --part ]]; then
+            export CHOSEN=ALL
+          fi
+          native-guest windows windows-2025 "${chosen[@]}"
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         with:
