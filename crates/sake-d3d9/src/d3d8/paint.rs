@@ -24,7 +24,7 @@ impl Carry<D3d8> for Paint {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d8>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
         match self {
             Paint::Whole { window, pixels } => show(ctx, window.0, pixels)?,
-            Paint::Part { window, pixels, surface, axes, width } => draw(ctx, window.0, |canvas| stretch(&pixels, surface, axes, Window { pixels: canvas, width }))?,
+            Paint::Part { window, pixels, surface, across, down, width } => draw(ctx, window.0, |canvas| stretch(&pixels, surface, (across, down), Window { pixels: canvas, width }))?,
         }
         Ok(Carried::Now((), keep))
     }

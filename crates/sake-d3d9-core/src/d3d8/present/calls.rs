@@ -54,8 +54,10 @@ pub enum Paint {
         pixels: Vec<u8>,
         /// 裏の面の大きさ。
         surface: Size<u32>,
-        /// 横と縦の写し方。
-        axes: (Axis, Axis),
+        /// 横の写し方。
+        across: Axis,
+        /// 縦の写し方。
+        down: Axis,
         /// クライアント領域の幅。
         width: u32,
     },
@@ -138,7 +140,7 @@ fn show<K: Chained>(state: Presenter<'_, K>, (this, source, target, over, region
     let found = windows.get(&window).ok_or_else(|| refused(D3d8Case::WindowMissing))?;
     let (width, height) = found.client().size();
     let client = Size { width, height };
-    let Some(axes) = placed(Presented { source, target, surface, client }) else { return Ok(Step::Done(Answer::new(INVALIDCALL))) };
+    let Some((across, down)) = placed(Presented { source, target, surface, client }) else { return Ok(Step::Done(Answer::new(INVALIDCALL))) };
     let mut covered = false;
     for covering in full.values_mut().filter(|covering| covering.window == chain.window) {
         covering.presented = true;
@@ -154,7 +156,7 @@ fn show<K: Chained>(state: Presenter<'_, K>, (this, source, target, over, region
         }
         Paint::Whole { window, pixels }
     } else {
-        Paint::Part { window, pixels, surface, axes, width }
+        Paint::Part { window, pixels, surface, across, down, width }
     };
     Ok(Step::Ask(paint, Shown { this: this.0, full: covered }))
 }

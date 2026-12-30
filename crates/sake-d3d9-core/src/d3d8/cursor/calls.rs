@@ -141,10 +141,10 @@ impl<K: Deviced + 'static> Operation for SetCursorPosition<K> {
     /// - 拒む: IDirect3DDevice8 でなければ止まる
     /// - 後: 装置の印があれば SetCursorPos と同じ動きを頼み、無ければ何もしない @test(super::tests::a_device_without_a_cursor_leaves_the_pointer)
     fn start(state: Resourcing<'_, K>, (this, x, y, _): Self::Args) -> Result<Step<Warp, ()>, Halt> {
-        Ok(match *held(state.objects, this)? {
-            Some(_) => Step::Ask(Warp(Point { x: x.0, y: y.0 }), ()),
-            None => Step::Done(Answer::new(0)),
-        })
+        if held(state.objects, this)?.is_none() {
+            return Ok(Step::Done(Answer::new(0)));
+        }
+        Ok(Step::Ask(Warp(Point { x: x.0, y: y.0 }), ()))
     }
 
     fn resume(_: Resourcing<'_, K>, (): (), (): ()) -> Result<Step<Warp, ()>, Halt> {
@@ -167,10 +167,8 @@ impl<K: Deviced + 'static> Operation for ShowCursor<K> {
     /// - 拒む: IDirect3DDevice8 でなければ止まる
     /// - 後: 装置の印が無ければ 0。あれば据えるか今のカーソルを無くすことを頼み、答えは今まで装置の印だったか @test(super::tests::showing_answers_whether_it_was_shown)
     fn start(state: Resourcing<'_, K>, (this, show): Self::Args) -> Result<Step<Reveal, ()>, Halt> {
-        Ok(match *held(state.objects, this)? {
-            Some(cursor) => Step::Ask(Reveal { cursor, show: show.0 != 0 }, ()),
-            None => Step::Done(Answer::new(0)),
-        })
+        let Some(cursor) = *held(state.objects, this)? else { return Ok(Step::Done(Answer::new(0))) };
+        Ok(Step::Ask(Reveal { cursor, show: show.0 != 0 }, ()))
     }
 
     fn resume(_: Resourcing<'_, K>, (): (), was: bool) -> Result<Step<Reveal, ()>, Halt> {
