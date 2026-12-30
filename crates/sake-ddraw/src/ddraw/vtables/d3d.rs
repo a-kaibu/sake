@@ -1,5 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::unlink::viewports as unlink_viewports;
 use sake_ddraw_core::buffers::calls as buffer_calls;
 use sake_ddraw_core::execute::calls as execute_calls;
 use sake_ddraw_core::scene::backdrop as backdrop_calls;
@@ -15,7 +16,7 @@ use super::super::cover::release;
 use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
 use super::super::d3d::backdrop::{get_background_depth2, set_background_depth, set_background_depth2};
 use super::super::d3d::matter::{create_light, create_material, query_interface_material};
-use super::super::d3d::view::{add_light, create_viewport, delete_light};
+use super::super::d3d::view::create_viewport;
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::load_texture;
 use super::super::d3d::early::{create_device_second, create_device_third};
@@ -191,8 +192,8 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", narrow pure(surfaces) backdrop_calls::get_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", add_light)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", delete_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", narrow pure(surfaces) unlink_viewports::add_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", narrow step(surfaces) unlink_viewports::DeleteViewportLight)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", narrow pure(surfaces) viewport_calls::next_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", narrow pure(surfaces) viewport_calls::get_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", narrow pure(surfaces) viewport_calls::set_viewport2)),

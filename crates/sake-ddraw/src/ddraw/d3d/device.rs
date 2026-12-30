@@ -12,13 +12,13 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, DDERR_NOPALETTEATTACHED, read_in, read_rect, read_words, surface, write_out};
-use super::super::refs::{draw_version, drop_ref, new_object, owned, retain};
+use super::super::refs::{draw_version, new_object, owned, retain};
 use super::super::transfer::load as load_surface;
 use super::super::tables::{HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS};
 use sake_ddraw_core::states::state_default;
 use super::super::{Device7 as Device7State, Kind, Owner, Rasterizer, Surface};
 use sake_ddraw_core::devices::{Entry, Named, Refusal, rasterizer_of};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, d3d7_owner, device7, device7_mut};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, d3d7_owner, device7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -117,31 +117,4 @@ pub(super) const fn initial_viewport(plane: &Plane) -> [u32; 6] {
     [0, 0, plane.width(), plane.height(), 0, 0x3F80_0000]
 }
 
-/// 実機: NULL の描画先 (d3d7rt.golden の setrt-null)。
-const DDERR_SETRT_NULL: u32 = 0x8876_0082;
 
-
-/// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。面が DirectDraw の
-///   オブジェクトでなければ `End`
-/// - 後: NULL なら 0x88760082、DDSCAPS_3DDEVICE の無い面なら DDERR_INVALIDSURFACETYPE。
-///   さもなければ描画先を差し替える — フラグは見ない (実機は 1 でも 99 でも DD_OK)。
-///   新しい面に参照を一つ足し、古い面の参照を落とす
-///   (d3d7rt.golden) @test(sake::guests d3d7rt::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 新しい面の参照を足した後で古い面を落とす途中で止まりうる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Flags)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, _flags): (ComObject, ComObject, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::SetRenderTarget";
-    let _ = device7(ctx.dll(), API, this.0)?;
-    if target.0 == 0 {
-        return Ok(Reply::Return(DDERR_SETRT_NULL));
-    }
-    if !surface(ctx.dll(), API, target.0)?.is(super::super::DDSCAPS_3DDEVICE) {
-        return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
-    }
-    retain(ctx, API, target.0)?;
-    let old = device7_mut(ctx.dll_mut(), API, this.0)?.surface;
-    device7_mut(ctx.dll_mut(), API, this.0)?.surface = target.0;
-    drop_ref(ctx, old)?;
-    Ok(Reply::Return(DD_OK))
-}
