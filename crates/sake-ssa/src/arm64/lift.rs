@@ -41,8 +41,7 @@ const fn inside(lifted: bool) -> Reach {
 pub const fn reach(inst: Inst) -> Reach {
     match inst {
         Inst::Branch(_) => Reach::Last,
-        Inst::Data(Data::Crc { .. })
-        | Inst::System(
+        Inst::System(
             System::InvalidateCode(_) | System::Write { reg: WritableRegister::FloatControl, .. },
         )
         | Inst::SupervisorCall(_)
@@ -74,7 +73,8 @@ pub const fn reach(inst: Inst) -> Reach {
             | Data::MultiplyAddLong { .. }
             | Data::MultiplyHigh { .. }
             | Data::Select { .. }
-            | Data::Compare { .. },
+            | Data::Compare { .. }
+            | Data::Crc { .. },
         )
         | Inst::Memory(_)
         | Inst::Arrange(_)
