@@ -6,27 +6,26 @@
 //!   ERROR_INVALID_PARAMETER で 0xFFFFFFFF (SetLayout の NULL だけは ERROR_INVALID_HANDLE)。
 //! - DC_BRUSH と DC_PEN は、選んだときでなく描くときの DC の色で描く。色の読み方は [`super::colorref::ColorRef::color`]。
 //! - 束ねる数: 初めは 20。1 から 20 はその数、0 は 20 にして前の数を返す。20 より大きければ変えずに 0。
+//!
+//! 処理は [`sake_gdi32_core::icm`] と [`sake_gdi32_core::extras`]。ここは表の行と、Gdi の表の結び付け。
 
 #[cfg(kani)]
 mod proofs;
 
+use kome::ThreadId;
 use sake_num::{Absent, OrAbsent};
-use sake::win::state;
-use sake::win::args::{Extent, Hbitmap, Hdc, Number};
-use crate::windowed::Pane;
+use sake::win::api::{Api, api};
+use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_gdi32_core::dc::calls;
+use sake_gdi32_core::extras::{self, Extras, Kept};
+use sake_gdi32_core::icm::{self, Managed, Management};
 use super::attrs::dcs;
 use super::colorspace::Transform;
-use sake_gdi32_core::dc::calls::{self, point_bytes};
 use super::pen::Pen;
+use super::windowed::Pane;
 use super::{Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::cases::Gdi32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::Reply;
 
 /// DC の残りの属性の関数。
 pub static APIS: [Api; 12] = [
@@ -36,12 +35,12 @@ pub static APIS: [Api; 12] = [
     api!(Gdi32, "GetDCPenColor", pure(dcs) calls::get_dc_pen_color),
     api!(Gdi32, "SetLayout", pure(dcs) calls::set_layout),
     api!(Gdi32, "GetLayout", pure(dcs) calls::get_layout),
-    api!(Gdi32, "SetICMMode", set_icm_mode),
-    api!(Gdi32, "GetDCOrgEx", get_dc_org_ex),
-    api!(Gdi32, "GdiSetBatchLimit", gdi_set_batch_limit),
-    api!(Gdi32, "GdiGetBatchLimit", gdi_get_batch_limit),
-    api!(Gdi32, "SetBitmapDimensionEx", set_bitmap_dimension_ex),
-    api!(Gdi32, "GetBitmapDimensionEx", get_bitmap_dimension_ex),
+    api!(Gdi32, "SetICMMode", narrow pure(management) icm::set_icm_mode),
+    api!(Gdi32, "GetDCOrgEx", narrow pure(extras) extras::get_dc_org_ex),
+    api!(Gdi32, "GdiSetBatchLimit", narrow pure(extras) extras::gdi_set_batch_limit),
+    api!(Gdi32, "GdiGetBatchLimit", narrow pure(extras) extras::gdi_get_batch_limit),
+    api!(Gdi32, "SetBitmapDimensionEx", narrow pure(extras) extras::set_bitmap_dimension_ex),
+    api!(Gdi32, "GetBitmapDimensionEx", narrow pure(extras) extras::get_bitmap_dimension_ex),
 ];
 
 /// DC_BRUSH の番号。
@@ -50,13 +49,6 @@ const DC_BRUSH: u32 = 18;
 const DC_PEN: u32 = 19;
 /// 既定の色空間の番号。
 const COLOR_SPACE: u32 = 20;
-/// 束ねる数の初めの値と上限。
-const BATCH: u32 = 20;
-/// ICM_OFF・ICM_ON・ICM_QUERY・ICM_DONE_OUTSIDEDC。
-pub(super) const ICM_OFF: u32 = 1;
-pub(super) const ICM_ON: u32 = 2;
-const ICM_QUERY: u32 = 3;
-const ICM_OUTSIDE: u32 = 4;
 
 /// DC が作られたときに選ばれている色空間。
 pub(super) const fn default_color_space() -> Hgdi {
@@ -150,213 +142,73 @@ impl Gdi {
     }
 }
 
-/// SetICMMode(ICM_ON) の前の DC。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Managed {
-    /// DIB セクションを選んでいる DC (色の管理は働かない)。
-    Section,
-    /// 一度 ON にできた DC。
-    Before,
-    /// 初めて ON にする DC の、選んでいる色空間の変換の作り方。
-    First(Transform),
+/// SetICMMode の借りる状態。
+fn management<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Management {
+    ctx.dll_mut()
 }
 
-/// 最後のエラーの変わり方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum IcmError {
-    /// 変えない。
-    Keep,
-    /// 値を書く。
-    Set(WinError),
-    /// sRGB のプロファイルの名前を求める ([`super::colorspace::name_profile`])。
-    Name,
+/// 原点と束ねる数と覚え書きの大きさの借りる状態。
+fn extras<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Extras<'a> {
+    let process = ctx.core().process;
+    let thread = ctx.thread();
+    let (gdi, _, _, env) = ctx.layers();
+    Extras { kept: gdi, guest: Guest::new(env, process), thread }
 }
 
-/// SetICMMode の答え: 次の状態、返す値、最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct IcmStep {
-    /// 次の状態。
-    pub next: u32,
-    /// 返す値。
-    pub answer: u32,
-    /// 最後のエラー。
-    pub error: IcmError,
-}
-
-/// 状態 `current` の DC への SetICMMode(`mode`)。`managed` は ON にするときの DC の様子。
-///
-/// # 契約
-/// - 拒む: ON にする DC の色空間の変換が `Unmeasured` なら `None`
-/// - 後: ICM_QUERY は状態を返して変えない。OFF と DONE_OUTSIDEDC はその状態にして TRUE。ON は、既に ON なら何も変えずに TRUE。ON でなければ、一度 ON にできた DC ならエラーを変えずに TRUE、初めてなら色空間の変換の作り方どおりの最後のエラーで TRUE (作れなければ OFF にして 0)、DIB セクションの DC なら OFF にして 0。他の値は変えずに ERROR_INVALID_PARAMETER で 0 @kani(gdi_icm_step) @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-pub(super) const fn icm_step(current: u32, managed: Managed, mode: u32) -> Option<IcmStep> {
-    Some(match mode {
-        ICM_QUERY => IcmStep { next: current, answer: current, error: IcmError::Keep },
-        ICM_OFF | ICM_OUTSIDE => IcmStep { next: mode, answer: TRUE, error: IcmError::Keep },
-        ICM_ON if current == ICM_ON => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Keep },
-        ICM_ON => match managed {
-            Managed::Section => IcmStep { next: ICM_OFF, answer: 0, error: IcmError::Name },
-            Managed::First(Transform::Invalid) => IcmStep { next: ICM_OFF, answer: 0, error: IcmError::Set(WinError::INVALID_PARAMETER) },
-            Managed::Before => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Keep },
-            Managed::First(Transform::Ready) => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Set(WinError::SUCCESS) },
-            Managed::First(Transform::Named) => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Name },
-            Managed::First(Transform::Denied) => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Set(WinError::ACCESS_DENIED) },
-            Managed::First(Transform::Unmeasured) => return None,
-        },
-        _ => IcmStep { next: current, answer: 0, error: IcmError::Set(WinError::INVALID_PARAMETER) },
-    })
-}
-
-/// # 契約
-/// - 拒む: 初めて ON にする DC の、端点とガンマの一部だけが 0 の色空間 (Windows で測っていない) なら `End`
-/// - 後: DC の色の管理の状態を [`icm_step`] のとおりにして返す。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で 0 @test(sake::guests dcattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
-    let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes) else {
-        return ctx.fail(if dc.0 == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER }, 0);
-    };
-    let managed = ctx.dll().managed_on(Hgdi(dc.0), attributes.color_space());
-    let step = icm_step(attributes.icm(), managed, mode.0).ok_or(unsupported("SetICMMode", Gdi32Case::PartlyCalibrated))?;
-    let gdi = ctx.dll_mut();
-    if let Some(current) = gdi.dc_state_mut(Hgdi(dc.0)) {
-        current.attributes.set_icm(step.next);
+impl Management for Gdi {
+    fn mode(&self, dc: Hgdi) -> Option<(u32, Hgdi)> {
+        self.dc_ref(dc).map(|state| (state.attributes.icm(), state.attributes.color_space()))
     }
-    if mode.0 == ICM_ON {
-        // ON にできなかった DC は変換を失い、次に ON にするとき作り直す (guest/dcattr.golden の managed.device)。
-        if step.next == ICM_ON {
-            gdi.managed.insert(Hgdi(dc.0));
+
+    fn managed_on(&self, dc: Hgdi, space: Hgdi) -> Managed {
+        Gdi::managed_on(self, dc, space)
+    }
+
+    fn set_mode(&mut self, dc: Hgdi, mode: u32) {
+        if let Some(current) = self.dc_state_mut(dc) {
+            current.attributes.set_icm(mode);
+        }
+    }
+
+    fn keep_transform(&mut self, dc: Hgdi, kept: bool) {
+        if kept {
+            self.managed.insert(dc);
         } else {
-            gdi.managed.remove(&Hgdi(dc.0));
+            self.managed.remove(&dc);
         }
     }
-    match step.error {
-        IcmError::Keep => {}
-        IcmError::Set(error) => {
-            // 標準の色空間の変換も sRGB のプロファイルの名前を求める (guest/gdifault.golden の icm.section)。
-            ctx.dll_mut().profile_named |= error == WinError::SUCCESS;
-            ctx.set_last_error(error)?;
-        }
-        IcmError::Name => super::colorspace::name_profile(ctx)?,
-    }
-    Ok(Reply::Return(step.answer))
-}
 
-/// 描く先 `surface` の原点を聞くウィンドウ。
-///
-/// # 契約
-/// - 拒む: 画面とビットマップなら `None`
-/// - 後: ウィンドウの DC ならそのウィンドウの部分 (画面とビットマップの原点は (0, 0) で、聞くウィンドウは無い) @kani(gdi_surface_origin) @test(sake::guests dcattr::the_default_host_matches_windows)
-const fn asked_window(surface: Surface) -> Option<Pane> {
-    match surface {
-        Surface::Bitmap(_) | Surface::Screen => None,
-        Surface::Window(hwnd) => Some(Pane::Client(hwnd)),
-        Surface::Frame(hwnd) => Some(Pane::Whole(hwnd)),
+    fn first_profile_name(&mut self) -> bool {
+        !std::mem::replace(&mut self.profile_named, true)
     }
 }
 
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`
-/// - 後: 面の左上の画面の座標 (メモリ DC と画面は (0, 0)、ウィンドウはクライアントの左上) を書いて TRUE。DC でないハンドルか NULL の出力先は何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
-    const API: &str = "GetDCOrgEx";
-    let Some(surface) = ctx.dll().dc_ref(Hgdi(dc.0)).map(DcState::surface) else {
-        return Ok(Reply::Return(FALSE));
-    };
-    if out.get() == 0 {
-        return Ok(Reply::Return(FALSE));
+impl Kept for Gdi {
+    fn surface(&self, dc: Hgdi) -> Option<Surface> {
+        self.dc_ref(dc).map(DcState::surface)
     }
-    let origin = match asked_window(surface) {
-        None => (0, 0),
-        Some(pane) => ctx.dll().windows.origin(pane).ok_or(state("DC のウィンドウが無い"))?,
-    };
-    write_pair(ctx, API, out.get(), [origin.0, origin.1])?;
-    Ok(Reply::Return(TRUE))
-}
 
-/// 二つの符号つきの語を書く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, [i32; 2]) -> Result<(), End>)]
-fn write_pair(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, pair: [i32; 2]) -> Result<(), End> {
-    let [x, y] = pair;
-    let bytes = point_bytes(sake_geom::Point { x, y });
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)
-}
-
-/// 束ねる数 `current` のスレッドへの GdiSetBatchLimit(`limit`): 次の数と返す値。
-///
-/// # 契約
-/// - 後: 0 は 20 に、1 から 20 はその数にして前の数を返す。20 より大きければ変えずに 0。次の数は必ず 1 から 20 @kani(gdi_batch_step) @test(sake::guests dcattr::the_default_host_matches_windows)
-pub(super) const fn batch_step(current: u32, limit: u32) -> (u32, u32) {
-    match limit {
-        0 => (BATCH, current),
-        1..=BATCH => (limit, current),
-        _ => (current, 0),
+    fn origin(&self, pane: Pane) -> Option<(i32, i32)> {
+        self.windows.origin(pane)
     }
-}
 
-/// # 契約
-/// - 後: 呼び出し元のスレッドの束ねる数を [`batch_step`] のとおりにして返す。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Number,)) -> Result<Reply, End>)]
-fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (Number,)) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    let slot = ctx.dll_mut().batches.entry(thread).or_insert(BATCH);
-    let (next, answer) = batch_step(*slot, limit.0);
-    *slot = next;
-    Ok(Reply::Return(answer))
-}
-
-/// # 契約
-/// - 後: 呼び出し元のスレッドの束ねる数。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, ()) -> Result<Reply, End>)]
-fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    Ok(Reply::Return(ctx.dll().batches.get(&thread).copied().absent(Absent::Unset, BATCH)))
-}
-
-/// 覚えた大きさ `kept` の答え。
-///
-/// # 契約
-/// - 後: 覚えた大きさ。覚えていなければ (0, 0) @kani(gdi_bitmap_dimension) @test(sake::guests dcattr::the_default_host_matches_windows)
-fn told_dimension(kept: Option<&[i32; 2]>) -> [i32; 2] {
-    kept.copied().absent(Absent::Unset, [0, 0])
-}
-
-/// ビットマップの覚え書きの大きさ (覚えていなければ (0, 0))。
-fn dimension(gdi: &Gdi, bitmap: u32) -> Option<[i32; 2]> {
-    match gdi.get(Hgdi(bitmap)) {
-        Some(Object::Bitmap(..)) => Some(told_dimension(gdi.dimensions.get(&Hgdi(bitmap)))),
-        _ => None,
+    fn batch(&self, thread: ThreadId) -> Option<u32> {
+        self.batches.get(&thread).copied()
     }
-}
 
-/// # 契約
-/// - 拒む: 読めるが書けないなど、測っていない失敗の出力先なら `End`
-/// - 後: ビットマップ (標準のものも) なら大きさを覚え、`old` が NULL でなければ前の大きさを書いて TRUE。`old` へ書けなければ、大きさは覚えて FALSE。ビットマップでなければ何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 順序: 大きさを覚えてから前の大きさを書く
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, Extent, Extent, Va)) -> Result<Reply, End>)]
-fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, old): (Hbitmap, Extent, Extent, Va)) -> Result<Reply, End> {
-    let Some(previous) = dimension(ctx.dll(), bitmap.0) else {
-        return Ok(Reply::Return(FALSE));
-    };
-    ctx.dll_mut().dimensions.insert(Hgdi(bitmap.0), [width.0, height.0]);
-    if old.get() == 0 {
-        return Ok(Reply::Return(TRUE));
+    fn set_batch(&mut self, thread: ThreadId, limit: u32) {
+        self.batches.insert(thread, limit);
     }
-    let [x, y] = previous;
-    let bytes = point_bytes(sake_geom::Point { x, y });
-    let written = abi::write_bytes(ctx.core().process, ctx.env(), old, &bytes).or_none()?;
-    Ok(Reply::Return(if written.is_some() { TRUE } else { FALSE }))
-}
 
-/// # 契約
-/// - 拒む: NULL でない書けない出力先 (Windows で測っていない) なら `End`
-/// - 後: ビットマップ (標準のものも) なら覚えた大きさを書いて TRUE。ビットマップでないか出力先が NULL なら何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, Va)) -> Result<Reply, End>)]
-fn get_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, out): (Hbitmap, Va)) -> Result<Reply, End> {
-    match dimension(ctx.dll(), bitmap.0) {
-        Some(size) if out.get() != 0 => {
-            write_pair(ctx, "GetBitmapDimensionEx", out.get(), size)?;
-            Ok(Reply::Return(TRUE))
-        }
-        _ => Ok(Reply::Return(FALSE)),
+    fn is_bitmap(&self, bitmap: Hgdi) -> bool {
+        matches!(self.get(bitmap), Some(Object::Bitmap(..)))
+    }
+
+    fn dimension(&self, bitmap: Hgdi) -> Option<[i32; 2]> {
+        self.dimensions.get(&bitmap).copied()
+    }
+
+    fn set_dimension(&mut self, bitmap: Hgdi, size: [i32; 2]) {
+        self.dimensions.insert(bitmap, size);
     }
 }
