@@ -20,7 +20,7 @@ mod executed {
     use sake_win64::unwind::{Function, unwind};
     use sake_x64::Reg;
     use sake_x64::exec::{fetch_decode, step_inst};
-    use sake_x64::inst::Op;
+    use sake_x64::inst::{Branch, Op};
 
     use crate::world::{RETURN, STACK, World, differences, state};
 
@@ -69,9 +69,9 @@ mod executed {
             assert_eq!(done.handler, None);
             let inst = fetch_decode(world, cpu.rip).unwrap();
             let next = cpu.rip.wrapping_add(inst.len.into());
-            if let Op::Jcc { target, .. } = inst.op {
+            if let Op::Branch(Branch::Jcc { target, .. }) = inst.op {
                 cpu.rip = if rng.below(2) == 0 { target } else { next };
-            } else if matches!(inst.op, Op::Call { .. }) {
+            } else if matches!(inst.op, Op::Branch(Branch::Call { .. })) {
                 cpu.rip = next;
                 // スタックを確かめる __chkstk だけは、直後に使う RAX を保つ約束。
                 let grows = [[0x48, 0x29, 0xC4], [0x48, 0x2B, 0xE0]].iter().any(|code| code.iter().zip(next..).all(|(byte, at)| world.byte(at) == *byte));

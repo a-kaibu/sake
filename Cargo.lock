@@ -1693,10 +1693,14 @@ name = "sake-d3d12-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-shader",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1733,6 +1737,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shader",
  "sake-tablegen",
  "sake-winapi",
 ]

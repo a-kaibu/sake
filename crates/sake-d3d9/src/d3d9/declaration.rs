@@ -3,10 +3,10 @@
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
 //! SetFVF は、最後に据えたのが宣言 (NULL も) なら何も変えず、他は要素の無い宣言を据える ([`Layout`])。NULL の SetVertexDeclaration は宣言も形も無くす。
 
-use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use super::object::counts::{pin, retain};
+use sake_d3d9_core::d3d9::declaration::{Declaration, plain_element};
 use sake_d3d9_core::d3d9::form::{END, Element, element_count, elements_of, form_of};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child, new_object};
@@ -21,25 +21,6 @@ use sake::win::state;
 
 /// 頂点の宣言の要素の限り (D3DMAXDECLLENGTH)。
 const MOST_ELEMENTS: usize = 64;
-
-/// IDirect3DVertexDeclaration9 の状態。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Declaration {
-    /// 装置のオブジェクト。
-    pub(super) device: u32,
-    /// 要素 (終わりを含まない)。
-    pub(super) elements: Vec<Element>,
-}
-
-/// 頂点の宣言の要素 `element` を、確かめずに受けてよいか。
-///
-/// # 契約
-/// - 後: 流れ 0 の四の倍数の位置の、単精度か色の、普通の使い道の要素なら真 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_plain_elements)
-pub(super) fn plain_element([place, form]: Element) -> bool {
-    let [stream_low, stream_high, offset_low, _] = place.to_le_bytes();
-    let [kind, method, usage, _] = form.to_le_bytes();
-    (stream_low, stream_high) == (0, 0) && offset_low.is_multiple_of(4) && kind <= 4 && method == 0 && usage <= 13
-}
 
 /// IDirect3DDevice9::CreateVertexDeclaration。
 ///
@@ -64,7 +45,7 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from
         elements.push(element);
         at = at.checked_add(8).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
     }
-    give_child(ctx, API, this.0, Kind::Declaration(Declaration { device: this.0, elements }), out.get())
+    give_child(ctx, API, this.0, Kind::Declaration(Declaration::new(this.0, elements)), out.get())
 }
 
 /// IDirect3DVertexDeclaration9::GetDeclaration。
@@ -75,7 +56,7 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexDeclaration9::GetDeclaration";
-    let mut words = ctx.dll().declaration(API, this.0)?.elements.as_flattened().to_vec();
+    let mut words = ctx.dll().declaration(API, this.0)?.elements().as_flattened().to_vec();
     words.extend(END);
     let found = element_count(words.len()).ok_or(state("頂点の宣言の要素の数"))?;
     if out.get() != 0 {
@@ -93,7 +74,7 @@ pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declaration): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetVertexDeclaration";
-    let form = if declaration.0 == 0 { 0 } else { form_of(&ctx.dll().declaration(API, declaration.0)?.elements) };
+    let form = if declaration.0 == 0 { 0 } else { form_of(ctx.dll().declaration(API, declaration.0)?.elements()) };
     set_value(ctx, API, this.0, Key::Layout, Layout::Declared { declaration: declaration.0, form }.words().as_slice().into())?;
     Ok(Reply::Return(D3D_OK))
 }
@@ -110,7 +91,7 @@ fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) 
         return Ok(*known);
     }
     let elements = elements_of(fvf).ok_or(unsupported(api, D3d9Case::VertexForm))?;
-    let made = new_object(ctx, 0, Kind::Declaration(Declaration { device: this, elements }))?;
+    let made = new_object(ctx, 0, Kind::Declaration(Declaration::new(this, elements)))?;
     pin(ctx.dll_mut(), api, made)?;
     ctx.dll_mut().device_mut(api, this)?.implied.insert(fvf, made);
     Ok(made)

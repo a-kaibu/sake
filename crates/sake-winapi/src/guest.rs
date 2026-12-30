@@ -1,11 +1,16 @@
 //! 処理の関数から見たゲストのメモリ。
 
-use kome::ProcessId;
+use core::num::NonZeroU32;
+
+use kome::{InstanceId, ProcessId};
 pub use sake_isa::{Access, Cause, MemFault};
 pub use sake_mem::guest::{Ptr, Va};
 use sake_ordered::BTreeMap;
 
 use crate::step::Halt;
+
+#[cfg(test)]
+mod tests;
 
 /// プロセスごとのゲストのメモリ。
 pub trait Memory {
@@ -31,6 +36,11 @@ pub trait Memory {
     fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt>;
 }
 
+/// [`Guest::read_vec`] の一度に読むバイトの数。
+const CHUNK_LEN: u32 = 0x1_0000;
+/// [`CHUNK_LEN`] の、並びの長さ。
+const CHUNK: usize = 0x1_0000;
+
 /// 呼んだプログラムのメモリ。読み書きは書いた順に起こり、触れられない番地で止まる。
 pub struct Guest<'a> {
     memory: &'a mut dyn Memory,
@@ -41,6 +51,11 @@ impl<'a> Guest<'a> {
     /// プロセス `process` のメモリ。
     pub fn new(memory: &'a mut dyn Memory, process: ProcessId) -> Self {
         Self { memory, process }
+    }
+
+    /// プロセスを一つだけ持つメモリ。試験の模型が使う。
+    pub fn sole(memory: &'a mut dyn Memory) -> Self {
+        Self::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
     }
 
     /// 同じメモリを短い間だけ貸す。
@@ -66,6 +81,23 @@ impl<'a> Guest<'a> {
     /// 触れられなければ [`Halt::Fault`]。
     pub fn read_into(&mut self, at: Va, into: &mut [u8]) -> Result<(), Halt> {
         self.memory.load(self.process, at, into)
+    }
+
+    /// `at` から `len` バイトを読む。読めない番地で止まる前に、大きな入れ物を取らない。
+    ///
+    /// # Errors
+    ///
+    /// 触れられなければ [`Halt::Fault`]。
+    pub fn read_vec(&mut self, at: Va, len: usize) -> Result<Vec<u8>, Halt> {
+        let mut bytes = Vec::new();
+        let mut next = at.get();
+        while bytes.len() < len {
+            let mut chunk = vec![0; len.saturating_sub(bytes.len()).min(CHUNK)];
+            self.read_into(Va::new(next), &mut chunk)?;
+            bytes.extend(chunk);
+            next = next.wrapping_add(CHUNK_LEN);
+        }
+        Ok(bytes)
     }
 
     /// `at` の 0 で終わるバイトの並びを、0 を含めずに読む。`limit` バイトまでに 0 が無ければ `None`。

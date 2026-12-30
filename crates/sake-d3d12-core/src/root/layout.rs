@@ -1,7 +1,9 @@
 //! 根の署名の置き方と標本器。
 
+use sake_save::Save;
+
 /// 静的なサンプラー (D3D12_STATIC_SAMPLER_DESC1)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Sampler {
     /// Filter。
     pub filter: u32,
@@ -30,7 +32,7 @@ pub struct Sampler {
 }
 
 /// ゲストのヒープの一つのブロックに、版の順で並べた記述の置き場。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Layout {
     /// それぞれの記述の、ブロックの初めからの位置。
     pub offsets: [u32; 3],

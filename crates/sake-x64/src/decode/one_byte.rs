@@ -4,7 +4,7 @@ use sake_cpu::alu::{Cond, Shift};
 use sake_cpu::decode::{Cursor, x87};
 use sake_cpu::inst::x87::{Layout, X87};
 
-use crate::inst::{AddrSize, Alu, Base, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, Rep, StrOp, Target, Trap, Unary, Value};
+use crate::inst::{AddrSize, Alu, Base, Branch, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, Rep, Stack, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
 use super::{DecodeError, Prefixes, Rm, imm, imm8, imm32, imm64, modrm, relative};
@@ -40,16 +40,16 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
                 _ => Op::Alu { op, width, dst: Place::Reg(ACC), src: Value::Imm(imm(cur, width)?) },
             }
         }
-        0x50..=0x57 => Op::Push { width: prefixes.stack(), src: Value::Place(Place::Reg(RegRef::Low(Reg::from_bits(prefixes.low(opcode))))) },
-        0x58..=0x5F => Op::Pop { width: prefixes.stack(), dst: Place::Reg(RegRef::Low(Reg::from_bits(prefixes.low(opcode)))) },
+        0x50..=0x57 => Op::Stack(Stack::Push { width: prefixes.stack(), src: Value::Place(Place::Reg(RegRef::Low(Reg::from_bits(prefixes.low(opcode))))) }),
+        0x58..=0x5F => Op::Stack(Stack::Pop { width: prefixes.stack(), dst: Place::Reg(RegRef::Low(Reg::from_bits(prefixes.low(opcode)))) }),
         // MOVSXD。REX.W が無ければ、広げずに同じ幅を移す。
         0x63 => {
             let modrm = modrm(cur, prefixes)?;
             let from = if wide == Width::W16 { Width::W16 } else { Width::W32 };
             Op::MovExtend { signed: true, width: wide, from, dst: modrm.full(), src: modrm.place(prefixes, from) }
         }
-        0x68 => Op::Push { width: prefixes.stack(), src: Value::Imm(imm(cur, prefixes.stack())?) },
-        0x6A => Op::Push { width: prefixes.stack(), src: Value::Imm(imm8(cur)?) },
+        0x68 => Op::Stack(Stack::Push { width: prefixes.stack(), src: Value::Imm(imm(cur, prefixes.stack())?) }),
+        0x6A => Op::Stack(Stack::Push { width: prefixes.stack(), src: Value::Imm(imm8(cur)?) }),
         0x69 | 0x6B => {
             let modrm = modrm(cur, prefixes)?;
             let b = if opcode == 0x69 { imm(cur, wide)? } else { imm8(cur)? };
@@ -57,7 +57,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         }
         0x70..=0x7F => {
             let offset = imm8(cur)?;
-            Op::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, rip, offset) }
+            Op::Branch(Branch::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, rip, offset) })
         }
         0x80 | 0x81 | 0x83 => {
             let modrm = modrm(cur, prefixes)?;
@@ -94,15 +94,15 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
             if modrm.field != 0 {
                 return Err(DecodeError::Invalid);
             }
-            Op::Pop { width: prefixes.stack(), dst: modrm.place(prefixes, prefixes.stack()) }
+            Op::Stack(Stack::Pop { width: prefixes.stack(), dst: modrm.place(prefixes, prefixes.stack()) })
         }
         // 90 は NOP、F3 つきは REX.B があっても PAUSE。F3 が無く REX.B があれば R8 との交換。
         0x90 if prefixes.rex.b == 0 || prefixes.rep == Rep::Rep => Op::Nop,
         0x90..=0x97 => Op::Xchg { width: wide, a: Place::Reg(ACC), b: RegRef::Low(Reg::from_bits(prefixes.low(opcode))) },
         0x98 => Op::Extend { width: wide },
         0x99 => Op::SignSplit { width: wide },
-        0x9C => Op::Pushf { width: prefixes.stack() },
-        0x9D => Op::Popf { width: prefixes.stack() },
+        0x9C => Op::Stack(Stack::Pushf { width: prefixes.stack() }),
+        0x9D => Op::Stack(Stack::Popf { width: prefixes.stack() }),
         0x9E => Op::Sahf,
         0x9F => Op::Lahf,
         0xA0..=0xA3 => {
@@ -144,8 +144,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
             };
             Op::Shift { op: Shift::from_bits(modrm.field), width, dst: modrm.place(prefixes, width), count }
         }
-        0xC2 => Op::Ret { pop: cur.u16()? },
-        0xC3 => Op::Ret { pop: 0 },
+        0xC2 => Op::Branch(Branch::Ret { pop: cur.u16()? }),
+        0xC3 => Op::Branch(Branch::Ret { pop: 0 }),
         0xC6 | 0xC7 => {
             let modrm = modrm(cur, prefixes)?;
             // C6 F8 (XABORT) と C7 F8 (XBEGIN) は RTM の命令で、#UD になるかは CPU の機能で決まる。
@@ -159,7 +159,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
             }
             Op::Mov { width, dst: modrm.place(prefixes, width), src: Value::Imm(value) }
         }
-        0xC9 => Op::Leave { width: prefixes.stack() },
+        0xC9 => Op::Stack(Stack::Leave { width: prefixes.stack() }),
         0xCC => Op::Trap(Trap::Breakpoint),
         0xCD => Op::Trap(Trap::Interrupt(cur.u8()?)),
         0xD7 => Op::Xlat { seg, addr: prefixes.addr },
@@ -172,15 +172,15 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
                 _ => LoopKind::Jecxz,
             };
             let offset = imm8(cur)?;
-            Op::Loop { kind, target: relative(cur, rip, offset), addr: prefixes.addr }
+            Op::Branch(Branch::Loop { kind, target: relative(cur, rip, offset), addr: prefixes.addr })
         }
         0xE8 => {
             let offset = imm32(cur)?;
-            Op::Call { target: Target::Direct(relative(cur, rip, offset)) }
+            Op::Branch(Branch::Call { target: Target::Direct(relative(cur, rip, offset)) })
         }
         0xE9 | 0xEB => {
             let offset = if opcode == 0xE9 { imm32(cur)? } else { imm8(cur)? };
-            Op::Jmp { target: Target::Direct(relative(cur, rip, offset)) }
+            Op::Branch(Branch::Jmp { target: Target::Direct(relative(cur, rip, offset)) })
         }
         // 入出力、HLT、CLI、STI は利用者のコードには許されない。即値の口の番号 (E4..E7) も命令の一部で、長さに数える。
         0xE4..=0xE7 => {
@@ -221,9 +221,9 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
             match (opcode, modrm.field) {
                 (_, 0) => Op::Unary { op: Unary::Inc, width, dst: modrm.place(prefixes, width) },
                 (_, 1) => Op::Unary { op: Unary::Dec, width, dst: modrm.place(prefixes, width) },
-                (0xFF, 2) => Op::Call { target: Target::Indirect(modrm.place(prefixes, Width::W64)) },
-                (0xFF, 4) => Op::Jmp { target: Target::Indirect(modrm.place(prefixes, Width::W64)) },
-                (0xFF, 6) => Op::Push { width: prefixes.stack(), src: Value::Place(modrm.place(prefixes, prefixes.stack())) },
+                (0xFF, 2) => Op::Branch(Branch::Call { target: Target::Indirect(modrm.place(prefixes, Width::W64)) }),
+                (0xFF, 4) => Op::Branch(Branch::Jmp { target: Target::Indirect(modrm.place(prefixes, Width::W64)) }),
+                (0xFF, 6) => Op::Stack(Stack::Push { width: prefixes.stack(), src: Value::Place(modrm.place(prefixes, prefixes.stack())) }),
                 // セグメントをまたぐ呼び出しと分岐はメモリの形だけがある。
                 (0xFF, 3 | 5) if matches!(modrm.rm, Rm::Mem(_)) => return Err(DecodeError::Unsupported),
                 _ => return Err(DecodeError::Invalid),

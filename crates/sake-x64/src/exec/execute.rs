@@ -6,7 +6,7 @@ use sake_cpu::alu::{Update, low32};
 use sake_isa::{Addr64, Bus, Operands};
 
 use crate::alu::{self, Dividend};
-use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
+use crate::inst::{Alu, Branch, FlagOp, LoopKind, MulDiv, Op, Place, Stack, Trap, Unary};
 use crate::state::{ByteHigh, Reg, RegRef, Width};
 
 use super::{Ctx, Done, Exit, Segment, Store, address_of, offset_of, reach, segment_base};
@@ -142,11 +142,11 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let value = if cond.holds(self.old.flags) { value } else { self.old.part(width, dst) };
                 self.put(width, Place::Reg(dst), value)
             }
-            Op::Push { width, src } => {
+            Op::Stack(Stack::Push { width, src }) => {
                 let value = self.value(width, src)?;
                 Ok(Done::store(Some(self.push(width, value)?)))
             }
-            Op::Pop { width, dst } => {
+            Op::Stack(Stack::Pop { width, dst }) => {
                 let value = self.pop(width)?;
                 match dst {
                     Place::Reg(reg) => {
@@ -160,8 +160,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                     }
                 }
             }
-            Op::Pushf { width } => Ok(Done::store(Some(self.push(width, u64::from(self.old.flags.pushed()))?))),
-            Op::Popf { width } => {
+            Op::Stack(Stack::Pushf { width }) => Ok(Done::store(Some(self.push(width, u64::from(self.old.flags.pushed()))?))),
+            Op::Stack(Stack::Popf { width }) => {
                 let value = low32(self.pop(width)?);
                 let value = if width == Width::W16 { self.old.flags.word_popped(value) } else { value };
                 self.next.flags = self.old.flags.popped(value);
@@ -206,25 +206,25 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let value = self.load(Width::W8, addr)?;
                 self.put(Width::W8, Place::Reg(ACC), value)
             }
-            Op::Call { target } => {
+            Op::Branch(Branch::Call { target }) => {
                 let target = self.target(target)?;
                 let back = self.next.rip;
                 let store = Some(self.push(Width::W64, back)?);
                 // 正準でない分岐先の例外は、戻る番地を積んだ後に起きる。
                 Ok(Done { store, after: self.jump(target).err() })
             }
-            Op::Jmp { target } => {
+            Op::Branch(Branch::Jmp { target }) => {
                 let target = self.target(target)?;
                 self.jump(target)?;
                 Ok(Done::NOTHING)
             }
-            Op::Jcc { cond, target } => {
+            Op::Branch(Branch::Jcc { cond, target }) => {
                 if cond.holds(self.old.flags) {
                     self.jump(target)?;
                 }
                 Ok(Done::NOTHING)
             }
-            Op::Loop { kind, target, addr } => {
+            Op::Branch(Branch::Loop { kind, target, addr }) => {
                 let (counter, width) = (RegRef::Low(Reg::Rcx), addr.width());
                 let zero = self.old.flags.any(Flags::ZF);
                 let taken = match kind {
@@ -244,13 +244,13 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 }
                 Ok(Done::NOTHING)
             }
-            Op::Ret { pop } => {
+            Op::Branch(Branch::Ret { pop }) => {
                 let target = self.pop(Width::W64)?;
                 self.jump(target)?;
                 self.next.set_reg(Reg::Rsp, self.next.reg(Reg::Rsp).wrapping_add(u64::from(pop)));
                 Ok(Done::NOTHING)
             }
-            Op::Leave { width } => {
+            Op::Stack(Stack::Leave { width }) => {
                 self.next.set_reg(Reg::Rsp, self.old.reg(Reg::Rbp));
                 let rbp = self.pop(width)?;
                 self.put(width, Place::Reg(RegRef::Low(Reg::Rbp)), rbp)
