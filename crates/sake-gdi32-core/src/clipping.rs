@@ -74,7 +74,7 @@ pub(crate) fn current_mut(table: &mut dyn Table, dc: Hgdi) -> Result<&mut DcStat
 }
 
 /// 写像が平行移動だけの DC の、論理の点から装置の点へのずれ。
-fn shift(dc: &DcState) -> Result<Point<i64>, Halt> {
+pub(crate) fn shift(dc: &DcState) -> Result<Point<i64>, Halt> {
     dc.place().map().shift().ok_or_else(|| refused(Gdi32Case::MappedDrawing))
 }
 
