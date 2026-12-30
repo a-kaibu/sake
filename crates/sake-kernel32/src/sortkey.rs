@@ -2,31 +2,10 @@
 
 use std::cmp::Ordering;
 
-use sake_kernel32_core::sortkey::{Page, Pair, Rules, compare_keys};
+use sake_kernel32_core::compare::page;
+use sake_kernel32_core::sortkey::{Pair, Rules, compare_keys};
 
 use sake::run::CodePage;
-
-/// 実行の設定のコードページの、並べ方の地域。
-///
-/// # 契約
-/// - 後: 932 なら日本語、1252 なら西欧 @test(sake::guests sortkey::the_default_host_matches_windows)
-pub(crate) const fn page(code_page: CodePage) -> Page {
-    match code_page {
-        CodePage::Japanese => Page::Japanese,
-        CodePage::Western => Page::Western,
-    }
-}
-
-/// [`page`] の逆。
-///
-/// # 契約
-/// - 後: 日本語なら 932、西欧なら 1252 @test(sake::guests cmpw::the_default_host_matches_windows)
-pub(crate) const fn code_page(page: Page) -> CodePage {
-    match page {
-        Page::Japanese => CodePage::Japanese,
-        Page::Western => CodePage::Western,
-    }
-}
 
 /// 大文字と小文字を区別しない並びの順 (lstrcmpiA と、user32 の一覧の CBS_SORT)。
 ///
