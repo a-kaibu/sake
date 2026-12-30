@@ -14,9 +14,9 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(16))]
 
     #[test]
-    fn a_face_stays_solid_exactly_when_its_gasp_table_refuses_gray(face in 0usize..3, ppem in 1u32..300) {
+    fn a_face_stays_solid_exactly_when_its_gasp_table_refuses_gray(face in any::<prop::sample::Index>(), ppem in 1u32..300) {
         let file = msgothic();
-        let face = &file.faces[face % file.faces.len()];
+        let face = &file.faces[face.index(file.faces.len())];
         let (solid, grays) = (Sized { file: &file, face, ppem, bold: false, slanted: false }.stays_solid(), face.grays(ppem));
         prop_assert_eq!(solid, grays == Some(false));
     }
