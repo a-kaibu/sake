@@ -1,7 +1,7 @@
 //! ID3D11ClassLinkage と ID3D11ClassInstance。
 
 use sake_d3d11_core::faces::Face;
-use sake_d3d11_core::linkage::{Instance, Offsets, copied};
+use sake_d3d11_core::linkage::{Instance, Offsets};
 use sake_d3d11_core::lives::Id;
 use sake::end::End;
 use sake::guest::Va;
@@ -13,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use super::Kind as Child;
 use crate::d3d11::cases::D3d11Case;
-use crate::dxgi::object::{Kind, face, make, put, put_words};
+use crate::dxgi::object::{Kind, face, make, put};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 
 /// 読む名前の長さの上限。
@@ -129,58 +129,4 @@ pub(super) fn instance_linkage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObj
     let address = face(ctx, linkage, Face::Main)?;
     put(ctx, API, out.get(), &address.to_le_bytes())?;
     Ok(Reply::Return(0))
-}
-
-/// ID3D11ClassInstance::GetDesc。
-///
-/// # 契約
-/// - 拒む: インスタンスでないか、書けない出力先なら `End`
-/// - 後: 説明の 8 語 @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn instance_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11ClassInstance::GetDesc";
-    let desc = ctx.dll().instance(API, this.0)?.1.desc;
-    put_words(ctx, API, out, desc)?;
-    Ok(Reply::Return(0))
-}
-
-/// 名前を `room` のバイト数の `into` へ写し、終わりの 0 を含む長さを `room` へ書く。
-///
-/// # 契約
-/// - 拒む: 読み書きできない番地なら `End`
-/// - 後: `into` が NULL でなければ入る分と 0、長さは名前の長さより一つ多い @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[u8], (Va, Va)) -> Result<Reply, End>)]
-fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, name: &[u8], (into, room): (Va, Va)) -> Result<Reply, End> {
-    let bad = || unsupported(api, D3d11Case::BadPointer);
-    let given: u32 = abi::read_value(ctx.process(), ctx.env(), room).or_unsupported(api, D3d11Case::BadPointer)?;
-    if into.get() != 0 {
-        put(ctx, api, into.get(), &copied(name, given))?;
-    }
-    let length = u32::try_from(name.len()).ok().and_then(|length| length.checked_add(1)).ok_or_else(bad)?;
-    put(ctx, api, room.get(), &length.to_le_bytes())?;
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11ClassInstance::GetInstanceName。
-///
-/// # 契約
-/// - 拒む: インスタンスでないか、[`named`] の拒むもの
-/// - 後: 尋ねた名前 (型から作ったものは空) @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn instance_name(ctx: &mut Ctx<'_, '_, Dxgi>, (this, into, room): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11ClassInstance::GetInstanceName";
-    let name = ctx.dll().instance(API, this.0)?.1.name.clone();
-    named(ctx, API, &name, (into, room))
-}
-
-/// ID3D11ClassInstance::GetTypeName。
-///
-/// # 契約
-/// - 拒む: インスタンスでないか、[`named`] の拒むもの
-/// - 後: 型の名前 (名前で尋ねたものは空) @test(sake::guests d3d11linkage::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn instance_type_name(ctx: &mut Ctx<'_, '_, Dxgi>, (this, into, room): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11ClassInstance::GetTypeName";
-    let kind = ctx.dll().instance(API, this.0)?.1.kind.clone();
-    named(ctx, API, &kind, (into, room))
 }

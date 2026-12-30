@@ -20,8 +20,6 @@ mod needs;
 mod object;
 mod perf;
 mod present;
-#[cfg(kani)]
-mod proofs;
 mod reset;
 mod state;
 mod surface;
@@ -29,7 +27,7 @@ pub(crate) mod validator;
 pub mod vtables;
 
 use sake_d3d9_core::common::table::Table;
-use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL};
 
 /// d3d9.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

@@ -28,20 +28,22 @@ pub struct Described<'a> {
 }
 
 impl<'a> Described<'a> {
+    /// 面 `this` のオブジェクトの種類。
+    pub(super) fn object(&self, this: ComObject) -> Result<&'a Kind, Halt> {
+        let object = self.objects.id(this.0).and_then(|id| self.objects.get(id));
+        object.map(|object| &object.kind).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))
+    }
+
     /// 面 `this` の、種類 `class` の状態。
-    fn state(objects: &'a Objects<Kind>, this: ComObject, class: Class) -> Result<&'a State, Halt> {
-        let object = objects.id(this.0).and_then(|id| objects.get(id));
-        let Some(object) = object else {
-            return Err(Halt::Refused(D3d11CoreCase::NotObject.into()));
-        };
-        let Kind::Child(Child::State(state)) = &object.kind else {
+    fn state(&self, this: ComObject, class: Class) -> Result<&'a State, Halt> {
+        let Kind::Child(Child::State(state)) = self.object(this)? else {
             return Err(Halt::Refused(D3d11CoreCase::NotState.into()));
         };
         if state.class == class { Ok(state) } else { Err(Halt::Refused(D3d11CoreCase::NotState.into())) }
     }
 
     /// `words` のはじめの `most` 語を、小さい端が先の 4 バイトずつ `out` へ書く。
-    fn put(mut self, out: Va, words: &[u32], most: usize) -> Result<Answer, Halt> {
+    pub(super) fn put(mut self, out: Va, words: &[u32], most: usize) -> Result<Answer, Halt> {
         let mut bytes = Vec::new();
         for word in words.iter().take(most) {
             bytes.extend(word.to_le_bytes());
@@ -52,8 +54,8 @@ impl<'a> Described<'a> {
 
     /// 状態の説明のはじめの `most` 語を書く。
     fn first(self, this: ComObject, class: Class, out: Va, most: usize) -> Result<Answer, Halt> {
-        let objects = self.objects;
-        self.put(out, &Self::state(objects, this, class)?.desc, most)
+        let state = self.state(this, class)?;
+        self.put(out, &state.desc, most)
     }
 }
 
@@ -72,7 +74,7 @@ pub fn blend_desc(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<A
 /// - 拒む: 混ぜ方の状態でないか、書けない出力先
 /// - 後: [`described10`] の語を書く @test(sake::guests d3d10state::the_default_host_matches_windows)
 pub fn blend_desc10(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let words = described10(&Described::state(view.objects, this, Class::Blend)?.desc);
+    let words = described10(&view.state(this, Class::Blend)?.desc);
     view.put(out, &words, words.len())
 }
 
@@ -82,7 +84,7 @@ pub fn blend_desc10(view: Described<'_>, (this, out): (ComObject, Va)) -> Result
 /// - 拒む: 混ぜ方の状態でないか、書けない出力先
 /// - 後: [`described101`] の語を書く @test(sake::guests d3d10state::the_default_host_matches_windows)
 pub fn blend_desc101(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let words = described101(&Described::state(view.objects, this, Class::Blend)?.desc);
+    let words = described101(&view.state(this, Class::Blend)?.desc);
     view.put(out, &words, words.len())
 }
 
@@ -128,7 +130,7 @@ pub fn raster_desc1(view: Described<'_>, (this, out): (ComObject, Va)) -> Result
 /// - 拒む: 塗り方の状態でないか、書けない出力先
 /// - 後: 直した説明と保守的な塗り方の 12 語を書く (持っていない語は 0) @test(sake::guests d3d11later::the_default_host_matches_windows)
 pub fn raster_desc2(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let state = Described::state(view.objects, this, Class::Raster)?;
+    let state = view.state(this, Class::Raster)?;
     let mut words = [0_u32; 12];
     for (word, held) in words.iter_mut().zip(&state.desc) {
         *word = *held;

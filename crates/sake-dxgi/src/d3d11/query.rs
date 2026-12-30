@@ -17,7 +17,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Kind, face, make, make_shown, put, put_words};
+use crate::dxgi::object::{Kind, face, make, make_shown, put};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE, UNSUPPORTED};
@@ -92,43 +92,6 @@ pub(super) fn create_query1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (Com
     let id = ctx.dll().id(API, made)?;
     let address = face(ctx, id, face_kind)?;
     put(ctx, API, out.get(), &address.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// ID3D11Query1::GetDesc1。
-///
-/// # 契約
-/// - 拒む: 問い合わせでないか、書けない出力先なら `End`
-/// - 後: 種類・旗・文脈の種類を書く @test(sake::guests d3d11later::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn query_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Query1::GetDesc1";
-    let (_, query) = ctx.dll().query(API, this.0)?;
-    put_words(ctx, API, out, [query.kind, query.misc, query.context])?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// ID3D11Asynchronous::GetDataSize。
-///
-/// # 契約
-/// - 拒む: 問い合わせでなければ `End`
-/// - 後: 種類の答えのバイト数 @test(sake::guests d3d11make::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_data_size(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (_, query) = ctx.dll().query("ID3D11Asynchronous::GetDataSize", this.0)?;
-    Ok(Reply::Return(size(query.kind).ok_or(state("問い合わせの種類"))?))
-}
-
-/// ID3D11Query::GetDesc。
-///
-/// # 契約
-/// - 拒む: 問い合わせでないか、書けない出力先なら `End`
-/// - 後: 種類と旗を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Query::GetDesc";
-    let (_, query) = ctx.dll().query(API, this.0)?;
-    put_words(ctx, API, out, [query.kind, query.misc])?;
     Ok(Reply::Return(S_OK))
 }
 
