@@ -19,7 +19,6 @@ mod image;
 mod constants;
 mod effect;
 mod load;
-mod file;
 mod fill;
 mod font;
 mod save;
@@ -44,8 +43,6 @@ pub struct D3dx9 {
     names: u32,
     /// core の処理の頼みのファイルの読み込み。
     reads: BTreeMap<IoId, reading::Parked>,
-    /// テクスチャにする画像のファイルの読み込み。
-    texture_reads: BTreeMap<IoId, file::Reading>,
     /// 作った ID3DXConstantTable。
     constant_tables: sake_d3dx9_core::calls::ConstantTables,
     /// 作った ID3DXSprite。
@@ -63,30 +60,24 @@ static INTERFACES: [&sake::win::ole32::com::Interface; 5] = [&effect::ID3DXEFFEC
 const READS: Reads = Reads {
     settled: |loans, process, at, read| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        if ctx.dll().texture_reads.contains_key(&read.io) {
-            file::settled(&mut ctx, read)
-        } else {
-            reading::settled(&mut ctx, read)
-        }
+        reading::settled(&mut ctx, read)
     },
     resumed: Some(|loans, process, at, io| {
         let parked = enter::<D3dx9>(&mut *loans, (&mut *process.0, &mut *process.1), at)?.dll_mut().reads.remove(&io);
-        if let Some(reading::Parked { resume, bytes }) = parked {
-            return sake::win::step::arrived(resume, loans, process, at, &[bytes]).map(Some);
+        match parked {
+            Some(reading::Parked { resume, bytes }) => sake::win::step::arrived(resume, loans, process, at, &[bytes]).map(Some),
+            None => Ok(None),
         }
-        let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        file::resumed(&mut ctx, io)
     }),
     forget: |loans, win, io| {
         if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
             d3dx9.reads.remove(&io);
-            d3dx9.texture_reads.remove(&io);
         }
         Ok(())
     },
 };
 
-sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, over Desk, beside D3dcompiler, reads READS, interfaces &INTERFACES);
+sake::win::leaf::leaf!(D3dx9, D3dx9, over Desk, beside D3dcompiler, reads READS, interfaces &INTERFACES);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -99,26 +90,11 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::APIS,
     &load::APIS,
     &constants::APIS,
-    &file::APIS,
     &fill::APIS,
     &save::APIS,
     &sprite::APIS,
     &font::APIS,
     &effect::APIS,
 ];
-
-impl sake::win::leaf::Continues for D3dx9 {
-    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, D3dx9>, next: profile::Asked, result: u32, contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
-        let held = match &next {
-            profile::Asked::Texture(job) => job.held(),
-            profile::Asked::File(job) => job.held(),
-        };
-        let reply = match next {
-            profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
-            profile::Asked::File(job) => file::returned(ctx, job, result, contents),
-        }?;
-        file::released(ctx, held, reply)
-    }
-}
 
 impl sake::win::ctx::SetsLastError for D3dx9 {}

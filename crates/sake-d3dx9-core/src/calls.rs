@@ -6,7 +6,8 @@ use sake_cpu::f80::F80;
 use sake_float::{Floats, Raised, Single};
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Answer, Halt};
+use sake_winapi::invoke::{Argument, Invoke};
+use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::address::Stride;
 use crate::cases::D3dx9Case;
@@ -30,6 +31,8 @@ mod saving;
 mod shader;
 mod stack;
 mod target;
+mod texfile;
+mod texture;
 #[cfg(test)]
 mod tests;
 mod vectors;
@@ -50,6 +53,8 @@ pub use saving::{SaveSurface, SaveTexture, Saving};
 pub use shader::*;
 pub use stack::*;
 pub use target::Target;
+pub use texfile::{CubeTextureFromFile, CubeTextureFromFileEx, CubeTextureFromFileInMemory, CubeTextureFromFileInMemoryEx, CubeTextureFromResource, CubeTextureFromResourceEx, TextureFromFile, TextureFromFileEx, TextureFromFileInMemory, TextureFromFileInMemoryEx, TextureFromResource, TextureFromResourceEx, Texturing, VolumeTextureFromFile, VolumeTextureFromFileEx, VolumeTextureFromFileInMemory, VolumeTextureFromFileInMemoryEx, VolumeTextureFromResource, VolumeTextureFromResourceEx};
+pub use texture::{CheckCubeTextureRequirements, CheckTextureRequirements, CheckVolumeTextureRequirements, CreateCubeTexture, CreateTexture, CreateVolumeTexture};
 pub use vectors::*;
 
 /// 計算の関数の借りる状態。
@@ -69,6 +74,31 @@ pub(crate) fn method(guest: &mut Guest<'_>, object: u32, number: u32) -> Result<
     let [table] = guest.words(Va::new(object))?;
     let [target] = guest.words(Va::new(Stride { base: table, step: 4 }.at(number)))?;
     Ok(target)
+}
+
+/// 成り立つはずのことが成り立たずに止まる。
+pub(crate) const fn broken(what: &'static str) -> Halt {
+    Halt::Broken(Broken::State(what))
+}
+
+/// 値 `value` を返して終わる。
+///
+/// # 契約
+/// - 後: 最後のエラーを変えない答え @test(tests::an_answer_keeps_the_last_error)
+pub(crate) const fn done<N>(value: u32) -> Result<Step<Need, N>, Halt> {
+    Ok(Step::Done(Answer::new(value)))
+}
+
+/// ゲストの物 `object` の `number` 番目の方法を呼んで、`next` で待つ。
+///
+/// # 契約
+/// - 拒む: [`method`] と同じ
+/// - 後: 物を最初の引数にした呼び出し @test(tests::a_method_is_called_on_its_object)
+pub(crate) fn call<N>(state: &mut Math<'_>, (object, number): (u32, u32), rest: Vec<Argument>, next: N) -> Result<Step<Need, N>, Halt> {
+    let target = method(&mut state.guest, object, number)?;
+    let mut args = vec![Argument::Value(object)];
+    args.extend(rest);
+    Ok(Step::Ask(Need::Call(Invoke { target, args }), next))
 }
 
 /// 扱わない使い方で止まる。

@@ -1,6 +1,7 @@
 //! ゲストの名前で指すファイルと資源。開く所と引く所は kernel32 の規則なので、ここは頼み ([`super::Need`]) の形と答えの読み方だけを持つ。
 
 use sake_core::end::Broken;
+use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Returned;
@@ -12,12 +13,25 @@ pub(crate) const INVALIDCALL: u32 = 0x8876_086C;
 pub(crate) const INVALIDDATA: u32 = 0x8876_0B59;
 
 /// ゲストの名前の文字列の番地と、その文字の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Text {
     /// A 版の名前。
     Ansi(Va),
     /// W 版の名前。
     Wide(Va),
+}
+
+impl Text {
+    /// 名前の番地。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの番地 @test(tests::a_name_keeps_its_place)
+    #[must_use]
+    pub const fn at(self) -> Va {
+        match self {
+            Text::Ansi(at) | Text::Wide(at) => at,
+        }
+    }
 }
 
 /// A 版の名前を受ける関数の印。

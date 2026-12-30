@@ -143,15 +143,6 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
     }
 }
 
-/// 英語の名前が `name` の族を、機械の書体の一覧に出すか。
-///
-/// # 契約
-/// - 後: 一覧に出す書体の決め方 ([`sake::run::FontList::shows`]) の答え @test(sake::guests gdiplist::the_default_host_matches_windows)
-pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
-    let gdi = &ctx.under().gdi;
-    gdi.font_list.shows(gdi.system.iter().any(|file| file.faces.iter().any(|face| face.english == name)))
-}
-
 /// 英語の名前が `name` の、機械の書体のファイルと面。
 ///
 /// # 契約

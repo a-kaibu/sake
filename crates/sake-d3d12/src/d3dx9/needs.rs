@@ -42,16 +42,6 @@ pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<
     thread::environment(ctx)?.ok_or(unsupported(api, D3dx9Case::UnmaskedFloats))
 }
 
-/// 呼んだスレッドの x87 の制御語。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 制御語 @test(sake::guests d3dxtexdxt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>) -> Result<u16, End>)]
-pub(super) fn x87_control(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<u16, End> {
-    Ok(thread::cpu(ctx)?.fpu.control())
-}
-
 /// A 版か W 版の名前の引数を読んで道筋にする (kernel32 の `read_path_in`)。
 ///
 /// # 契約

@@ -19,6 +19,8 @@ use crate::brush::Brush;
 use crate::cap::Cap;
 use crate::font::Font;
 use crate::font::family::{Collection, Family};
+use sake::run::CodePage;
+use sake_gdiplus_core::font::tables::Tables;
 use crate::format::{Format, Generic};
 use crate::graphics::Graphics;
 use crate::image::Image;
@@ -36,7 +38,7 @@ use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{adopt, give_object, give_nothing, held_mut, tell, discard_object, read_rows, read_points};
+pub(super) use loans::{give_object, give_nothing, held_mut, tell, discard_object, read_rows, read_points};
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -66,9 +68,9 @@ pub(super) struct Objects {
     /// フォント。
     fonts: BTreeMap<u32, Font>,
     /// 渡した機械の族のポインタ (一覧の番号ごと)。
-    pub(super) lent: BTreeMap<usize, u32>,
+    lent: BTreeMap<usize, u32>,
     /// 渡した機械の書体の集まりのポインタ。
-    pub(super) installed: Option<u32>,
+    installed: Option<u32>,
     /// 渡した共有の並べ方のポインタ。
     generics: BTreeMap<Generic, u32>,
     /// これまでに渡した物の数。
@@ -143,6 +145,11 @@ impl Objects {
     /// `ImageAttributes` を渡す先: これまでに渡した物の数と、その表。
     pub(super) const fn attributes_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Attributes>) {
         (&mut self.made, &mut self.attributes)
+    }
+
+    /// 族と集まりの表。
+    pub(super) const fn font_tables(&mut self, code_page: CodePage) -> Tables<'_> {
+        Tables { made: &mut self.made, families: &mut self.families, collections: &mut self.collections, lent: &mut self.lent, installed: &mut self.installed, code_page }
     }
 
     /// ポインタ `handle` の族。

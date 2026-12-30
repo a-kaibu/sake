@@ -2,27 +2,27 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
-use sake::run::CodePage;
-use sake::win::error::WinError;
+use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::error::WinError;
 use sake_gdiplus_rules::font::cells::Cells;
 use sake_kernel32_core::ctype;
 
 /// 一つの言語の名前。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Called {
+pub struct Called {
     /// 言語。
-    pub(super) language: u16,
+    pub language: u16,
     /// 名前 (31 単位まで)。
-    pub(super) units: &'static [u16],
+    pub units: &'static [u16],
 }
 
 /// LOGFONT から選んだ書体。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Drawn {
+pub struct Drawn {
     /// 族の番号。
-    pub(super) family: usize,
+    pub family: usize,
     /// 書式。
-    pub(super) style: u32,
+    pub style: u32,
 }
 
 /// 測った文字集合の番号。
@@ -35,17 +35,17 @@ type Shapes = [Option<Drawn>; 12];
 
 /// 一つの族。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Listed {
+pub struct Listed {
     /// 言語ごとの名前。初めは英語。並びに無い言語の名前は、言語 0 の名前 (それも無ければ英語の名前)。
-    pub(super) names: &'static [Called],
+    pub names: &'static [Called],
     /// LOGFONT に書く名前。
-    pub(super) face: &'static [u16],
+    pub face: &'static [u16],
     /// 寸法。
-    pub(super) cells: Cells,
+    pub cells: Cells,
     /// LOGFONT に書く文字集合。
-    pub(super) charset: u8,
+    pub charset: u8,
     /// 全ての高さと太さを測った族か。
-    pub(super) whole: bool,
+    pub whole: bool,
     /// 英語の名前の LOGFONT の選ぶ書体。
     shapes: Shapes,
 }
@@ -55,7 +55,8 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: その言語の名前。並びに無ければ言語 0 の名前、それも無ければ英語の名前 @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests japan::gdipfont::the_japanese_host_matches_windows)
-    pub(super) fn titled(&self, language: u16) -> &'static [u16] {
+    #[must_use]
+    pub fn titled(&self, language: u16) -> &'static [u16] {
         let of = |language: u16| self.names.iter().find(|name| name.language == language);
         of(language).or_else(|| of(0)).or(self.names.first()).map(|name| name.units).absent_default(Absent::Empty)
     }
@@ -88,17 +89,17 @@ struct Other {
 
 /// 一つの機械の書体。
 #[derive(Debug)]
-pub(super) struct Machine {
+pub struct Machine {
     /// 族 (大文字にした、言語 0 の名前の順)。
-    pub(super) families: &'static [Listed],
+    pub families: &'static [Listed],
     /// 族でない名前。
     others: &'static [Other],
     /// 共通の族 (サンセリフ・セリフ・等幅) の番号。
-    pub(super) shared: [usize; 3],
+    pub shared: [usize; 3],
     /// lfHeight が 0 の LOGFONT の em。
-    pub(super) default_em: u32,
+    pub default_em: u32,
     /// 機械の書体の集まりを初めて使った後の最後のエラー。
-    pub(super) opened: WinError,
+    pub opened: WinError,
 }
 
 include!(concat!(env!("OUT_DIR"), "/families_table.rs"));
@@ -106,7 +107,7 @@ include!(concat!(env!("OUT_DIR"), "/families_932_table.rs"));
 
 /// LOGFONT の選ぶもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Selected<T> {
+pub enum Selected<T> {
     /// 選んだもの。
     Of(T),
     /// 書体を作れない。
@@ -117,7 +118,7 @@ pub(super) enum Selected<T> {
 
 /// 名前を引いた答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Found {
+pub enum Found {
     /// 族の番号。
     Family(usize),
     /// 族が無い。
@@ -129,8 +130,9 @@ pub(super) enum Found {
 /// 名前 `one` と `other` は、大文字と小文字の違いの他は同じか。
 ///
 /// # 契約
-/// - 後: 長さが同じで、各々の単位の大文字が同じなら真 @test(sake::guests gdipfam::the_default_host_matches_windows)
-pub(super) fn same_name(one: &[u16], other: &[u16]) -> bool {
+/// - 後: 長さが同じで、各々の単位の大文字が同じなら真 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
+#[must_use]
+pub fn same_name(one: &[u16], other: &[u16]) -> bool {
     one.len() == other.len() && one.iter().zip(other).all(|(a, b)| ctype::upper(*a) == ctype::upper(*b))
 }
 
@@ -139,7 +141,8 @@ impl Machine {
     ///
     /// # 契約
     /// - 後: その機械で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests japan::gdiplist::the_japanese_host_matches_windows)
-    pub(super) const fn of(code_page: CodePage) -> &'static Machine {
+    #[must_use]
+    pub const fn of(code_page: CodePage) -> &'static Machine {
         match code_page {
             CodePage::Western => &WESTERN,
             CodePage::Japanese => &JAPANESE,
@@ -159,7 +162,8 @@ impl Machine {
     ///
     /// # 契約
     /// - 後: 族の名前と別名は測った族、測った名前か ASCII だけの他の名前は `Absent`。英語の名前は全て測ったが、他の言語の名前は測った言語だけなので、ASCII でない他の名前は `Unlisted` @test(sake::guests gdiplist::the_default_host_matches_windows)
-    pub(super) fn find(&self, name: &[u16]) -> Found {
+    #[must_use]
+    pub fn find(&self, name: &[u16]) -> Found {
         if let Some(index) = self.listed(name) {
             return Found::Family(index);
         }
@@ -173,7 +177,8 @@ impl Machine {
     ///
     /// # 契約
     /// - 後: 測った書体。GDI+ で使えない書体なら `Refused`、測っていない名前か文字集合か太さなら `Unmeasured` @test(sake::guests gdiplist::the_default_host_matches_windows)
-    pub(super) fn drawn(&self, name: &[u16], charset: u8, shape: (u32, bool)) -> Selected<&'static Drawn> {
+    #[must_use]
+    pub fn drawn(&self, name: &[u16], charset: u8, shape: (u32, bool)) -> Selected<&'static Drawn> {
         let shapes = match self.listed(name) {
             Some(index) => self.families.get(index).map(|listed| &listed.shapes),
             None => self.others.iter().find(|other| same_name(other.name, name)).map(|other| &other.shapes),
