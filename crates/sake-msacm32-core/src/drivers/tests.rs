@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Beginning, Done, OpenArgs, Operation, Refreshed, StreamHead, Suggestion, walk};
+use super::{Beginning, Done, OpenArgs, Operation, StreamHead, Suggestion, walk};
 use crate::describe::Text;
 use crate::script::{Answer, Script, Stop, Want, Whom};
 use crate::state::{Begun, Buffers, Candidate};
@@ -47,7 +47,6 @@ fn operation(pick: u32, seed: u32) -> Operation {
     match pick {
         0 => Operation::Add { serial: seed, whom: whom(seed), global: seed.is_multiple_of(2), others: others(seed), out: 1, kind: text(seed) },
         1 => Operation::Remove { serial: seed, whom: whom(seed), others: (seed.is_multiple_of(2)).then(|| others(seed)) },
-        2 => Operation::Refresh { everyone: others(seed), then: Refreshed::Priority { object: seed, out: 1 } },
         3 => Operation::Leave { everyone: others(seed) },
         4 => Operation::Open { serial: seed, whom: whom(seed), out: 1 },
         5 => Operation::Close { handle: seed, whom: whom(seed) },

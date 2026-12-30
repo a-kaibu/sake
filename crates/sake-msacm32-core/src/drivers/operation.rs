@@ -4,7 +4,7 @@ use sake_save::Save;
 
 use super::flow::{Beginning, StreamHead};
 use super::manage::Suggestion;
-use super::{OpenArgs, Refreshed};
+use super::OpenArgs;
 use crate::describe::Text;
 use crate::script::Whom;
 use crate::state::{Begun, Buffers};
@@ -35,13 +35,6 @@ pub enum Operation {
         whom: Whom,
         /// 後で知らせる他の駆動部。
         others: Option<Vec<Whom>>,
-    },
-    /// 並びを確かめて入れ替えた知らせ。
-    Refresh {
-        /// 全ての駆動部。並びの順。
-        everyone: Vec<Whom>,
-        /// 続き。
-        then: Refreshed,
     },
     /// プロセスの終わりの片付け。
     Leave {
@@ -161,8 +154,6 @@ impl Operation {
             Operation::Add { kind: Text::Ansi, .. } => "acmDriverAddA",
             Operation::Add { kind: Text::Wide, .. } => "acmDriverAddW",
             Operation::Remove { .. } => "acmDriverRemove",
-            Operation::Refresh { then: Refreshed::Enum { .. }, .. } => "acmDriverEnum",
-            Operation::Refresh { then: Refreshed::Priority { .. }, .. } => "acmMetrics",
             Operation::Leave { .. } => "ExitProcess",
             Operation::Open { .. } => "acmDriverOpen",
             Operation::Close { .. } => "acmDriverClose",
