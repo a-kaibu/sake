@@ -6,7 +6,7 @@ use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::pixel::convert::Way;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
-use sake_gdiplus_rules::pixel::plane::{Plane, packed_size};
+use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::status::Status;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -20,6 +20,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use crate::brush::calls::sharing::State;
 use crate::cases::GdiplusCase;
 use crate::image::calls::keyed;
+use crate::image::create::owned_size;
 use crate::image::leave::lost;
 use crate::image::lock::inside;
 use crate::image::sheets::Sheets;
@@ -74,7 +75,7 @@ fn cut(mut state: State<'_>, Order { image, area, wrap, out }: Order) -> Result<
     let from = sheet.plane;
     let rectangle = area.absent(Absent::Omitted, [0, 0, from.width, from.height]);
     let target = inside(&from, rectangle).and_then(|(loan, width)| {
-        packed_size(PixelFormat::Pargb32, sake_geom::Size { width, height: loan.height }).map(|(stride, bytes)| (loan, width, stride, bytes))
+        owned_size(PixelFormat::Pargb32, sake_geom::Size { width, height: loan.height }).map(|(stride, bytes)| (loan, width, stride, bytes))
     });
     let Some((loan, width, stride, bytes)) = target.filter(|_| reads_as(PixelFormat::Pargb32, (from.format, &sheet.palette))) else {
         return Ok(Step::Done(give_nothing(&mut state.guest, Status::OutOfMemory, out)?));

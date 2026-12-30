@@ -113,6 +113,12 @@ proptest! {
             prop_assert_eq!(failed, Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::OutOfMemory.code()))));
             prop_assert!(held.world.brushes.is_empty() && held.pixels.is_empty());
         }
+        // GDI+ が画素を持てない大きさの長方形は、画素を読まずに OutOfMemory。
+        let vast = Plane { format: PixelFormat::Argb32, width: 0x0200_0000, height: 1, stride: 4, scan0: PIXELS };
+        let Some(key) = held.sheets.add(vast, Palette::default(), false) else { return Err(TestCaseError::fail("番号が無い")) };
+        held.images.insert(11, Image { sheet: key });
+        let step = <CreateTexture as Operation>::start(held.state(), (GpImage(11), EnumNumber(0), out));
+        prop_assert_eq!(step, Ok(Step::Done(status(Status::OutOfMemory))));
         for (image, to) in [(GpImage(0), out), (GpImage(9), Va::new(0))] {
             let step = <CreateTexture as Operation>::start(held.state(), (image, EnumNumber(0), to));
             prop_assert_eq!(step, Ok(Step::Done(status(Status::InvalidParameter))));
