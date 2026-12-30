@@ -60,6 +60,7 @@ sake-font = { path = "crates/sake-font" }
 sake-gdi32 = { path = "crates/sake-gdi32" }
 sake-gdi32-core = { path = "crates/sake-gdi32-core" }
 sake-gdiplus = { path = "crates/sake-gdiplus" }
+sake-gdiplus-core = { path = "crates/sake-gdiplus-core" }
 sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
 sake-geom = { path = "crates/sake-geom" }
 sake-gl = { path = "crates/sake-gl" }
