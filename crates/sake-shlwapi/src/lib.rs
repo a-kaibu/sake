@@ -29,7 +29,7 @@ pub struct Shlwapi {
     /// SHAllocShared のハンドルと、ブロックの持ち主。
     shared: sake_ordered::BTreeMap<u32, sake_shlwapi_core::blocks::calls::Owner>,
     /// SHCreateMemStream の流れ。
-    memory: memstream::MemStreams,
+    memory: sake_shlwapi_core::memstream::streams::MemStreams,
 }
 
 sake::win::leaf::leaf!(Shlwapi, Shlwapi, over Desk, interfaces &memstream::INTERFACES);
