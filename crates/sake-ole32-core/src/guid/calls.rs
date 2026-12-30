@@ -132,7 +132,7 @@ impl Operation for AllocatedText {
     }
 
     fn resume(mut guest: Self::State<'_>, Filling { id, out }: Filling, blocks: Option<Vec<u32>>) -> Result<Step<Allocate, Filling>, Halt> {
-        let Some(&[block]) = blocks.as_deref() else { return Err(Halt::Refused(Ole32Case::HeapExhausted.into())) };
+        let Some(block) = blocks.and_then(|mut blocks| blocks.pop()) else { return Err(Halt::Refused(Ole32Case::HeapExhausted.into())) };
         refuse_fault(guest.write(Va::new(block), &text_bytes(&id)), Ole32Case::UnwritableOut)?;
         if out.at().get() == 0 {
             return Err(Halt::Refused(Ole32Case::NullOrUnwritableOut.into()));
