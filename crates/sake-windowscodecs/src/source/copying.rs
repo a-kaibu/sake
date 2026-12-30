@@ -24,26 +24,6 @@ pub(crate) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], 
     write(ctx, at, &line)
 }
 
-/// [`copy_pixels`] の中身。
-///
-/// # 契約
-/// - 拒む: [`copy_pixels`] の拒むもの
-/// - 後: 置き場に画素を書いた @test(sake::guests wicedge::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Buffer, Va) -> Result<(), Halt>)]
-pub(super) fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buffer, out: Va) -> Result<(), Halt> {
-    const API: &str = "IWICBitmapSource::CopyPixels";
-    let Facts { size, format, .. } = facts(ctx, API, this)?;
-    given(out)?;
-    let words = words_at(ctx, rect, size)?;
-    let Some(rect) = asked(ctx, API, this, words, buffer)? else { return Ok(()) };
-    // JPEG は、置き場の終わりが番地の終わりを越える大きさだと、読みも書きもしない。
-    if frame::is_jpeg(ctx, this) && (Grid { at: out.get(), stride: buffer.stride }).overruns(buffer.size) {
-        return Ok(());
-    }
-    let rows = rows(ctx, API, this, rect)?;
-    laid(ctx, &rows, (format, rect.size.width), (out, buffer.stride))
-}
-
 /// 読んだ行を、行の幅 `stride` の置き場 `out` へ書く。
 ///
 /// # 契約
