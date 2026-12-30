@@ -21,7 +21,7 @@ use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_user32_core::menu::system::calls::{self, SystemMenu, system_menu};
 
-use super::asked;
+mod asked;
 
 pub static APIS: [Api; 3] = [
     row!(User32, "GetSystemMenu", narrow pure(asked::asking) calls::get_system_menu, crate::frame::FirstUse::UNMEASURED),
