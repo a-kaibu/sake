@@ -24,14 +24,10 @@ use crate::secured::Doing;
 use sake::win::kernel32::look::marks_of_name;
 use sake::svc::attributes;
 use sake::win::args::Flags;
-use crate::folders::Chars;
-use crate::look::length_of;
+use crate::{folders::Chars, look::length_of, open::register};
 use crate::mapping::backed::{USER_MAPPED_FILE, held};
-use crate::open::register;
-use sake_winfiles::files::obstacle_error;
-use sake_winfiles::relocating::same_file;
-use sake::win::kernel32::relocating::relocating;
-use sake::win::step::ended;
+use sake_winfiles::{files::obstacle_error, relocating::same_file};
+use sake::win::{kernel32::relocating::relocating, step::ended};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
