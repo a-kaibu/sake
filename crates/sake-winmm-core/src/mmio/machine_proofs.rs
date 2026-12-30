@@ -7,9 +7,9 @@ use sake_num::{Absent, OrAbsent as _};
 use super::procs::Request;
 use super::fourcc::fourcc;
 use super::any::{any_file, placed_file, same};
-use super::{DIRTY, File, INFO_WORDS};
+use super::{DIRTY, File};
 use super::machine::Machine;
-use super::want::{Answer, DONE, Device, Disk, FAILED, First, Call, Source, Stop, Want};
+use super::want::{Answer, DONE, Device, Disk, FAILED, Call, Source, Stop, Want};
 
 /// mmioInstallIOProc は一つの頼みの旗だけを受け、MMIO_GLOBALPROC は据えるときだけ付けられる。
 #[kani::proof]
