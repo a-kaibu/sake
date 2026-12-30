@@ -41,7 +41,8 @@ impl<T: Counted> Table<T> {
 
     /// 区画 `this` の物の書き換えられる形。
     pub(super) fn value_mut(&mut self, this: ComObject) -> Result<&mut T, Halt> {
-        self.0.get_mut(&this.0).map(|(_, value)| value).ok_or_else(|| refused(T::FOREIGN))
+        let (_, value) = self.0.get_mut(&this.0).ok_or_else(|| refused(T::FOREIGN))?;
+        Ok(value)
     }
 
     /// 参照を一つ増やし、増やした後の数。
