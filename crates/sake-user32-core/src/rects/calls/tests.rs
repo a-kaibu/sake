@@ -1,8 +1,5 @@
 //! RECT の関数のメモリの読み書きの性質。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::{Point, Rect};
 use sake_ordered::BTreeMap;
@@ -28,7 +25,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
-    Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
+    Guest::sole(memory)
 }
 
 /// `at` の 16 バイトを読む。

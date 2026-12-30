@@ -740,6 +740,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-win64",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -751,6 +752,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1040,6 +1042,7 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-core",
  "sake-font",
  "sake-kernel32-core",
@@ -1488,7 +1491,6 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
 ]
 
@@ -1499,6 +1501,7 @@ dependencies = [
  "flux-rs",
  "sake-num",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -1506,10 +1509,13 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

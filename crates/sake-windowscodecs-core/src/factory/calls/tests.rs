@@ -1,6 +1,4 @@
-use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::ComObject;
@@ -32,7 +30,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn state(memory: &mut BTreeMap<u32, u8>) -> State<'_> {
-    let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+    let guest = Guest::sole(memory);
     State { factories: &One, guest }
 }
 

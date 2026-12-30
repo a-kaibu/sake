@@ -101,6 +101,6 @@ impl World {
 
     /// スレッド `OWN` の呼び出しの状態。
     pub(crate) fn imm(&mut self, page: CodePage) -> Imm<'_> {
-        Imm { contexts: &mut self.contexts, desk: &mut self.screen, thread: OWN, page, guest: Guest::new(&mut self.memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Imm { contexts: &mut self.contexts, desk: &mut self.screen, thread: OWN, page, guest: Guest::sole(&mut self.memory) }
     }
 }

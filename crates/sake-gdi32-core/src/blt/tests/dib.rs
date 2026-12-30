@@ -35,8 +35,7 @@ fn screen() -> Pixels {
 }
 
 fn read<T>(mut memory: BTreeMap<u32, u8>, call: impl FnOnce(&mut Guest<'_>) -> Result<T, Halt>) -> Result<T, Halt> {
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    call(&mut Guest::new(&mut memory, process))
+    call(&mut Guest::sole(&mut memory))
 }
 
 proptest! {

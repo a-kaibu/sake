@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
@@ -14,8 +12,7 @@ const AT: u32 = 0x1000;
 /// 道筋 `bytes` を置いたメモリで `call` を呼ぶ。
 fn asked(bytes: &[u8], call: impl FnOnce(Guest<'_>) -> Result<Answer, Halt>) -> Result<Answer, Halt> {
     let mut memory: BTreeMap<u32, u8> = (AT..).zip(bytes.iter().copied()).collect();
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    call(Guest::new(&mut memory, process))
+    call(Guest::sole(&mut memory))
 }
 
 proptest! {

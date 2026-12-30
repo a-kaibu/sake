@@ -1,10 +1,12 @@
 //! 関数の族 (A と W) と、族の単位の数からバイトの数への計算。
 
+use sake_save::Save;
+
 #[cfg(test)]
 mod tests;
 
 /// 文字列の族。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Family {
     /// A の関数 (既定の ANSI コードページのバイト)。
     Ansi,

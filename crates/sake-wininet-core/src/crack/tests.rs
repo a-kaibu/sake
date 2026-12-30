@@ -1,8 +1,5 @@
 //! 分解と戻し方の性質。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
@@ -146,16 +143,15 @@ proptest! {
         flags in prop_oneof![Just(0_u32), Just(0x1000_0000), Just(0x8000_0000)],
     ) {
         let mut memory = guest_with(&url, rooms);
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let call = Call { url: Va::new(URL), length: 0, flags, parts: Va::new(PARTS) };
-        let needed = scratch_size(&mut Guest::new(&mut memory, process), call, false);
+        let needed = scratch_size(&mut Guest::sole(&mut memory), call, false);
         let pointed = rooms.contains(&1) && rooms.iter().any(|&room| room >= 2) && flags != 0;
         let size = u32::try_from(url.len()).map_err(|error| TestCaseError::fail(error.to_string()))?;
         prop_assert_eq!(needed, Ok(pointed.then(|| size.saturating_add(1))));
         let scratch = pointed.then(|| Va::new(0x5000));
         memory.extend((0x5000..0x5100).map(|at| (at, 0)));
         let before: Vec<u32> = memory.keys().copied().collect();
-        let answer = crack_url(Guest::new(&mut memory, process), call, false, scratch);
+        let answer = crack_url(Guest::sole(&mut memory), call, false, scratch);
         prop_assert!(answer.is_ok());
         prop_assert_eq!(memory.keys().copied().collect::<Vec<_>>(), before);
         for (index, room) in (0..6).zip(rooms) {
@@ -168,10 +164,9 @@ proptest! {
     #[test]
     fn null_and_wide_calls_need_no_scratch(flags in any::<u32>(), wide in any::<bool>()) {
         let mut memory = guest_with("http://h/", [1, 9, 9, 9, 9, 9]);
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let call = Call { url: Va::new(0), length: 0, flags, parts: Va::new(PARTS) };
-        prop_assert_eq!(scratch_size(&mut Guest::new(&mut memory, process), call, wide), Ok(None));
-        let answer = crack_url(Guest::new(&mut memory, process), call, wide, None);
+        prop_assert_eq!(scratch_size(&mut Guest::sole(&mut memory), call, wide), Ok(None));
+        let answer = crack_url(Guest::sole(&mut memory), call, wide, None);
         prop_assert_eq!(answer.map(|answer| answer.error), Ok(Some(WinError::INVALID_PARAMETER)));
     }
 }

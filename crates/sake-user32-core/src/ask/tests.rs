@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId, ThreadId};
+use kome::{InstanceId, ThreadId};
 use sake_ordered::BTreeMap;
 use proptest::prelude::{Just, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_winapi::args::{Flags, Handle, Hwnd, MessageNumber, Number};
@@ -40,7 +40,7 @@ fn word(memory: &BTreeMap<u32, u8>, at: u32) -> Vec<u8> {
 fn filtered(filter: &mut MessageFilter, hwnd: Hwnd, message: u32, action: u32, size: u32) -> Result<(u32, Option<u32>, Vec<u8>), Halt> {
     let thread = ThreadId::saved(1, NonZeroU32::MIN, INSTANCE);
     let mut bytes = memory([size, u32::MAX]);
-    let view = View { windows: &One(thread), thread, desktop: Hwnd(1), filter, guest: Guest::new(&mut bytes, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+    let view = View { windows: &One(thread), thread, desktop: Hwnd(1), filter, guest: Guest::sole(&mut bytes) };
     let answer = change_window_message_filter_ex(view, (hwnd, MessageNumber(message), Flags(action), Va::new(AT)))?;
     Ok((answer.value, answer.error.map(WinError::number), word(&bytes, AT + 4)))
 }
@@ -113,7 +113,7 @@ proptest! {
     #[test]
     fn pointer_type_answers_only_the_mouse(id in any::<u32>()) {
         let mut bytes = memory([0, 0]);
-        let answer = get_pointer_type(Guest::new(&mut bytes, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)), (Number(id), Va::new(AT)));
+        let answer = get_pointer_type(Guest::sole(&mut bytes), (Number(id), Va::new(AT)));
         prop_assert_eq!(answer.map(|answer| answer.value), Ok(u32::from(id == 1)));
         prop_assert_eq!(word(&bytes, AT), status(if id == 1 { 4 } else { 0 }));
     }
