@@ -166,6 +166,13 @@ pub struct Windows {
     procs: procs::Procs,
 }
 
+impl Windows {
+    /// プロセスの核と大域のアトムの表を同時に借りる。
+    pub(in crate::win) const fn core_and_atoms(&mut self) -> (&mut Core, &mut sake_kernel32_core::atoms::Atoms) {
+        (&mut self.core, &mut self.own.kernel32.atoms)
+    }
+}
+
 /// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
 #[derive(Debug, Save)]
 pub struct Core {
