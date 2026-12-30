@@ -1,8 +1,11 @@
 //! Direct3D 9 のオブジェクトの種類の関数の表の証明。Windows 実機との照合は guest/d3d9init.c の縦断試験。
 
-use sake_d3d9_core::d3d9::declaration::Declaration;
-use super::{Buffer, ComKind, Kind, Shader, Stage, Surface};
-use sake::guest::Va;
+use sake_shader::validate::Stage;
+use sake_winapi::guest::Va;
+
+use super::{Buffer, ComKind, Kind, Surface};
+use crate::d3d9::declaration::Declaration;
+use crate::d3d9::shader::Shader;
 
 /// 段の面か、中身の要らない種類の一つ。
 fn any_kind() -> Kind {
@@ -17,8 +20,7 @@ fn any_kind() -> Kind {
     }
 }
 
-/// インターフェイスが IDirect3D9 のものなのは工場だけで、どの種類も自分のものを得る。関数の表の実体は、表の先の全ての関数を Kani が
-/// 読むので触れない。
+/// インターフェイスが IDirect3D9 のものなのは工場だけで、どの種類も自分のものを得る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_kind_interfaces() {
