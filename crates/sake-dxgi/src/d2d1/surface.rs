@@ -1,90 +1,106 @@
-//! DXGI の面から作るビットマップ (ID2D1DeviceContext::CreateBitmapFromDxgiSurface) と、その GetOptions・GetSurface。
+//! 面のビットマップの方法の、ホストへの頼み。方法は [`sake_d2d1_core::surfaces`]。
 //!
 //! このビットマップは画素を持たず、面の資源を指す。面の参照を二つ持ち、消えるときに返す (guest/d2dsurface.golden の
 //! surface.refs と surface.left)。大きさ・形式・点の数の答えは、他のビットマップと同じ方法 ([`super::bitmap`]) が返す。
 
-use sake_num::{Absent, OrAbsent as _};
+use sake::end::End;
+use sake::win::api::unsupported;
+use sake::win::args::ComObject;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d2d1_core::surfaces::{Found, Replied, Surfaces, Surfacing, Wanting};
+use sake_d3d11_core::lives::Id;
 use sake_save::Save;
+
 use super::D2d1;
 use super::cases::D2d1Case;
-use super::device::device;
-use super::factory::{DPI, reals, refused};
-use super::form::{BGRA, Format, LARGEST};
-use super::image::{Area, Image};
-use super::queue::Queue;
+use super::image::Image;
 use super::needs;
-use super::object::{Object, Thing, given, release, stranger, thing};
-use super::target::{Place, change, keep, target};
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength, Span};
-use sake::win::ctx::Ctx;
-use sake_d2d1_core::surface::{Asked, PREMULTIPLIED, Surface, TARGET, judge};
-use sake_d3d11_core::lives::Id;
-use sake::win::ole32::com::S_OK;
-use sake_vector::real::Real;
+use super::object::{Object, Thing, create, release, stranger, thing};
+use super::queue::Queue;
 
-/// 面のビットマップ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Shared {
-    /// 面の資源 (dxgi のオブジェクトの表の番号)。
-    pub(super) surface: Id,
-    /// 画素の幅と高さ。
-    pub(super) pixels: [u32; 2],
-    /// 形式と透けの扱い。
-    pub(super) format: Format,
-    /// 横と縦の一インチの点の数 (渡された値のまま)。
-    pub(super) dots: [Real; 2],
-    /// D2D1_BITMAP_OPTIONS。
-    pub(super) options: u32,
-}
+pub(super) use sake_d2d1_core::surface::{SURFACE_REFS, Shared};
 
-/// 面のビットマップが持つ、面の参照の数。
-pub(super) const SURFACE_REFS: u32 = 2;
-
-/// ID2D1DeviceContext::CreateBitmapFromDxgiSurface。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の面か出力先か、装置の元の Direct3D 11 の装置の面でないか、測っていない面か記述なら `End`
-/// - 後: 面を指すビットマップを作り、面の参照を二つ持って S_OK。点の数は記述のまま、記述が無ければ 96。作れない組は [`judge`] の答えで NULL を書く @test(sake::guests d2dsurface::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_from_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, properties, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DeviceContext::CreateBitmapFromDxgiSurface";
-    target(ctx.dll(), API, this.0)?;
-    given(API, &[Va::new(surface.0), out])?;
-    let owner = thing(ctx.dll(), API, this.0)?.0;
-    let source = device(ctx.dll_mut(), API, owner)?.source;
-    let found = needs::surface(ctx, API, surface, source)?;
-    let (asked, dots) = if properties.get() == 0 {
-        (None, [DPI; 2])
-    } else {
-        let [format, alpha, across, down, options, colors] = match ctx.read_or_raise::<[u32; 6]>(properties)? {
-            Ok(words) => words,
-            Err(raised) => return Ok(raised),
-        };
-        if colors != 0 {
-            return Err(unsupported(API, D2d1Case::ColorContext));
-        }
-        (Some(Asked { format, alpha, options }), reals([across, down]))
-    };
-    let (format, options) = match judge(Surface { format: found.format, bind: found.bind }, asked) {
-        Ok(made) => made,
-        Err(why) => return refused(ctx, API, out, why),
-    };
-    for _ in 0..SURFACE_REFS {
-        needs::keep_reference(ctx, found.id)?;
-    }
-    let made = Shared { surface: found.id, pixels: found.pixels, format, dots, options };
-    keep(ctx, API, this.0, Thing::Shared(made), out)
-}
-
-/// 描けると測った、面のビットマップの形式。
-const DRAWN: Format = Format { code: BGRA, alpha: PREMULTIPLIED };
 /// D2DERR_INVALID_TARGET。
 pub(super) const INVALID_TARGET: u32 = 0x8899_0024;
+
+/// 面の方法の名前。
+const API: &str = "ID2D1DeviceContext";
+
+impl Surfaces for D2d1 {
+    fn maker(&self, at: u32) -> Option<u32> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(device, _)) => Some(*device),
+            _ => None,
+        }
+    }
+
+    fn source(&mut self, device: u32) -> Option<Option<Id>> {
+        match self.objects.kind_ref(device) {
+            Some(Object::Device(device)) => Some(device.source),
+            _ => None,
+        }
+    }
+
+    fn bitmap_at(&self, at: u32) -> Option<Option<Shared>> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Shared(held))) => Some(Some(*held)),
+            Some(Object::Owned(_, Thing::Bitmap(_))) => Some(None),
+            _ => None,
+        }
+    }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Surfacing)]
+pub(super) fn surfacing<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Surfacing<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Surfacing { objects: dll, guest: Guest::new(env, process) }
+}
+
+/// 頼まれた面のビットマップを、物 `maker` と同じ装置に作って、ポインタを返す。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Shared, bool) -> Result<u32, End>)]
+fn make(ctx: &mut Ctx<'_, '_, D2d1>, maker: u32, held: Shared, retain: bool) -> Result<u32, End> {
+    if retain {
+        for _ in 0..SURFACE_REFS {
+            needs::keep_reference(ctx, held.surface)?;
+        }
+    }
+    let device = thing(ctx.dll(), API, maker)?.0;
+    create(ctx, API, Object::Owned(device, Thing::Shared(held)))
+}
+
+impl Carry<D2d1> for Wanting {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<Replied, N>, End> {
+        let replied = match self {
+            Self::Find { surface, source } => {
+                let found = needs::surface(ctx, API, ComObject(surface), source)?;
+                Replied::Found(Found { id: found.id, pixels: found.pixels, format: found.format, bind: found.bind })
+            }
+            Self::Own { source, pixels, format } => Replied::Surface(needs::own_surface(ctx, API, source, pixels, format)?),
+            Self::Make { maker, held, retain } => Replied::Word(make(ctx, maker, held, retain)?),
+            Self::Hand(surface) => Replied::Word(needs::hand_surface(ctx, surface)?),
+            Self::Settle(target) => {
+                super::draw::settle(ctx, API, target)?;
+                Replied::Word(0)
+            }
+            Self::Retain(bitmap) => {
+                ctx.dll_mut().objects.add_ref(bitmap, stranger(API))?;
+                Replied::Word(0)
+            }
+            Self::Release(bitmap) => {
+                release(ctx, (ComObject(bitmap),))?;
+                Replied::Word(0)
+            }
+        };
+        Ok(Carried::Now(replied, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Replied, End> {
+        Err(state("面の頼みは後から届かない"))
+    }
+}
 
 /// 溜めた命令 `queue` を、面のビットマップ `held` の指す面の画素に描く。
 ///
@@ -97,103 +113,4 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, 
     needs::load_pixels(ctx, held.surface, &mut image)?;
     queue.run(&mut image);
     needs::store_pixels(ctx, held.surface, &image)
-}
-
-/// ID2D1DeviceContext::SetTarget。
-///
-/// # 契約
-/// - 拒む: 装置の文脈のポインタでないか、切り抜きを積んでいるか残しているか、NULL でも、同じ装置の面のビットマップ (描く先にするなら
-///   BGRA) でもない描く先なら `End`
-/// - 後: 溜めた命令を元の描く先に描いてから、描く先を替える。大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持つ。
-///   TARGET の選択肢の無いビットマップは、描く先を変えずに D2DERR_INVALID_TARGET を覚える @test(sake::guests d2dswitch::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DeviceContext::SetTarget";
-    let held = target(ctx.dll(), API, this.0)?;
-    let whole = Area::whole(held.pixels.into());
-    if !matches!(held.place, Place::Context | Place::Bound(_)) || held.scene.depth() != 0 || held.queue.room(whole) != whole {
-        return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
-    }
-    let next = if image.0 == 0 {
-        None
-    } else {
-        let owner = thing(ctx.dll(), API, this.0)?.0;
-        let (device, made) = thing(ctx.dll(), API, image.0)?;
-        let Thing::Shared(made) = made else { return Err(unsupported(API, D2d1Case::UnmeasuredTarget)) };
-        if device != owner {
-            return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
-        }
-        let made = *made;
-        if made.options & TARGET == 0 {
-            change(ctx, API, this.0)?.record(INVALID_TARGET);
-            return Ok(Reply::Return(0));
-        }
-        if made.format.code != BGRA {
-            return Err(unsupported(API, D2d1Case::UnpaintedFormat));
-        }
-        Some((image.0, made))
-    };
-    super::draw::settle(ctx, API, this.0)?;
-    if let Some((bitmap, _)) = next {
-        ctx.dll_mut().objects.add_ref(bitmap, stranger(API))?;
-    }
-    let (place, pixels, format) = next.map(|(bitmap, made)| (Place::Bound(bitmap), made.pixels, made.format)).absent(Absent::Omitted, (Place::Context, [0, 0], Format { code: 0, alpha: 0 }));
-    let held = change(ctx, API, this.0)?;
-    let old = core::mem::replace(&mut held.place, place);
-    (held.pixels, held.format) = (pixels, format);
-    if let Place::Bound(old) = old {
-        release(ctx, (ComObject(old),))?;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1DeviceContext::CreateBitmap — 装置の元の Direct3D 11 の装置に、ビットマップの持つ面を作る。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の記述か出力先か、元の画素のある、BGRA の透けを掛けた値の TARGET でない記述か、装置の元の無い装置か、
-///   画素の無い大きさか大き過ぎる大きさなら `End`
-/// - 後: 中身が 0 の面を持つビットマップを作って S_OK。点の数は記述のまま @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 面を作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_own(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, _pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DeviceContext::CreateBitmap";
-    target(ctx.dll(), API, this.0)?;
-    given(API, &[properties, out])?;
-    let owner = thing(ctx.dll(), API, this.0)?.0;
-    let source = device(ctx.dll_mut(), API, owner)?.source;
-    let [code, alpha, across, down, options, colors] = match ctx.read_or_raise::<[u32; 6]>(properties)? {
-        Ok(words) => words,
-        Err(raised) => return Ok(raised),
-    };
-    let pixels = [width.0, height.0];
-    let measured = from.get() == 0 && colors == 0 && options == TARGET && (Format { code, alpha }) == DRAWN && pixels.iter().all(|side| (1..=LARGEST).contains(side));
-    let (Some(source), true) = (source, measured) else {
-        return Err(unsupported(API, D2d1Case::UnmeasuredOwnBitmap));
-    };
-    let surface = needs::own_surface(ctx, API, source, pixels, code)?;
-    let made = Shared { surface, pixels, format: DRAWN, dots: reals([across, down]), options };
-    keep(ctx, API, this.0, Thing::Shared(made), out)
-}
-
-/// 方法 `api` を呼んだ面のビットマップ `this`。
-fn shared(dll: &D2d1, api: &'static str, this: u32) -> Result<Shared, End> {
-    match dll.objects.kind_ref(this) {
-        Some(Object::Owned(_, Thing::Shared(held))) => Ok(*held),
-        Some(Object::Owned(_, Thing::Bitmap(_))) => Err(unsupported(api, D2d1Case::PlainBitmapSurface)),
-        _ => Err(stranger(api)),
-    }
-}
-
-/// ID2D1Bitmap1::GetSurface。
-///
-/// # 契約
-/// - 拒む: 面から作ったビットマップのポインタでないか、NULL の出力先なら `End`
-/// - 後: 面の参照を一つ増やして、面のポインタを書いて S_OK @test(sake::guests d2dsurface::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::GetSurface";
-    given(API, &[out])?;
-    let surface = shared(ctx.dll(), API, this.0)?.surface;
-    let pointer = needs::hand_surface(ctx, surface)?;
-    Ok(Reply::after(ctx.write_or_raise(out, &pointer.to_le_bytes())?, Reply::Return(S_OK)))
 }

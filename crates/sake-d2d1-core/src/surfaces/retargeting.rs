@@ -1,0 +1,75 @@
+//! ID2D1DeviceContext::SetTarget。
+
+use sake_vector::form::BGRA;
+use sake_vector::image::Area;
+use sake_winapi::args::ComObject;
+use sake_winapi::step::Operation;
+
+use super::*;
+use crate::canvases::Place;
+use crate::surface::TARGET;
+
+/// D2DERR_INVALID_TARGET。
+pub(super) const INVALID_TARGET: u32 = 0x8899_0024;
+
+/// ID2D1DeviceContext::SetTarget。
+pub struct SetTarget;
+
+impl Operation for SetTarget {
+    type Args = (ComObject, ComObject);
+    type State<'a> = Surfacing<'a>;
+    type Ask = Wanting;
+    type Next = Surfaced;
+
+    /// # 契約
+    /// - 拒む: 装置の文脈でないか、切り抜きを積んでいるか残しているか、NULL でも同じ装置の面のビットマップ (描く先にするなら BGRA) でもない描く先
+    /// - 後: TARGET の選択肢の無いビットマップは描く先を変えずに D2DERR_INVALID_TARGET を覚える。他は溜めた命令を画素にする頼み @test(sake_d2d1_core::surfaces::tests::a_context_takes_a_new_target) @test(sake::guests d2dswitch::the_default_host_matches_windows)
+    fn start(mut surfacing: Surfacing<'_>, (this, image): Self::Args) -> Stepped {
+        let held = target(&mut surfacing, this.0)?;
+        let whole = Area::whole(held.pixels.into());
+        if !matches!(held.place, Place::Context | Place::Bound(_)) || held.scene.depth() != 0 || held.queue.room(whole) != whole {
+            return Err(refused(D2d1Case::UnmeasuredTarget));
+        }
+        if image.0 != 0 {
+            let owner = surfacing.objects.maker(this.0);
+            let device = surfacing.objects.maker(image.0);
+            let made = surfacing.objects.bitmap_at(image.0).flatten();
+            let Some(made) = made.filter(|_| device == owner) else { return Err(refused(D2d1Case::UnmeasuredTarget)) };
+            if made.options & TARGET == 0 {
+                target(&mut surfacing, this.0)?.record(INVALID_TARGET);
+                return done(0);
+            }
+            if made.format.code != BGRA {
+                return Err(refused(D2d1Case::UnpaintedFormat));
+            }
+        }
+        Ok(Step::Ask(Wanting::Settle(this.0), Surfaced::Settled { this: this.0, image: image.0 }))
+    }
+
+    /// # 契約
+    /// - 後: 大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持ち、元の描く先を返す @test(sake_d2d1_core::surfaces::tests::a_context_takes_a_new_target) @test(sake::guests d2dswitch::the_default_host_matches_windows)
+    fn resume(mut surfacing: Surfacing<'_>, next: Surfaced, _: Replied) -> Stepped {
+        match next {
+            Surfaced::Settled { this, image } if image != 0 => Ok(Step::Ask(Wanting::Retain(image), Surfaced::Retained { this, image })),
+            Surfaced::Settled { this, image } | Surfaced::Retained { this, image } => swap(&mut surfacing, this, image),
+            Surfaced::Released => done(0),
+            Surfaced::Finding { .. } | Surfaced::Owning { .. } | Surfaced::Writing { .. } => Err(refused(D2d1Case::NotObject)),
+        }
+    }
+}
+
+/// 描画先 `this` の描く先を `image` (0 は無し) にし、元の描く先を返す。
+fn swap(surfacing: &mut Surfacing<'_>, this: u32, image: u32) -> Stepped {
+    let made = surfacing.objects.bitmap_at(image).flatten();
+    let (place, pixels, format) = match made {
+        Some(made) => (Place::Bound(image), made.pixels, made.format),
+        None => (Place::Context, [0, 0], Format { code: 0, alpha: 0 }),
+    };
+    let held = target(surfacing, this)?;
+    let old = core::mem::replace(&mut held.place, place);
+    (held.pixels, held.format) = (pixels, format);
+    match old {
+        Place::Bound(old) => Ok(Step::Ask(Wanting::Release(old), Surfaced::Released)),
+        Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Wic { .. } | Place::Dc { .. } => done(0),
+    }
+}
