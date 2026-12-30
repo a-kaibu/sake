@@ -1,7 +1,39 @@
-//! user32 が描くのに使うシステムの色の名前と番号。色の値は GetSysColor の表で、`sake-user32` が持つ。
+//! user32 が描くのに使うシステムの色の名前と番号。色の値は GetSysColor の表。
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
+
+use sake_winapi::args::Index;
+use sake_winapi::error::WinError;
+use sake_winapi::step::{Answer, Halt};
+
+include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
+
+/// ゲストの色の番号 `index` のうち、表にあるもの。
+///
+/// # 契約
+/// - 拒む: 表の外 (負も) は `None`
+/// - 後: 表の番号はそのまま @kani(user_system_color_index)
+#[must_use]
+pub fn known(index: u32) -> Option<u8> {
+    match u8::try_from(index) {
+        Ok(index) if usize::from(index) < SYSTEM_COLORS.len() => Some(index),
+        Ok(_) | Err(_) => None,
+    }
+}
+
+/// `GetSysColor(番号)`。
+///
+/// # 契約
+/// - 後: 表の番号なら測った色を返して最後のエラーは変えない。表の外 (負も) は ERROR_INVALID_PARAMETER で 0 @test(only_table_numbers_have_colors) @test(sake::guests dcstate::the_default_host_matches_windows)
+pub fn get_sys_color((): (), (index,): (Index,)) -> Result<Answer, Halt> {
+    Ok(match known(index.0).and_then(|index| SYSTEM_COLORS.get(usize::from(index))) {
+        Some(&color) => Answer::new(color),
+        None => Answer::fail(WinError::INVALID_PARAMETER, 0),
+    })
+}
 
 /// user32 が描くのに使うシステムの色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
