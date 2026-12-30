@@ -7,13 +7,19 @@ use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::portable::{CodeAt, SizeT};
 use sake_winapi::step::{Answer, Operation, Step};
+use sake_winapi::word::Word;
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::{Fdi, Unpacked, Unpacker};
 use crate::header::{HEADER, Probe, probe};
 
-/// FDICreate が pfnalloc に頼む大きさ。
-const HANDLE_BYTES: u32 = 0x804;
+/// FDICreate が pfnalloc に頼む大きさ。HFDI の中の番地の欄が x64 で大きい (guest/x64fdiopen.golden)。
+const fn handle_bytes(word: Word) -> u32 {
+    match word {
+        Word::Narrow => 0x804,
+        Word::Wide => 0x890,
+    }
+}
 
 /// FDIIsCabinet が読む大きさ。
 const HEADER_BYTES: u32 = 36;
@@ -47,7 +53,7 @@ impl Operation for Create {
             seek: seek.at().get(),
             erf: erf.get(),
         };
-        Ok(Step::Ask(Invoke { target: fdi.alloc, args: vec![Argument::Value(HANDLE_BYTES)] }, fdi))
+        Ok(Step::Ask(Invoke { target: fdi.alloc, args: vec![Argument::Value(handle_bytes(alloc.width()))] }, fdi))
     }
 
     fn resume(mut state: Unpacker<'_>, fdi: Fdi, returned: Returned) -> Unpacked<Fdi> {

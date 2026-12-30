@@ -1,5 +1,5 @@
 fdinext2: start
-alloc size=804
+alloc size=890
 == sb.all
 open c:\dir\sb1.cab flags=8000 mode=180 -> 5
 open c:\dir\sb1.cab flags=8000 mode=180 -> 6
@@ -470,7 +470,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == lb.all
 open c:\dir\lb1.cab flags=8000 mode=180 -> 5
 open c:\dir\lb1.cab flags=8000 mode=180 -> 6
@@ -856,7 +856,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == lx.all
 open c:\dir\lx1.cab flags=8000 mode=180 -> 5
 open c:\dir\lx1.cab flags=8000 mode=180 -> 6
@@ -956,7 +956,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == mz.all
 open c:\dir\mz1.cab flags=8000 mode=180 -> 5
 open c:\dir\mz1.cab flags=8000 mode=180 -> 6
@@ -984,8 +984,8 @@ read file=6 at=33 count=8
 seek file=6 offset=86 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=86 count=8
 read file=6 at=8e count=572
 close file=5

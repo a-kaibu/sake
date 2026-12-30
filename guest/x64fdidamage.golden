@@ -1,6 +1,6 @@
 fdidamage: start
-alloc size=804
-alloc size=804
+alloc size=890
+alloc size=890
 == patch 0
 == patched
 open c:\dir\a.cab flags=8000 mode=180 -> 5
@@ -23,8 +23,8 @@ read file=6 at=24 count=8
 seek file=6 offset=61 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 close file=64
@@ -457,8 +457,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -526,8 +526,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -594,8 +594,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -663,8 +663,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -732,8 +732,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -801,8 +801,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -927,8 +927,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -1213,7 +1213,7 @@ free
 free
 free
 == stream 0
-alloc size=804
+alloc size=890
 == stream
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1235,8 +1235,8 @@ read file=6 at=24 count=8
 seek file=6 offset=61 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=a2
 write file=64 count=64 hash=feb36f65
@@ -1261,7 +1261,7 @@ free
 free
 free
 == stream 1
-alloc size=804
+alloc size=890
 == stream
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1283,8 +1283,8 @@ read file=6 at=24 count=8
 seek file=6 offset=61 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 close file=64
@@ -1299,7 +1299,7 @@ free
 free
 free
 == stream 2
-alloc size=804
+alloc size=890
 == stream
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1321,8 +1321,8 @@ read file=6 at=24 count=8
 seek file=6 offset=42 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=42 count=8
 read file=6 at=4a count=5
 write file=64 count=3 hash=4ab0f7b7
@@ -1342,7 +1342,7 @@ free
 == destroy.null
 =0
 == past
-alloc size=804
+alloc size=890
 == past.folder
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6

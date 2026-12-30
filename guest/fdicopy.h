@@ -52,7 +52,7 @@ typedef struct {
     int error;
 } NOTIFICATION;
 
-typedef int(CDECL *Notify)(int, NOTIFICATION *);
+typedef HF(CDECL *Notify)(int, NOTIFICATION *);
 typedef BOOL(CDECL *Copy)(void *, char *, char *, int, Notify, void *, void *);
 
 static Create create;
@@ -252,7 +252,7 @@ static int (*next_cabinet)(NOTIFICATION *about);
 /* fdintPARTIAL_FILE (kind 1) への答え。 */
 static int partial_answer;
 
-static int CDECL told(int kind, NOTIFICATION *about) {
+static HF CDECL told(int kind, NOTIFICATION *about) {
     add_text("notify");
     note("kind", (DWORD)kind);
     /* 初めの知らせ (kind 0) の cb・folder は決まっていない。 */

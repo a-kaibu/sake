@@ -1,5 +1,5 @@
 fdicopy: start
-alloc size=804
+alloc size=890
 == stored
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -91,8 +91,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 write file=64 count=64 hash=feb36f65
@@ -168,8 +168,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=1010a count=8
 read file=6 at=10112 count=8007
 write file=67 count=8000 hash=668ca7c5
@@ -248,8 +248,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=1010a count=8
 read file=6 at=10112 count=8007
 read file=6 at=18119 count=8
@@ -793,8 +793,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
 close file=64
@@ -845,8 +845,8 @@ read file=6 at=24 count=8
 seek file=6 offset=6d origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=6d count=8
 read file=6 at=75 count=2db
 write file=64 count=10 hash=850a3145
@@ -972,7 +972,7 @@ free
 free
 free
 =1
-alloc size=804
+alloc size=890
 == listing.abort
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6

@@ -1,5 +1,5 @@
 fdinext: start
-alloc size=804
+alloc size=890
 == qa.all
 open c:\dir\qa1.cab flags=8000 mode=180 -> 5
 open c:\dir\qa1.cab flags=8000 mode=180 -> 6
@@ -27,8 +27,8 @@ read file=6 at=33 count=8
 seek file=6 offset=77 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=77 count=8
 read file=6 at=7f count=148a
 write file=64 count=64 hash=7ab4952b
@@ -335,7 +335,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == qb.first
 open c:\dir\qb1.cab flags=8000 mode=180 -> 5
 open c:\dir\qb1.cab flags=8000 mode=180 -> 6
@@ -363,8 +363,8 @@ read file=6 at=33 count=8
 seek file=6 offset=63 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=63 count=8
 read file=6 at=6b count=149a
 write file=64 count=64 hash=ed3f5614
@@ -613,7 +613,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == st.first
 open c:\dir\st1.cab flags=8000 mode=180 -> 5
 open c:\dir\st1.cab flags=8000 mode=180 -> 6
@@ -1164,7 +1164,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == zp.first
 open c:\dir\zp1.cab flags=8000 mode=180 -> 5
 open c:\dir\zp1.cab flags=8000 mode=180 -> 6
@@ -1192,8 +1192,8 @@ read file=6 at=33 count=8
 seek file=6 offset=6d origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=6d count=8
 read file=6 at=75 count=1493
 write file=64 count=64 hash=f925a10e
@@ -1288,7 +1288,7 @@ free
 free
 free
 free
-alloc size=804
+alloc size=890
 == lz.first
 open c:\dir\lz1.cab flags=8000 mode=180 -> 5
 open c:\dir\lz1.cab flags=8000 mode=180 -> 6

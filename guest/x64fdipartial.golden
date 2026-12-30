@@ -1,5 +1,5 @@
 fdipartial: start
-alloc size=804
+alloc size=890
 == middle
 open c:\dir\st2.cab flags=8000 mode=180 -> 5
 open c:\dir\st2.cab flags=8000 mode=180 -> 6
@@ -128,8 +128,8 @@ read file=6 at=3b count=8
 seek file=6 offset=134a origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=134a count=8
 read file=6 at=1352 count=5c
 write file=64 count=c8 hash=c0b1cf79

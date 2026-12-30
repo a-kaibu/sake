@@ -1,7 +1,7 @@
 fdireserve: start
-alloc size=804
+alloc size=890
 == fresh
-alloc size=804
+alloc size=890
 == reserve
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -62,8 +62,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=329 count=d
 read file=6 at=336 count=107
 write file=67 count=100 hash=792f05c5
@@ -144,8 +144,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=329 count=d
 read file=6 at=336 count=107
 write file=67 count=100 hash=792f05c5
@@ -182,7 +182,7 @@ free
 free
 free
 == fresh
-alloc size=804
+alloc size=890
 == reserve
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -241,8 +241,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=31a count=c
 read file=6 at=326 count=107
 write file=67 count=100 hash=792f05c5
@@ -322,8 +322,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=31a count=c
 read file=6 at=326 count=107
 write file=67 count=100 hash=792f05c5
@@ -352,7 +352,7 @@ free
 free
 free
 == fresh
-alloc size=804
+alloc size=890
 == reserve
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -411,8 +411,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=314 count=8
 read file=6 at=31c count=107
 write file=67 count=100 hash=792f05c5
@@ -492,8 +492,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=314 count=8
 read file=6 at=31c count=107
 write file=67 count=100 hash=792f05c5
@@ -522,7 +522,7 @@ free
 free
 free
 == fresh
-alloc size=804
+alloc size=890
 == reserve
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -583,8 +583,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=314 count=8
 read file=6 at=31c count=107
 write file=67 count=100 hash=792f05c5
@@ -665,8 +665,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=314 count=8
 read file=6 at=31c count=107
 write file=67 count=100 hash=792f05c5
@@ -696,7 +696,7 @@ free
 free
 free
 == fresh
-alloc size=804
+alloc size=890
 == reserve
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -757,8 +757,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=ed6e count=8
 read file=6 at=ed76 count=107
 write file=67 count=100 hash=792f05c5
@@ -839,8 +839,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 read file=6 at=ed6e count=8
 read file=6 at=ed76 count=107
 write file=67 count=100 hash=792f05c5
@@ -870,7 +870,7 @@ free
 free
 free
 == allocs 0
-alloc size=804
+alloc size=890
 == alloc.fails
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -923,7 +923,7 @@ free
 free
 free
 == allocs 1
-alloc size=804
+alloc size=890
 == alloc.fails
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -976,7 +976,7 @@ free
 free
 free
 == allocs 2
-alloc size=804
+alloc size=890
 == alloc.fails
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1043,7 +1043,7 @@ free
 free
 free
 == allocs 3
-alloc size=804
+alloc size=890
 == alloc.fails
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1112,7 +1112,7 @@ free
 free
 free
 == allocs 4
-alloc size=804
+alloc size=890
 == alloc.fails
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1134,7 +1134,7 @@ read file=6 at=24 count=8
 seek file=6 offset=61 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
+alloc size=20
 free
 free
 close file=64
@@ -1183,7 +1183,7 @@ free
 free
 free
 == pair 0
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1229,7 +1229,7 @@ free
 free
 free
 == pair 1
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1279,7 +1279,7 @@ free
 free
 free
 == pair 2
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1329,7 +1329,7 @@ free
 free
 free
 == pair 3
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1372,7 +1372,7 @@ free
 free
 free
 == pair 4
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1415,7 +1415,7 @@ free
 free
 free
 == pair 5
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1458,7 +1458,7 @@ free
 free
 free
 == pair 6
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1501,7 +1501,7 @@ free
 free
 free
 == pair 7
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1548,7 +1548,7 @@ free
 free
 free
 == pair 8
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1584,7 +1584,7 @@ free
 free
 free
 == pair 9
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1620,7 +1620,7 @@ free
 free
 free
 == pair a
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1662,7 +1662,7 @@ free
 free
 free
 == pair b
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1699,7 +1699,7 @@ free
 free
 free
 == pair c
-alloc size=804
+alloc size=890
 == first
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1743,7 +1743,7 @@ free
 free
 free
 == reserve.allocs 0
-alloc size=804
+alloc size=890
 == short
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1756,14 +1756,14 @@ close file=6
 == destroy
 free
 == reserve.allocs 1
-alloc size=804
+alloc size=890
 == short
 =0 erf=9 9 9
 == after
 =0 erf=9 9 9
 == destroy
 == reserve.allocs 2
-alloc size=804
+alloc size=890
 == short
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6

@@ -137,7 +137,7 @@ impl Job {
 
     /// 次の作業の置き場を得る。
     fn next_room(&mut self, buffers: &mut Buffers, method: Method) -> Act {
-        match method.room(buffers.work.len()) {
+        match method.room(buffers.work.len(), self.order.word) {
             Room::Alloc(size) => self.call(Phase::WorkAllocated, Vec::new(), Call::Alloc { size }, Vec::new()),
             Room::Ready => {
                 buffers.method = Some(method);

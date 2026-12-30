@@ -29,7 +29,7 @@ impl Job {
         };
         // 圧縮後の大きさの上限は入力の置き場の大きさ (無圧縮は 0x8000、MSZIP は 0x800c、LZX は 0x9804)。
         let whole = self.held.saturating_add(packed);
-        if buffers.method.is_none_or(|method| !matches!(method.room(0), Room::Alloc(room) if whole <= room)) {
+        if buffers.method.is_none_or(|method| !matches!(method.room(0, self.order.word), Room::Alloc(room) if whole <= room)) {
             return self.fail(Fault::Corrupt);
         }
         let file = self.contents();

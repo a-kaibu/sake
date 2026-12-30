@@ -1,7 +1,7 @@
 fdidecrypt: start
-alloc size=804
+alloc size=890
 == decrypt 0
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -64,8 +64,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=1
 read file=6 at=30a count=8
 read file=6 at=312 count=107
@@ -96,7 +96,7 @@ free
 free
 free
 == decrypt 1
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -159,8 +159,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=1
 read file=6 at=30a count=8
 read file=6 at=312 count=107
@@ -177,7 +177,7 @@ free
 free
 free
 == decrypt 2
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -240,8 +240,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=1
 read file=6 at=30a count=8
 read file=6 at=312 count=107
@@ -272,7 +272,7 @@ free
 free
 free
 == decrypt 3
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -335,8 +335,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=1
 read file=6 at=30a count=8
 read file=6 at=312 count=107
@@ -367,7 +367,7 @@ free
 free
 free
 == decrypt 4
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -430,8 +430,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=1
 read file=6 at=30a count=8
 read file=6 at=312 count=107
@@ -462,7 +462,7 @@ free
 free
 free
 == decrypt 5
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -480,7 +480,7 @@ free
 free
 free
 == decrypt 6
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -514,7 +514,7 @@ free
 free
 free
 == decrypt 7
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -551,7 +551,7 @@ free
 free
 free
 == decrypt 8
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -614,8 +614,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=1
 read file=6 at=30a count=8
 read file=6 at=312 count=107
@@ -646,7 +646,7 @@ free
 free
 free
 == decrypt 10
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -712,8 +712,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=329 count=d
 read file=6 at=336 count=107
@@ -745,7 +745,7 @@ free
 free
 free
 == decrypt 11
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -811,8 +811,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=329 count=d
 read file=6 at=336 count=107
@@ -830,7 +830,7 @@ free
 free
 free
 == decrypt 12
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -896,8 +896,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=329 count=d
 read file=6 at=336 count=107
@@ -929,7 +929,7 @@ free
 free
 free
 == decrypt 13
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -995,8 +995,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=329 count=d
 read file=6 at=336 count=107
@@ -1028,7 +1028,7 @@ free
 free
 free
 == decrypt 14
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1094,8 +1094,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=329 count=d
 read file=6 at=336 count=107
@@ -1127,7 +1127,7 @@ free
 free
 free
 == decrypt 15
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1149,7 +1149,7 @@ free
 free
 free
 == decrypt 16
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1187,7 +1187,7 @@ free
 free
 free
 == decrypt 17
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1228,7 +1228,7 @@ free
 free
 free
 == decrypt 18
-alloc size=804
+alloc size=890
 == decrypt
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1294,8 +1294,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=329 count=d
 read file=6 at=336 count=107
@@ -1327,7 +1327,7 @@ free
 free
 free
 == locked 0
-alloc size=804
+alloc size=890
 == locked
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1350,8 +1350,8 @@ read file=6 at=24 count=8
 seek file=6 offset=61 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=0
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
@@ -1378,7 +1378,7 @@ free
 free
 free
 == locked 1
-alloc size=804
+alloc size=890
 == locked
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1401,8 +1401,8 @@ read file=6 at=24 count=8
 seek file=6 offset=61 origin=0
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=0 reserve=0 folder=0
 read file=6 at=61 count=8
 read file=6 at=69 count=9d
@@ -1419,7 +1419,7 @@ free
 free
 free
 == wander
-alloc size=804
+alloc size=890
 == wander
 open c:\dir\a.cab flags=8000 mode=180 -> 5
 open c:\dir\a.cab flags=8000 mode=180 -> 6
@@ -1480,8 +1480,8 @@ free
 free
 alloc size=800c
 alloc size=8000
-alloc size=10
-alloc size=22b4
+alloc size=20
+alloc size=4538
 decrypt kind=1 user=55 length=3 reserve=1d1da4d9 folder=1
 read file=6 at=33a count=d
 read file=6 at=347 count=107
