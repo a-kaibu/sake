@@ -1,6 +1,11 @@
 //! kernel32 の関数と、その状態。
 
 pub mod atoms;
+pub mod collation;
+pub mod conversions;
+pub mod images;
+pub mod owners;
+pub mod namespace;
 mod memcounters;
 pub(super) mod profile;
 pub use sake_kernel32_core::cases;

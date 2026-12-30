@@ -1,12 +1,12 @@
 //! DirectDraw の戻り値と旗の値。
 
 
-pub(in crate::ddraw) const DD_OK: u32 = 0;
+pub(in crate::ddraw) use sake_ddraw_core::drivers::DD_OK;
 pub(in crate::ddraw) const E_NOTIMPL: u32 = 0x8000_4001;
 /// 表示装置か表示の合成が、写すための面を作れない。
 pub(in crate::ddraw) const E_OUTOFMEMORY: u32 = 0x8007_000e;
 pub(in crate::ddraw) const E_INVALIDARG: u32 = 0x8007_0057;
-pub(in crate::ddraw) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
+pub(in crate::ddraw) use sake_ddraw_core::drivers::DDERR_INVALIDPARAMS;
 /// 参照機に無い装置の GUID。
 pub(in crate::ddraw) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
 pub(in crate::ddraw) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
@@ -33,14 +33,6 @@ pub(in crate::ddraw) const DDFLIP_EVEN: u32 = 0x2;
 pub(in crate::ddraw) const DDFLIP_ODD: u32 = 0x4;
 pub(in crate::ddraw) const DDFLIP_NOVSYNC: u32 = 0x8;
 pub(in crate::ddraw) const DDFLIP_INTERVAL2: u32 = 0x0200_0000;
-pub(in crate::ddraw) const DDSD_CAPS: u32 = 0x1;
-pub(in crate::ddraw) const DDSD_HEIGHT: u32 = 0x2;
-pub(in crate::ddraw) const DDSD_WIDTH: u32 = 0x4;
-pub(in crate::ddraw) const DDSD_PITCH: u32 = 0x8;
-/// 行の幅の欄が全体のバイト数である。
-pub(in crate::ddraw) const DDSD_LINEARSIZE: u32 = 0x8_0000;
-pub(in crate::ddraw) const DDSD_PIXELFORMAT: u32 = 0x1000;
-pub(in crate::ddraw) const DDSD_BACKBUFFERCOUNT: u32 = 0x20;
 pub(in crate::ddraw) const DDLOCK_WAIT: u32 = 0x1;
 pub(in crate::ddraw) const DDLOCK_READONLY: u32 = 0x10;
 pub(in crate::ddraw) const DDLOCK_WRITEONLY: u32 = 0x20;
@@ -58,8 +50,7 @@ pub(in crate::ddraw) const DDCKEY_DESTOVERLAY: u32 = 0x4;
 pub(in crate::ddraw) const DDCKEY_SRCOVERLAY: u32 = 0x10;
 pub(in crate::ddraw) const DDERR_NOCOLORKEYHW: u32 = 0x8876_00dc;
 
-/// DDERR_UNSUPPORTED (E_NOTIMPL)。
-pub(in crate::ddraw) const DDERR_UNSUPPORTED: u32 = 0x8000_4001;
 
 /// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
 pub(in crate::ddraw) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
+pub(in crate::ddraw) use sake_ddraw_core::creation::{DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH};

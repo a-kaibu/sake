@@ -63,7 +63,7 @@ pub(crate) enum Switch {
 ///
 /// # 契約
 /// - 拒む: 他のスレッドのウィンドウと、ウィンドウの無いスレッドの無いウィンドウなら、その場合 @kani(user_ime_switch)
-/// - 後: 指したウィンドウか、NULL ならフォーカスのあるウィンドウへ送る。無いウィンドウと、フォーカスの無いスレッドの NULL は送らない @kani(user_ime_switch) @test(sake::guests imewnd_matches_japanese_windows)
+/// - 後: 指したウィンドウか、NULL ならフォーカスのあるウィンドウへ送る。無いウィンドウと、フォーカスの無いスレッドの NULL は送らない @kani(user_ime_switch) @test(sake::guests japan::imewnd::the_japanese_host_matches_windows)
 pub(crate) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> Result<Switch, User32Case> {
     match (named, focus) {
         (Named::Own(window), _) | (Named::Null, Some(window)) => Ok(Switch::Announce(window)),
@@ -91,7 +91,7 @@ fn winnls_get_enable_status(ctx: &mut Ctx<'_, '_, User>, (_,): (Hwnd,)) -> Resul
 ///
 /// # 契約
 /// - 拒む: 状態が変わるときに [`switch`] の拒む形、既定の IME のウィンドウ、このスレッドで初めて送るのに他のスレッドが受けたことのあるときなら `End`
-/// - 後: 1252 なら FALSE と ERROR_CALL_NOT_IMPLEMENTED。932 なら前の状態 (初めは TRUE)。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows) @test(sake::guests winnls_matches_japanese_windows) @test(sake::guests imewnd_matches_japanese_windows)
+/// - 後: 1252 なら FALSE と ERROR_CALL_NOT_IMPLEMENTED。932 なら前の状態 (初めは TRUE)。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows) @test(sake::guests japan::winnls::the_japanese_host_matches_windows) @test(sake::guests japan::imewnd::the_japanese_host_matches_windows)
 /// - 順序: 状態を変えてからメッセージを送る
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {

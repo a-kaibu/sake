@@ -1,6 +1,8 @@
 //! DirectWrite のオブジェクトの種類と面。参照の数は [`sake::win::ole32::shared::SharedObjects`] が数える。
 
 use sake_save::Save;
+pub(super) use sake_dwrite_core::unknown::ids::Face;
+use sake_dwrite_core::factory::system::Gathered;
 pub(super) use sake_dwrite_core::collections::Model;
 pub(super) use sake_dwrite_core::giving::Home;
 use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
@@ -9,21 +11,6 @@ use super::layout::state::Layout;
 use super::params::Params;
 use super::{fontvtables, layoutvtables, vtables};
 use sake::win::ole32::com::Interface;
-
-/// オブジェクトのポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub(super) enum Face {
-    /// 自分のインターフェイス (全ての版で一つのポインタ)。
-    Main,
-    /// 別のポインタの IDWriteTextFormat (レイアウト)。
-    Format,
-    /// 別のポインタの IUnknown (工場・形式・家族・文字列・ファイルの読み手)。
-    Unknown,
-    /// 別のポインタの IDWriteFontList (家族)。
-    List,
-    /// 別のポインタの IDWriteFontFaceReference (書体の実体)。
-    Reference,
-}
 
 /// 書体の実体。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -47,28 +34,11 @@ pub(super) struct Lent {
     pub(super) size: u32,
 }
 
-/// システムの書体の集まりの求め方: 同じ工場で同じ求め方の集まりは、生きている間は一つを分け合う (guest/dwcollect.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Asked {
-    /// 取り寄せられる書体も含めるか。含めても、機械に取り寄せる書体は無いので中身は変わらない。
-    pub(super) remote: bool,
-    /// 家族の分け方。
-    pub(super) model: Model,
-}
-
-impl Asked {
-    /// 求め方を選ばない集まり: GetSystemFontCollection と、集まりを渡さない CreateTextFormat。
-    pub(super) const USUAL: Asked = Asked { remote: false, model: Model::Shapes };
-}
-
 /// 工場の状態。
 #[derive(Debug, Default, Save)]
 pub(super) struct Factory {
-    /// 更新を確かめる印の GetSystemFontCollection を呼んだか (guest/dwfirstchecked.golden)。呼んだ後の集まりは並びが新しい
-    /// (guest/dwfresh.golden)。
-    pub(super) checked: bool,
-    /// 分け合う、生きているシステムの書体の集まり: 求め方とポインタ。一つごとに工場の参照を一つ持つ (guest/dwcollect.golden)。
-    pub(super) collections: Vec<(Asked, u32)>,
+    /// 配ったシステムの書体の集まり。
+    pub(super) system: Gathered,
     /// 生きている書体の実体: 鍵とポインタ。一つごとに工場の参照を一つ持つ (guest/dwhold.golden)。
     pub(super) faces: Vec<(FaceKey, u32)>,
 }

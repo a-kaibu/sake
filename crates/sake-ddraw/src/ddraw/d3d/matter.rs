@@ -76,7 +76,7 @@ pub(in crate::ddraw) fn query_interface_material(ctx: &mut Ctx<'_, '_, Ddraw>, (
     } else {
         let at = new_object(ctx, interface(version), Kind::MaterialFace { core })?;
         if let Kind::Material(material) = kind_mut(ctx.dll_mut(), API, core)? {
-            material.faces.add(version, at)?;
+            crate::ddraw::faces::kept(material.faces.add(version, at))?;
         }
         at
     };

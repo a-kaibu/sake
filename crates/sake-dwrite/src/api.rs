@@ -4,24 +4,24 @@
 //! 引数が誤っていても access violation)。
 
 use super::first::Work;
-use super::ids::{face_of, factory_face};
-use super::grips::guests_released;
+use sake_dwrite_core::unknown::ids::{Class, E_NOINTERFACE, factory_face};
+use sake_dwrite_core::unknown::{Own, Owners, Table};
+use sake_dwrite_core::touching::Touch;
 use sake_dwrite_core::layout::grips::{Grip, released_grips};
 use super::held::{dropped, kind_at, referenced};
 use super::object::{Face, Factory, Kind, interface};
 use super::Dwrite;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::ole32::com::S_OK;
-use sake::win::portable::WordOut;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::factory::{CreateFactory, Factories, Wanted};
+use sake::win::Reply;
+use sake::win::ole32::com::S_OK;
+use sake::win::portable::WordOut;
 use sake_save::Save;
 use core::fmt::Debug;
 
@@ -32,8 +32,6 @@ pub static APIS: [Api; 1] = [
 
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
-/// E_NOINTERFACE。
-pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// 初めての `work` なら、最後のエラーを 0 にする。
 ///
 /// # 契約
@@ -46,18 +44,6 @@ pub(super) fn works(ctx: &mut Ctx<'_, '_, Dwrite>, work: Work) -> Result<(), End
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
-}
-
-/// 投げて失敗する: E_INVALIDARG。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: E_INVALIDARG。プロセスで初めて投げるなら最後のエラーが 0 @test(sake::guests dwfirst::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 済ませた印を付けた後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>) -> Result<Reply, End>)]
-pub(super) fn thrown(ctx: &mut Ctx<'_, '_, Dwrite>) -> Result<Reply, End> {
-    works(ctx, Work::Throw)?;
-    Ok(Reply::Return(E_INVALIDARG))
 }
 
 /// 参照 1 の新しいオブジェクトを `face` のポインタで作る。
@@ -157,59 +143,54 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
     Ok(addr)
 }
 
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
-/// - 後: まず出力先を NULL にする (書けなければ参照は増えない。レイアウトだけは初めに書かず、書けなくても参照が増える)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFactory::QueryInterface";
-    if !matches!(kind_at(ctx, API, this.0)?, Kind::Layout(_))
-        && let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))?
-    {
-        return Ok(reply);
+/// IUnknown の方法に貸すオブジェクトの表と呼び出し元のメモリ。
+pub(super) fn owners<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Owners<'a> {
+    let process = ctx.process();
+    let (dwrite, _, _, env) = ctx.layers();
+    Owners { table: dwrite, guest: Guest::new(env, process) }
+}
+
+impl Table for Dwrite {
+    fn class(&self, this: ComObject) -> Option<Class> {
+        Some(match self.objects.kind_ref(this.0)? {
+            Kind::Factory(_) => Class::Factory,
+            Kind::Format(_) => Class::Format,
+            Kind::Layout(_) => Class::Layout,
+            Kind::Params(_) => Class::Params,
+            Kind::Substitution => Class::Substitution,
+            Kind::Fallback { .. } => Class::Fallback,
+            Kind::Collection { .. } => Class::Collection,
+            Kind::Family { .. } => Class::Family,
+            Kind::List { .. } => Class::List,
+            Kind::Font { .. } => Class::Font,
+            Kind::FontFace { .. } => Class::FontFace,
+            Kind::File { .. } => Class::File,
+            Kind::Loader => Class::Loader,
+            Kind::Strings(_) => Class::Strings,
+        })
     }
-    let read = ctx.read_or_raise::<[u8; 16]>(iid)?;
-    let wanted = match read {
-        Ok(wanted) => wanted,
-        Err(reply) => return Ok(reply),
-    };
-    let face = match face_of(kind_at(ctx, API, this.0)?, wanted) {
-        Ok(face) => face,
-        Err(refused) => {
-            return Ok(Reply::after(ctx.write_or_raise(out.at(), &out.encoded(0))?, Reply::Return(refused)));
+
+    fn grips(&self, this: ComObject) -> Vec<Grip> {
+        match self.objects.kind_ref(this.0) {
+            Some(Kind::Layout(layout)) => released_grips(layout),
+            Some(Kind::Format(format)) => (format.sign != 0).then_some(Grip::Guest(format.sign)).into_iter().collect(),
+            Some(Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_)) | None => Vec::new(),
         }
-    };
-    let addr = asked(ctx, API, this.0, face)?;
-    Ok(Reply::after(ctx.write_or_raise(out.at(), &out.encoded(addr))?, Reply::Return(S_OK)))
+    }
 }
 
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    referenced(ctx, "IDWriteFactory::AddRef", this.0).map(Reply::Return)
-}
+impl Carry<Dwrite> for Own {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let reply = match self {
+            Self::AddRef(this) => referenced(ctx, "IDWriteFactory::AddRef", this.0)?,
+            Self::Face(this, face) => asked(ctx, "IDWriteFactory::QueryInterface", this.0, face)?,
+            Self::Drop(this) => dropped(ctx, "IDWriteFactory::Release", this.0)?,
+            Self::Release(object) => return Touch::Release(object).carry(ctx, keep),
+        };
+        Ok(Carried::Now(reply, keep))
+    }
 
-/// IUnknown::Release。
-///
-/// # 契約
-/// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す (レイアウトの持つゲストのオブジェクトは Release を呼ぶ) @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFactory::Release";
-    let grips = match kind_at(ctx, API, this.0)? {
-        Kind::Layout(layout) => released_grips(layout),
-        Kind::Format(format) => (format.sign != 0).then_some(Grip::Guest(format.sign)).into_iter().collect(),
-        Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => Vec::new(),
-    };
-    match dropped(ctx, API, this.0)? {
-        0 => guests_released(ctx, &grips),
-        left => Ok(Reply::Return(left)),
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        Touch::received(arrived)
     }
 }

@@ -2,13 +2,13 @@
 //! Windows 実機との照合は guest/d3d8caps.c・d3d8init.c・d3d8state.c・d3d8lock.c・d3d8reset.c の縦断試験。
 
 use super::adapter::TABLES;
-use sake_d3d9_core::d3d8::adapter::{DepthQuery, DeviceType, SampleQuery, TypeQuery};
+use sake_d3d9_core::common::queries::{DepthQuery, DeviceType, SampleQuery, TypeQuery};
 use sake_d3d9_core::d3d8::held::within;
-use super::factory::accepts;
+use sake_d3d9_core::d3d8::entry::accepts;
 use super::image::Shape;
 use sake_d3d9_core::d3d8::render::stage_key;
 use sake_d3d9_core::d3d8::state::Fixed;
-use super::settle::{settled_count};
+use sake_d3d9_core::d3d8::settle::{Backs, settled_count};
 use sake_d3d9_core::common::{Answer, is_transform};
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。
@@ -38,7 +38,7 @@ fn d3d8_versions() {
 #[kani::unwind(1)]
 fn d3d8_back_counts() {
     let (asked, swap): (u32, u32) = (kani::any(), kani::any());
-    let Some(count) = settled_count(asked, swap) else {
+    let Some(count) = settled_count(Backs { asked, swap }) else {
         assert!(swap == 0 || swap > 4);
         return;
     };
@@ -93,7 +93,7 @@ fn d3d8_adapter_answers() {
     match kani::any::<u8>() % 4 {
         0 => assert_eq!(TABLES.adapter_caps(DeviceType(kind)).is_some(), kind <= 5),
         1 => assert!(TABLES.device_type(TypeQuery { device: DeviceType(kind), display, back: format, windowed: kani::any() }) != Some(Answer::Ok) || real),
-        2 => assert!(TABLES.depth_match(DepthQuery { device: DeviceType(kind), display, target: kani::any(), depth: format }) != Some(Answer::Ok) || real),
+        2 => assert!(TABLES.columns.depth_match(DepthQuery { device: DeviceType(kind), display, target: kani::any(), depth: format }) != Some(Answer::Ok) || real),
         _ => {
             let count: u32 = kani::any();
             assert!(TABLES.samples(SampleQuery { device: DeviceType(kind), format, windowed: kani::any(), count }) != Some(Answer::Ok) || (count <= 16 && real));

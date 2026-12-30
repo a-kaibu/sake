@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::portable::Portable as _;
@@ -56,6 +54,14 @@ impl Table for Held {
     fn face_key(&self, face: u32) -> Option<FaceKey> {
         (face == FACE).then_some(self.look.key())
     }
+
+    fn face_file(&self, ComObject(this): ComObject) -> Option<u32> {
+        (this == 4).then_some(5)
+    }
+
+    fn holds_file(&self, ComObject(this): ComObject) -> bool {
+        this == 5
+    }
 }
 
 fn held(at: usize) -> Held {
@@ -68,7 +74,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn givers<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Givers<'a> {
-    Givers { table, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))), machine: &WESTERN }
+    Givers { table, guest: Guest::sole(memory), machine: &WESTERN }
 }
 
 fn out() -> WordOut {
@@ -121,6 +127,26 @@ proptest! {
         prop_assert_eq!(collection, Some(Wanted::Held(1)));
         let (font, _) = chosen::<FontOfList>(&table, (ComObject(2), Index(index), out())).unwrap();
         prop_assert_eq!(font.is_some(), usize::try_from(index).unwrap() < fonts);
+    }
+
+    #[test]
+    fn a_face_and_its_file_are_given(at in any::<prop::sample::Index>(), count in 0_u32..4, this in 0_u32..7) {
+        let table = held(at.index(families()));
+        let (face, _) = chosen::<FaceOfFont>(&table, (ComObject(3), out())).unwrap();
+        prop_assert_eq!(face, Some(Wanted::Face { collection: HOME.collection, look: table.look }));
+        prop_assert_eq!(chosen::<FaceOfFont>(&table, (ComObject(this), out())).is_ok(), this == 3);
+        prop_assert_eq!(chosen::<LoaderOfFile>(&table, (ComObject(this), out())).is_ok(), this == 5);
+        let mut memory = memory();
+        let (at_count, files) = (Va::new(OUT + 8), out());
+        givers(&table, &mut memory).guest.write(at_count, &count.to_le_bytes()).unwrap();
+        let chosen_files = FilesOfFace::choose(&mut givers(&table, &mut memory), (ComObject(4), at_count, files)).unwrap();
+        match chosen_files {
+            Choice::Give(wanted, _) => prop_assert!(count == 1 && wanted == Wanted::Held(5)),
+            Choice::Refuse(result) => prop_assert!(count != 1 && result == 0x8007_0057),
+        }
+        let none = FilesOfFace::choose(&mut givers(&table, &mut memory), (ComObject(4), Va::new(0), files)).unwrap();
+        prop_assert!(matches!(none, Choice::Refuse(0x8007_0057)));
+        prop_assert!(FilesOfFace::choose(&mut givers(&table, &mut memory), (ComObject(this), at_count, files)).is_ok() == (this == 4));
     }
 
     #[test]

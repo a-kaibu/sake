@@ -3,7 +3,7 @@ use sake_ordered::BTreeMap;
 use sake_vector::figure::Kind;
 
 use super::*;
-use crate::tests::{process, put, words};
+use crate::tests::{put, words};
 
 /// 番地 1 は道、2 はその口。
 struct One {
@@ -35,7 +35,7 @@ fn world() -> World {
 
 impl World {
     fn sinks(&mut self) -> Sinks<'_> {
-        Sinks { paths: &mut self.one, guest: Guest::new(&mut self.memory, process()) }
+        Sinks { paths: &mut self.one, guest: Guest::sole(&mut self.memory) }
     }
 
     fn begin(&mut self) {

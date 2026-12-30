@@ -1,8 +1,7 @@
 //! 表の引き方と渡し方の性質。
 
-use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
+use kome::ProcessId;
 use proptest::prelude::*;
 use sake_winapi::guest::{Access, Cause, MemFault, Memory};
 
@@ -84,8 +83,7 @@ proptest! {
     fn give_adds_an_object_only_when_the_pointer_can_be_written(made in prop_oneof![0_u32..4, Just(u32::MAX)], out in 1_u32..4, object: u8) {
         let mut memory = One { at: 1, written: Vec::new() };
         let (mut count, mut table) = (made, BTreeMap::new());
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let got = give(Shelf { made: &mut count, table: &mut table }, &mut Guest::new(&mut memory, process), object, Va::new(out));
+        let got = give(Shelf { made: &mut count, table: &mut table }, &mut Guest::sole(&mut memory), object, Va::new(out));
         match upcoming(made) {
             None => {
                 prop_assert_eq!(got, Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())));
@@ -102,6 +100,42 @@ proptest! {
                 prop_assert_eq!(table.get(&handle), Some(&object));
                 prop_assert_eq!(memory.written, handle.to_le_bytes().to_vec());
             }
+        }
+    }
+}
+
+/// 番地がそのまま値になるメモリ。
+struct Addresses;
+
+impl Memory for Addresses {
+    fn load(&mut self, _: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
+        into.copy_from_slice(&at.get().to_le_bytes());
+        Ok(())
+    }
+
+    fn store(&mut self, _: ProcessId, _: Va, _: &[u8]) -> Result<(), Halt> {
+        Err(fault())
+    }
+
+    fn writable(&mut self, _: ProcessId, _: Va, _: usize) -> Result<(), Halt> {
+        Err(fault())
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn rows_reads_every_word_in_order(at in 0_u32..1000, count in prop_oneof![0_usize..6, Just(MOST_POINTS + 1)]) {
+        let found = rows::<2>(&mut Guest::sole(&mut Addresses), Va::new(at), count);
+        if count > MOST_POINTS {
+            prop_assert_eq!(found, Err(Halt::Refused(GdiplusCase::ManyPoints.into())));
+        } else {
+            let expected: Vec<[u32; 2]> = (0..u32::try_from(count).unwrap_or(0)).map(|row| {
+                let first = at.saturating_add(row.saturating_mul(8));
+                [first, first.saturating_add(4)]
+            }).collect();
+            prop_assert_eq!(found, Ok(expected));
         }
     }
 }

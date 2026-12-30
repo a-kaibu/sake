@@ -184,22 +184,6 @@ fn shared(dll: &D2d1, api: &'static str, this: u32) -> Result<Shared, End> {
     }
 }
 
-/// ID2D1Bitmap1::GetOptions。
-///
-/// # 契約
-/// - 拒む: 面から作ったか装置の文脈で作ったビットマップのポインタでなければ `End`
-/// - 後: D2D1_BITMAP_OPTIONS @test(sake::guests d2dsurface::the_default_host_matches_windows) @test(sake::guests d2dwic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_options(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::GetOptions";
-    if let Some(Object::Owned(_, Thing::Bitmap(bitmap))) = ctx.dll().objects.kind_ref(this.0)
-        && let Some(options) = bitmap.options
-    {
-        return Ok(Reply::Return(options));
-    }
-    Ok(Reply::Return(shared(ctx.dll(), API, this.0)?.options))
-}
-
 /// ID2D1Bitmap1::GetSurface。
 ///
 /// # 契約

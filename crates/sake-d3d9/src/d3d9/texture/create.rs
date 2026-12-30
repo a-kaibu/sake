@@ -1,5 +1,6 @@
 //! テクスチャを作る。
 
+use sake_d3d9_core::common::queries::Wanted;
 use super::*;
 use super::super::image::hosted;
 
@@ -33,7 +34,7 @@ pub(super) fn planned(api: &'static str, request: Request) -> Result<Option<Vec<
     if !scratch && !matches!((shape.usage, shape.pool), (0, POOL_DEFAULT | POOL_MANAGED | POOL_SYSTEMMEM) | (USAGE_DYNAMIC | USAGE_RENDERTARGET | AUTOGEN_TARGET, POOL_DEFAULT) | (USAGE_DYNAMIC, POOL_SYSTEMMEM) | (USAGE_AUTOGEN, POOL_DEFAULT | POOL_MANAGED)) {
         return Err(unsupported(api, D3d9Case::TextureUsage));
     }
-    match crate::d3d9::adapter::texture_format(shape.format) {
+    match crate::d3d9::adapter::TABLES.creatable(Wanted { usage: 0, resource: 3, format: shape.format }) {
         None => return Err(unsupported(api, D3d9Case::UnmeasuredCheck)),
         Some(false) => return Ok(None),
         Some(true) => {}

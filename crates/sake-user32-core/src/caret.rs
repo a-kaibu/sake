@@ -156,7 +156,7 @@ impl Carets {
     ///
     /// # 契約
     /// - 拒む: 挿入点が無ければ `None` (Windows で測っていない) @test(a_window_takes_its_carets_with_it)
-    /// - 後: 持つウィンドウが `hwnd` なら真 @test(a_window_takes_its_carets_with_it) @test(sake::wizard wizlong_matches_japanese_windows)
+    /// - 後: 持つウィンドウが `hwnd` なら真 @test(a_window_takes_its_carets_with_it) @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
     #[must_use]
     pub fn held(&self, thread: ThreadId, hwnd: Hwnd) -> Option<bool> {
         self.0.get(&thread).and_then(|caret| caret.owner).map(|owner| owner == hwnd)

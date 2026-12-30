@@ -33,7 +33,7 @@ pub(in crate::win) static TABLES: &[&[Api]] = &[&APIS];
 static APIS: [Api; 5] = [
     api!(Ntdll, "NtReadFile", portable nt_read_file),
     api!(Ntdll, "NtWriteFile", portable nt_write_file),
-    api!(Ntdll, "NtSetInformationFile", nt_set_information_file),
+    api!(Ntdll, "NtSetInformationFile", portable nt_set_information_file),
     api!(Ntdll, "RtlNtStatusToDosError", portable rtl_nt_status_to_dos_error),
     api!(Ntdll, "RtlGetNtVersionNumbers", portable rtl_get_nt_version_numbers),
 ];
@@ -47,12 +47,12 @@ const BASIC_INFORMATION: u32 = 4;
 /// - 拒む: FileBasicInformation の他の種類は `Unsupported`。[`kernel32::marks::nt_set_basic`] の拒むもの
 /// - 後: [`kernel32::marks::nt_set_basic`] の答え @test(sake::guests ntbasic::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 時刻を変えた後で止まる
-fn nt_set_information_file(ctx: &mut Ctx<'_, '_, Ntdll>, (handle, block, info, length, class): (Handle, Va, Va, DataLength, Number)) -> Result<Reply, End> {
+fn nt_set_information_file(ctx: &mut Ctx<'_, '_, Ntdll>, (handle, block, info, length, class): (Handle, IoStatusAt, Va, DataLength, Number)) -> Result<Reply, End> {
     const API: &str = "NtSetInformationFile";
     if class.0 != BASIC_INFORMATION {
         return Err(unsupported(API, NtdllCase::OtherInformationClass));
     }
-    kernel32::marks::nt_set_basic(&mut ctx.base::<Kernel32>(), API, handle, (block, info, length.0))
+    kernel32::marks::nt_set_basic(&mut ctx.base::<Kernel32>(), API, handle, (block.at(), info, length.0))
 }
 
 /// `NtReadFile`・`NtWriteFile` の引数: ハンドル、イベント、APC の関数と引数、IO_STATUS_BLOCK、バッファ、長さ、ByteOffset、Key。

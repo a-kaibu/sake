@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength, Index};
@@ -25,20 +23,16 @@ fn one() -> One {
     One(vec![("en-us".to_owned(), vec![65, 66]), ("ja-jp".to_owned(), vec![67])])
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn memory() -> BTreeMap<u32, u8> {
     (NAME..NAME + 0x1100).map(|at| (at, 0xAA)).collect()
 }
 
 fn strings<'a>(table: &'a One, memory: &'a mut BTreeMap<u32, u8>) -> Strings<'a> {
-    Strings { table, guest: Guest::new(memory, process()) }
+    Strings { table, guest: Guest::sole(memory) }
 }
 
 pub(crate) fn word(memory: &mut BTreeMap<u32, u8>, at: u32) -> u32 {
-    u32::from_le_bytes(Guest::new(memory, process()).read(Va::new(at)).unwrap())
+    u32::from_le_bytes(Guest::sole(memory).read(Va::new(at)).unwrap())
 }
 
 #[test]
@@ -62,7 +56,7 @@ fn a_part_is_copied_by_its_index() {
 fn a_locale_is_found_by_its_name() {
     let table = one();
     let mut memory = memory();
-    Guest::new(&mut memory, process()).write(Va::new(NAME), &[b'J', 0, b'A', 0, b'-', 0, b'J', 0, b'P', 0, 0, 0]).unwrap();
+    Guest::sole(&mut memory).write(Va::new(NAME), &[b'J', 0, b'A', 0, b'-', 0, b'J', 0, b'P', 0, 0, 0]).unwrap();
     let args = (ComObject(1), Va::new(NAME), Va::new(OUT), Va::new(OUT + 4));
     assert_eq!(find_locale_name(strings(&table, &mut memory), args), Ok(Answer::new(0)));
     assert_eq!((word(&mut memory, OUT), word(&mut memory, OUT + 4)), (1, 1));
@@ -77,7 +71,7 @@ proptest! {
         let mut memory = memory();
         let written = if shout { wanted.to_ascii_uppercase() } else { wanted.clone() };
         let bytes: Vec<u8> = written.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-        Guest::new(&mut memory, process()).write(Va::new(NAME), &bytes).unwrap();
+        Guest::sole(&mut memory).write(Va::new(NAME), &bytes).unwrap();
         let answered = find_locale_name(strings(&table, &mut memory), (ComObject(1), Va::new(NAME), Va::new(OUT), Va::new(OUT + 4)));
         let position = ["en-us", "ja-jp"].iter().position(|locale| *locale == wanted);
         prop_assert_eq!(answered, Ok(Answer::new(0)));
@@ -88,7 +82,7 @@ proptest! {
     #[test]
     fn a_name_is_copied_as_far_as_the_room(units in proptest::collection::vec(1_u16.., 0..20), room in 0_u32..30) {
         let mut memory = memory();
-        let mut guest = Guest::new(&mut memory, process());
+        let mut guest = Guest::sole(&mut memory);
         let answered = name_written(&mut guest, units.clone(), (Va::new(OUT), Room(room))).unwrap();
         let room = usize::try_from(room).unwrap();
         if room == 0 {

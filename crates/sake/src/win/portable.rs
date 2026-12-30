@@ -44,7 +44,7 @@ pub(super) fn read<A: PortableArgs>(call: &Call<'_>) -> Result<A, End> {
     let args = call.form.slots(call.args, &mut slots).and_then(|slots| A::from_slots(slots, match call.form {
         Form::Stdcall => Word::Narrow,
         Form::Slots => Word::Wide,
-    })).ok_or(state("引数の数が表と違う"))?;
+    })).ok_or_else(|| state("引数の数が表と違う"))?;
     args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.api.name, lost }))
 }
 

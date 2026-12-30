@@ -19,7 +19,8 @@ use sake_cpu::inst::{Op as Any, Trap};
 use sake_cpu::sse::Sse;
 use x86_oracle::{Native, PAGE};
 
-use super::{CODE, IMAGE, Rng, all, compare_rest, intel, keeps_harness_registers, reference, run_between_fx, scratch_memory, simd_operand, simd_regs};
+use super::image::{IMAGE, all, compare_rest, intel, keeps_harness_registers, run_between_fx, simd_operand, simd_regs};
+use super::{CODE, Rng, reference, scratch_memory};
 
 /// 近似の命令 (RCP・RSQRT) か。
 fn approximate(op: &Any) -> bool {

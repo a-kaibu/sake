@@ -15,8 +15,10 @@ use sake::win::args::Hwnd;
 use sake_winapi::guest::Guest;
 
 use super::Shlwapi;
-use sake_shlwapi_core::find::calls::Searching;
+use sake_shlwapi_core::view::Texts;
+use sake_shlwapi_core::blocks::calls::Sharing;
 use sake_shlwapi_core::identity::Asked;
+use sake_shlwapi_core::memstream::calls::Streams;
 
 /// 呼んだプロセスのメモリの口。
 pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Guest<'a> {
@@ -91,8 +93,23 @@ pub(super) fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> &'a mut Asked {
     &mut ctx.dll_mut().asked
 }
 
-/// 探す関数の借りるもの。
-pub(super) fn searching<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Searching<'a> {
+/// 文字列を読む関数の借りるもの。
+pub(super) fn texts<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Texts<'a> {
     let code_page = ctx.core().code_page;
-    Searching { guest: guest(ctx), code_page }
+    Texts { guest: guest(ctx), code_page }
+}
+
+/// 共有のブロックの関数の借りるもの。
+pub(super) fn sharing<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Sharing<'a> {
+    let pid = ctx.core().pid;
+    let process = ctx.process();
+    let (shlwapi, _, env) = ctx.parts();
+    Sharing { guest: Guest::new(env, process), blocks: &mut shlwapi.shared, pid }
+}
+
+/// 流れの関数の借りるもの。
+pub(super) fn streams<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Streams<'a> {
+    let process = ctx.process();
+    let (shlwapi, _, env) = ctx.parts();
+    Streams { guest: Guest::new(env, process), streams: &mut shlwapi.memory }
 }

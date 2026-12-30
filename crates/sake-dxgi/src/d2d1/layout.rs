@@ -26,7 +26,7 @@ use self::steps::begun;
 
 mod renderer;
 mod steps;
-pub(super) use renderer::{query_renderer, snapping_disabled, current_transform, pixels_per_dip, renderer_glyph_run, draw_underline, draw_strikethrough};
+pub(super) use renderer::{query_renderer, renderer_glyph_run, draw_underline, draw_strikethrough};
 pub(super) use steps::{returned};
 
 /// DrawText の名前。

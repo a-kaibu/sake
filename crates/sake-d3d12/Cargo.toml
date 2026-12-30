@@ -25,6 +25,7 @@ sake-save.workspace = true
 sake-hlsl.workspace = true
 sake-shader.workspace = true
 sake-user32.workspace = true
+sake-winapi.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

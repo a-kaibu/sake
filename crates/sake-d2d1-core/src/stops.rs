@@ -12,8 +12,11 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::D2d1Case;
 
+mod listed;
 #[cfg(test)]
 mod tests;
+
+pub use listed::{Listed, get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1};
 
 /// D2D1_COLOR_SPACE_SRGB。
 const SRGB: u32 = 1;
@@ -27,6 +30,30 @@ const LAST_PRECISION: u32 = 5;
 const LAST_EXTEND: u32 = 2;
 /// D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED。
 const PREMULTIPLIED: u32 = 1;
+
+/// 描画先の CreateGradientStopCollection の最後の混ぜ方 (D2D1_GAMMA_1_0)。光の強さで混ぜる。
+pub const LINEAR_GAMMA: u32 = 1;
+
+/// 描画先の CreateGradientStopCollection に渡す値。
+#[derive(Clone, Copy, Debug)]
+pub struct LegacyAsked {
+    /// 色の数。
+    pub count: u32,
+    /// 混ぜ方 (D2D1_GAMMA)。
+    pub gamma: u32,
+    /// 外の塗り方 (D2D1_EXTEND_MODE)。
+    pub extend: u32,
+}
+
+/// 描画先の色の並びを作れるか。
+///
+/// # 契約
+/// - 後: 色が一つはあり、混ぜ方が 0 か 1、外の塗り方が 0 から 2 なら `true` @kani(d2d_stop_collections) @test(sake::guests d2dbrush::the_default_host_matches_windows)
+#[must_use]
+pub const fn legacy_acceptable(asked: LegacyAsked) -> bool {
+    let LegacyAsked { count, gamma, extend } = asked;
+    count != 0 && gamma <= LINEAR_GAMMA && extend <= LAST_EXTEND
+}
 
 /// 色の並びの作り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -152,6 +179,8 @@ impl Made {
 pub trait StopCollections {
     /// 番地 `at` の並びの作り方。並びでなければ `None`。
     fn made(&self, at: u32) -> Option<Made>;
+    /// 番地 `at` の並びの色 (位置と赤、緑、青、透けの語) と、外の塗り方。
+    fn listed(&self, at: u32) -> Option<(&[[u32; 5]], u32)>;
 }
 
 /// 値を読む方法の借りる状態。

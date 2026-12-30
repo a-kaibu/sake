@@ -2,7 +2,7 @@
 
 use crate::d2d1::D2d1;
 use crate::d2d1::bitmap::Bitmap;
-use crate::d2d1::object::{Object, Thing, create, given, hand_over, release, stranger, thing};
+use crate::d2d1::object::{Object, Thing, create, release, stranger, thing};
 use crate::d2d1::scene::{Fault, WRONG_STATE};
 use crate::d2d1::state::write_tags;
 use sake::end::End;
@@ -13,21 +13,6 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use super::{Place, RECREATE_TARGET, change, target};
-
-/// ID2D1BitmapRenderTarget::GetBitmap。
-///
-/// # 契約
-/// - 拒む: 合わせた描画先のポインタでないか、NULL の出力先なら `End`
-/// - 後: 描く先のビットマップの参照を一つ増やしてポインタを書き、S_OK @test(sake::guests d2dtarget::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1BitmapRenderTarget::GetBitmap";
-    given(API, &[out])?;
-    match target(ctx.dll(), API, this.0)?.place {
-        Place::Bitmap(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(S_OK)),
-        Place::Window { .. } | Place::Context | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => Err(stranger(API)),
-    }
-}
 
 /// ウィンドウか DC の描画先 `this` に、新しいビットマップ `made` を描く先として持たせ、元の描く先のポインタを返す。
 ///

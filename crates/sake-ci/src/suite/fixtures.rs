@@ -8,16 +8,24 @@ use crate::code::in_name;
 use crate::guests;
 use crate::map::Test;
 
+/// 翻訳した実行で比べる試験の実行ファイル。
+const TRANSLATED: &str = "sake::translated";
+
 impl Selection<'_> {
     pub(super) fn fixtures(&mut self, change: &Change) -> Result<(), String> {
         let changed = guests::changed(change, self.repo)?;
         for (name, tests) in self.guests(&changed.own) {
+            // 前からあるゲストも、一覧の欄を足すと翻訳した実行の試験が一つ増える。
+            if changed.translated.contains(&name) && !tests.iter().any(|test| test.binary == TRANSLATED) {
+                self.chosen.fresh.insert((TRANSLATED.to_owned(), Part::Module(name.clone())));
+            }
             if let Some(own) = changed.tests.get(&name) {
                 // own の名前は guests.rs に無い。試験の表が古くても、一覧の tests (既定はゲストの名前) を使う。
                 for (path, _) in self.repo.under("crates/", &format!("/tests/{own}.rs")) {
                     self.chosen.fresh.extend(binaries(self.repo, path).into_iter().map(|binary| (binary, Part::Whole)));
                 }
-            } else if tests.is_empty() {
+            } else if tests.is_empty() || change.file(&format!("guest/{name}.ja-golden")).is_some_and(|file| file.old.is_none()) {
+                // 日本語版の記録を足すと、前からあるゲストにも試験が一つ増える。
                 self.chosen.fresh.insert((GUESTS.to_owned(), Part::Module(name)));
             }
             self.chosen.known.extend(tests);

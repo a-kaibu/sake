@@ -102,6 +102,15 @@ pub fn give<T>(shelf: Shelf<'_, T>, guest: &mut Guest<'_>, object: T, out: Va) -
     Ok(answer(Status::Ok))
 }
 
+/// 物を作れなかった関数の答え: NULL を `out` へ書いて `status`。
+///
+/// # 契約
+/// - 後: NULL を書いて `status`。書けなければ access violation @test(sake_gdiplus_core::path::calls::tests::a_listed_path_is_refused_in_order)
+pub fn give_nothing(guest: &mut Guest<'_>, status: Status, out: Va) -> Result<Answer, Halt> {
+    guest.write(out, &[0; 4])?;
+    Ok(answer(status))
+}
+
 /// ゲストの `at` から `N` 個の 32 ビットの値を順に読む。
 ///
 /// # 契約
@@ -115,6 +124,25 @@ pub fn words<const N: usize>(guest: &mut Guest<'_>, at: Va) -> Result<[u32; N], 
         next = next.wrapping_add(4);
     }
     Ok(found)
+}
+
+/// ゲストの `rows` から `count` 個の、32 ビットの値 `N` 個の組を順に全て読む。
+///
+/// # 契約
+/// - 拒む: 組が [`MOST_POINTS`] より多ければ `ManyPoints`、触れられなければ access violation
+/// - 後: 読んだ組の並び @test(sake_gdiplus_core::objects::tests::rows_reads_every_word_in_order)
+pub fn rows<const N: usize>(guest: &mut Guest<'_>, rows: Va, count: usize) -> Result<Vec<[u32; N]>, Halt> {
+    if count > MOST_POINTS {
+        return Err(Halt::Refused(GdiplusCase::ManyPoints.into()));
+    }
+    let mut copy = Vec::new();
+    let mut at = rows;
+    for _ in 0..count {
+        let row = words::<N>(guest, at)?;
+        at = row.iter().fold(at, |next, _| next.wrapping_add(4));
+        copy.push(row);
+    }
+    Ok(copy)
 }
 
 #[cfg(test)]

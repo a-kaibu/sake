@@ -19,9 +19,6 @@ sake-user32.workspace = true
 sake-msacm32-core.workspace = true
 sake-save.workspace = true
 
-[build-dependencies]
-sake-tablegen.workspace = true
-
 [lints]
 workspace = true
 

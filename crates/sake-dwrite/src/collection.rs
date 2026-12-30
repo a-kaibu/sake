@@ -1,23 +1,26 @@
 //! システムの書体の集まり (IDWriteFontCollection から IDWriteFontCollection3) と、それを返す工場の方法。
 
 use sake::win::portable::WordOut;
-use super::api::{answered, created, made, works};
+use super::api::{created, made, works};
 use super::cases::DwriteCase;
-use super::factory::begun;
 use super::first::Work;
 use super::fonts::{Collections, FamilyRow, JAPANESE, Look, WESTERN};
+use super::format::Format;
 use super::held::{factory_mut, kind_at, referenced};
-use super::object::{Asked, Face, Home, Kind, Model};
+use super::object::{Face, Home, Kind, Model};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_dwrite_core::factory::system::{Asked, Gather, Gathered, Recheck, System, Table as SystemTable};
+use sake_save::Save;
+use core::fmt::Debug;
 use super::Dwrite;
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{Bool32, ComObject, EnumNumber};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::step::Guest;
-use sake_dwrite_core::collections::{Fonts, Subject, Table, model_of, rows};
+use sake_dwrite_core::collections::{Fonts, Subject, Table, rows};
 
 /// 集まり `this` の家族の並び。
 ///
@@ -36,7 +39,7 @@ pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) 
 /// - 後: 更新を確かめた工場なら、確かめた後の並び @test(sake::guests dwfall::the_default_host_matches_windows)
 pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Factory(body) = kind_at(ctx, api, factory)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(rows(machine(ctx.core().code_page), Asked::USUAL.model, body.checked))
+    Ok(rows(machine(ctx.core().code_page), Asked::USUAL.model, body.system.renewed()))
 }
 
 /// ANSI コードページ `page` の機械の書体の集まり。
@@ -89,95 +92,67 @@ pub(super) fn faces<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Fonts<'a> {
 /// - 後: 同じ求め方の集まりが生きていれば同じポインタ、無ければ工場の参照を一つ持つ、参照 1 の新しい集まり @test(sake::guests dwcollect::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Asked) -> Result<u32, End>)]
 pub(super) fn system_collection(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, asked: Asked) -> Result<u32, End> {
-    let body = factory_mut(ctx, api, factory)?;
-    let renewed = body.checked;
-    if let Some((_, known)) = body.collections.iter().find(|(known, _)| *known == asked).copied() {
+    let system = &factory_mut(ctx, api, factory)?.system;
+    let renewed = system.renewed();
+    if let Some(known) = system.known(asked) {
         referenced(ctx, api, known)?;
         return Ok(known);
     }
     referenced(ctx, api, factory)?;
     let collection = created(ctx, Face::Main, Kind::Collection { factory, model: asked.model, renewed })?;
-    factory_mut(ctx, api, factory)?.collections.push((asked, collection));
+    factory_mut(ctx, api, factory)?.system.keep(asked, collection);
     Ok(collection)
 }
 
-/// 更新を確かめた呼び出しが残す最後のエラー。変えなければ `None`。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを変えない場合 (CI の Windows Server の二度目から) は `None`
-/// - 後: 工場で初めてなら 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 (登録された置き場所の一つが無い) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwcollect_matches_japanese_windows)
-const fn left_by_check(first: bool, machine: CodePage) -> Option<WinError> {
-    match (first, machine) {
-        (true, CodePage::Western | CodePage::Japanese) => Some(WinError::SUCCESS),
-        (false, CodePage::Western) => None,
-        (false, CodePage::Japanese) => Some(WinError::PATH_NOT_FOUND),
-    }
+/// 工場の方法に貸すオブジェクトの表と呼び出し元のメモリ。
+pub(super) fn system<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> System<'a> {
+    let recheck = match ctx.core().code_page {
+        CodePage::Western => Recheck::Silent,
+        CodePage::Japanese => Recheck::MissingPath,
+    };
+    let process = ctx.process();
+    let (dwrite, _, _, env) = ctx.layers();
+    System { table: dwrite, recheck, guest: Guest::new(env, process) }
 }
 
-/// システムの書体の集まりを `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: [`system_collection`] の集まり。プロセスで初めての形式か集まりなら最後のエラーが 0、更新を確かめる呼び出し (`check` が 0 でない) なら最後のエラーは [`left_by_check`]。初めて更新を確かめた工場は、それまでの集まりを分け合うのをやめる @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwfirstlist::the_default_host_matches_windows) @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, WordOut, u32), Asked) -> Result<Reply, End>)]
-fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check): (u32, WordOut, u32), asked: Asked) -> Result<Reply, End> {
-    if let Err(reply) = begun(ctx, api, this, out)? {
-        return Ok(reply);
-    }
-    works(ctx, Work::Format)?;
-    if check != 0 {
-        let body = factory_mut(ctx, api, this)?;
-        let first = !core::mem::replace(&mut body.checked, true);
-        if first {
-            body.collections.clear();
-        }
-        if let Some(error) = left_by_check(first, ctx.core().code_page) {
-            ctx.set_last_error(error)?;
+impl SystemTable for Dwrite {
+    fn gathered(&mut self, this: ComObject) -> Option<&mut Gathered> {
+        match self.objects.kind_mut(this.0)? {
+            Kind::Factory(body) => Some(&mut body.system),
+            Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
-    let collection = system_collection(ctx, api, this, asked)?;
-    families(ctx, api, collection)?;
-    answered(ctx, out, collection)
 }
 
-/// IDWriteFactory::GetSystemFontCollection。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut, Bool32)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, check): (ComObject, WordOut, Bool32)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory::GetSystemFontCollection", (this.0, out, check.0), Asked::USUAL)
-}
+impl Carry<Dwrite> for Gather {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        const API: &str = "IDWriteFactory::GetSystemFontCollection";
+        works(ctx, Work::Format)?;
+        let address = match self {
+            Self::Collection { factory, asked, error } => {
+                if let Some(error) = error {
+                    ctx.set_last_error(error)?;
+                }
+                system_collection(ctx, API, factory.0, asked)?
+            }
+            Self::Format { factory, collection, family, locale, design } => {
+                let collection = match collection {
+                    Some(ComObject(collection)) => {
+                        referenced(ctx, API, collection)?;
+                        collection
+                    }
+                    None => system_collection(ctx, API, factory.0, Asked::USUAL)?,
+                };
+                created(ctx, Face::Main, Kind::Format(Format::new(collection, family, locale, design)))?
+            }
+            Self::Prepared => 0,
+        };
+        Ok(Carried::Now(address, keep))
+    }
 
-/// IDWriteFactory3::GetSystemFontCollection。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, WordOut, Bool32)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, out, check): (ComObject, Bool32, WordOut, Bool32)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory3::GetSystemFontCollection", (this.0, out, check.0), Asked { remote: remote.0 != 0, model: Model::Shapes })
-}
-
-/// IDWriteFactory6::GetSystemFontCollection。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory6::GetSystemFontCollection", (this.0, out, 0), Asked { remote: remote.0 != 0, model: model_of(model.0) })
-}
-
-/// IDWriteFactory7::GetSystemFontCollection。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, WordOut)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory7::GetSystemFontCollection", (this.0, out, 0), Asked { remote: remote.0 != 0, model: model_of(model.0) })
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("書体の集まりの頼みは後から届かない"))
+    }
 }
 
 /// 集まり `this` の家族 `row` を新しく作る。

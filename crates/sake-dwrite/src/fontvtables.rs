@@ -2,15 +2,16 @@
 //!
 //! 版の違うインターフェイスは同じポインタで答える (Windows 実機 guest/dwobj.golden の query) ので、表は最も新しい版の一つだけを置く。
 
-use super::api::{add_ref, query_interface, release};
+use super::api::owners;
+use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use super::collection::{collections, faces};
-use super::face::{get_design_glyph_metrics, get_gdi_compatible_metrics, get_glyph_indices, get_recommended_rendering_mode, try_get_font_table};
+use super::face::glyphs;
+use sake_dwrite_core::faces::calls::{GetDesignGlyphMetrics, TryGetFontTable, get_gdi_compatible_metrics, get_glyph_indices, get_recommended_rendering_mode};
 use sake_dwrite_core::faces::{get_glyph_count, get_index, get_type, release_font_table};
 use super::family::givers;
 use sake_dwrite_core::giving::Give;
-use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
-use super::file::get_files;
-use super::font::{create_font_face, get_informational_strings, has_character};
+use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FaceOfFont, FilesOfFace, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
+use sake_dwrite_core::fonts::calls::{GetInformationalStrings, has_character};
 use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get_font_family_model, get_metrics, get_simulations, get_stretch, get_style, get_weight, is_symbol_font};
 use super::outline::get_glyph_run_outline;
 use sake::win::api::{Dll, api};
@@ -24,9 +25,9 @@ pub static IDWRITEFONTCOLLECTION3: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFontCollection3",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontCollection::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontCollection::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontCollection::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::GetFontFamilyCount", pure(collections) get_font_family_count)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::GetFontFamily", step(givers) Give<FamilyOfCollection>)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::FindFamilyName", pure(collections) find_family_name)),
@@ -46,9 +47,9 @@ pub static IDWRITEFONTFAMILY2: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFontFamily2",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontFamily::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFamily::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFamily::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFamily::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFamily::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFamily::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteFontFamily::GetFontCollection", step(givers) Give<CollectionOfList>)),
         Slot::Api(api!(Dwrite, "IDWriteFontFamily::GetFontCount", pure(givers) get_font_count)),
         Slot::Api(api!(Dwrite, "IDWriteFontFamily::GetFont", step(givers) Give<FontOfList>)),
@@ -68,9 +69,9 @@ pub static IDWRITEFONTLIST2: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFontList2",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontList::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontList::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontList::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFontList::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFontList::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFontList::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteFontList::GetFontCollection", step(givers) Give<CollectionOfList>)),
         Slot::Api(api!(Dwrite, "IDWriteFontList::GetFontCount", pure(givers) get_font_count)),
         Slot::Api(api!(Dwrite, "IDWriteFontList::GetFont", step(givers) Give<FontOfList>)),
@@ -86,20 +87,20 @@ pub static IDWRITEFONT3: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFont3",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFont::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetFontFamily", step(givers) Give<FamilyOfFont>)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetWeight", pure(collections) get_weight)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetStretch", pure(collections) get_stretch)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetStyle", pure(collections) get_style)),
         Slot::Api(api!(Dwrite, "IDWriteFont::IsSymbolFont", pure(collections) is_symbol_font)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetFaceNames", step(givers) Give<NamesOfFont>)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetInformationalStrings", get_informational_strings)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetInformationalStrings", step(glyphs) GetInformationalStrings)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetSimulations", pure(collections) get_simulations)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetMetrics", pure(collections) get_metrics)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::HasCharacter", has_character)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::CreateFontFace", create_font_face)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::HasCharacter", pure(glyphs) has_character)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::CreateFontFace", step(givers) Give<FaceOfFont>)),
         Slot::Missing("IDWriteFont1::GetMetrics"),
         Slot::Missing("IDWriteFont1::GetPanose"),
         Slot::Missing("IDWriteFont1::GetUnicodeRanges"),
@@ -118,23 +119,23 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFontFace7",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetType", pure(faces) get_type)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetFiles", get_files)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetFiles", step(givers) Give<FilesOfFace>)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetIndex", pure(faces) get_index)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetSimulations", pure(faces) get_simulations)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::IsSymbolFont", pure(faces) is_symbol_font)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetMetrics", pure(faces) get_metrics)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphCount", pure(faces) get_glyph_count)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetDesignGlyphMetrics", get_design_glyph_metrics)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphIndices", get_glyph_indices)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::TryGetFontTable", try_get_font_table)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetDesignGlyphMetrics", step(glyphs) GetDesignGlyphMetrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphIndices", pure(glyphs) get_glyph_indices)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::TryGetFontTable", step(glyphs) TryGetFontTable)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::ReleaseFontTable", pure(faces) release_font_table)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphRunOutline", get_glyph_run_outline)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetRecommendedRenderingMode", get_recommended_rendering_mode)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", get_gdi_compatible_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetRecommendedRenderingMode", pure(glyphs) get_recommended_rendering_mode)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", pure(glyphs) get_gdi_compatible_metrics)),
         Slot::Missing("IDWriteFontFace::GetGdiCompatibleGlyphMetrics"),
         Slot::Missing("IDWriteFontFace1::GetMetrics"),
         Slot::Missing("IDWriteFontFace1::GetGdiCompatibleMetrics"),
@@ -188,9 +189,9 @@ pub static IDWRITEFONTFACEREFERENCE: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteFontFaceReference",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontFaceReference::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFaceReference::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFaceReference::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFaceReference::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFaceReference::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFaceReference::Release", step(owners) Release)),
         Slot::Missing("IDWriteFontFaceReference::CreateFontFace"),
         Slot::Missing("IDWriteFontFaceReference::CreateFontFaceWithSimulations"),
         Slot::Missing("IDWriteFontFaceReference::Equals"),

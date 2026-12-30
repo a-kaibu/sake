@@ -7,6 +7,9 @@ use sake_save::Save;
 use sake_text::Wide;
 use sake_winapi::args::Hwnd;
 
+/// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。ウィンドウの表には無い。
+pub const DESKTOP: u32 = 0x0001_000C;
+
 /// ウィンドウの家族の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Family {

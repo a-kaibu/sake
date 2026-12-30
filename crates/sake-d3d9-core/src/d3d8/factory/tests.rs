@@ -1,15 +1,12 @@
 //! アダプターの問いを、IDirect3D8 が一つの表と小さな答えの表で動かす。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
 
 use super::*;
 use crate::common::table::Object;
-use crate::d3d8::adapter::DeviceType;
+use crate::common::queries::DeviceType;
 use crate::d3d8::adapter::tests::TABLES;
 use crate::d3d8::resource::tests::Thing;
 use crate::d3d8::words::read_words;
@@ -32,8 +29,7 @@ impl World {
     }
 
     fn lent(&mut self) -> Adapters<'_, Thing> {
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        Adapters { objects: &self.objects, tables: &TABLES, shown: SHOWN, monitor: 0x77, guest: Guest::new(&mut self.env, process) }
+        Adapters { objects: &self.objects, tables: &TABLES, shown: SHOWN, monitor: 0x77, guest: Guest::sole(&mut self.env) }
     }
 
     fn word(&mut self, at: u32) -> u32 {

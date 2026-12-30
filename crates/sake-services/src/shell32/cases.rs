@@ -5,9 +5,9 @@ sake::cases! {
     Shell32Case {
         CreateFlag = "作る指定",
         DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",
-        ExtractIconFile = "在るが、測った imageres.dll でも実行ファイル自身でもないファイルの ExtractIconA (Windows で測っていない)",
+        ExtractIconFile = "実行ファイル自身でない実行ファイル、絵のファイル、開けないファイルの ExtractIconA (Windows で測っていない)",
         ExtractIconIndex = "imageres.dll の -3 と -31999、実行ファイル自身の 0 (Windows で測った番号) でない番号の ExtractIconA",
-        ExtractIconNone = "アイコンの組の無い実行ファイルの ExtractIconA",
+        ExtractIconNone = "資源はあるがアイコンの組の無い実行ファイルの ExtractIconA (Windows で測っていない)",
         FolderFlags = "測った旗 (CREATE) と道筋の種類 (0 から 2) でないフォルダーの問い合わせ",
         FolderToken = "NULL でないトークンのフォルダーの問い合わせ",
         FileOperationFlags = "窓を出す (NOCONFIRMATION・NOCONFIRMMKDIR・NOERRORUI の揃わない) か、測っていない旗の SHFileOperation",

@@ -11,7 +11,7 @@
 | 計測点 | `crates/sake/src/run.rs`・`run/metered.rs`・`run/observe.rs`・`run/io.rs`、`crates/sake-wasm/src/dispatch.rs`・`dispatch/stages.rs` | 実行統括と翻訳の段、出来事、ブロックの返り方 |
 | ゲストの関数の標本 | `crates/sake/src/run/sample.rs` | スタックの戻り先から呼び出しの連なりを推定する |
 | ネイティブのコマンド | `crates/sake-prof` | `run`・`replay`・`top`・`folded`・`flame`・`report`・`summary`・`diff`・`fetch` |
-| V8 の記録 | `node/prof.mjs`、`crates/sake-node/src/exports.rs` (`sake_capture`・`sake_run_profiled`・`sake_profile`) | Node (V8) で計測して実行し、同じ形式で書く |
+| V8 の記録 | `node/prof.mjs`、`crates/sake-node/src/exports.rs` (`sake_capture`) と `exports/measured.rs` (`sake_run_profiled`・`sake_profile`) | Node (V8) で計測して実行し、同じ形式で書く |
 
 kome には手を入れない (依存を持たず `no_std` のまま)。kome の操作の枠と資源の数 (`Kernel::census`) は、
 sake の実行統括が kome を呼ぶ所で取る。

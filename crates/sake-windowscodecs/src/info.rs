@@ -5,18 +5,12 @@
 //! - IUnknown、IWICComponentInfo、IWICPixelFormatInfo と IWICPixelFormatInfo2 の三つのポインタを持つ。
 //! - 画素の形式でない部品 (デコーダーやメタデータの読み手など) の情報は測っていないので、作る前に止まる。
 
-use super::cases::WindowscodecsCase;
-use super::factory::looked_up;
-use super::objects::{Halt, Object, given, made, read, release, retain, settled, write, counting};
+use sake_windowscodecs_core::factory::components;
+use super::objects::{Object, release, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::info::{self as calls, Info};
-use sake_windowscodecs_core::refusal::Refusal;
-use super::{Listed, Windowscodecs};
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::ComObject;
+use super::Windowscodecs;
+use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake::win::ole32::com::{Interface, Slot};
@@ -71,49 +65,6 @@ pub(super) fn info_of(guid: [u8; 16]) -> Option<&'static Info> {
     INFOS.iter().find(|info| info.guid == guid)
 }
 
-/// IWICImagingFactory::CreateComponentInfo。
-///
-/// # 契約
-/// - 拒む: 工場でない物なら `End`。画素の形式でない登録された部品は `UnmeasuredComponent` で止まる。GUID を読めないか書けなければ access violation
-/// - 後: GUID か出力先の NULL は E_INVALIDARG、登録されていない GUID は WINCODEC_ERR_COMPONENTNOTFOUND で出力先は触らない。他は形式ごとに一つの情報を、参照を一つ増やして書く @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_component_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, clsid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    settled(shared_info(ctx, this.0, clsid, out))
-}
-
-/// [`create_component_info`] の中身。
-///
-/// # 契約
-/// - 拒む: [`create_component_info`] の拒むもの
-/// - 後: 出力先に情報のポインタ @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
-fn shared_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, clsid: Va, out: Va) -> Result<(), Halt> {
-    const API: &str = "IWICImagingFactory::CreateComponentInfo";
-    super::factory::factory(ctx, API, this)?;
-    given(clsid)?;
-    given(out)?;
-    let guid = read::<[u8; 16]>(ctx, clsid)?;
-    let Some(info) = info_of(guid) else {
-        if OTHERS.contains(&guid) {
-            return Err(unsupported(API, WindowscodecsCase::UnmeasuredComponent).into());
-        }
-        looked_up(ctx, Listed::Everything)?;
-        return Err(Refusal::ComponentNotFound.into());
-    };
-    let known = ctx.dll().infos.get(&guid).copied();
-    let addr = if let Some(addr) = known {
-        addr
-    } else {
-        let addr = made(ctx, Object::Info(info.guid))?;
-        ctx.dll_mut().infos.insert(guid, addr);
-        addr
-    };
-    retain(ctx, API, addr)?;
-    write(ctx, out, &addr.to_le_bytes())
-}
-
 /// 情報の方法の借りる状態。
 fn infos<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
     let process = ctx.process();
@@ -125,4 +76,30 @@ impl calls::Infos for Windowscodecs {
     fn info(&self, at: u32) -> Option<&'static Info> {
         if let Some(Object::Info(guid)) = self.objects.kind_ref(at) { info_of(*guid) } else { None }
     }
+}
+
+/// 名前の付いた GUID の部品。
+pub(super) fn component(guid: [u8; 16]) -> components::Component {
+    if info_of(guid).is_some() {
+        components::Component::Format
+    } else if OTHERS.contains(&guid) {
+        components::Component::Other
+    } else {
+        components::Component::Unregistered
+    }
+}
+
+/// 部品の情報を作る行が借りる状態。
+pub(super) fn informing<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> components::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    let Windowscodecs { objects, infos, listed, .. } = windowscodecs;
+    components::State { objects, infos, listed, component, guest: Guest::new(env, process) }
+}
+
+/// 工場を作る行が借りる状態。
+pub(super) fn greeting<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> components::Greeting<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    components::Greeting { greeted: &mut windowscodecs.greeted, guest: Guest::new(env, process) }
 }

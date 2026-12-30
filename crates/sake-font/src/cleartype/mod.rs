@@ -217,7 +217,7 @@ pub fn aliased(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32) -> Option<Ve
 ///
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
-/// - 後: 画素の真ん中が輪郭の中にある画素と、`dropout` の補う画素。重なりは一度とは限らない @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 画素の真ん中が輪郭の中にある画素と、`dropout` の補う画素。重なりは一度とは限らない @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 #[must_use]
 pub fn solid(contours: &[Vec<Point>], dropout: Dropout) -> Option<Vec<(i64, i64)>> {
     let mut scan = Scan::default();

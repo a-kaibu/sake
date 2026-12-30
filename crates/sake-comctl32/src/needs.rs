@@ -2,6 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake_gdi32::Gdi;
+use sake_winapi::guest::Guest;
 use sake_user32::User;
 use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::Planes;
@@ -156,14 +157,17 @@ pub(super) fn own_window(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> bool {
     ctx.under().user.window(hwnd.0).is_some_and(|window| window.thread == thread)
 }
 
-/// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake_user32::imewnd::absent`])。
+/// ウィンドウ `hwnd` の様式。無いウィンドウは最後のエラー ([`sake_user32::imewnd::absent`])。
 ///
 /// # 契約
 /// - 拒む: [`sake_user32::imewnd::absent`] の拒むハンドルなら `End`
-/// - 後: ウィンドウがあれば `None`、無ければその最後のエラー @test(sake::guests flatform::the_default_host_matches_windows)
-pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
+/// - 後: 上の通り @test(sake::guests flatform::the_default_host_matches_windows)
+pub(super) fn style(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Result<u32, WinError>, End> {
     let user = &ctx.under().user;
-    if user.window(hwnd.0).is_some() { Ok(None) } else { sake_user32::imewnd::absent(user, hwnd.0).map(Some) }
+    match user.window(hwnd.0) {
+        Some(window) => Ok(Ok(window.style)),
+        None => sake_user32::imewnd::absent(user, hwnd.0).map(Err),
+    }
 }
 
 /// [`draw::make_strip`] を頼む。
@@ -263,22 +267,8 @@ pub(super) fn system_color(index: u8) -> u32 {
     sake_user32::syscolor::system_color(index).colorref()
 }
 
-/// `InitCommonControlsEx` で登録した種類 (ICC_* のビット。user32 のクラスの登録)。
-///
-/// # 契約
-/// - 後: 登録した種類の和 @test(sake::guests commctl::the_default_host_matches_windows)
-pub(super) const fn registered(ctx: &Ctx<'_, '_, Comctl32>) -> u32 {
-    ctx.under().user.local.common_controls
-}
-
-/// 種類 `classes` (ICC_* のビット) のクラスを user32 に登録する。
-///
-/// # 契約
-/// - 後: 登録した種類は `classes` @test(sake::guests sysclass::the_default_host_matches_windows)
-pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
-    let desk = ctx.under_mut();
-    desk.user.local.common_controls = classes;
-}
+/// 状態もメモリも使わない関数の借りるもの。
+pub(super) const fn stateless(_: &mut Ctx<'_, '_, Comctl32>) {}
 
 /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか (kernel32)。
 ///
@@ -288,4 +278,11 @@ pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub(super) fn is_version6(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<bool, End> {
     Ok(sake_kernel32::manifest::common_controls(&mut ctx.base())?.version6)
+}
+
+/// 呼んだプロセスのメモリの口。
+pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Guest<'a> {
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    Guest::new(env, process)
 }

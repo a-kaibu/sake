@@ -23,7 +23,7 @@ pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
 pub use send::{CopiedBack, Passing, procedure_words, write_back};
-pub(crate) use send::{send_message, send_message_a};
+pub(crate) use send::sending;
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 pub(crate) use super::message::read_msg;

@@ -17,8 +17,7 @@ use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
 
-/// 番号で資源を指す見え方。
-pub(crate) type View = view::View<Id>;
+pub(crate) use sake_d3d11_core::object::parts::View;
 
 impl Dxgi {
     /// 番号 `id` の見え方。

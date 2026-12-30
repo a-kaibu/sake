@@ -3,8 +3,11 @@
 //! 引き伸ばしの位置は 16.16 の固定小数点で、行き先の左端の画素の中心の位置を一度だけ丸めて求め、そこから丸めた歩幅を足していく。画素は縦、横の順に
 //! 8 ビットの重みで混ぜる (guest/d3d8flip.golden の Windows の画素と一致する式)。
 
+mod calls;
 #[cfg(test)]
 mod tests;
+
+pub use self::calls::{FromChain, FromDevice, Paint, Present, Presenter, Shown, Source as Presentable};
 
 use sake_raster::geom::Size;
 use sake_num::{Absent, Clamped, OrAbsent, host_len};

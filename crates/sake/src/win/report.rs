@@ -4,7 +4,7 @@
 use sake_save::Save;
 use crate::guest::Va;
 use crate::win::error::{WinError, status};
-use crate::win::kernel32::overlapped::{Outcome, words};
+use crate::win::kernel32::overlapped::{Outcome, Told, words};
 use crate::win::word::Word;
 use crate::win::api::{FALSE, TRUE};
 
@@ -51,10 +51,10 @@ impl Report {
     /// # 契約
     /// - 後: 転送量を番地へ書く形は NULL でなければ転送量、NTSTATUS の形は IO_STATUS_BLOCK (STATUS_SUCCESS と転送量を語の幅で)、他は無し @test(sake::guests ntio::the_default_host_matches_windows)
     #[must_use]
-    pub(in crate::win) fn written(self, done: u32) -> Option<(Va, Vec<u8>)> {
+    pub(in crate::win) fn written(self, done: u32) -> Option<(Va, Told)> {
         match self {
             Self::Flag | Self::Returned => None,
-            Self::Counted(count) => (count.get() != 0).then(|| (count, done.to_le_bytes().to_vec())),
+            Self::Counted(count) => (count.get() != 0).then(|| (count, Told::count(done))),
             Self::Status(block, word) => Some((block, words(word, Outcome { status: status::SUCCESS, count: done }))),
         }
     }
@@ -64,7 +64,7 @@ impl Report {
     /// # 契約
     /// - 後: 転送量を番地へ書く形は 0。NTSTATUS の形は、ファイルシステムまで届いた読みの失敗 (ファイルの終わりと他のハンドルの錠) だけ IO_STATUS_BLOCK に NTSTATUS と 0、他は無し (guest/ntio.golden) @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
     #[must_use]
-    pub(in crate::win) fn written_on_failure(self, error: WinError, reading: bool) -> Option<(Va, Vec<u8>)> {
+    pub(in crate::win) fn written_on_failure(self, error: WinError, reading: bool) -> Option<(Va, Told)> {
         match self {
             Self::Flag | Self::Returned => None,
             Self::Counted(_) => self.written(0),

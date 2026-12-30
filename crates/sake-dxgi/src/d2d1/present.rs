@@ -9,7 +9,7 @@ use sake_vector::real::Real;
 
 use super::D2d1;
 use super::cases::D2d1Case;
-use super::draw::spread;
+use sake_d2d1_core::paints::spread;
 use super::paint::Canvas;
 use super::picture::Drawing;
 use super::form::{BGRA, Format, IGNORED, count};

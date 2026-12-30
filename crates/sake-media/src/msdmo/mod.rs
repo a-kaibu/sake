@@ -2,7 +2,6 @@
 
 use sake_save::Save;
 
-pub mod cases;
 pub(super) mod mediatype;
 
 /// msdmo の状態 (プロセスごと。`sake_windows::leaves` が持つ)。関数は何も覚えない。

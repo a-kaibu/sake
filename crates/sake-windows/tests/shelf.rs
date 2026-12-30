@@ -122,7 +122,7 @@ include!("../../sake/tests/common/x64sources.rs");
 
 /// ゲストの行 `line` が関数 `name` を呼ぶか、呼ぶための番地を名前で引くか。
 fn calls(line: &str, name: &str) -> bool {
-    line.contains(&format!("{name}(")) || (line.contains("GetProcAddress(") && line.contains(&format!("\"{name}\"")))
+    line.contains(&format!("{name}(")) || ((line.contains("GetProcAddress(") || line.contains("found(module,")) && line.contains(&format!("\"{name}\"")))
 }
 
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
@@ -135,7 +135,10 @@ fn every_portable_function_is_called_by_an_x64_guest() {
     assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
     for (dll, name) in called {
         let own = (dll == Dll::Sake).then_some(&kernelbase);
-        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && calls(line, name))), "x64 のどのゲストも {name} を呼ばない");
+        // 名前を export しない関数は、序数の番地を引いて呼ぶ。
+        let numbered = ORDINALS.iter().find(|(owner, _, named)| (*owner, *named) == (dll, name)).map(|(_, ordinal, _)| format!("(LPCSTR){ordinal})"));
+        let found = |line: &str| calls(line, name) || numbered.as_deref().is_some_and(|number| line.contains("GetProcAddress(") && line.contains(number));
+        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && found(line))), "x64 のどのゲストも {name} を呼ばない");
     }
 }
 

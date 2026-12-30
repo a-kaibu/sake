@@ -15,7 +15,6 @@ pub mod cases;
 pub mod api;
 pub mod device;
 pub mod errortext;
-mod mcitext;
 pub mod joystick;
 pub mod mci;
 mod mcicommand;
@@ -26,6 +25,7 @@ pub mod mixer;
 pub mod mmio;
 mod needs;
 pub mod timer;
+mod views;
 mod volume;
 mod waveinfo;
 pub mod wasapi;
@@ -65,7 +65,7 @@ pub struct Winmm {
     /// WAVE の装置 ([`mciwave`])。
     pub(crate) decks: mciwave::WaveDecks,
     /// ミキサー ([`mixer`])。
-    pub mixers: mixer::Mixers,
+    pub mixers: sake_winmm_core::mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
     /// プロセスの音の大きさ ([`volume`])。

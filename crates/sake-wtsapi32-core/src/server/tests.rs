@@ -1,9 +1,10 @@
 use proptest::prelude::*;
 use sake_kernel32_core::sessions::{Clock, Server};
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Number;
+use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Close, Enumerate, Free, Open, Query, Querying, Servers, Serving};
@@ -46,17 +47,17 @@ proptest! {
         }
         let units: Vec<u16> = name.encode_utf16().collect();
         prop_assert_eq!(open(&mut memory, &mut servers, 4200, handle), Some(Answer::fail(WinError::SUCCESS, handle)));
-        prop_assert_eq!(servers.of(Va::new(handle)), Ok(Server::named(&units, "SAKE")));
-        prop_assert!(servers.of(Va::new(other)).is_err());
-        let unopened = Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(other),));
+        prop_assert_eq!(servers.of(Handle(handle)), Ok(Server::named(&units, "SAKE")));
+        prop_assert!(servers.of(Handle(other)).is_err());
+        let unopened = Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Handle(other),));
         prop_assert!(unopened.is_err());
-        let Ok(Step::Ask(Release { block }, next)) = Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(handle),)) else {
+        let Ok(Step::Ask(Release { block }, next)) = Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Handle(handle),)) else {
             return Err(TestCaseError::fail("閉じられない"));
         };
         prop_assert_eq!(block, handle);
         prop_assert_eq!(done(Close::resume(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, next, true)), Some(Answer::new(0)));
-        prop_assert!(servers.of(Va::new(handle)).is_err());
-        prop_assert_eq!(done(Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(0),))), Some(Answer::new(0)));
+        prop_assert!(servers.of(Handle(handle)).is_err());
+        prop_assert_eq!(done(Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Handle(0),))), Some(Answer::new(0)));
     }
 
     #[test]
@@ -77,7 +78,7 @@ proptest! {
     fn listing_sessions(reserved in 0u32..2, version in 0u32..3, heap in any::<bool>(), null in any::<bool>()) {
         let (mut memory, servers) = (memory(), Servers::default());
         let out = if null { Va::new(0) } else { Va::new(4096) };
-        let args = (Va::new(0), Number(reserved), Number(version), out, Va::new(4100));
+        let args = (Handle(0), Number(reserved), Number(version), WordOut::narrow(out), Va::new(4100));
         let first = Enumerate::<true>::start(querying(&mut memory, &servers), args);
         if null {
             prop_assert_eq!(done(first), Some(Answer::fail(WinError::WTS_NULL_OUT, 0)));
@@ -99,7 +100,7 @@ proptest! {
     #[test]
     fn asking_about_a_session(session in 0u32..4, kind in 0u32..34) {
         let (mut memory, servers) = (memory(), Servers::default());
-        let args = (Va::new(0), Number(session), Number(kind), Va::new(4096), Va::new(4100));
+        let args = (Handle(0), Number(session), Number(kind), WordOut::narrow(Va::new(4096)), Va::new(4100));
         let first = Query::<false>::start(querying(&mut memory, &servers), args);
         match first {
             Ok(Step::Ask(Block { size }, next)) => {

@@ -7,6 +7,7 @@ use sake_winapi::step::{Ask, Halt};
 use super::cases::D3d9Case;
 use super::device::Device;
 use super::object::{Kind, Private};
+use super::surface::Shape;
 use crate::common::lives::Refused;
 use crate::common::table::Table;
 
@@ -25,7 +26,43 @@ pub struct NewChild {
     /// 持ち主の装置。
     pub device: u32,
     /// 作る物。
-    pub kind: Kind,
+    pub kind: Wanted,
+}
+
+/// 作る物。ゲストのメモリに中身を置く物は、作るときに 0 の領域を取る。
+pub enum Wanted {
+    /// 中身を持たないか、ホストに持つ物。
+    Ready(Kind),
+    /// 頂点バッファ。
+    Vertices(Buffered),
+    /// インデックスのバッファ。
+    Indices(Buffered),
+    /// 画素をゲストのメモリに置く面。
+    Plain(Shape),
+}
+
+#[cfg(test)]
+impl Wanted {
+    /// 領域の要らない物。
+    pub(crate) fn ready(self) -> Kind {
+        match self {
+            Wanted::Ready(kind) => kind,
+            Wanted::Vertices(_) | Wanted::Indices(_) | Wanted::Plain(_) => panic!("領域の要る物"),
+        }
+    }
+}
+
+/// 領域を取る前の、バッファの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Buffered {
+    /// バイト数。
+    pub length: u32,
+    /// 使い道 (D3DUSAGE_*)。
+    pub usage: u32,
+    /// 頂点の形 (D3DFVF) かインデックスの形式 (D3DFORMAT)。
+    pub form: u32,
+    /// 置き場所 (D3DPOOL)。
+    pub pool: u32,
 }
 
 impl Ask for NewChild {
@@ -46,6 +83,21 @@ pub(crate) fn stopped(refused_by: Refused) -> Halt {
         Refused::Lent => refused(D3d9Case::DcOutlivesSurface),
         Refused::Broken(why) => Halt::Broken(Broken::State(why)),
     }
+}
+
+/// `from` の `N` 語を読む。
+///
+/// # 契約
+/// - 拒む: 読めなければ `UnreadableArgs` で止まる
+/// - 後: 小さい方からのバイトの並びの語 @test(crate::d3d9::resource::tests::only_known_interfaces_are_given)
+pub(crate) fn read_words<const N: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; N], Halt> {
+    let mut words = [0; N];
+    let mut at = from.get();
+    for word in &mut words {
+        *word = u32::from_le_bytes(guest.read(Va::new(at)).map_err(|_| refused(D3d9Case::UnreadableArgs))?);
+        at = at.wrapping_add(4);
+    }
+    Ok(words)
 }
 
 /// 番地 `this` の物の種類。

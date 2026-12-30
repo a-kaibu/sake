@@ -237,14 +237,6 @@ fn d2d_radial_brushes_hold_their_stops() {
     assert!(held(Object::Owned(source, Thing::Radial(RadialBrush { look: Look::PLAIN, center: point, offset: point, radius: point, stops: path }))) == [source, path]);
 }
 
-/// 全ての番号: 色の並びは、色が一つはあり、混ぜ方と外の塗り方が知る値のときだけ作れる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_stop_collections() {
-    let (count, gamma, extend): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    assert!(Stops::acceptable(count, gamma, extend) == (count > 0 && matches!(gamma, 0 | 1) && matches!(extend, 0..=2)));
-}
-
 /// 全ての記述: 装置を作れるかは、スレッドの使い方と調べる度合いだけで決まる。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -255,16 +247,13 @@ fn d2d_device_properties() {
     assert!(known_device([threading, level, other]) == answer);
 }
 
-/// 全ての二つの語: 置いた上限の下と上の語がそのまま返る。初めは 128 MiB。工場と元の装置は変わらない。
+/// 全ての工場: 初めの装置の上限は 128 MiB で、元の装置は渡したもの。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d2d_device_texture_memory() {
-    let [factory, low, high]: [u32; 3] = kani::any();
-    let mut device = Device::new(factory, None);
-    assert!(device.limited() == 128 << 20);
-    device.limit(low, high);
-    assert!(u32::try_from(device.limited() >> 32) == Ok(high));
-    assert!(u32::try_from(device.limited() & u64::from(u32::MAX)) == Ok(low));
+    let factory: u32 = kani::any();
+    let device = Device::new(factory, None);
+    assert!(device.memory == 128 << 20);
     assert!(device.factory == factory && device.source.is_none());
 }
 

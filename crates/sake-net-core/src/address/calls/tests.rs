@@ -7,12 +7,12 @@ use sake_winapi::step::{Answer, Halt, KeepError, Operation, Step};
 use super::{Naming, Ntoa, SetLastError, Texts, inet_addr, swap_long, swap_short};
 use crate::address::{dotted, parsed};
 
-fn process() -> kome::ProcessId {
+pub(crate) fn process() -> kome::ProcessId {
     kome::ProcessId::saved(1, core::num::NonZeroU32::MIN, kome::InstanceId::new(1))
 }
 
 /// `from` から `len` バイトを読み書きできるメモリ。
-fn memory(from: u32, len: u32) -> BTreeMap<u32, u8> {
+pub(crate) fn memory(from: u32, len: u32) -> BTreeMap<u32, u8> {
     (from..from.wrapping_add(len)).map(|at| (at, 0xCC)).collect()
 }
 

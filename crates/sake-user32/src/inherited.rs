@@ -19,6 +19,7 @@ use crate::User;
 use sake::win::Reply;
 use sake::win::callback::Arg;
 use super::{Family, Hwnd, Role};
+use sake_user32_core::stray::{ComboLists as _, ListOwner};
 
 /// 引き継いだウィンドウの、元の手続きの状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -169,7 +170,16 @@ pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
 
 /// 引き継いだ部品 `inherited` のコンボボックスの開く一覧の番号か。
 pub(super) fn lists(inherited: &sake_ordered::BTreeMap<Hwnd, Inherited>, hwnd: Hwnd) -> bool {
-    inherited.values().any(|state| matches!(state, Inherited::Combo(combo) if combo.list == hwnd))
+    inherited.combo_list(hwnd)
+}
+
+impl ListOwner for Inherited {
+    fn list(&self) -> Option<Hwnd> {
+        match self {
+            Inherited::Combo(combo) => Some(combo.list),
+            Inherited::Tab(_) | Inherited::List(_) | Inherited::Wide => None,
+        }
+    }
 }
 
 /// ウィンドウの番号 `hwnd` が、コンボボックスの開く一覧なら止める。一覧は Windows では本当のウィンドウだが、中身を測っていない。

@@ -1,0 +1,88 @@
+//! 塗りと線の描き方が借りる状態。
+
+use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_d2d1_core::paints::{Painter, Painting};
+use sake_num::{Absent, OrAbsent as _};
+use sake_vector::figure::{Figure, Outline};
+use sake_vector::image::Image;
+use sake_vector::real::Real;
+use sake_vector::paint::{Canvas, Placed};
+use sake_vector::queue::Step;
+use sake_vector::stroke::Stroke;
+
+use super::D2d1;
+use super::cases::D2d1Case;
+use super::object::{Body, Object};
+use super::path::Path;
+
+/// 番地 `at` の図形か線の書式。
+fn body(dll: &D2d1, at: u32) -> Result<(u32, &Body), D2d1Case> {
+    match dll.objects.kind_ref(at) {
+        Some(Object::Made(factory, body)) => Ok((*factory, body)),
+        Some(Object::Factory | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(D2d1Case::NotObject),
+    }
+}
+
+impl Painting for D2d1 {
+    fn device_of(&self, at: u32) -> Option<u32> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(device, _)) => Some(*device),
+            Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Renderer(_)) | None => None,
+        }
+    }
+
+    fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case> {
+        super::brush::bitmap::fault(self, brush)
+    }
+
+    fn figure(&self, at: u32) -> Result<(u32, Option<Figure>), D2d1Case> {
+        let factory = body(self, at)?.0;
+        let mut waiting = vec![(at, Vec::new())];
+        let (mut parts, mut winding) = (Vec::new(), None);
+        while let Some((geometry, stages)) = waiting.pop() {
+            let outline = match body(self, geometry)?.1 {
+                Body::Rectangle(rect) => Outline::rectangle(*rect),
+                Body::Rounded(rect) => Outline::rounded(*rect),
+                Body::Ellipse(ellipse) => Outline::ellipse(*ellipse),
+                Body::Path(Path::Closed(Some(_)), outline) => outline.clone(),
+                Body::Path(..) => return Ok((factory, None)),
+                Body::Transformed(source, matrix) => {
+                    waiting.push((*source, core::iter::once(*matrix).chain(stages).collect()));
+                    continue;
+                }
+                Body::Group(group) => {
+                    winding = winding.or(Some(group.mode != 0));
+                    waiting.extend(group.sources.iter().rev().map(|source| (*source, stages.clone())));
+                    continue;
+                }
+                Body::Stroke(_) | Body::Block(..) => return Err(D2d1Case::NotObject),
+            };
+            winding = winding.or(Some(outline.winding));
+            parts.push((outline, stages));
+        }
+        Ok((factory, Some(Figure { parts, winding: winding.absent(Absent::Empty, false) })))
+    }
+
+    fn stroke(&self, at: u32) -> Result<(u32, Stroke), D2d1Case> {
+        let (factory, body) = body(self, at)?;
+        let Body::Stroke(stroke) = body else { return Err(D2d1Case::NotObject) };
+        Ok((factory, stroke.clone()))
+    }
+
+    fn inked(&self, brush: u32, canvas: &Canvas, placed: Vec<Placed>) -> Result<Vec<Step>, D2d1Case> {
+        super::draw::inked(self, brush, (canvas, placed))
+    }
+
+    fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
+        let held = super::bitmap::drawn_from(self, bitmap)?;
+        Ok((&held.image, held.scale))
+    }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Painter)]
+pub(super) fn painter<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Painter<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Painter { painting: dll, guest: Guest::new(env, process) }
+}

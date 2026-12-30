@@ -31,17 +31,23 @@ pub struct CProof {
     pub unwind: usize,
 }
 
-/// 証明と、その本文の語と、書いてあるファイルの道と語。変えた関数の一つごとに全ての証明へ問うので、語に分けるのは一度だけにする。
+/// 証明と、その本文の語と、書いてあるファイルの道と、そのファイルのコメントでない行の語。変えた関数の一つごとに全ての証明へ問うので、語に分けるのは一度だけにする。
 struct Written<'a> {
     proof: Proof,
     body: BTreeSet<&'a str>,
     path: &'a str,
-    file: Rc<BTreeSet<&'a str>>,
+    code: Rc<BTreeSet<&'a str>>,
 }
 
 /// `text` の語。
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !in_name(c))
+}
+
+/// `text` のコメントでない行の語。crate 名は `use name as alias` や空白・改行を挟むパスにも現れる。
+/// `名前::` の形だけに絞ると直接使う crate の証明も落とすので、行頭のコメントだけを除き、他の語は保守的に残す。
+fn code_words(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter(|line| !line.trim_start().starts_with("//")).flat_map(words)
 }
 
 /// Rust の全ての証明。
@@ -50,12 +56,12 @@ fn written(repo: &Repo) -> Vec<Written<'_>> {
     for (path, file) in repo.under("crates/", "/proofs.rs") {
         let Some((package, module)) = module(path) else { continue };
         let lines: Vec<&str> = file.lines().collect();
-        let used = Rc::new(words(file).collect());
+        let used = Rc::new(code_words(file).collect());
         found.extend(functions(file).into_iter().filter(|function| function.marks.contains(&"#[kani::proof]")).map(|function| Written {
             proof: Proof { package: package.to_owned(), name: format!("{module}::{}", function.name) },
             body: lines.iter().take(*function.lines.end()).skip(function.lines.start().saturating_sub(1)).flat_map(|line| words(line)).collect(),
             path,
-            file: Rc::clone(&used),
+            code: Rc::clone(&used),
         }));
     }
     found
@@ -99,7 +105,7 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
             groups.push(pick(&|written| written.proof.package == package));
         }
         let imported = package.replace('-', "_");
-        let naming = |name: &str| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name));
+        let naming = |name: &str| pick(&|written| (written.proof.package == package || written.code.contains(imported.as_str())) && written.body.contains(name));
         groups.extend(touched.functions.iter().map(|name| naming(name)));
         // 変種を足したら、そのファイルの型を使う証明を選ぶ。
         if variant::added(file) {
@@ -156,6 +162,39 @@ mod tests {
 
     const MENU: &str = "#[kani::proof]\n#[kani::unwind(3)]\nfn menu_holds() {\n    assert!(draw(any()) > 0);\n}\n\n#[kani::proof]\nfn other_holds() {\n    help();\n}\n\nfn help() {\n    1;\n}\n";
     const FAR: &str = "use sake_num::bits;\n#[kani::proof]\nfn far_holds() {\n    bits(draw);\n}\n";
+
+    #[test]
+    fn a_comment_naming_a_crate_is_not_a_use_of_it() {
+        let text = "//! sake::menu と同じ。\n// sake::draw\nuse sake_num::bits;\n/// sake の texture は sake-gl の試験が見る。\nfn f() { crate::a::b(); }";
+        let actual = code_words(text).collect::<BTreeSet<_>>();
+        assert!(actual.contains("sake_num"));
+        assert!(actual.contains("crate"));
+        assert!(actual.contains("a"));
+        assert!(!actual.contains("sake"));
+        assert!(!actual.contains("menu"));
+        assert!(!actual.contains("draw"));
+        // Code tokens in an unusual syntactic context stay conservative.
+        assert!(code_words("fn f() { crate::a::b(\"sake\"); }").any(|word| word == "sake"));
+    }
+
+    #[test]
+    fn direct_cross_crate_import_forms_select_the_proof() {
+        let change = Change { files: vec![edit("crates/sake-num/src/lib.rs", Some("fn bits() {\n    1;\n}\n"), Some("fn bits() {\n    2;\n}\n"))] };
+        for (import, call) in [
+            ("use sake_num::bits;", "bits()"),
+            ("use sake_num as num;", "num::bits()"),
+            ("use sake_num :: bits;", "bits()"),
+            ("use sake_num\n    ::bits;", "bits()"),
+            ("use {sake_num as num};", "num::bits()"),
+        ] {
+            let proof = format!("{import}\n#[kani::proof]\nfn far_holds() {{\n    {call};\n}}\n");
+            let repo = repo(&[("crates/sake-far/src/proofs.rs", &proof)]);
+            assert!(matches!(select(&change, &repo), Choice::Some(proofs) if proofs == BTreeSet::from([Proof { package: "sake-far".to_owned(), name: "proofs::far_holds".to_owned() }])), "{import}");
+        }
+        let commented = "// sake_num::bits;\n#[kani::proof]\nfn far_holds() {\n    bits();\n}\n";
+        let repo = repo(&[("crates/sake-far/src/proofs.rs", commented)]);
+        assert!(matches!(select(&change, &repo), Choice::Some(proofs) if proofs.is_empty()));
+    }
 
     fn sources() -> Repo {
         repo(&[

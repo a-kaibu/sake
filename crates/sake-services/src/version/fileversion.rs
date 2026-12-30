@@ -21,7 +21,7 @@ use sake::win::ctx::Capacity;
 use sake::win::args::{Reserved};
 use crate::version::cases::VersionCase;
 use sake::win::env::abi::{self, Guest};
-use sake::win::api::{Api, Dll, FALSE, TRUE, Widths, api, unsupported};
+use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
 use sake_kernel32::folders::{Chars, Named};
 use sake::win::ctx::Ctx;
@@ -42,20 +42,15 @@ use sake_kernel32::language::{self, Form, language_name};
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 8] = [
-    api!(Version, "VerLanguageNameA", ver_language_name_a),
-    api!(Version, "VerLanguageNameW", ver_language_name_w),
-    api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
+    api!(Version, "VerLanguageNameA", portable ver_language_name_a),
+    api!(Version, "VerLanguageNameW", portable ver_language_name_w),
+    api!(Version, "GetFileVersionInfoSizeA", portable get_file_version_info_size_a),
     api!(Version, "GetFileVersionInfoSizeW", portable get_file_version_info_size_w),
-    api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
-    api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
-    only_32_bit(api!(Version, "VerQueryValueA", pure(view) query_value_a)),
-    only_32_bit(api!(Version, "VerQueryValueW", pure(view) query_value_w)),
+    api!(Version, "GetFileVersionInfoA", portable get_file_version_info_a),
+    api!(Version, "GetFileVersionInfoW", portable get_file_version_info_w),
+    api!(Version, "VerQueryValueA", pure(view) query_value_a),
+    api!(Version, "VerQueryValueW", pure(view) query_value_w),
 ];
-
-/// 32 ビットのプログラムの呼び出しだけを扱う行 (値の出力へ書く番地は 4 バイト)。
-const fn only_32_bit(api: Api) -> Api {
-    Api { widths: Widths::Narrow, ..api }
-}
 
 /// VerQueryValueA・W が借りる状態。
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {

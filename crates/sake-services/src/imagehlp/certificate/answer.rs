@@ -130,7 +130,7 @@ fn write(ctx: &mut Ctx<'_, '_, Imagehlp>, api: &'static Api, file: FileKey, rewr
     if shrink && sake_kernel32::mapping::backed::held(&ctx.base::<Kernel32>(), &path).is_some() {
         return Err(unsupported(name, ImagehlpCase::MappedCertificateShrink));
     }
-    let transfer = writing(&mut ctx.base::<Kernel32>(), (file, token), 0, rewritten)?;
+    let transfer = writing(&mut ctx.base::<Kernel32>(), (file, token), 0, sake::host::Payload::new(rewritten))?;
     let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(file))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
     ctx.dll_mut().jobs.insert(io, Job { api, file, call: None, stage: Stage::Writing { length, shrink, then } });
     Ok(waiting(io, file))

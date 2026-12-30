@@ -66,7 +66,7 @@ pub(super) const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージなら `End`
-/// - 後: [`answer`] の答え。WM_CREATE は最後のエラーを 0 にして 0、WM_SETFONT はフォントを覚えて 0、WM_SETTEXT は文字を替えて (見えていれば [`super::paint::rewritten`] でその場で描いて) TRUE、WM_PAINT は [`super::paint::label`]、WM_ERASEBKGND は何もせず TRUE。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::wizard wizpaint_matches_japanese_windows) @test(sake::wizard wiznext_matches_japanese_windows)
+/// - 後: [`answer`] の答え。WM_CREATE は最後のエラーを 0 にして 0、WM_SETFONT はフォントを覚えて 0、WM_SETTEXT は文字を替えて (見えていれば [`super::paint::rewritten`] でその場で描いて) TRUE、WM_PAINT は [`super::paint::label`]、WM_ERASEBKGND は何もせず TRUE。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows) @test(sake::guests japan::wiznext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if let Some(value) = answer(message, wparam, lparam) {
