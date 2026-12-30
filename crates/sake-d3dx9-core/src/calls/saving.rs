@@ -5,9 +5,7 @@
 //! もう一度 Release する。ファイルの作り方は [`crate::save`] にある。
 
 use sake_core::end::Broken;
-use sake_geom::{Rect, Size};
-use sake_num::host_len;
-use sake_save::Save;
+use sake_geom::Rect;
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -16,10 +14,13 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::outside::INVALIDCALL;
 use super::{Math, Need, method, read_words, refused};
+use types::Held;
+pub use types::{At, Saving};
 use crate::address::extent;
 use crate::cases::D3dx9Case;
 
 mod file;
+mod types;
 #[cfg(test)]
 mod tests;
 
@@ -45,75 +46,6 @@ const LOCK_RECT: u32 = 13;
 const UNLOCK_RECT: u32 = 14;
 /// D3DSURFACE_DESC のバイト数。
 const DESC_BYTES: usize = 8 * 4;
-
-/// ロックした段。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Held {
-    /// 面。
-    surface: u32,
-    /// D3DFORMAT。
-    format: u32,
-    /// 読む大きさ。
-    size: Size<u32>,
-    /// 読み始める番地。
-    bits: u32,
-    /// 行の間。
-    pitch: u32,
-}
-
-/// 保存の呼び出しの続き。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Saving {
-    /// 面かテクスチャ。
-    object: u32,
-    /// ID3DXBuffer を書く先。
-    out: Va,
-    /// D3DXIMAGE_FILEFORMAT。
-    file: u32,
-    /// 読む矩形の番地 (NULL は全体)。
-    rect: Va,
-    /// 次に戻る所。
-    at: At,
-    /// 書く段の数。面の保存は 0。
-    levels: u32,
-    /// 今の段。
-    level: u32,
-    /// 取った段。
-    held: Vec<Held>,
-    /// 呼び出しの答え。
-    answer: u32,
-}
-
-/// 頼んだこと。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum At {
-    /// テクスチャの GetType。
-    Kind,
-    /// GetLevelDesc。
-    Described,
-    /// GetLevelCount。
-    Counted,
-    /// GetSurfaceLevel。
-    Surfaced,
-    /// 面の一度目の GetDesc。
-    Desc,
-    /// LockRect。
-    Locked,
-    /// AddRef。
-    Referenced,
-    /// 最後のエラーを置く。
-    Noted,
-    /// 面の二度目の GetDesc。
-    Again,
-    /// ID3DXBuffer を書く。
-    Written,
-    /// UnlockRect。
-    Unlocked,
-    /// ロックに対する Release。
-    Released,
-    /// GetSurfaceLevel に対する Release。
-    Dropped,
-}
 
 type Next = Result<Step<Need, Saving>, Halt>;
 
@@ -171,21 +103,6 @@ impl Operation for SaveTexture {
     /// - 後: 次の頼みか答え @test(tests::a_missing_object_is_refused)
     fn resume(state: Math<'_>, next: Saving, reply: Returned) -> Next {
         resumed(state, next, &reply)
-    }
-}
-
-impl Saving {
-    const fn new(object: u32, out: Va, file: u32, rect: Va, levels: u32, at: At) -> Self {
-        Self { object, out, file, rect, at, levels, level: 0, held: Vec::new(), answer: 0 }
-    }
-
-    const fn of_texture(&self) -> bool {
-        self.levels != 0
-    }
-
-    fn current(&mut self) -> Result<&mut Held, Halt> {
-        let level = host_len(self.level);
-        self.held.get_mut(level).ok_or(Halt::Broken(Broken::State("取っていない段")))
     }
 }
 
