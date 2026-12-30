@@ -43,6 +43,9 @@ static const char *const CASES[][2] = {
     {"uniform float table[5];\nuniform int chosen;\nuniform float walked[6];\nuniform int bound;\n"
      "void main() { float sum = table[chosen]; for (int i = 0; i < bound; i++) { sum += walked[i]; } gl_Position = gl_Vertex * sum; }\n",
      "void main() { gl_FragColor = vec4(1.0); }\n"},
+    /* 組み込みの属性と利用者の属性の順。 */
+    {"attribute float own;\nvarying vec4 tone;\nvoid main() { gl_Position = gl_Vertex * own; tone = gl_Color; }\n",
+     "varying vec4 tone;\nvoid main() { gl_FragColor = tone; }\n"},
 };
 
 /* 場所を尋ねる名前。 */
