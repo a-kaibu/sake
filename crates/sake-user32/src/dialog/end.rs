@@ -69,7 +69,7 @@ pub(super) fn ending<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Ending<'a> {
 }
 
 /// 一段を送りの列の段にする。
-fn step(act: Act) -> Step {
+pub(super) fn step(act: Act) -> Step {
     let send = |hwnd, message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
     match act {
         Act::Undisable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: false }),
@@ -83,6 +83,10 @@ fn step(act: Act) -> Step {
         Act::Activate(hwnd) => Step::Effect(Effect::Activate(hwnd)),
         Act::Raise(hwnd) => Step::Effect(Effect::Raise(hwnd)),
         Act::Retire(hwnd) => Step::Effect(Effect::Retire(hwnd)),
+        Act::Ask { hwnd, message, wparam, lparam } => Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer }),
+        Act::Follow(act) => Step::Dialog { act, answer: 0 },
+        Act::Translate(message) => Step::Translate(message),
+        Act::Blink(hwnd) => Step::Blink(hwnd),
     }
 }
 
