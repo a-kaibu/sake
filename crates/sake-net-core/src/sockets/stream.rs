@@ -9,7 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::blocking::{Blocking, Call, Flow, Tried, Waiting, blocking};
+use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, blocking};
 use super::datagram::{self, Receiving, Sending};
 use super::{Opened, error_of_denied, failed};
 use crate::cases::Ws2_32Case;
@@ -129,9 +129,9 @@ pub(super) fn receiving(state: &mut Blocking<'_>, key: SocketKey, data: Va, (fil
             let count = length(count)?;
             let filled = filling.took(count);
             let outcome = if filled.wants_more(count) {
-                super::blocking::Outcome::Wait(Call::Receive { data, filling: filled, keep })
+                Outcome::Wait(Call::Receive { data, filling: filled, keep })
             } else {
-                super::blocking::Outcome::Done(sent(filled.got()))
+                Outcome::Done(sent(filled.got()))
             };
             Ok(Tried { outcome, changed })
         }

@@ -9,7 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::blocking::{Blocking, Call, Flow, Next, SocketAsk, Tried, Waiting, blocking, told_after};
+use super::blocking::{Blocking, Call, Flow, Next, Outcome, SocketAsk, Tried, Waiting, blocking, told_after};
 use super::{Opened, answered, destination, done, error_of_denied, failed, put_name, told, too_short};
 use crate::cases::Ws2_32Case;
 use crate::inet::Transport;
@@ -124,5 +124,5 @@ pub(super) fn accepting(state: &mut Blocking<'_>, key: SocketKey, (name, length)
     if named {
         put_name(&mut state.guest, (name, length), remote)?;
     }
-    Ok(Tried { outcome: super::blocking::Outcome::Done(Answer::fail(WinError::SUCCESS, handle.0)), changed: true })
+    Ok(Tried { outcome: Outcome::Accepted(Answer::fail(WinError::SUCCESS, handle.0)), changed: true })
 }

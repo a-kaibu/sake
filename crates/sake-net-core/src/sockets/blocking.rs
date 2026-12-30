@@ -110,6 +110,8 @@ pub enum Next {
 pub enum Outcome {
     /// 答えが出た。
     Done(Answer),
+    /// 受け付けたソケットを返す。作ったソケットを覚えてから、待っているスレッドを起こす。
+    Accepted(Answer),
     /// 待つ。
     Wait(Call),
 }
@@ -195,6 +197,7 @@ impl Blocking<'_> {
         let Tried { outcome, changed } = self.attempt(&waiting)?;
         let call = match outcome {
             Outcome::Done(answer) => return Ok(told_after(answer, changed)),
+            Outcome::Accepted(answer) => return Ok(Step::Ask(SocketAsk::Made, Next::Changed(answer))),
             Outcome::Wait(call) => call,
         };
         let again = Next::Attempt(Waiting { call: call.clone(), ..waiting });
