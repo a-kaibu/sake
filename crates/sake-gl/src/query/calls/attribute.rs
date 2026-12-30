@@ -70,3 +70,6 @@ pub fn get_vertex_attrib_pointer(mut state: View<'_>, (GlEnum(index), GlEnum(nam
     let place = state.act(|context, _| context.vertex_attribute_place(Ask { of: index, name }));
     state.put(out, place.map(|place| place.to_le_bytes().to_vec()))
 }
+
+#[cfg(test)]
+mod tests;
