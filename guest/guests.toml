@@ -2653,6 +2653,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shellitem"
+about = "道筋から作る IShellItem (SHCreateItemFromParsingName) のゲスト (`guest/shellitem.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true

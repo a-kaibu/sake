@@ -14,6 +14,7 @@ pub mod accesskeys;
 pub mod ask;
 pub mod atoms;
 pub mod bar;
+pub mod bytemap;
 pub mod captionicons;
 pub mod windowmenu;
 pub mod windowwords;
