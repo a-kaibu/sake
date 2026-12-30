@@ -19,7 +19,7 @@ use super::D3d8;
 
 /// 実装している d3d8 の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3d8, "Direct3DCreate8", step(creating) Direct3dCreate8),
+    api!(D3d8, "Direct3DCreate8", narrow step(creating) Direct3dCreate8),
 ];
 
 /// Direct3DCreate8 の借りる状態: 呼んだことがあるか。
