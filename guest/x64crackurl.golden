@@ -1,0 +1,30 @@
+u http://example.com
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 11[example.com~] 0[~] 0[~] 0[~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=3 port=80 4@0 11@7 0 0 0@18 0
+u HTTP://Example.COM:8080/a/b.php?x=1&y=2#frag
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=3 port=8080 4[HTTP~] 11[Example.COM~] 0[~] 0[~] 8[/a/b.php~] 13[?x=1&y=2#frag~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=3 port=8080 4@0 11@7 0 0 8@23 13@31
+u https://user:pw@host.test/p%20q?z=%41#h
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=4 port=443 5[https~] 9[host.test~] 4[user~] 2[pw~] 6[/p%20q~] 8[?z=%41#h~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=4 port=443 5@0 9@16 4@8 2@13 6@25 8@31
+u ftp://anonymous@ftp.test:21/dir/file
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=1 port=21 3[ftp~] 8[ftp.test~] 9[anonymous~] 0[~] 9[/dir/file~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=1 port=21 3@0 8@16 9@6 0 9@27 0
+u file:///C:/dir/file.txt
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 15[C:\dir\file.txt~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=5 port=0 4@0 0 0 0 16@7 0
+u file://server/share/f
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 16[\\server\share\f~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=5 port=0 4@0 0 0 0 14@7 0
+u mailto:someone@host.test
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=7 port=0 6[mailto~] 9[host.test~] 7[someone~] 0[~] 0[~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=7 port=0 6@0 9@15 7@7 0 0@24 0
+u custom-scheme+x.y://h/p
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=4294967295 port=0 17[custom-scheme+x.y~] 1[h~] 0[~] 0[~] 2[/p~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=4294967295 port=0 17@0 1@20 0 0 2@21 0
+u http://[::1]:8080/x
+ f0x00000000 w222222 r100 L0 ok=1 e=0 id=3 port=8080 4[http~] 5[[::1]~] 0[~] 0[~] 2[/x~] 0[~]
+ f0x00000000 w111111 r100 L0 ok=1 e=0 id=3 port=8080 4@0 5@7 0 0 2@17 0
+u relative/path
+ f0x00000000 w222222 r100 L0 ok=0 e=12006 id=99 port=99 100[~] 100[~] 100[~] 100[~] 100[~] 100[~]
+ f0x00000000 w111111 r100 L0 ok=0 e=12006 id=99 port=99 1 1 1 1 1 1

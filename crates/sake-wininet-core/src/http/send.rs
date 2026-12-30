@@ -10,12 +10,13 @@ use sake_save::Save;
 use sake_winapi::args::{Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::strings::put;
 use super::transfer::{Exchanges, Goal, Line, Pumped};
 use request::Verdict;
-use super::{Entry, FALSE, Node, TRUE, Wire, case, done, refuse};
+use super::{Entry, FALSE, Hinternet, Node, TRUE, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// 通信の頼み。
@@ -68,7 +69,7 @@ pub struct Sent {
 }
 
 impl Operation for SendRequestA {
-    type Args = (Number, Va, Number, Va, Number);
+    type Args = (Hinternet, Va, Number, Va, Number);
     type State<'a> = Sending<'a>;
     type Ask = NetAsk;
     type Next = Sent;
@@ -128,7 +129,7 @@ pub struct Reading {
 }
 
 impl Operation for ReadFile {
-    type Args = (Number, Va, Number, Va);
+    type Args = (Hinternet, Va, Number, Va);
     type State<'a> = Sending<'a>;
     type Ask = NetAsk;
     type Next = Reading;
@@ -172,7 +173,7 @@ pub struct Waiting {
 }
 
 impl Operation for QueryDataAvailable {
-    type Args = (Number, Va, Flags, Number);
+    type Args = (Hinternet, Va, Flags, SizeT);
     type State<'a> = Sending<'a>;
     type Ask = NetAsk;
     type Next = Waiting;
@@ -211,14 +212,14 @@ pub struct CloseHandle;
 pub struct Closed;
 
 impl Operation for CloseHandle {
-    type Args = (Number,);
+    type Args = (Hinternet,);
     type State<'a> = Sending<'a>;
     type Ask = NetAsk;
     type Next = Closed;
 
     /// # 契約
     /// - 後: ハンドルとそこから作ったハンドルを閉じ、その接続を閉じて TRUE。NULL か知らないハンドルは FALSE と ERROR_INVALID_HANDLE @test(closing_drops_the_connections) @test(sake::guests wininethandles::the_default_host_matches_windows)
-    fn start(mut state: Sending<'_>, (handle,): (Number,)) -> Result<Step<NetAsk, Closed>, Halt> {
+    fn start(mut state: Sending<'_>, (handle,): (Hinternet,)) -> Result<Step<NetAsk, Closed>, Halt> {
         let Some(gone) = state.wire.handles.close(handle.0) else { return Ok(Step::Done(refuse(WinError::INVALID_HANDLE))) };
         for handle in gone {
             state.exchanges.drop_flight(&mut state.line, handle);

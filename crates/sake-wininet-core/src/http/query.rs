@@ -8,7 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::strings::{Kind, Output, deliver, deliver_word, put, read, shaped, word};
-use super::{Entry, FALSE, Header, Node, Wire, case, done, refuse};
+use super::{Entry, FALSE, Header, Hinternet, Node, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// HTTP_QUERY_FLAG_REQUEST_HEADERS。
@@ -153,7 +153,7 @@ fn named(state: &mut Asking<'_>, code: u32, buffer: Va, (headers, index): (&[Hea
 /// - 後: 要求でないハンドルは ERROR_INVALID_HANDLE か ERROR_INTERNET_INCORRECT_HANDLE_TYPE、大きさの番地が NULL なら ERROR_INVALID_PARAMETER。入れ物が NULL か
 ///   小さければ要る大きさ (終わりの 0 を含むバイト) を書いて ERROR_INSUFFICIENT_BUFFER。他は値と大きさ (終わりの 0 を含まないバイト) を書き、ヘッダーなら位置を
 ///   一つ進める @test(raw_headers_end_every_line) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Number, Number, Va, Va, Va), kind: Kind) -> Result<Answer, Halt> {
+fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Hinternet, Number, Va, Va, Va), kind: Kind) -> Result<Answer, Halt> {
     match state.wire.handles.get(request.0) {
         None => return Ok(refuse(WinError::INVALID_HANDLE)),
         Some(Entry { node: Node::Request { .. }, .. }) => {}
@@ -193,11 +193,11 @@ fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Number, N
 }
 
 /// `HttpQueryInfoA`。
-pub fn query_a(state: Asking<'_>, args: (Number, Number, Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_a(state: Asking<'_>, args: (Hinternet, Number, Va, Va, Va)) -> Result<Answer, Halt> {
     query(state, args, Kind::Ansi)
 }
 
 /// `HttpQueryInfoW`。
-pub fn query_w(state: Asking<'_>, args: (Number, Number, Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, Va, Va, Va)) -> Result<Answer, Halt> {
     query(state, args, Kind::Wide)
 }
