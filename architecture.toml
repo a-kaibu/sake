@@ -670,7 +670,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 6
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
