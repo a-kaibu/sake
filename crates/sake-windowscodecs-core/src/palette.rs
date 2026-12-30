@@ -11,6 +11,7 @@ use crate::refusal::Refusal;
 
 #[cfg(kani)]
 mod proofs;
+pub mod sampling;
 #[cfg(test)]
 mod tests;
 

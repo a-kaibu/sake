@@ -11,18 +11,7 @@ use sake::win::ctx::Ctx;
 
 use super::{COPY_PIXELS, passed};
 use crate::Windowscodecs;
-use crate::objects::{Halt, Object};
-
-/// `this` がゲストの作った源を毎回読むビットマップなら、その源。
-///
-/// # 契約
-/// - 後: 他の物なら `None` @test(sake::guests wicview::the_default_host_matches_windows)
-pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u32> {
-    match ctx.dll().objects.kind_ref(this) {
-        Some(Object::Bitmap(bitmap)) => bitmap.guest(),
-        _ => None,
-    }
-}
+use crate::objects::Halt;
 
 /// CopyPixels。呼んだ側の引数のまま源を呼び、その答えをそのまま返す。
 ///
