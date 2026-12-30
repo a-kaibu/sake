@@ -1,3 +1,23 @@
+alpha=0x00000000
+ error=0x000004d2
+transparent=0x00000000
+ error=0x000004d2
+gradient=0x00000000
+ error=0x00000057
+gdi-alpha=0x00000000
+ error=0x000004d2
+gdi-transparent=0x00000000
+ error=0x000004d2
+gdi-gradient=0x00000000
+ error=0x00000057
+alpha-to-null=0x00000000
+ error=0x00000006
+alpha-from-null=0x00000000
+ error=0x000004d2
+transparent-to-null=0x00000000
+ error=0x00000006
+transparent-from-null=0x00000000
+ error=0x000004d2
 alpha.half:
  msimg32=0x00000001 error=0x000004d2
   row: 0x00204060 0x00204061 0x00204062 0x00204063 0x00204064 0x00204065 0x00204066 0x00204067
