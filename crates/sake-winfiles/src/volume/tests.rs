@@ -16,24 +16,25 @@ use super::{Kind, Volumes, get_disk_free_space_ex_w, get_drive_type_w, get_logic
 use crate::directories::Directories;
 use crate::path::{Ending, terminated};
 
-const NAME: u32 = 0x2_0000;
-const OUT: u32 = 0x3_0000;
+pub(crate) const NAME: u32 = 0x2_0000;
+pub(crate) const OUT: u32 = 0x3_0000;
 
 type Strings = fn(&mut dyn Volumes, (Capacity, Va)) -> Result<Answer, Halt>;
 
-struct World {
-    memory: BTreeMap<u32, u8>,
+pub(crate) struct World {
+    pub(crate) memory: BTreeMap<u32, u8>,
     current: HostPath,
     environment: Environment,
     found: Result<Kind, WinError>,
+    pub(crate) listed: Vec<Wtf8>,
 }
 
 impl World {
-    fn new(name: &str, found: Result<Kind, WinError>) -> World {
+    pub(crate) fn new(name: &str, found: Result<Kind, WinError>) -> World {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut memory: BTreeMap<u32, u8> = (NAME..).zip(terminated(&units)).collect();
         memory.extend((OUT..).take(256).map(|at| (at, 0xAA)));
-        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found }
+        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new() }
     }
 
     fn word(&mut self, offset: u32) -> u32 {

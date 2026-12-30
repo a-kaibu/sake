@@ -26,7 +26,7 @@ mod place;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use self::drivetype::{get_drive_type_a, get_drive_type_w};
 pub use self::information::{get_volume_information_a, get_volume_information_w};
