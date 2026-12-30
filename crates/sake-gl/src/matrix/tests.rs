@@ -109,3 +109,18 @@ fn vertices_start_from_their_w() {
     // 1 は 1e8 に足すと消えるので、w の積から足すと 0、x の積から足すと 1 になる。
     assert_eq!((matrix.project([1.0; 4]), matrix.apply([1.0; 4])), ([0.0, 10.0, 1.0, 1.0], [1.0, 10.0, 1.0, 1.0]));
 }
+
+proptest::proptest! {
+    /// 並びの順の四つずつが、行列の列になる。
+    #[test]
+    fn columns_fill_the_matrix_in_order(first in -100_i16..100) {
+        let mut parts = [0.0_f32; 16];
+        for (at, part) in (0_i16..).zip(&mut parts) {
+            *part = f32::from(first + at);
+        }
+        let Matrix(columns) = Matrix::columns(parts);
+        for (column, expected) in columns.iter().zip(parts.as_chunks::<4>().0) {
+            proptest::prop_assert_eq!(column, expected);
+        }
+    }
+}
