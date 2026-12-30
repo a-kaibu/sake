@@ -194,6 +194,12 @@ impl Save for Resume {
 }
 
 impl Resume {
+    /// この続きの関数の名前。扱わない場合の知らせに使う。
+    #[must_use]
+    pub const fn api(&self) -> &'static str {
+        self.api.name
+    }
+
     /// 頼みが済んで `arrived` が届いた後へ進む。
     pub(in crate::win) fn run(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, arrived: Arrived<'_>) -> Result<Reply, End> {
         let (resuming, _) = self.api.resume.0.ok_or(state("続きを持たない関数"))?;

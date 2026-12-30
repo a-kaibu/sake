@@ -4,13 +4,9 @@
 use sake::win::args::ComObject;
 use sake_ole32::flow::Seek;
 use sake::end::End;
-use sake::host::HostPath;
 use sake::svc::files::FileKey;
-use sake::win::Reply;
 use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
-use sake::win::api::unsupported;
-use crate::cases::GdiplusCase;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_ole32::flow;
 
@@ -25,21 +21,6 @@ use super::Gdiplus;
 pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool, End> {
     let (win, env) = ctx.whole();
     Ok(!win.notices(env, TlsReason::ThreadAttach)?.is_empty())
-}
-
-/// 関数 `api` の UTF-16 の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
-/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
-pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
-    match read_path_in(&mut ctx.base(), api, name, Chars::Wide)? {
-        Named::Path(path) => Ok(Ok(path)),
-        Named::Raise(reply) => Ok(Err(reply)),
-        Named::Fail(_) => Err(unsupported(api, GdiplusCase::UnopenableFontFile)),
-    }
 }
 
 /// ole32 の流れ `stream` の位置。
@@ -109,12 +90,12 @@ pub(super) fn keep_file(ctx: &mut Ctx<'_, '_, Gdiplus>, file: FileKey) {
     core.files.end(file, 0, None, env.host);
 }
 
-/// 全体を読んだファイル `file` を閉じる。
+/// 全体を読んだファイル `file` を、`read` バイト読んだとして閉じる。
 ///
 /// # 契約
 /// - 後: 表から外してホストで閉じる。表に無ければ何もしない @test(sake::guests gdipfile::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, FileKey))]
-pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Gdiplus>, file: FileKey) {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, FileKey, u64))]
+pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Gdiplus>, file: FileKey, read: u64) {
     let (_, core, env) = ctx.parts();
-    core.files.finish_reading(file, 0, env.host);
+    core.files.finish_reading(file, read, env.host);
 }
