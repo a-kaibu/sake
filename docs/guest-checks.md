@@ -44,6 +44,11 @@ cargo test --locked -p sake --test guests loadbitmap::the_default_host_matches_w
 - `radio` は夜間実行では共通の記録と一致し、その後の2回で518行目の WM_CTLCOLORSTATIC に入った時の最終エラーだけが1234から0に変わった。
 - `richja` は最初の2回が共通の記録と一致した。3回目はキャレットの初期の点灯状態が逆で、4回分の配達前後の点灯状態8つがすべて反転した。2回目だけメッセージを配らず、そこだけ点灯状態が変わらないことはどちらでも同じ。
 
+`d3d1dev` は行列を二つ作り、先頭だけ削除してから三つ目を作る。[変更前の夜間実行](https://github.com/a-kaibu/sake/actions/runs/52626878954/job/162856010813) と
+分割後の [初回](https://github.com/a-kaibu/sake/actions/runs/52663713998/job/162978441640)・[再実行](https://github.com/a-kaibu/sake/actions/runs/52663713998/job/162986983658) では、
+三つ目に削除済みのハンドルが再び割り当てられた。[全件を順に動かした回](https://github.com/a-kaibu/sake/actions/runs/52654048811/job/162946323543) は再利用しなかった。
+差は18行目の `first` の一桁だけ。使用中の二つ目は再利用しないこと、三つ目の初期値が単位行列であること、二つ目の値を保持することをどちらの出力でも照合する。
+
 ## macOS
 
 `guest/mac/golden/` は kikizake の `mac/objc/golden/` の写し。同じ実行の `.stdout`（空でも残す）と `.exit`（十進の終了コード、SIGABRT なら 134）を組で扱う。Objective-C の例は clang と ld64.lld で作って sake 上で照合する。
