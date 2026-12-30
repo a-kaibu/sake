@@ -3,18 +3,20 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::series::{self, OnZero};
 use sake::win::args::{ComObject, Param};
-use super::super::stage::Stage;
 use super::super::{Device, Kind, Version};
 use super::super::version::device_answers;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use super::super::Dsound;
-use super::super::endpoint::{self, ENUM_DEVICES, EnumDevice};
+use sake_dsound_core::object::Stage;
+use sake_dsound_core::endpoint::{ENUM_DEVICES, EnumDevice};
+use sake_dsound_core::device::names_device as names;
+use sake::win::step::{Guest, ended};
 use sake::guest::Va;
 use sake::win::callback::Arg;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, IID_IUNKNOWN};
-use sake::win::{Reply, state};
+use sake::win::Reply;
 use super::*;
 
 /// DirectSoundCreate — 規定の装置の IDirectSound を作る。
@@ -43,21 +45,6 @@ pub(super) fn direct_sound_create8(ctx: &mut Ctx<'_, '_, Dsound>, (guid, out, ou
     create_device(ctx, "DirectSoundCreate8", Version::Eight, (guid.get(), out.get(), outer.0))
 }
 
-/// 引数の GUID (`guid` は番地、NULL なら既定の装置) が音を出す装置を指すか。
-///
-/// # 契約
-/// - 拒む: 読めない GUID なら `End`
-/// - 後: NULL か [`endpoint::plays`] の GUID なら真 @test(sake::guests dsguid::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<bool, End>)]
-pub(crate) fn names_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, guid: u32) -> Result<bool, End> {
-    if guid == 0 {
-        return Ok(true);
-    }
-    let bytes: [u8; 16] = dread(ctx, api, guid, 16)?.try_into().map_err(|_| state("読んだ GUID の長さ"))?;
-    Ok(endpoint::plays(bytes))
-}
-
 /// DirectSoundCreate と DirectSoundCreate8 の共通: 版 `version` の装置を作る。
 ///
 /// # 契約
@@ -71,7 +58,8 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, ve
     if outer != 0 {
         return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
-    if !names_device(ctx, api, guid)? {
+    let process = ctx.process();
+    if !names(&mut Guest::new(ctx.env(), process), Va::new(guid)).map_err(|halt| ended(api, halt))? {
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(DSERR_NODRIVER));
     }
