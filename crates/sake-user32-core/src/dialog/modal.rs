@@ -15,12 +15,22 @@ use crate::cases::User32Case;
 use crate::dialog::end::Act;
 use crate::dialog::keyboard::{DM_GETDEFID, WM_GETDLGCODE};
 use crate::dialog::show::Stage;
+use crate::dialog::state::Modal;
+use crate::message::Msg;
 use crate::dialog::calls::child_by_id;
 
 /// WM_ENABLE。
 const WM_ENABLE: u32 = 0x000A;
 /// WM_CANCELMODE。
 const WM_CANCELMODE: u32 = 0x001F;
+/// WM_QUIT。
+const WM_QUIT: u32 = 0x0012;
+/// WM_KEYFIRST から WM_KEYLAST まで。
+const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
+/// WM_LBUTTONDOWN。
+const WM_LBUTTONDOWN: u32 = 0x0201;
+/// WM_ENTERIDLE (wParam は MSGF_DIALOGBOX の 0、lParam はダイアログ)。
+pub const WM_ENTERIDLE: u32 = 0x0121;
 
 /// 値の引数のメッセージを送る段。
 const fn send(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Act {
@@ -102,4 +112,54 @@ pub fn press(stage: &dyn Stage, hwnd: Hwnd, target: Hwnd) -> Result<Vec<Act>, Us
         acts.push(send(hwnd, DM_GETDEFID, 0, 0));
     }
     Ok(acts)
+}
+
+/// 輪が取り出したメッセージの扱い方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    /// メッセージボックスのキー。
+    Box,
+    /// 子の上の左ボタン。[`press`] の後で子へ渡す。
+    Press,
+    /// 宛先の手続きへ送る。
+    Dispatch,
+}
+
+/// 取り出したメッセージの宛先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Where {
+    /// ダイアログがメッセージボックスか。
+    pub boxed: bool,
+    /// 宛先の一番上がこのダイアログか。
+    pub inside: bool,
+}
+
+/// ダイアログの輪の取り出した `message` の扱い方。
+///
+/// # Errors
+///
+/// WM_QUIT、メッセージボックスでないダイアログのキー。
+///
+/// # 契約
+/// - 後: メッセージボックスのキーは `Box`、ダイアログの中の左ボタンは `Press`、他は `Dispatch` @test(dialog::modal::tests::keys_go_to_message_boxes_only) @test(sake::guests dxmenu::the_default_host_matches_windows)
+pub const fn route(message: &Msg, Where { boxed, inside }: Where) -> Result<Route, User32Case> {
+    if message.message == WM_QUIT {
+        return Err(User32Case::ModalQuit);
+    }
+    if message.message >= *KEYS.start() && message.message <= *KEYS.end() {
+        return if boxed { Ok(Route::Box) } else { Err(User32Case::ModalKeyboard) };
+    }
+    Ok(if message.message == WM_LBUTTONDOWN && inside { Route::Press } else { Route::Dispatch })
+}
+
+/// 輪の取り出すメッセージが無いときに、持ち主へ WM_ENTERIDLE を送る相手と段。送り済みか、持ち主が無ければ `None`。
+///
+/// # 契約
+/// - 後: 持ち主があって送っていなければ、持ち主へ WM_ENTERIDLE (0、ダイアログ) @test(dialog::modal::tests::the_owner_hears_of_idleness_once) @test(sake::guests dlgfront::the_default_host_matches_windows)
+#[must_use]
+pub const fn idle(modal: &Modal, hwnd: Hwnd) -> Option<Act> {
+    match (modal.owner, modal.idle_told) {
+        (Some(owner), false) => Some(send(owner, WM_ENTERIDLE, 0, hwnd.0)),
+        (Some(_) | None, true) | (None, false) => None,
+    }
 }

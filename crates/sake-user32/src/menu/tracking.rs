@@ -32,7 +32,7 @@ use super::font::MenuFont;
 use super::item::{Item, MFS_CHECKED, MFS_DEFAULT, MFT_SEPARATOR};
 use crate::cases::User32Case;
 use crate::control::SystemClass;
-use crate::dialog::modal::WM_ENTERIDLE;
+use sake_user32_core::dialog::modal::WM_ENTERIDLE;
 use crate::dialog::{Shape, insert};
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};

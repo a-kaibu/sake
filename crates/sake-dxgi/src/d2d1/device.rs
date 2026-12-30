@@ -5,9 +5,13 @@
 
 use sake_save::Save;
 use super::D2d1;
-use super::factory::{E_INVALIDARG, factory, refuse};
+use super::factory::{E_INVALIDARG, refuse};
 use super::needs;
-use super::object::{Object, create, given, release, stranger};
+use super::object::{Object, create, release, stranger};
+use super::made::shaper;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::state;
+use sake_d2d1_core::made::{CreateDeviceAlone, MakingDevice, known_device};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -15,12 +19,7 @@ use sake::win::api::{Api, api};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::lives::Id;
-use sake::win::ole32::com::S_OK;
 
-/// 最後のスレッドの使い方 (D2D1_THREADING_MODE_MULTI_THREADED)。
-const LAST_THREADING: u32 = 1;
-/// 最後の調べる度合い (D2D1_DEBUG_LEVEL_INFORMATION)。
-const LAST_LEVEL: u32 = 3;
 /// 初めのテクスチャのメモリの上限 (128 MiB)。
 const TEXTURE_MEMORY: u64 = 0x0800_0000;
 
@@ -29,7 +28,7 @@ const GLYPH_MEMORY: u64 = 0x0200_0000;
 
 /// 装置を作る関数。
 pub static APIS: [Api; 1] = [
-    api!(D2d1, "D2D1CreateDevice", create_device_alone, loads Unmeasured),
+    api!(D2d1, "D2D1CreateDevice", narrow step(shaper) CreateDeviceAlone, loads Unmeasured),
 ];
 
 /// 装置の状態。
@@ -54,14 +53,6 @@ impl Device {
     }
 }
 
-/// 記述 (スレッドの使い方、調べる度合い、選択肢) の装置を作れるか。
-///
-/// # 契約
-/// - 後: スレッドの使い方が 0 か 1 で、度合いが 0 から 3 なら `true`。選択肢では変わらない @kani(d2d_device_properties) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-pub(super) const fn known_device([threading, level, _options]: [u32; 3]) -> bool {
-    threading <= LAST_THREADING && level <= LAST_LEVEL
-}
-
 /// 装置の記述 `properties` (NULL でもよい) の装置を作れなければ、その答え。
 ///
 /// # 契約
@@ -73,57 +64,10 @@ pub(super) fn turned_down(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, proper
         return Ok(None);
     }
     match ctx.read_or_raise::<[u32; 3]>(properties)? {
-        Ok(words) if known_device(words) => Ok(None),
+        Ok(words) if known_device(words.into()) => Ok(None),
         Ok(_) => refuse(ctx, api, out, E_INVALIDARG).map(Some),
         Err(raised) => Ok(Some(raised)),
     }
-}
-
-/// 工場 `maker` の、IDXGIDevice `dxgi` を元にした装置を作り、出力先 `out` に書く。
-///
-/// # 契約
-/// - 前: `maker` は工場のポインタ @caller
-/// - 拒む: Direct3D 11 の装置のポインタでなければ `End`
-/// - 後: S_OK。D3D11_CREATE_DEVICE_BGRA_SUPPORT の無い装置は E_INVALIDARG で NULL を書く @test(sake::guests d2ddevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, ComObject, Va) -> Result<Reply, End>)]
-fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: ComObject, out: Va) -> Result<Reply, End> {
-    let Some(source) = needs::shared_device(ctx, api, dxgi)? else {
-        return refuse(ctx, api, out, E_INVALIDARG);
-    };
-    needs::keep_reference(ctx, source)?;
-    let made = create(ctx, api, Object::Device(Device::new(maker, Some(source))))?;
-    Ok(Reply::after(ctx.write_or_raise(out, &made.to_le_bytes())?, Reply::Return(S_OK)))
-}
-
-/// `HRESULT D2D1CreateDevice(IDXGIDevice *dxgi, const D2D1_CREATION_PROPERTIES *properties, ID2D1Device **device)`。
-///
-/// # 契約
-/// - 拒む: NULL の装置か出力先、Direct3D 11 の装置でないポインタなら `End`
-/// - 後: 新しい工場の装置を作って S_OK。工場の参照を持つのは装置だけ。知らない記述と、BGRA の旗の無い装置は E_INVALIDARG で NULL を書く @test(sake::guests d2ddevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-fn create_device_alone(ctx: &mut Ctx<'_, '_, D2d1>, (dxgi, properties, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "D2D1CreateDevice";
-    given(API, &[Va::new(dxgi.0), out])?;
-    if let Some(reply) = turned_down(ctx, API, properties, out)? {
-        return Ok(reply);
-    }
-    let maker = create(ctx, API, Object::Factory)?;
-    let reply = produce(ctx, API, maker, dxgi, out)?;
-    release(ctx, (ComObject(maker),))?;
-    Ok(reply)
-}
-
-/// ID2D1Factory1::CreateDevice。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでないか、NULL の装置か出力先、Direct3D 11 の装置でないポインタなら `End`
-/// - 後: 工場の装置を作って S_OK。BGRA の旗の無い装置は E_INVALIDARG で NULL を書く @test(sake::guests d2ddevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, dxgi, out): (ComObject, ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory2::CreateDevice";
-    factory(ctx.dll(), API, this.0)?;
-    given(API, &[Va::new(dxgi.0), out])?;
-    produce(ctx, API, this.0, dxgi, out)
 }
 
 /// 方法 `api` を呼んだ装置 `this` の状態。
@@ -131,5 +75,30 @@ pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Res
     match dll.objects.kind_mut(this) {
         Some(Object::Device(device)) => Ok(device),
         Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
+    }
+}
+
+/// 工場 `factory` の、IDXGIDevice `dxgi` を元にした装置を作る。BGRA の旗の無い装置は作らずに 0。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32) -> Result<u32, End>)]
+fn device_of(ctx: &mut Ctx<'_, '_, D2d1>, factory: u32, dxgi: u32) -> Result<u32, End> {
+    const API: &str = "D2D1CreateDevice";
+    let Some(source) = needs::shared_device(ctx, API, ComObject(dxgi))? else { return Ok(0) };
+    needs::keep_reference(ctx, source)?;
+    create(ctx, API, Object::Device(Device::new(factory, Some(source))))
+}
+
+impl Carry<D2d1> for MakingDevice {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        if let Some(factory) = self.factory {
+            return Ok(Carried::Now(device_of(ctx, factory, self.dxgi)?, keep));
+        }
+        let factory = create(ctx, "D2D1CreateDevice", Object::Factory)?;
+        let made = device_of(ctx, factory, self.dxgi)?;
+        release(ctx, (ComObject(factory),))?;
+        Ok(Carried::Now(made, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("装置を作る頼みは後から届かない"))
     }
 }

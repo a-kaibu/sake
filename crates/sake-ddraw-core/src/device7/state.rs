@@ -8,6 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::broken;
+use super::copy_out;
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::codes::{D3DERR_SCENE_IN_SCENE, D3DERR_SCENE_NOT_IN_SCENE, DD_OK, E_INVALIDARG};
@@ -20,10 +21,8 @@ use crate::view::fits;
 /// # Errors
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
-pub fn get_viewport(mut state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let viewport = state.table.device7(this.0)?.viewport;
-    state.put_words(out, &viewport)?;
-    Ok(Answer::new(DD_OK))
+pub fn get_viewport(state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    copy_out(state, (this, out), |device| device.viewport)
 }
 
 /// NULL か、描画先からはみ出すビューポート (幅・高さ 0 は入る) なら E_INVALIDARG。さもなければ写して DD_OK (d3d7vp.golden)。

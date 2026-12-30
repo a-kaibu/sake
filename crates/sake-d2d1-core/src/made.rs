@@ -14,6 +14,7 @@ use crate::drawing::{given, refused, words};
 use crate::stops;
 
 mod blocks;
+mod devices;
 mod others;
 mod pixels;
 mod collections;
@@ -24,6 +25,7 @@ mod tests;
 
 pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
 pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
+pub use devices::{CreateDevice, CreateDeviceAlone, DeviceProperties, MakingDevice, known_device};
 pub use pixels::CreateBitmap;
 pub use sinks::OpenSink;
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
@@ -33,7 +35,7 @@ pub use shapes::{
 };
 
 /// S_OK。
-const S_OK: u32 = 0;
+pub(crate) const S_OK: u32 = 0;
 
 /// 描画先が作る物の値。
 #[derive(Clone, Debug, PartialEq, Eq)]

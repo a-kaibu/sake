@@ -79,6 +79,7 @@ pub mod rawdata;
 pub mod rawinfo;
 pub mod rawreg;
 pub mod rawcalls;
+pub mod scrollread;
 pub mod inputcase;
 pub mod touch;
 pub mod progress;

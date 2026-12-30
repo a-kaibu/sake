@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength, Index};
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::invoke::{Argument, Invoke};
+use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::*;
@@ -24,6 +24,11 @@ const METHODS: u32 = 0x3100;
 const FACE: u32 = 0x40;
 /// ヒープの代わりの最初のブロックの番地。
 const HEAP: u32 = 0x1_0000;
+
+/// 値だけの答え。
+fn returned(value: u32) -> Returned {
+    Returned { value, blocks: Vec::new() }
+}
 
 struct World {
     env: BTreeMap<u32, u8>,
@@ -79,6 +84,8 @@ impl World {
                 self.calls.push(invoke);
                 self.answer
             }
+            Need::Blob(size) => size,
+            Need::Fill { out, .. } => out.get(),
         }
     }
 
@@ -89,7 +96,7 @@ impl World {
             match step {
                 Step::Done(answer) => return Ok(answer),
                 Step::Ask(need, next) => {
-                    let reply = self.carry(need);
+                    let reply = returned(self.carry(need));
                     step = O::resume(self.lent(), next, reply)?;
                 }
             }

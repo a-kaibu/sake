@@ -10,21 +10,22 @@ use sake_gl::order::perform::Perform;
 use core::fmt::Debug;
 use sake_save::Save;
 use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::step::{Arrived, Carried, Carry, Keep, ended};
+use sake_gl::texture::Target;
 
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 
 use super::cases::Opengl32Case;
-use super::{Opengl32, palette};
+use super::Opengl32;
 use sake::win::api::unsupported;
 use super::images::{Pixels, draw_bits, draw_pixels};
 use super::blit::{blit_frame, copy_pixels};
 use super::paint::{accumulate, checked, clear};
 use super::query::ask;
 use super::shapes::{draw_rectangle, end_shape, raster_at};
-use super::teximages::{copy_part, copy_whole, load, replace};
+use super::teximages::{copy_part, copy_whole};
 
 /// 呼び出し `order` を、作っているリストに取っておき、すぐ行うものなら行う。文脈が無ければ何もしない。
 ///
@@ -49,6 +50,18 @@ const fn unrun(order: &Order, shapes: bool) -> bool {
         Order::RasterAt(_) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) => true,
         Order::Set(_) | Order::Clear(_) | Order::Accum(..) | Order::Blit(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..)
         | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) | Order::UseProgram(_) | Order::Uniform(_) => false,
+    }
+}
+
+/// 画像を受け取る呼び出しの関数の名前。
+const fn image_api(order: &Order) -> &'static str {
+    match order {
+        Order::LoadTexture(new, ..) => match new.target { Target::Line => "glTexImage1D", Target::Plane => "glTexImage2D" },
+        Order::PutTexture(old, ..) => match old.target { Target::Line => "glTexSubImage1D", Target::Plane => "glTexSubImage2D" },
+        Order::ColorSubTable(..) => "glColorSubTableEXT",
+        Order::ColorTable(..) | Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Raise(_) | Order::Refuse(_) | Order::RasterAt(_)
+        | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::CopyTexture(..)
+        | Order::CopyTexturePart(..) | Order::Call(_) | Order::Calls(_) => "glColorTableEXT",
     }
 }
 
@@ -88,10 +101,12 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::Blit(blit) => return blit_frame(ctx, *blit),
         Order::DrawPixels(picture, kept) => return draw_pixels(ctx, *picture, &Pixels::Kept(kept)),
         Order::DrawBits(bitmap, kept) => return draw_bits(ctx, *bitmap, &Pixels::Kept(kept)),
-        Order::LoadTexture(new, kind, kept) => return load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
-        Order::PutTexture(old, kind, kept) => return replace(ctx, *old, *kind, &Pixels::Kept(kept)),
-        Order::ColorTable(new, kind, kept) => return palette::load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
-        Order::ColorSubTable(old, kind, kept) => return palette::replace(ctx, *old, *kind, &Pixels::Kept(kept)),
+        Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) => {
+            let thread = ctx.thread();
+            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+                context.apply_image(shared, order).map_err(|halt| ended(image_api(order), halt))?;
+            }
+        }
         Order::CopyTexture(new, corner) => return copy_whole(ctx, *new, *corner),
         Order::CopyTexturePart(old, corner) => return copy_part(ctx, *old, *corner),
         Order::Call(name) => {

@@ -1,6 +1,7 @@
 //! 絵の大きさと色とパレットを尋ねる関数と、写す関数。
 
 use sake_gdiplus_rules::brush::Image;
+use sake_gdiplus_rules::graphics::Graphics;
 use sake_gdiplus_rules::pixel::plane::palette_bytes;
 use sake_gdiplus_rules::status::Status;
 use sake_num::{Absent, OrAbsent as _, host_len};
@@ -27,6 +28,8 @@ pub struct State<'a> {
     pub pixels: &'a mut BTreeSet<u32>,
     /// これまでに渡した物の数。
     pub made: &'a mut u32,
+    /// 描く先の表。
+    pub graphics: &'a BTreeMap<u32, Graphics>,
     /// 絵の表。
     pub images: &'a mut BTreeMap<u32, Image>,
     /// 画素の表。

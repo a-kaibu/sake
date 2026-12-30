@@ -8,6 +8,7 @@ use sake_num::{host_len, len32};
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::invoke::Returned;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::counted::{Counted, Table};
@@ -154,7 +155,8 @@ impl Operation for GetTable {
     /// # 契約
     /// - 拒む: ブロックか出力先に書けなければ access violation
     /// - 後: 本体を写した新しい ID3DXConstantTable を出力先に書いて S_OK @test(tests::a_table_lives_from_creation_to_release)
-    fn resume(mut state: Tables<'_>, next: Getting, reply: u32) -> Result<Step<Need, Getting>, Halt> {
+    fn resume(mut state: Tables<'_>, next: Getting, answered: Returned) -> Result<Step<Need, Getting>, Halt> {
+        let reply = answered.value;
         Ok(match next {
             Getting::Buffer { out, body, count } => Step::Ask(Need::Take(count), Getting::Handles { out, body, buffer: reply, count }),
             Getting::Handles { out, body, buffer, count } => {
@@ -234,7 +236,7 @@ impl Operation for ReleaseTable {
 
     /// # 契約
     /// - 後: 本体、ハンドル、区画の順に返して 0 @test(tests::a_table_lives_from_creation_to_release)
-    fn resume(_: Tables<'_>, next: Dropping, _: u32) -> Result<Step<Need, Dropping>, Halt> {
+    fn resume(_: Tables<'_>, next: Dropping, _: Returned) -> Result<Step<Need, Dropping>, Halt> {
         Ok(match next {
             Dropping::Buffer { handles, face } => Step::Ask(Need::Return(handles), Dropping::Handles(face)),
             Dropping::Handles(face) => Step::Ask(Need::Discard(face), Dropping::Face),
