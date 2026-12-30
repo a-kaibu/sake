@@ -1,5 +1,5 @@
 //! Windows 実機で測った音の圧縮の駆動部 (guest/dxsound.golden) から、sake の表 (`OUT_DIR/acm_table.rs`) を作る。
-//! 表の形は crates/sake-msacm32/src/driver.rs の `AcmDriver` と同じ。
+//! 表の形は crates/sake-msacm32-core/src/builtin.rs の `AcmDriver` と同じ。
 //!
 //! guest/dxsound.golden の行:
 //! - `version=V error=..`: acmGetVersion。
@@ -66,7 +66,7 @@ pub fn generate(golden: &str) -> Result<String, String> {
         return Err("駆動部の行が無い".to_owned());
     }
     let mut out = String::new();
-    out.item("acmGetVersion の答え。", format_args!("const VERSION: u32 = {:#x};", hex(version)?));
+    out.item("acmGetVersion の答え。", format_args!("pub const VERSION: u32 = {:#x};", hex(version)?));
     out.put(format_args!("{}", table("列挙の順の駆動部 (guest/dxsound.golden から build.rs が作る)。", "static DRIVERS", "AcmDriver", &drivers)));
     Ok(out)
 }
