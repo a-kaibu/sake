@@ -15,6 +15,7 @@ use sake::win::args::Hwnd;
 use sake_winapi::guest::Guest;
 
 use super::Shlwapi;
+use sake_shlwapi_core::identity::Asked;
 
 /// 呼んだプロセスのメモリの口。
 pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Guest<'a> {
@@ -82,4 +83,9 @@ pub(super) fn walk_characters(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]
 pub(super) fn load_streams(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) -> Result<Option<WinError>, End> {
     ctx.whole().0.load_late(api, "combase", Deed::MemoryStream)
+}
+
+/// IsOS に問うた種類。
+pub(super) fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> &'a mut Asked {
+    &mut ctx.dll_mut().asked
 }

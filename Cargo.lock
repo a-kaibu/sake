@@ -1826,6 +1826,7 @@ dependencies = [
  "sake-user32",
  "sake-usp10-core",
  "sake-uxtheme-core",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -3021,6 +3022,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -3175,8 +3177,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
