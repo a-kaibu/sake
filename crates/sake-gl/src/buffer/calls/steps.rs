@@ -10,7 +10,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::buffer::{Access, Filling};
 use crate::error::GlError;
-use crate::memory::Places;
+use crate::memory::Batch;
 use crate::number::index;
 use crate::view::View;
 
@@ -50,10 +50,7 @@ fn delete_on(mut state: View<'_>, mut left: Deleting) -> Result<Step<Release, De
         if count == 0 {
             return Ok(Step::Done(Answer::new(0)));
         }
-        let places = Places::words(left.names.get());
-        let mut bytes = vec![0; index(places.length(count))];
-        state.guest.read_into(Va::new(places.at(start)), &mut bytes)?;
-        let names: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+        let names = state.words(left.names, Batch { start, count })?;
         let blocks = state.ask(|context, shared| {
             let mut blocks = Vec::new();
             for &name in names.iter().filter(|&&name| shared.buffers.holds(name)) {

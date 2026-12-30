@@ -5,7 +5,7 @@ use sake_winapi::word::Word;
 
 use sake_winapi::guest::Va;
 
-use super::{Outcome, low_len, offset_of, pending, words};
+use super::{Outcome, Told, low_len, offset_of, pending, words};
 
 proptest! {
     /// 二つの語は番地の幅ずつで、下の 4 バイトが状態と転送量、残りは 0。
@@ -21,5 +21,6 @@ proptest! {
         prop_assert_eq!(status.iter().take(4).copied().collect::<Vec<u8>>(), code.to_le_bytes());
         prop_assert_eq!(moved.iter().take(4).copied().collect::<Vec<u8>>(), count.to_le_bytes());
         prop_assert!(status.iter().skip(4).chain(moved.iter().skip(4)).all(|byte| *byte == 0));
+        prop_assert_eq!(Told::count(count).to_vec(), count.to_le_bytes());
     }
 }

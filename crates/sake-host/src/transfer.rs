@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// [`Payload::filled`] が置き場を一度の確保で作る長さの上限。
+const ONE_ALLOCATION: usize = 1 << 12;
+
 /// 記憶域への非同期の要求。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Transfer {
@@ -54,6 +57,24 @@ impl Payload {
     #[must_use]
     pub fn new(bytes: Vec<u8>) -> Payload {
         Payload { whole: bytes.into(), start: 0 }
+    }
+
+    /// `len` バイトの内容を `fill` で埋めて作る。[`ONE_ALLOCATION`] バイトまでは内容の置き場を一度だけ確保する
+    /// ([`Payload::new`] は `Vec` から写すので二度になる)。それより大きいと、置き場を 0 で埋める費用が長さに比例して
+    /// かかるので (`Rc` は 0 の頁を確保できない)、`Vec` で受けて写す。
+    ///
+    /// # 契約
+    /// - 拒む: `fill` が断れば、その値
+    /// - 後: 0 で始めた `len` バイトを `fill` が書いたものを内容とする @test(a_filled_payload_holds_what_was_written)
+    pub fn filled<E>(len: usize, fill: impl FnOnce(&mut [u8]) -> Result<(), E>) -> Result<Payload, E> {
+        if len > ONE_ALLOCATION {
+            let mut bytes = vec![0; len];
+            fill(&mut bytes)?;
+            return Ok(Payload::new(bytes));
+        }
+        let mut whole: std::rc::Rc<[u8]> = std::iter::repeat_n(0, len).collect();
+        fill(std::rc::Rc::make_mut(&mut whole))?;
+        Ok(Payload { whole, start: 0 })
     }
 
     /// まだ書いていない内容。

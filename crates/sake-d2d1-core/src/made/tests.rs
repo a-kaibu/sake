@@ -2,10 +2,11 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
 use sake_vector::stroke::{Stroke, Transformed, acceptable};
-use sake_winapi::args::{DataLength, EnumNumber};
+use sake_winapi::args::{DataLength, EnumNumber, Flags};
 
 use super::*;
 use crate::bbrush::{Modes, Sampling};
+use crate::stops::{self, Asked, Rejected, described, LegacyAsked, legacy_acceptable};
 use crate::tests::{put as place, words as read};
 
 /// 番地 1 は装置 7 の描画先、2 は色の並び、3 は装置 7 のビットマップ、4 は別の装置のビットマップ。
@@ -22,6 +23,10 @@ impl Resources for Objects {
             4 => Some(8),
             _ => None,
         }
+    }
+
+    fn device_factory(&self, at: u32) -> Option<u32> {
+        (at == 9).then_some(11)
     }
 
     fn collection(&self, at: u32) -> bool {
@@ -223,5 +228,44 @@ proptest! {
             Some(kind) => prop_assert_eq!(shape(fixed), Some(Shape::Stroke(Stroke { transform: kind, ..Stroke::new(properties, custom) }))),
             None => prop_assert!(answered(fixed, 0x8007_0057)),
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn stop_collections_are_checked(count in 0u32..3, gamma in 0u32..3, extend in 0u32..4, stop in any::<[u32; 5]>()) {
+        let mut world = world();
+        place(&mut world.memory, 0x100, &stop);
+        place(&mut world.memory, 0x114, &stop);
+        let args = (TARGET, FROM, DataLength(count), EnumNumber(gamma), EnumNumber(extend), OUT);
+        let step = CreateStopCollection::start(world.maker(), args);
+        if legacy_acceptable(LegacyAsked { count, gamma, extend }) {
+            let made = stops::Made::Legacy { linear: gamma == 1 };
+            prop_assert_eq!(kept(step), Some(Kept::Stops { stops: (0..count).map(|_| stop).collect(), made, extend }));
+        } else {
+            prop_assert_eq!(step, Ok(Step::Done(Answer::new(0x8007_0057))));
+            prop_assert_eq!(read(&mut world.memory, 0x170, 1), vec![0]);
+        }
+        let pre = EnumNumber(gamma);
+        let asked = Asked { count, pre: gamma, post: gamma, precision: extend, extend, mode: gamma };
+        let step = CreateContextStopCollection::start(world.maker(), (TARGET, FROM, DataLength(count), pre, pre, EnumNumber(extend), EnumNumber(extend), pre, OUT));
+        match described(asked) {
+            Ok(held) => prop_assert_eq!(kept(step), Some(Kept::Stops { stops: (0..count).map(|_| stop).collect(), made: stops::Made::Context(held), extend })),
+            Err(Rejected::Argument) => prop_assert_eq!(step, Ok(Step::Done(Answer::new(0x8007_0057)))),
+            Err(Rejected::Precision) => prop_assert_eq!(step, Ok(Step::Done(Answer::new(0x8899_000A)))),
+        }
+    }
+
+    #[test]
+    fn contexts_belong_to_the_device(options in 0u32..6) {
+        let mut world = world();
+        let step = CreateDeviceContext::start(world.maker(), (ComObject(9), Flags(options), OUT));
+        if options < 4 {
+            let asked = match step { Ok(Step::Ask(asked, _)) => Some(asked), _ => None };
+            prop_assert_eq!(asked, Some(Keeping { device: 9, kept: Kept::Context { factory: 11 } }));
+        } else {
+            prop_assert!(step.is_err());
+        }
+        prop_assert!(CreateDeviceContext::start(world.maker(), (TARGET, Flags(0), OUT)).is_err());
     }
 }

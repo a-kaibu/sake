@@ -1,6 +1,7 @@
 //! テクスチャ: 名前と画像と見つけ方と、色との合わせ方 (kikizake の opengl の tex-*、Windows 実機。規則は
 //! docs/measured/opengl32.md)。
 
+pub mod calls;
 pub mod blend;
 pub mod cloth;
 pub mod coords;

@@ -21,6 +21,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
+use super::made::ended;
 use sake_d3d9_core::d3d9::copy::{Copying, Corner, Lines, Strip, Surfaces, extent, lay_rows, placed};
 use sake_raster::geom::Rect;
 use sake::win::{Env, state};
@@ -88,7 +89,7 @@ impl Guests {
 pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: Source, to: Spot, corner: [u32; 2]) -> Result<(), End> {
     let process = ctx.process();
     let (d3d, _, env) = ctx.parts();
-    let image = to.image_mut(d3d, api)?;
+    let image = to.image_mut(&mut d3d.objects).map_err(|halt| ended(api, halt))?;
     let shape = image.shape;
     let strip = Guests::of(source, shape, corner)?;
     match &mut image.pixels {
@@ -120,7 +121,7 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: 
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot, D3d9Case) -> Result<(Shape, Rc<Vec<u8>>), End>)]
 pub(super) fn texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot, refused: D3d9Case) -> Result<(Shape, Rc<Vec<u8>>), End> {
-    let image = spot.image(ctx.dll(), api)?;
+    let image = spot.image(&ctx.dll().objects).map_err(|halt| ended(api, halt))?;
     let shape = image.shape;
     if !image.idle() || !matches!(shape.pool, POOL_DEFAULT | POOL_MANAGED) {
         return Err(unsupported(api, refused));
@@ -129,7 +130,7 @@ pub(super) fn texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot,
         None => None,
         Some(from) => Some(abi::read_vec(ctx.process(), ctx.env(), from, host_len(shape.bytes()?)).or_unsupported(api, D3d9Case::UnreadableArgs)?),
     };
-    let image = spot.image_mut(ctx.dll_mut(), api)?;
+    let image = spot.image_mut(&mut ctx.dll_mut().objects).map_err(|halt| ended(api, halt))?;
     let texels = match read {
         None => image.pixels.host_mut().ok_or(unsupported(api, refused))?.pixels(),
         Some(read) => match &image.sent {

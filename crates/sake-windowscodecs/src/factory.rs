@@ -16,7 +16,8 @@ use super::decoder;
 use super::file::{self, Purpose};
 use super::flow::{self, Flow};
 use super::format::format_of;
-use super::info::{create_component_info, info_of};
+use super::info::{informing, info_of};
+use sake_windowscodecs_core::factory::components;
 use super::loads;
 use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, read_many, release, retain, settled, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
@@ -52,7 +53,7 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", create_component_info)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", step(informing) components::CreateComponentInfo)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
             Slot::Missing("IWICImagingFactory::CreateEncoder"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", step(factories) calls::CreatePalette)),
