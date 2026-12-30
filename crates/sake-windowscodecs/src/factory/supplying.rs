@@ -13,6 +13,7 @@ use crate::bitmap;
 use crate::decoder;
 use crate::file::{self, Purpose};
 use crate::foreign::create;
+use sake_windowscodecs_core::making;
 use crate::objects::{carried, made, replied, settled};
 
 impl Carry<Windowscodecs> for Wanted {
@@ -21,8 +22,8 @@ impl Carry<Windowscodecs> for Wanted {
         match self {
             Self::Guest { under, out, part } => {
                 let part = match part {
-                    Part::Whole(option) => create::Part::Whole(option),
-                    Part::Cut { x, y, width, height } => create::Part::Cut { x, y, width, height },
+                    Part::Whole(option) => making::Part::Whole(option),
+                    Part::Cut { x, y, width, height } => making::Part::Cut { x, y, width, height },
                 };
                 let started = create::start(ctx, under, Va::new(out), part);
                 Ok(Carried::Later(replied(started)?))

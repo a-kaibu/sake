@@ -1,43 +1,21 @@
-//! ゲストの作った源からのビットマップ (今すぐ写す CreateBitmapFromSource と CreateBitmapFromSourceRect)。
-//!
-//! 全て Windows 実機 (guest/wicguestbmp.golden) で測った。
-//! - 聞く順は GetPixelFormat、QueryInterface({7543696A-BC8D-46B0-5F81-8D95728972BE})、GetSize、(矩形なら) もう一度 GetSize、
-//!   GetPixelFormat、GetResolution、(索引の形式なら) CopyPalette、CopyPixels。
-//! - 画素の形式は二度目の GetPixelFormat の答え、大きさと矩形の切り方は一度目の GetSize の答え。
-//! - 写しは、ビットマップのブロックへの一回の CopyPixels。源の参照は増やさない。
+//! ゲストの作った源からのビットマップの殻: core の [`sake_windowscodecs_core::making`] の頼みを運ぶ。
 
-use sake_windowscodecs_core::grid::Grid;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
-use sake::win::series::{self, Method};
-use sake::win::state;
-use sake_image::{Format, Palette, Rect, Size};
-use sake_save::Save;
+use sake::win::step::concluded;
+use sake_image::{Format, Size};
+use sake_winapi::invoke::{Argument, Invoke, Returned};
+use sake_winapi::step::Step;
+pub use sake_windowscodecs_core::making::Next;
+use sake_windowscodecs_core::making::{self, Fill, Part, Start, Supplied, Wanted};
 
-use sake_windowscodecs_core::turned;
-use super::lazy::{self, Fill, Lazy};
-use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, RELEASE};
-use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
+use super::lazy;
 use crate::Windowscodecs;
-use crate::bitmap::{self, Bitmap, Held, Pixels};
-use crate::cases::WindowscodecsCase;
-use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at, retain, write};
-use sake_windowscodecs_core::buffer::aligned;
-use sake_windowscodecs_core::lock::Locks;
-use sake_windowscodecs_core::rect::{Wish, cut};
-use sake_windowscodecs_core::refusal::Refusal;
-
-mod copying;
-mod steps;
-
-pub(crate) use copying::dropped;
-use copying::{copy, finished, resolution_in};
-pub use steps::{Chosen, Copying, Part, Start, Step};
+use crate::bitmap::{self, Held};
+use crate::objects::{Halt, counting, drop_reference, made};
 
 /// 呼んでいる方法の名前。
 const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
@@ -46,131 +24,117 @@ const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
 ///
 /// # 契約
 /// - 前: 工場と出力先と源は確かめた後 @caller
-/// - 拒む: 源の表を読めなければ access violation
-/// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+/// - 拒む: core の [`making::start`] の拒むもの
+/// - 後: 始めの源の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, out: Va, part: Part) -> Result<Reply, Halt> {
-    formatted(ctx, source, Step::Format(Start { source, out: out.get(), part }))
+    let step = making::start(counting(ctx), Start { source, out: out.get(), part });
+    drive(ctx, step)
 }
 
-/// GetPixelFormat を聞く。
+/// 写していないビットマップ `fill.this` を、源 `source` の全体から写し始める。
 ///
 /// # 契約
-/// - 拒む: 源の表を読めなければ access violation
-/// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+/// - 拒む: [`start`] の拒むもの
+/// - 後: 変換の元のインターフェイスを尋ねる @test(sake::guests wiclazy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Result<Reply, Halt> {
-    asked(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], super::Step::Create(step))
-}
-
-/// 大きさ `under` の源から写す矩形。
-///
-/// # 契約
-/// - 拒む: 源の外か空の矩形は `InvalidArgument`
-/// - 後: 全体の作り方は源の全体、矩形の作り方は [`sake_windowscodecs_core::rect::cut`]。終わりが大きすぎる矩形は `None` @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-fn chosen(part: Part, under: Size) -> Result<Option<Rect>, Refusal> {
-    let Part::Cut { x, y, width, height } = part else { return Ok(Some(under.full())) };
-    match (cut(Wish { start: x, count: width }, under.width), cut(Wish { start: y, count: height }, under.height)) {
-        (Err(Refusal::InvalidArgument), _) | (_, Err(Refusal::InvalidArgument)) => Err(Refusal::InvalidArgument),
-        (Ok((x, width)), Ok((y, height))) => Ok(Some(Rect { x, y, size: Size { width, height } })),
-        _ => Ok(None),
-    }
+pub(super) fn filling(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, fill: Fill) -> Result<Reply, Halt> {
+    let step = making::start(counting(ctx), Start { source, out: 0, part: Part::Fill(fill) });
+    drive(ctx, step)
 }
 
 /// 源を呼んで戻った続き。
 ///
 /// # 契約
 /// - 前: `contents` は渡した場所の今の中身 @caller
-/// - 拒む: 源の答えの失敗はそのまま返す。源がほかのインターフェイスに答えれば `ForeignInterface`、知らない形式なら `UnmeasuredFormat` で止まる
-/// - 後: 次の呼び出しか、作る方法の答え @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
-    match step {
-        Step::Format(start) => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
+/// - 拒む: core の [`making::resume`] の拒むもの
+/// - 後: 次の呼び出しか、始めた方法の答え @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 行を書く途中で止まる
+pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
+    let supplied = Supplied::Returned(Returned { value: result, blocks: contents.to_vec() });
+    let step = making::resume(counting(ctx), next, supplied);
+    drive(ctx, step)
+}
+
+/// 頼みがゲストの呼び出しになるか、方法が答えるまで進める。
+///
+/// # 契約
+/// - 拒む: 頼みの拒むもの
+/// - 後: ゲストの呼び出しか、始めた方法の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 物を作った後で止まる
+fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Step<Wanted, Next>, sake_winapi::step::Halt>) -> Result<Reply, Halt> {
+    loop {
+        let (wanted, next) = match step {
+            Ok(Step::Ask(wanted, next)) => (wanted, next),
+            Ok(Step::Done(answer)) => return Ok(concluded(ctx, API, Ok(answer))?),
+            Err(halt) => return Ok(concluded(ctx, API, Err(halt))?),
+        };
+        let supplied = match wanted {
+            Wanted::Call(invoke) => return Ok(called(ctx, invoke, next)),
+            Wanted::Use(fill) => return lazy::used(ctx, fill),
+            Wanted::Placed { format, size } => Supplied::Placed(placed(ctx, format, size)?),
+            Wanted::Object { drop, object } => {
+                dropped(ctx, drop)?;
+                Supplied::Made(made(ctx, *object)?)
             }
-            // 写していないビットマップは、0 の作り方では形式を聞いた後でそのまま返す。
-            if matches!(start.part, Part::Whole(0)) && lazy::source_of(ctx, start.source).is_some() {
-                retain(ctx, API, start.source)?;
-                write(ctx, Va::new(start.out), &start.source.to_le_bytes())?;
-                return Ok(Reply::Return(S_OK));
+            Wanted::Release { palette, block } => {
+                dropped(ctx, palette)?;
+                freed(ctx, block)?;
+                Supplied::Done
             }
-            if matches!(start.part, Part::Whole(1)) {
-                hand_out(ctx, Object::GuestBitmap(Lazy { source: start.source }), Va::new(start.out))?;
-                return Ok(series::methods(ctx, vec![Method::add_ref(start.source)], S_OK)?);
-            }
-            queried(ctx, start.source, IID_CONVERTING, super::Step::Create(Step::Query(start)))
-        }
-        Step::Query(start) => {
-            if !failed(result) {
-                // 成功の答えで何も渡さない源は E_INVALIDARG。
-                return match contents.get(1).map(|got| got.iter().all(|&byte| byte == 0)) {
-                    Some(true) => Err(Refusal::InvalidArgument.into()),
-                    Some(false) => Err(unsupported(API, WindowscodecsCase::ForeignInterface).into()),
-                    None => Err(state("QueryInterface に渡した場所").into()),
-                };
-            }
-            if matches!(start.part, Part::Whole(option) if option > 2) {
-                return Err(Refusal::InvalidArgument.into());
-            }
-            sized(ctx, start.source, super::Step::Create(Step::Size(start)))
-        }
-        Step::Size(start) => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
-            }
-            let chosen = Chosen { start, rect: chosen(start.part, size_in(contents)?)? };
-            match start.part {
-                Part::Whole(_) | Part::Fill(_) => formatted(ctx, start.source, Step::Again(chosen)),
-                Part::Cut { .. } => sized(ctx, start.source, super::Step::Create(Step::Resized(chosen))),
-            }
-        }
-        Step::Resized(chosen) => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
-            }
-            formatted(ctx, chosen.start.source, Step::Again(chosen))
-        }
-        Step::Again(chosen) => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
-            }
-            let format = format_in(API, contents)?;
-            let rect = chosen.rect.ok_or(Refusal::ValueOverflow)?;
-            let stride = aligned(format.row_bytes(rect.size.width))?;
-            turned::bounded(format, rect.size, stride)?;
-            let args = vec![Arg::Block(vec![0; 8]), Arg::Block(vec![0; 8])];
-            asked(ctx, chosen.start.source, GET_RESOLUTION, args, super::Step::Create(Step::Resolution(chosen, format)))
-        }
-        Step::Resolution(chosen, format) => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
-            }
-            let Chosen { start, rect } = chosen;
-            let rect = rect.ok_or(state("ビットマップの矩形"))?;
-            if rect.size.width == 0 || rect.size.height == 0 {
-                return Err(Refusal::InvalidArgument.into());
-            }
-            let fill = match start.part {
-                Part::Fill(fill) => Some(fill),
-                Part::Whole(_) | Part::Cut { .. } => None,
-            };
-            let copying = Copying { source: start.source, out: start.out, rect, format, resolution: resolution_in(contents)?, palette: 0, fill, view: matches!(start.part, Part::Whole(0)) };
-            if !matches!(format, Format::Index(_)) {
-                return copy(ctx, copying);
-            }
-            let palette = made(ctx, Object::Palette(Palette::default()))?;
-            let step = Step::Palette(Copying { palette, ..copying });
-            asked(ctx, start.source, COPY_PALETTE, vec![Arg::Value(palette)], super::Step::Create(step))
-        }
-        Step::Palette(copying) => {
-            if failed(result) {
-                dropped(ctx, copying.palette)?;
-                return Ok(Reply::Return(result));
-            }
-            copy(ctx, copying)
-        }
-        Step::Pixels(copying, held) => finished(ctx, copying, held, result),
-        Step::Released(fill) => lazy::used(ctx, fill),
+        };
+        step = making::resume(counting(ctx), next, supplied);
     }
+}
+
+/// ゲストの呼び出しの頼み `invoke` を、戻ったら `next` を続けて呼ぶ。
+///
+/// # 契約
+/// - 後: 呼び出しの答え @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 呼び出しの続きを積むために借りる
+fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, invoke: Invoke, next: Next) -> Reply {
+    let args = invoke.args.into_iter().map(|argument| match argument {
+        Argument::Value(value) => Arg::Value(value),
+        Argument::LongPtr(value) => Arg::Exact(value),
+        Argument::Block(bytes) => Arg::Block(bytes),
+    });
+    sake::win::leaf::call(ctx, invoke.target, args.collect(), &crate::Next::Source(super::Step::Create(next)))
+}
+
+/// 大きさ `size` のビットマップのブロック。取れない訳は HRESULT にする。
+///
+/// # 契約
+/// - 拒む: HRESULT でない止まり方はそのまま
+/// - 後: ブロックか失敗の HRESULT @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — ヒープを取る
+fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size: Size) -> Result<Result<Held, u32>, Halt> {
+    match bitmap::placed(ctx, format, size) {
+        Ok(held) => Ok(Ok(held)),
+        Err(Halt::Answer(Reply::Return(code))) => Ok(Err(code)),
+        Err(halt) => Err(halt),
+    }
+}
+
+/// 源に渡したパレットの物を離す。
+///
+/// # 契約
+/// - 拒む: WIC の物でなければ `End`
+/// - 後: 0 は何もしない @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+pub(crate) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Result<(), Halt> {
+    if palette != 0 {
+        drop_reference(ctx, API, palette)?;
+    }
+    Ok(())
+}
+
+/// 写しを捨てるときに、取ったブロックを返す。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `End`
+/// - 後: 0 は何もしない @test(sake::guests wiclazy::the_default_host_matches_windows)
+fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), End> {
+    if block == 0 {
+        return Ok(());
+    }
+    ctx.heap_return(block, "ビットマップの置き場")
 }

@@ -1,12 +1,13 @@
 //! ゲストのメモリから方法の呼び先と矩形を読む。
 
-use sake_image::Size;
+use sake_image::{Format, Size};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
-use sake_winapi::step::Halt;
+use sake_winapi::step::{Ask, Halt, Step};
 
 use crate::answering::foreign;
 use crate::cases::WindowscodecsCase;
+use crate::format::format_of;
 use crate::grid::Grid;
 use crate::listed::Listed;
 use crate::source::Objects;
@@ -17,6 +18,22 @@ pub(crate) fn method(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argu
     let table = u32::from_le_bytes(guest.read::<4>(Va::new(this))?);
     let target = u32::from_le_bytes(guest.read::<4>(Va::new(Grid { at: table, stride: 4 }.row(slot)))?);
     Ok(Invoke { target, args })
+}
+
+/// 物 `this` の方法 `slot` を、this と `args` で呼ぶ頼み。
+pub(crate) fn invoked(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
+    method(guest, this, slot, core::iter::once(Argument::Value(this)).chain(args).collect())
+}
+
+/// [`invoked`] の呼び出しを頼んで、戻ったら `next` に続ける。
+pub(crate) fn called<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argument>, next: N) -> Result<Step<A, N>, E> {
+    Ok(Step::Ask(invoked(guest, this, slot, args)?.into(), next))
+}
+
+/// GetPixelFormat の答えの形式。知らない形式は止まる。
+pub(crate) fn format_in(returned: &Returned) -> Result<Format, Halt> {
+    let guid = returned.blocks.first().and_then(|bytes| bytes.first_chunk()).ok_or_else(foreign)?;
+    format_of(*guid).ok_or(Halt::Refused(WindowscodecsCase::UnmeasuredFormat.into()))
 }
 
 /// HRESULT が失敗か。
