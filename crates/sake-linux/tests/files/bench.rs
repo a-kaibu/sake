@@ -1,7 +1,7 @@
 //! 同じシステムコールの行を、この機械の Linux と sake とで動かして比べる道具。
 
 use std::fmt::Write as _;
-use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, chown};
+use std::os::unix::fs::{PermissionsExt as _, chown};
 use std::path::Path;
 use std::process::Command;
 
@@ -19,11 +19,8 @@ use sake_wasmi::wide::Wasmi;
 
 use crate::arm64;
 use crate::on_sake::{Seen, Start, jit, on, reading};
-use crate::real::{Finish, LIMITS, Tried, watch};
+use crate::real::{Finish, LIMITS, NOBODY, Tried, owner, watch};
 use crate::settle::settle;
-
-/// 特権の無い使う人とグループ (nobody)。試験が特権で走るときに使う。
-const NOBODY: u32 = 65534;
 
 /// 命令の数の上限。
 const STEPS: u64 = 4_000_000_000;
@@ -67,8 +64,7 @@ pub(super) struct Bench {
 
 impl Bench {
     pub(super) fn new() -> Tried<Bench> {
-        let own = std::fs::metadata("/proc/self")?;
-        let owner = if own.uid() == 0 { (NOBODY, NOBODY) } else { (own.uid(), own.gid()) };
+        let owner = owner()?;
         let guest = Scratch::new("linux")?;
         let path = guest.path().join("guest");
         std::fs::write(&path, if HERE == Abi::Arm64 { linux::arm64::CALLS } else { linux::CALLS })?;
