@@ -7,7 +7,7 @@
 #include "user.h"
 #include "mciparams.h"
 
-IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, DWORD flags, void *params);
+IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, WORD_PTR flags, void *params);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HANDLE WINAPI FindResourceA(HINSTANCE module, LPCSTR name, LPCSTR type);
 IMPORT HANDLE WINAPI LoadResource(HINSTANCE module, HANDLE info);

@@ -11,7 +11,7 @@
 #include "winlog.h"
 #include "mciparams.h"
 
-IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, DWORD flags, void *params);
+IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, WORD_PTR flags, void *params);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *text, int size);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
 IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);

@@ -51,7 +51,7 @@ static void mci_copy(unsigned char *block, const char *fields, WORD_PTR *slots, 
 #endif
 
 /* 欄の並び `slots` を命令 `msg` の構造体にして `send` を呼び、書き戻された欄を並びに戻す。`slots` が NULL なら NULL を渡す。 */
-static DWORD mci_call(DWORD(WINAPI *send)(UINT, UINT, DWORD, void *), UINT device, UINT msg, DWORD flags, WORD_PTR *slots) {
+static DWORD mci_call(DWORD(WINAPI *send)(UINT, UINT, WORD_PTR, void *), UINT device, UINT msg, DWORD flags, WORD_PTR *slots) {
 #ifdef _WIN64
     unsigned char block[64];
     const char *fields = mci_layout(msg);

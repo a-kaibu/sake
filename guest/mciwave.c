@@ -11,8 +11,8 @@
 
 IMPORT DWORD WINAPI mciSendStringA(const char *command, char *answer, UINT size, HWND callback);
 IMPORT DWORD WINAPI mciSendStringW(const WORD *command, WORD *answer, UINT size, HWND callback);
-IMPORT DWORD WINAPI mciSendCommandA(UINT device, UINT msg, DWORD flags, void *params);
-IMPORT DWORD WINAPI mciSendCommandW(UINT device, UINT msg, DWORD flags, void *params);
+IMPORT DWORD WINAPI mciSendCommandA(UINT device, UINT msg, WORD_PTR flags, void *params);
+IMPORT DWORD WINAPI mciSendCommandW(UINT device, UINT msg, WORD_PTR flags, void *params);
 IMPORT UINT WINAPI mciGetDeviceIDA(const char *name);
 IMPORT UINT WINAPI mciGetDeviceIDW(const WORD *name);
 IMPORT BOOL WINAPI mciGetErrorStringW(DWORD error, WORD *text, UINT size);
@@ -216,10 +216,19 @@ static void pump(DWORD tries) {
     }
 }
 
+/* 構造体の形にした引数を渡す。 */
+static DWORD WINAPI send_a(UINT device, UINT msg, WORD_PTR flags, void *params) {
+    return mciSendCommandA(device, msg, flags, params);
+}
+
+static DWORD WINAPI send_w(UINT device, UINT msg, WORD_PTR flags, void *params) {
+    return mciSendCommandW(device, msg, flags, params);
+}
+
 static void command(const char *name, UINT device, UINT msg, DWORD flags, WORD_PTR *params, DWORD count, int wide) {
     DWORD i;
     SetLastError(MARK);
-    answer(name, mci_call(wide ? mciSendCommandW : mciSendCommandA, device, msg, flags, params));
+    answer(name, mci_call(wide ? send_w : send_a, device, msg, flags, params));
     for (i = 0; i < count; i++) {
         put(i == 0 ? " params=" : ",");
         put_hex((DWORD)params[i]);
