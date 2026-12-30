@@ -2,25 +2,22 @@
 //!
 //! オブジェクトはゲストのメモリの COM の区画 ([`sake::win::ole32::com`]) で、その番地から状態を引く。アダプターへの問い
 //! ([`adapter`]) は Windows 実機 (guest/d3d9caps.golden) の答えから作った表を引く。CPU が Lock できる資源の中身はゲストの
-//! メモリに、できない面の中身はホストのメモリに置く ([`image`])。
+//! メモリに、できない面の中身はホストのメモリに置く ([`sake_d3d9_core::d3d9::image`])。
 
 mod adapter;
 pub use sake_d3d9_core::d3d9::cases;
 use sake_user32::desk::Desk;
 use sake_save::Save;
 mod factory;
-mod image;
 mod made;
 mod needs;
 mod object;
 mod perf;
 mod reset;
-mod surface;
 pub(crate) mod validator;
 pub mod vtables;
 
 use sake_d3d9_core::common::table::Table;
-use sake_d3d9_core::common::{D3D_OK, INVALIDCALL};
 
 /// d3d9.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

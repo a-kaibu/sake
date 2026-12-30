@@ -7,6 +7,8 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3d9_core::d3d9::watching::Watching;
+use sake_d3d9_core::d3d9::lending::{LendDc, TakeBack};
+use sake_gdi32::Lent;
 use sake_d3d9_core::d3d9::perf::Marking;
 use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
@@ -60,6 +62,27 @@ impl Carry<D3d9> for NewValidator {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("その場で済む検査器の頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for LendDc {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<Lent, N>, End> {
+        Ok(Carried::Now(super::needs::surface_dc(ctx, self.0)?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Lent, End> {
+        Err(state("その場で済む DC を借りる頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for TakeBack {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        super::needs::drop_surface_dc(ctx, &self.0);
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む DC を返す頼みに、後からの知らせが届いた"))
     }
 }
 
