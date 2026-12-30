@@ -5,7 +5,10 @@ use sake_windowscodecs_core::object::releasing;
 use sake_windowscodecs_core::object::calls as unknown;
 use super::*;
 use sake::win::step::Guest;
-use sake_windowscodecs_core::lock::calls;
+use sake_windowscodecs_core::lock::calls as locked;
+use sake_windowscodecs_core::bitmap::calls::locking::{LockBitmap, Supplied, Wanted};
+use sake::win::step::{Operation, Step, concluded};
+use sake_winapi::invoke::Invoke;
 pub(crate) use sake_windowscodecs_core::bitmap::Lock;
 pub(super) use sake_windowscodecs_core::bitmap::Place;
 
@@ -17,78 +20,98 @@ pub static IWICBITMAPLOCK: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", pure(locks) calls::get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", pure(locks) calls::get_stride)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetDataPointer", pure(locks) calls::get_data_pointer)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetPixelFormat", pure(locks) calls::get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", pure(locks) locked::get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", pure(locks) locked::get_stride)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetDataPointer", pure(locks) locked::get_data_pointer)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetPixelFormat", pure(locks) locked::get_pixel_format)),
     ],
 };
 
-/// IWICBitmap::Lock。
-///
-/// # 契約
-/// - 拒む: ビットマップでない物なら `End`。矩形を読めないか出力先に書けなければ access violation
-/// - 後: 出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。共有メモリのビットマップを書く据え付けは E_ACCESSDENIED。他は据え付けの物を書いて S_OK @test(sake::guests wicsection::the_default_host_matches_windows) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)
-/// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
-pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
-    if view::source_of(ctx, this.0).is_some() {
-        return replied(view::lock(ctx, this.0, rect, flags.0, out));
-    }
-    if let Some(source) = lazy::source_of(ctx, this.0) {
-        let then = lazy::Use::Lock { rect: rect.get(), flags: flags.0, out: out.get() };
-        return replied(given(out).and_then(|()| lazy::fill(ctx, source, this.0, then)));
-    }
-    settled(locked(ctx, this.0, rect, flags.0, out))
+/// IWICBitmap::Lock の借りる状態。
+pub(super) fn locking<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::locking::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::locking::State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
 }
 
-/// [`lock`] の中身。
+/// 呼んでいる方法の名前。
+const API: &str = "IWICBitmap::Lock";
+
+/// ゲストの関数を呼ばず、源も写さない頼みをその場で済ませる。
 ///
 /// # 契約
-/// - 拒む: [`lock`] の拒むもの
-/// - 後: 出力先に据え付けの物 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, u32, Va) -> Result<(), Halt>)]
-pub(super) fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32, out: Va) -> Result<(), Halt> {
-    const API: &str = "IWICBitmap::Lock";
-    given(out)?;
-    let access = Access::of(flags)?;
-    let (size, format) = {
-        let bitmap = bitmap_at(ctx, API, this)?;
-        (bitmap.size, bitmap.format)
-    };
-    let rect = inside(source::words_at(ctx, rect, size)?, size)?;
-    let locks = bitmap_at(ctx, API, this)?.locks.locked(access)?;
-    load(ctx, API, this)?;
-    if access.write && matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::Section { .. }) {
-        return Err(Refusal::AccessDenied.into());
-    }
-    if !matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::View(_)) {
-        loads::bitmap(ctx)?;
-    }
-    let row = format.row_bytes(rect.size.width);
-    let first = column(format, rect.x);
-    let lock = match bitmap_at(ctx, API, this)?.pixels {
-        Pixels::Held(held) | Pixels::Section { held, .. } if first.aligned => {
-            let across = u32::try_from(first.byte).map_err(|_| Refusal::ValueOverflow)?;
-            let bytes = u32::try_from(Lines { row, stride: held.stride, height: rect.size.height }.span()).map_err(|_| Refusal::ValueOverflow)?;
-            Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: grid(held).shifted(across).row(rect.y), bytes, place: Place::Inside }
+/// - 前: `wanted` は [`Wanted::Fill`] と [`Wanted::Call`] でない @caller
+/// - 拒む: 源を読めないか画素を置けなければその答え
+/// - 後: 済んだ値 @test(sake::guests wicbitmap::the_default_host_matches_windows)
+fn fulfilled(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supplied, Halt> {
+    Ok(match wanted {
+        Wanted::Load { this } => {
+            load(ctx, API, this)?;
+            Supplied::Done
         }
-        Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) | Pixels::Guest(_) => {
+        Wanted::Notice => {
+            loads::bitmap(ctx)?;
+            Supplied::Done
+        }
+        Wanted::Placed { format, size } => Supplied::Block(placed(ctx, format, size)?),
+        Wanted::Copy { this, rect } => {
             let read = source::rows(ctx, API, this, rect)?;
+            let format = bitmap_at(ctx, API, this)?.format;
             let block = placed(ctx, format, rect.size)?;
             let row = source::row_len(format, rect.size.width)?;
             for (line, y) in read.bytes.chunks(row.max(1)).zip(0..) {
                 write(ctx, Va::new(grid(block).row(y)), line)?;
             }
-            let bytes = grid(block).wrapped_area(rect.size.height);
-            Lock { bitmap: this, size: rect.size, format, stride: block.stride, at: block.at, bytes, place: if access.write { Place::Back(rect) } else { Place::Copy } }
+            Supplied::Block(block)
         }
-    };
-    bitmap_mut(ctx, API, this)?.locks = locks;
-    retain(ctx, API, this)?;
-    let addr = made(ctx, Object::Lock(lock))?;
-    write(ctx, out, &addr.to_le_bytes())
+        Wanted::Return { at } => {
+            ctx.heap_return(at, "据え付けの置き場")?;
+            Supplied::Done
+        }
+        Wanted::Object(object) => Supplied::Made(made(ctx, *object)?),
+        Wanted::Fill { .. } | Wanted::Call(_) => return Err(state("その場で済まない据え付けの頼み").into()),
+    })
+}
+
+impl Carry<Windowscodecs> for Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+        match self {
+            Self::Fill { this, source, rect, flags, out } => Ok(Carried::Later(replied(lazy::fill(ctx, source, this, lazy::Use::Lock { rect, flags, out }))?)),
+            Self::Call(invoke) => Ok(match Carry::<Windowscodecs>::carry(invoke, ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(Supplied::Returned(returned), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+            wanted @ (Self::Load { .. } | Self::Notice | Self::Placed { .. } | Self::Copy { .. } | Self::Return { .. } | Self::Object(_)) => {
+                let done = fulfilled(ctx, wanted);
+                carried_on(done, keep)
+            }
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Supplied, End> {
+        <Invoke as Carry<Windowscodecs>>::received(arrived).map(Supplied::Returned)
+    }
+}
+
+/// 写し終えたビットマップの Lock。その場で済む頼みだけが出る。
+///
+/// # 契約
+/// - 前: `this` は写し終えたビットマップ @caller
+/// - 拒む: [`LockBitmap`] の拒むもの
+/// - 後: [`LockBitmap`] の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
+pub(crate) fn lock_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: (ComObject, Va, Flags, Va)) -> Result<Reply, Halt> {
+    let mut step = LockBitmap::start(locking(ctx), args);
+    loop {
+        match step {
+            Ok(Step::Done(answer)) => return Ok(concluded(ctx, API, Ok(answer))?),
+            Ok(Step::Ask(wanted, next)) => {
+                let supplied = fulfilled(ctx, wanted)?;
+                step = LockBitmap::resume(locking(ctx), next, supplied);
+            }
+            Err(halt) => return Ok(concluded(ctx, API, Err(halt))?),
+        }
+    }
 }
 
 /// 消した据え付けを外す: 書き戻し、別のブロックを返す。
@@ -133,30 +156,16 @@ pub(super) fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, re
     Ok(())
 }
 
-/// ビットマップ `this` を `access` で据え付けて、写しのブロック `block` の据え付けの物を作る。
-///
-/// # 契約
-/// - 拒む: 重ねられない据え付けは `AlreadyLocked`
-/// - 後: 据え付けの物のポインタ。外すとブロックを返し、書いた画素は捨てる @test(sake::guests wicview::the_default_host_matches_windows)
-pub(crate) fn attach(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, access: Access, size: Size, block: Held) -> Result<u32, Halt> {
-    let bitmap = bitmap_at(ctx, api, this)?;
-    let (format, locks) = (bitmap.format, bitmap.locks.locked(access)?);
-    bitmap_mut(ctx, api, this)?.locks = locks;
-    retain(ctx, api, this)?;
-    let bytes = grid(block).wrapped_area(size.height);
-    Ok(made(ctx, Object::Lock(Lock { bitmap: this, size, format, stride: block.stride, at: block.at, bytes, place: Place::Copy }))?)
-}
-
 /// 据え付けの方法の借りる状態。
-fn locks<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+fn locks<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> locked::State<'a> {
     let process = ctx.process();
     let (windowscodecs, _, _, env) = ctx.layers();
-    calls::State { locks: windowscodecs, guest: Guest::new(env, process) }
+    locked::State { locks: windowscodecs, guest: Guest::new(env, process) }
 }
 
-impl calls::Holds for Windowscodecs {
-    fn held(&self, at: u32) -> Option<calls::Held> {
+impl locked::Holds for Windowscodecs {
+    fn held(&self, at: u32) -> Option<locked::Held> {
         let Some(Object::Lock(lock)) = self.objects.kind_ref(at) else { return None };
-        Some(calls::Held { size: (lock.size.width, lock.size.height), stride: lock.stride, bytes: lock.bytes, at: lock.at, format: guid_of(lock.format) })
+        Some(locked::Held { size: (lock.size.width, lock.size.height), stride: lock.stride, bytes: lock.bytes, at: lock.at, format: guid_of(lock.format) })
     }
 }
