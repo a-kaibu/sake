@@ -72,7 +72,7 @@ pub(super) fn read_key(state: &mut dyn Modules, width: Width, given: Va) -> Resu
     match key_at(state.guest(), (width, given.get()), Hash::Number) {
         Ok(key) => Ok(Ok(key)),
         Err(Halt::Fault(_)) => Ok(Err(Answer::fail(WinError::INVALID_PARAMETER, 0))),
-        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => Err(other),
+        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => Err(other),
     }
 }
 

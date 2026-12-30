@@ -105,6 +105,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
 pub(crate) fn stopped(api: &'static str, halt: Halt) -> End {
     match halt {
         Halt::Refused(case) => unsupported(api, case),
+        Halt::Storage(error) => End::Host(error),
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Exhausted(resource) => End::Limit(resource),
         Halt::Fault(_) => state("描画のメモリの障害"),

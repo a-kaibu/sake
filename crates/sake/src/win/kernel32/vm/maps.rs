@@ -36,6 +36,7 @@ pub const fn ended(api: &'static str, halt: Halt) -> End {
         Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
         Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
         Halt::Exhausted(resource) => End::Limit(resource),
+        Halt::Storage(error) => End::Host(error),
         Halt::Broken(broken) => End::Broken(broken),
     }
 }

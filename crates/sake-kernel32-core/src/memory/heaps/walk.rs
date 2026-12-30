@@ -35,7 +35,7 @@ fn kind_of(flags: u16) -> Kind {
 fn untouched(halt: Halt) -> Halt {
     match halt {
         Halt::Fault(_) => Halt::Refused(Kernel32Case::UnreadableWritableMemory.into()),
-        Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_) => halt,
+        Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_) => halt,
     }
 }
 

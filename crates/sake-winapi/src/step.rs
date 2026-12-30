@@ -5,6 +5,7 @@
 //!
 //! 状態は一手ごとに借り直す。手続きは何でも変えられるので、手をまたいで持ち越すのは続きに書いた値だけである。
 
+use sake_core::host::StorageError;
 use sake_core::end::{Broken, Case};
 use sake_isa::MemFault;
 use sake_save::Save;
@@ -74,6 +75,8 @@ pub enum Halt {
     Refused(Case),
     /// 資源の上限。
     Exhausted(kome::Resource),
+    /// ホストの記憶域が、ゲストの結果にならない失敗を返した。
+    Storage(StorageError),
     /// 内部の障害。
     Broken(Broken),
 }
@@ -95,7 +98,7 @@ impl From<kome::Error> for Halt {
 pub fn refuse_fault<T>(result: Result<T, Halt>, reason: impl Into<Case>) -> Result<T, Halt> {
     match result {
         Err(Halt::Fault(_)) => Err(Halt::Refused(reason.into())),
-        other @ (Ok(_) | Err(Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => other,
+        other @ (Ok(_) | Err(Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => other,
     }
 }
 

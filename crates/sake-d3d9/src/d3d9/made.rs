@@ -162,6 +162,7 @@ pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
     match halt {
         Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
         Halt::Exhausted(resource) => End::Limit(resource),
+        Halt::Storage(error) => End::Host(error),
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Fault(_) => state("番地の例外を返せない所で番地を読み書きした"),
     }

@@ -44,6 +44,7 @@ pub const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End>
         Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
         Halt::Exhausted(resource) => Err(End::Limit(resource)),
+        Halt::Storage(error) => Err(End::Host(error)),
         Halt::Broken(broken) => Err(End::Broken(broken)),
     }
 }
