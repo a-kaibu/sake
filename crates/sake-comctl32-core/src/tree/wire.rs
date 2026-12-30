@@ -1,5 +1,6 @@
 //! 32 ビットの ANSI の構造体の語の並び (TVITEMA・TVINSERTSTRUCTA・NMTREEVIEWA・NMTVDISPINFOA・NMTVKEYDOWN)。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use super::ItemId;
 
@@ -102,6 +103,19 @@ pub fn tree_notice(header: Header, action: u32, old: Option<Item>, new: Option<I
     words.extend_from_slice(&shown(old));
     words.extend_from_slice(&shown(new));
     words.extend_from_slice(&[0, 0]);
+    bytes(&words)
+}
+
+/// 引きずりの始まりの NMTREEVIEWA: 移る先の欄に引きずる項目、点に押した所。
+///
+/// # 契約
+/// - 後: 26 語で、最後の 2 語が点 @test(tests::notifications_have_the_documented_size)
+#[must_use]
+pub fn drag_notice(header: Header, item: Item, at: Point<i32>) -> Vec<u8> {
+    let mut words = vec![header.from, header.id, header.code, 0];
+    words.extend_from_slice(&shown(None));
+    words.extend_from_slice(&item.words());
+    words.extend_from_slice(&[at.x.cast_unsigned(), at.y.cast_unsigned()]);
     bytes(&words)
 }
 

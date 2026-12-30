@@ -14,6 +14,10 @@ pub enum Action {
     Message,
     /// キーから (TVC_BYKEYBOARD)。
     Keyboard,
+    /// マウスから (TVC_BYMOUSE)。
+    Mouse,
+    /// 選びの無い木が焦点を受けて、一番上の項目を選ぶ (action は 0x1000)。
+    Focus,
 }
 
 /// 展開の向き。

@@ -5,7 +5,7 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::step::Ask;
 
 use super::super::flow::Flow;
-use super::{Canvas, Facts, Painting, items};
+use super::{Canvas, Facts, Painting, Press, items};
 
 /// メッセージを渡す関数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +76,18 @@ pub enum Call {
     Draw(Box<Canvas>),
     /// InvalidateRect (窓の全体、地は消さない)。
     Invalidate(Hwnd),
+    /// SetFocus。
+    Focus(Hwnd),
+    /// SetCapture。
+    Capture(Hwnd),
+    /// ReleaseCapture。
+    Release,
+    /// 窓のマウスのメッセージを一つ取り出す PeekMessageW。入れ物は MSG。
+    Peek(Hwnd),
+    /// WaitMessage。
+    Wait,
+    /// GetMessagePos。
+    MessagePos,
 }
 
 /// 頼みの答え。
@@ -120,6 +132,10 @@ pub enum After {
     Flow,
     /// 決まった値。
     Value(u32),
+    /// 焦点を受けて選んだ後に、NM_SETFOCUS を知らせる。
+    Focused(Message),
+    /// マウスで選んだか開いた後に、焦点を移して 0。
+    Focus,
 }
 
 /// 進みかけの手順。
@@ -166,4 +182,8 @@ pub enum Next {
     Lettered(Box<Painting>, u32),
     /// 描き終えた。
     Drawn(Box<Painting>),
+    /// マウスの押しの続き。
+    Mouse(Box<Press>),
+    /// 頼んだことが終わったら、焦点を移して答える。
+    Focusing(Hwnd),
 }

@@ -33,11 +33,23 @@ mod wm {
     pub const NOTIFY_FORMAT: u32 = 0x0055;
     pub const IME_SET_CONTEXT: u32 = 0x0281;
     pub const IME_NOTIFY: u32 = 0x0282;
+    pub const SET_CURSOR: u32 = 0x0020;
+    pub const MOUSE_ACTIVATE: u32 = 0x0021;
+    pub const NC_HIT_TEST: u32 = 0x0084;
+    pub const CONTEXT_MENU: u32 = 0x007B;
+    pub const MOUSE_MOVE: u32 = 0x0200;
+    pub const LEFT_UP: u32 = 0x0202;
+    pub const RIGHT_UP: u32 = 0x0205;
+    pub const MIDDLE_DOWN: u32 = 0x0207;
+    pub const MIDDLE_UP: u32 = 0x0208;
+    pub const CAPTURE_CHANGED: u32 = 0x0215;
 }
 
 /// NF_QUERY と NFR_ANSI。
 const NF_QUERY: u32 = 3;
 const NFR_ANSI: u32 = 1;
+/// TVS_DISABLEDRAGDROP。
+const TVS_DISABLEDRAGDROP: u32 = 0x0010;
 /// DLGC_WANTARROWS | DLGC_WANTCHARS。
 const DLG_CODE: u32 = 0x0081;
 /// 受け付ける TVS_* の様式。
@@ -51,8 +63,8 @@ const WS_VSCROLL: u32 = 0x0020_0000;
 const TV_FIRST: u32 = 0x1100;
 const TV_LAST: u32 = 0x1140;
 
-/// 変化の後の後始末: 縦のスクロールバーの有る無しを行の数に合わせてから `value` を答える。
-pub(super) fn finish(control: &Control, message_hwnd: sake_winapi::args::Hwnd, facts: Facts, value: u32) -> Stepped {
+/// 縦のスクロールバーの有る無しを行の数に合わせる頼み。合っていれば `None`。横にはみ出る名前は測っていない。
+fn scrollbar(control: &Control, hwnd: sake_winapi::args::Hwnd, facts: Facts) -> Result<Option<Call>, sake_winapi::step::Halt> {
     let rows = control.tree.rows();
     let needed = rows.len() > control.tree.page(client(facts));
     for row in &rows {
@@ -63,10 +75,23 @@ pub(super) fn finish(control: &Control, message_hwnd: sake_winapi::args::Hwnd, f
             return refused(Comctl32Case::TreeWidth);
         }
     }
-    if needed != (facts.style & WS_VSCROLL != 0) {
-        return Ok(Step::Ask(Call::Scrollbar { hwnd: message_hwnd, shown: needed }, Next::Answer(message_hwnd, value)));
+    Ok((needed != (facts.style & WS_VSCROLL != 0)).then_some(Call::Scrollbar { hwnd, shown: needed }))
+}
+
+/// 変化の後の後始末: 縦のスクロールバーを合わせてから `value` を答える。
+pub(super) fn finish(control: &Control, hwnd: sake_winapi::args::Hwnd, facts: Facts, value: u32) -> Stepped {
+    match scrollbar(control, hwnd, facts)? {
+        Some(call) => Ok(Step::Ask(call, Next::Answer(hwnd, value))),
+        None => done(value),
     }
-    done(value)
+}
+
+/// 後始末の後で焦点を移して 0 を答える。
+pub(super) fn finish_focusing(control: &Control, hwnd: sake_winapi::args::Hwnd, facts: Facts) -> Stepped {
+    match scrollbar(control, hwnd, facts)? {
+        Some(call) => Ok(Step::Ask(call, Next::Focusing(hwnd))),
+        None => Ok(Step::Ask(Call::Focus(hwnd), Next::Answer(hwnd, 0))),
+    }
 }
 
 /// メッセージ `message` を扱う。
@@ -74,7 +99,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     let Message { hwnd, message: number, wparam, lparam, .. } = message;
     match number {
         wm::CREATE => return create(state, message, facts),
-        wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY => {
+        wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY | wm::SET_CURSOR | wm::MOUSE_ACTIVATE | wm::NC_HIT_TEST | wm::CONTEXT_MENU | wm::MOUSE_MOVE | wm::LEFT_UP | wm::RIGHT_UP | wm::MIDDLE_DOWN | wm::MIDDLE_UP | wm::CAPTURE_CHANGED => {
             return Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned));
         }
         wm::NC_DESTROY => {
@@ -88,6 +113,10 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     if super::paint::paints(number) {
         return super::paint::start(state, message, facts);
     }
+    if super::mouse::handles(number) {
+        held(state.trees, hwnd)?.stale |= changes(number);
+        return super::mouse::handle(state, message, facts);
+    }
     let control = held(state.trees, hwnd)?;
     control.stale |= changes(number);
     match number {
@@ -100,7 +129,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
             control.tree.scroll_to(top, client(facts));
             finish(control, hwnd, facts, 0)
         }
-        wm::SET_FOCUS | wm::KILL_FOCUS => notify::focus(control, message, facts),
+        wm::SET_FOCUS | wm::KILL_FOCUS => notify::focus(state, message, facts),
         wm::GET_DLG_CODE => done(DLG_CODE),
         wm::GET_FONT => done(control.font),
         wm::KEY_DOWN => notify::key_down(control, message, facts),
@@ -113,13 +142,13 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
 /// 見た目を変えうるメッセージ (TVM_INSERTITEMA・DELETEITEM・EXPAND・SETINDENT・SELECTITEM・SETITEMA・SORTCHILDREN・
 /// ENSUREVISIBLE・SETITEMHEIGHT と、キーと焦点と大きさ)。
 const fn changes(message: u32) -> bool {
-    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE)
+    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0115 | 0x0201 | 0x0203 | 0x0204 | 0x020A)
 }
 
 /// WM_CREATE: 様式と親を確かめて状態を作り、書体を作る。
 fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let style = facts.style & 0xFFFF;
-    if style & !(TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS) != 0 {
+    if style & !(TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_DISABLEDRAGDROP) != 0 {
         return refused(Comctl32Case::TreeStyle);
     }
     let Some(parent) = facts.parent else {

@@ -2,7 +2,7 @@ use sake_geom::{Point, Rect};
 
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
-use super::metrics::{Client, hit};
+use super::metrics::{Client, dragged, hit};
 
 mod model;
 use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Text, Tree};
@@ -209,4 +209,13 @@ fn sorting_orders_by_name() {
     }
     assert_eq!(tree.sort(None), Ok(true));
     assert_eq!(tree.roots(), [ItemId(2), ItemId(3), ItemId(1)]);
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_drag_leaves_the_square(x in -100..100_i32, y in -100..100_i32, dx in -20..20_i32, dy in -20..20_i32) {
+        let down = Point { x, y };
+        let at = Point { x: x.saturating_add(dx), y: y.saturating_add(dy) };
+        proptest::prop_assert_eq!(dragged(down, at), dx.abs() > 4 || dy.abs() > 4);
+    }
 }

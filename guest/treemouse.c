@@ -112,12 +112,11 @@ static void report(DWORD answer) {
     shown();
 }
 
-/* 押しを送る。上げは先に投函しておく。 */
-static void press(const char *name, UINT down, UINT up, WPARAM keys, int x, int y) {
+/* 列に積んであるメッセージを残したまま押しを送る。上げはその後ろに投函する。 */
+static void press_queued(const char *name, UINT down, UINT up, WPARAM keys, int x, int y) {
     DWORD answer;
     put(name);
     put(":\r\n");
-    pump();
     PostMessageA(tree, up, 0, point(x, y));
     pressed.x = x;
     pressed.y = y;
@@ -125,6 +124,12 @@ static void press(const char *name, UINT down, UINT up, WPARAM keys, int x, int 
     answer = (DWORD)SendMessageA(tree, down, keys, point(x, y));
     logging = FALSE;
     report(answer);
+}
+
+/* 押しを送る。上げは先に投函しておく。 */
+static void press(const char *name, UINT down, UINT up, WPARAM keys, int x, int y) {
+    pump();
+    press_queued(name, down, up, keys, x, y);
 }
 
 static void send(const char *name, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -135,6 +140,12 @@ static void send(const char *name, UINT message, WPARAM wparam, LPARAM lparam) {
     answer = (DWORD)SendMessageA(tree, message, wparam, lparam);
     logging = FALSE;
     report(answer);
+}
+
+/* 焦点を親へ戻してから木を壊す。 */
+static void close_tree(HWND parent) {
+    SetFocus(parent);
+    DestroyWindow(tree);
 }
 
 static void clicks(HWND parent) {
@@ -158,7 +169,8 @@ static void clicks(HWND parent) {
     clicked = 0;
     send("up.alone", 0x0202u, 0, point(45, 8));
     send("move", 0x0200u, 0, point(45, 8));
-    DestroyWindow(tree);
+    send("right.up.alone", 0x0205u, 0, point(45, 8));
+    close_tree(parent);
 }
 
 static void drags(HWND parent) {
@@ -172,7 +184,7 @@ static void drags(HWND parent) {
     logging = FALSE;
     pump();
     shown();
-    DestroyWindow(tree);
+    close_tree(parent);
     open(parent, 0x0017u);
     pump();
     put("drag.disabled:\r\n");
@@ -183,7 +195,7 @@ static void drags(HWND parent) {
     logging = FALSE;
     pump();
     shown();
-    DestroyWindow(tree);
+    close_tree(parent);
 }
 
 /* 右のボタンの引きずりと、焦点の無い木の選び済みの項目の押し。 */
@@ -206,7 +218,7 @@ static void others(HWND parent) {
     press("control.label", 0x0201u, 0x0202u, 9, 45, 26);
     press("shift.label", 0x0201u, 0x0202u, 5, 45, 44);
     press("middle.label", 0x0207u, 0x0208u, 0x10, 45, 26);
-    DestroyWindow(tree);
+    close_tree(parent);
 }
 
 /* 押した点からの動きの幅と、引きずりの前の Esc。 */
@@ -221,21 +233,29 @@ static void reach(HWND parent) {
         field("y", (DWORD)offsets[at][1]);
         put("\r\n");
         PostMessageA(tree, 0x0200u, 1, point(45 + offsets[at][0], 8 + offsets[at][1]));
-        press("moved", 0x0201u, 0x0202u, 1, 45, 8);
-        DestroyWindow(tree);
+        press_queued("moved", 0x0201u, 0x0202u, 1, 45, 8);
+        close_tree(parent);
     }
     open(parent, 0x0007u);
     pump();
     PostMessageA(tree, 0x0100u, 0x1B, 0);
     PostMessageA(tree, 0x0200u, 1, point(90, 40));
-    press("escape", 0x0201u, 0x0202u, 1, 45, 8);
-    DestroyWindow(tree);
+    press_queued("escape", 0x0201u, 0x0202u, 1, 45, 8);
+    {
+        MSG msg;
+        DWORD left = 0;
+        while (PeekMessageA(&msg, NULL, 0x0100u, 0x0109u, 1)) {
+            left++;
+        }
+        line("  keys.left", left != 0);
+    }
+    close_tree(parent);
     open(parent, 0x0007u);
     pump();
     PostMessageA(tree, 0x0204u, 2, point(45, 8));
     PostMessageA(tree, 0x0200u, 3, point(90, 40));
-    press("other.button", 0x0201u, 0x0202u, 1, 45, 8);
-    DestroyWindow(tree);
+    press_queued("other.button", 0x0201u, 0x0202u, 1, 45, 8);
+    close_tree(parent);
 }
 
 /* 焦点の無い木の名前でない所の押し、右の押し、ボタンのダブルクリック。 */
@@ -250,12 +270,12 @@ static void unfocused(HWND parent) {
         press("right.unfocused", 0x0204u, 0x0205u, 2, xs[at], at == 2 ? 75 : 26);
         SetFocus(parent);
         press("double.unfocused", 0x0203u, 0x0202u, 1, xs[at], at == 2 ? 75 : 26);
-        DestroyWindow(tree);
+        close_tree(parent);
     }
     open(parent, 0x0007u);
     press("double.button", 0x0203u, 0x0202u, 1, 8, 8);
     press("right.button", 0x0204u, 0x0205u, 2, 8, 8);
-    DestroyWindow(tree);
+    close_tree(parent);
 }
 
 /* 行の多い木の送り。 */
@@ -263,7 +283,7 @@ static void tall(HWND parent) {
     int at;
     open(parent, 0x0007u);
     for (at = 0; at < 30; at++) {
-        insert((HANDLE)0xFFFF0000u, "more", 9, 0);
+        insert((HANDLE)0xFFFF0000u, "more", 100 + at, 0);
     }
     send("page.down", 0x0115u, 3, 0);
     send("page.down.again", 0x0115u, 3, 0);
@@ -272,7 +292,12 @@ static void tall(HWND parent) {
     send("wheel.up.part", 0x020Au, 0x003C0000u, point(10, 10));
     send("wheel.down.two", 0x020Au, 0xFF100000u, point(10, 10));
     send("wheel.down.third", 0x020Au, 0xFFD80000u, point(10, 10));
-    DestroyWindow(tree);
+    send("wheel.up", 0x020Au, 0x00780000u, point(10, 10));
+    send("wheel.up.again", 0x020Au, 0x00780000u, point(10, 10));
+    send("wheel.down", 0x020Au, 0xFF880000u, point(10, 10));
+    send("wheel.down.again", 0x020Au, 0xFF880000u, point(10, 10));
+    send("wheel.up.after", 0x020Au, 0x00780000u, point(10, 10));
+    close_tree(parent);
 }
 
 static void scrolls(HWND parent) {
@@ -295,7 +320,7 @@ static void scrolls(HWND parent) {
     send("wheel.part", 0x020Au, 0xFFC40000u, point(10, 10));
     send("wheel.part.again", 0x020Au, 0xFFC40000u, point(10, 10));
     send("horizontal", 0x0114u, 1, 0);
-    DestroyWindow(tree);
+    close_tree(parent);
 }
 
 void entry(void) {

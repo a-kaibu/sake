@@ -1,7 +1,8 @@
 use proptest::prelude::*;
 
-use super::{Header, ITEM_WORDS, Item, Prepaint, custom_draw, display_notice, handle, key_notice, plain_notice, tree_notice};
+use super::{Header, ITEM_WORDS, Item, Prepaint, custom_draw, display_notice, drag_notice, handle, key_notice, plain_notice, tree_notice};
 use crate::tree::ItemId;
+use sake_geom::Point;
 
 proptest! {
     #[test]
@@ -19,6 +20,8 @@ proptest! {
         prop_assert_eq!(display_notice(header, item).len(), 52);
         prop_assert_eq!(key_notice(header, key).len(), 18);
         prop_assert_eq!(plain_notice(header).len(), 12);
+        let dragged = drag_notice(header, item, Point { x: 45, y: 8 });
+        prop_assert_eq!(dragged.len(), 104);
         let prepaint = Prepaint { dc: from, width: 123, height: 100 };
         prop_assert_eq!(custom_draw(header, prepaint).len(), 60);
     }

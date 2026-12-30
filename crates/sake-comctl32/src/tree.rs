@@ -24,6 +24,13 @@ const API: &str = "TreeProc";
 const PAINTSTRUCT: usize = 64;
 /// WM_NOTIFY。
 const WM_NOTIFY: u32 = 0x004E;
+/// MSG の大きさ。
+const MSG: usize = 28;
+/// WM_MOUSEFIRST と WM_MOUSELAST。
+const WM_MOUSEFIRST: u32 = 0x0200;
+const WM_MOUSELAST: u32 = 0x020E;
+/// PM_REMOVE。
+const PM_REMOVE: u32 = 0x0001;
 /// SB_VERT。
 const SB_VERT: u32 = 1;
 
@@ -86,6 +93,15 @@ impl Carry<Comctl32> for Call {
             Self::Draw(canvas) => {
                 draw::draw(ctx, &canvas)?;
                 value(0)
+            }
+            Self::Focus(hwnd) => return call(ctx, "SetFocus", vec![Arg::Value(hwnd.0)], keep.then()).map(Carried::Later),
+            Self::Capture(hwnd) => return call(ctx, "SetCapture", vec![Arg::Value(hwnd.0)], keep.then()).map(Carried::Later),
+            Self::Release => return call(ctx, "ReleaseCapture", Vec::new(), keep.then()).map(Carried::Later),
+            Self::Wait => return call(ctx, "WaitMessage", Vec::new(), keep.then()).map(Carried::Later),
+            Self::MessagePos => return call(ctx, "GetMessagePos", Vec::new(), keep.then()).map(Carried::Later),
+            Self::Peek(hwnd) => {
+                let args = vec![Arg::Block(vec![0; MSG]), Arg::Value(hwnd.0), Arg::Value(WM_MOUSEFIRST), Arg::Value(WM_MOUSELAST), Arg::Value(PM_REMOVE)];
+                return call(ctx, "PeekMessageW", args, keep.then()).map(Carried::Later);
             }
             Self::Delete(font) => {
                 sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));

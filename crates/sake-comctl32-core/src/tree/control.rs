@@ -19,10 +19,12 @@ use crate::cases::Comctl32Case;
 mod items;
 mod keys;
 mod messages;
+mod mouse;
 mod notify;
 mod paint;
 mod steps;
 
+pub use mouse::Press;
 pub use paint::{Canvas, Name, Painting};
 pub use steps::{Forward, Call, Replied, Message, After, Running, Next};
 
@@ -143,7 +145,8 @@ impl Operation for TreeProc {
             Next::Answer(hwnd, _) => Some(*hwnd),
             Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message) | Next::Displayed(message, _) => Some(message.hwnd),
             Next::Resumed(running, _) => Some(running.hwnd),
-            Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) => None,
+            Next::Mouse(press) => Some(press.hwnd()),
+            Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) | Next::Focusing(_) => None,
         };
         let step = go(View { trees: &mut *trees, guest: guest.reborrow() }, next, reply)?;
         // 手順を終える前に、見た目が変わりうるなら描き直しを頼む。
@@ -176,6 +179,8 @@ fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
             (Next::Customised(painting, brush), Replied::Told { result, .. }) => paint::customised(state, *painting, brush, result),
             (Next::Lettered(painting, brush), Replied::Value(tall)) => paint::lettered(state, *painting, brush, tall.cast_signed()),
             (Next::Drawn(painting), _) => paint::drawn(*painting),
+            (Next::Mouse(press), reply) => mouse::resume(state, *press, reply),
+            (Next::Focusing(hwnd), _) => Ok(Step::Ask(Call::Focus(hwnd), Next::Answer(hwnd, 0))),
             _ => refused(Comctl32Case::TreeMessage),
         }
 }

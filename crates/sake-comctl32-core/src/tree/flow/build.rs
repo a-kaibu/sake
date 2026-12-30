@@ -38,7 +38,7 @@ impl Tree {
     pub fn fold(&self, item: ItemId, fold: Fold, action: Action) -> Result<Flow, Unmeasured> {
         let node = self.node(item).ok_or(Unmeasured::NoItem)?;
         let open = node.state() & EXPANDED != 0;
-        let tell = action == Action::Keyboard || node.state() & EXPANDEDONCE == 0;
+        let tell = action != Action::Message || node.state() & EXPANDEDONCE == 0;
         let mut steps = Vec::new();
         match fold {
             Fold::Expand if open => return Ok(Flow::answered(1)),

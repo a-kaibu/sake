@@ -85,6 +85,18 @@ pub struct Client {
     pub height: i32,
 }
 
+/// 引きずりとみなす、押した点からの幅 (SM_CXDRAG と SM_CYDRAG)。
+const DRAG_REACH: i32 = 4;
+
+/// `down` で押したボタンが `at` まで動いたら引きずりか。
+///
+/// # 契約
+/// - 後: 横か縦の差が幅を超えたら真 @test(tests::a_drag_leaves_the_square)
+#[must_use]
+pub const fn dragged(down: Point<i32>, at: Point<i32>) -> bool {
+    down.x.abs_diff(at.x) > DRAG_REACH.unsigned_abs() || down.y.abs_diff(at.y) > DRAG_REACH.unsigned_abs()
+}
+
 /// 当たりの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hit {
