@@ -2,16 +2,18 @@
 
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::{HandleOut, WordOut};
 use sake::win::Reply;
 use sake::win::args::Flags;
 use sake::win::ctx::Ctx;
+use sake_cng_core::Placed;
 use sake_cng_core::ncrypt::Opening;
 use sake_cng_core::ncrypt::named::{Lookup, NO_MORE_ITEMS, Walking, walk_refusal};
 use sake_cng_core::storage::{INVALID_PARAMETER, SUCCESS};
 
 use super::cases::NcryptCase;
-use super::{Ncrypt, ObjectHandle, put, refused_provider, unsupported};
-use crate::cng_guest::{Refusal, key_name_at, word_at, write};
+use super::{Ncrypt, ObjectHandle, give_handle, give_pointer, refused_key_call, refused_provider, unsupported};
+use crate::cng_guest::{Refusal, key_name_at, pointer_at, pointers, write};
 
 /// `NCryptOpenKey(提供者, 鍵の出力先, 鍵の名前, 旧い鍵の種類, 旗)`。
 ///
@@ -21,20 +23,17 @@ use crate::cng_guest::{Refusal, key_name_at, word_at, write};
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
 pub(super) fn open_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(provider), out, name, Flags(spec), Flags(flags)): (ObjectHandle, Va, Va, Flags, Flags),
+    (ObjectHandle(provider), out, name, Flags(spec), Flags(flags)): (ObjectHandle, HandleOut, Va, Flags, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "NCryptOpenKey";
-    if let Some(refused) = refused_provider(ctx, API, provider)? {
+    if let Some(refused) = refused_key_call(ctx, API, (provider, out))? {
         return Ok(refused);
-    }
-    if out.get() == 0 {
-        return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let name = key_name_at(ctx, Refusal { api: API, case: NcryptCase::UnreadableName.into() }, name)?;
     match ctx.dll_mut().keys.open(Lookup { name: name.as_deref(), spec, flags }).ok_or(unsupported(API, NcryptCase::UnmeasuredOpen))? {
         Ok(key) => {
             ctx.dll_mut().keys.opened_by(Opening { key, provider });
-            put(ctx, API, out, key)?;
+            give_handle(ctx, API, out, key)?;
             Ok(Reply::Return(SUCCESS))
         }
         Err(status) => Ok(Reply::Return(status)),
@@ -50,7 +49,7 @@ pub(super) fn open_key(
 /// - 失敗: 変えうる ctx — 一覧を進めた後で書けずに止まる
 pub(super) fn enum_keys(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(provider), scope, out, state, Flags(flags)): (ObjectHandle, Va, Va, Va, Flags),
+    (ObjectHandle(provider), scope, out, state, Flags(flags)): (ObjectHandle, Va, WordOut, WordOut, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "NCryptEnumKeys";
     let refusal = || Refusal { api: API, case: NcryptCase::UnwritableOutput.into() };
@@ -58,27 +57,27 @@ pub(super) fn enum_keys(
     if let Some(refused) = refused_provider(ctx, API, provider)? {
         return Ok(refused);
     }
-    if out.get() == 0 || state.get() == 0 {
+    if out.at().get() == 0 || state.at().get() == 0 {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     if let Some(status) = walk_refusal(flags, scope.get() != 0) {
-        put(ctx, API, out, 0)?;
+        give_pointer(ctx, API, out, 0)?;
         return Ok(Reply::Return(status));
     }
-    let mut walking = word_at(ctx, refusal(), state)?;
+    let mut walking = pointer_at(ctx, refusal(), state.at(), state.width())?.get();
     if walking == 0 {
         walking = ctx.heap_alloc(4)?.ok_or_else(exhausted)?;
         ctx.dll_mut().keys.start_walk(Walking { state: walking, flags });
-        put(ctx, API, state, walking)?;
+        give_pointer(ctx, API, state, walking)?;
     }
     let Some(found) = ctx.dll_mut().keys.walk(walking).ok_or(unsupported(API, NcryptCase::UnknownWalk))? else {
-        put(ctx, API, out, 0)?;
+        give_pointer(ctx, API, out, 0)?;
         return Ok(Reply::Return(NO_MORE_ITEMS));
     };
-    let size = found.block(0).and_then(|bytes| u32::try_from(bytes.len()).ok()).ok_or_else(exhausted)?;
+    let size = found.block(Placed { base: 0, pointers: pointers(out.width()) }).and_then(|bytes| u32::try_from(bytes.len()).ok()).ok_or_else(exhausted)?;
     let at = ctx.heap_alloc(size)?.ok_or_else(exhausted)?;
-    let bytes = found.block(at).ok_or_else(exhausted)?;
+    let bytes = found.block(Placed { base: at, pointers: pointers(out.width()) }).ok_or_else(exhausted)?;
     write(ctx, refusal(), Va::new(at), &bytes)?;
-    put(ctx, API, out, at)?;
+    give_pointer(ctx, API, out, at)?;
     Ok(Reply::Return(SUCCESS))
 }

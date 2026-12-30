@@ -55,6 +55,12 @@ macro_rules! out_types {
                 self.at
             }
 
+            /// プログラムの番地の幅。
+            #[must_use]
+            pub const fn width(self) -> Word {
+                self.width
+            }
+
             /// 32 ビットの形の書き戻し先か。
             #[must_use]
             pub const fn is_narrow(self) -> bool {
