@@ -1,6 +1,7 @@
 //! 処理の関数に渡す、状態の借用。
 
 use sake_d3d11_core::object::creating::Creating;
+use sake_d3d11_core::object::linking::Linking;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::lives::Objects;
 use sake_d3d11_core::object::Kind;
@@ -34,4 +35,11 @@ pub(crate) fn creating<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Creating<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Creating { objects: &dll.objects, guest: Guest::new(env, process) }
+}
+
+/// インスタンスを作る方法の、オブジェクトの表とゲストのメモリ。
+pub(crate) fn linking<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Linking<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Linking { objects: &mut dll.objects, guest: Guest::new(env, process) }
 }
