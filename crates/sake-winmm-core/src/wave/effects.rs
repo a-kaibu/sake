@@ -1,6 +1,7 @@
 //! 装置を今まで進めて、ホストとカーネルへ知らせることを並べる。
 
 use kome::{Instant, ObjectId};
+use sake_num::host_len;
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke};
@@ -99,6 +100,16 @@ pub fn callback(notify: Notify, notice: Notice) -> Option<Invoke> {
     }
 }
 
+/// 返ったバッファ `header` の通知: 手続きの通知は通知のスレッドの列へ積んで起こし、他は届けることを並べる。
+pub(super) fn notify_done(wave: &mut Wave, handle: Handle, header: u32, effects: &mut Vec<Effect>) {
+    if let Notify::Function { .. } = wave.notify {
+        wave.calls.push_back((WOM_DONE, header));
+        effects.push(Effect::Wake(wave.wake));
+    } else if let Some(effect) = deliver(wave.notify, Notice { message: WOM_DONE, handle: handle.0, param: header }) {
+        effects.push(effect);
+    }
+}
+
 /// 装置 `handle` を今 `now` まで進め、返ったバッファに印を付け、起こすことを並べる。手続きの通知は通知のスレッドの列へ積む。
 ///
 /// # 契約
@@ -113,19 +124,14 @@ pub fn advance(wave: &mut Wave, guest: &mut Guest<'_>, handle: Handle, now: Inst
     let mut effects = Vec::new();
     for (data, len) in progress.played {
         // ゲストがバッファを外していれば、鳴らす音は無音とみなさずに実行を止める。
-        let length = usize::try_from(len).map_err(|_| Halt::Refused(WaveCase::BufferUnreadableBeforePlay.into()))?;
-        let bytes = refuse_fault(guest.read_vec(Va::new(data), length), WaveCase::BufferUnreadableBeforePlay)?;
+        let bytes = refuse_fault(guest.read_vec(Va::new(data), host_len(len)), WaveCase::BufferUnreadableBeforePlay)?;
         effects.push(Effect::Play { stream: handle.0, at: now, bytes });
     }
-    for header in progress.done {
+    for &header in &progress.done {
         mark_returned(guest, header)?;
-        let notice = Notice { message: WOM_DONE, handle: handle.0, param: header };
-        if let Notify::Function { .. } = wave.notify {
-            wave.calls.push_back((WOM_DONE, header));
-            effects.push(Effect::Wake(wave.wake));
-        } else {
-            effects.extend(deliver(wave.notify, notice));
-        }
+    }
+    for header in progress.done {
+        notify_done(wave, handle, header, &mut effects);
     }
     Ok((settled, effects))
 }

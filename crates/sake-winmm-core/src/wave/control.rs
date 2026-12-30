@@ -8,7 +8,7 @@ use sake_winapi::args::{Handle, WaveOut};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::effects::{Asked, Effect, Notice, WOM_CLOSE, WOM_DONE, advance, callback, deliver};
+use super::effects::{Asked, Effect, Notice, WOM_CLOSE, advance, callback, deliver, notify_done};
 use super::open::Notify;
 use super::opened::Wave;
 use super::queue::{Device, Settled};
@@ -78,11 +78,7 @@ fn control(state: Playing<'_>, handle: WaveOut, change: fn(&mut Device, Settled)
     let (settled, mut effects) = advance(wave, &mut guest, Handle(handle.0), now)?;
     for header in change(&mut wave.device, settled) {
         super::headers::mark_returned(&mut guest, header)?;
-        if let Notify::Function { .. } = wave.notify {
-            wave.calls.push_back((WOM_DONE, header));
-        } else {
-            effects.extend(deliver(wave.notify, Notice { message: WOM_DONE, handle: handle.0, param: header }));
-        }
+        notify_done(wave, Handle(handle.0), header, &mut effects);
     }
     effects.push(Effect::Wake(wave.wake));
     Ok(answer(effects, NOERROR))
