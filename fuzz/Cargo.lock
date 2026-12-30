@@ -905,6 +905,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-tablegen",
+ "sake-user32-core",
  "sake-winapi",
 ]
 
