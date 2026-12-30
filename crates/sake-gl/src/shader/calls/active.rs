@@ -22,6 +22,10 @@ fn active(mut state: Glsl<'_>, which: Which, (program, index, room): (u32, u32, 
     });
     match held {
         Some(Some((room, entry))) => {
+            // 大きさ 0 でも、終わりの 0 は書く。
+            if room == 0 {
+                state.guest.write(name, &[0])?;
+            }
             state.copy_text(&entry.name, room, length, name)?;
             state.put(size, Some(entry.size))?;
             state.put(kind, Some(entry.word))
