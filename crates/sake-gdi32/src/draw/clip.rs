@@ -3,6 +3,7 @@
 use sake_gdi32_core::clipping::{self, Clipping};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use super::*;
+use sake_gdi32_core::drawing::Drawing;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 
@@ -11,6 +12,13 @@ pub(crate) fn clipping<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Clipping<'a> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     Clipping { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+/// 描く関数の借りるもの。
+pub(crate) fn drawing_lent<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Drawing<'a> {
+    let (process, bits) = (ctx.core().process, crate::mapping::bits(ctx));
+    let (gdi, _, _, env) = ctx.layers();
+    Drawing { table: gdi, guest: sake::win::step::Guest::new(env, process), bits }
 }
 
 impl sake_gdi32_core::letter::Screen for Gdi {
