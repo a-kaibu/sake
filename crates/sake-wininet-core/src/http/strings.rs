@@ -3,6 +3,7 @@
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 
 use super::case;
 use crate::WininetCase;
@@ -65,6 +66,17 @@ pub(super) fn word(guest: &mut Guest<'_>, at: Va) -> Result<u32, Halt> {
     Ok(u32::from_le_bytes(bytes))
 }
 
+/// 出力先 `at` の番地の幅の番地を読む。4 GiB より上の番地は読めない番地。
+pub(super) fn pointer(guest: &mut Guest<'_>, at: Va, width: Word) -> Result<u32, Halt> {
+    match width {
+        Word::Narrow => word(guest, at),
+        Word::Wide => {
+            let bytes = guest.read::<8>(at).or_fault()?.map_err(|_| case(WininetCase::UnreadableText))?;
+            u32::try_from(u64::from_le_bytes(bytes)).map_err(|_| case(WininetCase::UnreadableText))
+        }
+    }
+}
+
 /// 内のバイトを `kind` の形の単位にする (終わりの 0 は含まない)。`page` は W の答えに使う ANSI のコードページ。
 pub(super) fn shaped(value: &[u8], kind: Kind, page: CodePage) -> Result<Vec<u8>, Halt> {
     match kind {
@@ -107,10 +119,16 @@ pub(super) fn deliver(guest: &mut Guest<'_>, out: Output, mut bytes: Vec<u8>, ki
 
 /// 4 バイトの数の答えを渡し、大きさを 4 にする。入れ物に入らなければ大きさに 4 を書いて偽を返す。
 pub(super) fn deliver_word(guest: &mut Guest<'_>, out: Output, value: u32) -> Result<bool, Halt> {
-    put(guest, out.size, &4u32.to_le_bytes())?;
-    if out.buffer.get() == 0 || out.room < 4 {
+    deliver_bytes(guest, out, &value.to_le_bytes())
+}
+
+/// 数のバイトを渡し、大きさをその長さにする。入れ物に入らなければ大きさにその長さを書いて偽を返す。
+pub(super) fn deliver_bytes(guest: &mut Guest<'_>, out: Output, value: &[u8]) -> Result<bool, Halt> {
+    let length = sake_num::len32(value.len()).ok_or_else(|| case(WininetCase::LongText))?;
+    put(guest, out.size, &length.to_le_bytes())?;
+    if out.buffer.get() == 0 || out.room < length {
         return Ok(false);
     }
-    put(guest, out.buffer, &value.to_le_bytes())?;
+    put(guest, out.buffer, value)?;
     Ok(true)
 }

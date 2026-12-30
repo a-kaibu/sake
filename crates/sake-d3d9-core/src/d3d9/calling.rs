@@ -8,6 +8,7 @@ use super::cases::D3d9Case;
 use super::device::Device;
 use super::object::{Kind, Private};
 use super::surface::Shape;
+use super::texture::Request;
 use crate::common::lives::Refused;
 use crate::common::table::Table;
 
@@ -39,6 +40,13 @@ pub enum Wanted {
     Indices(Buffered),
     /// 画素をゲストのメモリに置く面。
     Plain(Shape),
+    /// テクスチャ。
+    Textured {
+        /// 求め。
+        request: Request,
+        /// 大きい順の段の形。
+        shapes: Vec<Shape>,
+    },
 }
 
 #[cfg(test)]
@@ -47,7 +55,7 @@ impl Wanted {
     pub(crate) fn ready(self) -> Kind {
         match self {
             Wanted::Ready(kind) => kind,
-            Wanted::Vertices(_) | Wanted::Indices(_) | Wanted::Plain(_) => panic!("領域の要る物"),
+            Wanted::Vertices(_) | Wanted::Indices(_) | Wanted::Plain(_) | Wanted::Textured { .. } => panic!("領域の要る物"),
         }
     }
 }

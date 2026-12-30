@@ -81,23 +81,6 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
     Ok(Reply::Return(0))
 }
 
-/// ID2D1RenderTarget::PopLayer。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 一番内側のレイヤーを外して重ねる。違う物か無ければ誤りを覚える @test(sake::guests d2dlayer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn pop_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::PopLayer";
-    if ready(ctx, API, this.0, None)? {
-        let held = change(ctx, API, this.0)?;
-        if held.scene.pop_layer(held.state.tags) {
-            held.queue.add(Step::PopLayer);
-        }
-    }
-    Ok(Reply::Return(0))
-}
-
 /// 描き終えた描画先 `this` に残ったレイヤーを、重ねずに捨てる。
 ///
 /// # 契約

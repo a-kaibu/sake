@@ -79,6 +79,10 @@ width_shaped! {
     MediaTypeAt,
     /// WINHTTP_CURRENT_USER_IE_PROXY_CONFIG の書き戻し先。番地の欄の幅が違う。
     IeProxyOut,
+    /// URL_COMPONENTS の番地。番地の欄の幅で、欄の場所と全体の長さが違う。
+    UrlComponentsAt,
+    /// 文字列の番地の並びを指す引数。一つの番地の幅が違う。
+    StringListAt,
     /// SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX の書き戻し先。中の番地の幅の欄がある。
     ProcessorInfoAt,
     /// CRITICAL_SECTION の番地。

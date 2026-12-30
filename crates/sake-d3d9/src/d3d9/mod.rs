@@ -9,7 +9,6 @@ pub use sake_d3d9_core::d3d9::cases;
 mod chain;
 use sake_user32::desk::Desk;
 use sake_save::Save;
-mod cube;
 mod depth;
 mod device;
 mod draw;
@@ -26,9 +25,7 @@ mod proofs;
 mod reset;
 mod state;
 mod surface;
-mod texture;
 pub(crate) mod validator;
-mod volume;
 pub mod vtables;
 
 use sake_d3d9_core::common::table::Table;

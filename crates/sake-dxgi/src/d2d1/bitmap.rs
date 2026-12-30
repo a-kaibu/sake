@@ -64,11 +64,6 @@ fn held_bitmap(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
 }
 
 /// 描く源にするビットマップ `this`。CANNOT_DRAW のビットマップを描いた答えは測っていない。
-pub(super) fn source<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
-    drawn_from(dll, this).map_err(|case| unsupported(api, case))
-}
-
-/// 描く源にするビットマップ `this`。
 ///
 /// # 契約
 /// - 拒む: [`held_bitmap`] の断る物と、CANNOT_DRAW のビットマップ (`UnmeasuredOptions`)
