@@ -26,6 +26,11 @@ use sake_raster::grid::{Difference, Grid, Part, Same};
 
 use sake_host::{Frame, Border, InputEvent, Pending, Scan, Vk};
 use std::fmt::Debug;
+mod parts;
+use parts::{Act, Goal, Step, Begun, millis, word, act, size, goal, cells};
+pub use parts::{Arrival, Stand};
+mod answer;
+mod seen;
 
 /// 押してから離すまで。
 const HOLD: Duration = Duration::from_nanos(80_000_000);
@@ -33,72 +38,6 @@ const HOLD: Duration = Duration::from_nanos(80_000_000);
 /// 着く画面を待つ間、見せた画面を記録と比べる間隔 (記録する側 crates/sake-trials の撮る間隔と同じ)。間に見せた画面は、
 /// 次に比べるまで塗らない。
 const POLL: Duration = Duration::from_nanos(100_000_000);
-
-/// 入れる操作。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Act {
-    /// ウィンドウの中の位置を左のボタンで押して離す。
-    Click { x: i32, y: i32 },
-    /// キーを押して離す。
-    Key { vk: Vk, scan: Scan },
-    /// 最小化したウィンドウを利用者が元に戻す ([`InputEvent::Restore`])。
-    Restore,
-}
-
-/// 着く画面。
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Goal {
-    name: String,
-    width: u32,
-    height: u32,
-    cells: Grid,
-    still: Duration,
-    within: Duration,
-    /// 着くまで繰り返す操作とその間隔。
-    every: Option<(Duration, Act)>,
-}
-
-/// 台本の一手。
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Step {
-    Wait(Duration),
-    Act(Act),
-    Arrive(Goal),
-}
-
-/// 始めた一手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Begun {
-    at: Instant,
-    /// 次に操作を繰り返す時刻。
-    press: Option<Instant>,
-    /// 記録と同じ画面のウィンドウと、同じになった時刻。
-    held: Option<(u32, Instant)>,
-    /// 次に画面を記録と比べてよい時刻。
-    look: Instant,
-}
-
-/// 着いた画面。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Arrival {
-    /// 台本の画面の名前。
-    pub name: String,
-    /// 着いたと決めた時刻。
-    pub at: Instant,
-    /// 着いた画面。
-    pub frame: Frame,
-}
-
-/// 台本の駆動の今。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Stand {
-    /// 一手を待っている (その一手の説明)。
-    Waiting(String),
-    /// 期限までに一手が終わらなかった (その一手の説明)。
-    Late(String),
-    /// 全ての手が終わった。
-    Done,
-}
 
 /// 場面の台本の駆動。
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -120,72 +59,6 @@ pub struct Scenes {
     /// 操作の位置を数えるウィンドウの左上。
     origin: (i32, i32),
     arrivals: Vec<Arrival>,
-}
-
-/// 長さ `count` ミリ秒。
-///
-/// # 契約
-/// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(a_program_plays_to_its_end)
-const fn millis(count: u64) -> Duration {
-    Duration::from_nanos(count.saturating_mul(1_000_000))
-}
-
-/// 語を一つ読む。
-///
-/// # 契約
-/// - 拒む: 語が無いか、`T` の値でなければ理由 @test(a_program_that_is_not_one_is_refused)
-/// - 後: 次の語の値 @test(a_program_plays_to_its_end)
-/// - 失敗: 変えうる words — 読めない語も取る
-fn word<'w, T: std::str::FromStr>(words: &mut impl Iterator<Item = &'w str>) -> Result<T, String> {
-    let text = words.next().ok_or("語が足りない")?;
-    text.parse().map_err(|_| format!("読めない値: {text}"))
-}
-
-/// 操作を読む。
-///
-/// # 契約
-/// - 拒む: 操作の形でなければ理由 @test(a_program_that_is_not_one_is_refused)
-/// - 後: 読んだ操作 @test(a_program_plays_to_its_end)
-/// - 失敗: 変えうる words — 読めない語も取る
-fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
-    match words.next() {
-        Some("click") => Ok(Act::Click { x: word(words)?, y: word(words)? }),
-        Some("key") => Ok(Act::Key { vk: Vk(word(words)?), scan: Scan { code: word(words)?, extended: false } }),
-        Some("restore") => Ok(Act::Restore),
-        other => Err(format!("操作でない: {}", other.absent_default(Absent::Omitted))),
-    }
-}
-
-/// 大きさ `<幅>x<高さ>` を読む。
-///
-/// # 契約
-/// - 拒む: 大きさの形でなければ理由 @test(a_program_that_is_not_one_is_refused)
-/// - 後: 幅と高さ @test(a_program_plays_to_its_end)
-/// - 失敗: 変えうる words — 読めない語も取る
-fn size<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<(u32, u32), String> {
-    let size: String = word(words)?;
-    let (width, height) = size.split_once('x').ok_or("大きさでない")?;
-    Ok((word(&mut std::iter::once(width))?, word(&mut std::iter::once(height))?))
-}
-
-/// 着く画面を読む (繰り返す操作は除く)。
-///
-/// # 契約
-/// - 拒む: 形が違うか、升の色の数が違えば理由 @test(a_program_that_is_not_one_is_refused)
-/// - 後: 読んだ画面 @test(a_program_plays_to_its_end)
-/// - 失敗: 変えうる words — 読めない語も取る
-fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
-    let name = word(words)?;
-    let (width, height) = size(words)?;
-    let (still, within) = (millis(word(words)?), millis(word(words)?));
-    let hex: String = word(words)?;
-    let cells = Grid::read(&hex)?;
-    Ok(Goal { name, width, height, cells, still, within, every: None })
-}
-
-/// 画面の升の色。
-fn cells(frame: &Frame) -> Option<Grid> {
-    Grid::of(Size { width: frame.width, height: frame.height }, &frame.shown.pixels())
 }
 
 impl Scenes {
@@ -229,59 +102,6 @@ impl Scenes {
             other => return Err(format!("知らない手: {other}")),
         }
         words.next().map(|extra| Err(format!("余分な語: {extra}"))).absent(Absent::Empty, Ok(()))
-    }
-
-    /// 画面 `frame` のうち比べる升: `desktop` の大きさの画面に全体が入るもの (大きさが無ければ全て)。
-    ///
-    /// # 契約
-    /// - 後: ウィンドウの位置から、画面に全体が入る升 @test(the_part_outside_the_desktop_is_not_compared)
-    fn seen(desktop: Option<(u32, u32)>, frame: &Frame) -> Part {
-        desktop.map(|(width, height)| {
-            let visible = Rect::<i64>::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }).shift(Point { x: i64::from(frame.left).saturating_neg(), y: i64::from(frame.top).saturating_neg() });
-            Part::inside(Size { width: frame.width, height: frame.height }, visible)
-        }).absent_with(Absent::Omitted, Part::whole)
-    }
-
-    /// 画面 `frame` が `goal` の記録と同じか。
-    ///
-    /// # 契約
-    /// - 後: 大きさが同じで、画面の中の升の違う数と差の和が境を超えないか @test(a_screen_is_the_same_within_the_limits) @test(the_part_outside_the_desktop_is_not_compared)
-    fn matches(same: Same, desktop: Option<(u32, u32)>, goal: &Goal, frame: &Frame) -> bool {
-        (frame.width, frame.height) == (goal.width, goal.height)
-            && cells(frame).is_some_and(|colors| colors.is(&goal.cells, &Scenes::seen(desktop, frame), same))
-    }
-
-    /// 見せた画面を受け取る。
-    ///
-    /// # 契約
-    /// - 後: ウィンドウの最後の画面を `frame` にし、着く画面を待っているなら、比べる印を付け、前に比べてから間隔が過ぎていればすぐに比べる ([`Scenes::look`]) @test(a_screen_that_does_not_hold_still_is_not_an_arrival) @test(screens_between_looks_are_not_painted)
-    pub fn frame(&mut self, frame: Frame) {
-        let (window, now) = (frame.window, frame.at);
-        self.latest = Some(window);
-        self.shown.insert(window, frame);
-        if let (Some(Step::Arrive(_)), Some(_)) = (self.steps.front(), self.begun) {
-            self.unseen.insert(window);
-            self.look(now);
-        }
-    }
-
-    /// 見せた枠を受け取る。着く画面の記録はクライアントの画面なので、比べるのには使わず、置く画面に付ける。
-    ///
-    /// # 契約
-    /// - 後: ウィンドウの最後の枠を `border` にする @test(a_border_surrounds_its_client)
-    pub fn border(&mut self, border: Border) {
-        self.borders.insert(border.window, border);
-    }
-
-    /// 最後に見せた画面を、そのウィンドウの枠の中に置いたウィンドウの全体。枠を見せていないウィンドウなら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 画面か、そのウィンドウの枠をまだ見せていなければ `None`
-    /// - 後: [`Border::around`] の画面 @test(a_border_surrounds_its_client)
-    #[must_use]
-    pub fn last_window(&self) -> Option<Frame> {
-        let frame = self.last()?;
-        self.borders.get(&frame.window).map(|border| border.around(frame))
     }
 
     /// 前に比べてから間隔が過ぎていれば、まだ比べていない画面を記録と比べる。
@@ -432,83 +252,5 @@ impl Scenes {
     pub fn next_input(&self) -> Option<Instant> {
         let step = self.steps.front().filter(|_| !self.late).map(|step| self.begun.map(|begun| Scenes::due(step, begun, !self.unseen.is_empty())).absent(Absent::Omitted, Instant::ZERO));
         self.pending.next_due().into_iter().chain(step).min()
-    }
-
-    /// 台本が終わったか (止まったのも含む)。
-    ///
-    /// # 契約
-    /// - 後: 全ての手を終えて入力も届け終えたか、期限を過ぎて止まったなら真 @test(a_program_plays_to_its_end) @test(a_late_screen_stops_the_run)
-    #[must_use]
-    pub fn ended(&self) -> bool {
-        self.late || (self.steps.is_empty() && self.pending.is_empty())
-    }
-
-    /// 着いた画面 (着いた順)。
-    ///
-    /// # 契約
-    /// - 後: 着いた画面を着いた順に @test(a_program_plays_to_its_end)
-    #[must_use]
-    pub fn arrivals(&self) -> &[Arrival] {
-        &self.arrivals
-    }
-
-    /// 最後に見せた画面。
-    ///
-    /// # 契約
-    /// - 拒む: まだ何も見せていなければ `None`
-    /// - 後: 最後に見せたウィンドウの画面 @test(a_late_screen_stops_the_run)
-    #[must_use]
-    pub fn last(&self) -> Option<&Frame> {
-        self.latest.and_then(|window| self.shown.get(&window))
-    }
-
-    /// 台本がどこにいるか。
-    ///
-    /// # 契約
-    /// - 後: 全て終えたか、待っている手か、期限を過ぎた手。着く画面の説明は、最後に見せた画面との違い (違う升の数と差の和) を持つ @test(a_late_screen_stops_the_run) @test(a_program_plays_to_its_end)
-    #[must_use]
-    pub fn stand(&self) -> Stand {
-        let about = match self.steps.front() {
-            None => return Stand::Done,
-            Some(Step::Wait(_)) => "wait".to_owned(),
-            Some(Step::Act(_)) => "do".to_owned(),
-            Some(Step::Arrive(goal)) => {
-                let last = self.last().map(|frame| match cells(frame) {
-                    Some(colors) if (frame.width, frame.height) == (goal.width, goal.height) => {
-                        let Difference { cells, total } = colors.difference(&goal.cells, &Scenes::seen(self.desktop, frame), self.same.gap);
-                        format!("違う升 {cells} 差の和 {total}")
-                    }
-                    Some(_) | None => format!("大きさが違う {}x{}", frame.width, frame.height),
-                }).absent_with(Absent::Empty, || "画面が出ていない".to_owned());
-                format!("arrive {} {last}", goal.name)
-            }
-        };
-        if self.late { Stand::Late(about) } else { Stand::Waiting(about) }
-    }
-
-    /// 止まった訳 `stopped` (ゲームが自分で終わったなら無い) と命令の数 `steps` を添えた報告。crates/sake-trials が読む:
-    ///
-    /// ```text
-    /// arrive <名前> <着いたミリ秒>
-    /// done | late <待っていた手> | waiting <待っていた手>
-    /// exited | stopped <終わり方>
-    /// ```
-    ///
-    /// # 契約
-    /// - 後: 着いた画面を着いた順に、台本がどこにいるか、ゲームが自分で終わったか @test(the_report_tells_arrivals_the_stand_and_the_end)
-    #[must_use]
-    pub fn report(&self, stopped: Option<&dyn Debug>, steps: u64) -> String {
-        let mut lines: Vec<String> = self.arrivals.iter().map(|arrival| format!("arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000)).collect();
-        lines.push(match self.stand() {
-            Stand::Done => "done".to_owned(),
-            Stand::Late(about) => format!("late {about}"),
-            Stand::Waiting(about) => format!("waiting {about}"),
-        });
-        lines.push(match stopped {
-            None => "exited".to_owned(),
-            Some(stopped) => format!("stopped {stopped:?} ({steps} 命令)"),
-        });
-        lines.push(String::new());
-        lines.join("\n")
     }
 }

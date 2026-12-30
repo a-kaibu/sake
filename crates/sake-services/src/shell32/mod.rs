@@ -6,6 +6,7 @@ use sake_save::Save;
 mod argv;
 mod change;
 pub mod cases;
+mod com;
 pub(super) mod malloc;
 mod needs;
 pub(super) mod folder;
@@ -14,6 +15,7 @@ pub(super) mod itemlist;
 pub(super) mod drag;
 pub(super) mod execute;
 pub(super) mod fileinfo;
+pub(super) mod item;
 mod store;
 mod sysicons;
 pub(super) mod icon;
@@ -36,9 +38,11 @@ pub struct Shell32 {
     pub(crate) namespace: sake_shell32_core::change::Namespace,
     /// ウィンドウのプロパティの保管所。
     pub(crate) stores: sake_shell32_core::store::Stores,
+    /// 道筋から作った項目。
+    pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Item>,
 }
 
-static INTERFACES: [&sake::win::ole32::com::Interface; 2] = [&store::IPROPERTYSTORE, &store::IUNKNOWN];
+static INTERFACES: [&sake::win::ole32::com::Interface; 4] = [&store::IPROPERTYSTORE, &store::IUNKNOWN, &item::ISHELLITEM, &item::IUNKNOWN];
 
 sake::win::leaf::leaf!(Shell32, Shell32, over Desk, interfaces &INTERFACES);
 
@@ -54,6 +58,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &drag::APIS,
     &execute::APIS,
     &store::APIS,
+    &item::APIS,
     &fileinfo::APIS,
     &icon::APIS,
     &prepare::APIS,

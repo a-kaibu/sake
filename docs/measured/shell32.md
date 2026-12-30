@@ -100,3 +100,15 @@
 - SHGetSpecialFolderLocation(CSIDL_NETWORK) は S_OK で項目が 1 つ。SHGetPathFromIDListW は FALSE で空の文字列。
 - 番号は拡張子で決まり、知らない拡張子は同じ絵。FILE_ATTRIBUTE_DIRECTORY があれば名前によらずフォルダー。
 - 一覧の絵は Windows の版ごとに違う。こたの決定 (2026-12-27) で、この一覧の絵だけは sake の自前の簡単な絵にする。番号・大きさ・答え・最後のエラーは実機に合わせる。
+
+## 道筋から作る項目 (guest/shellitem.golden、CI の windows-2025)
+
+- 項目が固定のドライブ C: にあるときの値。CI の D: では、フォルダーが SFGAO_REMOVABLE を持ち、隠しのフォルダーの親が隠しの属性を答え、最後のエラーが 0 になる実行があった。PC の他の項目を作ると (IID を断るときも) 最後のエラーは ERROR_MORE_DATA。
+- COM を初期化していなければ CO_E_NOTINITIALIZED。NULL の名前は E_INVALIDARG。空の名前と `::{20D04FE0-…}` は PC の項目。
+- `/` を含む名前は E_INVALIDARG で最後のエラー 1008、`.`・`..` の部分と `*`、ファイルの下の名前は E_INVALIDARG で ERROR_MORE_DATA。末尾の `\` と名前の末尾の `.` は除く。大文字と小文字は区別せず、表示は記憶域の名前。
+- 無いファイルは 0x80070002 で最後のエラー 2、途中が無ければ 3。ドライブの無い名前は現在のディレクトリとはつながず、同じ答え。無いドライブは 0x8007000F。
+- 表示名は、登録のある種類の拡張子を隠す (測った一覧は `item/names.rs`)。フォルダーは隠さない。ドライブは "Windows (C:)"。
+- 属性は拡張子の種類 (ブラウザの文書、ショートカット、圧縮フォルダー) と印で決まる。読み取り専用とシステムはファイルだけに効く。
+- 親はフォルダー、ドライブ、PC、デスクトップの順で、デスクトップの親は MK_E_NOOBJECT。
+- Compare は同じ項目が 0 と S_OK。違う項目の SICHINT_TEST_FILESYSPATH_IF_NOT_EQUAL は、大文字の道筋の順で S_FALSE。
+

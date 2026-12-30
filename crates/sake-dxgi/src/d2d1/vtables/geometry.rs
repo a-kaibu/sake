@@ -1,10 +1,10 @@
 //! ジオメトリと線の形の仮想関数の表。
 
 use crate::d2d1::factory::get_factory;
-use crate::d2d1::geometry::{get_ellipse, get_fill_mode, get_rect, get_rounded_rect, get_source_geometries, get_source_geometry, get_source_geometry_count, get_transform};
+use crate::d2d1::figures::figures;
+use sake_d2d1_core::figures as calls;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
-use crate::d2d1::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_transform_type};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -30,7 +30,7 @@ pub static ID2D1RECTANGLEGEOMETRY: Interface = Interface {
         Slot::Missing("ID2D1RectangleGeometry::ComputeLength"),
         Slot::Missing("ID2D1RectangleGeometry::ComputePointAtLength"),
         Slot::Missing("ID2D1RectangleGeometry::Widen"),
-        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::GetRect", get_rect)),
+        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::GetRect", narrow pure(figures) calls::get_rect)),
     ],
 };
 
@@ -56,7 +56,7 @@ pub static ID2D1ROUNDEDRECTANGLEGEOMETRY: Interface = Interface {
         Slot::Missing("ID2D1RoundedRectangleGeometry::ComputeLength"),
         Slot::Missing("ID2D1RoundedRectangleGeometry::ComputePointAtLength"),
         Slot::Missing("ID2D1RoundedRectangleGeometry::Widen"),
-        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::GetRoundedRect", get_rounded_rect)),
+        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::GetRoundedRect", narrow pure(figures) calls::get_rounded_rect)),
     ],
 };
 
@@ -82,7 +82,7 @@ pub static ID2D1ELLIPSEGEOMETRY: Interface = Interface {
         Slot::Missing("ID2D1EllipseGeometry::ComputeLength"),
         Slot::Missing("ID2D1EllipseGeometry::ComputePointAtLength"),
         Slot::Missing("ID2D1EllipseGeometry::Widen"),
-        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::GetEllipse", get_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::GetEllipse", narrow pure(figures) calls::get_ellipse)),
     ],
 };
 
@@ -108,9 +108,9 @@ pub static ID2D1GEOMETRYGROUP: Interface = Interface {
         Slot::Missing("ID2D1GeometryGroup::ComputeLength"),
         Slot::Missing("ID2D1GeometryGroup::ComputePointAtLength"),
         Slot::Missing("ID2D1GeometryGroup::Widen"),
-        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetFillMode", get_fill_mode)),
-        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetSourceGeometryCount", get_source_geometry_count)),
-        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetSourceGeometries", get_source_geometries)),
+        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetFillMode", narrow pure(figures) calls::get_fill_mode)),
+        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetSourceGeometryCount", narrow pure(figures) calls::get_source_geometry_count)),
+        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetSourceGeometries", narrow pure(figures) calls::get_source_geometries)),
     ],
 };
 
@@ -136,8 +136,8 @@ pub static ID2D1TRANSFORMEDGEOMETRY: Interface = Interface {
         Slot::Missing("ID2D1TransformedGeometry::ComputeLength"),
         Slot::Missing("ID2D1TransformedGeometry::ComputePointAtLength"),
         Slot::Missing("ID2D1TransformedGeometry::Widen"),
-        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetSourceGeometry", get_source_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetTransform", get_transform)),
+        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetSourceGeometry", narrow pure(figures) calls::get_source_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetTransform", narrow pure(figures) calls::get_transform)),
     ],
 };
 
@@ -203,15 +203,15 @@ pub static ID2D1STROKESTYLE1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStartCap", get_start_cap)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetEndCap", get_end_cap)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashCap", get_dash_cap)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetMiterLimit", get_miter_limit)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetLineJoin", get_line_join)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashOffset", get_dash_offset)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashStyle", get_dash_style)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashesCount", get_dashes_count)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashes", get_dashes)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStrokeTransformType", get_transform_type)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStartCap", narrow pure(figures) calls::get_start_cap)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetEndCap", narrow pure(figures) calls::get_end_cap)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashCap", narrow pure(figures) calls::get_dash_cap)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetMiterLimit", narrow pure(figures) calls::get_miter_limit)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetLineJoin", narrow pure(figures) calls::get_line_join)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashOffset", narrow pure(figures) calls::get_dash_offset)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashStyle", narrow pure(figures) calls::get_dash_style)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashesCount", narrow pure(figures) calls::get_dashes_count)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashes", narrow pure(figures) calls::get_dashes)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStrokeTransformType", narrow pure(figures) calls::get_transform_type)),
     ],
 };

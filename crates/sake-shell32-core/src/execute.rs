@@ -5,6 +5,7 @@
 //! - 名前は引用符で囲めて、拡張子が無ければ `.exe` を足す。
 //! - 子のコマンド行は引用符つきの完全な名前、空白一つ、引数 (引数が無くても空でも空白は残る)。
 
+use crate::is_word;
 use std::fmt::Write as _;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -47,11 +48,6 @@ pub struct Program {
 
 const fn unit(byte: u8) -> u16 {
     u16::from_le_bytes([byte, 0])
-}
-
-/// 単位の列が、大文字小文字を区別せず ASCII の `word` か。
-fn is_word(units: &[u16], word: &str) -> bool {
-    units.len() == word.len() && units.iter().zip(word.bytes()).all(|(&found, byte)| u8::try_from(found).is_ok_and(|found| found.eq_ignore_ascii_case(&byte)))
 }
 
 /// 動詞の単位 (NULL なら `None`) を読み分ける。

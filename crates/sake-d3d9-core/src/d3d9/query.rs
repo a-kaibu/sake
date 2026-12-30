@@ -192,5 +192,6 @@ impl Query {
     }
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

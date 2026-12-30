@@ -8,10 +8,11 @@
 //! - 最後のエラーは、新しい鍵を書くと 2、無い鍵を読むか消すと 2、在る鍵を読むと 0、空でない並びを読み直すと 6、
 //!   無いウィンドウなら 1400、他は変えない。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::error::WinError;
+
+use crate::objects::Objects;
 
 /// S_OK。
 pub const S_OK: u32 = 0;
@@ -104,15 +105,6 @@ pub struct Opened {
     pub window: u32,
 }
 
-/// 保管所の IUnknown のポインタ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Alias {
-    /// 保管所のオブジェクト。
-    pub object: u32,
-    /// IUnknown のポインタ。
-    pub pointer: u32,
-}
-
 /// 呼ばれた保管所と、そのウィンドウが在るか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target {
@@ -124,11 +116,8 @@ pub struct Target {
 
 /// 保管所のオブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-struct Store {
-    references: u32,
+pub struct Store {
     window: u32,
-    /// IUnknown として渡すポインタ (問われるまで作らない)。IPropertyStore のポインタとは別 (guest/winprops.golden の qi unknown)。
-    unknown: Option<u32>,
     /// 前に読んだ鍵の並び。
     seen: Vec<Key>,
 }
@@ -136,65 +125,21 @@ struct Store {
 /// 保管所のオブジェクトと、ウィンドウごとの中身。
 #[derive(Debug, Default, Save)]
 pub struct Stores {
-    objects: BTreeMap<u32, Store>,
+    /// 保管所のオブジェクト。IUnknown のポインタは IPropertyStore のポインタとは別 (guest/winprops.golden の qi unknown)。
+    pub objects: Objects<Store>,
     windows: BTreeMap<u32, Vec<(Key, Value)>>,
-    /// IUnknown のポインタから保管所へ。
-    unknowns: BTreeMap<u32, u32>,
 }
 
 impl Stores {
     /// 番地 `object` の、ウィンドウ `window` の新しい保管所 (参照 1)。
     pub fn open(&mut self, Opened { object, window }: Opened) {
-        self.objects.insert(object, Store { references: 1, window, unknown: None, seen: Vec::new() });
-    }
-
-    /// ポインタ `pointer` (IPropertyStore か IUnknown) の保管所。作っていなければ `None`。
-    #[must_use]
-    pub fn object_of(&self, pointer: u32) -> Option<u32> {
-        let object = self.unknowns.get(&pointer).copied().absent(Absent::NotFound, pointer);
-        self.objects.contains_key(&object).then_some(object)
-    }
-
-    /// 保管所 `object` の IUnknown のポインタ (作っていなければ `None`)。
-    #[must_use]
-    pub fn unknown_of(&self, object: u32) -> Option<u32> {
-        self.objects.get(&object)?.unknown
-    }
-
-    /// 保管所の IUnknown のポインタを覚える。
-    pub fn name_unknown(&mut self, Alias { object, pointer }: Alias) -> Option<()> {
-        self.objects.get_mut(&object)?.unknown = Some(pointer);
-        self.unknowns.insert(pointer, object);
-        Some(())
+        self.objects.open(object, Store { window, seen: Vec::new() });
     }
 
     /// 保管所 `object` のウィンドウ。作っていなければ `None`。
     #[must_use]
     pub fn window_of(&self, object: u32) -> Option<u32> {
-        self.objects.get(&object).map(|store| store.window)
-    }
-
-    /// 参照を一つ増やし、増やした後の数。作っていないか数があふれれば `None`。
-    pub fn add_reference(&mut self, object: u32) -> Option<u32> {
-        let store = self.objects.get_mut(&object)?;
-        store.references = store.references.checked_add(1)?;
-        Some(store.references)
-    }
-
-    /// 参照を一つ減らし、残りの数と、0 になって空けるポインタ。作っていなければ `None`。
-    pub fn release(&mut self, object: u32) -> Option<(u32, Vec<u32>)> {
-        let store = self.objects.get_mut(&object)?;
-        store.references = store.references.checked_sub(1)?;
-        let (left, unknown) = (store.references, store.unknown);
-        if left != 0 {
-            return Some((left, Vec::new()));
-        }
-        self.objects.remove(&object);
-        let freed = std::iter::once(object).chain(unknown).collect();
-        if let Some(unknown) = unknown {
-            self.unknowns.remove(&unknown);
-        }
-        Some((0, freed))
+        self.objects.get(object).map(|store| store.window)
     }
 
     /// 在るウィンドウの鍵の並び。
@@ -206,7 +151,7 @@ impl Stores {
     pub fn count(&mut self, Target { object, alive }: Target) -> Option<(Answered, u32)> {
         let window = self.window_of(object)?;
         let keys = alive.then(|| self.keys(window));
-        let store = self.objects.get_mut(&object)?;
+        let store = self.objects.get_mut(object)?;
         if let Some(keys) = keys {
             store.seen = keys;
         }
@@ -224,7 +169,7 @@ impl Stores {
     pub fn at(&mut self, Target { object, alive }: Target, index: u32) -> Option<(Answered, Option<Key>)> {
         let window = self.window_of(object)?;
         let keys = alive.then(|| self.keys(window));
-        let store = self.objects.get_mut(&object)?;
+        let store = self.objects.get_mut(object)?;
         let reread = keys.is_some_and(|keys| {
             let stale = keys != store.seen;
             store.seen = keys;

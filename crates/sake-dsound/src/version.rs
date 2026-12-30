@@ -95,15 +95,6 @@ pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags 
     if flags & PRIMARY_REFUSED != 0 || deferred { PrimaryFlags::Refused } else { PrimaryFlags::Made }
 }
 
-/// 旗 `flags` で作ったバッファの GetCaps の旗。
-///
-/// # 契約
-/// - 後: DSBCAPS_LOCSOFTWARE を足す。一次バッファからは DSBCAPS_LOCHARDWARE を外す (実機 guest/dsdesc.golden) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_caps_flags)
-pub(super) const fn caps_flags(flags: u32) -> u32 {
-    let location = if flags & PRIMARYBUFFER != 0 { 0x4 } else { 0 };
-    flags & !location | 0x8
-}
-
 /// guid3DAlgorithm の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Algorithm {

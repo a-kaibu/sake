@@ -5,6 +5,7 @@ pub mod color;
 pub mod family;
 pub mod fdsa;
 pub mod find;
+pub mod identity;
 pub mod memstream;
 pub mod path;
 pub mod search;

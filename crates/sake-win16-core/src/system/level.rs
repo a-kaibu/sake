@@ -13,8 +13,8 @@ pub enum AfterFlat {
     Plain,
     /// 表の関数の引数と答えの種類の通り。
     Thunk(Row),
-    /// ウィンドウのハンドルを 16 ビットの番号にする (CreateWindow)。
-    Window,
+    /// ハンドル (ウィンドウ、フォント、アイコン、ブラシ) を 16 ビットの番号にする。
+    Handle,
     /// 既定の手続きが書いた構造体を写す (DefWindowProc)。
     Defaulted,
     /// 取り出したメッセージを写す (GetMessage・PeekMessage)。

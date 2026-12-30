@@ -15,6 +15,7 @@ pub mod brushing;
 pub mod canvas;
 pub mod cases;
 pub mod colorref;
+pub mod colorspace;
 pub mod dash;
 pub mod dc;
 pub mod dibits;
