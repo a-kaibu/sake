@@ -610,7 +610,6 @@ jobs:
       - uses: ./.github/actions/llvm
       - uses: ./.github/actions/flux
       - uses: ./.github/actions/tools
-      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/restore
         with:
           name: flux
