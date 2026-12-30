@@ -131,6 +131,16 @@ pub trait Carry<D: DllState>: Ask + Sized {
     fn received(arrived: Arrived<'_>) -> Result<Self::Reply, End>;
 }
 
+impl<D: DllState> Carry<D> for core::convert::Infallible {
+    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, _: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
+        match self {}
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Self::Reply, End> {
+        Err(crate::win::state("何も頼まない関数に答えが届いた"))
+    }
+}
+
 /// 表の行の続きの進め方。
 type Resuming = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, Resume, Arrived<'_>) -> Result<Reply, End>;
 

@@ -108,6 +108,11 @@ pub trait Ask {
     type Reply;
 }
 
+/// 何も頼まない関数の頼み。値が作れないので、頼む一手は書けない。
+impl Ask for core::convert::Infallible {
+    type Reply = core::convert::Infallible;
+}
+
 /// 呼んだスレッドの最後のエラーの欄へ、呼んだ側の渡した番号をそのまま書く頼み (`WSASetLastError`)。番号は [`WinError`] の種類に限らない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeepError(pub u32);
