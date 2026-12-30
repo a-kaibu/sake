@@ -23,6 +23,7 @@ pub mod batch;
 pub mod cascade;
 pub mod changes;
 pub mod charstep;
+pub mod chartype;
 pub mod child;
 pub mod classscope;
 pub mod clipboard;
