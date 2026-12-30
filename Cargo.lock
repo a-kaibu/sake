@@ -1696,6 +1696,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
