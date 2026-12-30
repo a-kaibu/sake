@@ -16,17 +16,17 @@ use sake_save::Save;
 
 use crate::sakenet::{park, rung};
 use crate::ws2_32::sockets::lent;
-use crate::ws2_32::{Ws2_32, only_32_bit, waits};
+use crate::ws2_32::{Ws2_32, waits};
 
 /// 待つ関数。
 pub static APIS: [Api; 7] = [
-    only_32_bit(api!(Ws2_32, "accept", step(blocking) Accept)),
-    only_32_bit(api!(Ws2_32, "connect", step(blocking) Connect)),
-    only_32_bit(api!(Ws2_32, "recv", step(blocking) Recv)),
-    only_32_bit(api!(Ws2_32, "recvfrom", step(blocking) RecvFrom)),
-    only_32_bit(api!(Ws2_32, "select", step(blocking) Select)),
-    only_32_bit(api!(Ws2_32, "send", step(blocking) Send)),
-    only_32_bit(api!(Ws2_32, "sendto", step(blocking) SendTo)),
+    api!(Ws2_32, "accept", step(blocking) Accept),
+    api!(Ws2_32, "connect", step(blocking) Connect),
+    api!(Ws2_32, "recv", step(blocking) Recv),
+    api!(Ws2_32, "recvfrom", step(blocking) RecvFrom),
+    api!(Ws2_32, "select", step(blocking) Select),
+    api!(Ws2_32, "send", step(blocking) Send),
+    api!(Ws2_32, "sendto", step(blocking) SendTo),
 ];
 
 /// 待つ関数が借りる状態。

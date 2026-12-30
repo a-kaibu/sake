@@ -11,6 +11,7 @@ sake_core::cases! {
         ResolveHints = "測っていない旗の getaddrinfo",
         ResolveLongName = "1025 バイトを超える名前の getaddrinfo",
         ResolveOwnName = "この機械の名前か、よその機械とも数とも分からない名前の getaddrinfo",
+        WideSocketNumber = "4 GiB を超える番号を持つ fd_set",
         SocketBadPointer = "ソケットの関数の読めないか書けない引数",
         SocketHandleClosed = "CloseHandle で閉じたか下位のビットを立てて閉じたソケットの番号",
         SocketLowBits = "下位の 2 ビットを立てたソケットの番号",

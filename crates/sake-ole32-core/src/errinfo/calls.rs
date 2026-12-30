@@ -5,9 +5,11 @@ use sake_save::Save;
 use sake_winapi::args::{ComObject, Reserved};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Slot};
-use sake_winapi::step::{Answer, Ask, Halt, KeepError, Operation, Step};
+use sake_winapi::word::Word;
+use sake_winapi::step::{Answer, Halt, KeepError, Operation, Step};
 
 use super::Errors;
+use crate::request::{Request, Told};
 
 #[cfg(test)]
 mod tests;
@@ -29,28 +31,6 @@ pub struct Informed<'a> {
     pub errors: &'a mut Errors,
     /// 呼んだスレッド。
     pub thread: ThreadId,
-}
-
-/// エラーの情報の関数の頼み。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Request {
-    /// 最後のエラーを置く。
-    Error(KeepError),
-    /// 情報の関数を呼ぶ。
-    Call(Invoke),
-}
-
-/// [`Request`] の済み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Told {
-    /// 最後のエラーを置いた。
-    Kept,
-    /// 情報の関数がこの値で戻った。
-    Returned(u32),
-}
-
-impl Ask for Request {
-    type Reply = Told;
 }
 
 /// 頼みが済んだ後の続き。
@@ -87,7 +67,7 @@ type Flow = Step<Request, Next>;
 
 /// 情報 `object` の表の `slot` 番目を呼び、`next` へ進む。
 fn call(guest: &mut Guest<'_>, object: u32, slot: Slot, rest: Vec<Argument>, next: Next) -> Result<Flow, Halt> {
-    Ok(Step::Ask(Request::Call(Invoke::method(guest, ComObject(object), slot, rest)?), next))
+    Ok(Step::Ask(Request::Call(Invoke::method(guest, (ComObject(object), Word::Narrow), slot, rest)?), next))
 }
 
 /// 番地 `out` へ NULL を書いて `answer` を返す。
@@ -121,7 +101,7 @@ fn proceed(Informed { mut guest, errors, thread }: Informed<'_>, next: Next, tol
             }
         },
         (Next::Released { new }, Told::Returned(_)) => keep(&mut guest, new),
-        (Next::Asked { out, .. }, Told::Returned(result)) if result.cast_signed() < 0 => nothing(&mut guest, out, result),
+        (Next::Asked { out, .. }, Told::Returned(result)) if result.value.cast_signed() < 0 => nothing(&mut guest, out, result.value),
         (Next::Asked { object, .. }, Told::Returned(_)) => {
             if slot.give(object) {
                 call(&mut guest, object, Slot::RELEASE, Vec::new(), Next::Counted)

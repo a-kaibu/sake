@@ -1,0 +1,114 @@
+== before startup
+bind=ffffffff!276d
+listen=ffffffff!276d
+name=ffffffff!276d length 10
+== not a socket
+bind=ffffffff!2736
+listen=ffffffff!2736
+name=ffffffff!2736 length 10
+== arguments
+name unbound=ffffffff!2726 length 10
+listen unbound=ffffffff!2726
+null=ffffffff!271e
+length 15=ffffffff!271e
+length 0=ffffffff!271e
+length -1=ffffffff!271e
+family 23=ffffffff!273f
+family 0=ffffffff!273f
+not mine=ffffffff!2741
+loopback 2=0!0
+twice=ffffffff!2726
+name=0!0 length 10 family 2 port h address 7f.0.0.1. zeros kept
+name long=0!0 length 10 family 2 port h address 7f.0.0.1. zeros kept
+name short=ffffffff!271e length f
+name zero=ffffffff!271e length 0
+name null=ffffffff!271e length 10
+name no length=ffffffff!271e length 10
+listen=0!0
+listen again=0!0
+listen zero=0!0
+listen negative=0!0
+listen most=0!0
+bind listening=ffffffff!2726
+close=0!0
+close again=ffffffff!2736
+name closed=ffffffff!2736 length 10
+== order
+bound=0!0
+then not mine=ffffffff!2726
+then family=ffffffff!2726
+close=0!0
+v6 socket v4 name=ffffffff!271e
+v6 listen unbound=ffffffff!2726
+close=0!0
+family and address=ffffffff!273f
+short and family=ffffffff!271e
+close=0!0
+== shapes
+any=0!0
+name=0!0 length 10 family 2 port h address 0.0.0.0. zeros kept
+close=0!0
+loopback other=0!0
+name=0!0 length 10 family 2 port h address 7f.0.0.2. zeros kept
+close=0!0
+broadcast=ffffffff!2741
+close=0!0
+group=ffffffff!2741
+close=0!0
+== the same port
+first=0!0
+second same=ffffffff!2740
+second any=0!0
+second other=ffffffff!2726
+third any=ffffffff!2740
+udp same=0!0
+listen udp=ffffffff!273d
+name udp=0!0 length 10 family 2 port p address 7f.0.0.1. zeros kept
+close udp=0!0
+listen first=0!0
+listen second=0!0
+close first=0!0
+after close=0!0
+close fourth=0!0
+close second=0!0
+close third=0!0
+== any first
+first any=0!0
+second one=0!0
+listen first=0!0
+listen second=0!0
+close first=0!0
+close second=0!0
+== udp
+udp=0!0
+name=0!0 length 10 family 2 port h address 0.0.0.0. zeros kept
+twice=ffffffff!2726
+udp port=0!0
+udp same port=ffffffff!2740
+close=0!0
+close=0!0
+close=0!0
+== udp groups
+broadcast=ffffffff!2741
+close=0!0
+group=ffffffff!2741
+close=0!0
+not mine=ffffffff!2741
+close=0!0
+== closed by CloseHandle
+first=0!0
+listen=0!0
+handle=1
+second same=0!0
+close second=0!0
+close first=ffffffff!2736
+third same=0!0
+close third=0!0
+== cleanup releases
+first=0!0
+second same=0!0
+close second=0!0
+== after cleanup
+bind=ffffffff!276d
+listen=ffffffff!276d
+name=ffffffff!276d length 10

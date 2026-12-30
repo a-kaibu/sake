@@ -7,6 +7,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Flags, Number, SocketHandle};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::FdSetAt;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::World;
@@ -14,8 +15,7 @@ use crate::address::calls::tests::{memory, process};
 use crate::inet::Endpoint;
 use crate::sockets::blocking::{Blocking, SocketAsk};
 use crate::sockets::waiting::Next;
-use crate::sockets::connect::{Accept, Connect};
-use crate::sockets::datagram::{RecvFrom, SendTo};
+use crate::sockets::{connect::{Accept, Connect}, datagram::{RecvFrom, SendTo}};
 use crate::sockets::select::Select;
 use crate::sockets::stream::{MSG_PEEK, Recv, Send};
 use crate::sockets::{done, failed};
@@ -284,7 +284,7 @@ proptest! {
         sim.put(SET, &set);
         let time: Vec<u8> = [0, micros].into_iter().flat_map(u32::to_le_bytes).collect();
         sim.put(SET.wrapping_add(16), &time);
-        let asked = (Number(0), Va::new(SET), Va::new(0), Va::new(0), Va::new(SET.wrapping_add(16)));
+        let asked = (Number(0), FdSetAt::narrow(Va::new(SET)), FdSetAt::narrow(Va::new(0)), FdSetAt::narrow(Va::new(0)), Va::new(SET.wrapping_add(16)));
         let answer = sim.call::<Select>(asked).unwrap();
         if data {
             prop_assert_eq!(answer, sent(1));

@@ -1,5 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::scene::viewports as viewport_calls;
 use sake_ddraw_core::device7::early as early_calls;
 use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
@@ -10,7 +11,7 @@ use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffe
 use super::super::d3d::backdrop::{get_background_depth, get_background_depth2, set_background_depth, set_background_depth2};
 use super::super::d3d::transform_vertices::{light_elements, transform_vertices};
 use super::super::d3d::matter::{create_light, create_material, query_interface_material};
-use super::super::d3d::view::{add_light, create_viewport, delete_light, get_background, get_viewport as get_d3d_viewport, get_viewport2, next_light, set_background, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
+use super::super::d3d::view::{add_light, create_viewport, delete_light};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::{load_texture};
 use super::super::d3d::first::{evict_third, initialize_child, initialize_part, optimize_execute_buffer, palette_changed, reserve_material, unload_texture, validate_execute_buffer};
@@ -157,7 +158,7 @@ pub static IDIRECT3DEXECUTEBUFFER: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DExecuteBuffer",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::QueryInterface", query_interface_part)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::QueryInterface", narrow pure(surfaces) viewport_calls::query_interface_part)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Initialize", initialize_child)),
@@ -175,24 +176,24 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DViewport3",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::QueryInterface", query_interface_part)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::QueryInterface", narrow pure(surfaces) viewport_calls::query_interface_part)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Initialize", initialize_part)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport", get_d3d_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport", set_d3d_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport", narrow pure(surfaces) viewport_calls::get_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport", narrow pure(surfaces) viewport_calls::set_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::TransformVertices", transform_vertices)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::LightElements", light_elements)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackground", set_background)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", get_background)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackground", narrow pure(surfaces) viewport_calls::set_background)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", narrow pure(surfaces) viewport_calls::get_background)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", get_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", add_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", delete_light)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", next_light)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", get_viewport2)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", set_viewport2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", narrow pure(surfaces) viewport_calls::next_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", narrow pure(surfaces) viewport_calls::get_viewport2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", narrow pure(surfaces) viewport_calls::set_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", set_background_depth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", get_background_depth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", clear2_viewport)),
@@ -235,7 +236,7 @@ pub static IDIRECT3DLIGHT: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DLight",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DLight::QueryInterface", query_interface_part)),
+        Slot::Api(api!(Ddraw, "IDirect3DLight::QueryInterface", narrow pure(surfaces) viewport_calls::query_interface_part)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DLight::Initialize", initialize_part)),

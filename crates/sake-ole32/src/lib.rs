@@ -10,6 +10,7 @@ mod classobj;
 mod clsid;
 pub mod coinit;
 pub mod errinfo;
+pub mod porter;
 pub mod flow;
 mod guidtext;
 pub mod malloc;
@@ -27,7 +28,7 @@ mod proofs;
 use sake::win::leaf::{Hooks, OleSteps};
 
 /// 土台が受けた、オブジェクトの関数の戻りの続き。
-const HOOKS: Hooks = Hooks { ole: Some(OleSteps { class_object: classobj::returned, marshal: marshal::returned }), ..Hooks::NONE };
+const HOOKS: Hooks = Hooks { ole: Some(OleSteps { marshal: marshal::returned }), ..Hooks::NONE };
 
 sake::win::leaf::leaf!(Ole32, interfaces INTERFACES, hooks HOOKS);
 

@@ -1,9 +1,10 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::gamma::calls as gamma_calls;
 use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
-use super::super::gamma::{get_gamma_ramp, set_gamma_ramp};
+use super::super::gamma::{set_gamma_ramp};
 use super::super::ask::{query_interface, query_interface_surface};
 use super::super::refs::add_ref;
 use super::super::cover::{release, set_cooperative_level};
@@ -196,7 +197,7 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", release)),
-        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", get_gamma_ramp)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", narrow pure(surfaces) gamma_calls::get_gamma_ramp)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", set_gamma_ramp)),
     ],
 };

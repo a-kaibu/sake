@@ -5,7 +5,7 @@
  */
 #include "row.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 typedef void *HMODULE;
 typedef unsigned short WORD;
 
@@ -212,7 +212,6 @@ static void ready(const char *label, SOCKET socket) {
 }
 
 IMPORT void WINAPI ExitProcess(DWORD code);
-IMPORT void *WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(void *handle, DWORD ms);
 typedef void *HANDLE;
 static SOCKET parked;

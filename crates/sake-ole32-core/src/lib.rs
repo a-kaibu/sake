@@ -7,10 +7,12 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod activate;
 pub mod cases;
 pub mod classes;
 pub mod classobj;
 pub mod coinit;
+pub mod dragdrop;
 pub mod errinfo;
 pub mod flow;
 pub mod guid;
@@ -19,6 +21,8 @@ pub mod marshal;
 pub mod place;
 pub mod propvariant;
 pub mod refs;
+pub mod registry;
+pub mod request;
 pub mod security;
 pub mod sequential;
 pub mod serial;

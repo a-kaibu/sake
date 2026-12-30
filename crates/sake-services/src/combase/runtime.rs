@@ -6,13 +6,15 @@
 
 use sake::win::api::{Api, api};
 use sake::win::ole32::coinit::entering;
-use sake_ole32::coinit::co_uninitialize;
+use sake::win::ole32::registry::registry;
+use sake_ole32::porter::Porter;
 use sake_ole32_core::coinit::calls::ro_initialize;
+use sake_ole32_core::coinit::leave::CoUninitialize;
 
 use crate::combase::Combase;
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [
     api!(Combase, "RoInitialize", pure(entering::<Combase>) ro_initialize),
-    api!(Combase, "RoUninitialize", portable co_uninitialize),
+    api!(Combase, "RoUninitialize", step(registry, via Porter) CoUninitialize),
 ];

@@ -1,5 +1,7 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
+use crate::d2d1::surface::surfacing;
+use sake_d2d1_core::surfaces::{GetSurface};
 use crate::d2d1::window::hosted;
 use sake_d2d1_core::hosted::{CheckWindowState, Resize, CreateCompatibleRenderTarget};
 use crate::d2d1::object::querying;
@@ -18,7 +20,6 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::surface::get_surface;
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::state::view::drawing;
@@ -188,7 +189,7 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", narrow pure(bitmaps) bitmap_calls::copy_from_memory)),
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", narrow pure(held) held_calls::get_options)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", get_surface)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", narrow step(surfacing) GetSurface)),
         Slot::Missing("ID2D1Bitmap::Map"),
         Slot::Missing("ID2D1Bitmap::Unmap"),
     ],
