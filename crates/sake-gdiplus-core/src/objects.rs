@@ -116,3 +116,6 @@ pub fn words<const N: usize>(guest: &mut Guest<'_>, at: Va) -> Result<[u32; N], 
     }
     Ok(found)
 }
+
+#[cfg(test)]
+mod tests;
