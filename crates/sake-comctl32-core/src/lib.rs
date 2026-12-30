@@ -1,5 +1,6 @@
 //! comctl32 の、ゲストにも実行にも触れない計算。
 
+pub mod cases;
 pub mod comboex;
 pub mod flat;
 pub mod init;

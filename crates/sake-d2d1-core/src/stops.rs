@@ -31,6 +31,30 @@ const LAST_EXTEND: u32 = 2;
 /// D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED。
 const PREMULTIPLIED: u32 = 1;
 
+/// 描画先の CreateGradientStopCollection の最後の混ぜ方 (D2D1_GAMMA_1_0)。光の強さで混ぜる。
+pub const LINEAR_GAMMA: u32 = 1;
+
+/// 描画先の CreateGradientStopCollection に渡す値。
+#[derive(Clone, Copy, Debug)]
+pub struct LegacyAsked {
+    /// 色の数。
+    pub count: u32,
+    /// 混ぜ方 (D2D1_GAMMA)。
+    pub gamma: u32,
+    /// 外の塗り方 (D2D1_EXTEND_MODE)。
+    pub extend: u32,
+}
+
+/// 描画先の色の並びを作れるか。
+///
+/// # 契約
+/// - 後: 色が一つはあり、混ぜ方が 0 か 1、外の塗り方が 0 から 2 なら `true` @kani(d2d_stop_collections) @test(sake::guests d2dbrush::the_default_host_matches_windows)
+#[must_use]
+pub const fn legacy_acceptable(asked: LegacyAsked) -> bool {
+    let LegacyAsked { count, gamma, extend } = asked;
+    count != 0 && gamma <= LINEAR_GAMMA && extend <= LAST_EXTEND
+}
+
 /// 色の並びの作り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Made {

@@ -4,12 +4,18 @@
 //! (guest/sockopen.golden・sockend.golden) で測った規則: どの関数も、WSAStartup の前と最後の WSACleanup の後は
 //! WSANOTINITIALISED (10093)、ソケットでない番号は WSAENOTSOCK (10038) で SOCKET_ERROR。成功は最後のエラーを 0 にする。
 
+pub mod blocking;
 pub mod bound;
+pub mod connect;
+pub mod datagram;
 pub mod free;
 pub mod halting;
 pub mod listed;
 pub mod make;
 pub mod options;
+pub mod select;
+pub mod stream;
+pub mod waiting;
 #[cfg(test)]
 mod tests;
 

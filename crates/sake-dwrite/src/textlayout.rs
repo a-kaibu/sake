@@ -2,25 +2,24 @@
 //!
 //! 範囲と値の決まりは Windows 実機 (guest/dwrange.golden) で測った。全体の形式の方法は [`super::text`] が形式と共に受ける。
 
-use sake::win::portable::WordOut;
-use super::api::{E_INVALIDARG, made, thrown};
+use super::api::{created, works};
 use super::cases::DwriteCase;
-use super::factory::begun;
+use super::first::Work;
 use super::held::{kind_at, referenced};
-use super::layout::state::{Compatible, Layout};
-use super::object::Kind;
-use super::text::read_items;
-use super::{Dwrite, real};
+use super::layout::state::Layout;
+use super::object::{Face, Kind};
+use super::Dwrite;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{Bool32, ComObject, DataLength, SingleBits};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::series::{Method, methods};
-use sake::win::ole32::com::S_OK;
-use sake::win::step::Guest;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_dwrite_core::factory::layouts::{Laid, Makes, Table as Formats};
+use sake_dwrite_core::format::Format;
 use sake_dwrite_core::layout::calls::{Layouts, Table};
+use sake_dwrite_core::touching::Touch;
+use sake_save::Save;
+use core::fmt::Debug;
 
 impl Table for Dwrite {
     fn layout(&self, this: ComObject) -> Option<&Layout> {
@@ -58,70 +57,41 @@ pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, thi
     Ok(layout)
 }
 
-/// レイアウトを作り、出力先へ書く。
-///
-/// # 契約
-/// - 拒む: 工場か形式でないポインタなら `End`。書けない出力先と読めない文字列は access violation
-/// - 後: まず出力先を NULL にする。NULL の文字列は投げて失敗する E_INVALIDARG。NULL の形式、負か NaN の幅か高さは E_INVALIDARG。他は、形式を写し、集まりと工場の参照を一つずつ持つ新しいレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32, WordOut), (Va, u32), [u32; 2], Option<Compatible>) -> Result<Reply, End>)]
-fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out): (u32, u32, WordOut), (string, length): (Va, u32), sides: [u32; 2], compatible: Option<Compatible>) -> Result<Reply, End> {
-    if let Err(reply) = begun(ctx, api, this, out)? {
-        return Ok(reply);
-    }
-    if string.get() == 0 {
-        return thrown(ctx);
-    }
-    if format == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let Kind::Format(shape) = kind_at(ctx, api, format)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    let shape = shape.clone();
-    let text = match read_items(ctx, string, (length, size_of::<u16>()))? {
-        Ok(bytes) => bytes.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect(),
-        Err(reply) => return Ok(reply),
-    };
-    let (collection, sign) = (shape.collection, shape.sign);
-    let Some(layout) = Layout::new((this, shape), text, sides, compatible) else { return Ok(Reply::Return(E_INVALIDARG)) };
-    referenced(ctx, api, collection)?;
-    referenced(ctx, api, this)?;
-    let reply = made(ctx, out, Kind::Layout(Box::new(layout)))?;
-    if sign != 0 && matches!(reply, Reply::Return(S_OK)) { methods(ctx, vec![Method::add_ref(sign)], S_OK) } else { Ok(reply) }
+/// 作る方法に貸すオブジェクトの表と呼び出し元のメモリ。
+pub(super) fn made_layouts<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Makes<'a> {
+    let process = ctx.process();
+    let (dwrite, _, _, env) = ctx.layers();
+    Makes { table: dwrite, guest: Guest::new(env, process) }
 }
 
-/// IDWriteFactory::CreateTextLayout。
-///
-/// # 契約
-/// - 拒む: [`laid_out`] の拒むもの
-/// - 後: 設計の寸法のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`laid_out`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, WordOut)) -> Result<Reply, End>)]
-pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, WordOut)) -> Result<Reply, End> {
-    laid_out(ctx, "IDWriteFactory::CreateTextLayout", (this.0, format.0, out), (string, length.0), [width.0, height.0], None)
-}
-
-/// IDWriteFactory::CreateGdiCompatibleTextLayout。
-///
-/// # 契約
-/// - 拒む: [`laid_out`] の拒むもの。読めない変換は access violation
-/// - 後: 出力先を NULL にする。NaN の画素の数は E_INVALIDARG。他は GDI に合わせた寸法のレイアウト (NULL の変換は変えない行列) @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`laid_out`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, WordOut)) -> Result<Reply, End>)]
-pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, scale, transform, natural, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFactory::CreateGdiCompatibleTextLayout";
-    if let Err(reply) = begun(ctx, API, this.0, out)? {
-        return Ok(reply);
-    }
-    if !real::number(scale.0) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let matrix = if transform.get() == 0 {
-        [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
-    } else {
-        match ctx.read_or_raise::<[u32; 6]>(transform)? {
-            Ok(words) => words.map(f32::from_bits),
-            Err(reply) => return Ok(reply),
+impl Formats for Dwrite {
+    fn format(&self, this: ComObject) -> Option<&Format> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::Format(format) => Some(format),
+            Kind::Factory(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
-    };
-    let compatible = Compatible { scale: f32::from_bits(scale.0), matrix, natural: natural.0 != 0 };
-    laid_out(ctx, API, (this.0, format.0, out), (string, length.0), [width.0, height.0], Some(compatible))
+    }
+}
+
+impl Carry<Dwrite> for Laid {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        const API: &str = "IDWriteFactory::CreateTextLayout";
+        let address = match self {
+            Self::Layout(layout) => {
+                referenced(ctx, API, layout.format.collection)?;
+                referenced(ctx, API, layout.factory)?;
+                created(ctx, Face::Main, Kind::Layout(layout))?
+            }
+            Self::Thrown => {
+                works(ctx, Work::Throw)?;
+                0
+            }
+            Self::Sign(sign) => return Touch::AddRef(sign).carry(ctx, keep),
+        };
+        Ok(Carried::Now(address, keep))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        Touch::received(arrived)
+    }
 }

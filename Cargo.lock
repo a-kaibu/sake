@@ -1566,6 +1566,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
  "sake-geom",
  "sake-num",
  "sake-ordered",
@@ -3218,9 +3219,11 @@ name = "sake-uxtheme-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-core",
  "sake-gdi32-core",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
