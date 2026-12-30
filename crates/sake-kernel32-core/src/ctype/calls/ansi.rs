@@ -5,22 +5,22 @@
 //! (二バイトの文字も一つ)。写しは同じコードページの WideCharToMultiByte と同じにバイトへ戻し、入れ物が足りなければ、
 //! 入る文字まで書いて 0 を返す。
 
-use sake_kernel32_core::counts::Cells;
-use sake::win::args::{DataLength, LocaleNumber, Number};
-use super::{Case, Kind, LCMAP_LOWERCASE, LCMAP_UPPERCASE, map, one_error, write_units};
-use sake::end::End;
-use sake::guest::{Va, overlaps};
-use sake::run::CodePage;
-use sake::win::Reply;
-use sake::win::api::{TRUE, unsupported};
-use sake::win::cases::Kernel32Case;
-use sake::win::abi::Guest;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{encode_into, western, western_unit};
-use crate::codepage::read_bytes;
+#[cfg(kani)]
+mod proofs;
+
+use sake_mem::guest::{Extent, host_len, overlaps};
+use sake_winapi::args::{DataLength, LocaleNumber, Number};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Halt};
+
+use super::{LCMAP_LOWERCASE, LCMAP_UPPERCASE, TRUE, Typing, broken, length, one_error, refused, write_units};
+use crate::cases::Kernel32Case;
+use crate::codepage::calls::read_bytes;
+use crate::codepage::cp932::{self, Invalid};
+use crate::codepage::{CodePage, encode_into, western, western_unit};
+use crate::counts::Cells;
+use crate::ctype::{Case, Kind, map};
 
 /// 932 の既定の文字 (WideCharToMultiByte の `lpDefaultChar` が NULL のとき)。
 const DEFAULT_CHAR: u8 = b'?';
@@ -58,10 +58,10 @@ pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
 /// # 契約
 /// - 拒む: 932 の変換が止まれば内部の不変条件の違反 (置き換える変換は止まらない)
 /// - 後: 932 の変換できない組は U+30FB、1252 は表の文字 @test(sake::guests ctypea::the_default_host_matches_windows)
-fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
+fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, Halt> {
     match code_page {
         CodePage::Western => Ok(bytes.iter().map(|&byte| western_unit(byte)).collect()),
-        CodePage::Japanese => cp932::decode(bytes, Invalid::Replace).map_err(|_| sake::win::state("置き換える 932 の変換")),
+        CodePage::Japanese => cp932::decode(bytes, Invalid::Replace).map_err(|_| broken("置き換える 932 の変換")),
     }
 }
 
@@ -115,19 +115,20 @@ pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) 
 /// `GetStringTypeA(地域, 種類, 列, 長さ, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: 測っていない種類と地域、-1 より小さい長さ、測っていない誤りの組、読めない・書けないメモリ、列と重なる出力先なら `End`
+/// - 拒む: 測っていない種類と地域、-1 より小さい長さ、測っていない誤りの組、読めない・書けないメモリ、列と重なる出力先なら [`Halt::Refused`]
 /// - 後: 列を地域のコードページで UTF-16 にし、文字ごとに実機で測った種類の値を書いて TRUE (長さ -1 は終わりの 0 まで。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・測った誤った地域は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3) は FALSE と ERROR_INVALID_FLAGS (何も書かない) @test(sake::guests ctypea::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetStringTypeA";
+///
+/// # Errors
+/// 測っていない引数、触れられないメモリ。
+pub fn get_string_type_a(state: &mut dyn Typing, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Answer, Halt> {
     let known = match kind.0 {
         1 => Some(Kind::Ctype1),
         2 => Some(Kind::Ctype2),
         4 => Some(Kind::Ctype3),
         0 | 3 => None,
-        _ => return Err(unsupported(API, Kernel32Case::UnmeasuredKind)),
+        _ => return Err(refused(Kernel32Case::UnmeasuredKind)),
     };
-    let region = region(locale.0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocale))?;
+    let region = region(locale.0, state.code_page()).ok_or(refused(Kernel32Case::UnmeasuredLocale))?;
     let invalid = [
         (text.get() == 0, WinError::INVALID_PARAMETER),
         (types.get() == 0, WinError::INVALID_PARAMETER),
@@ -135,56 +136,58 @@ pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, 
         (region == Region::Bad, WinError::INVALID_PARAMETER),
         (known.is_none(), WinError::INVALID_FLAGS),
     ];
-    if let Some(error) = one_error(API, &invalid)? {
-        return ctx.fail(error, 0);
+    if let Some(error) = one_error(&invalid)? {
+        return Ok(Answer::fail(error, 0));
     }
-    let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(sake::win::state("確かめた種類と地域")) };
-    let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), crate::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
+    let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(broken("確かめた種類と地域")) };
+    let bytes = read_bytes(state.guest(), text, length(len.0)?)?.ok_or(refused(Kernel32Case::UnreadableWritableMemory))?;
     let values: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| kind.of(unit)).collect();
-    if overlaps(sake::guest::Extent { at: text.get(), len: bytes.len() }, sake::guest::Extent { at: types.get(), len: Cells { count: values.len(), width: 2 }.bytes() }) {
-        return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
+    if overlaps(Extent { at: text.get(), len: bytes.len() }, Extent { at: types.get(), len: Cells { count: values.len(), width: 2 }.bytes() }) {
+        return Err(refused(Kernel32Case::PartlyOverlappingBuffers));
     }
-    if !write_units(ctx, types.get(), &values)? {
-        return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
+    if !write_units(state, types.get(), &values)? {
+        return Err(refused(Kernel32Case::UnreadableWritableMemory));
     }
-    Ok(Reply::Return(TRUE))
+    Ok(Answer::new(TRUE))
 }
 
 /// LCMapStringA の写しの引数。
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Mapping {
+pub struct Mapping {
     /// 地域。
-    pub(crate) locale: u32,
+    pub locale: u32,
     /// 旗。
-    pub(crate) flags: u32,
+    pub flags: u32,
     /// 元の列。
-    pub(crate) text: u32,
+    pub text: u32,
     /// 元の長さ (バイト。-1 は終わりの 0 まで)。
-    pub(crate) len: u32,
+    pub len: u32,
     /// 先の入れ物。
-    pub(crate) dest: u32,
+    pub dest: u32,
     /// 先の入れ物の大きさ (バイト)。
-    pub(crate) room: u32,
+    pub room: u32,
 }
 
 /// `LCMapStringA` の LCMAP_LOWERCASE・LCMAP_UPPERCASE。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗と地域、-1 より小さい長さ、NULL でない 0 の入れ物、負の入れ物の大きさ、測っていない誤りの組、1252 の表に無い写し、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
+/// - 拒む: 測っていない旗と地域、-1 より小さい長さ、NULL でない 0 の入れ物、負の入れ物の大きさ、測っていない誤りの組、1252 の表に無い写し、読めない・書けないメモリ、一部だけ重なる入れ物なら [`Halt::Refused`]
 /// - 後: 列を地域のコードページで UTF-16 にして写し、同じコードページのバイトに戻して書き、バイトの数を返す (NULL の入れ物は数だけ。列と同じ入れ物も書ける)。成功すると、[`QUIET_UNITS`] より長い列は最後のエラーを 0 にし、他は変えない @test(sake::guests lcmapsize::the_default_host_matches_windows)。入れ物が足りなければ入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・測った誤った地域は 0 と ERROR_INVALID_PARAMETER、旗 0 と両方の旗は 0 と ERROR_INVALID_FLAGS @test(sake::guests ctypea::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Mapping) -> Result<Reply, End>)]
-pub(crate) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: Mapping) -> Result<Reply, End> {
+///
+/// # Errors
+/// 測っていない引数、触れられないメモリ。
+pub fn map_bytes(state: &mut dyn Typing, mapping: Mapping) -> Result<Answer, Halt> {
     const BOTH: u32 = LCMAP_LOWERCASE | LCMAP_UPPERCASE;
     let Mapping { locale, flags, text, len, dest, room } = mapping;
     let case = match flags {
         LCMAP_LOWERCASE => Some(Case::Lower),
         LCMAP_UPPERCASE => Some(Case::Upper),
         0 | BOTH => None,
-        _ => return Err(unsupported(api, Kernel32Case::OtherMapFlags)),
+        _ => return Err(refused(Kernel32Case::OtherMapFlags)),
     };
-    let region = region(locale, ctx.core().code_page).ok_or(unsupported(api, Kernel32Case::UnmeasuredLocale))?;
+    let region = region(locale, state.code_page()).ok_or(refused(Kernel32Case::UnmeasuredLocale))?;
     if (dest == 0) != (room == 0) || room.cast_signed() < 0 {
-        return Err(unsupported(api, Kernel32Case::NullBufferAnySize));
+        return Err(refused(Kernel32Case::NullBufferAnySize));
     }
     let invalid = [
         (text == 0, WinError::INVALID_PARAMETER),
@@ -192,31 +195,25 @@ pub(crate) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapp
         (region == Region::Bad, WinError::INVALID_PARAMETER),
         (case.is_none(), WinError::INVALID_FLAGS),
     ];
-    if let Some(error) = one_error(api, &invalid)? {
-        return ctx.fail(error, 0);
+    if let Some(error) = one_error(&invalid)? {
+        return Ok(Answer::fail(error, 0));
     }
-    let (Some(case), Region::Known(code_page)) = (case, region) else { return Err(sake::win::state("確かめた旗と地域")) };
-    let bytes = read_bytes(ctx.process(), ctx.env(), text, crate::codepage::length(api, len)?)?.ok_or(unsupported(api, Kernel32Case::UnreadableWritableMemory))?;
+    let (Some(case), Region::Known(code_page)) = (case, region) else { return Err(broken("確かめた旗と地域")) };
+    let bytes = read_bytes(state.guest(), Va::new(text), length(len)?)?.ok_or(refused(Kernel32Case::UnreadableWritableMemory))?;
     let units: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| map(case, unit)).collect();
-    let room = (dest != 0).then(|| sake::guest::host_len(room));
-    let Narrowed { bytes: written, short } = narrowed(&units, code_page, room).ok_or(unsupported(api, Kernel32Case::CharNotIn1252))?;
+    let room = (dest != 0).then(|| host_len(room));
+    let Narrowed { bytes: written, short } = narrowed(&units, code_page, room).ok_or(refused(Kernel32Case::CharNotIn1252))?;
     if dest != 0 {
-        if dest != text && overlaps(sake::guest::Extent { at: text, len: bytes.len() }, sake::guest::Extent { at: dest, len: written.len() }) {
-            return Err(unsupported(api, Kernel32Case::PartlyOverlappingBuffers));
+        if dest != text && overlaps(Extent { at: text, len: bytes.len() }, Extent { at: dest, len: written.len() }) {
+            return Err(refused(Kernel32Case::PartlyOverlappingBuffers));
         }
-        if sake::win::abi::write_bytes(ctx.process(), ctx.env(), Va::new(dest), &written).or_fault()?.is_err() {
-            return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory));
+        if !super::written(state.guest().write(Va::new(dest), &written))? {
+            return Err(refused(Kernel32Case::UnreadableWritableMemory));
         }
     }
     if short {
-        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
+        return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
     }
-    if units.len() > QUIET_UNITS {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    let count = u32::try_from(written.len()).map_err(|_| unsupported(api, Kernel32Case::SequenceOver4GiB))?;
-    Ok(Reply::Return(count))
+    let count = u32::try_from(written.len()).map_err(|_| refused(Kernel32Case::SequenceOver4GiB))?;
+    Ok(if units.len() > QUIET_UNITS { Answer::fail(WinError::SUCCESS, count) } else { Answer::new(count) })
 }
-
-#[cfg(kani)]
-mod proofs;
