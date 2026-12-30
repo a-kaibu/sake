@@ -12,8 +12,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Xinput>) -> Pads<'a> {
 
 /// 実装している xinput9_1_0 の関数。
 pub static APIS: [Api; 4] = [
-    api!(Xinput9_1_0, "XInputGetState", pure(view) about_pad),
-    api!(Xinput9_1_0, "XInputSetState", pure(view) about_pad),
-    api!(Xinput9_1_0, "XInputGetCapabilities", pure(view) get_capabilities),
-    api!(Xinput9_1_0, "XInputGetDSoundAudioDeviceGuids", pure(view) get_dsound_audio_device_guids),
+    api!(Xinput9_1_0, "XInputGetState", narrow pure(view) about_pad),
+    api!(Xinput9_1_0, "XInputSetState", narrow pure(view) about_pad),
+    api!(Xinput9_1_0, "XInputGetCapabilities", narrow pure(view) get_capabilities),
+    api!(Xinput9_1_0, "XInputGetDSoundAudioDeviceGuids", narrow pure(view) get_dsound_audio_device_guids),
 ];
