@@ -10,6 +10,7 @@ use sake_save::Save;
 use crate::error::GlError;
 
 mod attributes;
+mod listing;
 pub mod calls;
 mod places;
 mod values;
@@ -177,7 +178,7 @@ impl Shaders {
         match link(&vertex, &fragment).ok()?.build() {
             Ok(built) => {
                 let count = built.uniforms.iter().fold(0_usize, |sum, uniform| sum.saturating_add(uniform.registers()));
-                let locations = attributes::located(&built.attributes, bindings, built.positioned)?;
+                let locations = attributes::located(&built.attributes, bindings, built.positioned, built.active.as_ref())?;
                 Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count], locations })
             }
             Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),

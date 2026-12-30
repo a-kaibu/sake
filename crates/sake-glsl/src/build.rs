@@ -5,7 +5,7 @@ use sake_raster::shading::program::{self, Recipe, reader};
 use sake_save::Save;
 use sake_shader::preprocess::{Naming, State, Verdict, sealed};
 
-use crate::{Linked, Refused, Uniform};
+use crate::{Active, Linked, Refused, Uniform};
 
 /// 実行できる頂点と画素の組。
 #[derive(Debug, PartialEq, Eq, Save)]
@@ -20,6 +20,8 @@ pub struct Built {
     pub attributes: Vec<Vec<u8>>,
     /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
     pub positioned: bool,
+    /// 有効な一覧。[`Linked::active`] と同じ。
+    pub active: Option<Active>,
 }
 
 /// 入れ物の、命令の区画の語。
@@ -51,6 +53,6 @@ impl Linked {
     pub fn build(self) -> Result<Built, Refused> {
         let vertex = stage(&self.vertex, b"vs_4_0", program::Stage::Vertex)?;
         let pixel = stage(&self.pixel, b"ps_4_0", program::Stage::Pixel)?;
-        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned })
+        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, active: self.active })
     }
 }

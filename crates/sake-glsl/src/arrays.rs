@@ -7,13 +7,12 @@ use crate::lower::invokes;
 use crate::parse::Parser;
 use crate::tokens::Version;
 use crate::tree::{Expr, Node};
-use crate::write::written;
 
 /// 読む配列の要素の数の上限。
 const LONGEST: u16 = 256;
 
 /// 整数の書かれた数の値。
-fn value(text: &[u8]) -> Option<u32> {
+pub(crate) fn value(text: &[u8]) -> Option<u32> {
     let text = core::str::from_utf8(text).ok()?;
     match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
         Some(digits) => u32::from_str_radix(digits, 16).ok(),
@@ -92,14 +91,9 @@ impl Parser {
         Ok(Expr { node: Node::Element(array, Box::new(index)), kind })
     }
 
-    /// 代入の左辺の要素の、HLSL での書き方。呼び出しのある番号は読まない。
-    pub(crate) fn place(&mut self, array: String, kind: Kind, length: u16) -> Result<String, Refused> {
+    /// 代入の左辺の要素の番号。呼び出しのある番号は読まない。
+    pub(crate) fn placed(&mut self, length: u16) -> Result<Box<Expr>, Refused> {
         let index = self.index(length, DEPTH)?;
-        if invokes(&index) {
-            return Err(Refused::Syntax);
-        }
-        let mut out = String::new();
-        written(&mut out, &Expr { node: Node::Element(array, Box::new(index)), kind });
-        Ok(out)
+        if invokes(&index) { Err(Refused::Syntax) } else { Ok(Box::new(index)) }
     }
 }
