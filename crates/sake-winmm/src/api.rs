@@ -22,8 +22,8 @@ use sake::win::Env;
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 12] = [
-    api!(Winmm, "waveInGetNumDevs", narrow pure(counting) wave_in_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutGetNumDevs", narrow pure(counting) wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveInGetNumDevs", pure(counting) wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", pure(counting) wave_out_get_num_devs, loads WaveDevices),
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
     api!(Winmm, "waveOutClose", narrow step(playing) Close),
     api!(Winmm, "waveOutPrepareHeader", narrow pure(playing) wave_out_prepare_header),

@@ -7,8 +7,8 @@ use super::views::guest;
 
 /// エラーの文の関数。
 pub static APIS: [Api; 4] = [
-    api!(Winmm, "mciGetErrorStringA", narrow pure(guest) mci_get_error_string_a, loads Unmeasured),
-    api!(Winmm, "mciGetErrorStringW", narrow pure(guest) mci_get_error_string_w, loads Unmeasured),
-    api!(Winmm, "waveOutGetErrorTextA", narrow pure(guest) wave_out_get_error_text_a, loads Unmeasured),
-    api!(Winmm, "waveOutGetErrorTextW", narrow pure(guest) wave_out_get_error_text_w, loads Unmeasured),
+    api!(Winmm, "mciGetErrorStringA", pure(guest) mci_get_error_string_a, loads Unmeasured),
+    api!(Winmm, "mciGetErrorStringW", pure(guest) mci_get_error_string_w, loads Unmeasured),
+    api!(Winmm, "waveOutGetErrorTextA", pure(guest) wave_out_get_error_text_a, loads Unmeasured),
+    api!(Winmm, "waveOutGetErrorTextW", pure(guest) wave_out_get_error_text_w, loads Unmeasured),
 ];
