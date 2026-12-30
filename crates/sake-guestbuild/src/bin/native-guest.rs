@@ -1,8 +1,8 @@
 //! 確かめるゲストだけを作って動かし、出力・標準エラー・終了コードを Windows 実機の記録 (guest/<名前>.golden) と比べる道具。
 //! リポジトリの頂で動かす。
 //!
-//! - `native-guest windows [windows-2025] ALL|<名前>...`: この Windows で動かす。`windows-2025` は CI の仮想機で、測った違い
-//!   (guest/windows-2025) を当てた記録と比べる。
+//! - `native-guest windows [windows-2025] [--part] ALL|<名前>...`: この Windows で動かす。`windows-2025` は CI の仮想機で、測った違い
+//!   (guest/windows-2025) を当てた記録と比べる。`--part` は全件を分けた一組で、全件と同じく最初の照合で違えば失敗にする。
 //! - `native-guest sake ALL|<名前>...`: sake の実ホスト (target/release/sake) で動かす。いつも元の記録と比べる。
 //! - `native-guest guest <ディレクトリ> <名前>`: 作ってあるゲストを一つ動かし、出力をファイルに残す。[`Starter`] が起こす。
 //!
@@ -47,7 +47,7 @@ const DEFAULT_TIMER: u32 = 156_250;
 const STEADY: usize = 10;
 const TIMER_POLLS: usize = 900;
 
-const USAGE: &str = "使い方: native-guest windows [windows-2025] ALL|<名前>... | native-guest sake ALL|<名前>... | native-guest guest <ディレクトリ> <名前>";
+const USAGE: &str = "使い方: native-guest windows [windows-2025] [--part] ALL|<名前>... | native-guest sake ALL|<名前>... | native-guest guest <ディレクトリ> <名前>";
 
 /// `from/<name>` を `dir` へ `to` の名前で写す。
 fn put(from: &str, name: &str, dir: &Path, to: &str) -> Result<(), String> {
@@ -391,11 +391,11 @@ impl Native<'_> {
         Ok(differed)
     }
 
-    /// 選んだゲストを確かめ、最後まで記録と違ったものを返す。
+    /// 選んだゲストを確かめ、最後まで記録と違ったものを返す。全件を分けた組 (`part`) では確かめ直さず最初の差を返す。
     ///
     /// まず、初めに入力を送る二つだけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも前に動いていたものは、
     /// 一覧で直前のゲストを動かした後で確かめ直す (前のゲストの残した状態が出力に出る。[`recheck_set`])。
-    fn near<'g>(&mut self, chosen: &[&'g str]) -> Result<Vec<&'g str>, String> {
+    fn near<'g>(&mut self, chosen: &[&'g str], part: bool) -> Result<Vec<&'g str>, String> {
         let place = Path::new(PLACE);
         let workshop = self.workshop;
         let early = !chosen.iter().any(|name| FIRST_INPUTS.contains(name));
@@ -413,7 +413,7 @@ impl Native<'_> {
         let (mut wrong, mut again) = (Vec::new(), Vec::new());
         for name in chosen.iter().filter(|name| differed.contains(name)) {
             let count = |before| workshop.build(place, &[name], before).map(|run| run.len());
-            if count(Before::All)? > count(Before::Input)? { again.push(*name) } else { wrong.push(*name) }
+            if !part && count(Before::All)? > count(Before::Input)? { again.push(*name) } else { wrong.push(*name) }
         }
         if !again.is_empty() {
             println!("直前のゲストを動かしてから確かめ直す: {}", again.join(" "));
@@ -428,16 +428,16 @@ impl Native<'_> {
 
 /// `windows`。
 fn windows(machine: Machine, names: &[&str]) -> Result<bool, String> {
+    let part = names.strip_prefix(&["--part"]);
     let workshop = Workshop::open()?;
-    let (compat, chosen): (Vec<&str>, Vec<&str>) = workshop.chosen(names)?.into_iter().partition(|name| workshop.is_compat(name));
+    let (compat, chosen): (Vec<&str>, Vec<&str>) = workshop.chosen(part.unwrap_or(names))?.into_iter().partition(|name| workshop.is_compat(name));
     let mut native = Native { machine, workshop: &workshop, settings: Settings::build(&workshop.libs)?, starter: Starter::new(&workshop.libs)?, ime: None };
-    let plain = workshop.guests.iter().filter(|guest| !guest.compat).count();
-    let mut fine = if chosen.len() == plain {
+    let mut fine = if chosen.len() == workshop.guests.iter().filter(|guest| !guest.compat).count() {
         let mut run = workshop.build(Path::new(PLACE), &chosen, Before::All)?;
         run.retain(|guest| !guest.compat);
         native.compare(&run, &chosen)?.is_empty()
     } else {
-        chosen.is_empty() || native.near(&chosen)?.is_empty()
+        chosen.is_empty() || native.near(&chosen, part.is_some())?.is_empty()
     };
     if !compat.is_empty() {
         if machine == Machine::Windows2025 {

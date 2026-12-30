@@ -78,7 +78,7 @@ jobs:
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
       arm64: ${{ steps.jobs.outputs.arm64 }}
-      native-guests: ${{ steps.jobs.outputs.native-guests }}
+      windows-groups: ${{ steps.jobs.outputs.windows-groups }}
       hosted-guests: ${{ steps.jobs.outputs.hosted-guests }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -606,14 +606,19 @@ jobs:
   windows:
     # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (native-guest) は main の run の残したものを使い、変えた
     # ゲストだけを作るので、Rust のツールチェーンは道具の源を変えたときだけ入る。
-    name: windows
+    name: windows${{ matrix.suffix }}
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.windows == 'true'
     permissions:
       contents: read
       actions: read
     runs-on: windows-2025
-    # 全ての記録 (約 2200) を比べると 30 分ほどかかる。時間切れの run は通らないので変更の起点が進まず、次の run もまた全てになる。
+    # PR は実測時間で区切り、一台の中では一覧の順を守る。毎朝と main は同じデスクトップで全てを通して測る。
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        include: ${{ fromJSON(needs.scope.outputs.windows-groups) }}
     timeout-minutes: 50
     env:
       SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
@@ -659,7 +664,7 @@ jobs:
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
       - name: 実機の比較 (guest/*.golden)
         env:
-          CHOSEN: ${{ needs.scope.outputs.native-guests }}
+          CHOSEN: ${{ matrix.chosen }}
         run: read -ra chosen <<< "$CHOSEN" && native-guest windows windows-2025 "${chosen[@]}"
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
