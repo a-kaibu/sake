@@ -87,7 +87,7 @@ const SVGA_WORK_AREA: [u32; 4] = [0, 0, 800, 552];
 ///
 /// # 契約
 /// - 拒む: 表に SPI_GETWORKAREA の行が無ければ `None`
-/// - 後: 測った 4 語 @test(the_spi_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
+/// - 後: 測った 4 語 @test(sake::translated guest::spi::the_translated_run_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
 fn work_words(screen: Screen) -> Option<&'static [u32]> {
     match screen {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
@@ -102,7 +102,7 @@ fn work_words(screen: Screen) -> Option<&'static [u32]> {
 ///
 /// # 契約
 /// - 拒む: 測った語が 4 つでなければ `None`
-/// - 後: [`work_words`] の RECT @test(the_monitors_scenario_translated_matches_windows)
+/// - 後: [`work_words`] の RECT @test(sake::translated guest::monitors::the_translated_run_matches_windows)
 pub(crate) fn work_area(screen: Screen) -> Option<super::Rect> {
     let words = work_words(screen)?;
     if words.len() != 4 {
@@ -159,7 +159,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result
 ///
 /// # 契約
 /// - 拒む: uiParam か cbSize が `words` の大きさでないか、読めない出力先なら `End`
-/// - 後: [`sized`] の答え @test(the_spi_scenario_translated_matches_windows)
+/// - 後: [`sized`] の答え @test(sake::translated guest::spi::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, request: Request, words: &'static [u32]) -> Result<Answer, End> {
     let Request { encoding, param, out, .. } = request;
@@ -268,7 +268,7 @@ fn saver_answer(ctx: &mut Ctx<'_, '_, User>, saver: Saver) -> Result<Answer, End
 ///
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの、測っていない 0 でない fWinIni、失敗する操作の 0 でない fWinIni なら `End`
-/// - 後: [`answer`] の答え。fWinIni が 0 でなければ成否だけを測ったものに替える @test(the_spi_scenario_translated_matches_windows)
+/// - 後: [`answer`] の答え。fWinIni が 0 でなければ成否だけを測ったものに替える @test(sake::translated guest::spi::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request) -> Result<Answer, End>)]
 fn flagged(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> {
     let Request { encoding, action, flags, .. } = request;
@@ -316,7 +316,7 @@ pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
 ///
 /// # 契約
 /// - 拒む: 測っていない操作・uiParam・cbSize・NULL の出力先、読めない出力先なら `End`
-/// - 後: モジュールの説明の規則の答え @test(the_spi_scenario_translated_matches_windows)
+/// - 後: モジュールの説明の規則の答え @test(sake::translated guest::spi::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request) -> Result<Answer, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> {
     let Request { encoding, action, param, out, .. } = request;
@@ -386,7 +386,7 @@ pub(crate) const fn structures(encoding: Encoding) -> Structures {
 ///
 /// # 契約
 /// - 拒む: [`sizing`] が測っていないとする cbSize と、読めない出力先なら `End`
-/// - 後: 受ける大きさなら cbSize の後の中身を書いて TRUE。枠の幅は実行ファイルの版の値 @test(sake::guests spiw::the_default_host_matches_windows) @test(the_spi_scenario_translated_matches_windows)
+/// - 後: 受ける大きさなら cbSize の後の中身を書いて TRUE。枠の幅は実行ファイルの版の値 @test(sake::guests spiw::the_default_host_matches_windows) @test(sake::translated guest::spi::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Va) -> Result<Answer, End>)]
 fn nonclient_metrics(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result<Answer, End> {
     let api = api_name(encoding);
@@ -433,7 +433,7 @@ struct Request {
 /// # 契約
 /// - 拒む: [`saver`] と [`flagged`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`。
 ///   スクリーンセーバーの設定の規則と、キー操作の補助・スクリーンセーバーを最初に呼ぶときは A 版だけを測った
-/// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows) @test(sake::guests spiw::the_default_host_matches_windows) @test(sake::guests spifirstw::the_default_host_matches_windows) @test(sake::guests spiworkw::the_default_host_matches_windows)
+/// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(sake::translated guest::spi::the_translated_run_matches_windows) @test(sake::guests spiw::the_default_host_matches_windows) @test(sake::guests spifirstw::the_default_host_matches_windows) @test(sake::guests spiworkw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request) -> Result<Reply, End>)]
 fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Reply, End> {
     let at = ctx.at();
@@ -477,7 +477,7 @@ fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Resu
 ///
 /// # 契約
 /// - 拒む: [`system_parameters_info`] の拒むもの
-/// - 後: A 版の答え @test(the_spi_scenario_translated_matches_windows)
+/// - 後: A 版の答え @test(sake::translated guest::spi::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
 fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     system_parameters_info(ctx, Request { encoding: Encoding::Ansi, action: action.0, param: param.0, out, flags: flags.0 })

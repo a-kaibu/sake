@@ -1,5 +1,6 @@
 //! 三角形を描く方法 (Draw・DrawIndexed と、インスタンスと間接の描画)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
+pub(crate) use sake_d3d11_core::object::commands::Order;
 use sake_d3d11_core::draw::{Elements, Run};
 use sake_d3d11_core::resource::Subresource;
 use sake_d3d11_core::address::Slots;
@@ -16,7 +17,6 @@ use super::view::View;
 use sake_d3d11_core::view::Dimension;
 use super::Kind as Child;
 use super::command::{Command, submit};
-use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -42,15 +42,6 @@ pub(super) use building::*;
 /// 一つの定数 (四つの語) のバイト数。
 const CONSTANT: u32 = 16;
 
-/// 描く頂点の選び方。
-#[derive(Clone, Copy, Debug, Save)]
-pub(crate) enum Order {
-    /// 並んだ頂点の最初。
-    Run(u32),
-    /// 番号のバッファの中の最初と、番号に足す値。
-    Listed(u32, u32),
-}
-
 /// 一回の描画。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Call {
@@ -60,16 +51,6 @@ pub(super) struct Call {
     pub(super) order: Order,
     /// インスタンス。
     pub(super) instances: Instances,
-}
-
-impl Order {
-    /// 頂点の列の初めの番号のうち、SV_VertexID に数えない分 (初めの頂点か、番号に足す値)。
-    const fn uncounted(self) -> u32 {
-        match self {
-            Self::Run(first) => first,
-            Self::Listed(_, more) => more,
-        }
-    }
 }
 
 /// 頂点シェーダと頂点の並び。

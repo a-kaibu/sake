@@ -2,6 +2,7 @@
 //!
 //! 同じ引数のものは仮想関数の表から直ちの文脈の方法をそのまま呼ぶ。
 
+use sake_d3d11_core::object::device::FormatUse;
 use sake_d3d11_core::address::Slots;
 use sake::end::End;
 use sake::guest::Va;
@@ -97,7 +98,7 @@ pub(super) fn get_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, width, 
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Va)) -> Result<Reply, End>)]
 pub(super) fn check_format_support10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (ComObject, DxgiFormat, Va)) -> Result<Reply, End> {
     let (_, device) = ctx.dll().device("ID3D10Device1::CheckFormatSupport", this.0)?;
-    let uses = device.ten_support(format.0, support(format.0));
+    let uses = device.ten_support(FormatUse { format: format.0, support: support(format.0) });
     write_support(ctx, uses, out)
 }
 

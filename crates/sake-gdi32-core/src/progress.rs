@@ -49,7 +49,7 @@ impl Part {
     ///
     /// # 契約
     /// - 拒む: 測っていない部品と状態は `None`
-    /// - 後: 状態 1 の部品 1 は枠、5 は塗り、7 は薄めない明るくする絵、8 は光 @kani(gdi_progress_parts) @test(sake::wizard themebar_matches_japanese_windows)
+    /// - 後: 状態 1 の部品 1 は枠、5 は塗り、7 は薄めない明るくする絵、8 は光 @kani(gdi_progress_parts) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Numbered) -> Option<Part>)]
     pub const fn numbered(Numbered { part, state }: Numbered) -> Option<Part> {
@@ -66,7 +66,7 @@ impl Part {
 /// 幅 `width` の塗りの、左と右に空ける幅。
 ///
 /// # 契約
-/// - 後: 幅 24 までは空けず、25 は右に、26 からは左右に 1 ずつ空ける @kani(gdi_progress_margins) @test(sake::wizard themebar_matches_japanese_windows)
+/// - 後: 幅 24 までは空けず、25 は右に、26 からは左右に 1 ずつ空ける @kani(gdi_progress_margins) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(i64) -> Margins)]
 pub const fn margins(width: i64) -> Margins {

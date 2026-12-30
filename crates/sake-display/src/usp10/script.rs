@@ -118,7 +118,7 @@ pub(super) const fn digit_substitution(locale: u32, code_page: CodePage) -> Opti
 ///
 /// # 契約
 /// - 拒む: 測っていないロケール ([`digit_substitution`])、書けない出力先なら `Unsupported`
-/// - 後: 出力先が NULL なら E_INVALIDARG。他は [`digit_substitution`] の二語を書いて最後のエラーを 0 にし、S_OK @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 後: 出力先が NULL なら E_INVALIDARG。他は [`digit_substitution`] の二語を書いて最後のエラーを 0 にし、S_OK @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests japan::dxfont::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (LocaleNumber, Va)) -> Result<Reply, End>)]
 fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out): (LocaleNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptRecordDigitSubstitution";

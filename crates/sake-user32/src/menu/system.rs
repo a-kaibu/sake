@@ -51,7 +51,7 @@ const SHOWN_FORM: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_MINIMIZEB
 ///
 /// # 契約
 /// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、見える WS_OVERLAPPEDWINDOW でも、WS_VISIBLE を除いて [`is_captioned_popup`] でも、最小化のボタンだけの見えるフォーム ([`SHOWN_FORM`]) でもなければ `None` (Windows で測っていない)
-/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::wizard wizedit_matches_japanese_windows) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests japan::wizedit::the_japanese_host_matches_windows) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 #[must_use]
 pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -66,7 +66,7 @@ pub const fn system_menu(style: u32) -> Option<SystemMenu> {
 
 /// # 契約
 /// - 拒む: NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL。TRUE (元に戻す) なら、作ったメニューを壊して NULL で、最後のエラーは変えない (次の呼び出しは新しいメニューを作る) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
+/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL。TRUE (元に戻す) なら、作ったメニューを壊して NULL で、最後のエラーは変えない (次の呼び出しは新しいメニューを作る) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
@@ -166,7 +166,7 @@ fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags):
 
 /// # 契約
 /// - 拒む: [`take_out`] の拒むもの
-/// - 後: サブメニューも (入れ子まで) 壊す [`take_out`] @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
+/// - 後: サブメニューも (入れ子まで) 壊す [`take_out`] @test(sake::translated guest::delphiapp::the_translated_run_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`take_out`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
 fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {

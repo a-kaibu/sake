@@ -48,7 +48,7 @@ pub(crate) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
 /// クラスでも、COMBOBOX を受け継いだ欄 (Common-Controls 6 の引き継いだ欄も。guest/qlieconf6.golden) だけが付け、EDIT を受け継いだ欄は付けない (guest/wizmemo.ja-golden)。
 ///
 /// # 契約
-/// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::guests japan::wizrun::the_japanese_host_matches_windows) @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn discards(user: &User, hwnd: Hwnd) -> bool {
     let derived = matches!(user.roles.of(hwnd), Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_)));

@@ -45,7 +45,7 @@ type Creation = (Flags, Va, Va, Flags, Coord, Coord, Coord, Coord, Hwnd, Hmenu, 
 /// 決めた `ex_style` にしたもの (Windows 実機: 様式と大きさは渡したまま)。
 ///
 /// # 契約
-/// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
+/// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(sake::translated guest::frame::the_translated_run_matches_windows)
 const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
     let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
@@ -362,7 +362,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
 ///
 /// # 契約
 /// - 拒む: 持ち主の無いウィンドウを WS_VISIBLE で作るのに [`super::shown::shown_behind`] の偽の組のとき、持ち主のあるものを [`super::form::popup_steps`] の拒む様子で作るとき、投函の kome の失敗か、最後のエラーを書けないなら `End`
-/// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、プロセスで最初の子のあるウィンドウなら最後のエラーを 0 にし、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え。WS_VISIBLE で作るなら、見せる列 (持ち主が無ければ [`super::input::api::empty_popup_steps`]、あれば [`super::form::popup_steps`]) を始めて、終えたらハンドルを返す @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、プロセスで最初の子のあるウィンドウなら最後のエラーを 0 にし、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え。WS_VISIBLE で作るなら、見せる列 (持ち主が無ければ [`super::input::api::empty_popup_steps`]、あれば [`super::form::popup_steps`]) を始めて、終えたらハンドルを返す @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows) @test(sake::translated guest::frame::the_translated_run_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     // WS_VISIBLE で作るウィンドウは、作る列の後で ShowWindow(SW_SHOW) と同じ列を送る (guest/createvis.golden)。

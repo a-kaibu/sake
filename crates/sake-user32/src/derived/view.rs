@@ -49,7 +49,7 @@ struct Sheet {
 /// 測っていない文書を断る。
 ///
 /// # 契約
-/// - 後: UnmeasuredRichCharacters @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: UnmeasuredRichCharacters @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 fn unmeasured() -> End {
     unsupported(API, User32Case::UnmeasuredRichCharacters)
 }
@@ -57,7 +57,7 @@ fn unmeasured() -> End {
 /// 並べられない文書の理由を断りにする。
 ///
 /// # 契約
-/// - 後: 理由ごとに名前の付いた断り @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 理由ごとに名前の付いた断り @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 fn refused(refusal: Refusal) -> End {
     let case = match refusal {
         Refusal::Wrap => User32Case::UnmeasuredRichWrap,
@@ -72,7 +72,7 @@ fn refused(refusal: Refusal) -> End {
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反、読めない文字は `End`
-/// - 後: 段落の終わりを一つにした文字 @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 段落の終わりを一つにした文字 @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Vec<u16>, End>)]
 fn letters(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u16>, End> {
     let text = &ctx.dll().window(hwnd.0).ok_or(state("並べる欄が無い"))?.text;
@@ -83,7 +83,7 @@ fn letters(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u16>, End> {
 ///
 /// # 契約
 /// - 拒む: 読めない文字、高さが [`document::CELL`] でない書体、幅を測っていない文字なら `End`
-/// - 後: 段落の終わりを一つにした文字と、その幅 (段落の終わりとタブは 0) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 段落の終わりを一つにした文字と、その幅 (段落の終わりとタブは 0) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Sheet, End>)]
 fn sheet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Sheet, End> {
@@ -99,7 +99,7 @@ fn sheet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Sheet, En
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウと、31 ビットに収まらない大きさは内部の不変条件の違反
-/// - 後: その三つ @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: その三つ @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<(i32, i32, bool), End>)]
 fn room(user: &User, hwnd: Hwnd) -> Result<(i32, i32, bool), End> {
     let window = user.window(hwnd.0).ok_or(state("並べる欄が無い"))?;
@@ -113,7 +113,7 @@ fn room(user: &User, hwnd: Hwnd) -> Result<(i32, i32, bool), End> {
 ///
 /// # 契約
 /// - 拒む: 読めない文字、棒のある欄、一文字の幅を [`WIDE_LETTER`]、タブを [`document::TAB_STOP`] としても [`roomy`] でない文書なら `End`
-/// - 後: 何も変えない @test(sake::wizard rich20ja_matches_japanese_windows)
+/// - 後: 何も変えない @test(sake::guests japan::rich20ja::the_japanese_host_matches_windows)
 fn undressed(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let letters = letters(ctx, hwnd)?;
     let (width, height, barred) = room(ctx.dll(), hwnd)?;
@@ -124,7 +124,7 @@ fn undressed(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: [`sheet`]・[`document::lay`]・[`needs_bar`] の拒むもの、DEFAULT_GUI_FONT か既定のフォントなら [`undressed`] の拒むものなら `End`
-/// - 後: 文書がクライアントの高さ以上なら縦の棒があり、範囲が 0 から文書の高さ。棒の有り無しが変われば枠を変える列を送る。最後のエラーは ERROR_INVALID_HANDLE @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 文書がクライアントの高さ以上なら縦の棒があり、範囲が 0 から文書の高さ。棒の有り無しが変われば枠を変える列を送る。最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests japan::wizrich::the_japanese_host_matches_windows) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, u32) -> Result<Reply, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read: u32) -> Result<Reply, End> {
     if rich.font() == 0 || needs::is_gui_font(ctx, rich.font()) {
@@ -154,7 +154,7 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read
 ///
 /// # 契約
 /// - 拒む: 子でないウィンドウは内部の不変条件の違反
-/// - 後: 番号と知らせを組んだ段 @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: 番号と知らせを組んだ段 @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Step, End>)]
 pub(super) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
@@ -167,7 +167,7 @@ pub(super) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 ///
 /// # 契約
 /// - 拒む: [`super::paint::begin`] と [`command`] の拒むものなら `End`
-/// - 後: 消去を求められていれば自分に WM_ERASEBKGND を送り、親へ EN_UPDATE を送り、[`draw`] で描く列を始めて 0 @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: 消去を求められていれば自分に WM_ERASEBKGND を送り、親へ EN_UPDATE を送り、[`draw`] で描く列を始めて 0 @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (whole, mut steps) = super::paint::begin(ctx, hwnd)?;
@@ -182,7 +182,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 ///
 /// # 契約
 /// - 拒む: [`sheet`]・[`document::lay`]・[`document::links`]・[`needs::draw_look`] の拒むものなら `End`
-/// - 後: 全体を COLOR_WINDOW で塗り、見える行の文字と、リンクの下線を描いた @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 全体を COLOR_WINDOW で塗り、見える行の文字と、リンクの下線を描いた @test(sake::guests japan::wizrich::the_japanese_host_matches_windows) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, Hgdi) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: Hgdi) -> Result<(), End> {
     let Sheet { letters, widths } = sheet(ctx, hwnd, rich.font())?;
@@ -211,7 +211,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: 
 ///
 /// # 契約
 /// - 拒む: 範囲の無い棒と、[`super::bar::frame`] の拒むものなら `End`
-/// - 後: 親の面の、ウィンドウの長方形のうちクライアントの外を描き、0。最後のエラーは変えない @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: 親の面の、ウィンドウの長方形のうちクライアントの外を描き、0。最後のエラーは変えない @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く欄が無い"))?;
@@ -229,7 +229,7 @@ pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 ///
 /// # 契約
 /// - 拒む: [`command`] の拒むものなら `End`
-/// - 後: 得たときは最後のエラーを ERROR_ACCESS_DENIED にし、挿入点を (1, 1) に置いて EN_SETFOCUS を送る。失ったときは EN_KILLFOCUS を送って挿入点を消し、最後のエラーを 0 にする。どちらも 0 @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: 得たときは最後のエラーを ERROR_ACCESS_DENIED にし、挿入点を (1, 1) に置いて EN_SETFOCUS を送る。失ったときは EN_KILLFOCUS を送って挿入点を消し、最後のエラーを 0 にする。どちらも 0 @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool) -> Result<Reply, End>)]
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -248,7 +248,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
 ///
 /// # 契約
 /// - 拒む: 二つ目からの段落の行の頭 (Windows で測っていない) と、[`sheet`]・[`document::lay`] の拒むものなら `End`
-/// - 後: `index` が無ければ行の数、有れば行の頭の文字の位置で、無い行は -1 @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: `index` が無ければ行の数、有れば行の頭の文字の位置で、無い行は -1 @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, Option<u32>) -> Result<Reply, End>)]
 pub(super) fn lines(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, index: Option<u32>) -> Result<Reply, End> {

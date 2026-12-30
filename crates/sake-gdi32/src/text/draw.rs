@@ -165,7 +165,7 @@ fn system_letters(gdi: &Gdi, api: &'static str, face: system::SystemFace, logica
 ///
 /// # 契約
 /// - 拒む: メモリのフォントでも機械のフォントでもないフォントは `DrawNonMemoryFont`、[`memory_glyphs`]・[`system_letters`]・[`memory_line`]・[`system::line`] の拒むもの、和の溢れなら `End`
-/// - 後: 選んだフォントの並び @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
+/// - 後: 選んだフォントの並び @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
     if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
@@ -385,7 +385,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
 ///
 /// # 契約
 /// - 拒む: 負の長さ、読めない文字列、[`draw_text`] の拒むものなら `End`
-/// - 後: 長さ 0 は DC を見ずに TRUE で、最後のエラーは変えない。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE で、最後のエラーは 0 @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 長さ 0 は DC を見ずに TRUE で、最後のエラーは変えない。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE で、最後のエラーは 0 @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
 fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {

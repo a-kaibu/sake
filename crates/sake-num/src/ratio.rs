@@ -23,7 +23,7 @@ const FAILED: i32 = -1;
 /// `den` が 0 も -1。INT_MIN を含まない数では、正確な商を 0 から遠い側へ丸めた値と同じ。
 ///
 /// # 契約
-/// - 後: 測った規則の `a * num / den` (0 から遠い側へ丸め)。`den` が 0 か、絶対値が 0x7FFFFFFF を超えれば -1 @test(sake-num::ratio tests::rounds_half_away_from_zero_without_int_min) @test(sake::translated_api translated_api::the_muldiv_scenario_translated_matches_windows)
+/// - 後: 測った規則の `a * num / den` (0 から遠い側へ丸め)。`den` が 0 か、絶対値が 0x7FFFFFFF を超えれば -1 @test(sake-num::ratio tests::rounds_half_away_from_zero_without_int_min) @test(sake::translated guest::muldiv::the_translated_run_matches_windows)
 #[must_use]
 pub fn mul_div(a: i32, Ratio { num, den }: Ratio) -> i32 {
     let divisor = u64::from(den.unsigned_abs());

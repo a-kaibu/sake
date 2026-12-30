@@ -73,7 +73,7 @@ const SYSTEM_FONT: u32 = 13;
 /// 既定のフォントの文字の高さ (tmHeight)。点の文字のファイルを添えていなくても決まる。
 ///
 /// # 契約
-/// - 後: 932 のプロセスは 18、1252 のプロセスは 16 @test(sake::guests gditext_matches_japanese_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 後: 932 のプロセスは 18、1252 のプロセスは 16 @test(sake::guests japan::gditext::the_japanese_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 #[must_use]
 pub const fn default_height(code_page: CodePage) -> i32 {
     match code_page {
@@ -157,7 +157,7 @@ pub(super) fn sysfont_of(gdi: &Gdi, dc: TextDc) -> Option<(system::SystemFace, &
 ///
 /// # 契約
 /// - 拒む: 結ばないフォント (NULL の DC も) は `None`
-/// - 後: [`sansserif`] の書体に結ぶ生きたフォントの論理フォント @test(sake::wizard wizfont_matches_japanese_windows)
+/// - 後: [`sansserif`] の書体に結ぶ生きたフォントの論理フォント @test(sake::guests japan::wizfont::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<&font::Font>)]
 fn sans_serif_of(gdi: &Gdi, dc: u32) -> Option<&font::Font> {
     if dc == 0 {
@@ -290,7 +290,7 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Resul
 ///
 /// # 契約
 /// - 拒む: 大きさが決まらなければ `api` の FontSizeUndetermined
-/// - 後: (LONG、斜体なら 255 で他は 0) @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: (LONG、斜体なら 255 で他は 0) @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 fn memfont_longs(api: &'static str, ttf: &ttf::Ttf, logical: &font::Font) -> Result<([i64; 11], u8), End> {
     let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
     let italic = if m[8] == 0 { 0 } else { 0xFF };
@@ -300,7 +300,7 @@ fn memfont_longs(api: &'static str, ttf: &ttf::Ttf, logical: &font::Font) -> Res
 /// 機械のフォントの TEXTMETRIC の 11 個の LONG (行間と overhang は 0、縦横比 96)。
 ///
 /// # 契約
-/// - 後: 寸法 `m` を並べた LONG @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: 寸法 `m` を並べた LONG @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 fn system_longs(m: &system::Metrics) -> [i64; 11] {
     [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
 }
@@ -313,7 +313,7 @@ fn system_longs(m: &system::Metrics) -> [i64; 11] {
 ///   機械のフォントの [`system::metrics`] の拒むもの、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICW の 60 バイトを書いて TRUE: LONG は GetTextMetricsA と同じ
 ///   (登録したフォントの太さ 0 は OS/2 の usWeightClass)、文字は [`system::wide_chars`]、形は [`system::pitch_and_family`]
-///   (機械のフォントは GetTextMetricsA と同じ)、文字集合は頼んだもの、padding は 0。点の文字のフォントは [`raster::Raster::wide_chars`] の文字。最後のエラーは変えない @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests westfont::the_default_host_matches_windows)
+///   (機械のフォントは GetTextMetricsA と同じ)、文字集合は頼んだもの、padding は 0。点の文字のフォントは [`raster::Raster::wide_chars`] の文字。最後のエラーは変えない @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests westfont::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetTextMetricsW";
@@ -358,7 +358,7 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Resul
 ///
 /// # 契約
 /// - 拒む: 位置が溢れれば `TooWide`、[`raster::Raster::steps`] の拒む字なら、その場合
-/// - 後: 字ごとの [`draw::laid::spaced`] の進みの和 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+/// - 後: 字ごとの [`draw::laid::spaced`] の進みの和 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
 fn raster_ends(font: &raster::Raster, api: &'static str, text: &[u8], extra: i32) -> Result<Vec<i64>, End> {
     let mut ends = Vec::with_capacity(text.len());
     let mut end = sake_gdi32_core::runs::Pen::default();

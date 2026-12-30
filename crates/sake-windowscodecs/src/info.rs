@@ -79,7 +79,7 @@ impl calls::Infos for Windowscodecs {
 }
 
 /// 名前の付いた GUID の部品。
-fn component(guid: [u8; 16]) -> components::Component {
+pub(super) fn component(guid: [u8; 16]) -> components::Component {
     if info_of(guid).is_some() {
         components::Component::Format
     } else if OTHERS.contains(&guid) {

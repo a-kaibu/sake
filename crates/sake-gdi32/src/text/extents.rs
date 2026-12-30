@@ -40,7 +40,7 @@ struct Measured {
 /// `dc` のフォントで幅の無いタブ・CR・LF か ([`control::is_flat`])。
 ///
 /// # 契約
-/// - 後: 幅を測った日本語の書体の、幅の無いタブ・CR・LF なら真 @test(sake::wizard wraptext_matches_japanese_windows)
+/// - 後: 幅を測った日本語の書体の、幅の無いタブ・CR・LF なら真 @test(sake::guests japan::wraptext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Gdi, u32, u16) -> bool)]
 fn flat(gdi: &Gdi, dc: u32, unit: u16) -> bool {
     super::TextDc::new(gdi, "GetTextExtent", dc).ok().and_then(|dc| sysfont_of(gdi, dc)).and_then(|(face, logical)| system::japanese::japanese_scale(&gdi.system, face, logical).ok()).is_some_and(|(ppem, bold)| control::is_flat(ppem, bold, unit))
