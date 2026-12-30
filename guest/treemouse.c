@@ -8,6 +8,8 @@ IMPORT HWND WINAPI GetCapture(void);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT DWORD WINAPI GetMessagePos(void);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
+IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT message, WPARAM wparam, LPARAM lparam);
+IMPORT DWORD WINAPI GetCurrentThreadId(void);
 
 /* 親が知らせに返す答え (NM_CLICK・NM_DBLCLK・NM_RCLICK)。 */
 static LRESULT clicked;
@@ -317,13 +319,15 @@ static void reach(HWND parent) {
 
 /* 投函した移動と自分のメッセージの MSG.pt が、lparam と別のカーソルの点のどちらになるか。 */
 static void posted_point(HWND parent) {
-    static const UINT messages[2] = {0x0200u, 0x0400u};
+    static const UINT messages[14] = {0x0200u, 0x0201u, 0x0209u, 0x020Au, 0x020Bu, 0x020Eu, 0x00A0u, 0x00A1u, 0x00ADu, 0x0100u, 0x007Bu, 0x02A1u, 0x0400u, 0x01FFu};
     int at;
-    for (at = 0; at < 2; at++) {
+    for (at = 0; at < 14; at++) {
         MSG msg;
         open(parent, 0x0007u);
         pump();
-        put("posted.point:\r\n");
+        put("posted.point:");
+        field("message", messages[at]);
+        put("\r\n");
         cursor(45, 8);
         PostMessageA(tree, messages[at], 1, point(100, 50));
         if (PeekMessageA(&msg, NULL, messages[at], messages[at], 1)) {
@@ -331,6 +335,16 @@ static void posted_point(HWND parent) {
             line("  raw.y", (DWORD)msg.pt.y);
         }
         close_tree(parent);
+    }
+    {
+        MSG msg;
+        cursor(45, 8);
+        put("posted.thread:\r\n");
+        PostThreadMessageA(GetCurrentThreadId(), 0x0200u, 1, point(100, 50));
+        if (PeekMessageA(&msg, NULL, 0x0200u, 0x0200u, 1)) {
+            line("  raw.x", (DWORD)msg.pt.x);
+            line("  raw.y", (DWORD)msg.pt.y);
+        }
     }
 }
 
