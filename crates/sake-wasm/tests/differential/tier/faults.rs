@@ -192,3 +192,54 @@ fn constant_false_traps_do_not_emit_an_exit() {
         engine.release(module);
     }
 }
+
+/// 遅延した形があるなら statepoint の EFLAGS 欄は入口の値でも意味を持たない。
+#[test]
+fn lazy_flag_statepoints_ignore_an_entry_flags_placeholder() {
+    use sake_cpu::{Cpu, Flags};
+    use sake_cpu::exec::{BlockLimit, run};
+    use sake_ssa::demand::{FlagsWrite, flags_write, state_uses, materialized_uses};
+    use sake_ssa::ir::{Input, Node, Value};
+    use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
+    use sake_wasm::batch::Batch;
+    use sake_wasm::dispatch::{Chain, Engine, Loader};
+    use sake_wasmi::Wasmi;
+    use crate::harness::{CODE, Ram};
+
+    // xor eax,eax; hlt. XOR の flags は CF を消して ZF を立てる。
+    let bytes = [0x31, 0xC0, 0xF4];
+    let mut ram = Ram::new(false);
+    ram.bytes[..bytes.len()].copy_from_slice(&bytes);
+    let original = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None, BlockLimit::MAX));
+    assert_eq!(original.steps.len(), 1);
+    let lazy = original.steps[0].lazy.unwrap();
+    let entry = original.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(Value::at).unwrap();
+    let mut changed = original.clone();
+    changed.steps[0].after.flags = entry;
+    assert!(original.well_formed() && changed.well_formed());
+
+    let mut start = Cpu::new(CODE);
+    start.set_reg(Reg::Eax, 0xFFFF);
+    start.flags = Flags::from_bits(Flags::CF | Flags::DF);
+    let (mut expected, mut reference_ram) = (start, ram.clone());
+    let reference = run(&mut expected, &mut reference_ram, None, 1);
+    assert_eq!(reference.steps, 1);
+    assert!(!expected.flags.any(Flags::CF));
+    assert!(expected.flags.any(Flags::ZF));
+    for block in [&original, &changed] {
+        let step = &block.steps[0];
+        assert_eq!(flags_write(block, step), FlagsWrite::Lazy(lazy));
+        assert_eq!(state_uses(block, step), state_uses(&original, &original.steps[0]));
+        assert_eq!(materialized_uses(block, step), materialized_uses(&original, &original.steps[0]));
+        let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), block).unwrap();
+        let mut engine = Wasmi::new().unwrap();
+        let module = engine.instantiate(&Batch::of(&[&wasm]).unwrap()).unwrap().pop().unwrap();
+        let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
+        let running = Running { span: Span { start: CODE, bytes: 2 }, watch };
+        let (mut got, mut memory) = (start, ram.clone());
+        let called = engine.call(&module, &mut got, &mut memory, Run { budget: 1, sync: Sync::INTEGER }, running, &Chain::default()).unwrap();
+        assert_eq!((called.code, called.steps, called.optimized_steps), (Code::Next.number(), 1, 1));
+        assert_eq!((got, memory), (expected, reference_ram.clone()));
+        engine.release(module);
+    }
+}
