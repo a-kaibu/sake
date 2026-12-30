@@ -14,7 +14,9 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
+use crate::dialog::keyboard::Follow;
 use crate::dialog::state::{Dialogs, Modal, Mode};
+use crate::message::Msg;
 use crate::fronting;
 use crate::stray::{Handles, absent};
 use crate::window::Family;
@@ -85,6 +87,23 @@ pub enum Act {
     Raise(Hwnd),
     /// 活性もフォーカスも何も送らずに失わせる。
     Retire(Hwnd),
+    /// 値の引数のメッセージを送り、答えを次の [`Act::Follow`] へ渡す。
+    Ask {
+        /// 送り先。
+        hwnd: Hwnd,
+        /// 番号。
+        message: u32,
+        /// WPARAM。
+        wparam: u32,
+        /// LPARAM。
+        lparam: u32,
+    },
+    /// 前の [`Act::Ask`] の答え (宛先が無ければ 0) を見て、続きの段を決める ([`crate::dialog::navigate::act`])。
+    Follow(Follow),
+    /// TranslateMessage をする。
+    Translate(Msg),
+    /// ウィンドウの持つキャレットの点滅を反転する。
+    Blink(Hwnd),
 }
 
 /// 列を順に行い、終われば `value` を返す頼み。

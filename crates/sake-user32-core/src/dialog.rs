@@ -1,12 +1,19 @@
 //! ダイアログの単位と書体の高さの換え方。
 
 pub mod calls;
+pub mod defid;
 pub mod end;
+#[cfg(test)]
+mod fake;
+pub mod keyboard;
+pub mod navigate;
 pub mod number;
+pub mod press;
 pub mod relay;
 pub mod state;
 pub mod tab;
 pub mod text;
+pub mod walk;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

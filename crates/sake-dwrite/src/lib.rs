@@ -16,7 +16,6 @@ mod compose;
 pub mod drawing;
 mod face;
 mod factory;
-mod fallback;
 mod family;
 mod file;
 use sake_dwrite_core::first;

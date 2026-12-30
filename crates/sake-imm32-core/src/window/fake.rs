@@ -35,11 +35,13 @@ impl Windows for Screen {
     }
 }
 
-impl Desk for Screen {
+impl sake_user32_core::focus::Focused for Screen {
     fn focus(&self, _: ThreadId) -> Option<Hwnd> {
         self.focus
     }
+}
 
+impl Desk for Screen {
     fn association(&self, hwnd: Hwnd) -> Option<u32> {
         self.associations.get(&hwnd).copied()
     }
