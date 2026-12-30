@@ -13,8 +13,8 @@ use super::lookup::{device, missing, object_of};
 use super::making::{Making, Which};
 use super::parts::{Opened, Resource};
 use super::resources::found;
+use super::unknown::counting::wanted_iid;
 use crate::cases::D3d11CoreCase;
-use crate::faces::{Iid, iid};
 use crate::lives::{Id, Objects};
 use crate::resource::{MISC_SHARED_NT, MISC_SHARING, MISC_STRUCTURED};
 use crate::sharing::Handles;
@@ -86,15 +86,6 @@ fn refused(mut state: Sharing<'_>, out: Va, code: u32) -> Opens {
     Ok(Step::Done(Answer::new(code)))
 }
 
-/// 答える IID の名前。
-fn wanted(guest: &mut Guest<'_>, at: Va) -> Result<Option<Iid>, Halt> {
-    match iid(&guest.read::<16>(at)?) {
-        Some(Iid::Direct3d10) => Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into())),
-        Some(Iid::Later) => Err(Halt::Refused(D3d11CoreCase::LaterInterface.into())),
-        name => Ok(name),
-    }
-}
-
 /// ID3D11Device::OpenSharedResource。
 ///
 /// # 契約
@@ -119,7 +110,7 @@ impl Operation for OpenSharedResource {
         }
         let found = resource(state.objects, root)?.ok_or_else(|| missing("資源でないオブジェクト"))?;
         let opened = Opened { root, dimensions: found.shape, single: found.subs() == 1, structured: found.misc & MISC_STRUCTURED != 0 };
-        let name = wanted(&mut state.guest, at)?;
+        let name = wanted_iid(&mut state.guest, at)?;
         let shape = opened.shape();
         let Some((name, face)) = name.and_then(|name| shape.answer(name).map(|face| (name, face))) else { return refused(state, out, E_NOINTERFACE) };
         if shape.unported(name) {

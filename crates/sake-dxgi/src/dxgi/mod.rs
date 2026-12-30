@@ -22,7 +22,6 @@ mod making;
 #[cfg(kani)]
 mod proofs;
 pub(crate) mod swap;
-mod work;
 pub mod vtables;
 pub(crate) mod views;
 

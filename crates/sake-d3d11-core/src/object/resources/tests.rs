@@ -3,7 +3,7 @@ use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{get_eviction_priority, get_usage, resource_desc, resource_desc1, resource_desc10, resource_type, set_eviction_priority, write_eviction_priority};
+use super::{backed, get_eviction_priority, get_usage, resource_desc, resource_desc1, resource_desc10, resource_type, set_eviction_priority, write_eviction_priority};
 use crate::describe::buffer;
 use crate::faces::Face;
 use crate::lives::Objects;
@@ -72,5 +72,17 @@ proptest! {
         prop_assert!(priority(&objects).is_err());
         prop_assert!(set_eviction_priority(&mut objects, (ComObject(THIS), Number(1))).is_err());
         prop_assert!(set_eviction_priority(&mut objects, (ComObject(at), Number(1))).is_err());
+    }
+}
+
+proptest! {
+    /// 中身を持つのは資源だけで、他の物の面は拒む。
+    #[test]
+    fn only_a_resource_has_backing(bytes in 1u32..4096) {
+        let (objects, _) = table(bytes);
+        let made = backed(&objects, ComObject(THIS)).map(|(id, root)| id == root);
+        prop_assert_eq!(made, Ok(true));
+        let none = backed(&objects, ComObject(OUT));
+        prop_assert!(none.is_err());
     }
 }

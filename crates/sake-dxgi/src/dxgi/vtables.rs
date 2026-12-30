@@ -26,8 +26,8 @@ use crate::dxgi::views::offering;
 use sake_d3d11_core::object::unknown::{AddRef, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
 use crate::dxgi::views::unknown;
 use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write_eviction_priority};
-use crate::d3d11::surface::{get_resource};
-use super::work::{enqueue_set_event};
+use sake_d3d11_core::object::unknown::GetSurfaceResource;
+use sake_d3d11_core::object::watching::EnqueueSetEvent;
 use super::swap::{create_swap_chain, create_swap_chain_for_hwnd, get_buffer, present, resize_buffers, resize_target};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -181,7 +181,7 @@ pub static IDXGIDEVICE3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetMaximumFrameLatency", narrow pure(described) get_frame_latency)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::OfferResources", narrow pure(offering) offer_resources)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::ReclaimResources", narrow pure(offering) reclaim_resources)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::EnqueueSetEvent", enqueue_set_event)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::EnqueueSetEvent", narrow step(watching) EnqueueSetEvent)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::Trim", narrow pure(described) succeed_on_device)),
     ],
 };
@@ -244,7 +244,7 @@ pub static IDXGISURFACE2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISurface2::Unmap", narrow step(binding) UnmapSurface)),
         Slot::Missing("IDXGISurface2::GetDC"),
         Slot::Missing("IDXGISurface2::ReleaseDC"),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::GetResource", get_resource)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetResource", narrow step(unknown) GetSurfaceResource)),
     ],
 };
 

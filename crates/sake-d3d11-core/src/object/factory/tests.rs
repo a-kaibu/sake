@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Handle};
 use sake_winapi::guest::Va;
-use sake_winapi::step::Answer;
+use sake_winapi::step::{Answer, Operation, Step};
 
 use super::*;
 use crate::object::testing::{OUT, THIS, memory, table, words, described};
@@ -39,5 +39,20 @@ proptest! {
         let asked = shared_resource_adapter_luid(described(&objects, &mut memory), (ComObject(THIS), Handle(resource), Va::new(out)));
         let wanted = if resource == 0 || out == 0 { 0x887A_0001 } else { 0x8876_0873 };
         prop_assert_eq!(asked, Ok(Answer::new(wanted)));
+    }
+}
+
+/// IID_IDXGIFactory1。
+const FACTORY1: [u8; 16] = sake_num::guid(0x770aae78_f26f_4dba_a829_253c83d1b387);
+
+proptest! {
+    #[test]
+    fn only_the_first_factory_answers_the_first(first in any::<bool>()) {
+        let objects = a_factory();
+        let mut memory = memory(0);
+        memory.extend((0x2000u32..).zip(FACTORY1));
+        let marked = Founding::Marked { first, iid: 0x2000, out: OUT };
+        let step = CreateDxgiFactory::resume(described(&objects, &mut memory), marked, 0);
+        prop_assert_eq!(matches!(step, Ok(Step::Ask(Marking::Show(_), _))), first);
     }
 }
