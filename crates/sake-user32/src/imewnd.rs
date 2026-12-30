@@ -32,9 +32,6 @@ use sake::win::error::WinError;
 use super::{Hwnd, User};
 use crate::inherited::Inherited;
 use sake_user32_core::stray::Handles;
-
-/// クラスの名前。
-pub(super) const CLASS: &[u8] = b"IME";
 /// 様式 (WS_POPUP・WS_DISABLED・WS_CLIPSIBLINGS)。
 const STYLE: u32 = 0x8C00_0000;
 /// WM_IME_CONTROL。

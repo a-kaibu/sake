@@ -1467,7 +1467,7 @@ process_globals = []
 
 [component.sake-winfiles]
 about = "Windows の開いているファイルの意味: 位置、共有の条件、錠、時刻、変化の知らせ"
-dependencies = ["flux-rs", "kome", "sake-advapi32-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text"]
+dependencies = ["flux-rs", "kome", "sake-advapi32-core", "sake-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []

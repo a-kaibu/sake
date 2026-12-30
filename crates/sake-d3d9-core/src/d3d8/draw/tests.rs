@@ -90,6 +90,25 @@ fn number(count: usize) -> u32 {
     u32::try_from(count).expect("少ない頂点")
 }
 
+/// 1/16 画素の三角形 `corners` の頂点を逆の順にした絵 `turned` が、`plain` と違ってよい画素だけで違うか。
+///
+/// 描く先の中の三角形は一画素も違わない。はみ出す三角形は切って作る頂点の丸めが順で変わりうる (D3D8.CLIP.HALF、実機も同じ)。そのときも
+/// 違うのは、辺の直線から 1/128 画素の内に中心のある画素だけ。
+fn differs_only_on_edges(corners: [(i16, i16); 3], plain: &[u8], turned: &[u8]) -> bool {
+    let inside = corners.iter().all(|(x, y)| (-8..=512).contains(x) && (-8..=512).contains(y));
+    let [a, b, c] = corners.map(|(x, y)| (f64::from(x) / 16.0, f64::from(y) / 16.0));
+    let near = |x: f64, y: f64| {
+        [(a, b), (b, c), (c, a)].into_iter().any(|((fx, fy), (tx, ty))| {
+            let (dx, dy) = (tx - fx, ty - fy);
+            let across = dx * (y - fy) - dy * (x - fx);
+            across * across * (128.0 * 128.0) <= dx * dx + dy * dy
+        })
+    };
+    let pixels = plain.as_chunks::<4>().0.iter().zip(turned.as_chunks::<4>().0);
+    let places = (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y)));
+    plain.len() == turned.len() && pixels.zip(places).all(|((one, other), (x, y))| one == other || (!inside && near(f64::from(x), f64::from(y))))
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -109,7 +128,7 @@ proptest! {
         prop_assert_eq!(short, painted(&scene(&state), (LIST, triangles), &pool, &opened));
     }
 
-    /// 裏向きを捨てる二つの向きは、三角形をどちらか一方だけが塗り、頂点を逆に回すと入れ替わる。
+    /// 裏向きを捨てる二つの向きは、三角形をどちらか一方だけが塗り、頂点を逆に回すと入れ替わる (描く先をはみ出す三角形は辺の上の画素を除く)。
     #[test]
     fn each_winding_is_culled_by_one_side([a, b, c] in [point(), point(), point()]) {
         let on = |cull: u32, points: [(i16, i16); 3]| {
@@ -121,7 +140,9 @@ proptest! {
         let blank = |pixels: &[u8]| pixels.iter().all(|byte| *byte == 0);
         prop_assert!(blank(&right) || blank(&left));
         prop_assert_eq!(if blank(&right) { &left } else { &right }, &both);
-        prop_assert_eq!((on(2, [a, c, b]), on(3, [a, c, b])), (left, right));
+        let (turned_right, turned_left) = (on(2, [a, c, b]), on(3, [a, c, b]));
+        prop_assert!(differs_only_on_edges([a, b, c], &left, &turned_right));
+        prop_assert!(differs_only_on_edges([a, b, c], &right, &turned_left));
     }
 
     /// 番号で描くと、番号の頂点を初めから順に並べて描くのと同じ画素を塗る。
@@ -235,4 +256,14 @@ fn only_software_devices_skip_empty_indexed_draws() {
     change(&mut state, &[(Key::Render(SOFTWARE_VERTICES), vec![1])]);
     assert!(is_skipped(&state, 0));
     assert!(!is_skipped(&state, 1));
+}
+
+/// 頂点の順で実機と画素が違う形 (d3d8clip の 1 番目) も、違うのは辺の上の 1 画素。
+#[test]
+fn a_cut_triangle_turns_on_its_edge() {
+    let state = state();
+    let on = |order: [(i16, i16); 3]| painted(&scene(&state), (LIST, 1), &bytes(&order), &[0, 1, 2]).expect("測った組").expect("描ける組");
+    let [a, b, c] = [(0, 0), (-129, 523), (529, -53)];
+    let (plain, turned) = (on([a, b, c]), on([a, c, b]));
+    assert!(differs_only_on_edges([a, b, c], &plain, &turned));
 }

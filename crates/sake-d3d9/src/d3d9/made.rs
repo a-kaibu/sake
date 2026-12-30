@@ -8,6 +8,7 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3d9_core::d3d9::watching::Watching;
+use sake_d3d9_core::d3d9::perf::Marking;
 use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
 use sake_d3d9_core::d3d9::query::calls::Issuing;
@@ -115,4 +116,9 @@ pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Fault(_) => state("番地の例外を返せない所で番地を読み書きした"),
     }
+}
+
+/// 計測の方法の借りる状態。
+pub(super) fn marking<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Marking<'a> {
+    Marking { sought: &mut ctx.dll_mut().tool_sought }
 }

@@ -8,6 +8,7 @@
 //! - 照会で IDWriteTextRenderer1 のポインタを受けたら、照会の答えの値に依らず (guest/dwdraw1.golden)、描く呼び出しをそのポインタの向き (0 度) も
 //!   渡す版にして、終わりにそのポインタを放す。揃え方の三つの問い合わせは、渡された描き手へのまま。
 
+use super::api::aimed;
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -110,11 +111,10 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing) -> Result<Reply, End
         },
     };
     let object = drawing.renderer.object(drawing.asking);
-    let target = match ctx.method_at(ComObject(object), slot)? {
-        Ok(target) => target,
+    let (target, args) = match aimed(ctx, object, slot, args)? {
+        Ok(aimed) => aimed,
         Err(reply) => return Ok(reply),
     };
-    let args = core::iter::once(Arg::Value(object)).chain(args).collect();
     Ok(leaf::call(ctx, target, args, &Next::Drawing(Box::new(drawing))))
 }
 

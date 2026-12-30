@@ -71,6 +71,9 @@ IMPORT BOOL WINAPI IsChild(HWND parent, HWND h);
 IMPORT HWND WINAPI GetLastActivePopup(HWND h);
 IMPORT HWND WINAPI FindWindowW(const WCHAR *cls, const WCHAR *title);
 IMPORT int WINAPI GetClassNameA(HWND h, char *name, int size);
+IMPORT BOOL WINAPI GetWindowInfo(HWND h, void *info);
+IMPORT UINT WINAPI RealGetWindowClassA(HWND h, char *name, UINT size);
+IMPORT UINT WINAPI RealGetWindowClassW(HWND h, WCHAR *name, UINT size);
 IMPORT int WINAPI GetWindowTextA(HWND h, char *text, int size);
 IMPORT int WINAPI GetWindowTextW(HWND h, WCHAR *text, int size);
 IMPORT int WINAPI GetWindowTextLengthA(HWND h);
@@ -553,6 +556,21 @@ static void station(void) {
     line("type_short_size", needed);
 }
 
+static void identity(void) {
+    DWORD info[15] = {60};
+    HWND narrow = CreateWindowExA(0, "STATIC", "narrow", 0x40000000u, 0, 0, 10, 10, window, NULL, GetModuleHandleW(NULL), NULL);
+    char text[32];
+    WCHAR wide[32];
+    line("window_info", GetWindowInfo(window, info));
+    line("window_info_borders", info[12]);
+    line("window_info_version", info[14] >> 16);
+    line("real_class_a", RealGetWindowClassA(narrow, text, 32) != 0);
+    line("real_class_cut", RealGetWindowClassA(narrow, text, 3));
+    line("real_class_w", RealGetWindowClassW(narrow, wide, 32) != 0);
+    line("real_class_w_short", RealGetWindowClassW(narrow, wide, 1));
+    DestroyWindow(narrow);
+}
+
 static void monitors(void) {
     MONITORINFO info = {sizeof(MONITORINFO), {0}, {0}, 0};
     RECT r = {0, 0, 10, 10};
@@ -733,6 +751,7 @@ void entry(void) {
     painting();
     scrolling();
     state();
+    identity();
     keys();
     messages();
     pictures();

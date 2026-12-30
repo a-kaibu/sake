@@ -12,6 +12,7 @@ pub mod classes;
 pub mod classobj;
 pub mod flow;
 pub mod guid;
+pub mod malloc;
 pub mod marshal;
 pub mod place;
 pub mod propvariant;

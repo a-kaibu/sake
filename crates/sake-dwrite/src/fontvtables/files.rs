@@ -9,7 +9,8 @@ use sake_dwrite_core::file::analyze::Analyze;
 use sake_dwrite_core::giving::Give;
 use sake_dwrite_core::giving::calls::LoaderOfFile;
 use sake_dwrite_core::file::calls::{get_file_path_from_key, get_file_path_length_from_key, get_last_write_time_from_key, get_reference_key};
-use super::super::mapchars::map_characters;
+use super::super::mapchars::mapper;
+use sake_dwrite_core::mapping::MapCharacters;
 use super::super::strings::strings;
 use sake_dwrite_core::strings::{find_locale_name, get_count, get_locale_name, get_locale_name_length, get_string, get_string_length};
 use sake::win::api::{Dll, api};
@@ -102,7 +103,7 @@ pub static IDWRITEFONTFALLBACK1: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFallback::QueryInterface", step(owners) QueryInterface)),
         Slot::Api(api!(Dwrite, "IDWriteFontFallback::AddRef", step(owners) AddRef)),
         Slot::Api(api!(Dwrite, "IDWriteFontFallback::Release", step(owners) Release)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::MapCharacters", map_characters)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFallback::MapCharacters", step(mapper) MapCharacters)),
         Slot::Missing("IDWriteFontFallback1::MapCharacters"),
     ],
 };

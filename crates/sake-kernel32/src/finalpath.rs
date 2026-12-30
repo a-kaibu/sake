@@ -17,7 +17,8 @@ use sake::win::handles::{Handle, Object};
 use sake::win::state;
 
 use sake::win::kernel32::Kernel32;
-use crate::folders::{Chars, Out, write_name};
+use crate::directories::{Out, write_name};
+use crate::folders::Chars;
 use crate::longname::stored_name;
 use crate::lookup::ansi;
 use crate::path::{current_units, terminated};
@@ -115,7 +116,7 @@ fn length_of(length: usize) -> Result<u32, End> {
 /// - 後: A の名前の [`answer`] の答え @test(sake::guests finalpath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_final_path_name_by_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, size, flags): (Handle, Va, DataLength, Flags)) -> Result<Reply, End> {
-    answer(ctx, "GetFinalPathNameByHandleA", Chars::Ansi, handle, Out { buffer: buffer.get(), size: size.0 }, flags.0)
+    answer(ctx, "GetFinalPathNameByHandleA", Chars::Ansi, handle, Out { buffer, size: size.0 }, flags.0)
 }
 
 /// `GetFinalPathNameByHandleW(ファイル, 入れ物, 大きさ, 旗)`。
@@ -125,5 +126,5 @@ fn get_final_path_name_by_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buf
 /// - 後: W の名前の [`answer`] の答え @test(sake::guests finalpath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_final_path_name_by_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, size, flags): (Handle, Va, DataLength, Flags)) -> Result<Reply, End> {
-    answer(ctx, "GetFinalPathNameByHandleW", Chars::Wide, handle, Out { buffer: buffer.get(), size: size.0 }, flags.0)
+    answer(ctx, "GetFinalPathNameByHandleW", Chars::Wide, handle, Out { buffer, size: size.0 }, flags.0)
 }

@@ -1,250 +1,52 @@
-//! waveOut の装置の説明・音量・番号・メッセージ (`waveOutGetDevCapsA/W`・`waveOutGetVolume`・`waveOutSetVolume`・`waveOutGetID`・
-//! `waveOutMessage`)。
-//!
-//! 装置は番号 0 の仮想の装置と WAVE_MAPPER で、説明は CI の Windows の仮想の音声装置 (Scream) と同じ。装置の引数には、
-//! 開いている HWAVEOUT も渡せる (guest/waveinfo.golden、規則は docs/measured/winmm.md)。
+//! waveOut の装置の説明・音量・番号・メッセージの表。処理は [`sake_winmm_core::waveinfo`]。変わった音の大きさはホストへ渡す。
 
-mod capabilities;
-use self::capabilities::{wave_out_get_dev_caps_a, wave_out_get_dev_caps_w};
-mod messages;
-use self::messages::wave_out_message;
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
-use sake::run::Speakers;
-use sake_winmm_core::wave::open::Route;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Number, WaveOut};
-use crate::cases::WinmmCase;
+use sake::host::{Output, Sound};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake_kernel32::folders::Chars;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use sake_winmm_core::volume::Louder;
+use sake_winmm_core::wave::open::Route;
+use sake_winmm_core::waveinfo::{
+    Opening, SetVolume, Waving, wave_out_get_dev_caps_a, wave_out_get_dev_caps_w, wave_out_get_id, wave_out_get_volume, wave_out_message,
+};
 
-use super::Winmm;
-use super::api::write_word;
-use super::volume::{self, Volume};
+use super::{Wave, Winmm};
+use super::views::sounding;
 
 /// 実装している関数。
 pub static APIS: [Api; 6] = [
-    api!(Winmm, "waveOutGetDevCapsA", wave_out_get_dev_caps_a, loads Unmeasured),
-    api!(Winmm, "waveOutGetDevCapsW", wave_out_get_dev_caps_w, loads Unmeasured),
-    api!(Winmm, "waveOutGetID", wave_out_get_id),
-    api!(Winmm, "waveOutGetVolume", wave_out_get_volume, loads Unmeasured),
-    api!(Winmm, "waveOutMessage", wave_out_message, loads Unmeasured),
-    api!(Winmm, "waveOutSetVolume", wave_out_set_volume, loads Unmeasured),
+    api!(Winmm, "waveOutGetDevCapsA", narrow pure(waving) wave_out_get_dev_caps_a::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutGetDevCapsW", narrow pure(waving) wave_out_get_dev_caps_w::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutGetID", narrow pure(waving) wave_out_get_id::<Wave>),
+    api!(Winmm, "waveOutGetVolume", narrow pure(waving) wave_out_get_volume::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutMessage", narrow pure(waving) wave_out_message::<Wave>, loads Unmeasured),
+    api!(Winmm, "waveOutSetVolume", narrow step(waving) SetVolume<Wave>, loads Unmeasured),
 ];
 
-/// MMSYSERR_*。
-const MMSYSERR_NOERROR: u32 = 0;
-const MMSYSERR_BADDEVICEID: u32 = 2;
-const MMSYSERR_INVALHANDLE: u32 = 5;
-const MMSYSERR_NODRIVER: u32 = 6;
-const MMSYSERR_NOTSUPPORTED: u32 = 8;
-const MMSYSERR_INVALPARAM: u32 = 11;
-/// WAVEOUTCAPSA と WAVEOUTCAPSW の大きさ。
-const ANSI_LEN: u32 = 52;
-const WIDE_LEN: u32 = 84;
-/// szPname の文字の数。
-const PNAME_LEN: usize = 32;
-/// WAVEOUTCAPSW の dwSupport の位置。
-const WIDE_SUPPORT_AT: u32 = 80;
-/// dwFormats と、wChannels (2) と wReserved1 (0) の語と、dwSupport。装置も WAVE_MAPPER も同じ。
-const FORMATS: u32 = 0x000F_FFFF;
-const CHANNELS: u32 = 2;
-const SUPPORT: u32 = 0x0000_002E;
-
-/// 音を出す先の説明のうち、先ごとに違う欄。
-struct Caps {
-    /// wMid と wPid。
-    ids: u32,
-    /// vDriverVersion。
-    version: u32,
-    /// szPname。
-    pname: &'static str,
-}
-
-/// 先の説明。
-///
-/// # 契約
-/// - 後: Windows の仮想の装置か Microsoft Sound Mapper の説明 @test(sake::guests waveinfo::the_default_host_matches_windows)
-const fn caps_of(route: Route) -> Caps {
-    match route {
-        Route::Device => Caps { ids: 0x0064_0001, version: 0x0A00, pname: "Speakers (Scream (WDM))" },
-        Route::Mapper => Caps { ids: 0x0002_0001, version: 0x0500, pname: "Microsoft Sound Mapper" },
+impl Opening for Wave {
+    fn route(&self) -> Option<Route> {
+        (!self.closed).then_some(self.route)
     }
 }
 
-impl Caps {
-    /// WAVEOUTCAPSA か WAVEOUTCAPSW のバイト。
-    ///
-    /// # 契約
-    /// - 後: wMid・wPid・vDriverVersion、後ろを 0 で埋めた 32 文字の szPname、dwFormats・wChannels・wReserved1 (0)・dwSupport @test(sake::guests waveinfo::the_default_host_matches_windows)
-    fn bytes(&self, chars: Chars) -> Vec<u8> {
-        let mut out = le_bytes(&[self.ids, self.version]);
-        let units = self.pname.encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
-        out.extend(units.map(u16::to_le_bytes).flat_map(|[low, high]| match chars {
-            Chars::Ansi => vec![low],
-            Chars::Wide => vec![low, high],
-        }));
-        out.extend(le_bytes(&[FORMATS, CHANNELS, SUPPORT]));
-        out
+/// waveOut の装置の関数の借りる状態。
+fn waving<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Waving<'a, Wave> {
+    let (guest, winmm, speakers) = sounding(ctx);
+    let notifies = winmm.mixers.notifies();
+    Waving { guest, waves: &winmm.waves, speakers, loudness: &mut winmm.loudness, notifies }
+}
+
+impl Carry<Winmm> for Louder {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let (_, _, env) = ctx.parts();
+        env.outputs.push(Output::Sound(Sound::Volume { left: self.0.left(), right: self.0.right() }));
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("音の大きさはその場で渡す"))
     }
 }
-
-/// 装置の引数の指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Named {
-    /// 先の番号。
-    Route(Route),
-    /// 開いている HWAVEOUT と、開いたときの先。
-    Handle(Route),
-}
-
-impl Named {
-    /// 指すものの先。
-    ///
-    /// # 契約
-    /// - 後: 番号の先か、HWAVEOUT を開いたときの先 @test(sake::guests waveinfo::the_default_host_matches_windows)
-    const fn route(self) -> Route {
-        match self {
-            Named::Route(route) | Named::Handle(route) => route,
-        }
-    }
-}
-
-/// 装置の引数 `word` の指すもの。
-///
-/// # 契約
-/// - 拒む: 音の装置が無いか、先の番号でも開いている HWAVEOUT でもなければ `None`
-/// - 後: 先の番号ならその先、開いている HWAVEOUT ならそれ @test(sake::guests waveinfo::the_default_host_matches_windows)
-fn named(ctx: &Ctx<'_, '_, Winmm>, word: u32) -> Option<Named> {
-    match ctx.core().speakers {
-        Speakers::None => None,
-        Speakers::Virtual => match Route::of(word) {
-            Some(route) => Some(Named::Route(route)),
-            None => ctx.dll().waves.get(&word).filter(|wave| !wave.closed).map(|wave| Named::Handle(wave.route)),
-        },
-    }
-}
-
-/// 説明を求める大きさと入れ物の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Wish {
-    /// 大きさ 0 で、何もせずに成功する。
-    Nothing,
-    /// 入れ物が NULL。
-    NoRoom,
-    /// 説明の初めのこの大きさを写す。
-    Copy(u32),
-    /// WAVEOUTCAPSW より小さく、写さずに MMSYSERR_INVALPARAM。
-    Short,
-    /// 構造体より大きい。
-    Long,
-}
-
-impl Wish {
-    /// 大きさ `size` と入れ物 `caps` の扱い。
-    ///
-    /// # 契約
-    /// - 後: 大きさ 0、NULL の順に調べ、A 版は構造体の大きさまでをそのまま写し、W 版は構造体の大きさだけを写す @kani(wave_caps_sizes)
-    const fn of(chars: Chars, size: u32, caps: u32) -> Wish {
-        if size == 0 {
-            return Wish::Nothing;
-        }
-        if caps == 0 {
-            return Wish::NoRoom;
-        }
-        match chars {
-            Chars::Ansi if size <= ANSI_LEN => Wish::Copy(size),
-            Chars::Wide if size < WIDE_LEN => Wish::Short,
-            Chars::Wide if size == WIDE_LEN => Wish::Copy(size),
-            Chars::Ansi | Chars::Wide => Wish::Long,
-        }
-    }
-}
-
-/// # 契約
-/// - 拒む: 書けない出力先は `Unsupported`
-/// - 後: 開いている HWAVEOUT なら、開いたときの番号 (0 か WAVE_MAPPER) を書いて MMSYSERR_NOERROR。NULL の出力先は MMSYSERR_INVALPARAM、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va)) -> Result<Reply, End>)]
-fn wave_out_get_id(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Reply::Return(MMSYSERR_INVALPARAM));
-    }
-    match named(ctx, wave.0) {
-        Some(Named::Handle(route)) => answer(ctx, "waveOutGetID", out.get(), route.id()),
-        Some(Named::Route(_)) | None => Ok(Reply::Return(MMSYSERR_INVALHANDLE)),
-    }
-}
-
-/// 関数 `api` の出力先 `out` へ `value` を書いて成功を返す。
-///
-/// # 契約
-/// - 拒む: 書けない出力先は `Unsupported`
-/// - 後: `value` を書いて MMSYSERR_NOERROR @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Reply, End>)]
-fn answer(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, value: u32) -> Result<Reply, End> {
-    let (_, core, env) = ctx.parts();
-    if write_word(core.process, env, out, value)? { Ok(Reply::Return(MMSYSERR_NOERROR)) } else { Err(unsupported(api, WinmmCase::UnwritableWaveAnswer)) }
-}
-
-/// 今の音量を関数 `api` の出力先 `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 書けない出力先は `Unsupported`
-/// - 後: 音量の語を書いて MMSYSERR_NOERROR、最後のエラーは [`volume::succeeded`] @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Reply, End>)]
-fn tell_volume(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32) -> Result<Reply, End> {
-    let volume = ctx.dll().loudness.volume().word();
-    let reply = answer(ctx, api, out, volume)?;
-    volume::succeeded(ctx)?;
-    Ok(reply)
-}
-
-/// # 契約
-/// - 拒む: 書けない出力先は `Unsupported`
-/// - 後: NULL の出力先は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID (どちらも最後のエラーを変えない)。他は [`tell_volume`] @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va)) -> Result<Reply, End>)]
-fn wave_out_get_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Reply::Return(MMSYSERR_INVALPARAM));
-    }
-    if named(ctx, wave.0).is_none() {
-        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
-    }
-    tell_volume(ctx, "waveOutGetVolume", out.get())
-}
-
-/// # 契約
-/// - 拒む: [`volume::change`] の拒むもの
-/// - 後: 無い装置は MMSYSERR_BADDEVICEID (最後のエラーは変えない)。他はどの装置や HWAVEOUT でもプロセスに一つの音量を変えて MMSYSERR_NOERROR、最後のエラーは [`volume::succeeded`] @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Number)) -> Result<Reply, End>)]
-fn wave_out_set_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, level): (WaveOut, Number)) -> Result<Reply, End> {
-    if named(ctx, wave.0).is_none() {
-        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
-    }
-    volume::change(ctx, "waveOutSetVolume", Volume::of(level.0))?;
-    volume::succeeded(ctx)?;
-    Ok(Reply::Return(MMSYSERR_NOERROR))
-}
-
-/// waveOutMessage のメッセージの番号のうち、Windows 実機で測ったもの (駆動の側の WODM_* と DRV_*)。
-const WODM_INIT: u32 = 0;
-const WODM_GETNUMDEVS: u32 = 3;
-const WODM_GETDEVCAPS: u32 = 4;
-const WODM_OPEN: u32 = 5;
-const WODM_GETVOLUME: u32 = 0x10;
-const WODM_BUSY: u32 = 0x15;
-const WODM_LAST: u32 = 0x17;
-const DRV_QUERYDEVICEINTERFACESIZE: u32 = 0x80D;
-const DRV_QUERYMAPID: u32 = 0x815;
-const DRV_USER: u32 = 0x4000;
-const DRV_END: u32 = 0xFFFF;
-/// 番号 0 の装置への WODM_GETNUMDEVS の答え。
-const DRIVER_DEVICES: u32 = 0x0006_0000;
-/// WAVE_MAPPER で開いた装置への WODM_GETNUMDEVS の答え。
-const MAPPER_DEVICES: u32 = 1;
-/// 仮想の装置の装置の道筋の大きさ (バイト)。
-const INTERFACE_SIZE: u32 = 0x80;
-
-#[cfg(kani)]
-mod proofs;

@@ -1,11 +1,26 @@
 //! DNS_RECORD の中身と、ヒープへの置き方。
 
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
+use sake_winapi::word::Word;
 
 /// 持ち主の名前を持つレコードの旗。
 const OWNS_NAME: u32 = 0x2000;
-/// DNS_RECORD の先頭の欄の大きさ (32 ビット)。
-const HEAD: usize = 24;
+/// DNS_RECORD の先頭の欄の大きさ (pNext、pName の後に 16 バイトの数の欄)。
+fn head_size(width: Word) -> usize {
+    pointer_size(width).saturating_mul(2).saturating_add(16)
+}
+
+fn pointer_size(width: Word) -> usize {
+    sake_num::host_len(width.size())
+}
+
+/// 番地の幅の番地の値。
+fn address_bytes(width: Word, address: u32) -> Vec<u8> {
+    match width {
+        Word::Narrow => address.to_le_bytes().to_vec(),
+        Word::Wide => u64::from(address).to_le_bytes().to_vec(),
+    }
+}
 
 /// 名前の版。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,13 +79,6 @@ pub enum Item {
 }
 
 impl Item {
-    /// データの欄での大きさ。
-    const fn inline_length(&self) -> usize {
-        match self {
-            Item::Bytes(bytes) => bytes.len(),
-            Item::Pointer { .. } | Item::Null => 4,
-        }
-    }
 }
 
 /// レコードの旗に足す印。
@@ -121,10 +129,9 @@ impl Record {
     /// # 契約
     /// - 後: データの欄の大きさに、数える指す先の大きさを足したもの (16 ビットに収まらなければ下位) @test(blocks_hold_their_own_pointers)
     #[must_use]
-    pub fn data_length(&self) -> u16 {
-        let mut total = 0usize;
+    pub fn data_length(&self, width: Word) -> u16 {
+        let mut total = self.data(width).bytes.len();
         for item in &self.items {
-            total = total.saturating_add(item.inline_length());
             if let Item::Pointer { bytes, counted: true } = item {
                 total = total.saturating_add(bytes.len());
             }
@@ -137,25 +144,38 @@ impl Record {
     /// # 契約
     /// - 後: [`Record::block`] の長さ @test(blocks_hold_their_own_pointers)
     #[must_use]
-    pub fn block_length(&self) -> usize {
-        self.data().block_length(self.name.as_deref())
+    pub fn block_length(&self, width: Word) -> usize {
+        self.data(width).block_length(self.name.as_deref())
     }
 
     /// データの欄のバイトと番地の欄。
-    fn data(&self) -> Data {
-        let mut bytes = Vec::new();
+    fn data(&self, width: Word) -> Data {
+        let size = pointer_size(width);
+        // 32 ビットの項目は詰めて置いてある。x64 の番地の欄と構造体の終わりは 8 バイトに揃う
+        let align = match width {
+            Word::Narrow => 1,
+            Word::Wide => size,
+        };
+        let mut bytes: Vec<u8> = Vec::new();
         let mut pointers = Vec::new();
         for item in &self.items {
             match item {
                 Item::Bytes(inline) => bytes.extend_from_slice(inline),
                 Item::Pointer { bytes: pointee, .. } => {
+                    bytes.resize(bytes.len().next_multiple_of(align.max(1)), 0);
                     pointers.push((bytes.len(), Some(pointee.clone())));
-                    bytes.extend([0; 4]);
+                    bytes.resize(bytes.len().saturating_add(size), 0);
                 }
-                Item::Null => bytes.extend([0; 4]),
+                Item::Null => {
+                    bytes.resize(bytes.len().next_multiple_of(align.max(1)).saturating_add(size), 0);
+                }
             }
         }
-        Data { bytes, pointers }
+        // 番地の欄を持つ型の構造体は番地の幅に揃う
+        if self.items.iter().any(|item| !matches!(item, Item::Bytes(_))) {
+            bytes.resize(bytes.len().next_multiple_of(align.max(1)), 0);
+        }
+        Data { bytes, pointers, width }
     }
 
     /// 番地 `at` に置くレコードのバイト。`next` は pNext の値。
@@ -163,10 +183,10 @@ impl Record {
     /// # 契約
     /// - 後: 番地の欄は、同じ並びの中の指す先を指す @test(blocks_hold_their_own_pointers) @test(sake::guests dnsextract::the_default_host_matches_windows)
     #[must_use]
-    pub fn block(&self, placement: Placement) -> Vec<u8> {
+    pub fn block(&self, placement: Placement, width: Word) -> Vec<u8> {
         let flags = self.section.flag() | self.charset.flag() | self.mark.flag();
-        let head = Head { kind: self.kind, length: self.data_length(), flags, ttl: self.ttl, reserved: u32::from(self.class) };
-        assemble(head, &self.data(), self.name.as_deref(), None, placement)
+        let head = Head { kind: self.kind, length: self.data_length(width), flags, ttl: self.ttl, reserved: u32::from(self.class) };
+        assemble(head, &self.data(width), self.name.as_deref(), None, placement)
     }
 }
 
@@ -188,12 +208,14 @@ pub struct Data {
     pub bytes: Vec<u8>,
     /// 番地の欄の位置と指す先 (NULL なら `None`)。
     pub pointers: Vec<(usize, Option<Vec<u8>>)>,
+    /// 番地の欄の幅。
+    pub width: Word,
 }
 
 impl Data {
     /// ブロックの中の持ち主の名前の位置。データと指す先の後ろ。
     pub(super) fn name_offset(&self) -> usize {
-        let mut at = HEAD.saturating_add(self.bytes.len());
+        let mut at = head_size(self.width).saturating_add(self.bytes.len());
         for (_, pointee) in &self.pointers {
             if let Some(pointee) = pointee {
                 at = at.saturating_add(pointee.len());
@@ -208,13 +230,13 @@ impl Data {
         if let Some(name) = name {
             at = at.saturating_add(name.len());
         }
-        at.max(HEAD.saturating_add(4))
+        at.max(head_size(self.width).saturating_add(pointer_size(self.width)))
     }
 }
 
 /// レコードのブロック。`name` は置く持ち主の名前、`shared` はすでに置かれた名前の番地。
 pub(super) fn assemble(head: Head, data: &Data, name: Option<&[u8]>, shared: Option<u32>, Placement { at, next }: Placement) -> Vec<u8> {
-    let inline = HEAD.saturating_add(data.bytes.len());
+    let inline = head_size(data.width).saturating_add(data.bytes.len());
     let mut bytes = data.bytes.clone();
     let mut tail: Vec<u8> = Vec::new();
     for (position, pointee) in &data.pointers {
@@ -226,8 +248,8 @@ pub(super) fn assemble(head: Head, data: &Data, name: Option<&[u8]>, shared: Opt
             }
             None => 0,
         };
-        if let Some(slot) = bytes.get_mut(*position..position.saturating_add(4)) {
-            slot.copy_from_slice(&address.to_le_bytes());
+        if let Some(slot) = bytes.get_mut(*position..position.saturating_add(pointer_size(data.width))) {
+            slot.copy_from_slice(&address_bytes(data.width, address));
         }
     }
     let (address, owned) = match name {
@@ -240,8 +262,8 @@ pub(super) fn assemble(head: Head, data: &Data, name: Option<&[u8]>, shared: Opt
     };
     let size = data.block_length(name);
     let mut block = Vec::with_capacity(size);
-    block.extend_from_slice(&next.to_le_bytes());
-    block.extend_from_slice(&address.to_le_bytes());
+    block.extend(address_bytes(data.width, next));
+    block.extend(address_bytes(data.width, address));
     block.extend_from_slice(&head.kind.to_le_bytes());
     block.extend_from_slice(&head.length.to_le_bytes());
     block.extend_from_slice(&(head.flags | owned).to_le_bytes());
