@@ -1,7 +1,7 @@
 //! RegisterTouchWindow の旗の受け方の性質。Windows 実機との照合は guest/rawinput.c の縦断試験。
 
 use super::accepted;
-use crate::input::cases::InputCase;
+use crate::inputcase::InputCase;
 
 /// 全ての旗で: 下の 2 ビットの外があれば受けず、受けるのは 0 と 2 だけ、断るのは TWF_FINETOUCH のある残りだけ。
 #[kani::proof]
