@@ -12,6 +12,7 @@
 //!   移す先が既定でない押しボタンだったなら既定にし、他は DM_GETDEFID を送る。
 
 use crate::{message::words, seq::Words};
+use sake_user32_core::dialog::command_id;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::ThreadId;
@@ -439,7 +440,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer: u32) -> Result<
             let focus = Hwnd(input.message.hwnd);
             if answer & DLGC_DEFPUSHBUTTON != 0 {
                 let Some(Family::Child { id, .. }) = ctx.dll().window(focus.0).map(|window| window.family) else { return Ok(Vec::new()) };
-                return Ok(vec![Step::tell(input.dialog, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: focus.0 })]);
+                return Ok(vec![Step::tell(input.dialog, Words { message: WM_COMMAND, wparam: command_id(id), lparam: focus.0 })]);
             }
             Ok(vec![ask(input.dialog, DM_GETDEFID, 0, 0), follow(Act::Chosen(input.dialog))])
         }
