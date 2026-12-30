@@ -219,3 +219,23 @@ impl Tree {
         Ok(out)
     }
 }
+
+/// 一つの画素の赤・緑・青の二つ組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Channels {
+    /// 片方の色。
+    pub one: [u8; 3],
+    /// もう片方の色。
+    pub other: [u8; 3],
+}
+
+/// 焦点の点線の色: 二つの色の成分ごとの排他的論理和。
+///
+/// # 契約
+/// - 後: もう一度片方を重ねると他方に戻る @test(tests::model::mixing_twice_restores_the_colour)
+#[must_use]
+pub const fn mixed(Channels { one, other }: Channels) -> [u8; 3] {
+    let [red, green, blue] = one;
+    let [other_red, other_green, other_blue] = other;
+    [red ^ other_red, green ^ other_green, blue ^ other_blue]
+}

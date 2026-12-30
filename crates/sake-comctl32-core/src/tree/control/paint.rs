@@ -7,7 +7,7 @@ use sake_winapi::step::Step;
 
 use super::super::metrics::Client;
 use super::super::paint::{Draw, Look};
-use super::super::wire::{self, Header};
+use super::super::wire::{self, Header, Prepaint};
 use super::super::{ItemId, Text, Tree};
 use super::{Call, Control, Facts, Forward, Message, Next, Stepped, View, done, held, refused};
 use crate::cases::Comctl32Case;
@@ -18,13 +18,11 @@ const PAINT: u32 = 0x000F;
 const ERASE: u32 = 0x0014;
 /// WM_CTLCOLOREDIT。
 const CTL_COLOR_EDIT: u32 = 0x0133;
-/// NM_CUSTOMDRAW と CDDS_PREPAINT。
+/// NM_CUSTOMDRAW。
 const CUSTOM_DRAW: u32 = 0xFFFF_FFF4;
-const PREPAINT: u32 = 1;
 /// TVS_HASLINES と TVS_SHOWSELALWAYS。
 const TVS_HASLINES: u32 = 0x0002;
 const TVS_SHOWSELALWAYS: u32 = 0x0020;
-
 /// どの DC の切り抜きも覆う幅と高さ。
 const WHOLE: i32 = 0x7FFF;
 
@@ -139,7 +137,7 @@ pub(super) fn coloured(state: View<'_>, painting: Painting, brush: u32) -> Stepp
         return Ok(Step::Ask(Call::Draw(Box::new(canvas)), Next::Answer(painting.hwnd, 1)));
     }
     let header = Header { from: painting.hwnd.0, id: painting.id, code: CUSTOM_DRAW };
-    let block = wire::custom_draw(header, PREPAINT, painting.dc, (painting.width, painting.height));
+    let block = wire::custom_draw(header, Prepaint { dc: painting.dc, width: painting.width, height: painting.height });
     Ok(Step::Ask(Call::Tell { parent: control.parent, id: painting.id, block }, Next::Customised(Box::new(painting), brush)))
 }
 

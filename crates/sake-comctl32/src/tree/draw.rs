@@ -4,7 +4,7 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake_comctl32_core::tree::control::Canvas;
-use sake_comctl32_core::tree::paint::{Draw, Ink};
+use sake_comctl32_core::tree::paint::{Channels, Draw, Ink, mixed};
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Rgb};
 use sake_gdi32::{Gdi, Hgdi};
@@ -32,9 +32,11 @@ fn area(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, rect: Rect<i32>) -> Result<Are
     sake_gdi32::look::device(&ctx.on::<Gdi>(), API, dc, [rect.left, rect.top, rect.right, rect.bottom])
 }
 
-/// 二つの色の画素ごとの排他的論理和。
-const fn mixed(one: Rgb, other: Rgb) -> Rgb {
-    Rgb { red: one.red ^ other.red, green: one.green ^ other.green, blue: one.blue ^ other.blue }
+/// 焦点の点線の色。
+fn dotted(ground: Ink, letters: Ink) -> Rgb {
+    let channels = |Rgb { red, green, blue }| [red, green, blue];
+    let [red, green, blue] = mixed(Channels { one: channels(color(ground)), other: channels(color(letters)) });
+    Rgb { red, green, blue }
 }
 
 /// 焦点の枠 `at`: x + y が偶数の画素は地と文字の色の排他的論理和、奇数の画素は黒。
@@ -72,7 +74,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, canvas: &Canvas) -> Result<(
             Draw::Fill(rect, ink) => vec![Op::Within(whole), Op::Fill(area(ctx, dc, rect)?, color(ink))],
             Draw::Focus { at, ground, letters } => {
                 let mut ops = vec![Op::Within(whole)];
-                ops.extend(focus(ctx, dc, at, mixed(color(ground), color(letters)))?);
+                ops.extend(focus(ctx, dc, at, dotted(ground, letters))?);
                 ops
             }
             Draw::Label { item, at, ink } => {

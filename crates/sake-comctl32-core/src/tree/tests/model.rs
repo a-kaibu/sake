@@ -7,7 +7,7 @@ use super::super::flow::{Action, Flow, Fold};
 use super::super::keys::Stroke;
 use super::super::metrics::Client;
 use super::super::order::Side;
-use super::super::paint::{Draw, Ink, Look};
+use super::super::paint::{Channels, Draw, Ink, Look, mixed};
 use super::super::{After, EXPANDED, ItemId, SELECTED, Tree};
 use super::{CLIENT, content, run};
 
@@ -139,6 +139,7 @@ fn apply(tree: &mut Tree, call: &Call) {
 }
 
 proptest! {
+
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
@@ -234,5 +235,13 @@ proptest! {
             let inside = (0..CLIENT.width).contains(&x) && y >= 0;
             prop_assert_eq!(found.item.is_some(), inside);
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn mixing_twice_restores_the_colour(one in any::<[u8; 3]>(), other in any::<[u8; 3]>()) {
+        let once = mixed(Channels { one, other });
+        prop_assert_eq!(mixed(Channels { one: once, other }), one);
     }
 }
