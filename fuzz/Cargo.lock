@@ -1459,6 +1459,7 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
