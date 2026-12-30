@@ -142,12 +142,22 @@ pub fn get_render_state(mut state: Surfaces<'_>, (this, kind, out): (ComObject, 
     Ok(Answer::new(DD_OK))
 }
 
-/// シーンの中か `inside` から、BeginScene (`begin`) か EndScene の後にシーンの中かと、答え。
+/// シーンを出入りする呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    /// BeginScene。
+    Begin,
+    /// EndScene。
+    End,
+}
+
+/// シーンの中か `inside` から、`turn` の後にシーンの中かと、答え。
 ///
 /// # 契約
-/// - 後: 中と外が変わるなら DD_OK、変わらなければ D3DERR_SCENE_IN_SCENE か D3DERR_SCENE_NOT_IN_SCENE。いつも `begin` の側になる @kani(ddraw_scenes_open_and_close) @test(sake::guests d3d7draw::the_default_host_matches_windows)
+/// - 後: 中と外が変わるなら DD_OK、変わらなければ D3DERR_SCENE_IN_SCENE か D3DERR_SCENE_NOT_IN_SCENE。いつも呼び出しの側になる @kani(ddraw_scenes_open_and_close) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 #[must_use]
-pub const fn scene(inside: bool, begin: bool) -> (bool, u32) {
+pub const fn scene(inside: bool, turn: Turn) -> (bool, u32) {
+    let begin = matches!(turn, Turn::Begin);
     let answer = match (inside, begin) {
         (true, true) => D3DERR_SCENE_IN_SCENE,
         (false, false) => D3DERR_SCENE_NOT_IN_SCENE,
@@ -157,10 +167,10 @@ pub const fn scene(inside: bool, begin: bool) -> (bool, u32) {
 }
 
 /// BeginScene か EndScene。
-fn switch(state: &mut Surfaces<'_>, this: ComObject, begin: bool) -> Result<Answer, Halt> {
+fn switch(state: &mut Surfaces<'_>, this: ComObject, turn: Turn) -> Result<Answer, Halt> {
     state.table.measured7(this.0)?;
     let device = state.table.any_device7_mut(this.0)?;
-    let (inside, answer) = scene(device.in_scene, begin);
+    let (inside, answer) = scene(device.in_scene, turn);
     device.in_scene = inside;
     Ok(Answer::new(answer))
 }
@@ -171,7 +181,7 @@ fn switch(state: &mut Surfaces<'_>, this: ComObject, begin: bool) -> Result<Answ
 ///
 /// 測った仕組みの装置でなければ扱わない使い方。
 pub fn begin_scene(mut state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    switch(&mut state, this, true)
+    switch(&mut state, this, Turn::Begin)
 }
 
 /// シーンの中ならシーンを出て DD_OK。
@@ -180,7 +190,7 @@ pub fn begin_scene(mut state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Ans
 ///
 /// 測った仕組みの装置でなければ扱わない使い方。
 pub fn end_scene(mut state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    switch(&mut state, this, false)
+    switch(&mut state, this, Turn::End)
 }
 
 /// 描画先の面の参照を一つ増やして書き、DD_OK (d3d7draw.golden の getrt)。

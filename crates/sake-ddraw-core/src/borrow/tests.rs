@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::bench::{THIS, table};
+use super::bench::{OUT, THIS, memory, run, table};
 use super::*;
 use crate::objects::{Object, Table};
 
@@ -30,5 +30,15 @@ proptest! {
         prop_assert!(held.palette_mut(THIS.0).is_err());
         prop_assert!(held.kind_mut(THIS.0).is_ok());
         prop_assert!(held.kind_mut(0x42).is_err());
+    }
+
+    #[test]
+    fn ddraw_words_come_back(words in any::<[u32; 4]>()) {
+        let (mut held, mut memory) = (faced(false), memory());
+        let back = run(&mut held, &mut memory, |mut s| {
+            s.put_words(OUT, &words)?;
+            s.words::<4>(OUT)
+        });
+        prop_assert_eq!(back.unwrap(), words);
     }
 }

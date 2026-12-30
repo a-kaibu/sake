@@ -123,7 +123,7 @@ proptest! {
         for begin in begins {
             let answer = run(&mut held, &mut memory, |s| if begin { state::begin_scene(s, (THIS,)) } else { state::end_scene(s, (THIS,)) }).unwrap();
             prop_assert_eq!(answer.value == DD_OK, inside != begin);
-            prop_assert_eq!(state::scene(inside, begin), (begin, answer.value));
+            prop_assert_eq!(state::scene(inside, if begin { state::Turn::Begin } else { state::Turn::End }), (begin, answer.value));
             inside = begin;
         }
         run(&mut held, &mut memory, |s| state::get_render_target(s, (THIS, OUT))).unwrap();
