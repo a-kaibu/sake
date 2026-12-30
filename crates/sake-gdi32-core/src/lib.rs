@@ -50,6 +50,7 @@ pub mod paint;
 pub mod palette;
 pub mod paths;
 pub mod parallelogram;
+pub mod pixels;
 pub mod placement;
 pub mod progress;
 pub mod queries;
