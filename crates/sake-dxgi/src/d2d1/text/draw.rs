@@ -20,7 +20,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use super::raster::{Smoothing, dots, gradient, hard, outlined, set};
-use super::{ALIASED, API, CLEARTYPE, GRAYSCALE, MEASURED_NATURAL, unmeasured};
+use super::{ALIASED, API, CLEARTYPE, GRAYSCALE, MEASURED_NATURAL, OBLIQUE, unmeasured};
 use sake_d2d1_core::glyphs::Run;
 
 /// 面の番号まで分かった字の並びを、描く命令にする。
@@ -46,6 +46,10 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let Rendering { tuning, order, mode, strength } = Rendering::read(&run.read).ok_or(unmeasured())?;
     // GDI の測り方は、埋め込みのビットマップのある大きさでは、滑らかにせずビットマップの点を塗る。
     let outlines = run.measuring == MEASURED_NATURAL && set.face.draws_plain_outlines(set.ppem);
+    // 模した斜体は、輪郭で描く大きさの、描画の設定を持たない描画先の一色のブラシでだけ測った。模した太字の輪郭の広げ方は測っていない。
+    if run.simulations != 0 && (run.simulations != OBLIQUE || !outlines || solid.is_none() || run.params != 0) {
+        return Err(unmeasured());
+    }
     // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
     // ALIASED・GDI_CLASSIC・GDI_NATURAL・NATURAL の輪郭の大きさは、命令で整える形を測っていない。
     if (mode == Mode::Symmetric && !outlines) || (mode == Mode::Hinted && outlines) {
