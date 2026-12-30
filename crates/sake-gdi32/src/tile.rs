@@ -10,7 +10,7 @@
 use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
-use super::family::Family;
+use sake_gdi32_core::family::Family;
 use sake_gdi32_core::brushing::{BS_PATTERN, Cells, Painting, Tile, white_of};
 use sake_gdi32_core::tile::{color_entries, table_len};
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};

@@ -14,9 +14,8 @@ use sake::win::abi::{self, Guest};
 use sake_gdi32_core::objects::{self, Gone, Kind, Table};
 use super::{Bitmap, Brush, Format, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use crate::colorspace::{self, ColorSpace};
-use super::family::Family;
-use super::surface::Depth;
-use sake::win::pixels::Masks;
+use sake_gdi32_core::family::Family;
+use sake_gdi32_core::sectioned::{Stored, dib_section_rest};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
@@ -38,9 +37,6 @@ pub static APIS: [Api; 5] = [
 const BITMAP_LEN: u32 = 24;
 /// DIBSECTION の大きさ (BITMAP、BITMAPINFOHEADER、dsBitfields、dshSection、dsOffset)。
 const DIBSECTION_LEN: u32 = 84;
-/// BI_RGB・BI_BITFIELDS。
-const BI_RGB: u32 = 0;
-const BI_BITFIELDS: u32 = 3;
 /// LOGBRUSH の大きさ。
 const LOGBRUSH_LEN: u32 = 12;
 /// ブラシの GetObjectA で測った最も小さい大きさ。
@@ -346,28 +342,6 @@ enum Shape {
     Device([u32; 6]),
 }
 
-/// 4・8 ビットでない DIB の DIBSECTION の BITMAP より後の 15 語: BITMAPINFOHEADER (大きさ 40、幅、正の高さ、planes 1 とビット数、
-/// 圧縮、行の幅と高さの積、解像度 0、色の数と重要な色の数 (どちらも 1 ビットは 2、色表の無いものは 0。1 ビットは Windows 実機
-/// guest/bufwindow.golden の mono、作るときの色の数を写さない))、dsBitfields、dshSection (NULL)、dsOffset (0)。16 ビットは
-/// BI_RGB で作っても BI_BITFIELDS とそのマスクで答える (Windows 実機 guest/dibpal.golden: 作るときの解像度と重要な色の数は
-/// 写さない)。
-///
-/// # 契約
-/// - 拒む: 4 ビットと 8 ビット (色の数の答えを測っていない) なら `None` @kani(gdi_dib_section_rest)
-/// - 後: 上の 15 語 @test(sake::guests dibpal::the_default_host_matches_windows) @kani(gdi_dib_section_rest)
-#[must_use]
-pub(super) fn dib_section_rest(depth: Depth, width: u32, height: u32, stride: u32) -> Option<[u32; 15]> {
-    let (compression, fields, used) = match depth {
-        Depth::Indexed4 | Depth::Indexed8 => return None,
-        Depth::Indexed1 => (BI_RGB, [0, 0, 0], 2),
-        Depth::Rgb555 => (BI_BITFIELDS, Masks::RGB555.words(), 0),
-        Depth::Rgb565 => (BI_BITFIELDS, Masks::RGB565.words(), 0),
-        Depth::Rgb24 | Depth::Rgb32 => (BI_RGB, [0, 0, 0], 0),
-    };
-    let [red, green, blue] = fields;
-    Some([40, width, height, u32::from(depth.bits()) << 16 | 1, compression, stride.wrapping_mul(height), 0, 0, used, used, red, green, blue, 0, 0])
-}
-
 /// オブジェクトの GetObject の形。
 ///
 /// # 契約
@@ -386,7 +360,7 @@ fn shape_of(object: &Object) -> Shape {
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
         Object::Bitmap(Bitmap::Dib(dib), _) => {
             let layout = dib.layout;
-            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), layout.width(), layout.height(), layout.stride()))
+            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), Stored { width: layout.width(), height: layout.height(), stride: layout.stride() }))
         }
         Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object((bitmap.width, bitmap.height), bitmap.format)),
         Object::Bitmap(Bitmap::Artwork(artwork), _) => Shape::Device(device::object((artwork.width, artwork.height), Format::Screen)),

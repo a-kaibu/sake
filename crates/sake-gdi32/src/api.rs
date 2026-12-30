@@ -1,6 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use sake_gdi32_core::selecting::{Choice, Entries, Selecting, choice, entries_of, no_pixels};
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
 use crate::cases::Gdi32Case;
@@ -192,7 +193,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     };
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
-    if no_pixels(width, height) {
+    if no_pixels(Size { width, height }) {
         // 画素の無い大きさは ppvBits へ NULL を書いて NULL を返し、最後のエラーを変えない (guest/dibdevice.golden の section.*)。
         if bits_out.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &0u32.to_le_bytes()).or_none()?.is_none() {
             return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
@@ -221,47 +222,6 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
     Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette })?.0))
-}
-
-/// 幅 `width`、高さ `height` (負なら上の行から) の DIB に画素が無いか (Windows 実機 guest/dibdevice.golden の section.*)。
-///
-/// # 契約
-/// - 後: 幅が 0 以下か、高さが 0 なら真 @test(sake::guests dibdevice::the_default_host_matches_windows) @kani(gdi_dib_without_pixels)
-#[must_use]
-pub const fn no_pixels(width: i32, height: i32) -> bool {
-    width <= 0 || height == 0
-}
-
-/// SelectObject の、DC とオブジェクトの中身を見る前に決まること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Choice {
-    /// 最後のエラーを書いて NULL を返す。
-    Fail(WinError),
-    /// 消したオブジェクト: 消した DC でも、最後のエラーを変えずに NULL を返す。
-    Gone,
-    /// 生きている DC なら、何も選ばず最後のエラーも変えずに NULL を返す。
-    Nothing,
-    /// オブジェクトを DC に選ぶ。
-    Select,
-}
-
-/// DC `dc` (`dead` は DeleteDC で消したもの) へオブジェクト `object` (`font` はフォント、`gone` は消したもの) を選ぶときに、先に決まること。
-///
-/// # 契約
-/// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、NULL でない DC に消したオブジェクトなら `Gone` (guest/gdirandom.golden)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
-#[must_use]
-pub const fn choice(dc: u32, dead: bool, object: u32, font: bool, gone: bool) -> Choice {
-    if dc == 0 && font {
-        Choice::Fail(WinError::INVALID_HANDLE)
-    } else if dc != 0 && gone {
-        Choice::Gone
-    } else if dead {
-        Choice::Fail(WinError::INVALID_PARAMETER)
-    } else if object == 0 {
-        Choice::Nothing
-    } else {
-        Choice::Select
-    }
 }
 
 /// CreateDIBSection の使い方 (iUsage)。
@@ -312,8 +272,8 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 /// - 拒む: 並びを作れない大きさなら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: ビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests imagelist::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 確保した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
-pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Size<u32>) -> Result<(Hgdi, Va), End>)]
+pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, Size { width, height }: Size<u32>) -> Result<(Hgdi, Va), End> {
     let layout = Layout::new(Size { width: width.cast_signed(), height: height.cast_signed() }, Depth::Rgb32).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let bits = dib_bits(ctx, layout)?;
     Ok((insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette: Vec::new() })?, bits))
@@ -368,7 +328,7 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
 fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Result<Reply, End> {
     const API: &str = "SelectObject";
     let font = matches!(ctx.dll().get(Hgdi(object.0)), Some(Object::Font(..)));
-    let choice = choice(dc.0, ctx.dll().is_dead_dc(Hgdi(dc.0)), object.0, font, ctx.dll().is_deleted(Hgdi(object.0)));
+    let choice = choice(Selecting { dc: dc.0, dead: ctx.dll().is_dead_dc(Hgdi(dc.0)), object: object.0, font, gone: ctx.dll().is_deleted(Hgdi(object.0)) });
     match choice {
         Choice::Fail(error) => return ctx.fail(error, 0),
         Choice::Gone => return Ok(Reply::Return(0)),
@@ -446,14 +406,6 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
     Ok(Reply::Return(TRUE))
 }
 
-/// `len` 個の色表の、`start` から `count` 個の範囲。
-///
-/// # 契約
-/// - 拒む: 色表の外に掛かれば `None`
-/// - 後: `start` と `start + count` @kani(gdi_color_entries)
-pub(super) fn entries_of(start: usize, count: usize, len: usize) -> Option<(usize, usize)> {
-    start.checked_add(count).filter(|end| *end <= len).map(|end| (start, end))
-}
 
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
 fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
@@ -462,7 +414,7 @@ fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, c
     if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
         return Err(unsupported(api, Gdi32Case::DibWithoutColorTable));
     }
-    let (first, end) = entries_of(host_len(start), host_len(count), dib.palette.len()).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
+    let (first, end) = entries_of(Entries { start: host_len(start), count: host_len(count), len: dib.palette.len() }).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
     Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
 }
 

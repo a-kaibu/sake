@@ -93,7 +93,7 @@ pub(super) fn mask_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u
 /// - 後: 新しいビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests imagelist::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
 pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
-    sake_gdi32::api::strip_dib(&mut ctx.on::<Gdi>(), api, width, height)
+    sake_gdi32::api::strip_dib(&mut ctx.on::<Gdi>(), api, sake_geom::Size { width, height })
 }
 
 /// gdi32 のビットマップを消す。
