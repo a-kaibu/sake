@@ -34,3 +34,24 @@ fn some_orders_are_never_kept() {
         assert!(!order.is_immediate());
     }
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(64))]
+    /// glBegin と glEnd の間では、状態を変える呼び出しは変えずに誤りを残す。
+    #[test]
+    fn state_orders_keep_their_errors(base in proptest::prelude::any::<u32>(), inside in proptest::prelude::any::<bool>()) {
+        let mut context = crate::context::Context::new(crate::format::Number::new(1).unwrap().format(), sake_geom::Size { width: 4, height: 4 });
+        let mut shared = crate::shared::Shared::default();
+        if inside {
+            context.run(&mut shared, &crate::command::Command::Begin(0));
+        }
+        context.apply_order(&mut shared, &crate::order::Order::ListBase(base));
+        proptest::prop_assert_eq!(context.groups.list_base == base, !inside || base == 0);
+        context.apply_order(&mut shared, &crate::order::Order::Refuse(crate::error::GlError::InvalidValue));
+        if inside {
+            context.end().unwrap();
+        }
+        let kept = if inside { crate::error::GlError::InvalidOperation } else { crate::error::GlError::InvalidValue };
+        proptest::prop_assert_eq!(context.ask_error(), Some(kept));
+    }
+}

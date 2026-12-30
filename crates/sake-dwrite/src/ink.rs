@@ -18,7 +18,7 @@ use sake_dwrite_core::scripts::Script;
 use super::layout::shelf::{Place, Shelf, Word};
 use super::layout::state::{Layout, Style};
 use super::text::measured;
-use super::typeset::Piece;
+use sake_dwrite_core::typeset::Piece;
 
 mod strokes;
 

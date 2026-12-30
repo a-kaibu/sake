@@ -10,7 +10,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::filter::{Entry, MessageFilter, View, change_window_message_filter_ex};
+use super::filter::{Entry, MessageFilter, View, change_window_message_filter, change_window_message_filter_ex};
 use super::{get_pointer_type, is_immersive_process, translate_mdi_sys_accel, wait_for_input_idle};
 use crate::send::Windows;
 
@@ -116,5 +116,31 @@ proptest! {
         let answer = get_pointer_type(Guest::sole(&mut bytes), (Number(id), Va::new(AT)));
         prop_assert_eq!(answer.map(|answer| answer.value), Ok(u32::from(id == 1)));
         prop_assert_eq!(word(&bytes, AT), status(if id == 1 { 4 } else { 0 }));
+    }
+}
+
+proptest! {
+    /// 足すのは何度でも TRUE で、除けるのは足してある間だけ。
+    #[test]
+    fn the_process_filter_answers(steps in proptest::collection::vec(1u32..=2, 1..8), message in 0u32..0x1_0000) {
+        let thread = ThreadId::saved(1, NonZeroU32::MIN, INSTANCE);
+        let mut filter = MessageFilter::default();
+        let mut bytes = memory([0, 0]);
+        let mut entry = None;
+        for flag in steps {
+            let view = View { windows: &One(thread), thread, desktop: Hwnd(1), filter: &mut filter, guest: Guest::sole(&mut bytes) };
+            let answer = change_window_message_filter(view, (MessageNumber(message), Flags(flag)));
+            let expected = match (flag, entry) {
+                (1, _) | (_, Some(Entry::Added)) => Some(1),
+                (_, Some(Entry::Removed)) => Some(0),
+                (_, None) => None,
+            };
+            prop_assert_eq!(answer.ok().map(|answer| answer.value), expected);
+            if flag == 1 {
+                entry = Some(Entry::Added);
+            } else if entry == Some(Entry::Added) {
+                entry = Some(Entry::Removed);
+            }
+        }
     }
 }

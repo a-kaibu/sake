@@ -6,6 +6,7 @@
 //! - 修飾がちょうど一致するときだけ届く。WM_HOTKEY の lParam は下の語が修飾 (MOD_NOREPEAT を除く)、上の語が仮想キー。
 //! - 届けたキーの押下はウィンドウへ行かない。離しは行くが、lParam の「前は押していた」の印が無い。
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 

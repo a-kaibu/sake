@@ -14,7 +14,7 @@ fn user_message_filter_outcome() {
         1 => Some(Entry::Added),
         _ => Some(Entry::Removed),
     };
-    let answer = outcome(sake::win::args::MessageNumber(message), sake::win::args::Flags(flag), entry);
+    let answer = outcome(sake_winapi::args::MessageNumber(message), sake_winapi::args::Flags(flag), entry);
     if flag > 3 {
         assert_eq!(answer, Err(User32Case::MessageFilterFlagUnmeasured));
     } else if message >= 0x1_0000 {

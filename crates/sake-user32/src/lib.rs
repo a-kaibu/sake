@@ -236,7 +236,7 @@ pub struct Local {
     /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
     pub common_controls: u32,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
-    message_filter: filter::MessageFilter,
+    message_filter: sake_user32_core::ask::filter::MessageFilter,
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
     pub(crate) hooks: hook::Hooks,
 }

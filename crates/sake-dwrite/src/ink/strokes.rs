@@ -8,7 +8,7 @@ use sake_dwrite_core::ink::{is_bare, leftmost, slid};
 use super::super::format::Choice;
 use super::super::fonts::Look;
 use super::super::layout::state::Layout;
-use super::super::typeset::Piece;
+use sake_dwrite_core::typeset::Piece;
 use super::{Line, Stroke, Paint, Mark, marks, Ink, glyphs, locale};
 
 /// 線の引ける字の並び。

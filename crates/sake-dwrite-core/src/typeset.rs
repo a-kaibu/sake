@@ -1,0 +1,246 @@
+//! 文字のレイアウトの組み立て: 文字列を書体の並びに分け、グリフと送り幅を書体のファイルから求めて、文字のまとまりにする。
+//!
+//! 書体は、範囲の家族が文字を持てばその書体、無ければ [`covering`] の代わりの書体。改行・タブ・折り返せるハイフン・幅の無い空白は
+//! 字を描かず、範囲の家族の書体に留まる (guest/dwlines.golden)。
+
+use sake_font::sysface::FontFile;
+use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::args::ComObject;
+use sake_winapi::step::Halt;
+
+use crate::cases::DwriteCase;
+use crate::collections::rows;
+use crate::factory::system::Asked;
+use crate::fallback::covering::{Cover, Lookup, Spoken, Wish, covering, tongue_of};
+use crate::fallback::{self, Fallbacks, Tongue};
+use crate::fonts::{Collections, FamilyRow, Look, family_named};
+use crate::format::Choice;
+use crate::grains::{Grain, grains};
+use crate::ink::is_bare;
+use crate::justify::Page;
+use crate::layout::measured::Measured;
+use crate::layout::state::{Compatible, Layout, Style};
+use crate::mapping::Table;
+use crate::fonts::matched::first_match;
+use crate::matching::Shape;
+use crate::place::Rise;
+pub use crate::shaping::{Drawn, text_points};
+use crate::shaping::{Ahead, Gathered, ahead, gathered, grains_within, rise, spread, units_in};
+use crate::wrap::Cluster;
+
+/// 組むのに読むもの: オブジェクトの表と、機械の書体と規則。
+pub struct Setting<'a> {
+    /// オブジェクトの表。
+    pub table: &'a dyn Table,
+    /// 機械の代わりの書体の表。
+    pub fallbacks: &'static Fallbacks,
+    /// 利用者の地域の言語。
+    pub user: Tongue,
+    /// 機械の書体の集まり。
+    pub machine: &'static Collections,
+    /// 機械の書体のファイル。
+    pub files: &'a [FontFile],
+    /// 両端揃えの広げ方を決める機械の地域。
+    pub page: Page,
+}
+
+fn refused(case: DwriteCase) -> Halt {
+    Halt::Refused(case.into())
+}
+
+mod fit;
+mod glyphs;
+mod objects;
+
+use fit::Fit;
+use glyphs::drawn;
+use objects::{object_piece, preceded};
+
+/// 一つのまとまりと、その字。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Piece {
+    /// 行分けの寸法 (字の間隔を含む幅)。
+    pub cluster: Cluster,
+    /// 書体の上がりと下がり。
+    pub rise: Rise,
+    /// 字の大きさ。
+    pub size: f32,
+    /// 書体。
+    pub look: Look,
+    /// 初めのグリフの、まとまりの左の端からのずれ (字の間隔と両端揃えの、前の縁の幅)。
+    pub shift: f32,
+    /// 初めの文字。
+    pub point: u32,
+    /// 描くグリフ。
+    pub drawn: Vec<Drawn>,
+    /// 行の中のオブジェクトか切り詰めの印 (字のまとまりは 0)。
+    pub object: u32,
+}
+
+/// 一つの書体で書く、続く文字。
+#[derive(Debug)]
+struct Strip<'a> {
+    /// 初めの単位の位置。
+    first: usize,
+    /// 終わりの単位の位置。
+    end: usize,
+    /// 書式。
+    style: &'a Style,
+    /// 書体。
+    look: Look,
+    /// 字を描かない文字か。
+    bare: bool,
+    /// 行の中のオブジェクト (字の並びは 0)。
+    object: u32,
+}
+
+/// 書体 `look` の大きさ `size` の行の寸法と、GDI に合わせるなら送り幅の元。
+///
+/// # 契約
+/// - 拒む: [`Fit::new`] と [`Fit::rise`] の `End`
+/// - 後: 合わせないレイアウトは [`rise`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
+fn risen<'a>(setting: &Setting<'a>, compatible: Option<Compatible>, (look, size): (Look, f32), gap: bool) -> Result<(Rise, Option<Fit<'a>>), Halt> {
+    let Some(compatible) = compatible else { return Ok((rise(look.row.metrics, size, gap), None)) };
+    let fit = Fit::new(setting.files, compatible, look, size, gap)?;
+    let [_, ascent, descent, ..] = look.row.metrics;
+    Ok((fit.rise([ascent, descent])?, Some(fit)))
+}
+
+/// 範囲の書式 `style` の家族と、頼まれた形に最も合う書体。
+///
+/// # 契約
+/// - 拒む: 集まりに無い家族か、書体の無い家族なら `End`
+/// - 後: 家族の行と書体 @test(sake::guests dwheight::the_default_host_matches_windows)
+fn base_of(setting: &Setting<'_>, factory: u32, style: &Style) -> Result<(&'static FamilyRow, Look), Halt> {
+    let (model, renewed) = if style.collection == 0 {
+        (Asked::USUAL.model, setting.table.renewed(factory).ok_or_else(|| refused(DwriteCase::NotObject))?)
+    } else {
+        setting.table.collection(ComObject(style.collection)).ok_or_else(|| refused(DwriteCase::NotObject))?
+    };
+    let rows = rows(setting.machine, model, renewed);
+    let row = family_named(rows, &style.family).and_then(|index| rows.get(index)).ok_or_else(|| refused(DwriteCase::AbsentLayoutFamily))?;
+    let look = first_match(row, wanted(style)).ok_or_else(|| refused(DwriteCase::EmptyFamily))?;
+    Ok((row, look))
+}
+
+/// 書式 `style` の頼む形。
+///
+/// # 契約
+/// - 後: 太さ・幅・傾き @test(sake::guests dwlines::the_default_host_matches_windows)
+const fn wanted(style: &Style) -> Shape {
+    Shape { weight: style.weight.cast_signed(), stretch: style.stretch.cast_signed(), style: style.slant.cast_signed() }
+}
+
+/// レイアウト `layout` の文字列を、書体の並びに分ける。
+///
+/// # 契約
+/// - 拒む: [`base_of`] と [`covering`] の `End`。どの書体も持たない文字なら `End`
+/// - 後: 文字列の初めからの、隙間の無い並び。書式の範囲を跨がない @test(sake::guests dwlines::the_default_host_matches_windows)
+fn strips<'a>(setting: &Setting<'_>, layout: &'a Layout) -> Result<Vec<Strip<'a>>, Halt> {
+    let mut strips: Vec<Strip<'a>> = Vec::new();
+    for span in layout.styles.all() {
+        let (mut at, end) = (wide(span.first)?, wide(span.end)?.min(layout.text.len()));
+        if at >= end {
+            break;
+        }
+        let style = span.value;
+        let (row, base) = base_of(setting, layout.factory, style)?;
+        if style.inline != 0 {
+            strips.push(Strip { first: at, end, style, look: base, bare: false, object: style.inline });
+            continue;
+        }
+        let start = strips.len();
+        while let Some(found) = ahead(&layout.text, at..end) {
+            let Ahead { point, next, stop, .. } = found;
+            if is_bare(point) {
+                strips.push(Strip { first: at, end: next, style, look: base, bare: true, object: 0 });
+                at = next;
+                continue;
+            }
+            let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
+            let tongue = tongue_of(setting.user, style.locale.clone()).ok_or_else(|| refused(DwriteCase::StrangeSource))?;
+            let wish = Wish { base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
+            let lookup = Lookup { tables: setting.fallbacks, files: setting.files, rows: rows(setting.machine, Asked::USUAL.model, setting.table.renewed(layout.factory).ok_or_else(|| refused(DwriteCase::NotObject))?) };
+            let (taken, look) = match covering(lookup, wish) {
+                Ok(Some((taken, Cover::Base(_, look) | Cover::Stand(_, look)))) => (taken, look),
+                Ok(Some((_, Cover::Nothing(_))) | None) | Err(fallback::Halt::Text(_) | fallback::Halt::Locale) => return Err(refused(DwriteCase::UncoveredCharacter)),
+                Err(fallback::Halt::Stop(halt)) => return Err(halt),
+            };
+            let reached = found.reached(taken);
+            match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {
+                Some(before) if before.look == look && !before.bare && before.object == 0 => before.end = reached,
+                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0 }),
+            }
+            at = reached;
+        }
+    }
+    Ok(strips)
+}
+
+/// 並び `strip` のまとまり。`grains` は並びの範囲の文字のまとまりで、組み替えたグリフと境が揃う所だけで分かれる。
+///
+/// # 契約
+/// - 拒む: [`drawn`] の `End`
+/// - 後: 字を描かない並びは幅 0。他は字の送り幅の和 (間隔の最小より小さければ最小) に前と後ろの間隔を足した幅。合字のまとまりの役目は初めの、折り返しの印は終わりのもの @test(sake::guests dwlines::the_default_host_matches_windows)
+fn joined(files: &[FontFile], (strip, rise, backward): (&Strip<'_>, Rise, bool), fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<Piece>, Halt> {
+    let size = strip.style.size;
+    let run = if strip.bare { Vec::new() } else { drawn(files, strip, fit, grains)? };
+    let counts: Vec<usize> = run.iter().map(|(_, count)| *count).collect();
+    let mut pieces: Vec<Piece> = Vec::new();
+    for Gathered { grains: held, glyphs } in gathered(grains, &counts) {
+        let held = grains.get(held).absent_default(Absent::PastEnd);
+        let (Some(head), Some(last)) = (held.first(), held.last()) else { continue };
+        let drawn = run.get(glyphs).absent_default(Absent::PastEnd).iter().map(|(glyph, _)| *glyph).collect();
+        let cluster = Cluster { width: 0.0, length: units_in(held), role: head.role, wraps: last.wraps, forced: false };
+        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0 });
+    }
+    if !strip.bare {
+        for piece in &mut pieces {
+            let advance: f32 = piece.drawn.iter().map(|drawn| drawn.advance).sum();
+            let spread = spread(advance, strip.style.gaps, backward);
+            (piece.cluster.width, piece.shift) = (spread.width, spread.shift);
+        }
+    }
+    Ok(pieces)
+}
+
+/// レイアウト `layout` の文字のまとまりと、文字の無い行の書体の寸法。
+///
+/// # 契約
+/// - 拒む: 書体のファイルが機械に無いか、書体の無い文字などの扱わない使い方なら `End`
+/// - 後: 文字列の初めからの全てのまとまりと、終わりの書式の家族の寸法 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwheight::the_default_host_matches_windows)
+pub(crate) fn pieces(setting: &Setting<'_>, layout: &Layout) -> Result<(Vec<Piece>, Rise), Halt> {
+    let gap = layout.format.spacing.gap != 1;
+    let backward = layout.format.choices.get(Choice::Reading) == 1;
+    let strips = strips(setting, layout)?;
+    let none = Measured::default();
+    let measured_objects = layout.measured.as_ref().absent(Absent::Omitted, &none);
+    let parts: Vec<usize> = strips.iter().map(|strip| strip.first).collect();
+    let grains = grains(&layout.text, &parts);
+    let (mut pieces, mut rest) = (Vec::new(), grains.as_slice());
+    for strip in &strips {
+        let count = grains_within(rest, strip.first..strip.end);
+        let (own, after) = rest.split_at_checked(count).absent(Absent::PastEnd, (rest, &[]));
+        rest = after;
+        if strip.object == 0 {
+            let (rise, fit) = risen(setting, layout.compatible, (strip.look, strip.style.size), gap)?;
+            pieces.extend(joined(setting.files, (strip, rise, backward), fit.as_ref(), own)?);
+        } else {
+            pieces.push(object_piece(measured_objects, (strip, backward), own)?);
+        }
+    }
+    preceded(&mut pieces, measured_objects)?;
+    let last = layout.styles.at(narrow(layout.text.len())?).value;
+    let (empty, _) = risen(setting, layout.compatible, (base_of(setting, layout.factory, last)?.1, last.size), gap)?;
+    Ok((pieces, empty))
+}
+
+/// 32 ビットの数を長さにする。
+fn wide(value: u32) -> Result<usize, Halt> {
+    usize::try_from(value).map_err(|_| refused(DwriteCase::LongString))
+}
+
+/// 長さを 32 ビットの数にする。
+pub(crate) fn narrow(value: usize) -> Result<u32, Halt> {
+    u32::try_from(value).map_err(|_| refused(DwriteCase::LongString))
+}

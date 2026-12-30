@@ -29,15 +29,13 @@ use sake_d3d9_core::d3d9::resource::{LetGo, add_ref, get_container, get_device, 
 use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
 use sake_d3d9_core::d3d9::framing::making::{CreateDevice};
 use super::made::framing;
-use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::adapters;
 use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
-use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::made::presenting;
 use sake_d3d9_core::d3d9::showing::{FromChain, Present};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
-use super::surface::{get_surface_dc, release_surface_dc};
+use sake_d3d9_core::d3d9::lending::{GetSurfaceDc, ReleaseSurfaceDc};
 use super::made::{planning, watching};
 use sake_d3d9_core::d3d9::watching::{get_chain_display_mode, get_chain_raster_status, get_device_caps, get_display_mode, get_raster_status};
 use sake_d3d9_core::d3d9::inquiry::{get_back_buffer, get_chain_back_buffer, get_chain_device, get_creation_parameters, get_direct3d, get_number_of_swap_chains, get_present_parameters, get_render_target, get_swap_chain, set_dialog_box_mode, show_cursor, test_cooperative_level};
