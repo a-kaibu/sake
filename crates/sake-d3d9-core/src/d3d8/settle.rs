@@ -10,7 +10,8 @@ use sake_host::screen::Screen;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::adapter::{DeviceType, SampleQuery, Tables};
+use super::adapter::Tables;
+use crate::common::queries::{DeviceType, SampleQuery};
 use super::cases::D3d8Case;
 use crate::common::Answer;
 

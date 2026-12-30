@@ -6,8 +6,9 @@
 #[cfg(kani)]
 mod proofs;
 
+pub use sake_num::low_word;
 use crate::pixel::spot::{pixel, set_pixel};
-use sake_num::{Absent, OrAbsent as _, low_word};
+use sake_num::{Absent, OrAbsent as _};
 use crate::pixel::convert::{self, Alpha, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::{Chooser, Palette};

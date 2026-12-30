@@ -7,11 +7,12 @@ use super::api::owners;
 use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use super::collection::system;
 use sake_dwrite_core::factory::system::{CreateTextFormat, GetSystemFontCollection, GetSystemFontCollection3, GetSystemFontCollectionByModel};
-use super::color::{translate_color_glyph_run, translate_color_glyph_run_4};
+use super::face::colors;
+use sake_dwrite_core::color::{translate_color_glyph_run, translate_color_glyph_run_4};
 use super::factory::makers;
 use sake_dwrite_core::factory::makers::{CreateCustom, CreateMonitorRenderingParams, CreateRenderingParams, Downsampled, First, Gray, Grid};
 use sake_dwrite_core::factory::substitution::CreateNumberSubstitution;
-use super::mapchars::get_system_font_fallback;
+use sake_dwrite_core::factory::makers::GetSystemFontFallback;
 use super::params::rendering;
 use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
 use sake_dwrite_core::touching::Touching;
@@ -53,9 +54,9 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory::GetEudcFontCollection"),
         Slot::Api(api!(Dwrite, "IDWriteFactory1::CreateCustomRenderingParams", step(makers) CreateCustom<Gray>)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontFallback", get_system_font_fallback)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontFallback", step(makers) GetSystemFontFallback)),
         Slot::Missing("IDWriteFactory::CreateFontFallbackBuilder"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::TranslateColorGlyphRun", translate_color_glyph_run)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::TranslateColorGlyphRun", pure(colors) translate_color_glyph_run)),
         Slot::Api(api!(Dwrite, "IDWriteFactory2::CreateCustomRenderingParams", step(makers) CreateCustom<Grid>)),
         Slot::Missing("IDWriteFactory2::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory3::CreateGlyphRunAnalysis"),
@@ -67,7 +68,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::CreateFontCollectionFromFontSet"),
         Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", step(system) GetSystemFontCollection3)),
         Slot::Missing("IDWriteFactory::GetFontDownloadQueue"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", translate_color_glyph_run_4)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", pure(colors) translate_color_glyph_run_4)),
         Slot::Missing("IDWriteFactory4::ComputeGlyphOriginsWithoutTransform"),
         Slot::Missing("IDWriteFactory::ComputeGlyphOrigins"),
         Slot::Missing("IDWriteFactory5::CreateFontSetBuilder"),

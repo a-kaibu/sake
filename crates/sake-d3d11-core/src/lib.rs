@@ -28,6 +28,7 @@ pub mod lives;
 pub mod map;
 pub mod mips;
 pub mod modes;
+pub mod object;
 pub mod pipeline;
 pub mod private;
 #[cfg(kani)]

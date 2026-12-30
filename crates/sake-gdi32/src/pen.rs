@@ -63,7 +63,7 @@ impl Tools for Gdi {
 ///
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
-/// - 後: 出力先が NULL なら 16。大きさ 0 は ERROR_NOACCESS で 0。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
+/// - 後: 出力先が NULL なら 16。大きさ 0 は ERROR_NOACCESS で 0。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(sake::translated guest::stock::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Pen, u32, u32) -> Result<Reply, End>)]
 pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
     if pen.ext {

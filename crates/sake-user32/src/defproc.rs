@@ -455,7 +455,7 @@ fn menu_item_drawn(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
-/// - 後: 上の答え @test(sake::guests imestatus_matches_japanese_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests japan::imestatus::the_japanese_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
@@ -533,7 +533,7 @@ pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
 ///
 /// # 契約
 /// - 拒む: wParam が 0 と 1 でないか、題名の欄が無くポップアップでもないメニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていないか、枠の内側がスクロールバーより大きくなければ `End`
-/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウと棒のあるゲストのクラスの子の wParam 0 は最後のエラーを 0 にする @test(sake::guests childwinw::the_default_host_matches_windows)。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠とスクロールバーの幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウと棒のあるゲストのクラスの子の wParam 0 は最後のエラーを 0 にする @test(sake::guests childwinw::the_default_host_matches_windows)。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠とスクロールバーの幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(sake::translated guest::frame::the_translated_run_matches_windows)
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {

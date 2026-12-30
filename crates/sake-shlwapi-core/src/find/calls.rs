@@ -151,7 +151,7 @@ pub struct Finishing {
 ///
 /// # 契約
 /// - 拒む: どちらの準備もしなければ `None` (変えない)
-/// - 後: 両方なら、932 の StrStrA (`sorts_last`) は並べ方の準備が後で 0、他は A の準備が後で `converted` の値 @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
+/// - 後: 両方なら、932 の StrStrA (`sorts_last`) は並べ方の準備が後で 0、他は A の準備が後で `converted` の値 @kani(find_first_errors) @test(sake::guests japan::strfirsts::the_japanese_host_matches_windows) @test(sake::guests japan::strfirsti::the_japanese_host_matches_windows)
 #[must_use]
 pub const fn prepared(done: Prepared, sorts_last: bool) -> Option<WinError> {
     let Prepared { converted, sorted } = done;

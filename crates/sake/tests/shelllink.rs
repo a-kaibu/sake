@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod shelllink {
-    use sake_testkit::{JAPANESE_GOLDENS, SHELLLINK_GOLDEN};
+    use sake_testkit::{GUESTS, SHELLLINK_GOLDEN};
 
     /// MS UI Gothic の usWinAscent と em の単位。
     const GOTHIC: (u32, u32) = (220, 256);
@@ -17,7 +17,7 @@ mod shelllink {
 
     #[test]
     fn the_linked_glyphs_sit_on_the_line_of_the_shell_font() {
-        let (_, sizes) = JAPANESE_GOLDENS.iter().find(|(name, _)| *name == "shelldlg").unwrap();
+        let sizes = GUESTS.iter().find(|guest| guest.name == "shelldlg").and_then(|guest| guest.japanese).unwrap();
         let sizes = String::from_utf8_lossy(sizes.0).into_owned();
         let plain: Vec<&str> = sizes.lines().filter(|line| line.starts_with("row ") && value(line, "weight") == 400).collect();
         let links = String::from_utf8_lossy(SHELLLINK_GOLDEN).into_owned();

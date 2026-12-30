@@ -76,7 +76,7 @@ pub fn get_system_time_as_file_time(mut state: Clocked<'_>, (out,): (Va,)) -> Re
 /// 書けない。
 ///
 /// # 契約
-/// - 後: 上の通り (guest/krkrboot.golden) @test(the_wall_clock_is_written_in_each_form) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 上の通り (guest/krkrboot.golden) @test(the_wall_clock_is_written_in_each_form) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 pub fn get_system_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     state.guest.write(out, &calendar(state.wall.utc))?;
     Ok(Answer::new(0))
@@ -89,7 +89,7 @@ pub fn get_system_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, 
 /// 書けない。
 ///
 /// # 契約
-/// - 後: 上の通り (guest/krkrboot.golden) @test(the_wall_clock_is_written_in_each_form) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 上の通り (guest/krkrboot.golden) @test(the_wall_clock_is_written_in_each_form) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 pub fn get_local_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     state.guest.write(out, &calendar(to_local(state.wall.utc, state.wall.bias)))?;
     Ok(Answer::new(0))

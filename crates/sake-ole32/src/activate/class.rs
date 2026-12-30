@@ -4,7 +4,7 @@ use sake::win::cases::Ole32Case;
 use sake::win::companions::Deed;
 use sake::win::error::WinError;
 use sake::win::leaf::{self, Aggregation};
-use crate::clsid::CLSID_WEB_BROWSER;
+use sake_ole32_core::guid::classes::CLSID_WEB_BROWSER;
 use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, guid};
 use super::{CO_E_NOTINITIALIZED, E_INVALIDARG, REGDB_E_CLASSNOTREG};
 
@@ -34,7 +34,7 @@ impl QuartzClass {
     /// CreateObject の `kind`。
     ///
     /// # 契約
-    /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests directshow::dsalloc_matches_japanese_windows) @kani(ole32_class_rules)
+    /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests japan::dsalloc::the_japanese_host_matches_windows) @kani(ole32_class_rules)
     pub(super) const fn kind(self) -> u32 {
         match self {
             QuartzClass::FilterGraph => 0,

@@ -57,8 +57,8 @@ pub(super) fn wide_translator<I: Arch>(profile: Profile) -> Result<WideJit<I, Js
 }
 
 /// 64 ビットの翻訳の数と、置いているブロックの数とバイト数。
-pub(super) fn wide_counts<I: Arch>(jit: &WideJit<I, JsEngine<Addr64>>) -> (Stats, usize, usize) {
-    (jit.0.stats(), jit.0.blocks(), jit.0.bytes())
+pub(super) fn wide_counts<I: Arch>(jit: &WideJit<I, JsEngine<Addr64>>) -> Counts {
+    Counts { stats: jit.0.stats(), blocks: jit.0.blocks(), bytes: jit.0.bytes() }
 }
 
 /// 動かせなかったなら、誤りの報告を出力の領域へ書く。
@@ -73,7 +73,7 @@ pub(super) fn settled<T>(ran: Result<T, String>) -> Option<T> {
 }
 
 /// 終わったコマンドの報告を出力の領域へ書く。
-fn report_command<E: core::fmt::Debug>(end: &E, steps: u64, stats: Option<(Stats, usize, usize)>) {
+fn report_command<E: core::fmt::Debug>(end: &E, steps: u64, stats: Option<Counts>) {
     let mut text = format!("end {end:?}\nsteps {steps}\nmemory_calls {}\nhelper_calls {}\n", MEMORY_CALLS.with(Cell::get), HELPER_CALLS.with(Cell::get));
     text.push_str(&stats_lines(stats));
     set_output(&text);
@@ -127,8 +127,8 @@ pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
 const LINUX_IDENTITY: linux::Identity = linux::Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
 /// Linux の実行ファイル `exe` を、CPU `abi` の実行器で動かす。
-#[flux_rs::spec(fn(u32, Abi, &[u8], &mut JsInput, linux::Contents, LinuxOptions) -> Result<(LinuxOutcome, Option<(Stats, usize, usize)>), String>)]
-fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents: linux::Contents<'_>, options: LinuxOptions) -> Result<(LinuxOutcome, Option<(Stats, usize, usize)>), String> {
+#[flux_rs::spec(fn(u32, Abi, &[u8], &mut JsInput, linux::Contents, LinuxOptions) -> Result<(LinuxOutcome, Option<Counts>), String>)]
+fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents: linux::Contents<'_>, options: LinuxOptions) -> Result<(LinuxOutcome, Option<Counts>), String> {
     let mut host = JsHost::default();
     let host = &mut host;
     let profile = wide_profile(translate)?;
@@ -139,7 +139,7 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
             let profile = if wide.translate_after == 0 { TargetProfile::OPTIMIZED_AT_ONCE } else { TargetProfile::OPTIMIZING };
             let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT));
             let outcome = sake_linux::run::run(host, input, disk, I386::new(&mut translator), contents, options);
-            (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
+            (outcome, Some(narrow_counts(&translator)))
         }
         (Abi::Arm64, None) => (sake_linux::run::run(host, input, disk, Arm64::new(&mut Reference), contents, options), None),
         (Abi::Arm64, Some(profile)) => {

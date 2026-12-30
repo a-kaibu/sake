@@ -28,7 +28,7 @@ const GCP_USEKERNING: u32 = 8;
 ///
 /// # 契約
 /// - 拒む: 932 の SYSTEM_FONT、MS Shell Dlg 2 と名前の結べないフォント、[`kerning::listed`](sake_gdi32_core::kerning::listed) の拒む詰め幅の表なら `End`
-/// - 後: DC でないハンドルは GCP_ERROR、1252 の SYSTEM_FONT は 0、測ったフォントは測った印、他の輪郭のフォントは FLI_GLYPHS と、[`kerning::listed`](sake_gdi32_core::kerning::listed) が真なら GCP_USEKERNING @test(sake::guests fontlang::the_default_host_matches_windows) @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 後: DC でないハンドルは GCP_ERROR、1252 の SYSTEM_FONT は 0、測ったフォントは測った印、他の輪郭のフォントは FLI_GLYPHS と、[`kerning::listed`](sake_gdi32_core::kerning::listed) が真なら GCP_USEKERNING @test(sake::guests fontlang::the_default_host_matches_windows) @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests japan::dxfont::the_japanese_host_matches_windows)
 fn language_marks(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<u32, End> {
     if let Some(font) = measured_of(ctx, dc) {
         return Ok(font.language);

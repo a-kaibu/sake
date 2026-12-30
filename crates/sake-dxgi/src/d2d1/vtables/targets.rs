@@ -8,8 +8,7 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
-use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
+use crate::d2d1::draw::{draw_bitmap};
 use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
@@ -26,6 +25,8 @@ use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
 use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
+use crate::d2d1::paints::painter;
+use sake_d2d1_core::paints as paint_calls;
 use crate::d2d1::clips::clipping;
 use sake_d2d1_core::canvases::clips as clip_calls;
 
@@ -49,15 +50,15 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateMesh"),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", draw_line)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", draw_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawEllipse", draw_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGeometry", draw_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillGeometry", fill_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", narrow pure(painter) paint_calls::draw_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRectangle", narrow pure(painter) paint_calls::fill_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRoundedRectangle", narrow pure(painter) paint_calls::draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRoundedRectangle", narrow pure(painter) paint_calls::fill_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawEllipse", narrow pure(painter) paint_calls::draw_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillEllipse", narrow pure(painter) paint_calls::fill_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGeometry", narrow pure(painter) paint_calls::draw_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1HwndRenderTarget::FillMesh"),
         Slot::Missing("ID2D1HwndRenderTarget::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawBitmap", draw_bitmap)),
@@ -81,7 +82,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::RestoreDrawingState", restore_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Clear", clear)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Clear", narrow pure(painter) paint_calls::clear)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::EndDraw", end_draw)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
@@ -117,15 +118,15 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateMesh"),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", draw_line)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", draw_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawEllipse", draw_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGeometry", draw_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillGeometry", fill_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", narrow pure(painter) paint_calls::draw_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRectangle", narrow pure(painter) paint_calls::fill_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRoundedRectangle", narrow pure(painter) paint_calls::draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRoundedRectangle", narrow pure(painter) paint_calls::fill_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawEllipse", narrow pure(painter) paint_calls::draw_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillEllipse", narrow pure(painter) paint_calls::fill_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGeometry", narrow pure(painter) paint_calls::draw_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1BitmapRenderTarget::FillMesh"),
         Slot::Missing("ID2D1BitmapRenderTarget::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawBitmap", draw_bitmap)),
@@ -149,7 +150,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::RestoreDrawingState", restore_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Clear", clear)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Clear", narrow pure(painter) paint_calls::clear)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::EndDraw", end_draw)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),

@@ -106,7 +106,7 @@ pub const fn low_half(value: u32) -> u16 {
 /// 64 ビットの値の下の 32 ビット。
 ///
 /// # 契約
-/// - 後: 下の 32 ビット @test(sake::guests treeview::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
+/// - 後: 下の 32 ビット @test(sake-num tests::the_low_word_drops_the_upper_bits)
 #[must_use]
 pub const fn low_word(value: u64) -> u32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
@@ -199,6 +199,11 @@ mod tests {
     }
 
     proptest! {
+        #[test]
+        fn the_low_word_drops_the_upper_bits(low in any::<u32>(), high in any::<u32>()) {
+            prop_assert_eq!(super::low_word(u64::from(high) << 32 | u64::from(low)), low);
+        }
+
         #[test]
         fn a_guid_reads_back_as_its_text(text in any::<u128>(), data1 in any::<u32>()) {
             let shown = |bytes: [u8; 16]| {

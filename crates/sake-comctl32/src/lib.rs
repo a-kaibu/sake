@@ -43,7 +43,7 @@ pub struct Comctl32 {
     /// 作ったプロパティシートのページ (ハンドルごと)。
     pages: sake_ordered::BTreeMap<u32, sheet::SheetPage>,
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
-    flat: sake_ordered::BTreeMap<sake::win::args::Hwnd, flat::Flat>,
+    flat: sake_ordered::BTreeMap<sake::win::args::Hwnd, sake_comctl32_core::flat::calls::Flat>,
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
     bench: (i32, i32),
     /// 手続きを重ねたウィンドウ。
@@ -69,8 +69,6 @@ pub struct Comctl32 {
 /// 呼んだゲストの手続きの続き。
 #[derive(Debug, Save)]
 pub enum Next {
-    /// 平らなスクロールバーの手続きが、WM_NCCALCSIZE を元の手続きへ渡した ([`flat::size_returned`])。
-    Sized(flat::Sizing),
     /// ImageList_Read が IStream::Read を呼んだ ([`imagelist::read_returned`])。
     Read(Box<imagelist::Reading>),
     /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた ([`sheet::released`])。値はページ。
@@ -97,7 +95,6 @@ impl Continues for Comctl32 {
     #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
-            Next::Sized(sizing) => flat::size_returned(ctx, sizing, result, contents),
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
             Next::Released(page) => sheet::released(ctx, page),
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),

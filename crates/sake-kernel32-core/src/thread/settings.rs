@@ -109,5 +109,7 @@ impl Habits {
     }
 }
 
+pub mod calls;
+
 #[cfg(kani)]
 mod proofs;

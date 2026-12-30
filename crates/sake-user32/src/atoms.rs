@@ -33,7 +33,7 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Registry<'a> {
 ///
 /// # 契約
 /// - 拒む: [`calls::number`] の拒むもの。番号が尽きれば `Limit`
-/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, Vec<u8>) -> Result<u32, End>)]
 pub(super) fn message_number(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) -> Result<u32, End> {
     let user = ctx.dll_mut();

@@ -11,6 +11,7 @@ extern crate flux_core;
 mod testing;
 pub mod accel;
 pub mod accesskeys;
+pub mod ancestry;
 pub mod ask;
 pub mod atoms;
 pub mod bar;

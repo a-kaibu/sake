@@ -62,7 +62,7 @@ impl<S> Queues<S> {
     /// 入力文脈のメッセージを受けたことのあるスレッドが一つでもあるか ([`Queue::ime_started`])。
     ///
     /// # 契約
-    /// - 後: 印のある列があれば真 @test(sake::guests winnls_matches_japanese_windows)
+    /// - 後: 印のある列があれば真 @test(sake::guests japan::winnls::the_japanese_host_matches_windows)
     #[must_use]
     pub fn ime_started(&self) -> bool {
         self.slots.iter().any(|(_, queue)| queue.ime_started)
