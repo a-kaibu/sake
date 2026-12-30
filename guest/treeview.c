@@ -330,6 +330,20 @@ static void keys(HWND parent, DWORD style) {
     send("char.f", 0x0102u, 'f', 1);
     send("char.a", 0x0102u, 'a', 1);
     send("char.return", 0x0102u, 0x0D, 1);
+    /* WM_CHAR が 1 を返す条件を、直前のキーと焦点を変えて調べる。 */
+    key("char.after.down", 0, 0, 0x28);
+    send("char.down.b", 0x0102u, 'b', 1);
+    send("char.down.a", 0x0102u, 'a', 1);
+    key("char.after.return", 0, 0, 0x0D);
+    send("char.return.b", 0x0102u, 'b', 1);
+    hold(0, 1);
+    send("char.control.b", 0x0102u, 'b', 1);
+    hold(0, 0);
+    send("char.released.b", 0x0102u, 'b', 1);
+    SetFocus(tree);
+    send("char.focused.a", 0x0102u, 'a', 1);
+    SetFocus(parent);
+    send("char.left.b", 0x0102u, 'b', 1);
     keyed = 1;
     key("keydown.answered", 0, 0, 0x28);
     keyed = 0;
