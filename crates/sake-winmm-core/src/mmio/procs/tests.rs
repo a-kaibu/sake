@@ -27,7 +27,7 @@ proptest! {
             Call::SetBuffer { buffer: first, size: second },
             Call::Advance { given: None, flags: first },
             Call::CreateChunk { at: first, flags: second },
-            Call::Send { message: first, first: second, second: third },
+            Call::Send { message: first, first: u64::from(second), second: u64::from(third) },
         ];
         let names: Vec<&str> = calls.into_iter().map(Call::api).collect();
         prop_assert_eq!(names, ["mmioOpenA", "mmioClose", "mmioRead", "mmioWrite", "mmioSeek", "mmioFlush", "mmioSetBuffer", "mmioAdvance", "mmioCreateChunk", "mmioSendMessage"]);

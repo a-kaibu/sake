@@ -31,7 +31,7 @@ use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{column, lines};
 use sake_windowscodecs_core::seek::Stretch;
-use super::source::{self, Rows, CopyPalette, copy_pixels, sourced};
+use super::source::{self, Rows, CopyPalette, CopyPixels, sourced};
 use sake::end::End;
 use sake::guest::{len32, len64};
 use sake::win::api::{Dll, api, unsupported};
@@ -62,7 +62,7 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(counting) CopyPalette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", step(counting) CopyPixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", step(creating) creations::FrameReader)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", pure(decoders) calls::get_frame_color_contexts)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", pure(decoders) calls::get_frame_thumbnail)),
@@ -89,14 +89,6 @@ pub(super) fn framed<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str,
 pub(super) fn shot<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Picture, End> {
     let (decoding, number) = framed(ctx, api, this)?;
     picture(decoding, number).ok_or(state("デコーダーの絵"))
-}
-
-/// 番地 `this` が JPEG の絵か。
-///
-/// # 契約
-/// - 後: JPEG のデコーダーの絵なら真 @test(sake::guests wicframe::the_default_host_matches_windows)
-pub(super) fn is_jpeg(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if decoding.file.container == Container::Jpeg)
 }
 
 /// 絵の矩形の画素を読む。流れの位置と最後のエラーは Windows の読み手と同じに変わる。

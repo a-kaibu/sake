@@ -16,6 +16,12 @@ pub use self::object::{MutexRef, NetOwner, Object, Signal, SocketKey, ThreadRef}
 pub use crate::sync::EndKey;
 pub use sake_winapi::args::Handle;
 
+/// スレッドの番号を知る状態。
+pub trait ThreadIds {
+    /// このプロセスの番号 `id` の生きているスレッド。
+    fn thread_with_id(&self, id: u32) -> Option<kome::ThreadId>;
+}
+
 /// 呼んだプロセスのハンドルの表と、生きているスレッド。
 pub trait Session {
     /// ハンドルの表。

@@ -1,3 +1,4 @@
+use crate::font::tables::use_cells;
 use std::rc::Rc;
 
 use proptest::prelude::*;
@@ -92,7 +93,7 @@ proptest! {
         let called = world.families.get(&family.0).unwrap().called(language);
         prop_assert_eq!(called, Some(listed.titled(language)));
         prop_assert_eq!(world.families.get(&family.0).unwrap().face(), (listed.face, listed.charset));
-        prop_assert_eq!(world.state(&mut memory).tables.use_cells(family.0), Ok(Ok((listed.cells, None))));
+        prop_assert_eq!(use_cells(world.state(&mut memory).tables.families, family.0), Ok(Ok((listed.cells, None))));
         let written = terminated(listed.titled(language));
         prop_assert_eq!(memory.bytes(128, written.len()), Some(written.as_slice()));
         prop_assert_eq!(clone_family(world.state(&mut memory), (family, OUT)), Ok(ok(Status::Ok)));

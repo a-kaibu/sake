@@ -34,7 +34,6 @@ use sake_d3d11_core::object::linking::{CreateClassInstance, CreateClassLinkage, 
 use sake_d3d11_core::object::querying::{CreatePredicate, CreatePredicate10, CreateQuery, CreateQuery1, CreateQuery10, check_counter, create_counter, create_counter10, get_data_size10};
 use sake_d3d11_core::object::shading::{CreateComputeShader, CreateDomainShader, CreateGeometryShader, CreateGeometryShader10, CreateHullShader, CreateInputLayout, CreateInputLayout10, CreatePixelShader, CreatePixelShader10, CreateVertexShader, CreateVertexShader10};
 use sake_d3d11_core::object::creating::{CreateBlendState, CreateBlendState1, CreateBlendState10, CreateBlendState101, CreateDepthStencilState, CreateDepthStencilState10, CreateRasterizerState, CreateRasterizerState1, CreateRasterizerState10, CreateRasterizerState2, CreateSamplerState, CreateSamplerState10};
-use super::ten::{map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 

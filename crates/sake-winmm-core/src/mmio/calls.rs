@@ -3,12 +3,12 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Fourcc, MmioHandle};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::{CodeAt, MmioInfoAt};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::procs::{DISK, Installation, MEMORY, Request};
 use super::table::{Hmmio, Mmio};
-use super::{File, INFO_WORDS, MmioCase};
+use super::{File, MmioCase, info};
 use super::run::Handling;
 use super::want::DONE;
 
@@ -42,15 +42,11 @@ fn unflagged(flags: Flags) -> Result<(), Halt> {
 /// # Errors
 ///
 /// 扱わない使い方。
-pub fn get_info(mut state: Handling<'_>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Answer, Halt> {
+pub fn get_info(mut state: Handling<'_>, (handle, at, flags): (MmioHandle, MmioInfoAt, Flags)) -> Result<Answer, Halt> {
     unflagged(flags)?;
     let first = state.mmio.first_use();
     let Some(found) = found(state.mmio, handle)? else { return Ok(used(first, INVALID_HANDLE)) };
-    let mut bytes = Vec::new();
-    for word in found.file.words(handle.0) {
-        bytes.extend_from_slice(&word.to_le_bytes());
-    }
-    refuse_fault(state.guest.write(info, &bytes), MmioCase::UnwritableMmioInfo)?;
+    refuse_fault(state.guest.write(at.at(), &found.file.bytes(handle.0, state.word)), MmioCase::UnwritableMmioInfo)?;
     Ok(used(first, DONE))
 }
 
@@ -63,12 +59,12 @@ pub fn get_info(mut state: Handling<'_>, (handle, info, flags): (MmioHandle, Va,
 /// # Errors
 ///
 /// 扱わない使い方。
-pub fn set_info(mut state: Handling<'_>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Answer, Halt> {
+pub fn set_info(mut state: Handling<'_>, (handle, at, flags): (MmioHandle, MmioInfoAt, Flags)) -> Result<Answer, Halt> {
     unflagged(flags)?;
     let first = state.mmio.first_use();
     let Some(mut found) = found(state.mmio, handle)? else { return Ok(used(first, INVALID_HANDLE)) };
-    let words = refuse_fault(state.guest.words::<INFO_WORDS>(info), MmioCase::UnreadableMmioInfo)?;
-    found.file.take(&File::from_words(words));
+    let given: File = info::read(&mut state.guest, at.at(), state.word)?;
+    found.file.take(&given);
     state.mmio.keep(Hmmio(handle.0), found);
     Ok(used(first, DONE))
 }
@@ -92,7 +88,7 @@ impl Ask for BuiltIn {
 pub struct InstallProcedure;
 
 impl Operation for InstallProcedure {
-    type Args = (Fourcc, Va, Flags);
+    type Args = (Fourcc, CodeAt, Flags);
     type State<'a> = &'a mut Mmio;
     type Ask = BuiltIn;
     /// プロセスで初めての呼び出しか。
@@ -104,10 +100,10 @@ impl Operation for InstallProcedure {
         let answer = match request {
             Request::Nothing => 0,
             Request::Install => {
-                if procedure.get() != 0 {
-                    mmio.procedures.install(Installation { code: code.0, procedure: procedure.get() });
+                if procedure.at().get() != 0 {
+                    mmio.procedures.install(Installation { code: code.0, procedure: procedure.at().get() });
                 }
-                procedure.get()
+                procedure.at().get()
             }
             Request::Remove => mmio.procedures.remove(code.0).absent(Absent::NotFound, 0),
             Request::Find => match mmio.procedures.find(code.0) {

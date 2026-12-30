@@ -7,11 +7,10 @@ mod ink;
 pub mod picture;
 pub mod print;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use core::ops::Range;
 
-use sake_gdi32_core::clipping::Table;
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::lending::{self, Sheet};
 use sake_gdiplus_rules::attributes::Attributes;
@@ -49,7 +48,7 @@ pub struct State<'a> {
     /// `ImageAttributes` の表。
     pub attributes: &'a BTreeMap<u32, Attributes>,
     /// GDI の DC とウィンドウ。
-    pub gdi: &'a mut dyn Table,
+    pub gdi: &'a mut dyn sake_gdi32_core::letter::Screen,
 }
 
 impl State<'_> {

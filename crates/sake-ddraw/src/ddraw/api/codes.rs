@@ -42,4 +42,4 @@ pub(in crate::ddraw) const DDBLTFAST_WAIT: u32 = 0x10;
 pub(in crate::ddraw) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
 pub(in crate::ddraw) use sake_ddraw_core::creation::{DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH};
 pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOTFOUND, E_INVALIDARG};
-pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOCLIPLIST, DDERR_NOCOLORKEYHW, DDERR_NOPALETTEATTACHED, DDCKEY_COLORSPACE};
+pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOCLIPLIST, DDERR_NOCOLORKEYHW, DDERR_NOPALETTEATTACHED};

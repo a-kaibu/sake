@@ -5,8 +5,9 @@ use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke};
 use sake_winapi::step::{Halt, refuse_fault};
 
+use super::info::lparam;
 use super::run::{Block, Handling, Job, Kernel, NAME_ROOM, Reach};
-use super::want::{Answer, Disk, First, Source, Want};
+use super::want::{Answer, Disk, First, SEEK, Source, Want};
 use super::{File, MmioCase};
 
 /// 頼んだことを行った結果。
@@ -54,11 +55,7 @@ pub(super) fn perform(state: &mut Handling<'_>, job: &Job, file: &File, want: Wa
             Answer::one(0)
         }
         Want::Tell { at } => {
-            let mut words = Vec::new();
-            for word in file.words(job.handle) {
-                words.extend_from_slice(&word.to_le_bytes());
-            }
-            refuse_fault(state.guest.write(Va::new(at), &words), MmioCase::UnwritableMmioInfo)?;
+            refuse_fault(state.guest.write(Va::new(at), &file.bytes(job.handle, state.word)), MmioCase::UnwritableMmioInfo)?;
             Answer::one(0)
         }
         Want::Allocate { size } => return Ok(Performed::Reach(Reach::Heap(Block::Take(size)))),
@@ -71,20 +68,22 @@ pub(super) fn perform(state: &mut Handling<'_>, job: &Job, file: &File, want: Wa
             return Ok(Performed::Reach(Reach::Kernel { function, args }));
         }
         Want::Message { procedure, message, first, second } => {
-            let first = match first {
-                First::Value(value) => Argument::Value(value),
-                First::Zero => Argument::Block(vec![0]),
+            // 位置と数は LONG なので符号を広げ、番地と旗は広げない。
+            let word = state.word;
+            let (first, second) = match first {
+                First::Passed { first, second } => (Argument::LongPtr(first), Argument::LongPtr(second)),
+                First::Value(value) => (lparam(value, message == SEEK, word), lparam(second, true, word)),
+                First::Zero => (Argument::Block(vec![0]), lparam(second, true, word)),
                 // UTF-16 の名前は、ANSI にした入れ物を渡す (guest/mmiowide.golden)。
-                First::Name => match job.asked.filter(|asked| !asked.wide) {
-                    Some(narrow) => Argument::Value(narrow.name),
-                    None => Argument::Block(placed(&job.name, NAME_ROOM)),
-                },
+                First::Name => {
+                    let name = match job.asked.filter(|asked| !asked.wide) {
+                        Some(narrow) => Argument::Value(narrow.name),
+                        None => Argument::Block(placed(&job.name, NAME_ROOM)),
+                    };
+                    (name, lparam(second, true, word))
+                }
             };
-            let mut words = Vec::new();
-            for word in file.words(job.handle) {
-                words.extend_from_slice(&word.to_le_bytes());
-            }
-            let invoke = Invoke { target: procedure, args: vec![Argument::Block(words), Argument::Value(message), first, Argument::Value(second)] };
+            let invoke = Invoke { target: procedure, args: vec![Argument::Block(file.bytes(job.handle, word)), Argument::Value(message), first, second] };
             return Ok(Performed::Reach(Reach::Procedure(invoke)));
         }
     };

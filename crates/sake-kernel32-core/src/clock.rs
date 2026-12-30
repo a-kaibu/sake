@@ -63,6 +63,15 @@ pub fn to_local(utc: u64, bias: i32) -> u64 {
     utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
 }
 
+/// 壁時計の今 (`utc`、100 ナノ秒の数) とずれ `bias` の地方時の今日 (年、月 (1 から)、日 (1 から))。
+///
+/// # 契約
+/// - 後: ずれを引いた日 @test(a_day_is_the_civil_date_of_its_seconds)
+#[must_use]
+pub fn today(utc: u64, bias: i32) -> (u64, u64, u64) {
+    civil(to_local(utc, bias) / SECOND / DAY_SECONDS)
+}
+
 /// 16 ビットの欄 (年は 30828 まで、他は小さい) を詰める。
 ///
 /// # 契約

@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
-use crate::tree::{Expr, Shader, Statement, Storage};
+use crate::tree::{Expr, Shader, Stage, Statement, Storage};
 use crate::Uniform;
 
 use super::eval::{at_or, gathered};
@@ -213,8 +213,11 @@ impl Machine<'_> {
 pub(super) fn outputs(shader: &Shader, uniforms: &[Uniform], passed: &[Vec<u8>]) -> Option<Outputs> {
     let mut machine = Machine { shader, uniforms, env: Env::new(), exits: Exits::default(), control: Sources::new(), discards: Sources::new(), frame: 0, steps: 0, doubt: false };
     for global in &shader.globals {
-        if matches!(global.storage, Storage::Private | Storage::Constant) {
-            let name = format!("g_{}", String::from_utf8_lossy(&global.variable.name));
+        // 配列の varying の出力は、要素を一つずつ書くので、初めに全ての要素を置く。
+        let array = global.variable.length.is_some() && global.storage == Storage::Varying && shader.stage == Stage::Vertex;
+        if array || matches!(global.storage, Storage::Private | Storage::Constant) {
+            let prefix = if array { "o.v_" } else { "g_" };
+            let name = format!("{prefix}{}", String::from_utf8_lossy(&global.variable.name));
             let width = usize::from(global.variable.kind.components()).saturating_mul(global.variable.length.map(usize::from).absent(Absent::NotFound, 1));
             let cells = match &global.value {
                 Some(value) => machine.value(value),

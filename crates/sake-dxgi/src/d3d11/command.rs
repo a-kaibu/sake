@@ -8,21 +8,12 @@ pub(crate) use sake_d3d11_core::object::commands::{Command, Deferred};
 use std::rc::Rc;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::unsupported;
-use sake::win::args::{Bool32, ComObject, Flags, Index, ValueType};
 use sake::win::ctx::Ctx;
 use sake_kernel32::clock::performance_count;
-use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake_d3d11_core::clear::{Sheet, surfaces};
 use sake_d3d11_core::lives::Id;
-use sake_d3d11_core::map::{MapTarget, allowed};
 use sake_d3d11_core::query::Progress;
-use sake_d3d11_core::recording::{Mapped, Sub, close, discard, reopen};
-use sake_d3d11_core::resource::Usage;
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::paint::{Action, Fill};
 
@@ -30,24 +21,11 @@ use super::Kind as Child;
 use super::copy::{extract, scatter};
 use super::draw::Call;
 use super::store::Memory;
-use crate::d3d11::cases::D3d11Case;
-use crate::dxgi::needs;
-use crate::dxgi::object::{Kind, let_go, make, put, put_words};
-use crate::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, INVALID_CALL};
-mod mapping;
-pub(super) use mapping::{map_deferred, unmap_deferred};
-use mapping::record_write;
+use crate::dxgi::object::Kind;
+use crate::dxgi::Dxgi;
 mod performing;
-mod lists;
 use performing::*;
-pub(super) use lists::*;
 
-/// D3D11_ERROR_DEFERRED_CONTEXT_MAP_WITHOUT_INITIAL_DISCARD。
-const MAP_WITHOUT_DISCARD: u32 = 0x887C_0004;
-/// D3D11_MAP_WRITE_DISCARD。
-const DISCARD: u32 = 4;
-/// D3D11_MAP_WRITE_NO_OVERWRITE。
-const NO_OVERWRITE: u32 = 5;
 
 impl Dxgi {
     /// 文脈 `context` が遅延コンテキストか。

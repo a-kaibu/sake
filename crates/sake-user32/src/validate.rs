@@ -12,10 +12,8 @@
 //!   送らずに fErase を立てる。
 //! - GetUpdateRgn の bErase は、送る印があれば WM_ERASEBKGND を一度送ってから、消す前の領域を返す。
 
-use sake_user32_core::mapping::wide_difference;
+use sake_user32_core::invalidate::{self, Change};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use sake::win::args::{Bool32, Hrgn};
 use crate::cases::User32Case;
@@ -27,73 +25,25 @@ use sake_gdi32::surface::{Area, Region};
 use crate::defproc::WM_ERASEBKGND;
 use crate::paint::own;
 use crate::seq::{self, Check, Done, Param, Send, Step};
-use crate::{Border, Hwnd, Rect, Role, User, needs};
-use sake_user32_core::paints::Paint;
-use sake::win::{Reply, access_violation, state};
-
-#[cfg(kani)]
-mod proofs;
+use crate::{Border, Hwnd, Role, User, needs};
+use sake::win::{Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
     row!(User32, "GetUpdateRgn", portable get_update_rgn),
     row!(User32, "InvalidateRgn", invalidate_rgn),
-    row!(User32, "ValidateRect", portable validate_rect),
+    row!(User32, "ValidateRect", pure(crate::paint::update_view) invalidate::validate_rect),
     row!(User32, "ValidateRgn", validate_rgn),
 ];
 
-/// 更新の領域の変え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Change {
-    /// 足す。
-    Add {
-        /// 消去も求めるか (bErase)。
-        erase: bool,
-    },
-    /// 減らす。
-    Cut,
-}
-
-/// ゲストの矩形 `given` の範囲 (逆さの辺は入れ替える)。
-///
-/// # 契約
-/// - 後: 左右と上下をそれぞれ小さい順に並べた範囲 @kani(user_upright_rect)
-pub(super) fn upright(given: Rect) -> Area {
-    let (left, right) = (i64::from(given.left), i64::from(given.right));
-    let (top, bottom) = (i64::from(given.top), i64::from(given.bottom));
-    Area { left: left.min(right), top: top.min(bottom), right: left.max(right), bottom: top.max(bottom) }
-}
-
-/// 呼んだスレッドのウィンドウ `hwnd` の更新の領域を、`areas` (クライアントの座標、互いに重ならない矩形) で `change` のとおりに変える。
+/// 呼んだスレッドのウィンドウ `hwnd` の更新の領域を `areas` で変える ([`invalidate::change`])。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 見えないウィンドウは変えない。見えるウィンドウと、その下に描く見える子孫 ([`family::overdrawn`]) の、クライアントの中の `areas` を足すか減らす。足した子孫は枠と背景も描き直す。空になれば消去の印を降ろす @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows) @test(sake::guests clipchild::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 確かめたウィンドウが表から消えている (内部の不変条件の違反) ときだけ、途中まで変えて止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, &[Area], Change) -> Result<(), End>)]
+/// - 後: [`invalidate::change`] @test(sake::guests validate::the_default_host_matches_windows)
 pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], change: Change) -> Result<(), End> {
-    if !ctx.dll().windows.shown(hwnd) {
-        return Ok(());
-    }
-    let bounds = seq::window_bounds(ctx, hwnd)?;
-    let user = ctx.dll();
-    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client();
-    let mut children = Vec::new();
-    for child in user.windows.overdrawn(hwnd) {
-        let (Some(room), Some(entry)) = (user.windows.child_area(child), user.window(child.0)) else { return Err(state("子のウィンドウが無い")) };
-        let shift = wide_difference(sake_geom::Point { x: client.left, y: client.top }, sake_geom::Point { x: entry.client().left, y: entry.client().top });
-        children.push((child, shift, room));
-    }
-    let paints = &mut ctx.dll_mut().paints;
-    apply(paints.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?, areas, sake_geom::Point { x: 0, y: 0 }, bounds, change);
-    for (child, shift, room) in children {
-        let paint = paints.get_mut(child).ok_or(state("ウィンドウが無い"))?;
-        if apply(paint, areas, shift, room, change) && matches!(change, Change::Add { .. }) {
-            paint.erase = true;
-            paint.border = Border::Unpainted;
-        }
-    }
-    Ok(())
+    let user = ctx.dll_mut();
+    invalidate::change(&user.windows, &mut user.paints, hwnd, areas, change).map_err(End::Broken)
 }
 
 /// 更新の領域が残るウィンドウに、もう一度消去を求める (プロパティシートは、ページの見せ隠しの間に 0 と答えた消去を次の
@@ -106,38 +56,6 @@ pub(crate) fn erase_again(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Resu
     let paint = ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
     paint.erase |= paint.update.bounds().is_some();
     Ok(Reply::Return(0))
-}
-
-/// `paint` の更新の領域を、`areas` を `shift` だけずらして `room` の内に狭めたもので変える。
-///
-/// # 契約
-/// - 後: 足すか減らして、`room` の内に重なる所があったかを返す。消去を求めて足せば消去の印が立ち、減らして空になれば消去の印が降りる (枠の印は残る) @test(sake::guests clipchild::the_default_host_matches_windows) @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Paint, &[Area], sake_geom::Point<i64>, Area, Change) -> bool)]
-fn apply(paint: &mut Paint, areas: &[Area], shift: sake_geom::Point<i64>, room: Area, change: Change) -> bool {
-    let mut reached = Vec::with_capacity(areas.len());
-    for area in areas {
-        let area = area.shift(shift).intersect(room);
-        if !area.is_empty() {
-            reached.push(area);
-        }
-    }
-    match change {
-        Change::Add { erase } => {
-            for area in &reached {
-                paint.update.add(*area);
-            }
-            paint.erase |= erase && !reached.is_empty();
-            paint.unerased |= erase && !reached.is_empty();
-        }
-        Change::Cut => {
-            let left = combine_scanline(paint.update.areas(), &reached, Mode::Diff);
-            if left.is_empty() {
-                paint.erase = false;
-            }
-            paint.update.replace(left);
-        }
-    }
-    !reached.is_empty()
 }
 
 /// 呼んだスレッドのウィンドウ `hwnd` か、無いウィンドウの答え。
@@ -183,29 +101,6 @@ fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrg
     if let Some(areas) = shape(ctx, hwnd, region.0)? {
         change(ctx, hwnd, &areas, Change::Add { erase: erase.0 != 0 })?;
     }
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: NULL のウィンドウ (全てのウィンドウを描き直させる)、別のスレッドのウィンドウ、最後のエラーを書けなければ `End`
-/// - 後: 矩形 (NULL はクライアントの全体、逆さの辺は入れ替える) を更新の領域から減らして TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。矩形を読めなければ access violation @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
-    const API: &str = "ValidateRect";
-    let mut bytes = [0u8; 16];
-    let eip = ctx.at().eip;
-    if rect.get() != 0 && let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), rect, &mut bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(eip, fault)));
-    }
-    if hwnd.0 == 0 {
-        return Err(unsupported(API, User32Case::ValidateEveryWindow));
-    }
-    let hwnd = match target(ctx, API, hwnd.0)? {
-        Ok(hwnd) => hwnd,
-        Err(reply) => return Ok(reply),
-    };
-    let area = if rect.get() == 0 { seq::window_bounds(ctx, hwnd)? } else { upright(Rect::from_bytes(bytes)) };
-    change(ctx, hwnd, &[area], Change::Cut)?;
     Ok(Reply::Return(TRUE))
 }
 

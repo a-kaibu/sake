@@ -14,6 +14,7 @@ use sake::win::geom::Span;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::state;
 use sake_winapi::invoke::{Invoke, Returned};
+use sake_winapi::word::Word;
 use sake_winmm_core::mmio::calls::{BuiltIn, InstallProcedure, get_info, set_info};
 use sake_winmm_core::mmio::entry::{Open, StringToFourcc};
 use sake_winmm_core::mmio::procs::{DISK, MEMORY};
@@ -26,32 +27,33 @@ use super::needs::{self, Entry};
 
 /// 実装している mmio の関数。
 pub static APIS: [Api; 19] = [
-    api!(Winmm, "mmioOpenA", narrow step(handling) Open<false>, loads Unmeasured),
-    api!(Winmm, "mmioOpenW", narrow step(handling) Open<true>, loads Unmeasured),
-    api!(Winmm, "mmioClose", narrow step(handling) Running<Close>),
-    api!(Winmm, "mmioRead", narrow step(handling) Running<Read>),
-    api!(Winmm, "mmioWrite", narrow step(handling) Running<Write>),
-    api!(Winmm, "mmioSeek", narrow step(handling) Running<Seek>),
-    api!(Winmm, "mmioGetInfo", narrow pure(handling) get_info),
-    api!(Winmm, "mmioSetInfo", narrow pure(handling) set_info),
-    api!(Winmm, "mmioSetBuffer", narrow step(handling) Running<SetBuffer>),
-    api!(Winmm, "mmioFlush", narrow step(handling) Running<Flush>),
-    api!(Winmm, "mmioAdvance", narrow step(handling) Running<Advance>),
-    api!(Winmm, "mmioInstallIOProcA", narrow step(installing) InstallProcedure),
-    api!(Winmm, "mmioInstallIOProcW", narrow step(installing) InstallProcedure),
-    api!(Winmm, "mmioSendMessage", narrow step(handling) Running<SendMessage>),
-    api!(Winmm, "mmioDescend", narrow step(handling) Running<Descend>),
-    api!(Winmm, "mmioAscend", narrow step(handling) Running<Ascend>),
-    api!(Winmm, "mmioCreateChunk", narrow step(handling) Running<CreateChunk>),
-    api!(Winmm, "mmioStringToFOURCCA", narrow step(handling) StringToFourcc<false>),
-    api!(Winmm, "mmioStringToFOURCCW", narrow step(handling) StringToFourcc<true>),
+    api!(Winmm, "mmioOpenA", step(handling) Open<false>, loads Unmeasured),
+    api!(Winmm, "mmioOpenW", step(handling) Open<true>, loads Unmeasured),
+    api!(Winmm, "mmioClose", step(handling) Running<Close>),
+    api!(Winmm, "mmioRead", step(handling) Running<Read>),
+    api!(Winmm, "mmioWrite", step(handling) Running<Write>),
+    api!(Winmm, "mmioSeek", step(handling) Running<Seek>),
+    api!(Winmm, "mmioGetInfo", pure(handling) get_info),
+    api!(Winmm, "mmioSetInfo", pure(handling) set_info),
+    api!(Winmm, "mmioSetBuffer", step(handling) Running<SetBuffer>),
+    api!(Winmm, "mmioFlush", step(handling) Running<Flush>),
+    api!(Winmm, "mmioAdvance", step(handling) Running<Advance>),
+    api!(Winmm, "mmioInstallIOProcA", step(installing) InstallProcedure),
+    api!(Winmm, "mmioInstallIOProcW", step(installing) InstallProcedure),
+    api!(Winmm, "mmioSendMessage", step(handling) Running<SendMessage>),
+    api!(Winmm, "mmioDescend", step(handling) Running<Descend>),
+    api!(Winmm, "mmioAscend", step(handling) Running<Ascend>),
+    api!(Winmm, "mmioCreateChunk", step(handling) Running<CreateChunk>),
+    api!(Winmm, "mmioStringToFOURCCA", step(handling) StringToFourcc<false>),
+    api!(Winmm, "mmioStringToFOURCCW", step(handling) StringToFourcc<true>),
 ];
 
 /// mmio の関数の借りる状態。
 fn handling<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Handling<'a> {
     let process = ctx.process();
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     let (winmm, core, env) = ctx.parts();
-    Handling { guest: sake::win::step::Guest::new(env, process), mmio: &mut winmm.mmio, code_page: core.code_page }
+    Handling { guest: sake::win::step::Guest::new(env, process), mmio: &mut winmm.mmio, code_page: core.code_page, word }
 }
 
 /// 手続きの表を借りる。

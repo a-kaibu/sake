@@ -1,6 +1,7 @@
 //! BSTR の長さの分け方と、元の文字列を読む区切り (guest/bstr.golden)。
 
 pub mod calls;
+pub mod shared;
 
 /// ヒープに入らないと測った最も短い長さ (guest/bstr.golden の alloc.3fffffff)。
 const TOO_LONG: u32 = 0x3FFF_FFFF;

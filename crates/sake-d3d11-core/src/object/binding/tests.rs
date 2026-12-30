@@ -18,6 +18,7 @@ use sake_raster::shading::contents::Contents;
 use sake_winapi::step::{Operation, Step};
 
 mod issuing;
+mod mapping;
 mod queries;
 
 /// 直ちの文脈の面。

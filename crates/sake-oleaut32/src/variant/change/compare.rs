@@ -27,6 +27,7 @@ use sake_variant::math::grade::Grade;
 use sake_variant::math::order;
 
 use crate::Oleaut32;
+use crate::variant::change::{default_locale, stored};
 use crate::answer::{E_INVALIDARG, Stop, failed, settled};
 use crate::bstr;
 use sake_oleaut32_core::cases::Oleaut32Case;
@@ -164,24 +165,13 @@ fn ordering(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, (left, right): (
 /// - 拒む: 測っていない地域は `Unsupported`
 /// - 後: 0・0x400・0x800 はプロセスのコードページのロケール @test(sake::guests varcmphard::the_default_host_matches_windows)
 fn numbering(ctx: &Ctx<'_, '_, Oleaut32>, locale: u32) -> Result<Option<Locale>, Stop> {
-    if let Some(found) = Locale::of(locale, standard(ctx)) {
+    if let Some(found) = Locale::of(locale, default_locale(ctx)) {
         return Ok(Some(found));
     }
     if sake_kernel32::codepage::valid::measured_locale_validity(LocaleNumber(locale), Flags(1)) == Some(false) {
         return Ok(None);
     }
     Err(unsupported("VarCmp", Oleaut32Case::CompareLocale).into())
-}
-
-/// プロセスのコードページのロケール。
-///
-/// # 契約
-/// - 後: 日本語のコードページなら日本語、西欧なら英語 @test(sake::guests varcmphard::the_default_host_matches_windows)
-const fn standard(ctx: &Ctx<'_, '_, Oleaut32>) -> Locale {
-    match ctx.core().code_page {
-        CodePage::Japanese => Locale::Japanese,
-        CodePage::Western => Locale::English,
-    }
 }
 
 /// 番地 `left` と `right` の VARIANT を比べた答え。
@@ -192,7 +182,7 @@ const fn standard(ctx: &Ctx<'_, '_, Oleaut32>) -> Locale {
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va), (u32, u32)) -> Result<u32, Stop>)]
 fn compared(ctx: &mut Ctx<'_, '_, Oleaut32>, (left, right): (Va, Va), settings: (u32, u32)) -> Result<u32, Stop> {
     const API: &str = "VarCmp";
-    let (first, second) = (Stored::read(ctx, left.get())?, Stored::read(ctx, right.get())?);
+    let (first, second) = (stored(ctx, left.get())?, stored(ctx, right.get())?);
     let kinds = (seen(first.kind), seen(second.kind));
     let ([low, _], [other, _]) = (first.data, second.data);
     if (kinds.0 == DISPATCH && low != 0) || (kinds.1 == DISPATCH && other != 0) {

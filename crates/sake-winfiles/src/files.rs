@@ -152,3 +152,6 @@ pub const fn obstacle_error(obstacle: Obstacle) -> WinError {
         Obstacle::Vanishing => WinError::ACCESS_DENIED,
     }
 }
+
+#[cfg(kani)]
+mod proofs;

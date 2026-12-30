@@ -43,7 +43,7 @@ impl From<Halt> for Fail {
 }
 
 /// 途中の答え `done` を関数の答えにする。
-const fn settled(done: Result<u32, Fail>) -> Result<Answer, Halt> {
+pub(crate) const fn settled(done: Result<u32, Fail>) -> Result<Answer, Halt> {
     match done {
         Ok(value) | Err(Fail::Code(value)) => Ok(Answer::new(value)),
         Err(Fail::Halt(halt)) => Err(halt),

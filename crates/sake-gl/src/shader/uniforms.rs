@@ -21,8 +21,8 @@ pub(crate) const TRANSFORM: &[u8] = b"gl_ModelViewProjectionMatrix";
 pub enum Shape {
     /// 小数の 1 から 4 個。
     Floats(usize),
-    /// 整数。読める型の一様変数には置けない。
-    Integers,
+    /// 整数の 1 から 4 個。
+    Integers(usize),
     /// 一辺が `order` の行列。`rows` なら行の順に並んでいる。
     Matrix {
         /// 一辺の長さ。
@@ -67,10 +67,10 @@ impl Put {
     pub fn needed(&self) -> u32 {
         let each = match self.shape {
             // 一組の小数は 4 個まで。
-            Shape::Floats(1) | Shape::Integers => 1,
-            Shape::Floats(2) => 2,
-            Shape::Floats(3) => 3,
-            Shape::Floats(_) => 4,
+            Shape::Floats(1) | Shape::Integers(1) => 1,
+            Shape::Floats(2) | Shape::Integers(2) => 2,
+            Shape::Floats(3) | Shape::Integers(3) => 3,
+            Shape::Floats(_) | Shape::Integers(_) => 4,
             Shape::Matrix { order, .. } => u32::from(order).saturating_mul(u32::from(order)),
         };
         let groups = if self.location == -1 { 0 } else { self.count.clamp(0, MOST).unsigned_abs() };
@@ -100,6 +100,14 @@ impl Context {
             Ok(()) => self.program = name,
             Err(error) => self.record(error),
         }
+    }
+}
+
+/// 真偽に置く値。小数は 0 (負の 0 を含む) でなければ真。
+const fn truth(shape: Shape, word: u32) -> bool {
+    match shape {
+        Shape::Floats(_) => f32::from_bits(word).abs().to_bits() != 0,
+        Shape::Integers(_) | Shape::Matrix { .. } => word != 0,
     }
 }
 
@@ -154,9 +162,10 @@ impl Shaders {
         let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length } = target.uniform;
         let fits = match put.shape {
-            Shape::Floats(count) => kind.order().is_none() && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
-            // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` だけ。
-            Shape::Integers => *kind == Kind::Sampler2D,
+            // 整数には小数を置けない。真偽には置ける。
+            Shape::Floats(count) => kind.order().is_none() && !matches!(kind.base(), Kind::Int) && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
+            // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` と、整数と真偽。
+            Shape::Integers(count) => (*kind == Kind::Sampler2D || matches!(kind.base(), Kind::Int | Kind::Bool)) && usize::from(kind.components()) == count,
             Shape::Matrix { order, .. } => kind.order() == Some(order),
         };
         if name.as_slice() == TRANSFORM || !fits || (length.is_none() && count > 1) {
@@ -167,10 +176,10 @@ impl Shaders {
         for words in put.words.chunks_exact(size).take(count.min(target.left)) {
             match put.shape {
                 Shape::Matrix { order, rows } => made.extend(columns(words, order, rows)),
-                Shape::Floats(_) | Shape::Integers => {
+                Shape::Floats(_) | Shape::Integers(_) => {
                     let mut one = [0; 4];
                     for (part, &word) in one.iter_mut().zip(words) {
-                        *part = word;
+                        *part = if kind.base() == Kind::Bool { u32::from(truth(put.shape, word)) } else { word };
                     }
                     made.push(one);
                 }
@@ -233,7 +242,7 @@ mod tests {
             // 合わない呼び方は何も変えない。
             for (location, shape, count, wanted) in [
                 (level, Shape::Floats(4), 1, Err(GlError::InvalidOperation)),
-                (shade, Shape::Integers, 1, Err(GlError::InvalidOperation)),
+                (shade, Shape::Integers(1), 1, Err(GlError::InvalidOperation)),
                 (shade, Shape::Floats(4), 2, Err(GlError::InvalidOperation)),
                 (shade, Shape::Floats(4), -1, Err(GlError::InvalidValue)),
                 (1000, Shape::Floats(1), 1, Err(GlError::InvalidOperation)),

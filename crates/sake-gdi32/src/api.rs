@@ -4,7 +4,8 @@
 use crate::cases::Gdi32Case;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pat_blt, pixelwise, clipping};
+use sake_gdi32_core::drawing;
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pixelwise, clipping, drawing_lent};
 use sake_gdi32_core::clipping;
 use sake_gdi32_core::dc::flushing;
 use sake_gdi32_core::dibsection::calls::{CreateDibSection, Sections};
@@ -38,7 +39,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "DeleteObject", step(freeing) freed::Freeing<freed::DeleteObject>),
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
     api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
-    api!(Gdi32, "PatBlt", portable pat_blt),
+    api!(Gdi32, "PatBlt", pure(drawing_lent) drawing::pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
     api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
     api!(Gdi32, "BitBlt", portable bit_blt),

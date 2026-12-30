@@ -129,7 +129,7 @@ pub enum Act {
 }
 
 /// 段の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Todo {
     /// 親に知らせを送る。`answer` なら答えを待つ。
     Notify {

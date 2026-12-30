@@ -11,8 +11,8 @@ mod proofs;
 use sake_kernel32_core::counts::Word as Halves;
 use sake_kernel32_core::counts::Halves32;
 use sake_num::{Absent, OrAbsent as _};
-use kome::{IoId, ObjectId, SignalOp, SignalMode, SignalSpec};
-use sake::end::{End, or_limit};
+use kome::{IoId, ObjectId, SignalOp};
+use sake::end::End;
 use sake::svc::files::{FileKey, OpenFile, Span, Usage};
 use sake::win::{Reply, abi, state, Outgoing, Pending};
 use sake::win::abi::Guest;
@@ -21,6 +21,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::{WinError, Side};
 use sake::win::kernel32::{Kernel32, needs};
+pub(super) use sake::win::kernel32::opening::made_overlapped as opened;
 use sake::win::kernel32::ports::{post, Binding, Packet};
 use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, offset_of, pending, start_of};
 use sake_kernel32_core::status::Status;
@@ -42,20 +43,6 @@ const SKIP_PORT: u32 = 1;
 
 /// FILE_SKIP_SET_EVENT_ON_HANDLE。
 const SKIP_HANDLE: u32 = 2;
-
-/// FILE_FLAG_OVERLAPPED で開いたファイル `key` の、立った合図を作って覚える。
-///
-/// # 契約
-/// - 拒む: 合図を作れなければ `Limit`
-/// - 後: `key` は [`AsyncFile`] で、合図は立ち、完了ポートに結ばれていない @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 合図を作れずに止まる
-pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<(), End> {
-    let process = ctx.process();
-    let made = or_limit(ctx.env().kernel.create_object(process, SignalSpec::new(SignalMode::Keep, 1).starting_at(1)))?;
-    let signal = made.map_err(End::Limit)?;
-    needs::async_files_mut(ctx).insert(key, AsyncFile { signal, port: None, quiet: Quiet::default() });
-    Ok(())
-}
 
 /// ファイルを完了ポートに結べなかった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
