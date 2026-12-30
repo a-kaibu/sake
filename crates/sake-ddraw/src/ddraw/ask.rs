@@ -3,11 +3,10 @@
 use crate::ddraw::faces::Interfaced as _;
 use sake::guest::Va;
 use sake::win::args::ComObject;
-use super::VertexBufferVersion;
-use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, body, device, read_in, surface, write_out};
+use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, device, read_in, surface, write_out};
 use super::drivers::is_display;
-use super::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
-use super::refs::{d3d_face, draw_face, gamma_face, lend, new_object, surface_face, texture_face};
+use super::faces::{DrawVersion, Maker, SurfaceVersion, TextureVersion};
+use super::refs::{gamma_face, lend, new_object, surface_face, texture_face};
 use super::{Device, Kind};
 use super::d3d::early::device_of_surface;
 use sake::end::End;
@@ -20,10 +19,6 @@ use sake::win::Reply;
 
 const E_NOINTERFACE: u32 = 0x8000_4002;
 
-const IID_IDIRECT3DDEVICE7: [u8; 16] = guid(0xF5049E79_4861_11D2_A407_00A0C90629A8);
-const IID_IUNKNOWN: [u8; 16] = guid(0x00000000_0000_0000_C000_000000000046);
-const IID_IDIRECT3DVERTEXBUFFER: [u8; 16] = guid(0x7A503555_4A83_11D1_A5DB_00A0C90367F8);
-const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF5049E7D_4861_11D2_A407_00A0C90629A8);
 const IID_IDIRECTDRAWGAMMACONTROL: [u8; 16] = guid(0x69C11C3E_B46B_11D1_AD7A_00C04FC29B4E);
 const IID_IDIRECTDRAWCOLORCONTROL: [u8; 16] = guid(0x4B9F0EE0_0D7E_11D0_9B06_00A0C903A3B8);
 
@@ -86,75 +81,6 @@ pub(in crate::ddraw) fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, 
     Ok(Reply::Return(result))
 }
 
-/// DirectDraw と IDirect3D7 の QueryInterface。IDirect3D7 は DirectDraw と同じ一つの物で、互いに問い合わせられる。
-///
-/// # 契約
-/// - 拒む: DirectDraw か IDirect3D7 でない、DirectDrawCreate で作った DirectDraw への IDirect3D・2・3、読めない IID か書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: NULL の出力先は E_INVALIDARG。DirectDraw のどの版でも同じ本体の版ごとの番地を、DirectDrawCreateEx で作った DirectDraw なら IDirect3D7 も、参照を増やして書いて DD_OK。ほかは NULL を書いて E_NOINTERFACE @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やすか作った後で書けずに止まる
-/// - 順序: 参照を増やすか作ってから番地を書く
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::QueryInterface";
-    let draw = match super::api::kind(ctx.dll(), API, this.0)? {
-        Kind::Direct3d { owner, version: _ } => *owner,
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::ExecuteBuffer(_) => this.0,
-    };
-    let maker = body(ctx.dll(), API, draw)?.maker;
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let wanted = read_iid(ctx, API, iid.get())?;
-    let face = match (DrawVersion::of_iid(&wanted), Direct3dVersion::of_iid(&wanted, maker)) {
-        (Some(version), _) => draw_face(ctx, API, draw, version)?,
-        (None, Some(version)) => d3d_face(ctx, API, draw, version)?,
-        (None, None) => return refuse(ctx, API, out.get(), E_NOINTERFACE),
-    };
-    lend(ctx, API, out.get(), face)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// 自分のインターフェイスだけを持つ物の IID。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 と IDirect3DVertexBuffer7 の他の物は `None`
-/// - 後: 物のインターフェイスの IID @kani(ddraw_child_answers_its_own_iid) @test(sake::guests d3d7misc::the_default_host_matches_windows) @test(sake::guests d3d7load::the_default_host_matches_windows)
-pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
-    match kind {
-        Kind::Device7(_) => Some(IID_IDIRECT3DDEVICE7),
-        Kind::VertexBuffer7(buffer) => Some(match buffer.version {
-            VertexBufferVersion::First => IID_IDIRECT3DVERTEXBUFFER,
-            VertexBufferVersion::Seventh => IID_IDIRECT3DVERTEXBUFFER7,
-        }),
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::ExecuteBuffer(_) => None,
-    }
-}
-
-/// 自分のインターフェイスだけを持つ物の QueryInterface: IDirect3DDevice7 と IDirect3DVertexBuffer7。
-///
-/// # 契約
-/// - 拒む: 装置か頂点バッファでない、読めない IID か書けない出力先なら `End`
-/// - 後: 自らの IID なら参照を増やして自らを書いて DD_OK、ほかは E_NOINTERFACE @test(sake::guests d3d7misc::the_default_host_matches_windows) @test(sake::guests d3d7load::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::QueryInterface";
-    let kind = super::api::kind(ctx.dll(), API, this.0)?;
-    let own = own_iid(kind).ok_or(unsupported(API, DdrawCase::OtherDirectDrawKind))?;
-    // Direct3D 6 の頂点バッファは IUnknown にも自らを返す (実機: d3d6vb.golden)。
-    let unknown = matches!(kind, Kind::VertexBuffer7(buffer) if buffer.version == VertexBufferVersion::First);
-    let asked = read_iid(ctx, API, iid.get())?;
-    if asked != own && !(unknown && asked == IID_IUNKNOWN) {
-        // Direct3D 6 の頂点バッファは、断るときに NULL を書く (実機: d3d6vb.golden)。
-        if unknown {
-            write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
-        }
-        return Ok(Reply::Return(E_NOINTERFACE));
-    }
-    lend(ctx, API, out.get(), this.0)?;
-    Ok(Reply::Return(DD_OK))
-}
-
 /// 面の QueryInterface。
 ///
 /// # 契約
@@ -187,5 +113,3 @@ pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
     Ok(Reply::Return(DD_OK))
 }
 
-#[cfg(kani)]
-mod proofs;

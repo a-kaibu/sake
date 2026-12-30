@@ -28,8 +28,8 @@ use crate::ddraw::Ddraw;
 use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::faces::{Direct3dVersion, Known};
-use crate::ddraw::refs::{core_of, d3d_face, lend, new_object, retain};
+use crate::ddraw::faces::Known;
+use crate::ddraw::refs::{core_of, lend, new_object, retain};
 use crate::ddraw::vtables::{IDIRECT3DDEVICE, IDIRECT3DDEVICE2, IDIRECT3DDEVICE3};
 use crate::ddraw::{DDSCAPS_3DDEVICE, Early, Kind, Owner, Rasterizer};
 use sake_raster::surface::plane::Format;
@@ -169,18 +169,6 @@ pub(in crate::ddraw) fn query_interface_device(ctx: &mut Ctx<'_, '_, Ddraw>, (th
         at
     };
     lend(ctx, API, out.get(), at)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// Direct3D 6 までの装置の GetDirect3D。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_direct3d_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice3::GetDirect3D";
-    let device = any_device7(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
-    let (maker, first) = (device.d3d, matches!(device.early.as_ref().map(|early| early.edition), Some(Edition::First { .. })));
-    // 最初の装置は面の持ち主の DirectDraw で作り、その IDirect3D を返す (guest/d3d1dev.golden)。
-    let d3d = if first { d3d_face(ctx, API, maker, Direct3dVersion::First)? } else { maker };
-    lend(ctx, API, out.get(), d3d)?;
     Ok(Reply::Return(DD_OK))
 }
 

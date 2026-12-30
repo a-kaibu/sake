@@ -1,8 +1,9 @@
 //! QueryInterface の純粋な規則の証明。
 
 use super::own_iid;
-use crate::ddraw::proofs::{any_draw, any_surface};
-use crate::ddraw::{Kind, Owner, VertexBuffer7, VertexBufferVersion};
+use crate::held::{VertexBuffer7, VertexBufferVersion};
+use crate::objects::Kind;
+use crate::planes::Owner;
 
 /// 自分のインターフェイスだけを持つ物の IID: 頂点バッファはどの持ち主・形・数・番地でも、版の IID、版ごとの
 /// インターフェイス・テクスチャ・明るさの表は IID を持たない。
@@ -14,8 +15,8 @@ fn ddraw_child_answers_its_own_iid() {
     let version = if older { VertexBufferVersion::First } else { VertexBufferVersion::Seventh };
     let (kind, buffer) = match kani::any::<u8>() {
         0 => (Kind::VertexBuffer7(VertexBuffer7 { owner: Owner::borrowed(core), fvf, numverts, memory, caps, version, optimized }), true),
-        1 => (Kind::SurfaceFace { core, version: any_surface() }, false),
-        2 => (Kind::DrawFace { core, version: any_draw() }, false),
+        1 => (Kind::SurfaceFace { core, version: kani::any() }, false),
+        2 => (Kind::DrawFace { core, version: kani::any() }, false),
         3 => (Kind::Texture { core }, false),
         _other => (Kind::Gamma { core }, false),
     };

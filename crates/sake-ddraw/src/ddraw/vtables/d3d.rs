@@ -1,5 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::create::lending::query as face_query;
 use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::create::direct3d as create_d3d;
 use sake_ddraw_core::unlink::viewports as unlink_viewports;
@@ -13,7 +14,7 @@ use sake_ddraw_core::scene::viewports as viewport_calls;
 use sake_ddraw_core::device7::early as early_calls;
 use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
-use super::super::ask::{query_interface, query_interface_child, query_interface_surface};
+use super::super::ask::query_interface_surface;
 use super::super::cover::release;
 use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
 use super::super::d3d::backdrop::{set_background_depth, set_background_depth2};
@@ -28,7 +29,7 @@ pub static IDIRECT3D7: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3D7",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3D7::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D7::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D7::EnumDevices", enum_devices)),
@@ -44,7 +45,7 @@ pub static IDIRECT3DVERTEXBUFFER: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DVertexBuffer",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::QueryInterface", query_interface_child)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::QueryInterface", narrow pure(surfaces) face_query::query_interface_child)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Lock", narrow pure(surfaces) buffer_calls::vb_lock)),
@@ -60,7 +61,7 @@ pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DVertexBuffer7",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::QueryInterface", query_interface_child)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::QueryInterface", narrow pure(surfaces) face_query::query_interface_child)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Lock", narrow pure(surfaces) buffer_calls::vb_lock)),
@@ -77,7 +78,7 @@ pub static IDIRECT3D: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3D",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3D::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
@@ -94,7 +95,7 @@ pub static IDIRECT3D2: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3D2",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", enum_devices_early)),
@@ -111,7 +112,7 @@ pub static IDIRECT3D3: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3D3",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", enum_devices_early)),
