@@ -94,6 +94,15 @@ pub enum Executable {
 }
 
 impl Executable {
+    /// PE のサブシステム (16 ビットのプログラムは GUI)。
+    pub(super) fn subsystem(&self) -> u16 {
+        match self {
+            Executable::Flat(image) => image.subsystem,
+            Executable::Wide(image) => image.subsystem,
+            Executable::Segmented(_) => GUI_SUBSYSTEM,
+        }
+    }
+
     /// 32 ビットのスタックの大きさ (予約の 0 は既定)。
     pub(super) fn stack(&self) -> Option<crate::pe::StackSizes> {
         match self {
@@ -120,18 +129,21 @@ impl Windows {
         }
     }
 
-    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。標準入力は `input` を指す。
+    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。標準ハンドルは `streams` のもの。
     ///
     /// # 契約
     /// - 拒む: [`Windows::load_process`] と [`Windows::load_task`] の拒むものなら `End`
     /// - 後: 最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows)
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16], Object) -> Result<(), End>)]
-    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16], Streams) -> Result<(), End>)]
+    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16], streams: Streams) -> Result<(), End> {
         match image {
-            Executable::Flat(image) => self.load_process(env, *image, exe_path, command, Streams::Fresh(input)),
-            Executable::Wide(image) => self.load_wide(env, *image, exe_path, command, input),
-            Executable::Segmented(program) => self.load_task(env, *program, exe_path, command, input),
+            Executable::Flat(image) => self.load_process(env, *image, exe_path, command, streams),
+            Executable::Wide(image) => self.load_wide(env, *image, exe_path, command, streams),
+            Executable::Segmented(program) => match streams {
+                Streams::Fresh(input) => self.load_task(env, *program, exe_path, command, input),
+                Streams::Handed(_) => Err(state("16 ビットの子のプロセス")),
+            },
         }
     }
 
