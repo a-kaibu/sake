@@ -1,5 +1,6 @@
 //! 決めた計画 ([`super::create::plan`]) のとおりに面を作る: 画素のメモリを確保し、連鎖やミップマップの面をつなぐ。
 
+use crate::ddraw::faces::Interfaced as _;
 use sake_raster::geom::Size;
 use sake::guest::Va;
 use sake::win::args::ComObject;

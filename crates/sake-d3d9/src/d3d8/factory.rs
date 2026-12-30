@@ -12,7 +12,7 @@ use sake_user32::monitors::PRIMARY;
 
 use super::adapter::TABLES;
 use super::object::{Kind, new_object};
-use super::screen::display_mode;
+use super::device::display_mode;
 use super::D3d8;
 
 /// 実装している d3d8 の関数。

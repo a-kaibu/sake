@@ -278,13 +278,13 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.scope.outputs.bench-parts || '["node","counts"]') }}
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.bench == 'true'
+    # PR では走らせない: 中央値 12 分で、PR の CI を 5 分に収められなかった。main の毎時の run が、前に確かめたコミットと比べる。
+    if: github.event.action != 'closed' && github.event_name != 'pull_request' && needs.scope.outputs.bench == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
-      # 数のゲートが PR のラベル perf-increase を読む。
-      issues: read
+      # 数のゲートが、比べる範囲に入った PR のラベル perf-increase を読む。
       pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -318,7 +318,7 @@ jobs:
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ needs.scope.outputs.base }}
         run: |
           if [ "${{ matrix.part }}" = node ]; then node node/bench.mjs --test; fi
           sake-ci bench ${{ matrix.part }}

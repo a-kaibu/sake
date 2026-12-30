@@ -21,9 +21,9 @@ use sake_net_core::winsock::select::{Interest, Listed, SETS, Timeval, deadline};
 use sake_save::Save;
 
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{owner, traits};
+use crate::ws2_32::shared::{find, held, owner, traits};
+use sake_net_core::sockets::SOCKET_ERROR;
 use crate::ws2_32::cases::Ws2_32Case;
-use crate::ws2_32::socket::{SOCKET_ERROR, find, held};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 
 /// 集合の関数。
@@ -121,7 +121,8 @@ fn select(ctx: &mut Ctx<'_, '_, Ws2_32>, (_, read, write, except, timeout): (Num
 fn answered(ctx: &mut Ctx<'_, '_, Ws2_32>, member: Member, now: u64) -> Result<Interest, End> {
     let Member { socket, key, wanted } = member;
     let handle = Handle(socket);
-    if !matches!(ctx.dll().sockets.lookup(handle, held(ctx, handle)), Lookup::Open(open) if open == key) {
+    let pointed = held(ctx, handle);
+    if !matches!(ctx.dll().sockets.lookup(handle, pointed), Lookup::Open(open) if open == key) {
         if wanted.write || wanted.except {
             return Err(unsupported("select", Ws2_32Case::SocketHandleClosed));
         }

@@ -14,10 +14,10 @@ use sake_net_core::inet::Transport;
 use sake_net_core::winsock::stream::{Filling, How, LARGEST};
 use sake_net_core::winsock::Denied;
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{Opened, error_of, opened, owner, write_name};
+use crate::ws2_32::shared::{find, opened, owner, write_name};
+use sake_net_core::sockets::{Opened, SOCKET_ERROR, error_of_denied as error_of};
 use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::datagram::{self, Receiving, Sending};
-use crate::ws2_32::socket::{SOCKET_ERROR, find};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 use super::{MSG_PEEK, MSG_REFUSED, MSG_WAITALL, failed, nonblocking, succeeded};
 

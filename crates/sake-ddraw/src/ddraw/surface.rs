@@ -76,21 +76,6 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Surfa
     }
 }
 
-/// 記述の大きさの欄 `size` が指す形。
-///
-/// # 契約
-/// - 拒む: DDSURFACEDESC2 でも DDSURFACEDESC でもない大きさなら `None`
-/// - 後: 大きさの形 @kani(ddraw_faces_join)
-pub(super) const fn form_of(size: u32) -> Option<DescForm> {
-    if size == DescForm::Second.size() {
-        Some(DescForm::Second)
-    } else if size == DescForm::First.size() {
-        Some(DescForm::First)
-    } else {
-        None
-    }
-}
-
 /// # 契約
 /// - 拒む: 面でないか、読み書きできない記述なら `End`
 /// - 後: dwSize が呼んだ版の記述の大きさでなければ何も書かず E_INVALIDARG。ほかは画素の番地を 0 にした面の記述を書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows)

@@ -85,6 +85,30 @@ pub const fn created(frame: Styles, template: TemplateStyle) -> Styles {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TemplateStyle(pub u32);
 
+/// 子のダイアログの測ったテンプレートの様式: DS_SETFONT と DS_CONTROL と WS_CHILD。
+const CHILD_STYLE: u32 = 0x4000_0440;
+/// 子のテンプレートにあってもよい様式: WS_VISIBLE、作ったダイアログが持つ DS_3DLOOK、WS_TABSTOP (comctl32 がページのテンプレートに
+/// 足す。guest/sheetpage.golden)。
+const CHILD_OPTIONAL: u32 = WS_VISIBLE | DS_3DLOOK | 0x0001_0000;
+
+/// テンプレートの様式 `template` が、測った子のダイアログのものか。
+///
+/// # 契約
+/// - 後: WS_VISIBLE・DS_3DLOOK・WS_TABSTOP を除くと DS_SETFONT・DS_CONTROL・WS_CHILD だけ @test(a_child_template_is_the_measured_one) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+#[must_use]
+pub const fn child_template(TemplateStyle(template): TemplateStyle) -> bool {
+    template & !CHILD_OPTIONAL == CHILD_STYLE
+}
+
+/// 子のダイアログを作る様式: テンプレートの様式から WS_VISIBLE を外し、DS_3DLOOK を足す。
+///
+/// # 契約
+/// - 後: WS_VISIBLE を持たず DS_3DLOOK を持ち、他の印はテンプレートのまま @test(a_child_template_is_the_measured_one) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+#[must_use]
+pub const fn child_style(TemplateStyle(template): TemplateStyle) -> u32 {
+    (template & !WS_VISIBLE) | DS_3DLOOK
+}
+
 /// 子のダイアログの長方形。`pixels` は親のクライアントの左上 `origin` から測った [x, y, 幅, 高さ]。
 ///
 /// # 契約

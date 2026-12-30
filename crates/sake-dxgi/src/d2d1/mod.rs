@@ -33,6 +33,7 @@ mod object;
 #[cfg(kani)]
 mod proofs;
 mod settings;
+mod held;
 mod sink;
 mod state;
 mod straight;
@@ -43,6 +44,7 @@ mod present;
 pub mod vtables;
 mod window;
 mod layer;
+mod made;
 mod layout;
 mod text;
 mod wic;

@@ -8,6 +8,7 @@
 //! ([`Walk`])。区切りの `\` (0x5C) は 2 バイトの字の 2 バイト目にも現れるので、字の頭だけを区切りとして見る。
 
 mod applying;
+pub mod calls;
 pub use self::applying::{Op, Answer, DOT_EXE, apply, walks};
 mod asking;
 pub use self::asking::{is_root, is_relative, is_unc, drive_number, is_file_spec, is_unc_server, is_unc_server_share};

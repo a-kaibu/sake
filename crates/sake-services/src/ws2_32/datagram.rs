@@ -25,10 +25,10 @@ use sake_net_core::winsock::datagram::{Front, LARGEST};
 use sake_net_core::winsock::Denied;
 
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{Opened, destination, error_of, opened, owner, put_name, too_short};
+use crate::ws2_32::shared::{destination, opened, owner, put_name, too_short};
+use sake_net_core::sockets::{Opened, SOCKET_ERROR, error_of_denied as error_of};
 use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::connected::{self, MSG_PEEK, MSG_REFUSED, MSG_WAITALL, failed, nonblocking, succeeded};
-use crate::ws2_32::socket::SOCKET_ERROR;
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 
 /// 番地を指す送受の関数。

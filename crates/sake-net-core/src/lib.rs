@@ -15,5 +15,6 @@ pub mod inet;
 pub mod local;
 pub mod names;
 pub mod socket;
+pub mod sockets;
 pub mod startup;
 pub mod winsock;

@@ -1576,8 +1576,13 @@ dependencies = [
 name = "sake-comdlg32-core"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1737,12 +1742,14 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-gdi32-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
  "sake-tablegen",
+ "sake-text",
  "sake-user32-core",
  "sake-winapi",
 ]
@@ -2311,6 +2318,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-user32-core",
+ "sake-xinput-core",
 ]
 
 [[package]]
@@ -3050,6 +3058,7 @@ dependencies = [
  "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
@@ -3559,6 +3568,18 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-xinput-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-ordered",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

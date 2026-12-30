@@ -1,7 +1,8 @@
 //! 面の Lock と Unlock、GetDC と ReleaseDC。
 
 use super::screen::present;
-use super::surface::{describe, form_of, pixels_of};
+use super::surface::{describe, pixels_of};
+use sake_ddraw_core::faces::form_of;
 use sake_raster::geom::{Point, Size};
 use sake::win::args::{ComObject, Flags, Hdc};
 use sake::win::handles::Handle as KernelHandle;

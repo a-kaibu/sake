@@ -1,18 +1,13 @@
-//! 装置の状態 ([`State`]) に値を据えることと、値の持つオブジェクトの留めの付け外し。据える方法と読む方法は [`super::numbered`]・
-//! [`super::fixed`]・[`super::bind`]・[`super::constants`]・[`super::declaration`]。
-//!
-//! 据えた資源は、参照が 0 になっても据えている間は中身が残り、外したときに消える ([`super::object::counts::pin`])。
+//! まだ `Ctx` を受け取る関数が、装置の状態 ([`State`]) に値を据える窓口。据え方は [`sake_d3d9_core::d3d9::setting`]。
 
 use super::D3d9;
-use super::object::counts::{pin, unpin};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::halted;
 use crate::counts::clean;
 use sake_d3d9_core::d3d9::setting;
-use sake_d3d9_core::d3d9::state::objects_in;
-pub(super) use sake_d3d9_core::d3d9::state::{Key, State, Values, Words};
+pub(super) use sake_d3d9_core::d3d9::state::{Key, State, Words};
 
 /// 装置 `device` の状態 `key` に値 `words` を据える。ブロックを記録しているときは装置の値を変えず、ブロックに足す。
 ///
@@ -28,45 +23,4 @@ pub(super) fn set_value(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: 
             Ok(_) => state("状態を据える途中で番地の例外が起きた"),
         }),
     }
-}
-
-/// 装置 `device` の状態 `key` を最初の値に戻す。
-///
-/// # 契約
-/// - 拒む: 装置でないか、前の値の持つオブジェクトを消せなければ `api` の `End`
-/// - 後: 据えた値が無く、前の値の持つオブジェクトの留めを外した @test(sake::guests d3d9block::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Key) -> Result<(), End>)]
-pub(super) fn clear_value(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, key: Key) -> Result<(), End> {
-    match ctx.dll_mut().device_mut(api, device)?.state.clear(key) {
-        Some(object) => unpin(ctx, api, object),
-        None => Ok(()),
-    }
-}
-
-/// 値 `values` の持つオブジェクトを留める。
-///
-/// # 契約
-/// - 拒む: 無いオブジェクトを持てば `End`
-/// - 後: 値の持つオブジェクトの留めが一つずつ増えた @test(sake::guests d3d9block::the_default_host_matches_windows)
-/// - 失敗: 変えうる d3d — 途中まで留めて止まる
-#[flux_rs::spec(fn(&mut D3d9, &str, &Values) -> Result<(), End>)]
-pub(super) fn keep_values(d3d: &mut D3d9, api: &'static str, values: &Values) -> Result<(), End> {
-    for object in objects_in(values) {
-        pin(d3d, api, object)?;
-    }
-    Ok(())
-}
-
-/// 値 `values` の持つオブジェクトの留めを外す。
-///
-/// # 契約
-/// - 前: `values` は留めた値で、もうどの表にも無い @caller
-/// - 拒む: 留めが無ければ `End`
-/// - 後: 全ての留めを外した @test(sake::guests d3d9block::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Values) -> Result<(), End>)]
-pub(super) fn release_values(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, values: Values) -> Result<(), End> {
-    for object in objects_in(&values) {
-        unpin(ctx, api, object)?;
-    }
-    Ok(())
 }

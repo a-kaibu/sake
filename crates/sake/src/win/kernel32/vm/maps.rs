@@ -30,7 +30,8 @@ fn halted(end: End) -> Halt {
 }
 
 /// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。
-pub(in crate::win) const fn ended(api: &'static str, halt: Halt) -> End {
+#[must_use]
+pub const fn ended(api: &'static str, halt: Halt) -> End {
     match halt {
         Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
         Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),

@@ -1,5 +1,11 @@
 //! メモリの上の流れ (SHCreateMemStream) の、位置と長さの計算。
 
+pub mod calls;
+mod face;
+pub mod life;
+pub mod resize;
+pub mod streams;
+pub mod want;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

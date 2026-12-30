@@ -1,5 +1,6 @@
 //! DirectDraw を作る関数と、DirectDraw・IDirect3D7・面・Direct3D の物の QueryInterface。
 
+use crate::ddraw::faces::Interfaced as _;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::VertexBufferVersion;
