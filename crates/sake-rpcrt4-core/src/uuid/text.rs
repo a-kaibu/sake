@@ -4,6 +4,8 @@ use sake_kernel32_core::codepage::{self, CodePage};
 use sake_ole32_core::guid::{PLAIN_LEN, Width, plain_block, plain_id};
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Begin, Block, NIL, RPC_S_INVALID_STRING_UUID, RPC_S_OK, Release, Uuids, write_answer};
@@ -93,7 +95,7 @@ pub struct Placing {
     /// UUID。
     id: [u8; 16],
     /// 文字列の出力先。
-    out: Va,
+    out: WordOut,
     /// W の文字列か。
     wide: bool,
 }
@@ -104,7 +106,7 @@ fn block_bytes(id: &[u8; 16], wide: bool) -> Vec<u8> {
 }
 
 /// NULL の UUID を拒み、初期化して、文字列のブロックを頼む。
-fn print_start(mut state: Printing<'_>, at: Va, out: Va, wide: bool) -> Result<Step<Block, Placing>, Halt> {
+fn print_start(mut state: Printing<'_>, at: Va, out: WordOut, wide: bool) -> Result<Step<Block, Placing>, Halt> {
     if at.get() == 0 {
         return Err(Halt::Refused(Rpcrt4Case::NullUuid.into()));
     }
@@ -118,7 +120,7 @@ fn print_start(mut state: Printing<'_>, at: Va, out: Va, wide: bool) -> Result<S
 fn print_resume(mut state: Printing<'_>, next: Placing, block: Option<u32>) -> Result<Step<Block, Placing>, Halt> {
     let block = block.ok_or(Halt::Refused(Rpcrt4Case::HeapExhausted.into()))?;
     state.guest.write(Va::new(block), &block_bytes(&next.id, next.wide))?;
-    write_answer(&mut state.guest, next.out, &block.to_le_bytes(), RPC_S_OK).map(Step::Done)
+    write_answer(&mut state.guest, next.out.at(), &next.out.encoded(block), RPC_S_OK).map(Step::Done)
 }
 
 /// `UuidToStringA` と `UuidToStringW(UUID, 文字列の出力先)`。RpcStringFree で返せる丁度の大きさのブロックに置く。
@@ -131,12 +133,12 @@ pub type ToStringA = ToText<false>;
 pub type ToStringW = ToText<true>;
 
 impl<const WIDE: bool> Operation for ToText<WIDE> {
-    type Args = (Va, Va);
+    type Args = (Va, WordOut);
     type State<'a> = Printing<'a>;
     type Ask = Block;
     type Next = Placing;
 
-    fn start(state: Printing<'_>, (id, out): (Va, Va)) -> Result<Step<Block, Placing>, Halt> {
+    fn start(state: Printing<'_>, (id, out): (Va, WordOut)) -> Result<Step<Block, Placing>, Halt> {
         print_start(state, id, out, WIDE)
     }
 
@@ -153,26 +155,32 @@ pub struct StringFree;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Freeing {
     /// 文字列の変数。
-    slot: Va,
+    slot: WordOut,
 }
 
 impl Operation for StringFree {
-    type Args = (Va,);
+    type Args = (WordOut,);
     type State<'a> = Guest<'a>;
     type Ask = Release;
     type Next = Freeing;
 
-    fn start(mut guest: Guest<'_>, (slot,): (Va,)) -> Result<Step<Release, Freeing>, Halt> {
-        match u32::from_le_bytes(guest.read::<4>(slot)?) {
-            0 => write_answer(&mut guest, slot, &[0; 4], RPC_S_OK).map(Step::Done),
-            block => Ok(Step::Ask(Release { block }, Freeing { slot })),
+    fn start(mut guest: Guest<'_>, (slot,): (WordOut,)) -> Result<Step<Release, Freeing>, Halt> {
+        let held = match slot.width() {
+            Word::Narrow => u64::from(u32::from_le_bytes(guest.read::<4>(slot.at())?)),
+            Word::Wide => u64::from_le_bytes(guest.read::<8>(slot.at())?),
+        };
+        if held == 0 {
+            return write_answer(&mut guest, slot.at(), &slot.encoded(0), RPC_S_OK).map(Step::Done);
         }
+        // ヒープのブロックは 4GB より下にあるので、それより上の番地はヒープのブロックでない。
+        let block = u32::try_from(held).map_err(|_| Halt::Refused(Rpcrt4Case::TextNotAllocated.into()))?;
+        Ok(Step::Ask(Release { block }, Freeing { slot }))
     }
 
     fn resume(mut guest: Guest<'_>, next: Freeing, freed: bool) -> Result<Step<Release, Freeing>, Halt> {
         if !freed {
             return Err(Halt::Refused(Rpcrt4Case::TextNotAllocated.into()));
         }
-        write_answer(&mut guest, next.slot, &[0; 4], RPC_S_OK).map(Step::Done)
+        write_answer(&mut guest, next.slot.at(), &next.slot.encoded(0), RPC_S_OK).map(Step::Done)
     }
 }
