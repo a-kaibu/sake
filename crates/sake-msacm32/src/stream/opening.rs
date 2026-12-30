@@ -108,7 +108,7 @@ pub(super) fn acm_stream_open(
     if from.get() == 0 || to.get() == 0 || (out.get() == 0 && flags.0 & OPEN_QUERY == 0) || !(Listener { callback: callback.get(), instance: instance.0, flags: flags.0 }).listens() {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     if driver.0 != 0 && !state.open.contains_key(&driver.0) && !state.opened_own.contains_key(&driver.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
@@ -148,7 +148,7 @@ pub(crate) struct OpenArgs {
 pub(crate) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result<Reply, End> {
     const API: &str = "acmStreamOpen";
     let OpenArgs { out, driver, from, to, filter, flags, .. } = args;
-    let asked = ctx.dll().open.get(&driver).copied();
+    let asked = ctx.dll().handles.open.get(&driver).copied();
     // 片方の種類を扱う駆動部が無ければ、もう片方が測っていない圧縮でも開けない。
     let handled = Place::handled(own::short(ctx, API, from)?) && Place::handled(own::short(ctx, API, to)?);
     let formats = if handled { super::super::format::read(ctx, API, from)?.zip(super::super::format::read(ctx, API, to)?) } else { None };
@@ -169,8 +169,8 @@ pub(crate) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
     if flags & OPEN_QUERY != 0 {
         return Ok(Reply::Return(NOERROR));
     }
-    let handle = ctx.dll_mut().issue_stream().ok_or(unsupported(API, Msacm32Case::StreamsRunOut))?;
+    let handle = ctx.dll_mut().handles.issue_stream().ok_or(unsupported(API, Msacm32Case::StreamsRunOut))?;
     put(ctx, API, out, 0, handle)?;
-    ctx.dll_mut().streams.insert(handle, Stream { place, conversion, care: care(flags), strides: Strides::default(), prepared: BTreeMap::new() });
+    ctx.dll_mut().handles.streams.insert(handle, Stream { place, conversion, care: care(flags), strides: Strides::default(), prepared: BTreeMap::new() });
     Ok(Reply::Return(NOERROR))
 }

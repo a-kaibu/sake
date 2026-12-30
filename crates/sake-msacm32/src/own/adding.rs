@@ -39,7 +39,7 @@ pub(super) fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text,
         _ => return Ok(Reply::Return(INVALPARAM)),
     }
     let global = flags.0 & ADD_GLOBAL != 0;
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     if state.added.values().any(|added| added.whom.procedure == param.get() && added.global == global) {
         return Ok(Reply::Return(ERROR));
     }
@@ -49,7 +49,7 @@ pub(super) fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text,
     let serial = state.adds;
     let others = state.everyone();
     let module = Object::Module.handle(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
-    ctx.dll_mut().adds = serial.saturating_add(1);
+    ctx.dll_mut().handles.adds = serial.saturating_add(1);
     let whom = Whom { procedure: param.get(), module, owner: instance.0, instance: 0 };
     start(ctx, Operation::Add { serial, whom, global, others, out: out.get(), kind })
 }
@@ -86,7 +86,7 @@ pub(super) fn acm_driver_remove(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags):
     if Place::listed(handle.0).is_some() {
         return Err(unsupported(API, Msacm32Case::RemovedBuiltIn));
     }
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let found = state.own_listed(handle.0).and_then(|serial| state.added.get(&serial).map(|added| (serial, added.whom, added.global)));
     let Some((serial, whom, global)) = found else { return Ok(Reply::Return(INVALHANDLE)) };
     if flags.0 > 1 {

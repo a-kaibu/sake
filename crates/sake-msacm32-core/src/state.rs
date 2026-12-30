@@ -8,6 +8,9 @@ use crate::builtin::Place;
 use crate::format::Conversion;
 use crate::script::Whom;
 
+pub mod handles;
+mod registry;
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -154,4 +157,18 @@ impl OwnFlow {
     pub fn head(&self, at: u32) -> Option<Buffers> {
         self.prepared.get(&at).copied()
     }
+}
+
+/// 流れを開く相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Candidate {
+    /// アプリが足した駆動部。
+    Own {
+        /// 足した順の番号。
+        serial: u32,
+        /// 受け手。
+        whom: Whom,
+    },
+    /// Windows に入っている駆動部。
+    BuiltIn,
 }
