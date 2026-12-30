@@ -11,6 +11,7 @@ IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI SetKeyboardState(unsigned char *keys);
 IMPORT BOOL WINAPI GetKeyboardState(unsigned char *keys);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
 
 #define WM_NOTIFY 0x004Eu
 #define WS_CHILD 0x40000000u
@@ -115,18 +116,18 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             side("old", &notify->old_item);
             side("new", &notify->new_item);
         }
-        /* TVN_DELETEITEMA(-409) は old だけ。 */
+        /* TVN_DELETEITEMA(-409) で定まるのは old の項目と lParam だけ。 */
         if (code == 0xFFFFFE67u) {
-            side("old", &notify->old_item);
+            field("param", (DWORD)notify->old_item.param);
         }
         /* TVN_GETDISPINFOA(-403)。 */
         if (code == 0xFFFFFE6Du) {
             DispInfo *info = (DispInfo *)lparam;
             field("mask", info->item.mask);
             field("param", (DWORD)info->item.param);
-            field("max", (DWORD)info->item.text_max);
             if ((info->item.mask & TVIF_TEXT) != 0) {
                 static char asked[] = "asked";
+                field("max", (DWORD)info->item.text_max);
                 info->item.text = asked;
             }
             if ((info->item.mask & TVIF_CHILDREN) != 0) {
@@ -361,6 +362,163 @@ static void callbacks(HWND parent) {
     DestroyWindow(tree);
 }
 
+/* 項目の矩形 (text が真なら名前の所だけ)。 */
+static void rect(const char *name, HANDLE item, BOOL text) {
+    union {
+        HANDLE item;
+        LONG edges[4];
+    } into = {0};
+    LRESULT answer;
+    into.item = item;
+    logging = FALSE;
+    answer = SendMessageA(tree, TV_FIRST + 4u, (WPARAM)text, (LPARAM)&into);
+    logging = TRUE;
+    put(name);
+    put(":");
+    field("answer", (DWORD)answer);
+    if (answer) {
+        field("left", (DWORD)into.edges[0]);
+        field("top", (DWORD)into.edges[1]);
+        field("right", (DWORD)into.edges[2]);
+        field("bottom", (DWORD)into.edges[3]);
+    }
+    put("\r\n");
+}
+
+typedef struct {
+    POINT point;
+    UINT flags;
+    HANDLE item;
+} Hit;
+
+/* TVM_HITTEST。 */
+static void hit(int x, int y) {
+    Hit at = {{0, 0}, 0, 0};
+    HANDLE answer;
+    at.point.x = x;
+    at.point.y = y;
+    logging = FALSE;
+    answer = (HANDLE)SendMessageA(tree, TV_FIRST + 17u, 0, (LPARAM)&at);
+    put("hit");
+    field("x", (DWORD)x);
+    field("y", (DWORD)y);
+    field("flags", at.flags);
+    field("item", number(at.item));
+    field("answer", number(answer));
+    put("\r\n");
+    logging = TRUE;
+}
+
+static void relative(const char *name, UINT which, int from) {
+    put(name);
+    put(":");
+    field("item", number(next(which, items[from])));
+    put("\r\n");
+}
+
+static void text_of(int from) {
+    Item got = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    static char text[32];
+    int at;
+    for (at = 0; at < 32; at++) {
+        text[at] = 'x';
+    }
+    text[31] = 0;
+    got.mask = TVIF_TEXT | TVIF_HANDLE | TVIF_CHILDREN;
+    got.item = items[from];
+    got.text = text;
+    got.text_max = from == 3 ? 4 : 32;
+    logging = FALSE;
+    put("text:");
+    field("answer", (DWORD)SendMessageA(tree, TVM_GETITEMA, 0, (LPARAM)&got));
+    field("children", (DWORD)got.children);
+    put(" ");
+    put(got.text);
+    put("\r\n");
+    logging = TRUE;
+}
+
+static void searching(const char *name) {
+    static char typed[64];
+    DWORD length;
+    typed[0] = 0;
+    length = (DWORD)SendMessageA(tree, TV_FIRST + 23u, 0, (LPARAM)typed);
+    put(name);
+    put(":");
+    field("length", length);
+    put(" ");
+    put(typed);
+    put("\r\n");
+}
+
+static void layout(HWND parent, DWORD style) {
+    int at;
+    open(parent, style, 100);
+    logging = FALSE;
+    SendMessageA(tree, TVM_EXPAND, 2, (LPARAM)items[1]);
+    logging = TRUE;
+    for (at = 1; at <= 8; at++) {
+        text_of(at);
+        rect("whole", items[at], FALSE);
+        rect("text", items[at], TRUE);
+    }
+    for (at = 0; at < 6; at++) {
+        static const int xs[6] = {2, 12, 25, 45, 100, 199};
+        hit(xs[at], 8);
+        hit(xs[at], 30);
+    }
+    hit(30, 95);
+    hit(-1, 8);
+    hit(200, 8);
+    hit(30, -1);
+    hit(30, 100);
+    relative("nextvisible.cherry", 6u, 1);
+    relative("nextvisible.fig", 6u, 6);
+    relative("nextvisible.banana", 6u, 3);
+    relative("previousvisible.apple", 7u, 2);
+    relative("parent.grape", 3u, 7);
+    relative("previous.elder", 2u, 5);
+    relative("lastvisible", 10u, 1);
+    send("firstvisible.elder", TVM_SELECTITEM, 5, (LPARAM)items[5]);
+    rect("whole", items[1], FALSE);
+    rect("text", items[5], TRUE);
+    send("drophilite", TVM_SELECTITEM, 8, (LPARAM)items[6]);
+    send("set.indent", TV_FIRST + 7u, 40, 0);
+    line("  indent", (DWORD)SendMessageA(tree, TVM_GETINDENT, 0, 0));
+    send("set.indent.zero", TV_FIRST + 7u, 0, 0);
+    line("  indent", (DWORD)SendMessageA(tree, TVM_GETINDENT, 0, 0));
+    send("set.height", TV_FIRST + 27u, 31, 0);
+    line("  height", (DWORD)SendMessageA(tree, TVM_GETITEMHEIGHT, 0, 0));
+    send("set.height.default", TV_FIRST + 27u, (WPARAM)-1, 0);
+    line("  height", (DWORD)SendMessageA(tree, TVM_GETITEMHEIGHT, 0, 0));
+    logging = FALSE;
+    insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0001u, "zebra", 9, 0, 0);
+    insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0003u, "bean", 10, 0, 0);
+    insert((HANDLE)0xFFFF0000u, items[2], "after", 11, 0, 0);
+    put("inserted:\r\n");
+    shown();
+    logging = TRUE;
+    DestroyWindow(tree);
+}
+
+static void typing(HWND parent, DWORD style) {
+    open(parent, style, 200);
+    logging = FALSE;
+    SendMessageA(tree, TVM_EXPAND, 2, (LPARAM)items[1]);
+    SendMessageA(tree, TVM_SELECTITEM, 9, (LPARAM)items[1]);
+    logging = TRUE;
+    SetFocus(tree);
+    send("type.f", 0x0102u, 'f', 1);
+    searching("search.f");
+    send("type.i", 0x0102u, 'i', 1);
+    searching("search.fi");
+    send("type.space", 0x0102u, ' ', 1);
+    searching("search.space");
+    send("type.b", 0x0102u, 'b', 1);
+    searching("search.b");
+    DestroyWindow(tree);
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_TREEVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -388,6 +546,12 @@ void entry(void) {
     put("== keys\r\n");
     keys(parent, 0x0007u);
     callbacks(parent);
+    put("== layout\r\n");
+    layout(parent, 0x0007u);
+    put("== layout.plain\r\n");
+    layout(parent, 0x0000u);
+    put("== typing\r\n");
+    typing(parent, 0x0007u);
     put("treeview: end\r\n");
     ExitProcess(42);
 }
