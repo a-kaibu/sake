@@ -30,6 +30,7 @@ pub mod chartype;
 pub mod child;
 pub mod childpoint;
 pub mod classscope;
+pub mod clipask;
 pub mod clipboard;
 pub mod control;
 pub mod color;
