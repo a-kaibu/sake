@@ -1,6 +1,8 @@
 //! comctl32 が他の DLL に頼むこと。comctl32 の処理の関数が自分の状態 ([`super::Comctl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+mod carry;
+pub(crate) use carry::{call_user32, returned};
 use sake_gdi32::Gdi;
 use sake_winapi::guest::Guest;
 use sake_user32::User;
@@ -285,27 +287,4 @@ pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Guest<'a> {
     let process = ctx.process();
     let (_, _, _, env) = ctx.layers();
     Guest::new(env, process)
-}
-
-/// 呼んだ user32 の関数の戻り値。
-///
-/// # 契約
-/// - 拒む: 待ちの解けた知らせは `End`
-/// - 後: 戻り値 @test(sake::guests tooltip::the_default_host_matches_windows)
-pub(super) const fn returned(arrived: sake::win::step::Arrived<'_>) -> Result<u32, End> {
-    match arrived {
-        sake::win::step::Arrived::Returned(result, _) => Ok(result),
-        sake::win::step::Arrived::Woken(_) => Err(sake::win::state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-    }
-}
-
-/// user32 の関数 `name` を `args` で呼び、戻ったら `keep` の続き。
-///
-/// # 契約
-/// - 拒む: 入口の無い関数なら `End`
-/// - 後: 呼び出し @test(sake::guests rebar::the_default_host_matches_windows)
-pub(super) fn call_user32<T, N: sake_save::Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, keep: sake::win::step::Keep<N>) -> Result<sake::win::step::Carried<T, N>, End> {
-    let target = ctx.whole().0.api_gate(sake::win::api::Dll::User32, name)?;
-    let args = args.into_iter().map(sake::win::callback::Arg::Value).collect();
-    Ok(sake::win::step::Carried::Later(sake::win::Reply::Call(sake::win::callback::Callback { target, args, then: keep.then() })))
 }
