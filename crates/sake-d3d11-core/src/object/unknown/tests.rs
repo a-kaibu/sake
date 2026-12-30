@@ -170,3 +170,19 @@ proptest! {
 fn iid_is_not_named(guid: [u8; 16]) -> bool {
     crate::faces::iid(&guid).is_none()
 }
+
+proptest! {
+    #[test]
+    fn a_surface_gives_its_resource(index in any::<u32>()) {
+        let (mut objects, _) = buffer_table(0);
+        let mut farewells = Vec::new();
+        let mut bytes = named(UNKNOWN);
+        let at = OUT.saturating_add(4).saturating_add(index & 0xFF);
+        let asked = GetSurfaceResource::start(view(&mut objects, &mut farewells, &mut bytes), (ComObject(THIS), Va::new(NAME), Va::new(OUT), Va::new(at)));
+        let Ok(Step::Ask(_, next)) = asked else { return Err(TestCaseError::fail("面を見せない")) };
+        let done = GetSurfaceResource::resume(view(&mut objects, &mut farewells, &mut bytes), next, 0x1234);
+        prop_assert!(matches!(done, Ok(Step::Done(answer)) if answer == Answer::new(0)));
+        prop_assert_eq!(Guest::sole(&mut bytes).read::<4>(Va::new(at)), Ok([0; 4]));
+        prop_assert_eq!(words(&bytes).first().copied(), Some(0x1234));
+    }
+}

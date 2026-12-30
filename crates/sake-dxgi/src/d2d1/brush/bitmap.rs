@@ -3,7 +3,7 @@
 use sake_d2d1_core::release::{Rebinding, Swapping};
 use sake::win::step::Guest;
 use sake::win::ctx::Ctx;
-use sake_d2d1_core::bbrush::{BitmapBrush, BitmapBrushes, Modes, Sampling, State};
+use sake_d2d1_core::bbrush::{BitmapBrush, BitmapBrushes, Modes, Sampling, Scale, Sourced, State};
 use sake_vector::paint::{Canvas, Placed, Source};
 use sake_vector::picture::{Drawing, Extend};
 
@@ -25,6 +25,14 @@ impl BitmapBrushes for D2d1 {
 #[flux_rs::spec(fn(&mut Ctx<D2d1>) -> State)]
 pub(in crate::d2d1) fn bitmap_brushes<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> State<'a> {
     State { brushes: ctx.dll_mut() }
+}
+
+/// 元の範囲を読み書きする方法の借りる状態。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Sourced)]
+pub(in crate::d2d1) fn sources<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Sourced<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Sourced { brushes: dll, guest: Guest::new(env, process) }
 }
 
 /// ブラシ `this` でビットマップのブラシとして描くと覚える誤り。`bound` は描く先のビットマップ。
@@ -53,7 +61,8 @@ pub(in crate::d2d1) fn ink(dll: &D2d1, brush: &BitmapBrush, (canvas, placed): (&
     let held = crate::d2d1::bitmap::drawn_from(dll, brush.bitmap)?;
     let Modes { across, down, sampling } = brush.modes;
     let (Some(across), Some(down), true) = (Extend::of(across), Extend::of(down), brush.modes.acceptable(Sampling::Bitmap)) else { return Err(unmeasured()) };
-    let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity: brush.look.opacity, linear: sampling == 1, opaque: false, extend: [across, down] };
+    let Some(image) = brush.repeated(&held.image, Scale(held.scale))? else { return Ok(Source::Solid([0; 4])) };
+    let drawing = Drawing { image, scale: held.scale, opacity: brush.look.opacity, linear: sampling == 1, opaque: false, extend: [across, down] };
     let picture = drawing.brushed(canvas, placed, brush.look.matrix).map_err(D2d1Case::from)?;
     picture.map(Source::Picture).ok_or_else(unmeasured)
 }

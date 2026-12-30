@@ -12,9 +12,8 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Index, Number, WindowWord};
-use super::class::icon::{self, Small};
-use super::class::{ClassExtra, STYLES_WITHOUT_DC};
-use super::rescursor::MenuName;
+use super::class::icon;
+use sake_user32_core::classes::{ClassExtra, EXTRA_LIMIT, MenuName, STYLES_WITHOUT_DC, Small};
 use super::{Class, Encoding, Hwnd, User, desktop, icons, imewnd};
 use sake::end::End;
 use sake::pe::Key;
@@ -224,7 +223,7 @@ fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
         Field::MenuName | Field::Background | Field::Cursor | Field::Module | Field::WindowExtra | Field::Proc | Field::Style | Field::Internal | Field::Extra(_) | Field::Outside => {
             let answer = value(class, extra.as_deref(), encoding, field).map_err(|case| unsupported(api, case))?;
             match (field, extra) {
-                (Field::Extra(offset), Some(extra)) => extra.set_long(offset, new.0),
+                (Field::Extra(offset), Some(extra)) => extra.set_long(offset, new.0.to_le_bytes()),
                 _ if answer.is_ok() => store(class, field, new.0).map_err(|case| unsupported(api, case))?,
                 _ => {}
             }
@@ -250,7 +249,7 @@ fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
         Field::Background => class.background = new,
         Field::Cursor => class.cursor = new,
         Field::Module => class.instance = new,
-        Field::WindowExtra if new > super::class::EXTRA_LIMIT => return Err(User32Case::WindowExtraOver1024),
+        Field::WindowExtra if new > EXTRA_LIMIT => return Err(User32Case::WindowExtraOver1024),
         Field::WindowExtra => class.window_extra = new,
         Field::Proc => class.proc_addr = new,
         Field::Style if (class.style ^ new) & sake_user32_core::styles::CS_PARENTDC != 0 || (class.style | new) & !(STYLES_WITHOUT_DC | sake_user32_core::styles::CS_PARENTDC) != 0 => return Err(User32Case::UnmeasuredClassStyle),

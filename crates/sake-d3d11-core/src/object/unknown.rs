@@ -10,10 +10,12 @@ use super::Kind;
 use crate::cases::D3d11CoreCase;
 use crate::lives::{Id, Objects};
 
-mod counting;
+pub(super) mod counting;
 mod data;
 mod device;
 mod owners;
+mod surface;
+pub use surface::{GetSurfaceResource, Surfaced};
 pub use counting::{AddRef, QueryInterface, Querying, Release, Releasing, Released};
 pub use data::{GetPrivateData, Owed, SetPrivateData, SetPrivateDataInterface};
 pub use device::{GetDevice, GetDevice10, GetImmediateContext, Handed};

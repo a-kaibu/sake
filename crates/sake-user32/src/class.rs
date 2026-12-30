@@ -5,12 +5,11 @@ mod read;
 
 use sake::win::portable::WndClassIn;
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
-use super::usage::Usage;
+use sake_user32_core::classes::{CS_GLOBALCLASS, ClassExtra, ClassIcons, EXTRA_LIMIT, Registration, STYLES_WITHOUT_DC, Usage};
 use super::{Class, Encoding, User};
 use sake::end::End;
 use sake::guest::Va;
@@ -32,21 +31,10 @@ use sake::win::Reply;
 /// 揃える様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
 /// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
 const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | sake_user32_core::styles::CS_PARENTDC | CS_GLOBALCLASS;
-/// CS_GLOBALCLASS。どのモジュールからも引けるクラス (guest/globalclass.golden)。登録した後に SetClassLong で替える値は測っていない。
-const CS_GLOBALCLASS: u32 = 0x4000;
-/// [`CS_KNOWN`] から DC の持ち方を決める CS_OWNDC・CS_CLASSDC を除いた様式。登録した後も SetClassLong で替えられる (guest/classlong.golden)。
-pub(super) const STYLES_WITHOUT_DC: u32 = 0x0001 | 0x0002 | 0x0008 | CS_SAVEBITS | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW;
-/// CS_SAVEBITS。
-const CS_SAVEBITS: u32 = 0x0800;
-/// CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。
-const CS_BYTEALIGNCLIENT: u32 = 0x1000;
-const CS_BYTEALIGNWINDOW: u32 = 0x2000;
 /// i386 の WNDCLASSEXA・WNDCLASSEXW の大きさ。
 const WNDCLASSEX_LEN: u32 = 48;
 /// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
 const WNDCLASSEX_SHORT: u32 = 44;
-/// ウィンドウごとの追加のバイト数の上限。
-pub(super) const EXTRA_LIMIT: u32 = 1024;
 /// 登録を測ったクラスの追加のバイト数の上限 (guest/classlong.golden の limit)。
 const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
 
@@ -177,7 +165,7 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     }
     let class = Class {
         encoding, key: key.into_boxed_slice(), name: text, atom: 0, instance, proc_addr, style, window_extra,
-        icons: icon::ClassIcons::registered(icon::Registration { big, small }), background, cursor, menu_name, windows: Usage::default(),
+        icons: ClassIcons::registered(Registration { big, small }), background, cursor, menu_name, windows: Usage::default(),
     };
     register(ctx, api, class, class_extra)
 }
@@ -270,63 +258,6 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
 
 pub(crate) mod icon;
 
-/// クラスの追加のバイト (cbClsExtra)。長さは登録したときの数のまま。
-#[derive(Clone, Debug, Default, Save)]
-pub struct ClassExtra {
-    /// 登録した数。
-    length: u32,
-    /// 中身。
-    bytes: Box<[u8]>,
-}
-
-impl ClassExtra {
-    /// 0 の `length` バイト。
-    ///
-    /// # 契約
-    /// - 後: 長さが `length` で、中身は 0 @test(sake::guests classlong::the_default_host_matches_windows)
-    fn zeroed(length: u32) -> ClassExtra {
-        ClassExtra { length, bytes: vec![0; sake::guest::host_len(length)].into() }
-    }
-
-    /// 登録した数。
-    ///
-    /// # 契約
-    /// - 後: 登録した数 @test(sake::guests classlong::the_default_host_matches_windows)
-    pub(super) const fn length(&self) -> u32 {
-        self.length
-    }
-
-    /// `offset` からの 4 バイトを `value` にする。
-    ///
-    /// # 契約
-    /// - 後: 4 バイトが収まればその値になり、収まらなければ何も変えない @test(sake::guests classlong::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
-    pub(super) fn set_long(&mut self, offset: u32, value: u32) {
-        if let Some(bytes) = super::words::piece_at(&mut self.bytes, offset) {
-            *bytes = value.to_le_bytes();
-        }
-    }
-
-    /// `offset` からの 2 バイトを読み、`new` があれば替える ([`super::words::exchanged`])。
-    ///
-    /// # 契約
-    /// - 拒む: 2 バイトが中身の外なら `None`
-    /// - 後: 前の値 @test(sake::guests classlong::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, Option<u16>) -> Option<u32>)]
-    pub(super) fn word(&mut self, offset: u32, new: Option<u16>) -> Option<u32> {
-        super::words::exchanged(&mut self.bytes, offset, new)
-    }
-
-    /// `offset` からの 4 バイト。
-    ///
-    /// # 契約
-    /// - 拒む: 4 バイトが中身の外なら `None`
-    /// - 後: その 4 バイト @test(sake::guests classlong::the_default_host_matches_windows)
-    pub(super) fn long(&self, offset: u32) -> Option<[u8; 4]> {
-        self.bytes.get(usize::try_from(offset).ok()?..)?.first_chunk().copied()
-    }
-}
-
 impl super::Local {
     /// クラス `atom` の追加のバイト数。
     ///
@@ -344,13 +275,6 @@ impl super::Local {
     pub(super) fn drop_class(&mut self, atom: u16) {
         self.classes.remove(&atom);
         self.class_bytes.remove(&atom);
-    }
-}
-
-impl Class {
-    /// 名前の見える範囲を決める登録。互換層のシステムのクラス (モジュールが 0) は全体の登録にしない。
-    const fn registration(&self) -> sake_user32_core::classscope::Registration {
-        sake_user32_core::classscope::Registration { instance: self.instance, global: self.instance != 0 && self.style & CS_GLOBALCLASS != 0 }
     }
 }
 
@@ -395,7 +319,7 @@ mod tests {
         let key = class_key(b"SakeObserveWideClass".to_vec());
         let class = |encoding, proc_addr| Class {
             encoding, key: key.clone().into_boxed_slice(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
-            style: 0, window_extra: 0, icons: icon::ClassIcons::NONE, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
+            style: 0, window_extra: 0, icons: ClassIcons::NONE, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         };
         let atom = install(&mut user, "RegisterClassExW", class(Encoding::Wide, proc_addr)).unwrap().unwrap();
         assert_eq!(user.find_class(&class_key(b"sakeobservewideclass".to_vec()), owner), Some(atom));

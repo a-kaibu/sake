@@ -115,7 +115,7 @@ pub const fn format_of(shape: Shape) -> PixelFormat {
     }
 }
 
-fn unmeasured() -> Halt {
+pub(super) fn unmeasured() -> Halt {
     Halt::Refused(GdiplusCase::UnmeasuredImage.into())
 }
 
@@ -131,7 +131,7 @@ const fn out_of_memory() -> Answer {
 }
 
 /// 読めた中身。測っていない作りは断り、読めなければ `None`。
-fn read_picture(data: &[u8]) -> Result<Option<Loaded>, Halt> {
+pub(super) fn read_picture(data: &[u8]) -> Result<Option<Loaded>, Halt> {
     match loaded::load(data) {
         Ok(loaded) => Ok(Some(loaded)),
         Err(Refusal::Invalid) => Ok(None),
@@ -148,12 +148,12 @@ fn allocate(loaded: &Loaded, stream: u32, out: Va, data: Vec<u8>) -> Step<Wanted
     }
 }
 
-/// `block` に画素を写した絵を作り、流れへの参照があれば増やすのを頼む。
-fn keep(mut state: State<'_>, (stream, out): (u32, Va), loaded: &Loaded, block: u32) -> Result<Step<Wanted, Loading>, Halt> {
+/// `block` に読めた絵の画素を写して画素の表に加え、番号を返す。大きさが決まらなければ `None`。
+pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<Option<u32>, Halt> {
     state.pixels.insert(block);
     let format = format_of(loaded.shape);
     let size = Size { width: loaded.size.0, height: loaded.size.1 };
-    let Some((stride, _)) = owned_size(format, size) else { return Ok(Step::Done(answer(Status::OutOfMemory))) };
+    let Some((stride, _)) = owned_size(format, size) else { return Ok(None) };
     let plane = Plane { format, width: size.width, height: size.height, stride, scan0: block };
     for (y, row) in (0..plane.height).zip(&loaded.rows) {
         let kept = row.get(..plane.span(plane.width)).ok_or_else(unmeasured)?;
@@ -162,8 +162,16 @@ fn keep(mut state: State<'_>, (stream, out): (u32, Va), loaded: &Loaded, block: 
     let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
     let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        sheet.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds, file: None });
         sheet.resized = !loaded.natural;
+    }
+    Ok(Some(key))
+}
+
+/// `block` に画素を写した絵を作り、流れへの参照があれば増やすのを頼む。
+fn keep(mut state: State<'_>, (stream, out): (u32, Va), loaded: &Loaded, block: u32) -> Result<Step<Wanted, Loading>, Halt> {
+    let Some(key) = lay(&mut state, loaded, block)? else { return Ok(Step::Done(answer(Status::OutOfMemory))) };
+    if let Some(sheet) = state.sheets.held.get_mut(&key) {
+        sheet.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds, file: None });
     }
     if loaded.holds > 0 {
         return Ok(Step::Ask(Wanted::Hold { stream, times: loaded.holds }, Loading::Holding { sheet: key, out }));

@@ -14,7 +14,7 @@ struct World {
 
 impl World {
     fn new() -> Self {
-        let brush = BitmapBrush { look: Look::PLAIN, modes: Modes::PLAIN, bitmap: 0 };
+        let brush = BitmapBrush { look: Look::PLAIN, modes: Modes::PLAIN, bitmap: 0, source: None };
         World { brush, refs: (2..=5).map(|at| (at, 1)).collect() }
     }
 }

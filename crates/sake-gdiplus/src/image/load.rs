@@ -2,22 +2,16 @@
 //! [`sake_gdiplus_core::image::stream`]。
 
 use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_gdiplus_core::image::stream::{Got, LoadFromStream, Wanted, format_of};
-use sake_gdiplus_rules::loaded::Loaded;
-use sake_gdiplus_rules::pixel::palette::Palette;
+use sake_gdiplus_core::image::stream::{Got, LoadFromStream, Wanted};
 use sake_save::Save;
 use std::fmt::Debug;
 
 use crate::Gdiplus;
-use crate::cases::GdiplusCase;
-use crate::image::sheet::{self, Placed as _};
 use crate::image::view;
 use crate::needs;
-use crate::status::{Answer, Status};
 
 impl Carry<Gdiplus> for Wanted {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdiplus>, keep: Keep<N>) -> Result<Carried<Got, N>, End> {
@@ -59,21 +53,3 @@ pub static APIS: [Api; 4] = [
     api!(Gdiplus, "GdipCreateBitmapFromStream", narrow step(view) LoadFromStream),
     api!(Gdiplus, "GdipCreateBitmapFromStreamICM", narrow step(view) LoadFromStream),
 ];
-
-/// 読んだ絵の画素を写した新しい画素の番号。
-///
-/// # 契約
-/// - 拒む: 画素を確保できなければ OutOfMemory の答え、書けなければその答え、kome の失敗なら `End`
-/// - 後: 持ち直した形式の画素とパレットを持つ番号。読んだ元はまだ無い @test(sake::guests gdipload::the_default_host_matches_windows) @test(sake::guests gdipfile::the_default_host_matches_windows)
-pub(super) fn copied(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded) -> Result<Result<u32, Reply>, End> {
-    let format = format_of(loaded.shape);
-    let Some(plane) = sheet::fresh_plane(ctx, format, loaded.size)? else { return Ok(Err(Status::OutOfMemory.reply())) };
-    for (y, row) in (0..plane.height).zip(&loaded.rows) {
-        let kept = row.get(..plane.span(plane.width)).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredImage))?;
-        if let Err(reply) = ctx.write_or_raise(plane.place(0, y).0, kept)? {
-            return Ok(Err(reply));
-        }
-    }
-    let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
-    Ok(Ok(sheet::add_sheet(ctx, api, (plane, palette, true))?))
-}

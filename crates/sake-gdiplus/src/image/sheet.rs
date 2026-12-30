@@ -10,50 +10,13 @@ use sake::end::{Broken, End};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_gdiplus_core::image::leave::Discard;
 use sake_save::Save;
-use sake::win::api::unsupported;
-use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use crate::Gdiplus;
-use sake_gdiplus_rules::pixel::format::PixelFormat;
-use sake_gdiplus_rules::pixel::plane::packed_size;
-pub(crate) use sake_gdiplus_rules::pixel::plane::Plane;
-use sake_geom::Size;
-use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::needs;
 
 mod held;
 
-pub(crate) use held::fresh_plane;
 
-use sake_gdiplus_core::image::create::MOST_SIDE;
 
-pub(crate) use sake_gdiplus_core::paint::Placed;
 
-pub(crate) use sake_gdiplus_core::image::sheets::{Sheet, Sheets, Source};
-
-/// 番号 `key` の画素が表に無いときの失敗。
-pub(crate) const fn lost() -> End {
-    End::Broken(Broken::State("絵の画素が表に無い"))
-}
-
-/// 番号 `key` の画素を書き換えるために借りる。
-///
-/// # 契約
-/// - 拒む: 表に無ければ内部の不変条件の違反
-/// - 後: その画素 @test(sake::guests gdiplock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<&mut Sheet, End>)]
-pub(crate) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx mut Sheet, End> {
-    ctx.dll_mut().sheets.held.get_mut(&key).ok_or(lost())
-}
-
-/// 新しい画素 `plane` を表に加える。
-///
-/// # 契約
-/// - 拒む: 番号が尽きれば `ObjectsRunOut` の `End`
-/// - 後: 一つの絵が使う、貸し出していない画素の番号 @test(sake::guests gdipshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Plane, Palette, bool)) -> Result<u32, End>)]
-pub(crate) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plane, palette, owned): (Plane, Palette, bool)) -> Result<u32, End> {
-    let Some(key) = ctx.dll_mut().sheets.add(plane, palette, owned) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
-    Ok(key)
-}
+pub(crate) use sake_gdiplus_core::image::sheets::Sheets;
