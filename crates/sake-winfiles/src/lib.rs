@@ -3,6 +3,7 @@
 pub use sake_kernel32_core::files::attributes;
 pub mod directories;
 pub mod files;
+pub mod info;
 pub mod locking;
 pub mod longname;
 pub mod path;
