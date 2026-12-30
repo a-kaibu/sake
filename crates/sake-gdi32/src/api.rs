@@ -4,8 +4,8 @@
 use crate::cases::Gdi32Case;
 use kome::Resource;
 
-use sake_gdi32_core::drawing::{self, dib};
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, blitting, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pixelwise, clipping, drawing_lent};
+use sake_gdi32_core::drawing::{self, dib, shaped, transfer};
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, gradient_fill, blitting, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pixelwise, clipping, drawing_lent};
 use sake_gdi32_core::clipping;
 use sake_gdi32_core::dc::flushing;
 use sake_gdi32_core::dibsection::calls::{CreateDibSection, Sections};
@@ -42,11 +42,11 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PatBlt", pure(drawing_lent) drawing::pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
     api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
-    api!(Gdi32, "BitBlt", portable bit_blt),
-    api!(Gdi32, "MaskBlt", mask_blt),
-    api!(Gdi32, "PlgBlt", plg_blt),
+    api!(Gdi32, "BitBlt", pure(blitting) transfer::bit_blt),
+    api!(Gdi32, "MaskBlt", narrow pure(blitting) shaped::mask_blt),
+    api!(Gdi32, "PlgBlt", narrow pure(blitting) shaped::plg_blt),
     api!(Gdi32, "GdiGradientFill", portable gradient_fill),
-    api!(Gdi32, "StretchBlt", portable stretch_blt),
+    api!(Gdi32, "StretchBlt", pure(blitting) transfer::stretch_blt),
     api!(Gdi32, "StretchDIBits", narrow pure(blitting) dib::stretch_di_bits),
     api!(Gdi32, "SetDIBitsToDevice", narrow pure(blitting) dib::set_di_bits_to_device),
     api!(Gdi32, "LineTo", portable line_to),

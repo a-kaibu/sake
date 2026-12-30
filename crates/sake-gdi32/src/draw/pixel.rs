@@ -79,11 +79,3 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
     let (gdi, _, _, env) = ctx.layers();
     blt::source_pixels(gdi, &mut sake::win::step::Guest::new(env, process), source, from, to).map_err(|halt| stopped(api, halt))
 }
-
-/// 転送元の DC と DIB。
-pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
-    if handle == 0 {
-        return Err(unsupported(api, Gdi32Case::RopWithSourceNullDc));
-    }
-    source_target(ctx, api, handle)
-}
