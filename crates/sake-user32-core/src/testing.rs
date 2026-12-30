@@ -1,12 +1,15 @@
 //! 試験で使う値の作り方。
 
-use kome::{InstanceId, ThreadId};
+use kome::{InstanceId, ProcessId, ThreadId};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::{Point, Rect};
 use sake_host::screen::Screen;
+use sake_ordered::BTreeMap;
 use sake_text::Wide;
 use sake_winapi::args::Hwnd;
+use sake_winapi::guest::Guest;
 
+use crate::stray::{ComboLists, ImeNumbers, Strays};
 use crate::window::{Family, Life, NewWindow};
 use crate::windows::Windows;
 
@@ -30,4 +33,38 @@ pub(crate) fn windows_in(opened: impl IntoIterator<Item = (Hwnd, u32, Family, Ve
         windows.open(&mut surfaces, hwnd, new);
     }
     windows
+}
+
+/// 開く一覧も IME のウィンドウも無い状態。
+struct Nothing;
+
+impl ComboLists for Nothing {
+    fn combo_list(&self, _: Hwnd) -> bool {
+        false
+    }
+}
+
+impl ImeNumbers for Nothing {
+    fn ime_window(&self, _: Hwnd) -> bool {
+        false
+    }
+}
+
+/// 表に無いハンドルを持たない状態。
+pub(crate) const fn no_strays() -> Strays<'static> {
+    Strays { combo: &Nothing, ime: &Nothing }
+}
+
+/// `at` から 128 バイトを 0xAA にし、初めに `words` を置いたメモリ。
+pub(crate) fn memory_at(at: u32, words: &[u32]) -> BTreeMap<u32, u8> {
+    let mut memory: BTreeMap<u32, u8> = (at..at.wrapping_add(128)).map(|at| (at, 0xAA)).collect();
+    for (byte, at) in words.iter().flat_map(|word| word.to_le_bytes()).zip(at..) {
+        memory.insert(at, byte);
+    }
+    memory
+}
+
+/// `memory` を持つ一つ目のプロセスのメモリ。
+pub(crate) fn guest_of(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
+    Guest::new(memory, ProcessId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1)))
 }

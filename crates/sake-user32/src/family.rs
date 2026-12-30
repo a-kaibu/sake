@@ -1,29 +1,29 @@
-//! ウィンドウの家族 (親と子): GetWindow・GetDlgCtrlID・GetClassNameA・MapWindowPoints・IsWindowEnabled・
-//! EnableWindow と、子のウィンドウの並び・座標・見え方の規則。
+//! ウィンドウの家族 (親と子): EnableWindow と、子のウィンドウの並び・座標・見え方の規則。表の行のうち尋ねる関数の処理は
+//! [`sake_user32_core::inquiry`] にある。
 //!
-//! 子のウィンドウはダイアログ ([`super::dialog`]) が作る。子の並び ([`super::Window::children`]) は Z 順の上からで、
-//! Windows 実機 (guest/dialog.golden) の GW_CHILD・GW_HWNDNEXT はテンプレートの項目の順に辿る。子の長方形も親と同じ
-//! 画面の座標で持つ。子は自分の WS_VISIBLE と、親から上の全てが見えるときだけ見える (IsWindowVisible)。
+//! 子のウィンドウはダイアログ ([`super::dialog`]) が作る。子の長方形も親と同じ画面の座標で持つ。子は自分の WS_VISIBLE と、
+//! 親から上の全てが見えるときだけ見える (IsWindowVisible)。
 
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::args::{Bool32, DataLength, Number};
-use crate::cases::User32Case;
+use sake::win::api::{Api, FALSE, TRUE};
+use sake::win::args::Bool32;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake_user32_core::{mapping, styles};
+use sake_user32_core::mapping;
 pub(super) use sake_user32_core::styles::WS_DISABLED;
 pub(super) use sake_user32_core::ancestry::{parent_answer, parent_word};
-use sake::win::{Reply, state};
+use sake::win::Reply;
 use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
+use crate::frame::FrameEra;
 
 pub(super) use sake_user32_core::window::Family;
+pub(super) use sake_user32_core::inquiry::owner;
+use sake_user32_core::inquiry::{self, View};
+use sake_user32_core::stray::Strays;
 
 /// ウィンドウの手続きの持ち主。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -83,16 +83,52 @@ impl Role {
 #[cfg(target_pointer_width = "64")]
 const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 
+/// 尋ねる関数の借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let process = ctx.process();
+    let core = ctx.core();
+    let (padded, code_page) = (FrameEra::of(core.subsystem_version).map(|era| era == FrameEra::Padded), core.code_page);
+    let (user, _, _, env) = ctx.layers();
+    let user: &User = user;
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    View { windows: &user.windows, strays, facts: user, screen: user.desktop.screen(), padded, code_page, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl inquiry::Facts for User {
+    fn class(&self, atom: u16) -> Option<(&[u8], Encoding)> {
+        self.local.classes.get(&atom).map(|class| (class.name.as_slice(), class.encoding))
+    }
+
+    fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
+        User::encoding(self, hwnd)
+    }
+
+    fn combo_list_window(&self, hwnd: Hwnd) -> bool {
+        self.roles.of(hwnd).combo_list()
+    }
+
+    fn listing(&self) -> Vec<Hwnd> {
+        User::listing(self)
+    }
+
+    fn active(&self) -> Option<Hwnd> {
+        self.desktop.activation.active()
+    }
+}
+
 /// 家族の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 11] = [
     row!(User32, "SetParent", super::reparent::set_parent),
-    row!(User32, "GetWindow", portable get_window),
+    row!(User32, "GetWindow", pure(view) inquiry::get_window),
     row!(User32, "GetDlgCtrlID", portable ids::get_dlg_ctrl_id, crate::frame::FirstUse::SIZED),
-    row!(User32, "GetClassNameA", portable get_class_name_a),
-    row!(User32, "GetClassNameW", portable get_class_name_w),
-    row!(User32, "MapWindowPoints", portable map_window_points),
-    row!(User32, "IsWindowEnabled", portable is_window_enabled),
+    row!(User32, "GetClassNameA", pure(view) inquiry::get_class_name_a),
+    row!(User32, "GetClassNameW", pure(view) inquiry::get_class_name_w),
+    row!(User32, "MapWindowPoints", pure(view) inquiry::map_window_points),
+    row!(User32, "IsWindowEnabled", pure(view) inquiry::is_window_enabled),
     row!(User32, "EnableWindow", portable enable_window),
+    row!(User32, "GetWindowInfo", pure(view) inquiry::info::get_window_info),
+    row!(User32, "RealGetWindowClassA", pure(view) inquiry::info::real_get_window_class_a),
+    row!(User32, "RealGetWindowClassW", pure(view) inquiry::info::real_get_window_class_w),
 ];
 
 /// WS_CHILD。
@@ -101,52 +137,6 @@ pub(super) const WS_CHILD: u32 = 0x4000_0000;
 pub(super) const WM_ENABLE: u32 = 0x000A;
 /// WM_CANCELMODE。
 pub(super) const WM_CANCELMODE: u32 = 0x001F;
-
-/// GetWindow の GW_HWNDFIRST。
-const GW_HWNDFIRST: u32 = 0;
-/// GW_HWNDLAST。
-const GW_HWNDLAST: u32 = 1;
-/// GW_HWNDNEXT。
-const GW_HWNDNEXT: u32 = 2;
-/// GW_HWNDPREV。
-const GW_HWNDPREV: u32 = 3;
-/// GW_OWNER。
-const GW_OWNER: u32 = 4;
-/// GW_CHILD。
-const GW_CHILD: u32 = 5;
-
-/// 子の並び `siblings` の中の `hwnd` から、GetWindow の `cmd` (GW_HWNDFIRST・GW_HWNDLAST・GW_HWNDNEXT・GW_HWNDPREV) が指す兄弟。
-///
-/// # 契約
-/// - 拒む: `hwnd` が並びに無いか、兄弟を指さない `cmd` なら `NotSibling`
-/// - 後: 最初・最後・次・前の兄弟 (無ければ `Ok(None)`) @test(sibling_steps_follow_the_child_order) @kani(user_family_sibling_step)
-pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Result<Option<Hwnd>, NotSibling> {
-    let at = siblings.iter().position(|entry| *entry == hwnd).ok_or(NotSibling)?;
-    match cmd {
-        GW_HWNDFIRST => Ok(siblings.first().copied()),
-        GW_HWNDLAST => Ok(siblings.last().copied()),
-        GW_HWNDNEXT => Ok(at.checked_add(1).and_then(|next| siblings.get(next)).copied()),
-        GW_HWNDPREV => Ok(at.checked_sub(1).and_then(|prev| siblings.get(prev)).copied()),
-        _ => Err(NotSibling),
-    }
-}
-
-/// [`sibling`] が兄弟を辿れない (`hwnd` が並びに無いか、兄弟を指さない番号)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct NotSibling;
-
-/// GetWindow の GW_OWNER の答え。
-///
-/// # 契約
-/// - 拒む: 持ち主が無ければ `None`
-/// - 後: 持ち主のあるウィンドウは持ち主、子と持ち主の無いウィンドウは `None` (Windows 実機 guest/ownedpop.golden の owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
-#[must_use]
-pub(super) const fn owner(family: Family) -> Option<Hwnd> {
-    match family {
-        Family::Owned { owner } => Some(owner),
-        Family::Child { .. } | Family::Top => None,
-    }
-}
 
 /// 番号の語 (GetWindowLongA の GWL_ID と GetDlgCtrlID の答え)。
 ///
@@ -167,17 +157,6 @@ pub(super) const fn id_word(family: Family) -> u32 {
 #[must_use]
 pub(super) const fn listed(family: Family) -> bool {
     matches!(family, Family::Top | Family::Owned { .. })
-}
-
-/// GetClassNameA が書くバイト: 名前を `room` バイトまでで切り、NUL を足す。
-///
-/// # 契約
-/// - 後: 名前の先頭の min(長さ, `room`) バイトと NUL (Windows 実機 guest/dialog.golden の dlg.class) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_class_name_clipped)
-#[must_use]
-pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
-    let mut bytes: Vec<u8> = name.iter().take(room).copied().collect();
-    bytes.push(0);
-    bytes
 }
 
 /// 家族の位置 `family` のウィンドウが、WM_MOVE や WINDOWPOS の座標の元にする点 (画面の座標)。
@@ -283,137 +262,6 @@ pub(super) fn unlink(user: &mut User, hwnd: Hwnd) {
         && let Some(parent) = user.windows.get_mut(parent)
     {
         parent.children.retain(|child| *child != hwnd);
-    }
-}
-
-/// ウィンドウ `hwnd` のクライアントの左上の画面の座標 (0 はデスクトップの (0, 0))。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウなら `None`
-/// - 後: 0 なら (0, 0)、在るウィンドウはクライアントの左上 @test(sake::guests dialog::the_default_host_matches_windows)
-fn client_corner(user: &User, hwnd: u32) -> Option<(i32, i32)> {
-    if hwnd == 0 {
-        return Some((0, 0));
-    }
-    user.window(hwnd).map(|window| (window.client().left, window.client().top))
-}
-
-/// # 契約
-/// - 拒む: GW_ENABLEDPOPUP などの他の指定なら `End`
-/// - 後: 最上位のウィンドウの兄弟はこのプログラムの最上位のウィンドウの重なりの順の最初・最後・次・前 (guest/zorder.golden)。子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は [`owner`] (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number)) -> Result<Reply, End>)]
-fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Result<Reply, End> {
-    const API: &str = "GetWindow";
-    let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    let found = match (cmd.0, window.family) {
-        (GW_CHILD, _) => window.children.first().copied(),
-        (GW_OWNER, family) => owner(family),
-        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
-            let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
-            sibling(&parent.children, hwnd, cmd.0).map_err(|NotSibling| state("親の子の並びに子が無い"))?
-        }
-        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top | Family::Owned { .. }) => {
-            sibling(&ctx.dll().listing(), hwnd, cmd.0).map_err(|NotSibling| state("重なりの順に最上位のウィンドウが無い"))?
-        }
-        _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
-    };
-    Ok(Reply::Return(found.map(|found| found.0).absent(Absent::NotFound, 0)))
-}
-
-/// # 契約
-/// - 拒む: [`get_class_name`] の拒むもの、W で登録したクラス (A 版の名前への変換を測っていない) なら `End`
-/// - 後: [`get_class_name`] の A 版 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
-fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
-    get_class_name(ctx, "GetClassNameA", Encoding::Ansi, args)
-}
-
-/// # 契約
-/// - 拒む: [`get_class_name`] の拒むもの、A で登録したクラス (W 版の名前への変換を測っていない) なら `End`
-/// - 後: [`get_class_name`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
-fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
-    get_class_name(ctx, "GetClassNameW", Encoding::Wide, args)
-}
-
-/// # 契約
-/// - 拒む: 大きさが 0、関数と文字種の違うクラス、コンボボックスの開く一覧なら `End`
-/// - 後: クラスの名前 (登録した綴り) を大きさ -1 単位 (A 版はバイト、W 版は UTF-16 の単位) までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
-fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
-    let full = if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
-        super::imewnd::CLASS
-    } else {
-        let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
-            Ok(window) => window,
-            Err(reply) => return Ok(reply),
-        };
-        let atom = window.atom;
-        if atom == 0 && ctx.dll().roles.of(hwnd).combo_list() {
-            return Err(unsupported(api, User32Case::ComboListWindow));
-        }
-        let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-        if class.encoding != encoding && ctx.dll().encoding(hwnd) != Some(encoding) {
-            return Err(unsupported(api, User32Case::WideClassName));
-        }
-        &class.name
-    };
-    let room = size.0.checked_sub(1).ok_or(unsupported(api, User32Case::ZeroSizeBuffer))?;
-    let name = clipped_name(full, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
-    let count = u32::try_from(name.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
-    let bytes = match encoding {
-        Encoding::Ansi => name,
-        // W のクラスの名前は ASCII だけを登録するので、バイトがそのまま単位の値になる。
-        Encoding::Wide => name.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
-    };
-    if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(count))
-}
-
-/// MapWindowPoints の点の数の上限 (それを超える数は読まない)。
-const POINTS_LIMIT: u32 = 0x1000;
-
-/// # 契約
-/// - 拒む: [`POINTS_LIMIT`] を超える点の数なら `End`
-/// - 後: 元と先のクライアントの左上の差 (0 はデスクトップ) を点に足して書き、差の x を下位、y を上位の 16 ビットにした値を返す (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。読み書きできなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Va, DataLength)) -> Result<Reply, End>)]
-fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hwnd, Hwnd, Va, DataLength)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if count.0 > POINTS_LIMIT {
-        return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
-    }
-    let Some(start) = client_corner(ctx.dll(), from.0) else { return super::imewnd::missing(ctx, from.0, crate::imewnd::Answer(0)) };
-    let Some(end) = client_corner(ctx.dll(), to.0) else { return super::imewnd::missing(ctx, to.0, crate::imewnd::Answer(0)) };
-    let by = mapping::relative(super::Point { x: start.0, y: start.1 }, super::Point { x: end.0, y: end.1 });
-    let bytes = match abi::read_vec(ctx.core().process, ctx.env(), points, sake::guest::host_len(mapping::points_bytes(count.0))).or_raise(at)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    let moved = mapping::moved_points(&bytes, by);
-    if let Err(reply) = ctx.write_or_raise(points, &moved)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(mapping::point_word(by)))
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書く kome の失敗なら `End`
-/// - 後: WS_DISABLED が無ければ TRUE、あれば (IME のウィンドウも) FALSE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
-        return Ok(Reply::Return(FALSE));
-    }
-    match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
-        Ok(window) => Ok(Reply::Return(u32::from(styles::enabled(window.style)))),
-        Err(reply) => Ok(reply),
     }
 }
 

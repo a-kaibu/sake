@@ -1,35 +1,16 @@
 //! モニターの問い合わせの性質。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::Rect;
 use sake_host::screen::Screen;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Hmonitor, Hwnd};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{PRIMARY, View, chosen_for, get_monitor_info_a, get_monitor_info_w, monitor_from_rect, monitor_from_window};
-use crate::stray::{ComboLists, ImeNumbers, Strays};
-use crate::testing::windows_of;
+use crate::testing::{guest_of, memory_at, no_strays, windows_of};
 use crate::windows::Windows;
-
-/// 開く一覧も IME のウィンドウも無い状態。
-struct Nothing;
-
-impl ComboLists for Nothing {
-    fn combo_list(&self, _: Hwnd) -> bool {
-        false
-    }
-}
-
-impl ImeNumbers for Nothing {
-    fn ime_window(&self, _: Hwnd) -> bool {
-        false
-    }
-}
 
 const AT: u32 = 0x0001_0000;
 const OWN: Hwnd = Hwnd(2);
@@ -43,17 +24,13 @@ struct World {
 impl World {
     /// `AT` から 128 バイトを 0xAA にし、初めに `words` を置く。
     fn new(words: &[u32]) -> Self {
-        let mut memory: BTreeMap<u32, u8> = (AT..AT.wrapping_add(128)).map(|at| (at, 0xAA)).collect();
-        for (byte, at) in words.iter().flat_map(|word| word.to_le_bytes()).zip(AT..) {
-            memory.insert(at, byte);
-        }
+        let memory = memory_at(AT, words);
         Self { memory, windows: windows_of(&[(OWN, 1)]) }
     }
 
     fn state(&mut self) -> View<'_> {
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let guest = Guest::new(&mut self.memory, process);
-        View { screen: Screen::Xga, work: Some(WORK), windows: &self.windows, strays: Strays { combo: &Nothing, ime: &Nothing }, guest }
+        let guest = guest_of(&mut self.memory);
+        View { screen: Screen::Xga, work: Some(WORK), windows: &self.windows, strays: no_strays(), guest }
     }
 
     fn word(&self, offset: u32) -> u32 {
