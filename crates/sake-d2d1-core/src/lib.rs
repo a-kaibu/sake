@@ -6,6 +6,7 @@
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod answers;
 pub mod arguments;
 pub mod bbrush;
 pub mod bitmaps;

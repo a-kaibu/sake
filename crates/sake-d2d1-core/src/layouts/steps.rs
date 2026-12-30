@@ -12,7 +12,8 @@ use sake_winapi::word::Word;
 
 use super::{CLIP, Compatible, Job, Laying, NO_SNAP, Stepped, Text, Waiting, done};
 use crate::cases::D2d1Case;
-use crate::drawing::{refused, succeeded};
+use crate::drawing::refused;
+use crate::answers::succeeded;
 use crate::paints::Painter;
 use crate::places::{Placed, word_at};
 
