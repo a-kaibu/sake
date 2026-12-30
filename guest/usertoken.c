@@ -21,6 +21,8 @@ IMPORT BOOL WINAPI GetUserProfileDirectoryW(HANDLE token, unsigned short *into, 
 
 #define ROOM 64u
 static volatile unsigned short directory[ROOM];
+/* 利用者の名前で変わる長さは、自分のトークンで問うた長さと同じかどうかを出力する。 */
+static DWORD needed;
 
 static void once(const char *shape, HANDLE token, unsigned short *into, DWORD *size) {
     DWORD i, changed = 0;
@@ -33,7 +35,8 @@ static void once(const char *shape, HANDLE token, unsigned short *into, DWORD *s
     put("\r\n");
     line(" ok", (DWORD)ok);
     line(" error", GetLastError());
-    if (size) line(" size", *size);
+    if (size && *size == needed) put(" size=needed\r\n");
+    else if (size) line(" size", *size);
     for (i = 0; i < ROOM; i++)
         if (directory[i] != 0x55) changed++;
     line(" changed", changed != 0);
@@ -57,6 +60,7 @@ void entry(void) {
     line("borrowed", (DWORD)DuplicateTokenEx(token, TOKEN_QUERY, NULL, 2, 2, &borrowed));
     line("primary", (DWORD)DuplicateTokenEx(token, TOKEN_IMPERSONATE, NULL, 2, 1, &primary));
     event = CreateEventA(NULL, 1, 0, NULL);
+    GetUserProfileDirectoryW(PSEUDO(-4), NULL, &needed);
     ask("null", NULL);
     ask("absent", PSEUDO(0x1234));
     ask("event", event);

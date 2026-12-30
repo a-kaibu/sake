@@ -221,3 +221,9 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - インスタンスの塊は、32 バイトの見出し、カウンターごとの 8 バイトの枠、名前の順で、大きさは 8 の倍数。同じ組・番号・名前 (大小を区別しない) は 183。
 - 値を書くのと消すのは、作った提供側と違うハンドルからもできる。
 - この process の組は利用側から見えず、PerfAddCounters は指定ごとに状態 4200 を書く。指定の Size は 40 以上で残り以下。PerfQueryCounterData は 48 バイトの見出しだけを返し、入れ物が足りなければ 8。
+
+## GetUserProfileDirectoryW に渡すトークン (guest/usertoken.golden、CI の windows-2025)
+
+- 読めるのは疑似ハンドル -4 と -6、なりすまし中の -5、TOKEN_QUERY のあるトークンのハンドル。
+- NULL は長さの有無によらず ERROR_INVALID_HANDLE。他は長さが NULL なら ERROR_INVALID_PARAMETER。
+- 他の値 (権利の足りないトークン、トークンでないハンドル、閉じたハンドル、なりすましていない -5) は ERROR_INVALID_HANDLE で、入れ物も長さも変えない。

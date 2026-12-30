@@ -1,1 +1,218 @@
-measure
+usertoken: start
+open=0x00000001
+narrow=0x00000001
+borrowed=0x00000001
+primary=0x00000001
+null
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000006
+ changed=0x00000000
+absent
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+event
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+process
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+thread
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+process token
+ buffer
+ ok=0x00000001
+ error=0x00000000
+ size=needed
+ changed=0x00000001
+ measure
+ ok=0x00000000
+ error=0x0000007a
+ size=needed
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+thread token
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+effective
+ buffer
+ ok=0x00000001
+ error=0x00000000
+ size=needed
+ changed=0x00000001
+ measure
+ ok=0x00000000
+ error=0x0000007a
+ size=needed
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+duplicate only
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+impersonate only
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+copy
+ buffer
+ ok=0x00000001
+ error=0x00000000
+ size=needed
+ changed=0x00000001
+ measure
+ ok=0x00000000
+ error=0x0000007a
+ size=needed
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+self=0x00000001
+impersonating thread token
+ buffer
+ ok=0x00000001
+ error=0x00000000
+ size=needed
+ changed=0x00000001
+ measure
+ ok=0x00000000
+ error=0x0000007a
+ size=needed
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+impersonating effective
+ buffer
+ ok=0x00000001
+ error=0x00000000
+ size=needed
+ changed=0x00000001
+ measure
+ ok=0x00000000
+ error=0x0000007a
+ size=needed
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+revert=0x00000001
+closed
+ buffer
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000040
+ changed=0x00000000
+ measure
+ ok=0x00000000
+ error=0x00000006
+ size=0x00000000
+ changed=0x00000000
+ no size
+ ok=0x00000000
+ error=0x00000057
+ changed=0x00000000
+usertoken: end
