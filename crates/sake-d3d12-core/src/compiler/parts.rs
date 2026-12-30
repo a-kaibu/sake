@@ -224,7 +224,12 @@ impl Operation for StripShader {
             Ok(container) => container,
             Err(value) => return done(value),
         };
-        let kept: Vec<Chunk> = container.chunks.iter().filter(|chunk| !stripped(flags.0, chunk.tag)).copied().collect();
+        let mut kept = Vec::new();
+        for &chunk in &container.chunks {
+            if !stripped(flags.0, chunk.tag) {
+                kept.push(chunk);
+            }
+        }
         give_container(&mut guest, &container, &kept, None, out)
     }
 
