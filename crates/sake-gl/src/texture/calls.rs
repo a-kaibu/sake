@@ -22,6 +22,21 @@ impl View<'_> {
     }
 }
 
+/// `glPrioritizeTextures(n, textures, priorities)`。負の数は GL_INVALID_VALUE。
+///
+/// # Errors
+///
+/// 読めない番地がある。
+pub fn prioritize_textures(mut state: View<'_>, (GlInt(count), names, priorities): (GlInt, Va, Va)) -> Result<Answer, Halt> {
+    let Some(count) = state.taken(|| u32::try_from(count).map_err(|_| GlError::InvalidValue)) else { return Ok(Answer::new(0)) };
+    for batch in (Batches { count, size: BATCH }).split() {
+        let named = state.words(names, batch)?;
+        let kept = state.words(priorities, batch)?.into_iter().map(f32::from_bits).collect();
+        state.prioritize(named, kept);
+    }
+    Ok(Answer::new(0))
+}
+
 /// `glGenTextures(n, textures)`。
 ///
 /// # 契約
