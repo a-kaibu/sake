@@ -16,11 +16,14 @@ macro_rules! row {
             ..ROW
         }
     }};
-    ($dll:ident, $name:literal, step($view:expr) $operation:ty) => {{
+    ($dll:ident, $name:literal, step($view:expr) $operation:ty) => {
+        row!($dll, $name, step($view) $operation, $crate::frame::FirstUse::UNMEASURED)
+    };
+    ($dll:ident, $name:literal, step($view:expr) $operation:ty, $first:expr) => {{
         const ROW: ::sake::win::api::Api = ::sake::win::api::api!($dll, $name, step($view) $operation);
         ::sake::win::api::Api {
             call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $crate::frame::FirstUse::UNMEASURED)?;
+                $crate::saw(loans, win, $first)?;
                 (ROW.call.0)(loans, win, env, call)
             }),
             ..ROW

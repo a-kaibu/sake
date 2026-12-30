@@ -34,7 +34,7 @@ use super::super::caption::GWL_STYLE;
 use super::super::derived::restyle;
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Done, Send, Step};
-use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH, title_count};
+use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH, title_count, TitleRoom};
 use super::super::{Hwnd, Role};
 use super::super::Encoding;
 use super::{Inherited, Holder, application, holder, measured_style, text_at};
@@ -128,7 +128,7 @@ fn get_text(ctx: &mut Ctx<'_, '_, User>, holder: Holder, size: u32, buffer: u32)
     let combo = state_of(ctx.dll_mut(), holder)?;
     let chosen = combo.selected.and_then(|index| combo.items.get(sake::guest::host_len(index))).cloned().absent(Absent::Unset, Vec::new());
     let length = u32::try_from(chosen.len()).map_err(|_| sake::win::state("項目の長さが 32 ビットを超えた"))?;
-    let Some(count) = title_count(Encoding::Ansi, length, size) else {
+    let Some(count) = title_count(Encoding::Ansi, TitleRoom { len: length, size }) else {
         return Ok(Reply::Return(0));
     };
     let mut copied: Vec<u8> = chosen.into_iter().take(sake::guest::host_len(count)).collect();

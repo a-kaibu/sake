@@ -1,12 +1,14 @@
 //! 題名を写す数と、文字を運ぶメッセージの証明。
 
+use sake_kernel32_core::encoding::Encoding;
+
 /// 題名を写す単位の数: 大きさ 0 は写さず、A 版の負は 0、他は入れ物の終わりの 0 の分を除いて収まるだけ。任意の文字種・長さ・大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_title_count() {
     let (wide, len, size): (bool, u32, u32) = kani::any();
-    let encoding = if wide { super::Encoding::Wide } else { super::Encoding::Ansi };
-    match super::title_count(encoding, len, size) {
+    let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
+    match super::title_count(encoding, super::Room { len, size }) {
         None => assert!(size == 0),
         Some(count) if !wide && size > i32::MAX.cast_unsigned() => assert!(count == 0),
         Some(count) => assert!(count <= len && count < size && (count == len || count == size - 1)),
