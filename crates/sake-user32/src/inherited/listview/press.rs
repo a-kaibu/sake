@@ -10,20 +10,15 @@ use sake_save::Save;
 use sake_user32_core::listview::keys::{Held, Listing};
 use sake_user32_core::listview::label;
 use sake_user32_core::listview::mouse::{self, Button, Clicked, Focusing};
+use sake_user32_core::listview::press::{self, Pushed};
 use sake_user32_core::listview::scroll::Width;
 use sake_user32_core::listview::{self as model, Change, Plan};
 
-use super::{API, LVN_ITEMACTIVATE, Act, Note, view::height_of, view::hit_item, notify, state::state_of, step_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU, WM_LBUTTONDBLCLK, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN};
+use super::{API, LVN_ITEMACTIVATE, Act, Note, view::height_of, view::hit_item, notify, state::state_of, step_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU};
 use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Send, Step, Words};
 
-const LVN_BEGINDRAG: u32 = 0xFFFF_FF93;
-const LVN_BEGINRDRAG: u32 = 0xFFFF_FF91;
-const NM_CLICK: u32 = 0xFFFF_FFFE;
-const NM_DBLCLK: u32 = 0xFFFF_FFFD;
-const NM_RCLICK: u32 = 0xFFFF_FFFB;
-const NM_RDBLCLK: u32 = 0xFFFF_FFFA;
 const NM_RELEASEDCAPTURE: u32 = 0xFFFF_FFF0;
 
 /// ボタンが離れるのを待つ一覧。
@@ -127,19 +122,14 @@ const fn uncaptured(hwnd: Hwnd) -> Step {
 /// ボタンを押すメッセージ: 押した所の手順を行い、要るなら離れるのを待つ。
 pub(super) fn button_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    // ラベルを編集できる一覧の押し方は、編集の始まりを測るまで扱わない。
-    if list.edit_labels {
-        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
-    }
-    if list.pressing.is_some() {
-        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
-    }
+    press::pressable(press::List { edit_labels: list.edit_labels, waiting: list.pressing.is_some() }).map_err(|case| unsupported(API, case))?;
     let at = mouse::position(lparam);
+    let pushed = press::pushed(message);
     let mouse = Mouse {
         x: at.x,
         y: at.y,
-        right: matches!(message, WM_RBUTTONDOWN | WM_RBUTTONDBLCLK),
-        double: matches!(message, WM_LBUTTONDBLCLK | WM_RBUTTONDBLCLK),
+        right: pushed.right,
+        double: pushed.double,
         held: mouse::keys_held(wparam),
     };
     let thread = ctx.thread();
@@ -188,19 +178,13 @@ fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<
     }
     let screen = mouse::on_screen(Point { x: corner.left, y: corner.top }, Point { x: at_x, y: at_y });
     if found.tells {
-        let code = match (right, double) {
-            (false, false) => NM_CLICK,
-            (false, true) => NM_DBLCLK,
-            (true, false) => NM_RCLICK,
-            (true, true) => NM_RDBLCLK,
-        };
-        let note = Note::Clicked { code, item: index, subitem, x: at_x, y: at_y, flags };
-        let menu = right && !double;
-        tail.push(notify(list, hwnd, note, if menu { Check::Answer } else { Check::Nothing }));
-        if menu {
+        let notices = press::notices(Pushed { right, double }, item.is_some());
+        let note = Note::Clicked { code: notices.click, item: index, subitem, x: at_x, y: at_y, flags };
+        tail.push(notify(list, hwnd, note, if notices.menu { Check::Answer } else { Check::Nothing }));
+        if notices.menu {
             tail.push(then(hwnd, Act::Press(Press::Context { x: screen.x, y: screen.y })));
         }
-        if double && !right && item.is_some() {
+        if notices.activate {
             tail.push(notify(list, hwnd, Note::Clicked { code: LVN_ITEMACTIVATE, item: index, subitem, x: at_x, y: at_y, flags }, Check::Nothing));
         }
     }
@@ -209,7 +193,7 @@ fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<
         for phase in phases {
             steps.push(step_of(hwnd, phase));
         }
-        let code = if right { LVN_BEGINRDRAG } else { LVN_BEGINDRAG };
+        let code = press::drag_code(right);
         steps.push(notify(list, hwnd, Note::Dragging { code, item: index, x: at_x, y: at_y }, Check::Nothing));
         steps
     });
