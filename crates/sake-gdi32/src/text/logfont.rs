@@ -62,7 +62,7 @@ impl Written {
 
     /// 欄 `field` の NUL の前の単位。
     fn field(&self, field: Field) -> &[u16] {
-        let all = self.names.get(field.start..field.start.saturating_add(field.units)).absent_default(Absent::PastEnd);
+        let all = self.names.get(field.start..).and_then(|rest| rest.get(..field.units)).absent_default(Absent::PastEnd);
         before_nul(all)
     }
 

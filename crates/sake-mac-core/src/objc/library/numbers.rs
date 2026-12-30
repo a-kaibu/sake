@@ -1,6 +1,7 @@
 //! ホストの呼び出しの番号の順。
 
-use super::{Call, Method, Named};
+use super::{Call, Named};
+use crate::appkit::library::Method;
 use crate::foundation::library::{Info, Text};
 
 /// 番号の順。

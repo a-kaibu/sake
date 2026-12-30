@@ -4,10 +4,8 @@
 use super::bind::takes_frequency;
 use super::clear::clipped;
 use sake_d3d9_core::d3d9::copy::{extent};
-use super::declaration::plain_element;
 use super::device::dialog_answer;
 use super::image::Shape;
-use super::query::Asked;
 use super::texture::{Form, Place};
 use sake_raster::geom::Rect;
 
@@ -40,18 +38,6 @@ fn d3d9_clear_rects() {
         None => assert!(!both),
     }
 }
-
-/// 受ける頂点の要素は、流れ 0 の、4 の倍数の位置の、浮動小数か色の、既定の方法の要素だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_plain_elements() {
-    let (stream, offset): (u16, u16) = (kani::any(), kani::any());
-    let [kind, method, usage, index]: [u8; 4] = kani::any();
-    let place = u32::from(offset) << 16 | u32::from(stream);
-    let form = u32::from_le_bytes([kind, method, usage, index]);
-    assert_eq!(plain_element([place, form]), stream == 0 && offset % 4 == 0 && kind <= 4 && method == 0 && usage <= 13);
-}
-
 /// 場面の中だけ断る。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -67,18 +53,4 @@ fn d3d9_stream_frequencies() {
     let (stream, setting): (u32, u32) = (kani::any(), kani::any());
     let (indexed, instanced) = (setting >> 30 & 1 == 1, setting >> 31 == 1);
     assert_eq!(takes_frequency(stream, setting), setting != 0 && !(indexed && instanced) && !(instanced && stream == 0));
-}
-
-/// クエリの種類の語は往復し、作れるのは六つだけで、答えは種類の決まった大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_query_kinds() {
-    let word: u32 = kani::any();
-    match Asked::from_word(word) {
-        Some(asked) => {
-            assert_eq!(asked.word(), word);
-            assert_eq!(asked.size(), if word == 19 { 20 } else if word == 10 || word == 12 { 8 } else { 4 });
-        }
-        None => assert!(word < 8 || (word > 12 && word != 19)),
-    }
 }

@@ -1,6 +1,6 @@
 # 意図した写し: 種類<TAB>場所 (パス#名前、空白で区切る)<TAB>理由。sake-lint の dup が照合する。
 fragment	crates/sake-gdi32/src/draw/blit.rs#bit_blt crates/sake-gdi32/src/draw/blit.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
-exact	crates/sake-cpu/src/exec/context.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec.rs#Ctx<'_,B>::flags	フラグの更新 (Update::apply) は sake-cpu の一つを使い、残りは CPU ごとに別の型の文脈へ書く 2 文だけ。意図した写し
+exact	crates/sake-cpu/src/exec/context.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec/operand.rs#Ctx<'_,B>::flags	フラグの更新 (Update::apply) は sake-cpu の一つを使い、残りは CPU ごとに別の型の文脈へ書く 2 文だけ。意図した写し
 fragment	crates/sake-cpu/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と状態の型が CPU ごとに違う。意図した写し
 fragment	crates/sake-cpu/src/exec/execute.rs#Ctx<'_,B>::execute crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::execute	演算の式は sake-cpu の alu に抽出済みで、残りは命令の種類ごとに読んで書く腕の並び。値の幅と命令の型が違う。意図した写し
 fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-linux/tests/files/calls.rs#number crates/sake-mac/tests/calls/lines.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
@@ -33,5 +33,6 @@ exact	crates/sake-geom/src/tests.rs#shifted crates/sake-user32-core/src/corners.
 exact	crates/sake-kernel32-core/src/testing.rs#process crates/sake-shell32-core/src/change/tests.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない
 exact	crates/sake-advapi32-core/src/lsa/by_name.rs#LookupNames::resume crates/sake-advapi32-core/src/lsa/by_name.rs#LookupNames2::resume crates/sake-advapi32-core/src/lsa/by_sid.rs#LookupSids::resume crates/sake-advapi32-core/src/lsa/query.rs#QueryInformationPolicy::resume crates/sake-advapi32-core/src/lsa/rights.rs#EnumerateAccountRights::resume	割り当ての後の続きは call の finish の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
 fragment	crates/sake-advapi32-core/src/lsa/query.rs#QueryInformationPolicy::start crates/sake-advapi32-core/src/lsa/rights.rs#EnumerateAccountRights::start	ハンドルの確かめは call の granted に抽出済みで、残りは断るときに NTSTATUS をそのまま答える形だけ。確かめる順と書く所は関数ごとに違う。意図した写し
-exact	crates/sake-rpcrt4-core/src/uuid/tests.rs#guest crates/sake-user32-core/src/dpi/sizes/tests.rs#guest crates/sake-wtsapi32-core/src/server/tests.rs#guest	試験のゲストを作る一行。純粋な crate の試験は互いに依存せず、試験の支えのために crate の依存を増やさない
 exact	crates/sake-d3d9-core/src/d3d8/held/tests.rs#Thing::remains crates/sake-d3d9-core/src/d3d8/lock/tests.rs#Face::remains crates/sake-d3d9-core/src/d3d8/resource/tests.rs#Thing::remains crates/sake-d3d9-core/src/d3d8/surfaces/tests.rs#Held::remains	試験の別々の偽の種類が Counting の約束を満たす一行で、どちらも消すと何も残さない。意図した写し
+exact	crates/sake-advapi32-core/src/testing.rs#process crates/sake-shlwapi-core/src/testing.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない
+exact	crates/sake-dnsapi-core/src/tests.rs#wide crates/sake-shlwapi-core/src/spec/calls/tests.rs#wide	試験で UTF-16 の文字列のバイトを作る一行。試験の支えのために crate の依存を増やさない

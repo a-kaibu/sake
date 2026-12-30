@@ -12,17 +12,13 @@ use sake_geom::{Point, Rect, Size};
 
 use super::HeldFont;
 use crate::Gdi;
+use sake_gdi32_core::scaling::{Rows, Span};
 use crate::text::glyphform::{self, Form, LineBox, Shade};
 use crate::text::shaping::machine_kerns;
 use crate::text::{TextDc, system, sysfont_of};
 
 #[cfg(test)]
 mod tests;
-
-/// 行の箱の下端と上端 (基線が原点、上が正)。
-fn lines_of(ascent: i32, descent: i32) -> Option<LineBox> {
-    Some(LineBox { bottom: i64::from(descent).checked_neg()?, top: i64::from(ascent) })
-}
 
 /// 字の形の箱と、濃さ `level` で直した画素。
 fn inked(form: &Form, level: impl Fn(u8) -> u8) -> Option<Inked> {
@@ -91,7 +87,7 @@ impl Gdi {
     pub fn held_line(&self, held: HeldFont) -> Option<HeldLine> {
         let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
         let metrics = system::metrics(&self.system, face, logical).ok()?;
-        Some(HeldLine { height: metrics.ascent.checked_add(metrics.descent)?, ascent: metrics.ascent, average: metrics.average })
+        Some(HeldLine { height: Rows { ascent: metrics.ascent, descent: metrics.descent }.height()?, ascent: metrics.ascent, average: metrics.average })
     }
 
     /// `held` のフォントの文字 `unit` の送り幅 (画素)。面に無い字は 0。
@@ -122,8 +118,8 @@ impl Gdi {
                 continue;
             }
             let boxed = self.held_glyph_box(held, self.held_glyph_index(held, unit)?)?;
-            let right = boxed.origin.x.checked_add(boxed.size.width)?;
-            found.push(boxed.origin.x < 0 || right > self.held_advance(held, unit)?);
+            let ink = Span { left: boxed.origin.x, width: boxed.size.width };
+            found.push(ink.overhangs(self.held_advance(held, unit)?)?);
         }
         Some(found)
     }
@@ -194,11 +190,14 @@ impl Gdi {
             if hinted.contours.iter().all(Vec::is_empty) {
                 return Some(Inked::blank());
             }
-            let lines = lines_of(metrics.ascent, metrics.descent)?;
+            let lines = LineBox::from(Rows { ascent: metrics.ascent, descent: metrics.descent });
             return inked(&glyphform::form(&hinted, Shade::Bit, false, lines)?, |covered| if covered == 0 { 0 } else { u8::MAX });
         }
-        let lines = lines_of(metrics.ascent, metrics.descent)?;
+        let lines = LineBox::from(Rows { ascent: metrics.ascent, descent: metrics.descent });
         let (form, _) = glyphform::grayed(&found, glyph, Shade::Of16, lines).ok()?;
-        form.map_or_else(|| Some(Inked::blank()), |form| inked(&form, gray))
+        match form {
+            Some(form) => inked(&form, gray),
+            None => Some(Inked::blank()),
+        }
     }
 }

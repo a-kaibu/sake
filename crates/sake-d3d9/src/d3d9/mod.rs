@@ -49,15 +49,14 @@ pub(crate) mod validator;
 mod volume;
 pub mod vtables;
 
-use sake_ordered::BTreeMap;
-
+use sake_d3d9_core::common::table::Table;
 use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d9.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
 pub struct D3d9 {
     /// COM の区画の番地からオブジェクトへ。
-    objects: BTreeMap<u32, object::Object>,
+    objects: Table<object::Kind, object::Private>,
     /// Direct3DCreate9 が版を受けたことがあるか。
     accepted: bool,
     /// Direct3DCreate9 が版を拒んだことがあるか。

@@ -1446,10 +1446,13 @@ name = "sake-cabinet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
  "zlib-rs",
 ]
 
@@ -1691,10 +1694,14 @@ name = "sake-d3d12-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-shader",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1731,6 +1738,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shader",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -2249,17 +2257,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-imm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-mem",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-user32-core",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-input"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-imm32-core",
  "sake-input-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-user32",
+ "sake-user32-core",
 ]
 
 [[package]]
@@ -2443,6 +2470,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-scene",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -2979,6 +3007,7 @@ dependencies = [
  "sake-save",
  "sake-shlwapi-core",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2986,11 +3015,14 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]

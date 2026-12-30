@@ -1,10 +1,13 @@
 //! 実行ファイルを、この機械の Linux でどの機械でも同じ条件で動かす道具と、普通のコマンドの作り方 (tests/native/main.rs と tests/arm64.rs が使う)。
 
-use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Command;
 
-use crate::real::{Ended, LIMITS, Tried, watch};
+use sake_harness::Scratch;
+
+use crate::real::{Ended, LIMITS, Tried, owner, watch};
 
 /// `program` を、どの機械でも同じ条件 (上限・既定のシグナルの処理・無作為化なし・CPU `cpu` の名乗り) で起動する命令。
 /// 無視するシグナルは親から引き継ぐので (後ろで動かしたシェルは SIGINT を無視する)、既定に戻す。
@@ -18,8 +21,12 @@ pub(crate) fn fixed(cpu: &str, program: &str) -> Command {
 pub(crate) fn ended(cpu: &str, program: &str, arguments: &[&str], environment: &[(&str, &str)], input: &[u8]) -> Tried<Ended> {
     let mut command = fixed(cpu, program);
     command.args(arguments);
-    let own = std::fs::metadata("/proc/self")?;
-    watch(command, (own.uid(), own.gid()), environment, input)
+    let owner = owner()?;
+    // ゲストの作るファイルは、動かす使う人の書ける使い捨ての所に置く。
+    let scratch = Scratch::new("linux-run")?;
+    std::fs::set_permissions(scratch.path(), std::fs::Permissions::from_mode(0o777))?;
+    command.current_dir(scratch.path()).uid(owner.0).gid(owner.1);
+    watch(command, owner, environment, input)
 }
 
 /// guest/linux/<名前>.rs を、musl と標準ライブラリを静的に結合した `target` の実行ファイルにして `path` へ置き、その中身を返す。

@@ -4552,6 +4552,11 @@ about = "組み立てた入れ物への D3DReflect の答えのゲスト (`guest
 golden = true
 
 [[guest]]
+name = "d3dreflectsign"
+about = "組み立てた入れ物の署名の区画への D3DReflect の答えのゲスト (`guest/d3dreflectsign.c`)。"
+golden = true
+
+[[guest]]
 name = "d3dpretok"
 about = "D3DPreprocess の字句・空白・行の印・#line・#errorの答えのゲスト (`guest/d3dpretok.c`)。"
 golden = true
@@ -11119,6 +11124,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptroom"
+about = "crypt32: CryptBinaryToStringA・W に大きさの違う入れ物を渡すゲスト (`guest/cryptroom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptgrid"
 about = "crypt32: CryptStringToBinaryA に 7 つの部品を 4 つまで並べた全ての文字列を読ませるゲスト (`guest/cryptgrid.c`)。"
 golden = true
@@ -13297,10 +13308,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64ncrypt"
+about = "x64 のアプリが呼ぶ ncrypt のゲスト (`guest/x64ncrypt.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncryptecdh"
 about = "ncrypt の ECDH の鍵の合意と導出のゲスト (`guest/ncryptecdh.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64ncryptecdh"
+about = "x64 のアプリが呼ぶ ncryptecdh のゲスト (`guest/x64ncryptecdh.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "ncryptecdhprop"
@@ -13309,10 +13334,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64ncryptecdhprop"
+about = "x64 のアプリが呼ぶ ncryptecdhprop のゲスト (`guest/x64ncryptecdhprop.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncryptecdhname"
 about = "ncrypt の名前の付いた ECDH の鍵と暗号化の断りのゲスト (`guest/ncryptecdhname.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64ncryptecdhname"
+about = "x64 のアプリが呼ぶ ncryptecdhname のゲスト (`guest/x64ncryptecdhname.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "ncryptkey"
@@ -13321,10 +13360,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64ncryptkey"
+about = "x64 のアプリが呼ぶ ncryptkey のゲスト (`guest/x64ncryptkey.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncryptcrypt"
 about = "ncrypt の RSA の暗号化と復号のゲスト (`guest/ncryptcrypt.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64ncryptcrypt"
+about = "x64 のアプリが呼ぶ ncryptcrypt のゲスト (`guest/x64ncryptcrypt.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "ncryptname"
@@ -13333,10 +13386,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64ncryptname"
+about = "x64 のアプリが呼ぶ ncryptname のゲスト (`guest/x64ncryptname.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncryptprop"
 about = "ncrypt のプロパティと提供者の列挙のゲスト (`guest/ncryptprop.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64ncryptprop"
+about = "x64 のアプリが呼ぶ ncryptprop のゲスト (`guest/x64ncryptprop.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "loadncrypt"
@@ -13351,16 +13418,37 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64bcryptkey"
+about = "x64 のアプリが呼ぶ bcryptkey のゲスト (`guest/x64bcryptkey.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "bcryptsign"
 about = "bcrypt の鍵の生成と署名と秘密鍵のゲスト (`guest/bcryptsign.c`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64bcryptsign"
+about = "x64 のアプリが呼ぶ bcryptsign のゲスト (`guest/x64bcryptsign.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "bcryptrng"
 about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64bcryptrng"
+about = "x64 のアプリが呼ぶ bcrypt の乱数のゲスト (`guest/x64bcryptrng.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "comarshal"
@@ -15351,6 +15439,14 @@ codepage = 1252
 [[guest]]
 name = "x64cryptenc"
 about = "x64 の CryptBinaryToStringA・W のゲスト (`guest/x64cryptenc.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptroom"
+about = "x64 の CryptBinaryToStringA・W に大きさの違う入れ物を渡すゲスト (`guest/x64cryptroom.c`)。"
 golden = true
 codepage = 1252
 exit = 42

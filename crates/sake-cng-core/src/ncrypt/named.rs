@@ -3,6 +3,7 @@
 //! 置き場は利用者の鍵と機械の鍵 (NCRYPT_MACHINE_KEY_FLAG) で別で、名前は ASCII の大文字と小文字を区別しない。
 //! 鍵は `NCryptFinalizeKey` で置き場に入り (同じ名前は後から仕上げたものが残る)、ハンドルを放しても残る。
 
+use crate::Placed;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
@@ -133,22 +134,24 @@ pub struct KeyName {
     pub spec: u32,
 }
 
-/// `NCryptKeyName` (32 ビット) の大きさ。
-const HEADER: u32 = 16;
-
 impl KeyName {
     /// 番地 `base` に置く `NCryptKeyName` と、その後に続く二つの文字列。番地が 32 ビットを超えれば `None`。
     ///
     /// # 契約
     /// - 後: 初めの 2 語は名前とアルゴリズムの番地、次は旧い鍵の種類と 0 @test(a_key_name_block_points_at_its_strings)
     #[must_use]
-    pub fn block(&self, base: u32) -> Option<Vec<u8>> {
+    pub fn block(&self, Placed { base, pointers }: Placed) -> Option<Vec<u8>> {
+        // 二つの番地と二つの DWORD。
+        let header = u32::try_from(pointers.size().saturating_mul(2).saturating_add(8)).ok()?;
         let wide = |units: &[u16]| units.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
         let name = wide(&self.name);
         let algorithm = wide(&self.algorithm.encode_utf16().collect::<Vec<_>>());
-        let first = base.checked_add(HEADER)?;
+        let first = base.checked_add(header)?;
         let second = first.checked_add(u32::try_from(name.len()).ok()?)?;
-        let mut block: Vec<u8> = [first, second, self.spec, 0].into_iter().flat_map(u32::to_le_bytes).collect();
+        let mut block = Vec::new();
+        pointers.put(&mut block, first);
+        pointers.put(&mut block, second);
+        block.extend([self.spec, 0].into_iter().flat_map(u32::to_le_bytes));
         block.extend(name);
         block.extend(algorithm);
         Some(block)

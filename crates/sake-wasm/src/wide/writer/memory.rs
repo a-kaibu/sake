@@ -61,6 +61,7 @@ impl<M: Target> Writer<'_, M> {
             Data::Two([low, high]) => fast::Access::StorePair([self.local(low), self.local(high)]),
             Data::Vector(V128(value)) => fast::Access::StoreVector(self.local(value)),
             Data::Pair([V128(low), V128(high)]) => fast::Access::StoreVectors([self.local(low), self.local(high)]),
+            Data::Zeros => fast::Access::StoreZeros,
         };
         fast::open(&mut self.code, access, addr);
         let mut stage = |value: u32, instruction: Instruction<'static>| {
@@ -79,18 +80,41 @@ impl<M: Target> Writer<'_, M> {
                 stage(low, Instruction::V128Store(at(abi::SCRATCH, 4)));
                 stage(high, Instruction::V128Store(at(abi::SCRATCH.saturating_add(16), 4)));
             }
+            fast::Access::StoreZeros => {
+                // 受け渡しの領域は 32 バイトなので、遅い経路は 0 を二回に分けて書く。塊は頁を跨がないので、二回目が失敗することはなく、
+                // 失敗しても命令は 0 を書くだけなので、参照実行器がやり直して同じ結果になる。
+                for offset in [0, 16] {
+                    self.op(Instruction::I32Const(0));
+                    self.op(Instruction::V128Const(0));
+                    self.op(Instruction::V128Store(at(abi::SCRATCH.saturating_add(offset), 4)));
+                }
+            }
             fast::Access::Load(_) => {}
         }
         self.bus_address(addr);
-        self.op(Instruction::I32Const(access.bytes().cast_signed()));
-        self.op(Instruction::Call(STORE));
+        if access == fast::Access::StoreZeros {
+            self.op(Instruction::I32Const(abi::SCRATCH_BYTES.cast_signed()));
+            self.op(Instruction::Call(STORE));
+            self.op(Instruction::LocalSet(STATUS));
+            self.bus_address(addr);
+            self.op(Instruction::I64Const(i64::from(abi::SCRATCH_BYTES)));
+            self.op(Instruction::I64Add);
+            self.op(Instruction::I32Const(abi::SCRATCH_BYTES.cast_signed()));
+            self.op(Instruction::Call(STORE));
+            self.op(Instruction::LocalGet(STATUS));
+            self.op(Instruction::I32Or);
+        } else {
+            self.op(Instruction::I32Const(access.bytes().cast_signed()));
+            self.op(Instruction::Call(STORE));
+        }
+        // 結果の番号はビットの和にできる (失敗が 1、命令のバイトの書き換えが 2)。
         self.op(Instruction::LocalTee(STATUS));
         self.op(Instruction::I32Const(Stored::Fault.number()));
-        self.op(Instruction::I32Eq);
+        self.op(Instruction::I32And);
         self.leave_if(before, index);
         self.op(Instruction::LocalGet(STATUS));
         self.op(Instruction::I32Const(Stored::Code.number()));
-        self.op(Instruction::I32Eq);
+        self.op(Instruction::I32And);
         self.op(Instruction::If(BlockType::Empty));
         self.exit(Some(step), index.saturating_add(1), Code::Next);
         self.op(Instruction::End);

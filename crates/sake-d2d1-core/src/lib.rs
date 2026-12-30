@@ -4,8 +4,11 @@
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 pub mod arguments;
 pub mod bbrush;
+pub mod bitmaps;
 pub mod cases;
 pub mod cleartype;
 pub mod dc;
@@ -21,6 +24,7 @@ pub mod stops;
 pub mod straight;
 pub mod surface;
 pub mod text;
+pub mod values;
 pub mod wic;
 pub mod wictarget;
 

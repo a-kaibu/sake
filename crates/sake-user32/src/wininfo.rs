@@ -26,7 +26,7 @@ use crate::User;
 use sake::win::{Reply, state};
 
 use super::control::WS_EX_STATICEDGE;
-use super::dialog::WS_EX_DLGMODALFRAME;
+use sake_user32_core::dialog::window::WS_EX_DLGMODALFRAME;
 use super::frame::{FrameEra, WS_CAPTION, WS_EX_WINDOWEDGE, WS_THICKFRAME};
 use super::{desktop, Encoding, Family, Hwnd, Rect};
 

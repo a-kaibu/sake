@@ -37,9 +37,9 @@ impl Save for SurfaceDesc {
     }
 }
 
-/// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は Flux が解析できないので、ここは信頼済みにする。
+/// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は生ポインタを読むので、ここは Flux にそれを許して検査する。
 /// 読み書きの論理は置かない。 @test(any_ddraw_struct_round_trips)
-#[flux_rs::trusted]
+#[flux_rs::opts(allow_raw_deref = "ok")]
 mod wire {
     use sake_save::Save;
     use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};

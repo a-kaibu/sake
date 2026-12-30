@@ -5,10 +5,12 @@ use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
-use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
+use crate::d2d1::bitmap::{copy_from_render_target, create_bitmap};
+use crate::d2d1::bitmap::view::bitmaps;
+use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1, stop_collections};
-use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_end_point, get_gradient_stop_collection, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
+use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
 use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::factory::get_factory;
@@ -19,7 +21,9 @@ use crate::d2d1::surface::{get_options, get_surface};
 use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush, get_bitmap};
 use crate::d2d1::window::{check_window_state, get_hwnd, resize};
 use crate::d2d1::state::view::drawing;
+use crate::d2d1::brush::view::values;
 use sake::win::api::api;
+use sake_d2d1_core::values as brush_values;
 use sake_d2d1_core::drawing as drawings;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -166,13 +170,13 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSize", bitmap_get_size)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelSize", bitmap_get_pixel_size)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelFormat", bitmap_get_pixel_format)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetDpi", bitmap_get_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromBitmap", copy_from_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSize", narrow pure(bitmaps) bitmap_calls::get_size)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelSize", narrow pure(bitmaps) bitmap_calls::get_pixel_size)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelFormat", narrow pure(bitmaps) bitmap_calls::get_pixel_format)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetDpi", narrow pure(bitmaps) bitmap_calls::get_dpi)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromBitmap", narrow pure(bitmaps) bitmap_calls::copy_from_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromRenderTarget", copy_from_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", copy_from_memory)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", narrow pure(bitmaps) bitmap_calls::copy_from_memory)),
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", get_options)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", get_surface)),
@@ -190,12 +194,12 @@ pub static ID2D1SOLIDCOLORBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetOpacity", set_opacity)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetTransform", brush_set_transform)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetOpacity", get_opacity)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetTransform", brush_get_transform)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetColor", set_color)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetColor", get_color)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetTransform", narrow pure(values) brush_values::set_transform)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetOpacity", narrow pure(values) brush_values::get_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetTransform", narrow pure(values) brush_values::get_transform)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetColor", narrow pure(values) brush_values::set_color)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetColor", narrow pure(values) brush_values::get_color)),
     ],
 };
 
@@ -208,15 +212,15 @@ pub static ID2D1LINEARGRADIENTBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetOpacity", set_opacity)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetTransform", brush_set_transform)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetOpacity", get_opacity)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetTransform", brush_get_transform)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetStartPoint", set_start_point)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetEndPoint", set_end_point)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetStartPoint", get_start_point)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetEndPoint", get_end_point)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetGradientStopCollection", get_gradient_stop_collection)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetTransform", narrow pure(values) brush_values::set_transform)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetOpacity", narrow pure(values) brush_values::get_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetTransform", narrow pure(values) brush_values::get_transform)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetStartPoint", narrow pure(values) brush_values::set_start_point)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetEndPoint", narrow pure(values) brush_values::set_end_point)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetStartPoint", narrow pure(values) brush_values::get_start_point)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetEndPoint", narrow pure(values) brush_values::get_end_point)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetGradientStopCollection", narrow pure(values) brush_values::get_linear_stop_collection)),
     ],
 };
 
