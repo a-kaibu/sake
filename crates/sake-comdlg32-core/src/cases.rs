@@ -1,6 +1,6 @@
 //! comdlg32 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// comdlg32 の、扱わない使い方。
     Comdlg32Case {
         LongPath = "相対で 256 単位、根のドライブから 259 単位を越える道筋",

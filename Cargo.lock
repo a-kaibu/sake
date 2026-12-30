@@ -1576,8 +1576,13 @@ dependencies = [
 name = "sake-comdlg32-core"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
