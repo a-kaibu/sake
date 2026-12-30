@@ -84,6 +84,8 @@ proptest! {
         if let (Some(plain), Some(marked)) = (plain, marked) {
             prop_assert_eq!(marked & plain, plain);
         }
+        let below = attributes(&item, Kind::Node(Facts { folder, subfolders, readonly, system, hidden: false }).beneath(hidden));
+        prop_assert_eq!(below, marked);
     }
 
     #[test]
