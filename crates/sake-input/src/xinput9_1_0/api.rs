@@ -11,10 +11,10 @@ use crate::xinput1_4::pads::{self, Version};
 
 /// 実装している xinput9_1_0 の関数。
 pub static APIS: [Api; 4] = [
-    api!(Xinput9_1_0, "XInputGetState", about_pad),
-    api!(Xinput9_1_0, "XInputSetState", about_pad),
-    api!(Xinput9_1_0, "XInputGetCapabilities", get_capabilities),
-    api!(Xinput9_1_0, "XInputGetDSoundAudioDeviceGuids", get_dsound_audio_device_guids),
+    api!(Xinput9_1_0, "XInputGetState", portable about_pad),
+    api!(Xinput9_1_0, "XInputSetState", portable about_pad),
+    api!(Xinput9_1_0, "XInputGetCapabilities", portable get_capabilities),
+    api!(Xinput9_1_0, "XInputGetDSoundAudioDeviceGuids", portable get_dsound_audio_device_guids),
 ];
 
 /// XInputGetState・XInputSetState — コントローラ `user` の状態を尋ねるか振動させる。`given` は状態か振動の強さの番地。

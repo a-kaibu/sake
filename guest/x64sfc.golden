@@ -1,0 +1,4 @@
+x64sfc: start
+C:\Windows\System32\kernel32.dll result=0x00000001 error=0x00000000
+C:\sake-none\missing.dll result=0x00000000 error=0x00000005
+x64sfc: exit

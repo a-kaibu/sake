@@ -12,7 +12,7 @@ static void every(HANDLE module, DWORD user, void *into) {
     CALL3 caps = (CALL3)GetProcAddress(module, "XInputGetCapabilities");
     CALL3 battery = (CALL3)GetProcAddress(module, "XInputGetBatteryInformation");
     CALL3 stroke = (CALL3)GetProcAddress(module, "XInputGetKeystroke");
-    CALL3 sound = (CALL3)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
+    CALL_SOUND sound = (CALL_SOUND)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
     CALL5 audio = (CALL5)GetProcAddress(module, "XInputGetAudioDeviceIds");
     CALL2 hidden = (CALL2)GetProcAddress(module, (LPCSTR)100);
     fill();
@@ -35,7 +35,7 @@ static void every(HANDLE module, DWORD user, void *into) {
     result("hidden", user, hidden(user, into));
     if (sound != NULL && into != NULL) {
         fill();
-        result("sound", user, sound(user, (DWORD)into, room + 16));
+        result("sound", user, sound(user, into, room + 16));
     }
     if (audio != NULL && into != NULL) {
         DWORD count1 = 8;
@@ -51,7 +51,7 @@ static void every(HANDLE module, DWORD user, void *into) {
 static void nulls(HANDLE module) {
     static const DWORD numbers[] = {0, 4, 0xFF};
     CALL3 stroke = (CALL3)GetProcAddress(module, "XInputGetKeystroke");
-    CALL3 sound = (CALL3)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
+    CALL_SOUND sound = (CALL_SOUND)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
     CALL5 audio = (CALL5)GetProcAddress(module, "XInputGetAudioDeviceIds");
     int i;
     for (i = 0; i < 3; i++) {
@@ -62,11 +62,11 @@ static void nulls(HANDLE module) {
         }
         if (sound != NULL) {
             fill();
-            result("null.sound.first", numbers[i], sound(numbers[i], 0, room + 16));
+            result("null.sound.first", numbers[i], sound(numbers[i], NULL, room + 16));
             fill();
-            result("null.sound.second", numbers[i], sound(numbers[i], (DWORD)room, NULL));
+            result("null.sound.second", numbers[i], sound(numbers[i], room, NULL));
             fill();
-            result("null.sound.both", numbers[i], sound(numbers[i], 0, NULL));
+            result("null.sound.both", numbers[i], sound(numbers[i], NULL, NULL));
         }
         if (audio != NULL) {
             fill();

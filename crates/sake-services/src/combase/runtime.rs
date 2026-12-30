@@ -18,8 +18,8 @@ use sake_ole32::coinit::{E_INVALIDARG, co_uninitialize};
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [
-    api!(Combase, "RoInitialize", ro_initialize),
-    api!(Combase, "RoUninitialize", co_uninitialize),
+    api!(Combase, "RoInitialize", portable ro_initialize),
+    api!(Combase, "RoUninitialize", portable co_uninitialize),
 ];
 
 /// RO_INIT_TYPE の `kind` の、アパートメントの種類。
