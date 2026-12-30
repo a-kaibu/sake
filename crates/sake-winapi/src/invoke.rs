@@ -94,3 +94,11 @@ impl Ask for Reporting {
 impl Ask for Invoke {
     type Reply = Returned;
 }
+
+/// float を ST(0) で返すゲストの関数を呼ぶ頼み。戻り値は単精度のビット。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Floating(pub Invoke);
+
+impl Ask for Floating {
+    type Reply = Returned;
+}

@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use sake::win::args::Hwnd;
-use crate::threadinfo::Noted;
+use sake_user32_core::lastpopup::Noted;
 
 /// 前面と活性のウィンドウ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]

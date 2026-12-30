@@ -10,6 +10,8 @@ mod views;
 mod states;
 mod ten_objects;
 mod ten_device;
+use sake_d3d11_core::object::unknown::{AddRef, QueryInterface, Release};
+use crate::dxgi::views::unknown;
 pub use device::*;
 pub use resources::*;
 pub use views::*;
@@ -19,21 +21,18 @@ pub use ten_device::*;
 
 use super::context_state::create_context_state;
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
-use crate::d3d11::command::{create_deferred_context, get_list_flags};
+use crate::d3d11::command::{create_deferred_context};
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
-use super::linkage::{instance_linkage};
 use crate::d3d11::query::set_predication;
 use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresource};
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
 use crate::d3d11::shrink::generate_mips;
 use crate::d3d11::resolve::resolve_subresource;
-use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10, get_text_filter_size10, set_text_filter_size10};
+use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10};
 pub use self::context::ID3D11DEVICECONTEXT2;
-use super::context::get_device;
 use super::sharing::open_shared_resource;
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
 use super::multithread;
-use super::device::{check_counter_info, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_feature_level_ten, get_immediate_context, set_exception_mode};
 use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
 use super::query::{begin10, end10, get_data10};
@@ -47,9 +46,7 @@ use sake_d3d11_core::object::linking::{CreateClassInstance, CreateClassLinkage, 
 use sake_d3d11_core::object::querying::{CreatePredicate, CreatePredicate10, CreateQuery, CreateQuery1, CreateQuery10, check_counter, create_counter, create_counter10, get_data_size10};
 use sake_d3d11_core::object::shading::{CreateComputeShader, CreateDomainShader, CreateGeometryShader, CreateGeometryShader10, CreateHullShader, CreateInputLayout, CreateInputLayout10, CreatePixelShader, CreatePixelShader10, CreateVertexShader, CreateVertexShader10};
 use sake_d3d11_core::object::creating::{CreateBlendState, CreateBlendState1, CreateBlendState10, CreateBlendState101, CreateDepthStencilState, CreateDepthStencilState10, CreateRasterizerState, CreateRasterizerState1, CreateRasterizerState10, CreateRasterizerState2, CreateSamplerState, CreateSamplerState10};
-use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
-use crate::dxgi::object::{add_ref, drop_reference, query_interface};
-use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
+use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -58,9 +55,9 @@ pub static IUNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
     name: "IUnknown",
     slots: &[
-        Slot::Api(api!(D3d11, "IUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d11, "IUnknown::AddRef", add_ref)),
-        Slot::Api(api!(D3d11, "IUnknown::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "IUnknown::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(D3d11, "IUnknown::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(D3d11, "IUnknown::Release", narrow step(unknown) Release)),
     ],
 };
 

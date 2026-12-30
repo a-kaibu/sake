@@ -8330,6 +8330,69 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64mcierrorw"
+about = "x64 の mciGetErrorStringW のゲスト (`guest/x64mcierrorw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "mcierrorw"
+about = "mciGetErrorStringW の文のゲスト (`guest/mcierrorw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tickcount"
+about = "x64 の winmm のゲスト (`guest/x64tickcount.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64oncewavein"
+about = "x64 の winmm のゲスト (`guest/x64oncewavein.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64timecaps"
+about = "x64 の winmm のゲスト (`guest/x64timecaps.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcierror"
+about = "x64 の winmm のゲスト (`guest/x64mcierror.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64wavetext"
+about = "x64 の winmm のゲスト (`guest/x64wavetext.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64joystick"
+about = "x64 の winmm のゲスト (`guest/x64joystick.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64sockopen"
 about = "x64 の ws2_32 のゲスト (`guest/x64sockopen.c`、sockopen と同じ内容)。"
 golden = true

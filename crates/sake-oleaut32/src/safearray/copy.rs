@@ -15,7 +15,7 @@ use crate::work::{Called, Op, Errand, start};
 
 use sake_oleaut32_core::layout::{Owned, copied, size};
 use sake_oleaut32_core::descriptor::{Elements, HIDDEN, Job, whole_len};
-use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, Stop, after, block, bounds_at, bytes_at, failed, free, put, release};
+use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, Stop, after, block, bounds_at, bytes_at, failed, free, put, release, read, written, owned};
 
 /// 写す関数。
 pub static APIS: [Api; 2] = [
@@ -46,8 +46,13 @@ pub(crate) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, arra
 /// - 後: 範囲と全ての要素が同じ、新しい配列の番地 @test(sake::guests varflag::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<u32, Stop>)]
 pub(crate) fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<u32, Stop> {
-    if array == 0 || Array::read(ctx, array, E_INVALIDARG)?.owned(api)?.is_some() {
-        return Err(unsupported(api, Oleaut32Case::ByteArrayShape).into());
+    let shape = || Stop::from(unsupported(api, Oleaut32Case::ByteArrayShape));
+    if array == 0 {
+        return Err(shape());
+    }
+    let described = read(ctx, array, E_INVALIDARG)?;
+    if owned(ctx, described)?.is_some() {
+        return Err(shape());
     }
     let twin = twin(ctx, api, array)?;
     whole(ctx, twin)?;
@@ -74,8 +79,8 @@ struct Twin {
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests saown::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Twin, Stop>)]
 fn twin(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<Twin, Stop> {
-    let from = Array::read(ctx, array, E_INVALIDARG)?;
-    let owned = from.owned(api)?;
+    let from = read(ctx, array, E_INVALIDARG)?;
+    let owned = owned(ctx, from)?;
     let bounds = bounds_at(ctx, from.bounds(), from.dims)?;
     let bytes = size(from.element, &bounds).ok_or(failed(E_OUTOFMEMORY))?;
     let room = whole_len(from.dims);
@@ -87,9 +92,9 @@ fn twin(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Resul
     let whole = bytes_at(ctx, Va::new(from.at.wrapping_sub(HIDDEN)), room)?;
     put(ctx, Va::new(start), &whole)?;
     let to = Array { at: after(start, HIDDEN).get(), features: copied(from.features), locks: 0, data, ..from };
-    to.set_features(ctx, to.features)?;
-    to.set_locks(ctx, to.locks)?;
-    to.set_data(ctx, to.data)?;
+    written(ctx, |guest| to.set_features(guest, to.features))?;
+    written(ctx, |guest| to.set_locks(guest, to.locks))?;
+    written(ctx, |guest| to.set_data(guest, to.data))?;
     Ok(Twin { from, to, owned, bytes })
 }
 
@@ -137,18 +142,18 @@ pub(crate) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array:
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests saown::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, from: u32, to: u32) -> Result<(), Stop> {
-    let from = Array::read(ctx, from, E_INVALIDARG)?;
-    let to = Array::read(ctx, to, E_INVALIDARG)?;
+    let from = read(ctx, from, E_INVALIDARG)?;
+    let to = read(ctx, to, E_INVALIDARG)?;
     let (old, new) = (bounds_at(ctx, to.bounds(), to.dims)?, bounds_at(ctx, from.bounds(), from.dims)?);
     if old.len() != new.len() || old.iter().zip(&new).any(|(old, new)| old.count != new.count) {
         return Err(failed(E_INVALIDARG));
     }
-    let owned = from.owned(work.api())?;
-    if owned != to.owned(work.api())? || (owned.is_some() && from.element != to.element) {
+    let held = owned(ctx, from)?;
+    if held != owned(ctx, to)? || (held.is_some() && from.element != to.element) {
         return Err(unsupported(work.api(), Oleaut32Case::ElementsMismatch).into());
     }
     let bytes = size(from.element, &new).ok_or(failed(E_INVALIDARG))?;
-    fill(ctx, work, Twin { from, to, owned, bytes })
+    fill(ctx, work, Twin { from, to, owned: held, bytes })
 }
 
 /// `SafeArrayCopy(配列, 出力)`。

@@ -18,3 +18,4 @@ pub mod kind;
 pub mod layout;
 pub mod pixels;
 pub mod render;
+pub mod safearray;

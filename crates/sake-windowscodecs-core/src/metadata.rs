@@ -6,4 +6,5 @@ pub mod calls;
 pub mod creating;
 pub mod duplicate;
 pub mod listing;
+pub mod query;
 pub mod state;

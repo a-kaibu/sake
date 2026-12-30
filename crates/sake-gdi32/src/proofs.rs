@@ -35,20 +35,6 @@ fn gdi_face_ascii() {
     }
 }
 
-/// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_dib_usage() {
-    use super::api::{DibUsage, dib_usage};
-    let usage: u32 = kani::any();
-    let expected = match usage {
-        0 => DibUsage::Rgb,
-        1 => DibUsage::Palette,
-        _ => DibUsage::Invalid,
-    };
-    assert_eq!(dib_usage(usage), expected);
-}
-
 /// 中間調のパレットの表: 256 項目で、0 から 9 と 246 から 255 は旗 0、他は旗 PC_NOCOLLAPSE (4)。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]

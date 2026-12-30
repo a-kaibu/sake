@@ -29,6 +29,7 @@ use super::Windowscodecs;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
+use sake::win::step::{Carried, Keep};
 use sake::win::env::abi::{self, Guest as _};
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
@@ -90,6 +91,19 @@ pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
     match result {
         Ok(()) => Ok(Reply::Return(S_OK)),
         Err(Halt::Answer(reply)) => Ok(reply),
+        Err(Halt::End(end)) => Err(end),
+    }
+}
+
+/// 頼みを運んだ結果。ゲストへの答えは、そこで呼び出しを終える。
+///
+/// # 契約
+/// - 拒む: 実行を止める訳はその `End`
+/// - 後: 済んだ値は続きへ、答えはそのまま返す @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake::guests wicnames::the_default_host_matches_windows)
+pub(super) fn carried<S, N>(result: Result<S, Halt>, keep: Keep<N>) -> Result<Carried<S, N>, End> {
+    match result {
+        Ok(done) => Ok(Carried::Now(done, keep)),
+        Err(Halt::Answer(reply)) => Ok(Carried::Later(reply)),
         Err(Halt::End(end)) => Err(end),
     }
 }

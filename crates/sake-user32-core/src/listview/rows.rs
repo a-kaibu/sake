@@ -26,6 +26,12 @@ pub struct Row {
 }
 
 impl Row {
+    /// 文字も値も状態も無い項目 `count` 個。
+    #[cfg(test)]
+    pub(crate) fn blank(count: usize) -> Vec<Row> {
+        (0..count).map(|_| Row { cells: Vec::new(), state: 0, param: 0 }).collect()
+    }
+
     /// 副項目 `subitem` の文字。持たなければ `None`。
     #[must_use]
     pub fn cell(&self, subitem: u32) -> Option<&Vec<u16>> {

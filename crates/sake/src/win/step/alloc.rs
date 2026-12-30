@@ -3,7 +3,10 @@
 use core::fmt::Debug;
 
 use sake_save::Save;
-use sake_winapi::alloc::{Allocate, Heap, Heaped, Release, Unmap};
+use kome::Resource;
+use crate::guest::PageLen;
+use crate::win::kernel32::vm::Origin;
+use sake_winapi::alloc::{Allocate, DibPages, Heap, Heaped, Mapping, Release, Unmap};
 
 use super::{Arrived, Carried, Carry, Keep};
 use crate::end::End;
@@ -52,6 +55,18 @@ impl<D: DllState> Carry<D> for Unmap {
     }
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む領域の頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl<D: DllState> Carry<D> for DibPages {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Mapping, N>, End> {
+        let len = PageLen::covering(self.0).ok_or(End::Limit(Resource::BackingBytes))?;
+        let base = ctx.pages(len, Origin::DibBits)?;
+        Ok(Carried::Now(Mapping { base, len: len.get() }, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Mapping, End> {
         Err(state("その場で済む領域の頼みに、後からの知らせが届いた"))
     }
 }

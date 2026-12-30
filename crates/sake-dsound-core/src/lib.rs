@@ -14,6 +14,8 @@ pub mod caps;
 pub mod cases;
 pub mod clock;
 pub mod cursor;
+pub mod device;
+pub mod endpoint;
 pub mod frame;
 pub mod gain;
 pub mod lock;

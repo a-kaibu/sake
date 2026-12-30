@@ -10,6 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::code::{Bundle, table_code};
+use crate::devices::first_count;
 use self::mci::MCI_TEXTS;
 
 mod mci;
@@ -102,8 +103,18 @@ fn clipped(message: &str, room: u32, chars: Chars) -> Vec<u8> {
     }
 }
 
+/// waveOutGetErrorTextA/W の借りる状態。
+pub struct Texts<'a> {
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+    /// このプロセスで waveOut の装置を数えた (文を読んだ) ことがあるか。
+    pub counted: &'a mut bool,
+    /// 次の HWAVEOUT の番号 (装置を開いたことが無ければ 0)。
+    pub next: u32,
+}
+
 /// waveOutGetErrorTextA/W の処理。
-fn wave_error_text(mut guest: Guest<'_>, (error, text, size): (ErrorCode, Va, DataLength), chars: Chars) -> Result<Answer, Halt> {
+fn wave_error_text(Texts { mut guest, counted, next }: Texts<'_>, (error, text, size): (ErrorCode, Va, DataLength), chars: Chars) -> Result<Answer, Halt> {
     if size.0 == 0 {
         return Ok(Answer::new(MMSYSERR_NOERROR));
     }
@@ -115,19 +126,21 @@ fn wave_error_text(mut guest: Guest<'_>, (error, text, size): (ErrorCode, Va, Da
         None => ("", MMSYSERR_BADERRNUM),
     };
     guest.write(text, &clipped(message, size.0, chars))?;
-    Ok(Answer::new(result))
+    // Windows は waveOut の側の初めての利用 (装置を数えるのと同じ) で最後のエラーを 0 にする (guest/mcierrorw.golden・guest/waveinfo.golden)。
+    let first = result == MMSYSERR_NOERROR && first_count(counted, next);
+    Ok(Answer { error: first.then_some(WinError::SUCCESS), ..Answer::new(result) })
 }
 
 /// waveOutGetErrorTextA。
 ///
 /// # 契約
-/// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 文字まで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR @test(prop_texts_are_cut_to_the_room) @test(sake::guests wavetext::the_default_host_matches_windows)
+/// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 文字まで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR (装置を数えても開いてもいないプロセスの初めての成功は最後のエラーを 0 にする) @test(prop_texts_are_cut_to_the_room) @test(sake::guests wavetext::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
 /// 書けなければ [`Halt::Fault`]。
-pub fn wave_out_get_error_text_a(guest: Guest<'_>, args: (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
-    wave_error_text(guest, args, Chars::Ansi)
+pub fn wave_out_get_error_text_a(texts: Texts<'_>, args: (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
+    wave_error_text(texts, args, Chars::Ansi)
 }
 
 /// waveOutGetErrorTextW。
@@ -138,8 +151,8 @@ pub fn wave_out_get_error_text_a(guest: Guest<'_>, args: (ErrorCode, Va, DataLen
 /// # Errors
 ///
 /// 書けなければ [`Halt::Fault`]。
-pub fn wave_out_get_error_text_w(guest: Guest<'_>, args: (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
-    wave_error_text(guest, args, Chars::Wide)
+pub fn wave_out_get_error_text_w(texts: Texts<'_>, args: (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
+    wave_error_text(texts, args, Chars::Wide)
 }
 
 /// mciGetErrorStringA の番号 `error` の文。

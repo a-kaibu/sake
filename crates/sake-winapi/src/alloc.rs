@@ -65,3 +65,20 @@ pub struct Unmap(pub Vec<Va>);
 impl Ask for Unmap {
     type Reply = ();
 }
+
+/// DIB の画素のメモリを、この長さ (バイト) を覆うページで確保する (中身は 0)。先頭の番地と、確保した長さを返す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DibPages(pub u32);
+
+impl Ask for DibPages {
+    type Reply = Mapping;
+}
+
+/// 確保したページの領域。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mapping {
+    /// 先頭の番地。
+    pub base: Va,
+    /// 確保した長さ (ページの倍数)。
+    pub len: u32,
+}

@@ -2,7 +2,6 @@
 
 use sake_save::Save;
 
-pub mod cases;
 pub(super) mod policy;
 
 /// kernel.appcore の状態 (プロセスごと。`sake_windows::leaves` が持つ)。kernel.appcore の関数は自分の状態を持たず、
@@ -16,3 +15,5 @@ sake::win::leaf::leaf!(Appcore, Appcore);
 static TABLES: &[&[sake::win::api::Api]] = &[
     &policy::APIS,
 ];
+
+impl sake::win::ctx::SetsLastError for Appcore {}

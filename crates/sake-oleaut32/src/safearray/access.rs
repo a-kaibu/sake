@@ -1,182 +1,71 @@
-//! SAFEARRAY の範囲・錠・要素の関数。
+//! SAFEARRAY の範囲・錠・要素の関数の行と、要素の読み書き。次元・範囲・型・錠・要素の番地の処理と決まりは
+//! [`sake_oleaut32_core::safearray::calls`]。
 //!
-//! - どの NULL の引数も E_INVALIDARG (SafeArrayGetDim と SafeArrayGetElemsize は 0)。最後のエラーはどれも変えない。
-//! - 錠の数は 0xFFFF まで。それ以上の錠と、0 の錠を外すのは E_UNEXPECTED。
 //! - SafeArrayPutElement と SafeArrayGetElement は、間だけ錠をかける。かけられなければ E_UNEXPECTED で、SafeArrayGetElement はそのとき
 //!   錠の数を一つ減らす。
 //! - データの無い配列の要素は、添字を見ずに E_INVALIDARG。
 
-use sake_num::{Absent, OrAbsent};
+use sake::end::End;
 use sake::guest::Va;
+use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use crate::answer::word_at;
-use crate::work::{Op, Errand};
-use crate::{Oleaut32, bstr, variant};
+use sake_oleaut32_core::layout::Owned;
+use sake_oleaut32_core::safearray::calls::{
+    MOST_LOCKS, safe_array_access_data, safe_array_get_dim, safe_array_get_elemsize, safe_array_get_lbound, safe_array_get_ubound,
+    safe_array_get_vartype, safe_array_lock, safe_array_ptr_of_index, safe_array_unlock,
+};
 
 use super::elements::text;
-use sake_oleaut32_core::layout::{Owned, place, vartype};
-use sake_oleaut32_core::descriptor::bound_at;
-use super::{Array, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, S_OK, Stop, after, bounds_at, bytes_at, failed, indices_at, put};
-
-mod api;
-use api::{safe_array_access_data, safe_array_get_dim, safe_array_get_element, safe_array_get_elemsize, safe_array_get_lbound, safe_array_get_ubound, safe_array_get_vartype, safe_array_lock, safe_array_ptr_of_index, safe_array_put_element, safe_array_unlock};
+use super::{Array, E_INVALIDARG, E_UNEXPECTED, Stop, bytes_at, failed, lift, owned, put, read, written};
+use crate::answer::word_at;
+use crate::needs::guest;
+use crate::work::{Called, Errand, Op, start};
+use crate::{Oleaut32, bstr, variant};
 
 /// 範囲・錠・要素の関数。
 pub static APIS: [Api; 12] = [
-    api!(Oleaut32, "SafeArrayAccessData", safe_array_access_data),
-    api!(Oleaut32, "SafeArrayGetDim", safe_array_get_dim),
+    api!(Oleaut32, "SafeArrayAccessData", narrow pure(guest) safe_array_access_data),
+    api!(Oleaut32, "SafeArrayGetDim", narrow pure(guest) safe_array_get_dim),
     api!(Oleaut32, "SafeArrayGetElement", safe_array_get_element),
-    api!(Oleaut32, "SafeArrayGetElemsize", safe_array_get_elemsize),
-    api!(Oleaut32, "SafeArrayGetLBound", safe_array_get_lbound),
-    api!(Oleaut32, "SafeArrayGetUBound", safe_array_get_ubound),
-    api!(Oleaut32, "SafeArrayGetVartype", safe_array_get_vartype),
-    api!(Oleaut32, "SafeArrayLock", safe_array_lock),
-    api!(Oleaut32, "SafeArrayPtrOfIndex", safe_array_ptr_of_index),
+    api!(Oleaut32, "SafeArrayGetElemsize", narrow pure(guest) safe_array_get_elemsize),
+    api!(Oleaut32, "SafeArrayGetLBound", narrow pure(guest) safe_array_get_lbound),
+    api!(Oleaut32, "SafeArrayGetUBound", narrow pure(guest) safe_array_get_ubound),
+    api!(Oleaut32, "SafeArrayGetVartype", narrow pure(guest) safe_array_get_vartype),
+    api!(Oleaut32, "SafeArrayLock", narrow pure(guest) safe_array_lock),
+    api!(Oleaut32, "SafeArrayPtrOfIndex", narrow pure(guest) safe_array_ptr_of_index),
     api!(Oleaut32, "SafeArrayPutElement", safe_array_put_element),
-    api!(Oleaut32, "SafeArrayUnaccessData", safe_array_unlock),
-    api!(Oleaut32, "SafeArrayUnlock", safe_array_unlock),
+    api!(Oleaut32, "SafeArrayUnaccessData", narrow pure(guest) safe_array_unlock),
+    api!(Oleaut32, "SafeArrayUnlock", narrow pure(guest) safe_array_unlock),
 ];
 
-/// 錠の数の上限。
-const MOST_LOCKS: u32 = 0xFFFF;
-/// 32 ビットに収まらない上限の代わりに書く値。
-const NO_UPPER: i32 = -1;
-
-/// 番地 `array` の配列の、`dim` 番目 (左から 1) の次元の範囲の端を `out` へ書く。
+/// 配列 `array` の、番地 `indices` の添字の要素の番地 ([`Array::element_at`])。
 ///
 /// # 契約
-/// - 拒む: NULL は E_INVALIDARG、無い次元は DISP_E_BADINDEX の答え。kome の失敗なら `End`
-/// - 後: `upper` でなければ下限、`upper` なら上限を書いて S_OK。上限が 32 ビットに収まらなければ DISP_E_OVERFLOW で、数が 0x7FFFFFFF までなら [`NO_UPPER`] を書く @test(sake::guests sause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32, u32, bool) -> Result<u32, Stop>)]
-fn edge(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, dim: u32, out: u32, upper: bool) -> Result<u32, Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
-    if out == 0 {
-        return Err(failed(E_INVALIDARG));
-    }
-    let offset = bound_at(array.dims, dim).ok_or(failed(DISP_E_BADINDEX))?;
-    let found = bounds_at(ctx, after(array.at, offset), 1)?;
-    let &[bound] = found.as_slice() else { return Err(failed(DISP_E_BADINDEX)) };
-    if !upper {
-        put(ctx, Va::new(out), &bound.low.to_le_bytes())?;
-        return Ok(S_OK);
-    }
-    if i32::try_from(bound.count).is_err() {
-        return Err(failed(DISP_E_OVERFLOW));
-    }
-    let high = bound.upper();
-    put(ctx, Va::new(out), &high.absent(Absent::OutOfRange, NO_UPPER).to_le_bytes())?;
-    Ok(if high.is_some() { S_OK } else { DISP_E_OVERFLOW })
-}
-
-/// 番地 `array` の配列の型を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: NULL と、型の分からない配列は E_INVALIDARG の答え。kome の失敗なら `End`
-/// - 後: [`vartype`] を書いて S_OK @test(sake::guests sause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<u32, Stop>)]
-fn type_of(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, out: u32) -> Result<u32, Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
-    if out == 0 {
-        return Err(failed(E_INVALIDARG));
-    }
-    let stored = ctx.read_or_raise::<u32>(Va::new(array.at.wrapping_sub(4)))?.map_err(Stop::Answer)?;
-    let found = vartype(array.features, stored).ok_or(failed(E_INVALIDARG))?;
-    put(ctx, Va::new(out), &found.to_le_bytes())?;
-    Ok(S_OK)
-}
-
-/// 番地 `array` の配列に錠をかける。
-///
-/// # 契約
-/// - 拒む: NULL は E_INVALIDARG、[`MOST_LOCKS`] 以上なら E_UNEXPECTED の答え。kome の失敗なら `End`
-/// - 後: 錠の数を一つ増やした配列 @test(sake::guests sause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Array, Stop>)]
-fn lock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Array, Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
-    if array.locks >= MOST_LOCKS {
-        return Err(failed(E_UNEXPECTED));
-    }
-    array.set_locks(ctx, array.locks.saturating_add(1))?;
-    Ok(array)
-}
-
-/// 番地 `array` の配列の錠を一つ外す。
-///
-/// # 契約
-/// - 拒む: NULL は E_INVALIDARG、錠が無ければ E_UNEXPECTED の答え。kome の失敗なら `End`
-/// - 後: 錠の数を一つ減らして S_OK @test(sake::guests sause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
-fn unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
-    array.set_locks(ctx, array.locks.checked_sub(1).ok_or(failed(E_UNEXPECTED))?)?;
-    Ok(S_OK)
-}
-
-/// 番地 `array` の配列に錠をかけて、データの番地を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: NULL は E_INVALIDARG、[`lock`] の拒むものはその答え (どれも `out` に触れない)。kome の失敗なら `End`
-/// - 後: S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 錠をかけた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<u32, Stop>)]
-fn access(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, out: u32) -> Result<u32, Stop> {
-    if out == 0 {
-        return Err(failed(E_INVALIDARG));
-    }
-    let array = lock(ctx, array)?;
-    put(ctx, Va::new(out), &array.data.to_le_bytes())?;
-    Ok(S_OK)
-}
-
-/// 配列 `array` の、番地 `indices` の添字の要素の番地。
-///
-/// # 契約
-/// - 拒む: データが無ければ E_INVALIDARG、範囲の外なら DISP_E_BADINDEX の答え。kome の失敗なら `End`
-/// - 後: データの始めから [`place`] の位置 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+/// - 拒む: [`Array::element_at`] の拒むもの
+/// - 後: 要素の番地 @test(sake::guests sause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Array, u32) -> Result<Va, Stop>)]
-fn element_at(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, indices: u32) -> Result<Va, Stop> {
-    if array.data == 0 {
-        return Err(failed(E_INVALIDARG));
-    }
-    let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
-    let indices = indices_at(ctx, Va::new(indices), array.dims)?;
-    place(array.element, &bounds, &indices).map(|offset| after(array.data, offset)).ok_or(failed(DISP_E_BADINDEX))
-}
-
-/// 番地 `array` の配列の、番地 `indices` の添字の要素の番地を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: NULL は E_INVALIDARG、他は [`element_at`] の答え (どれも `out` に触れない)。kome の失敗なら `End`
-/// - 後: S_OK @test(sake::guests sause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32, u32) -> Result<u32, Stop>)]
-fn point(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, indices: u32, out: u32) -> Result<u32, Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
-    if indices == 0 || out == 0 {
-        return Err(failed(E_INVALIDARG));
-    }
-    let place = element_at(ctx, array, indices)?;
-    put(ctx, Va::new(out), &place.get().to_le_bytes())?;
-    Ok(S_OK)
+fn element(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, indices: u32) -> Result<Va, Stop> {
+    let found = array.element_at(&mut guest(ctx), indices);
+    lift(ctx, found)
 }
 
 /// 番地 `array` の配列の、番地 `indices` の添字の要素へ、値を置く手順を積む。
 ///
 /// # 契約
-/// - 拒む: NULL の配列と添字は E_INVALIDARG、錠の数が上限なら E_UNEXPECTED、他は [`element_at`] の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
+/// - 拒む: NULL の配列と添字は E_INVALIDARG、錠の数が上限なら E_UNEXPECTED、他は [`Array::element_at`] の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 数は番地 `value` から写す。`value` そのものが値の BSTR は写しを作り、オブジェクトは前の値を Release してから AddRef する。VARIANT は番地 `value` から写す。間だけ錠をかける @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, u32) -> Result<(), Stop>)]
 fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    let array = read(ctx, array, E_INVALIDARG)?;
     if indices == 0 {
         return Err(failed(E_INVALIDARG));
     }
     if array.locks >= MOST_LOCKS {
         return Err(failed(E_UNEXPECTED));
     }
-    let place = element_at(ctx, array, indices)?;
-    let Some(owned) = array.owned(work.api())? else {
+    let place = element(ctx, array, indices)?;
+    let Some(owned) = owned(ctx, array)? else {
         let bytes = bytes_at(ctx, Va::new(value), array.element)?;
         return put(ctx, place, &bytes);
     };
@@ -205,7 +94,7 @@ fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices
 /// - 後: 錠の数を一つ増やした。処理が失敗しても外す @test(sake::guests saown::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Array) -> Result<(), Stop>)]
 fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: Array) -> Result<(), Stop> {
-    array.set_locks(ctx, array.locks.saturating_add(1))?;
+    written(ctx, |guest| array.set_locks(guest, array.locks.saturating_add(1)))?;
     work.next(&[Op::Unlock(array.at)]);
     Ok(())
 }
@@ -213,20 +102,20 @@ fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: Array) -> Res
 /// 番地 `array` の配列の、番地 `indices` の添字の要素を、番地 `value` へ取る手順を積む。
 ///
 /// # 契約
-/// - 拒む: NULL は E_INVALIDARG、錠の数が上限なら一つ減らして E_UNEXPECTED、他は [`element_at`] の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
+/// - 拒む: NULL は E_INVALIDARG、錠の数が上限なら一つ減らして E_UNEXPECTED、他は [`Array::element_at`] の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 数は写し、BSTR は写しを作り (NULL は長さ 0 の BSTR)、オブジェクトは AddRef する。VARIANT は種類を 0 にしてから写す。`value` に前からあるものは放さない。間だけ錠をかける @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, u32) -> Result<(), Stop>)]
 fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    let array = read(ctx, array, E_INVALIDARG)?;
     if indices == 0 || value == 0 {
         return Err(failed(E_INVALIDARG));
     }
     if array.locks >= MOST_LOCKS {
-        array.set_locks(ctx, array.locks.saturating_sub(1))?;
+        written(ctx, |guest| array.set_locks(guest, array.locks.saturating_sub(1)))?;
         return Err(failed(E_UNEXPECTED));
     }
-    let place = element_at(ctx, array, indices)?;
-    let Some(owned) = array.owned(work.api())? else {
+    let place = element(ctx, array, indices)?;
+    let Some(owned) = owned(ctx, array)? else {
         let bytes = bytes_at(ctx, place, array.element)?;
         return put(ctx, Va::new(value), &bytes);
     };
@@ -245,4 +134,28 @@ fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices:
         Owned::Variant => work.next(&[Op::Kind { at: value, kind: 0 }, Op::Place { to: value, from }]),
     }
     Ok(())
+}
+
+/// `SafeArrayGetElement(配列, 添字, 値)`。
+///
+/// # 契約
+/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
+/// - 後: [`load`] @test(sake::guests sause::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (Va, Va, Va)) -> Result<Reply, End> {
+    let mut work = Errand::new(Called::SafeArrayGetElement);
+    let first = load(ctx, &mut work, array.get(), indices.get(), value.get());
+    start(ctx, work, first)
+}
+
+/// `SafeArrayPutElement(配列, 添字, 値)`。
+///
+/// # 契約
+/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
+/// - 後: [`store`] @test(sake::guests sause::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (Va, Va, Va)) -> Result<Reply, End> {
+    let mut work = Errand::new(Called::SafeArrayPutElement);
+    let first = store(ctx, &mut work, array.get(), indices.get(), value.get());
+    start(ctx, work, first)
 }

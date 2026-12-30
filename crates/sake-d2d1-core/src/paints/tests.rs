@@ -10,16 +10,16 @@ use crate::References;
 use crate::canvases::{Place, Target};
 use crate::tests::put;
 
-const TARGET: ComObject = ComObject(1);
+pub(crate) const TARGET: ComObject = ComObject(1);
 const LAYER: ComObject = ComObject(2);
-const BRUSH: ComObject = ComObject(3);
+pub(crate) const BRUSH: ComObject = ComObject(3);
 const FOREIGN: ComObject = ComObject(4);
 const FAULTY: ComObject = ComObject(5);
 const SHAPE: ComObject = ComObject(6);
 const ELSEWHERE: ComObject = ComObject(7);
 const OPEN: ComObject = ComObject(8);
 const STYLE: ComObject = ComObject(9);
-const WRITER: ComObject = ComObject(11);
+pub(crate) const WRITER: ComObject = ComObject(11);
 const RECT: Va = Va::new(0x100);
 const NONE: Va = Va::new(0);
 const ANSWER: Result<Answer, Halt> = Ok(Answer::new(0));
@@ -27,8 +27,8 @@ const ANSWER: Result<Answer, Halt> = Ok(Answer::new(0));
 const FAULT: u32 = 0x8898_2F80;
 
 /// 番地 1 は工場 1 の描画先。物の装置は 4 だけが違う。
-struct World {
-    target: Target,
+pub(crate) struct World {
+    pub(crate) target: Target,
     /// ブラシの番地 3 は、描く源のビットマップとしても引ける。
     image: Image,
     /// 増やした参照の番地。
@@ -103,7 +103,7 @@ impl Painting for World {
 }
 
 /// 描き始めたなら `begun`。
-fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
+pub(crate) fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
     let format = Format { code: 87, alpha: PREMULTIPLIED };
     let mut target = Target::new(1, Place::Bitmap(2), ([64, 64], format), [Real::from_int(96); 2]);
     if begun {
@@ -115,7 +115,7 @@ fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
     (World { target, image: Image::new([8, 8], format).unwrap(), added: Vec::new() }, memory)
 }
 
-fn painter<'a>(world: &'a mut World, memory: &'a mut BTreeMap<u32, u8>) -> Painter<'a> {
+pub(crate) fn painter<'a>(world: &'a mut World, memory: &'a mut BTreeMap<u32, u8>) -> Painter<'a> {
     Painter { painting: world, guest: Guest::sole(memory) }
 }
 

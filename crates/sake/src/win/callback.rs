@@ -206,7 +206,7 @@ impl Windows {
             self.guard_leave(env, thread, crate::win::kernel32::seh::guard_at(saved.esp))?;
         }
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        let popped = matches!(saved.then, Then::LeafSingle(_)).then(|| sake_cpu::exec::store_single(&mut entry.cpu));
+        let popped = matches!(saved.then, Then::LeafSingle(_) | Then::StepSingle(_)).then(|| sake_cpu::exec::store_single(&mut entry.cpu));
         let result = match popped {
             None => eax,
             Some(Ok(bits)) => bits,
@@ -246,7 +246,7 @@ impl Windows {
             Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
-            Then::Step(called) => called.returned(loans, (self, env), at, returned),
+            Then::Step(called) | Then::StepSingle(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
             Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
