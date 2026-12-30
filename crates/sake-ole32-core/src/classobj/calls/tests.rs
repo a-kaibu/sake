@@ -61,9 +61,8 @@ proptest! {
                 }
                 Turn::Get(class) | Turn::Create(class) => {
                     world.put(CLSID, &[class; 16]);
-                    if !rows.iter().any(|row| row.class == class && !row.spent) {
-                        continue;
-                    }
+                    // 使い切っていない登録のうち、一番新しいものが答える。
+                    let Some(row) = rows.iter_mut().rev().find(|row| row.class == class && !row.spent) else { continue };
                     let made = matches!(turn, Turn::Create(_));
                     let answer = if made {
                         world.run::<CoCreateInstance>((CLSID, Va::new(0), ValueType(1), IID, OUT), World::errand)
@@ -72,14 +71,8 @@ proptest! {
                     };
                     prop_assert_eq!((answer.value, world.error), (0, Some(0x36B7)));
                     let given = world.word(OUT);
-                    if made {
-                        prop_assert_eq!(given, OBJECTS[3]);
-                    } else {
-                        prop_assert!(rows.iter().any(|row| row.object == given && row.class == class && !row.spent));
-                    }
-                    if let Some(row) = rows.iter_mut().find(|row| row.class == class && !row.spent && (made || row.object == given)) && row.once {
-                        row.spent = true;
-                    }
+                    prop_assert_eq!(given, if made { OBJECTS[3] } else { row.object });
+                    row.spent = row.once;
                     world.count(given, -1);
                 }
             }
