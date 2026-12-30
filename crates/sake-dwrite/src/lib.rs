@@ -72,8 +72,6 @@ pub struct Dwrite {
 pub enum Next {
     /// レイアウトを描く頼みが、描き手の方法を呼んだ ([`drawing::answered`])。
     Drawing(Box<drawing::Drawing>),
-    /// 行の中のオブジェクトを測る頼みが、オブジェクトの方法を呼んだ ([`measuring::answered`])。
-    Measuring(Box<measuring::Measuring>),
 }
 
 sake::win::leaf::leaf!(Dwrite, Dwrite, continues Next, over Gdi, interfaces &vtables::INTERFACES);
@@ -83,7 +81,6 @@ impl Continues for Dwrite {
     fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
             Next::Drawing(drawing) => drawing::answered(ctx, *drawing, result, contents),
-            Next::Measuring(measuring) => measuring::answered(ctx, *measuring, result, contents),
         }
     }
 }

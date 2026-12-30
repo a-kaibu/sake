@@ -23,11 +23,12 @@ sake::word_args! {
     /// SCRIPT_ITEM の部屋の数。
     ItemRoom,
 }
+sake::portable_low!(TextUnits, ItemRoom);
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(Usp10, "ScriptBreak", script_break),
-    api!(Usp10, "ScriptItemize", script_itemize),
+    api!(Usp10, "ScriptBreak", portable script_break),
+    api!(Usp10, "ScriptItemize", portable script_itemize),
 ];
 
 /// E_OUTOFMEMORY。

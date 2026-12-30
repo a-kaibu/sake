@@ -59,7 +59,7 @@ pub(super) fn wait_for_vertical_blank(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 }
 
 
-pub(super) const E_FAIL: u32 = 0x8000_4005;
+pub(super) use sake_ddraw_core::codes::E_FAIL;
 
 
 

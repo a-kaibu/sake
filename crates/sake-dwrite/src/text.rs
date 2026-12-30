@@ -6,11 +6,8 @@ use super::format::{Format, Formats, Memory, Table};
 use super::object::Kind;
 use super::Dwrite;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 
 impl Table for Dwrite {
     fn format(&self, ComObject(this): ComObject) -> Option<&Format> {
@@ -43,19 +40,6 @@ pub(super) fn memory<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Memory<'a> {
     let process = ctx.process();
     let (dwrite, _, _, env) = ctx.layers();
     Memory { table: dwrite, guest: Guest::new(env, process) }
-}
-
-/// 四バイトの語の並びをゲストの `out` へ書いて S_OK を返す。
-///
-/// # 契約
-/// - 拒む: 書けなければ access violation
-/// - 後: `words` を順に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, &[u32]) -> Result<Reply, End>)]
-pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply, End> {
-    Ok(match ctx.write_or_raise(out, words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>().as_slice())? {
-        Ok(()) => Reply::Return(S_OK),
-        Err(reply) => reply,
-    })
 }
 
 /// 名前の単位の数を、ゲストの 32 ビットの数で。

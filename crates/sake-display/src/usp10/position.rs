@@ -29,11 +29,12 @@ sake::word_args! {
     /// 部分の左からの位置。
     Offset,
 }
+sake::portable_low!(CharIndex, Trailing, CharCount, PartGlyphs, Offset);
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(Usp10, "ScriptCPtoX", script_cp_to_x),
-    api!(Usp10, "ScriptXtoCP", script_x_to_cp),
+    api!(Usp10, "ScriptCPtoX", portable script_cp_to_x),
+    api!(Usp10, "ScriptXtoCP", portable script_x_to_cp),
 ];
 
 /// SCRIPT_ANALYSIS の fRTL。

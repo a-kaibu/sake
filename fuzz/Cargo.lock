@@ -971,6 +971,7 @@ name = "sake-ddraw-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "sake-core",
  "sake-gdi32-core",

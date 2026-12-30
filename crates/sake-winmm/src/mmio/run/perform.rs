@@ -11,7 +11,7 @@ use super::super::super::Winmm;
 use super::super::super::api::{read_words, write_word};
 use super::super::super::needs::{self, Entry};
 use sake_winmm_core::mmio::File;
-use super::super::want::{Answer, Disk, First, Source, Want};
+use sake_winmm_core::mmio::want::{Answer, Disk, First, Source, Want};
 use super::*;
 
 /// 頼んだことを行った結果。
@@ -88,7 +88,7 @@ pub(super) fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, 
         },
         Want::Free { at } => {
             if !ctx.heap_free(at) {
-                return Err(unsupported(api, WinmmCase::MmioBufferUnavailable));
+                return Err(unsupported(api, sake_winmm_core::mmio::MmioCase::MmioBufferUnavailable));
             }
             Answer::one(0)
         }

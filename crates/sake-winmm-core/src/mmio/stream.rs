@@ -1,11 +1,11 @@
 //! 読む・書く・動く関数と、入れ物を先へ進める関数の進み方。
 
-use crate::cases::WinmmCase;
-use sake::win::error::WinError;
+use super::MmioCase;
+use sake_winapi::error::WinError;
 
-use sake_winmm_core::mmio::{ALLOCATED, Distance, Ending, File, Growth, Held, Transfer};
+use super::{ALLOCATED, Distance, Ending, File, Growth, Held, Transfer};
 use super::machine::Machine;
-use super::want::{CANNOT_EXPAND, CANNOT_READ, DONE, Device, EMPTY_BUFFER, FAILED, FROM_END, FROM_HERE, FROM_START, First, READ, SEEK, Source, Step, Stop, UNBUFFERED, WRITE, Want};
+use super::want::{CANNOT_EXPAND, CANNOT_READ, DONE, Device, EMPTY_BUFFER, FAILED, FROM_END, FROM_HERE, FROM_START, First, READ, SEEK, Source, Stepped, Stop, UNBUFFERED, WRITE, Want};
 /// mmioAdvance の MMIO_WRITE。
 const FOR_WRITING: u32 = 1;
 
@@ -17,13 +17,13 @@ impl Machine<'_> {
     /// - 後: 読んだ数。手続きの失敗は、写した後でも -1。メモリのファイルの負の数は 0 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
-    pub(super) fn read(&mut self, to: u32, count: u32) -> Step<u32> {
+    pub(crate) fn read(&mut self, to: u32, count: u32) -> Stepped<u32> {
         let memory = self.device == Device::Memory;
         if !memory && self.file.buffer == 0 {
             return self.direct(READ, First::Value(to), count);
         }
         if count.cast_signed() < 0 {
-            return if memory { Ok(0) } else { Err(Stop::Refuse(WinmmCase::NegativeBufferedRead)) };
+            return if memory { Ok(0) } else { Err(Stop::Refuse(MmioCase::NegativeBufferedRead)) };
         }
         let mut moved = Transfer { count, done: 0 };
         loop {
@@ -60,7 +60,7 @@ impl Machine<'_> {
     /// - 後: 書いた数。負の数は -1。メモリのファイルに収まらなければ (伸ばせなければ) 何も書かずに -1。入れ物が一杯になれば手続きへ書き出し、失敗は写した分を残して -1 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, Source, u32) -> Result<u32, Stop>)]
-    pub(super) fn write(&mut self, from: Source, count: u32) -> Step<u32> {
+    pub(crate) fn write(&mut self, from: Source, count: u32) -> Stepped<u32> {
         let memory = self.device == Device::Memory;
         if !memory && self.file.buffer == 0 {
             return self.direct(WRITE, from.advanced(0).first(), count);
@@ -104,7 +104,7 @@ impl Machine<'_> {
     /// - 後: 伸ばす指定 (adwInfo の一つ目) が 0 なら偽。確保した入れ物なら指定と `short` の大きい方だけ伸び、最後のエラーが 0 で真。入れ物が NULL なら ERROR_NOT_ENOUGH_MEMORY で偽 @test(sake::guests mmioname::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<bool, Stop>)]
-    pub(super) fn grow(&mut self, short: u32) -> Step<bool> {
+    pub(crate) fn grow(&mut self, short: u32) -> Stepped<bool> {
         let [by, ..] = self.file.info;
         if by == 0 {
             return Ok(false);
@@ -114,12 +114,12 @@ impl Machine<'_> {
             return Ok(false);
         }
         if self.file.flags & ALLOCATED == 0 {
-            return Err(Stop::Refuse(WinmmCase::GrowCallersBuffer));
+            return Err(Stop::Refuse(MmioCase::GrowCallersBuffer));
         }
-        let size = self.file.grown_size(Growth { step: by, short }).ok_or(Stop::Refuse(WinmmCase::MmioBufferUnavailable))?;
+        let size = self.file.grown_size(Growth { step: by, short }).ok_or(Stop::Refuse(MmioCase::MmioBufferUnavailable))?;
         let buffer = self.ask(Want::Resize { at: self.file.buffer, size })?.value();
         if buffer == 0 {
-            return Err(Stop::Refuse(WinmmCase::MmioBufferUnavailable));
+            return Err(Stop::Refuse(MmioCase::MmioBufferUnavailable));
         }
         self.ask(Want::Error(WinError::SUCCESS))?;
         self.file.relocate(Held { buffer, size });
@@ -133,7 +133,7 @@ impl Machine<'_> {
     /// - 後: 新しい位置。元が今なら今の位置から足し、終わりなら終わりから引き、知らない元は 0。読める中身の中なら入れ物の中で動き、外ならメモリのファイルは動かずに -1、他は書き出して入れ物を空にする (手続きは動かさない) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
-    pub(super) fn seek(&mut self, offset: u32, origin: u32) -> Step<u32> {
+    pub(crate) fn seek(&mut self, offset: u32, origin: u32) -> Stepped<u32> {
         let memory = self.device == Device::Memory;
         let target = match origin {
             FROM_START => offset,
@@ -165,7 +165,7 @@ impl Machine<'_> {
     /// - 後: 入れ物が無ければ 0x10A。呼び手の MMIOINFO の進めた欄を取り込み、書き出して入れ物を今の位置へ進め、MMIO_WRITE でなければ満たす (終わりでも 0)。成功なら今の状態を呼び手の MMIOINFO へ書く。メモリのファイルは読みなら 0x105、書きなら伸ばせれば 0、伸ばせなければ 0x108 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, Option<(u32, File)>, u32) -> Result<u32, Stop>)]
-    pub(super) fn advance(&mut self, given: Option<(u32, File)>, flags: u32) -> Step<u32> {
+    pub(crate) fn advance(&mut self, given: Option<(u32, File)>, flags: u32) -> Stepped<u32> {
         if self.device != Device::Memory && self.file.buffer == 0 {
             return Ok(UNBUFFERED);
         }

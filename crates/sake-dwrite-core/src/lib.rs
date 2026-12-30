@@ -33,6 +33,7 @@ pub mod mapping;
 pub mod marks;
 pub mod matching;
 pub mod measure;
+pub mod measuring;
 pub mod outline;
 pub mod place;
 pub mod real;

@@ -19,7 +19,7 @@ pub(in crate::ddraw) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'st
 /// # 契約
 /// - 後: 版ごとのインターフェイスなら本体の番地、ほかは `this` @test(sake::guests ddfaces::the_default_host_matches_windows)
 pub(in crate::ddraw) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
-    ddraw.objects.get(&this).and_then(|object| object.kind.core()).absent(Absent::NotFound, this)
+    ddraw.core_of(this)
 }
 
 /// `this` の参照を数えるオブジェクト。IDirect3D は初めに問い合わせた DirectDraw が、テクスチャは面を作った版が数える。
@@ -27,15 +27,7 @@ pub(in crate::ddraw) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 /// # 契約
 /// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddshare::the_default_host_matches_windows)
 pub(in crate::ddraw) fn counted(ddraw: &Ddraw, this: u32) -> u32 {
-    match ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::Direct3d { owner, version: _ }) => *owner,
-        Some(Kind::Texture { core } | Kind::DeviceFace { core } | Kind::MaterialFace { core }) => *core,
-        Some(Kind::Device7(device)) => match device.early.as_ref().map(|early| early.edition) {
-            Some(Edition::First { counts }) => counts,
-            Some(Edition::Second | Edition::Third) | None => this,
-        },
-        Some(Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Device(_) | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::VertexBuffer7(_) | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::ExecuteBuffer(_)) | None => this,
-    }
+    ddraw.counted(this)
 }
 
 /// DirectDraw のインターフェイス `this` の版。

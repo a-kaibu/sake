@@ -8,14 +8,13 @@ use sake::win::Reply;
 use sake::win::api::Dll;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_comctl32_core::tooltip::calls::{Message, Request, Tips, Told};
 use sake_comctl32_core::tooltip::{self, Styles};
 use sake_save::Save;
 use sake_user32::{Family, User};
 
-use crate::Comctl32;
+use crate::{Comctl32, needs};
 
 /// 手続きの借りるもの。
 pub(crate) fn tips<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Tips<'a> {
@@ -54,9 +53,6 @@ impl Carry<Comctl32> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        match arrived {
-            Arrived::Returned(result, _) => Ok(Told::Value(result)),
-            Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        needs::returned(arrived).map(Told::Value)
     }
 }

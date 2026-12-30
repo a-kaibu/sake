@@ -1,12 +1,12 @@
 //! mmio の一つの呼び出しが行うこと。
 
 use sake_save::Save;
-use sake_winmm_core::riff::{Chunk, Find};
-use sake_winmm_core::mmio::File;
+use crate::riff::{Chunk, Find};
+use super::File;
 
 /// mmio の関数一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Operation {
+pub enum Call {
     /// mmioOpen (手続きを決めた後)。
     Open {
         /// 名前があるか。
@@ -91,22 +91,23 @@ pub(crate) enum Operation {
     },
 }
 
-impl Operation {
+impl Call {
     /// 関数の名前 (mmioOpen は ANSI の名前を渡すもの)。
-    pub(crate) const fn api(self) -> &'static str {
+    #[must_use]
+    pub const fn api(self) -> &'static str {
         match self {
-            Operation::Open { .. } => "mmioOpenA",
-            Operation::Close { .. } => "mmioClose",
-            Operation::Read { .. } => "mmioRead",
-            Operation::Write { .. } => "mmioWrite",
-            Operation::Seek { .. } => "mmioSeek",
-            Operation::Flush { .. } => "mmioFlush",
-            Operation::SetBuffer { .. } => "mmioSetBuffer",
-            Operation::Advance { .. } => "mmioAdvance",
-            Operation::Descend { .. } => "mmioDescend",
-            Operation::Ascend { .. } => "mmioAscend",
-            Operation::CreateChunk { .. } => "mmioCreateChunk",
-            Operation::Send { .. } => "mmioSendMessage",
+            Call::Open { .. } => "mmioOpenA",
+            Call::Close { .. } => "mmioClose",
+            Call::Read { .. } => "mmioRead",
+            Call::Write { .. } => "mmioWrite",
+            Call::Seek { .. } => "mmioSeek",
+            Call::Flush { .. } => "mmioFlush",
+            Call::SetBuffer { .. } => "mmioSetBuffer",
+            Call::Advance { .. } => "mmioAdvance",
+            Call::Descend { .. } => "mmioDescend",
+            Call::Ascend { .. } => "mmioAscend",
+            Call::CreateChunk { .. } => "mmioCreateChunk",
+            Call::Send { .. } => "mmioSendMessage",
         }
     }
 }

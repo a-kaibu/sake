@@ -2,12 +2,14 @@
 //! 答えの使い方・欄の写し・入れ物の中の位置・写す範囲) の性質。進み方の答えは、手続きと kernel32 の返しうる全ての値。
 //! Windows 実機との照合は guest/mmio*.c の縦断試験。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::procs::Request;
-use sake_winmm_core::mmio::any::{any_file, placed_file, same};
-use sake_winmm_core::mmio::{DIRTY, File, INFO_WORDS};
+use super::fourcc::fourcc;
+use super::any::{any_file, placed_file, same};
+use super::{DIRTY, File};
 use super::machine::Machine;
-use super::want::{Answer, DONE, Device, Disk, FAILED, First, Operation, Source, Stop, Want};
-use super::fourcc;
+use super::want::{Answer, DONE, Device, Disk, FAILED, Call, Source, Stop, Want};
 
 /// mmioInstallIOProc は一つの頼みの旗だけを受け、MMIO_GLOBALPROC は据えるときだけ付けられる。
 #[kani::proof]
@@ -59,7 +61,7 @@ fn winmm_mmio_replay() {
     let mut machine = Machine::new(start, Device::Disk, &past);
     let (first, second) = (Want::Free { at: kani::any() }, Want::Load { at: kani::any() });
     assert!(machine.ask(first) == Ok(answer));
-    assert!(same(&machine.file, &after.unwrap_or(start)));
+    assert!(same(&machine.file, &after.absent(Absent::Omitted, start)));
     let kept = machine.file;
     assert!(machine.ask(second) == Err(Stop::Want(second)));
     assert!(machine.ask(first) == Err(Stop::Want(first)) && same(&machine.file, &kept));
@@ -89,7 +91,7 @@ fn winmm_mmio_disk_moves() {
 #[kani::unwind(3)]
 fn winmm_mmio_memory_info() {
     let start = any_file();
-    let operation = Operation::Open { named: kani::any() };
+    let operation = Call::Open { named: kani::any() };
     let place: u32 = kani::any();
     let past = [Answer::one(place)];
     let size = if start.flags & 0x1_0000 != 0 && start.size == 0 { 8192 } else { start.size };
@@ -119,7 +121,7 @@ fn winmm_mmio_readable() {
     let start = placed_file();
     let (to, count): (u32, u32) = (kani::any(), kani::any());
     let past = [Answer::one(0)];
-    let first = Machine::new(start, Device::Memory, &[]).run(Operation::Read { to, count });
+    let first = Machine::new(start, Device::Memory, &[]).run(Call::Read { to, count });
     let part = if count.cast_signed() < 0 { 0 } else { count.min(start.end_read.saturating_sub(start.next)) };
     if part == 0 {
         assert!(first == Ok(0));
@@ -127,7 +129,7 @@ fn winmm_mmio_readable() {
     }
     assert!(first == Err(Stop::Want(Want::Copy { to, from: Source::Guest(start.next), count: part })));
     let mut machine = Machine::new(start, Device::Memory, &past);
-    assert!(machine.run(Operation::Read { to, count }) == Ok(part));
+    assert!(machine.run(Call::Read { to, count }) == Ok(part));
     assert!(machine.file.next == start.next + part && machine.file.end_read == start.end_read);
 }
 
@@ -139,7 +141,7 @@ fn winmm_mmio_memory_write() {
     start.info[0] = 0;
     let (from, count): (u32, u32) = (kani::any(), kani::any());
     let past = [Answer::one(0)];
-    let operation = Operation::Write { from, count };
+    let operation = Call::Write { from, count };
     let mut machine = Machine::new(start, Device::Memory, &[]);
     let first = machine.run(operation);
     let room = start.end_write - start.next;
@@ -164,14 +166,14 @@ fn disk_answers<const N: usize>() -> [Answer; N] {
 
 /// 書いたままの中身の無い、入れ物のある kernel32 のファイルの `operation` が、答え `past` の後で写すバイトは常に入れ物の中で、写す先と元は求めた範囲 (`at` から
 /// `count` バイト) の中。答えの後も入れ物の欄は正しいので、何度答えても同じ。
-fn copies_stay_inside(start: File, operation: Operation, past: &[Answer], (at, count): (u32, u32)) {
+fn copies_stay_inside(start: File, operation: Call, past: &[Answer], (at, count): (u32, u32)) {
     let mut machine = Machine::new(start, Device::Disk, past);
     let got = machine.run(operation);
     let file = machine.file;
     assert!(file.buffer == start.buffer && file.end_write == start.end_write);
     assert!(file.buffer <= file.next && file.next <= file.end_write && file.end_read <= file.end_write);
     if let Err(Stop::Want(Want::Copy { to, from: Source::Guest(from), count: part })) = got {
-        let (inner, outer) = if matches!(operation, Operation::Read { .. }) { (from, to) } else { (to, from) };
+        let (inner, outer) = if matches!(operation, Call::Read { .. }) { (from, to) } else { (to, from) };
         assert!(inner >= file.buffer && part <= file.end_write - inner);
         assert!(outer >= at && u64::from(outer) + u64::from(part) <= u64::from(at) + u64::from(count));
     }
@@ -198,7 +200,7 @@ fn any_range() -> (u32, u32) {
 fn winmm_mmio_read_copies() {
     let (start, (at, count)) = (clean_file(), any_range());
     kani::assume(start.next < start.end_read);
-    copies_stay_inside(start, Operation::Read { to: at, count }, &[], (at, count));
+    copies_stay_inside(start, Call::Read { to: at, count }, &[], (at, count));
 }
 
 /// 読める中身の尽きた状態から、入れ物の大きさまでの任意の数で満たした後の読みは、[`copies_stay_inside`]。
@@ -210,7 +212,7 @@ fn winmm_mmio_read_filled() {
     start.disk_at = start.position();
     let past = disk_answers::<1>();
     kani::assume(past[0].words[1] <= start.size);
-    copies_stay_inside(start, Operation::Read { to: at, count }, &past, (at, count));
+    copies_stay_inside(start, Call::Read { to: at, count }, &past, (at, count));
 }
 
 /// 書きは、入れ物に写した後まで [`copies_stay_inside`]。
@@ -219,7 +221,7 @@ fn winmm_mmio_read_filled() {
 fn winmm_mmio_write_copies() {
     let (start, (from, count)) = (clean_file(), any_range());
     let past = [Answer::one(0)];
-    copies_stay_inside(start, Operation::Write { from, count }, &past[..usize::from(kani::any::<bool>())], (from, count));
+    copies_stay_inside(start, Call::Write { from, count }, &past[..usize::from(kani::any::<bool>())], (from, count));
 }
 
 /// 書き出しは、入れ物の先頭から読める終わりまでを一度に書き、全て書けたときだけ書いたままの印を消す。
@@ -228,7 +230,7 @@ fn winmm_mmio_write_copies() {
 fn winmm_mmio_write_back() {
     let mut start = placed_file();
     start.disk_at = start.buffer_at;
-    let operation = Operation::Flush { flags: 0 };
+    let operation = Call::Flush { flags: 0 };
     let length = start.end_read.max(start.next) - start.buffer;
     let first = Machine::new(start, Device::Disk, &[]).run(operation);
     if start.flags & DIRTY == 0 {

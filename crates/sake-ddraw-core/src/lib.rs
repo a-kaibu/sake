@@ -13,6 +13,7 @@ pub mod borrow;
 pub mod buffers;
 pub mod caps;
 pub mod cases;
+pub mod clippers;
 pub mod codes;
 pub mod cover;
 pub mod creation;
