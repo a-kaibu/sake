@@ -11,7 +11,7 @@ use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
 use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes, pixels};
-use sake_windowscodecs_core::source::pixels::turned_out;
+use sake_windowscodecs_core::source::pixels::{scaled_out, turned_out};
 pub(super) use sake_windowscodecs_core::source::pixels::CopyPixels;
 pub(super) use sake_windowscodecs_core::source::palettes::CopyPalette;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, Operation, Step, concluded, ended};
@@ -25,11 +25,11 @@ use super::cases::WindowscodecsCase;
 use super::converter::converted;
 use super::foreign;
 use super::frame;
-use super::objects::{Facts, Halt, Object, object, object_mut, read, settled, write, replied, carried};
+use super::objects::{Facts, Halt, Object, object, object_mut, read, settled, replied, carried};
 use sake_image::Container;
 use sake_windowscodecs_core::rect::Words;
 use sake_windowscodecs_core::refusal::Refusal;
-use sake_windowscodecs_core::grid::{Grid, Tail, last_byte};
+use sake_windowscodecs_core::grid::Grid;
 use super::scaler::State;
 use sake::end::End;
 use sake::guest::Va;
@@ -163,6 +163,16 @@ fn fulfilled(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: pixels::Wanted) -> Re
         pixels::Wanted::Free(block) => {
             ctx.heap_return(block, "向きの変換の置き場")?;
             Ok(Ok(pixels::Supplied::Done))
+        }
+        pixels::Wanted::Scale { reading, result } => {
+            let finished = scaled_out(&mut counting(ctx), reading, result);
+            if reading.block != 0 {
+                ctx.heap_return(reading.block, "大きさの変換の置き場")?;
+            }
+            match finished {
+                Ok(value) => Ok(Ok(pixels::Supplied::Finished(value))),
+                Err(halt) => Ok(Err(concluded(ctx, API, Err(halt))?)),
+            }
         }
         pixels::Wanted::Elsewhere(call) => {
             let pixels::Call { this, rect, stride, size, out } = call;

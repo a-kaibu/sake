@@ -11,8 +11,4 @@ pub enum Step {
     Create(create::Step),
     /// 源の色からパレットを選ぶ。
     Sample(sample::Step),
-    /// ゲストの作った源の上の大きさの変換。
-    Scale(scale::Step),
-    /// 向きを変えた写しを持つ源の上の向きの変換。
-    Direct(direct::Step),
 }
