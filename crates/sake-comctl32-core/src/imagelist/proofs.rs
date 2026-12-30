@@ -1,13 +1,14 @@
-//! 画像の並びの純な関数の証明。
+//! 画像の並びの作り方と描き方の証明。
 
-use super::Blend;
-use super::icons::painted;
-use super::drawing::{Way, blend_kept, share_of, way_of};
-use super::making::shape_of;
-use sake_comctl32_core::pixels::{CLR_NONE, under};
-use sake_gdi32::Hgdi;
-use sake_gdi32::draw::{Grain, Share};
-use sake_gdi32::surface::Depth;
+use sake_gdi32_core::dc::Hgdi;
+use sake_gdi32_core::strip::{Grain, Share};
+use sake_gdi32_core::surface::Depth;
+
+use crate::imagelist::Blend;
+use crate::imagelist::drawing::{Paint, Way, blend_kept, share_of, way_of};
+use crate::imagelist::icons::{Cover, Dab, painted};
+use crate::imagelist::making::shape_of;
+use crate::pixels::{CLR_NONE, under};
 
 /// 任意の印で、下の 8 ビットの外の印を断り、ILC_MASK だけがマスクの有無を決めること。
 #[kani::proof]
@@ -32,10 +33,10 @@ fn imagelist_flags() {
 #[kani::unwind(1)]
 fn imagelist_ways() {
     let (style, back): (u32, u32) = (kani::any(), kani::any());
-    assert_eq!(way_of(style, back, None), Way::Whole);
+    assert_eq!(way_of(Paint { style, back }, None), Way::Whole);
     let clear = back == CLR_NONE || style & 1 != 0;
     let own = Hgdi(kani::any());
-    match way_of(style, back, Some(own)) {
+    match way_of(Paint { style, back }, Some(own)) {
         Way::Whole => assert!(style & 0x20 != 0 && style & 0x10 == 0),
         Way::MaskCopy(mask) => assert!(mask == own && style & 0x10 != 0 && !clear),
         Way::MaskOnly(mask) => assert!(mask == own && style & 0x10 != 0 && clear),
@@ -66,7 +67,7 @@ fn imagelist_blend_kept() {
 #[kani::unwind(5)]
 fn imagelist_icon_over() {
     let (color, back): ([u8; 4], [u8; 4]) = (kani::any(), kani::any());
-    assert!(painted(color, false, false, back) == color);
-    let mixed = painted(color, true, false, back);
-    assert!(painted(mixed, true, false, back) == color);
+    assert!(painted(Dab { color, cover: Cover::Solid, back }) == color);
+    let mixed = painted(Dab { color, cover: Cover::Clear, back });
+    assert!(painted(Dab { color: mixed, cover: Cover::Clear, back }) == color);
 }
