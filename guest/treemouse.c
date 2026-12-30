@@ -148,6 +148,36 @@ static void close_tree(HWND parent) {
     DestroyWindow(tree);
 }
 
+/* 押す前の行の並び: 縦の位置ごとの当たりと、最初に見える項目。 */
+static void rows(void) {
+    static const int ys[6] = {8, 28, 48, 68, 79, 88};
+    int at;
+    BOOL was = logging;
+    logging = FALSE;
+    put("rows:");
+    field("top", number(next(5u, NULL)));
+    field("count", (DWORD)SendMessageA(tree, 0x1110u, 0, 0));
+    put("\r\n");
+    for (at = 0; at < 6; at++) {
+        struct {
+            POINT point;
+            UINT flags;
+            HANDLE item;
+        } hit;
+        hit.point.x = 40;
+        hit.point.y = ys[at];
+        hit.flags = 0;
+        hit.item = NULL;
+        SendMessageA(tree, 0x1111u, 0, (LPARAM)&hit);
+        put("  y");
+        field("at", (DWORD)ys[at]);
+        field("flags", hit.flags);
+        field("item", number(hit.item));
+        put("\r\n");
+    }
+    logging = was;
+}
+
 static void clicks(HWND parent) {
     open(parent, 0x0007u);
     press("label.cherry", 0x0201u, 0x0202u, 1, 45, 8);
@@ -156,6 +186,7 @@ static void clicks(HWND parent) {
     press("button.cherry.line", 0x0201u, 0x0202u, 1, 27, 8);
     press("right.of.label", 0x0201u, 0x0202u, 1, 140, 26);
     press("indent", 0x0201u, 0x0202u, 1, 3, 26);
+    rows();
     press("below", 0x0201u, 0x0202u, 1, 40, 79);
     press("double.cherry", 0x0203u, 0x0202u, 1, 45, 8);
     press("double.cherry.again", 0x0203u, 0x0202u, 1, 45, 8);

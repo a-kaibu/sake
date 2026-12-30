@@ -2,7 +2,7 @@ use sake_geom::{Point, Rect};
 
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
-use super::metrics::{Client, dragged, hit};
+use super::metrics::{Client, Scroll, dragged, hit};
 
 mod model;
 use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Text, Tree};
@@ -219,3 +219,19 @@ proptest::proptest! {
         proptest::prop_assert_eq!(dragged(down, at), dx.abs() > 4 || dy.abs() > 4);
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn scroll_requests_stay_in_range(steps in proptest::collection::vec((0..7_u8, 0..20_u16), 0..20), height in 0..200_i32) {
+        let mut tree = filled();
+        let client = Client { width: 183, height };
+        for (code, row) in steps {
+            let request = [Scroll::LineUp, Scroll::LineDown, Scroll::PageUp, Scroll::PageDown, Scroll::To(row), Scroll::First, Scroll::Last];
+            if let Some(request) = request.get(usize::from(code)) {
+                tree.scroll(*request, client);
+            }
+            proptest::prop_assert!(tree.top() <= tree.rows().len().saturating_sub(tree.page(client)));
+        }
+    }
+}
+

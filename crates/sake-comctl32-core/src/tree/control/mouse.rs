@@ -6,8 +6,9 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::step::Step;
 
 use super::super::flow::{Action, Fold};
-use super::super::metrics::{dragged, hit};
+use super::super::metrics::{Scroll, dragged, hit};
 use super::super::{Declared, EXPANDED, ItemId};
+use super::messages::finish;
 use super::{After, Call, Facts, Forward, Message, Next, Replied, Running, Stepped, View, client, done, held, measured, notify, refused};
 use crate::cases::Comctl32Case;
 
@@ -177,6 +178,25 @@ fn act(state: View<'_>, press: Press, facts: Facts) -> Stepped {
 fn taken(block: &[u8]) -> Option<(u32, Point<i32>)> {
     let word = |at: usize| block.get(at..).and_then(|rest| rest.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes));
     Some((word(4)?, point(word(12)?)))
+}
+
+/// WM_VSCROLL。答えは 0。
+pub(super) fn scrolled(state: View<'_>, message: Message, facts: Facts) -> Stepped {
+    let control = held(state.trees, message.hwnd)?;
+    let [code, _, low, high] = message.wparam.to_le_bytes();
+    let request = match code {
+        0 => Scroll::LineUp,
+        1 => Scroll::LineDown,
+        2 => Scroll::PageUp,
+        3 => Scroll::PageDown,
+        4 | 5 => Scroll::To(u16::from_le_bytes([low, high])),
+        6 => Scroll::First,
+        7 => Scroll::Last,
+        8 => return done(0),
+        _ => return refused(Comctl32Case::TreeMessage),
+    };
+    control.stale |= control.tree.scroll(request, client(facts));
+    finish(control, message.hwnd, facts, 0)
 }
 
 /// 続きを進める。

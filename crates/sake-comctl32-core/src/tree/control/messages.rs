@@ -43,6 +43,8 @@ mod wm {
     pub const MIDDLE_DOWN: u32 = 0x0207;
     pub const MIDDLE_UP: u32 = 0x0208;
     pub const CAPTURE_CHANGED: u32 = 0x0215;
+    pub const HSCROLL: u32 = 0x0114;
+    pub const VSCROLL: u32 = 0x0115;
 }
 
 /// NF_QUERY と NFR_ANSI。
@@ -113,6 +115,9 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     if super::paint::paints(number) {
         return super::paint::start(state, message, facts);
     }
+    if number == wm::VSCROLL {
+        return super::mouse::scrolled(state, message, facts);
+    }
     if super::mouse::handles(number) {
         held(state.trees, hwnd)?.stale |= changes(number);
         return super::mouse::handle(state, message, facts);
@@ -130,6 +135,8 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
             finish(control, hwnd, facts, 0)
         }
         wm::SET_FOCUS | wm::KILL_FOCUS => notify::focus(state, message, facts),
+        // 横にはみ出る名前は測っていない (後始末で止まる) ので、横の送りは何も変えない。
+        wm::HSCROLL => done(0),
         wm::GET_DLG_CODE => done(DLG_CODE),
         wm::GET_FONT => done(control.font),
         wm::KEY_DOWN => notify::key_down(control, message, facts),
@@ -142,7 +149,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
 /// 見た目を変えうるメッセージ (TVM_INSERTITEMA・DELETEITEM・EXPAND・SETINDENT・SELECTITEM・SETITEMA・SORTCHILDREN・
 /// ENSUREVISIBLE・SETITEMHEIGHT と、キーと焦点と大きさ)。
 const fn changes(message: u32) -> bool {
-    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0115 | 0x0201 | 0x0203 | 0x0204 | 0x020A)
+    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204 | 0x020A)
 }
 
 /// WM_CREATE: 様式と親を確かめて状態を作り、書体を作る。

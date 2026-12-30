@@ -97,6 +97,25 @@ pub const fn dragged(down: Point<i32>, at: Point<i32>) -> bool {
     down.x.abs_diff(at.x) > DRAG_REACH.unsigned_abs() || down.y.abs_diff(at.y) > DRAG_REACH.unsigned_abs()
 }
 
+/// WM_VSCROLL の送り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scroll {
+    /// SB_LINEUP。
+    LineUp,
+    /// SB_LINEDOWN。
+    LineDown,
+    /// SB_PAGEUP。
+    PageUp,
+    /// SB_PAGEDOWN。
+    PageDown,
+    /// つまみの位置の行。
+    To(u16),
+    /// SB_TOP。
+    First,
+    /// SB_BOTTOM。
+    Last,
+}
+
 /// 当たりの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hit {
@@ -144,6 +163,24 @@ impl Tree {
     pub fn line(&mut self, down: bool, client: Client) {
         let row = if down { self.top.saturating_add(1) } else { self.top.saturating_sub(1) };
         self.scroll_to(row, client);
+    }
+
+    /// WM_VSCROLL で送る。ページは一度に見える数より一行少ない。動いたら真。
+    ///
+    /// # 契約
+    /// - 後: 一番上の行は [`Tree::scroll_to`] の範囲 @test(tests::scroll_requests_stay_in_range)
+    pub fn scroll(&mut self, request: Scroll, client: Client) -> bool {
+        let page = self.page(client).saturating_sub(1).max(1);
+        let row = match request {
+            Scroll::LineUp => self.top.saturating_sub(1),
+            Scroll::LineDown => self.top.saturating_add(1),
+            Scroll::PageUp => self.top.saturating_sub(page),
+            Scroll::PageDown => self.top.saturating_add(page),
+            Scroll::To(row) => usize::from(row),
+            Scroll::First => 0,
+            Scroll::Last => usize::MAX,
+        };
+        self.scroll_to(row, client)
     }
 
     /// 項目が見える所まで送る。動いたら真。
