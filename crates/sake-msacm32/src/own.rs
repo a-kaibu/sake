@@ -12,13 +12,11 @@ use self::describing::{shape};
 pub(super) use self::describing::{open, close, describe, describe_tag};
 mod adding;
 use self::adding::{acm_driver_add_a, acm_driver_add_w, acm_driver_remove};
-mod flow;
 mod heads;
-mod manage;
 pub mod run;
 
 use super::Msacm32;
-pub(super) use sake_msacm32_core::state::{Added, Candidate, OpenOwn, OwnFlow, Tag};
+pub(super) use sake_msacm32_core::state::{Candidate, OpenOwn, OwnFlow};
 pub(super) use sake_msacm32_core::state::handles::{Pair, Pick, Want};
 use sake_msacm32_core::script::Whom;
 use super::stream::Buffers;
@@ -28,12 +26,11 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::leaf::Departure;
 
-use self::flow::{Beginning, Begun};
-pub(super) use self::flow::{FLAGS, GIVEN, KEPT, ROOM};
+use sake_msacm32_core::drivers::{Beginning, SUPPORT_CONVERTER, Suggestion};
+pub(super) use sake_msacm32_core::state::Begun;
 pub(super) use self::heads::{convert, end, prepare, size, unprepare};
-use self::manage::{SUPPORT_CONVERTER, Suggestion};
-pub(super) use self::run::Refreshed;
-use self::run::{Operation, start};
+pub(super) use sake_msacm32_core::drivers::{FLAGS, GIVEN, KEPT, ROOM, Refreshed};
+use self::run::{Operation, depart, start};
 
 /// 駆動部を足す関数と外す関数。
 pub static APIS: [Api; 3] = [
@@ -42,8 +39,6 @@ pub static APIS: [Api; 3] = [
     api!(Msacm32, "acmDriverRemove", acm_driver_remove),
 ];
 
-/// ACMDRIVERDETAILS_SUPPORTF_LOCAL。
-const LOCAL: u32 = 0x4000_0000;
 /// ACM_DRIVERADDF_GLOBAL。
 const ADD_GLOBAL: u32 = 8;
 const ADD_NAME: u32 = 1;
@@ -87,5 +82,5 @@ pub(crate) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, departure: Departure) -> Res
     let state = &ctx.dll().handles;
     let globals = if state.globals.len() < MOST_GLOBALS { state.roster(true) } else { Vec::new() };
     let everyone = state.roster(false).into_iter().chain(globals).map(|(_, added)| added.whom).collect();
-    start(ctx, Operation::Leave { everyone, departure })
+    depart(ctx, everyone, departure)
 }

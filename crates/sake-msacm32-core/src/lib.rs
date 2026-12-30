@@ -12,6 +12,7 @@ pub mod adpcm;
 pub mod answers;
 pub mod builtin;
 pub mod cases;
+pub mod drivers;
 pub mod format;
 pub mod host;
 pub mod metrics;

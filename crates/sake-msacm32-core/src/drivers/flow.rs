@@ -1,15 +1,15 @@
 //! アプリが足した駆動部の変換の流れの手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
-pub(super) use sake_msacm32_core::state::Candidate;
-use sake_msacm32_core::script::{Shown, Values};
+use crate::script::{Shown, Values};
 use sake_save::Save;
-pub(super) use sake_msacm32_core::state::Begun;
+use crate::state::{Begun, Buffers, Candidate};
 use super::manage;
-use sake_msacm32_core::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
-use sake::guest::{host_len, le_bytes};
-use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
-use crate::stream::{Buffers, OPEN_QUERY};
-use sake_msacm32_core::host::{Block, DONE, Offset, PREPARED, Status};
+use crate::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
+use sake_mem::guest::le_bytes;
+use sake_num::host_len;
+use crate::answers::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
+use super::OPEN_QUERY;
+use crate::host::{Block, DONE, Offset, PREPARED, Status};
 
 /// ACMDRVSTREAMINSTANCE と ACMDRVSTREAMSIZE のバイト数。
 const INSTANCE: u32 = 0x28;
@@ -20,30 +20,34 @@ const TAG_SUPPORT_AT: usize = 4;
 
 /// 流れを開く引数。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Beginning {
+pub struct Beginning {
     /// 駆動部を探す種類と、その仕事 (ACMDRIVERDETAILS_SUPPORTF_CODEC か CONVERTER)。
-    pub(super) tag: u32,
-    pub(super) kind: u32,
+    pub tag: u32,
+    /// 仕事の種類か文字の種類。
+    pub kind: u32,
     /// 元の形式と (四の倍数まで 0 で埋めた後の) 先の形式のバイト。
-    pub(super) formats: Vec<u8>,
+    pub formats: Vec<u8>,
     /// 先の形式の始まりの位置と、二つの形式のバイト数。
-    pub(super) second: u32,
-    pub(super) size: u32,
+    pub second: u32,
+    /// バイト数。
+    pub size: u32,
     /// dwCallback と dwInstance と fdwOpen。
-    pub(super) callback: u32,
-    pub(super) instance: u32,
-    pub(super) flags: u32,
+    pub callback: u32,
+    /// 呼び手の dwInstance。
+    pub instance: u32,
+    /// 呼び手の旗。
+    pub flags: u32,
     /// 作る HACMSTREAM。
-    pub(super) handle: u32,
+    pub handle: u32,
     /// 開いた駆動部を決めたなら、その番号と受け手。
-    pub(super) opened: Option<(u32, Whom)>,
+    pub opened: Option<(u32, Whom)>,
     /// 決めなければ、順に試す駆動部。
-    pub(super) candidates: Vec<Candidate>,
+    pub candidates: Vec<Candidate>,
 }
 
 /// 流れを開く手順の終わり。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Start {
+pub enum Start {
     /// 流れを作らない答え。
     Answer(u32),
     /// 作った流れ。
@@ -159,13 +163,13 @@ pub(super) fn size(script: &mut Script<'_>, begun: &Begun, bytes: u32, back: boo
 
 /// 頭の番地と、読んだときの印と、元と先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Head {
+pub struct StreamHead {
     /// ACMSTREAMHEADER の番地。
-    pub(super) at: u32,
+    pub at: u32,
     /// fdwStatus。
-    pub(super) status: u32,
+    pub status: u32,
     /// 元と先。
-    pub(super) buffers: Buffers,
+    pub buffers: Buffers,
 }
 
 /// 頭を用意する。
@@ -174,8 +178,8 @@ pub(super) struct Head {
 /// - 拒む: 答えの要ること
 /// - 後: 元の大きさを断るか、ACMDM_STREAM_PREPARE に MMSYSERR_NOTSUPPORTED でない失敗を答えればその答え、他は管理の欄と PREPARED の印を書いて MMSYSERR_NOERROR @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 失敗: 変えうる script — 途中の答えまで進む
-#[flux_rs::spec(fn(&mut Script, &Begun, u32, &Head) -> Result<u32, _>)]
-pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head: &Head) -> Step<u32> {
+#[flux_rs::spec(fn(&mut Script, &Begun, u32, &StreamHead) -> Result<u32, _>)]
+pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head: &StreamHead) -> Step<u32> {
     if let Err(answer) = size(script, begun, head.buffers.given, false)? {
         return Ok(answer);
     }
@@ -190,12 +194,14 @@ pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head:
 }
 
 /// ACMSTREAMHEADER の中の、管理が旗を置く語と、流れと元と先を覚える語の位置。
-pub(in crate) const FLAGS: u32 = 44;
-pub(in crate) const KEPT: u32 = 64;
+pub const FLAGS: u32 = 44;
+/// 流れと元と先を覚える語の位置。
+pub const KEPT: u32 = 64;
 
 /// ACMSTREAMHEADER の cbSrcLength と cbDstLength の位置。
-pub(in crate) const GIVEN: u32 = 16;
-pub(in crate) const ROOM: u32 = 32;
+pub const GIVEN: u32 = 16;
+/// cbDstLength の位置。
+pub const ROOM: u32 = 32;
 
 /// 変換する。使った数と書いた数は呼び手が 0 にしてある。
 ///
@@ -203,8 +209,8 @@ pub(in crate) const ROOM: u32 = 32;
 /// - 拒む: 答えの要ること
 /// - 後: DONE の印を下ろし旗を置いた頭を渡した ACMDM_STREAM_CONVERT の答え。MMSYSERR_NOERROR なら DONE の印を立てる @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 失敗: 変えうる script — 途中の答えまで進む
-#[flux_rs::spec(fn(&mut Script, &Begun, &Head, u32) -> Result<u32, _>)]
-pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags: u32) -> Step<u32> {
+#[flux_rs::spec(fn(&mut Script, &Begun, &StreamHead, u32) -> Result<u32, _>)]
+pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &StreamHead, flags: u32) -> Step<u32> {
     script.store(head.at.wrapping_add(4), &[Status(head.status).undone()])?;
     script.store(head.at.wrapping_add(FLAGS), &[flags])?;
     let answer = script.tell(begun.whom, STREAM_CONVERT, Values { first: begun.at, second: head.at })?;
@@ -220,8 +226,8 @@ pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags
 /// - 拒む: 答えの要ること
 /// - 後: ACMDM_STREAM_UNPREPARE に MMSYSERR_NOTSUPPORTED でない失敗を答えればその答え、他は管理の欄を 0 にし PREPARED の印を下ろして、元と先が用意したとき (`before`) と同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM。頭の大きさは、知らせる前に用意したときのものに戻る @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 失敗: 変えうる script — 途中の答えまで進む
-#[flux_rs::spec(fn(&mut Script, &Begun, &Head, &Buffers) -> Result<u32, _>)]
-pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, before: &Buffers) -> Step<u32> {
+#[flux_rs::spec(fn(&mut Script, &Begun, &StreamHead, &Buffers) -> Result<u32, _>)]
+pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &StreamHead, before: &Buffers) -> Step<u32> {
     script.store(head.at.wrapping_add(FLAGS), &[0])?;
     for (at, kept) in [(GIVEN, before.given), (ROOM, before.room)] {
         script.store(Block(head.at).field(Offset(at)), &[kept])?;

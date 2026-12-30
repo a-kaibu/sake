@@ -5,7 +5,8 @@
 
 mod opening;
 use self::opening::{touch, acm_stream_open};
-pub(super) use self::opening::{converts, OpenArgs, open_built_in};
+pub(super) use self::opening::{converts, open_built_in};
+pub(super) use sake_msacm32_core::drivers::OpenArgs;
 mod headers;
 use self::headers::{acm_stream_prepare_header, acm_stream_unprepare_header, acm_stream_convert};
 use sake::win::args::{AcmHandle, DataLength, Flags};
