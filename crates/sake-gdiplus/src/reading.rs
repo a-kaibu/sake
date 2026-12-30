@@ -50,7 +50,9 @@ impl Carry<Gdiplus> for Wanted {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Got, End> {
-        let Arrived::Returned(_, [data, file]) = arrived else { return Err(state("ファイルの読み込みを待つ続きに、違う知らせが届いた")) };
+        let wrong = || state("ファイルの読み込みを待つ続きに、違う知らせが届いた");
+        let Arrived::Returned(_, blocks) = arrived else { return Err(wrong()) };
+        let (Some(data), Some(file)) = (blocks.first(), blocks.get(1)) else { return Err(wrong()) };
         let file = sake_save::read(file).map_err(|_| state("読んだファイルの番号が読めない"))?;
         Ok(Got::Read { file, data: data.clone() })
     }
