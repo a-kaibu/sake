@@ -1,7 +1,7 @@
 //! MENUITEMINFO の欄の旗・種類・状態の受け方と、dwTypeData の読み分けの性質。Windows 実機との照合は guest/menuquery.c・menuchange.c の縦断試験。
 
 use super::{Info, Typed, typed, usable, words};
-use crate::menu::item::{Kind, Marks, ItemState};
+use crate::menu::item::{ItemState, Kind, Marks};
 
 /// 欄の旗は下の 9 ビットだけで、MIIM_TYPE は MIIM_STRING・MIIM_BITMAP・MIIM_FTYPE と一緒に使えない。種類と状態は頼まれた欄だけを確かめ、
 /// 頼まれない欄は空と読む。dwTypeData は、ビットマップの種類なら絵、区切りか持ち主が描くものなら読まず、他は名前。任意の語。

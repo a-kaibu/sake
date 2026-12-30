@@ -16,10 +16,9 @@
 
 pub(crate) mod font;
 pub(crate) mod init;
+pub(crate) mod items;
 pub(crate) mod system;
-pub(crate) mod info;
 pub(crate) mod names;
-pub(crate) mod edit;
 pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
