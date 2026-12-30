@@ -82,6 +82,20 @@ pub fn submit(state: Wgl<'_>, order: Order) -> Stepped {
     advance(state, Rendering { stack: vec![Level::once(order)], active: None })
 }
 
+/// 呼び出しの並び `orders` を順に、[`submit`] したのと同じに行う。文脈が無ければ何もしない。
+///
+/// # Errors
+///
+/// 扱わない使い方。
+///
+/// # 契約
+/// - 後: 作っているリストには順に取っておく @test(run_is_the_same_as_submitting_each) @test(sake::guests gluquad::the_default_host_matches_windows)
+pub fn run(state: Wgl<'_>, orders: Vec<Order>) -> Stepped {
+    let Some((context, _)) = state.driver.current_state(state.thread) else { return Ok(done()) };
+    let kept: Vec<Order> = orders.into_iter().filter_map(|order| context.keep(order)).collect();
+    advance(state, Rendering { stack: vec![Level { orders: kept.into(), at: 0, list: false }], active: None })
+}
+
 /// 仕事 `job` を、リストに取っておかずに行う。
 fn direct(state: Wgl<'_>, job: Job) -> Stepped {
     let Some((context, shared)) = state.driver.current_state(state.thread) else { return Ok(done()) };
