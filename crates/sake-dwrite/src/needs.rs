@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::Dwrite;
 use super::cases::DwriteCase;
 use super::fonts::Look;
+use sake_dwrite_core::faces::calls;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -26,22 +27,12 @@ pub(super) fn is_installed_locale(key: &[u16]) -> bool {
     sake_kernel32_core::locale::names::is_listed(key)
 }
 
-/// 道筋 `path` の、機械のフォントのファイル (gdi32 のシステムのフォント)。
-///
-/// # 契約
-/// - 拒む: 機械に無ければ `None`
-/// - 後: 道筋の最後の名前が、大文字と小文字を区別せずに同じファイル @test(sake::guests dwface::the_default_host_matches_windows)
-fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a FontFile> {
-    let name = path.rsplit('\\').next()?;
-    ctx.under().system.iter().find(|file| file.machine.as_deref().is_some_and(|known| known.eq_ignore_ascii_case(name)))
-}
-
 /// 書体 `look` の機械のフォントのファイルと、その中の番号。機械に無ければ `None`。
 ///
 /// # 契約
 /// - 後: 書体の道筋のファイル @test(sake::guests dwfall::the_default_host_matches_windows)
 pub(super) fn machine_face<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, look: Look) -> Option<(&'a FontFile, usize)> {
-    Some((machine_file(ctx, look.row.path)?, sake::guest::host_len(look.row.index)))
+    calls::machine_face(&ctx.under().system, look)
 }
 
 /// 書体 `look` の、機械のフォントのファイルと、その中の面の番号。
@@ -58,5 +49,5 @@ pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, loo
 /// # 契約
 /// - 後: 機械のフォントのファイルなら、書体の head の表の変更の時刻。無いか読めなければ 0 @test(sake::guests dwobj::the_default_host_matches_windows)
 pub(super) fn font_time(ctx: &Ctx<'_, '_, Dwrite>, path: &str) -> u64 {
-    machine_file(ctx, path).and_then(FontFile::modified).absent_default(Absent::NotFound)
+    calls::machine_file(&ctx.under().system, path).and_then(FontFile::modified).absent_default(Absent::NotFound)
 }

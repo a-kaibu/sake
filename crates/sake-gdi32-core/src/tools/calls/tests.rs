@@ -1,8 +1,5 @@
 //! 作った道具が引数の通りか。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Color, Extent, Flags, Number};
@@ -36,9 +33,8 @@ const BRUSH: Ptr = Ptr::new(0x1000);
 /// `words` を [`AT`] に置いたメモリで `call` を呼ぶ。
 fn placed(words: [u32; 4], call: impl FnOnce(Making<'_>) -> Result<Answer, Halt>) -> (Vec<Tool>, Result<Answer, Halt>) {
     let mut memory: BTreeMap<u32, u8> = (AT.get()..).zip(words.into_iter().flat_map(u32::to_le_bytes)).collect();
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
     let mut tools = Kept::default();
-    let answer = call(Making { tools: &mut tools, guest: Guest::new(&mut memory, process) });
+    let answer = call(Making { tools: &mut tools, guest: Guest::sole(&mut memory) });
     (tools.0, answer)
 }
 

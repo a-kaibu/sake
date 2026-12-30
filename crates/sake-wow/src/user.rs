@@ -12,8 +12,6 @@ pub(crate) use queue::message_back;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::Dll::{self, Gdi32, Kernel32, User32};
-use sake::win::api::unsupported;
-use sake::win::cases::Win16Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::win16::{Win16, needs};
@@ -163,18 +161,17 @@ fn user32(name: &'static str, args: &[u32], back: AfterFlat) -> Reply16 {
     Reply16::Flat(Flat { dll: User32, name, args: args.iter().copied().map(Arg::Value).collect(), back, keep: Vec::new() })
 }
 
-/// 手続きの無いタイマー (WM_TIMER を送る) を置く。
+/// タイマーを置く。手続きがあれば、32 ビットの側から呼べる入口にして渡す。手続きの引数はウィンドウの手続きと同じ幅の並び
+/// (HWND、WM_TIMER、番号、時刻)。
 ///
 /// # 契約
-/// - 拒む: 引数の数が違うか、タイマーの手続きがあれば `End`
-/// - 後: SetTimer の答え @test(sake::win16gui a_timer_sends_its_message_until_killed)
+/// - 拒む: 引数の数が違うか、入口が尽きれば `End`
+/// - 後: SetTimer の答え @test(sake::win16gui a_timer_sends_its_message_until_killed) @test(sake::win16timer a_timer_procedure_is_called_by_dispatch)
 #[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16) -> Result<Reply16, End>)]
 fn set_timer(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16, End> {
-    let [hwnd, id, elapse, procedure] = call.args[..] else { return Err(state("引数の数")) };
-    if procedure != 0 {
-        return Err(unsupported("SetTimer", Win16Case::TimerProcedure));
-    }
-    Ok(user32("SetTimer", &[guest::wide(ctx, hwnd)?, id, elapse, 0], AfterFlat::Plain))
+    let [hwnd, id, elapse, far] = call.args[..] else { return Err(state("引数の数")) };
+    let procedure = window::flat_procedure(ctx, far)?;
+    Ok(user32("SetTimer", &[guest::wide(ctx, hwnd)?, id, elapse, procedure], AfterFlat::Plain))
 }
 
 /// `CW_USEDEFAULT` の 16 ビットの値。
@@ -193,7 +190,7 @@ fn create_window(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16,
     let menu = if style & 0xC000_0000 == 0x4000_0000 { menu } else { guest::wide(ctx, menu)? };
     let instance = guest::instance_of(ctx, instance);
     let args = [0, guest::resource_name(ctx, class)?, guest::far(ctx, title)?, style, place(x), place(y), place(width), place(height), guest::wide(ctx, parent)?, menu, instance, param];
-    Ok(user32("CreateWindowExA", &args, AfterFlat::Window))
+    Ok(user32("CreateWindowExA", &args, AfterFlat::Handle))
 }
 
 /// ダイアログの手続きを登録して、`name` を呼ぶ。

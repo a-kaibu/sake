@@ -36,19 +36,6 @@ pub(crate) fn retain<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> R
     lives::retain(d3d, this).map_err(|refused| D::stopped(api, refused))
 }
 
-/// `this` の参照を一つ手放し、手放した後の数を返す。0 になれば持ち主の参照を返し、留めが無ければオブジェクトを消す。
-///
-/// # 契約
-/// - 拒む: Direct3D のオブジェクトでないか、DC を取ったままの面が消えるなら `End`
-/// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ減った数。0 になれば持ち主の参照を返し、留めてあれば残し、他は中身と区画を返す @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 順序: オブジェクトを消してから持ち主の参照を返す
-#[flux_rs::spec(fn(&mut Ctx<D>, &str, u32) -> Result<u32, End>)]
-pub(crate) fn drop_reference<D: Counted>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, this: u32) -> Result<u32, End> {
-    let (left, cleanup) = lives::release(ctx.dll_mut(), this).map_err(|refused| D::stopped(api, refused))?;
-    clean(ctx, cleanup)?;
-    Ok(left)
-}
-
 /// オブジェクト `this` を参照の数に現れずに留める。テクスチャの段の面はテクスチャを留める。
 ///
 /// # 契約

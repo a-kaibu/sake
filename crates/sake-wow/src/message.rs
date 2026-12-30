@@ -204,6 +204,8 @@ pub(crate) struct Widened {
     pub(crate) args: [Arg; 3],
     /// 受け手が書き戻す構造体の欄。
     pub(crate) back: Option<&'static [Field]>,
+    /// 答えがハンドルか。
+    pub(crate) answers_handle: bool,
 }
 
 /// 16 ビットの形の引数を、32 ビットのウィンドウの手続きの引数にする。
@@ -230,5 +232,5 @@ pub(crate) fn widen_call(ctx: &mut Ctx<'_, '_, Win16>, from: Thin) -> Result<Wid
         Shape::Text | Shape::Fill => Arg::Value(guest::far(ctx, from.long)?),
     };
     let back = if from.long == 0 { None } else { written(wide.message, wide.word) };
-    Ok(Widened { args: [Arg::Value(wide.message), Arg::Value(wide.word), last], back })
+    Ok(Widened { args: [Arg::Value(wide.message), Arg::Value(wide.word), last], back, answers_handle: answers_handle(wide.message) })
 }

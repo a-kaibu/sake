@@ -12,7 +12,6 @@ use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 use sake_d3d9_core::d3d9::surface::{Cuboid, Shape};
 use super::image::{Extent, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY, POOL_DEFAULT, known_lock, put_or_raise};
 use super::object::{Kind, VolumeLevel};
-use super::resource::identify;
 use super::texture::{Form, Numbers, Place, Request, USAGE_DYNAMIC, create, give_level};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -170,19 +169,6 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObje
     let image = ctx.dll().texture(API, volume.texture)?.image(Place { face: 0, level: volume.level });
     let desc = image.ok_or(state("指す立体の段が無い"))?.shape.volume_desc();
     Ok(Reply::after(put_or_raise(ctx, out.get(), &desc)?, Reply::Return(D3D_OK)))
-}
-
-/// IDirect3DVolume9::GetContainer。
-///
-/// # 契約
-/// - 拒む: 立体の段でない、読めない番号、書けない出力先なら `End`
-/// - 後: テクスチャへの QueryInterface の答え @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_volume_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVolume9::GetContainer";
-    let volume = volume_of(ctx.dll(), API, this.0)?;
-    identify(ctx, API, volume.texture, iid.get(), out.get())
 }
 
 /// IDirect3DVolumeTexture9::AddDirtyBox。

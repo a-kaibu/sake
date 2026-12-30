@@ -46,7 +46,10 @@ impl ArmExec<'_> {
                     LongOp::DoubleMul | LongOp::AddSub(_) | LongOp::Difference | LongOp::DifferenceAdd | LongOp::Mul | LongOp::MulAccumulate(_) | LongOp::PolyMul => twice,
                 }
             }
-            LongOp::PolyMul => return None,
+            LongOp::PolyMul => {
+                let (n, m) = (self.widened_half(false, shape.lane, high, n)?, self.widened_half(false, shape.lane, high, m)?);
+                self.carryless_product(to.lane, n, m)
+            }
         })
     }
 
@@ -84,7 +87,9 @@ impl ArmExec<'_> {
                     ZeroTest::Greater | ZeroTest::Less | ZeroTest::Equal => over,
                 }
             }
-            LaneUnary::LeadingSigns | LaneUnary::LeadingZeros | LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => return None,
+            LaneUnary::LeadingZeros => self.leading_zeros(lane, n),
+            LaneUnary::LeadingSigns => self.leading_signs(lane, n),
+            LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => return None,
         })
     }
 

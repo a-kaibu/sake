@@ -6,7 +6,7 @@ use super::brush::{Linear, Look, Stops};
 use super::brush::radial::RadialBrush;
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
-use super::factory::{DPI, PLAIN_STATE, raw, reals};
+use super::factory::{DPI, PLAIN_STATE, reals};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
@@ -164,25 +164,11 @@ fn d2d_stroke_styles() {
 #[kani::unwind(49)]
 fn d2d_values_are_kept() {
     let (four, six): ([u32; 4], [u32; 6]) = (kani::any(), kani::any());
-    assert!(raw(reals(four)) == four);
-    assert!(raw(reals(six)) == six);
+    assert!(reals(four).map(Real::bits) == four);
+    assert!(reals(six).map(Real::bits) == six);
     let one = Real::ONE.bits();
     assert!(PLAIN_STATE == [0, 0, 0, 0, 0, 0, one, 0, 0, one, 0, 0]);
     assert!(DPI == Real::of(96.0));
-}
-
-/// 二つの図形の並びの全ての番号: 並びの後は無い。
-#[kani::proof]
-#[kani::unwind(4)]
-fn d2d_group_sources() {
-    let (mode, at, sources): (u32, u32, [u32; 2]) = (kani::any(), kani::any(), kani::any());
-    let group = Group { mode, sources: sources.to_vec() };
-    let expected = match at {
-        0 => Some(sources[0]),
-        1 => Some(sources[1]),
-        _ => None,
-    };
-    assert!(group.source(at) == expected);
 }
 
 /// 物の持つ参照。描画先のキューまで解く後始末の分岐が証明を大きくするので、物は放さない。

@@ -16,17 +16,12 @@ use crate::event::{Event, Mark, Missing, Timed};
 use crate::jit::{BlockRun, Tier};
 use crate::profile::{BlockRow, Meta, Names, Profile, Row};
 use crate::{Frame, Meter, Open};
+mod node;
+use node::{NodeId, ROOT, Node, Blocks};
+mod meter;
 
 /// 覚える出来事の上限 (超えた分は捨てて数える)。
 pub const MAX_EVENTS: usize = 1 << 20;
-
-/// 翻訳したブロックの入口と段ごとの数。
-#[derive(Clone, Copy, Debug, Default)]
-struct BlockStat {
-    calls: u64,
-    steps: u64,
-    exits: [u64; 6],
-}
 
 /// 記録器の時計 (単調に進む、ナノ秒)。
 pub trait Clock {
@@ -86,38 +81,6 @@ impl Allocs for NoAllocs {
     }
 }
 
-/// 木の節の番号 (0 が根)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct NodeId(usize);
-
-/// 根。
-const ROOT: NodeId = NodeId(0);
-
-/// 木の節。
-#[derive(Debug)]
-struct Node {
-    /// 枠 (根は `None`)。
-    frame: Option<Frame>,
-    /// 親 (根は自分)。
-    parent: NodeId,
-    children: BTreeMap<Frame, NodeId>,
-    /// 内側の枠を含む時間。
-    total_ns: u64,
-    /// 入った回数。
-    calls: u64,
-    /// この節で実行したゲストの命令 (内側の枠を含まない)。
-    steps: u64,
-    /// 内側の枠を含む確保。
-    allocated: Allocated,
-}
-
-impl Node {
-    /// 親が `parent` の、何も数えていない枠 `frame` の節。
-    const fn new(frame: Option<Frame>, parent: NodeId) -> Node {
-        Node { frame, parent, children: BTreeMap::new(), total_ns: 0, calls: 0, steps: 0, allocated: Allocated { count: 0, bytes: 0 } }
-    }
-}
-
 /// 開いている枠。
 #[derive(Clone, Copy, Debug)]
 struct Opened {
@@ -150,31 +113,6 @@ pub struct Recorder<C, A> {
     blocks: Blocks,
     missing: BTreeMap<(String, String), bool>,
     stats: BTreeMap<&'static str, u64>,
-}
-
-/// 先頭の番地ごとの、ブロックの呼び出しの数え。段ごとに分けて持つ (番地と段の組を鍵にすると、鍵が 16 バイトになる)。
-#[derive(Debug, Default)]
-struct Blocks {
-    baseline: BTreeMap<u64, BlockStat>,
-    optimized: BTreeMap<u64, BlockStat>,
-}
-
-impl Blocks {
-    /// # 契約
-    /// - 後: 段 `tier` の数え @test(block_runs_are_summed_per_entry_and_tier)
-    #[flux_rs::spec(fn(&mut Self, Tier) -> &mut BTreeMap<u64, BlockStat>)]
-    const fn of(&mut self, tier: Tier) -> &mut BTreeMap<u64, BlockStat> {
-        match tier {
-            Tier::Baseline => &mut self.baseline,
-            Tier::Optimized => &mut self.optimized,
-        }
-    }
-
-    /// # 契約
-    /// - 後: 全ての段と、その数え @test(block_runs_are_summed_per_entry_and_tier)
-    const fn tiers(&self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2] {
-        [(Tier::Baseline, &self.baseline), (Tier::Optimized, &self.optimized)]
-    }
 }
 
 /// 時計を読む時間を見積もるために読む回数。
@@ -350,84 +288,3 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     }
 }
 
-impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
-    fn enter(&mut self, frame: Frame) -> Open {
-        let parent = self.current();
-        let node = self.child(parent, frame);
-        if let Some(entry) = self.nodes.get_mut(node.0) {
-            entry.calls = entry.calls.saturating_add(1);
-        }
-        let start = self.allocs.totals();
-        let start_ns = self.now();
-        self.stack.push(Opened { node, start_ns, start });
-        Open::at(self.stack.len())
-    }
-
-    fn leave(&mut self, open: Open) {
-        let depth = open.depth();
-        if depth == 0 || depth > self.stack.len() {
-            self.unbalanced = self.unbalanced.saturating_add(1);
-            return;
-        }
-        while self.stack.len() > depth {
-            self.close();
-            self.unbalanced = self.unbalanced.saturating_add(1);
-        }
-        self.close();
-    }
-
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn steps(&mut self, steps: u64) {
-        let at = self.current();
-        if let Some(node) = self.nodes.get_mut(at.0) {
-            node.steps = node.steps.saturating_add(steps);
-        }
-    }
-
-    fn sampling(&self) -> Option<NonZeroU64> {
-        self.sampling
-    }
-
-    #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
-    fn module(&mut self, name: &str, at: core::ops::Range<u32>) {
-        self.names.module(name, at);
-    }
-
-    #[flux_rs::spec(fn(&mut Self, u32, &str))]
-    fn symbol(&mut self, addr: u32, name: &str) {
-        self.names.symbol(addr, name);
-    }
-
-    #[flux_rs::spec(fn(&mut Self, u64, Event))]
-    fn event(&mut self, at_ns: u64, event: Event) {
-        if self.events.len() >= self.max_events {
-            self.dropped = self.dropped.saturating_add(1);
-            return;
-        }
-        let wall_ns = self.now().saturating_sub(self.start_ns);
-        self.events.push((wall_ns, at_ns, event));
-    }
-
-    fn block(&mut self, run: BlockRun) {
-        let stat = self.blocks.of(run.tier).entry(run.entry).or_default();
-        stat.calls = stat.calls.saturating_add(1);
-        stat.steps = stat.steps.saturating_add(run.steps);
-        if let Some(count) = stat.exits.get_mut(run.exit.index()) {
-            *count = count.saturating_add(1);
-        }
-    }
-
-    fn wants_args(&mut self, module: &str, name: &str) -> bool {
-        self.capture.take(module, name)
-    }
-
-    fn missing(&mut self, module: &str, symbol: &str, called: bool) {
-        let seen = self.missing.entry((module.to_owned(), symbol.to_owned())).or_insert(false);
-        *seen = *seen || called;
-    }
-
-    #[flux_rs::spec(fn(&mut Self, &str, u64))]
-    fn stat(&mut self, key: &'static str, value: u64) {
-        self.stats.insert(key, value);
-    }
-}

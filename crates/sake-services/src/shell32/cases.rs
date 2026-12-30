@@ -42,6 +42,17 @@ sake::cases! {
         NullStoreOutput = "出力先が NULL の SHGetPropertyStoreForWindow (Windows で測っていない)",
         DesktopStore = "デスクトップのウィンドウの SHGetPropertyStoreForWindow (Windows で測っていない)",
         UnmeasuredPropertyKey = "AppUserModel の 2・3・4・5・8・9 の他の鍵の IPropertyStore の呼び出し (Windows で測っていない)",
+        ItemBindContext = "NULL でない結合の文脈の SHCreateItemFromParsingName と BindToHandler (Windows で測っていない)",
+        ItemGone = "作った後に消えた項目の問い合わせ (Windows で測っていない)",
+        ItemInterface = "IUnknown・IShellItem・IDataObject の他の IID の項目の問い合わせ (IShellItem2・IPersistIDList などは測っていない)",
+        ItemHandler = "ファイルの BHID_SFObject と フォルダーの BHID_Stream の他の BindToHandler (Windows で測っていない)",
+        NotShellItem = "作っていないか、参照が無くなった IShellItem のポインタ",
+        NullItemOutput = "出力先が NULL の項目の呼び出し (Windows で測っていない)",
+        UnmeasuredItemName = "URL・UNC・記号・ドライブの無い名前がデスクトップに在る・デスクトップの中などの名前の項目 (Windows で測っていない)",
+        UnreadableItemName = "読めない項目の名前",
+        UnmeasuredExtension = "表示と属性を測っていない拡張子のファイルの項目",
+        UnmeasuredItemForm = "測っていない SIGDN か、その形を測っていない項目の表示名",
+        UnmeasuredItemOrder = "違う項目の表示と正規の順の比較、道筋の無い項目の比較、測っていない SICHINTF (Windows で測っていない)",
         UnmeasuredPropertyValue = "鍵の型 (文字列か VARIANT_BOOL の 0・0xFFFF) でも VT_EMPTY でもない値の SetValue (Windows の型の変換は測っていない)",
     }
 }

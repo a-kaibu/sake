@@ -36,3 +36,5 @@ fragment	crates/sake-advapi32-core/src/lsa/query.rs#QueryInformationPolicy::star
 exact	crates/sake-d3d9-core/src/d3d8/held/tests.rs#Thing::remains crates/sake-d3d9-core/src/d3d8/lock/tests.rs#Face::remains crates/sake-d3d9-core/src/d3d8/resource/tests.rs#Thing::remains crates/sake-d3d9-core/src/d3d8/surfaces/tests.rs#Held::remains	試験の別々の偽の種類が Counting の約束を満たす一行で、どちらも消すと何も残さない。意図した写し
 exact	crates/sake-advapi32-core/src/testing.rs#process crates/sake-shlwapi-core/src/testing.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない
 exact	crates/sake-dnsapi-core/src/tests.rs#wide crates/sake-shlwapi-core/src/spec/calls/tests.rs#wide	試験で UTF-16 の文字列のバイトを作る一行。試験の支えのために crate の依存を増やさない
+exact	crates/sake-user32-core/src/bytemap/calls/tests.rs#value crates/sake-user32-core/src/rects/calls/tests.rs#value	試験で答えの値を取り出し、止まりは失敗にする数行。試験の支えのために crate の外に出す道具を増やさない
+exact	crates/sake-comctl32-core/src/version.rs#dll_get_version crates/sake-shlwapi-core/src/identity.rs#dll_get_version	DLL ごとの DllGetVersion は版の定数だけが違う。中身は sake_winapi::dllversion の一つの実装を呼ぶ

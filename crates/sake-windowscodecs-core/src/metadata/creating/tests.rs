@@ -1,9 +1,7 @@
 //! 読み手と列挙を作る方法の性質。
 
-use std::num::NonZeroU32;
 use std::rc::Rc;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_image::{Container, File};
 use sake_ordered::BTreeMap;
@@ -53,7 +51,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn state<'a>(objects: &'a mut Objects, sniffing: &'a mut Sniffing, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+    let guest = Guest::sole(memory);
     State { objects, sniffing, guest }
 }
 

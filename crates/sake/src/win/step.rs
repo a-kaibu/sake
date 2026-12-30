@@ -12,6 +12,7 @@ mod alloc;
 mod called;
 mod columns;
 mod invoke;
+mod keep;
 mod memory;
 mod stacked;
 mod wait;
@@ -33,7 +34,7 @@ use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub use stacked::begin_stacked;
-pub(in crate::win) use memory::touched;
+pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{End, Unsupported};
 
