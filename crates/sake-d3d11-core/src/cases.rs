@@ -3,6 +3,13 @@
 sake_core::cases! {
     /// d3d11-core の、扱わない使い方。
     D3d11CoreCase {
+        NotDevice = "装置でないオブジェクト",
+        BufferFlags = "測っていないバッファの旗",
+        TextureFlags = "測っていないテクスチャの旗",
+        VideoFormat = "画素の単位の無い形のテクスチャ",
+        HugeTexture = "一辺が 16385 より長いテクスチャ",
+        SharedExponent = "R9G9B9E5_SHAREDEXP のバッファの見え方 (実機の描画器が落ちる)",
+        LayoutElements = "測っていない頂点の並び (同じ意味が二つ・同じ口で違う進み方・32 より多い要素)",
         NotObject = "DXGI と Direct3D 11 のオブジェクトでないポインタ",
         NotState = "種類の合う状態でないオブジェクト",
         NotQuery = "問い合わせでないオブジェクト",

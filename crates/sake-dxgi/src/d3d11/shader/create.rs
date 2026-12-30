@@ -1,4 +1,5 @@
 //! シェーダと入力の並びを作る。
+use sake_d3d11_core::cases::D3d11CoreCase;
 use super::*;
 
 /// ゲストの DXBC を `read` で読む。
@@ -181,14 +182,14 @@ pub(in crate::d3d11) fn create_input_layout10(ctx: &mut Ctx<'_, '_, Dxgi>, args:
 pub(super) fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, many: u32) -> Result<Vec<Element>, End> {
     let bad = || unsupported(api, D3d11Case::BadPointer);
     if many > MOST_ELEMENTS {
-        return Err(unsupported(api, D3d11Case::LayoutElements));
+        return Err(unsupported(api, D3d11CoreCase::LayoutElements));
     }
     let mut found = Vec::new();
     for at in 0..many {
         let entry = Table { base: elements, stride: 28 }.at(at).ok_or_else(bad)?;
         let [name, index, format, slot, offset, class, rate]: [u32; 7] = abi::read_value(ctx.process(), ctx.env(), Va::new(entry)).or_unsupported(api, D3d11Case::BadPointer)?;
         let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), LONGEST_NAME).or_unsupported(api, D3d11Case::BadPointer)?;
-        let name = name.ok_or(unsupported(api, D3d11Case::LayoutElements))?;
+        let name = name.ok_or(unsupported(api, D3d11CoreCase::LayoutElements))?;
         found.push(Element { name, index, format, slot, offset, class, rate });
     }
     Ok(found)

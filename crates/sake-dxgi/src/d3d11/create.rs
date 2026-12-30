@@ -5,7 +5,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::ComObject;
 use super::Kind as Child;
 use super::store::Memory;
-use sake_d3d11_core::describe::{Refused, Unmeasured, buffer, linear, plane, plane1, volume, volume1};
+use sake_d3d11_core::refusal::refusal;
+use sake_d3d11_core::describe::{Refused, buffer, linear, plane, plane1, volume, volume1};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET, Resource, Usage};
 use sake::end::End;
 use sake::guest::Va;
@@ -18,27 +19,18 @@ use crate::dxgi::needs;
 use crate::dxgi::object::{Kind, face, make, put};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
-use crate::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, S_FALSE};
+use crate::dxgi::{Dxgi, S_FALSE};
+use crate::dxgi::object::ended;
 use sake::win::ole32::com::S_OK;
 use sake_raster::shading::contents::Contents;
 
-/// 方法 `api` の、拒む訳 `refused` の答え。
+/// 拒み方 `refused` に返す値。
 ///
 /// # 契約
 /// - 拒む: 測っていない組は `End`
-/// - 後: 説明の誤りは E_INVALIDARG、尽きた大きさは E_OUTOFMEMORY @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: [`refusal`] の値 @test(sake::guests d3d11make::the_default_host_matches_windows)
 pub(crate) fn code(api: &'static str, refused: Refused) -> Result<u32, End> {
-    let case = match refused {
-        Refused::Bad => return Ok(E_INVALIDARG),
-        Refused::TooBig => return Ok(E_OUTOFMEMORY),
-        Refused::Unmeasured(Unmeasured::BufferFlags) => D3d11Case::BufferFlags,
-        Refused::Unmeasured(Unmeasured::TextureFlags) => D3d11Case::TextureFlags,
-        Refused::Unmeasured(Unmeasured::VideoFormat) => D3d11Case::VideoFormat,
-        Refused::Unmeasured(Unmeasured::HugeTexture) => D3d11Case::HugeTexture,
-        Refused::Unmeasured(Unmeasured::SharedExponent) => D3d11Case::SharedExponent,
-        Refused::Unmeasured(Unmeasured::LayoutElements) => D3d11Case::LayoutElements,
-    };
-    Err(unsupported(api, case))
+    refusal(refused).map_err(|halt| ended(api, halt))
 }
 
 /// 画面へ出す鎖の裏の面 (2D のテクスチャ) の、結び先 `bind` と標本の数 `samples` の、中身が 0 の資源。
