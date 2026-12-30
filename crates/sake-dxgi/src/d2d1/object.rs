@@ -149,17 +149,6 @@ impl Thing {
     }
 }
 
-impl Group {
-    /// 並びの `at` 番目の図形のポインタ。
-    ///
-    /// # 契約
-    /// - 拒む: 並びの後なら `None`
-    /// - 後: 並びの図形のポインタ @kani(d2d_group_sources)
-    pub(super) fn source(&self, at: u32) -> Option<u32> {
-        usize::try_from(at).ok().and_then(|at| self.sources.get(at)).copied()
-    }
-}
-
 impl Body {
     /// 照会に答える種類。
     ///

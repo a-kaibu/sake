@@ -29,7 +29,9 @@ pub use self::targets::{
 use super::factory::get_factory;
 use super::layout::{current_transform, draw_strikethrough, draw_underline, pixels_per_dip, query_renderer, renderer_glyph_run, snapping_disabled};
 use super::object::{add_ref, query_interface, release};
-use super::style::{get_description, get_text_rendering_params, set_block_params, set_description};
+use super::style::{get_text_rendering_params, set_block_params};
+use super::figures::figures;
+use sake_d2d1_core::figures::{get_description, set_description};
 use sake::win::api::api;
 use sake_d2d1_core::interfaces::{Class, Face};
 use sake::win::ole32::com::{Interface, Slot};
@@ -75,8 +77,8 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", get_description)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", set_description)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", narrow pure(figures) get_description)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", narrow pure(figures) set_description)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetTextRenderingParams", set_block_params)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", get_text_rendering_params)),
         Slot::Missing("ID2D1DrawingStateBlock1::GetDescription1"),

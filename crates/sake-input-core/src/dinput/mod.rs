@@ -2,12 +2,14 @@
 
 pub mod caps;
 pub mod custom;
+pub mod described;
 pub mod edition;
 pub mod force;
 mod format;
 pub mod guids;
 pub mod keyboard;
 pub mod layout;
+pub mod level;
 pub mod mouse;
 pub mod objects;
 pub mod property;

@@ -10,7 +10,6 @@ sake_core::cases! {
         LaterFormat = "wsprintf の、32 ビットの Windows で増えた書式 (`%S`・`%ls`・`%I64d` など)",
         ObjectKind = "GetObject の、対応の表に無い種類のもの",
         NegativeCount = "点の数が負の Polyline",
-        TimerProcedure = "16 ビットのタイマーの手続きを渡した SetTimer",
         FloatingPointFunction = "__FPMATH の、持っていない番号の仕事",
     }
 }

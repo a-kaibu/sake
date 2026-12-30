@@ -125,6 +125,6 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Missing("IDirect3DDevice9::DrawRectPatch"),
         Slot::Missing("IDirect3DDevice9::DrawTriPatch"),
         Slot::Missing("IDirect3DDevice9::DeletePatch"),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateQuery", create_query)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateQuery", step(calling) CreateQuery)),
     ],
 };

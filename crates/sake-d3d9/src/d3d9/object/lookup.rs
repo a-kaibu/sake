@@ -130,32 +130,6 @@ impl D3d9 {
         Ok(chain)
     }
 
-    /// クエリ `this`。
-    ///
-    /// # 契約
-    /// - 拒む: クエリでなければ `api` の `End`
-    /// - 後: 読み出しの借用
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Query, End>)]
-    pub(in crate::d3d9) fn query(&self, api: &'static str, this: u32) -> Result<&Query, End> {
-        let Kind::Query(query) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotQuery));
-        };
-        Ok(query)
-    }
-
-    /// 書き換えられるクエリ `this`。
-    ///
-    /// # 契約
-    /// - 拒む: クエリでなければ `api` の `End`
-    /// - 後: 書き換えの借用
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Query, End>)]
-    pub(in crate::d3d9) fn query_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Query, End> {
-        let Kind::Query(query) = self.kind_mut(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotQuery));
-        };
-        Ok(query)
-    }
-
     /// 頂点の宣言 `this`。
     pub(in crate::d3d9) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
         let Kind::Declaration(declaration) = self.kind(api, this)? else {

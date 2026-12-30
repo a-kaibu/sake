@@ -33,3 +33,4 @@ SHChangeNotify@16
 ShellExecuteA@24
 ShellExecuteW@24
 ShellExecuteExW@4
+SHCreateItemFromParsingName@16
