@@ -244,5 +244,6 @@ impl Transfer {
     }
 }
 
+pub mod stipple;
 #[cfg(test)]
 mod tests;
