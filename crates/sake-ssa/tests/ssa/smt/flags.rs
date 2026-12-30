@@ -86,8 +86,8 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
     for op in LazyOp::ALL {
         // シフトは引数が幅に収まり回数が 0 でないのが契約 (0 ならフラグを変えないので遅延の形にならない)。
         let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
-        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff, 1, 3), (u32::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
-            let b = if shift { b % 31 + 1 } else { b };
+        for (a, b, prior) in [(0, 0u32, 0), (0x7fff_ffff, 1, 3), (u32::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
+            let b = if shift { (b % 31).wrapping_add(1) } else { b };
             let a = if shift { a & op.width.mask() } else { a };
             let lazy = x86_block(op, a, b, prior, 2);
             let mut eager = lazy.clone();

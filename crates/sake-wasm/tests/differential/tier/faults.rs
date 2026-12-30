@@ -113,6 +113,20 @@ pub(super) fn only_the_registers_a_block_uses_are_read_at_entry() {
 }
 
 
+/// 測る Wasm 本体を直接取り込み、そのコード範囲の世代を監視する。
+fn direct_tier(wasm: &[u8], ram: &crate::harness::Ram, bytes: u32) -> (sake_wasmi::Wasmi, sake_wasmi::Block, sake_wasm::abi::Running) {
+    use sake_wasm::abi::{Running, Span, Watch};
+    use sake_wasm::batch::Batch;
+    use sake_wasm::dispatch::Loader;
+    use crate::harness::CODE;
+
+    let mut engine = sake_wasmi::Wasmi::new().unwrap();
+    let module = engine.instantiate(&Batch::of(&[wasm]).unwrap()).unwrap().pop().unwrap();
+    let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
+    let running = Running { span: Span { start: CODE, bytes }, watch };
+    (engine, module, running)
+}
+
 /// 定数で起きない #DE だけを module から除く。起きる #DE と実行時の条件は、
 /// 命令の前の状態・例外の理由・実行数を参照実行器と同じに保つ。
 #[test]
@@ -121,10 +135,8 @@ fn constant_false_traps_do_not_emit_an_exit() {
     use sake_cpu::exec::{BlockLimit, Exit, run};
     use sake_cpu::inst::Trap;
     use sake_ssa::ir::Effect;
-    use sake_wasm::abi::{self, Code, Run, Running, Span, Sync, Watch};
-    use sake_wasm::batch::Batch;
+    use sake_wasm::abi::{self, Code, Run, Sync};
     use sake_wasm::dispatch::{Chain, Engine, Loader};
-    use sake_wasmi::Wasmi;
     use crate::harness::{CODE, Ram};
 
     // inc ecx; mov eax,7; mov edx,high; mov ebx,divisor; div ebx; inc ecx; hlt
@@ -156,10 +168,7 @@ fn constant_false_traps_do_not_emit_an_exit() {
         }
         // Call the very module above, rather than allowing a dispatcher to
         // fall back to another tier for a trapping or short-budget instruction.
-        let mut engine = Wasmi::new().unwrap();
-        let module = engine.instantiate(&Batch::of(&[&wasm]).unwrap()).unwrap().pop().unwrap();
-        let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
-        let running = Running { span: Span { start: CODE, bytes: u32::try_from(bytes.len().checked_sub(1).unwrap()).unwrap() }, watch };
+        let (mut engine, module, running) = direct_tier(&wasm, &ram, u32::try_from(bytes.len().checked_sub(1).unwrap()).unwrap());
         let full = u64::try_from(block.steps.len()).unwrap();
         assert_eq!(full, if bytes.len() == dynamic.len() { 3 } else { 6 });
         let mut start = sake_cpu::Cpu::new(CODE);
@@ -200,10 +209,8 @@ fn lazy_flag_statepoints_ignore_an_entry_flags_placeholder() {
     use sake_cpu::exec::{BlockLimit, run};
     use sake_ssa::demand::{FlagsWrite, flags_write, state_uses, materialized_uses};
     use sake_ssa::ir::{Input, Node, Value};
-    use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
-    use sake_wasm::batch::Batch;
+    use sake_wasm::abi::{Code, Run, Sync};
     use sake_wasm::dispatch::{Chain, Engine, Loader};
-    use sake_wasmi::Wasmi;
     use crate::harness::{CODE, Ram};
 
     // xor eax,eax; hlt. XOR の flags は CF を消して ZF を立てる。
@@ -232,10 +239,7 @@ fn lazy_flag_statepoints_ignore_an_entry_flags_placeholder() {
         assert_eq!(state_uses(block, step), state_uses(&original, &original.steps[0]));
         assert_eq!(materialized_uses(block, step), materialized_uses(&original, &original.steps[0]));
         let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), block).unwrap();
-        let mut engine = Wasmi::new().unwrap();
-        let module = engine.instantiate(&Batch::of(&[&wasm]).unwrap()).unwrap().pop().unwrap();
-        let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
-        let running = Running { span: Span { start: CODE, bytes: 2 }, watch };
+        let (mut engine, module, running) = direct_tier(&wasm, &ram, 2);
         let (mut got, mut memory) = (start, ram.clone());
         let called = engine.call(&module, &mut got, &mut memory, Run { budget: 1, sync: Sync::INTEGER }, running, &Chain::default()).unwrap();
         assert_eq!((called.code, called.steps, called.optimized_steps), (Code::Next.number(), 1, 1));
