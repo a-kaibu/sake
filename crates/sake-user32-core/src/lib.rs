@@ -77,6 +77,7 @@ pub mod placing;
 pub mod pointer;
 pub mod popup;
 pub mod posted;
+pub mod posting;
 pub mod printf;
 pub mod props;
 pub mod rawwords;
