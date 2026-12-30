@@ -1,16 +1,93 @@
 //! 論理パレットの計算: 頼まれた項目の範囲、色に最も近い項目、項目の書き換えと数の変更。
 //!
-//! 規則は Windows 実機の出力 (guest/palsys.golden) で確かめる。ゲストを読み書きするのは `sake-gdi32` の `palette` と `syspalette`。
+//! 規則は Windows 実機の出力 (guest/palette.golden と guest/palsys.golden、32 ビットの画面) で確かめる。gdi32 の関数は
+//! [`calls`] (論理パレット) と [`system`] (装置のパレットと近い色)。
 
 use core::ops::{Range, RangeInclusive};
 
 use sake_num::host_len;
 use sake_raster::color::Rgb;
+use sake_save::Save;
+use sake_winapi::guest::Guest;
+
+use crate::dc::Hgdi;
+use crate::state::Surface;
+use system::Depths;
+
+pub mod calls;
+#[cfg(test)]
+mod model;
+pub mod system;
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+/// 論理パレットを作った方法。8 ビットの面への網かけの段数が変わる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum PaletteOrigin {
+    /// 項目を並べて作った (CreatePalette と標準のパレット)。
+    Listed,
+    /// CreateHalftonePalette で作った中間調のパレット。
+    Halftone,
+}
+
+/// DC の選ぶパレットを替える頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Selection {
+    /// DC。
+    pub dc: Hgdi,
+    /// 論理パレット。
+    pub palette: Hgdi,
+}
+
+/// 論理パレットの表と、DC の描く先。
+pub trait Table {
+    /// 論理パレットの項目。パレットでなければ `None`。
+    fn entries(&self, handle: Hgdi) -> Option<&[u32]>;
+
+    /// 書き換えられる論理パレットの項目 (標準のパレットも)。
+    fn entries_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<u32>>;
+
+    /// 標準のオブジェクトか。
+    fn is_stock(&self, handle: Hgdi) -> bool;
+
+    /// 種類を問わず GDI のオブジェクトか。
+    fn is_object(&self, handle: Hgdi) -> bool;
+
+    /// 論理パレットを足す。ハンドルが尽きれば `None`。
+    fn add(&mut self, entries: Vec<u32>, origin: PaletteOrigin) -> Option<Hgdi>;
+
+    /// DC の選ぶパレットを替えて前のものを返す。DC でなければ `None`。
+    fn swap(&mut self, selection: Selection) -> Option<Hgdi>;
+
+    /// DC の描く先。DC でなければ `None`。
+    fn surface(&self, dc: Hgdi) -> Option<Surface>;
+
+    /// DC が作られたときに選ばれているビットマップ。
+    fn default_bitmap(&self) -> Hgdi;
+
+    /// 標準のパレット (DEFAULT_PALETTE)。
+    fn default_palette(&self) -> Hgdi;
+
+    /// 標準のパレットの項目。
+    fn default_entries(&self) -> &[u32];
+
+    /// 中間調のパレットの項目。
+    fn halftone_entries(&self) -> &[u32];
+
+    /// DC の表せる色と、選んでいるパレット。DC でなければ `None`。
+    fn canvas(&self, dc: Hgdi) -> Option<(Depths<'_>, Hgdi)>;
+}
+
+/// パレットの関数の借りる状態。
+pub struct Palettes<'a> {
+    /// 論理パレットの表。
+    pub table: &'a mut dyn Table,
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+}
 
 /// 色の一項目のバイト数 (PALETTEENTRY)。
 const ENTRY_LEN: u32 = 4;

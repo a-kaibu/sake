@@ -46,7 +46,6 @@ pub use sake_gdi32_core::surface;
 pub use sake_gdi32_core::state::{Bitmap, Dc, DcState, Device, Dib, Format, Narrowing, Spare, Surface};
 pub use sake_gdi32_core::state::ChosenFont;
 use sake_gdi32_core::state::Made;
-mod syspalette;
 mod tile;
 pub mod text;
 pub mod look;
@@ -104,14 +103,7 @@ const SYSTEM_FONT: u32 = 13;
 /// TRANSPARENT。
 const TRANSPARENT: u32 = 1;
 
-/// 論理パレットを作った方法。8 ビットの面への網かけの段数が変わる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum PaletteOrigin {
-    /// 項目を並べて作った (CreatePalette と標準のパレット)。
-    Listed,
-    /// CreateHalftonePalette で作った中間調のパレット。
-    Halftone,
-}
+pub use sake_gdi32_core::palette::PaletteOrigin;
 
 /// GDI のオブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -675,7 +667,6 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &pixelformat::APIS,
     &path::APIS,
     &regions::APIS,
-    &syspalette::APIS,
     &tile::APIS,
     &text::APIS,
     &text::extent::APIS,
