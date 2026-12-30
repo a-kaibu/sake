@@ -9,7 +9,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use sake_user32_core::listview::column::{self, Content, Fitting, WidthAsk};
+use sake_user32_core::listview::column::{self, Content, Fitting, Sizing, WidthAsk, Widening};
 
 use super::act::Act;
 use super::view::measure_wide;
@@ -74,19 +74,13 @@ pub(crate) fn header_proc(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumbe
 /// - 後: 親が HDN_ITEMCHANGINGW に 0 を返せば幅を替えて HDN_ITEMCHANGEDW を送り、TRUE @test(sake::guests dlglist::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 知らせを送り始めた後で止まる
 pub(super) fn set_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, column: u32, lparam: u32) -> Result<Reply, End> {
-    let refused = || unsupported(API, User32Case::ListItemForm);
-    let at = sake::guest::host_len(column);
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    if list.columns.get(at).is_none() {
-        return Ok(Reply::Return(0));
-    }
-    if !list.unicode {
-        return Err(refused());
-    }
-    let width = match column::width_asked(lparam).ok_or_else(refused)? {
-        WidthAsk::Fixed(width) => width,
-        WidthAsk::Auto => content_width(ctx, hwnd, column)?,
-        WidthAsk::Header => header_width(ctx, hwnd, column)?,
+    let asked = column::widening(Widening { count: list.columns.len(), column, unicode: list.unicode, lparam }).map_err(|case| unsupported(API, case))?;
+    let width = match asked {
+        None => return Ok(Reply::Return(0)),
+        Some(WidthAsk::Fixed(width)) => width,
+        Some(WidthAsk::Auto) => content_width(ctx, hwnd, column)?,
+        Some(WidthAsk::Header) => header_width(ctx, hwnd, column)?,
     };
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let steps = vec![notify_from_header(list, hwnd, HDN_ITEMCHANGING, column, width, seq::Check::Answer), then(hwnd, Act::Resize { column, width })];
@@ -117,12 +111,11 @@ fn header_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, column: u32) -> Result<
     let client = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().0;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let heading = list.columns.get(at).map(|one| one.text.clone()).ok_or_else(refused)?;
-    let last = list.columns.len().checked_sub(1) == Some(at);
-    if last && at == 0 {
-        return Err(refused());
+    let mut widths = Vec::new();
+    for one in &list.columns {
+        widths.push(one.width);
     }
-    let others: Vec<u32> = list.columns.iter().take(at).map(|one| one.width).collect();
-    let rest = if last { Some(column::rest_width(client, &others).ok_or_else(refused)?) } else { None };
+    let rest = column::last_rest(Sizing { widths: &widths, at, client }).map_err(|case| unsupported(API, case))?;
     let (width, _) = measure_wide(ctx, hwnd, &heading)?;
     column::header_width(Fitting { heading: width.unsigned_abs(), content, rest }).ok_or_else(refused)
 }

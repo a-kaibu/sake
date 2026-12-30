@@ -1,7 +1,7 @@
 //! 無いと測ったデバイスの名前 (`absent_device`) と、開けない訳の最後のエラーの性質。開いた答えと Windows 実機との照合は guest/sysmisc.c の
 //! hint.*・guest/devopen.c・guest/widefiles.c の縦断試験。
 
-use crate::open::obstacle_error;
+use sake_winfiles::files::obstacle_error;
 use sake::svc::files::Obstacle;
 use sake::win::error::WinError;
 

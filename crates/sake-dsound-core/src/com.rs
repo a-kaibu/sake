@@ -32,6 +32,14 @@ pub const E_NOINTERFACE: u32 = 0x8000_4002;
 /// 仮想関数の表。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Face {
+    /// IDirectSound。
+    Device7,
+    /// IDirectSound8。
+    Device8,
+    /// IDirectSoundBuffer。
+    Buffer,
+    /// IDirectSoundBuffer8。
+    Buffer8,
     /// 装置の IUnknown。
     DeviceUnknown,
     /// バッファの IUnknown。
@@ -47,6 +55,8 @@ pub enum Face {
 pub enum Lifecycle {
     /// 表 `Face` の COM の区画を作り、番地を返す。
     New(Face),
+    /// 長さ (バイト) のデータの領域をゲストのメモリに確保し、番地を返す。
+    Allocate(u32),
     /// 番地のバッファの出力を今の時刻まで進める。
     Advance(u32),
     /// 番地のバッファの出力を閉じる。
@@ -60,7 +70,7 @@ pub enum Lifecycle {
 }
 
 impl Ask for Lifecycle {
-    /// `New` は作った番地、他は 0。
+    /// `New` と `Allocate` は作った番地、他は 0。
     type Reply = u32;
 }
 

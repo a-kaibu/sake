@@ -31,7 +31,7 @@ use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{column, lines};
 use sake_windowscodecs_core::seek::Stretch;
-use super::source::{self, Rows, copy_palette, copy_pixels, sourced};
+use super::source::{self, Rows, CopyPalette, copy_pixels, copying, sourced};
 use sake::end::End;
 use sake::guest::{len32, len64};
 use sake::win::api::{Dll, api, unsupported};
@@ -61,7 +61,7 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(copying) CopyPalette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", step(creating) creations::FrameReader)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", pure(decoders) calls::get_frame_color_contexts)),

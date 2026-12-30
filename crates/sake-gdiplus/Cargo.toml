@@ -18,6 +18,7 @@ sake.workspace = true
 sake-ole32.workspace = true
 sake-gdi32.workspace = true
 sake-gdi32-core.workspace = true
+sake-winapi.workspace = true
 sake-gdiplus-core.workspace = true
 sake-gdiplus-rules.workspace = true
 sake-user32.workspace = true
@@ -28,10 +29,6 @@ sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-vector.workspace = true
-
-[build-dependencies]
-libm.workspace = true
-sake-tablegen.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

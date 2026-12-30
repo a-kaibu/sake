@@ -80,16 +80,15 @@ proptest! {
         prop_assert_eq!(set_aware(view(&mut awareness, &windows, 2), ()).expect("止まらない").value, 1);
         prop_assert_eq!(get_thread(view(&mut awareness, &windows, 2), ()).expect("止まらない").value, context);
         let aware = is_aware(view(&mut awareness, &windows, 2), ()).expect("止まらない").value;
-        let level = awareness_of(view(&mut awareness, &windows, 2), (Handle(context),)).expect("止まらない").value;
+        let level = awareness_of((), (Handle(context),)).expect("止まらない").value;
         prop_assert_eq!(aware != 0, level != 0);
     }
 
     #[test]
     fn invalid_values_are_refused_alike(raw in any::<u32>()) {
-        let (mut awareness, windows) = (Awareness::default(), Owned(BTreeMap::new()));
-        let valid = valid(view(&mut awareness, &windows, 2), (Handle(raw),)).expect("止まらない").value;
-        let dpi = dpi_of(view(&mut awareness, &windows, 2), (Handle(raw),)).expect("止まらない");
-        let same = equal(view(&mut awareness, &windows, 2), (Handle(raw), Handle(raw))).expect("止まらない");
+        let valid = valid((), (Handle(raw),)).expect("止まらない").value;
+        let dpi = dpi_of((), (Handle(raw),)).expect("止まらない");
+        let same = equal((), (Handle(raw), Handle(raw))).expect("止まらない");
         prop_assert_eq!(same.value, valid);
         prop_assert_eq!(dpi.error.is_some(), valid == 0);
         let process = system_dpi_for_process(Handles { process: false }, (Handle(raw),)).expect("止まらない");

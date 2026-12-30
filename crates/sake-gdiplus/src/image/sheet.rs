@@ -10,7 +10,6 @@ use sake::end::{Broken, End};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_gdiplus_core::image::leave::{Discard, leave};
 use sake_save::Save;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
@@ -22,7 +21,7 @@ use crate::image::Image;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::plane::packed_size;
 pub(crate) use sake_gdiplus_rules::pixel::plane::Plane;
-use sake_geom::{Point, Size};
+use sake_geom::Size;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::needs;
 use crate::objects;
@@ -30,22 +29,11 @@ use crate::status::{Answer, Status};
 
 mod held;
 
-pub(crate) use held::{fresh_plane, open_sheet};
+pub(crate) use held::{fresh_plane, sole_sheet};
 
 use sake_gdiplus_core::image::create::MOST_SIDE;
 
-/// ゲストのメモリの画素の番地。
-pub(crate) trait Placed {
-    /// 行 `y` の、横 `x` 番目の画素を含むバイトの番地と、そのバイトの中で前にある画素の数。
-    fn place(&self, x: u32, y: u32) -> (Va, u32);
-}
-
-impl Placed for Plane {
-    fn place(&self, x: u32, y: u32) -> (Va, u32) {
-        let (at, before) = self.byte_of(Point { x, y });
-        (Va::new(at), before)
-    }
-}
+pub(crate) use sake_gdiplus_core::paint::Placed;
 
 pub(crate) use sake_gdiplus_core::image::sheets::{Sheet, Sheets, Source};
 

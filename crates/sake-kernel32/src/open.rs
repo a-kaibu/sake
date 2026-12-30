@@ -13,6 +13,7 @@ use sake::guest::Va;
 use sake::win::args::{AccessMask, Flags, Number};
 use sake_kernel32_core::files::open::{Asked, BACKUP_SEMANTICS, CREATE_ALWAYS, CREATE_NEW, DELETE_ON_CLOSE, GENERIC_READ, GENERIC_WRITE, OPEN_ALWAYS, OPEN_EXISTING, OVERLAPPED, TRUNCATE_EXISTING, marks_after, plain_attributes, refused, rights, undeletable};
 use sake::win::cases::Kernel32Case;
+use sake_winfiles::files::obstacle_error;
 use sake::win::handles::{Handle, Object};
 use kome::Resource;
 use sake::win::api::{Api, api, unsupported};
@@ -26,7 +27,7 @@ use sake_kernel32_core::pipe::naming::{self as pipes, open::PipeOpen};
 use sake::end::End;
 use sake::host::{Create, FileToken, FoldedPath, OpenHow, StorageError};
 use sake::svc::attributes::{Attributes, Marks};
-use sake::svc::files::{FileKey, Obstacle, Opening, Share};
+use sake::svc::files::{FileKey, Opening, Share};
 use sake::svc::stamps::{Entry, Pinned};
 use sake::win::ctx::Ctx;
 use sake::svc::watches::Kinds;
@@ -105,17 +106,6 @@ fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End>)]
 fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End> {
     create_file(ctx, "CreateFileW", Chars::Wide, args)
-}
-
-/// 開けない訳 `obstacle` の最後のエラー。
-///
-/// # 契約
-/// - 後: 共有の衝突は ERROR_SHARING_VIOLATION、消えるのを待つファイルは ERROR_ACCESS_DENIED @test(sake::guests closedel::the_default_host_matches_windows) @kani(create_file_obstacles)
-pub(super) const fn obstacle_error(obstacle: Obstacle) -> WinError {
-    match obstacle {
-        Obstacle::Sharing => WinError::SHARING_VIOLATION,
-        Obstacle::Vanishing => WinError::ACCESS_DENIED,
-    }
 }
 
 /// ディレクトリ `path` のハンドルを作る。

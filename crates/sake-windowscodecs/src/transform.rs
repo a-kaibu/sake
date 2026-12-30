@@ -12,7 +12,7 @@ use sake_windowscodecs_core::turning::{calls, rotating};
 pub(crate) use sake_windowscodecs_core::turning::Turning;
 use super::objects::{releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use super::source::{self, copy_palette, copy_pixels, sourced};
+use super::source::{self, CopyPalette, copy_pixels, copying, sourced};
 use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
@@ -28,7 +28,7 @@ pub static IWICBITMAPCLIPPER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(copying) CopyPalette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapClipper::Initialize", step(clipping) calls::InitializeClipper)),
     ],
@@ -45,7 +45,7 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(copying) CopyPalette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFlipRotator::Initialize", step(rotating) rotating::InitializeFlipRotator)),
     ],

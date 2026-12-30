@@ -1,7 +1,7 @@
 //! 描く画素の図形を作る。
 
 use crate::cases::GdiplusCase;
-use crate::paint::print::Figure;
+use sake_gdiplus_core::paint::print::Figure;
 use crate::text::Hint;
 use crate::text::Setting;
 use crate::text::Text;
