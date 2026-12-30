@@ -22,7 +22,7 @@ static TABLES: &[&[Api]] = &[&APIS];
 /// 手続きを GetWindowLongA で読んだときの EditProcA)、WebBrowser の部品 (guest/crt/sakeweb.c) が HTML の描画をランタイムの側へ任せる口
 /// (PageOpen・PageLoad・PageClose)、comctl32 のプロパティシートが閉じるモーダルのダイアログに印を付ける口 (FinishDialog)。
 static APIS: [Api; 19] = [
-    row!(Sakeuser32, "PeekMessageHost", peek_message, FirstUse::CALLED),
+    row!(Sakeuser32, "PeekMessageHost", portable peek_message, FirstUse::CALLED),
     row!(Sakeuser32, "ControlProc", control_proc, FirstUse::BOTH),
     row!(Sakeuser32, "RichEditProc", rich_edit_proc, FirstUse::BOTH),
     row!(Sakeuser32, "RichEdit20AProc", rich_edit_20_proc, FirstUse::BOTH),

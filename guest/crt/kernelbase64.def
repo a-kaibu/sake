@@ -1,5 +1,6 @@
 LIBRARY kernelbase.dll
 EXPORTS
+PeekMessageA
 EnterCriticalSection
 TryEnterCriticalSection
 LeaveCriticalSection
