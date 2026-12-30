@@ -105,3 +105,40 @@ proptest! {
         }
     }
 }
+
+/// 番地がそのまま値になるメモリ。
+struct Addresses;
+
+impl Memory for Addresses {
+    fn load(&mut self, _: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
+        into.copy_from_slice(&at.get().to_le_bytes());
+        Ok(())
+    }
+
+    fn store(&mut self, _: ProcessId, _: Va, _: &[u8]) -> Result<(), Halt> {
+        Err(fault())
+    }
+
+    fn writable(&mut self, _: ProcessId, _: Va, _: usize) -> Result<(), Halt> {
+        Err(fault())
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn rows_reads_every_word_in_order(at in 0_u32..1000, count in prop_oneof![0_usize..6, Just(MOST_POINTS + 1)]) {
+        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
+        let found = rows::<2>(&mut Guest::new(&mut Addresses, process), Va::new(at), count);
+        if count > MOST_POINTS {
+            prop_assert_eq!(found, Err(Halt::Refused(GdiplusCase::ManyPoints.into())));
+        } else {
+            let expected: Vec<[u32; 2]> = (0..u32::try_from(count).unwrap_or(0)).map(|row| {
+                let first = at.saturating_add(row.saturating_mul(8));
+                [first, first.saturating_add(4)]
+            }).collect();
+            prop_assert_eq!(found, Ok(expected));
+        }
+    }
+}

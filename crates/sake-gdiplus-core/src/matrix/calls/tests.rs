@@ -5,10 +5,9 @@ use proptest::prelude::*;
 
 use super::*;
 
-mod memory;
 mod model;
 
-use memory::{Mapped, PLACES};
+use crate::testing::{Mapped, PLACES};
 use model::{Call, Model};
 
 /// どの列も、答え・表・メモリがモデルと同じになる。

@@ -2092,6 +2092,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-num",
  "sake-ordered",
  "sake-vector",
  "sake-winapi",

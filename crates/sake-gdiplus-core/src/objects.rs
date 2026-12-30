@@ -117,5 +117,24 @@ pub fn words<const N: usize>(guest: &mut Guest<'_>, at: Va) -> Result<[u32; N], 
     Ok(found)
 }
 
+/// ゲストの `rows` から `count` 個の、32 ビットの値 `N` 個の組を順に全て読む。
+///
+/// # 契約
+/// - 拒む: 組が [`MOST_POINTS`] より多ければ `ManyPoints`、触れられなければ access violation
+/// - 後: 読んだ組の並び @test(sake_gdiplus_core::objects::tests::rows_reads_every_word_in_order)
+pub fn rows<const N: usize>(guest: &mut Guest<'_>, rows: Va, count: usize) -> Result<Vec<[u32; N]>, Halt> {
+    if count > MOST_POINTS {
+        return Err(Halt::Refused(GdiplusCase::ManyPoints.into()));
+    }
+    let mut copy = Vec::new();
+    let mut at = rows;
+    for _ in 0..count {
+        let row = words::<N>(guest, at)?;
+        at = row.iter().fold(at, |next, _| next.wrapping_add(4));
+        copy.push(row);
+    }
+    Ok(copy)
+}
+
 #[cfg(test)]
 mod tests;

@@ -516,7 +516,7 @@ process_globals = []
 
 [component.sake-gdiplus-core]
 about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-core", "sake-gdiplus-rules", "sake-ordered", "sake-vector", "sake-winapi"]
+dependencies = ["flux-rs", "sake-core", "sake-gdiplus-rules", "sake-num", "sake-ordered", "sake-vector", "sake-winapi"]
 optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
