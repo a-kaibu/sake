@@ -1,8 +1,5 @@
 //! ブラシの模様の画素と、装置のビットマップを塗った結果。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
@@ -33,10 +30,6 @@ fn one(width: u32, height: u32, tile: Tile) -> Fake {
     canvas
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn colors(canvas: &Fake) -> &[Rgb] {
     match canvas.bitmap(BITMAP) {
         Some(Bitmap::Device(device)) => &device.pixels,
@@ -63,7 +56,7 @@ fn painted_with(tile: Tile, width: u32, height: u32, run: impl FnOnce(&mut Fake,
     let mut found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
     found.clip = Region::rect(rect(width, height));
     let mut memory = BTreeMap::new();
-    run(&mut canvas, &mut Guest::new(&mut memory, process()), &found).expect("塗れる");
+    run(&mut canvas, &mut Guest::sole(&mut memory), &found).expect("塗れる");
     colors(&canvas).to_vec()
 }
 
@@ -113,7 +106,7 @@ proptest! {
         let found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
         let mut memory = BTreeMap::new();
         let mut calls = 0u32;
-        let answer = paint(&mut canvas, &mut Guest::new(&mut memory, process()), &found.pixels, rect(width, height), |_, _, _| {
+        let answer = paint(&mut canvas, &mut Guest::sole(&mut memory), &found.pixels, rect(width, height), |_, _, _| {
             calls = calls.wrapping_add(1);
             if calls > stop_at { Err("stop") } else { Ok(0x00FF_FFFF) }
         }, |_| "halt");

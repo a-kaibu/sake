@@ -2,7 +2,7 @@
 
 use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId, ThreadId};
+use kome::{InstanceId, ThreadId};
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
@@ -22,8 +22,7 @@ fn thread() -> ThreadId {
 }
 
 fn view<'a>(dde: &'a mut Dde, memory: &'a mut BTreeMap<u32, u8>) -> View<'a> {
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    View { dde, thread: thread(), guest: Guest::new(memory, process) }
+    View { dde, thread: thread(), guest: Guest::sole(memory) }
 }
 
 fn memory(text: &str) -> BTreeMap<u32, u8> {

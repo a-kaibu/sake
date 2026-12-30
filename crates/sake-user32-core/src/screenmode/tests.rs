@@ -1,8 +1,5 @@
 //! どの引数でも成り立つ性質の試験。
 
-use std::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Index};
@@ -10,8 +7,6 @@ use sake_winapi::guest::{Guest, Va};
 
 use super::{BARE, CURRENT, Kind, REGISTRY, Screens, Setting, Text, View, enum_display_settings_a, enum_display_settings_ex_a, enum_display_settings_ex_w, enum_display_settings_w, pieces, setting};
 
-/// 試験のメモリを持つプロセス。
-const INSTANCE: InstanceId = InstanceId::new(1);
 const AT: u32 = 0x1000;
 
 fn kind(picked: u8) -> Kind {
@@ -57,7 +52,7 @@ proptest! {
             memory.insert(at, byte);
         }
         let before = memory.clone();
-        let view = View { screens: Screens { now: (1024, 768), home: (1024, 768) }, wide_program: false, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+        let view = View { screens: Screens { now: (1024, 768), home: (1024, 768) }, wide_program: false, guest: Guest::sole(&mut memory) };
         let (device, devmode) = (Va::new(0), Va::new(AT));
         let answer = match which {
             0 => enum_display_settings_a(view, (device, Index(index), devmode)),

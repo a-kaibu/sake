@@ -1,8 +1,5 @@
 //! 呼び出しの列を、属性を語で持つ小さなモデルに同じ順に当てて比べる。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
@@ -103,13 +100,12 @@ proptest! {
     fn brush_origin_round_trips(first in any::<(i32, i32)>(), second in any::<(i32, i32)>()) {
         let mut table = One(Attributes::new(Hgdi(7)));
         let mut memory: BTreeMap<u32, u8> = (0x100..0x108).map(|at| (at, 0)).collect();
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         for (point, before) in [(first, (0, 0)), (second, first)] {
-            let state = Origin { dcs: &mut table, guest: Guest::new(&mut memory, process) };
+            let state = Origin { dcs: &mut table, guest: Guest::sole(&mut memory) };
             prop_assert_eq!(set_brush_org_ex(state, (Hdc(1), Coord(point.0), Coord(point.1), Va::new(0x100))), Ok(Answer::new(1)));
             let written: Vec<u8> = memory.values().copied().collect();
             prop_assert_eq!(written, point_bytes(Point { x: before.0, y: before.1 }).to_vec());
-            let state = Origin { dcs: &mut table, guest: Guest::new(&mut memory, process) };
+            let state = Origin { dcs: &mut table, guest: Guest::sole(&mut memory) };
             prop_assert_eq!(get_brush_org_ex(state, (Hdc(1), Va::new(0x100))), Ok(Answer::new(1)));
             let written: Vec<u8> = memory.values().copied().collect();
             prop_assert_eq!(written, point_bytes(Point { x: point.0, y: point.1 }).to_vec());
