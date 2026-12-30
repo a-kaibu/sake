@@ -30,6 +30,7 @@ pub mod family;
 pub mod figures;
 pub mod fnt;
 pub mod fontdata;
+pub mod freeing;
 pub mod glyphform;
 pub mod halftone;
 pub mod icm;

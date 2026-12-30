@@ -1,5 +1,6 @@
-//! プロセスのヒープのブロックを取り、放す頼み。
+//! プロセスのヒープのブロックを取り、放す頼みと、ページの領域を返す頼み。
 
+use crate::guest::Va;
 use crate::step::Ask;
 
 /// この大きさ (バイト) のブロックを順に取る。0 で埋めて渡し、一つでも取れなければ取った分を返して `None`。呼んだプログラムは
@@ -55,4 +56,12 @@ pub enum Heaped {
 
 impl Ask for Heap {
     type Reply = Heaped;
+}
+
+/// 確保したページの領域を順に返す。番地はそれぞれ領域の先頭。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unmap(pub Vec<Va>);
+
+impl Ask for Unmap {
+    type Reply = ();
 }

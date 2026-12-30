@@ -105,7 +105,7 @@ pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str,
 /// - 拒む: [`sake_gdi32::api::delete_object`] の拒むもの (DC に選んであるビットマップなど)
 /// - 後: ビットマップが無い @test(sake::guests imagelist::the_default_host_matches_windows)
 pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Result<(), End> {
-    sake_gdi32::api::delete_object(&mut ctx.on::<Gdi>(), (Hgdi(bitmap.0),)).map(|_| ())
+    sake_gdi32::api::delete_object(&mut ctx.on::<Gdi>(), Hgdi(bitmap.0))
 }
 
 /// マウスの離れを追跡する (user32 の [`sake_user32::input::track::track_mouse_event`])。
