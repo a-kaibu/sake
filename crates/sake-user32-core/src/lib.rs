@@ -110,6 +110,7 @@ pub mod look;
 pub mod longs;
 pub mod selection;
 pub mod template;
+pub mod text;
 pub mod timers;
 pub mod typing;
 pub mod unparent;

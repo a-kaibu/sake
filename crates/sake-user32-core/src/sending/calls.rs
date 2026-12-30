@@ -16,7 +16,7 @@ use super::{ImeDefault, Letter, SendAsk};
 use crate::cases::User32Case;
 use crate::stray::{Strays, missing};
 use crate::windows::Windows;
-use crate::wintext::{Roles, carries_text};
+use crate::wintext::{Roles, converts};
 
 /// HWND_BROADCAST。
 const BROADCAST: u32 = 0xFFFF;
@@ -57,7 +57,7 @@ fn route(api: &'static str, state: &Sending<'_>, encoding: Encoding, (hwnd, mess
     let Some(window) = state.windows.get(&hwnd) else {
         return Ok(Step::Done(missing(&state.strays, hwnd, 0)?));
     };
-    if state.roles.encoding(hwnd).is_some_and(|own| own != encoding) && carries_text(message.0) {
+    if state.roles.encoding(hwnd).is_some_and(|own| own != encoding) && converts(message, wparam) {
         return Err(refused(User32Case::OtherEncodingText));
     }
     Ok(Step::Ask(SendAsk::Window { api, owner: window.thread, hwnd, letter }, ()))
