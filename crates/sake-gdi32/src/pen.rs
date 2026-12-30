@@ -6,7 +6,6 @@
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
 use sake_num::Clamped as _;
-pub(super) use sake_gdi32_core::extpen::PS_GEOMETRIC;
 pub use sake_gdi32_core::extpen::PS_NULL;
 pub use sake_gdi32_core::tools::pen::{LOGPEN_LEN, Pen};
 use sake_gdi32_core::tools::calls::{self, Making};

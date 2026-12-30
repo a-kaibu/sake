@@ -82,6 +82,20 @@ pub struct Face {
 }
 
 impl Face {
+    /// この面の文字 `code` のグリフの番号 (対応の並びは符号位置の順なので、半分ずつ狭めて探す)。
+    ///
+    /// # 契約
+    /// - 拒む: 文字が面の対応に無ければ `None`
+    /// - 後: 対応の並びのその文字のグリフ @test(the_binary_search_finds_what_a_scan_finds)
+    #[must_use]
+    pub fn glyph_of(&self, code: u32) -> Option<u16> {
+        let at = self.cmap.partition_point(|(have, _)| *have < code);
+        match self.cmap.get(at) {
+            Some((have, glyph)) if *have == code => Some(*glyph),
+            Some(_) | None => None,
+        }
+    }
+
     /// 行の高さ (usWinAscent + usWinDescent) が em の単位と同じか (正の lfHeight の大きさが em の画素の数と同じになる)。
     ///
     /// # 契約

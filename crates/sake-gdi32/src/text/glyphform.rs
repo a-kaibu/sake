@@ -30,7 +30,7 @@ use system::SystemError;
 
 
 use sake_gdi32_core::scaling::Rows;
-pub(super) use sake_gdi32_core::glyphform::{Form, LineBox, Shade, Smoothing, form, raster};
+pub(super) use sake_gdi32_core::glyphform::{Form, LineBox, Shade, Smoothing, form};
 use sake_gdi32_core::glyphform::{is_gray_measured, is_measured, packed};
 
 /// ANTIALIASED_QUALITY。

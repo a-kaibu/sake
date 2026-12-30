@@ -1,4 +1,4 @@
-//! ウィンドウの有る無しと状態を尋ねる関数 (user32 の `IsWindow`・`IsWindowVisible`・`IsZoomed`・`IsIconic`・`GetParent`)。
+//! ウィンドウの有る無しと状態を尋ねる関数 (user32 の `IsWindow`・`IsWindowVisible`・`IsZoomed`・`IsIconic`・`GetParent`・`GetDlgCtrlID`)。
 //!
 //! 既定の IME のウィンドウはウィンドウの表に無いが、呼んだスレッドのものは Windows で測った答えを持つ。
 
@@ -13,10 +13,11 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
-use crate::ancestry::parent_answer;
+use crate::ancestry::{id_word, listed, parent_answer};
 use crate::cases::User32Case;
 use crate::stray::{Strays, missing};
 use crate::styles::{WS_MAXIMIZE, WS_MINIMIZE};
+use crate::windowmenu::WindowMenus;
 use crate::windows::Windows;
 
 /// 既定の IME のウィンドウと文字の入力のためのウィンドウの番号を知る状態。
@@ -41,6 +42,8 @@ pub struct View<'a> {
     pub desktop: Hwnd,
     /// 呼んだスレッド。
     pub thread: ThreadId,
+    /// ウィンドウのメニューの行。
+    pub menus: &'a WindowMenus,
 }
 
 /// `hwnd` が呼んだスレッドの既定の IME のウィンドウか。
@@ -132,4 +135,23 @@ pub fn get_parent(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
     }
     let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, 0) };
     Ok(Answer::new(parent_answer(window.family, window.style)))
+}
+
+/// `GetDlgCtrlID`。
+///
+/// # Errors
+///
+/// メニューを持つ親の無いウィンドウと、他のスレッドの既定の IME のウィンドウ、文字の入力のためのウィンドウ。
+///
+/// # 契約
+/// - 後: 子はその番号、親の無いウィンドウと呼んだスレッドの既定の IME のウィンドウ (guest/dlgplain.golden の after) は 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(a_child_has_its_id) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgplain::the_default_host_matches_windows)
+pub fn get_dlg_ctrl_id(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
+    if own_ime(&view, hwnd)? && view.ime_parent.is_some() {
+        return Ok(Answer::new(0));
+    }
+    let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, 0) };
+    if listed(window.family) && view.menus.has(hwnd) {
+        return Err(Halt::Refused(Case::from(User32Case::TopLevelMenuAsId)));
+    }
+    Ok(Answer::new(id_word(window.family)))
 }

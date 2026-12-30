@@ -1,4 +1,6 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::creating::{CreateBuffer10, CreateTexture1D10, CreateTexture2D10, CreateTexture3D10};
+use crate::dxgi::views::creating;
 use sake_d3d11_core::object::binding::{ClearDepthStencilView, ClearRenderTargetView, CopyResource, CopySubresourceRegion, Draw, DrawIndexed, DrawIndexedInstanced, DrawInstanced, GenerateMips, ResolveSubresource, UpdateSubresource};
 use sake_d3d11_core::object::binding::{GetPredication10, SetPredication};
 use sake_d3d11_core::object::capabilities::{check_format_support10, check_multisample_quality_levels10};
@@ -90,10 +92,10 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(D3d11, "ID3D10Device1::ClearState", narrow step(binding) ClearState)),
         Slot::Api(api!(D3d11, "ID3D10Device1::Flush", narrow step(binding) Flush)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBuffer", create_buffer10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture1D", create_texture1d10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture2D", create_texture2d10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture3D", create_texture3d10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBuffer", narrow step(creating) CreateBuffer10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture1D", narrow step(creating) CreateTexture1D10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture2D", narrow step(creating) CreateTexture2D10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture3D", narrow step(creating) CreateTexture3D10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateShaderResourceView", narrow step(creating) CreateShaderResourceView10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateRenderTargetView", narrow step(creating) CreateRenderTargetView10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateDepthStencilView", narrow step(creating) CreateDepthStencilView10)),

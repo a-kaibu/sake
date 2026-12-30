@@ -1,17 +1,6 @@
 //! 変換の流れの決まり の証明。Windows 実機との照合は guest/acmstream.c の縦断試験。
 
-use super::{Buffers, plain};
-
-/// 用意した頭は、番地が同じで、元も先も増えず、先を後から空にしていないときだけ変換できる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn acm_prepared_buffers() {
-    let before = Buffers { source: kani::any(), given: kani::any(), target: kani::any(), room: kani::any() };
-    let now = Buffers { source: kani::any(), given: kani::any(), target: kani::any(), room: kani::any() };
-    let same = before.source == now.source && before.target == now.target;
-    let fits = now.given <= before.given && now.room <= before.room && !(now.room == 0 && before.room > 0);
-    assert_eq!(before.hold(&now), same && fits);
-}
+use super::plain;
 
 /// 開いていない流れはどの旗でも MMSYSERR_INVALHANDLE、他は旗が 0 のときだけ成功し、0 でなければ MMSYSERR_INVALFLAG。
 #[kani::proof]

@@ -3,6 +3,8 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use sake_d3d11_core::object::creating::{CreateSurface};
+use crate::dxgi::views::creating;
 use sake_d3d11_core::object::factory::{create_software_adapter, get_window_association, is_current, is_windowed_stereo_enabled, shared_resource_adapter_luid};
 use sake_d3d11_core::object::offering::{offer_resources, query_residency, reclaim_resources};
 use sake_d3d11_core::object::settings::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, succeed_on_device};
@@ -17,7 +19,7 @@ use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write
 use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
 use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
 use super::status::{register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, unregister_occlusion, unregister_stereo};
-use super::work::{create_surface, enqueue_set_event};
+use super::work::{enqueue_set_event};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
 use crate::d3d11::sharing::get_shared_handle;
 use crate::d3d11::keyed::{acquire_sync, release_sync};
@@ -165,7 +167,7 @@ pub static IDXGIDEVICE3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetAdapter", get_adapter)),
-        Slot::Api(api!(Dxgi, "IDXGIDevice3::CreateSurface", create_surface)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::CreateSurface", narrow step(creating) CreateSurface)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::QueryResourceResidency", narrow pure(offering) query_residency)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::SetGPUThreadPriority", narrow pure(objects) set_thread_priority)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetGPUThreadPriority", narrow pure(described) get_thread_priority)),

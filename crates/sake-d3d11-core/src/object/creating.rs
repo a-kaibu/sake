@@ -18,6 +18,10 @@ use crate::lives::Objects;
 use crate::refusal::refusal;
 use crate::states::{Class, blend, blend1, blend10, depth, raster, raster2, sampler};
 
+mod resources;
+mod surfaces;
+pub use resources::{Building, CreateBuffer, CreateBuffer10, CreateTexture1D, CreateTexture1D10, CreateTexture2D, CreateTexture2D1, CreateTexture2D10, CreateTexture3D, CreateTexture3D1, CreateTexture3D10, Next, Stage};
+pub use surfaces::{CreateSurface, Surfacing};
 #[cfg(test)]
 mod tests;
 
@@ -117,7 +121,7 @@ fn create(mut creating: Creating<'_>, wanted: Wanted, this: ComObject, (desc, ou
 }
 
 /// 作れなかった答え。出力先が NULL でなければ NULL を書く。
-pub(super) fn declined(mut guest: Guest<'_>, out: Va, refused: Refused) -> Created {
+pub(super) fn declined<A, N>(mut guest: Guest<'_>, out: Va, refused: Refused) -> Result<Step<A, N>, Halt> {
     let code = refusal(refused)?;
     if out.get() != 0 {
         guest.write(out, &0u32.to_le_bytes())?;

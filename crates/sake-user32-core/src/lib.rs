@@ -66,6 +66,7 @@ pub mod frames;
 pub mod metrics;
 pub mod monitors;
 pub mod msgbox;
+pub mod notices;
 pub mod notify;
 pub mod offscreen;
 pub mod paging;

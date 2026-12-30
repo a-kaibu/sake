@@ -1,50 +1,30 @@
-//! 文字列と写し合う、バイトの一次元の配列。
+//! 文字列と写し合う、バイトの一次元の配列 ([`sake_oleaut32_core::safearray::bytes`])。
 
 use sake::guest::Va;
-use sake::win::api::unsupported;
-use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
-use crate::Oleaut32;
+use sake_oleaut32_core::safearray::bytes;
 
-use sake_oleaut32_core::layout::{Bound, size};
-use super::{E_INVALIDARG, E_OUTOFMEMORY, Stop, bounds_at, bytes_at, failed, make, put, read};
+use crate::Oleaut32;
+use super::{Stop, lift};
 
 /// バイトの配列 `array` の中身。
 ///
 /// # 契約
-/// - 拒む: 触れられなければ access violation の答え。NULL (Windows が落ちる) と、一次元でない配列は `Unsupported`、kome の失敗なら `End`
+/// - 拒む: [`bytes::contents`] の拒むもの
 /// - 後: 全ての要素 @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Vec<u8>, Stop>)]
-pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<Vec<u8>, Stop> {
-    if array == 0 {
-        return Err(unsupported(api, Oleaut32Case::ByteArrayShape).into());
-    }
-    let array = read(ctx, array, E_INVALIDARG)?;
-    if array.dims != 1 {
-        return Err(unsupported(api, Oleaut32Case::ByteArrayShape).into());
-    }
-    let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
-    let count = size(array.element, &bounds).ok_or(failed(E_OUTOFMEMORY))?;
-    bytes_at(ctx, Va::new(array.data), count)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Vec<u8>, Stop>)]
+pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Vec<u8>, Stop> {
+    let done = bytes::contents(ctx, Va::new(array));
+    lift(ctx, done)
 }
 
 /// 中身が `contents` の、下限が 0 の新しいバイトの配列。
 ///
 /// # 契約
-/// - 拒む: 取れなければ E_OUTOFMEMORY の答え、kome の失敗なら `End`
+/// - 拒む: [`bytes::make`] の拒むもの
 /// - 後: SafeArrayCreate と同じ配列の番地 @test(sake::guests varflag::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, &[u8]) -> Result<u32, Stop>)]
-pub(crate) fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, contents: &[u8]) -> Result<u32, Stop> {
-    let count = u32::try_from(contents.len()).map_err(|_| failed(E_OUTOFMEMORY))?;
-    let made = match make::apart(ctx, api, BYTE, &[Bound { count, low: 0 }]) {
-        Ok(0) | Err(Stop::Answer(_)) => return Err(failed(E_OUTOFMEMORY)),
-        made => made?,
-    };
-    let array = read(ctx, made, E_OUTOFMEMORY)?;
-    put(ctx, Va::new(array.data), contents)?;
-    Ok(made)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &[u8]) -> Result<u32, Stop>)]
+pub(crate) fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, contents: &[u8]) -> Result<u32, Stop> {
+    let done = bytes::make(ctx, contents);
+    lift(ctx, done)
 }
-
-/// VT_UI1。
-const BYTE: u16 = 0x11;
