@@ -45,6 +45,18 @@ pub(crate) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Op
     Ok(Some((addr, data)))
 }
 
+/// `bytes` を中身にした参照 1 の ID3DBlob を作り、番地を返す。
+///
+/// # 契約
+/// - 拒む: 区画かヒープのブロックを取れなければ `Limit`
+/// - 後: `bytes` を持つ新しい ID3DBlob の番地 @test(sake::guests d3d12root::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &[u8]) -> Result<Result<u32, Reply>, End>)]
+pub(crate) fn made(ctx: &mut Ctx<'_, '_, D3dcompiler>, bytes: &[u8]) -> Result<Result<u32, Reply>, End> {
+    let size = u32::try_from(bytes.len()).map_err(|_| End::Limit(Resource::BackingBytes))?;
+    let (addr, data) = create(ctx, size)?.ok_or(End::Limit(Resource::BackingBytes))?;
+    Ok(ctx.write_or_raise(Va::new(data), bytes)?.map(|()| addr))
+}
+
 /// `bytes` を中身にした参照 1 の ID3DBlob を作り、出力先 `out` へ書く。
 ///
 /// # 契約
@@ -52,10 +64,8 @@ pub(crate) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Op
 /// - 後: `bytes` を持つ新しい ID3DBlob のポインタを書いた @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests asmps10::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 pub(crate) fn put(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
-    let size = u32::try_from(bytes.len()).map_err(|_| End::Limit(Resource::BackingBytes))?;
-    let (addr, data) = create(ctx, size)?.ok_or(End::Limit(Resource::BackingBytes))?;
-    match ctx.write_or_raise(Va::new(data), bytes)? {
-        Ok(()) => ctx.write_or_raise(out, &addr.to_le_bytes()),
+    match made(ctx, bytes)? {
+        Ok(addr) => ctx.write_or_raise(out, &addr.to_le_bytes()),
         Err(reply) => Ok(Err(reply)),
     }
 }

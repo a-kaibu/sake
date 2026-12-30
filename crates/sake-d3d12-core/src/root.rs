@@ -91,7 +91,7 @@ pub enum Class {
 }
 
 /// 根の記述子の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Descriptor {
     /// D3D12_ROOT_PARAMETER_TYPE_CBV。
     Cbv,
@@ -155,7 +155,7 @@ const DESCRIPTORS_VOLATILE: u32 = 1;
 const DATA_VOLATILE: u32 = 2;
 
 /// 表の中の記述子の範囲 (D3D12_DESCRIPTOR_RANGE1)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Range {
     /// RangeType (検査の前なのでどの値でも)。
     pub kind: u32,
@@ -183,7 +183,7 @@ impl Range {
 }
 
 /// パラメーターの中身。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Body {
     /// 記述子の表。
     Table(Vec<Range>),
@@ -216,7 +216,7 @@ pub type Asked = Result<Body, u32>;
 pub const DESCRIPTOR_UNFLAGGED: u32 = DATA_VOLATILE;
 
 /// 根のパラメーター (D3D12_ROOT_PARAMETER1)。`B` は検査の前なら [`Asked`]、後なら [`Body`]。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Parameter<B> {
     /// ShaderVisibility (検査の前なのでどの値でも)。
     pub visibility: u32,
@@ -237,7 +237,7 @@ impl Sampler {
 }
 
 /// 根の署名の記述 (D3D12_ROOT_SIGNATURE_DESC2)。`B` は [`Parameter`] と同じ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Root<B> {
     /// パラメーター。
     pub parameters: Vec<Parameter<B>>,
@@ -267,4 +267,4 @@ impl Layout {
 
 #[cfg(test)]
 #[path = "root/tests.rs"]
-mod tests;
+pub(crate) mod tests;

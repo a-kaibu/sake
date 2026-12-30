@@ -1,4 +1,4 @@
-//! 書式の旗と、足りない入れ物の切れ方の性質。Windows 実機との照合は guest/cryptenc.c と guest/cryptstep.c の縦断試験。
+//! 書式の旗と、足りない入れ物の切れ方の性質。Windows 実機との照合は guest/cryptenc.c・guest/cryptroom.c と guest/cryptstep.c の縦断試験。
 
 use super::{Cut, Pieces, Refused, style};
 use crate::{HASH_DATA, NO_CR, NO_CRLF, PERCENT_ESCAPE};

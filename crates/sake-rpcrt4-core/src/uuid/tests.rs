@@ -1,8 +1,5 @@
 //! 関数の列を、16 バイトの UUID と文字列の小さなモデルと比べる。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
@@ -20,11 +17,6 @@ const STATUS: u32 = 0x400;
 /// 全ての番地が 0 で読み書きできるゲスト。
 fn memory() -> BTreeMap<u32, u8> {
     (0x100..0x500).map(|at| (at, 0)).collect()
-}
-
-/// `memory` を持つゲスト。
-fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
-    Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
 }
 
 /// `at` からの `count` バイト。
@@ -60,11 +52,11 @@ proptest! {
         let mut memory = memory();
         put(&mut memory, ID, &id);
         let mut uuids = Uuids::default();
-        let state = text::Printing { guest: guest(&mut memory), uuids: &mut uuids };
+        let state = text::Printing { guest: Guest::sole(&mut memory), uuids: &mut uuids };
         let args = (Va::new(ID), Va::new(OUT));
         let (ask, next) = if wide { asked(ToStringW::start(state, args))? } else { asked(ToStringA::start(state, args))? };
         prop_assert!(ask.first);
-        let state = text::Printing { guest: guest(&mut memory), uuids: &mut uuids };
+        let state = text::Printing { guest: Guest::sole(&mut memory), uuids: &mut uuids };
         let answer = if wide { done(ToStringW::resume(state, next, Some(BLOCK)))? } else { done(ToStringA::resume(state, next, Some(BLOCK)))? };
         prop_assert_eq!(answer, Answer::new(RPC_S_OK));
         prop_assert_eq!(bytes(&memory, OUT, 4), BLOCK.to_le_bytes());
@@ -78,12 +70,12 @@ proptest! {
         }
         put(&mut memory, ID, &[0; 16]);
         if wide {
-            prop_assert_eq!(uuid_from_string_w(guest(&mut memory), (Va::new(BLOCK), Va::new(ID))), Ok(Answer::new(RPC_S_OK)));
+            prop_assert_eq!(uuid_from_string_w(Guest::sole(&mut memory), (Va::new(BLOCK), Va::new(ID))), Ok(Answer::new(RPC_S_OK)));
         } else {
-            let state = text::Narrow { guest: guest(&mut memory), uuids: &mut uuids, code_page: CodePage::Western };
+            let state = text::Narrow { guest: Guest::sole(&mut memory), uuids: &mut uuids, code_page: CodePage::Western };
             let (ask, next) = asked(FromStringA::start(state, (Va::new(BLOCK), Va::new(ID))))?;
             prop_assert!(!ask.first);
-            let state = text::Narrow { guest: guest(&mut memory), uuids: &mut uuids, code_page: CodePage::Western };
+            let state = text::Narrow { guest: Guest::sole(&mut memory), uuids: &mut uuids, code_page: CodePage::Western };
             prop_assert_eq!(done(FromStringA::resume(state, next, ()))?, Answer::new(RPC_S_OK));
         }
         prop_assert_eq!(bytes(&memory, ID, 16), id);
@@ -101,7 +93,7 @@ proptest! {
         let units: Vec<u8> = changed.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
         put(&mut memory, BLOCK, &units);
         put(&mut memory, ID, &[0xaa; 16]);
-        let answer = uuid_from_string_w(guest(&mut memory), (Va::new(BLOCK), Va::new(ID)));
+        let answer = uuid_from_string_w(Guest::sole(&mut memory), (Va::new(BLOCK), Va::new(ID)));
         prop_assert_eq!(answer, Ok(Answer::new(if change == 2 { RPC_S_OK } else { RPC_S_INVALID_STRING_UUID })));
         prop_assert_eq!(bytes(&memory, ID, 16) == [0xaa; 16], change != 2);
     }
@@ -113,7 +105,7 @@ proptest! {
         let mut memory = memory();
         put(&mut memory, ID, &left);
         put(&mut memory, BLOCK, &right);
-        let answer = uuid_equal(guest(&mut memory), (Va::new(ID), Va::new(BLOCK), Va::new(STATUS)));
+        let answer = uuid_equal(Guest::sole(&mut memory), (Va::new(ID), Va::new(BLOCK), Va::new(STATUS)));
         prop_assert_eq!(answer, Ok(Answer::new(u32::from(left == right))));
         prop_assert_eq!(bytes(&memory, STATUS, 4), RPC_S_OK.to_le_bytes());
     }
@@ -123,11 +115,11 @@ proptest! {
     fn nil_is_written_and_recognised(junk in any::<[u8; 16]>(), id in prop_oneof![Just([0_u8; 16]), any::<[u8; 16]>()]) {
         let mut memory = memory();
         put(&mut memory, ID, &junk);
-        prop_assert_eq!(uuid_create_nil(guest(&mut memory), (Va::new(ID),)), Ok(Answer::new(RPC_S_OK)));
+        prop_assert_eq!(uuid_create_nil(Guest::sole(&mut memory), (Va::new(ID),)), Ok(Answer::new(RPC_S_OK)));
         prop_assert_eq!(bytes(&memory, ID, 16), [0; 16]);
         put(&mut memory, BLOCK, &id);
-        prop_assert_eq!(uuid_is_nil(guest(&mut memory), (Va::new(BLOCK), Va::new(STATUS))), Ok(Answer::new(u32::from(id == [0; 16]))));
-        prop_assert_eq!(uuid_is_nil(guest(&mut memory), (Va::new(0), Va::new(STATUS))), Ok(Answer::new(1)));
+        prop_assert_eq!(uuid_is_nil(Guest::sole(&mut memory), (Va::new(BLOCK), Va::new(STATUS))), Ok(Answer::new(u32::from(id == [0; 16]))));
+        prop_assert_eq!(uuid_is_nil(Guest::sole(&mut memory), (Va::new(0), Va::new(STATUS))), Ok(Answer::new(1)));
     }
 
     /// 初期化を頼むのは初めの呼び出しだけで、ノードは変わらず、時刻は呼ぶごとに増える。
@@ -137,11 +129,11 @@ proptest! {
         let mut uuids = Uuids::default();
         let mut last: Option<(u64, Vec<u8>)> = None;
         for step in 0..steps {
-            let state = create::Clocked { guest: guest(&mut memory), uuids: &mut uuids, now };
+            let state = create::Clocked { guest: Guest::sole(&mut memory), uuids: &mut uuids, now };
             let answer = match CreateSequential::start(state, (Va::new(ID),)) {
                 Ok(Step::Ask(ask, next)) => {
                     prop_assert!(step == 0 && ask.first);
-                    let state = create::Clocked { guest: guest(&mut memory), uuids: &mut uuids, now };
+                    let state = create::Clocked { guest: Guest::sole(&mut memory), uuids: &mut uuids, now };
                     done(CreateSequential::resume(state, next, seed))?
                 }
                 other => {
@@ -166,13 +158,13 @@ proptest! {
     fn freeing_clears_the_variable(block in prop_oneof![Just(0_u32), 1_u32..], ours in any::<bool>()) {
         let mut memory = memory();
         put(&mut memory, OUT, &block.to_le_bytes());
-        let step = StringFree::start(guest(&mut memory), (Va::new(OUT),));
+        let step = StringFree::start(Guest::sole(&mut memory), (Va::new(OUT),));
         if block == 0 {
             prop_assert_eq!(done(step)?, Answer::new(RPC_S_OK));
         } else {
             let (ask, next) = asked(step)?;
             prop_assert_eq!(ask.block, block);
-            let after = StringFree::resume(guest(&mut memory), next, ours);
+            let after = StringFree::resume(Guest::sole(&mut memory), next, ours);
             if ours {
                 prop_assert_eq!(done(after)?, Answer::new(RPC_S_OK));
             } else {
@@ -187,9 +179,9 @@ proptest! {
     #[test]
     fn create_writes_the_fresh_guid(id in any::<[u8; 16]>()) {
         let mut memory = memory();
-        let (ask, next) = asked(UuidCreate::start(guest(&mut memory), (Va::new(ID),)))?;
+        let (ask, next) = asked(UuidCreate::start(Guest::sole(&mut memory), (Va::new(ID),)))?;
         prop_assert!(!ask.first);
-        prop_assert_eq!(done(UuidCreate::resume(guest(&mut memory), next, id))?, Answer::new(RPC_S_OK));
+        prop_assert_eq!(done(UuidCreate::resume(Guest::sole(&mut memory), next, id))?, Answer::new(RPC_S_OK));
         prop_assert_eq!(bytes(&memory, ID, 16), id);
     }
 }
