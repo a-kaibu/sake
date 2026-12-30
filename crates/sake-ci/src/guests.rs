@@ -13,7 +13,10 @@ const NATIVE_SAMPLE: usize = 32;
 /// 実機で一つに 7〜18 秒かかるゲスト。変えたときと毎朝だけ動かし、標本には選ばない。
 pub const SLOW: [&str; 5] = ["dlgspy", "filetimes", "loaddx", "loadpairs", "strfold5"];
 /// 変えたら、全てのゲストの作り方が変わりうるもの。
-pub(crate) const TOOLS: [&str; 2] = ["crates/sake-guestbuild/", "crates/sake-testkit/build.rs"];
+pub(crate) const TOOLS: [&str; 4] = [
+    "crates/sake-guestbuild/", "crates/sake-testkit/build.rs",
+    ".github/actions/llvm/action.yml", ".github/actions/llvm/install.rs",
+];
 /// 実機の環境を作るもの。
 const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "crates/sake-guestbuild/src/fonts.rs"];
 
@@ -193,6 +196,7 @@ mod tests {
             // 時間のかかるゲストは標本に入れない。
             (".github/actions/windows-machine/action.yml", Some("alpha beta"), Some("")),
             ("crates/sake-guestbuild/src/lib.rs", Some("alpha beta"), Some("")),
+            (".github/actions/llvm/install.rs", Some("alpha beta"), Some("")),
             ("rust-toolchain.toml", None, None),
             (".gitattributes", None, None),
             ("crates/sake-ci/src/times.rs", None, None),

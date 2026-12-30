@@ -21,7 +21,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
   store:
@@ -31,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - name: 展開の道具 (LZH・RAR・7z)
         uses: ./.github/actions/apt
         with:

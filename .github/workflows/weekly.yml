@@ -18,7 +18,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 # 同時に使う枠を絞る: 独立のジョブは一本の列にし、組に分けるジョブは max-parallel で抑える (枠 20 は PR と共用)。
 jobs:
@@ -55,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - name: fuzz の道具
         run: |
           (cd fuzz && rustup show active-toolchain || rustup toolchain install)

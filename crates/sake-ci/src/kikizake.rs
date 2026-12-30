@@ -81,7 +81,7 @@ fn compared(part: &Part) -> Result<(), String> {
     let bytes: Vec<String> = part.cases.bytes().map(|byte| byte.to_string()).collect();
     write(&place.join("cases.h"), &format!("static const char kikizake_cases[] = {{{},0}};", bytes.join(",")))?;
     write(&place.join("start.c"), START)?;
-    let mut clang = Command::new("clang");
+    let mut clang = Command::new(sake_guestbuild::tool("clang"));
     clang.args(["--target=i686-w64-windows-gnu", "--sysroot=/usr/i686-w64-mingw32", "-fuse-ld=lld", "-O2", "-mno-sse"]);
     // 記録は初めの一回の初期化だけを使い、一つのスレッドで動く。どちらの初期化でも WIC の答えは同じ。
     clang.args(["-DCoInitializeEx(reserved,kind)=CoInitialize(reserved)", "-Dmain=kz_main", "-DKIKIZAKE_CASES=\"cases.h\"", &format!("-DKIKIZAKE_SUITE=\"{}\"", suite.name), "main.c"]);
