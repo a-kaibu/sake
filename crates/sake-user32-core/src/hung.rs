@@ -1,5 +1,6 @@
 //! スレッドが列を最後に読んだ時と、そこから応えないかを決める規則 (Windows 実機 guest/hungwin.golden)。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 

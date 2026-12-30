@@ -1,7 +1,7 @@
 //! 終了を止める理由の答えの Kani の検証。
 
 use super::{Action, answer};
-use sake::win::error::WinError;
+use sake_winapi::error::WinError;
 
 /// 作れば必ず持ち、除けるのは持つときだけ (持たなければ 87)。
 #[kani::proof]
