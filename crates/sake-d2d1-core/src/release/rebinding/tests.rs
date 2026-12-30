@@ -71,9 +71,8 @@ fn set(world: &mut World, held: u32) -> Cleaned {
 #[test]
 fn the_old_bitmap_is_returned() {
     let mut world = World::new();
-    assert_eq!(set(&mut world, 2), Ok(Step::Done(Answer::new(0))));
-    assert_eq!(set(&mut world, 3), Ok(Step::Done(Answer::new(1))));
-    assert_eq!(set(&mut world, 0), Ok(Step::Done(Answer::new(1))));
+    let answers = [2, 3, 0].map(|held| set(&mut world, held));
+    assert_eq!(answers, [0, 1, 1].map(|left| Ok(Step::Done(Answer::new(left)))));
     assert_eq!(world.brush.bitmap, 0);
     assert_eq!([5, 7].map(|held| set(&mut world, held).is_err()), [true; 2]);
 }
