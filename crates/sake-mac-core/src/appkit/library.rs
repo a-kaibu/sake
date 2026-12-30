@@ -21,6 +21,7 @@ mod menus;
 mod window;
 mod methods;
 mod notifications;
+mod page;
 mod ranges;
 mod styles;
 mod tabs;
@@ -69,32 +70,6 @@ pub struct Send(pub u64);
 /// C の `exit` の番地。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Exit(pub u64);
-
-/// クラスの構造体の大きさ。
-const STRUCT: usize = 40;
-/// データの頁の中の位置: クラスとメタクラスの組、空のキャッシュ、二つのオブジェクト、`NSApp`、セレクタの名前。
-const CACHE: usize = Class::ALL.len() * 2 * STRUCT;
-const SHARED: usize = CACHE + 16;
-const NOTE: usize = SHARED + 8;
-const APP: usize = NOTE + 8;
-const MANAGER: usize = APP + 8;
-const LOOP: usize = MANAGER + 8;
-/// 取り込む定数の文字列を指す変数と、その定数の文字列。
-const CONSTANTS: usize = LOOP + 8;
-const CONSTANT_STRINGS: usize = CONSTANTS + constants::TAKEN.len() * 8;
-const NAMES: usize = CONSTANT_STRINGS + constants::TAKEN.len() * 32;
-
-/// `performClose:` が送るセレクタ。
-const SHOULD_CLOSE: &[u8] = b"windowShouldClose:";
-
-/// 送るセレクタ。
-const NOTICES: [(Notice, &[u8]); 5] = [
-    (Notice::WillFinishLaunching, b"applicationWillFinishLaunching:"),
-    (Notice::DidFinishLaunching, b"applicationDidFinishLaunching:"),
-    (Notice::AskAfterLastWindow, b"applicationShouldTerminateAfterLastWindowClosed:"),
-    (Notice::Terminate, b"terminate:"),
-    (Notice::WillTerminate, b"applicationWillTerminate:"),
-];
 
 /// AppKit の頁の中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,7 +140,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     assembly.code.host(Call::App(Method::Application(Application::Shared)));
     // mov r11, imm64 ; mov [r11], rax ; ret
     assembly.code.put(&[0x49, 0xBB]);
-    assembly.code.put(&place(APP).to_le_bytes());
+    assembly.code.put(&place(page::APP).to_le_bytes());
     assembly.code.put(&[0x49, 0x89, 0x03, 0xC3]);
     let policy = assembly.ask(Method::Application(Application::SetActivationPolicy));
     let delegate = assembly.ask(Method::Application(Application::SetDelegate));
@@ -208,8 +183,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
-        let here = before.saturating_mul(2 * STRUCT);
-        [place(here), place(here.saturating_add(STRUCT))]
+        let here = before.saturating_mul(2 * page::STRUCT);
+        [place(here), place(here.saturating_add(page::STRUCT))]
     };
     let mut data = Vec::new();
     let mut classes = Vec::new();
@@ -219,7 +194,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         let [here, meta] = at(class);
         // クラス: isa はメタクラス。メタクラス: isa は根のメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
         for isa in [meta, root_meta] {
-            for word in [isa, 0, place(CACHE), 0, 0] {
+            for word in [isa, 0, place(page::CACHE), 0, 0] {
                 data.extend_from_slice(&word.to_le_bytes());
             }
         }
@@ -272,33 +247,22 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             symbols.push((meta_name, meta));
         }
     }
-    data.resize(SHARED, 0);
-    for class in [Class::Application, Class::Notification] {
-        let [isa, _] = at(class);
-        data.extend_from_slice(&isa.to_le_bytes());
-    }
-    // (`NSApp` は `sharedApplication` までは nil)
-    data.resize(MANAGER, 0);
-    let [manager_isa, _] = at(Class::FontManager);
-    data.extend_from_slice(&manager_isa.to_le_bytes());
-    let [loop_isa, _] = at(Class::RunLoop);
-    data.extend_from_slice(&loop_isa.to_le_bytes());
-    data.resize(NAMES, 0);
-    let written = constants::write(&mut data, Placed { base: place(0), strings: imports.constant.0 });
-    let modes = written.modes;
-    symbols.extend(written.symbols);
-    symbols.push((b"_NSApp".as_slice(), place(APP)));
-    let selectors = NOTICES.map(|(notice, name)| {
-        let here = place(data.len());
-        data.extend_from_slice(name);
-        data.push(0);
-        (notice, name, here)
-    });
-    let should_close = place(data.len());
-    data.extend_from_slice(SHOULD_CLOSE);
-    data.push(0);
+    let filled = page::fill(&mut data, Placed { base: place(0), strings: imports.constant.0 }, |class| at(class)[0]);
+    symbols.extend(filled.symbols);
     AppKit {
-        send: imports.send.0, code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), manager: place(MANAGER), run_loop: place(LOOP), modes, selectors, should_close }
+        send: imports.send.0,
+        code: assembly.code.bytes,
+        data,
+        symbols,
+        classes,
+        shared: place(page::SHARED),
+        note: place(page::NOTE),
+        manager: place(page::MANAGER),
+        run_loop: place(page::LOOP),
+        modes: filled.modes,
+        selectors: filled.selectors,
+        should_close: filled.should_close,
+    }
 }
 
 #[cfg(test)]

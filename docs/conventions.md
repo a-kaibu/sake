@@ -149,6 +149,8 @@ api!(User32, "FlashWindow", step(flasher) FlashWindow)
 | ホストへ見せるもの | 見せる先を値で受ける (`sake_host::screen::Viewer`: 今の時刻と出力の並び)。`Env` は渡さない |
 | 続き | 一手ごとに状態を借り直す。手続きは何でも変えられるので、手をまたぐ値は続きに書く。続きは `Save` を持つ値で、参照を持てない |
 | 頼み | 済んだときに受け取る型を、頼みの型が決める (`Ask::Reply`)。運び方は `sake::win::step::Carry` に、頼みごとに一度だけ書く。その場で済んだ頼みは `Carried::Now` で返すと、続きを積まずに `resume` へ進む |
+| ゲストの関数の番地を呼ぶ | `sake_winapi::invoke::Invoke` を頼み、戻り値と渡した中身の読み戻しを `Returned` で受ける |
+| 呼び出し元が引数を捨てる関数 | 行を `api!(Dll, "名前", cdecl step(ビュー) 型)` と書く (32 ビットだけ) |
 | 待つ | `sake_winapi::wait::Wait` を頼み、解け方 `Woken` を受ける。積まれた手続きを呼ぶのも期限を数えるのも頼みを運ぶ側で、関数は取ったものの後始末と答えだけを決める |
 | 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける (`lives::Cleanup`) |
 

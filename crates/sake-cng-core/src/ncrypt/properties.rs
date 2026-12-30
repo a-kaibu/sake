@@ -52,8 +52,7 @@ const RSA_SUPPORTED: [u32; 4] = [512, 16_384, 8, 1024];
 const PROVIDER_VERSION: u32 = 0x0001_0000;
 const PROVIDER_IMPLEMENTATION: u32 = 0x22;
 const MAX_NAME: u32 = 0x104;
-/// "UI Policy" と "Modified" が無いときに返す大きさ。
-const UI_POLICY_SIZE: usize = 20;
+/// "Modified" が無いときに返す大きさ。
 const MODIFIED_SIZE: usize = 8;
 
 /// 鍵ごとに覚えるプロパティ。

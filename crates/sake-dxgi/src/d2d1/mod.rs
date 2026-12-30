@@ -27,7 +27,7 @@ mod device;
 mod draw;
 mod drawn;
 mod factory;
-mod geometry;
+mod figures;
 pub(crate) mod needs;
 mod object;
 #[cfg(kani)]

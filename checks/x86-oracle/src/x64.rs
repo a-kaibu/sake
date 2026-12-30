@@ -16,7 +16,7 @@ use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
-use sake_x64::inst::{AddrSize, Base, Count, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
+use sake_x64::inst::{AddrSize, Base, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, Stack, StrOp, Target, Trap, Value};
 use sake_x64::{Cpu, High, Reg, Width, XmmReg, canonical};
 use crate::PAGE;
 use crate::sail::{Sail, Vendor};
@@ -138,10 +138,10 @@ const fn memory(op: Op) -> Option<MemRef> {
         | Op::Xadd { dst, .. }
         | Op::Cmpxchg { dst, .. }
         | Op::Setcc { dst, .. }
-        | Op::Pop { dst, .. }
+        | Op::Stack(Stack::Pop { dst, .. })
         | Op::Bit { base: dst, .. } => dst,
         Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } => src,
-        Op::Push { src: Value::Place(place), .. } | Op::Call { target: Target::Indirect(place) } | Op::Jmp { target: Target::Indirect(place) } => place,
+        Op::Stack(Stack::Push { src: Value::Place(place), .. }) | Op::Branch(Branch::Call { target: Target::Indirect(place) } | Branch::Jmp { target: Target::Indirect(place) }) => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
         Op::Sse(op) => return op.memory(),
         Op::X87 { mem, .. } | Op::Mmx { mem, .. } => return mem,
@@ -385,11 +385,11 @@ fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
         // - 近い分岐の 0x66 と、正準でない分岐先の例外の場所。DPPS・DPPD の和を足す順 (NaN が二つあるとき残る方)。
         Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. }
         | Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. }
-        | Op::Call { .. }
-        | Op::Jmp { .. }
-        | Op::Jcc { .. }
-        | Op::Loop { .. }
-        | Op::Ret { .. } | Op::Sse(Sse::DotProduct { .. }) => !intel,
+        | Op::Branch(Branch::Call { .. }
+        | Branch::Jmp { .. }
+        | Branch::Jcc { .. }
+        | Branch::Loop { .. }
+        | Branch::Ret { .. }) | Op::Sse(Sse::DotProduct { .. }) => !intel,
         // 仕様書が答えを一つに定めていないので、Intel の CPU とだけ比べるもの: 幅を越える数の 16 ビットの SHLD・SHRD の結果、
         // 逆数の近似の値、MASKMOVDQU・MASKMOVQ の選ばないバイトの例外とその順、FXSAVE・FXRSTOR の予約の欄と FIP・FDP (模型から作った
         // C++ は、XMM8 から XMM15 も読み書きしない)。
@@ -547,7 +547,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         native.x87.ip = (native.x87.ip.cast_signed() << 16 >> 16).cast_unsigned();
 
         // 一命令ずつ進めるために OS が立てた TF を、PUSHF はメモリへ積む。
-        if let Ok(Inst { op: Op::Pushf { .. }, .. }) = inst
+        if let Ok(Inst { op: Op::Stack(Stack::Pushf { .. }), .. }) = inst
             && let Some(at) = DATA.offset(ours.reg(Reg::Rsp).wrapping_add(1))
             && got == Stop::Done
         {

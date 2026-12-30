@@ -15,8 +15,7 @@ use sake::win::args::ComObject;
 use kome::Resource;
 
 use super::super::D3d9;
-use super::super::image::Image;
-use super::{Kind, Private, Surface};
+use super::Private;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -27,45 +26,20 @@ use sake::win::state;
 use crate::counts::Counted;
 pub(in crate::d3d9) use crate::counts::{drop_reference, pin, retain, unpin};
 use sake_d3d9_core::common::lives::{Counts, Link, Objects, Refused, Remains};
-use sake_d3d9_core::d3d9::state::objects_in;
 
 impl Objects for D3d9 {
     type Memory = Va;
 
     fn life(&self, this: u32) -> Option<(Counts, Link)> {
-        let object = self.objects.get(&this)?;
-        Some((Counts { refs: object.refs, pins: object.pins }, object.kind.link()))
+        self.objects.life(this)
     }
 
     fn count(&mut self, this: u32, counts: Counts) {
-        if let Some(object) = self.objects.get_mut(&this) {
-            Counts { refs: object.refs, pins: object.pins } = counts;
-        }
+        self.objects.count(this, counts);
     }
 
     fn take(&mut self, this: u32) -> Result<Remains<Va>, Refused> {
-        let object = self.objects.remove(&this).ok_or(Refused::Broken("消す Direct3D 9 のオブジェクトが無い"))?;
-        let referenced = object.private.into_values().filter_map(Private::object).collect();
-        let mut remains = Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced };
-        match object.kind {
-            Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Volume(_) | Kind::Declaration(_) | Kind::Shader(_) => {}
-            Kind::Device(device) => remains.pinned = device.pinned(),
-            Kind::StateBlock(block) => remains.pinned = objects_in(&block.values),
-            Kind::Query(query) => forget_query(self, query.device, this)?,
-            Kind::SwapChain(chain) => {
-                remains.pinned = chain.backs.all();
-                for back in &remains.pinned {
-                    leave_chain(self, *back)?;
-                }
-            }
-            Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) => remains.memory = returned(image.memory(), Image::drawn_on(&image))?,
-            Kind::Texture(texture) => {
-                remains.memory = returned(texture.memory, texture.drawn_on())?;
-                remains.parts = texture.surfaces();
-            }
-            Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => remains.memory = Some(buffer.base),
-        }
-        Ok(remains)
+        self.objects.take(this)
     }
 }
 
@@ -78,35 +52,6 @@ impl Counted for D3d9 {
             Refused::Lent => unsupported(api, D3d9Case::DcOutlivesSurface),
             Refused::Broken(why) => state(why),
         }
-    }
-}
-
-/// 消える面の中身の領域 `memory`。DC を貸したまま (`lent`) なら消せない。
-const fn returned(memory: Option<Va>, lent: bool) -> Result<Option<Va>, Refused> {
-    if lent { Err(Refused::Lent) } else { Ok(memory) }
-}
-
-/// 装置 `device` の、画素を数えているクエリから、消える `query` を外す。
-#[flux_rs::spec(fn(&mut D3d9, u32, u32) -> Result<(), Refused>)]
-fn forget_query(d3d: &mut D3d9, device: u32, query: u32) -> Result<(), Refused> {
-    match d3d.objects.get_mut(&device).map(|object| &mut object.kind) {
-        Some(Kind::Device(device)) => {
-            device.counting.remove(&query);
-            Ok(())
-        }
-        _ => Err(Refused::Broken("クエリの装置が無い")),
-    }
-}
-
-/// 裏の面 `back` から、消えるスワップチェーンの番地を外す。据えたままの面は残る。
-#[flux_rs::spec(fn(&mut D3d9, u32) -> Result<(), Refused>)]
-fn leave_chain(d3d: &mut D3d9, back: u32) -> Result<(), Refused> {
-    match d3d.objects.get_mut(&back).map(|object| &mut object.kind) {
-        Some(Kind::Surface(Surface::Back { chain, .. })) => {
-            *chain = None;
-            Ok(())
-        }
-        _ => Err(Refused::Broken("スワップチェーンの裏の面が面でない")),
     }
 }
 

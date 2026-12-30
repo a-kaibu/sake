@@ -7,6 +7,7 @@
 //! - 他の組 (A の呼び出しか A の親) は、親の指した文字を呼び出し側の形に替えて入れ物に写す。入り切らなければ入れ物の大きさだけ写して
 //!   NUL を書かず、写した数を答える。
 
+use sake_user32_core::listview::rows::wide_bytes;
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -60,7 +61,7 @@ pub(super) fn fetch(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask, (wanted, 
     let lent = match encoding {
         Encoding::Wide => 0,
         Encoding::Ansi => {
-            let size = room.checked_mul(2).ok_or(unsupported(API, User32Case::ListItemForm))?;
+            let size = wide_bytes(room).ok_or(unsupported(API, User32Case::ListItemForm))?;
             ctx.heap_alloc_zeroed(size)?.ok_or(unsupported(API, User32Case::ListItemForm))?
         }
     };

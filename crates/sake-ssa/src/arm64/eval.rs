@@ -46,13 +46,14 @@ impl Guest for Arm64 {
                 {
                     return Ok(Done::Word(0));
                 }
-                let mut bytes = [0u8; 32];
+                let mut bytes = [0u8; 64];
                 let words = |low: Value, high: Value| Ok::<u128, Refused>(u128::from(values.word(low)?) | u128::from(values.word(high)?).wrapping_shl(64));
                 let (low, high) = match data {
                     Data::One(_, one) => (u128::from(values.word(one)?), 0),
                     Data::Two([low, high]) => (words(low, high)?, 0),
                     Data::Vector(value) => (values.vector(value)?, 0),
                     Data::Pair([low, high]) => (values.vector(low)?, values.vector(high)?),
+                    Data::Zeros => (0, 0),
                 };
                 for (byte, new) in bytes.iter_mut().zip(low.to_le_bytes().into_iter().chain(high.to_le_bytes())) {
                     *byte = new;

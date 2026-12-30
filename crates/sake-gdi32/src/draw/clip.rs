@@ -221,8 +221,8 @@ pub enum ClassBrush {
 /// - 拒む: DC でない、ブラシでないハンドル、`fill` の拒むものは `End`
 /// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `fill` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, ClassBrush, i32, i32) -> Result<(), End>)]
-pub fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, width: i32, height: i32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, ClassBrush, Size<i32>) -> Result<(), End>)]
+pub fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, Size { width, height }: Size<i32>) -> Result<(), End> {
     const API: &str = "DefWindowProcA";
     let target = draw_target(ctx, API, dc)?;
     let brush = match brush {

@@ -200,9 +200,7 @@ enum Table {
 ///   ビルドで欄に収まると確かめてある) @test(sake::guests fontenum::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u8], usize))]
 fn push_name(bytes: &mut Vec<u8>, text: &[u8], room: usize) {
-    let start = bytes.len();
-    bytes.extend_from_slice(text);
-    bytes.resize(start.saturating_add(room), 0);
+    bytes.extend(text.iter().copied().chain(core::iter::repeat(0)).take(room));
 }
 
 impl Listed {

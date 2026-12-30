@@ -207,8 +207,8 @@ jobs:
       max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 20 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
-    # 全件の一組は、作るのに 15 分、走らせるのに 13 分かかる (run 51851418221 の組は 30 分で打ち切られた)。
-    timeout-minutes: 45
+    # 全件の一組は、wasm と試験を作るのに 20 分、走らせるのに 30 分あまりかかる (run 52626878954 の組は 45 分で打ち切られた)。
+    timeout-minutes: 75
     permissions:
       contents: read
       actions: read
@@ -607,7 +607,9 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/flux
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -677,7 +679,8 @@ jobs:
       max-parallel: 13
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.windows-groups) }}
-    timeout-minutes: 50
+    # 全てを一台で比べると 50 分ほどかかる (run 52626878954 は約 2600 を比べ終わった所で 50 分の打ち切りに当たった)。
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash

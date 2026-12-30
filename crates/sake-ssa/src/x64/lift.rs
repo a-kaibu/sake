@@ -8,7 +8,7 @@ use sake_cpu::exec::BlockLimit;
 use sake_isa::{Addr64, Bus, Gate};
 use sake_x64::exec::fetch_decode;
 use sake_x64::alu::Shift;
-use sake_x64::inst::{Inst, Op, Target};
+use sake_x64::inst::{Branch, Inst, Op, Stack, Target};
 use sake_x64::{Bank, Reg, Width, XmmReg, canonical};
 
 use crate::build::Builder;
@@ -51,14 +51,13 @@ const fn toward(target: u64) -> Reach {
 #[must_use]
 pub const fn reach(op: Op) -> Reach {
     match op {
-        Op::Call { target: Target::Direct(target) } | Op::Jmp { target: Target::Direct(target) } | Op::Jcc { target, .. } | Op::Loop { target, .. } => toward(target),
-        Op::Call { target: Target::Indirect(_) } | Op::Jmp { target: Target::Indirect(_) } | Op::Ret { .. } => Reach::Last,
+        Op::Branch(Branch::Call { target: Target::Direct(target) } | Branch::Jmp { target: Target::Direct(target) } | Branch::Jcc { target, .. } | Branch::Loop { target, .. }) => toward(target),
+        Op::Branch(Branch::Call { target: Target::Indirect(_) } | Branch::Jmp { target: Target::Indirect(_) } | Branch::Ret { .. }) => Reach::Last,
         Op::Shift { op: Shift::Rcl | Shift::Rcr, .. }
         | Op::DoubleShift { width: Width::W8 | Width::W16, .. }
         | Op::Popcnt { .. }
         | Op::CmpxchgPair { .. }
-        | Op::Pushf { .. }
-        | Op::Popf { .. }
+        | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. })
         | Op::Str { .. }
         | Op::X87 { .. }
         | Op::Mmx { .. }
@@ -87,15 +86,13 @@ pub const fn reach(op: Op) -> Reach {
         | Op::Cmpxchg { .. }
         | Op::Setcc { .. }
         | Op::Cmov { .. }
-        | Op::Push { .. }
-        | Op::Pop { .. }
+        | Op::Stack(Stack::Push { .. } | Stack::Pop { .. } | Stack::Leave { .. })
         | Op::Lahf
         | Op::Sahf
         | Op::Flag(_)
         | Op::Extend { .. }
         | Op::SignSplit { .. }
         | Op::Xlat { .. }
-        | Op::Leave { .. }
         | Op::Nop => Reach::Inside,
     }
 }
@@ -157,10 +154,10 @@ pub fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Add
         let ending = match (reach(inst.op), inst.op) {
             (Reach::Before(stop), _) => return Err(stop),
             (Reach::Inside, _) => None,
-            (Reach::Last, Op::Jmp { target: Target::Direct(to) }) => Some(Ending::Jump(Addr64::new(to))),
-            (Reach::Last, Op::Call { target: Target::Direct(to) }) => Some(Ending::Call(Addr64::new(to))),
-            (Reach::Last, Op::Jcc { target, .. } | Op::Loop { target, .. }) => Some(Ending::Fork(Addr64::new(target))),
-            (Reach::Last, Op::Ret { .. }) => Some(Ending::Return),
+            (Reach::Last, Op::Branch(Branch::Jmp { target: Target::Direct(to) })) => Some(Ending::Jump(Addr64::new(to))),
+            (Reach::Last, Op::Branch(Branch::Call { target: Target::Direct(to) })) => Some(Ending::Call(Addr64::new(to))),
+            (Reach::Last, Op::Branch(Branch::Jcc { target, .. } | Branch::Loop { target, .. })) => Some(Ending::Fork(Addr64::new(target))),
+            (Reach::Last, Op::Branch(Branch::Ret { .. })) => Some(Ending::Return),
             (Reach::Last, _) => Some(Ending::Elsewhere),
         };
         Ok((rip.wrapping_add(u64::from(inst.len)), ending))

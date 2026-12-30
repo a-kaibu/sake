@@ -5,10 +5,10 @@
 //! だから作るときも検査と同じ規則 ([`super::code`]) に語を順に渡す。
 
 use sake_d3d9_core::d3d9::sizes::Array;
-use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
-use super::code::{Program, Stage, Step, Version, operands, version};
+use super::code::Stage;
+use sake_d3d9_core::d3d9::shader::{Shader, Unread, read_words};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -18,67 +18,24 @@ use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 
-/// 終わりの語。
-const END: u32 = 0xFFFF;
-/// 一つのシェーダーの語の数の限り。規則の許す命令とコメントの長さの限りより多い。
-const MOST: usize = 0x1_0000;
-
-/// 作ったシェーダー。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Shader {
-    /// 装置のオブジェクト。
-    pub(super) device: u32,
-    /// 頂点かピクセルか。
-    pub(super) stage: Stage,
-    /// 版の語から終わりの語までの、渡された語。
-    pub(super) words: Vec<u32>,
-}
-
 /// 番地 `from` の、種類 `stage` のシェーダーの語の列。決まりに合わなければ `None`。
 ///
 /// # 契約
 /// - 拒む: 読めないか、規則も誤りも測っていない語なら `api` の `End`
-/// - 後: 版の語から終わりの語まで検査の規則に合えば全ての語。種類が違うか、誤りがあるか、装置に無い定数を読めば `None` @test(sake::guests d3d9make::the_default_host_matches_windows)
+/// - 後: [`read_words`] の答え @test(sake::guests d3d9make::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Stage, u32) -> Result<Option<Vec<u32>>, End>)]
 fn read(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, from: u32) -> Result<Option<Vec<u32>>, End> {
-    let unmeasured = || unsupported(api, D3d9Case::ShaderCode);
     let mut at = from;
-    let mut next = |ctx: &mut Ctx<'_, '_, D3d9>| {
+    let answer = read_words(stage, || {
         let [word] = get_words(ctx, api, at)?;
         at = at.checked_add(4).ok_or(unsupported(api, D3d9Case::UnreadableArgs))?;
         Ok::<u32, End>(word)
-    };
-    let first = next(ctx)?;
-    if Stage::from_word(first) != Some(stage) {
-        return Ok(None);
-    }
-    let Some(Version::Known(model)) = version(first) else { return Err(unmeasured()) };
-    let mut program = Program::new(model);
-    let mut words = vec![first];
-    let mut sound = true;
-    while words.len() < MOST {
-        let head = next(ctx)?;
-        let start = words.len();
-        words.push(head);
-        let step = if head == END {
-            program.finish()
-        } else {
-            for _ in 0..operands(model, head).ok_or_else(unmeasured)? {
-                words.push(next(ctx)?);
-            }
-            program.instruction(words.get(start..).ok_or_else(unmeasured)?)
-        };
-        match step {
-            Step::Unmeasured => return Err(unmeasured()),
-            Step::Stop(_) => return Ok(None),
-            Step::Go(faults) => sound = sound && faults.is_empty(),
-        }
-        if head == END {
-            return Ok((sound && !program.beyond_device()).then_some(words));
-        }
-    }
-    Err(unmeasured())
+    });
+    answer.map_err(|unread| match unread {
+        Unread::Source(end) => end,
+        Unread::Unmeasured => unsupported(api, D3d9Case::ShaderCode),
+    })
 }
 
 /// IDirect3DDevice9::CreateVertexShader。
@@ -92,7 +49,7 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function,
     const API: &str = "IDirect3DDevice9::CreateVertexShader";
     ctx.dll().device(API, this.0)?;
     match read(ctx, API, Stage::Vertex, function.get())? {
-        Some(words) => give_child(ctx, API, this.0, Kind::Shader(Shader { device: this.0, stage: Stage::Vertex, words }), out.get()),
+        Some(words) => give_child(ctx, API, this.0, Kind::Shader(Shader::new(this.0, Stage::Vertex, words)), out.get()),
         None => Ok(Reply::Return(INVALIDCALL)),
     }
 }
@@ -108,7 +65,7 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, 
     const API: &str = "IDirect3DDevice9::CreatePixelShader";
     ctx.dll().device(API, this.0)?;
     if let Some(words) = read(ctx, API, Stage::Pixel, function.get())? {
-        return give_child(ctx, API, this.0, Kind::Shader(Shader { device: this.0, stage: Stage::Pixel, words }), out.get());
+        return give_child(ctx, API, this.0, Kind::Shader(Shader::new(this.0, Stage::Pixel, words)), out.get());
     }
     put_words(ctx, API, out.get(), &[0])?;
     Ok(Reply::Return(INVALIDCALL))
@@ -122,7 +79,7 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, 
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_function(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, size): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexShader9::GetFunction";
-    let words = ctx.dll().shader(API, this.0)?.words.clone();
+    let words = ctx.dll().shader(API, this.0)?.words().to_vec();
     if out.get() != 0 {
         put_words(ctx, API, out.get(), &words)?;
     }

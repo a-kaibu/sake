@@ -1,10 +1,12 @@
 //! ビットマップのブラシの表。並びの約束は [`super`] と同じ。
 
 use crate::d2d1::brush::bitmap::{bitmap_brushes, get_bitmap, set_bitmap};
-use crate::d2d1::brush::{get_opacity, get_transform as brush_get_transform, set_opacity, set_transform as brush_set_transform};
+
 use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
+use crate::d2d1::brush::view::values;
 use sake::win::api::api;
+use sake_d2d1_core::values as brush_values;
 use sake::win::ole32::com::{Interface, Slot};
 use sake_d2d1_core::bbrush as calls;
 
@@ -17,10 +19,10 @@ pub static ID2D1BITMAPBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::AddRef", add_ref)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::Release", release)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetOpacity", set_opacity)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetTransform", brush_set_transform)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetOpacity", get_opacity)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetTransform", brush_get_transform)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetTransform", narrow pure(values) brush_values::set_transform)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetOpacity", narrow pure(values) brush_values::get_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetTransform", narrow pure(values) brush_values::get_transform)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetExtendModeX", pure(bitmap_brushes) calls::set_extend_mode_x)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetExtendModeY", pure(bitmap_brushes) calls::set_extend_mode_y)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetInterpolationMode", pure(bitmap_brushes) calls::set_interpolation_mode)),

@@ -6,6 +6,7 @@
 //!
 //! 寸法と幅の表 (`OUT_DIR/raster_table.rs`) は build.rs が guest/wiztext.ja-golden から作る。
 
+use sake_num::{Absent, OrAbsent};
 use super::font::Font;
 use sake::run::CodePage;
 
@@ -26,7 +27,7 @@ pub(super) const METRICS: [u8; 53] = RASTER_METRICS;
 /// - 後: 932 で、名前が ASCII の大文字と小文字を除いて同じなら真 (1252 の Windows では測っていないので偽) @test(sake::wizard wizfont_matches_japanese_windows)
 #[flux_rs::spec(fn(&[u8], CodePage) -> bool)]
 pub(super) fn is_named(face: &[u8], code_page: CodePage) -> bool {
-    code_page == CodePage::Japanese && face.split(|&byte| byte == 0).next().unwrap_or_default().eq_ignore_ascii_case(NAME)
+    code_page == CodePage::Japanese && face.split(|&byte| byte == 0).next().absent_default(Absent::Empty).eq_ignore_ascii_case(NAME)
 }
 
 /// 測った論理フォントの形 (高さ・太さ・文字集合) か。

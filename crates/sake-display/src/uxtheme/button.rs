@@ -123,7 +123,7 @@ fn open_theme_data(ctx: &mut Ctx<'_, '_, Uxtheme>, (_hwnd, classes): (Hwnd, Text
     let name = abi::read_wide(ctx.process(), ctx.env(), classes, NAME_LIMIT).or_unsupported(API, UxthemeCase::UnmeasuredThemeClass)?.ok_or_else(refused)?;
     let class = class_of(name.units()).ok_or_else(refused)?;
     let dll = ctx.dll_mut();
-    dll.other_asked = true;
+    dll.themes.called();
     let (count, theme) = match class {
         Class::Themed(Theme::Button) => (&mut dll.buttons, BUTTON),
         Class::Themed(Theme::Progress) => (&mut dll.bars, PROGRESS),
@@ -143,7 +143,7 @@ fn close_theme_data(ctx: &mut Ctx<'_, '_, Uxtheme>, (theme,): (Htheme,)) -> Resu
     let theme = theme.0;
     let (_, Open { buttons, bars }) = opened(ctx, "CloseThemeData", theme)?;
     let dll = ctx.dll_mut();
-    dll.other_asked = true;
+    dll.themes.called();
     dll.buttons = buttons;
     dll.bars = bars;
     Ok(Reply::Return(S_OK))
@@ -188,7 +188,7 @@ fn look(theme: Theme, part: u32, state: u32, area: Area) -> Option<Vec<Op>> {
             let square = area.left.checked_add(SIDE)? == area.right && area.top.checked_add(SIDE)? == area.bottom;
             square.then(|| vec![Op::Picture(area, Picture::square(sprite))])
         }
-        Theme::Progress => progress::ops(Part::numbered(part, state)?, area),
+        Theme::Progress => progress::ops(Part::numbered(progress::Numbered { part, state })?, area),
     }
 }
 
@@ -203,7 +203,7 @@ fn draw_theme_background(ctx: &mut Ctx<'_, '_, Uxtheme>, (theme, dc, part, state
     const API: &str = "DrawThemeBackground";
     let refused = || unsupported(API, UxthemeCase::UnmeasuredThemePart);
     let (theme, _) = opened(ctx, API, theme)?;
-    ctx.dll_mut().other_asked = true;
+    ctx.dll_mut().themes.called();
     let at = ctx.at();
     let mut read = |rect: u32| read_rect_16(ctx.process(), ctx.env(), at, rect)?.map_err(|_| refused());
     let area = read(rect)?;

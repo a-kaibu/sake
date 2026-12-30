@@ -3,19 +3,23 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_cpu::alu::Update;
-use sake_isa::{Access, Addr64, Bus, Gate, MemFault, Interpreted};
+use sake_isa::{Addr64, Bus, Gate, MemFault, Interpreted};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
-use crate::inst::{Base, Count, Inst, MemRef, Op, Place, Seg, Target, Trap, Value};
+use crate::inst::{Count, Inst, MemRef, Op, Place, Target, Trap, Value};
 use crate::state::{Cpu, Reg, Width, canonical};
 
 pub mod cpuid;
 mod execute;
+mod memory;
 mod mmx;
 mod narrow;
+mod operand;
 mod ops;
 mod sse;
 mod x87;
+
+use memory::{Segment, address_of, linear, offset_of, reach, segment_base, segment_of, touch};
 
 /// 実行器が扱わない命令に当たったときの記録。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,252 +102,6 @@ struct Ctx<'a, B> {
     undefined: u32,
     /// 命令がメモリのオペランドを読んで書き戻すか ([`Op::writes_back_memory`])。
     updates: bool,
-}
-
-/// 命令がメモリに触れる範囲の種類 (正準でない番地の例外を決める)。
-#[derive(Clone, Copy)]
-enum Segment {
-    /// データ (#GP)。
-    Data,
-    /// スタック (#SS)。
-    Stack,
-}
-
-/// `addr` から `len` バイトが全て正準の番地にあることを確かめる。
-fn reach(addr: u64, len: u8, segment: Segment) -> Result<Addr64, Exit> {
-    let last = addr.wrapping_add(u64::from(len)).wrapping_sub(1);
-    if canonical(addr) && canonical(last) {
-        return Ok(Addr64::new(addr));
-    }
-    Err(Exit::Trap(match segment {
-        Segment::Data => Trap::Protection,
-        Segment::Stack => Trap::Stack,
-    }))
-}
-
-/// `at` からの `bytes` のバイトを読み、`access` が書き込みなら同じ値を書いて、ページごとに順に触れられることを確かめる。
-///
-/// # 契約
-/// - 前: `at` から `bytes` の長さ (1 ページまで) が全て正準の番地にある @caller
-/// - 拒む: 触れられなければ、触れられない最初のページの `Fault`
-/// - 後: `bytes` は読んだ値。ゲストのメモリの中身は変わらない @test(random_instructions_match_the_cpu)
-/// - 失敗: 変えうる bus — 前のページの分は読み終えている。Bus の実装は失敗の理由を控えてよい
-#[flux_rs::spec(fn(&mut B, Addr64, &mut [u8], Access) -> Result<(), Exit>)]
-fn touch<B: Bus<Addr64>>(bus: &mut B, at: Addr64, bytes: &mut [u8], access: Access) -> Result<(), Exit> {
-    let start = at.get();
-    // このページに残るバイト数。
-    let [low, high, ..] = start.to_le_bytes();
-    let left = usize::from((u16::from_le_bytes([low, high]) & 0xFFF) ^ 0xFFF).saturating_add(1);
-    let len = bytes.len();
-    let (near, far) = bytes.split_at_mut(left.min(len));
-    for (at, part) in [(start, near), ((start | 0xFFF).wrapping_add(1), far)] {
-        if part.is_empty() {
-            continue;
-        }
-        let at = Addr64::new(at);
-        let write = access == Access::Write;
-        bus.load(at, part).map_err(|fault| Exit::Fault(if write { fault.of_update() } else { fault }))?;
-        if write {
-            bus.store(at, part).map_err(Exit::Fault)?;
-        }
-    }
-    Ok(())
-}
-
-/// セグメントの基底を足す前の実効アドレス。
-fn offset_of(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
-    let base = match mem.base {
-        Base::None => 0,
-        Base::Reg(reg) => cpu.reg(reg),
-        Base::Rip => next,
-    };
-    let index = mem.index.map(|(reg, scale)| cpu.reg(reg).wrapping_shl(u32::from(scale))).absent(Absent::Omitted, 0);
-    base.wrapping_add(index).wrapping_add(mem.disp) & mem.addr.width().mask()
-}
-
-/// セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)。
-const fn segment_base(cpu: &Cpu, seg: Seg) -> u64 {
-    match seg {
-        Seg::Flat => 0,
-        Seg::Fs => cpu.fs_base,
-        Seg::Gs => cpu.gs_base,
-    }
-}
-
-/// 正準かを確かめる前の、メモリのオペランドの番地。
-fn linear(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
-    segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, next, mem))
-}
-
-/// メモリのオペランドの `len` バイトの番地。
-fn address_of(cpu: &Cpu, next: u64, mem: MemRef, len: u8) -> Result<Addr64, Exit> {
-    reach(linear(cpu, next, mem), len, segment_of(mem))
-}
-
-/// FS・GS を付けずに RSP・RBP を基準にしていればスタック、でなければデータ。
-const fn segment_of(mem: MemRef) -> Segment {
-    match (mem.seg, mem.base) {
-        (Seg::Flat, Base::Reg(Reg::Rsp | Reg::Rbp)) => Segment::Stack,
-        _ => Segment::Data,
-    }
-}
-
-impl<B: Bus<Addr64>> Ctx<'_, B> {
-    /// 命令のメモリの読み出しは全てここを通る。
-    ///
-    /// CPU は、書き戻す命令の読み出しで書き込みの許しも調べる。だから二つの頁に跨り、読むだけの頁の次の頁が無いときは、
-    /// 次の頁でなく、読むだけの頁への書き込みの失敗を報せる。
-    ///
-    /// # 契約
-    /// - 拒む: 読めなければ `Fault`。書き戻す命令で、読めた前の部分に書けなければ、その書き込みの失敗 @test(random_instructions_match_the_cpu)
-    /// - 後: `out` に `addr` からの値
-    /// - 失敗: 変えうる self.bus, out — Bus の実装は失敗の理由を控えてよい。ゲストのメモリは、書けるかを確かめるために同じ値を書くことがあるが、値は変わらない
-    #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), Exit>)]
-    fn load_bytes(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), Exit> {
-        let Err(fault) = self.bus.load(addr, out) else { return Ok(()) };
-        if self.updates
-            && fault.addr != addr
-            && let Ok(before) = usize::try_from(fault.addr.get().wrapping_sub(addr.get()))
-            && let Some(front) = out.get_mut(..before)
-        {
-            self.bus.load(addr, front).map_err(Exit::Fault)?;
-            self.bus.store(addr, front).map_err(Exit::Fault)?;
-        }
-        Err(Exit::Fault(fault))
-    }
-
-    /// `addr` からの幅 `width` の値 (小さい順)。
-    #[flux_rs::spec(fn(&mut Self, Width, Addr64) -> Result<u64, Exit>)]
-    fn load(&mut self, width: Width, addr: Addr64) -> Result<u64, Exit> {
-        let mut bytes = [0; 8];
-        let out = match width {
-            Width::W8 => &mut bytes[..1],
-            Width::W16 => &mut bytes[..2],
-            Width::W32 => &mut bytes[..4],
-            Width::W64 => &mut bytes[..],
-        };
-        self.load_bytes(addr, out)?;
-        Ok(u64::from_le_bytes(bytes))
-    }
-
-    /// 命令の前の状態での、オペランド `mem` の幅 `width` の値。
-    #[flux_rs::spec(fn(&mut Self, Width, MemRef) -> Result<u64, Exit>)]
-    fn load_at(&mut self, width: Width, mem: MemRef) -> Result<u64, Exit> {
-        let addr = address_of(self.old, self.next.rip, mem, width.bytes())?;
-        self.load(width, addr)
-    }
-
-    /// 命令の前の状態での、場所 `place` の幅 `width` の値。
-    #[flux_rs::spec(fn(&mut Self, Width, Place) -> Result<u64, Exit>)]
-    fn read(&mut self, width: Width, place: Place) -> Result<u64, Exit> {
-        match place {
-            Place::Reg(reg) => Ok(self.old.part(width, reg)),
-            Place::Mem(mem) => self.load_at(width, mem),
-        }
-    }
-
-    /// 即値ならその値を幅で切ったもの、場所ならその幅 `width` の値。
-    #[flux_rs::spec(fn(&mut Self, Width, Value) -> Result<u64, Exit>)]
-    fn value(&mut self, width: Width, value: Value) -> Result<u64, Exit> {
-        match value {
-            Value::Place(place) => self.read(width, place),
-            Value::Imm(imm) => Ok(imm & width.mask()),
-        }
-    }
-
-    /// 場所へ書く。レジスタなら `next` を変え、メモリなら書き込みを返す。
-    #[flux_rs::spec(fn(&mut Self, Width, Place, u64) -> Result<Option<Store>, Exit>)]
-    fn write(&mut self, width: Width, place: Place, value: u64) -> Result<Option<Store>, Exit> {
-        match place {
-            Place::Reg(reg) => {
-                self.next.set_part(width, reg, value);
-                Ok(None)
-            }
-            Place::Mem(mem) => Ok(Some(Store::value(address_of(self.old, self.next.rip, mem, width.bytes())?, width, value))),
-        }
-    }
-
-    /// 書いた値だけで終わる命令の完了。
-    #[flux_rs::spec(fn(&mut Self, Width, Place, u64) -> Result<Done, Exit>)]
-    fn put(&mut self, width: Width, place: Place, value: u64) -> Result<Done, Exit> {
-        Ok(Done::store(self.write(width, place, value)?))
-    }
-
-    /// 命令の後のフラグに `update` を適用し、未定義のビットを加えた。
-    const fn flags(&mut self, update: Update) {
-        self.next.flags = update.apply(self.next.flags);
-        self.undefined |= update.undefined();
-    }
-
-    /// 命令の前の CF。
-    const fn carry(&self) -> bool {
-        self.old.flags.any(Flags::CF)
-    }
-
-    /// スタックへ積む書き込みを作り、RSP を進める。
-    #[flux_rs::spec(fn(&mut Self, Width, u64) -> Result<Store, Exit>)]
-    fn push(&mut self, width: Width, value: u64) -> Result<Store, Exit> {
-        let rsp = self.next.reg(Reg::Rsp).wrapping_sub(u64::from(width.bytes()));
-        let addr = reach(rsp, width.bytes(), Segment::Stack)?;
-        self.next.set_reg(Reg::Rsp, rsp);
-        Ok(Store::value(addr, width, value))
-    }
-
-    /// スタックから下ろし、RSP を進める。
-    #[flux_rs::spec(fn(&mut Self, Width) -> Result<u64, Exit>)]
-    fn pop(&mut self, width: Width) -> Result<u64, Exit> {
-        let rsp = self.next.reg(Reg::Rsp);
-        let value = self.load(width, reach(rsp, width.bytes(), Segment::Stack)?)?;
-        self.next.set_reg(Reg::Rsp, rsp.wrapping_add(u64::from(width.bytes())));
-        Ok(value)
-    }
-
-    /// 即値の回数か、命令の前の CL (8 ビット)。
-    fn count(&self, count: Count) -> u32 {
-        match count {
-            Count::Imm(imm) => u32::from(imm),
-            Count::Cl => {
-                let [cl, ..] = self.old.reg(Reg::Rcx).to_le_bytes();
-                u32::from(cl)
-            }
-        }
-    }
-
-    /// 分岐先の番地。
-    #[flux_rs::spec(fn(&mut Self, Target) -> Result<u64, Exit>)]
-    fn target(&mut self, target: Target) -> Result<u64, Exit> {
-        match target {
-            Target::Direct(addr) => Ok(addr),
-            Target::Indirect(place) => self.read(Width::W64, place),
-        }
-    }
-
-    /// 次に実行する番地を `target` にする。
-    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), Exit>)]
-    const fn jump(&mut self, target: u64) -> Result<(), Exit> {
-        if !canonical(target) {
-            return Err(Exit::Trap(Trap::Protection));
-        }
-        self.next.rip = target;
-        Ok(())
-    }
-}
-
-impl Store {
-    /// `addr` へ幅 `width` の `value` (小さい順) を書く書き込み。
-    fn value(addr: Addr64, width: Width, value: u64) -> Store {
-        Store::wide(addr, u128::from(value), width.bytes())
-    }
-
-    /// `addr` へ `value` の下の `len` バイト (小さい順) を書く書き込み。
-    fn wide(addr: Addr64, value: u128, len: u8) -> Store {
-        Store { addr, bytes: value.to_le_bytes(), len: usize::from(len) }
-    }
-
-    /// `addr` から `bytes` の先頭の `len` バイトを書いた。
-    fn write<B: Bus<Addr64>>(&self, bus: &mut B) -> Result<(), Exit> {
-        bus.store(self.addr, self.bytes.get(..self.len).absent(Absent::PastEnd, &self.bytes)).map_err(Exit::Fault)
-    }
 }
 
 /// RIP の命令を、読める範囲で読む。読めた数と、途中で止まったならその理由を返す。

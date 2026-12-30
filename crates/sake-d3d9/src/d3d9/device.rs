@@ -5,7 +5,7 @@
 
 use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::sizes::identity_ramp;
-use sake_save::Save;
+use sake_d3d9_core::d3d9::device::Device;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
@@ -32,69 +32,8 @@ use sake::win::error::WinError;
 pub(super) const USAGE_RENDERTARGET: u32 = 1;
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;
-/// D3DCREATE_HARDWARE_VERTEXPROCESSING。
-const HARDWARE_VERTICES: u32 = 0x40;
 /// 一度に描ける先の数 (D3DCAPS9 の NumSimultaneousRTs)。
 pub(super) const TARGETS: u32 = 4;
-
-/// IDirect3DDevice9 の状態。
-#[derive(Debug, Save)]
-pub(super) struct Device {
-    /// 作った IDirect3D9 のオブジェクト。
-    pub(super) factory: u32,
-    /// D3DDEVICE_CREATION_PARAMETERS (アダプター、装置の種類、窓、振る舞いの旗)。
-    creation: [u32; 4],
-    /// 0 番のスワップチェーンのオブジェクト。
-    pub(super) chain: u32,
-    /// 据えた深度の面のオブジェクト。
-    pub(super) depth: Option<u32>,
-    /// 描く先の面のオブジェクト。
-    pub(super) target: u32,
-    /// D3DCLIPSTATUS9。
-    pub(super) clip_status: [u32; 2],
-    /// 据えたパレットの色 (番号から)。
-    pub(super) palettes: BTreeMap<u32, Box<[u32; 256]>>,
-    /// D3DGAMMARAMP。
-    pub(super) gamma: Box<[u32]>,
-    /// SetFVF の形ごとの、同じ並びの宣言のオブジェクト。
-    pub(super) implied: BTreeMap<u32, u32>,
-    /// 開いている、隠れた面を数えるクエリのオブジェクトと、開いてから描いた画素の数。
-    pub(super) counting: BTreeMap<u32, u64>,
-    /// 描画の状態と据えた資源と場面。
-    pub(super) state: State,
-    /// Reset に失敗して、次の Reset が通るまで失われているか。
-    pub(super) lost: bool,
-    /// D3DPRESENT_INTERVAL_ONE を使ったことがあるか ([`used_interval_one`])。
-    pub(super) used_interval_one: bool,
-}
-
-impl Device {
-    /// 装置の留めている全てのオブジェクト (同じものが二度現れることがある)。
-    pub(super) fn pinned(&self) -> Vec<u32> {
-        let mut found = self.state.held();
-        found.push(self.chain);
-        found.extend(self.depth);
-        found.push(self.target);
-        found.extend(self.implied.values());
-        found
-    }
-
-    /// CreateDevice に渡した焦点の窓 (出す窓を 0 にした設定が使う)。
-    pub(super) const fn focus(&self) -> u32 {
-        let [_, _, focus, _] = self.creation;
-        focus
-    }
-
-    /// 頂点の計算が GPU だけの装置であることを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: D3DCREATE_HARDWARE_VERTEXPROCESSING の無い振る舞いの旗なら `api` の `End`
-    /// - 後: 頂点の計算を CPU へ替えられない装置 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    pub(super) fn hardware_vertices(&self, api: &'static str) -> Result<(), End> {
-        let [_, _, _, behavior] = self.creation;
-        if behavior & HARDWARE_VERTICES != 0 { Ok(()) } else { Err(unsupported(api, D3d9Case::DeviceBehavior)) }
-    }
-}
 
 /// D3DPRESENT_INTERVAL_ONE。
 const INTERVAL_ONE: u32 = 1;

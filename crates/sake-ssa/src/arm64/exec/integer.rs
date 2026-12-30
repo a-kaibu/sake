@@ -1,6 +1,7 @@
 //! 除算と 1 オペランドの整数の命令。
 
-use sake_arm64::inst::Unary;
+use sake_arm64::alu::crc32;
+use sake_arm64::inst::{CrcPoly, MemSize, Unary};
 use sake_arm64::{Gpr, Size};
 use crate::ir::{Bin, Node, Un, Value, Wide};
 use super::{ArmExec};
@@ -74,5 +75,34 @@ impl ArmExec<'_> {
             let up = self.b.bin_n(Bin::Shl, up, by);
             self.b.bin(Bin::Or, down, up)
         })
+    }
+
+    /// CRC-32 を進める。
+    ///
+    /// 反転した CRC の割り算は、GF(2) の上で線形なので、8 ビット進めた値は、8 ビットずれた値と、下の 8 ビットの立っているビットごとの
+    /// 定数の排他的和になる。定数は参照実行器の `crc32` から持ち上げる時に求める。ビットごとの項が互いを待たないので、一ビットずつ
+    /// 割るより速い。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器の `alu::crc32` と同じ値 @test(arm64_crc32_matches_the_reference)
+    pub(super) fn crc(&mut self, poly: CrcPoly, width: MemSize, rd: Gpr, rn: Gpr, rm: Gpr) {
+        // 足す 1 ビットだけが立つ値を 8 ビット進めた値 (ビットの順)。
+        let terms = [1, 2, 4, 8, 16, 32, 64, 128].map(|low| u64::from(crc32(poly, MemSize::B1, 0, low)));
+        let value = self.reg(rm);
+        let mut state = self.part(Size::W, rn);
+        for at in 0..width.span().bytes() {
+            let byte = self.b.bin_c(Bin::Shr, value, at.wrapping_mul(8));
+            let byte = self.b.bin_c(Bin::And, byte, 0xFF);
+            let mixed = self.b.bin(Bin::Xor, state, byte);
+            state = self.b.bin_c(Bin::Shr, mixed, 8);
+            for (bit, term) in (0_u64..).zip(terms) {
+                // そのビットが立っていれば全てのビットが 1、でなければ 0。
+                let top = self.b.bin_c(Bin::Shl, mixed, 63_u64.wrapping_sub(bit));
+                let mask = self.b.bin_c(Bin::Sar, top, 63);
+                let added = self.b.bin_c(Bin::And, mask, term);
+                state = self.b.bin(Bin::Xor, state, added);
+            }
+        }
+        self.set(rd, Size::W, state);
     }
 }

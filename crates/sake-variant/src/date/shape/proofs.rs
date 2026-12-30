@@ -1,6 +1,7 @@
 //! 世紀の補い方と、時刻の秒の性質。Windows 実機との照合は guest/varday.c の縦断試験。
 
-use super::{Half, century, seconds};
+use super::Half;
+use super::parts::{century, seconds};
 
 /// 全ての年で、二桁の年だけが 1950 年から 2049 年へ移り、下の二桁は変わらない。
 #[kani::proof]
