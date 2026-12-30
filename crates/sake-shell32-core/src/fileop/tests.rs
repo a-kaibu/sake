@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_winapi::word::Word;
 
-use super::{Layout, layout, Counts, Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
+use super::{Layout, field, layout, pointer, Counts, Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -41,13 +41,26 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     /// 欄は重ならずに順に並び、番地の欄は 64 ビットでは 8 バイトに揃う。
+    /// 番地の欄は、64 ビットで上の半分があれば読めない番地になる。
+    #[test]
+    fn high_pointers_are_unreadable(low: u32, high: u32) {
+        let bytes = [low.to_le_bytes(), high.to_le_bytes()].concat();
+        prop_assert_eq!(field(&bytes, 0), low);
+        prop_assert_eq!(pointer(&bytes, 0, Word::Narrow), low);
+        prop_assert_eq!(pointer(&bytes, 0, Word::Wide), if high == 0 { low } else { u32::MAX });
+        prop_assert_eq!(field(&bytes, 8), 0);
+    }
+
     #[test]
     fn layouts_keep_their_order(wide: bool) {
         let word = if wide { Word::Wide } else { Word::Narrow };
         let Layout { size, function, from, to, flags, aborted, mappings } = layout(word);
         let ordered = [function, from, to, flags, sake_num::host_len(aborted), sake_num::host_len(mappings)];
         prop_assert!(ordered.is_sorted() && ordered.iter().all(|&at| at < size));
-        prop_assert_eq!(from % if wide { 8 } else { 4 }, 0);
+        let alignment = if wide { 8 } else { 4 };
+        prop_assert!(from.is_multiple_of(alignment));
+        let [aborted_at, mappings_at] = layout(word).written(0x1000);
+        prop_assert!(aborted_at < mappings_at);
     }
 
     #[test]

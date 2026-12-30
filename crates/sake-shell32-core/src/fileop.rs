@@ -210,11 +210,35 @@ pub struct Layout {
     pub mappings: u32,
 }
 
+impl Layout {
+    /// 番地 `base` の構造体の、fAnyOperationsAborted と hNameMappings の番地。
+    #[must_use]
+    pub const fn written(self, base: u32) -> [u32; 2] {
+        [base.wrapping_add(self.aborted), base.wrapping_add(self.mappings)]
+    }
+}
+
 /// 幅 `word` の SHFILEOPSTRUCT の欄の位置。
 #[must_use]
 pub const fn layout(word: Word) -> Layout {
     match word {
         Word::Narrow => Layout { size: 30, function: 4, from: 8, to: 12, flags: 16, aborted: 18, mappings: 22 },
         Word::Wide => Layout { size: 56, function: 8, from: 16, to: 24, flags: 32, aborted: 36, mappings: 40 },
+    }
+}
+
+/// 構造体の `at` の 4 バイトの欄。欄が中身の後ろにあれば 0。
+#[must_use]
+pub fn field(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(bytes.get(at..).and_then(<[u8]>::first_chunk).copied().absent(Absent::PastEnd, [0; 4]))
+}
+
+/// 構造体の `at` の番地の欄。4 GiB を超える番地は、読めない番地 (すべて 1) にする。
+#[must_use]
+pub fn pointer(bytes: &[u8], at: usize, word: Word) -> u32 {
+    match word {
+        Word::Narrow => field(bytes, at),
+        Word::Wide if field(bytes, at.saturating_add(4)) == 0 => field(bytes, at),
+        Word::Wide => u32::MAX,
     }
 }

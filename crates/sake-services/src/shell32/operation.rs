@@ -2,7 +2,6 @@
 //! 組み合わせ、新しい名前は `sake-shell32-core` の `fileop`、ファイルを変えるのは kernel32 の `shellfile`。
 //! 規則は guest/shfileop.golden。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -12,9 +11,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_kernel32::folders::Chars;
 use sake_kernel32::shellfile;
-use sake_shell32_core::fileop::{Flags, Function, layout};
+use sake_shell32_core::fileop::{Flags, Function, field, layout, pointer};
 use sake::win::portable::FileOpAt;
-use sake::win::word::Word;
 
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
@@ -69,20 +67,6 @@ fn sh_file_operation_w(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (FileOpAt,)
     operate(ctx, "SHFileOperationW", operation, Chars::Wide)
 }
 
-/// 構造体の `at` の 4 バイトの欄。
-fn field(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(bytes.get(at..).and_then(<[u8]>::first_chunk).copied().absent(Absent::PastEnd, [0; 4]))
-}
-
-/// 構造体の `at` の番地の欄。4 GiB を超える番地は、読めない番地 (すべて 1) にする。
-fn pointer(bytes: &[u8], at: usize, word: Word) -> u32 {
-    match word {
-        Word::Narrow => field(bytes, at),
-        Word::Wide if field(bytes, at.saturating_add(4)) == 0 => field(bytes, at),
-        Word::Wide => u32::MAX,
-    }
-}
-
 /// 読んだ操作を行い、戻り値を返す。
 ///
 /// # 契約
@@ -102,8 +86,7 @@ fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: FileOpA
     if from == 0 {
         return Ok(Reply::Return(INVALID));
     }
-    let at = |offset| Va::new(operation.at().get().wrapping_add(offset));
-    let written = [at(layout.aborted), at(layout.mappings)];
+    let written = layout.written(operation.at().get()).map(Va::new);
     let Some(function) = Function::of(function) else {
         answer(ctx, api, written)?;
         return Ok(Reply::Return(INVALID));
