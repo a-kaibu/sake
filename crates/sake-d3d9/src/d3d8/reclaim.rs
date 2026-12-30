@@ -12,7 +12,7 @@ use sake_d3d9_core::d3d8::release::Leaving;
 use sake::win::error::WinError;
 
 use super::D3d8;
-use super::screen::{self, Change, Finish};
+use super::device::switch;
 use crate::counts::clean;
 
 impl Carry<D3d8> for Reclaim {
@@ -33,17 +33,16 @@ impl Carry<D3d8> for Leaving {
                 clean(ctx, cleanup)?;
                 Ok(Carried::Now((), keep))
             }
-            Leaving::Restore { full, refs } => {
-                if full.presented {
+            Leaving::Restore { call, clear } => {
+                if clear {
                     ctx.set_last_error(WinError::SUCCESS)?;
                 }
-                drop(keep);
-                Ok(Carried::Later(screen::run(ctx, Change::new(Some(full), Some(screen::home(full)), None, Finish::Released { refs }))?))
+                Ok(Carried::Later(switch(ctx, call, keep)?))
             }
         }
     }
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
-        Err(state("その場で済む返す頼みに、後からの知らせが届いた"))
+        Ok(())
     }
 }

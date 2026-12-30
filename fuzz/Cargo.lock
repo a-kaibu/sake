@@ -902,6 +902,7 @@ dependencies = [
  "libm",
  "sake-core",
  "sake-gdi32-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",

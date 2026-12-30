@@ -4,7 +4,7 @@ use kome::Resource;
 
 use super::super::D3d8;
 use crate::counts::Counted;
-pub(in crate::d3d8) use crate::counts::{pin, retain, unpin};
+pub(in crate::d3d8) use crate::counts::{pin, retain};
 use crate::d3d8::cases::D3d8Case;
 use sake::end::End;
 use sake::guest::Va;
