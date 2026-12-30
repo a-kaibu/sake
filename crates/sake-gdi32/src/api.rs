@@ -6,6 +6,7 @@ use sake_gdi32_core::measures::{entry_bytes, table_colors};
 use sake_gdi32_core::tile::table_len;
 use sake_gdi32_core::selecting::{Choice, Entries, Selecting, choice, entries_of, no_pixels};
 use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
+use sake::win::portable::WordOut;
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
@@ -31,7 +32,7 @@ use crate::Gdi;
 pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateCompatibleDC", portable create_compatible_dc),
     api!(Gdi32, "DeleteDC", portable delete_dc),
-    api!(Gdi32, "CreateDIBSection", create_dib_section),
+    api!(Gdi32, "CreateDIBSection", portable create_dib_section),
     api!(Gdi32, "SelectObject", portable select_object),
     api!(Gdi32, "DeleteObject", portable delete_object),
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
@@ -42,7 +43,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "BitBlt", portable bit_blt),
     api!(Gdi32, "MaskBlt", mask_blt),
     api!(Gdi32, "PlgBlt", plg_blt),
-    api!(Gdi32, "GdiGradientFill", gradient_fill),
+    api!(Gdi32, "GdiGradientFill", portable gradient_fill),
     api!(Gdi32, "StretchBlt", portable stretch_blt),
     api!(Gdi32, "StretchDIBits", stretch_di_bits),
     api!(Gdi32, "SetDIBitsToDevice", set_di_bits_to_device),
@@ -61,8 +62,8 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PolyBezierTo", poly_bezier_to),
     api!(Gdi32, "PolyPolygon", poly_polygon),
     api!(Gdi32, "PolylineTo", polyline_to),
-    api!(Gdi32, "GdiAlphaBlend", gdi_alpha_blend),
-    api!(Gdi32, "GdiTransparentBlt", gdi_transparent_blt),
+    api!(Gdi32, "GdiAlphaBlend", portable gdi_alpha_blend),
+    api!(Gdi32, "GdiTransparentBlt", portable gdi_transparent_blt),
     api!(Gdi32, "SetPixel", set_pixel),
     api!(Gdi32, "GetPixel", portable get_pixel),
     api!(Gdi32, "GetClipBox", get_clip_box),
@@ -78,7 +79,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PaintRgn", paint_rgn),
     api!(Gdi32, "InvertRgn", invert_rgn),
     api!(Gdi32, "FrameRgn", frame_rgn),
-    api!(Gdi32, "GdiFlush", gdi_flush),
+    api!(Gdi32, "GdiFlush", portable gdi_flush),
     api!(Gdi32, "SetDIBColorTable", set_dib_color_table),
     api!(Gdi32, "GetDIBColorTable", get_dib_color_table),
 ];
@@ -153,13 +154,13 @@ pub(super) fn header_extent(header: &[u8]) -> Size<i32> {
 /// - 後: 範囲の外の使い方 (2 以上) は ppvBits へ NULL を書いて ERROR_INVALID_PARAMETER で NULL。他はページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す。色表の無いビット数の DIB_PAL_COLORS は DIB_RGB_COLORS と同じ (Windows 実機 guest/dibpal.golden) @test(sake::guests dibpal::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Number, Va, KernelHandle, Offset)) -> Result<Reply, End>)]
-fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (Hdc, Va, Number, Va, KernelHandle, Offset)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Number, WordOut, KernelHandle, Offset)) -> Result<Reply, End>)]
+fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (Hdc, Va, Number, WordOut, KernelHandle, Offset)) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
     let usage = dib_usage(usage.0);
     if usage == DibUsage::Invalid {
-        if bits_out.get() != 0 {
-            abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &0u32.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
+        if bits_out.at().get() != 0 {
+            abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(0)).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
         }
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
@@ -192,7 +193,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     let height = header_word(&header, 8).cast_signed();
     if no_pixels(Size { width, height }) {
         // 画素の無い大きさは ppvBits へ NULL を書いて NULL を返し、最後のエラーを変えない (guest/dibdevice.golden の section.*)。
-        if bits_out.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &0u32.to_le_bytes()).or_none()?.is_none() {
+        if bits_out.at().get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(0)).or_none()?.is_none() {
             return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
         }
         return Ok(Reply::Return(0));
@@ -214,7 +215,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
     let bits = dib_bits(ctx, layout)?;
-    if bits_out.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &bits.get().to_le_bytes()).or_none()?.is_none() {
+    if bits_out.at().get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(bits.get())).or_none()?.is_none() {
         ctx.free_pages(bits)?;
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }

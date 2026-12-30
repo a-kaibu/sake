@@ -182,6 +182,8 @@ fn portable_arguments_are_read_as_their_signatures_say() {
                     Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
                     // 番地一つだけの構造体は、番地そのものとして渡る。
                     Value::Plain(Kind::Struct("MEMORY_MAPPED_VIEW_ADDRESS")) => matches!(class, Class::Address),
+                    // 4 バイトの構造体の値は、x64 でもレジスタの下の 32 ビットで渡る。
+                    Value::Plain(Kind::Struct("BLENDFUNCTION")) => *class == Class::Low,
                     // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
                     Value::Plain(Kind::Interface) => *class == Class::Address,
                     Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
