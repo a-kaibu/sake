@@ -18,7 +18,6 @@ pub mod cases;
 
 pub mod keys;
 mod named;
-mod parameters;
 pub mod properties;
 
 use crate::cng_guest::{Refusal, name_at, pointers};

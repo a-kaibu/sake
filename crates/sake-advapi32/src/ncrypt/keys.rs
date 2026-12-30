@@ -8,17 +8,18 @@ use sake::win::Reply;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::word::Word;
-use sake_cng_core::ncrypt::agreement::{Agreeing, Deriving};
-use sake_cng_core::ncrypt::crypt::{Crypting, Direction, Gate, Given, OaepInfo, dangling_label};
 use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Opening, Signing, Verification};
-use sake_cng_core::Output;
-use sake_cng_core::storage::{INVALID_HANDLE, NULL_REF, SUCCESS};
+use sake_cng_core::storage::{INVALID_HANDLE, SUCCESS};
+
+mod agreement;
+mod encryption;
+
+pub(super) use agreement::{derive_key, secret_agreement};
+pub(super) use encryption::{decrypt, encrypt};
 
 use super::cases::NcryptCase;
-use super::parameters::parameters_at;
 use super::{Ncrypt, ObjectHandle, give_handle, refused_key_call, refused_provider};
-use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, pointer_at, pointers, room, seed, signed_input, word_at};
+use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, room, seed, signed_input};
 
 /// API `api` の、扱わない使い方 `case`。
 fn refusal(api: &'static str, case: NcryptCase) -> Refusal {
@@ -179,77 +180,6 @@ pub(super) fn verify_signature(
     Ok(Reply::Return(status))
 }
 
-/// `NCryptEncrypt` と `NCryptDecrypt` の引数 (鍵、入力、大きさ、padding info、出力先、大きさ、要る大きさの出力先、旗)。
-type CryptArguments = (ObjectHandle, Va, Capacity, PaddingAt, Va, Capacity, Va, Flags);
-
-/// `NCryptEncrypt(鍵, 入力, 大きさ, padding info, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
-///
-/// # 契約
-/// - 後: [`crypt`] @test(sake::guests ncryptcrypt::the_default_host_matches_windows)
-pub(super) fn encrypt(ctx: &mut Ctx<'_, '_, Ncrypt>, arguments: CryptArguments) -> Result<Reply, End> {
-    crypt(ctx, Direction::Encrypt, arguments)
-}
-
-/// `NCryptDecrypt(鍵, 入力, 大きさ, padding info, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
-///
-/// # 契約
-/// - 後: [`crypt`] @test(sake::guests ncryptcrypt::the_default_host_matches_windows)
-pub(super) fn decrypt(ctx: &mut Ctx<'_, '_, Ncrypt>, arguments: CryptArguments) -> Result<Reply, End> {
-    crypt(ctx, Direction::Decrypt, arguments)
-}
-
-/// 暗号化と復号の共通の道。
-///
-/// # 契約
-/// - 拒む: 読めないもの、[`sake_cng_core::ncrypt::NcryptKeys::crypt`] の拒むもの、測っていない旗と padding info の組、書けない出力先は
-///   `Unsupported`
-/// - 後: [`sake_cng_core::ncrypt::crypt`] の順の答えを書く。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptcrypt::the_default_host_matches_windows)
-fn crypt(
-    ctx: &mut Ctx<'_, '_, Ncrypt>,
-    direction: Direction,
-    (ObjectHandle(handle), input, input_length, padding, out, length, result, Flags(flags)): CryptArguments,
-) -> Result<Reply, End> {
-    let api = match direction {
-        Direction::Encrypt => "NCryptEncrypt",
-        Direction::Decrypt => "NCryptDecrypt",
-    };
-    let unmeasured = refusal(api, NcryptCase::UnmeasuredCrypt);
-    let (width, padding) = (padding.width(), padding.at());
-    // NCRYPT_PAD_CIPHER_FLAG の padding info は別の構造体で、x64 の Windows は他の構造体を渡すと落ちる。
-    if width == Word::Wide && padding.get() != 0 && flags & 0x10 != 0 {
-        return Err(unmeasured.end());
-    }
-    let info = match ctx.dll().keys.gate(Flagged { handle, flags }, padding.get() != 0) {
-        Gate::Refused { status, on_key } => return on_key_status(ctx, status, on_key),
-        Gate::Unmeasured => return Err(unmeasured.end()),
-        Gate::Unread if padding.get() == 0 => Given::Null,
-        Gate::Unread => Given::Unread,
-        Gate::Oaep => {
-            let fields = pointers(width);
-            let name = pointer_at(ctx, unmeasured, padding, width)?;
-            let label = pointer_at(ctx, unmeasured, Va::new(fields.after_one(padding.get())), width)?;
-            let size = Capacity(word_at(ctx, unmeasured, Va::new(fields.after_two(padding.get())))?);
-            if label.get() == 0 && size.0 != 0 {
-                let status = dangling_label(flags).ok_or(unmeasured.end())?;
-                return on_key_status(ctx, status, true);
-            }
-            let hash = name_at(ctx, unmeasured, name)?;
-            Given::Oaep(OaepInfo { hash, label: bytes_at(ctx, unmeasured, label, size)? })
-        }
-    };
-    if result.get() == 0 || input.get() == 0 {
-        return on_key_status(ctx, NULL_REF, true);
-    }
-    let input = bytes_at(ctx, unmeasured, input, input_length)?;
-    let seed = match direction {
-        Direction::Encrypt => seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms),
-        Direction::Decrypt => [0; 32],
-    };
-    let request = Crypting { direction, flags, input: &input, info: &info, room: room(out, length) };
-    let answer = ctx.dll().keys.crypt(handle, request, seed).ok_or(unmeasured.end())?;
-    answered(ctx, unmeasured, answer, (out, result))
-}
-
 /// 何も書かない答え。`on_key` (鍵のハンドル) なら最後のエラーを 0 にする。
 fn on_key_status(ctx: &mut Ctx<'_, '_, Ncrypt>, status: u32, on_key: bool) -> Result<Reply, End> {
     if on_key {
@@ -258,41 +188,3 @@ fn on_key_status(ctx: &mut Ctx<'_, '_, Ncrypt>, status: u32, on_key: bool) -> Re
     Ok(Reply::Return(status))
 }
 
-/// `NCryptSecretAgreement(秘密の鍵, 相手の鍵, 値の出力先, 旗)`。
-///
-/// # 契約
-/// - 拒む: 二つとも鍵なのに NULL の出力先、[`sake_cng_core::ncrypt::NcryptKeys::agree`] の拒むもの、書けない出力先は `Unsupported`
-/// - 後: agree の答え。成功は値のハンドルを書き、鍵を二つ指していれば最後のエラーは 0 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 値を置いた後で書けずに止まる
-pub(super) fn secret_agreement(
-    ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(private), ObjectHandle(public), out, Flags(flags)): (ObjectHandle, ObjectHandle, HandleOut, Flags),
-) -> Result<Reply, End> {
-    const API: &str = "NCryptSecretAgreement";
-    let unmeasured = refusal(API, NcryptCase::UnmeasuredAgreement);
-    if ctx.dll().keys.holds(private) && ctx.dll().keys.holds(public) && out.at().get() == 0 {
-        return Err(unmeasured.end());
-    }
-    let agreed = ctx.dll_mut().keys.agree(Agreeing { private, public, flags }).ok_or(unmeasured.end())?;
-    if let Some(secret) = agreed.secret {
-        give_handle(ctx, API, out, secret)?;
-    }
-    on_key_status(ctx, agreed.status, agreed.on_keys)
-}
-
-/// `NCryptDeriveKey(値, 方式, 引数, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
-///
-/// # 契約
-/// - 拒む: 読めないもの、[`sake_cng_core::ncrypt::NcryptKeys::derive`] の拒むもの、書けない出力先は `Unsupported`
-/// - 後: derive の答えを書く。最後のエラーは変えない @test(sake::guests ncryptecdh::the_default_host_matches_windows)
-pub(super) fn derive_key(
-    ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(secret), kdf, list, out, length, result, Flags(flags)): (ObjectHandle, Va, BufferListAt, Va, Capacity, Va, Flags),
-) -> Result<Reply, End> {
-    let unmeasured = refusal("NCryptDeriveKey", NcryptCase::UnmeasuredDerive);
-    let kdf = name_at(ctx, unmeasured, kdf)?;
-    let parameters = parameters_at(ctx, unmeasured, list)?;
-    let request = Deriving { kdf: kdf.as_deref(), parameters: &parameters, flags, room: room(out, length) };
-    let derived = ctx.dll().keys.derive(secret, result.get() != 0, request).ok_or(unmeasured.end())?;
-    give(ctx, unmeasured, Output { status: derived.status, length: derived.length, bytes: derived.bytes }, (out, result))
-}
