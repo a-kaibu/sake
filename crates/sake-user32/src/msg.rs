@@ -7,7 +7,6 @@ use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
 use sake::win::error::WinError;
 use crate::User;
 use crate::seq::Words;
-use sake_user32_core::queued::{QueueAsk, Queuing};
 use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
@@ -432,25 +431,4 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
     }
     let then = if message == super::retrieve::WM_PAINT { UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then() } else { caller.then() };
     send(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
-}
-
-impl sake::win::step::Carry<User> for QueueAsk {
-    fn carry<N: sake_save::Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: sake::win::step::Keep<N>) -> Result<sake::win::step::Carried<(), N>, End> {
-        match self {
-            Self::Open => ensure_queue_in(ctx, ctx.thread())?,
-            Self::Wake(wake) => ctx.raise_signal(wake)?,
-        }
-        Ok(sake::win::step::Carried::Now((), keep))
-    }
-
-    fn received(_: sake::win::step::Arrived<'_>) -> Result<(), End> {
-        Err(state("その場で済む列の頼みに、済んだ知らせが届いた"))
-    }
-}
-
-/// 列の関数の借りる状態。
-pub(crate) fn queuing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Queuing<'a, crate::seq::Step> {
-    let (thread, now, process) = (ctx.thread(), ctx.now(), ctx.process());
-    let (user, _, _, env) = ctx.layers();
-    Queuing { queues: &mut user.queues, thread, now, guest: sake::win::step::Guest::new(env, process) }
 }

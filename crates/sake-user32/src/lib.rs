@@ -92,6 +92,7 @@ pub mod seq;
 mod timers;
 pub use sake_user32_core::timers::{Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Timer, TimerTable};
 mod queue;
+mod queued;
 mod msgstate;
 pub(crate) mod msgbox;
 pub(crate) mod msgwait;

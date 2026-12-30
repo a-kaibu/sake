@@ -47,7 +47,7 @@ pub static APIS: [Api; 22] = [
     row!(User32, "GetKeyboardLayoutList", pure(keyboard) names::layout_list, FirstUse::CALLED),
     row!(User32, "ActivateKeyboardLayout", pure(keyboard) names::activate, FirstUse::CALLED),
     row!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
-    row!(User32, "SetKeyboardState", narrow step(crate::msg::queuing) queued::SetKeyboardState<crate::seq::Step>, FirstUse::UNMEASURED),
+    row!(User32, "SetKeyboardState", narrow step(crate::queued::queuing) queued::SetKeyboardState<crate::seq::Step>, FirstUse::UNMEASURED),
 ];
 
 /// # 契約

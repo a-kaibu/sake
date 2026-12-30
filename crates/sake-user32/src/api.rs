@@ -59,7 +59,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "PostThreadMessageA", post_thread_message_a),
     row!(User32, "GetMessageA", portable get_message_a),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
-    row!(User32, "PostQuitMessage", step(crate::msg::queuing) sake_user32_core::queued::PostQuitMessage<crate::seq::Step>),
+    row!(User32, "PostQuitMessage", step(crate::queued::queuing) sake_user32_core::queued::PostQuitMessage<crate::seq::Step>),
     row!(User32, "SetTimer", address_answer pure(timing) set_timer::<Step, Known<'_>>),
     row!(User32, "KillTimer", pure(timing) kill_timer::<Step, Known<'_>>),
     row!(User32, "FillRect", portable fill_rect, crate::frame::FirstUse::CALLED),
