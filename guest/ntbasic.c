@@ -5,8 +5,8 @@
 typedef unsigned long ULONG;
 
 typedef struct {
-    ULONG status;
-    ULONG information;
+    __UINTPTR_TYPE__ status;
+    __UINTPTR_TYPE__ information;
 } IOSB;
 
 typedef struct {
@@ -21,7 +21,28 @@ typedef struct {
 } Basic;
 
 IMPORT LONG WINAPI NtSetInformationFile(HANDLE file, IOSB *block, const void *information, ULONG length, ULONG kind);
+#ifdef _WIN64
+/* x64 の kernel32 の GetFileTime は呼べないので、同じ最後の書き込みの時刻を BY_HANDLE_FILE_INFORMATION から読む。 */
+typedef struct {
+    DWORD attributes;
+    Time created, accessed, written;
+    DWORD volume, size_high, size_low, links, index_high, index_low;
+} Held;
+IMPORT BOOL WINAPI GetFileInformationByHandle(HANDLE file, Held *held);
+static BOOL written_time(HANDLE file, Time *written) {
+    Held held;
+    if (!GetFileInformationByHandle(file, &held)) {
+        return FALSE;
+    }
+    *written = held.written;
+    return TRUE;
+}
+#else
 IMPORT BOOL WINAPI GetFileTime(HANDLE file, Time *created, Time *accessed, Time *written);
+static BOOL written_time(HANDLE file, Time *written) {
+    return GetFileTime(file, NULL, NULL, written);
+}
+#endif
 IMPORT DWORD WINAPI GetFileAttributesA(const char *name);
 IMPORT BOOL WINAPI CreateDirectoryA(const char *name, void *security);
 IMPORT BOOL WINAPI RemoveDirectoryA(const char *name);
@@ -45,12 +66,12 @@ static void basic(const char *name, HANDLE file, const char *path, DWORD attribu
     put(" status=");
     put_hex((DWORD)status);
     put(" block=");
-    put_hex(block.status);
+    put_hex((DWORD)block.status);
     put(",");
-    put_hex(block.information);
+    put_hex((DWORD)block.information);
     put(" error=");
     put_hex(GetLastError());
-    if (GetFileTime(file, NULL, NULL, &read_back) && written_low) {
+    if (written_time(file, &read_back) && written_low) {
         put(" written=");
         put_hex(read_back.low);
     }

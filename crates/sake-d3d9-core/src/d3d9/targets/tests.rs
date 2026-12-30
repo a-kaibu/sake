@@ -13,7 +13,7 @@ fn world(usage: u32) -> World {
 }
 
 fn made(outcome: Result<Outcome, Halt>) -> Option<(Shape, Va)> {
-    let Ok(Outcome::Make(NewChild { kind: Kind::Surface(Surface::Own { image, .. }), .. }, out)) = outcome else {
+    let Ok(Outcome::Make(NewChild { kind: Wanted::Ready(Kind::Surface(Surface::Own { image, .. })), .. }, out)) = outcome else {
         return None;
     };
     Some((image.shape, out))

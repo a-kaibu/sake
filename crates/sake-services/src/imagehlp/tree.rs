@@ -26,8 +26,8 @@ const DIRECTORY: u32 = 0x10;
 
 /// ディレクトリの関数。
 pub static APIS: [Api; 2] = [
-    api!(Imagehlp, "MakeSureDirectoryPathExists", make_sure_directory_path_exists),
-    api!(Imagehlp, "SearchTreeForFile", search_tree_for_file),
+    api!(Imagehlp, "MakeSureDirectoryPathExists", portable make_sure_directory_path_exists),
+    api!(Imagehlp, "SearchTreeForFile", portable search_tree_for_file),
 ];
 
 /// `MakeSureDirectoryPathExists(道筋)`。

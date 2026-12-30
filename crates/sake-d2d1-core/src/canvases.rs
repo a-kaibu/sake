@@ -1,0 +1,161 @@
+//! 描画先の状態。描画先は一つの装置を持ち、装置の描画先は工場と装置の文脈から作る。
+
+use sake_save::Save;
+use sake_vector::cover::device;
+use sake_vector::form::Format;
+use sake_vector::image::Area;
+use sake_vector::matrix::IDENTITY;
+use sake_vector::paint::Canvas;
+use sake_vector::queue::Queue;
+use sake_vector::real::Real;
+use sake_vector::scene::Scene;
+
+use crate::query::Controls;
+use crate::state::{Modes, State};
+
+pub mod clips;
+#[cfg(test)]
+mod tests;
+
+/// 描画の状態の記述を渡さないときの状態: 滑らかさと印は 0、変換は単位行列。
+pub const PLAIN_STATE: [u32; 12] = {
+    let one = Real::ONE.bits();
+    [0, 0, 0, 0, 0, 0, one, 0, 0, one, 0, 0]
+};
+
+/// 描く先。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Place {
+    /// ウィンドウ。
+    Window {
+        /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+        kind: u32,
+        /// ウィンドウの番号。
+        hwnd: u32,
+        /// 大きさを変えるのに失敗して、描いた物を見せられないか。
+        lost: bool,
+        /// 描いた画素を持つビットマップのポインタ。誤りの無い EndDraw がウィンドウへ見せる。
+        bitmap: u32,
+    },
+    /// ビットマップのポインタ。
+    Bitmap(u32),
+    /// 装置の文脈。描く先は無い。
+    Context,
+    /// 描く先のビットマップ (面のビットマップ) のある装置の文脈。
+    Bound(u32),
+    /// WIC のビットマップの描画先。
+    Wic {
+        /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+        kind: u32,
+        /// WIC のビットマップ (参照を一つ持つ)。
+        source: u32,
+        /// 描いた画素を持つビットマップのポインタ。
+        bitmap: u32,
+        /// 描いている間に持つロック。
+        held: Option<crate::wictarget::Held>,
+    },
+    /// DC の描画先。
+    Dc {
+        /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+        kind: u32,
+        /// 結び付けた DC。結び付けていなければ 0。
+        dc: u32,
+        /// 結び付けた長方形の左上。
+        origin: [i32; 2],
+        /// 描いた画素を持つビットマップのポインタ。結び付けていなければ 0。
+        bitmap: u32,
+    },
+}
+
+impl Place {
+    /// 描く先のビットマップのポインタ。
+    ///
+    /// # 契約
+    /// - 後: 描く先の無い文脈と、結び付けていない DC の描画先の他は、画素を持つビットマップ @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn bitmap(&self) -> Option<u32> {
+        match self {
+            Place::Dc { bitmap: 0, .. } | Place::Context => None,
+            Place::Window { bitmap, .. } | Place::Dc { bitmap, .. } | Place::Wic { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
+        }
+    }
+
+    /// 描画先の持つ、装置の参照の数。合わせた描画先でないものは、装置の上の全てで更に 2 を分け持つ ([`Place::shares_device`])。
+    pub const DEVICE_REFS: usize = 3;
+
+    /// 装置の上で一つでも生きていれば、装置の参照を 2 つ多く持つ描画先か。
+    ///
+    /// # 契約
+    /// - 後: 合わせた描画先の他は `true` @kani(d2d_places) @test(sake::guests d2dnewiid::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn shares_device(&self) -> bool {
+        !matches!(self, Place::Bitmap(_))
+    }
+}
+
+/// 描画先。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Target {
+    /// 作った工場のポインタ。
+    pub factory: u32,
+    /// 描く先。
+    pub place: Place,
+    /// 描く画素の幅と高さ。
+    pub pixels: [u32; 2],
+    /// 描く画素の形式。
+    pub format: Format,
+    /// 横と縦の一インチの点の数。
+    pub dots: [Real; 2],
+    /// 変換と滑らかさと印。
+    pub state: State,
+    /// 描く一枚の状態。
+    pub scene: Scene,
+    /// まだ画素にしていない命令。
+    pub queue: Queue,
+    /// 混ぜ方と長さの単位。
+    pub modes: Modes,
+    /// SetRenderingControls の描き方。
+    pub controls: Controls,
+    /// SetTextRenderingParams の描画の設定 (無ければ 0)。参照を二つ持つ。
+    pub params: u32,
+    /// BeginDraw で使い始めた描画の設定 (無ければ 0)。別の設定で描き始めるまで参照を一つ持つ。
+    pub cached: u32,
+    /// Flush か EndDraw まで持つレイヤーの参照。積むたびに同じポインタが二つ並ぶ。
+    pub held: Vec<u32>,
+    /// 参照を持つ間に積んだレイヤーと、その中身を描いた画素の範囲。
+    pub layers: Vec<(u32, Area)>,
+}
+
+
+impl Target {
+    /// 作った直後の描画先。
+    ///
+    /// # 契約
+    /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, controls: Controls::FIRST, params: 0, cached: 0, held: Vec::new(), layers: Vec::new() }
+    }
+}
+
+impl Target {
+    /// 誤り `code` を、今の印で覚える。
+    ///
+    /// # 契約
+    /// - 後: 覚えた誤りが無ければ `code` を覚える @test(sake::guests d2dbegin::the_default_host_matches_windows)
+    pub fn record(&mut self, code: u32) {
+        self.scene.record(code, self.state.tags);
+    }
+
+    /// 次の命令の描く決まり。
+    ///
+    /// # 契約
+    /// - 後: 残っている切り抜きの中に、今の変換と滑らかさで描く @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    #[must_use]
+    pub fn canvas(&self) -> Canvas {
+        let world = self.state.matrix.map(Real::from_bits);
+        let matrix = device(world, self.dots);
+        let scale = device(IDENTITY, self.dots);
+        Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels.into())), matrix, world, scale, smooth: self.state.smoothing == 0 }
+    }
+}

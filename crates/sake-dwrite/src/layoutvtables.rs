@@ -2,7 +2,8 @@
 //!
 //! 全ての版と形式の版を一つのポインタで答えるので、表は最も新しい版の一つだけを置く。
 
-use super::api::{add_ref, query_interface, release};
+use super::api::owners;
+use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use super::drawing::draw;
 use super::compose::{get_cluster_metrics, get_layout_metrics, get_layout_metrics_1, get_line_metrics, get_line_metrics_1};
 use sake_dwrite_core::format::{GetFontCollection, GetTrimming, SetTrimming, get_font_fallback, get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
@@ -19,9 +20,9 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteTextLayout4",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetTextAlignment", pure(formats) set_text_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetParagraphAlignment", pure(formats) set_paragraph_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetWordWrapping", pure(formats) set_word_wrapping)),
@@ -116,8 +117,8 @@ pub static IDWRITETEXTLAYOUT_UNKNOWN: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteTextLayoutUnknown",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", portable query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", portable add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", portable release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", step(owners) Release)),
     ],
 };
