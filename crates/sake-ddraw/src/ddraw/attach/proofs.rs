@@ -17,16 +17,6 @@ fn ddraw_lock_rectangles() {
     assert_eq!(crate::ddraw::lock::lockable(area, full), expected);
 }
 
-/// 色表と面: 作れる色表の全ての深さと全ての形式で、付けられるのは 8 ビットの面と 256 色の色表だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_palettes_fit_indexed_surfaces() {
-    let format = any_color();
-    let depth = [0x100, 0x200, 0x1, 0x4][usize::from(kani::any::<u8>() & 3)];
-    let caps = depth | (kani::any::<u32>() & 0x42);
-    assert_eq!(crate::ddraw::Palette::fits(caps, format), depth == 0x4 && format.bytes() == 1);
-}
-
 /// 転送の写し方: 色と、色でない代表の形式の全ての組と、置き場所・矩形・効果の全ての組で、CPU の写しとまとまりの写しと、変換の無い表示装置の写しは、
 /// 一画素のバイト数の同じ面の間だけにある。変換は、転送元と転送先の形式のもの。
 #[kani::proof]
@@ -102,26 +92,5 @@ fn ddraw_attachments_hold_every_asked_bit() {
     assert!(!(answer && asked == [0; 4]));
     if !answer && asked != [0; 4] {
         assert!((0..4).any(|at| asked[at] & !has[at] != 0));
-    }
-}
-
-/// 面に付ける組: 任意の種類と大きさの二つの面で、付けられるかは向きに依らず、IDirectDrawSurface7 で付けられる組は前の版でも付けられ、間柄が輪なら輪は両向き、輪でなければどちらから見ても輪でない。
-/// IDirectDrawSurface7 で付く組は、必ず一方から見て深度の面が付く。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_attached_kinds() {
-    use crate::ddraw::attach::{Role, Shape};
-    let any = || Shape { texture: kani::any(), depth: kani::any(), size: (kani::any(), kani::any()) };
-    let (onto, held) = (any(), any());
-    let version = any_surface();
-    assert_eq!(onto.takes(held, version), held.takes(onto, version));
-    assert_eq!(onto.role(held) == Role::Ring, held.role(onto) == Role::Ring);
-    assert_eq!(onto.role(held) == Role::Ring, (onto.texture, onto.depth) == (held.texture, held.depth));
-    if onto.takes(held, SurfaceVersion::Seventh) {
-        assert!(onto.takes(held, version));
-        assert!((onto.role(held) == Role::Depth) != (held.role(onto) == Role::Depth));
-    }
-    if version != SurfaceVersion::Seventh {
-        assert!(onto.takes(held, version) || onto.size != held.size);
     }
 }

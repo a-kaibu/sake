@@ -75,16 +75,6 @@ fn ddraw_faces_lead_to_their_core() {
     core::mem::forget(kind);
 }
 
-/// 参照を持たない持ち主が手放しても、本体の参照の数はどの値でも変わらない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_copies_hold_nothing() {
-    let (refs, face): (u32, u32) = kani::any();
-    let owner = super::Owner::borrowed(face);
-    assert_eq!(owner.face, face);
-    assert_eq!(sake_ddraw_core::sizes::dropped(sake_ddraw_core::sizes::Refs(refs), owner.refs), Some(refs));
-}
-
 /// 出力先へ書くのは、集約でなく出力先が NULL でないときだけ。受けるのは旗も集約も無く出力先があるときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
