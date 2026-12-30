@@ -62,7 +62,7 @@ fn object(device: u32, kept: Kept) -> Object {
         Kept::Linear { look, start, end, stops } => Thing::Linear(Linear { look, start, end, stops }),
         Kept::Radial { look, center, offset, radius, stops } => Thing::Radial(RadialBrush { look, center, offset, radius, stops }),
         Kept::Bitmap(brush) => Thing::BitmapBrush(brush),
-        Kept::Pixels { image, dots } => Thing::Bitmap(Bitmap::plain(image, dots)),
+        Kept::Pixels { image, dots, options } => Thing::Bitmap(Bitmap { options, ..Bitmap::plain(image, dots) }),
         Kept::Layer(size) => Thing::Layer(size),
         Kept::Stops { stops, made, extend } => Thing::Stops(Stops { stops, made, extend }),
         Kept::Context { factory } => {

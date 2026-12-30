@@ -47,7 +47,7 @@ impl Operation for CreateBitmap {
         if from.get() != 0 {
             fill_rows(&mut maker.guest, &mut image, Area::whole(pixels.into()), (from, pitch.0))?;
         }
-        ask(device, Kept::Pixels { image, dots }, out)
+        ask(device, Kept::Pixels { image, dots, options: None }, out)
     }
 
     /// 作ったビットマップの番地を書く。

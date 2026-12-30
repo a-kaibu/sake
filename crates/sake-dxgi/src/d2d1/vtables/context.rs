@@ -16,7 +16,7 @@ use crate::d2d1::settings::settings;
 use sake_d2d1_core::settings as setting_calls;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
-use crate::d2d1::wic::{create_from_wic, create_in_context};
+use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap, CreateContextBitmapFromWicBitmap};
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::state::view::drawing;
@@ -42,7 +42,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", narrow step(maker) CreateBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_from_wic)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1DeviceContext::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
@@ -95,7 +95,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsSupported", narrow pure(drawing) drawings::is_supported)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap1", narrow step(surfacing) CreateOwnBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_in_context)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", narrow step(maker) CreateContextBitmapFromWicBitmap)),
         Slot::Missing("ID2D1DeviceContext::CreateColorContext"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromFilename"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromWicColorContext"),
