@@ -1,8 +1,5 @@
 //! 転送の画素: 行の書き込みは画素ごとの置き換えと、ROP の転送は画素ごとの ROP と同じ。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::gradient::Corner;
@@ -45,8 +42,7 @@ fn canvas(source: u32, under: u32) -> Fake {
 
 fn run<T>(canvas: &mut Fake, draw: impl FnOnce(&mut Fake, &mut Guest<'_>) -> Result<T, Halt>) -> Result<T, Halt> {
     let mut memory = BTreeMap::new();
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    draw(canvas, &mut Guest::new(&mut memory, process))
+    draw(canvas, &mut Guest::sole(&mut memory))
 }
 
 fn colors(canvas: &Fake, bitmap: Hgdi) -> Vec<Rgb> {

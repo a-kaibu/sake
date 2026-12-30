@@ -1,8 +1,6 @@
 //! 試験の、オブジェクトの表とゲストのメモリ。
 
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use sake_ordered::BTreeMap;
 use sake_raster::geom::Size;
 use sake_winapi::guest::Guest;
@@ -40,7 +38,7 @@ impl World {
     }
 
     pub(super) fn lent(&mut self) -> Calling<'_> {
-        Calling { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Calling { objects: &mut self.objects, guest: Guest::sole(&mut self.env) }
     }
 
     pub(super) fn put(&mut self, at: u32, words: &[u32]) {

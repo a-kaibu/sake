@@ -4,7 +4,7 @@ mod clock;
 
 use core::num::NonZeroU32;
 
-use kome::{Instant, InstanceId, ProcessId, ThreadId};
+use kome::{Instant, InstanceId, ThreadId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Hwnd, Lresult};
@@ -32,7 +32,7 @@ fn thread(slot: u32) -> ThreadId {
 
 /// 関数の借りる状態。
 fn view<'a>(flashes: &'a mut Flashes, windows: &'a Owned, (active, now): (Option<Hwnd>, u64), memory: &'a mut BTreeMap<u32, u8>) -> Flasher<'a> {
-    Flasher { flashes, windows, active, now: Instant::from_nanos(now), guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    Flasher { flashes, windows, active, now: Instant::from_nanos(now), guest: Guest::sole(memory) }
 }
 
 /// FLASHWINFO の番地。

@@ -3,9 +3,7 @@ use proptest::prelude::*;
 
 use sake_raster::geom::{Point, Rect};
 
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
 
@@ -23,7 +21,7 @@ proptest! {
     #[test]
     fn the_needed_size_is_written_first(data in prop_oneof![Just(0u32), 1u32..8], room in 0u32..8, len in 0u32..8) {
         let mut env: BTreeMap<u32, u8> = (0x1000u32..).zip(room.to_le_bytes()).collect();
-        let mut guest = Guest::new(&mut env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+        let mut guest = Guest::sole(&mut env);
         let size = Va::new(0x1000);
         prop_assert_eq!(sized(&mut guest, (Va::new(data), size), len), Ok(early_answer(Query { data, room, len })));
         prop_assert_eq!(guest.read(size).map(u32::from_le_bytes), Ok(len));

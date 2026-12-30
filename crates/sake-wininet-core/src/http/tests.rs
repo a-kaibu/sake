@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Number;
@@ -86,7 +84,7 @@ proptest! {
         let handle = handles.insert(entry(0));
         prop_assert!(handle.is_ok());
         if let Ok(handle) = handle {
-            let guest = Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+            let guest = Guest::sole(&mut memory);
             let answer = options::set(Wire { guest, handles: &mut handles }, (Number(handle), Number(id), Va::new(4096), Number(4)));
             prop_assert!(answer.is_ok_and(|answer| answer.value == 1));
             let timeouts = handles.get(handle).map(|entry| entry.timeouts);
