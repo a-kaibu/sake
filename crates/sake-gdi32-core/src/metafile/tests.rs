@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_geom::{Point, Rect};
 
-use super::{MEASURED as SCREEN, Drawing, Heading, Record, accepts, description_length, frame_of, header_copy, header_size};
+use super::{MEASURED as SCREEN, Drawing, Format, Heading, Record, Recording, accepts, description_length, frame_of, header_copy, header_size};
 
 fn point() -> impl Strategy<Value = Point<i32>> {
     (-200_000..200_000i32, -200_000..200_000i32).prop_map(|(x, y)| Point { x, y })
@@ -198,5 +198,17 @@ proptest! {
                 prop_assert_eq!(header.get(8..), bytes.get(8..header.len()));
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_recording_closes_the_drawing_it_holds(x in any::<i32>(), y in any::<i32>()) {
+        let mut recording = Recording::Windows(Drawing::default());
+        recording.drawing_mut().move_to(sake_geom::Point { x, y });
+        let mut drawing = Drawing::default();
+        drawing.move_to(sake_geom::Point { x, y });
+        prop_assert_eq!(recording.format(), Format::Windows);
+        prop_assert_eq!(recording.bytes(), drawing.windows_bytes());
     }
 }

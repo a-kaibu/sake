@@ -6,6 +6,7 @@ pub mod brush_origin;
 pub mod calls;
 mod lent;
 pub mod mapping;
+pub mod position;
 mod table;
 
 pub use lent::Lent;
