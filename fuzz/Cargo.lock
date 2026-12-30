@@ -1201,6 +1201,7 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
