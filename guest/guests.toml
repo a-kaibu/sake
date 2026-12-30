@@ -11384,6 +11384,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64dlgproc"
+about = "x64 のダイアログの手続きと DWLP の置き場のゲスト (`guest/x64dlgproc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64dlgcheck"
 about = "x64 のアプリがダイアログの項目のチェックを置いて読むゲスト (`guest/x64dlgcheck.c`)。"
 golden = true

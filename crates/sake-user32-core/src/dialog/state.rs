@@ -6,6 +6,7 @@ mod proofs;
 mod tests;
 
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -15,6 +16,30 @@ use crate::cases::User32Case;
 use crate::dialog::{Base, Units, to_pixels};
 use crate::stray::{Handles, absent};
 use crate::windows::Windows;
+
+/// 64 ビットの値が 32 ビットの値を符号で広げたものなら、その 32 ビット。
+///
+/// # 契約
+/// - 後: 広げて戻る値だけを返す @test(a_value_that_fits_32_bits_comes_back)
+#[must_use]
+pub const fn sign_narrowed(value: u64) -> Option<u32> {
+    let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
+    let high = u32::from_le_bytes([e, f, g, h]);
+    let extension = if d & 0x80 == 0 { 0 } else { u32::MAX };
+    if high == extension { Some(u32::from_le_bytes([a, b, c, d])) } else { None }
+}
+
+/// DWLP_DLGPROC の位置。DWLP_MSGRESULT (0) の次の、番地の幅の語 (Windows 実機 guest/x64dlgproc.golden)。
+///
+/// # 契約
+/// - 後: 32 ビットは 4、x64 は 8 @test(the_procedure_word_follows_the_result)
+#[must_use]
+pub const fn dlgproc_offset(word: Word) -> usize {
+    match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
+    }
+}
 
 /// ダイアログの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -31,8 +56,6 @@ pub struct Modal {
     pub focus: Option<Hwnd>,
     /// EndDialog の値 (まだなら `None`)。
     pub ended: Option<u32>,
-    /// WM_INITDIALOG の引数。
-    pub param: u32,
     /// 開くときに止めた持ち主 (EndDialog が動かす)。
     pub owner: Option<Hwnd>,
     /// 開き方。
