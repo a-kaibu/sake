@@ -85,6 +85,7 @@ impl World {
                 self.answer
             }
             Need::Blob(size) => size,
+            Need::Report(reporting) => reporting.invoke.target,
             Need::Fill { out, .. } => out.get(),
         }
     }

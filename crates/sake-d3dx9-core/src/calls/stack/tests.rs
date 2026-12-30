@@ -58,6 +58,7 @@ impl World {
             }
             Need::Face(_) => FACE,
             Need::Call(invoke) => invoke.target,
+            Need::Report(reporting) => reporting.invoke.target,
             Need::Blob(size) => *size,
             Need::Fill { out, .. } => out.get(),
         }

@@ -29,6 +29,7 @@ impl Carry<D3dx9> for Need {
                 0
             }
             Need::Call(invoke) => return invoke.carry(ctx, keep),
+            Need::Report(reporting) => return reporting.carry(ctx, keep),
             Need::Blob(size) => needs::new_buffer(ctx, size)?.absent(Absent::Declined, 0),
             Need::Fill { out, bytes } => {
                 if let Err(reply) = needs::put_buffer(ctx, out, &bytes)? {
