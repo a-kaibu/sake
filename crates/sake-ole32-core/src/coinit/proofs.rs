@@ -1,15 +1,15 @@
-//! COM の初期化の種類と回数の進め方 (`init_step`・`release_step`・`apartment_of`) と OleUninitialize の決め方 (`ole_release`) の、回数の全ての値についての性質。答えと最後のエラーの Windows
+//! COM の初期化の種類と回数の進め方 (`init_step`・`release_step`) と OleUninitialize の決め方 (`ole_release`) の、回数の全ての値についての性質。答えと最後のエラーの Windows
 //! 実機との照合は guest/oleinit.c の縦断試験。
 
-use super::{Apartment, Entered, InitStep, OleRelease, apartment_of, init_step, ole_release, release_step};
-use sake::win::cases::Ole32Case;
+use super::{Apartment, Counts, Entered, InitStep, OleRelease, init_step, ole_release, release_step};
+use crate::cases::Ole32Case;
 
 /// OLE の回数があれば解放し、どちらも 0 なら何もせず、OLE が 0 で COM だけ初期化していれば測っていないとして止める。
 #[kani::proof]
 #[kani::unwind(1)]
 fn ole_release_rule() {
     let (ole, co): (u32, u32) = (kani::any(), kani::any());
-    match ole_release(ole, co) {
+    match ole_release(Counts { ole, com: co }) {
         Ok(OleRelease::Release) => assert!(ole != 0),
         Ok(OleRelease::Nothing) => assert!(ole == 0 && co == 0),
         Err(Ole32Case::OleUninitializeWithoutOle) => assert!(ole == 0 && co != 0),
@@ -53,17 +53,5 @@ fn release_step_rule() {
             assert_eq!(init_step(Some(left), left.apartment), InitStep::Again(now));
         }
         None => assert_eq!(now.count.get(), 1),
-    }
-}
-
-/// 測った旗だけを種類にし、COINIT_APARTMENTTHREADED の印のあるときだけ一本。
-#[kani::proof]
-#[kani::unwind(1)]
-fn apartment_rules() {
-    let flags: u32 = kani::any();
-    match apartment_of(flags) {
-        Some(Apartment::Single) => assert!(flags & 2 != 0 && flags & !6 == 0),
-        Some(Apartment::Multi) => assert_eq!(flags, 0),
-        None => assert!(flags != 0 && flags != 2 && flags != 6),
     }
 }

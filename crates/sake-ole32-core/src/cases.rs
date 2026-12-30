@@ -4,6 +4,7 @@ sake_core::cases! {
     /// ole32 の、扱わない使い方。
     Ole32Case {
         AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
+        BadKindOnInitializedThread = "初期化してあるスレッドへの、一本でも複数でもない種類の RoInitialize",
         ClassAgile = "REGCLS_AGILE の口を持つクラスのオブジェクト",
         ClassArguments = "測っていない引数のクラスのオブジェクトの関数",
         ClassMarshals = "IMarshal を持つか IUnknown を断るクラスのオブジェクトの取り消し",
