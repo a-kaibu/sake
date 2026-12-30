@@ -3,6 +3,7 @@
 use super::arguments::{Factory, drawable, known_factory, known_fill, succeeds_quietly};
 use super::state::{Modes, Shape, State};
 use super::wic::{Named, Source};
+use super::stops::{LegacyAsked, legacy_acceptable};
 use super::straight::{Described, judge as straight};
 use super::surface::{Asked, Surface, judge};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
@@ -201,4 +202,12 @@ fn d2d_arcs() {
     assert!(drawable([0, 0, width, height, 0, sweep, size]) == answer);
     let negative = |radius: u32| radius > 0x8000_0000 && radius <= 0xFF80_0000;
     assert!(answer == (!negative(width) && !negative(height) && matches!(sweep, 0 | 1) && matches!(size, 0 | 1)));
+}
+
+/// 全ての番号: 色の並びは、色が一つはあり、混ぜ方と外の塗り方が知る値のときだけ作れる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_stop_collections() {
+    let (count, gamma, extend): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    assert!(legacy_acceptable(LegacyAsked { count, gamma, extend }) == (count > 0 && matches!(gamma, 0 | 1) && matches!(extend, 0..=2)));
 }

@@ -56,7 +56,7 @@ fn clamped(bytes: u64, limit: u32) -> u32 {
 
 /// # 契約
 /// - 拒む: 書けなければ呼び出し元のスレッドのアクセス違反の返事
-/// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
     let avail_virtual = Remaining { total: TOTAL_VIRTUAL, done: needs::allocated_bytes(ctx) }.left();

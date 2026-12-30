@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use crate::{DllEntry, Language, Library, Machine, compile, each, import_library, link_dll, link_exe, resources};
 mod libraries;
 pub use libraries::{Libraries, plain, wide_line, wide_library, libraries};
+mod compared;
+pub use compared::{Behaviors, CodePage, Japanese};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -119,6 +121,11 @@ pub struct Guest {
     /// 偽のホストの様々な振る舞いで比べる試験の作り方。
     #[serde(default)]
     pub behaviors: Behaviors,
+    /// 日本語版 Windows 実機の出力 (guest/<名前>.ja-golden) との比べ方。ja-golden のあるゲストだけが持てる。
+    #[serde(default)]
+    pub japanese: Japanese,
+    /// 翻訳した実行でも golden と比べるときの ANSI コードページ。
+    pub translated: Option<CodePage>,
     /// ゲストのコマンド行の引数 (実行ファイルの名前の後)。
     #[serde(default)]
     pub arguments: Vec<String>,
@@ -135,31 +142,6 @@ pub struct Guest {
     pub same: Vec<[String; 3]>,
 }
 
-/// 偽のホストの様々な振る舞いで比べる試験の作り方 (guest/guests.toml の behaviors)。
-#[derive(Clone, Copy, Default, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Behaviors {
-    /// 全ての振る舞い。
-    #[default]
-    Any,
-    /// 命令の速さだけは既定のまま (画素にキャレットの点滅が写るゲスト)。
-    Paced,
-    /// 作らない (一度の実行が重いゲスト)。
-    None,
-}
-
-impl Behaviors {
-    /// `scenarios!` が分ける語。
-    #[must_use]
-    pub const fn word(self) -> &'static str {
-        match self {
-            Behaviors::Any => "any",
-            Behaviors::Paced => "paced",
-            Behaviors::None => "none",
-        }
-    }
-}
-
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
 /// 登録したハンドラの表が空なら像に IMAGE_DLLCHARACTERISTICS_NO_SEH を立て、Windows はその像のハンドラを
 /// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
@@ -172,6 +154,12 @@ impl Guest {
     #[must_use]
     pub fn file_name(&self) -> String {
         self.file.clone().unwrap_or_else(|| format!("{}.exe", self.name))
+    }
+
+    /// 日本語版 Windows 実機の標準出力のファイル。
+    #[must_use]
+    pub fn japanese_golden(&self, guest: &Path) -> PathBuf {
+        guest.join(format!("{}.ja-golden", self.name))
     }
 
     /// Windows 実機の終了コード。
@@ -228,6 +216,9 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
             if wanted != guest.join(format!("{}.{suffix}", entry.name)).is_file() {
                 return Err(format!("{}: {} の {suffix} の欄と guest/{}.{suffix} の有無が違う", path.display(), entry.name, entry.name));
             }
+        }
+        if entry.japanese != Japanese::Plain && !entry.japanese_golden(guest).is_file() {
+            return Err(format!("{}: {} は japanese があるのに guest/{}.ja-golden が無い", path.display(), entry.name, entry.name));
         }
         if entry.measured_only && !entry.own {
             return Err(format!("{}: {} は measured_only なのに own でない (表として使う試験が要る)", path.display(), entry.name));

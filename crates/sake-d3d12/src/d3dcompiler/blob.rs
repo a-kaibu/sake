@@ -9,14 +9,12 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::step::{Arrived, Carried, Carry, Keep, halted};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::state;
 use sake_d3d12_core::compiler::blob::{Blob, EmptyBlob, FreeBlob, NewBlob};
-use sake_d3d12_core::compiler::container;
-use sake_shader::container::Container;
 use sake_save::Save;
 
-use super::{D3dcompiler, views, vtables};
+use super::{D3dcompiler, vtables};
 
 /// その場で済む頼みに、後からの知らせが届いた。
 const fn late<R>() -> Result<R, End> {
@@ -94,19 +92,5 @@ impl Carry<D3dcompiler> for FreeBlob {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         late()
-    }
-}
-
-/// 関数 `api` がゲストの `size` バイトの入れ物 `data` を [`container::open`] で読む。内側の失敗は、そのまま返す答え。
-///
-/// # 契約
-/// - 後: 読めれば区画の並び、壊れた入れ物はその HRESULT の答え、読めない番地は access violation の答え @test(sake::guests d3dbox::the_default_host_matches_windows) @test(sake::guests d3dreflectbad::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, Va, u32) -> Result<Result<Container, Reply>, End>)]
-pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, data: Va, size: u32) -> Result<Result<Container, Reply>, End> {
-    let read = container::open(&mut views::guest(ctx), data, size);
-    match read {
-        Ok(Ok(container)) => Ok(Ok(container)),
-        Ok(Err(result)) => Ok(Err(Reply::Return(result))),
-        Err(halt) => halted(api, ctx.at(), halt).map(Err),
     }
 }

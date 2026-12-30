@@ -5,11 +5,9 @@
 use sake::win::args::{ComObject, DataLength, Index, ValueType};
 use std::rc::Rc;
 
-use super::copy::texels;
 use super::image::{Extent, POOL_MANAGED, Shape, Spot};
 use super::state::{Key, set_value};
 use super::texture::{Form, Place, Texture};
-use super::update::refresh;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -18,6 +16,9 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
+use super::made::{calling, ended};
+use sake_d3d9_core::d3d9::blit::texels;
+use sake_d3d9_core::d3d9::blit::textures::refresh;
 use sake::win::state;
 use sake_d3d9_core::d3d9::draw::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
 use sake_d3d9_core::d3d9::tally::Samples;
@@ -31,16 +32,16 @@ use sake_d3d9_core::d3d9::window::{Held, Miss, Run};
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(Shape, Rc<Vec<u8>>), End>)]
 fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) -> Result<(Shape, Rc<Vec<u8>>), End> {
     let spot = Spot::Level(texture, Place::FIRST);
-    let level = spot.image(ctx.dll(), api)?;
+    let level = spot.image(&ctx.dll().objects).map_err(|halt| ended(api, halt))?;
     let shape = level.shape;
     if shape.pool != POOL_MANAGED || !level.idle() {
         let in_memory = level.memory().is_some();
-        let (shape, pixels) = texels(ctx, api, spot, D3d9Case::DrawTexture)?;
+        let (shape, pixels) = texels(calling(ctx), spot, D3d9Case::DrawTexture).map_err(|halt| ended(api, halt))?;
         // ホストに置いた画素はもう 32 ビットの色。
         let pixels = if in_memory { shape.unpacked(pixels)? } else { pixels };
         return Ok((shape, pixels));
     }
-    refresh(ctx, api, texture)?;
+    refresh(calling(ctx), texture).map_err(|halt| ended(api, halt))?;
     Ok((shape, Rc::clone(&ctx.dll().texture(api, texture)?.shown)))
 }
 

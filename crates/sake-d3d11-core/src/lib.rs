@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod address;
+pub mod cases;
 pub mod clear;
 pub mod compute;
 pub mod context_state;
@@ -28,6 +29,7 @@ pub mod lives;
 pub mod map;
 pub mod mips;
 pub mod modes;
+pub mod object;
 pub mod pipeline;
 pub mod private;
 #[cfg(kani)]

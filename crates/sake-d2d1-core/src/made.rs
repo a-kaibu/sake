@@ -10,18 +10,26 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use crate::bbrush::BitmapBrush;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
+use crate::stops;
 
 mod others;
+mod collections;
+mod shapes;
 #[cfg(test)]
 mod tests;
 
+pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
+pub use shapes::{
+    Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
+    CreateStrokeStyle, CreateStrokeStyle1, CreateTransformedGeometry, Factories, Shape, Shaper,
+};
 
 /// S_OK。
 const S_OK: u32 = 0;
 
 /// 描画先が作る物の値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kept {
     /// 単色のブラシ。
     Solid {
@@ -58,6 +66,20 @@ pub enum Kept {
     Bitmap(BitmapBrush),
     /// 大きさを持つレイヤー。
     Layer([Real; 2]),
+    /// 色の並び。
+    Stops {
+        /// 位置と、赤、緑、青、透け。
+        stops: Vec<[u32; 5]>,
+        /// 作り方。
+        made: stops::Made,
+        /// 範囲の外の塗り方。
+        extend: u32,
+    },
+    /// 装置の描画先を持たない文脈と、その装置を作った工場。
+    Context {
+        /// 工場。
+        factory: u32,
+    },
 }
 
 /// 作る物を調べる口。
@@ -66,6 +88,8 @@ pub trait Resources {
     fn target_device(&self, at: u32) -> Option<u32>;
     /// 番地 `at` のビットマップが属する装置。
     fn bitmap_device(&self, at: u32) -> Option<u32>;
+    /// 番地 `at` の装置を作った工場。
+    fn device_factory(&self, at: u32) -> Option<u32>;
     /// 番地 `at` が色の並びか。
     fn collection(&self, at: u32) -> bool;
 }
@@ -79,7 +103,7 @@ pub struct Maker<'a> {
 }
 
 /// 参照 1 の物を装置 `device` に作り、そのポインタを返す頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keeping {
     /// 属する装置。
     pub device: u32,
@@ -98,8 +122,11 @@ pub struct Placed {
     out: u32,
 }
 
-/// 作る方法の一手。
-type Made = Result<Step<Keeping, Placed>, Halt>;
+/// 作る方法の一手。区画を頼むのは `Request`。
+type Built<Request> = Result<Step<Request, Placed>, Halt>;
+
+/// ブラシとレイヤーを作る方法の一手。
+type Made = Built<Keeping>;
 
 /// 番地 `this` の描画先の装置。
 fn device(maker: &Maker<'_>, this: ComObject) -> Result<u32, Halt> {
@@ -126,8 +153,8 @@ const fn ask(device: u32, kept: Kept, out: Va) -> Made {
 }
 
 /// 作った物のポインタを出力先に書いて S_OK。
-fn placed(mut maker: Maker<'_>, placed: Placed, address: u32) -> Made {
-    maker.guest.write(Va::new(placed.out), &address.to_le_bytes())?;
+fn placed<Request: Ask>(mut guest: Guest<'_>, placed: Placed, address: u32) -> Built<Request> {
+    guest.write(Va::new(placed.out), &address.to_le_bytes())?;
     Ok(Step::Done(Answer::new(S_OK)))
 }
 
@@ -152,7 +179,7 @@ impl Operation for CreateSolidColorBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -178,7 +205,7 @@ impl Operation for CreateLinearGradientBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -208,6 +235,6 @@ impl Operation for CreateRadialGradientBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }

@@ -14,6 +14,7 @@ pub mod codecs;
 pub mod decoration;
 pub mod font;
 pub mod format;
+pub mod graphics;
 pub mod grid;
 pub mod line;
 pub mod lock;

@@ -121,7 +121,7 @@ fn named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, [name, fla
 /// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前、空のファイル、
 ///   開けない・共有できない・4 GiB を超える・読み込みを出せないファイル (どれも Windows で測っていない) なら `End`
 /// - 後: NULL と空の名前は [`no_name`]。無いファイルは 0 と ERROR_FILE_NOT_FOUND (guest/fontfile.golden の missing.*)。あるファイルは読み込みを出して
-///   スレッドを止め、読み終えたら [`settled`] で答える。読めない名前は access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+///   スレッドを止め、読み終えたら [`settled`] で答える。読めない名前は access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, flags: u32, reserved: u32) -> Result<Reply, End> {
     let (path, scope) = match named(ctx, api, chars, [name, flags, reserved])? {
@@ -144,7 +144,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
 /// # 契約
 /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、TrueType として読めない中身
 ///   (Windows で測っていない) は登録の関数の `Unsupported`
-/// - 後: 道筋と範囲を出どころにして登録し、フォントの数 ([`face_count`]) と ERROR_FILE_NOT_FOUND (プロセスで初めての旗の無い登録は ERROR_INSUFFICIENT_BUFFER) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests fontpubmix::the_default_host_matches_windows)
+/// - 後: 道筋と範囲を出どころにして登録し、フォントの数 ([`face_count`]) と ERROR_FILE_NOT_FOUND (プロセスで初めての旗の無い登録は ERROR_INSUFFICIENT_BUFFER) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests fontpubmix::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 /// - 順序: 登録してからファイルを閉じる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
@@ -167,7 +167,7 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outco
 /// # 契約
 /// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前なら `End`
 /// - 後: NULL と空の名前は [`no_name`]。道筋と範囲の同じ登録があれば一つ外して TRUE、無ければ (無いファイルも) 0。どちらも最後のエラーは
-///   ERROR_FILE_NOT_FOUND (guest/fontfile.golden の missing.remove、guest/fontpubmix.golden の remove.*)。読めない名前は access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+///   ERROR_FILE_NOT_FOUND (guest/fontfile.golden の missing.remove、guest/fontpubmix.golden の remove.*)。読めない名前は access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn remove(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, flags: u32, reserved: u32) -> Result<Reply, End> {
     let path = match named(ctx, api, chars, [name, flags, reserved])? {
@@ -196,7 +196,7 @@ fn add_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (
 ///
 /// # 契約
 /// - 拒む: [`add`] の拒むもの
-/// - 後: [`add`] の答え (名前は UTF-16) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: [`add`] の答え (名前は UTF-16) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`add`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
 fn add_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
@@ -218,7 +218,7 @@ fn remove_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved)
 ///
 /// # 契約
 /// - 拒む: [`remove`] の拒むもの
-/// - 後: [`remove`] の答え (名前は UTF-16) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: [`remove`] の答え (名前は UTF-16) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
 fn remove_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {

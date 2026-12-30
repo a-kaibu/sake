@@ -160,7 +160,7 @@ pub fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePa
 /// `text` の中の、一字ずつ単独で比べて `wanted` と同じ初めの列の位置 (StrStrA) と、並べ方で字を比べたか。
 ///
 /// # 契約
-/// - 後: 空の `wanted` は無い。他は [`begins_alone`] が真の最も前の位置。そこまでに並べ方で比べた組があれば二つ目が真 @test(the_rules_match_the_windows_grids) @test(sake::guests strfirstt_matches_japanese_windows)
+/// - 後: 空の `wanted` は無い。他は [`begins_alone`] が真の最も前の位置。そこまでに並べ方で比べた組があれば二つ目が真 @test(the_rules_match_the_windows_grids) @test(sake::guests japan::strfirstt::the_japanese_host_matches_windows)
 #[must_use]
 pub fn find_alone(text: &[Piece], wanted: &[Piece], locale: CodePage) -> (Found, bool) {
     if wanted.is_empty() {

@@ -66,7 +66,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
             if run.params != 0 {
                 return Err(unmeasured());
             }
-            let ramp = gradient_ink(ctx.dll(), API, run.brush, &canvas)?.ok_or(unmeasured())?;
+            let ramp = gradient_ink(ctx.dll(), run.brush, &canvas).map_err(|case| unsupported(API, case))?.ok_or(unmeasured())?;
             let stamps = gradient(&set, run, &canvas, (&ramp, shading))?;
             return stamped(ctx, run, stamps);
         };
@@ -95,7 +95,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let rects = dots(&set, run)?;
     let Some(_) = solid else {
         // 埋め込みのビットマップの点は、濃さ 255 の字の画素と同じ色になる (塗りの歩きとは丸めが違う)。
-        let ramp = gradient_ink(ctx.dll(), API, run.brush, &canvas)?.ok_or(unmeasured())?;
+        let ramp = gradient_ink(ctx.dll(), run.brush, &canvas).map_err(|case| unsupported(API, case))?.ok_or(unmeasured())?;
         let mut stamps = Stamps::default();
         for [left, top, right, bottom] in rects {
             for y in top..bottom {
@@ -149,6 +149,7 @@ fn filled(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, rects: Vec<[i32; 4]>) -> Resul
     let edges: Vec<[Real; 4]> = rects.into_iter().map(|rect| rect.map(Real::from_int)).collect();
     paint(ctx, API, run.target, |dll, canvas| {
         let canvas = Canvas { smooth: false, ..canvas };
-        inked(dll, API, run.brush, (&canvas, canvas.stamped(&edges).map_err(D2d1Case::from)))
+        let placed = canvas.stamped(&edges).map_err(D2d1Case::from);
+        placed.and_then(|placed| inked(dll, run.brush, (&canvas, placed))).map_err(|case| unsupported(API, case))
     })
 }

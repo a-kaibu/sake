@@ -89,7 +89,7 @@ pub fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextSize, End> {
 ///
 /// # 契約
 /// - 拒む: [`draw_target`] の拒むものなら `End`
-/// - 後: 切り抜きが、DC のものと矩形の重なり @test(sake::wizard drawpanel_matches_japanese_windows)
+/// - 後: 切り抜きが、DC のものと矩形の重なり @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, Option<Area>) -> Result<Target, End>)]
 fn target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, within: Option<Area>) -> Result<Target, End> {
     let mut target = draw_target(ctx, api, dc)?;
@@ -103,7 +103,7 @@ fn target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, within: Option<Are
 ///
 /// # 契約
 /// - 拒む: [`draw_target`] の拒むものなら `End`
-/// - 後: 二つの隅を [`crate::mapping::Shift::area`] で写した矩形 @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 二つの隅を [`crate::mapping::Shift::area`] で写した矩形 @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, [i32; 4]) -> Result<Area, End>)]
 pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
     draw_target(ctx, api, dc)?;

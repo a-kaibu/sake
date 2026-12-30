@@ -155,6 +155,16 @@ z3 のビット列の問いは 64 ビットの割り算と定数の積を比べ�
 `constant_divisions_in_optimized_blocks_match_the_reference` (Wasm で参照実行器と比べる)。
 数のゲートの行は `codegen.div-const`・`codegen.idiv-const` (と、レジスタで割る `codegen.div-reg`)。
 
+## 一回ごとの確保の回数
+
+数のゲートは変更前より増えた分しか見ないので、前からある確保は素通りする。契約 `allocs-per-iteration`
+(crates/sake-bench/src/contracts/allocs.rs) は、繰り返しの場面ごとに「一回の繰り返しで確保する回数」を
+`PER_ITERATION` に書いておき、回数を倍にした差がそれと合わなければ落とす。増えれば退行で、減れば書いた数を
+下げる。ラベル perf-increase では通らない。よく呼ばれる API は、繰り返しの場面を足してここで縛る。
+
+落ちると、二つの場面を DHAT (`valgrind --tool=dhat`) の下で動かし直し、回数とともに増えた確保の呼び出し元を
+多い順に標準エラーへ書く。
+
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 
 数のゲートは記録からの変化を見つけるが、記録し直せば退行も通る。契約は記録し直しても変わらない約束で、

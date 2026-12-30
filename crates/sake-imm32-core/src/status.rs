@@ -68,7 +68,7 @@ fn held(state: &Imm<'_>, context: Himc) -> Result<Option<Status>, Halt> {
 /// 既定の他の入力文脈。
 ///
 /// # 契約
-/// - 後: @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests imestatus_matches_japanese_windows)
+/// - 後: @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests japan::imestatus::the_japanese_host_matches_windows)
 pub fn imm_get_open_status(state: Imm<'_>, (context,): (Himc,)) -> Result<Answer, Halt> {
     Ok(match held(&state, context)? {
         Some(now) => Answer::fail(WinError::SUCCESS, now.open),

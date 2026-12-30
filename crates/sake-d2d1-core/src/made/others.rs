@@ -6,17 +6,14 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
 use super::{Kept, Keeping, Made, Maker, Placed, ask, device, look, placed};
+use crate::cases::E_INVALIDARG;
+use crate::cases::WRONG_DOMAIN;
 use crate::bbrush::{BitmapBrush, Modes, Sampling};
 use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// D2DERR_WRONG_RESOURCE_DOMAIN。
-const WRONG_DOMAIN: u32 = 0x8899_0015;
-
 /// 出力先に NULL を書いて `failure` を返す。
-fn refuse(mut guest: Guest<'_>, out: Va, failure: u32) -> Made {
+pub(super) fn refuse(mut guest: Guest<'_>, out: Va, failure: u32) -> Made {
     put(&mut guest, out, &[0])?;
     Ok(Step::Done(Answer::new(failure)))
 }
@@ -58,7 +55,7 @@ impl Operation for CreateBitmapBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -79,7 +76,7 @@ impl Operation for CreateContextBitmapBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -102,6 +99,6 @@ impl Operation for CreateLayer {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }

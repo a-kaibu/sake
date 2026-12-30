@@ -8,6 +8,9 @@
 extern crate flux_core;
 
 pub mod code;
+pub mod errortext;
+pub mod joystick;
+pub mod mixer;
 pub mod flags;
 pub mod layout;
 pub mod mmio;
@@ -18,3 +21,6 @@ pub mod unit;
 pub mod wasapi;
 pub mod wave;
 pub mod words;
+
+#[cfg(test)]
+mod testing;

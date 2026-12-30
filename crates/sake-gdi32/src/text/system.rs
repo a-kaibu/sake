@@ -109,7 +109,7 @@ pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> 
 /// - 拒む: コードページで読めない名前、どの面とも一致しない名前 ([`SUBSTITUTES_JAPANESE`] の別名と、932 で日本語の文字集合と測った
 ///   lfPitchAndFamily を頼んだ、機械に無い名前 ([`super::substitute::installed`]) を除く) なら `None`
 /// - 後: 一致すれば [`named`] の面、別名 ([`SUBSTITUTES_WESTERN`]・[`SUBSTITUTES_JAPANESE`]) は指す面 @test(sake::guests dlghelp::the_default_host_matches_windows)、932 で日本語の文字集合 ([`charset`]) を頼んだ機械に無い名前 (空の名前も) は
-///   [`super::substitute::stand_in`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests facefall_matches_japanese_windows)
+///   [`super::substitute::stand_in`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows) @test(sake::guests japan::facefall::the_japanese_host_matches_windows)
 pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().absent_default(Absent::Empty);
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
@@ -210,7 +210,7 @@ pub(super) const SHIFTJIS_CHARSET: u8 = 0x80;
 /// ダイアログのテンプレートの書体のフォントの lfCharSet: テンプレートの文字集合ではなく、既定の ANSI コードページ `code_page` で決まる。
 ///
 /// # 契約
-/// - 後: 932 は SHIFTJIS_CHARSET、1252 は ANSI_CHARSET @kani(gdi_dialog_charset) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 932 は SHIFTJIS_CHARSET、1252 は ANSI_CHARSET @kani(gdi_dialog_charset) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)
 pub(super) const fn dialog_charset(code_page: CodePage) -> u8 {
     match code_page {
         CodePage::Japanese => SHIFTJIS_CHARSET,
@@ -223,7 +223,7 @@ pub(super) const fn dialog_charset(code_page: CodePage) -> u8 {
 ///
 /// # 契約
 /// - 拒む: ANSI_CHARSET・SHIFTJIS_CHARSET・DEFAULT_CHARSET の他は測っていないので `None`
-/// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、DEFAULT_CHARSET は 932 なら SHIFTJIS_CHARSET、1252 なら ANSI_CHARSET @kani(gdi_system_charset) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、DEFAULT_CHARSET は 932 なら SHIFTJIS_CHARSET、1252 なら ANSI_CHARSET @kani(gdi_system_charset) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows)
 pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
     match (asked, code_page) {
         (ANSI_CHARSET | SHIFTJIS_CHARSET, CodePage::Japanese | CodePage::Western) => Some(asked),
@@ -242,7 +242,7 @@ pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
 ///
 /// # 契約
 /// - 拒む: (2, 11) と等幅の (2, 0) の他は測っていないので `None`
-/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 932 で 0x37・1252 で 0x27。等幅の (2, 0) は 0x06 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 932 で 0x37・1252 で 0x27。等幅の (2, 0) は 0x06 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 pub(crate) const fn pitch_and_family(panose: Panose, fixed: bool, code_page: CodePage) -> Option<u8> {
     /// TMPF_FIXED_PITCH (立っていれば可変の幅)。
     const VARIABLE: u8 = 0x01;
@@ -349,7 +349,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: 面の対応 (cmap) に無ければ `MissingGlyph`、[`Sized::units`]・[`Sized::widened`]・[`Sized::designed`] の拒むもの、LTSH の無い可変の幅の面は `Unmeasured`
-    /// - 後: cmap のグリフの番号と、その送り幅。MS Shell Dlg 2 の英字は [`ShellFont::letter`]。可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`doubles`] による [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests glyphadvance::the_default_host_matches_windows) @test(sake::guests glyphdense_matches_japanese_windows)
+    /// - 後: cmap のグリフの番号と、その送り幅。MS Shell Dlg 2 の英字は [`ShellFont::letter`]。可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`doubles`] による [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests glyphadvance::the_default_host_matches_windows) @test(sake::guests japan::glyphdense::the_japanese_host_matches_windows)
     pub(super) fn placed(&self, code: u32) -> Result<(u16, i32), SystemError> {
         let glyph = self.glyph(code)?;
         if let Some(width) = self.shell.and_then(|shell| shell.letter(code)) {
@@ -371,7 +371,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: [`Sized::units`]・[`Sized::widened`]・[`Sized::designed`] の拒むもの、
-    /// - 後: em の単位で幅の無いグリフは (太字でも) 0、可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`Sized::widened`] @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests kanawidth_matches_japanese_windows)
+    /// - 後: em の単位で幅の無いグリフは (太字でも) 0、可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`Sized::widened`] @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows)
     pub(super) fn stepped(&self, glyph: u16, doubled: Option<bool>) -> Result<i32, SystemError> {
         if self.units(glyph)? == 0 {
             return Ok(0);
@@ -385,7 +385,7 @@ impl Sized<'_> {
     /// グリフ `glyph` の送り幅が、この大きさでは hmtx に比例しないか。
     ///
     /// # 契約
-    /// - 後: 可変の幅の面で、比例し始める大きさ ([`hinted`]) より下なら真。LTSH の無い面 (Verdana) はどの大きさでも字の命令が決めるので真 @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests verdana::the_default_host_matches_windows)
+    /// - 後: 可変の幅の面で、比例し始める大きさ ([`hinted`]) より下なら真。LTSH の無い面 (Verdana) はどの大きさでも字の命令が決めるので真 @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows) @test(sake::guests verdana::the_default_host_matches_windows)
     fn instructed(&self, glyph: u16) -> bool {
         !self.face.fixed_pitch && self.file.linear_from(self.face, glyph).is_none_or(|linear| hinted(self.size.wide, linear))
     }
@@ -396,7 +396,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: LTSH の無い可変の幅の面は `Unmeasured`、太字の幅が溢れれば `Undrawable`
-    /// - 後: hmtx に比例しない大きさでは、命令の送り幅 `outline` (太字は 1 画素広い)、他は `advance` @test(sake::guests glyphchar_matches_japanese_windows)
+    /// - 後: hmtx に比例しない大きさでは、命令の送り幅 `outline` (太字は 1 画素広い)、他は `advance` @test(sake::guests japan::glyphchar::the_japanese_host_matches_windows)
     pub(super) fn outlined(&self, glyph: u16, outline: i32, advance: i32) -> Result<i32, SystemError> {
         if self.instructed(glyph) { emboldened(outline, self.bold).ok_or(SystemError::Undrawable) } else { Ok(advance) }
     }
@@ -405,7 +405,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: [`Sized::placed`] の拒むもの
-    /// - 後: 半角の中点のグリフと、その送り幅 @test(sake::guests glyphchar_matches_japanese_windows)
+    /// - 後: 半角の中点のグリフと、その送り幅 @test(sake::guests japan::glyphchar::the_japanese_host_matches_windows)
     pub(super) fn undefined(&self) -> Result<(u16, i32), SystemError> {
         self.placed(LINKED_MIDDLE_DOT)
     }
@@ -417,7 +417,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: 読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`
-    /// - 後: 像か命令の送り幅に、[`Sized::emboldened`] の太字の分を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows) @test(sake::wizard wiztext_matches_japanese_windows)
+    /// - 後: 像か命令の送り幅に、[`Sized::emboldened`] の太字の分を足したもの @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows) @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
     fn designed(&self, glyph: u16) -> Result<i32, SystemError> {
         let strikes = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)).zip(self.size.square());
         let advance = match strikes.map(|(strikes, ppem)| strikes.dots(ppem, glyph)).absent(Absent::NotFound, Err(StrikeError::NoStrike)) {
@@ -527,7 +527,7 @@ impl Spelled {
     /// 2 バイトの字で、他は上のバイトも見ない (char を符号付きのまま広げた 0xFFBA は 0xBA と同じ)。
     ///
     /// # 契約
-    /// - 後: 上の読み方 @kani(gdi_system_spelled) @test(sake::guests glyphchar_matches_japanese_windows)
+    /// - 後: 上の読み方 @kani(gdi_system_spelled) @test(sake::guests japan::glyphchar::the_japanese_host_matches_windows)
     pub(super) const fn of(ch: u32, charset: u8) -> Spelled {
         let [low, high, _, _] = ch.to_le_bytes();
         match (charset, high, low) {
@@ -541,7 +541,7 @@ impl Spelled {
     ///
     /// # 契約
     /// - 拒む: 後のバイトの無い字は文字にならないので `None`
-    /// - 後: SHIFTJIS_CHARSET は 932、他は 1252 で読んだ字 (932 に無い並びと先のバイトだけの字は U+30FB) @test(sake::guests glyphchar_matches_japanese_windows)
+    /// - 後: SHIFTJIS_CHARSET は 932、他は 1252 で読んだ字 (932 に無い並びと先のバイトだけの字は U+30FB) @test(sake::guests japan::glyphchar::the_japanese_host_matches_windows)
     pub(super) fn code(self, charset: u8) -> Option<u32> {
         let units = match (self, charset) {
             (Spelled::Cut, _) => return None,
@@ -568,7 +568,7 @@ pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code
 /// 下では像か字の命令が決める ([`Sized::designed`])。
 ///
 /// # 契約
-/// - 後: `ppem` が `linear` より小さければ真 @kani(gdi_system_hinted) @test(sake::guests kanawidth_matches_japanese_windows)
+/// - 後: `ppem` が `linear` より小さければ真 @kani(gdi_system_hinted) @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows)
 pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
     ppem < u32::from(linear)
 }
@@ -613,7 +613,7 @@ pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字があれば、[`Sized::lettered`]・[`bilevel::line`] の拒むもの、埋め込みのビットマップの大きさで [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と、埋め込みのビットマップ (太字は [`Dots::struck_twice`]) か [`cleartype::image`] の像か [`bilevel::line`] の画素 (文字が無ければどの品質でも画素も無い @test(sake::guests textkeep::the_default_host_matches_windows))。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: 文字の順の送り幅と、埋め込みのビットマップ (太字は [`Dots::struck_twice`]) か [`cleartype::image`] の像か [`bilevel::line`] の画素 (文字が無ければどの品質でも画素も無い @test(sake::guests textkeep::the_default_host_matches_windows))。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter], paletted: bool) -> Result<Line, SystemError> {
     let found = sized(files, face, logical)?;
     let ppem = found.size.square().ok_or(SystemError::Unmeasured)?;
@@ -701,7 +701,7 @@ pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Re
 /// 0x02・0x0C・0x7F は、つないだ別のフォントの空白のグリフ。
 ///
 /// # 契約
-/// - 後: 上の範囲なら真 @kani(gdi_system_undrawn) @test(sake::guests glyphchar_matches_japanese_windows)
+/// - 後: 上の範囲なら真 @kani(gdi_system_undrawn) @test(sake::guests japan::glyphchar::the_japanese_host_matches_windows)
 pub(super) const fn is_undefined(code: u32) -> bool {
     matches!(code, 0x01 | 0x03..=0x0B | 0x0E..=0x1F | 0x80..=0x9F | 0xF8F0..=0xF8F3)
 }
@@ -779,7 +779,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
 ///
 /// # 契約
 /// - 拒む: 面が無ければ `NoFace`、名前をコードページのバイトにできなければ `Unmeasured`
-/// - 後: 上の名前 @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontw_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 上の名前 @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontw::the_japanese_host_matches_windows) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows)
 pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Vec<u8>, SystemError> {
     let found = face_of(files, face)?;
     let family = match (face.choice, face.code_page) {
@@ -797,7 +797,7 @@ pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) ->
 /// 別名 (MS Shell Dlg) なら 0。DS_SHELLFONT の有る無しでは変わらない。
 ///
 /// # 契約
-/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests dlgpitch_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests japan::dlgpitch::the_japanese_host_matches_windows) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows)
 pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: bool, fixed: bool) -> u8 {
     match (choice, code_page) {
         (Choice::Named, CodePage::Japanese) if extended => if fixed { 0x31 } else { 0x32 },

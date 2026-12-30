@@ -22,6 +22,11 @@
 # - windows: 実行ファイルの求める Windows の版 (サブシステムの版。既定 "6.0")。Windows は 6.0 より古い版の実行ファイルに
 #   細い枠と古い寸法を見せる。同じ中身を古い版でも確かめるゲストは、元の .c を取り込むだけの <元の名前>400.c にする。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
+# - japanese: guest/<name>.ja-golden (日本語版 Windows 実機の標準出力) と比べる仕方。ja-golden のあるゲストの試験は、ファイルがあるだけで
+#   crates/sake/tests/guests.rs にできる (既定)。"cached" はフォントのキャッシュで変わる最後のエラーを直して比べ、"restarting" は自分を子として起こす
+#   ゲスト、"own" はどれかの crate の tests/ が自分で比べる、"gpu" は実 GPU の答え (sake は Basic Render Driver の golden と比べる)。
+# - translated: ゲストのコードを wasm に翻訳した実行でも golden と比べる (crates/sake/tests/translated.rs)。値はそのときの ANSI コードページで、
+#   "Japanese" (既定の設定の 932) か "Western" (CI の Windows の 1252)。
 # - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
 # - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
@@ -1308,11 +1313,13 @@ golden = true
 name = "tls"
 about = "TLS の縦断シナリオのゲスト (`guest/tls.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "critsec"
 about = "クリティカルセクションの縦断シナリオのゲスト (`guest/critsec.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "msgtime"
@@ -1351,26 +1358,31 @@ two_ways = true
 name = "x87"
 about = "x87 の縦断シナリオのゲスト (`guest/x87.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "crt"
 about = "C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "slots"
 about = "スレッドごとの記憶域の番号の縦断シナリオのゲスト (`guest/slots.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "process"
 about = "プロセスの名前とコマンド行の縦断シナリオのゲスト (`guest/process.c`)。名前 `process.exe` で動かす。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "environ"
 about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "crtscanf"
@@ -1401,11 +1413,13 @@ golden = true
 name = "crtstart"
 about = "C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "seek"
 about = "ファイルの位置と長さの縦断シナリオのゲスト (`guest/seek.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "cp932"
@@ -1417,6 +1431,7 @@ behaviors = "none"
 name = "stdio"
 about = "C のランタイムの流れの縦断シナリオのゲスト (`guest/stdio.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "rawread"
@@ -1427,36 +1442,43 @@ golden = true
 name = "printf"
 about = "C のランタイムの書式つきの書き出しの縦断シナリオのゲスト (`guest/printf.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "threadexit"
 about = "スレッドを終えることの縦断シナリオのゲスト (`guest/threadexit.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "jump"
 about = "非局所の飛び越しの縦断シナリオのゲスト (`guest/jump.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "locale"
 about = "\"C\" のロケールとエラーの文のゲスト (`guest/locale.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "locks"
 about = "msvcrt の中の錠のゲスト (`guest/locks.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "atof"
 about = "文字から浮動小数点数のゲスト (`guest/atof.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "signal"
 about = "合図のゲスト (`guest/signal.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "abort"
@@ -1464,6 +1486,7 @@ about = "異常な終わりのゲスト (`guest/abort.c`)。"
 golden = true
 exit = 3
 stderr = true
+translated = "Japanese"
 
 [[guest]]
 name = "amsgexit"
@@ -1471,11 +1494,13 @@ about = "実行時のエラーで終わることのゲスト (`guest/amsgexit.c`
 golden = true
 exit = 255
 stderr = true
+translated = "Japanese"
 
 [[guest]]
 name = "modules"
 about = "モジュールと起動の情報のゲスト (`guest/modules.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "moduleowner"
@@ -1502,23 +1527,27 @@ golden = true
 name = "mutex"
 about = "mutex の縦断シナリオのゲスト (`guest/mutex.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "clock"
 about = "壁時計と時刻の変換の縦断シナリオのゲスト (`guest/clock.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "dynamic"
 about = "後からの読み込みの縦断シナリオのゲスト (`guest/dynamic.c`)。"
 golden = true
 exports = ["/export:dynamic_forward=KERNEL32.GetLastError"]
+translated = "Japanese"
 
 [[guest]]
 name = "mmtimer"
 about = "マルチメディアの時計のゲスト (`guest/mmtimer.c`)。"
 golden = true
 timed = true
+translated = "Japanese"
 
 [[guest]]
 name = "mmevent"
@@ -1530,11 +1559,13 @@ timed = true
 name = "image"
 about = "資源の像のゲスト (`guest/image.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "owndc"
 about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "windc"
@@ -1562,30 +1593,35 @@ measured_only = true
 name = "keyboard"
 about = "キーボードの配列のゲスト (`guest/keyboard.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "acp"
 about = "既定の ANSI コードページのゲスト (`guest/acp.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "mbcs"
 about = "多バイトの文字の種類のゲスト (`guest/mbcs.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "nls"
 about = "地域の情報のゲスト (`guest/nls.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "version"
 about = "OS の版のゲスト (`guest/version.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "versionex"
@@ -1611,6 +1647,7 @@ name = "frame"
 about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "framever"
@@ -1628,12 +1665,14 @@ name = "sdlwindow"
 about = "SDL 1.2 のウィンドウのゲスト (`guest/sdlwindow.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "screen"
 about = "画面の調べのゲスト (`guest/screen.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "cdstest"
@@ -1646,42 +1685,49 @@ name = "cursor"
 about = "カーソルのゲスト (`guest/cursor.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "joystick"
 about = "ジョイスティックのゲスト (`guest/joystick.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "heap"
 about = "プロセスのヒープのゲスト (`guest/heap.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "semaphore"
 about = "セマフォのゲスト (`guest/semaphore.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "track"
 about = "マウスの離れの追跡のゲスト (`guest/track.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "capture"
 about = "マウスの捕まえのゲスト (`guest/capture.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "calendar"
 about = "暦 (msvcrt の gmtime・localtime) のゲスト (`guest/calendar.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "crthyp"
@@ -1700,12 +1746,14 @@ name = "tangent"
 about = "正接 (msvcrt の tan) のゲスト (`guest/tangent.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "folders"
 about = "ディレクトリを作る・消すとファイルを消す縦断シナリオのゲスト (`guest/folders.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "waveinfo"
@@ -1731,6 +1779,7 @@ name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "mfstack"
@@ -1844,6 +1893,7 @@ name = "addr16"
 about = "16 ビットの番地 (接頭辞 0x67) の縦断シナリオのゲスト (`guest/addr16.c`)。"
 golden = true
 safeseh = false
+translated = "Japanese"
 
 [[guest]]
 name = "cas64"
@@ -1855,6 +1905,7 @@ safeseh = false
 name = "vquery"
 about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "vwalk"
@@ -1889,6 +1940,7 @@ exit = 3221225477
 name = "globalmem"
 about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "regaccess"
@@ -1940,33 +1992,39 @@ golden = true
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "lstr"
 about = "kernel32 の文字列の関数のゲスト (`guest/lstr.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "lcdump"
 about = "地域の情報の表のゲスト (`guest/lcdump.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "loadex"
 about = "DLL を旗つきで読み込むゲスト (`guest/loadex.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "imgwrite"
 about = "イメージの書き込める節を問うゲスト (`guest/imgwrite.c`)。"
 golden = true
+translated = "Japanese"
 
 [[guest]]
 name = "loadstr"
 about = "文字列の資源を読むゲスト (`guest/loadstr.c`、資源は `guest/loadstr.rc`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "loadstrw"
@@ -1978,6 +2036,7 @@ name = "metrics"
 about = "GetSystemMetrics の全ての番号を読むゲスト (`guest/metrics.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "pixfmt"
@@ -2132,12 +2191,14 @@ name = "devcaps"
 about = "GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "metricfirst"
 about = "プロセスで最初の GetSystemMetrics と SM_CXSIZE を確かめるゲスト (`guest/metricfirst.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "sehunwindro"
@@ -2156,30 +2217,35 @@ name = "palette"
 about = "論理パレットのゲスト (`guest/palette.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "stock"
 about = "標準のオブジェクトとペンのゲスト (`guest/stock.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "icons"
 about = "システムのアイコンとカーソルのゲスト (`guest/icons.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "muldiv"
 about = "MulDiv のゲスト (`guest/muldiv.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "atoms"
 about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "dlgitem"
@@ -2222,6 +2288,7 @@ name = "spi"
 about = "SystemParametersInfoA のゲスト (`guest/spi.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "spi400"
@@ -2240,54 +2307,63 @@ name = "heapcreate"
 about = "作ったヒープ (HeapCreate・HeapDestroy) を確かめるゲスト (`guest/heapcreate.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "envw"
 about = "ワイド文字の環境 (GetEnvironmentStringsW) を確かめるゲスト (`guest/envw.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "rescursor"
 about = "実行ファイルの資源のカーソルのゲスト (`guest/rescursor.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "spifirst"
 about = "SystemParametersInfoA と GetSystemMetrics の一度だけの準備のゲスト (`guest/spifirst.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "monitors"
 about = "画面 (モニター) のゲスト (`guest/monitors.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "ctype"
 about = "文字の種類 (GetStringTypeW) を確かめるゲスト (`guest/ctype.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "compcheck"
 about = "WideCharToMultiByte(932) の WC_COMPOSITECHECK を確かめるゲスト (`guest/compcheck.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "procid"
 about = "プロセスの ID と擬似ハンドル (GetCurrentProcessId・GetCurrentProcess) を確かめるゲスト (`guest/procid.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "casemap"
 about = "大文字・小文字の写し (LCMapStringW) を確かめるゲスト (`guest/casemap.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "namecase"
@@ -2339,36 +2415,42 @@ name = "namedmutex"
 about = "名前つきの mutex (OpenMutexA・名前つきの CreateMutexA) を確かめるゲスト (`guest/namedmutex.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "fonts"
 about = "論理フォントのゲスト (`guest/fonts.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "curdir"
 about = "現在のディレクトリ (SetCurrentDirectoryA・GetCurrentDirectoryA) を確かめるゲスト (`guest/curdir.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "spikrkr"
 about = "吉里吉里2 と同じ順の user32 の関数の後の SystemParametersInfoA のゲスト (`guest/spikrkr.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "windir"
 about = "Windows のディレクトリ (GetWindowsDirectoryA) を確かめるゲスト (`guest/windir.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "sse"
 about = "SSE・SSE2 の縦断シナリオのゲスト (`guest/sse.c`)。"
 golden = true
 safeseh = false
+translated = "Japanese"
 
 [[guest]]
 name = "xmunhandled"
@@ -2388,24 +2470,28 @@ name = "resicon"
 about = "実行ファイルの資源のアイコンのゲスト (`guest/resicon.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oemchar"
 about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "accel"
 about = "資源のアクセラレータの表 (LoadAcceleratorsA・CopyAcceleratorTableA) を確かめるゲスト (`guest/accel.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "menu"
 about = "資源のメニューとメニューつきのウィンドウを確かめるゲスト (`guest/menu.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "menusym"
@@ -2424,24 +2510,28 @@ name = "coinit"
 about = "COM の初期化 (CoInitialize・CoUninitialize)を確かめるゲスト (`guest/coinit.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "timecaps"
 about = "タイマの能力 (timeGetDevCaps)を確かめるゲスト (`guest/timecaps.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "charlower"
 about = "小文字への写しと次の文字のゲスト (`guest/charlower.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "delphiapp"
 about = "Delphi の TApplication のウィンドウのゲスト (`guest/delphiapp.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "delphiapp400"
@@ -2454,6 +2544,7 @@ name = "suspended"
 about = "止めて作るスレッドのゲスト (`guest/suspended.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "threadflags"
@@ -2559,22 +2650,31 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64ntbasic"
+about = "x64 の ntdll の NtSetInformationFile のゲスト (`guest/x64ntbasic.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "krkrboot"
 about = "吉里吉里2 の起動の初めの kernel32 の小さな関数のゲスト (`guest/krkrboot.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "mixer"
 about = "ミキサー (mixerGetNumDevs・mixerOpen・mixerGetDevCapsA・mixerGetLineInfoA・mixerClose)を確かめるゲスト (`guest/mixer.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "tickcount"
@@ -2582,6 +2682,7 @@ about = "GetTickCount の進み方を確かめるゲスト (`guest/tickcount.c`)
 golden = true
 codepage = 1252
 timed = true
+translated = "Western"
 
 [[guest]]
 name = "pointer"
@@ -2606,24 +2707,28 @@ name = "mcistring"
 about = "MCI の文字列の命令 (mciSendStringA)を確かめるゲスト (`guest/mcistring.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "filesec"
 about = "セキュリティ属性つきの CreateFileAを確かめるゲスト (`guest/filesec.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "findfile"
 about = "ファイルの検索のゲスト (`guest/findfile.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "krkrpaths"
 about = "吉里吉里2 の起動の道筋と版の関数のゲスト (`guest/krkrpaths.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "wnetname"
@@ -2664,12 +2769,14 @@ name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "krkrmisc"
 about = "吉里吉里2 が乱数の種を集める関数のゲスト (`guest/krkrmisc.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "kmisc"
@@ -2681,6 +2788,7 @@ name = "widefiles"
 about = "W 版のファイルの関数 (GetFileAttributesW・CreateFileW) の縦断シナリオのゲスト (`guest/widefiles.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "lonename"
@@ -2693,24 +2801,28 @@ name = "wndthread"
 about = "ウィンドウの持ち主のスレッドとプロセス (GetWindowThreadProcessId) の縦断シナリオのゲスト (`guest/wndthread.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "dostime"
 about = "FILETIME と DOS の日時 (FileTimeToDosDateTime・DosDateTimeToFileTime) の縦断シナリオのゲスト (`guest/dostime.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "wintext"
 about = "ウィンドウの題名を読む縦断シナリオのゲスト (`guest/wintext.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "findres"
 about = "実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "upres"
@@ -2742,6 +2854,7 @@ name = "dcstate"
 about = "DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "exename"
@@ -2749,114 +2862,133 @@ about = "ASCII でない実行ファイルの名前を確かめるゲスト (`gu
 golden = true
 codepage = 1252
 file = "naïve_é.exe"
+translated = "Western"
 
 [[guest]]
 name = "menustate"
 about = "メニューの項目の印 (SetMenuItemInfoA・GetMenuState)を確かめるゲスト (`guest/menustate.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "setmenu"
 about = "ウィンドウのメニューを替える関数 (SetMenu・DrawMenuBar)を確かめるゲスト (`guest/setmenu.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "setmenuerr"
 about = "SetMenu が最後のエラーを 0 にする場合を確かめるゲスト (`guest/setmenuerr.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "killmenu"
 about = "メニューの項目を消す関数 (DeleteMenu)を確かめるゲスト (`guest/killmenu.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "showframed"
 about = "枠とメニューのあるウィンドウを見せる関数 (ShowWindow・UpdateWindow)を確かめるゲスト (`guest/showframed.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "menuicon"
 about = "メニューの行を並べ直すときの WM_GETICON と最後のエラー (DrawMenuBar・SetMenu)を確かめるゲスト (`guest/menuicon.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "createerr"
 about = "題名の欄のある重なるウィンドウを作る間に最後のエラーが 0 になる時 (CreateWindowExA)を確かめるゲスト (`guest/createerr.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "iconerr"
 about = "アイコンを持つクラスのウィンドウを作る間の最後のエラー (CreateWindowExA)を確かめるゲスト (`guest/iconerr.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "onceadjust"
 about = "プロセスで最初の CreateWindowExA の最後のエラーの準備 (onceadjust)を確かめるゲスト (`guest/onceadjust.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncemetrics"
 about = "プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemetrics)を確かめるゲスト (`guest/oncemetrics.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncemenu"
 about = "プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemenu)を確かめるゲスト (`guest/oncemenu.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "iconfirst"
 about = "IDI_APPLICATION のクラスのプロセスで最初のウィンドウの最後のエラー (CreateWindowExA)を確かめるゲスト (`guest/iconfirst.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "onceinfo"
 about = "SM_CXSIZE の準備を NScripter の先の user32 の関数が済ませないかを確かめるゲスト (`guest/onceinfo.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncepopup"
 about = "SM_CXSIZE の準備 (oncepopup)を確かめるゲスト (`guest/oncepopup.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "onceadjustex"
 about = "SM_CXSIZE の準備 (onceadjustex)を確かめるゲスト (`guest/onceadjustex.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncemisc"
 about = "SM_CXSIZE の準備 (oncemisc)を確かめるゲスト (`guest/oncemisc.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "iconadjust"
 about = "SM_CXSIZE の準備 (iconadjust)を確かめるゲスト (`guest/iconadjust.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncesetitem"
 about = "SM_CXSIZE の準備 (oncesetitem)を確かめるゲスト (`guest/oncesetitem.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncedialog"
@@ -2869,18 +3001,21 @@ name = "onceinput"
 about = "SM_CXSIZE の準備 (onceinput)を確かめるゲスト (`guest/onceinput.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncedraw"
 about = "プロセスで最初の GetSystemMetrics の準備 (oncedraw)を確かめるゲスト (`guest/oncedraw.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "oncepeek"
 about = "プロセスで最初の GetSystemMetrics の準備 (oncepeek)を確かめるゲスト (`guest/oncepeek.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "olestream"
@@ -2899,6 +3034,7 @@ name = "olepicture"
 about = "JPEG を OleLoadPicture で読む (CreateStreamOnHGlobal・IPicture)を確かめるゲスト (`guest/olepicture.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "gdirandom"
@@ -2921,36 +3057,42 @@ name = "dibcaps"
 about = "ビットマップを選んだメモリ DC の GetDeviceCapsを確かめるゲスト (`guest/dibcaps.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "translateaccel"
 about = "TranslateAcceleratorA (NScripter のメッセージの繰り返し)を確かめるゲスト (`guest/translateaccel.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "createfont"
 about = "CreateFontA の引数から作る論理フォントを確かめるゲスト (`guest/createfont.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "insertmenu"
 about = "InsertMenuItemA と GetMenuStringAを確かめるゲスト (`guest/insertmenu.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "fontenum"
 about = "書体の列挙のゲスト (`guest/fontenum.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "fontselect"
 about = "DC に論理フォントを選ぶのゲスト (`guest/fontselect.c`)。"
 golden = true
 codepage = 1252
+translated = "Western"
 
 [[guest]]
 name = "d3d7enum"
@@ -5737,6 +5879,13 @@ codepage = 1252
 timed = true
 
 [[guest]]
+name = "x64avrtset"
+about = "x64 の avrtset のゲスト (`guest/x64avrtset.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "avrtset"
 about = "時間を守る仕事のスレッドの優先度 (avrt の AvSetMmThreadCharacteristicsA・AvRevertMmThreadCharacteristics)を確かめるゲスト (`guest/avrtset.c`)。"
 golden = true
@@ -5937,6 +6086,7 @@ golden = true
 name = "d3d8mipulp"
 about = "Direct3D 8 の隣り合う単精度の座標で異方性の上限ごとに段の選択を比べるゲスト (`guest/d3d8mipulp.c`)。"
 golden = true
+japanese = "gpu"
 
 [[guest]]
 name = "d3d8magfilter"
@@ -6372,6 +6522,24 @@ name = "dlgrich"
 about = "riched32.dll を読み込んで最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64winrtinit"
+about = "x64 の winrtinit のゲスト (`guest/x64winrtinit.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64sfc"
+about = "x64 の sfc のゲスト (`guest/x64sfc.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64sidedlls"
+about = "x64 の hid・winhttp・shcore・appcore・msvfw32・imagehlp の小さい関数のゲスト (`guest/x64sidedlls.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "winrtinit"
@@ -7433,6 +7601,7 @@ name = "pathwarm"
 about = "shlwapi のパスの A の関数の、プロセスで初めの呼び出しが変える最後のエラーを、関数ごとに子を起こして問うゲスト (`guest/pathwarm.c`)。"
 golden = true
 codepage = 1252
+japanese = "restarting"
 
 [[guest]]
 name = "attrlong"
@@ -8135,9 +8304,21 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "x64xinput"
+about = "x64 の xinput のゲスト (`guest/x64xinput.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "xinput"
 about = "つないだコントローラが無いときの XInput (xinput1_3・xinput1_4・xinput9_1_0) の答えと、名前と序数の export を確かめるゲスト (`guest/xinput.c`)。"
 golden = true
+
+[[guest]]
+name = "x64xinputoff"
+about = "x64 の xinputoff のゲスト (`guest/x64xinputoff.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "xinputoff"
@@ -11453,6 +11634,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64mediatype"
+about = "x64 の msdmo の DMO_MEDIA_TYPE のゲスト (`guest/x64mediatype.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "errinfo"
 about = "oleaut32: スレッドのエラーの情報の持ち方のゲスト (`guest/errinfo.c`)。"
 golden = true
@@ -11549,6 +11736,12 @@ name = "checksum"
 about = "imagehlp: 実行ファイルの検査和のゲスト (`guest/checksum.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64checksum"
+about = "x64 の imagehlp の CheckSumMappedFile のゲスト (`guest/x64checksum.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "smallload"
@@ -11932,6 +12125,7 @@ golden = true
 exit = 42
 codepage = 1252
 safeseh = false
+japanese = "cached"
 
 [[guest]]
 name = "dwfallrun"
@@ -11959,6 +12153,7 @@ own = true
 measured_only = true
 tests = "dwfallmap"
 safeseh = false
+japanese = "own"
 
 [[guest]]
 name = "dwfallmap"
@@ -11969,6 +12164,7 @@ codepage = 1252
 own = true
 measured_only = true
 safeseh = false
+japanese = "own"
 
 [[guest]]
 name = "dwfallsame"
@@ -11980,6 +12176,7 @@ own = true
 tests = "dwfallmap"
 measured_only = true
 safeseh = false
+japanese = "own"
 
 [[guest]]
 name = "dwrange"
@@ -15250,6 +15447,12 @@ compat = true
 [[guest]]
 name = "gl2attrib"
 about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2pointer"
+about = "汎用の頂点属性の配列のゲスト (`guest/gl2pointer.c`)。"
 golden = true
 compat = true
 

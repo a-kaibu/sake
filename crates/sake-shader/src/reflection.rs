@@ -41,7 +41,7 @@ pub struct Statistics([u32; 37]);
 const NO_STATISTICS: Statistics = Statistics([0; 37]);
 
 /// 読んだシェーダー。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Reflection {
     /// 本体の値。
     pub program: Program,

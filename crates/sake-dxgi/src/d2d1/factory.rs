@@ -2,7 +2,6 @@
 //!
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
-use sake_d2d1_core::places::Table;
 use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
 use sake_save::Save;
 use super::D2d1;
@@ -22,20 +21,11 @@ use sake_vector::real::Real;
 use sake_d2d1_core::Refused;
 pub(super) use sake_vector::form::DPI;
 
-mod shapes;
-pub(super) use shapes::{create_rectangle_geometry, create_rounded_rectangle_geometry, create_ellipse_geometry, create_geometry_group, create_transformed_geometry, create_path_geometry, create_stroke_style, create_stroke_style1};
 
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
-/// D2DERR_WRONG_FACTORY。
-pub(super) const WRONG_FACTORY: u32 = 0x8899_0012;
-
-/// 描画の状態の記述を渡さないときの状態: 滑らかさと印は 0、変換は単位行列。
-pub(super) const PLAIN_STATE: [u32; 12] = {
-    let one = Real::ONE.bits();
-    [0, 0, 0, 0, 0, 0, one, 0, 0, one, 0, 0]
-};
+pub(super) use sake_d2d1_core::canvases::PLAIN_STATE;
 
 /// 工場を作る関数。
 pub static APIS: [Api; 1] = [
@@ -48,24 +38,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: どのビットも変えない @kani(d2d_values_are_kept)
 pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
-}
-
-/// 番地 `addr` からの `count` 個の語。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば語の並び、触れられない語があれば access violation の答え @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, u32) -> Result<Result<Vec<u32>, Reply>, End>)]
-pub(super) fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec<u32>, Reply>, End> {
-    let mut found = Vec::new();
-    for at in 0..count {
-        match ctx.read_or_raise::<u32>(Va::new(Table { base: addr.get(), stride: 4 }.at(at)))? {
-            Ok(word) => found.push(word),
-            Err(raised) => return Ok(Err(raised)),
-        }
-    }
-    Ok(Ok(found))
 }
 
 /// 作れなかった答え: 出力先 `out` に NULL を書き、`failure` を返す。

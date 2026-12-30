@@ -11,6 +11,7 @@ typedef DWORD(WINAPI *CALL2)(DWORD, void *);
 typedef DWORD(WINAPI *CALL3)(DWORD, DWORD, void *);
 typedef DWORD(WINAPI *CALL5)(DWORD, void *, void *, void *, void *);
 typedef void(WINAPI *ENABLE)(BOOL);
+typedef DWORD(WINAPI *CALL_SOUND)(DWORD, void *, void *);
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 

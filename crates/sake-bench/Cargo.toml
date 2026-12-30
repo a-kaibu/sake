@@ -23,6 +23,7 @@ sake-testkit.workspace = true
 sake-jit.workspace = true
 sake-wasm.workspace = true
 sake-wasmi.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

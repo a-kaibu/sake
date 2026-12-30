@@ -20,6 +20,7 @@ use crate::pixel::Store;
 use crate::state::{Area, MAX_VIEWPORT, TEXTURE0, UNITS};
 use crate::value::Value;
 
+pub mod calls;
 mod values;
 mod state_values;
 

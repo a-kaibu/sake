@@ -4,11 +4,11 @@
 //! 見せている間は鎖の見せる参照を一つ持つ。
 
 pub(super) mod show;
+pub(crate) use sake_d3d11_core::object::Chain;
 pub(crate) mod spec;
 
 pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
 
-use sake_save::Save;
 use sake::win::args::{ComObject, Flags, Index};
 use super::needs;
 use super::object::{Kind, face, hand_out, place, put};
@@ -41,19 +41,6 @@ const DISPLAY: u32 = 0x8_0000;
 const MOST_BUFFERS: u32 = 16;
 /// 全画面の説明を渡さないときの説明 (刷新の速さは 0/1、窓の中)。
 const WINDOWED: [u32; 5] = [0, 1, 0, 0, 1];
-
-/// 鎖の状態。
-#[derive(Debug, Save)]
-pub(crate) struct Chain {
-    /// 出す先のウィンドウ。
-    window: Hwnd,
-    /// DXGI_SWAP_CHAIN_DESC1 の語。
-    desc: [u32; 12],
-    /// DXGI_SWAP_CHAIN_FULLSCREEN_DESC の語。
-    full: [u32; 5],
-    /// 出した数。
-    presents: u32,
-}
 
 /// 鎖の説明の誤り。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

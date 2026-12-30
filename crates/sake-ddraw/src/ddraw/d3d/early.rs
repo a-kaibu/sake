@@ -166,7 +166,7 @@ pub(in crate::ddraw) fn query_interface_device(ctx: &mut Ctx<'_, '_, Ddraw>, (th
         at
     } else {
         let at = new_object(ctx, interface(face), Kind::DeviceFace { core })?;
-        any_early_mut(ctx.dll_mut(), API, core)?.faces.add(face, at)?;
+        crate::ddraw::faces::kept(any_early_mut(ctx.dll_mut(), API, core)?.faces.add(face, at))?;
         at
     };
     lend(ctx, API, out.get(), at)?;

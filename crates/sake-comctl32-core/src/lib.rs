@@ -1,5 +1,6 @@
 //! comctl32 の、ゲストにも実行にも触れない計算。
 
+pub mod cases;
 pub mod comboex;
 pub mod flat;
 pub mod init;
@@ -12,6 +13,7 @@ pub mod stream;
 pub mod subclass;
 pub mod sysart;
 pub mod toolbar;
+pub mod tree;
 pub mod tooltip;
 
 #[cfg(flux)]

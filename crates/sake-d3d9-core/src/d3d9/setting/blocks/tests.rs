@@ -24,7 +24,8 @@ fn pins(world: &World) -> Option<u32> {
 /// 作る頼みの物を表に置く。
 fn adopt(world: &mut World, step: Result<Step<NewChild, Va>, Halt>) {
     let Ok(Step::Ask(made, _)) = step else { panic!("作る頼み") };
-    world.objects.insert(BLOCK, Object::new(1, made.kind.owner(), made.kind));
+    let kind = made.kind.ready();
+    world.objects.insert(BLOCK, Object::new(1, kind.owner(), kind));
 }
 
 fn done(value: u32) -> Result<(u32, Cleanup<Va>), Halt> {

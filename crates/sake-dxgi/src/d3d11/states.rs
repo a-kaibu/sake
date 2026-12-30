@@ -2,38 +2,24 @@
 //!
 //! 実機 (guest/d3d11make.golden): 説明は使わない欄を決まった値に直して持ち、直した説明が同じなら同じ物を返す。
 
-use sake_save::Save;
+pub(crate) use sake_d3d11_core::object::parts::State;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::Kind as Child;
 use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::states::{Class, blend, blend1, blend10, depth, described10, described101, raster, raster2, sampler};
+use sake_d3d11_core::states::{Class, blend, blend1, blend10, depth, raster, raster2, sampler};
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Kind, face, place, put, put_words};
+use crate::dxgi::object::{Kind, face, place, put};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
 mod making;
-mod describing;
 pub(super) use making::*;
-pub(super) use describing::*;
-
-/// 状態の物。
-#[derive(Debug, PartialEq, Eq, Save)]
-pub(crate) struct State {
-    /// 種類。
-    pub(crate) class: Class,
-    /// 作った装置。
-    device: Id,
-    /// 直した説明の語 (混ぜ方と塗り方は版 1 の説明)。
-    pub(crate) desc: Vec<u32>,
-}
+pub(super) use sake_d3d11_core::object::describing::{blend_desc, blend_desc1, blend_desc10, blend_desc101, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
 
 impl Dxgi {
     /// 同じ装置の、直した説明が同じ状態の番号。

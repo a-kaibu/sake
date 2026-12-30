@@ -5,7 +5,7 @@
 mod turn;
 
 pub use self::turn::Destruction;
-pub(super) use self::turn::{SWP_HIDDEN, SWP_HIDE, hiding_steps};
+pub(super) use self::turn::{SWP_HIDE, hiding_steps};
 use self::turn::{Next, Turn};
 use super::api::{send, window_or_fail};
 use super::clipboard::Announced;

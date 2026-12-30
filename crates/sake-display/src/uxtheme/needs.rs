@@ -7,8 +7,10 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_gdi32::buffer::{self, Buffer};
 use sake_gdi32::look::{self, Op};
-use sake_gdi32::surface::{Area, Depth};
-use sake::win::geom::{Point, Rect, Size};
+use sake_gdi32::surface::Area;
+use sake::win::geom::Rect;
+use sake::win::state;
+use sake_uxtheme_core::buffered::calls::Wanted;
 
 use super::Uxtheme;
 
@@ -18,30 +20,32 @@ use super::Uxtheme;
 /// - 拒む: [`buffer::open`] の拒むもの
 /// - 後: 画素 0 のバッファ @test(sake::guests bufpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`buffer::open`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, Point<i32>, Size<i32>, Depth) -> Result<Buffer, End>)]
-pub(super) fn open_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, origin: Point<i32>, size: Size<i32>, depth: Depth) -> Result<Buffer, End> {
-    buffer::open(&mut ctx.on::<Gdi>(), api, origin, size, depth)
+pub(super) fn open_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, wanted: Wanted) -> Result<Buffer, End> {
+    buffer::open(&mut ctx.on::<Gdi>(), api, wanted.origin, wanted.size, wanted.depth)
 }
 
-/// バッファの四角を写す先の DC へ写す ([`buffer::show`])。
+/// ハンドル `paint` のバッファの四角を写す先の DC へ写す ([`buffer::show`])。
 ///
 /// # 契約
-/// - 拒む: [`buffer::show`] の拒むもの
+/// - 拒む: 終えていないバッファでなければ内部の障害。[`buffer::show`] の拒むもの
 /// - 後: `area` の画素を写すか混ぜる @test(sake::guests bufpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`buffer::show`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, &Buffer, u32, Rect<i32>, Option<u32>) -> Result<(), End>)]
-pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, shown: &Buffer, target: u32, area: Rect<i32>, blend: Option<u32>) -> Result<(), End> {
-    buffer::show(&mut ctx.on::<Gdi>(), api, shown, target, area, blend)
+pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, paint: u32, area: Rect<i32>) -> Result<(), End> {
+    let taken = ctx.dll_mut().buffered.take(paint).map_err(|_| state("写すバッファが無い"))?;
+    let shown = buffer::show(&mut ctx.on::<Gdi>(), api, taken.surface().buffer(), taken.target(), area, taken.blend());
+    ctx.dll_mut().buffered.put_back(paint, taken);
+    shown
 }
 
-/// バッファを消す ([`buffer::close`])。
+/// ハンドル `paint` のバッファを記録から外して消す ([`buffer::close`])。
 ///
 /// # 契約
-/// - 拒む: [`buffer::close`] の拒むもの
+/// - 拒む: 終えていないバッファでなければ内部の障害。[`buffer::close`] の拒むもの
 /// - 後: バッファの DC・ビットマップ・画素のメモリが無い @test(sake::guests bufpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`buffer::close`] に従う
-pub(super) fn close_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, closed: Buffer) -> Result<(), End> {
-    buffer::close(&mut ctx.on::<Gdi>(), closed)
+pub(super) fn close_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, paint: u32) -> Result<(), End> {
+    let taken = ctx.dll_mut().buffered.take(paint).map_err(|_| state("消すバッファが無い"))?;
+    buffer::close(&mut ctx.on::<Gdi>(), taken.into_surface().into_buffer())
 }
 
 /// `dc` が生きた DC のハンドルか。
@@ -56,7 +60,7 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`look::device`] の拒むもの
-/// - 後: 描く面の矩形 @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 描く面の矩形 @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を引くために借りる
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, [i32; 4]) -> Result<Area, End>)]
 pub(super) fn device(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
@@ -67,7 +71,7 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32,
 ///
 /// # 契約
 /// - 拒む: [`look::draw`] の拒むもの
-/// - 後: [`look::draw`] と同じ @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: [`look::draw`] と同じ @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, &[Op]) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, ops: &[Op]) -> Result<(), End> {
     look::draw(&mut ctx.on::<Gdi>(), api, dc, ops)

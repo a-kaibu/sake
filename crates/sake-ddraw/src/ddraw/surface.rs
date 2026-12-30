@@ -6,18 +6,16 @@ mod overlay;
 pub(super) use data::{change_uniqueness_value, get_uniqueness_value, get_lod, set_lod, get_priority, set_priority, set_private_data, get_private_data, free_private_data};
 pub(super) use overlay::{initialize_surface, set_surface_desc, blt_batch, add_overlay_dirty_rect, get_overlay_position, set_overlay_position, enum_overlay_z_orders, update_overlay, update_overlay_display, update_overlay_z_order};
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Size;
 use sake::win::args::{ComObject, Coord, DataLength, Flags, Number, Param};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::handles::Handle as KernelHandle;
 use super::api::*;
-use super::query::DescForm;
+pub(super) use sake_ddraw_core::surface::describe;
 use super::refs::{lend, surface_version};
-use sake_raster::surface::plane::{Cell, Format, Plane};
-use sake_ddraw_core::creation::{DDSCAPS_EXECUTEBUFFER, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
-use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
-use super::{Backing, Chain, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Surface};
+use sake_raster::surface::plane::{Format, Plane};
+use super::desc::{Caps2, Layout};
+use super::{Backing, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, Surface};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -31,64 +29,6 @@ pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
     let width = u32::try_from(size.0).map_err(|_| state("画面の幅"))?;
     let height = u32::try_from(size.1).map_err(|_| state("画面の高さ"))?;
     Plane::surface(Size { width, height }, Format::Rgb32).ok_or(state("画面の大きさ"))
-}
-
-/// 面の記述。
-///
-/// # 契約
-/// - 後: 面の大きさ・行の幅・形式・性質と、画素の番地 `pointer` を持つ、`form` の記述。旗は、値のある欄だけに立つ。DXT の面の行の幅の欄は全体のバイト数で (ビデオメモリのテクスチャだけは一行)、
-///   DDSURFACEDESC の深度の面は形式の旗の代わりに深さを持つ。実行バッファは幅と行の幅だけを持つ。DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
-pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> SurfaceDesc {
-    let plane = surface.plane;
-    let commands = surface.is(DDSCAPS_EXECUTEBUFFER);
-    let blocks = matches!(plane.format(), Format::Raw(Cell::Block8 | Cell::Block16));
-    let depth = (surface.is(DDSCAPS_ZBUFFER) && form == DescForm::First).then_some(surface.described.bits);
-    // 実機: 連鎖の先頭は裏の面の数を報告する (裏の面は持たない)。
-    let backs = match surface.chain {
-        Chain::Front { backs, .. } => Some(backs),
-        Chain::Back { .. } | Chain::None | Chain::Whole { .. } | Chain::Part { .. } => None,
-    };
-    let sized = if commands { DDSD_WIDTH } else { DDSD_HEIGHT | DDSD_WIDTH };
-    let format = if commands || depth.is_some() { 0 } else { DDSD_PIXELFORMAT };
-    let row = if blocks { DDSD_LINEARSIZE } else { DDSD_PITCH };
-    let mut flags = DDSD_CAPS | sized | format | row | surface.kept;
-    for (given, flag) in [(backs, DDSD_BACKBUFFERCOUNT), (surface.mipmaps, DDSD_MIPMAPCOUNT), (depth, DDSD_ZBUFFERBITDEPTH), (surface.key, DDSD_CKSRCBLT), (surface.stage, DDSD_TEXTURESTAGE)] {
-        if given.is_some() {
-            flags |= flag;
-        }
-    }
-    let packed = blocks && !(surface.is(DDSCAPS_TEXTURE) && surface.is(DDSCAPS_VIDEOMEMORY));
-    let key = surface.key.absent(Absent::Unset, 0);
-    SurfaceDesc {
-        size: form.size(),
-        flags,
-        height: if commands { 0 } else { plane.height() },
-        width: plane.width(),
-        pitch: if packed { plane.bytes() } else { plane.pitch() },
-        back_buffers: backs.absent(Absent::Unset, 0),
-        mipmaps: surface.mipmaps.or(depth).absent(Absent::Unset, 0),
-        surface: pointer,
-        src_blt: ColorKey { low: key, high: key },
-        format: surface.described,
-        caps: surface.caps,
-        texture_stage: surface.stage.absent(Absent::Unset, 0),
-        ..SurfaceDesc::default()
-    }
-}
-
-/// 記述の大きさの欄 `size` が指す形。
-///
-/// # 契約
-/// - 拒む: DDSURFACEDESC2 でも DDSURFACEDESC でもない大きさなら `None`
-/// - 後: 大きさの形 @kani(ddraw_faces_join)
-pub(super) const fn form_of(size: u32) -> Option<DescForm> {
-    if size == DescForm::Second.size() {
-        Some(DescForm::Second)
-    } else if size == DescForm::First.size() {
-        Some(DescForm::First)
-    } else {
-        None
-    }
 }
 
 /// # 契約

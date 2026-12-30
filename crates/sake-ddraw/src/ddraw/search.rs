@@ -11,6 +11,7 @@ pub(super) use request::{Search, answers};
 
 use sake_save::Save;
 use sake::win::leaf;
+use sake::win::state;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Param};
 use super::api::{DD_OK, DDERR_INVALIDCAPS, DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_INVALIDARG, read_in, read_word, surface};
@@ -147,7 +148,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
     // DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並びなので、後ろの欄を 0 にして読む。
     let mut bytes = if desc.get() == 0 { Vec::new() } else { read_in(ctx, API_ENUM, desc.get(), form.size())? };
     bytes.resize(host_len(DESC_LEN), 0);
-    let asked = SurfaceDesc::read(&bytes)?;
+    let asked = SurfaceDesc::read(&bytes).ok_or(state("構造体の長さ"))?;
     if let Err(error) = search.accepts(&asked) {
         return Ok(Reply::Return(error));
     }
