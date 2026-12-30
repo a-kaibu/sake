@@ -1360,8 +1360,10 @@ name = "sake-imagehlp-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-num",
  "sake-pe",
+ "sake-winapi",
 ]
 
 [[package]]

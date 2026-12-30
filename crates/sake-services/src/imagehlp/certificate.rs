@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use sake_imagehlp_core::cert::Wanted;
 
 use crate::imagehlp::Imagehlp;
-use crate::imagehlp::cases::ImagehlpCase;
+use sake_imagehlp_core::cases::ImagehlpCase;
 
 pub(super) use flow::{READS, refused};
 pub use job::Job;

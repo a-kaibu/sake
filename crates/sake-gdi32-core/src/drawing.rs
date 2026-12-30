@@ -1,6 +1,13 @@
 //! 描く関数の入り口: DC の描く先と、`PatBlt` (guest/gdi.golden と guest/patworld.golden)。
 
 pub mod dib;
+pub mod shaped;
+pub mod texts;
+pub mod transfer;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests;
 
@@ -14,7 +21,8 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::canvas::{self, Target, undrawable};
 use crate::cases::Gdi32Case;
-use crate::clipping::{Table, current, drawn};
+use crate::clipping::{Table, current, drawn, shift};
+use crate::tools::Brush;
 use crate::state::DcState;
 use crate::surface::{Region, uses_source};
 use crate::brushing;
@@ -23,6 +31,17 @@ use sake_core::end::Broken;
 
 /// TRUE。
 const TRUE: u32 = 1;
+
+/// 写像が平行移動だけの DC の、論理の点 (`x`, `y`) の装置の座標。
+pub(crate) fn device_point(target: &Target, x: i32, y: i32) -> Result<Point<i64>, Halt> {
+    let by = shift(&target.dc)?;
+    Ok(Point { x: i64::from(x).saturating_add(by.x), y: i64::from(y).saturating_add(by.y) })
+}
+
+/// DC の選んでいるブラシ。
+pub(crate) fn selected_brush(table: &dyn Table, dc: &DcState) -> Result<Brush, Halt> {
+    table.brush_on(dc, dc.brush).ok_or(Halt::Broken(Broken::State("DC のブラシが無い")))
+}
 
 /// 描く関数が引数のほかに借りるもの。
 pub struct Drawing<'a> {
@@ -83,7 +102,7 @@ pub fn pat_blt(lent: Drawing<'_>, (dc, x, y, width, height, rop): (Hdc, Coord, C
     }
     let target = draw_target(lent.table, dc)?;
     let covered = patch(&target, lent.bits, Point { x: x.0, y: y.0 }, Size { width: width.0, height: height.0 });
-    let brush = lent.table.brush_on(&target.dc, target.dc.brush).ok_or(Halt::Broken(Broken::State("DC のブラシが無い")))?;
+    let brush = selected_brush(lent.table, &target.dc)?;
     let mut guest = lent.guest;
     brushing::fill(lent.table, &mut guest, &target, &covered, brush, code).map_err(drawn)?;
     Ok(Answer::new(TRUE))

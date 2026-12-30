@@ -4,17 +4,19 @@
 mod tests;
 
 use kome::ProcessId;
+use sake_raster::gdi::map::Bits;
 use sake_core::end::Broken;
-use sake_geom::{Point, Size};
+use sake_geom::Size;
 use sake_winapi::args::{Coord, Extent, Hdc, Number, RasterOp, Span};
 use sake_winapi::guest::{Guest, Painting, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{draw_target, rop_code};
+use super::texts::Remembering;
+use super::{device_point, draw_target, rop_code, selected_brush};
 use crate::blt::{DibForm, INFO_HEADER, MemoryDib, Placing, Scaled, Scans, dib_form};
 use crate::brushing::{self, calls::quads};
 use crate::cases::Gdi32Case;
-use crate::clipping::{Table, drawn, shift};
+use crate::clipping::{Table, drawn};
 use crate::state::Format;
 use crate::stretch::Stretch;
 use crate::surface::{Quad, uses_source};
@@ -24,23 +26,19 @@ use crate::transfer::{Cut, scan_lines, sized_area};
 
 /// 画素を写す関数が引数のほかに借りるもの。
 pub struct Blitting<'a> {
-    /// オブジェクトの表。
-    pub table: &'a mut dyn Table,
+    /// オブジェクトと文字の覚えの表。
+    pub table: &'a mut dyn Remembering,
     /// 画素を置くゲストのメモリ。
     pub memory: &'a mut dyn Painting,
     /// 呼んだプロセス。
     pub process: ProcessId,
+    /// 呼んだプログラムの幅。
+    pub bits: Bits,
 }
 
 /// 扱わない理由で止まる。
 fn refused(case: Gdi32Case) -> Halt {
     Halt::Refused(case.into())
-}
-
-/// 論理の点 (`x`, `y`) の装置の座標。写像が平行移動だけの DC に描ける。
-fn device_point(target: &Target, x: Coord, y: Coord) -> Result<Point<i64>, Halt> {
-    let by = shift(&target.dc)?;
-    Ok(Point { x: i64::from(x.0).saturating_add(by.x), y: i64::from(y.0).saturating_add(by.y) })
 }
 
 /// `len` バイトを読む。読めなければ見出しが読めないと扱う。
@@ -116,10 +114,10 @@ pub fn stretch_di_bits(
     let (from_x, from_y) = (Cut { from: xs.0.cast_unsigned(), len: swidth.0.cast_unsigned() }, Cut { from: ys.0.cast_unsigned(), len: sheight.0.cast_unsigned() });
     let pixels = source.picture(&mut guest, from_x, from_y, &target.pixels, placing).map_err(drawn)?;
     let code = rop_code(rop.0);
-    let at = device_point(&target, x, y)?;
+    let at = device_point(&target, x.0, y.0)?;
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let area = sized_area(at, Size { width: dw, height: dh }).ok_or(Halt::Broken(Broken::State("矩形")))?;
-    let brush = lent.table.brush_on(&target.dc, target.dc.brush).ok_or(Halt::Broken(Broken::State("DC のブラシが無い")))?;
+    let brush = selected_brush(lent.table, &target.dc)?;
     let pattern = brushing::pattern(lent.table, brush, &target)?.ok_or_else(|| refused(Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         brushing::fill(lent.table, &mut guest, &target, &target.clip.intersect(area), brush, code).map_err(drawn)?;
@@ -155,7 +153,7 @@ pub fn set_di_bits_to_device(
     if width.0 == 0 || height.0 == 0 {
         return Ok(answer);
     }
-    let to = device_point(&target, x, y)?;
+    let to = device_point(&target, x.0, y.0)?;
     let scans = Scans { to, width: width.0, column: i64::from(xs.0), asked, buffer, lines: scan };
     let copied = source.copy(lent.table, &mut guest, &target, scans).map_err(drawn)?;
     lent.memory.drew(copied);
