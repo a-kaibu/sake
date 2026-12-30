@@ -40,7 +40,7 @@ pub(super) const COMBO_PROC: &str = "ComboBoxProc";
 pub(super) use sake_user32_core::bar::SM_CXVSCROLL;
 pub(super) use sake_user32_core::control::kind;
 pub(super) use sake_user32_core::control::style::{
-    BS_DEFPUSHBUTTON, COMBO_EDIT_ID, COMBO_EDIT_MARGIN, COMBO_EXTRA_HEIGHT, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE, WS_VISIBLE,
+    BS_DEFPUSHBUTTON, COMBO_EDIT_ID, COMBO_EXTRA_HEIGHT, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE, WS_VISIBLE,
 };
 
 /// WM_DESTROY。
@@ -243,7 +243,7 @@ pub(super) mod scrollbar;
 mod framed;
 mod owner;
 mod radio;
-pub use sake_user32_core::control::kind::{Kind, combo_edit_style, created_size};
+pub use sake_user32_core::control::kind::Kind;
 pub use sake_user32_core::control::plan::plan;
 pub use sake_user32_core::control::{Control, Surroundings};
 pub(crate) use sake_user32_core::control::Mouse;
