@@ -31,7 +31,7 @@ fn call(state: &mut Registry<'_>, object: u32, slot: Slot, rest: Vec<Argument>, 
 
 /// `iid` の 16 バイトを渡し、書き戻しを読む場所に口を書かせて尋ねる。
 fn probe(state: &mut Registry<'_>, object: u32, iid: Clsid, next: Next) -> Result<Flow, Halt> {
-    call(state, object, Slot::QUERY_INTERFACE, vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])], next)
+    Ok(Step::Ask(state.query(object, iid)?, next))
 }
 
 /// `object` を Release して `next` へ進む。

@@ -14,7 +14,7 @@ use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::text::draw_glyph_run;
-use crate::d2d1::wic::create_from_wic;
+use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap};
 use crate::d2d1::state::view::drawing;
 use sake::win::api::api;
 use sake_d2d1_core::drawing as drawings;
@@ -38,7 +38,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1DCRenderTarget::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),

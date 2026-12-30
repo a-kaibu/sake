@@ -3,6 +3,8 @@
 use core::fmt::Debug;
 
 use sake::end::End;
+use sake::guest::Va;
+use sake::win::args::ComObject;
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::Requests;
@@ -11,11 +13,12 @@ use sake::win::step::{Arrived, Carried, Carry, Keep, Port};
 use sake::win::state;
 use sake_ole32_core::activate::class::QuartzClass;
 use sake_ole32_core::activate::{Maker, Part};
-use sake_ole32_core::registry::{Done, Errand};
+use sake_ole32_core::registry::{Done, Errand, StreamAsk, StreamTold};
 use sake_ole32_core::request::Request;
 use sake_save::Save;
 
-use crate::{needs, taskbar, wmi};
+use crate::stream::ISTREAM;
+use crate::{flow, needs, taskbar, wmi};
 
 /// 作り手を呼ぶ関数の名前 (作り手の扱わない使い方は、この関数のものになる)。
 const CREATE: &str = "CoCreateInstance";
@@ -52,6 +55,7 @@ impl Port<Ole32, Errand> for Porter {
                 served(ctx, deed);
                 Done::Made(made)
             }
+            Errand::Stream(ask) => Done::Stream(streamed(ctx, keep.api(), ask)?),
             Errand::Load(Part::Browser) => {
                 // 部品を作ったときに読み込まれる DLL は測っていない。
                 ctx.parts().1.deeds.mark(Deed::Unmeasured);
@@ -73,6 +77,27 @@ impl Port<Ole32, Errand> for Porter {
     fn received(arrived: Arrived<'_>) -> Result<Done, End> {
         <Request as Carry<Ole32>>::received(arrived).map(Done::Plain)
     }
+}
+
+/// 関数 `api` の、流れへの頼み `ask` を済ませる。
+fn streamed(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ask: StreamAsk) -> Result<StreamTold, End> {
+    match ask {
+        StreamAsk::Open => {
+            let memory = needs::empty_block(ctx, api)?;
+            let stream = ctx.com_object(&ISTREAM)?;
+            flow::open(ctx, api, stream, memory, true)?;
+            return Ok(StreamTold::Opened(Va::new(stream)));
+        }
+        StreamAsk::Read { stream, count } => return flow::read(ctx, api, ComObject(stream.get()), count).map(StreamTold::Read),
+        StreamAsk::Write { stream, bytes } => flow::write(ctx, api, stream.get(), &bytes)?,
+        StreamAsk::Rewind(stream) => {
+            flow::seek(ctx, api, ComObject(stream.get()), flow::Seek { by: 0, origin: 0 })?;
+        }
+        StreamAsk::Release(stream) => {
+            flow::release(ctx, api, stream.get())?;
+        }
+    }
+    Ok(StreamTold::Finished)
 }
 
 /// 動作 `deed` で載るサーバのクラスを使ったことを覚える (一緒に読み込まれた DLL)。

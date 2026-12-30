@@ -11,7 +11,7 @@ proptest! {
         let from = if copied { Va::new(0x130) } else { NULL };
         let asked = |pitch| (TARGET, Span(width), Span(height), from, DataLength(pitch), FROM, OUT);
         match CreateBitmap::start(world.maker(), asked(16)) {
-            Ok(Step::Ask(Keeping { device, kept: Kept::Pixels { image, dots } }, next)) => {
+            Ok(Step::Ask(Keeping { device, kept: Kept::Pixels { image, dots, .. } }, next)) => {
                 prop_assert_eq!(device, 7);
                 prop_assert_eq!(image.pixels(), [width, height]);
                 prop_assert_eq!(dots, [Real::from_int(96); 2]);

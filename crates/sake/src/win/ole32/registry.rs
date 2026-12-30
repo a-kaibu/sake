@@ -2,17 +2,24 @@
 
 use sake_ole32_core::activate::Aggregation;
 use sake_ole32_core::guid::Clsid;
-use sake_ole32_core::registry::{Catalog, Registry};
-use sake_winapi::guest::Guest;
+use sake_ole32_core::registry::{self, Catalog, Registry};
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::word::Word;
 
 use super::Ole32;
+use super::flow::Streams;
 use crate::win::ctx::Ctx;
 use crate::win::leaf::Shelf;
 
 impl Catalog for Shelf {
     fn aggregation(&self, class: &Clsid) -> Option<Aggregation> {
         self.class(class).map(|class| class.aggregation)
+    }
+}
+
+impl registry::Streams for Streams {
+    fn owns(&self, stream: Va) -> bool {
+        self.views.counted_value(stream.get()).is_some()
     }
 }
 
@@ -33,6 +40,7 @@ pub fn registry<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Registry<'a> {
         security: &mut ole32.security,
         companions: &mut win.core.deeds,
         catalog: &win.core.leaves,
+        streams: &ole32.streams,
         wmi_idle: ole32.wmi.is_empty(),
         thread,
     }

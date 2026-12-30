@@ -79,6 +79,8 @@ pub enum Kept {
         image: Image,
         /// 横と縦の一インチの点の数。
         dots: [Real; 2],
+        /// 装置の文脈が作ったなら D2D1_BITMAP_OPTIONS。
+        options: Option<u32>,
     },
     /// 大きさを持つレイヤー。
     Layer([Real; 2]),

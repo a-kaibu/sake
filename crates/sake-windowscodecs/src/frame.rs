@@ -7,6 +7,7 @@
 //! - 読み直す所の流れの中身が、作ったときと違えば止まる。
 //! - 4096 バイトを超える GIF と JPEG の途中までの写しは、どこまで読んだかを測っていないので、流れの位置を読み手だけが知る所にする。
 
+use sake_windowscodecs_core::object::releasing;
 use super::objects::creating;
 use sake_windowscodecs_core::metadata::creating as creations;
 use sake_num::{Absent, OrAbsent};
@@ -25,7 +26,7 @@ use sake_windowscodecs_core::decoder::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
-use super::objects::{Halt, Object, object, object_mut, release, counting};
+use super::objects::{Halt, Object, object, object_mut, releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{column, lines};
@@ -56,7 +57,7 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
