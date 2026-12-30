@@ -71,7 +71,7 @@ fn assemble_shader(ctx: &mut Ctx<'_, '_, D3dx9>, (source, len, defines, include,
     } else {
         abi::read_vec(ctx.process(), ctx.env(), source, sake::guest::host_len(len.0)).or_unsupported(API, D3dx9Case::UnreadableSource)?
     };
-    let Assembly { outcome, messages: said } = assemble(&text).map_err(|case| unsupported(API, crate::d3dx9::cases::D3dx9Case::from(case)))?;
+    let Assembly { outcome, messages: said } = assemble(&text).map_err(|case| unsupported(API, super::refusal_case(case)))?;
     let (result, words) = match outcome {
         Ok(words) => (S_OK, Some(words)),
         Err(_) if flags.0 != 0 => return Err(unsupported(API, D3dx9Case::SkippedErrors)),
