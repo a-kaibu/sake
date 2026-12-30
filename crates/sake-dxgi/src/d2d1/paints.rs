@@ -5,6 +5,8 @@ use sake::win::step::Guest;
 use sake_d2d1_core::paints::{Painter, Painting};
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::figure::{Figure, Outline};
+use sake_vector::image::Image;
+use sake_vector::real::Real;
 use sake_vector::paint::{Canvas, Placed};
 use sake_vector::queue::Step;
 use sake_vector::stroke::Stroke;
@@ -70,6 +72,11 @@ impl Painting for D2d1 {
 
     fn inked(&self, brush: u32, canvas: &Canvas, placed: Vec<Placed>) -> Result<Vec<Step>, D2d1Case> {
         super::draw::inked(self, brush, (canvas, placed))
+    }
+
+    fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
+        let held = super::bitmap::drawn_from(self, bitmap)?;
+        Ok((&held.image, held.scale))
     }
 }
 

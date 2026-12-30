@@ -1,0 +1,172 @@
+//! ビットマップを描く方法 (DrawBitmap、DrawImage) と PopLayer。DrawImage の判定は [`crate::image`]、画素の重ね方は [`sake_vector::blit`]。
+
+use sake_num::{Absent, OrAbsent as _};
+use sake_vector::blit::{Blit, Composite};
+use sake_vector::form::PREMULTIPLIED;
+use sake_vector::image::Area;
+use sake_vector::paint::{Canvas, Placed, Source};
+use sake_vector::picture::{Drawing, Extend};
+use sake_vector::queue::Step;
+use sake_vector::real::Real;
+use sake_winapi::args::{ComObject, EnumNumber};
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt};
+
+use super::{DONE, Painter, Painting, paint, ready, target};
+use crate::cases::{D2d1Case, E_INVALIDARG};
+use crate::drawing::{refused, words};
+use crate::image::{Asked, Numbers, Placement, aligned, asked};
+
+/// D2DERR_BITMAP_BOUND_AS_TARGET。
+const BOUND_AS_TARGET: u32 = 0x8899_0025;
+
+/// 最後の引き方 (D2D1_BITMAP_INTERPOLATION_MODE_LINEAR)。
+const LAST_SAMPLING: u32 = 1;
+
+/// NULL でなければ番地 `from` の `WORDS` 個の数。
+fn optional<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<Option<[Real; WORDS]>, Halt> {
+    if from.get() == 0 {
+        return Ok(None);
+    }
+    Ok(Some(words::<WORDS>(guest, from)?.map(Real::from_bits)))
+}
+
+/// 絵 `drawing` の `source` を `place` へ置くときの升と色。描く物が無ければ `None`。
+///
+/// # 契約
+/// - 拒む: 遠すぎる置き方と、色を作れない使い方
+/// - 後: 置く升と、その画素ごとの色 @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+pub fn spread(canvas: &Canvas, drawing: Drawing, place: Option<[Real; 4]>, source: Option<[Real; 4]>) -> Result<Option<(Placed, Source)>, D2d1Case> {
+    let Some(taken) = drawing.taken(place, source) else { return Ok(None) };
+    let Some(placed) = canvas.place(taken.place)? else { return Ok(None) };
+    Ok(drawing.picture(canvas, &placed, &taken)?.map(|picture| (placed, Source::Picture(picture))))
+}
+
+/// DrawBitmap の読み終えた引数。
+struct Shown {
+    bitmap: u32,
+    place: Option<[Real; 4]>,
+    opacity: Real,
+    sampling: u32,
+    source: Option<[Real; 4]>,
+}
+
+/// 読み終えた DrawBitmap を描く。
+fn show(painting: &mut dyn Painting, this: u32, shown: Shown) -> Result<Answer, Halt> {
+    let Shown { bitmap, place, opacity, sampling, source } = shown;
+    if !ready(painting, this, Some(bitmap)).map_err(refused)? {
+        return DONE;
+    }
+    let held = target(painting, this).map_err(refused)?;
+    if sampling > LAST_SAMPLING {
+        held.record(E_INVALIDARG);
+        return DONE;
+    }
+    if held.place.bitmap() == Some(bitmap) {
+        held.record(BOUND_AS_TARGET);
+        return DONE;
+    }
+    paint(painting, this, |painting, canvas| {
+        let (image, scale) = painting.pictured(bitmap)?;
+        let drawing = Drawing { image: image.clone(), scale, opacity, linear: sampling == LAST_SAMPLING, opaque: false, extend: [Extend::Clamp; 2] };
+        let planned = spread(canvas, drawing, place, source)?;
+        Ok(planned.map(|(placed, source)| Step::Fill(placed, Box::new(source))).into_iter().collect())
+    })
+}
+
+/// ID2D1RenderTarget::DrawBitmap。
+///
+/// # 契約
+/// - 拒む: 描画先かビットマップでないか、測っていない使い方
+/// - 後: 知らない引き方は EndDraw の E_INVALIDARG、描き先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET。他は絵を置く @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+pub fn draw_bitmap(mut painter: Painter<'_>, (this, bitmap, place, opacity, sampling, source): (ComObject, ComObject, Va, Real, EnumNumber, Va)) -> Result<Answer, Halt> {
+    let place = optional::<4>(&mut painter.guest, place)?;
+    let source = optional::<4>(&mut painter.guest, source)?;
+    show(painter.painting, this.0, Shown { bitmap: bitmap.0, place, opacity, sampling: sampling.0, source })
+}
+
+/// ID2D1DeviceContext::DrawBitmap。
+///
+/// # 契約
+/// - 拒む: 線形より先の補間と、透視の行列。他は [`draw_bitmap`] と同じ
+/// - 後: [`draw_bitmap`] と同じ画素 @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap1::the_default_host_matches_windows)
+pub fn draw_interpolated_bitmap(painter: Painter<'_>, (this, bitmap, place, opacity, mode, source, view): (ComObject, ComObject, Va, Real, EnumNumber, Va, Va)) -> Result<Answer, Halt> {
+    if mode.0 > LAST_SAMPLING {
+        return Err(refused(D2d1Case::Interpolation));
+    }
+    if view.get() != 0 {
+        return Err(refused(D2d1Case::Perspective));
+    }
+    draw_bitmap(painter, (this, bitmap, place, opacity, mode, source))
+}
+
+/// ID2D1DeviceContext::DrawImage。
+///
+/// # 契約
+/// - 拒む: 描画先かビットマップでないか、測っていない使い方
+/// - 後: 範囲の外の番号は EndDraw の E_INVALIDARG、描き先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET。他は画素を重ね方の式で重ねる @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dimage::the_default_host_matches_windows)
+pub fn draw_image(mut painter: Painter<'_>, (this, image, offset, rectangle, interpolation, composite): (ComObject, ComObject, Va, Va, EnumNumber, EnumNumber)) -> Result<Answer, Halt> {
+    let offset = optional::<2>(&mut painter.guest, offset)?;
+    let rectangle = optional::<4>(&mut painter.guest, rectangle)?;
+    let painting = painter.painting;
+    if !ready(painting, this.0, Some(image.0)).map_err(refused)? {
+        return DONE;
+    }
+    let how = match asked(Numbers { interpolation: interpolation.0, composite: composite.0 }) {
+        Asked::Draw(how) => how,
+        Asked::Invalid => {
+            target(painting, this.0).map_err(refused)?.record(E_INVALIDARG);
+            return DONE;
+        }
+        Asked::Interpolation => return Err(refused(D2d1Case::Interpolation)),
+        Asked::Unmeasured => return Err(refused(D2d1Case::UnmeasuredOptions)),
+    };
+    let held = target(painting, this.0).map_err(refused)?;
+    if held.place.bitmap() == Some(image.0) {
+        held.record(BOUND_AS_TARGET);
+        return DONE;
+    }
+    let offset = offset.absent(Absent::Omitted, [Real::ZERO; 2]);
+    blit(painting, this.0, Call { image: image.0, offset, rectangle, how })
+}
+
+/// 描くと決まった DrawImage。
+struct Call {
+    image: u32,
+    offset: [Real; 2],
+    rectangle: Option<[Real; 4]>,
+    how: Composite,
+}
+
+/// 画素を重ねる命令を積む。
+fn blit(painting: &mut dyn Painting, this: u32, call: Call) -> Result<Answer, Halt> {
+    let held = target(painting, this).map_err(refused)?;
+    let (layered, order) = (held.queue.layered(), held.format);
+    paint(painting, this, |painting, canvas| {
+        let (image, scale) = painting.pictured(call.image)?;
+        if image.format() != order || order.alpha != PREMULTIPLIED {
+            return Err(D2d1Case::UnmeasuredOptions);
+        }
+        if !call.how.bounded() && (layered || canvas.area != Area::whole(canvas.pixels.into())) {
+            return Err(D2d1Case::UnmeasuredOptions);
+        }
+        let placement = Placement { matrix: canvas.matrix, scale, offset: call.offset, rectangle: call.rectangle, pixels: image.pixels() };
+        let placed = aligned(placement).ok_or(D2d1Case::UnmeasuredOptions)?;
+        Ok(vec![Step::Blit(Box::new(Blit { image: image.clone(), origin: placed.origin, part: placed.part, composite: call.how, area: canvas.area }))])
+    })
+}
+
+/// ID2D1RenderTarget::PopLayer。
+///
+/// # 契約
+/// - 拒む: 描画先でなければ `NotObject`
+/// - 後: 描いている間で、レイヤーを積んでいれば、一番内側を外す @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dlayer::the_default_host_matches_windows)
+pub fn pop_layer(painter: Painter<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    if ready(painter.painting, this.0, None).map_err(refused)? {
+        let held = target(painter.painting, this.0).map_err(refused)?;
+        if held.scene.pop_layer(held.state.tags) {
+            held.queue.add(Step::PopLayer);
+        }
+    }
+    DONE
+}
