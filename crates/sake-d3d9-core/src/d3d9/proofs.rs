@@ -1,6 +1,7 @@
 //! 状態に依らない規則と、状態の番号の証明: 段の大きさ、Clear の旗と Lock の範囲、深度の形式、変換の番号、頂点の並びの語、図形とインデックスの数。Windows 実機との
 //! 照合は guest/d3d9init.c・d3d9pure.c・d3d9block.c の縦断試験。
 
+use super::query::Asked;
 use super::copy::{Corner, extent, placed};
 use super::sizes::{known_version, texture_memory_left};
 use super::surface::Shape;
@@ -262,4 +263,19 @@ fn d3d9_texture_memory() {
     let left = (1u64 << 32).saturating_sub(used);
     let away = u64::from(answer).abs_diff(left);
     assert!(away <= 1 << 19 || (answer == 0xFFF0_0000 && left >= 0xFFF8_0000));
+}
+
+
+/// クエリの種類の語は往復し、作れるのは六つだけで、答えは種類の決まった大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_query_kinds() {
+    let word: u32 = kani::any();
+    match Asked::from_word(word) {
+        Some(asked) => {
+            assert_eq!(asked.word(), word);
+            assert_eq!(asked.size(), if word == 19 { 20 } else if word == 10 || word == 12 { 8 } else { 4 });
+        }
+        None => assert!(word < 8 || (word > 12 && word != 19)),
+    }
 }

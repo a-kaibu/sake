@@ -10,6 +10,7 @@ pub mod layout;
 pub mod present;
 #[cfg(kani)]
 mod proofs;
+pub mod query;
 pub mod reset;
 pub mod scale;
 pub mod sizes;

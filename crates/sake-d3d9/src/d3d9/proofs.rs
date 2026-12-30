@@ -7,7 +7,6 @@ use sake_d3d9_core::d3d9::copy::{extent};
 use super::declaration::plain_element;
 use super::device::dialog_answer;
 use super::image::Shape;
-use super::query::Asked;
 use super::texture::{Form, Place};
 use sake_raster::geom::Rect;
 
@@ -67,18 +66,4 @@ fn d3d9_stream_frequencies() {
     let (stream, setting): (u32, u32) = (kani::any(), kani::any());
     let (indexed, instanced) = (setting >> 30 & 1 == 1, setting >> 31 == 1);
     assert_eq!(takes_frequency(stream, setting), setting != 0 && !(indexed && instanced) && !(instanced && stream == 0));
-}
-
-/// クエリの種類の語は往復し、作れるのは六つだけで、答えは種類の決まった大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_query_kinds() {
-    let word: u32 = kani::any();
-    match Asked::from_word(word) {
-        Some(asked) => {
-            assert_eq!(asked.word(), word);
-            assert_eq!(asked.size(), if word == 19 { 20 } else if word == 10 || word == 12 { 8 } else { 4 });
-        }
-        None => assert!(word < 8 || (word > 12 && word != 19)),
-    }
 }

@@ -105,7 +105,7 @@ impl Kind {
             Kind::Declaration(declaration) => Some(declaration.device),
             Kind::StateBlock(block) => Some(block.device),
             Kind::SwapChain(chain) => Some(chain.device),
-            Kind::Query(query) => Some(query.device),
+            Kind::Query(query) => Some(query.device()),
             Kind::Shader(shader) => Some(shader.device),
         }
     }

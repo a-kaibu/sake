@@ -10,7 +10,7 @@ use super::code::Stage;
 use super::declaration::Declaration;
 use super::device::{Device, USAGE_RENDERTARGET};
 use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
-use super::query::Query;
+use sake_d3d9_core::d3d9::query::Query;
 use super::shader::Shader;
 use super::texture::{Form, Place, Texture};
 use super::validator::Validator;
