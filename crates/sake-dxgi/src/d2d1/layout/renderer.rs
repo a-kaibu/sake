@@ -2,7 +2,7 @@
 
 use sake_d2d1_core::places::{Placed, per_dip};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{ComObject, EnumNumber};
 use sake::win::ctx::Ctx;
