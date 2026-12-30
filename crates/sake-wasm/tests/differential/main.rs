@@ -19,6 +19,7 @@
 //! - mmx: MMX の命令の全ての形を最適化の段が計算することと、前提の外れた入口。
 //! - wide: 64 ビットの CPU のブロックの module (速い経路と import、周の繰り返し、途中の出口)。
 //! - wide_arm64・wide_run_arm64: Arm64 のブロックの module と統括。
+//! - wide_calls: 呼び出しを含むループを一つの module にする 64 ビットの統括。
 //! - wide_module・wide_pair・wide_ram: 上の試験が共に使う、module の実行・統括と参照実行器の組・メモリ。
 //! - wide_run: 64 ビットの CPU のブロックを選んで動かす統括 (冷たい入口、つなぎ、書き換え、別名、対応の変更、境界、上限、速い経路)。
 //! - metered: 計測器を渡した実行が渡さない実行と同じで、命令を全て一度ずつ数え、段に名前を付ける。
@@ -71,6 +72,8 @@ mod x87;
 mod wide;
 #[cfg(test)]
 mod wide_arm64;
+#[cfg(test)]
+mod wide_calls;
 #[cfg(test)]
 mod wide_module;
 #[cfg(test)]

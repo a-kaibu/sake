@@ -54,6 +54,14 @@ impl<I: Subject> Pair<I> {
         Pair { jit, reference: Paged::new(VecRegion::default(), bytes, rewrite, false), actual: Paged::new(region, bytes, rewrite, fast), cpu }
     }
 
+    /// `budget` 個まで実行し、ループが一つの module になって、呼び出しがほぼ一度で済んだことを確かめる。
+    pub(super) fn stays_in_one_module(&mut self, name: &str, budget: u64) -> Ran<I::Exit> {
+        let ran = self.run(name, None, budget);
+        let stats = self.jit.stats();
+        assert!(self.jit.blocks() == 1 && stats.translated == 1 && stats.calls < 5, "{name}: {} {stats:?}", self.jit.blocks());
+        ran
+    }
+
     /// 両方で最大 `budget` 個実行し、止まった理由・命令の数・CPU・メモリが同じことを確かめる。
     pub(super) fn run(&mut self, name: &str, gate: Option<Gate<Addr64>>, budget: u64) -> Ran<I::Exit> {
         let mut expected = self.cpu;
