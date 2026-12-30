@@ -9,6 +9,8 @@ use crate::bbrush::{Modes, Sampling};
 use crate::stops::{self, Asked, Rejected, described, LegacyAsked, legacy_acceptable};
 use crate::tests::{put as place, words as read};
 
+mod pixels;
+
 /// 番地 1 は装置 7 の描画先、2 は色の並び、3 は装置 7 のビットマップ、4 は別の装置のビットマップ。
 struct Objects;
 
@@ -31,6 +33,10 @@ impl Resources for Objects {
 
     fn collection(&self, at: u32) -> bool {
         at == 2
+    }
+
+    fn target_dots(&self, at: u32) -> Option<[Real; 2]> {
+        (at == 1).then_some([Real::from_int(96); 2])
     }
 }
 
