@@ -13,8 +13,10 @@ pub mod path;
 pub mod opening;
 pub mod pipes;
 pub mod relocating;
+pub mod searching;
 pub mod seek;
 pub mod stamps;
+pub mod tempnaming;
 #[cfg(test)]
 mod testing;
 pub mod volume;

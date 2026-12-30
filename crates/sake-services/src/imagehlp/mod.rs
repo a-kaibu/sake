@@ -3,10 +3,11 @@
 use kome::IoId;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_imagehlp_core::calls;
 
-pub mod cases;
 pub(super) mod certificate;
-pub(super) mod checksum;
 pub(super) mod digest;
 pub(super) mod tree;
 
@@ -19,10 +20,19 @@ pub struct Imagehlp {
 
 sake::win::leaf::leaf!(Imagehlp, Imagehlp, continues digest::Feeding, reads certificate::READS);
 
+/// 検査和の関数。処理は sake-imagehlp-core。
+static CHECKSUM: [sake::win::api::Api; 1] = [sake::win::api::api!(Imagehlp, "CheckSumMappedFile", pure(guest) calls::check_sum_mapped_file)];
+
+/// 呼んだプロセスのメモリ。
+fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Imagehlp>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
+}
+
 /// この DLL の関数の表。src/imagehlp/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &certificate::APIS,
-    &checksum::APIS,
+    &CHECKSUM,
     &digest::APIS,
     &tree::APIS,
 ];

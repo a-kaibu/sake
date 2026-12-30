@@ -18,7 +18,7 @@ use sake_save::Save;
 
 use super::certificate;
 use super::Imagehlp;
-use super::cases::ImagehlpCase;
+use sake_imagehlp_core::cases::ImagehlpCase;
 
 const API: &str = "ImageGetDigestStream";
 

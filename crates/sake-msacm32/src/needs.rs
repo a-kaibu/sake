@@ -1,12 +1,9 @@
 //! msacm32 が他の DLL に頼むこと。
 
-use sake_num::{Absent, OrAbsent as _};
-pub(super) use sake_msacm32_core::drivers::Text;
 use super::Msacm32;
 use sake::guest::le_bytes;
-use sake::run::CodePage;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::{ansi, wide};
+use sake::win::kernel32::codepage::wide;
 use sake_kernel32_core::ctype;
 use sake_user32::icons;
 
@@ -16,52 +13,6 @@ use sake_user32::icons;
 /// - 後: 0 でない共有の HICON @test(sake::guests dxsound::the_default_host_matches_windows)
 pub(super) fn driver_icon() -> u32 {
     icons::application_icon()
-}
-
-/// 駆動部の表の文字列 `bytes` (1252) を、`room` 文字の欄のバイトにする。
-///
-/// # 契約
-/// - 拒む: 既定のコードページに直せなければ `None`
-/// - 後: 後ろを 0 で埋めた欄 @test(sake::guests acmadmin::the_default_host_matches_windows)
-pub(super) fn text(ctx: &Ctx<'_, '_, Msacm32>, bytes: &[u8], text: Text, room: usize) -> Option<Vec<u8>> {
-    let mut units = wide(bytes, CodePage::Western)?;
-    match text {
-        Text::Ansi => {
-            let mut bytes = ansi(&units, ctx.view().core.code_page)?;
-            bytes.resize(room, 0);
-            Some(bytes)
-        }
-        Text::Wide => {
-            units.resize(room, 0);
-            Some(units.into_iter().flat_map(u16::to_le_bytes).collect())
-        }
-    }
-}
-
-/// UTF-16 の構造体 `block` の、初めの `words` バイトの後ろに並ぶ `rooms` 文字ずつの欄を、既定の ANSI のコードページにする。
-///
-/// # 契約
-/// - 拒む: 直せない文字列か、直すと欄に入らない文字列なら `None`
-/// - 後: 初めの語はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
-pub(super) fn narrowed(ctx: &Ctx<'_, '_, Msacm32>, block: &[u8], words: usize, rooms: &[u32]) -> Option<Vec<u8>> {
-    let mut bytes = block.get(..words)?.to_vec();
-    let mut units = block.get(words..)?.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair));
-    for room in rooms {
-        let room = sake::guest::host_len(*room);
-        let mut text = Vec::new();
-        for _ in 0..room {
-            text.push(units.next()?);
-        }
-        let end = text.iter().position(|unit| *unit == 0).absent(Absent::NotFound, room);
-        text.truncate(end);
-        let mut narrow = ansi(&text, ctx.view().core.code_page)?;
-        if narrow.len() > room {
-            return None;
-        }
-        narrow.resize(room, 0);
-        bytes.extend(narrow);
-    }
-    Some(bytes)
 }
 
 /// 基底が `module` のモジュールの道筋の、小文字の UTF-16 の並び。

@@ -14,9 +14,13 @@ use crate::dc::{Attributes, Hgdi};
 use crate::state::{Bitmap, ChosenFont, DcState, Device, Format, Made, Spare, Surface};
 use crate::tools::{Brush, Pen};
 use crate::windowed::WindowSurfaces;
+use crate::windowed::written::Written;
+use sake_num::{Absent, OrAbsent as _};
+use crate::drawing::texts::Remembering;
 
 /// ビットマップの表と、模様のブラシ一つ。パレットは空。
 pub struct Fake {
+    texts: BTreeMap<Hgdi, Vec<Written>>,
     bitmaps: BTreeMap<Hgdi, Bitmap>,
     tile: Option<(Hgdi, Tile)>,
     surfaces: WindowSurfaces,
@@ -28,7 +32,7 @@ pub struct Fake {
 
 impl Default for Fake {
     fn default() -> Self {
-        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None, regions: BTreeMap::new() }
+        Self { texts: BTreeMap::new(), bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None, regions: BTreeMap::new() }
     }
 }
 
@@ -154,5 +158,15 @@ impl clipping::Table for Fake {
 
     fn standard_space(&self) -> Hgdi {
         Hgdi(8)
+    }
+}
+
+impl Remembering for Fake {
+    fn memory_texts(&self, bitmap: Hgdi) -> &[Written] {
+        self.texts.get(&bitmap).map(Vec::as_slice).absent(Absent::NotFound, &[])
+    }
+
+    fn memory_texts_mut(&mut self, bitmap: Hgdi) -> &mut Vec<Written> {
+        self.texts.entry(bitmap).or_default()
     }
 }

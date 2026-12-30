@@ -12,9 +12,12 @@ description = "imagehlp の検査和とディレクトリの歩き方の計算�
 sake-num.workspace = true
 flux-rs.workspace = true
 sake-pe.workspace = true
+sake-winapi.workspace = true
+sake-core.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-ordered.workspace = true
 
 [lints]
 workspace = true

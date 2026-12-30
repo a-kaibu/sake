@@ -19,7 +19,7 @@ use sake::win::kernel32::path::matches;
 use sake_imagehlp_core::tree::{Dir, Entry, Found, Tree, Wanted, prefixes, walk};
 
 use crate::imagehlp::Imagehlp;
-use crate::imagehlp::cases::ImagehlpCase;
+use sake_imagehlp_core::cases::ImagehlpCase;
 
 /// FILE_ATTRIBUTE_DIRECTORY。
 const DIRECTORY: u32 = 0x10;
