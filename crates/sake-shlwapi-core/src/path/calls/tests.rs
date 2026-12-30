@@ -3,9 +3,15 @@
 //! 格子の各行の文字列を読み、ゲストと同じ形 (返り値と、'x' で埋めた 300 単位のバッファの書き換え) に規則の答えを書いて、
 //! 行の全ての欄と比べる。
 
-use super::form;
-use sake_shlwapi_core::path::{self, Buffer, Form};
-use sake::run::CodePage;
+use proptest::prelude::{ProptestConfig, prop_assert_eq, proptest};
+use sake_kernel32_core::codepage::CodePage;
+use sake_ordered::BTreeMap;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer as Reply, Operation, Step};
+
+use super::{PathOp, PathRemoveFileSpecW, Walking, form};
+use crate::path::{self, Buffer, Form};
+use crate::testing::{self, texts};
 
 /// ゲストのバッファの単位の数。
 const SIZE: usize = 300;
@@ -208,5 +214,24 @@ fn the_guest_spelling_is_one_to_one() {
             encode(form, unit, &mut text);
             assert_eq!(decode(form, &text), vec![unit], "{unit:#x} を {text:?} と書くと戻らない");
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    #[test]
+    fn a_path_is_rewritten_like_the_rules(text in "[a-b\\\\:.]{0,12}") {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let mut memory = BTreeMap::new();
+        let bytes: Vec<u8> = units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect();
+        testing::place(&mut memory, Va::new(0x1000), &bytes);
+        let step = Walking::<PathOp<PathRemoveFileSpecW>>::start(texts(&mut memory), (Va::new(0x1000),));
+        let mut buffer = Buffer::new(&units);
+        let removed = path::remove_file_spec(Form::Wide, &units, &mut buffer);
+        prop_assert_eq!(step, Ok(Step::Done(Reply::new(u32::from(removed)))));
+        let now = Guest::new(&mut memory, crate::testing::process()).read_vec(Va::new(0x1000), bytes.len()).unwrap();
+        let expected: Vec<u8> = buffer.units().iter().take(units.len().saturating_add(1)).flat_map(|unit| unit.to_le_bytes()).collect();
+        prop_assert_eq!(now.get(..expected.len()), Some(&expected[..]));
     }
 }

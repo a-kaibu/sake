@@ -6,7 +6,8 @@ use sake_winapi::args::{DataLength, Index};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{Destroy, Heap, InsertItem, fdsa_delete_item, fdsa_initialize};
+use super::{Destroy, InsertItem, fdsa_delete_item, fdsa_initialize};
+use crate::heap::Heap;
 use crate::fdsa::{Array, ON_HEAP};
 use crate::testing::{place, process};
 
@@ -42,12 +43,12 @@ fn insert(memory: &mut BTreeMap<u32, u8>, blocks: &mut u32, index: u32, value: u
     loop {
         match step {
             Step::Done(answer) => return Some(answer),
-            Step::Ask(Heap::Alloc(size), next) => {
+            Step::Ask(Heap::Zeroed(size) | Heap::Block(size), next) => {
                 *blocks = blocks.saturating_add(0x100);
                 place(memory, Va::new(*blocks), &vec![0; usize::try_from(size).unwrap()]);
                 step = InsertItem::resume(guest(memory), next, Some(*blocks)).ok()?;
             }
-            Step::Ask(Heap::Free(block), next) => step = InsertItem::resume(guest(memory), next, Some(block)).ok()?,
+            Step::Ask(Heap::Free(block) | Heap::Return(block), next) => step = InsertItem::resume(guest(memory), next, Some(block)).ok()?,
         }
     }
 }
