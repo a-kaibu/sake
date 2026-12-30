@@ -152,5 +152,8 @@ pub fn sorted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
     }
 }
 
+#[cfg(kani)]
+pub mod proofs;
+
 #[cfg(test)]
 mod tests;

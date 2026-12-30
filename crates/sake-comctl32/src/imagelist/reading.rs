@@ -46,8 +46,7 @@ pub(super) fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Opt
         (Strip::Mask, _) => layout.coding == Coding::Indexed(1),
     };
     let [width, height] = head.size;
-    let rows = head.capacity.div_ceil(COLUMNS);
-    let fits = layout.width == width.saturating_mul(COLUMNS) && layout.height == height.saturating_mul(rows);
+    let fits = (layout.width, layout.height) == expanse(Size { width, height }, head.capacity);
     if measured && fits && read_le(bytes, Span { start: 32, len: 4 }) == Some(0) { Ok(Some(layout)) } else { Err(Comctl32Case::StripShape) }
 }
 
@@ -72,7 +71,7 @@ pub(super) fn ask(ctx: &mut Ctx<'_, '_, Comctl32>, reading: Reading) -> Result<R
                 gather.left
             } else {
                 let layout = gather.layout()?;
-                let row = layout.bits_len.checked_div(layout.height).absent(Absent::DividedByZero, 0);
+                let row = Bits { len: layout.bits_len, rows: layout.height }.row();
                 chunk(Unread { row, left: gather.left }).ok_or(unsupported(READ, Comctl32Case::StripShape))?
             }
         }
@@ -172,7 +171,7 @@ pub(crate) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading: Readin
             let gather = reading.gather.as_mut().ok_or(state("画像の並びの帯"))?;
             gather.bytes.extend_from_slice(bytes);
             let got = if gather.direct.is_some() { gather.left } else { sake::guest::len32(bytes.len()).ok_or(state("画像の並びの帯の長さ"))? };
-            gather.left = gather.left.saturating_sub(got);
+            gather.left = Progress { left: gather.left, got }.remaining();
             if gather.left > 0 {
                 return ask(ctx, reading);
             }

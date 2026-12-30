@@ -53,7 +53,7 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
         "Data(Address", "Data(AddSub", "Data(AddSubCarry", "Data(Logic", "Data(MoveWide", "Data(Bitfield", "Data(Extract", "Data(ShiftBy", "Data(Divide", "Data(Unary", "Data(MultiplyAdd",
         "Data(MultiplyAddLong", "Data(MultiplyHigh", "Data(Select", "Data(Compare", "Branch(Always", "Branch(If", "Branch(Compare", "Branch(Test", "Branch(Register", "Memory(Load", "Memory(Store",
         "Memory(LoadPair", "Memory(StorePair", "Memory(LoadAcquire", "Memory(StoreRelease", "Memory(LoadExclusive", "Memory(LoadExclusivePair", "Memory(StoreExclusive", "Memory(StoreExclusivePair",
-        "Memory(Atomic", "Memory(CompareSwap", "Memory(CompareSwapPair", "System(Hint(Nop", "System(Barrier(Memory", "System(ClearExclusive", "System(Read", "System(Write", "System(DataCache",
+        "Memory(Atomic", "Memory(CompareSwap", "Memory(CompareSwapPair", "System(Hint(Nop", "System(Barrier(Memory", "System(ClearExclusive", "System(Read", "System(Write", "System(DataCache", "System(ZeroBlock",
         "Vector(Logic", "Vector(Lanes", "Vector(Pairs", "Vector(Across", "Vector(AcrossLong", "Vector(PairsLong", "Vector(Unary", "Vector(Shift", "Vector(Narrow", "Vector(NarrowHigh", "Vector(Widen",
         "Vector(Long", "Vector(Wide", "Arrange(Reverse", "Arrange(Permute", "Arrange(Extract", "Arrange(Table", "Arrange(Duplicate", "Arrange(FromGpr", "Arrange(InsertGpr", "Arrange(InsertLane",
         "Arrange(ToGpr", "Arrange(Immediate", "Arrange(LogicImmediate", "VectorMemory(Load", "VectorMemory(Store", "VectorMemory(LoadPair", "VectorMemory(StorePair", "VectorMemory(LoadStructure",
@@ -62,7 +62,8 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
     ];
     // 不正確の印が立っていないという仮定が当たっても外れても、同じに動く。
     sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});
-    let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
+    // レジスタを一つ持つ命令の名前は、その番号まで続く。
+    let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.iter().any(|name: &String| name.strip_prefix(kind).is_some_and(|rest| rest.is_empty() || rest.starts_with('(')))).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?} ({seen:?})");
 }
 

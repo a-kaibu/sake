@@ -11,9 +11,8 @@ use sake_vector::real::Real;
 
 use super::{look, stops};
 use crate::d2d1::D2d1;
-use crate::d2d1::factory::{raw, reals};
-use crate::d2d1::object::{Object, Thing, given, hand_over, stranger};
-use crate::d2d1::state::structure;
+use crate::d2d1::factory::reals;
+use crate::d2d1::object::{Thing, given};
 use crate::d2d1::target::{keep, target};
 
 /// 円形グラデーションのブラシ。
@@ -29,15 +28,6 @@ pub(in crate::d2d1) struct RadialBrush {
     pub(in crate::d2d1) radius: [Real; 2],
     /// 色の並びのポインタ。
     pub(in crate::d2d1) stops: u32,
-}
-
-/// 方法 `api` を呼んだ円形グラデーションのブラシ `this`。
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut RadialBrush, End>)]
-fn radial<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut RadialBrush, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Object::Owned(_, Thing::Radial(radial))) => Ok(radial),
-        _ => Err(stranger(api)),
-    }
 }
 
 /// ID2D1RenderTarget::CreateRadialGradientBrush。
@@ -68,109 +58,4 @@ pub(in crate::d2d1) fn create_radial_gradient_brush(ctx: &mut Ctx<'_, '_, D2d1>,
         }
         Err(raised) => Ok(raised),
     }
-}
-
-/// ID2D1RadialGradientBrush::SetCenter。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 中心をそのまま持つ @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn set_center(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
-    radial(ctx, "ID2D1RadialGradientBrush::SetCenter", this.0)?.center = [x, y];
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1RadialGradientBrush::SetGradientOriginOffset。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: ずれをそのまま持つ @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn set_gradient_origin_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
-    radial(ctx, "ID2D1RadialGradientBrush::SetGradientOriginOffset", this.0)?.offset = [x, y];
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1RadialGradientBrush::SetRadiusX。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 横の半径をそのまま持つ @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn set_radius_x(ctx: &mut Ctx<'_, '_, D2d1>, (this, radius): (ComObject, Real)) -> Result<Reply, End> {
-    let [wide, _] = &mut radial(ctx, "ID2D1RadialGradientBrush::SetRadiusX", this.0)?.radius;
-    *wide = radius;
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1RadialGradientBrush::SetRadiusY。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 縦の半径をそのまま持つ @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn set_radius_y(ctx: &mut Ctx<'_, '_, D2d1>, (this, radius): (ComObject, Real)) -> Result<Reply, End> {
-    let [_, tall] = &mut radial(ctx, "ID2D1RadialGradientBrush::SetRadiusY", this.0)?.radius;
-    *tall = radius;
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1RadialGradientBrush::GetCenter。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: 中心を書いて、書いた番地 @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_center(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RadialGradientBrush::GetCenter";
-    let point = raw(radial(ctx, API, this.0)?.center);
-    structure(ctx, API, out, &point)
-}
-
-/// ID2D1RadialGradientBrush::GetGradientOriginOffset。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: ずれを書いて、書いた番地 @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_gradient_origin_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RadialGradientBrush::GetGradientOriginOffset";
-    let point = raw(radial(ctx, API, this.0)?.offset);
-    structure(ctx, API, out, &point)
-}
-
-/// ID2D1RadialGradientBrush::GetRadiusX。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 横の半径 (ST(0)) @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_radius_x(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let [wide, _] = radial(ctx, "ID2D1RadialGradientBrush::GetRadiusX", this.0)?.radius;
-    Ok(Reply::ReturnSingle(wide.bits()))
-}
-
-/// ID2D1RadialGradientBrush::GetRadiusY。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 縦の半径 (ST(0)) @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_radius_y(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let [_, tall] = radial(ctx, "ID2D1RadialGradientBrush::GetRadiusY", this.0)?.radius;
-    Ok(Reply::ReturnSingle(tall.bits()))
-}
-
-/// ID2D1RadialGradientBrush::GetGradientStopCollection。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: 色の並びの参照を一つ増やしてポインタを書く @test(sake::guests d2dradial::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_radial_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RadialGradientBrush::GetGradientStopCollection";
-    given(API, &[out])?;
-    let held = radial(ctx, API, this.0)?.stops;
-    hand_over(ctx, API, held, out, Reply::Return(0))
 }

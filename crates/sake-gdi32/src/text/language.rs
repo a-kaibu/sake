@@ -6,13 +6,13 @@ use crate::text::TextDc;
 use super::is_stock;
 use super::measured::measured_of;
 use super::tables::source;
-use super::ttf::Reader;
 use super::widths::is_no_dc;
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::Hdc;
+use sake_gdi32_core::kerning::listed;
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
@@ -24,31 +24,11 @@ const FLI_GLYPHS: u32 = 0x0004_0000;
 /// 詰める字の組のあるフォントの印 (GCP_USEKERNING)。
 const GCP_USEKERNING: u32 = 8;
 
-/// 詰め幅の表 `kern` に、詰める字の組があるか。
-///
-/// # 契約
-/// - 拒む: 版 0 でない表と、途中で切れた表は `None`
-/// - 後: 形 0 の最初の副表に組があれば真。形 0 の副表が無いか、最初のものが空なら偽 (向きの印は見ない) @kani(gdi_kerning_listed) @test(sake::guests fontlang::the_default_host_matches_windows)
-fn listed(kern: &Reader<'_>) -> Option<bool> {
-    if kern.u16(0)? != 0 {
-        return None;
-    }
-    let mut at = 4usize;
-    for _ in 0..kern.u16(2)? {
-        let [_, format] = kern.u16(at.checked_add(4)?)?.to_le_bytes();
-        if format == 0 {
-            return Some(kern.u16(at.checked_add(6)?)? != 0);
-        }
-        at = at.checked_add(usize::from(kern.u16(at.checked_add(2)?)?))?;
-    }
-    Some(false)
-}
-
 /// `dc` に選んだフォントの、文字の並べ替えや合成の要る性質の印。
 ///
 /// # 契約
-/// - 拒む: 932 の SYSTEM_FONT、MS Shell Dlg 2 と名前の結べないフォント、[`listed`] の拒む詰め幅の表なら `End`
-/// - 後: DC でないハンドルは GCP_ERROR、1252 の SYSTEM_FONT は 0、測ったフォントは測った印、他の輪郭のフォントは FLI_GLYPHS と、[`listed`] が真なら GCP_USEKERNING @test(sake::guests fontlang::the_default_host_matches_windows) @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 拒む: 932 の SYSTEM_FONT、MS Shell Dlg 2 と名前の結べないフォント、[`kerning::listed`](sake_gdi32_core::kerning::listed) の拒む詰め幅の表なら `End`
+/// - 後: DC でないハンドルは GCP_ERROR、1252 の SYSTEM_FONT は 0、測ったフォントは測った印、他の輪郭のフォントは FLI_GLYPHS と、[`kerning::listed`](sake_gdi32_core::kerning::listed) が真なら GCP_USEKERNING @test(sake::guests fontlang::the_default_host_matches_windows) @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
 fn language_marks(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<u32, End> {
     if let Some(font) = measured_of(ctx, dc) {
         return Ok(font.language);
@@ -64,7 +44,7 @@ fn language_marks(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<
         };
     }
     let kerned = match source(ctx, api, dc)?.table(*b"kern") {
-        Some(kern) => listed(&kern).ok_or(unmeasured)?,
+        Some(kern) => listed(kern.bytes).ok_or(unmeasured)?,
         None => false,
     };
     Ok(if kerned { FLI_GLYPHS | GCP_USEKERNING } else { FLI_GLYPHS })
@@ -80,5 +60,3 @@ pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) 
     language_marks(ctx, "GetFontLanguageInfo", dc.0).map(Reply::Return)
 }
 
-#[cfg(kani)]
-mod proofs;

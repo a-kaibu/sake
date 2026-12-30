@@ -2,6 +2,7 @@
 //! GetTextMetricsA・GetCharWidth32A・GetCharABCWidthsA・GetTextExtentPoint32A・GetTextExtentExPointA・GetGlyphOutlineA。
 //!
 //! ここはフォントの表を読んで渡すだけで、大きさ・計測・走査変換の規則は [`sake_raster::gdi::boxglyph`] にある。
+use sake_num::{Absent, OrAbsent};
 use crate::text::font::Font;
 use sake_raster::gdi::boxglyph::{Abc, Asked, Boxes, Columns, Contours, Face, Scale, Windows};
 use super::cleartype;
@@ -44,7 +45,7 @@ pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
 /// - 後: グリフの幅 (番号が無ければ 0) @test(sake::guests textwide::the_default_host_matches_windows)
 pub(super) fn glyph_width(font: &Ttf, logical: &Font, glyph: u16) -> Option<i64> {
     let z = sized(font, logical)?;
-    z.width(font.advances.get(usize::from(glyph)).copied().unwrap_or(0))
+    z.width(font.advances.get(usize::from(glyph)).copied().absent(Absent::PastEnd, 0))
 }
 
 /// GetCharABCWidthsA の 1 文字 (GetCharABCWidthsI の 1 グリフ) の答え。
@@ -61,7 +62,7 @@ pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16, smooth: Smooth) -> Opt
     let Some(reach) = z.reach(Contours { bounds: *bounds, points })? else {
         return Some((0, 1, w.checked_sub(1)?));
     };
-    let (left, right) = smooth.columns(reach.low, reach.high)?;
+    let (left, right) = smooth.columns(reach.low..reach.high)?;
     let Abc { a, b, c } = z.abc(w, Columns { left, right })?;
     Some((a, b, c))
 }

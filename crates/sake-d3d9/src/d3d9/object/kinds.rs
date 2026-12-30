@@ -81,7 +81,7 @@ impl Kind {
             Kind::VertexBuffer(_) => ComKind::VertexBuffer,
             Kind::IndexBuffer(_) => ComKind::IndexBuffer,
             Kind::Declaration(_) => ComKind::Declaration,
-            Kind::Shader(shader) => match shader.stage {
+            Kind::Shader(shader) => match shader.stage() {
                 Stage::Vertex => ComKind::VertexShader,
                 Stage::Pixel => ComKind::PixelShader,
             },
@@ -102,11 +102,11 @@ impl Kind {
             Kind::Texture(texture) => Some(texture.device),
             Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Some(buffer.device),
             Kind::Surface(Surface::Back { device, .. } | Surface::Own { device, .. }) => Some(*device),
-            Kind::Declaration(declaration) => Some(declaration.device),
+            Kind::Declaration(declaration) => Some(declaration.device()),
             Kind::StateBlock(block) => Some(block.device),
             Kind::SwapChain(chain) => Some(chain.device),
-            Kind::Query(query) => Some(query.device),
-            Kind::Shader(shader) => Some(shader.device),
+            Kind::Query(query) => Some(query.device()),
+            Kind::Shader(shader) => Some(shader.device()),
         }
     }
 
@@ -124,15 +124,6 @@ impl Kind {
             Kind::Query(_) => Some(Held::Query),
             Kind::Shader(_) => Some(Held::Shader),
             Kind::Declaration(_) => Some(Held::Declaration),
-        }
-    }
-
-    /// 参照を数えるときの、他のオブジェクトとのつながり。
-    pub(super) const fn link(&self) -> Link {
-        match (self, self.owner()) {
-            (Kind::Surface(Surface::Level { texture, .. }) | Kind::Volume(VolumeLevel { texture, .. }), _) => Link::Part(*texture),
-            (_, Some(owner)) => Link::Owned(owner),
-            (_, None) => Link::Alone,
         }
     }
 }

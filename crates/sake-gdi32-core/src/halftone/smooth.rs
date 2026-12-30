@@ -4,6 +4,7 @@
 //! 240 個 (乱数と、一部を反した市松) を 256 か所のしきい値の全てに置いて、白い画素の数が全ての画素で一致した
 //! (測り方は docs/measured/gdi32.md)。
 
+use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 
 #[cfg(kani)]
@@ -80,7 +81,7 @@ const fn around(first: usize, length: usize) -> (usize, usize) {
     (before, if after >= length { first } else { after })
 }
 
-/// 1 ビットの模様 `lit` (幅 `width`、高さ `height`、上の行から。真が明るい方) の、ならした明るさ。
+/// 1 ビットの模様 `lit` (大きさ `size`、上の行から。真が明るい方) の、ならした明るさ。
 ///
 /// 隣り合う 2x2 の画素を左上から順に見て、斜めに同じ (市松の) 所だけを直す。
 /// - 市松が左右か上下の両側へ一画素ずつ続いていれば、4 画素を [`Tones::middle`] にする (前に直した値も置き換える)。
@@ -89,7 +90,8 @@ const fn around(first: usize, length: usize) -> (usize, usize) {
 /// # 契約
 /// - 後: `lit` と同じ数の明るさ。どれも二つの明るさの間で、暗い画素は暗いままか [`Tones::middle`] @kani(gdi_smooth_small) @test(sake::guests monotile::the_default_host_matches_windows)
 #[must_use]
-pub fn smoothed(lit: &[bool], width: usize, height: usize, tones: Tones) -> Vec<u8> {
+pub fn smoothed(lit: &[bool], size: Size<usize>, tones: Tones) -> Vec<u8> {
+    let Size { width, height } = size;
     let weave = Weave { width, height, lit };
     let mut levels = Vec::with_capacity(lit.len());
     for one in lit {

@@ -1,5 +1,6 @@
 //! 打った字で項目を探す入力 ([`super`])。決まりは [`sake_user32_core::listview::search`]。
 
+use sake_user32_core::listview::rows::wide_bytes;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -181,7 +182,7 @@ fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (rank, focus, height): (u32, u3
             Some(_) => {}
             None => {
                 let buffer = if buffer == 0 {
-                    let size = if unicode { ROOM.saturating_mul(2) } else { ROOM };
+                    let size = if unicode { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
                     ctx.heap_alloc_zeroed(size)?.ok_or(unsupported(API, User32Case::ListItemForm))?
                 } else {
                     buffer

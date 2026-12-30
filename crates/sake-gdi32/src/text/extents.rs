@@ -2,10 +2,13 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textspan.golden、docs/measured/gdi32.md)。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Extent, Hdc};
 use super::smooth::text_trace;
+use sake_gdi32_core::runs::{Pen, fitting, stepped, utf16_bytes};
+use sake_gdi32_core::typeset::Spacing;
 use super::widths::{Fonted, fonted, is_no_dc};
-use super::{control, draw, metrics, sysfont_of, system, wire, written_true};
+use super::{control, sysfont_of, system, wire, written_true};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -34,31 +37,6 @@ struct Measured {
     endless: bool,
 }
 
-/// 字の幅 `width` に、文字の間隔 `extra` を足した幅を、それまでの幅 `end` に足す。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 間隔が負でも、幅のある字は 1 画素は進む @kani(gdi_text_steps) @test(sake::guests textspan::the_default_host_matches_windows)
-fn stepped(end: i32, width: i32, extra: i32) -> Option<i32> {
-    let step = metrics::memfont_extra(i64::from(width), i64::from(extra));
-    i32::try_from(i64::from(end).checked_add(step)?).ok()
-}
-
-/// 幅の並び `ends` のうち、幅 `most` に収まる字の数。
-///
-/// # 契約
-/// - 後: 頭から続けて `most` を超えない字の数 @kani(gdi_text_fit) @test(sake::guests textspan::the_default_host_matches_windows)
-pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
-    let mut count = 0usize;
-    for end in ends {
-        if (*end).into() > i64::from(most) {
-            break;
-        }
-        count = count.saturating_add(1);
-    }
-    count
-}
-
 /// `dc` のフォントで幅の無いタブ・CR・LF か ([`control::is_flat`])。
 ///
 /// # 契約
@@ -79,11 +57,11 @@ fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) ->
     let height = font.height(api)?;
     if let Fonted::Raster(raster) = font {
         let mut ends = Vec::with_capacity(text.len());
-        let mut end = 0i64;
+        let mut end = Pen::default();
         for unit in text {
             let step = raster.unit_step(*unit, extra != 0).map_err(|case| unsupported(api, case))?;
-            end = end.saturating_add(draw::spaced(step, i64::from(extra)));
-            ends.push(i32::try_from(end).map_err(|_| unsupported(api, Gdi32Case::TooWide))?);
+            end = end.forward(Spacing { width: step, extra: i64::from(extra) }).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+            ends.push(i32::try_from(end.0).map_err(|_| unsupported(api, Gdi32Case::TooWide))?);
         }
         return Ok(Measured { ends, height, endless: true });
     }
@@ -102,7 +80,7 @@ fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) ->
             _ => {}
         }
         let width = font.own_width(api, u32::from(*unit))?;
-        end = stepped(end, width, extra).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+        end = stepped(end, Spacing { width: i64::from(width), extra: i64::from(extra) }).ok_or(unsupported(api, Gdi32Case::TooWide))?;
         ends.push(end);
     }
     Ok(Measured { ends, height, endless: false })
@@ -122,7 +100,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u3
     if len == 0 {
         return Ok(Vec::new());
     }
-    let bytes = usize::try_from(len).ok().and_then(|len| len.checked_mul(2)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    let bytes = utf16_bytes(len).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), bytes).or_unsupported(api, Gdi32Case::UnreadableString)?;
     Ok(bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
 }
@@ -150,7 +128,7 @@ fn spanned(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, text, len, out]: 
     }
     ctx.dll_mut().text_used(dc, text_trace(&units));
     let found = measured(ctx, api, dc, &units)?;
-    let width = found.ends.last().copied().unwrap_or(0);
+    let width = found.ends.last().copied().absent(Absent::Empty, 0);
     let reply = written_true(ctx, api, out, &wire::size_bytes(width, found.height))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(reply)
@@ -219,11 +197,9 @@ fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, 
         }
         written_true(ctx, API, steps.get(), &bytes)?;
     }
-    let width = found.ends.last().copied().unwrap_or(0);
+    let width = found.ends.last().copied().absent(Absent::Empty, 0);
     let reply = written_true(ctx, API, out.get(), &wire::size_bytes(width, found.height))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(reply)
 }
 
-#[cfg(kani)]
-mod proofs;
