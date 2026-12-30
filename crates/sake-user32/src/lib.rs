@@ -134,7 +134,6 @@ pub(crate) mod caret;
 mod seat;
 mod usage;
 mod message;
-mod postable;
 mod richedit;
 pub mod derived;
 pub(crate) mod page;

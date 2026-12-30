@@ -1,10 +1,11 @@
 //! 投函の番号ごとの答えの証明。ゲストのメモリの読みと列に積む所は範囲外。
 
-use super::{LAST_MESSAGE, PostTo, Posting, posting};
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::error::WinError;
+
+use super::rules::{LAST_MESSAGE, PostTo, Posting, Words, posting};
 use crate::cases::User32Case;
-use sake::win::error::WinError;
-use crate::Encoding;
 
 /// 投函の答え: 積む wParam は渡した値から文字の上位を落とすか DDL_POSTMSGS か 0x80000000 を足した値だけで、範囲を
 /// 超える番号は INVALID_PARAMETER、WM_USER からの番号はそのまま積む。W 版の文字は ASCII の一文字だけを積む。任意の番号・wParam・lParam・宛先・二つの設定・二つの文字種。
@@ -20,7 +21,7 @@ fn user_posting() {
     let [wparam, lparam]: [u64; 2] = kani::any();
     let character = matches!(message, 0x102 | 0x103 | 0x106 | 0x107 | 0x286);
     let word = matches!(message, 0x2F | 0x32 | 0xCC | 0x10F | 0x120 | 0x159);
-    let answer = posting((encoding, pages), to, message, wparam, lparam);
+    let answer = posting((encoding, pages), to, Words { message, wparam, lparam });
     if message > LAST_MESSAGE {
         assert_eq!(answer, Ok(Posting::Failed(WinError::INVALID_PARAMETER)));
     } else if message >= 0x400 {
