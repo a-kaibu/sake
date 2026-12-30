@@ -1,131 +1,46 @@
-//! user32 の画面 (モニター) の関数: EnumDisplayMonitors・GetMonitorInfoA・MonitorFromPoint・MonitorFromRect・
-//! MonitorFromWindow。
+//! user32 の画面 (モニター) の関数: EnumDisplayMonitors・GetMonitorInfoA・W・MonitorFromPoint・MonitorFromRect・
+//! MonitorFromWindow。問い合わせの処理と規則は [`sake_user32_core::monitors`]。
 //!
-//! 全て Windows 実機 (guest/monitors.golden、CI の 1024x768 の画面一つ) で測った規則:
-//! - 画面は一つで、その値は 0x00010001。他の値 (NULL も) は GetMonitorInfoA で ERROR_INVALID_MONITOR_HANDLE。
-//! - EnumDisplayMonitors (DC 無し) は画面の矩形と範囲の重なりが空でなければ呼び返しを一度 (画面、NULL、重なり、データ)
-//!   呼び、呼び返しの答えをそのまま返す。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない。
-//! - GetMonitorInfoA は cbSize 40 (MONITORINFO) と 72 (MONITORINFOEXA) だけを受け、画面の矩形、作業の領域
-//!   (SystemParametersInfoA の SPI_GETWORKAREA と同じ)、MONITORINFOF_PRIMARY を書く。72 なら装置名 "\\.\DISPLAY1" を
-//!   NUL まで書く (その後ろは書かない)。他の cbSize は ERROR_INVALID_PARAMETER で FALSE。
-//! - MonitorFrom* の旗は 0 (無ければ NULL)・1 (主)・2 (近い) だけ。他は ERROR_INVALID_FLAGS で NULL。
-//!   空の矩形 (右 <= 左 か 下 <= 上) は左上の点として扱い、空でない矩形は画面と重なれば画面。窓は窓の矩形
-//!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
-//!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
+//! EnumDisplayMonitors (DC 無し) は画面の矩形と範囲の重なりが空でなければ呼び返しを一度 (画面、NULL、重なり、データ)
+//! 呼び、呼び返しの答えをそのまま返す。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない
+//! (Windows 実機 guest/monitors.golden)。
 
 use sake_geom::Point;
-use sake::win::args::{Coord, Flags, Hdc, Hmonitor, Param};
+use sake::win::args::{Coord, Flags, Hdc, Param};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::args::Hwnd;
 use crate::User;
 use sake::guest::Va;
-use sake::win::abi::{self, Guest};
-use sake_user32_core::rects::{empty, intersection};
-use super::desktop::desktop_rect;
-use super::{Encoding, Rect};
+use sake::win::step::Guest;
+use sake_user32_core::monitors::{self, View, chosen_for, screen_rect};
+use sake_user32_core::stray::Strays;
+use super::Rect;
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, TRUE, unsupported};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::error::WinError;
 use sake::win::Reply;
 
+pub(super) use sake_user32_core::monitors::{PRIMARY, clipped, on_screen};
+
 /// 画面の関数。
 pub static APIS: [Api; 6] = [
     row!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetMonitorInfoA", get_monitor_info_a),
-    row!(User32, "GetMonitorInfoW", portable get_monitor_info_w),
+    row!(User32, "GetMonitorInfoA", pure(view) monitors::get_monitor_info_a),
+    row!(User32, "GetMonitorInfoW", pure(view) monitors::get_monitor_info_w),
     row!(User32, "MonitorFromPoint", monitor_from_point),
-    row!(User32, "MonitorFromRect", portable monitor_from_rect, crate::frame::FirstUse::SIZED),
-    row!(User32, "MonitorFromWindow", portable monitor_from_window),
+    row!(User32, "MonitorFromRect", pure(view) monitors::monitor_from_rect, crate::frame::FirstUse::SIZED),
+    row!(User32, "MonitorFromWindow", pure(view) monitors::monitor_from_window),
 ];
 
-/// 唯一の画面の値 (Windows 実機の HMONITOR)。
-pub const PRIMARY: u32 = 0x0001_0001;
-/// MONITORINFO・MONITORINFOEXA・MONITORINFOEXW の cbSize。
-const INFO_SIZE: u32 = 40;
-const INFO_EX_A_SIZE: u32 = 72;
-const INFO_EX_W_SIZE: u32 = 104;
-/// MONITORINFOF_PRIMARY。
-const FLAG_PRIMARY: u32 = 1;
-/// szDevice に書く装置名 (NUL まで。W 版は同じ文字の UTF-16)。
-const DEVICE: &[u8; 13] = b"\\\\.\\DISPLAY1\0";
-
-/// 画面が見つからないときの扱い (MONITOR_DEFAULTTO*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Default {
-    /// MONITOR_DEFAULTTONULL。
-    Null,
-    /// MONITOR_DEFAULTTOPRIMARY と MONITOR_DEFAULTTONEAREST (画面が一つなので同じ画面)。
-    Screen,
-}
-
-/// GetMonitorInfo の書くもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum InfoForm {
-    /// MONITORINFO。
-    Plain,
-    /// 装置名も書く MONITORINFOEX。
-    WithDevice,
-}
-
-/// cbSize `size` の形。
-///
-/// # 契約
-/// - 拒む: 40 でも、A 版の 72 でも、W 版の 104 でもなければ `None` (ERROR_INVALID_PARAMETER)
-/// - 後: 40 は装置名なし、A 版の 72 と W 版の 104 は装置名つき @test(sake::translated guest::monitors::the_translated_run_matches_windows) @test(sake::guests monitorw::the_default_host_matches_windows) @kani(user_monitor_info_form)
-const fn info_form(encoding: Encoding, size: u32) -> Option<InfoForm> {
-    match (encoding, size) {
-        (Encoding::Ansi | Encoding::Wide, INFO_SIZE) => Some(InfoForm::Plain),
-        (Encoding::Ansi, INFO_EX_A_SIZE) | (Encoding::Wide, INFO_EX_W_SIZE) => Some(InfoForm::WithDevice),
-        (Encoding::Ansi | Encoding::Wide, _) => None,
-    }
-}
-
-/// 旗の扱い。
-///
-/// # 契約
-/// - 拒む: 0・1・2 の他なら `None`
-/// - 後: 0 は Null、1 と 2 は Screen @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-const fn default_of(flags: u32) -> Option<Default> {
-    match flags {
-        0 => Some(Default::Null),
-        1 | 2 => Some(Default::Screen),
-        _ => None,
-    }
-}
-
-/// 列挙と検索に共通する画面内の範囲。列挙では空を点に読み替えない。
-///
-/// # 契約
-/// - 拒む: 画面との交差が空なら `None` @test(exhaustive_monitor_edges)
-/// - 後: 画面と重なる部分 @test(exhaustive_monitor_edges)
-pub(super) fn clipped(screen: Rect, rect: Rect) -> Option<Rect> {
-    let overlap = intersection(rect, screen);
-    (!empty(overlap)).then_some(overlap)
-}
-
-/// 矩形が画面と重なるか。空の矩形は左上の点が画面にあるか。
-///
-/// # 契約
-/// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
-pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
-    if empty(rect) {
-        screen.contains(Point { x: rect.left, y: rect.top })
-    } else {
-        clipped(screen, rect).is_some()
-    }
-}
-
-/// 見つかったかと旗から、MonitorFrom* の答え (最後のエラーは変えない)。
-///
-/// # 契約
-/// - 後: 見つかったか旗が Screen なら画面、他は NULL @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-const fn chosen(found: bool, default: Default) -> u32 {
-    match (found, default) {
-        (true, Default::Null | Default::Screen) | (false, Default::Screen) => PRIMARY,
-        (false, Default::Null) => 0,
-    }
+/// 問い合わせの借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let user: &User = user;
+    let screen = user.desktop.screen();
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    View { screen, work: super::spi::work_area(screen), windows: &user.windows, strays, guest: Guest::new(env, process) }
 }
 
 /// # 契約
@@ -138,7 +53,7 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (H
     if dc.0 != 0 {
         return Err(unsupported(API, User32Case::EnumWithDc));
     }
-    let screen = desktop_rect(ctx.dll().desktop.screen());
+    let screen = screen_rect(ctx.dll().desktop.screen());
     let rect = if clip.get() == 0 {
         screen
     } else {
@@ -155,112 +70,13 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (H
 }
 
 /// # 契約
-/// - 拒む: [`get_monitor_info`] の拒む引数なら `End`
-/// - 後: A 版の [`get_monitor_info`] @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_monitor_info`] と同じ
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmonitor, Va)) -> Result<Reply, End>)]
-fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Result<Reply, End> {
-    get_monitor_info(ctx, "GetMonitorInfoA", Encoding::Ansi, args)
-}
-
-/// # 契約
-/// - 拒む: [`get_monitor_info`] の拒む引数なら `End`
-/// - 後: W 版の [`get_monitor_info`] @test(sake::guests monitorw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_monitor_info`] と同じ
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmonitor, Va)) -> Result<Reply, End>)]
-fn get_monitor_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Result<Reply, End> {
-    get_monitor_info(ctx, "GetMonitorInfoW", Encoding::Wide, args)
-}
-
-/// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が [`info_form`] の受ける値でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (装置名つきの形なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hmonitor, Va)) -> Result<Reply, End>)]
-fn get_monitor_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (monitor, info): (Hmonitor, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if monitor.0 != PRIMARY {
-        return ctx.fail(WinError::INVALID_MONITOR_HANDLE, FALSE);
-    }
-    let size = match ctx.read_or_raise::<[u8; 4]>(info)? {
-        Ok(bytes) => u32::from_le_bytes(bytes),
-        Err(reply) => return Ok(reply),
-    };
-    let Some(form) = info_form(encoding, size) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
-    let screen = ctx.dll().desktop.screen();
-    let work = super::spi::work_area(screen).ok_or(unsupported(api, User32Case::UnmeasuredWorkArea))?;
-    let mut bytes = Vec::with_capacity(100);
-    bytes.extend_from_slice(&desktop_rect(screen).bytes());
-    bytes.extend_from_slice(&work.bytes());
-    bytes.extend_from_slice(&FLAG_PRIMARY.to_le_bytes());
-    match (form, encoding) {
-        (InfoForm::Plain, _) => {}
-        (InfoForm::WithDevice, Encoding::Ansi) => bytes.extend_from_slice(DEVICE),
-        (InfoForm::WithDevice, Encoding::Wide) => bytes.extend(DEVICE.iter().flat_map(|&byte| u16::from(byte).to_le_bytes())),
-    }
-    match abi::write_bytes(ctx.core().process, ctx.env(), info.wrapping_add(4), &bytes).or_raise(at)? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// 旗を確かめ、見つかったかから答える。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は [`chosen`] (最後のエラーは変えない) @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, bool, u32) -> Result<Reply, End>)]
-fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply, End> {
-    match default_of(flags) {
-        Some(default) => Ok(Reply::Return(chosen(found, default))),
+/// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は点が画面にあるかと旗の答え (最後のエラーは変えない) @test(sake::translated guest::monitors::the_translated_run_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
+fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
+    let found = screen_rect(ctx.dll().desktop.screen()).contains(Point { x: x.0, y: y.0 });
+    match chosen_for(found, flags.0) {
+        Some(monitor) => Ok(Reply::Return(monitor)),
         None => ctx.fail(WinError::INVALID_FLAGS, 0),
     }
 }
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 点が画面にあるかと旗から [`answer`] @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
-fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
-    let found = desktop_rect(ctx.dll().desktop.screen()).contains(Point { x: x.0, y: y.0 });
-    answer(ctx, found, flags.0)
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
-fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (Va, Flags)) -> Result<Reply, End> {
-    if default_of(flags.0).is_none() {
-        return ctx.fail(WinError::INVALID_FLAGS, 0);
-    }
-    match ctx.read_or_raise::<Rect>(rect)? {
-        Ok(rect) => {
-            let found = on_screen(desktop_rect(ctx.dll().desktop.screen()), rect);
-            answer(ctx, found, flags.0)
-        }
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 旗が 0・1・2 でなければ (無い窓でも) ERROR_INVALID_FLAGS で NULL。NULL の窓は旗から [`answer`] (見つからない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は窓の矩形が [`on_screen`] かと旗から [`answer`] @test(sake::translated guest::monitors::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
-fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
-    if default_of(flags.0).is_none() {
-        return ctx.fail(WinError::INVALID_FLAGS, 0);
-    }
-    if hwnd.0 == 0 {
-        return answer(ctx, false, flags.0);
-    }
-    let Some(window) = ctx.dll().window(hwnd.0) else {
-        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
-    };
-    let found = on_screen(desktop_rect(ctx.dll().desktop.screen()), window.window);
-    answer(ctx, found, flags.0)
-}
-
-#[cfg(kani)]
-mod proofs;

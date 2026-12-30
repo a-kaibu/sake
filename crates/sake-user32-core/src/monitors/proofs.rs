@@ -1,6 +1,8 @@
 //! GetMonitorInfo の構造体の大きさ。
 
-use super::{Encoding, InfoForm, info_form};
+use sake_kernel32_core::encoding::Encoding;
+
+use super::{InfoForm, info_form};
 
 /// 40 はどちらの文字種でも装置名なし、A 版の 72 と W 版の 104 だけが装置名つき、他は無効な引数。任意の大きさ。
 #[kani::proof]
