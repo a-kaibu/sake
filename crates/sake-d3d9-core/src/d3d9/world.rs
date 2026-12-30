@@ -8,8 +8,8 @@ use sake_winapi::step::{Answer, Halt};
 use super::bits::A8R8G8B8;
 use super::calling::Calling;
 use super::device::Device;
-use super::image::{Image, POOL_DEFAULT};
-use super::object::{Buffer, Kind, Private, Surface};
+use super::image::{Image, POOL_DEFAULT, Pixels};
+use super::object::{Buffer, Kind, Private, Surface, VolumeLevel};
 use super::state::State;
 use super::surface::Shape;
 use super::texture::{Form, Request, Texture};
@@ -19,6 +19,8 @@ pub(super) const DEVICE: u32 = 1;
 pub(super) const AT: u32 = 0x1000;
 /// 読み書きできない番地。
 pub(super) const NOWHERE: u32 = 8;
+/// テクスチャと面の画素の先頭。
+pub(super) const MEMORY: u32 = 0x3000;
 const LENGTH: usize = 0x3000;
 
 /// 装置を一つ持つ表と、`AT` からの 0 のメモリ。
@@ -90,6 +92,27 @@ pub(super) fn textured(at: u32, pool: u32, usage: u32) -> World {
     let request = Request { form: Form::Flat, shape, levels: 1 };
     let texture = Texture::new((DEVICE, None), request, vec![Image::hosted(shape).expect("面の大きさ")]);
     let level = Kind::Surface(Surface::Level { texture: at, face: 0, level: 0 });
+    World::with([(at, Kind::Texture(texture)), (at.wrapping_add(1), level)])
+}
+
+/// 画素をゲストのメモリの `MEMORY` に置いた、4×4 の面。
+fn backed(pool: u32, usage: u32, depth: u32) -> (Shape, Image) {
+    let shape = Shape { format: A8R8G8B8, usage, pool, width: 4, height: 4, depth };
+    (shape, Image::new(shape, Pixels::Guest(Va::new(MEMORY))))
+}
+
+/// ゲストのメモリに画素を置いた、装置の面。
+pub(super) fn plain(pool: u32) -> Kind {
+    Kind::Surface(Surface::Own { device: DEVICE, image: backed(pool, 0, 1).1 })
+}
+
+/// 装置と、番地 `at` の 1 段のテクスチャ (形 `form`、画素はゲストのメモリ) と、次の番地のその段のオブジェクトを持つ表。
+pub(super) fn locked_texture(at: u32, form: Form, pool: u32, usage: u32) -> World {
+    let depth = if form == Form::Volume { 2 } else { 1 };
+    let (shape, image) = backed(pool, usage, depth);
+    let images = core::iter::once(image).chain((1..form.faces()).map(|_| backed(pool, usage, depth).1)).collect();
+    let texture = Texture::new((DEVICE, Some(Va::new(MEMORY))), Request { form, shape, levels: 1 }, images);
+    let level = if form == Form::Volume { Kind::Volume(VolumeLevel { texture: at, level: 0 }) } else { Kind::Surface(Surface::Level { texture: at, face: 0, level: 0 }) };
     World::with([(at, Kind::Texture(texture)), (at.wrapping_add(1), level)])
 }
 

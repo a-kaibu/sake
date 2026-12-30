@@ -18,6 +18,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
+use super::made::ended;
 use sake::win::state;
 use sake_d3d9_core::d3d9::draw::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
 use sake_d3d9_core::d3d9::tally::Samples;
@@ -31,7 +32,7 @@ use sake_d3d9_core::d3d9::window::{Held, Miss, Run};
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(Shape, Rc<Vec<u8>>), End>)]
 fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) -> Result<(Shape, Rc<Vec<u8>>), End> {
     let spot = Spot::Level(texture, Place::FIRST);
-    let level = spot.image(ctx.dll(), api)?;
+    let level = spot.image(&ctx.dll().objects).map_err(|halt| ended(api, halt))?;
     let shape = level.shape;
     if shape.pool != POOL_MANAGED || !level.idle() {
         let in_memory = level.memory().is_some();
