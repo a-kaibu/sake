@@ -51,7 +51,6 @@ fn usable(page: u32) -> Option<bool> {
 /// 関数を登録するか外す。関数が NULL なら、Ctrl+C を無視する印を立てるか下ろす。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(sake::guests signal::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -72,7 +71,6 @@ pub fn set_console_ctrl_handler(state: &mut dyn Attached, (handler, add): (CodeA
 /// コンソールの `side` のコードページを返す。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: コンソールがあればコードページ (最後のエラーは変えない)。無ければ 0 と ERROR_INVALID_HANDLE @test(sake::guests conpages::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows)
 fn answer_page(state: &mut dyn Attached, side: Side) -> Result<Answer, Halt> {
     Ok(match state.pages() {
@@ -129,7 +127,6 @@ pub fn set_console_output_cp(state: &mut dyn Attached, (page,): (CodePageNumber,
 /// コンソールの入力のコードページ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: コンソールがあれば入力のコードページ、無ければ 0 と ERROR_INVALID_HANDLE @test(sake::guests concode::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -141,7 +138,6 @@ pub fn get_console_cp(state: &mut dyn Attached, (): ()) -> Result<Answer, Halt> 
 /// コンソールの出力のコードページ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: コンソールがあれば出力のコードページ、無ければ 0 と ERROR_INVALID_HANDLE @test(sake::guests concode::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows)
 ///
 /// # Errors
