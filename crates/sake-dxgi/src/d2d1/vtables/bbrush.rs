@@ -1,6 +1,5 @@
 //! ビットマップのブラシの表。並びの約束は [`super`] と同じ。
 
-use sake_d3d11_core::lives::Id;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -23,7 +22,7 @@ pub static ID2D1BITMAPBRUSH: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::QueryInterface", query_interface)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::AddRef", narrow pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::Release", narrow step(droppings) Release<Id>)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::Release", narrow step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetTransform", narrow pure(values) brush_values::set_transform)),

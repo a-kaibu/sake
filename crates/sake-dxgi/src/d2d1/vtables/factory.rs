@@ -1,6 +1,5 @@
 //! 工場の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
-use sake_d3d11_core::lives::Id;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -24,7 +23,7 @@ pub static ID2D1FACTORY2: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1Factory2::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::Release", step(droppings) Release<Id>)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::ReloadSystemMetrics", portable reload_system_metrics)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::GetDesktopDpi", portable get_desktop_dpi)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRectangleGeometry", step(shaper) CreateRectangleGeometry)),

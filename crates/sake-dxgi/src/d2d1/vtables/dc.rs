@@ -1,6 +1,5 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
-use sake_d3d11_core::lives::Id;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -33,7 +32,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", step(droppings) Release<Id>)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),

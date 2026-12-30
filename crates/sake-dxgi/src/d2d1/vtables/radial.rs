@@ -2,7 +2,6 @@
 
 
 
-use sake_d3d11_core::lives::Id;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -22,7 +21,7 @@ pub static ID2D1RADIALGRADIENTBRUSH: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::QueryInterface", query_interface)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::AddRef", narrow pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::Release", narrow step(droppings) Release<Id>)),
+        Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::Release", narrow step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
         Slot::Api(api!(D2d1, "ID2D1RadialGradientBrush::SetTransform", narrow pure(values) brush_values::set_transform)),

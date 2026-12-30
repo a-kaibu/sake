@@ -15,7 +15,6 @@ use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::ole32::shared::Dropped;
-use sake_d3d11_core::lives::Id;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d2d1_core::release::{Cleanup, Droppings, Effect, Going, Lowered, Releasing, released};
 use sake_save::Save;
@@ -94,8 +93,8 @@ pub(in crate::d2d1) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,
 }
 
 /// 後始末 `effects` を順にする。
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Vec<Effect<Id>>) -> Result<(), End>)]
-fn discard(ctx: &mut Ctx<'_, '_, D2d1>, effects: Vec<Effect<Id>>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Vec<Effect>) -> Result<(), End>)]
+fn discard(ctx: &mut Ctx<'_, '_, D2d1>, effects: Vec<Effect>) -> Result<(), End> {
     for effect in effects {
         match effect {
             Effect::Free(face) => ctx.free_com_object(face)?,
@@ -105,7 +104,7 @@ fn discard(ctx: &mut Ctx<'_, '_, D2d1>, effects: Vec<Effect<Id>>) -> Result<(), 
     Ok(())
 }
 
-impl Carry<D2d1> for Cleanup<Id> {
+impl Carry<D2d1> for Cleanup {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
         match self {
             Cleanup::Discard(effects) => {
@@ -121,8 +120,8 @@ impl Carry<D2d1> for Cleanup<Id> {
     }
 }
 
-impl Releasing<Id> for D2d1 {
-    fn going(&self, at: u32) -> Option<Going<Id>> {
+impl Releasing for D2d1 {
+    fn going(&self, at: u32) -> Option<Going> {
         let object = self.objects.kind_ref(at)?;
         Some(Going { holds: object.holds(), shares: object.shares(), outside: object.outside(), returns: object.returns() })
     }
@@ -140,7 +139,7 @@ impl Releasing<Id> for D2d1 {
 }
 
 #[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Droppings)]
-pub fn droppings<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Droppings<'a, Id> {
+pub fn droppings<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Droppings<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Droppings { objects: dll, guest: Guest::new(env, process) }

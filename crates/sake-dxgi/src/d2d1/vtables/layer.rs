@@ -1,6 +1,5 @@
 //! ID2D1Layer の仮想関数の表。
 
-use sake_d3d11_core::lives::Id;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -20,7 +19,7 @@ pub static ID2D1LAYER: Interface = Interface {
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1Layer::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1Layer::AddRef", pure(counting) add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Layer::Release", step(droppings) Release<Id>)),
+        Slot::Api(api!(D2d1, "ID2D1Layer::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1Layer::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1Layer::GetSize", narrow pure(values) brush_values::get_layer_size)),
     ],
