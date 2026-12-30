@@ -36,6 +36,7 @@ pub(crate) struct World {
     /// 開いたファイルの表と、記憶域の答え。
     pub(crate) table: Files,
     pub(crate) storage: Result<(), StorageError>,
+    pub(crate) finds: crate::searching::finds::Finds,
 }
 
 pub(crate) fn path(parts: &[&str]) -> HostPath {
@@ -46,8 +47,8 @@ impl World {
     pub(crate) fn new(name: &str, found: Result<Kind, WinError>) -> World {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut memory: BTreeMap<u32, u8> = (NAME..).zip(terminated(&units)).collect();
-        memory.extend((OUT..).take(256).map(|at| (at, 0xAA)));
-        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new(), marks: BTreeMap::new(), changes: Vec::new(), table: Files::default(), storage: Ok(()) }
+        memory.extend((OUT..).take(0x400).map(|at| (at, 0xAA)));
+        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new(), marks: BTreeMap::new(), changes: Vec::new(), table: Files::default(), storage: Ok(()), finds: crate::searching::finds::Finds::default() }
     }
 
     fn word(&mut self, offset: u32) -> u32 {
