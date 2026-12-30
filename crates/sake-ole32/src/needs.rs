@@ -86,3 +86,6 @@ pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Guest<'a> {
     let process = ctx.process();
     Guest::new(ctx.env(), process)
 }
+
+/// 状態を借りない関数のビュー。
+pub(crate) const fn unit(_: &mut Ctx<'_, '_, Ole32>) {}
