@@ -17,6 +17,7 @@ use crate::vector::{self, Route};
 mod cameras;
 mod matrices;
 mod planes;
+mod stack;
 mod target;
 #[cfg(test)]
 mod tests;
@@ -25,6 +26,7 @@ mod vectors;
 pub use cameras::*;
 pub use matrices::*;
 pub use planes::*;
+pub use stack::*;
 pub use target::Target;
 pub use vectors::*;
 
