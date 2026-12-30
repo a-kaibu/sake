@@ -9,11 +9,13 @@ use sake_save::Save;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::FdSetAt;
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
 use super::blocking::{Blocking, Flow, Tried, blocking};
 use super::waiting::{Call, Waiting};
-use super::listed::read_set;
+use super::listed::{member_at, read_set};
 use super::failed;
 use crate::cases::Ws2_32Case;
 use crate::socket::Lookup;
@@ -21,7 +23,7 @@ use crate::winsock::select::{Interest, Listed, SETS, Timeval, deadline};
 
 blocking!(
     /// `select(無視する数, 読む集合, 書く集合, 例外の集合, 期限)`。
-    Select, (Number, Va, Va, Va, Va), select
+    Select, (Number, FdSetAt, FdSetAt, FdSetAt, Va), select
 );
 
 /// 見ているソケット。
@@ -36,7 +38,7 @@ pub struct Member {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Selection {
     /// 読む・書く・例外の集合の番地 (NULL は無い)。
-    sets: [Va; 3],
+    sets: [FdSetAt; 3],
     /// 呼び出したときの各集合の番号 (重なりは無い)。
     listed: Listed,
     members: Vec<Member>,
@@ -44,7 +46,7 @@ pub struct Selection {
     until: Option<u64>,
 }
 
-fn select(state: &mut Blocking<'_>, (_, read, write, except, timeout): (Number, Va, Va, Va, Va)) -> Result<Flow, Halt> {
+fn select(state: &mut Blocking<'_>, (_, read, write, except, timeout): (Number, FdSetAt, FdSetAt, FdSetAt, Va)) -> Result<Flow, Halt> {
     let sets = [read, write, except];
     let listed = Listed { read: read_set(&mut state.guest, read)?, write: read_set(&mut state.guest, write)?, except: read_set(&mut state.guest, except)? };
     let mut members = Vec::new();
@@ -93,17 +95,21 @@ pub(super) fn selecting(state: &mut Blocking<'_>, selection: Selection) -> Resul
     }
     let (chosen, total) = selection.listed.chosen(&met);
     for (set, out) in SETS.into_iter().zip(selection.sets) {
+        let (out, width) = (out.at(), out.width());
         if out.get() == 0 {
             continue;
         }
         let mut bytes = Vec::new();
-        for socket in chosen.of(set) {
-            bytes.extend_from_slice(&socket.to_le_bytes());
+        for &socket in chosen.of(set) {
+            match width {
+                Word::Narrow => bytes.extend_from_slice(&socket.to_le_bytes()),
+                Word::Wide => bytes.extend_from_slice(&u64::from(socket).to_le_bytes()),
+            }
         }
         let count = u32::try_from(chosen.of(set).len()).map_err(|_| Halt::Broken(Broken::State("集合の数")))?;
         refuse_fault(state.guest.write(out, &count.to_le_bytes()), Ws2_32Case::SocketBadPointer)?;
         if !bytes.is_empty() {
-            refuse_fault(state.guest.write(out.wrapping_add(4), &bytes), Ws2_32Case::SocketBadPointer)?;
+            refuse_fault(state.guest.write(out.wrapping_add(member_at(width, 0)), &bytes), Ws2_32Case::SocketBadPointer)?;
         }
     }
     Ok(Tried::done(Answer::fail(WinError::SUCCESS, total)))

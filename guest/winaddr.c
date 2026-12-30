@@ -15,7 +15,7 @@ typedef struct Info {
     int family;
     int socktype;
     int protocol;
-    DWORD length;
+    __SIZE_TYPE__ length;
     char *canonical;
     unsigned char *address;
     struct Info *next;
@@ -116,8 +116,8 @@ void entry(void) {
     LOAD(startup, Startup, "WSAStartup");
     LOAD(last_error, Error, "WSAGetLastError");
     LOAD(set_error, SetError, "WSASetLastError");
-    LOAD(resolve, Resolve, "getaddrinfo");
-    LOAD(release, Release, "freeaddrinfo");
+    resolve = (Resolve)GetProcAddress(ws2, "getaddrinfo");
+    release = (Release)GetProcAddress(ws2, "freeaddrinfo");
     static unsigned char data[512];
     DWORD size = sizeof(host) - 1;
     ComputerName computer = (ComputerName)GetProcAddress(LoadLibraryA("kernel32.dll"), "GetComputerNameExW");

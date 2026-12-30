@@ -2,7 +2,10 @@
 
 use super::{Refused, Unmeasured};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
+use sake_d3d11_core::lives::Id;
+use sake_save::Save;
 use sake_vector::form::Format;
+use sake_vector::real::Real;
 
 /// D2D1_BITMAP_OPTIONS_TARGET。
 pub const TARGET: u32 = 1;
@@ -86,3 +89,21 @@ pub fn judge(Surface { format, bind }: Surface, asked: Option<Asked>) -> Result<
 
 #[cfg(test)]
 mod tests;
+
+/// 面のビットマップが持つ、面の参照の数。
+pub const SURFACE_REFS: u32 = 2;
+
+/// 面のビットマップ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Shared {
+    /// 面の資源 (dxgi のオブジェクトの表の番号)。
+    pub surface: Id,
+    /// 画素の幅と高さ。
+    pub pixels: [u32; 2],
+    /// 形式と透けの扱い。
+    pub format: Format,
+    /// 横と縦の一インチの点の数 (渡された値のまま)。
+    pub dots: [Real; 2],
+    /// D2D1_BITMAP_OPTIONS。
+    pub options: u32,
+}

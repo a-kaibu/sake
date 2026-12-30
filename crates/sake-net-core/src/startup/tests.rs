@@ -1,5 +1,6 @@
 //! `negotiate` の性質。
 
+use sake_winapi::word::Word;
 use super::{HIGHEST, Negotiated, negotiate};
 use proptest::prelude::*;
 
@@ -22,7 +23,10 @@ proptest! {
     #[test]
     fn wsadata_is_written_at_its_offsets(data: u32, version: u16, max_sockets: u16, max_udp: u16) {
         let negotiated = Negotiated { version, max_sockets, max_udp, supported: true };
-        let [(head_at, head), (status_at, status), (limits_at, limits)] = negotiated.writes(data);
+        let [(head_at, head), (status_at, status), (limits_at, limits)] = negotiated.writes(data, Word::Narrow);
+        let [(wide_head, versions), (description_at, _), (wide_status, _)] = negotiated.writes(data, Word::Wide);
+        prop_assert_eq!([wide_head, description_at, wide_status], [data, data.wrapping_add(16), data.wrapping_add(273)]);
+        prop_assert_eq!(versions.len(), 8);
         prop_assert_eq!([head_at, status_at, limits_at], [data, data.wrapping_add(261), data.wrapping_add(390)]);
         let start = [version.to_le_bytes(), HIGHEST.to_le_bytes()].concat();
         prop_assert_eq!(head.get(..4), Some(start.as_slice()));

@@ -27,5 +27,7 @@ sake_core::cases! {
         OutsideSlots = "段の持つ口の外の番号",
         HalfRange = "定数の見せる範囲の、最初と数の片方だけの NULL",
         BufferBind = "口の種類の旗の無いバッファ",
+        ClassLinkage = "シェーダのクラスの結び付き",
+        NotShader = "段の合うシェーダか頂点の並びでないオブジェクト",
     }
 }

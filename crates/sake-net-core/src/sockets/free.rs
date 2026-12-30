@@ -3,11 +3,31 @@
 use sake_winapi::alloc::Release;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
+use sake_save::Save;
+use sake_winapi::portable::AddrInfoAt;
+use sake_winapi::word::Word;
 
 use crate::cases::Ws2_32Case;
 
-/// ADDRINFOA の `ai_next` の位置。
-const NEXT: u32 = 28;
+/// 幅 `width` の ADDRINFOA の `ai_next` の位置。
+const fn next_at(wide: bool) -> u32 {
+    if wide { 40 } else { 28 }
+}
+
+/// 次に返すブロックと、呼んだプログラムの幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Freeing {
+    next: u32,
+    wide: bool,
+}
+
+impl Freeing {
+    /// 32 ビットのプログラムの、次に返すブロック `next`。
+    #[cfg(test)]
+    pub(crate) const fn narrow(next: u32) -> Self {
+        Self { next, wide: false }
+    }
+}
 
 /// 扱わない番地。
 fn bad() -> Halt {
@@ -15,31 +35,31 @@ fn bad() -> Halt {
 }
 
 /// ブロック `at` の次を読んでから `at` を返す頼み。
-fn release(guest: &mut Guest<'_>, at: u32) -> Result<Step<Release, u32>, Halt> {
+fn release(guest: &mut Guest<'_>, at: u32, wide: bool) -> Result<Step<Release, Freeing>, Halt> {
     if at == 0 {
         return Ok(Step::Done(Answer::new(0)));
     }
-    let next = refuse_fault(guest.read::<4>(Va::new(at.wrapping_add(NEXT))), Ws2_32Case::ResolveBadPointer)?;
-    Ok(Step::Ask(Release { block: at }, u32::from_le_bytes(next)))
+    let next = refuse_fault(guest.read::<4>(Va::new(at.wrapping_add(next_at(wide)))), Ws2_32Case::ResolveBadPointer)?;
+    Ok(Step::Ask(Release { block: at }, Freeing { next: u32::from_le_bytes(next), wide }))
 }
 
 /// `freeaddrinfo(答え)`。最後のエラーは変えない。
 pub struct FreeAddrInfo;
 
 impl Operation for FreeAddrInfo {
-    type Args = (Va,);
+    type Args = (AddrInfoAt,);
     type State<'a> = Guest<'a>;
     type Ask = Release;
-    type Next = u32;
+    type Next = Freeing;
 
-    fn start(mut guest: Guest<'_>, (found,): (Va,)) -> Result<Step<Release, u32>, Halt> {
-        release(&mut guest, found.get())
+    fn start(mut guest: Guest<'_>, (found,): (AddrInfoAt,)) -> Result<Step<Release, Freeing>, Halt> {
+        release(&mut guest, found.at().get(), found.width() == Word::Wide)
     }
 
-    fn resume(mut guest: Guest<'_>, next: u32, freed: bool) -> Result<Step<Release, u32>, Halt> {
+    fn resume(mut guest: Guest<'_>, Freeing { next, wide }: Freeing, freed: bool) -> Result<Step<Release, Freeing>, Halt> {
         if !freed {
             return Err(bad());
         }
-        release(&mut guest, next)
+        release(&mut guest, next, wide)
     }
 }

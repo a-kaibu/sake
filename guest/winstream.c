@@ -6,7 +6,7 @@
  */
 #include "row.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 typedef void *HMODULE;
 typedef unsigned short WORD;
 
@@ -136,7 +136,7 @@ static void accepted(const char *label, SOCKET listener, SOCKET *out_socket, int
     *out_socket = got;
     add_text(label);
     add('=');
-    add_text(got == 0xFFFFFFFFu ? "invalid" : "socket");
+    add_text(got == (SOCKET)-1 ? "invalid" : "socket");
     if (error != (int)MARK) {
         add('!');
         add_number((DWORD)error);

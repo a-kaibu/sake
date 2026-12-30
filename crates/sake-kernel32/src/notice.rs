@@ -23,17 +23,6 @@ fn replied<T>(ctx: &Ctx<'_, '_, Kernel32>, outcome: Result<T, Halt>) -> Result<R
     }
 }
 
-/// [`Sheet`] の操作の、値を返さない失敗。
-fn ran(ctx: &Ctx<'_, '_, Kernel32>, outcome: Result<(), Halt>) -> Result<(), End> {
-    replied(ctx, outcome)?.map_err(|_| sake::win::state("メモリに触れない操作が例外になった"))
-}
-
-/// [`notice::area`]。
-pub(super) fn area(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<Area, Reply>, End> {
-    let outcome = notice::area(ctx, at);
-    replied(ctx, outcome)
-}
-
 /// [`notice::begun`]。
 pub(super) fn begun(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<Area, Reply>, End> {
     let outcome = notice::begun(ctx, at);
@@ -44,18 +33,6 @@ pub(super) fn begun(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<A
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, area: Option<Area>, reading: bool) -> Result<Result<Option<Notice>, WinError>, End> {
     let outcome = notice::placed(ctx, area, reading);
     replied(ctx, outcome)?.map_err(|_| sake::win::state("要求を始める操作が例外になった"))
-}
-
-/// [`notice::kept`]。
-pub(super) fn kept(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<(), End> {
-    let outcome = notice::kept(ctx, notice);
-    ran(ctx, outcome)
-}
-
-/// [`notice::left`]。
-pub(super) fn left(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<(), End> {
-    let outcome = notice::left(ctx, notice);
-    ran(ctx, outcome)
 }
 
 /// [`notice::finished`]。

@@ -15,6 +15,7 @@ use crate::hint::HintRect;
 use crate::shared::Shared;
 use crate::surface::{Aim, Seen, Target, Usage};
 
+pub mod address;
 pub mod calls;
 mod contexts;
 mod formats;
