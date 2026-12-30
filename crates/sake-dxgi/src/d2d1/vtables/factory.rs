@@ -11,7 +11,8 @@ use sake_d2d1_core::unknown::add_ref;
 use sake_d2d1_core::wictarget::CreateWicRenderTarget;
 use sake_d2d1_core::made::CreateDevice;
 use sake_d2d1_core::made::{CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
-use crate::d2d1::straight::create_surface_target;
+use crate::d2d1::surface::surfacing;
+use sake_d2d1_core::surfaces::CreateSurfaceTarget;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::made::shaper;
@@ -37,7 +38,7 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock", narrow step(shaper) CreateDrawingStateBlock)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateWicBitmapRenderTarget", narrow step(shaper) CreateWicRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateHwndRenderTarget", narrow step(hosted) CreateHwndRenderTarget)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", create_surface_target)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", narrow step(surfacing) CreateSurfaceTarget)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDCRenderTarget", narrow step(hosted) CreateDcRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice", narrow step(shaper) CreateDevice)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle1", step(shaper) CreateStrokeStyle1)),

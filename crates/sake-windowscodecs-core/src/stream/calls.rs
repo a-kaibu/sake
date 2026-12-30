@@ -20,6 +20,11 @@ pub trait Flows {
     fn set(&mut self, at: u32, flow: Flow) -> bool;
 }
 
+/// IWICStream `this` の中の流れ。
+pub(super) fn flow_of(flows: &dyn Flows, this: ComObject) -> Result<Flow, Halt> {
+    flows.flow(this.0).ok_or_else(foreign)
+}
+
 /// 初期化の方法の借りる状態。
 pub struct Opening<'a> {
     /// 中の流れ。
@@ -32,7 +37,7 @@ pub struct Opening<'a> {
 /// - 拒む: IWICStream でなければ `NotWicObject` で止まる
 /// - 後: 番地の NULL は大きさが 0 でも E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は番地からの `size` バイトの流れにして S_OK (写さない) @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake_windowscodecs_core::stream::calls::tests::memory_opens_once)
 pub fn initialize_from_memory(state: Opening<'_>, (this, start, size): (ComObject, Va, DataLength)) -> Result<Answer, Halt> {
-    let flow = state.flows.flow(this.0).ok_or_else(foreign)?;
+    let flow = flow_of(state.flows, this)?;
     let laid = Flow::Memory { start: start.get(), size: size.0, at: Spot::At(0) };
     let opened = given(start.get()).and_then(|()| if flow == Flow::New { Ok(()) } else { Err(Refusal::WrongState) });
     match opened {
