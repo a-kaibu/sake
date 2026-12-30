@@ -33,16 +33,13 @@ mod create;
 pub(in crate::d3d9) use sake_d3d9_core::d3d9::texture::{Form, Numbers, Place, Request, Texture};
 pub(in crate::d3d9) use create::*;
 
-/// D3DUSAGE_AUTOGENMIPMAP。
-pub(super) const USAGE_AUTOGEN: u32 = 0x400;
+pub(super) use sake_d3d9_core::d3d9::image::{LARGEST, USAGE_AUTOGEN};
 /// 段を自動で作る描く先。
 const AUTOGEN_TARGET: u32 = USAGE_AUTOGEN | USAGE_RENDERTARGET;
 /// D3DUSAGE_DYNAMIC。
 pub(super) const USAGE_DYNAMIC: u32 = 0x200;
 /// D3DUSAGE_DYNAMIC と D3DUSAGE_RENDERTARGET の組。
 const DYNAMIC_TARGET: u32 = USAGE_DYNAMIC | USAGE_RENDERTARGET;
-/// テクスチャの一辺の最大 (D3DCAPS9 の MaxTextureWidth)。
-pub(super) const LARGEST: u32 = 0x4000;
 /// D3DRTYPE_TEXTURE。
 const TYPE_TEXTURE: u32 = 3;
 /// D3DRTYPE_CUBETEXTURE。

@@ -12,10 +12,15 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
 
 mod others;
+mod shapes;
 #[cfg(test)]
 mod tests;
 
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
+pub use shapes::{
+    Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
+    CreateStrokeStyle, CreateStrokeStyle1, CreateTransformedGeometry, Factories, Shape, Shaper,
+};
 
 /// S_OK。
 const S_OK: u32 = 0;
@@ -98,8 +103,11 @@ pub struct Placed {
     out: u32,
 }
 
-/// 作る方法の一手。
-type Made = Result<Step<Keeping, Placed>, Halt>;
+/// 作る方法の一手。区画を頼むのは `Request`。
+type Built<Request> = Result<Step<Request, Placed>, Halt>;
+
+/// ブラシとレイヤーを作る方法の一手。
+type Made = Built<Keeping>;
 
 /// 番地 `this` の描画先の装置。
 fn device(maker: &Maker<'_>, this: ComObject) -> Result<u32, Halt> {
@@ -126,8 +134,8 @@ const fn ask(device: u32, kept: Kept, out: Va) -> Made {
 }
 
 /// 作った物のポインタを出力先に書いて S_OK。
-fn placed(mut maker: Maker<'_>, placed: Placed, address: u32) -> Made {
-    maker.guest.write(Va::new(placed.out), &address.to_le_bytes())?;
+fn placed<Request: Ask>(mut guest: Guest<'_>, placed: Placed, address: u32) -> Built<Request> {
+    guest.write(Va::new(placed.out), &address.to_le_bytes())?;
     Ok(Step::Done(Answer::new(S_OK)))
 }
 
@@ -152,7 +160,7 @@ impl Operation for CreateSolidColorBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -178,7 +186,7 @@ impl Operation for CreateLinearGradientBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -208,6 +216,6 @@ impl Operation for CreateRadialGradientBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
