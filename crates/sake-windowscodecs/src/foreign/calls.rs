@@ -89,3 +89,11 @@ pub(super) fn format_in(api: &'static str, contents: &[Vec<u8>]) -> Result<Forma
 pub(super) const fn failed(result: u32) -> bool {
     result & 0x8000_0000 != 0
 }
+
+/// WICRect の四つの語のバイト。
+///
+/// # 契約
+/// - 後: X・Y・Width・Height の順の 16 バイト @test(sake::guests wicguest::the_default_host_matches_windows)
+pub(super) fn rect_bytes(words: [u32; 4]) -> Vec<u8> {
+    words.iter().flat_map(|word| word.to_le_bytes()).collect()
+}

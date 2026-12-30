@@ -11,6 +11,7 @@ use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
 use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes, pixels};
+use sake_windowscodecs_core::source::pixels::turned_out;
 pub(super) use sake_windowscodecs_core::source::pixels::CopyPixels;
 pub(super) use sake_windowscodecs_core::source::palettes::CopyPalette;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, Operation, Step, concluded, ended};
@@ -142,9 +143,27 @@ pub(super) fn copy_palette_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: Co
     concluded(ctx, API, outcome)
 }
 
-/// CopyPixels の頼みを行う。`Err` は呼び出しの全体の答え。
+/// CopyPixels の頼みのうち、ゲストを呼ばないものを行う。`Err` は呼び出しの全体の答え。
 fn fulfilled(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: pixels::Wanted) -> Result<Result<pixels::Supplied, Reply>, Halt> {
+    const API: &str = "IWICBitmapSource::CopyPixels";
     match wanted {
+        pixels::Wanted::Call(_) => Err(state("CopyPixels のゲストの呼び出し").into()),
+        pixels::Wanted::Alloc(size) => Ok(Ok(pixels::Supplied::Block(ctx.heap_alloc_zeroed(size)?))),
+        pixels::Wanted::Turn(copying) => {
+            let process = ctx.process();
+            let (_, _, _, env) = ctx.layers();
+            if let Err(halt) = turned_out(&mut Guest::new(env, process), copying) {
+                if copying.block != 0 {
+                    ctx.heap_return(copying.block, "向きの変換の置き場")?;
+                }
+                return Ok(Err(concluded(ctx, API, Err(halt))?));
+            }
+            Ok(Ok(pixels::Supplied::Done))
+        }
+        pixels::Wanted::Free(block) => {
+            ctx.heap_return(block, "向きの変換の置き場")?;
+            Ok(Ok(pixels::Supplied::Done))
+        }
         pixels::Wanted::Elsewhere(call) => {
             let pixels::Call { this, rect, stride, size, out } = call;
             if let Some(reply) = guest(ctx, this, foreign::Call(rect, stride, size, out.get()))? {
@@ -156,15 +175,21 @@ fn fulfilled(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: pixels::Wanted) -> Re
             })
         }
         pixels::Wanted::Copy { this, rect, format, stride, out } => {
-            let rows = rows(ctx, "IWICBitmapSource::CopyPixels", this, rect)?;
+            let rows = rows(ctx, API, this, rect)?;
             laid(ctx, &rows, (format, rect.size.width), (out, stride))?;
-            Ok(Ok(pixels::Supplied::Copied))
+            Ok(Ok(pixels::Supplied::Done))
         }
     }
 }
 
 impl Carry<Windowscodecs> for pixels::Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<pixels::Supplied, N>, End> {
+        if let Self::Call(invoke) = self {
+            return Ok(match Carry::<Windowscodecs>::carry(invoke, ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(pixels::Supplied::Returned(returned), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            });
+        }
         match fulfilled(ctx, self) {
             Ok(Ok(supplied)) => Ok(Carried::Now(supplied, keep)),
             Ok(Err(reply)) => Ok(Carried::Later(reply)),
@@ -172,8 +197,8 @@ impl Carry<Windowscodecs> for pixels::Wanted {
         }
     }
 
-    fn received(_: Arrived<'_>) -> Result<pixels::Supplied, End> {
-        Err(state("CopyPixels の頼みは後から届かない"))
+    fn received(arrived: Arrived<'_>) -> Result<pixels::Supplied, End> {
+        <Invoke as Carry<Windowscodecs>>::received(arrived).map(pixels::Supplied::Returned)
     }
 }
 
