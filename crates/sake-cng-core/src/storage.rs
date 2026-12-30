@@ -1,6 +1,7 @@
 //! 鍵の保管の提供者 (ncrypt の Microsoft Software Key Storage Provider): 開く答え、対応するアルゴリズムの表、
 //! 開いた提供者の表。全て Windows 実機 (guest/ncrypt.golden) で測った。
 
+use crate::{Placed, Pointers};
 use sake_ordered::BTreeSet;
 use sake_save::Save;
 
@@ -150,9 +151,6 @@ pub fn listed(Enumeration { operations, flags }: Enumeration) -> Result<Vec<&'st
     if found.is_empty() { Err(NOT_SUPPORTED) } else { Ok(found) }
 }
 
-/// NCryptAlgorithmName の一つのバイト数 (32 ビット)。
-const ENTRY: usize = 16;
-
 /// 番地 `base` に置く、`rows` の NCryptAlgorithmName の並びと、その後ろの名前。
 ///
 /// # 契約
@@ -160,21 +158,58 @@ const ENTRY: usize = 16;
 /// - 後: 各行は名前の番地・dwClass・dwAlgOperations・dwFlags (0) で、名前は終わりの 0 の付いた UTF-16
 ///   @test(a_listing_reads_back_from_its_base)
 #[must_use]
-pub fn listing(rows: &[&StorageAlgorithm], base: u32) -> Option<Vec<u8>> {
-    let mut entries = Vec::with_capacity(rows.len().saturating_mul(ENTRY));
-    let mut names = Vec::new();
-    let mut at = u32::try_from(rows.len().saturating_mul(ENTRY)).ok().and_then(|head| base.checked_add(head))?;
-    for row in rows {
-        entries.extend(at.to_le_bytes());
-        entries.extend(row.class.to_le_bytes());
-        entries.extend(row.operations.to_le_bytes());
-        entries.extend(0_u32.to_le_bytes());
-        let name: Vec<u8> = row.name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-        at = at.checked_add(u32::try_from(name.len()).ok()?)?;
-        names.extend(name);
+pub fn listing(rows: &[&StorageAlgorithm], Placed { base, pointers }: Placed) -> Option<Vec<u8>> {
+    // 番地の欄と三つの DWORD を、番地の幅にそろえた大きさ。
+    let entry = match pointers {
+        Pointers::Four => 16,
+        Pointers::Eight => 24,
+    };
+    let mut block = NameBlock::new(base, rows.len().saturating_mul(entry))?;
+    for (index, row) in rows.iter().enumerate() {
+        pointers.put(&mut block.entries, block.next);
+        block.entries.extend(row.class.to_le_bytes());
+        block.entries.extend(row.operations.to_le_bytes());
+        block.entries.extend(0_u32.to_le_bytes());
+        block.entries.resize(index.saturating_add(1).saturating_mul(entry), 0);
+        block.name(row.name)?;
     }
-    entries.extend(names);
-    Some(entries)
+    Some(block.joined())
+}
+
+/// 番地の欄を持つ行と、その後ろに置く名前を組み立てる途中。
+struct NameBlock {
+    /// 行。
+    entries: Vec<u8>,
+    /// 名前。
+    names: Vec<u8>,
+    /// 次の名前を置く番地。
+    next: u32,
+}
+
+impl NameBlock {
+    /// 番地 `base` に置く、行が `head` バイトの並び。
+    fn new(base: u32, head: usize) -> Option<Self> {
+        let next = u32::try_from(head).ok().and_then(|head| base.checked_add(head))?;
+        Some(Self { entries: Vec::with_capacity(head), names: Vec::new(), next })
+    }
+
+    /// 終わりの 0 の付いた UTF-16 の `name` を足す。
+    ///
+    /// # 契約
+    /// - 拒む: 番地が 32 ビットを越えるなら `None`
+    /// - 後: 次の番地が足したバイトの数だけ進む @test(a_listing_reads_back_from_its_base)
+    fn name(&mut self, name: &str) -> Option<()> {
+        let before = self.names.len();
+        self.names.extend(name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+        self.next = self.next.checked_add(u32::try_from(self.names.len().checked_sub(before)?).ok()?)?;
+        Some(())
+    }
+
+    /// 行の後ろに名前を続けた並び。
+    fn joined(mut self) -> Vec<u8> {
+        self.entries.append(&mut self.names);
+        self.entries
+    }
 }
 
 /// `NCryptEnumStorageProviders` が並べる提供者の名前。コメントは無い (NULL)。
@@ -186,29 +221,21 @@ pub const PROVIDERS: [&str; 5] = [
     "Microsoft Smart Card Key Storage Provider",
 ];
 
-/// NCryptProviderName の一つのバイト数 (32 ビット)。
-const PROVIDER_ENTRY: usize = 8;
-
 /// 番地 `base` に置く、[`PROVIDERS`] の NCryptProviderName の並びと、その後ろの名前。
 ///
 /// # 契約
 /// - 拒む: 番地が 32 ビットを越えるなら `None`
 /// - 後: 各行は名前の番地と NULL のコメントで、名前は終わりの 0 の付いた UTF-16 @test(a_provider_listing_reads_back_from_its_base)
 #[must_use]
-pub fn provider_listing(base: u32) -> Option<Vec<u8>> {
-    let head = PROVIDERS.len().saturating_mul(PROVIDER_ENTRY);
-    let mut entries = Vec::with_capacity(head);
-    let mut names = Vec::new();
-    let mut at = u32::try_from(head).ok().and_then(|head| base.checked_add(head))?;
+pub fn provider_listing(Placed { base, pointers }: Placed) -> Option<Vec<u8>> {
+    // 名前とコメントの二つの番地。
+    let mut block = NameBlock::new(base, PROVIDERS.len().saturating_mul(pointers.size().saturating_mul(2)))?;
     for name in PROVIDERS {
-        entries.extend(at.to_le_bytes());
-        entries.extend(0_u32.to_le_bytes());
-        let units: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-        at = at.checked_add(u32::try_from(units.len()).ok()?)?;
-        names.extend(units);
+        pointers.put(&mut block.entries, block.next);
+        pointers.put(&mut block.entries, 0);
+        block.name(name)?;
     }
-    entries.extend(names);
-    Some(entries)
+    Some(block.joined())
 }
 
 /// 開いた提供者の表。
