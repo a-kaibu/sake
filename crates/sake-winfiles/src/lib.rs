@@ -9,6 +9,7 @@ pub mod locking;
 pub mod longname;
 pub mod marking;
 pub mod path;
+pub mod opening;
 pub mod pipes;
 pub mod relocating;
 pub mod seek;
