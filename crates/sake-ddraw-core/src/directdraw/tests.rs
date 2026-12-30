@@ -1,13 +1,15 @@
 use proptest::prelude::*;
-use sake_winapi::args::{ComObject, Flags, Handle};
+use sake_winapi::args::{ComObject, Flags, Handle, Number};
 use sake_winapi::guest::Va;
 
 use super::calls;
 use super::mode::{DEFAULT_MODE, NOW_RATE, Shown, mode_desc};
 use crate::borrow::bench::{OUT, THIS, memory, run, table, word};
-use crate::codes::{DD_OK, DDERR_ALREADYINITIALIZED, DDERR_NOEXCLUSIVEMODE};
-use crate::faces::{DescForm, DrawVersion, Maker};
+use crate::codes::{DD_OK, DDERR_ALREADYINITIALIZED, DDERR_INVALIDPARAMS, DDERR_NOEXCLUSIVEMODE, E_INVALIDARG, E_NOTIMPL};
+use crate::faces::{DescForm, DrawVersion, Maker, SurfaceVersion};
 use crate::held::Device;
+use crate::legacy::calls as legacy_calls;
+use crate::surface::calls as surface_calls;
 use crate::objects::{Kind, Table};
 
 fn directdraw(change: impl FnOnce(&mut Device)) -> Table {
@@ -18,17 +20,32 @@ fn directdraw(change: impl FnOnce(&mut Device)) -> Table {
 
 #[test]
 fn ddraw_queries_need_an_initialized_directdraw() {
-    let mut table = directdraw(|device| device.pending = true);
-    let mut memory = memory();
-    assert!(table.directdraw(THIS.0).is_err());
-    assert!(table.uninitialized(THIS.0));
-    assert!(run(&mut table, &mut memory, |state| calls::initialize_dd(state, (THIS, Va::new(0)))).is_ok_and(|answer| answer == sake_winapi::step::Answer::new(DD_OK)));
-    assert!(!table.uninitialized(THIS.0));
-    assert!(run(&mut table, &mut memory, |state| calls::initialize_dd(state, (THIS, Va::new(0)))).is_ok_and(|answer| answer == sake_winapi::step::Answer::new(DDERR_ALREADYINITIALIZED)));
-    assert_eq!(table.draw_version(THIS.0).ok(), Some(DrawVersion::Seventh));
+    assert!(directdraw(|device| device.pending = true).directdraw(THIS.0).is_err());
 }
 
 proptest! {
+    #[test]
+    fn ddraw_initialize_works_once(pending: bool, guid: u32) {
+        let mut table = directdraw(|device| device.pending = pending);
+        let mut memory = memory();
+        prop_assert_eq!(table.uninitialized(THIS.0), pending);
+        let first = run(&mut table, &mut memory, |state| calls::initialize_dd(state, (THIS, Va::new(guid)))).unwrap();
+        prop_assert_eq!(first.value, if pending { DD_OK } else { DDERR_ALREADYINITIALIZED });
+        prop_assert!(!table.uninitialized(THIS.0));
+        prop_assert_eq!(table.draw_version(THIS.0).ok(), Some(DrawVersion::Seventh));
+        prop_assert!(table.draw_version(0).is_err());
+    }
+
+    #[test]
+    fn ddraw_flip_status_and_optimize_answer_by_their_flag(flags: u32) {
+        let mut table = crate::borrow::bench::table(Kind::Surface(Box::new(crate::borrow::bench::surface(0, SurfaceVersion::Seventh))));
+        let mut memory = memory();
+        let status = run(&mut table, &mut memory, |state| surface_calls::get_flip_status(state, (THIS, Flags(flags)))).unwrap();
+        prop_assert_eq!(status.value, if flags == 0 { DDERR_INVALIDPARAMS } else { DD_OK });
+        let optimized = run(&mut table, &mut memory, |state| legacy_calls::optimize_execute_buffer(state, (THIS, Number(flags)))).unwrap();
+        prop_assert_eq!(optimized.value, if flags == 0 { E_NOTIMPL } else { E_INVALIDARG });
+    }
+
     #[test]
     fn ddraw_fixed_queries_write_their_words(exclusive: bool, caps: u32, flags: u32) {
         let mut table = directdraw(|device| device.exclusive = exclusive);

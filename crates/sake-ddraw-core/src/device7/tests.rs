@@ -227,6 +227,12 @@ proptest! {
         }
         place(&mut memory, DATA, &[crate::tracking::STATS_BYTES]);
         prop_assert_eq!(run(&mut held, &mut memory, |s| early_calls::get_stats_early(s, (THIS, DATA))).unwrap().value, DD_OK);
+        place(&mut memory, DATA, &[252]);
+        place(&mut memory, KEY, &[if value % 2 == 0 { 172 } else { 100 }]);
+        let caps = run(&mut held, &mut memory, |s| early_calls::get_caps_early(s, (THIS, DATA, KEY))).unwrap().value;
+        prop_assert_eq!(caps, if value % 2 == 0 { DD_OK } else { E_INVALIDARG });
+        let swapped = run(&mut held, &mut memory, |s| crate::legacy::calls::swap_texture_handles(s, (THIS, ComObject(TARGET), ComObject(TARGET))));
+        prop_assert_eq!(swapped.unwrap().value, DD_OK);
         prop_assert_eq!(run(&mut held, &mut memory, |s| early_calls::get_stats_early(s, (THIS, Va::new(0)))).unwrap().value, E_INVALIDARG);
         run(&mut held, &mut memory, |s| early_calls::get_texture_handle(s, (ComObject(TARGET), THIS, OUT))).unwrap();
         prop_assert_ne!(word(&mut memory, OUT), 0);
