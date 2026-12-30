@@ -10,7 +10,7 @@ const ROOM: u64 = 150_000;
 const MOST: usize = 13;
 
 /// CI 52639591297・52647896764・52646387998 の終了時刻の差から、繰り返し数秒以上かかったものの長い側を丸めた値。
-/// 残りの起動・ビルド分は一覧の再検査を省いた 52653694895 から見積もる。変わるのは組の切れ目だけで、照合するかは変えない。
+/// 一覧の再検査を省いた 52660411546 で残りの 2424 件は計 320 秒。変わるのは組の切れ目だけで、照合するかは変えない。
 fn cost(name: &str) -> u64 {
     let seconds: u64 = match name {
         "waveloop" => 100,
@@ -43,7 +43,7 @@ fn cost(name: &str) -> u64 {
         "xaudiocb" | "xaudioset" | "xaudiofilt" | "xaudiofilter" | "xaudiofiltail" | "xaudiobustail" | "xaudiosub" | "xaudiosrc" | "pipe" |
         "loadnet" | "scrollmsg" | "timekeep" | "webhost" | "webclose" | "wicmods" | "destroynest" | "dxginotify" | "d3d10mt" |
         "wininethandles" => 4,
-        _ => return 200,
+        _ => return 130,
     };
     seconds.saturating_mul(1000)
 }
@@ -53,13 +53,15 @@ fn divide<'a>(names: &[&'a str], room: u64) -> Vec<Vec<&'a str>> {
     let mut groups = Vec::new();
     let mut current = Vec::new();
     let mut used = 0_u64;
-    for &name in names {
-        let next = cost(name);
+    // プロパティシートの一連の操作を切らない。途中の sheetcancel から始めると、最初のページだけに WM_UPDATEUISTATE が余分に届く。
+    let same_sheet = |left: &&str, right: &&str| left.starts_with("sheet") && right.starts_with("sheet");
+    for batch in names.chunk_by(same_sheet) {
+        let next = batch.iter().map(|name| cost(name)).fold(0_u64, u64::saturating_add);
         if !current.is_empty() && used.saturating_add(next) > room {
             groups.push(std::mem::take(&mut current));
             used = 0;
         }
-        current.push(name);
+        current.extend_from_slice(batch);
         used = used.saturating_add(next);
     }
     if !current.is_empty() {
@@ -156,6 +158,13 @@ mod tests {
         let first = groups.first().unwrap()["chosen"].as_str().unwrap();
         assert!(first.contains("input gui"));
         assert_eq!(grouped(&Choice::All, false), [serde_json::json!({"suffix":"", "chosen":"ALL"})]);
+    }
+
+    #[test]
+    fn a_property_sheet_keeps_its_previous_pages() {
+        let names = ["first", "sheetwide", "sheetcancel", "sheetone", "last"];
+        let room = cost("first").saturating_mul(3);
+        assert_eq!(divide(&names, room), [vec!["first"], vec!["sheetwide", "sheetcancel", "sheetone"], vec!["last"]]);
     }
 
     #[test]
