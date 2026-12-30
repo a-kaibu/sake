@@ -11,6 +11,7 @@ use sake_kernel32_core::cases::Kernel32Case;
 use sake_shell32_core::folders::Lookups;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use crate::answers::ascii_unit;
@@ -57,7 +58,7 @@ fn path_at(guest: &mut Guest<'_>, sub: Va, encoding: Encoding) -> Result<Vec<u8>
     units.iter().map(|unit| ascii_unit(*unit)).collect::<Option<Vec<u8>>>().ok_or(case(VersionCase::LongOrNonAsciiPath))
 }
 
-fn query(mut state: Querying<'_>, (block, sub, value, len): (Va, Va, Va, Va), encoding: Encoding) -> Result<Answer, Halt> {
+fn query(mut state: Querying<'_>, (block, sub, value, len): (Va, Va, WordOut, Va), encoding: Encoding) -> Result<Answer, Halt> {
     if block.get() == 0 {
         return Err(case(VersionCase::NullBuffer));
     }
@@ -91,7 +92,7 @@ fn query(mut state: Querying<'_>, (block, sub, value, len): (Va, Va, Va, Va), en
     } else {
         u32::try_from(found.at).map_err(|_| case(VersionCase::ValuePosition))?
     };
-    refuse_fault(state.guest.write(value, &Base(block.get()).plus(offset).to_le_bytes()), VersionCase::UnwritableValueOut)?;
+    refuse_fault(state.guest.write(value.at(), &value.encoded(Base(block.get()).plus(offset))), VersionCase::UnwritableValueOut)?;
     refuse_fault(state.guest.write(len, &u32::from(found.len).to_le_bytes()), VersionCase::UnwritableLengthOut)?;
     Ok(Answer::fail(WinError::SUCCESS, 1))
 }
@@ -101,7 +102,7 @@ fn query(mut state: Querying<'_>, (block, sub, value, len): (Va, Va, Va, Va), en
 /// # Errors
 ///
 /// 読めない道筋と、測っていない使い方。
-pub fn query_value_a(state: Querying<'_>, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_value_a(state: Querying<'_>, args: (Va, Va, WordOut, Va)) -> Result<Answer, Halt> {
     query(state, args, Encoding::Ansi)
 }
 
@@ -110,6 +111,6 @@ pub fn query_value_a(state: Querying<'_>, args: (Va, Va, Va, Va)) -> Result<Answ
 /// # Errors
 ///
 /// 読めない道筋と、測っていない使い方。
-pub fn query_value_w(state: Querying<'_>, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_value_w(state: Querying<'_>, args: (Va, Va, WordOut, Va)) -> Result<Answer, Halt> {
     query(state, args, Encoding::Wide)
 }
