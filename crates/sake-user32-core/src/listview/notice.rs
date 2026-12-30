@@ -171,6 +171,16 @@ fn words(words: &[u32]) -> Vec<u8> {
     bytes
 }
 
+/// 番号 `item` の項目の利用者の値。
+fn param_of(list: &Sender<'_>, item: u32) -> Option<u32> {
+    row_at(list.rows, item).map(|row| row.param)
+}
+
+/// NMLISTVIEW の欄。`states` は uNewState・uOldState・uChanged。
+fn view(list: &Sender<'_>, (code, item): (u32, u32), [new, old, changed]: [u32; 3], param: u32) -> Vec<u8> {
+    words(&[list.hwnd, list.id, code, item, 0, new, old, changed, 0, 0, param])
+}
+
 /// 知らせ `note` の中身。知らせる項目が無ければ `None`。利用者の値は項目のもの (LVN_INSERTITEM と LVN_DELETEALLITEMS は 0)。
 ///
 /// # 契約
@@ -178,8 +188,6 @@ fn words(words: &[u32]) -> Vec<u8> {
 #[must_use]
 pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
     let (hwnd, id) = (list.hwnd, list.id);
-    let param = |item| row_at(list.rows, item).map(|row| row.param);
-    let item_view = |code, item, (new, old, changed): (u32, u32, u32), param| words(&[hwnd, id, code, item, 0, new, old, changed, 0, 0, param]);
     Some(match note {
         Note::Key(vk) => {
             // NMLVKEYDOWN は詰めた形で、仮想キー (2 バイト) の後の flags は 0。
@@ -222,13 +230,13 @@ pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
         }
         Note::Changing(change) => {
             let row = row_at(list.rows, change.item)?;
-            item_view(LVN_ITEMCHANGING, change.item, (change.bits, change.current(row.state), LVIF_STATE), row.param)
+            view(list, (LVN_ITEMCHANGING, change.item), [change.bits, change.current(row.state), LVIF_STATE], row.param)
         }
-        Note::Changed { change, was } => item_view(LVN_ITEMCHANGED, change.item, (change.bits, was, LVIF_STATE), param(change.item)?),
-        Note::Edited { item, after, changed } => item_view(if after { LVN_ITEMCHANGED } else { LVN_ITEMCHANGING }, item, (0, 0, changed), param(item)?),
-        Note::Inserted(item) => item_view(LVN_INSERTITEM, item, (0, 0, 0), 0),
-        Note::Deleting(item) => item_view(LVN_DELETEITEM, item, (0, 0, 0), param(item)?),
-        Note::DeletingAll => item_view(LVN_DELETEALLITEMS, NONE, (0, 0, 0), 0),
+        Note::Changed { change, was } => view(list, (LVN_ITEMCHANGED, change.item), [change.bits, was, LVIF_STATE], param_of(list, change.item)?),
+        Note::Edited { item, after, changed } => view(list, (if after { LVN_ITEMCHANGED } else { LVN_ITEMCHANGING }, item), [0, 0, changed], param_of(list, item)?),
+        Note::Inserted(item) => view(list, (LVN_INSERTITEM, item), [0; 3], 0),
+        Note::Deleting(item) => view(list, (LVN_DELETEITEM, item), [0; 3], param_of(list, item)?),
+        Note::DeletingAll => view(list, (LVN_DELETEALLITEMS, NONE), [0; 3], 0),
     })
 }
 
