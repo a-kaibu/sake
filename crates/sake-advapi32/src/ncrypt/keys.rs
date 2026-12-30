@@ -212,8 +212,7 @@ fn crypt(
         Direction::Decrypt => "NCryptDecrypt",
     };
     let unmeasured = refusal(api, NcryptCase::UnmeasuredCrypt);
-    let width = padding.width();
-    let padding = padding.at();
+    let (width, padding) = (padding.width(), padding.at());
     let info = match ctx.dll().keys.gate(Flagged { handle, flags }, padding.get() != 0) {
         Gate::Refused { status, on_key } => return on_key_status(ctx, status, on_key),
         Gate::Unmeasured => return Err(unmeasured.end()),
