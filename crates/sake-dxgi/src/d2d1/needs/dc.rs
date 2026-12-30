@@ -68,7 +68,7 @@ pub(in crate::d2d1) fn dc_clip(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, d
 /// - 失敗: 変えうる ctx — 読むために借りる
 pub(in crate::d2d1) fn read_dc(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, dc: u32, rows: Range<u32>) -> Result<Vec<u32>, End> {
     let lent = lent(ctx, api, dc)?;
-    lent.read(&mut ctx.on::<Gdi>(), rows)
+    sake_gdi32::draw::read_lent(&mut ctx.on::<Gdi>(), &lent, rows)
 }
 
 /// DC `dc` の面の行 `rows` を `values` にする。
@@ -78,5 +78,5 @@ pub(in crate::d2d1) fn read_dc(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, d
 /// - 後: [`Lent::write`] の結果 @test(sake::guests d2ddc::the_default_host_matches_windows)
 pub(in crate::d2d1) fn write_dc(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, dc: u32, rows: Range<u32>, values: &[u32]) -> Result<(), End> {
     let lent = lent(ctx, api, dc)?;
-    lent.write(&mut ctx.on::<Gdi>(), rows, values)
+    sake_gdi32::draw::write_lent(&mut ctx.on::<Gdi>(), &lent, rows, values)
 }

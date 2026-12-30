@@ -42,6 +42,7 @@ pub mod ink;
 pub mod inside;
 pub mod kerning;
 pub mod letters;
+pub mod lending;
 pub mod line;
 pub mod look;
 pub mod making;
