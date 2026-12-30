@@ -586,9 +586,6 @@ pub(super) fn refuse_recording(recording: bool, name: &'static str) -> Result<()
     Ok(())
 }
 
-/// 表と違う数の引数。
-const WRONG_COUNT: End = End::Broken(Broken::State("引数の数が表と違う"));
-
 impl<F, D: DllState, A: Args> Handle<Typed<D, A>> for F
 where
     F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
@@ -596,7 +593,7 @@ where
     const ARGS: u8 = arg_byte(A::COUNT);
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
-        alone(self, (loans, process), call, A::from_words(call.args).ok_or(WRONG_COUNT), A::any_drawing_dc)
+        alone(self, (loans, process), call, A::from_words(call.args).ok_or_else(|| super::state("引数の数が表と違う")), A::any_drawing_dc)
     }
 }
 
@@ -610,7 +607,7 @@ where
     const ARGS: u8 = arg_byte(A::COUNT);
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
-        requesting(self, (loans, process), call, A::from_words(call.args).ok_or(WRONG_COUNT), A::any_drawing_dc)
+        requesting(self, (loans, process), call, A::from_words(call.args).ok_or_else(|| super::state("引数の数が表と違う")), A::any_drawing_dc)
     }
 }
 
@@ -620,6 +617,8 @@ where
 /// # Errors
 ///
 /// 引数を読めないか、DLL の状態を借りられないか、記録中の DC を渡されたか、処理の関数の失敗。
+// 表の行ごとの `handle` に埋め込むと、行ごとの引数と結果の写しが一段減り、配る wasm が小さくなる。
+#[inline(always)]
 pub(super) fn alone<D: DllState, A>(
     handler: impl FnOnce(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>,
     (loans, process): (&mut Loans<'_>, (&mut Windows, &mut Env<'_>)),
@@ -630,10 +629,10 @@ pub(super) fn alone<D: DllState, A>(
     let args = args?;
     let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
     refuse_recording(drawing(&args, &ctx.core().recording_dcs), call.api.name)?;
-    let reply = handler(&mut ctx, args)?;
+    let reply = handler(&mut ctx, args);
     match D::SETTLE {
-        Some(settle) => settle(&mut ctx, reply),
-        None => Ok(reply),
+        Some(settle) => settle(&mut ctx, reply?),
+        None => reply,
     }
 }
 
