@@ -13,10 +13,8 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 
 mod drawing;
-mod compatible;
 pub(super) use sake_d2d1_core::canvases::{Place, Target};
 pub(super) use drawing::renew;
-pub(super) use compatible::{render_properties, create_compatible_render_target};
 
 pub(super) use sake_d2d1_core::frames::RECREATE_TARGET;
 
@@ -67,16 +65,13 @@ pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, m
     Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
-/// 番地 `from` の `N` 語。NULL なら `None`。
+/// 番地 `from` の描画先の記述 (D2D1_RENDER_TARGET_PROPERTIES) の 7 語。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dstraight::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<Option<[u32; N]>, Reply>, End>)]
-pub(super) fn optional<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Option<[u32; N]>, Reply>, End>
-where
-    [u32; N]: sake::win::abi::Layout,
-{
-    if from.get() == 0 { Ok(Ok(None)) } else { Ok(ctx.read_or_raise::<[u32; N]>(from)?.map(Some)) }
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[u32; _], Reply>, End>)]
+pub(super) fn render_properties(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<[u32; 7], Reply>, End> {
+    ctx.read_or_raise::<[u32; 7]>(from)
 }

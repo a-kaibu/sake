@@ -2,22 +2,9 @@
 
 use super::*;
 
-/// NULL を書いて `code` を答える。
-fn failed(hosted: &mut Hosted<'_>, out: u32, code: u32) -> Stepped {
-    put(&mut hosted.guest, Va::new(out), &[0])?;
-    done(code)
-}
-
 /// 描画先を作る頼み。
 const fn making(plan: Plan, out: u32) -> Stepped {
     Ok(Step::Ask(Wanted::Make(plan), Resumed::Made { out }))
-}
-
-/// 作った描画先 `address` を書いて S_OK。
-fn made(hosted: &mut Hosted<'_>, next: Resumed, address: u32) -> Stepped {
-    let Resumed::Made { out } = next else { return Err(refused(D2d1Case::NotObject)) };
-    put(&mut hosted.guest, Va::new(out), &[address])?;
-    done(S_OK)
 }
 
 /// 工場でなければ拒む。
