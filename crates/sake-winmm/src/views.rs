@@ -11,6 +11,13 @@ pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> sake::win::step::Gue
     sake::win::step::Guest::new(ctx.env(), process)
 }
 
+/// waveOut の文の関数の借りる状態。
+pub(super) fn texts<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> sake_winmm_core::errortext::Texts<'a> {
+    let process = ctx.process();
+    let (winmm, _, env) = ctx.parts();
+    sake_winmm_core::errortext::Texts { guest: sake::win::step::Guest::new(env, process), counted: &mut winmm.counted, next: winmm.next }
+}
+
 /// 何も借りない関数のビュー。
 pub(super) const fn stateless(_: &mut Ctx<'_, '_, Winmm>) {}
 

@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use sake_winapi::args::{DataLength, ErrorCode};
 use sake_winapi::guest::{Guest, Va};
 
-use super::{mci_get_error_string_a, mci_get_error_string_w, mci_text_of, text_of, wave_out_get_error_text_a, wave_out_get_error_text_w};
+use super::{Texts, mci_get_error_string_a, mci_get_error_string_w, mci_text_of, text_of, wave_out_get_error_text_a, wave_out_get_error_text_w};
 use crate::testing::Window;
 
 /// 期待する入れ物の中身: 文の `room` - 1 文字までと 0。
@@ -27,7 +27,9 @@ proptest! {
         for wide_text in [false, true] {
             let mut memory = Window::default();
             let call = if wide_text { wave_out_get_error_text_w } else { wave_out_get_error_text_a };
-            let value = call(Guest::sole(&mut memory), args).map(|answer| answer.value);
+            let mut counted = false;
+            let value = call(Texts { guest: Guest::sole(&mut memory), counted: &mut counted, next: 0 }, args).map(|answer| answer.value);
+            prop_assert_eq!(counted, size != 0 && text_of(error).is_some());
             let want = if size == 0 { Vec::new() } else if wide_text { wide(&cut(wave, size)) } else { cut(wave, size) };
             prop_assert_eq!(value, Ok(if size == 0 || text_of(error).is_some() { 0 } else { 9 }));
             prop_assert_eq!(memory.written(), want);
