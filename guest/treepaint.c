@@ -10,6 +10,9 @@
 
 static DWORD *pixels;
 static HDC memory;
+/* 親が WM_CTLCOLOREDIT で文字と地の色を替えるか。 */
+static BOOL tinted;
+static HBRUSH tint;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging) {
@@ -19,10 +22,23 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             const Notify *notify = (const Notify *)lparam;
             field("code", notify->code);
             if (notify->code == 0xFFFFFFF4u) {
-                field("stage", ((const DWORD *)(notify + 1))[0]);
+                /* NMTVCUSTOMDRAW。DC のハンドル (語 1) は書かない。 */
+                const DWORD *words = (const DWORD *)(notify + 1);
+                int at;
+                field("stage", words[0]);
+                field("same", (DWORD)((HDC)words[1] == memory));
+                for (at = 2; at < 12; at++) {
+                    put(" ");
+                    put_hex(words[at]);
+                }
             }
         }
         put("\r\n");
+    }
+    if (tinted && msg == 0x0133u) {
+        SetTextColor((HDC)wparam, 0x0000C0u);
+        SetBkColor((HDC)wparam, 0xC0FFC0u);
+        return (LRESULT)tint;
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
@@ -159,6 +175,24 @@ static void hollow(HWND parent) {
     DestroyWindow(tree);
 }
 
+static void coloured(HWND parent) {
+    create(parent, 0x0007u, WIDTH, HEIGHT);
+    fill();
+    expand(1);
+    select_item(9, 4);
+    tint = CreateSolidBrush(0xFFC0C0u);
+    tinted = TRUE;
+    SetFocus(tree);
+    scene("tinted.focused");
+    painted("tinted.erase", 0x0014u, 0);
+    SetFocus(parent);
+    scene("tinted.unfocused");
+    tinted = FALSE;
+    DeleteObject(tint);
+    painted("erase", 0x0014u, 0);
+    DestroyWindow(tree);
+}
+
 static void visible(void) {
     HWND shown = CreateWindowExA(0, "SakeTreeParent", "", 0x90000000u, 0, 0, 200, 200, NULL, NULL, GetModuleHandleA(NULL), NULL);
     HDC screen;
@@ -203,6 +237,7 @@ void entry(void) {
     styled(parent, "buttons.root", 0x0005u);
     styled(parent, "showsel", 0x0027u);
     hollow(parent);
+    coloured(parent);
     visible();
     put("treepaint: end\r\n");
     ExitProcess(42);
