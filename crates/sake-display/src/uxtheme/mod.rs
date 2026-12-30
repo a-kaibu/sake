@@ -14,10 +14,8 @@ pub(super) mod themes;
 pub struct Uxtheme {
     /// テーマの有無の問いと暗い色。
     pub(crate) themes: sake_uxtheme_core::themes::Themes,
-    /// "Button" の OpenThemeData を CloseThemeData より多く呼んだ数。
-    pub(crate) buttons: u32,
-    /// "Progress" の OpenThemeData を CloseThemeData より多く呼んだ数。
-    pub(crate) bars: u32,
+    /// 開いたテーマの数。
+    pub(crate) open: sake_uxtheme_core::button::Open,
     /// 描画のバッファ。
     buffered: buffered::Buffered,
 }

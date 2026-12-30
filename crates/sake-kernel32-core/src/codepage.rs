@@ -18,6 +18,7 @@ use self::cp932::Invalid;
 pub use self::western::{western, western_fit, western_unit};
 use crate::cases::Kernel32Case;
 
+pub mod calls;
 pub mod cp932;
 pub mod oem437;
 pub mod utf8;

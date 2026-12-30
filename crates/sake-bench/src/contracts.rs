@@ -13,6 +13,9 @@ use sake_meter::profile::Names;
 use sake_meter::{Frame, Phase};
 
 use crate::table::Table;
+mod allocs;
+use allocs::LOOPS;
+pub use allocs::{PER_ITERATION, allocation_scenarios};
 mod verdict;
 pub use verdict::{Expect, Check, Verdict, value};
 mod steady;
@@ -42,16 +45,6 @@ const TRANSLATION: [&str; 9] = ["jit.translated", "jit.invalidated", "jit.flushe
 /// 資源の量の最大 (体感の指標 experience.peak.*)。繰り返しても増えてはいけないもの。
 const RESOURCES: [&str; 6] = ["experience.peak.handles", "experience.peak.objects", "experience.peak.timers", "experience.peak.ios", "experience.peak.backings", "experience.peak.guest_bytes"];
 
-/// 繰り返しの組 (一回と二回)。
-const LOOPS: [(&str, &str); 6] = [
-    ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
-    ("peekloop.1x.optimizing", "peekloop.2x.optimizing"),
-    ("gateloop.1x.optimizing", "gateloop.2x.optimizing"),
-    ("sectionloop.1x.optimizing", "sectionloop.2x.optimizing"),
-    ("allocloop.1x.optimizing", "allocloop.2x.optimizing"),
-    ("writeloop.1x.optimizing", "writeloop.2x.optimizing"),
-];
-
 /// API の一回の呼び出しにかけてよいホストの CPU の命令の数の上限。互換層を通る API (翻訳したコードから出て、
 /// 答えを書き、戻るまで) と、ゲストの中の kernelbase.dll が答える API (状態を読むだけの API と、競合しない
 /// クリティカルセクションの出入り、列が空と分かっているときの PeekMessageA。翻訳したコードの中で済む)。
@@ -70,12 +63,12 @@ pub const REFERENCE_STEP_INSTRUCTIONS: i128 = 950;
 const CALLS_PER_ITERATION: i128 = 2;
 
 /// 全ての契約。
-pub const CONTRACTS: [Contract; 11] = [
+pub const CONTRACTS: [Contract; 12] = [
     Contract {
         rule: "no-leak",
         case: "api-loops",
         about: "API の繰り返し (状態を読む・空の列を覗く・クリティカルセクションに入って出る・頁の確保と解放・ファイルを作って書いて閉じる) を倍にしても、ハンドル・オブジェクト・タイマ・入出力・実体・ゲストのメモリの量の最大は増えない",
-        scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing"],
+        scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing", "rewriteloop.1x.optimizing", "rewriteloop.2x.optimizing"],
         check: |table| LOOPS.iter().flat_map(|(once, twice)| unchanged(table, once, twice, &RESOURCES).into_iter().map(move |check| Check { name: format!("{once}: {}", check.name), ..check })).collect(),
         breaks: &[|table| nudge(table, "writeloop.2x.optimizing", "experience.peak.handles", 64), |table| nudge(table, "allocloop.2x.optimizing", "experience.peak.guest_bytes", 4096)],
     },
@@ -193,6 +186,7 @@ pub const CONTRACTS: [Contract; 11] = [
         },
         breaks: &[|table| nudge(table, "compute.reference", crate::table::INSTRUCTIONS, 2_000_000_000)],
     },
+    allocs::PER_ITERATION_ALLOCS,
 ];
 
 /// 測った表 `table` で、使うシナリオを全て測った契約を確かめる。

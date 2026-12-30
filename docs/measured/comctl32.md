@@ -188,3 +188,16 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - CBEM_INSERTITEMW は CBEN_INSERTITEM を親に知らせる。知らせの番号は渡した番号 (-1) のまま。CB_RESETCONTENT は後ろの項目から順に CBEIF_LPARAM だけの CBEN_DELETEITEM を知らせて TRUE。Edit の文字は残る。
 - CB_SETCURSEL と Edit の文字の変化は、親に CBN_EDITCHANGE の WM_COMMAND を送る。
 - ReBarWindow32 の帯に入れると親が帯に替わる。cx が cxMinChild より大きい帯は、版 6 でも行の余る幅を取る。RB_GETBANDINFOW の cx は渡した値、cxHeader は 0。
+
+## SysTreeView32 (guest/treeview.c、CI の windows-2025、隠れた親の下の高さ 100 の木)
+
+- 既定の字下げは 19、項目の高さは 18。TVM_SETINDENT は 17 より小さくならない。TVM_SETITEMHEIGHT は前の高さを返し、奇数は一つ小さい偶数、-1 は 18。
+- TVM_EXPAND で開くと TVN_ITEMEXPANDING と EXPANDED を知らせる (action は TVE_EXPAND)。一度開いた項目は、メッセージで開いても畳んでも知らせない。キーは毎回知らせる。
+- メッセージで畳んだ中に選びがあれば、知らせ無しで畳んだ項目へ移る。子の無い項目の展開は 0。
+- TVE_COLLAPSERESET は子孫を帰りがけの順に TVN_DELETEITEM して消し、開いた印を下ろす。
+- 選びは SELCHANGING (0 でない答えで拒む)、移し、SELCHANGED。同じ項目は知らせ無しで 1。
+- 消すのは帰りがけの順。選んでいた項目を消すと、次の兄弟へ SELCHANGING と SELCHANGED (移る前は無し)。全てを消すときは選び直さない。
+- TVI_SORT は名前の順で最初に大きい兄弟の前。TVM_SORTCHILDREN は子があれば 1。
+- WM_GETDLGCODE は 0x81。WM_KEYDOWN は先に TVN_KEYDOWN を知らせ (答えが 0 でなくても動く)、0 を返す。左右は畳み・展開と親子の移り、+ - * は展開と畳み、
+  PageUp と PageDown は一度に見える数より一つ少なく移る。Ctrl と上下は送るだけ。Enter は NM_RETURN。
+- 項目の矩形の幅はクライアントの幅、名前の左端は字下げ × (深さ + TVS_LINESATROOT)。

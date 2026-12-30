@@ -17,7 +17,7 @@ pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, 
     let (fill, stroke) = (state.path_or_none(fill)?, state.path_or_none(stroke)?);
     match fits(&fill, &stroke) {
         Ok(()) => state.give(Cap::plain(base.0, inset), out),
-        Err(status) => state.give_nothing(status, out),
+        Err(status) => give_nothing(&mut state.guest, status, out),
     }
 }
 
@@ -45,7 +45,7 @@ pub fn clone_custom_line_cap(mut state: State<'_>, (cap, out): (GpCap, Va)) -> R
     };
     match cap.copied() {
         Some(copy) => state.give(copy, out),
-        None => state.give_nothing(Status::NotImplemented, out),
+        None => give_nothing(&mut state.guest, Status::NotImplemented, out),
     }
 }
 

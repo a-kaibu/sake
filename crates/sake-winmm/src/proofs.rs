@@ -1,6 +1,5 @@
-//! 文の番号・装置の数・音の大きさの性質。
+//! 装置の数・音の大きさの性質。
 
-use super::errortext::kept;
 use super::volume::Volume;
 
 /// 装置の数を尋ねたのが初めてかは、数えてもおらず装置を開いてもいないときだけ真で、尋ねた後は偽。
@@ -12,19 +11,6 @@ fn winmm_first_count() {
     assert_eq!(super::first_count(&mut counted, next), !before && next == 0);
     assert!(counted);
     assert!(!super::first_count(&mut counted, next));
-}
-
-/// 写す文は文より長くなく、終わりの 0 と合わせて入れ物に収まり、収まる文は切らない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn wave_text_keeps() {
-    let (len, room): (usize, u32) = (kani::any(), kani::any());
-    let keep = kept(len, room);
-    let space = usize::try_from(room).unwrap();
-    assert!(keep <= len);
-    assert!(room == 0 || keep < space);
-    assert!(room == 0 || len >= space || keep == len);
-    assert!(keep == len || room == 0 || keep == space - 1);
 }
 
 /// 音の大きさは語と行き来して変わらず、下の 16 ビットが左で、ミキサーの値は左右の大きい方。

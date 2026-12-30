@@ -10,65 +10,22 @@
 //!
 //! 実機 (guest/d3d9pal.golden): MANAGED のテクスチャは、描くときに書き換えた所だけを装置の写しへ移す。
 
-use sake_raster::geom::Size;
 use sake::win::args::ComObject;
 use std::rc::Rc;
 
-use sake_d3d9_core::d3d9::bits::lockable;
 use super::copy::{Source, Guests, copy_part};
 use super::image::{Extent, Image, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot};
 use super::texture::{Form, Place};
 use super::volume;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::host_len;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_raster::geom::Rect;
+use super::made::ended;
 use sake::win::state;
-
-/// 場所 `place` (一番大きい段) の、番地 `rect` の矩形を汚す。AddDirtyRect の本体。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、読めない矩形なら `api` の `End`
-/// - 後: NULL なら全体、面に収まる空でない矩形ならその矩形が書き換えた所に加わって D3D_OK、他の矩形と無い面は INVALIDCALL で何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place, Va) -> Result<Reply, End>)]
-pub(super) fn soil_rect(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place, rect: Va) -> Result<Reply, End> {
-    let Some(shape) = ctx.dll().texture(api, this)?.image(place).map(|image| image.shape) else {
-        return Ok(Reply::Return(INVALIDCALL));
-    };
-    let part = if rect.get() == 0 {
-        shape.bounds()
-    } else {
-        let given: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), rect).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-        let Some(part) = lockable(&given, Size { width: shape.width, height: shape.height }) else {
-            return Ok(Reply::Return(INVALIDCALL));
-        };
-        // DXT の矩形は、四つの端がどれも塊の境 (guest/d3d9format.golden)。
-        let (side, _) = shape.cell();
-        if [part.left, part.top, part.right, part.bottom].iter().any(|edge| !edge.is_multiple_of(side)) {
-            return Ok(Reply::Return(INVALIDCALL));
-        }
-        part
-    };
-    ctx.dll_mut().texture_mut(api, this)?.soil(place.face, part).ok_or(state("段の無いテクスチャ"))?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DTexture9::AddDirtyRect。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、読めない矩形なら `End`
-/// - 後: [`soil_rect`] @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn add_dirty_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (ComObject, Va)) -> Result<Reply, End> {
-    soil_rect(ctx, "IDirect3DTexture9::AddDirtyRect", this.0, Place::FIRST, rect)
-}
 
 /// IDirect3DDevice9::UpdateTexture — SYSTEMMEM のテクスチャの書き換えた所を DEFAULT のテクスチャへ写す。
 ///
@@ -112,7 +69,7 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to): (Com
     for (face, part) in ctx.dll_mut().texture_mut(API, from.0)?.take_dirty() {
         for (shape, level) in shapes.iter().zip(0..) {
             let place = Place { face, level };
-            let base = Spot::Level(from.0, place).image(ctx.dll(), API)?.memory().ok_or(state("SYSTEMMEM のテクスチャの画素がゲストのメモリに無い"))?;
+            let base = Spot::Level(from.0, place).image(&ctx.dll().objects).map_err(|halt| ended(API, halt))?.memory().ok_or(state("SYSTEMMEM のテクスチャの画素がゲストのメモリに無い"))?;
             let part = if level == 0 { part } else { shape.bounds() };
             copy_part(ctx, API, Source { shape: *shape, base, part }, Spot::Level(to.0, place), [part.left, part.top])?;
         }

@@ -19,6 +19,7 @@ pub mod colorspace;
 pub mod dash;
 pub mod dc;
 pub mod dibits;
+pub mod display;
 pub mod extpen;
 pub mod faces;
 pub mod family;

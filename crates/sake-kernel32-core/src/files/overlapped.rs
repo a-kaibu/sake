@@ -1,6 +1,7 @@
 //! 位置を渡す読み書きの、始まりと範囲の計算。
 
 use sake_winapi::guest::Va;
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::word::Word;
 
 use crate::memory::regions::At;
@@ -75,8 +76,41 @@ pub struct Outcome {
 /// # 契約
 /// - 後: 32 ビットは 4 バイトずつ、64 ビットは 8 バイトずつのリトルエンディアン @test(the_status_and_count_fill_two_words)
 #[must_use]
-pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
-    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
+pub fn words(word: Word, Outcome { status, count }: Outcome) -> Told {
+    let width = low_len(word);
+    let mut told = Told { bytes: [0; 16], len: width.saturating_mul(2) };
+    for (slot, value) in told.bytes.chunks_mut(width).zip([status, count]) {
+        slot.iter_mut().zip(u64::from(value).to_le_bytes()).for_each(|(to, from)| *to = from);
+    }
+    told
+}
+
+/// 転送の結果としてゲストへ書くバイト (16 バイトまで)。WriteFile と ReadFile の一回ごとに作るので、確保しない。
+#[derive(Clone, Copy, Debug)]
+pub struct Told {
+    bytes: [u8; 16],
+    len: usize,
+}
+
+impl Told {
+    /// 転送量だけを書く 4 バイト。
+    ///
+    /// # 契約
+    /// - 後: `done` のリトルエンディアンの 4 バイト @test(the_status_and_count_fill_two_words)
+    #[must_use]
+    pub fn count(done: u32) -> Told {
+        let mut bytes = [0; 16];
+        bytes.iter_mut().zip(done.to_le_bytes()).for_each(|(to, from)| *to = from);
+        Told { bytes, len: 4 }
+    }
+}
+
+impl core::ops::Deref for Told {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        self.bytes.get(..self.len).absent(Absent::PastEnd, &self.bytes)
+    }
 }
 
 /// 番地の幅 `word` の語のバイトの数。
