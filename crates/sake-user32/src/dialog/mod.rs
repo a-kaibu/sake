@@ -18,7 +18,6 @@
 //! 既定の処理 (WM_GETFONT はダイアログのフォント)、0 でなければ WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub(crate) mod checks;
-mod default_id;
 mod indirect;
 use self::indirect::{create_dialog_indirect_param_a, create_dialog_indirect_param_w, dialog_box_indirect_param_a, dialog_box_indirect_param_w};
 mod defdlg;
@@ -41,7 +40,6 @@ pub use sake_user32_core::dialog::{Base, Units, centered, to_pixels};
 use sake::win::kernel32::codepage::ansi;
 use sake_user32_core::dialog::font_height;
 pub(super) mod message;
-pub(super) mod navigate;
 pub(super) mod own_class;
 pub(super) mod owner;
 #[cfg(kani)]

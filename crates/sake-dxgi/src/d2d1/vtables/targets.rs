@@ -8,7 +8,6 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::layer::push_layer;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
 use crate::d2d1::surface::get_surface;
@@ -74,7 +73,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushLayer", push_layer)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SaveDrawingState", save_drawing_state)),
@@ -142,7 +141,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushLayer", push_layer)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SaveDrawingState", save_drawing_state)),

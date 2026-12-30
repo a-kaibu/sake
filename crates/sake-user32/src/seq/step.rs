@@ -69,10 +69,10 @@ pub enum Step {
     },
     /// アクセラレータの、WM_INITMENU の後の段 ([`crate::accel::stage_steps`])。
     Accelerate(crate::accel::Route, crate::accel::Stage),
-    /// IsDialogMessageA の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`crate::dialog::navigate`])。
+    /// IsDialogMessage の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`sake_user32_core::dialog::navigate`])。
     Dialog {
         /// 決めること。
-        act: crate::dialog::navigate::Act,
+        act: crate::dialog::message::Keyed,
         /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
         answer: u32,
     },

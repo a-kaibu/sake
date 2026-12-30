@@ -422,7 +422,7 @@ process_globals = []
 
 [component.sake-dwrite]
 about = "葉の DLL の dwrite (DirectWrite)"
-dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32", "sake-dwrite-core", "sake-ordered"]
+dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-user32", "sake-gdi32", "sake-dwrite-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1551,7 +1551,7 @@ process_globals = []
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-ordered", "sake-core", "sake-winapi", "kome"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

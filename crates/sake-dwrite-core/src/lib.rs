@@ -13,6 +13,7 @@ pub mod collections;
 pub mod color;
 pub mod compositions;
 pub mod faces;
+pub mod fallback;
 pub mod factory;
 pub mod file;
 pub mod first;
