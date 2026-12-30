@@ -1,5 +1,6 @@
 //! 式と、代入の左辺。名前は HLSL での書き方に変える。
 
+use crate::relational;
 use crate::Refused;
 use crate::builtins;
 use crate::kind::{Kind, Operator};
@@ -115,7 +116,7 @@ impl Parser {
         }
         let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Invalid)?;
         let twice = picked.chars().enumerate().any(|(at, one)| picked.chars().skip(at.saturating_add(1)).any(|other| other == one));
-        let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
+        let kind = Kind::sized(named.kind, picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
         place.picked = picked;
         Ok((place, kind))
     }
@@ -128,7 +129,7 @@ impl Parser {
 
     /// 利用者の変数の隠していない組み込み関数の呼び出しか。
     fn calls_builtin(&self, name: &[u8]) -> bool {
-        self.calls_unhidden(name) && builtins::is_builtin(name)
+        self.calls_unhidden(name) && (builtins::is_builtin(name) || relational::is_relational(name))
     }
 
     /// 呼び出しの `(` からの引数。
@@ -147,7 +148,7 @@ impl Parser {
     /// 組み込み関数の呼び出し。名前の後から。
     fn invocation(&mut self, name: &[u8], depth: u8) -> Result<Expr, Refused> {
         let parts = self.arguments(depth)?;
-        builtins::call(name, parts, self.version)
+        if relational::is_relational(name) { relational::call(name, parts) } else { builtins::call(name, parts, self.version) }
     }
 
     /// 型でも `ftransform` でもない名前の値。利用者の関数か、組み込み関数か、変数。
@@ -204,7 +205,7 @@ impl Parser {
             }
             Token::Mark(mark) if mark == b"-" || mark == b"+" => {
                 let inner = self.postfix(depth)?;
-                if inner.kind == Kind::Bool {
+                if inner.kind.base() == Kind::Bool {
                     Err(Refused::Invalid)
                 } else if mark == b"+" {
                     Ok(inner)
@@ -242,7 +243,7 @@ impl Parser {
         while self.eat(b".") {
             let vector = value.kind.is_vector();
             let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Invalid)?;
-            let kind = Kind::of_components(picked.len()).ok_or(Refused::Invalid)?;
+            let kind = Kind::sized(value.kind, picked.len()).ok_or(Refused::Invalid)?;
             value = Expr { node: Node::Pick(Box::new(value), picked), kind };
         }
         Ok(value)

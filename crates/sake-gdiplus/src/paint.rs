@@ -5,16 +5,34 @@ use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_gdiplus_core::paint::{State, calls, picture};
 
-use crate::Gdiplus;
+use sake_gdi32::Gdi;
+use sake_gdiplus_core::text::Hint;
 
-/// 描く関数が借りる状態。
-pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
+use crate::Gdiplus;
+use crate::objects::Drawn;
+
+/// 描く・文章・ビットマップの関数が分けて借りる物。
+pub(super) struct Lent<'a> {
+    pub(super) image: sake_gdiplus_core::image::calls::State<'a>,
+    pub(super) tables: Drawn<'a>,
+    pub(super) system_hint: &'a mut Option<Hint>,
+    pub(super) gdi: &'a mut Gdi,
+}
+
+/// 文脈から、絵の状態と描くのに使う表と GDI を借りる。
+pub(super) fn lent<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> Lent<'a> {
     let process = ctx.process();
     let (gdiplus, under, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
-    let tables = gdiplus.objects.painting_shelf();
-    let image = sake_gdiplus_core::image::calls::State { running, pixels: &mut gdiplus.pixels, made: tables.made, graphics: tables.graphics, images: tables.images, sheets: &mut gdiplus.sheets, guest: Guest::new(env, process) };
-    State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, gdi: &mut under.gdi }
+    let (shelf, tables) = gdiplus.objects.drawing_shelf();
+    let image = sake_gdiplus_core::image::calls::State { running, pixels: &mut gdiplus.pixels, made: shelf.made, graphics: shelf.graphics, images: shelf.images, sheets: &mut gdiplus.sheets, guest: Guest::new(env, process) };
+    Lent { image, tables, system_hint: &mut gdiplus.system_hint, gdi: &mut under.gdi }
+}
+
+/// 描く関数が借りる状態。
+pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
+    let Lent { image, tables, gdi, system_hint: _ } = lent(ctx);
+    State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, gdi }
 }
 
 /// 塗り・線・絵の関数。

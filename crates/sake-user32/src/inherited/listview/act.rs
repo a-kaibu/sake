@@ -1,5 +1,6 @@
 //! 親の答えを待って進める段 ([`super`])。
 
+use sake_user32_core::listview::state::ListView;
 use crate::User;
 use crate::cases::User32Case;
 use crate::Encoding;
@@ -13,7 +14,7 @@ use sake_user32_core::listview as model;
 use sake_user32_core::listview::act::{Act, Stuck, Table, Todo, advance};
 use sake_user32_core::listview::edits;
 use sake_user32_core::listview::notice::Note;
-use super::{API, LVIF_TEXT, items::cell_at, fetch, view::height_of, notify, keyboard::pressed_key, state::state_of, state::ListView, then, view::viewed, notify_from_header};
+use super::{API, LVIF_TEXT, items::cell_at, fetch, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
 ///
@@ -53,7 +54,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Show(item) => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
             if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
-                list.top = Some(viewed(list, height).shown(item));
+                list.top = Some(list.view(height).shown(item));
             }
             Vec::new()
         }

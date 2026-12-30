@@ -12,14 +12,10 @@ use sake::win::args::{Hglobal, Number};
 use sake_gdi32_core::family::Family;
 use sake_gdi32_core::brushing::Tile;
 use sake_gdi32_core::brushing::calls::{self, Brushes, Brushing};
-use sake_gdi32_core::tile::table_len;
-use super::surface::Quad;
 use super::{Bitmap, Brush, Gdi, Hgdi, Object};
 use sake::end::End;
-use sake::guest::{Va, host_len};
-use sake::win::abi::{self, Guest};
+use sake::guest::Va;
 use sake::win::api::{Api, api};
-use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::Reply;
 use sake::win::step::concluded;
@@ -87,16 +83,4 @@ fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hgloba
     let made = concluded(ctx, API, answer)?;
     super::needs::unlock_global(ctx, packed.0)?;
     Ok(made)
-}
-
-/// 見出しの後ろの番地 `table` に続く `count` 個の RGBQUAD の色表を読む。
-///
-/// # 契約
-/// - 拒む: 色表を読めなければ `End`
-/// - 後: 並びの順の色 @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Vec<Quad>, End>)]
-pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: u32, count: u32) -> Result<Vec<Quad>, End> {
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(table_len(count))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    Ok(calls::quads(&bytes))
 }

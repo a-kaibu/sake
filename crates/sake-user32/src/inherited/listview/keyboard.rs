@@ -1,5 +1,6 @@
 //! キーと打った文字 ([`super`])。
 
+use sake_user32_core::listview::state::ListView;
 use crate::User;
 use crate::seq;
 use crate::seq::Check;
@@ -17,7 +18,7 @@ use sake_user32_core::listview::keys::Pressed;
 use sake_user32_core::listview::keys::Reaction;
 use sake_user32_core::listview::notice::Note;
 use sake_user32_core::listview::act::{Act, key_steps};
-use super::{act::steps, state::ListView, notify, state::state_of, then, view::viewed};
+use super::{act::steps, notify, state::state_of, then};
 
 /// LVN_KEYDOWN の答えを受けた後の段。
 pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
@@ -30,7 +31,7 @@ pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Hel
         Reaction::Nothing => Vec::new(),
         Reaction::Activate => vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)],
         Reaction::Press(key) => {
-            let view = viewed(list, height);
+            let view = list.view(height);
             let states = list.states();
             let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
             steps_of(list, hwnd, pressed)

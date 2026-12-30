@@ -18,7 +18,7 @@ use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
+use super::paint::{begin_paint, end_paint, get_dc, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
@@ -88,9 +88,9 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetWindowDC", portable get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", portable begin_paint),
     row!(User32, "EndPaint", portable end_paint),
-    row!(User32, "InvalidateRect", portable invalidate_rect, crate::frame::FirstUse::SIZED),
+    row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "RedrawWindow", portable redraw_window),
-    row!(User32, "GetUpdateRect", get_update_rect),
+    row!(User32, "GetUpdateRect", narrow pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),

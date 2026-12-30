@@ -5,16 +5,13 @@ use sake::win::ctx::Ctx;
 use sake_gdiplus_core::text::calls::{self, State};
 
 use crate::Gdiplus;
+use crate::paint::{Lent, lent};
 
 /// 文章の関数が借りる状態。
 fn lettering<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
-    let process = ctx.process();
-    let (gdiplus, under, _, env) = ctx.layers();
-    let running = gdiplus.running != 0;
-    let tables = gdiplus.objects.text_shelf();
-    let image = sake_gdiplus_core::image::calls::State { running, pixels: &mut gdiplus.pixels, made: tables.made, graphics: tables.graphics, images: tables.images, sheets: &mut gdiplus.sheets, guest: sake_winapi::guest::Guest::new(env, process) };
-    let paint = sake_gdiplus_core::paint::State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, gdi: &mut under.gdi };
-    State { paint, fonts: tables.fonts, formats: tables.formats, families: tables.families, system_hint: &mut gdiplus.system_hint, regions: tables.regions }
+    let Lent { image, tables, system_hint, gdi } = lent(ctx);
+    let paint = sake_gdiplus_core::paint::State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, gdi };
+    State { paint, fonts: tables.fonts, formats: tables.formats, families: tables.families, system_hint, regions: tables.regions }
 }
 
 /// 文章の関数。
