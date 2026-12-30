@@ -3,29 +3,19 @@
 //! 同じ引数のものは仮想関数の表から直ちの文脈の方法をそのまま呼ぶ。
 
 use sake_d3d11_core::object::device::FormatUse;
-use sake_d3d11_core::address::Slots;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Number};
+use sake::win::args::{ComObject, DataLength, DxgiFormat, Number};
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::formats::support;
-use sake_d3d11_core::pipeline::Slot;
 use sake_d3d11_core::ten::after_ten;
-use super::bind::{gs_get_shader_resources, om_get_render_targets, pointers, ps_get_shader_resources, vs_get_shader_resources};
-use super::constants::{gs_get_constant_buffers, gs_get_samplers, ps_get_constant_buffers, ps_get_samplers, vs_get_constant_buffers, vs_get_samplers};
-use super::input::{ia_get_index_buffer, ia_get_vertex_buffers, ia_set_vertex_buffers, so_get_targets};
+use super::bind::{pointers};
 use super::query::get_predication;
-use super::raster::{om_get_blend_state, om_get_depth_stencil_state, rs_get_state};
-use super::shader::{gs_get_shader, gs_set_shader, ia_get_input_layout, ps_get_shader, ps_set_shader, vs_get_shader, vs_set_shader};
 use super::formats::{check_multisample_quality_levels, write_support};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 use crate::dxgi::object::{face, put, put_words};
-mod shaders;
-mod state;
-pub(super) use shaders::*;
-pub(super) use state::*;
 
 /// 出力先 `out` の `count` 個のポインタ (NULL の出力先は無いもの) を、面 `shown` の番地に差し替える。
 ///

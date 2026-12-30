@@ -10,8 +10,10 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::{Reply, state, Pending};
-use crate::pipe::named::read;
-use crate::pipe::names::{Waited, waited};
+use sake_kernel32_core::pipe::naming::names::{Waited, waited};
+use sake_kernel32_core::pipe::naming::read_units;
+use sake::win::step;
+use sake::win::kernel32::pipe::naming::pipe_key;
 use sake::guest::Va;
 use sake::win::args::Millis;
 use crate::folders::Chars;
@@ -55,12 +57,12 @@ fn wait_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Millis)) -> Res
 /// - 失敗: 変えうる ctx — 待ちを始めた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Millis)) -> Result<Reply, End>)]
 fn wait_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, millis): (Va, Millis)) -> Result<Reply, End> {
-    let units = match read(ctx, api, name, chars)? {
+    let units = match read_units(ctx, name, chars) {
         Ok(units) => units,
-        Err(reply) => return Ok(reply),
+        Err(halt) => return step::halted(api, ctx.at(), halt),
     };
     let name = match waited(&units) {
-        Waited::Pipe(name) => name,
+        Waited::Pipe(parts) => pipe_key(&parts),
         Waited::Nameless => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Waited::Elsewhere => return ctx.fail(BAD_PATHNAME, FALSE),
     };

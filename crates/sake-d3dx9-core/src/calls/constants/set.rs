@@ -18,7 +18,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use super::query::resolved;
 use super::{INVALIDCALL, S_OK, Tables, opened};
 use crate::address::Stride;
-use crate::calls::{Need, refused};
+use crate::calls::{Need, method, refused};
 use crate::cases::D3dx9Case;
 use crate::constants::write::{Cell, Kind, Refused, Source, Write, planned, pointed};
 
@@ -124,13 +124,6 @@ const fn slot(set: Kind, vertex: bool) -> u32 {
     }
 }
 
-/// 装置 `device` の方法 `number` の番地。
-fn method(guest: &mut Guest<'_>, device: ComObject, number: u32) -> Result<u32, Halt> {
-    let [table] = guest.words(Va::new(device.0))?;
-    let [target] = guest.words(Va::new(Stride { base: table, step: 4 }.at(number)))?;
-    Ok(target)
-}
-
 /// 番地 `base` の `number` 番目の語の番地。
 fn element(base: u32, number: u32) -> Result<u32, Halt> {
     Stride { base, step: 4 }.checked(number).ok_or(Halt::Broken(Broken::State("定数の値の番地")))
@@ -198,7 +191,7 @@ fn prepared(state: &mut Tables<'_>, this: ComObject, device: ComObject, writing:
     };
     let mut calls = Vec::with_capacity(writes.len());
     for (set, start, count, words) in writes {
-        calls.push(Call { target: method(&mut state.guest, device, slot(set, vertex))?, start, count, words });
+        calls.push(Call { target: method(&mut state.guest, device.0, slot(set, vertex))?, start, count, words });
     }
     Ok(Ok(calls))
 }

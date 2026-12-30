@@ -13,6 +13,16 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use crate::cases::Comctl32Case;
 use crate::layout::cell;
 
+pub mod drawing;
+pub mod icons;
+pub mod ink;
+pub mod making;
+pub mod reading;
+pub mod system;
+#[cfg(test)]
+mod world;
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 
@@ -67,6 +77,8 @@ pub struct Lists<'a> {
     pub destroyed: &'a mut BTreeSet<u32>,
     /// 全ての並びが分け合う作業用のビットマップの大きさ。
     pub bench: &'a mut [i32; 2],
+    /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
+    pub system: &'a mut BTreeMap<u32, u32>,
 }
 
 impl Lists<'_> {

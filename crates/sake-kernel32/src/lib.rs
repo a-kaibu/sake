@@ -29,7 +29,6 @@ pub mod inifile;
 pub mod library;
 pub mod link;
 pub mod lock;
-pub mod lockex;
 pub mod look;
 pub mod lstr;
 pub mod manifest;
@@ -37,11 +36,10 @@ pub mod mapping;
 pub mod marks;
 pub mod memcounters;
 pub mod mutex;
-pub mod named;
+pub mod named_pipes;
 pub mod names;
 pub mod notice;
 pub mod notify;
-pub mod objects;
 pub mod open;
 pub mod overlapped;
 pub mod path;
@@ -170,7 +168,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &library::APIS,
     &link::APIS,
     &lock::APIS,
-    &lockex::APIS,
     &longname::APIS,
     &look::APIS,
     &lookup::APIS,
@@ -194,7 +191,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &overlapped::APIS,
     &pipe::APIS,
     &pipe::ops::APIS,
-    &pipe::named::APIS,
+    &named_pipes::APIS,
     &pipe::waits::APIS,
     &pointer::APIS,
     &ports::APIS,

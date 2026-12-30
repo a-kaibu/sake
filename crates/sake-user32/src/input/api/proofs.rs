@@ -32,13 +32,3 @@ fn user_framed_call() {
     assert_eq!(call == Ok(FramedCall::Front), !visible && (front && command == SW_SHOW || shape == FramedShow::WithoutMenuBar && command == SW_SHOWNORMAL));
     assert_eq!(call == Ok(FramedCall::Behind), !visible && (measured && command == SW_SHOWDEFAULT || shape == FramedShow::EmptyPopup && command == SW_SHOW));
 }
-
-/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_active_word() {
-    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
-    let word = crate::input::focus::active_word(Some(sake::win::args::Hwnd(hwnd)), own);
-    assert_eq!(word, if own { hwnd } else { 0 });
-    assert_eq!(crate::input::focus::active_word(None, own), 0);
-}

@@ -58,8 +58,10 @@ impl World {
             }
             Need::Face(_) => FACE,
             Need::Call(invoke) => invoke.target,
+            Need::Report(reporting) => reporting.invoke.target,
             Need::Blob(size) => *size,
             Need::Fill { out, .. } => out.get(),
+            Need::Read(_) | Need::Resource { .. } | Need::Note(_) => panic!("行列の積み重ねはファイルも資源も読まない"),
         }
     }
 

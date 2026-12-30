@@ -3,6 +3,7 @@
 sake_core::cases! {
     /// d3d11-core の、扱わない使い方。
     D3d11CoreCase {
+        ShaderModel = "5.0 より新しい版のシェーダ",
         QueryFlags = "旗のある問い合わせ",
         FeatureLevel = "測っていない能力の段",
         NotDevice = "装置でないオブジェクト",
@@ -23,5 +24,13 @@ sake_core::cases! {
         ViewportCount = "16 より多い描く範囲か切り抜き",
         FarViewport = "32769 より大きい描く範囲",
         BadPointer = "読み書きできない番地",
+        OutsideSlots = "段の持つ口の外の番号",
+        HalfRange = "定数の見せる範囲の、最初と数の片方だけの NULL",
+        BufferBind = "口の種類の旗の無いバッファ",
+        ClassLinkage = "シェーダのクラスの結び付き",
+        NotShader = "段の合うシェーダか頂点の並びでないオブジェクト",
+        TargetCount = "8 より多い描く先",
+        ReadOnlyDepth = "書くのを止めた深さの見え方",
+        KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }

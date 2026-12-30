@@ -11,6 +11,7 @@ description = "gdiplus (GDI+) の、ゲストにも実行にも触れない処�
 [dependencies]
 flux-rs.workspace = true
 sake-core.workspace = true
+sake-font.workspace = true
 sake-geom.workspace = true
 sake-gdiplus-rules.workspace = true
 sake-kernel32-core.workspace = true
@@ -19,10 +20,15 @@ sake-ordered.workspace = true
 sake-save.workspace = true
 sake-vector.workspace = true
 sake-winapi.workspace = true
+sake-winfiles.workspace = true
+
+[build-dependencies]
+sake-tablegen.workspace = true
 
 [dev-dependencies]
 kome.workspace = true
 proptest.workspace = true
+sake-testkit.workspace = true
 
 [lints]
 workspace = true

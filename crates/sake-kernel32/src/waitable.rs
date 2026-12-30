@@ -9,32 +9,31 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::portable::SecurityIn;
 use sake::win::kernel32::needs;
-use sake_kernel32_core::wait::timer::{Head, Reasoned, TimerFlags, cycle_period};
+use sake_kernel32_core::wait::timer::{Head, Reasoned, cycle_period};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::{Reply, abi, state};
 use sake::win::abi::Guest;
-use sake::win::args::{AccessMask, Ansi, Bool32, Flags, Millis, Param, Period, TextIn, Wide};
+use sake::win::args::{Bool32, Millis, Param, Period};
+use sake::win::kernel32::namespace::namespace;
+use sake_kernel32_core::sync::creators::{create_waitable_timer_a, create_waitable_timer_w, create_waitable_timer_ex_a, create_waitable_timer_ex_w, open_waitable_timer_a, open_waitable_timer_w};
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::fault::access_violation;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use crate::named::{Recipe, mode};
-use sake::win::kernel32::rights::Kind;
 use sake::win::kernel32::waitable::{Setting, set, timer_of};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "CreateWaitableTimerA", create_waitable_timer_a),
-    api!(Kernel32, "CreateWaitableTimerW", create_waitable_timer_w),
-    api!(Kernel32, "CreateWaitableTimerExA", create_waitable_timer_ex_a),
-    api!(Kernel32, "CreateWaitableTimerExW", create_waitable_timer_ex_w),
-    api!(Kernel32, "OpenWaitableTimerA", open_waitable_timer_a),
-    api!(Kernel32, "OpenWaitableTimerW", open_waitable_timer_w),
+    api!(Kernel32, "CreateWaitableTimerA", narrow pure(namespace) create_waitable_timer_a),
+    api!(Kernel32, "CreateWaitableTimerW", narrow pure(namespace) create_waitable_timer_w),
+    api!(Kernel32, "CreateWaitableTimerExA", narrow pure(namespace) create_waitable_timer_ex_a),
+    api!(Kernel32, "CreateWaitableTimerExW", narrow pure(namespace) create_waitable_timer_ex_w),
+    api!(Kernel32, "OpenWaitableTimerA", narrow pure(namespace) open_waitable_timer_a),
+    api!(Kernel32, "OpenWaitableTimerW", narrow pure(namespace) open_waitable_timer_w),
     api!(Kernel32, "SetWaitableTimer", set_waitable_timer),
     api!(Kernel32, "SetWaitableTimerEx", set_waitable_timer_ex),
     api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
@@ -52,86 +51,6 @@ const fn cancel_reply(armed: bool) -> u32 {
     match armed {
         true | false => TRUE,
     }
-}
-
-/// `CreateWaitableTimerA`。
-///
-/// # 契約
-/// - 拒む: [`named::create_whole`] の拒むもの
-/// - 後: 手動か (`manual`) の、止まって合図の無いタイマの [`named::create_whole`] の答え (名前は既定の ANSI コードページ) @test(sake::guests waittimer::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (SecurityIn, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    crate::named::create_whole(ctx, "CreateWaitableTimerA", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), fine: false })
-}
-
-/// `CreateWaitableTimerW`。
-///
-/// # 契約
-/// - 拒む: [`named::create_whole`] の拒むもの
-/// - 後: 手動か (`manual`) の、止まって合図の無いタイマの [`named::create_whole`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (SecurityIn, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    crate::named::create_whole(ctx, "CreateWaitableTimerW", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), fine: false })
-}
-
-/// CreateWaitableTimerEx の旗 `flags` の、初めの状態。
-///
-/// # 契約
-/// - 拒む: CREATE_WAITABLE_TIMER_MANUAL_RESET (1) と CREATE_WAITABLE_TIMER_HIGH_RESOLUTION (2) の外のビットがあれば None
-/// - 後: 1 があれば手動のタイマ、2 があれば期限そのものに合わせるタイマ @test(sake::guests syncex::the_default_host_matches_windows)
-const fn flagged(flags: u32) -> Option<Recipe> {
-    match TimerFlags::of(flags) {
-        None => None,
-        Some(TimerFlags { manual, fine }) => Some(Recipe::Timer { mode: mode(manual), fine }),
-    }
-}
-
-/// `CreateWaitableTimerExA`。
-///
-/// # 契約
-/// - 拒む: [`named::create`] の拒むもの
-/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] のタイマの [`named::create`] の答え (名前は既定の ANSI コードページ) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_waitable_timer_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (SecurityIn, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    crate::named::create(ctx, "CreateWaitableTimerExA", (security, name.into()), recipe, access)
-}
-
-/// `CreateWaitableTimerExW`。
-///
-/// # 契約
-/// - 拒む: [`named::create`] の拒むもの
-/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] のタイマの [`named::create`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_waitable_timer_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (SecurityIn, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    crate::named::create(ctx, "CreateWaitableTimerExW", (security, name.into()), recipe, access)
-}
-
-/// `OpenWaitableTimerA`。
-///
-/// # 契約
-/// - 拒む: [`named::open`] の拒むもの
-/// - 後: タイマの [`named::open`] の答え (名前は既定の ANSI コードページ) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::open`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn open_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    crate::named::open(ctx, "OpenWaitableTimerA", Kind::Timer, (access, inherit, name.into()))
-}
-
-/// `OpenWaitableTimerW`。
-///
-/// # 契約
-/// - 拒む: [`named::open`] の拒むもの
-/// - 後: タイマの [`named::open`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`named::open`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn open_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    crate::named::open(ctx, "OpenWaitableTimerW", Kind::Timer, (access, inherit, name.into()))
 }
 
 /// 番地 `reason` の理由 (REASON_CONTEXT) を確かめる。拒むなら、その答え。理由は省電力の記録に出るだけで、タイマの動きは

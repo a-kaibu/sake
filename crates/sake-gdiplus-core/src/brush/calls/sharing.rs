@@ -15,6 +15,8 @@ use crate::objects::{Shelf, answer, give, held};
 
 /// 絵と画素を分け合う筆の関数の借りる状態。
 pub struct State<'a> {
+    /// GDI+ が起きているか。
+    pub running: bool,
     /// これまでに渡した物の数。
     pub made: &'a mut u32,
     /// 筆の表。

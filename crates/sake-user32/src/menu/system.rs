@@ -13,93 +13,21 @@
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、無いメニュー) は `Unsupported`。
 
-use sake::win::args::{Bool32, Flags, Hmenu, MenuItem};
-
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
 use crate::User;
-use sake::win::args::Hwnd;
-use crate::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
-use sake_user32_core::menu::{At, HIGH_FLAGS, MF_BYPOSITION};
-use sake_user32_core::menu::system::insert_system_menu;
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::error::WinError;
-use sake::win::Reply;
+use sake::win::api::{Api, unsupported};
+use sake::win::args::Hwnd;
+use sake::win::ctx::Ctx;
+use sake_user32_core::menu::system::calls::{self, SystemMenu, system_menu};
 
-/// システムメニューの関数。
+mod asked;
+
 pub static APIS: [Api; 3] = [
-    row!(User32, "GetSystemMenu", get_system_menu),
-    row!(User32, "DeleteMenu", portable delete_menu),
-    row!(User32, "RemoveMenu", portable remove_menu, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetSystemMenu", narrow pure(asked::asking) calls::get_system_menu, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "DeleteMenu", pure(asked::removing) calls::delete_menu),
+    row!(User32, "RemoveMenu", pure(asked::removing) calls::remove_menu, crate::frame::FirstUse::SIZED),
 ];
-
-/// ウィンドウのシステムメニュー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SystemMenu {
-    /// 無い (GetSystemMenu は NULL)。
-    Absent,
-    /// 7 つの項目 (様式のボタンや枠で変わらない)。
-    Standard,
-}
-
-/// 見えていても測った、最小化のボタンだけの題名の欄とシステムメニューの重なるウィンドウ (Inno Setup のウィザード)。
-const SHOWN_FORM: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_MINIMIZEBOX | WS_VISIBLE;
-
-/// 様式 `style` のウィンドウのシステムメニュー (Windows 実機 guest/sysmenustyle.golden、WS_VISIBLE で作った見えるポップアップは
-/// guest/sysmenuvis.golden。WS_OVERLAPPEDWINDOW は guest/sysmenuthick.golden、見えるものは guest/sysmenurevert.golden、Delphi のフォームは guest/formsys.golden。最小化のボタンだけのものは見えていても guest/wizedit.ja-golden)、題名の欄とシステムメニューだけのポップアップ (guest/wizpop.golden)。
-///
-/// # 契約
-/// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、見える WS_OVERLAPPEDWINDOW でも、WS_VISIBLE を除いて [`is_captioned_popup`] でも、最小化のボタンだけの見えるフォーム ([`SHOWN_FORM`]) でもなければ `None` (Windows で測っていない)
-/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests japan::wizedit::the_japanese_host_matches_windows) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
-#[must_use]
-pub const fn system_menu(style: u32) -> Option<SystemMenu> {
-    const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
-    let hidden = style & WS_CAPTION == WS_CAPTION && style & !(WS_CAPTION | BOXES | WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == 0;
-    // 見える重なるウィンドウは、切り抜きの様式を足した WS_OVERLAPPEDWINDOW (guest/sysmenurevert.golden)。
-    let shown_overlapped = style & !(WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_VISIBLE | WS_CAPTION | BOXES;
-    if !hidden && !shown_overlapped && style & !WS_CLIPCHILDREN != SHOWN_FORM && !is_captioned_popup(style & !WS_VISIBLE) {
-        return None;
-    }
-    Some(if style & WS_SYSMENU == 0 { SystemMenu::Absent } else { SystemMenu::Standard })
-}
-
-/// # 契約
-/// - 拒む: NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL。TRUE (元に戻す) なら、作ったメニューを壊して NULL で、最後のエラーは変えない (次の呼び出しは新しいメニューを作る) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
-fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) -> Result<Reply, End> {
-    const API: &str = "GetSystemMenu";
-    if hwnd.0 == 0 {
-        return super::super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
-    }
-    let Some(window) = ctx.dll().windows.get(&hwnd) else {
-        return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
-    };
-    match system_menu(window.style).ok_or(unsupported(API, User32Case::SystemMenuUnmeasuredStyle))? {
-        SystemMenu::Absent => return Ok(Reply::Return(0)),
-        SystemMenu::Standard => {}
-    }
-    if revert.0 != FALSE {
-        return Ok(revert_system_menu(ctx, hwnd));
-    }
-    if let Some(made) = ctx.dll().menus.system_of(hwnd) {
-        return Ok(Reply::Return(made.menu.get()));
-    }
-    let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().menus.give_system(hwnd, made);
-    Ok(Reply::Return(made.menu.get()))
-}
-
-/// ウィンドウ `hwnd` が GetSystemMenu で作ったメニューを壊す。答えは NULL。
-///
-/// # 契約
-/// - 後: ウィンドウのシステムメニューは作る前と同じで、作ったメニューは無い。作っていなければ何も変えない。答えは 0 @test(sake::guests sysmenurevert::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Reply)]
-fn revert_system_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
-    ctx.dll_mut().menus.destroy_system(hwnd);
-    Reply::Return(0)
-}
 
 /// ウィンドウ `hwnd` のシステムメニューを持つメニュー。GetSystemMenu をまだ呼んでいないウィンドウは、どれも同じ初めのシステムメニューを使う
 /// (Windows 実機 guest/accelkeys.golden の fresh: 二つ目のウィンドウも同じハンドルで、後の GetSystemMenu は別のメニューを作る)。
@@ -119,77 +47,3 @@ pub(crate) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: H
     let made = ctx.dll_mut().menus.shared_system().ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(made.bar.get())
 }
-
-/// 項目を外す関数のサブメニューの扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Submenu {
-    /// 入れ子まで壊す (DeleteMenu)。
-    Destroyed,
-    /// 生かしておく (RemoveMenu)。
-    Kept,
-}
-
-/// 外す項目を位置で探すか (他は番号で探す)。
-///
-/// # 契約
-/// - 拒む: 上位の 16 ビットの旗があれば `None`
-/// - 後: MF_BYPOSITION があれば真 (他の旗は見ない) @kani(user_removed_menu_index) @test(sake::guests menuodd::the_default_host_matches_windows)
-const fn placed(flags: u32) -> Option<bool> {
-    if flags & HIGH_FLAGS != 0 { None } else { Some(flags & MF_BYPOSITION != 0) }
-}
-
-/// 番号か位置の項目を外す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 上位の 16 ビットの旗があれば、メニューを確かめる前に ERROR_INVALID_FLAGS で FALSE。他は (MF_BYPOSITION の他の旗は見ない) 番号 (サブメニューの中も探す) か位置の項目を外して TRUE (最後のエラーは変えず、何も送らない)。サブメニューは `submenu` のとおり。最上段の項目を外したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる (行の高さは次に並べるまで同じ)。無い番号と範囲の外 (負も) の位置は FALSE (最後のエラーは変えない)、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuodd::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), Submenu) -> Result<Reply, End>)]
-fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), submenu: Submenu) -> Result<Reply, End> {
-    let Some(by_position) = placed(flags.0) else {
-        return ctx.fail(WinError::INVALID_FLAGS, FALSE);
-    };
-    if ctx.dll().menus.get(menu.0).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-    }
-    let Some((owner, index)) = ctx.dll().menus.locate(menu.0, At { item: item.0, by_position }) else {
-        return Ok(Reply::Return(FALSE));
-    };
-    let menus = &mut ctx.dll_mut().menus;
-    let sub = menus.remove_item(owner, index).ok_or(unsupported(api, User32Case::DestroyedMenu))?.sub;
-    if let (Some(sub), Submenu::Destroyed) = (sub, submenu) {
-        menus.destroy(sub);
-    }
-    forget_layout(ctx, owner);
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: [`take_out`] の拒むもの
-/// - 後: サブメニューも (入れ子まで) 壊す [`take_out`] @test(sake::translated guest::delphiapp::the_translated_run_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`take_out`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
-fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
-    take_out(ctx, "DeleteMenu", args, Submenu::Destroyed)
-}
-
-/// # 契約
-/// - 拒む: [`take_out`] の拒むもの
-/// - 後: サブメニューを壊さない [`take_out`] @test(sake::guests formmenu::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`take_out`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
-fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
-    take_out(ctx, "RemoveMenu", args, Submenu::Kept)
-}
-
-/// メニュー `menu` をメニューの行に持つウィンドウの、並べた最上段の項目の長方形を忘れる (次の GetMenuItemRect が WM_UAHINITMENU を送って並べ直す。Windows 実機 guest/killmenu.golden)。
-///
-/// # 契約
-/// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::guests killmenu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32))]
-fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
-    ctx.dll_mut().bars.forget_layout(menu);
-}
-
-#[cfg(kani)]
-mod proofs;

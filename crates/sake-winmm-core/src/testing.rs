@@ -1,8 +1,16 @@
 //! 試験のゲストのメモリ: [`Window::BASE`] から始まる一続きの入れ物。
 
-use kome::ProcessId;
+use kome::{AddrWidth, InstanceId, Kernel, Limits, PageSize, ProcessId, Start, ThreadId};
 use sake_winapi::guest::{Memory, Va};
 use sake_winapi::step::Halt;
+
+/// 32 ビットのプロセスと走れるスレッドの一つずつある核。
+pub(crate) fn kernel() -> (Kernel, ProcessId, ThreadId) {
+    let (mut kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).expect("核");
+    let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).expect("ページの大きさ")).expect("プロセス");
+    let thread = kernel.create_thread(process, Start::Ready).expect("スレッド").0;
+    (kernel, process, thread)
+}
 
 /// 一続きの入れ物。
 #[derive(Debug, Default)]

@@ -1,40 +1,32 @@
 //! 文脈の状態を読む関数 (glGet・glIsEnabled・glGetError・glGetString など)。
 
-use sake_gl::framebuffer::{self, Way};
-use sake_gl::query::calls::{self, Written};
-use sake_num::{Absent, OrAbsent};
+use sake_gl::query::calls;
+use sake_gl::driver::fitted::{Fitted, GetState};
 use sake_gl::context::Context;
+use sake_gl::driver::address::GetString;
 use sake_gl::error::GlError;
 use sake_gl::shared::Shared;
-use sake_gl::value::Value;
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::run::OpenGl;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::GlEnum;
 use sake::win::ctx::Ctx;
 
-use super::images::write_part;
-use super::contexts::Stage;
-use super::paint::fitted;
 use super::view::view;
-use super::{Opengl32, needs};
+use super::Opengl32;
+use super::contexts::wgl;
 
 /// 状態を読む関数。
 pub static APIS: [Api; 12] = [
-    api!(Opengl32, "glGetBooleanv", get_state::<u8>),
+    api!(Opengl32, "glGetBooleanv", narrow step(wgl) Fitted<GetState<u8>>),
     api!(Opengl32, "glGetClipPlane", narrow pure(view) calls::get_clip_plane),
-    api!(Opengl32, "glGetDoublev", get_state::<f64>),
+    api!(Opengl32, "glGetDoublev", narrow step(wgl) Fitted<GetState<f64>>),
     api!(Opengl32, "glGetError", narrow pure(view) calls::get_error),
-    api!(Opengl32, "glGetFloatv", get_state::<f32>),
-    api!(Opengl32, "glGetIntegerv", get_state::<i32>),
+    api!(Opengl32, "glGetFloatv", narrow step(wgl) Fitted<GetState<f32>>),
+    api!(Opengl32, "glGetIntegerv", narrow step(wgl) Fitted<GetState<i32>>),
     api!(Opengl32, "glGetLightfv", narrow pure(view) calls::get_light::<f32>),
     api!(Opengl32, "glGetLightiv", narrow pure(view) calls::get_light::<i32>),
     api!(Opengl32, "glGetMaterialfv", narrow pure(view) calls::get_material::<f32>),
     api!(Opengl32, "glGetMaterialiv", narrow pure(view) calls::get_material::<i32>),
-    api!(Opengl32, "glGetString", get_string),
+    api!(Opengl32, "glGetString", narrow step(wgl) GetString),
     api!(Opengl32, "glIsEnabled", narrow pure(view) calls::is_enabled),
 ];
 
@@ -54,7 +46,7 @@ pub(super) fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Cont
 /// - 後: `ask` の答え。拒まれた誤りは文脈が覚える @test(sake::guests gltexname::the_default_host_matches_windows)
 pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context, &mut Shared) -> Result<T, GlError>) -> Option<T> {
     let thread = ctx.thread();
-    let (state, shared) = ctx.dll_mut().current_state(thread)?;
+    let (state, shared) = ctx.dll_mut().driver.current_state(thread)?;
     match ask(state, shared) {
         Ok(answer) => Some(answer),
         Err(error) => {
@@ -62,57 +54,4 @@ pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut
             None
         }
     }
-}
-
-/// 名前 `name` の今の値 (glGet)。
-///
-/// # 契約
-/// - 拒む: 今の文脈が無いか、読めない名前なら `None`
-/// - 後: 今の値。ラスタの位置と色のビット数は、描く先の今の面で決まる @test(sake::guests glshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32) -> Option<Vec<Value>>)]
-fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
-    let thread = ctx.thread();
-    fitted(ctx)?;
-    let Stage { context, shared, frame } = ctx.dll_mut().stage(thread)?;
-    let look = match framebuffer::blank(context, shared) {
-        Some(offscreen) => offscreen.look(),
-        None => frame.look(),
-    };
-    let bits = context.framebuffers.current(Way::Draw).and_then(|held| held.bits(shared, name));
-    // 2.x で足された値の名前は、GDI Generic には無い。
-    let hidden = ctx.core().opengl == OpenGl::Generic && sake_gl::buffer::is_modern_name(name);
-    ask(ctx, |state| if hidden { Err(GlError::InvalidEnum) } else { match bits {
-        Some(bits) => state.outside().map(|()| vec![Value::Int(bits.cast_signed())]),
-        None => state.get(name, look),
-    } })
-}
-
-/// `values` のそれぞれを型 `T` にして番地 `at` から並べて書く。値が無ければ何も書かない。
-///
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: 値を一つずつ、順に並べて書いた。書けない値の前の値は残る @test(sake::guests glstate::the_default_host_matches_windows) @test(sake::guests glfault::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, Va, Option<Vec<Value>>) -> Result<Reply, End>)]
-pub(super) fn store<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, values: Option<Vec<Value>>) -> Result<Reply, End> {
-    let Some(values) = values else { return Ok(Reply::Return(0)) };
-    let bytes = values.into_iter().flat_map(T::written).collect::<Vec<_>>();
-    Ok(write_part(ctx, at, &bytes, T::SIZE)?.absent(Absent::NotFound, Reply::Return(0)))
-}
-
-/// # 契約
-/// - 拒む: 書けない番地は access violation
-/// - 後: 名前の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests glstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
-fn get_state<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), at): (GlEnum, Va)) -> Result<Reply, End> {
-    let values = read(ctx, name);
-    store::<T>(ctx, at, values)
-}
-
-/// # 契約
-/// - 拒む: 文字列の置き場を確保できなければ `End`
-/// - 後: 名前の文字列の番地 (同じ名前は同じ番地)。誤りと、文脈の無いときは NULL @test(sake::guests glstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
-fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) -> Result<Reply, End> {
-    let Some(text) = ask(ctx, |_| Context::text(name)) else { return Ok(Reply::Return(0)) };
-    Ok(Reply::Return(needs::text_address(ctx, text)?.get()))
 }

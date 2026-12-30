@@ -2,6 +2,9 @@
 //! docs/measured/opengl32.md)。
 
 pub mod calls;
+pub mod images;
+pub mod load;
+pub mod table;
 pub mod blend;
 pub mod cloth;
 pub mod coords;

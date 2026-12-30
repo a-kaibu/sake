@@ -5,7 +5,7 @@
  */
 #include "row.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 typedef void *HMODULE;
 typedef unsigned short WORD;
 

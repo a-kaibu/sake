@@ -2,20 +2,6 @@
 
 use super::*;
 
-/// 新しい物 `object` を表に加える。
-///
-/// # 契約
-/// - 拒む: [`upcoming`] の拒むもの
-/// - 後: 新しい物のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, T) -> Result<u32, End>)]
-pub(crate) fn adopt<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, object: T) -> Result<u32, End> {
-    let (handle, next) = upcoming(ctx, api)?;
-    let objects = &mut ctx.dll_mut().objects;
-    objects.made = next;
-    T::table_mut(objects).insert(handle, object);
-    Ok(handle)
-}
-
 /// 新しい物 `object` を表に加え、ポインタを `out` へ書く。
 ///
 /// # 契約
@@ -55,35 +41,6 @@ pub(crate) fn held_mut<'ctx, T: Object>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, api
         Some(object) => Ok(Ok(object)),
         None => Err(unsupported(api, GdiplusCase::UnknownObject)),
     }
-}
-
-/// ポインタ `handle` の物についての 32 ビットの答え `ask` を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: [`held_object`] の拒むもの、`ask` の `End`
-/// - 後: 物か `out` が NULL なら InvalidParameter、他は答えを書いて Ok。書けなければ access violation @test(sake::guests gdipcap::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, u32, Va, F) -> Result<Reply, End>)]
-pub(crate) fn tell<T: Object, F: FnOnce(&T) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out: Va, ask: F) -> Result<Reply, End> {
-    if handle == 0 || out.get() == 0 {
-        return Ok(Status::InvalidParameter.reply());
-    }
-    let Some(object) = T::table(&ctx.dll().objects).get(&handle) else { return Err(unsupported(api, GdiplusCase::UnknownObject)) };
-    let word = ask(object)?;
-    Ok(Reply::after(ctx.write_or_raise(out, &word.to_le_bytes())?, Status::Ok.reply()))
-}
-
-/// ポインタ `handle` の物を消す。
-///
-/// # 契約
-/// - 拒む: [`held_object`] の拒むもの
-/// - 後: NULL なら InvalidParameter、他は消して Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, u32) -> Result<Reply, End>)]
-pub(crate) fn discard_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Reply, End> {
-    if let Err(status) = held_mut::<T>(ctx, api, handle)? {
-        return Ok(status.reply());
-    }
-    T::table_mut(&mut ctx.dll_mut().objects).remove(&handle);
-    Ok(Status::Ok.reply())
 }
 
 /// ゲストの `rows` から `count` 個の、32 ビットの値 `N` 個の組を読む。

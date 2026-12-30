@@ -236,7 +236,7 @@ impl Windows {
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。
     fn then(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
         let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
-        let (result, contents) = returned;
+        let (result, _) = returned;
         match then {
             Then::Result => Ok(Reply::Return(result)),
             Then::Unhandled => Ok(Reply::Return(kernel32::exception::unhandled(result))),
@@ -248,8 +248,6 @@ impl Windows {
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Step(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
-            Then::ClassObject(step) => (self.ole_steps()?.class_object)(&mut Ctx::new(self, env, at), step, result, contents),
-            Then::Marshal(step) => (self.ole_steps()?.marshal)(&mut Ctx::new(self, env, at), *step, result, contents),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
             Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
             Then::Fls { pending, done } => kernel32::fls::returned(loans, (self, env), thread, pending, done),

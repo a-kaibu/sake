@@ -1,5 +1,6 @@
 //! `getaddrinfo` を、数の名前と呼ぶ側が引く名前で、任意の答えと比べる。
 
+use sake_winapi::portable::{AddrInfoAt, WordOut};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
@@ -48,7 +49,7 @@ impl Sim {
     }
 
     fn start(&mut self) -> Step<NameAsk, NameNext> {
-        GetAddrInfo::start(self.naming(), (Va::new(NODE), Va::new(0), Va::new(0), Va::new(OUT))).unwrap()
+        GetAddrInfo::start(self.naming(), (Va::new(NODE), Va::new(0), AddrInfoAt::narrow(Va::new(0)), WordOut::narrow(Va::new(OUT)))).unwrap()
     }
 
     fn resume(&mut self, next: NameNext, reply: Named) -> Step<NameAsk, NameNext> {

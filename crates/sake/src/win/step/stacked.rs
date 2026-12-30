@@ -37,7 +37,7 @@ pub fn begin_stacked<D: SetsLastError + DllState, O: Operation<Ask: Carry<D>, Ne
             let args = <O::Args as PortableArgs>::from_slots(&slots, Word::Narrow).ok_or(state("引数の数が表と違う"))?;
             let args = args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.api.name, lost }))?;
             let step = O::start(view(ctx), args);
-            driven::<D, O>(ctx, &view, call.api, step)
+            driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
         },
         (loans, process),
         call,

@@ -4,7 +4,6 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
-use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Bool32, Flags};
 use sake_geom::Size;
 use crate::cases::User32Case;
@@ -12,7 +11,6 @@ use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::api::window_or_fail;
 use super::{Point, Rect, Window};
 use sake::end::End;
 use sake::guest::Va;
@@ -28,26 +26,18 @@ pub static APIS: [Api; 8] = [
     row!(User32, "GetSystemMetrics", portable get_system_metrics, FirstUse::Metrics, loads Metrics),
     row!(User32, "AdjustWindowRectEx", portable adjust_window_rect_ex, FirstUse::CALLED),
     row!(User32, "AdjustWindowRect", adjust_window_rect, FirstUse::CALLED),
-    row!(User32, "GetWindowRect", portable get_window_rect, FirstUse::BOTH),
-    row!(User32, "GetClientRect", portable get_client_rect, crate::frame::FirstUse::SIZED),
-    row!(User32, "ClientToScreen", portable client_to_screen),
-    row!(User32, "ScreenToClient", portable screen_to_client),
-    row!(User32, "GetMenu", portable get_menu, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowRect", pure(rects) windowrects::get_window_rect, FirstUse::BOTH),
+    row!(User32, "GetClientRect", pure(rects) windowrects::get_client_rect, crate::frame::FirstUse::SIZED),
+    row!(User32, "ClientToScreen", pure(rects) windowrects::client_to_screen),
+    row!(User32, "ScreenToClient", pure(rects) windowrects::screen_to_client),
+    row!(User32, "GetMenu", pure(rects) windowrects::get_menu, crate::frame::FirstUse::SIZED),
 ];
 
-/// WS_POPUP。
-pub const WS_POPUP: u32 = 0x8000_0000;
 /// WS_CLIPSIBLINGS。
 pub(super) const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
 pub(super) const WS_CLIPCHILDREN: u32 = 0x0200_0000;
-/// WS_SYSMENU。
-pub(super) const WS_SYSMENU: u32 = 0x0008_0000;
 pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
-/// WS_MINIMIZEBOX。
-pub(super) const WS_MINIMIZEBOX: u32 = 0x0002_0000;
-/// WS_MAXIMIZEBOX。
-pub(super) const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 /// WS_EX_WINDOWEDGE。
@@ -91,8 +81,13 @@ const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
 pub use sake_user32_core::insets::Insets;
 pub use sake_user32_core::minmax::track;
+use sake::win::step::Guest as Caller;
+use sake_user32_core::stray::Strays;
+use sake_user32_core::windowrects;
 use sake_user32_core::insets::{Widths, framed, placed};
 use sake_user32_core::styles as style_bits;
+pub use sake_user32_core::styles::{WS_POPUP, is_captioned_popup};
+pub(super) use sake_user32_core::styles::{CAPTIONED_POPUP_BODY, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU};
 pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_HSCROLL, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL};
 
 /// 動いている実行ファイルの枠の太さの決まり方 `era` での、様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
@@ -211,97 +206,17 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
     grow(ctx, rect, insets)
 }
 
-/// `hwnd` の長方形 (`pick` が選ぶ) を `rect` に書く。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: デスクトップは画面の全体を書いて TRUE (guest/desktopwin.golden)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation @test(sake::guests desktopwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(&Window) -> Rect) -> Result<Reply, End>)]
-fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
-    if hwnd == desktop::DESKTOP {
-        let at = ctx.at();
-        return write_rect(ctx, at, rect, desktop::desktop_rect(ctx.dll().desktop.screen()), TRUE);
-    }
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    let picked = pick(window);
-    let at = ctx.at();
-    write_rect(ctx, at, rect, picked, TRUE)
-}
-
-/// 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
-    put_rect(ctx, hwnd.0, rect.get(), |window| window.window)
-}
-
-/// 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
-    put_rect(ctx, hwnd.0, rect.get(), |window| {
-        // 枠より小さい窓の裏返ったクライアントは、右と下が負 (guest/rebar.golden の created)。
-        sake_user32_core::rects::at_origin(window.client())
-    })
-}
-
-/// 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> Result<Reply, End> {
-    move_point(ctx, hwnd.0, point.get(), Rect::to_screen)
-}
-
-/// 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> Result<Reply, End> {
-    move_point(ctx, hwnd.0, point.get(), Rect::to_client)
-}
-
-/// クライアントの左上を原点として点の座標を変換する。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(Rect, Point) -> Point) -> Result<Reply, End>)]
-fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
-    let client = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window.client(),
-        Err(reply) => return Ok(reply),
-    };
-    let [x, y] = match ctx.read_or_raise::<[u32; 2]>(Va::new(point))? {
-        Ok(words) => words.map(u32::cast_signed),
-        Err(reply) => return Ok(reply),
-    };
-    let moved = convert(client, Point { x, y });
-    write_point(ctx, point, [moved.x, moved.y])
-}
-
-/// POINT を書いて TRUE。書けなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 2]) -> Result<Reply, End>)]
-pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
-    let at = ctx.at();
-    let bytes: Vec<u8> = sake::guest::le_bytes(&point);
-    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &bytes).or_fault()? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
-    }
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。子のウィンドウは子の番号。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests childmenu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd))).absent(Absent::NotFound, 0))),
-        Err(reply) => Ok(reply),
-    }
+fn rects<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> windowrects::View<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    let screen = desktop::desktop_rect(user.desktop.screen());
+    windowrects::View { windows: &user.windows, strays, desktop: Hwnd(desktop::DESKTOP), screen, menus: &user.bars, guest: Caller::new(env, process) }
 }
 
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
 /// 重なるウィンドウの作れる様式 (題名の欄・システムメニュー・最小化のボタン・描画だけに効く様式)。
-/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
-const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
-/// 題名の欄・システムメニュー・最小化のボタン (ポップアップの WS_CLIPSIBLINGS を除いた様式)。
-pub(super) const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 /// 重なるウィンドウの作れる様式。大きさを変える枠と最大化のボタン (WS_OVERLAPPEDWINDOW) も受ける (guest/thickframe.golden)。
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
@@ -429,4 +344,4 @@ mod tool;
 pub use self::tool::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;
-pub use self::styles::{VisiblePopup, is_captioned_popup, overlapped_style, visible_popup};
+pub use self::styles::{VisiblePopup, overlapped_style, visible_popup};

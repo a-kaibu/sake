@@ -1,5 +1,7 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::window::hosted;
+use sake_d2d1_core::hosted::{BindDc, CreateCompatibleRenderTarget};
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
@@ -8,11 +10,11 @@ use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
-use crate::d2d1::dc::bind_dc;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
-use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
+use crate::d2d1::frames::framing;
+use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::text::draw_glyph_run;
-use crate::d2d1::wic::create_from_wic;
+use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap};
 use crate::d2d1::state::view::drawing;
 use sake::win::api::api;
 use sake_d2d1_core::drawing as drawings;
@@ -36,14 +38,14 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1DCRenderTarget::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateCompatibleRenderTarget", narrow step(hosted) CreateCompatibleRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1DCRenderTarget::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),
@@ -73,14 +75,14 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Flush", flush)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Flush", narrow step(framing) Flush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SaveDrawingState", narrow step(handing) SaveDrawingState)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::RestoreDrawingState", narrow step(handing) RestoreDrawingState)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Clear", narrow pure(painter) paint_calls::clear)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BeginDraw", begin_draw)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::EndDraw", end_draw)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BeginDraw", narrow step(framing) BeginDraw)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::EndDraw", narrow step(framing) EndDraw)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetDpi", narrow pure(drawing) drawings::set_dpi)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetDpi", narrow pure(drawing) drawings::get_dpi)),
@@ -88,6 +90,6 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelSize", narrow pure(drawing) drawings::get_pixel_size)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::IsSupported", narrow pure(drawing) drawings::is_supported)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BindDC", bind_dc)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BindDC", narrow step(hosted) BindDc)),
     ],
 };

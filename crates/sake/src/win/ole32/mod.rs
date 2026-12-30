@@ -9,11 +9,12 @@ pub use sake_ole32_core::classobj;
 pub use sake_ole32_core::marshal;
 pub mod coinit;
 pub mod com;
-pub mod dragdrop;
+pub use sake_ole32_core::dragdrop;
 pub mod errinfo;
 pub mod flow;
 pub mod object;
 mod place;
+pub mod registry;
 pub mod shared;
 pub mod wmi;
 
@@ -28,7 +29,7 @@ pub struct Ole32 {
     /// HGLOBAL の上の流れ。
     pub streams: flow::Streams,
     /// 作ったタスクバーの一覧。
-    pub taskbars: com::Counted<()>,
+    pub taskbars: sake_ole32_core::taskbar::Lists,
     /// COM のオブジェクトの領域。
     pub com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。

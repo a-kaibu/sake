@@ -13,12 +13,11 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, Interface};
 use sake::win::api::unsupported;
-use sake::win::{Reply, state};
+use sake::win::Reply;
 use sake_ddraw_core::texels::Texels;
 use sake_ddraw_core::matrices::Matrices;
 use sake_ddraw_core::tracking::{Counts, Executed};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state};
-use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
 use sake::win::args::{Index, Number, ValueType};
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
@@ -26,7 +25,7 @@ use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_o
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::{Direct3dVersion, Known, TextureVersion};
@@ -194,25 +193,6 @@ pub(in crate::ddraw) fn any_early<'a>(ddraw: &'a Ddraw, api: &'static str, this:
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Early, End>)]
 pub(super) fn any_early_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Early, End> {
     any_device7_mut(ddraw, api, this)?.early.as_mut().ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))
-}
-
-/// IDirect3DDevice2・3::GetCaps。渡した大きさの分だけ書くが、先頭の大きさの語はいつも Direct3D 6 の 252 になる (guest/d3d6state.golden)。
-/// D3DDEVICEDESC のどの版の大きさでもなければ E_INVALIDARG。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_caps_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hal, hel): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice3::GetCaps";
-    let core = core_of(ctx.dll(), this.0);
-    let rasterizer = any_device7(ctx.dll(), API, core)?.rasterizer;
-    let edition = any_early(ctx.dll(), API, core)?.edition;
-    let sizes = [read_word(ctx, API, hal.get())?, read_word(ctx, API, hel.get())?];
-    if !sizes.iter().all(|size| [172, 204, 252].contains(size)) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let records = [record(hardware(rasterizer)), record(software(rasterizer, edition))];
-    for ((out, size), bytes) in [hal, hel].into_iter().zip(sizes).zip(records) {
-        write_out(ctx, API, out.get(), bytes.get(..sake::guest::host_len(size)).ok_or(state("能力の大きさ"))?)?;
-    }
-    Ok(Reply::Return(DD_OK))
 }
 
 /// IDirect3D2・3 の、作る物の持ち主の DirectDraw。

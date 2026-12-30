@@ -61,8 +61,10 @@ static HANDLE ask(const char *label, const void *path, DWORD attributes, DWORD f
     field("got", got != NULL);
     field("large", got == large);
     field("small", got == small);
-    field("icon", (DWORD)info.icon);
+    field("icon", (DWORD)(__SIZE_TYPE__)info.icon);
+#ifndef _WIN64
     field("indexed", info.index >= 0 && got != NULL && info.index < ImageList_GetImageCount(got));
+#endif
     field("attributes", info.attributes);
     field("written", written(&info, sizeof(info)));
     field("name", written(info.name, sizeof(info.name)));
@@ -76,7 +78,11 @@ static void list_size(const char *label, HANDLE list) {
     int x = 0;
     int y = 0;
     SetLastError(MARK);
+#ifdef _WIN64
+    (void)list;
+#else
     ImageList_GetIconSize(list, &x, &y);
+#endif
     put(label);
     field("x", (DWORD)x);
     field("y", (DWORD)y);

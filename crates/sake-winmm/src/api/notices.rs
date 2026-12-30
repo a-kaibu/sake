@@ -1,106 +1,97 @@
-//! 装置を進めて通知する、通知のスレッドと通知の届け方。
+//! 装置が起こすこと ([`Effect`]) を起こす殻と、装置を進めて通知する通知のスレッド。
 
-use sake_winmm_core::wave::header::Turn;
-use sake::win::handles::Object;
-use crate::cases::WinmmCase;
-use sake::win::abi::{self, Guest};
-use kome::{Deadline, ProcessId, SignalOp};
-use super::super::device::Settled;
-use super::super::needs::{self};
-use super::super::{Notify, Winmm};
+use kome::{Deadline, SignalOp};
 use sake::end::End;
-use sake::guest::{Va, host_len};
 use sake::host::{Output, Sound, SoundStream};
-use sake::win::api::unsupported;
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
-use sake::win::{Env, Reply, state};
+use sake::win::handles::Object;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::{Reply, state};
+use sake_save::Save;
+use sake_winapi::invoke::Invoke;
+use sake_winmm_core::wave::effects::{Asked, Effect, Notice, advance, deliver};
+
+use super::super::needs::{self};
+use super::super::{Notify, Winmm};
 use super::*;
+
+/// 並びの順に起こす。
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, Vec<Effect>) -> Result<(), End>)]
+fn perform(ctx: &mut Ctx<'_, '_, Winmm>, effects: Vec<Effect>) -> Result<(), End> {
+    for effect in effects {
+        match effect {
+            Effect::Play { stream, at, bytes } => ctx.parts().2.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(stream), at, bytes })),
+            Effect::Close { stream } => ctx.parts().2.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(stream) })),
+            Effect::Wake(wake) => {
+                let (_, core, env) = ctx.parts();
+                env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
+            }
+            Effect::Event(event) => {
+                let (_, core, env) = ctx.parts();
+                if let Some(Object::Event(signal)) = core.handles.get(event)
+                    && signal.rights.changes().is_ok()
+                {
+                    env.kernel.signal(core.process, signal.object, SignalOp::Set(1))?;
+                }
+            }
+            Effect::Thread(number, Notice { message, handle, param }) => needs::post_to_thread(ctx, number, message, handle, param)?,
+            Effect::Window(window, Notice { message, handle, param }) => needs::post_to_window(ctx, window, message, handle, param)?,
+        }
+    }
+    Ok(())
+}
+
+impl Carry<Winmm> for Asked {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        match self {
+            Asked::Effects(effects) => {
+                perform(ctx, effects)?;
+                Ok(Carried::Now((), keep))
+            }
+            Asked::Call(invoke) => Ok(match <Invoke as Carry<Winmm>>::carry(invoke, ctx, keep)? {
+                Carried::Now(_, keep) => Carried::Now((), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<(), End> {
+        match arrived {
+            Arrived::Returned(..) => Ok(()),
+            Arrived::Woken(_) => Err(state("関数の戻りを待つ続きに、待ちの解けた知らせが届いた")),
+        }
+    }
+}
 
 /// 開いた・閉じたの通知 (呼んだスレッドで、関数から戻る前に届ける)。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) -> Result<Reply, End> {
     let notify = ctx.dll().waves.get(&handle).map(|wave| wave.notify).ok_or(state("装置が無い"))?;
+    let notice = Notice { message, handle, param: 0 };
     match notify {
         Notify::Function { proc_addr, instance } => {
             let args = [handle, message, instance, 0, 0].map(Arg::Value).to_vec();
             Ok(Reply::Call(Callback { target: proc_addr, args, then: Then::Value(MMSYSERR_NOERROR) }))
         }
         Notify::Nothing | Notify::Event(_) | Notify::Window(_) | Notify::Thread(_) => {
-            deliver(ctx, handle, notify, message, 0)?;
+            perform(ctx, deliver(notify, notice).into_iter().collect())?;
             Ok(Reply::Return(MMSYSERR_NOERROR))
         }
     }
 }
 
-/// イベントとウィンドウとスレッドへの通知を届ける (手続きの通知は呼ぶ側が扱う)。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Notify, u32, u32) -> Result<(), End>)]
-pub(super) fn deliver(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, notify: Notify, message: u32, param: u32) -> Result<(), End> {
-    match notify {
-        Notify::Nothing | Notify::Function { .. } => Ok(()),
-        Notify::Event(event) => {
-            let (_, core, env) = ctx.parts();
-            if let Some(Object::Event(signal)) = core.handles.get(event)
-                && signal.rights.changes().is_ok()
-            {
-                env.kernel.signal(core.process, signal.object, SignalOp::Set(1))?;
-            }
-            Ok(())
-        }
-        Notify::Thread(number) => needs::post_to_thread(ctx, number, message, handle, param),
-        Notify::Window(hwnd) => needs::post_to_window(ctx, hwnd, message, handle, param),
-    }
-}
-
 /// 装置を今まで進め、鳴らした音をホストへ渡し、返ったバッファに印を付けて通知する。
 /// 手続きの通知は通知のスレッドの列へ積み、そのスレッドを起こす。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Settled, End>)]
-pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<Settled, End> {
-    let (winmm, core, env) = ctx.parts();
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
+fn settle(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<(), End> {
+    let process = ctx.process();
+    let (winmm, _, env) = ctx.parts();
     let now = env.kernel.now();
     let wave = winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
-    let (progress, settled) = wave.device.advance(now);
-    let (notify, wake) = (wave.notify, wave.wake);
-    for (data, len) in progress.played {
-        let mut bytes = vec![0u8; host_len(len)];
-        // ゲストがバッファを外していれば、鳴らす音は無音とみなさずに実行を止める。
-        if abi::read_into(core.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
-            return Err(unsupported("waveOutWrite", WinmmCase::BufferUnreadableBeforePlay));
-        }
-        env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(handle), at: now, bytes }));
-    }
-    for header in progress.done {
-        let (winmm, core, env) = ctx.parts();
-        mark_done(core.process, env, header)?;
-        if let Notify::Function { .. } = notify {
-            winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.calls.push_back((WOM_DONE, header));
-            env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
-        } else {
-            deliver(ctx, handle, notify, WOM_DONE, header)?;
-        }
-    }
-    Ok(settled)
-}
-
-/// 返ったバッファの dwFlags: header::DONE を立て、header::IN_QUEUE を下ろす。
-#[flux_rs::spec(fn(ProcessId, &mut Env, u32) -> Result<(), End>)]
-pub(super) fn mark_done(process: ProcessId, env: &mut Env<'_>, header: u32) -> Result<(), End> {
-    let at = header.wrapping_add(FLAGS_AT);
-    let flags = read_words::<1>(process, env, at)?.ok_or(unsupported("waveOutWrite", WinmmCase::WaveHeaderUnreadableBeforeReturn))?;
-    let [flags] = flags;
-    if !write_word(process, env, at, Turn::Returned.flags(flags))? {
-        return Err(unsupported("waveOutWrite", WinmmCase::WaveHeaderUnreadableBeforeReturn));
-    }
-    Ok(())
-}
-
-/// 通知のスレッドを起こす。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
-pub(super) fn wake(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<(), End> {
-    let (winmm, core, env) = ctx.parts();
-    let wake = winmm.waves.get(&handle).map(|wave| wave.wake).ok_or(state("装置が無い"))?;
-    env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
-    Ok(())
+    let advanced = advance(wave, &mut sake::win::step::Guest::new(env, process), sake::win::args::Handle(handle), now);
+    let (_, effects) = advanced.map_err(|halt| sake::win::step::ended("waveOutWrite", halt))?;
+    perform(ctx, effects)
 }
 
 /// 通知のスレッドの一回分: 装置を進めて通知し、手続きの通知があれば呼び、無ければ次の知らせか

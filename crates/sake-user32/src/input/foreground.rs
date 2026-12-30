@@ -3,7 +3,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::{Absent, OrAbsent};
 use super::api::{OTHER_APP_WINDOW, own_window, take_activation};
 use super::{Focused, Place, Raise, activated_steps, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deliver, deactivation_steps, OTHER_APP_THREAD};
 use sake::end::End;
@@ -144,20 +143,4 @@ pub(crate) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
         ]);
     }
     steps
-}
-
-/// # 契約
-/// - 拒む: ホストのウィンドウがフォーカスを持たないか、別のスレッドのウィンドウが前面へ来る途中なら `End`
-/// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ @test(sake::guests otherwin::the_default_host_matches_windows)
-pub(crate) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let activation = &ctx.dll().desktop.activation;
-    // 別のスレッドのウィンドウを前面にしてから、そのスレッドが活性にするまでの答えは測っていない。
-    if activation.coming().is_some() {
-        return Err(unsupported("GetForegroundWindow", User32Case::ForegroundComing));
-    }
-    if !activation.focused() {
-        return Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground));
-    }
-    // まだ活性のウィンドウが無いか前面でない: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
-    Ok(Reply::Return(activation.foreground().map(|hwnd| hwnd.0).absent(Absent::Unset, OTHER_APP_WINDOW)))
 }

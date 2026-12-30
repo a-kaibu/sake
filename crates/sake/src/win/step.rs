@@ -8,12 +8,14 @@
 //! 頼み ([`Ask`]) の運び方は [`Carry`] に一度だけ書く。止まった関数の続きは、表の行と一緒に [`Resume`] にして、手続きの戻り ([`Then::Step`]) か
 //! スレッドの待ち ([`wait`]) に積む。その場で済んだ頼みは、続きを積まずに次の一手へ進む。
 
+mod never;
 mod alloc;
 mod called;
 mod columns;
 mod invoke;
 mod keep;
 mod memory;
+mod ported;
 mod stacked;
 mod wait;
 
@@ -32,9 +34,10 @@ use super::ctx::{Ctx, DllState, SetsLastError, alone};
 use super::leaf::Loans;
 use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
-pub use called::Called;
+pub use called::{Called, arrived};
 pub use stacked::begin_stacked;
 pub use memory::unfaulted;
+pub use ported::{Port, begin_ported, proceed_ported};
 pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{Broken, End};
@@ -98,6 +101,14 @@ pub enum Carried<R, N> {
 pub struct Keep<N> {
     api: &'static Api,
     next: N,
+}
+
+impl<N> Keep<N> {
+    /// この続きの関数の名前。扱わない場合の知らせに使う。
+    #[must_use]
+    pub const fn api(&self) -> &'static str {
+        self.api.name
+    }
 }
 
 impl<N: Save + Clone + Debug + 'static> Keep<N> {
@@ -188,17 +199,18 @@ impl Resume {
     }
 }
 
-/// 関数が答えるか、頼みがその場で済まなくなるまで進める。
-fn driven<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
+/// 頼みの運び手 `carry` で、関数が答えるか、頼みがその場で済まなくなるまで進める。
+fn driven<D: SetsLastError, O: Operation>(
     ctx: &mut Ctx<'_, '_, D>,
     view: impl for<'a> Fn(&'a mut Ctx<'_, '_, D>) -> O::State<'a>,
+    mut carry: impl FnMut(O::Ask, &mut Ctx<'_, '_, D>, Keep<O::Next>) -> Result<Carried<<O::Ask as Ask>::Reply, O::Next>, End>,
     api: &'static Api,
     mut step: Result<Step<O::Ask, O::Next>, Halt>,
 ) -> Result<Reply, End> {
     loop {
         match step {
             Ok(Step::Done(answer)) => return answered(ctx, answer),
-            Ok(Step::Ask(ask, next)) => match ask.carry(ctx, Keep { api, next })? {
+            Ok(Step::Ask(ask, next)) => match carry(ask, ctx, Keep { api, next })? {
                 Carried::Now(reply, Keep { next, .. }) => step = O::resume(view(ctx), next, reply),
                 Carried::Later(reply) => return Ok(reply),
             },
@@ -256,7 +268,7 @@ pub fn begin<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     alone(
         |ctx: &mut Ctx<'_, '_, D>, args| {
             let step = O::start(view(ctx), args);
-            driven::<D, O>(ctx, &view, call.api, step)
+            driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
         },
         (loans, process),
         call,
@@ -282,5 +294,5 @@ pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     let reply = <O::Ask as Carry<D>>::received(arrived)?;
     let mut ctx = super::leaf::enter::<D>(loans, process, at)?;
     let step = O::resume(view(&mut ctx), next, reply);
-    driven::<D, O>(&mut ctx, &view, api, step)
+    driven::<D, O>(&mut ctx, &view, Carry::carry, api, step)
 }

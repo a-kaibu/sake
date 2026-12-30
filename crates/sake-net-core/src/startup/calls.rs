@@ -14,6 +14,7 @@ mod tests;
 use sake_winapi::args::WsaVersion;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WsaDataOut;
 use sake_winapi::step::{Answer, Halt, LastError, Operation, Step, refuse_fault};
 
 use super::negotiate;
@@ -50,14 +51,14 @@ pub trait Session {
 /// # Errors
 ///
 /// 測っていない版、NULL か書けない WSADATA は扱わない。書けなければ始めた数は変えない。
-pub fn wsa_startup(mut state: Starting<'_>, (requested, data): (WsaVersion, Va)) -> Result<Answer, Halt> {
+pub fn wsa_startup(mut state: Starting<'_>, (requested, data): (WsaVersion, WsaDataOut)) -> Result<Answer, Halt> {
     let [low, high, ..] = requested.0.to_le_bytes();
     let version = u16::from_le_bytes([low, high]);
     let negotiated = negotiate(version).ok_or(Halt::Refused(Ws2_32Case::UnmeasuredWinsockVersion.into()))?;
-    if data.get() == 0 {
+    if data.at().get() == 0 {
         return Err(Halt::Refused(Ws2_32Case::NullWsaData.into()));
     }
-    for (at, bytes) in negotiated.writes(data.get()) {
+    for (at, bytes) in negotiated.writes(data.at().get(), data.width()) {
         refuse_fault(state.guest.write(Va::new(at), &bytes), Ws2_32Case::UnwritableWsaData)?;
     }
     if !negotiated.supported {

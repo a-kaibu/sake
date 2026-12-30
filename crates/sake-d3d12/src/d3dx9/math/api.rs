@@ -9,7 +9,7 @@ use sake::win::float::thread;
 use super::super::D3dx9;
 
 /// 呼んだスレッドの CPU の状態とゲストのメモリを貸す。
-fn math<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Math<'a> {
+pub(in crate::d3dx9) fn math<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Math<'a> {
     let (_, guest, cpu) = thread::with_memory(ctx);
     Math { guest, cpu }
 }

@@ -13,15 +13,13 @@ mod proofs;
 
 use sake_ordered::BTreeMap;
 
-use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use crate::User;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    row!(User32, "GetDesktopWindow", portable get_desktop_window, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetDesktopWindow", pure(nothing) sake_user32_core::fixed::get_desktop_window, crate::frame::FirstUse::CALLED),
 ];
 
 pub use sake_user32_core::window::DESKTOP;
@@ -49,14 +47,8 @@ pub const fn desktop_long(index: u32) -> Option<u32> {
     }
 }
 
-/// `GetDesktopWindow()`。
-///
-/// # 契約
-/// - 後: [`DESKTOP`] を返す。最後のエラーは変えない @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(DESKTOP))
-}
+/// 状態を借りない処理の関数の借りる状態。
+pub(crate) const fn nothing(_: &mut Ctx<'_, '_, User>) {}
 
 /// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
 ///

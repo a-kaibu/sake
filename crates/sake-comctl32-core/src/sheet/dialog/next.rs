@@ -1,0 +1,34 @@
+//! 途中の続き。役割ごとの段。
+
+use sake_save::Save;
+
+use super::{activation, apply, closing, opening, placing, switching};
+
+/// 途中の続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Next {
+    /// [`opening`] の段。
+    Opening(opening::Stage),
+    /// [`placing`] の段。
+    Placing(placing::Stage),
+    /// [`activation`] の段。
+    Activation(activation::Stage),
+    /// [`closing`] の段。
+    Closing(closing::Stage),
+    /// [`apply`] の段。
+    Apply(apply::Stage),
+    /// [`switching`] の段。
+    Switching(switching::Stage),
+}
+
+macro_rules! from_stage {
+    ($($variant:ident($stage:ty)),+) => {$(
+        impl From<$stage> for Next {
+            fn from(stage: $stage) -> Self {
+                Self::$variant(stage)
+            }
+        }
+    )+};
+}
+
+from_stage!(Opening(opening::Stage), Placing(placing::Stage), Activation(activation::Stage), Closing(closing::Stage), Apply(apply::Stage), Switching(switching::Stage));

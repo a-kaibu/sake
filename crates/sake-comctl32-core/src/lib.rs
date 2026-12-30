@@ -7,6 +7,7 @@ pub mod imagelist;
 pub mod init;
 pub mod layout;
 pub mod mouse;
+pub mod outside;
 pub mod pixels;
 pub mod rebar;
 pub mod scaledown;
@@ -18,7 +19,6 @@ pub mod sysart;
 pub mod toolbar;
 pub mod tree;
 pub mod tooltip;
-pub mod user32;
 
 #[cfg(flux)]
 extern crate flux_core;

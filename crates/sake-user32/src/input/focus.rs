@@ -204,23 +204,3 @@ pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, (owner, behind)
 pub(crate) fn keyboard(ctx: &Ctx<'_, '_, User>) -> Focus {
     ctx.dll().queues.get(&ctx.thread()).map_or_default(|queue| queue.focus)
 }
-
-/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
-///
-/// # 契約
-/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_active_word)
-pub(crate) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
-    match active {
-        Some(hwnd) if own => hwnd.0,
-        Some(_) | None => 0,
-    }
-}
-
-/// # 契約
-/// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests dxmenu::the_default_host_matches_windows)
-pub(crate) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let thread = ctx.at().thread;
-    let active = ctx.dll().desktop.activation.active();
-    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
-    Ok(Reply::Return(active_word(active, own)))
-}

@@ -14,6 +14,7 @@ use crate::number::{narrow, octet, truncated, unsigned, wide, word};
 use crate::pixel::{ScaleBias, Store};
 
 mod element;
+pub mod read;
 
 pub use element::{Element, TypeName, put_word, words};
 use element::width;

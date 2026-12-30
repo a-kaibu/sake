@@ -22,16 +22,7 @@ pub struct Class {
     pub make: Maker,
 }
 
-/// クラスの集約の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aggregation {
-    /// CLASS_E_NOAGGREGATION で断る。
-    Refused,
-    /// 外側を見ずに、集約しない物を作る。
-    Ignored,
-    /// 測っていない。
-    Unmeasured,
-}
+pub use sake_ole32_core::activate::Aggregation;
 
 /// 裏のスレッドの一回分。自分のスレッドでなければ `None`。
 type Serve = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<Option<Reply>, End>;
@@ -129,13 +120,11 @@ pub struct Hooks {
     pub waits: Option<Waits>,
     /// 終わるプロセスの片付け (ゲストの DLL への知らせの後)。
     pub departing: Option<Departing>,
-    /// ole32 の呼んだオブジェクトの関数の戻り。
-    pub ole: Option<OleSteps>,
     /// kernel32 の続き。
     pub kernel32: Option<Kernel32Steps>,
 }
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, ole: None, kernel32: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, kernel32: None };
 }

@@ -5,6 +5,7 @@
 //! - 部品の表を初めて読む呼び出しだけが、最後のエラーを 0 にする: 知っている形式の CanConvert と、知らない形式を渡した呼び出しで
 //!   それぞれ一度ずつ (知らない形式を先に渡せば、後の CanConvert は変えない)。
 
+use sake_windowscodecs_core::object::releasing;
 use sake_image::{Format, Rect, Size};
 
 use super::{Listed, Windowscodecs};
@@ -18,7 +19,7 @@ use super::flow::{self, Flow};
 use super::format::format_of;
 use super::info::{informing, info_of};
 use sake_windowscodecs_core::factory::components;
-use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, release, retain, settled, write, counting};
+use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, releasing, retain, settled, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::{Wish, cut};
@@ -35,7 +36,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
 mod bitmaps;
-mod created;
+pub(crate) mod created;
 
 use created::factories;
 use sake_windowscodecs_core::factory::calls;
@@ -48,7 +49,7 @@ macro_rules! factory_slots {
         &[
             Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
@@ -96,7 +97,7 @@ pub static WIC_UNKNOWN: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
     ],
 };
 

@@ -30,8 +30,8 @@ pub const E_INVALIDARG: u32 = 0x8007_0057;
 /// CO_E_IIDSTRING。
 const CO_E_IIDSTRING: u32 = 0x8004_01F4;
 
-/// `at` の GUID を読む。
-fn read_guid(guest: &mut Guest<'_>, at: Va) -> Result<Clsid, Halt> {
+/// `at` の GUID を読む。読めない番地は扱わない。
+pub(crate) fn read_guid(guest: &mut Guest<'_>, at: Va) -> Result<Clsid, Halt> {
     refuse_fault(guest.read::<16>(at), Ole32Case::UnreadableGuid)
 }
 

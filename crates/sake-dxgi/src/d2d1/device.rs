@@ -5,16 +5,13 @@
 
 use sake_save::Save;
 use super::D2d1;
-use super::factory::{E_INVALIDARG, refuse};
 use super::needs;
-use super::object::{Object, create, release, stranger};
+use super::object::{Object, create, release};
 use super::made::shaper;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::state;
-use sake_d2d1_core::made::{CreateDeviceAlone, MakingDevice, known_device};
+use sake_d2d1_core::made::{CreateDeviceAlone, MakingDevice};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
@@ -50,31 +47,6 @@ impl Device {
     /// 工場 `factory` の、`source` を元にした装置。
     pub(super) const fn new(factory: u32, source: Option<Id>) -> Self {
         Device { factory, source, memory: TEXTURE_MEMORY, priority: 0, glyph_memory: GLYPH_MEMORY }
-    }
-}
-
-/// 装置の記述 `properties` (NULL でもよい) の装置を作れなければ、その答え。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 記述が無いか [`known_device`] なら `None`。知らない記述は `out` に NULL を書いた E_INVALIDARG、読めなければ access violation @test(sake::guests d2ddevice::the_default_host_matches_windows) @test(sake::guests d2dstraight::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Va) -> Result<Option<Reply>, End>)]
-pub(super) fn turned_down(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, properties: Va, out: Va) -> Result<Option<Reply>, End> {
-    if properties.get() == 0 {
-        return Ok(None);
-    }
-    match ctx.read_or_raise::<[u32; 3]>(properties)? {
-        Ok(words) if known_device(words.into()) => Ok(None),
-        Ok(_) => refuse(ctx, api, out, E_INVALIDARG).map(Some),
-        Err(raised) => Ok(Some(raised)),
-    }
-}
-
-/// 方法 `api` を呼んだ装置 `this` の状態。
-pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
-    match dll.objects.kind_mut(this) {
-        Some(Object::Device(device)) => Ok(device),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 

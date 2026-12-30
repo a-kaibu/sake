@@ -12,7 +12,8 @@ use sake::win::ole32::Ole32;
 use sake::end::End;
 use sake::guest::{Va, host_len, len32};
 use crate::flow;
-use super::{ISTREAM, STATSTG, STGTY_STREAM, STG_E_SEEKERROR, Still, refused, still, tell};
+use sake_ole32_core::stat::status;
+use super::{ISTREAM, STG_E_SEEKERROR, Still, refused, still, tell};
 
 /// # 契約
 /// - 拒む: 流れでない、書けない出力先なら `End` (Windows で測っていない)
@@ -112,21 +113,6 @@ pub(super) fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, 
 pub(super) fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
     flow::length(ctx.dll(), "IStream::UnlockRegion", this.0)?;
     Ok(Reply::Return(still(Still::UnlockRegion)))
-}
-
-/// 大きさ `size` の流れの STATSTG。
-///
-/// # 契約
-/// - 後: 種類が STGTY_STREAM、大きさが `size`、名前・時刻・旗・CLSID は全て 0 @kani(ole_stream_status) @test(sake::guests olestream::the_default_host_matches_windows)
-#[must_use]
-pub const fn status(size: u32) -> [u8; STATSTG] {
-    let [k0, k1, k2, k3] = STGTY_STREAM.to_le_bytes();
-    let [s0, s1, s2, s3] = size.to_le_bytes();
-    let mut out = [0; STATSTG];
-    let [_, _, _, _, a0, a1, a2, a3, b0, b1, b2, b3, ..] = &mut out;
-    (*a0, *a1, *a2, *a3) = (k0, k1, k2, k3);
-    (*b0, *b1, *b2, *b3) = (s0, s1, s2, s3);
-    out
 }
 
 /// # 契約

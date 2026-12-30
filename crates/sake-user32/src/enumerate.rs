@@ -62,7 +62,7 @@ pub static APIS: [Api; 8] = [
     row!(User32, "FindWindowExA", find_window_ex_a),
     row!(User32, "FindWindowExW", find_window_ex_w),
     row!(User32, "GetWindowThreadProcessId", portable get_window_thread_process_id),
-    row!(User32, "IsWindow", portable is_window),
+    row!(User32, "IsWindow", pure(crate::place::states::window_state) sake_user32_core::windowstate::is_window),
 ];
 
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。
@@ -509,14 +509,4 @@ pub fn target(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Target {
         None if hwnd.0 == super::desktop::DESKTOP => Target::Desktop,
         None => Target::Missing,
     }
-}
-
-/// `IsWindow(ウィンドウ)`。
-///
-/// # 契約
-/// - 拒む: [`exists`] の拒むもの
-/// - 後: [`exists`] なら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(exists(ctx, hwnd)?)))
 }

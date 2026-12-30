@@ -5,21 +5,14 @@
 //! factory.refs) は、描画先が工場を二つ、装置が工場を一つ持つとしたものと同じ。
 
 use super::D2d1;
-use super::object::{Object, Thing, create, stranger, thing};
+use super::object::{Object, Thing, stranger, thing};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 
 mod drawing;
-mod compatible;
 pub(super) use sake_d2d1_core::canvases::{Place, Target};
-pub(super) use drawing::{renew, begin_draw, flush, end_draw};
-pub(super) use compatible::{render_properties, create_compatible_render_target};
+pub(super) use drawing::renew;
 
-/// D2DERR_RECREATE_TARGET。
-pub(super) const RECREATE_TARGET: u32 = 0x8899_000C;
 
 /// 描画先が持つ参照を返す、呼んだプログラムのオブジェクト。
 ///
@@ -56,28 +49,3 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
     }
 }
 
-/// 物 `maker` と同じ装置の物 `made` を作り、ポインタを出力先 `out` に書く。
-///
-/// # 契約
-/// - 拒む: 装置の物のポインタでなければ `NotObject`
-/// - 後: 書ければ S_OK、触れられなければ access violation @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Thing, Va) -> Result<Reply, End>)]
-pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, made: Thing, out: Va) -> Result<Reply, End> {
-    let device = thing(ctx.dll(), api, maker)?.0;
-    let addr = create(ctx, api, Object::Owned(device, made))?;
-    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
-}
-
-/// 番地 `from` の `N` 語。NULL なら `None`。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<Option<[u32; N]>, Reply>, End>)]
-pub(super) fn optional<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Option<[u32; N]>, Reply>, End>
-where
-    [u32; N]: sake::win::abi::Layout,
-{
-    if from.get() == 0 { Ok(Ok(None)) } else { Ok(ctx.read_or_raise::<[u32; N]>(from)?.map(Some)) }
-}

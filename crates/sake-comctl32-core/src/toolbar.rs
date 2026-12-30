@@ -218,6 +218,7 @@ pub const fn packed(size: Size<i32>) -> u32 {
     u32::from_le_bytes([low_a, low_b, high_a, high_b])
 }
 
+pub mod calls;
 mod words;
 pub mod notify;
 pub mod paint;

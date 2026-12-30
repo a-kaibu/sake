@@ -24,12 +24,6 @@ pub(crate) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)
     Ok(Reply::Return(TRUE))
 }
 
-/// カーソルの位置を POINT に書いて TRUE。書けなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(crate) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (Va,)) -> Result<Reply, End> {
-    let cursor = ctx.dll().desktop.cursor;
-    crate::frame::write_point(ctx, point.get(), [cursor.x, cursor.y])
-}
 
 /// GetCursorInfo の答える、画面のカーソルの様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

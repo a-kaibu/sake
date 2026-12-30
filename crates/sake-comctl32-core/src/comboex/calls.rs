@@ -15,7 +15,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Step};
 
 use super::{Item, Items, Look};
 use crate::cases::Comctl32Case;
-pub use crate::user32::Function;
+pub use crate::outside::Function;
 
 mod items;
 mod proc;

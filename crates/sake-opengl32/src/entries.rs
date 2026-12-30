@@ -14,26 +14,31 @@ use sake_gl::command::calls as attribute;
 
 use super::commands::{Do};
 use super::view::view;
+use sake_gl::texture::table;
 use super::uniforms;
-use super::glsl::{gl_compile_shader, glsl};
-use super::{borrowed, multi, palette};
+use super::glsl::glsl;
+use super::multi;
+use sake_gl::driver::swap::{self, Swap};
 
-use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
+use super::{attributes, extensions::blit_order};
+use super::contexts::wgl;
+use sake_gl::driver::calls::{self as wgl_calls, Aimed};
+use sake_gl::driver::pixel::{self, Borrowed};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
 pub static ENTRIES: [Api; 216] = [
-    api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
-    api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
-    api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
-    api!(Opengl32, "SetPixelFormat", borrowed::set_pixel_format),
-    api!(Opengl32, "SwapBuffers", borrowed::swap_buffers),
-    api!(Opengl32, "glAddSwapHintRectWIN", gl_add_swap_hint_rect),
-    api!(Opengl32, "glColorSubTableEXT", palette::gl_color_sub_table),
-    api!(Opengl32, "glColorTableEXT", palette::gl_color_table),
+    api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
+    api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
+    api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
+    api!(Opengl32, "SetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiSetFormat>>),
+    api!(Opengl32, "SwapBuffers", narrow step(wgl) Swap<swap::Borrowed>),
+    api!(Opengl32, "glAddSwapHintRectWIN", narrow pure(wgl) wgl_calls::add_swap_hint_rect),
+    api!(Opengl32, "glColorSubTableEXT", narrow pure(view) table::color_sub_table),
+    api!(Opengl32, "glColorTableEXT", narrow pure(view) table::color_table),
     api!(Opengl32, "glDrawRangeElementsWIN", narrow step(view) Issue<draw::DrawRangeElements>),
-    api!(Opengl32, "glGetColorTableEXT", palette::gl_get_color_table),
-    api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
-    api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),
+    api!(Opengl32, "glGetColorTableEXT", narrow pure(view) table::get_color_table),
+    api!(Opengl32, "glGetColorTableParameterfvEXT", narrow pure(view) table::get_color_table_parameter::<f32>),
+    api!(Opengl32, "glGetColorTableParameterivEXT", narrow pure(view) table::get_color_table_parameter::<i32>),
     api!(Opengl32, "glActiveTexture", Do(|(unit,): (GlEnum,)| Command::ActiveTexture(unit.0))),
     api!(Opengl32, "glClientActiveTexture", narrow pure(view) array::calls::client_active_texture),
     api!(Opengl32, "glMultiTexCoord1d", Do(multi::given::<f64, 1>)),
@@ -192,7 +197,7 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "glUniformMatrix2fv", narrow pure(view) uniform::uniform_matrix::<2>),
     api!(Opengl32, "glUniformMatrix3fv", narrow pure(view) uniform::uniform_matrix::<3>),
     api!(Opengl32, "glUniformMatrix4fv", narrow pure(view) uniform::uniform_matrix::<4>),
-    api!(Opengl32, "glCompileShader", gl_compile_shader),
+    api!(Opengl32, "glCompileShader", narrow pure(glsl) shaders::compile_shader),
     api!(Opengl32, "glBindAttribLocation", narrow pure(glsl) shaders::bind_attribute),
     api!(Opengl32, "glGetAttribLocation", narrow pure(glsl) shaders::attribute_location),
     api!(Opengl32, "glVertexAttrib1f", Do(attributes::given::<f32, 1>)),

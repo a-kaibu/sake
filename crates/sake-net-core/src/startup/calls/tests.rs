@@ -1,4 +1,6 @@
 use proptest::prelude::*;
+use sake_winapi::word::Word;
+use sake_winapi::portable::WsaDataOut;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::WsaVersion;
 use sake_winapi::error::WinError;
@@ -29,7 +31,7 @@ impl Session for &mut Model {
 }
 
 fn start(started: &mut u32, memory: &mut BTreeMap<u32, u8>, version: u32, data: u32) -> Result<Answer, Halt> {
-    wsa_startup(Starting { started, guest: Guest::sole(memory) }, (WsaVersion(version), Va::new(data)))
+    wsa_startup(Starting { started, guest: Guest::sole(memory) }, (WsaVersion(version), WsaDataOut::narrow(Va::new(data))))
 }
 
 proptest! {
@@ -77,7 +79,7 @@ proptest! {
         let (mut started, mut memory) = (0, memory(0x1000, 0x200));
         prop_assert!(start(&mut started, &mut memory, u32::from(version), 0x1000).is_ok());
         let negotiated = negotiate(version).unwrap();
-        for (from, bytes) in negotiated.writes(0x1000) {
+        for (from, bytes) in negotiated.writes(0x1000, Word::Narrow) {
             for (at, byte) in (from..).zip(bytes) {
                 prop_assert_eq!(memory.get(&at), Some(&byte));
             }

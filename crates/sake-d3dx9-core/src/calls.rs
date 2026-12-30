@@ -6,7 +6,8 @@ use sake_cpu::f80::F80;
 use sake_float::{Floats, Raised, Single};
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Answer, Halt};
+use sake_winapi::invoke::{Argument, Invoke};
+use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::address::Stride;
 use crate::cases::D3dx9Case;
@@ -19,12 +20,19 @@ mod assemble;
 mod cameras;
 mod constants;
 mod counted;
+mod fill;
+mod load;
 mod matrices;
+mod outside;
+mod picture;
 mod planes;
 mod profile;
+mod saving;
 mod shader;
 mod stack;
 mod target;
+mod texfile;
+mod texture;
 #[cfg(test)]
 mod tests;
 mod vectors;
@@ -34,12 +42,19 @@ pub use assemble::*;
 pub use cameras::*;
 pub use constants::*;
 pub use counted::{Counted, Table};
+pub use fill::*;
+pub use load::{LoadFromFile, LoadFromFileInMemory, LoadFromMemory, LoadFromResource, LoadFromSurface, Loading, Locked, blocks_made, write_rows};
 pub use matrices::*;
+pub use outside::{Ansi, Letters, Text, Unopened, Wide};
+pub use picture::*;
 pub use planes::*;
 pub use profile::*;
+pub use saving::{SaveSurface, SaveTexture, Saving};
 pub use shader::*;
 pub use stack::*;
 pub use target::Target;
+pub use texfile::{CubeTextureFromFile, CubeTextureFromFileEx, CubeTextureFromFileInMemory, CubeTextureFromFileInMemoryEx, CubeTextureFromResource, CubeTextureFromResourceEx, TextureFromFile, TextureFromFileEx, TextureFromFileInMemory, TextureFromFileInMemoryEx, TextureFromResource, TextureFromResourceEx, Texturing, VolumeTextureFromFile, VolumeTextureFromFileEx, VolumeTextureFromFileInMemory, VolumeTextureFromFileInMemoryEx, VolumeTextureFromResource, VolumeTextureFromResourceEx};
+pub use texture::{CheckCubeTextureRequirements, CheckTextureRequirements, CheckVolumeTextureRequirements, CreateCubeTexture, CreateTexture, CreateVolumeTexture};
 pub use vectors::*;
 
 /// 計算の関数の借りる状態。
@@ -48,6 +63,42 @@ pub struct Math<'a> {
     pub guest: Guest<'a>,
     /// 呼んだスレッドの CPU の状態。スレッドの状態が無ければ `None`。
     pub cpu: Option<&'a mut Cpu>,
+}
+
+/// ゲストの COM の物 `object` の仮想関数 `number` の番地 (32 ビット)。
+///
+/// # 契約
+/// - 拒む: 物か仮想関数の表を読めなければ access violation
+/// - 後: 表の `number` 番目の語 @test(tests::a_method_is_read_from_the_table)
+pub(crate) fn method(guest: &mut Guest<'_>, object: u32, number: u32) -> Result<u32, Halt> {
+    let [table] = guest.words(Va::new(object))?;
+    let [target] = guest.words(Va::new(Stride { base: table, step: 4 }.at(number)))?;
+    Ok(target)
+}
+
+/// 成り立つはずのことが成り立たずに止まる。
+pub(crate) const fn broken(what: &'static str) -> Halt {
+    Halt::Broken(Broken::State(what))
+}
+
+/// 値 `value` を返して終わる。
+///
+/// # 契約
+/// - 後: 最後のエラーを変えない答え @test(tests::an_answer_keeps_the_last_error)
+pub(crate) const fn done<N>(value: u32) -> Result<Step<Need, N>, Halt> {
+    Ok(Step::Done(Answer::new(value)))
+}
+
+/// ゲストの物 `object` の `number` 番目の方法を呼んで、`next` で待つ。
+///
+/// # 契約
+/// - 拒む: [`method`] と同じ
+/// - 後: 物を最初の引数にした呼び出し @test(tests::a_method_is_called_on_its_object)
+pub(crate) fn call<N>(state: &mut Math<'_>, (object, number): (u32, u32), rest: Vec<Argument>, next: N) -> Result<Step<Need, N>, Halt> {
+    let target = method(&mut state.guest, object, number)?;
+    let mut args = vec![Argument::Value(object)];
+    args.extend(rest);
+    Ok(Step::Ask(Need::Call(Invoke { target, args }), next))
 }
 
 /// 扱わない使い方で止まる。

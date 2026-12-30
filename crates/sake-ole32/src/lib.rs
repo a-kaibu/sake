@@ -10,6 +10,7 @@ mod classobj;
 mod clsid;
 pub mod coinit;
 pub mod errinfo;
+pub mod porter;
 pub mod flow;
 mod guidtext;
 pub mod malloc;
@@ -24,12 +25,7 @@ mod wmi;
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::leaf::{Hooks, OleSteps};
-
-/// 土台が受けた、オブジェクトの関数の戻りの続き。
-const HOOKS: Hooks = Hooks { ole: Some(OleSteps { class_object: classobj::returned, marshal: marshal::returned }), ..Hooks::NONE };
-
-sake::win::leaf::leaf!(Ole32, interfaces INTERFACES, hooks HOOKS);
+sake::win::leaf::leaf!(Ole32, interfaces INTERFACES);
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
 static INTERFACES: &[&sake::win::ole32::com::Interface] = &[

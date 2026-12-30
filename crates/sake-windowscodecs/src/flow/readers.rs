@@ -18,18 +18,6 @@ pub(crate) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str
     }
 }
 
-/// 初期化の前の `number` の流れであること。
-///
-/// # 契約
-/// - 拒む: 初期化した後なら `WrongState`
-/// - 後: 流れは初期化の前 @test(sake::guests wicstream::the_default_host_matches_windows)
-pub(crate) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(), Halt> {
-    match flow(ctx.dll(), number)? {
-        Flow::New => Ok(()),
-        Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } | Flow::File(_) => Err(Refusal::WrongState.into()),
-    }
-}
-
 /// IWICStream `this` の中の流れの番号。
 ///
 /// # 契約

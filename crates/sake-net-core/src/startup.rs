@@ -1,5 +1,7 @@
 //! WSAStartup の版の決め方 (ws2_32)。Windows 実機 (guest/wsastart.golden) で測った。
 
+use sake_winapi::word::Word;
+
 pub mod calls;
 #[cfg(kani)]
 mod proofs;
@@ -16,6 +18,11 @@ const STATUS: &[u8] = b"Running\0";
 const STATUS_AT: u32 = 4 + 257;
 /// WSADATA の iMaxSockets の位置 (iMaxUdpDg が続く)。
 const LIMITS_AT: u32 = STATUS_AT + 129;
+
+/// 64 ビットの WSADATA の szDescription の位置 (版、最大数、lpVendorInfo の後)。
+const WIDE_DESCRIPTION_AT: u32 = 16;
+/// 64 ビットの WSADATA の szSystemStatus の位置。
+const WIDE_STATUS_AT: u32 = WIDE_DESCRIPTION_AT + 257;
 
 /// 頼んだ版に WSAStartup が書く WSADATA の欄と答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,11 +54,16 @@ pub const fn negotiate(requested: u16) -> Option<Negotiated> {
 }
 
 impl Negotiated {
-    /// 番地 `data` の WSADATA へ書くもの (番地と内容)。lpVendorInfo と文字列の後ろは書かない。
+    /// 番地 `data` の、幅 `word` の WSADATA へ書くもの (番地と内容)。lpVendorInfo と文字列の後ろは書かない。
     #[must_use]
-    pub fn writes(self, data: u32) -> [(u32, Vec<u8>); 3] {
-        let head = [self.version.to_le_bytes().as_slice(), &HIGHEST.to_le_bytes(), DESCRIPTION].concat();
+    pub fn writes(self, data: u32, word: Word) -> [(u32, Vec<u8>); 3] {
+        let versions = [self.version.to_le_bytes(), HIGHEST.to_le_bytes()].concat();
         let limits = [self.max_sockets.to_le_bytes(), self.max_udp.to_le_bytes()].concat();
-        [(data, head), (data.wrapping_add(STATUS_AT), STATUS.to_vec()), (data.wrapping_add(LIMITS_AT), limits)]
+        match word {
+            Word::Narrow => [(data, [versions.as_slice(), DESCRIPTION].concat()), (data.wrapping_add(STATUS_AT), STATUS.to_vec()), (data.wrapping_add(LIMITS_AT), limits)],
+            Word::Wide => {
+                [(data, [versions, limits].concat()), (data.wrapping_add(WIDE_DESCRIPTION_AT), DESCRIPTION.to_vec()), (data.wrapping_add(WIDE_STATUS_AT), STATUS.to_vec())]
+            }
+        }
     }
 }

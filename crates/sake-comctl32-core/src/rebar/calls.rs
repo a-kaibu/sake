@@ -15,7 +15,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Step as Progress};
 use super::paint::Fill;
 use super::{Band, Rebar, Step};
 use crate::cases::Comctl32Case;
-pub use crate::user32::Function;
+pub use crate::outside::Function;
 
 mod bands;
 mod proc;

@@ -1,17 +1,18 @@
 //! 工場の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::window::hosted;
+use sake_d2d1_core::hosted::{CreateHwndRenderTarget, CreateDcRenderTarget};
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
-use crate::d2d1::dc::create_dc_render_target;
-use crate::d2d1::wictarget::create_wic_render_target;
+use sake_d2d1_core::wictarget::CreateWicRenderTarget;
 use sake_d2d1_core::made::CreateDevice;
 use sake_d2d1_core::made::{CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
-use crate::d2d1::straight::create_surface_target;
-use crate::d2d1::window::create_hwnd_render_target;
+use crate::d2d1::surface::surfacing;
+use sake_d2d1_core::surfaces::CreateSurfaceTarget;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::made::shaper;
@@ -35,10 +36,10 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry", step(shaper) CreatePathGeometry)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle", step(shaper) CreateStrokeStyle)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock", narrow step(shaper) CreateDrawingStateBlock)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateWicBitmapRenderTarget", create_wic_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateHwndRenderTarget", create_hwnd_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", create_surface_target)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDCRenderTarget", create_dc_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateWicBitmapRenderTarget", narrow step(shaper) CreateWicRenderTarget)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateHwndRenderTarget", narrow step(hosted) CreateHwndRenderTarget)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", narrow step(surfacing) CreateSurfaceTarget)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDCRenderTarget", narrow step(hosted) CreateDcRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice", narrow step(shaper) CreateDevice)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle1", step(shaper) CreateStrokeStyle1)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry1", step(shaper) CreatePathGeometry)),

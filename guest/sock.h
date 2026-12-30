@@ -5,7 +5,7 @@
 
 #include "win.h"
 
-typedef DWORD SOCKET;
+typedef __UINTPTR_TYPE__ SOCKET;
 
 IMPORT int WINAPI getsockopt(SOCKET socket, int level, int option, void *value, int *length);
 

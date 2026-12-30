@@ -1,54 +1,20 @@
-//! Windows Runtime の初期化 (combase の `RoInitialize`・`RoUninitialize`)。
+//! Windows Runtime の初期化の表の行 (combase の `RoInitialize`・`RoUninitialize`)。
 //!
 //! 全て Windows 実機 (guest/winrtinit.golden) で測った。COM の初期化 (ole32 の CoInitializeEx) と同じ回数と
 //! アパートメントの種類を使い、互いに重ねられる: RoInitialize の後の CoInitializeEx は S_FALSE か RPC_E_CHANGED_MODE で、
-//! RoUninitialize と CoUninitialize はどちらでも同じ回数を減らす。種類は RO_INIT_SINGLETHREADED (0) と
-//! RO_INIT_MULTITHREADED (1) で、他は初期化していないスレッドで E_INVALIDARG (最後のエラーは 0)。
+//! RoUninitialize と CoUninitialize はどちらでも同じ回数を減らす。処理は [`sake_ole32_core::coinit::calls`]。
 
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::Flags;
-use crate::combase::cases::CombaseCase;
-use crate::combase::{Combase, needs};
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::ole32::coinit::Apartment;
-use sake_ole32::coinit::{E_INVALIDARG, co_uninitialize};
+use sake::win::api::{Api, api};
+use sake::win::ole32::coinit::entering;
+use sake::win::ole32::registry::registry;
+use sake_ole32::porter::Porter;
+use sake_ole32_core::coinit::calls::ro_initialize;
+use sake_ole32_core::coinit::leave::CoUninitialize;
+
+use crate::combase::Combase;
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [
-    api!(Combase, "RoInitialize", portable ro_initialize),
-    api!(Combase, "RoUninitialize", portable co_uninitialize),
+    api!(Combase, "RoInitialize", pure(entering::<Combase>) ro_initialize),
+    api!(Combase, "RoUninitialize", step(registry, via Porter) CoUninitialize),
 ];
-
-/// RO_INIT_TYPE の `kind` の、アパートメントの種類。
-///
-/// # 契約
-/// - 拒む: RO_INIT_SINGLETHREADED と RO_INIT_MULTITHREADED の他は None
-/// - 後: 0 は一本、1 は複数 @kani(runtime_kinds)
-const fn apartment_of(kind: u32) -> Option<Apartment> {
-    match kind {
-        0 => Some(Apartment::Single),
-        1 => Some(Apartment::Multi),
-        _ => None,
-    }
-}
-
-/// # 契約
-/// - 拒む: 初期化してあるスレッドへの他の種類 (測っていない)、回数が尽きれば `End`
-/// - 後: 他の種類は E_INVALIDARG と最後のエラー 0。一本か複数なら CoInitializeEx と同じ (初めては S_OK と最後のエラー 0、同じ種類は S_FALSE、違う種類は RPC_E_CHANGED_MODE) @test(sake::guests winrtinit::the_default_host_matches_windows)
-#[flux_rs::sig(fn(&mut Ctx<Combase>, (Flags,)) -> Result<Reply, End>)]
-fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (Flags,)) -> Result<Reply, End> {
-    const API: &str = "RoInitialize";
-    let Some(wanted) = apartment_of(kind.0) else {
-        if needs::initialized(ctx) {
-            return Err(unsupported(API, CombaseCase::BadKindOnInitializedThread));
-        }
-        return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
-    };
-    needs::initialize(ctx, API, wanted).map(Reply::Return)
-}
-
-#[cfg(kani)]
-mod proofs;
