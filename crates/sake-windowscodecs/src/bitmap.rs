@@ -30,7 +30,7 @@ use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::refusal::Refusal;
-use super::source::{self, Rows, copy_palette, copy_pixels, sourced};
+use super::source::{self, Rows, CopyPalette, copy_pixels, copying, sourced};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -62,7 +62,7 @@ pub static IWICBITMAP: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(copying) CopyPalette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmap::Lock", step(locking) LockBitmap)),
         Slot::Api(api!(Windowscodecs, "IWICBitmap::SetPalette", step(changing) calls::SetPalette)),

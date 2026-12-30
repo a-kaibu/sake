@@ -10,22 +10,24 @@ use std::rc::Rc;
 use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
-use sake_windowscodecs_core::source::{self as table, Unread, calls};
-use sake::win::step::Guest;
+use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes};
+pub(super) use sake_windowscodecs_core::source::palettes::CopyPalette;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, Operation, Step, concluded, ended};
+use sake_save::Save;
+use sake_winapi::invoke::Invoke;
+use super::foreign::lazy;
 use super::Windowscodecs;
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::converted;
 use super::foreign;
 use super::frame;
-use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
-use super::hresult::code;
+use super::objects::{Facts, Halt, Object, given, object, object_mut, read, settled, write, replied, carried};
 use sake_image::Container;
 use sake_windowscodecs_core::rect::Words;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{Grid, Tail, last_byte};
 use super::scaler::State;
-use super::transform::Turning;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -101,31 +103,14 @@ pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this:
 /// - 後: 源をたどって求めたパレット。遅れて写すビットマップは先に写す @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Palette, Halt>)]
 pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Palette, Halt> {
-    let next = match object(ctx, api, this)? {
-        Object::Bitmap(bitmap) => {
-            if matches!(bitmap.pixels, Pixels::Pending(_)) {
-                bitmap::load(ctx, api, this)?;
-                return palette(ctx, api, this);
-            }
-            return bitmap.palette.clone().ok_or(Refusal::PaletteUnavailable.into());
+    match palettes::found(&ctx.dll().objects, this).map_err(|halt| ended(api, halt))? {
+        palettes::Found::Palette(palette) => Ok(palette),
+        palettes::Found::Refused(refusal) => Err(refusal.into()),
+        palettes::Found::Pending(bitmap) => {
+            bitmap::load(ctx, api, bitmap)?;
+            palette(ctx, api, this)
         }
-        Object::Converter(converter) => {
-            let shown = converter.ready()?.palette.clone();
-            return match shown {
-                super::converter::Shown::Source(source) => palette(ctx, api, source),
-                super::converter::Shown::Given(given) => super::objects::palette_at(ctx, api, given),
-                super::converter::Shown::Own(own) => Ok(own),
-                super::converter::Shown::None => Err(Refusal::PaletteUnavailable.into()),
-            };
-        }
-        Object::Clipper(clipper) => clipper.as_ref().ok_or(Refusal::NotInitialized)?.source,
-        Object::Turner(turner) => turner.ready()?.source,
-        Object::Decoder(_) => return frame::shot(ctx, api, this)?.palette.clone().ok_or(Refusal::PaletteUnavailable.into()),
-        Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
-    };
-    palette(ctx, api, next)
+    }
 }
 
 /// 大きさ・形式・解像度の行が借りる状態。
@@ -135,22 +120,47 @@ pub(super) fn sourced<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::Sta
     calls::State { objects: &windowscodecs.objects, guest: Guest::new(env, process) }
 }
 
-/// IWICBitmapSource::CopyPalette。
+/// CopyPalette の借りる状態。
+pub(super) fn copying<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> palettes::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    palettes::State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
+}
+
+impl Carry<Windowscodecs> for palettes::Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<palettes::Supplied, N>, End> {
+        match self {
+            Self::Call(invoke) => Ok(match Carry::<Windowscodecs>::carry(invoke, ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(palettes::Supplied::Returned(returned), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+            Self::Fill { this, source, out } => Ok(Carried::Later(replied(lazy::fill(ctx, source, this, lazy::Use::Palette(out)))?)),
+            Self::Load { this } => {
+                let loaded = bitmap::load(ctx, keep.api(), this).map(|()| palettes::Supplied::Done);
+                carried(loaded, keep)
+            }
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<palettes::Supplied, End> {
+        <Invoke as Carry<Windowscodecs>>::received(arrived).map(palettes::Supplied::Returned)
+    }
+}
+
+/// 写し終えたビットマップの CopyPalette。頼みは出ない。
 ///
 /// # 契約
-/// - 拒む: 絵の源でない物と、パレットでないポインタなら `End`
-/// - 後: パレットの NULL は E_INVALIDARG、源がパレットを持たなければ PALETTEUNAVAILABLE、初期化していない物は [`palette`] の答え。他はパレットの中身を源のパレットにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+/// - 前: `this` は写し終えたビットマップ @caller
+/// - 拒む: [`CopyPalette`] の拒むもの
+/// - 後: [`CopyPalette`] の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
+pub(super) fn copy_palette_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: ComObject, out: Va) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::Palette(Va::new(out.get())))? {
-        return Ok(reply);
-    }
-    // 初期化していない切り抜きと向きの変換は、出力先が NULL でも NOTINITIALIZED。
-    if matches!(object(ctx, API, this.0)?, Object::Clipper(None) | Object::Turner(Turning::New | Turning::Refused(_))) {
-        return Ok(Reply::Return(code(Refusal::NotInitialized)));
-    }
-    settled(given(out).and_then(|()| palette(ctx, API, this.0)).and_then(|palette| set_palette_at(ctx, API, out.get(), palette)))
+    let outcome = match CopyPalette::start(copying(ctx), (this, out)) {
+        Ok(Step::Done(answer)) => Ok(answer),
+        Ok(Step::Ask(..)) => return Err(sake::win::state("写し終えたビットマップの CopyPalette が頼みを出した")),
+        Err(halt) => Err(halt),
+    };
+    concluded(ctx, API, outcome)
 }
 
 /// IWICBitmapSource::CopyPixels。
@@ -160,7 +170,7 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (C
 /// - 後: 引数の拒みは [`asked`] の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, stride, size, out): (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End> {
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::Pixels(rect, stride.0, size.0, out.get()))? {
+    if let Some(reply) = guest(ctx, this.0, foreign::Call(rect, stride.0, size.0, out.get()))? {
         return Ok(reply);
     }
     let buffer = Buffer { stride: stride.0, size: size.0 };
