@@ -18,6 +18,7 @@ pub mod device;
 pub mod draw;
 pub mod form;
 pub mod image;
+pub mod inquiry;
 pub mod indices;
 pub mod layout;
 pub mod level;
@@ -43,6 +44,7 @@ pub mod tally;
 pub mod texture;
 pub mod texturing;
 pub mod validator;
+pub mod watching;
 pub mod window;
 #[cfg(test)]
 mod world;
