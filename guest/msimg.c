@@ -180,6 +180,35 @@ static void moved(void) {
     ReleaseDC(NULL, screen);
 }
 
+/* DC の無い呼び出しの答えと最後のエラー。 */
+static void refused(const char *name, BOOL answer) {
+    DWORD error = GetLastError();
+    line(name, (DWORD)answer);
+    line(" error", error);
+}
+
+static void without_dc(void) {
+    BOOL answer;
+    SetLastError(1234);
+    answer = AlphaBlend(0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0x00FF0000u);
+    refused("alpha", answer);
+    SetLastError(1234);
+    answer = TransparentBlt(0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0);
+    refused("transparent", answer);
+    SetLastError(1234);
+    answer = GradientFill(0, 0, 0, 0, 0, 0);
+    refused("gradient", answer);
+    SetLastError(1234);
+    answer = GdiAlphaBlend(0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0x00FF0000u);
+    refused("gdi-alpha", answer);
+    SetLastError(1234);
+    answer = GdiTransparentBlt(0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0);
+    refused("gdi-transparent", answer);
+    SetLastError(1234);
+    answer = GdiGradientFill(0, 0, 0, 0, 0, 0);
+    refused("gdi-gradient", answer);
+}
+
 void entry(void) {
     static const int same[] = {1, 1, 6, 4, 0, 0, 6, 4};
     static const int minus[] = {1, 1, 6, 4, -1, 0, 6, 4};
@@ -195,6 +224,7 @@ void entry(void) {
     static const DWORD far[] = {0, 3};
     static const DWORD beyond[] = {0, 2};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    without_dc();
     target = canvas(&drawn);
     source = canvas(&read);
     both("alpha.half", 1, target, same, source, 0x00800000u);

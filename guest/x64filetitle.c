@@ -1,4 +1,4 @@
-/* x64 の GetFileTitle: 道筋と見せる名前の番地は 8 バイトで、大きさは 16 ビット。答えと書いた列を 32 ビットと比べる。 */
+/* x64 の GetFileTitle: 道筋と見せる名前の番地は 8 バイトで、大きさは 16 ビット。拡張子は、隠す設定に関わらない登録の無いもの (.q9) と、いつも隠す .lnk にする。 */
 #include "row.h"
 
 typedef unsigned short WCHAR;
@@ -62,7 +62,7 @@ static void wide(const char *name, const char *file, WCHAR *out_title, unsigned 
 
 void entry(void) {
     static const char *const FILES[] = {
-        "C:\\dir\\file.txt", "C:\\dir.d\\file", "file.tar.gz", "a.lnk", "C:\\a*.", "a\\bc\\", "", "[a].txt",
+        "C:\\dir\\file.q9", "C:\\dir.d\\file", "file.tar.q9", "a.lnk", "C:\\a*.", "a\\bc\\", "", "[a].q9",
     };
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -70,10 +70,10 @@ void entry(void) {
         narrow("a", FILES[i], title, 63);
         wide("w", FILES[i], wide_title, 63);
     }
-    narrow("a-small", "C:\\dir\\file.txt", title, 4);
-    wide("w-small", "C:\\dir\\file.txt", wide_title, 4);
-    narrow("a-null", "C:\\dir\\file.txt", 0, 63);
-    wide("w-null", "C:\\dir\\file.txt", 0, 63);
+    narrow("a-small", "C:\\dir\\file.q9", title, 4);
+    wide("w-small", "C:\\dir\\file.q9", wide_title, 4);
+    narrow("a-null", "C:\\dir\\file.q9", 0, 63);
+    wide("w-null", "C:\\dir\\file.q9", 0, 63);
     wide("w-nofile", 0, wide_title, 63);
     narrow("a-nofile", 0, title, 63);
     ExitProcess(42);
