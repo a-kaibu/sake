@@ -277,8 +277,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 /// ファイルに残す、壁時計の時刻 (APFS は細かい時刻を残す)。
 ///
 /// # 契約
-/// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの時刻。それより前なら 0 @test(sake-mac::calls calls::stat_and_times_reach_the_guest)
+/// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの時刻。それより前なら 0 @test(sake-mac::calls calls::stat_and_times_reach_the_guest) @test(apfs_keeps_the_full_wall_clock_precision)
 pub(crate) const fn stamp(wall: WallClock) -> Time {
-    let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
-    Time { seconds: (ticks / 10_000_000).cast_signed(), nanos: low32((ticks % 10_000_000).wrapping_mul(100)) }
+    let elapsed = wall.since_unix_epoch();
+    Time { seconds: elapsed.as_secs().cast_signed(), nanos: elapsed.subsec_nanos() }
 }
+
+#[cfg(test)]
+mod tests;

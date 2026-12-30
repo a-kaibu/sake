@@ -1,6 +1,6 @@
 //! `NSLog` と、`NSProcessInfo`・`NSBundle` のメソッド。
 
-use sake_core::host::{Clock, Console, WallClock};
+use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::calendar;
@@ -89,8 +89,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn log(&mut self, messaging: &Messaging, cpu: &Cpu, format: u64) -> Result<(), Stop> {
         let format = string::utf8(&self.units(messaging, format)?).ok_or_else(argument)?;
         let message = self.format_logged(cpu, &format, messaging)?;
-        let now = self.host.wall().utc.saturating_sub(WallClock::EPOCH_1970);
-        let moment = sake_mac_core::time::moment(now);
+        let moment = self.moment();
         let time = i64::try_from(moment.seconds).ok().and_then(calendar::broken_down).ok_or_else(argument)?;
         let millis = moment.microseconds / 1000;
         let process = self.files.process().0;

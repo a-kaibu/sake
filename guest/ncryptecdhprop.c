@@ -17,23 +17,15 @@ typedef SECURITY_STATUS(WINAPI *Open)(void **provider, const WORD *name, DWORD f
 typedef SECURITY_STATUS(WINAPI *Create)(void *provider, void **key, const WORD *algorithm, const WORD *name, DWORD spec, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Finalize)(void *key, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Import)(void *provider, void *wrap, const WORD *type, void *parameters, void **key, const unsigned char *blob, DWORD length, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *Export)(void *key, void *wrap, const WORD *type, void *parameters, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Agree)(void *private_key, void *public_key, void **secret, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *Derive)(void *secret, const WORD *kdf, void *parameters, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *Free)(void *object);
 typedef SECURITY_STATUS(WINAPI *Sign)(void *key, void *padding, const unsigned char *hash, DWORD hash_length, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *IsKey)(void *object);
 
 static Open open_provider;
 static Create create_key;
 static Finalize finalize_key;
 static Import import_key;
-static Export export_key;
 static Agree agree;
-static Derive derive;
-static Free free_object;
 static Sign sign_hash;
-static IsKey is_key;
 
 #define W(name, ...) static const WORD name[] = {__VA_ARGS__, 0}
 W(PROVIDER, 'M', 'i', 'c', 'r', 'o', 's', 'o', 'f', 't', ' ', 'S', 'o', 'f', 't', 'w', 'a', 'r', 'e', ' ', 'K', 'e', 'y', ' ', 'S', 't', 'o', 'r', 'a', 'g', 'e', ' ', 'P', 'r', 'o', 'v', 'i', 'd', 'e', 'r');
@@ -101,12 +93,12 @@ void entry(void) {
     LOAD(create_key, Create, "NCryptCreatePersistedKey");
     LOAD(finalize_key, Finalize, "NCryptFinalizeKey");
     LOAD(import_key, Import, "NCryptImportKey");
-    LOAD(export_key, Export, "NCryptExportKey");
+    (void)GetProcAddress(ncrypt, "NCryptExportKey");
     LOAD(agree, Agree, "NCryptSecretAgreement");
-    LOAD(derive, Derive, "NCryptDeriveKey");
-    LOAD(free_object, Free, "NCryptFreeObject");
+    (void)GetProcAddress(ncrypt, "NCryptDeriveKey");
+    (void)GetProcAddress(ncrypt, "NCryptFreeObject");
     LOAD(sign_hash, Sign, "NCryptSignHash");
-    LOAD(is_key, IsKey, "NCryptIsKeyHandle");
+    (void)GetProcAddress(ncrypt, "NCryptIsKeyHandle");
     Property get_property = (Property)GetProcAddress(ncrypt, "NCryptGetProperty");
     Set set_property = (Set)GetProcAddress(ncrypt, "NCryptSetProperty");
     Verify verify = (Verify)GetProcAddress(ncrypt, "NCryptVerifySignature");

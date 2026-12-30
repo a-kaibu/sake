@@ -45,7 +45,7 @@ static DWORD WINAPI waiter(LPVOID parameter) {
 
 /* 自分のスタックの予約の大きさ。 */
 static DWORD WINAPI measure(LPVOID parameter) {
-    REGION region;
+    REGION region = {0};
     DWORD top;
     (void)parameter;
     __asm__ volatile("movl %%fs:4, %0" : "=r"(top));

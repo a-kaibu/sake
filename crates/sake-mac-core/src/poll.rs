@@ -107,9 +107,9 @@ pub fn milliseconds(timeout: i32) -> Option<Option<u64>> {
 /// - 後: 秒とマイクロ秒の和。数え切れない長さは最大の値 @test(times_become_nanoseconds)
 #[must_use]
 pub fn timeval(bytes: [u8; 16]) -> Option<u64> {
-    let [s0, s1, s2, s3, s4, s5, s6, s7, u0, u1, u2, u3, ..] = bytes;
-    let seconds = u64::try_from(i64::from_le_bytes([s0, s1, s2, s3, s4, s5, s6, s7])).ok()?;
-    let micros = u64::try_from(i32::from_le_bytes([u0, u1, u2, u3])).ok()?;
+    let (seconds, micros) = crate::time::read_timeval(bytes);
+    let seconds = u64::try_from(seconds).ok()?;
+    let micros = u64::try_from(micros).ok()?;
     (micros < 1_000_000).then(|| seconds.saturating_mul(SECOND).saturating_add(micros.saturating_mul(1_000)))
 }
 

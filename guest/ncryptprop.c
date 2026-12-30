@@ -22,7 +22,6 @@ typedef SECURITY_STATUS(WINAPI *Export)(void *key, void *wrap, const WORD *type,
 typedef SECURITY_STATUS(WINAPI *Get)(void *object, const WORD *property, unsigned char *out, DWORD length, DWORD *result, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Set)(void *object, const WORD *property, const unsigned char *in, DWORD length, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Enumerate)(DWORD *count, void **list, DWORD flags);
-typedef SECURITY_STATUS(WINAPI *FreeBuffer)(void *buffer);
 typedef SECURITY_STATUS(WINAPI *Sign)(void *key, void *padding, const unsigned char *hash, DWORD hash_length, unsigned char *signature, DWORD length, DWORD *result, DWORD flags);
 typedef SECURITY_STATUS(WINAPI *Import)(void *provider, void *wrap, const WORD *type, void *parameters, void **key, const unsigned char *blob, DWORD length, DWORD flags);
 
@@ -33,7 +32,6 @@ static Export export_key;
 static Get get;
 static Set set;
 static Enumerate enumerate;
-static FreeBuffer free_buffer;
 static Sign sign_hash;
 typedef SECURITY_STATUS(WINAPI *Verify)(void *key, void *padding, const unsigned char *hash, DWORD hash_length, const unsigned char *signature, DWORD length, DWORD flags);
 static Verify verify;
@@ -189,7 +187,7 @@ void entry(void) {
     get = (Get)GetProcAddress(ncrypt, "NCryptGetProperty");
     set = (Set)GetProcAddress(ncrypt, "NCryptSetProperty");
     enumerate = (Enumerate)GetProcAddress(ncrypt, "NCryptEnumStorageProviders");
-    free_buffer = (FreeBuffer)GetProcAddress(ncrypt, "NCryptFreeBuffer");
+    (void)GetProcAddress(ncrypt, "NCryptFreeBuffer");
     sign_hash = (Sign)GetProcAddress(ncrypt, "NCryptSignHash");
     verify = (Verify)GetProcAddress(ncrypt, "NCryptVerifySignature");
     import_key = (Import)GetProcAddress(ncrypt, "NCryptImportKey");

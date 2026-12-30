@@ -118,7 +118,7 @@ mod adapter {
         #[test]
         fn memory_matches_ram(
             addr in prop_oneof![0i32..0x100, any::<i32>()],
-            len in prop::sample::select(vec![0, 1, 2, 3, 4, 8, 16, 32, 33, -1]),
+            len in prop::sample::select(vec![0, 1, 2, 3, 4, 8, 10, 16, 31, 32, 33, -1]),
             ram in prop::collection::vec(any::<u8>(), 0x100),
             data in prop::array::uniform32(any::<u8>()),
             running in any::<i32>(),
@@ -133,6 +133,9 @@ mod adapter {
             let status = call(&mut store, instance, Import::Store, &[addr, len]);
             if !fits {
                 prop_assert_eq!(status, None);
+                prop_assert_eq!(call(&mut store, instance, Import::Load, &[addr, len]), None);
+                prop_assert_eq!(store.data().blocks, 0);
+                prop_assert_eq!(&memory.data(&store)[window(32)], &data);
                 return Ok(());
             }
             prop_assert_eq!(status, Some(vec![stored(at.is_some(), addr, len)]));
@@ -154,8 +157,8 @@ mod adapter {
             prop_assert_eq!(&memory.data(&store)[window(32)], &wanted[..]);
             let word = [1, 2, 4].contains(&len);
             prop_assert_eq!(store.data().blocks, if word { 0 } else { 2 });
-            // 1・2・4 バイトの書き込みは、状態の記憶の RUNNING (書いたブロック) を渡す。
-            prop_assert_eq!(&store.data().running, &if word { vec![running] } else { Vec::new() });
+            // 全ての長さの書き込みで状態の記憶の RUNNING (書いたブロック) を渡す。
+            prop_assert_eq!(&store.data().running, &[running]);
         }
     }
 

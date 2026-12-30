@@ -1,8 +1,9 @@
 //! ホストの口の値の性質。失敗の番号は往復し、続きの識別はどの順に聞いても前より大きい。
 
-use proptest::prelude::{ProptestConfig, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
+use core::time::Duration;
+use proptest::prelude::{Just, ProptestConfig, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{HostError, InstanceId, Runs, StorageError, Work};
+use super::{HostError, InstanceId, Instant, Runs, StorageError, WallClock, Work};
 
 #[test]
 fn a_resumed_run_has_a_later_identity() {
@@ -15,6 +16,43 @@ fn a_resumed_run_has_a_later_identity() {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// Unix の時刻を広い整数のナノ秒で検算する。1970 年より前の切り捨ては Unix 側だけ。
+    #[test]
+    fn unix_time_preserves_every_tick_after_the_epoch(
+        utc in prop_oneof![any::<u64>(), WallClock::EPOCH_1970 - 2..=WallClock::EPOCH_1970 + 2, Just(u64::MAX)],
+        bias in any::<i32>(),
+    ) {
+        let wall = WallClock { utc, bias };
+        let elapsed = wall.since_unix_epoch();
+        let nanos = u128::from(utc).wrapping_mul(100);
+        prop_assert_eq!(elapsed.as_nanos(), nanos.saturating_sub(11_644_473_600_000_000_000));
+        prop_assert_eq!(WallClock::from_unix_time(elapsed, bias), WallClock { utc: utc.max(WallClock::EPOCH_1970), bias });
+    }
+
+    #[test]
+    fn unix_time_discards_only_partial_ticks_and_saturates(
+        seconds in prop_oneof![0..4_000_000_000_u64, any::<u64>(), Just(u64::MAX)],
+        nanos in 0..1_000_000_000_u32,
+    ) {
+        let elapsed = Duration::new(seconds, nanos);
+        let wall = WallClock::from_unix_time(elapsed, -540);
+        let ticks = u128::from(WallClock::EPOCH_1970).wrapping_add(elapsed.as_nanos() / 100);
+        prop_assert_eq!(u128::from(wall.utc), ticks.min(u128::from(u64::MAX)));
+        prop_assert_eq!(wall.bias, -540);
+    }
+
+    #[test]
+    fn virtual_time_keeps_the_bias_and_saturates(
+        utc in prop_oneof![any::<u64>(), Just(u64::MAX - 1)],
+        bias in any::<i32>(),
+        nanos in prop_oneof![any::<u64>(), 0..300_u64],
+    ) {
+        let wall = WallClock { utc, bias }.at_virtual_time(Instant::from_nanos(nanos));
+        let total = u128::from(utc).wrapping_mul(100).wrapping_add(u128::from(nanos));
+        prop_assert_eq!(u128::from(wall.utc), (total / 100).min(u128::from(u64::MAX)));
+        prop_assert_eq!(wall.bias, bias);
+    }
 
     /// 番号から戻した失敗は同じ番号を返す。戻らない番号は、どの失敗の番号でもない。
     #[test]

@@ -69,7 +69,12 @@ pub fn source_pixels(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, source: &Pi
         return Ok(pixels);
     }
     let bytes = read(canvas, guest, source, band)?;
+    let same = conversion.keeps(mix);
     for y in coord(from.top)?..coord(from.bottom)? {
+        if same {
+            band.append_row(&bytes, y, left..right, &mut pixels).ok_or(broken("帯の外の画素"))?;
+            continue;
+        }
         band.read_row(&bytes, y, left..right, &mut row).ok_or(broken("帯の外の画素"))?;
         conversion.mixed(mix, &row, &mut pixels)?;
     }

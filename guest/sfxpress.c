@@ -17,7 +17,6 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 
 static int stage;
-static HWND view;
 
 static LRESULT CALLBACK view_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     heard("view", hwnd, msg, wparam, lparam);
@@ -85,7 +84,7 @@ static void idle(void) {
     put_hex((DWORD)stage);
     put("\r\n");
     if (stage == 1) {
-        view = CreateWindowExA(0, "SakeView", NULL, 0x56000000u, 0, 0, 461, 198, shell, NULL, GetModuleHandleA(NULL), NULL);
+        (void)CreateWindowExA(0, "SakeView", NULL, 0x56000000u, 0, 0, 461, 198, shell, NULL, GetModuleHandleA(NULL), NULL);
     } else if (stage == 2) {
         pixels(dialog, "view");
         button(WM_LBUTTONDOWN);

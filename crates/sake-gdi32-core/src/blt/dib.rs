@@ -125,12 +125,19 @@ impl MemoryDib {
         }
         let bytes = self.rows(guest, lines.from, lines.len)?;
         let (mut raws, mut pixels) = (Vec::new(), Vec::new());
+        let same = conversion.keeps(super::Mix::Same);
+        // 読めた画像の内側だけを予約する。上限は bytes の長さで、ゲストの指定した幅をそのまま使わない。
+        if same && self.layout.depth() == Depth::Rgb32 && across.end <= self.layout.width()
+            && let Some(count) = sake_num::host_len(columns.len).checked_mul(sake_num::host_len(lines.len))
+            && count <= bytes.len() / 4
+        {
+            pixels.reserve_exact(count);
+        }
         let mut add = |line: &[u8]| -> Result<(), Halt> {
-            span.read_row(line, 0, across.clone(), &mut raws).ok_or_else(outside)?;
-            if conversion.keeps(super::Mix::Same) {
-                pixels.extend_from_slice(&raws);
-                return Ok(());
+            if same {
+                return span.append_row(line, 0, across.clone(), &mut pixels).ok_or_else(outside);
             }
+            span.read_row(line, 0, across.clone(), &mut raws).ok_or_else(outside)?;
             conversion.row(&raws, &mut pixels)
         };
         let stride = sake_num::host_len(self.layout.stride()).max(1);

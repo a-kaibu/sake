@@ -2,6 +2,7 @@
 
 pub mod joined;
 
+use core::time::Duration;
 use sake_save::Save;
 use kome::{HostError, Instant, InstanceId};
 
@@ -68,7 +69,7 @@ impl StorageError {
     }
 }
 
-/// 壁時計の読み (ゲストの `GetSystemTimeAsFileTime`・`GetTimeZoneInformation` と C のランタイムの `time` が使う)。
+/// 壁時計の読み。Windows と実行記録は `utc` の値をそのまま使い、Unix の時計は [`WallClock::since_unix_epoch`] で読む。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WallClock {
     /// 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒の数 (Windows の FILETIME)。
@@ -78,10 +79,44 @@ pub struct WallClock {
 }
 
 impl WallClock {
+    const NANOS_PER_TICK: u64 = 100;
+    const TICKS_PER_SECOND: u64 = 1_000_000_000 / Self::NANOS_PER_TICK;
+
     /// 1970 年 1 月 1 日 0 時 (UTC) の FILETIME。
     pub const EPOCH_1970: u64 = 116_444_736_000_000_000;
     /// 決まった壁時計 (偽のホストと仮想の時計の実ホストの時刻 0): 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
-    pub const FIXED: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
+    pub const FIXED: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * Self::TICKS_PER_SECOND, bias: -540 };
+
+    /// 1970 年 1 月 1 日 0 時 (UTC) からの時間。合計のナノ秒が u64 に収まらない時刻も、秒と端数に分けて表す。
+    ///
+    /// # 契約
+    /// - 後: 地方時のずれに関係なく、1970 年より前なら 0、それ以後なら元の精度のまま @test(unix_time_preserves_every_tick_after_the_epoch)
+    #[must_use]
+    pub const fn since_unix_epoch(self) -> Duration {
+        let ticks = self.utc.saturating_sub(Self::EPOCH_1970);
+        let nanos = (ticks % Self::TICKS_PER_SECOND).wrapping_mul(Self::NANOS_PER_TICK);
+        Duration::from_secs(ticks / Self::TICKS_PER_SECOND).saturating_add(Duration::from_nanos(nanos))
+    }
+
+    /// Unix の時刻と、UTC から地方時を引いた分から、壁時計の読みを作る。
+    ///
+    /// # 契約
+    /// - 後: 100 ナノ秒未満を切り捨て、表せる最後の時刻で止める。`bias` はそのまま @test(unix_time_discards_only_partial_ticks_and_saturates)
+    #[must_use]
+    pub fn from_unix_time(elapsed: Duration, bias: i32) -> WallClock {
+        let whole = elapsed.as_secs().saturating_mul(Self::TICKS_PER_SECOND);
+        let fraction = u64::from(elapsed.subsec_nanos()) / Self::NANOS_PER_TICK;
+        WallClock { utc: Self::EPOCH_1970.saturating_add(whole).saturating_add(fraction), bias }
+    }
+
+    /// 仮想の時刻 0 の読みから、時刻 `now` の読みを求める。
+    ///
+    /// # 契約
+    /// - 後: 100 ナノ秒単位で進み、表せる最後の時刻で止まる。地方時のずれは変わらない @test(virtual_time_keeps_the_bias_and_saturates)
+    #[must_use]
+    pub const fn at_virtual_time(self, now: Instant) -> WallClock {
+        WallClock { utc: self.utc.saturating_add(now.nanos() / Self::NANOS_PER_TICK), bias: self.bias }
+    }
 }
 
 /// 前に知らせた後にした仕事 ([`Clock::ran`])。

@@ -2103,7 +2103,7 @@ static void datagrams(void) {
     received("cut", ends[1], 1, 0x20);
     received("nothing", ends[1], 9, 0x40);
     number("out of band", sent_to(ends[0], "x", 1, 1, 0, 0));
-    static char piece[2][2] = {"12", "34"};
+    static char piece[2][2] = {{'1', '2'}, {'3', '4'}};
     static struct { const void *base; word length; } pieces[2];
     pieces[0].base = piece[0], pieces[0].length = 2, pieces[1].base = piece[1], pieces[1].length = 2;
     number("gathered", call3(CALL_WRITEV, (word)ends[0], (word)pieces, 2));
