@@ -1,8 +1,5 @@
 //! ペンの線と、走査した区間の塗りの画素。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
@@ -40,8 +37,7 @@ fn drawn<T>(pen: Pen, draw: impl FnOnce(&mut Board<'_, '_>) -> Result<T, Halt>) 
     canvas.put_state(DC, dc(BITMAP));
     let found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
     let mut memory = BTreeMap::new();
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    let answer = draw(&mut Board { canvas: &mut canvas, guest: &mut Guest::new(&mut memory, process), dc: DC, target: &found });
+    let answer = draw(&mut Board { canvas: &mut canvas, guest: &mut Guest::sole(&mut memory), dc: DC, target: &found });
     let pixels = match canvas.bitmap(BITMAP) {
         Some(Bitmap::Device(device)) => device.pixels.clone(),
         Some(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_)) | None => Vec::new(),

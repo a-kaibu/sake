@@ -1,8 +1,5 @@
 //! 名前の変換の性質。
 
-use std::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::DataLength;
@@ -34,7 +31,7 @@ fn memory(format: [u8; 16], text: &str) -> BTreeMap<u32, u8> {
 }
 
 fn state<'a>(listed: &'a mut Listed, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+    let guest = Guest::sole(memory);
     State { listed, names: NAMES, schemas: SCHEMAS, guest }
 }
 

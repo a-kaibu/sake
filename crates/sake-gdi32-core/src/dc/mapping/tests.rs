@@ -1,8 +1,5 @@
 //! 呼び出しの列を、原点と伸幅だけを持つ小さなモデルに同じ順に当てて比べる。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_num::{Absent, OrAbsent as _};
 use sake_geom::{Point, Size};
@@ -60,8 +57,7 @@ impl World {
 
     /// `call` を呼ぶ。
     fn call(&mut self, call: impl FnOnce(Maps<'_>) -> Result<Answer, Halt>) -> Result<Answer, Halt> {
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        call(Maps { dcs: &mut self.dcs, guest: Guest::new(&mut self.env, process), screen: Size { width: 1024, height: 768 }, width: Word::Narrow })
+        call(Maps { dcs: &mut self.dcs, guest: Guest::sole(&mut self.env), screen: Size { width: 1024, height: 768 }, width: Word::Narrow })
     }
 
     /// `at` からの `N` バイト。

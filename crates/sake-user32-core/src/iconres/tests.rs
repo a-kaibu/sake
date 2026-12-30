@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::Size;
 use sake_ordered::BTreeMap;
@@ -57,8 +55,7 @@ proptest! {
             memory.insert(AT.saturating_add(offset), byte);
         }
         let mut kept = Vec::new();
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let view = View { icons: &mut kept, guest: Guest::new(&mut memory, process) };
+        let view = View { icons: &mut kept, guest: Guest::sole(&mut memory) };
         let answer = if extended {
             create_icon_from_resource_ex(view, (Va::new(AT), Number(cut), Number(1), Number(version), Number(0), Number(0), Flags(0)))
         } else {
