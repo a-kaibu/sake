@@ -5,7 +5,6 @@
 //! 親から上の全てが見えるときだけ見える (IsWindowVisible)。
 
 use crate::seq::Words;
-use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE};
@@ -13,6 +12,7 @@ use sake::win::args::Bool32;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake_user32_core::mapping;
+pub(super) use sake_user32_core::windowrects::menu_field;
 pub(super) use sake_user32_core::styles::WS_DISABLED;
 pub(super) use sake_user32_core::ancestry::{parent_answer, parent_word};
 use sake::win::Reply;
@@ -289,20 +289,6 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
         super::control::enable::disable_steps(ctx, handle, was_disabled)?
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
-}
-
-/// GetMenu の答え: 家族の中の位置 `family` と付けたメニュー `menu` から。
-///
-/// 子のウィンドウはメニューの欄が子の番号 (Windows 実機 guest/childmenu.golden の getmenu)。
-///
-/// # 契約
-/// - 後: 子のウィンドウは子の番号、他は付けたメニュー (無ければ 0) @kani(user_get_menu_field) @test(sake::guests childmenu::the_default_host_matches_windows)
-#[must_use]
-pub(super) fn menu_field(family: Family, menu: Option<u32>) -> u32 {
-    match family {
-        Family::Child { id, .. } => id,
-        Family::Top | Family::Owned { .. } => menu.absent(Absent::Unset, 0),
-    }
 }
 
 #[cfg(test)]

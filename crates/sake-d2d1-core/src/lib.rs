@@ -13,6 +13,7 @@ pub mod cases;
 pub mod cleartype;
 pub mod dc;
 pub mod drawing;
+pub mod frames;
 pub mod factory;
 pub mod figures;
 pub mod handing;

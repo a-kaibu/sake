@@ -22,7 +22,7 @@ use super::super::query::ask_both;
 /// - 拒む: [`sake_gl::context::Context::colored`] @test(sake-gl texture::upload::tests::numbers_of_index_surfaces_are_told)
 fn colored(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, size: Size<u32>) -> Result<(), End> {
     let thread = ctx.thread();
-    match ctx.dll_mut().current_state(thread) {
+    match ctx.dll_mut().driver.current_state(thread) {
         Some((context, _)) => context.colored(None, size).map_err(|halt| ended(api, halt)),
         None => Ok(()),
     }

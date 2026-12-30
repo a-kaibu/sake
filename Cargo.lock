@@ -2165,6 +2165,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-core",
+ "sake-gdi32-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",

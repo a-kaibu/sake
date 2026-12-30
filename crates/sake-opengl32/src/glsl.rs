@@ -19,7 +19,7 @@ use sake::win::api::unsupported;
 pub(super) fn glsl<'a>(ctx: &'a mut Ctx<'_, '_, Opengl32>) -> Glsl<'a> {
     let (thread, process) = (ctx.thread(), ctx.process());
     let (dll, _, _, env) = ctx.layers();
-    Glsl { current: dll.current_state(thread), guest: Guest::new(env, process) }
+    Glsl { current: dll.driver.current_state(thread), guest: Guest::new(env, process) }
 }
 
 /// `glCompileShader(shader)`。

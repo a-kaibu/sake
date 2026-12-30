@@ -12,6 +12,7 @@ pub mod cases;
 pub mod command;
 pub mod component;
 pub mod context;
+pub mod driver;
 pub mod enable;
 pub mod error;
 pub mod extension;

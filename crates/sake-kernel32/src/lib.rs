@@ -37,7 +37,6 @@ pub mod mapping;
 pub mod marks;
 pub mod memcounters;
 pub mod mutex;
-pub mod named;
 pub mod names;
 pub mod notice;
 pub mod notify;

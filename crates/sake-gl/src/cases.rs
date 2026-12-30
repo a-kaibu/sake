@@ -10,6 +10,12 @@ sake_core::cases! {
         IndexPastTable = "色の表の外の番号のある番号のテクスチャを、色で読む glGetTexImage (Windows は表の後のメモリを読む)",
         TableOutside = "始まりが負か、始まりと数の和が 31 ビットを超える glColorSubTableEXT (Windows は表の外のメモリに書く)",
         TableTooWide = "色の数が 2 の 24 乗を超える glColorTableEXT",
+        EndedDc = "消した DC か、破棄したウィンドウの DC の画素の形式の選びと入れ替え",
+        WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
+        ContextOfOtherSurface = "ウィンドウの DC で作った文脈をメモリ DC で、またはメモリ DC で作った文脈をウィンドウの DC で使う",
+        CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
+        CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",
+        ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
         LastList = "名前 0xffffffff のリストがあるときに、その名前まで消す glDeleteLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }
