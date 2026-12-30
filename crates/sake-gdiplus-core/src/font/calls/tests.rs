@@ -11,7 +11,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
-use crate::font::family::Family;
+use crate::font::family::{Collection, Family};
 use crate::font::machine::{Machine, Selected, same_name};
 use crate::testing::{BASE, Mapped, PLACES, fault};
 
