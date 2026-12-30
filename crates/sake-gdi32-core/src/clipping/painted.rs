@@ -9,7 +9,7 @@ use sake_raster::geom::Point;
 use sake_winapi::args::{Extent, Hbrush, Hdc, Hrgn};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Clipping, Table, current, refused, shift};
+use super::{Clipping, Table, current, drawn, refused, shift};
 use crate::brushing::{fill, paint};
 use crate::canvas::{Target, target, undrawable};
 use crate::cases::Gdi32Case;
@@ -20,14 +20,6 @@ use crate::tools::Brush;
 
 /// PATCOPY の番号。
 const PATCOPY: u8 = 0xF0;
-
-/// 描画の途中のメモリの障害は、呼んだ側の access violation でなく内部の不変条件の違反。
-const fn drawn(halt: Halt) -> Halt {
-    match halt {
-        Halt::Fault(_) => Halt::Broken(Broken::State("描画のメモリの障害")),
-        other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_)) => other,
-    }
-}
 
 /// 描く先と、塗る領域。
 struct Painted {

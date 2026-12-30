@@ -12,7 +12,7 @@ use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 use super::incoming::copy;
 use sake_windowscodecs_core::source::{self as table, Unread, calls};
 use sake::win::step::Guest;
-use super::{Listed, Windowscodecs};
+use super::Windowscodecs;
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::converted;
@@ -92,21 +92,6 @@ pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this:
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
     }
     facts(ctx, api, this)
-}
-
-/// ゲストが源として渡したポインタの、大きさ・形式・解像度。形式を先に部品の表で引く (向きの変換と大きさの変換)。
-///
-/// # 契約
-/// - 拒む: まだ形式の決まらない大きさの変換は `ComponentNotFound` (部品の表を引く)。ほかは [`outside`] と同じ
-/// - 後: 源の [`facts`] @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 部品の表を引いたことを覚える
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Facts, Halt>)]
-pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    if matches!(ctx.dll().objects.kind_ref(this), Some(Object::Scaler(State::New))) {
-        super::factory::looked_up(ctx, Listed::Everything)?;
-        return Err(Refusal::ComponentNotFound.into());
-    }
-    outside(ctx, api, this)
 }
 
 /// 源のパレット。

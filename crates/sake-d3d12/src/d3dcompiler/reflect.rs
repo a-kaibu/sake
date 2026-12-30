@@ -5,10 +5,8 @@ use core::fmt::Debug;
 use kome::Resource;
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_d3d12_core::compiler::reflect::objects::{Nothing, Owned};
@@ -20,20 +18,6 @@ use super::{D3dcompiler, vtables};
 
 /// 反映の関数。
 pub static APIS: [Api; 1] = [api!(D3dcompiler, "D3DReflect", narrow step(reflecting) Reflect)];
-
-/// 語 `words` を `out` へ書いて S_OK を返す (d3dx9 の定数の表の答えにも使う)。
-///
-/// # 契約
-/// - 拒む: 止める失敗なら `End`
-/// - 後: 小さい桁からの語と S_OK。書けなければ access violation の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u32]) -> Result<Reply, End>)]
-pub(crate) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32]) -> Result<Reply, End> {
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    Ok(match ctx.write_or_raise(out, &bytes)? {
-        Ok(()) => Reply::Return(S_OK),
-        Err(reply) => reply,
-    })
-}
 
 /// その場で済む頼みに、後からの知らせが届いた。
 const fn late<R>() -> Result<R, End> {

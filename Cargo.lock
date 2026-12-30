@@ -2764,6 +2764,7 @@ dependencies = [
  "sake-kernel32",
  "sake-num",
  "sake-ole32",
+ "sake-ole32-core",
  "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
@@ -3461,6 +3462,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
+ "sake-winapi",
  "sake-windowscodecs-core",
 ]
 
@@ -3532,6 +3534,7 @@ dependencies = [
  "sake-save",
  "sake-testkit",
  "sake-user32",
+ "sake-winapi",
  "sake-winmm-core",
 ]
 

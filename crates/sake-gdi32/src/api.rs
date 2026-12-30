@@ -10,9 +10,9 @@ use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, poly_polyline, set_pixel_v, pat_blt, set_pixel, clipping};
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
 use sake_gdi32_core::{clipping, objects::Deletion};
-use sake_gdi32_core::colortable;
+use sake_gdi32_core::{colortable, pixels};
 use self::colors::color_tables;
 
 mod colors;
@@ -42,7 +42,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
     api!(Gdi32, "PatBlt", portable pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
-    api!(Gdi32, "SetPixelV", set_pixel_v),
+    api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
     api!(Gdi32, "BitBlt", portable bit_blt),
     api!(Gdi32, "MaskBlt", mask_blt),
     api!(Gdi32, "PlgBlt", plg_blt),
@@ -67,8 +67,8 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PolylineTo", polyline_to),
     api!(Gdi32, "GdiAlphaBlend", portable gdi_alpha_blend),
     api!(Gdi32, "GdiTransparentBlt", portable gdi_transparent_blt),
-    api!(Gdi32, "SetPixel", set_pixel),
-    api!(Gdi32, "GetPixel", portable get_pixel),
+    api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),
+    api!(Gdi32, "GetPixel", pure(pixelwise) pixels::get_pixel),
     api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),
     api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
     api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),

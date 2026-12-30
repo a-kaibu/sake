@@ -3,6 +3,7 @@
 sake_core::cases! {
     /// d3d11-core の、扱わない使い方。
     D3d11CoreCase {
+        QueryFlags = "旗のある問い合わせ",
         FeatureLevel = "測っていない能力の段",
         NotDevice = "装置でないオブジェクト",
         BufferFlags = "測っていないバッファの旗",

@@ -9,7 +9,7 @@ use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::svc::files::FileKey;
-use crate::d3dcompiler::{blob, reflect};
+use crate::d3dcompiler::blob;
 
 pub use sake_float::Floats;
 pub use sake::win::float::thread;
@@ -31,11 +31,6 @@ pub(super) fn put_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, bytes: &[u8]) ->
 /// 中身を書いていない `size` バイトの ID3DXBuffer を作り、その番地を返す。ヒープに入らなければ `None`。
 pub(super) fn new_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, size: u32) -> Result<Option<u32>, End> {
     Ok(blob::create(&mut ctx.beside(), size)?.map(|(buffer, _)| buffer))
-}
-
-/// 語 `words` を `out` へ書いて S_OK を返す。書けなければ access violation の答え。
-pub(super) fn answered(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, words: &[u32]) -> Result<Reply, End> {
-    reflect::describe(&mut ctx.beside(), out, words)
 }
 
 /// 呼んだスレッドの浮動小数点の計算の環境 (MXCSR の丸め方と x87 の制御語)。

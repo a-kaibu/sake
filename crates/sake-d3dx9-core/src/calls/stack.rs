@@ -2,13 +2,13 @@
 //! [`crate::stack`] にある。ブロックと区画は頼んで取る。
 
 use sake_core::end::Broken;
-use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{Math, read_words, refused};
+use super::counted::{Counted, Table};
+use super::{Face, Math, Need, read_words};
 use crate::address::Stride;
 use crate::cases::D3dx9Case;
 use crate::stack::{self as rules, ENTRY_BYTES, Levels};
@@ -50,28 +50,12 @@ impl Stack {
     }
 }
 
-/// 区画の番地からのスタックと、その参照の数。
-#[derive(Debug, Default, Save)]
-pub struct Stacks(BTreeMap<u32, (u32, Stack)>);
-
-impl Stacks {
-    /// 区画 `this` のスタック。
-    fn found(&self, this: ComObject) -> Result<Stack, Halt> {
-        self.0.get(&this.0).map(|(_, stack)| *stack).ok_or_else(|| refused(D3dx9Case::NotMatrixStack))
-    }
-
-    /// 区画 `this` のスタックと参照の数の書き換えられる形。
-    fn counted(&mut self, this: ComObject) -> Result<&mut (u32, Stack), Halt> {
-        self.0.get_mut(&this.0).ok_or_else(|| refused(D3dx9Case::NotMatrixStack))
-    }
-
-    /// 参照を一つ増やし、増やした後の数。
-    fn add(&mut self, this: ComObject) -> Result<u32, Halt> {
-        let (refs, _) = self.counted(this)?;
-        *refs = refs.checked_add(1).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
-        Ok(*refs)
-    }
+impl Counted for Stack {
+    const FOREIGN: D3dx9Case = D3dx9Case::NotMatrixStack;
 }
+
+/// スタックの区画の表。
+pub type Stacks = Table<Stack>;
 
 /// スタックの方法の借りる状態。
 pub struct Stacked<'a> {
@@ -79,22 +63,6 @@ pub struct Stacked<'a> {
     pub math: Math<'a>,
     /// スタックの表。
     pub stacks: &'a mut Stacks,
-}
-
-/// スタックの方法が外に頼むこと。
-pub enum Need {
-    /// この大きさのヒープのブロックを取る。答えは番地。
-    Take(u32),
-    /// ヒープのブロックを返す。答えは使わない。
-    Return(u32),
-    /// ID3DXMatrixStack の区画を作る。答えは番地。
-    Face,
-    /// 区画を返す。答えは使わない。
-    Discard(u32),
-}
-
-impl Ask for Need {
-    type Reply = u32;
 }
 
 /// ブロック `block` の行列の並びの始まり。
@@ -150,11 +118,11 @@ impl Operation for CreateStack {
             Creating::Block { out } => {
                 let base = based(reply)?;
                 state.math.guest.write(Va::new(base), rules::IDENTITY.map(u32::to_le_bytes).as_flattened())?;
-                Ok(Step::Ask(Need::Face, Creating::Face { out, block: reply }))
+                Ok(Step::Ask(Need::Face(Face::MatrixStack), Creating::Face { out, block: reply }))
             }
             Creating::Face { out, block } => {
                 let Levels { depth, capacity } = Levels::default();
-                state.stacks.0.insert(reply, (1, Stack { block, base: based(block)?, depth, capacity }));
+                state.stacks.insert(reply, Stack { block, base: based(block)?, depth, capacity });
                 state.math.guest.write(out, &reply.to_le_bytes())?;
                 Ok(Step::Done(Answer::new(S_OK)))
             }
@@ -179,7 +147,7 @@ fn pushed(mut state: Stacked<'_>, this: ComObject, grown: Stack) -> Result<Step<
     let from = state.stacks.found(this)?.depth;
     let top: [u32; 16] = read_words(&mut state.math.guest, grown.entry(from)?)?;
     state.math.guest.write(grown.entry(grown.depth)?, top.map(u32::to_le_bytes).as_flattened())?;
-    state.stacks.counted(this)?.1 = grown;
+    *state.stacks.value_mut(this)? = grown;
     Ok(Step::Done(Answer::new(S_OK)))
 }
 
@@ -249,14 +217,10 @@ impl Operation for Release {
     /// - 拒む: スタックでないポインタなら止まる
     /// - 後: 参照を一つ減らした残り。0 ならスタックを忘れて行列のブロックと区画を返す @test(tests::a_stack_lives_from_creation_to_release)
     fn start(state: Stacked<'_>, (this,): (ComObject,)) -> Result<Step<Need, Releasing>, Halt> {
-        let (refs, stack) = state.stacks.counted(this)?;
-        *refs = refs.saturating_sub(1);
-        if *refs != 0 {
-            return Ok(Step::Done(Answer::new(*refs)));
-        }
-        let block = stack.block;
-        state.stacks.0.remove(&this.0);
-        Ok(Step::Ask(Need::Return(block), Releasing::Block(this.0)))
+        Ok(match state.stacks.release(this)? {
+            (_, Some(stack)) => Step::Ask(Need::Return(stack.block), Releasing::Block(this.0)),
+            (left, None) => Step::Done(Answer::new(left)),
+        })
     }
 
     /// # 契約

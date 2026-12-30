@@ -1,102 +1,46 @@
-//! スレッドのエラーの情報の覚えと、情報の関数を呼んだ続きの形。関数は `sake-ole32` の `errinfo`。
+//! スレッドのエラーの情報の、実行の側。覚えと処理の関数は [`sake_ole32_core::errinfo`]。
 
+use core::fmt::Debug;
+
+use kome::ProcessId;
 use sake_kernel32_core::memory::regions::Indexed;
-use kome::{ProcessId, ThreadId};
-use sake_ordered::BTreeMap;
+use sake_ole32_core::errinfo::calls::{Informed, Request, Told};
 use sake_save::Save;
+use sake_winapi::invoke::Invoke;
+
+use super::object::Method;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Env;
 use crate::win::abi::{self, Guest};
 use crate::win::cases::Ole32Case;
-use super::object::Method;
+use crate::win::ctx::{Ctx, DllState};
+use crate::win::step::{Arrived, Carried, Carry, Keep};
 
-#[cfg(kani)]
-mod proofs;
-
-/// 一つのスレッドの情報。情報に触れたスレッドだけが持つ。
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
-pub struct Slot {
-    /// 持っている情報 (IErrorInfo を出すオブジェクト)。0 は無し。
-    pub held: u32,
+/// 呼んだスレッドのエラーの情報とメモリ。ole32 と oleaut32 の表の行が同じ覚えを見る。
+pub fn informed<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Informed<'a> {
+    let (process, thread) = (ctx.process(), ctx.thread());
+    let (win, env) = ctx.whole();
+    Informed { guest: sake_winapi::guest::Guest::new(env, process), errors: &mut win.own.ole32.errors, thread }
 }
 
-impl Slot {
-    /// 持つ情報を `new` にする。
-    ///
-    /// # 契約
-    /// - 後: `new` を持ち、前に持っていた情報を返す @kani(ole_error_slot)
-    #[flux_rs::spec(fn(&mut Self, u32) -> u32)]
-    pub const fn replace(&mut self, new: u32) -> u32 {
-        core::mem::replace(&mut self.held, new)
-    }
-
-    /// 渡し終えた情報 `given` を手放す。
-    ///
-    /// # 契約
-    /// - 後: `given` をまだ持っていれば手放す。渡す間に入れ替わっていれば、新しい情報のまま @kani(ole_error_slot)
-    #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
-    pub const fn give(&mut self, given: u32) -> bool {
-        let whole = self.held == given;
-        if whole {
-            self.held = 0;
+impl<D: DllState> Carry<D> for Request {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
+        match self {
+            Self::Error(error) => Ok(match error.carry(ctx, keep)? {
+                Carried::Now((), keep) => Carried::Now(Told::Kept, keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+            Self::Call(invoke) => Ok(match invoke.carry(ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(Told::Returned(returned.value), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
         }
-        whole
-    }
-}
-
-/// スレッドごとの情報。
-#[derive(Debug, Default, Save)]
-pub struct Errors(pub BTreeMap<ThreadId, Slot>);
-
-impl Errors {
-    /// スレッド `thread` の欄を作る (初めての CoInitialize・SetErrorInfo・GetErrorInfo)。
-    ///
-    /// # 契約
-    /// - 後: 欄がある。初めてなら真 @test(sake::guests errtouch::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, ThreadId) -> bool)]
-    pub fn touch(&mut self, thread: ThreadId) -> bool {
-        let first = !self.0.contains_key(&thread);
-        self.0.entry(thread).or_default();
-        first
     }
 
-    /// スレッド `thread` の情報を手放す (最後の CoUninitialize)。
-    ///
-    /// # 契約
-    /// - 拒む: 情報を持っていなければ `None`
-    /// - 後: 持っていた情報。触れたことは覚えたまま @test(sake::guests errgive::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, ThreadId) -> Option<u32>)]
-    pub fn abandon(&mut self, thread: ThreadId) -> Option<u32> {
-        self.0.get_mut(&thread).map(|slot| slot.replace(0)).filter(|held| *held != 0)
+    fn received(arrived: Arrived<'_>) -> Result<Told, End> {
+        Ok(Told::Returned(<Invoke as Carry<D>>::received(arrived)?.value))
     }
-
-    /// 終わるスレッド `thread` の覚えを消す。
-    ///
-    /// # 契約
-    /// - 拒む: 情報を持っていなければ `None`
-    /// - 後: 持っていた情報。スレッドの覚えは無い @test(sake::guests errgive::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, ThreadId) -> Option<u32>)]
-    pub fn thread_ends(&mut self, thread: ThreadId) -> Option<u32> {
-        self.0.remove(&thread).map(|slot| slot.held).filter(|held| *held != 0)
-    }
-}
-
-/// オブジェクトの関数が戻った後の続き。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub enum Step {
-    /// 前の情報を Release した。新しい情報を AddRef する。
-    Released {
-        /// 新しい情報 (0 は無し)。
-        new: u32,
-    },
-    /// 情報に QueryInterface を頼んだ。
-    Asked {
-        /// 頼んだ情報。
-        object: u32,
-        /// GetErrorInfo の出力先。
-        out: u32,
-    },
 }
 
 /// 終わるスレッドが手放す情報 `object` の Release の番地。
