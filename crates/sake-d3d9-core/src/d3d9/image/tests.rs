@@ -29,7 +29,8 @@ proptest! {
         prop_assert!(made.is_some() <= fits);
         if let Some(image) = made {
             prop_assert_eq!((image.memory(), image.samples(), image.drawn_on(), image.idle()), (None, [0, 0], false, true));
-            prop_assert!(matches!(image.pixels, Pixels::Host(_)));
+            let mut image = image;
+            prop_assert!(image.pixels.host_mut().is_some());
         }
     }
 
@@ -39,6 +40,7 @@ proptest! {
         let shape = Shape { format: 21, usage: 0, pool: 2, width: 4, height: 4, depth: 1 };
         let mut image = Image::new(shape, Pixels::Guest(Va::new(base)));
         prop_assert_eq!(image.memory(), Some(Va::new(base)));
+        prop_assert!(image.pixels.host_mut().is_none());
         prop_assert!(image.idle() && !image.release_lock());
         image.hold_locked();
         prop_assert!(!image.idle() && !image.drawn_on());

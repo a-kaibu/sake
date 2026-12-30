@@ -7,7 +7,7 @@ use sake_num::host_len;
 use sake_d3d9_core::d3d9::sizes::dword_bytes;
 use sake::win::series::{self, OnZero};
 use sake::win::args::{ComObject, DataLength, Flags, Number, Param};
-use sake_d3d9_core::d3d9::validator::{Answer, Report, Validator};
+use sake_d3d9_core::d3d9::validator::{Answer, Origin, Report, Reporter, Validator};
 use super::object::{Kind, new_object};
 use super::D3d9;
 use sake::end::End;
@@ -38,7 +38,7 @@ fn answer(validator: &Validator, reports: Vec<Report>, value: u32) -> Reply {
     let calls = reports.into_iter().map(|report| {
         let mut text = report.text.into_bytes();
         text.push(0);
-        vec![Arg::Value(report.place.0), Arg::Value(report.place.1), Arg::Value(report.flags), Arg::Value(report.id), Arg::Block(text), Arg::Value(validator.context())]
+        vec![Arg::Value(report.place.file), Arg::Value(report.place.line), Arg::Value(report.flags), Arg::Value(report.id), Arg::Block(text), Arg::Value(validator.context())]
     });
     series::each(Va::new(validator.report()), calls.collect(), OnZero::Continue, value)
 }
@@ -72,7 +72,7 @@ fn step<F: FnOnce(&mut Validator) -> Option<Answer>>(ctx: &mut Ctx<'_, '_, D3d9>
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Param, Flags)) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags): (ComObject, Va, Param, Flags)) -> Result<Reply, End> {
     step(ctx, "IDirect3DShaderValidator9::Begin", this.0, |validator| {
-        validator.report_to(report.get(), context.0);
+        validator.report_to(Reporter { report: report.get(), context: context.0 });
         validator.begin()
     })
 }
@@ -89,7 +89,7 @@ pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, 
     let count = count.0.min(MOST_WORDS);
     let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(dword_bytes(count))).or_unsupported(API, D3d9Case::UnreadableArgs)?;
     let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
-    step(ctx, API, this.0, |validator| validator.instruction((file.get(), line.0), &words))
+    step(ctx, API, this.0, |validator| validator.instruction(Origin { file: file.get(), line: line.0 }, &words))
 }
 
 /// IDirect3DShaderValidator9::End。

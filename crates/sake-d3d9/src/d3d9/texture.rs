@@ -30,7 +30,7 @@ mod tests;
 
 mod create;
 
-pub(in crate::d3d9) use sake_d3d9_core::d3d9::texture::{Form, Place, Request, Texture};
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::texture::{Form, Numbers, Place, Request, Texture};
 pub(in crate::d3d9) use create::*;
 
 /// D3DUSAGE_AUTOGENMIPMAP。
@@ -88,7 +88,7 @@ pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)
 pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::GetLevelDesc";
     let texture = ctx.dll().texture(API, this.0)?;
-    let (form, image) = (texture.form, texture.image(Place::of(0, level.0)));
+    let (form, image) = (texture.form, texture.image(Place::of(Numbers { face: 0, level: level.0 })));
     let Some(image) = image else {
         return Ok(Reply::Return(INVALIDCALL));
     };
@@ -147,7 +147,7 @@ pub(super) fn give_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    give_level(ctx, "IDirect3DTexture9::GetSurfaceLevel", this.0, Place::of(0, level.0), out.get())
+    give_level(ctx, "IDirect3DTexture9::GetSurfaceLevel", this.0, Place::of(Numbers { face: 0, level: level.0 }), out.get())
 }
 
 /// テクスチャ `this` の場所 `place` の段の Lock。規則は [`lock_image`]。
@@ -183,7 +183,7 @@ pub(super) fn unlock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this:
 /// - 後: 段 `level` の [`lock_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect, flags): (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End> {
-    lock_level(ctx, "IDirect3DTexture9::LockRect", this.0, Place::of(0, level.0), (out.get(), rect.get(), flags.0))
+    lock_level(ctx, "IDirect3DTexture9::LockRect", this.0, Place::of(Numbers { face: 0, level: level.0 }), (out.get(), rect.get(), flags.0))
 }
 
 /// IDirect3DTexture9::UnlockRect。
@@ -193,5 +193,5 @@ pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect,
 /// - 後: 段 `level` の [`unlock_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (ComObject, Index)) -> Result<Reply, End> {
-    unlock_level(ctx, "IDirect3DTexture9::UnlockRect", this.0, Place::of(0, level.0))
+    unlock_level(ctx, "IDirect3DTexture9::UnlockRect", this.0, Place::of(Numbers { face: 0, level: level.0 }))
 }

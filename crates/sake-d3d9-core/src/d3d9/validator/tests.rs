@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::Validator;
+use super::{Origin, Reporter, Validator};
 use crate::common::D3D_OK;
 
 /// E_FAIL。
@@ -60,7 +60,7 @@ proptest! {
                     Model::Broken => prop_assert_eq!(validator.begin(), Some((Vec::new(), FAILED))),
                 },
                 Call::Instruction(words) => {
-                    let answer = validator.instruction((1, 2), &words);
+                    let answer = validator.instruction(Origin { file: 1, line: 2 }, &words);
                     match model {
                         Model::Fresh | Model::Broken => {
                             prop_assert_eq!(answer, Some((Vec::new(), FAILED)));
@@ -104,7 +104,7 @@ proptest! {
 #[test]
 fn the_report_function_is_remembered() {
     let mut validator = Validator::new();
-    validator.report_to(0x40_1000, 7);
+    validator.report_to(Reporter { report: 0x40_1000, context: 7 });
     assert!(validator.begin().is_some());
     assert_eq!((validator.report(), validator.context()), (0x40_1000, 7));
 }

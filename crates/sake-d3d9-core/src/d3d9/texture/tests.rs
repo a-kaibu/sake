@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_raster::geom::Rect;
 use sake_winapi::guest::Va;
 
-use super::{Form, Place, Request, Texture};
+use super::{Form, Numbers, Place, Request, Texture};
 use crate::d3d9::image::{Image, Pixels};
 use crate::d3d9::surface::{Cuboid, Shape};
 
@@ -28,14 +28,15 @@ proptest! {
     /// 段の番号は面の順に、面の中では大きい順で、無い面と段は無い。
     #[test]
     fn places_and_faces_number_the_levels(form in form(), levels in 1u32..5, face in 0u32..8, level in 0u32..6) {
-        let made = texture(form, 16, levels);
+        let mut made = texture(form, 16, levels);
         let faces = if form == Form::Cube { 6 } else { 1 };
         prop_assert_eq!(form.faces(), faces);
-        let place = Place::of(face, level);
+        let place = Place::of(Numbers { face, level });
         let exists = face < faces && level < levels;
         let number = exists.then(|| usize::try_from(face.saturating_mul(levels).saturating_add(level)).ok()).flatten();
         prop_assert_eq!(made.index(place), number);
         prop_assert_eq!(made.level(place).is_some(), exists);
+        prop_assert_eq!(made.image_mut(place).map(|image| image.shape), exists.then(|| level_shape(16, level)));
         prop_assert_eq!(made.image(place).map(|image| image.shape), exists.then(|| level_shape(16, level)));
         prop_assert_eq!(made.shapes(), (0..levels).map(|level| level_shape(16, level)).collect::<Vec<_>>());
         prop_assert_eq!(made.images().len(), usize::try_from(faces.saturating_mul(levels))?);

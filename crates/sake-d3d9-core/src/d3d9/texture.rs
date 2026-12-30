@@ -41,6 +41,15 @@ impl Form {
     }
 }
 
+/// ゲストの渡した、面と段の番号。
+#[derive(Clone, Copy, Debug)]
+pub struct Numbers {
+    /// 面の番号。
+    pub face: u32,
+    /// 段の番号。
+    pub level: u32,
+}
+
 /// テクスチャの中の段の場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -59,8 +68,8 @@ impl Place {
     /// # 契約
     /// - 後: 同じ番号の場所 @test(tests::places_and_faces_number_the_levels) @kani(d3d9_cube_places)
     #[must_use]
-    #[flux_rs::spec(fn(u32, u32) -> Self)]
-    pub fn of(face: u32, level: u32) -> Self {
+    #[flux_rs::spec(fn(Numbers) -> Self)]
+    pub fn of(Numbers { face, level }: Numbers) -> Self {
         Place { face: host_len(face), level: host_len(level) }
     }
 }

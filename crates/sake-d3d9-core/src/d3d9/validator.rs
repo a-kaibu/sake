@@ -28,6 +28,24 @@ const SHADER: u32 = 6;
 /// 報告の旗: 版の限りを超えた。
 const LIMIT: u32 = 0x1_0000;
 
+/// Begin に渡す、報告の関数と値。
+#[derive(Clone, Copy, Debug)]
+pub struct Reporter {
+    /// 報告の関数 (0 は無し)。
+    pub report: u32,
+    /// 関数に渡す値。
+    pub context: u32,
+}
+
+/// 命令を書いた場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Origin {
+    /// ファイルの名前の番地 (0 は NULL)。
+    pub file: u32,
+    /// 行。
+    pub line: u32,
+}
+
 /// 検査の段階。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Phase {
@@ -70,7 +88,7 @@ pub struct Validator {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Report {
     /// ファイルの名前と行。
-    pub place: (u32, u32),
+    pub place: Origin,
     /// 旗。
     pub flags: u32,
     /// 誤りの番号。
@@ -84,11 +102,11 @@ impl Report {
     ///
     /// # 契約
     /// - 後: 命令の誤りは命令の場所、語とシェーダー全体の誤りは NULL の名前と `line`。旗は場所と、限りを超えたか @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    fn new(place: (u32, u32), line: u32, fault: Fault) -> Report {
+    fn new(place: Origin, line: u32, fault: Fault) -> Report {
         let (place, flags) = match fault.place {
             Place::Instruction => (place, INSTRUCTION),
-            Place::Word => ((0, line), INSTRUCTION),
-            Place::Shader => ((0, line), SHADER),
+            Place::Word => (Origin { file: 0, line }, INSTRUCTION),
+            Place::Shader => (Origin { file: 0, line }, SHADER),
         };
         Report { place, flags: if fault.limit { flags | LIMIT } else { flags }, id: fault.id, text: fault.text }
     }
@@ -111,7 +129,7 @@ impl Validator {
     }
 
     /// Begin の渡した報告の関数と値を覚える。
-    pub const fn report_to(&mut self, report: u32, context: u32) {
+    pub const fn report_to(&mut self, Reporter { report, context }: Reporter) {
         (self.report, self.context) = (report, context);
     }
 
@@ -139,7 +157,7 @@ impl Validator {
             Phase::Fresh | Phase::Idle => (Phase::Begun, Vec::new(), D3D_OK),
             Phase::Aborted { line } => {
                 let text = "IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.".to_owned();
-                (Phase::Aborted { line: 0 }, vec![Report { place: (0, *line), flags: 0, id: 0xEB, text }], E_FAIL)
+                (Phase::Aborted { line: 0 }, vec![Report { place: Origin { file: 0, line: *line }, flags: 0, id: 0xEB, text }], E_FAIL)
             }
             Phase::Broken => (Phase::Broken, Vec::new(), E_FAIL),
         };
@@ -153,8 +171,8 @@ impl Validator {
     /// - 拒む: シェーダーの終わった後か、規則も誤りも測っていない語なら `None`
     /// - 後: 命令を検査して S_OK。無い版か、検査をやめる誤りか、Begin の前なら E_FAIL @test(tests::calls_follow_the_stages) @test(sake::guests d3d9rule::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 命令を途中まで覚える (呼び出し元は止まる)
-    #[flux_rs::spec(fn(&mut Self, (u32, u32), &[u32]) -> Option<Answer>)]
-    pub fn instruction(&mut self, place: (u32, u32), words: &[u32]) -> Option<Answer> {
+    #[flux_rs::spec(fn(&mut Self, Origin, &[u32]) -> Option<Answer>)]
+    pub fn instruction(&mut self, place: Origin, words: &[u32]) -> Option<Answer> {
         match &mut self.phase {
             Phase::Fresh => {
                 self.phase = Phase::Broken;
@@ -174,7 +192,7 @@ impl Validator {
                     Version::AbsentPixel { major, minor } => {
                         self.phase = Phase::Aborted { line: NO_LINE };
                         let text = format!("Version Token: Shader version ps_{major}_{minor} is not supported. Aborting pixel shader validation.");
-                        Some((vec![Report { place: (0, NO_LINE), flags: SHADER, id: 0xDE, text }], E_FAIL))
+                        Some((vec![Report { place: Origin { file: 0, line: NO_LINE }, flags: SHADER, id: 0xDE, text }], E_FAIL))
                     }
                 }
             }
@@ -211,7 +229,7 @@ impl Validator {
             Phase::Fresh | Phase::Idle | Phase::Begun => None,
             Phase::Open { ended: false, .. } => {
                 self.phase = Phase::Aborted { line: 0 };
-                Some((vec![Report { place: (0, NO_LINE), flags: 0, id: 0xF3, text: "Shader missing end token.".to_owned() }], E_FAIL))
+                Some((vec![Report { place: Origin { file: 0, line: NO_LINE }, flags: 0, id: 0xF3, text: "Shader missing end token.".to_owned() }], E_FAIL))
             }
             Phase::Open { program, ended: true, wrong } => {
                 let line = if *wrong { 0 } else { NO_LINE };
@@ -219,7 +237,7 @@ impl Validator {
                     return None;
                 };
                 let failed = *wrong || !faults.is_empty();
-                let reports = faults.into_iter().map(|fault| Report::new((0, line), line, fault)).collect();
+                let reports = faults.into_iter().map(|fault| Report::new(Origin { file: 0, line }, line, fault)).collect();
                 self.phase = Phase::Idle;
                 Some((reports, if failed { E_FAIL } else { D3D_OK }))
             }
