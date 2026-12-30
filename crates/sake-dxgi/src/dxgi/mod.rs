@@ -12,7 +12,6 @@ use kome::ThreadId;
 use sake_d3d11_core::lives::Id;
 use sake_ordered::BTreeMap;
 
-mod adapter;
 pub mod cases;
 mod factory;
 pub(crate) mod needs;
@@ -20,10 +19,8 @@ pub(crate) mod object;
 pub(crate) mod private;
 mod dropping;
 mod making;
-mod modes;
 #[cfg(kani)]
 mod proofs;
-pub(crate) mod status;
 pub(crate) mod swap;
 mod work;
 pub mod vtables;
@@ -50,7 +47,7 @@ pub struct Dxgi {
     pub(crate) acquiring: BTreeMap<ThreadId, Acquiring>,
 }
 
-pub(crate) use self::adapter::SOFTWARE as SOFTWARE_ADAPTER;
+pub(crate) use sake_d3d11_core::object::machine::SOFTWARE as SOFTWARE_ADAPTER;
 
 /// S_FALSE。
 pub(crate) const S_FALSE: u32 = 1;
@@ -60,14 +57,10 @@ pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(crate) const E_INVALIDARG: u32 = 0x8007_0057;
 /// DXGI_ERROR_INVALID_CALL。
 pub(crate) const INVALID_CALL: u32 = 0x887A_0001;
-/// DXGI_ERROR_NOT_FOUND。
-pub(crate) const NOT_FOUND: u32 = 0x887A_0002;
 /// DXGI_ERROR_UNSUPPORTED。
 pub(crate) const UNSUPPORTED: u32 = 0x887A_0004;
 /// DXGI_ERROR_SDK_COMPONENT_MISSING。
 pub(crate) const SDK_COMPONENT_MISSING: u32 = 0x887A_002D;
-/// DXGI_ERROR_MORE_DATA。
-const MORE_DATA: u32 = 0x887A_0003;
 
 sake::win::leaf::leaf!(Dxgi, Dxgi, over Desk, settles private::settle, interfaces &vtables::INTERFACES, hooks crate::d3d11::multithread::HOOKS);
 

@@ -3,9 +3,9 @@
 //! 実機 (guest/d3d11swap.golden・guest/d3d11output.golden): 裏の面か、それを見る見え方をゲストが持っていれば大きさは
 //! 変わらない。文脈に結び付いただけの見え方は外れる。
 
-use sake::win::args::{Bool32, ComObject, DxgiFormat, Flags, Number, Span};
+use sake::win::args::{ComObject, DxgiFormat, Flags, Number, Span};
 use super::spec::MODE_SWITCH;
-use super::{DISPLAY, answer, back, order};
+use super::{DISPLAY, back, order};
 use sake::end::End;
 use sake::guest::Va;
 use sake_raster::shown::Shaded;
@@ -18,11 +18,10 @@ use crate::d3d11::Kind as Child;
 use crate::d3d11::bind::unbind;
 use sake_d3d11_core::formats::support;
 use crate::d3d11::store::contents;
-use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};
-use crate::dxgi::object::{Kind, exchange, make, put};
+use crate::dxgi::object::{Kind, exchange};
 use sake_d3d11_core::lives::{Id, Object};
-use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, UNSUPPORTED};
+use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL};
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
@@ -141,72 +140,4 @@ pub(in crate::dxgi) fn resize_target(ctx: &mut Ctx<'_, '_, Dxgi>, (this, mode): 
     }
     let [width, height, ..]: [u32; 7] = abi::read_value(ctx.process(), ctx.env(), mode).or_unsupported(API, DxgiCase::BadPointer)?;
     needs::resize_window(ctx, API, window, [width, height])
-}
-
-/// IDXGISwapChain::SetFullscreenState。
-///
-/// # 契約
-/// - 拒む: 鎖でない、全画面にする、出力を渡したなら `End`
-/// - 後: 窓の中のまま S_OK。最後のエラーは変えない @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Bool32, ComObject)) -> Result<Reply, End>)]
-pub(in crate::dxgi) fn set_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (ComObject, Bool32, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDXGISwapChain::SetFullscreenState";
-    ctx.dll().chain(API, this.0)?;
-    if full.0 != 0 || output.0 != 0 {
-        return Err(unsupported(API, DxgiCase::ChainFullscreen));
-    }
-    Ok(Reply::Return(S_OK))
-}
-
-/// IDXGISwapChain::GetFullscreenState。
-///
-/// # 契約
-/// - 拒む: 鎖でないか、書けない出力先なら `End`
-/// - 後: 窓の中 (0) と NULL の出力を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDXGISwapChain::GetFullscreenState";
-    ctx.dll().chain(API, this.0)?;
-    answer(ctx, API, full.get(), &[0])?;
-    answer(ctx, API, output.get(), &[0])
-}
-
-/// 面 `this` の鎖の装置のアダプタ。
-///
-/// # 契約
-/// - 拒む: 鎖でなければ `End`
-/// - 後: 出力のあるアダプタだけ。無ければ `None` @test(sake::guests d3d11output::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> {
-    let (id, _) = dxgi.chain(api, this)?;
-    let owner = dxgi.parent(dxgi.device_of(id)?)?;
-    Ok(if adapter::shows(dxgi, owner)? { Some(owner) } else { None })
-}
-
-/// IDXGISwapChain::GetContainingOutput。
-///
-/// # 契約
-/// - 拒む: 鎖でないか、書けない出力先なら `End`
-/// - 後: 装置のアダプタに出力があれば、尋ねるごとに新しい、アダプタの参照を一つ持つ出力で S_OK。無ければ NULL を書いて DXGI_ERROR_UNSUPPORTED。最後のエラーは変えない @test(sake::guests d3d11output::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 出力を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDXGISwapChain::GetContainingOutput";
-    let Some(owner) = screen(ctx.dll(), API, this.0)? else {
-        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(UNSUPPORTED));
-    };
-    let made = make(ctx, Kind::Output, vec![owner], Vec::new())?;
-    put(ctx, API, out.get(), &made.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// IDXGISwapChain::GetFrameStatistics。
-///
-/// # 契約
-/// - 拒む: 鎖でないか、出力のあるアダプタの装置の鎖なら `End`
-/// - 後: 出力の無いアダプタの装置の鎖は DXGI_ERROR_UNSUPPORTED で何も書かない @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::dxgi) fn get_frame_statistics(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDXGISwapChain::GetFrameStatistics";
-    if screen(ctx.dll(), API, this.0)?.is_some() { Err(unsupported(API, DxgiCase::FrameStatistics)) } else { Ok(Reply::Return(UNSUPPORTED)) }
 }
