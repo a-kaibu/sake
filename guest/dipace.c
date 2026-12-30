@@ -256,7 +256,7 @@ static void moved(const char *name, DWORD by, void *device) {
 
 /* 軸ごとに 1 から 24 画素の動きと戻り: 装置が大きな動きを半分にする境目。もう一方の軸は 1 画素だけ動かす。
  * 続けて、読まずに二度動かしたときの端数。 */
-static void steps(void *device) {
+__attribute__((unused)) static void steps(void *device) {
     LONG by;
     go(300, 300);
     moved("step.start", 0, device);
@@ -278,7 +278,7 @@ static void steps(void *device) {
 }
 
 /* 0 から 65535 の座標の、カーソルの画素への対応。 */
-static void corner(void *device, LONG x, LONG y) {
+__attribute__((unused)) static void corner(void *device, LONG x, LONG y) {
     send(x, y, 0, 0x8001u);
     cursor("absolute");
     mouse_state("absolute.state", device, 16u);
