@@ -2,7 +2,8 @@ use sake_geom::{Point, Rect};
 
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
-use super::metrics::{Client, Scroll, Wheel, dragged, hit};
+use super::scroll::{Scroll, Wheel};
+use super::metrics::{Client, dragged, hit};
 
 mod model;
 use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Text, Tree};

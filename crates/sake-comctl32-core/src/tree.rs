@@ -12,6 +12,7 @@ pub mod control;
 pub mod keys;
 pub mod metrics;
 pub mod paint;
+pub mod scroll;
 mod order;
 use order::place;
 pub mod wire;

@@ -6,7 +6,8 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::step::{Halt, Step};
 
 use super::super::flow::{Action, Fold};
-use super::super::metrics::{Scroll, dragged, hit};
+use super::super::metrics::{dragged, hit};
+use super::super::scroll::Scroll;
 use super::super::{Declared, EXPANDED, ItemId};
 use super::messages::finish;
 use super::{After, Call, Facts, Forward, Message, Next, Replied, Running, Stepped, View, client, done, held, measured, notify, refused};

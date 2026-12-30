@@ -12,7 +12,8 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::flow::Unmeasured;
-use super::metrics::{Client, Wheel};
+use super::metrics::Client;
+use super::scroll::Wheel;
 use super::Tree;
 use crate::cases::Comctl32Case;
 
