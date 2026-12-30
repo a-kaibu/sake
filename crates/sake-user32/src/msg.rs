@@ -1,7 +1,7 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
 use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
-use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, Wparam};
+use sake::win::args::{Flags, Lparam, MessageNumber, Millis, ThreadNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
 use sake::win::error::WinError;
@@ -11,6 +11,7 @@ use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
+pub(crate) mod queued;
 mod dispatcher;
 mod enqueue;
 mod send;
@@ -331,18 +332,6 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
         Posting::Dropped => return Err(state("捨てる投函は先に答えた")),
     };
     enqueue::enqueue(ctx, thread, Hwnd(0), message.0, (wparam, sake_user32_core::message::signed(lparam.0)))
-}
-
-/// 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
-pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (Number,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    ensure_queue_in(ctx, at.thread)?;
-    let entry = queue(ctx.dll_mut(), at.thread)?;
-    entry.post_quit(code.0);
-    let wake = entry.wake;
-    ctx.raise_signal(wake)?;
-    Ok(Reply::Return(0))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。
