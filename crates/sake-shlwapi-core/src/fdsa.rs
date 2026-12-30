@@ -1,5 +1,8 @@
 //! 大きさの決まった要素の動く配列 FDSA の、構造体と番号の計算。測った決まりは sake-shlwapi の fdsa.rs。
 
+use sake_save::Save;
+
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -9,7 +12,7 @@ mod tests;
 pub const ON_HEAP: u8 = 1;
 
 /// 構造体 FDSA。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Array {
     /// 要素の数。
     pub count: i32,
