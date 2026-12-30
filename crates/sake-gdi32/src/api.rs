@@ -13,7 +13,7 @@ use kome::Resource;
 use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
 use sake_gdi32_core::clipping;
 use super::deletion::freeing;
-use super::select::selection;
+use super::making::selection;
 use sake_gdi32_core::selecting::calls as calls_select;
 use sake_gdi32_core::{colortable, freeing as freed, pixels};
 use self::colors::color_tables;

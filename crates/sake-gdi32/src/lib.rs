@@ -40,7 +40,6 @@ pub mod path;
 pub mod pen;
 mod pixelformat;
 pub mod regions;
-mod select;
 pub(crate) mod mapping;
 mod stocks;
 pub use sake_gdi32_core::surface;
