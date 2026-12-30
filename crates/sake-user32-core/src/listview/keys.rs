@@ -14,12 +14,12 @@
 //! - Ctrl の移動はフォーカスだけを移す。
 //! - Shift の移動は、選びの起点から移る先までの外の選びを外し、間を全て選んで、フォーカスを移す。起点が無ければ修飾キーの無い
 //!   移動の後に、移る先のフォーカスを立て直し、移る先が起点になる。
-//! - Ctrl と空白は、フォーカスのある項目の選びを入れ替え、そこを起点にする。Shift と空白は、起点からフォーカスのある項目までを
-//!   選ぶ。空白だけでは何もしない。
+//! - Ctrl と空白は、フォーカスのある項目の選びを入れ替え、そこを起点にする。Shift と空白は、起点からフォーカスのある項目までを選ぶ。空白だけでは何もしない。
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
+mod notified;
 mod release;
 mod swallow;
 #[cfg(test)]
@@ -27,6 +27,7 @@ pub(super) mod testing;
 #[cfg(test)]
 mod tests;
 
+pub use notified::{After, Notified, Reaction, notified};
 pub use release::{follow, released};
 pub use swallow::Swallow;
 
