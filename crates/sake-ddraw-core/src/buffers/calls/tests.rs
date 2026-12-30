@@ -16,7 +16,7 @@ proptest! {
     fn ddraw_vertex_buffer_locks_until_optimized(numverts in 1u32..1000, flags: u32) {
         let (mut held, mut memory) = (buffers(numverts), memory());
         let locked = run(&mut held, &mut memory, |s| vb_lock(s, (THIS, Flags(flags), DATA, SIZE))).unwrap();
-        prop_assert_eq!((locked.value, word(&mut memory, DATA), word(&mut memory, SIZE)), (DD_OK, 0x5000, numverts * 32));
+        prop_assert_eq!((locked.value, word(&mut memory, DATA), word(&mut memory, SIZE)), (DD_OK, 0x5000, numverts.wrapping_mul(32)));
         prop_assert_eq!(run(&mut held, &mut memory, |s| vb_unlock(s, (THIS,))).unwrap().value, DD_OK);
         prop_assert_eq!(run(&mut held, &mut memory, |s| vb_get_desc(s, (THIS, OUT))).unwrap().value, DD_OK);
         prop_assert_eq!((word(&mut memory, Va::new(0x404)), word(&mut memory, Va::new(0x40c))), (0x800, numverts));
