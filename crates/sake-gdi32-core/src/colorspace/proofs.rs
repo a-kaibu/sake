@@ -1,7 +1,7 @@
 //! 論理的な色空間の証明。
 
 use super::{ColorSpace, ICM_NOT_ENABLED, LENGTH_A, LENGTH_W, Transform, checked, told_words, selected_error};
-use sake::win::error::WinError;
+use sake_winapi::error::WinError;
 
 /// LOGCOLORSPACE の見出し: 任意の 17 語で、受けるのは測った署名・版・大きさ・種類・意図のときだけで、残りの語は変わらない。
 #[kani::proof]
