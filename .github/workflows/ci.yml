@@ -242,7 +242,16 @@ jobs:
           SAKE_TEST_WASM_DIR: ${{ steps.wasm.outcome == 'success' && steps.wasm.outputs.download-path || '' }}
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
+          SAKE_CRC_MODULE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/target/crc-modules', github.workspace) || '' }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+      - name: CRC の生成 module の比較を保存
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('target/crc-modules/*.wasm') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crc-modules-${{ github.sha }}-${{ matrix.share }}
+          path: target/crc-modules/
+          retention-days: 7
+          if-no-files-found: error
       - name: 変更した GPU 照合を実行
         if: github.event_name == 'pull_request' && matrix.share == 1
         env:
