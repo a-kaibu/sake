@@ -1,6 +1,7 @@
 //! 鳴っている位置が通知の位置を越えたかを調べる。
 
 use sake_dsound_core::cursor;
+use sake_dsound_core::notify::STOP;
 use crate::cases::DsoundCase;
 use super::super::Kind;
 use sake::end::End;

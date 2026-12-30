@@ -23,7 +23,7 @@ use sake_ordered::BTreeMap;
 
 pub(crate) use sake_dsound_core::object::{Kind, Object, Version};
 mod view;
-pub(crate) use sake_dsound_core::state::{Buffer, Device, Notification};
+pub(crate) use sake_dsound_core::state::{Buffer, Device};
 
 use kome::{ObjectId, ThreadId};
 
