@@ -73,7 +73,7 @@ impl Written for f64 {
 
 impl View<'_> {
     /// `values` のそれぞれを型 `T` にして番地 `at` から並べて書く。値が無ければ何も書かない。
-    fn store<T: Written>(&mut self, at: Va, values: Option<Vec<Value>>) -> Result<Answer, Halt> {
+    pub(crate) fn store<T: Written>(&mut self, at: Va, values: Option<Vec<Value>>) -> Result<Answer, Halt> {
         if let Some(values) = values {
             let bytes: Vec<u8> = values.into_iter().flat_map(T::written).collect();
             self.put_whole(at, &bytes, T::SIZE)?;

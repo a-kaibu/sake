@@ -7,6 +7,7 @@ pub mod imagelist;
 pub mod init;
 pub mod layout;
 pub mod mouse;
+pub mod outside;
 pub mod pixels;
 pub mod rebar;
 pub mod scaledown;

@@ -8306,6 +8306,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64uxtheme"
+about = "x64 の uxtheme の描画のバッファとテーマの問い (`guest/x64uxtheme.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64uxuninit"
+about = "x64 の uxuninit (`guest/x64uxuninit.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "urlgrid"
 about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の A) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgrid.c`、中身は `guest/urlgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
@@ -12570,6 +12585,24 @@ behaviors = "paced"
 name = "bufpaint"
 about = "uxtheme の描画のバッファ (BeginBufferedPaint から EndBufferedPaint まで、BufferedPaintInit・BufferedPaintUnInit) をメモリ DC へ写すゲスト (`guest/bufpaint.c`)。"
 golden = true
+
+[[guest]]
+name = "uxunbegin"
+about = "失敗した BeginBufferedPaint の後の BufferedPaintUnInit の最後のエラー (`guest/uxunbegin.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "uxunbegin0"
+about = "DC の書き戻し先の無い BeginBufferedPaint の後の BufferedPaintUnInit の最後のエラー (`guest/uxunbegin0.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "uxuninit"
+about = "BufferedPaintInit と BufferedPaintUnInit が最後のエラーを変える条件 (`guest/uxuninit.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "bufwindow"

@@ -21,6 +21,7 @@ pub mod device;
 pub mod parts;
 pub mod querying;
 pub mod resources;
+pub mod shading;
 pub mod viewing;
 pub mod viewports;
 #[cfg(test)]

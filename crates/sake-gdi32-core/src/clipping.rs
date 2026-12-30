@@ -50,6 +50,14 @@ pub struct Clipping<'a> {
     pub guest: Guest<'a>,
 }
 
+/// 描画の途中のメモリの障害は、呼んだ側の access violation でなく内部の不変条件の違反。
+pub(crate) const fn drawn(halt: Halt) -> Halt {
+    match halt {
+        Halt::Fault(_) => Halt::Broken(Broken::State("描画のメモリの障害")),
+        other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_)) => other,
+    }
+}
+
 /// 扱わない理由で止まる。
 fn refused(case: Gdi32Case) -> Halt {
     Halt::Refused(case.into())

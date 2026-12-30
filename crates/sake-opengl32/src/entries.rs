@@ -14,9 +14,10 @@ use sake_gl::command::calls as attribute;
 
 use super::commands::{Do};
 use super::view::view;
+use sake_gl::texture::table;
 use super::uniforms;
 use super::glsl::{gl_compile_shader, glsl};
-use super::{borrowed, multi, palette};
+use super::{borrowed, multi};
 
 use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
 
@@ -28,12 +29,12 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "SetPixelFormat", borrowed::set_pixel_format),
     api!(Opengl32, "SwapBuffers", borrowed::swap_buffers),
     api!(Opengl32, "glAddSwapHintRectWIN", gl_add_swap_hint_rect),
-    api!(Opengl32, "glColorSubTableEXT", palette::gl_color_sub_table),
-    api!(Opengl32, "glColorTableEXT", palette::gl_color_table),
+    api!(Opengl32, "glColorSubTableEXT", narrow pure(view) table::color_sub_table),
+    api!(Opengl32, "glColorTableEXT", narrow pure(view) table::color_table),
     api!(Opengl32, "glDrawRangeElementsWIN", narrow step(view) Issue<draw::DrawRangeElements>),
-    api!(Opengl32, "glGetColorTableEXT", palette::gl_get_color_table),
-    api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
-    api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),
+    api!(Opengl32, "glGetColorTableEXT", narrow pure(view) table::get_color_table),
+    api!(Opengl32, "glGetColorTableParameterfvEXT", narrow pure(view) table::get_color_table_parameter::<f32>),
+    api!(Opengl32, "glGetColorTableParameterivEXT", narrow pure(view) table::get_color_table_parameter::<i32>),
     api!(Opengl32, "glActiveTexture", Do(|(unit,): (GlEnum,)| Command::ActiveTexture(unit.0))),
     api!(Opengl32, "glClientActiveTexture", narrow pure(view) array::calls::client_active_texture),
     api!(Opengl32, "glMultiTexCoord1d", Do(multi::given::<f64, 1>)),

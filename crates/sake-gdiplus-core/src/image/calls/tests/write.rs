@@ -20,7 +20,7 @@ fn world(users: u32, busy: Status, lent: bool) -> Option<World> {
     sheets.held.insert(0, held);
     sheets.made = 1;
     let images = BTreeMap::from([(9, Image { sheet: 0 }), (10, Image { sheet: 0 })]);
-    Some(World { running: true, pixels: BTreeSet::new(), made: 0, images, sheets, memory: Mapped::new(&[0; PLACES]) })
+    Some(World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images, sheets, memory: Mapped::new(&[0; PLACES]) })
 }
 
 fn pixel_at(world: &World, base: u32, x: u32, y: u32) -> Option<u32> {

@@ -12,10 +12,14 @@ use sake_vector::real::Real;
 use crate::cases::E_INVALIDARG;
 use crate::wic::Source;
 
+mod calls;
+mod creating;
 mod pixels;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use calls::invoke;
+pub use creating::{CreateWicRenderTarget, Drawn, Wicking, Wicked};
 pub use pixels::{load, span, store};
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。

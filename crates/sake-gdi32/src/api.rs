@@ -10,9 +10,10 @@ use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, poly_polyline, set_pixel_v, pat_blt, set_pixel, clipping};
-use sake_gdi32_core::{clipping, objects::Deletion};
-use sake_gdi32_core::colortable;
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
+use sake_gdi32_core::clipping;
+use super::deletion::freeing;
+use sake_gdi32_core::{colortable, freeing as freed, pixels};
 use self::colors::color_tables;
 
 mod colors;
@@ -37,12 +38,12 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "DeleteDC", portable delete_dc),
     api!(Gdi32, "CreateDIBSection", portable create_dib_section),
     api!(Gdi32, "SelectObject", portable select_object),
-    api!(Gdi32, "DeleteObject", portable delete_object),
+    api!(Gdi32, "DeleteObject", step(freeing) freed::Freeing<freed::DeleteObject>),
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
     api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
     api!(Gdi32, "PatBlt", portable pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
-    api!(Gdi32, "SetPixelV", set_pixel_v),
+    api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
     api!(Gdi32, "BitBlt", portable bit_blt),
     api!(Gdi32, "MaskBlt", mask_blt),
     api!(Gdi32, "PlgBlt", plg_blt),
@@ -67,8 +68,8 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PolylineTo", polyline_to),
     api!(Gdi32, "GdiAlphaBlend", portable gdi_alpha_blend),
     api!(Gdi32, "GdiTransparentBlt", portable gdi_transparent_blt),
-    api!(Gdi32, "SetPixel", set_pixel),
-    api!(Gdi32, "GetPixel", portable get_pixel),
+    api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),
+    api!(Gdi32, "GetPixel", pure(pixelwise) pixels::get_pixel),
     api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),
     api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
     api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
@@ -369,35 +370,15 @@ pub(super) fn release_orphans(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
     Ok(())
 }
 
+/// ほかの DLL と gdi32 の内の描画が、作ったオブジェクトを `DeleteObject` の規則で消す。
+///
 /// # 契約
-/// - 拒む: DC のハンドル、DC に選んであるパレットなら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペン・ブラシ・ビットマップは、選んでいる DC が無くなるまで残して TRUE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(sake::translated guest::fonts::the_translated_run_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
-/// - 順序: オブジェクトを消してからメモリを解放する
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
-pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
-    const API: &str = "DeleteObject";
-    let object = Hgdi(object.0);
-    match ctx.dll().deletion(object) {
-        Deletion::Refuse(case) => return Err(unsupported(API, case)),
-        Deletion::Missing => return Ok(Reply::Return(FALSE)),
-        Deletion::Untouched => return Ok(Reply::Return(TRUE)),
-        Deletion::Keep => {
-            ctx.dll_mut().keep_deleted(object);
-            return Ok(Reply::Return(TRUE));
-        }
-        Deletion::Doom => {
-            ctx.dll_mut().doom(object);
-            return Ok(Reply::Return(TRUE));
-        }
-        Deletion::Destroy => {
-            ctx.dll_mut().remove(object);
-            return Ok(Reply::Return(FALSE));
-        }
-        Deletion::Remove => {}
+/// - 拒む: [`freed::delete`] の拒むもの (DC に選んであるパレットなど)
+/// - 後: 消して、DIB なら画素のメモリを返す @test(sake::guests imagelist::the_default_host_matches_windows)
+pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, object: Hgdi) -> Result<(), End> {
+    let deleted = freed::delete(freeing(ctx), object).map_err(|halt| sake::win::step::ended("DeleteObject", halt))?;
+    for base in deleted.bases {
+        ctx.free_pages(base)?;
     }
-    if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = ctx.dll_mut().remove(object) {
-        ctx.free_pages(dib.bits)?;
-    }
-    Ok(Reply::Return(TRUE))
+    Ok(())
 }

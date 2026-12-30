@@ -5,6 +5,7 @@ use sake_core::end::Broken;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::guest::Va;
+use sake_winapi::invoke::Returned;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::counted::{Counted, Table};
@@ -113,7 +114,8 @@ impl Operation for CreateStack {
     /// # 契約
     /// - 拒む: ブロックに書けないか出力先に書けなければ access violation
     /// - 後: 単位行列一つの新しいスタックを出力先に書いて S_OK @test(tests::a_stack_lives_from_creation_to_release)
-    fn resume(mut state: Stacked<'_>, next: Creating, reply: u32) -> Result<Step<Need, Creating>, Halt> {
+    fn resume(mut state: Stacked<'_>, next: Creating, answered: Returned) -> Result<Step<Need, Creating>, Halt> {
+        let reply = answered.value;
         match next {
             Creating::Block { out } => {
                 let base = based(reply)?;
@@ -177,7 +179,8 @@ impl Operation for Push {
     /// # 契約
     /// - 拒む: 行列に触れられなければ access violation
     /// - 後: 行列を新しい場所へ移して前のブロックを返し、一段積んで S_OK @test(tests::a_stack_lives_from_creation_to_release)
-    fn resume(mut state: Stacked<'_>, next: Pushing, reply: u32) -> Result<Step<Need, Pushing>, Halt> {
+    fn resume(mut state: Stacked<'_>, next: Pushing, answered: Returned) -> Result<Step<Need, Pushing>, Halt> {
+        let reply = answered.value;
         match next {
             Pushing::Grow(face) => {
                 let this = ComObject(face);
@@ -225,7 +228,7 @@ impl Operation for Release {
 
     /// # 契約
     /// - 後: ブロックの次に区画を返して 0 @test(tests::a_stack_lives_from_creation_to_release)
-    fn resume(_: Stacked<'_>, next: Releasing, _: u32) -> Result<Step<Need, Releasing>, Halt> {
+    fn resume(_: Stacked<'_>, next: Releasing, _: Returned) -> Result<Step<Need, Releasing>, Halt> {
         Ok(match next {
             Releasing::Block(face) => Step::Ask(Need::Discard(face), Releasing::Face),
             Releasing::Face => Step::Done(Answer::new(0)),

@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Point;
 use sake_winapi::args::{Alpha, PaintBuffer};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use super::calls::{E_FAIL, E_INVALIDARG, E_POINTER, Paints, S_OK, answer_at, cleared, rect_at};
@@ -55,16 +56,16 @@ pub fn get_target_rect<S>(mut view: Paints<'_, S>, (paint, rect): (PaintBuffer, 
 /// # Errors
 ///
 /// 知らないハンドルと書けないポインタ。
-pub fn get_bits<S: Surface>(mut view: Paints<'_, S>, (paint, bits, row): (PaintBuffer, Va, Va)) -> Result<Answer, Halt> {
+pub fn get_bits<S: Surface>(mut view: Paints<'_, S>, (paint, bits, row): (PaintBuffer, WordOut, Va)) -> Result<Answer, Halt> {
     view.themes.called();
-    if bits.get() == 0 || row.get() == 0 {
+    if bits.at().get() == 0 || row.get() == 0 {
         return Ok(Answer::new(E_POINTER));
     }
     let Some(paint) = view.buffered.paint(paint.0)? else {
         return Ok(cleared(E_FAIL));
     };
     let (start, width, result) = if paint.form.lends_bits() { (paint.surface.bits().get(), paint.surface.layout().width(), S_OK) } else { (0, 0, E_FAIL) };
-    answer_at(&mut view.guest, bits, &start.to_le_bytes())?;
+    answer_at(&mut view.guest, bits.at(), &bits.encoded(start))?;
     answer_at(&mut view.guest, row, &width.to_le_bytes())?;
     Ok(cleared(result))
 }

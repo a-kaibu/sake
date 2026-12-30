@@ -6,14 +6,16 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_d3dx9_core::calls::{Face, Need};
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
+use sake_winapi::invoke::{Invoke, Returned};
 
-use super::D3dx9;
+use super::{D3dx9, needs};
 use super::constants::ID3DXCONSTANTTABLE;
 use super::math::api::stack::ID3DXMATRIXSTACK;
 
 impl Carry<D3dx9> for Need {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dx9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dx9>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
         let reply = match self {
             Need::Take(size) => ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?,
             Need::Return(block) => {
@@ -26,17 +28,20 @@ impl Carry<D3dx9> for Need {
                 ctx.free_com_object(face)?;
                 0
             }
-            Need::Call(invoke) => {
-                return Ok(match invoke.carry(ctx, keep)? {
-                    Carried::Now(returned, keep) => Carried::Now(returned.value, keep),
-                    Carried::Later(reply) => Carried::Later(reply),
-                });
+            Need::Call(invoke) => return invoke.carry(ctx, keep),
+            Need::Report(reporting) => return reporting.carry(ctx, keep),
+            Need::Blob(size) => needs::new_buffer(ctx, size)?.absent(Absent::Declined, 0),
+            Need::Fill { out, bytes } => {
+                if let Err(reply) = needs::put_buffer(ctx, out, &bytes)? {
+                    return Ok(Carried::Later(reply));
+                }
+                0
             }
         };
-        Ok(Carried::Now(reply, keep))
+        Ok(Carried::Now(Returned { value: reply, blocks: Vec::new() }, keep))
     }
 
-    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
-        arrived.result()
+    fn received(arrived: Arrived<'_>) -> Result<Returned, End> {
+        <Invoke as Carry<D3dx9>>::received(arrived)
     }
 }

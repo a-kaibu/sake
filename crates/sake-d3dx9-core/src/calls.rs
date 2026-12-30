@@ -15,11 +15,14 @@ use crate::matrix::{self, Matrix};
 use crate::vector::{self, Route};
 
 mod asks;
+mod assemble;
 mod cameras;
 mod constants;
 mod counted;
+mod fill;
 mod matrices;
 mod planes;
+mod profile;
 mod shader;
 mod stack;
 mod target;
@@ -28,11 +31,14 @@ mod tests;
 mod vectors;
 
 pub use asks::{Face, Need};
+pub use assemble::*;
 pub use cameras::*;
 pub use constants::*;
 pub use counted::{Counted, Table};
+pub use fill::*;
 pub use matrices::*;
 pub use planes::*;
+pub use profile::*;
 pub use shader::*;
 pub use stack::*;
 pub use target::Target;
@@ -44,6 +50,17 @@ pub struct Math<'a> {
     pub guest: Guest<'a>,
     /// 呼んだスレッドの CPU の状態。スレッドの状態が無ければ `None`。
     pub cpu: Option<&'a mut Cpu>,
+}
+
+/// ゲストの COM の物 `object` の仮想関数 `number` の番地 (32 ビット)。
+///
+/// # 契約
+/// - 拒む: 物か仮想関数の表を読めなければ access violation
+/// - 後: 表の `number` 番目の語 @test(tests::a_method_is_read_from_the_table)
+pub(crate) fn method(guest: &mut Guest<'_>, object: u32, number: u32) -> Result<u32, Halt> {
+    let [table] = guest.words(Va::new(object))?;
+    let [target] = guest.words(Va::new(Stride { base: table, step: 4 }.at(number)))?;
+    Ok(target)
 }
 
 /// 扱わない使い方で止まる。
