@@ -1,6 +1,6 @@
 //! 足した駆動部とのやり取りの手順の性質。Windows 実機との照合は guest/acmuser.c の縦断試験。
 
-use super::script::{Answer, Script, Stop, Want, with_word, word};
+use super::{Answer, Script, Stop, Want, with_word, word};
 
 /// 答えは覚えた順に一つずつ使い、尽きれば頼むことをそのまま返す。頼みが断られても、使った答えの数は変わらない。
 #[kani::proof]

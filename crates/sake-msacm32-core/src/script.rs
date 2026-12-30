@@ -5,49 +5,85 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake::guest::le_bytes;
+use sake_mem::guest::le_bytes;
 use crate::cases::Msacm32Case;
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 /// DRV_LOAD・DRV_ENABLE・DRV_OPEN・DRV_CLOSE・DRV_DISABLE・DRV_FREE。
-pub(super) const LOAD: u32 = 1;
-pub(super) const ENABLE: u32 = 2;
-pub(super) const OPEN: u32 = 3;
-pub(super) const CLOSE: u32 = 4;
-pub(super) const DISABLE: u32 = 5;
-pub(super) const FREE: u32 = 6;
+pub const LOAD: u32 = 1;
+/// DRV_ENABLE。
+pub const ENABLE: u32 = 2;
+/// DRV_OPEN。
+pub const OPEN: u32 = 3;
+/// DRV_CLOSE。
+pub const CLOSE: u32 = 4;
+/// DRV_DISABLE。
+pub const DISABLE: u32 = 5;
+/// DRV_FREE。
+pub const FREE: u32 = 6;
 /// 足した駆動部へ、説明を聞いた後に送る DRV_ の知らせ。
-pub(super) const ADDED: u32 = 8;
+pub const ADDED: u32 = 8;
 /// ACMDM_DRIVER_NOTIFY・ACMDM_DRIVER_DETAILS・ACMDM_DRIVER_ABOUT。
-pub(super) const NOTIFY: u32 = 0x6001;
-pub(super) const DETAILS: u32 = 0x600A;
-pub(super) const ABOUT: u32 = 0x600B;
+pub const NOTIFY: u32 = 0x6001;
+/// ACMDM_DRIVER_DETAILS。
+pub const DETAILS: u32 = 0x600A;
+/// ACMDM_DRIVER_ABOUT。
+pub const ABOUT: u32 = 0x600B;
 /// ACMDM_FORMATTAG_DETAILS と ACMDM_FORMAT_SUGGEST。
-pub(super) const TAG_DETAILS: u32 = 0x6019;
-pub(super) const SUGGEST: u32 = 0x601B;
+pub const TAG_DETAILS: u32 = 0x6019;
+/// ACMDM_SUGGEST。
+pub const SUGGEST: u32 = 0x601B;
 /// ACMDM_STREAM_OPEN・CLOSE・SIZE・CONVERT・PREPARE・UNPREPARE。
-pub(super) const STREAM_OPEN: u32 = 0x604C;
-pub(super) const STREAM_CLOSE: u32 = 0x604D;
-pub(super) const STREAM_SIZE: u32 = 0x604E;
-pub(super) const STREAM_CONVERT: u32 = 0x604F;
-pub(super) const STREAM_PREPARE: u32 = 0x6051;
-pub(super) const STREAM_UNPREPARE: u32 = 0x6052;
+pub const STREAM_OPEN: u32 = 0x604C;
+/// ACMDM_STREAM_CLOSE。
+pub const STREAM_CLOSE: u32 = 0x604D;
+/// ACMDM_STREAM_SIZE。
+pub const STREAM_SIZE: u32 = 0x604E;
+/// ACMDM_STREAM_CONVERT。
+pub const STREAM_CONVERT: u32 = 0x604F;
+/// ACMDM_STREAM_PREPARE。
+pub const STREAM_PREPARE: u32 = 0x6051;
+/// ACMDM_STREAM_UNPREPARE。
+pub const STREAM_UNPREPARE: u32 = 0x6052;
 
 /// 知らせの受け手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Whom {
+pub struct Whom {
     /// 手続き (DRIVERPROC) の番地。
-    pub(super) procedure: u32,
+    pub procedure: u32,
     /// HDRVR。
-    pub(super) module: u32,
+    pub module: u32,
     /// acmDriverAdd に渡した HINSTANCE。
-    pub(super) owner: u32,
+    pub owner: u32,
     /// DRV_OPEN の答えた dwDriverId。
-    pub(super) instance: u32,
+    pub instance: u32,
+}
+
+/// 値を渡す知らせの二つの引数。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Values {
+    /// 一つ目の引数。
+    pub first: u32,
+    /// 二つ目の引数。
+    pub second: u32,
+}
+
+/// 中身を渡す知らせの二つの引数。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// 一つ目の引数に番地を渡す中身。
+    pub block: Vec<u8>,
+    /// 二つ目の引数。
+    pub second: u32,
 }
 
 /// 知らせの引数。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Param {
+pub enum Param {
     /// 値。
     Value(u32),
     /// 手続きが読み書きする中身の番地。
@@ -56,7 +92,7 @@ pub(super) enum Param {
 
 /// 手順の頼むこと。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Want {
+pub enum Want {
     /// 手続きへの知らせ。答えは手続きの値と、中身を渡したなら読み戻したもの。
     Send {
         /// 受け手。
@@ -85,16 +121,16 @@ pub(super) enum Want {
 
 /// 頼んだことの答え。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Answer {
+pub struct Answer {
     /// 値。
-    pub(super) value: u32,
+    pub value: u32,
     /// 渡した中身を読み戻したもの。
-    pub(super) block: Vec<u8>,
+    pub block: Vec<u8>,
 }
 
 /// 手順が止まる訳。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Stop {
+pub enum Stop {
     /// 答えが要る。
     Want(Want),
     /// 扱わない使い方。
@@ -102,11 +138,11 @@ pub(super) enum Stop {
 }
 
 /// 手順の一段の結果。
-pub(super) type Step<T> = Result<T, Stop>;
+pub type Step<T> = Result<T, Stop>;
 
 /// 手順の進み具合。
 #[derive(Debug)]
-pub(super) struct Script<'a> {
+pub struct Script<'a> {
     /// 覚えた答え。
     past: &'a [Answer],
     /// 次に使う答えの番号。
@@ -118,7 +154,8 @@ impl<'a> Script<'a> {
     ///
     /// # 契約
     /// - 後: 答えを一つも使っていない @kani(acm_script_replay)
-    pub(super) const fn new(past: &'a [Answer]) -> Script<'a> {
+    #[must_use]
+    pub const fn new(past: &'a [Answer]) -> Script<'a> {
         Script { past, at: 0 }
     }
 }
@@ -130,7 +167,7 @@ impl Script<'_> {
     /// - 拒む: 覚えていなければ頼むことの [`Stop::Want`]
     /// - 後: 次の答え @kani(acm_script_replay)
     #[flux_rs::spec(fn(&mut Self, Want) -> Result<Answer, Stop>)]
-    pub(super) fn ask(&mut self, want: Want) -> Step<Answer> {
+    pub fn ask(&mut self, want: Want) -> Step<Answer> {
         let answer = self.past.get(self.at).cloned().ok_or(Stop::Want(want))?;
         self.at = self.at.saturating_add(1);
         Ok(answer)
@@ -140,19 +177,19 @@ impl Script<'_> {
     ///
     /// # 契約
     /// - 拒む: 答えの要ること
-    /// - 後: 手続きの値 @test(sake::guests acmuser::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, Whom, u32, u32, u32) -> Result<u32, Stop>)]
-    pub(super) fn tell(&mut self, whom: Whom, message: u32, first: u32, second: u32) -> Step<u32> {
+    /// - 後: 手続きの値 @test(prop_replayed_answers_come_in_order) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, Whom, u32, Values) -> Result<u32, Stop>)]
+    pub fn tell(&mut self, whom: Whom, message: u32, Values { first, second }: Values) -> Step<u32> {
         Ok(self.ask(Want::Send { whom, message, first: Param::Value(first), second: Param::Value(second) })?.value)
     }
 
-    /// 中身 `block` の番地を一つ目の引数にした知らせ。
+    /// 中身の番地を一つ目の引数にした知らせ。
     ///
     /// # 契約
     /// - 拒む: 答えの要ること
-    /// - 後: 手続きの値と、読み戻した中身 @test(sake::guests acmuser::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, Whom, u32, Vec<u8>, u32) -> Result<Answer, Stop>)]
-    pub(super) fn show(&mut self, whom: Whom, message: u32, block: Vec<u8>, second: u32) -> Step<Answer> {
+    /// - 後: 手続きの値と、読み戻した中身 @test(prop_replayed_answers_come_in_order) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, Whom, u32, Shown) -> Result<Answer, Stop>)]
+    pub fn show(&mut self, whom: Whom, message: u32, Shown { block, second }: Shown) -> Step<Answer> {
         self.ask(Want::Send { whom, message, first: Param::Block(block), second: Param::Value(second) })
     }
 
@@ -160,9 +197,9 @@ impl Script<'_> {
     ///
     /// # 契約
     /// - 拒む: 答えの要ること
-    /// - 後: 小さい端の順の語 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: 小さい端の順の語 @test(prop_replayed_answers_come_in_order) @test(sake::guests acmuser::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Result<(), Stop>)]
-    pub(super) fn store(&mut self, at: u32, words: &[u32]) -> Step<()> {
+    pub fn store(&mut self, at: u32, words: &[u32]) -> Step<()> {
         self.ask(Want::Store { at, bytes: le_bytes(words) })?;
         Ok(())
     }
@@ -172,7 +209,8 @@ impl Script<'_> {
 ///
 /// # 契約
 /// - 後: 小さい端の順の語。中身の外は 0 @kani(acm_script_words)
-pub(super) fn word(block: &[u8], at: usize) -> u32 {
+#[must_use]
+pub fn word(block: &[u8], at: usize) -> u32 {
     block.as_chunks::<4>().0.get(at).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
 }
 
@@ -180,7 +218,8 @@ pub(super) fn word(block: &[u8], at: usize) -> u32 {
 ///
 /// # 契約
 /// - 後: 他の語はそのまま。中身の外なら何も変えない @kani(acm_script_words)
-pub(super) fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
+#[must_use]
+pub fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
     if let Some(bytes) = block.as_chunks_mut::<4>().0.get_mut(at) {
         *bytes = value.to_le_bytes();
     }
@@ -190,8 +229,9 @@ pub(super) fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
 /// 語の並び `words` の後ろを 0 で埋めた `size` バイトの中身。
 ///
 /// # 契約
-/// - 後: 初めは語の並びで、長さは `size` 以上 @test(sake::guests acmuser::the_default_host_matches_windows)
-pub(super) fn block(words: &[u32], size: usize) -> Vec<u8> {
+/// - 後: 初めは語の並びで、長さは `size` 以上 @test(prop_replayed_answers_come_in_order) @test(sake::guests acmuser::the_default_host_matches_windows)
+#[must_use]
+pub fn block(words: &[u32], size: usize) -> Vec<u8> {
     let mut bytes = le_bytes(words);
     bytes.resize(bytes.len().max(size), 0);
     bytes

@@ -1,8 +1,9 @@
 //! アプリが足した駆動部の変換の流れの手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
+use sake_msacm32_core::script::{Shown, Values};
 use sake_save::Save;
 use super::manage;
-use super::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
+use sake_msacm32_core::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
 use sake::guest::{host_len, le_bytes};
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 use crate::stream::{Buffers, OPEN_QUERY};
@@ -100,7 +101,7 @@ fn offer(script: &mut Script<'_>, whom: Whom, at: u32, asked: &Beginning, query:
     let from = at.wrapping_add(INSTANCE);
     let (flags, handle) = if query { (asked.flags | OPEN_QUERY, 0) } else { (asked.flags, asked.handle) };
     script.store(at, &[INSTANCE, from, Block(from).field(Offset(asked.second)), 0, asked.callback, asked.instance, flags, 0, 0, handle])?;
-    script.tell(whom, STREAM_OPEN, at, 0)
+    script.tell(whom, STREAM_OPEN, Values { first: at, second: 0 })
 }
 
 /// 流れを開く手順。
@@ -147,23 +148,23 @@ fn first(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, u32, Whom, &Beginning) -> Result<Option<Start>, _>)]
 fn tried(script: &mut Script<'_>, serial: u32, whom: Whom, asked: &Beginning) -> Step<Option<Start>> {
-    let told = script.show(whom, TAG_DETAILS, block(&[manage::TAG_SIZE, 0, asked.tag], host_len(manage::TAG_SIZE)), 1)?;
+    let told = script.show(whom, TAG_DETAILS, Shown { block: block(&[manage::TAG_SIZE, 0, asked.tag], host_len(manage::TAG_SIZE)), second: 1 })?;
     if told.value != NOERROR || word(&told.block, TAG_SUPPORT_AT) & asked.kind == 0 {
         return Ok(None);
     }
     let Ok(whom) = manage::open(script, whom)? else { return Ok(None) };
     let at = place(script, asked)?;
     if offer(script, whom, at, asked, true)? != NOERROR {
-        script.tell(whom, CLOSE, 0, 0)?;
+        script.tell(whom, CLOSE, Values::default())?;
         return Ok(None);
     }
     if asked.flags & OPEN_QUERY != 0 {
-        script.tell(whom, CLOSE, 0, 0)?;
+        script.tell(whom, CLOSE, Values::default())?;
         return Ok(Some(Start::Answer(NOERROR)));
     }
     let answer = offer(script, whom, at, asked, false)?;
     if answer != NOERROR {
-        script.tell(whom, CLOSE, 0, 0)?;
+        script.tell(whom, CLOSE, Values::default())?;
         return Ok(Some(Start::Answer(answer)));
     }
     Ok(Some(Start::Made(Begun { serial, whom, at, owned: true })))
@@ -203,7 +204,7 @@ pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head:
     if let Err(answer) = size(script, begun, head.buffers.given, false)? {
         return Ok(answer);
     }
-    let answer = script.tell(begun.whom, STREAM_PREPARE, begun.at, head.at)?;
+    let answer = script.tell(begun.whom, STREAM_PREPARE, Values { first: begun.at, second: head.at })?;
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
@@ -231,7 +232,7 @@ pub(in crate) const ROOM: u32 = 32;
 pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags: u32) -> Step<u32> {
     script.store(head.at.wrapping_add(4), &[Status(head.status).undone()])?;
     script.store(head.at.wrapping_add(FLAGS), &[flags])?;
-    let answer = script.tell(begun.whom, STREAM_CONVERT, begun.at, head.at)?;
+    let answer = script.tell(begun.whom, STREAM_CONVERT, Values { first: begun.at, second: head.at })?;
     if answer == NOERROR {
         script.store(head.at.wrapping_add(4), &[head.status | DONE])?;
     }
@@ -250,7 +251,7 @@ pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, bef
     for (at, kept) in [(GIVEN, before.given), (ROOM, before.room)] {
         script.store(Block(head.at).field(Offset(at)), &[kept])?;
     }
-    let answer = script.tell(begun.whom, STREAM_UNPREPARE, begun.at, head.at)?;
+    let answer = script.tell(begun.whom, STREAM_UNPREPARE, Values { first: begun.at, second: head.at })?;
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
@@ -267,9 +268,9 @@ pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, bef
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Begun) -> Result<u32, _>)]
 pub(super) fn end(script: &mut Script<'_>, begun: &Begun) -> Step<u32> {
-    let answer = script.tell(begun.whom, STREAM_CLOSE, begun.at, 0)?;
+    let answer = script.tell(begun.whom, STREAM_CLOSE, Values { first: begun.at, second: 0 })?;
     if answer == NOERROR && begun.owned {
-        script.tell(begun.whom, CLOSE, 0, 0)?;
+        script.tell(begun.whom, CLOSE, Values::default())?;
     }
     Ok(answer)
 }

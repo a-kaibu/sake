@@ -2,14 +2,14 @@
 
 use super::super::flow::Start;
 use super::super::manage::SUPPORT_AT;
-use super::super::script::{with_word, word};
+use sake_msacm32_core::script::{with_word, word};
 use super::super::{OwnFlow, OpenOwn};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::unsupported;
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use crate::Msacm32;
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
