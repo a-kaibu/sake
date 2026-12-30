@@ -7,6 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
 use super::{AllocShared, FreeShared, HEAD, Owner, Sharing, StrDup, Wide, owner_of, sh_lock_shared, sh_unlock_shared};
+use sake_winapi::portable::WordOut;
 use crate::heap::Heap;
 use crate::testing::{place, process, texts};
 
@@ -60,7 +61,7 @@ proptest! {
         place(&mut memory, Va::new(0x1000), &bytes);
         place(&mut memory, Va::new(0x2000), &[0; 4]);
         place(&mut memory, Va::new(BLOCK), &vec![0xCC; bytes.len()]);
-        let started = StrDup::<Wide>::start(texts(&mut memory), (Va::new(0x1000), Va::new(0x2000)));
+        let started = StrDup::<Wide>::start(texts(&mut memory), (Va::new(0x1000), WordOut::narrow(Va::new(0x2000))));
         let Ok(Step::Ask(Heap::Block(size), next)) = started else { panic!("確保を頼む") };
         prop_assert_eq!(usize::try_from(size).unwrap(), bytes.len());
         let done = StrDup::<Wide>::resume(texts(&mut memory), next, Some(BLOCK));

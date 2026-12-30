@@ -13,6 +13,7 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
 use crate::stops;
 
+mod blocks;
 mod others;
 mod pixels;
 mod collections;
@@ -22,6 +23,7 @@ mod sinks;
 mod tests;
 
 pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
+pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
 pub use pixels::CreateBitmap;
 pub use sinks::OpenSink;
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};

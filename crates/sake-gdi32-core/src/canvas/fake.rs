@@ -2,6 +2,7 @@
 
 use sake_host::screen::Screen;
 use sake_ordered::BTreeMap;
+use sake_raster::color::Rgb;
 
 use super::Canvas;
 use crate::brushing::Tile;
@@ -10,7 +11,7 @@ use crate::regions::Regions;
 use crate::surface::Held;
 use crate::dash::ChosenPen;
 use crate::dc::{Attributes, Hgdi};
-use crate::state::{Bitmap, ChosenFont, DcState, Device, Made, Surface};
+use crate::state::{Bitmap, ChosenFont, DcState, Device, Format, Made, Spare, Surface};
 use crate::tools::{Brush, Pen};
 use crate::windowed::WindowSurfaces;
 
@@ -50,6 +51,15 @@ impl Fake {
     /// DC の状態を置く。
     pub fn put_state(&mut self, handle: Hgdi, state: DcState) {
         self.state = Some((handle, state));
+    }
+
+    /// `side` 四方の黒いビットマップ `bitmap` を選んだ DC `dc` を置く。
+    pub fn memory_dc(&mut self, (dc, bitmap): (Hgdi, Hgdi), side: u32) {
+        let black = Rgb { red: 0, green: 0, blue: 0 };
+        let pixels = vec![black; sake_num::host_len(side.saturating_mul(side))];
+        self.put(bitmap, Bitmap::Device(Device { width: side, height: side, format: Format::Screen, pixels, spare: Spare::Zero }));
+        let surface = Surface::Bitmap(bitmap);
+        self.put_state(dc, DcState::new(Made { surface, brush: Hgdi(1), palette: Hgdi(2), pen: ChosenPen::new(Hgdi(3)), attributes: Attributes::new(Hgdi(8)), font: ChosenFont::new(Hgdi(4)), system: None }));
     }
 
     /// 模様のブラシを置く。
@@ -140,5 +150,9 @@ impl clipping::Table for Fake {
 
     fn windows(&self) -> &WindowSurfaces {
         &self.surfaces
+    }
+
+    fn standard_space(&self) -> Hgdi {
+        Hgdi(8)
     }
 }

@@ -1,5 +1,7 @@
 //! 工場の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::object::querying;
+use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -7,8 +9,7 @@ use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::dc::create_dc_render_target;
 use crate::d2d1::wictarget::create_wic_render_target;
 use crate::d2d1::device::create_device;
-use crate::d2d1::factory::{create_drawing_state_block, get_desktop_dpi, reload_system_metrics};
-use crate::d2d1::object::query_interface;
+use sake_d2d1_core::made::{CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
 use crate::d2d1::straight::create_surface_target;
 use crate::d2d1::window::create_hwnd_render_target;
 use sake::win::api::api;
@@ -21,11 +22,11 @@ pub static ID2D1FACTORY2: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1Factory2",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1Factory2::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::Release", step(droppings) Release)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::ReloadSystemMetrics", portable reload_system_metrics)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::GetDesktopDpi", portable get_desktop_dpi)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::ReloadSystemMetrics", pure(shaper) reload_system_metrics)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::GetDesktopDpi", pure(shaper) get_desktop_dpi)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRectangleGeometry", step(shaper) CreateRectangleGeometry)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRoundedRectangleGeometry", step(shaper) CreateRoundedRectangleGeometry)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateEllipseGeometry", step(shaper) CreateEllipseGeometry)),
@@ -33,7 +34,7 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateTransformedGeometry", step(shaper) CreateTransformedGeometry)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry", step(shaper) CreatePathGeometry)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle", step(shaper) CreateStrokeStyle)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock", create_drawing_state_block)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock", narrow step(shaper) CreateDrawingStateBlock)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateWicBitmapRenderTarget", create_wic_render_target)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateHwndRenderTarget", create_hwnd_render_target)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", create_surface_target)),

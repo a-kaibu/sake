@@ -41,6 +41,8 @@ pub(super) struct Fake {
     pub(super) windows: Windows,
     pub(super) modal: Modal,
     pub(super) focus: Option<Hwnd>,
+    /// 押しボタンの子と、その既定の印。
+    pub(super) buttons: BTreeMap<Hwnd, bool>,
 }
 
 impl Fake {
@@ -55,7 +57,7 @@ impl Fake {
             windows.open(&mut surfaces, child(id), window(Family::Child { parent: DIALOG, id }, Vec::new()));
         }
         let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, param: 0, owner: None, mode: Mode::Modal, wide: false, idle_told: false };
-        Self { windows, modal, focus: None }
+        Self { windows, modal, focus: None, buttons: BTreeMap::default() }
     }
 
     /// 番地 `at` に置いた MSG を読む借りる状態を作って、`body` を行う。
@@ -127,6 +129,24 @@ impl Session for Fake {
 impl Focused for Fake {
     fn focus(&self, _: ThreadId) -> Option<Hwnd> {
         self.focus
+    }
+}
+
+impl crate::dialog::show::Stage for Fake {
+    fn guest(&self, _: Hwnd) -> bool {
+        false
+    }
+
+    fn ime_host(&self) -> Option<Hwnd> {
+        None
+    }
+
+    fn guest_class(&self, _: Hwnd) -> bool {
+        false
+    }
+
+    fn push_default(&self, hwnd: Hwnd) -> Option<bool> {
+        self.buttons.get(&hwnd).copied()
     }
 }
 

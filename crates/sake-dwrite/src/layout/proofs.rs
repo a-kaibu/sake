@@ -6,9 +6,7 @@ use sake_dwrite_core::proofs::any_cluster;
 use sake_dwrite_core::units::is_selector;
 use sake_dwrite_core::wrap::Role;
 
-use super::super::drawing::{Asking, Step, step};
-use super::measured::conditioned;
-use super::snap::Grid;
+use sake_dwrite_core::layout::measured::conditioned;
 
 /// MUST_BREAK は必ず折り返し、MAY_NOT_BREAK は折り返さず、他の条件は文字の折り返しのまま。
 #[kani::proof]
@@ -45,28 +43,5 @@ fn dwrite_typeset_characters() {
     }
     if is_bare(point) {
         assert!(point != 0x20 && point <= 0x2029);
-    }
-}
-
-/// 描き手の答えの進み方: 揃え方の問い合わせの失敗だけが終わりになり、描く呼び出しは答えに依らず続き、問い合わせは決まった順に進む。
-#[kani::proof]
-#[kani::unwind(25)]
-fn dwrite_draw_steps() {
-    let words: [u32; 6] = kani::any();
-    let (result, pixels): (u32, u32) = (kani::any(), kani::any());
-    let grid = if kani::any() { Some(Grid { pixels, matrix: kani::any() }) } else { None };
-    let failed = result >= 0x8000_0000;
-    let painting = Asking::Painting(grid);
-    assert_eq!(step(painting, result, &[]), Some(Step::Ask(painting)));
-    for asking in [Asking::Snapping, Asking::Pixels, Asking::Transform(pixels)] {
-        assert_eq!(step(asking, result, &words) == Some(Step::Stop), failed);
-    }
-    let newer = words[5];
-    assert_eq!(step(Asking::Newer, result, &words), Some(if newer == 0 { Step::Ask(Asking::Snapping) } else { Step::Newer(newer) }));
-    if !failed {
-        let after = if words[0] == 0 { Asking::Pixels } else { Asking::Painting(None) };
-        assert_eq!(step(Asking::Snapping, result, &words), Some(Step::Ask(after)));
-        assert_eq!(step(Asking::Pixels, result, &words), Some(Step::Ask(Asking::Transform(words[0]))));
-        assert_eq!(step(Asking::Transform(pixels), result, &words), Some(Step::Ask(Asking::Painting(Some(Grid { pixels, matrix: words })))));
     }
 }

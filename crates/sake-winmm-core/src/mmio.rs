@@ -8,10 +8,39 @@ pub mod any;
 mod proofs;
 pub mod open;
 mod procedure;
+pub mod fourcc;
+pub mod machine;
+#[cfg(kani)]
+mod machine_proofs;
+mod opening;
+pub mod calls;
+pub mod procs;
+pub mod table;
+mod riff;
+mod stream;
+pub mod want;
+pub use opening::{ASKING, PARSE};
+pub use riff::FLAGS_AT;
 #[cfg(test)]
 mod tests;
 
 use sake_save::Save;
+
+sake_core::cases! {
+    /// mmio の関数の進み方の、扱わない使い方。
+    MmioCase {
+        UnwritableMmioInfo = "書けない MMIOINFO",
+        UnreadableMmioInfo = "読めない MMIOINFO",
+        UnopenedMmio = "開いていない HMMIO",
+        OtherMmioFlags = "測っていない mmio の旗",
+        GrowCallersBuffer = "呼び手の入れ物を伸ばすメモリのファイル (Windows では壊れる)",
+        MemoryFileMessage = "メモリのファイルへの知らせ",
+        MmioBufferUnavailable = "確保できない mmio の入れ物",
+        NegativeBufferedRead = "入れ物のあるファイルの負の数の mmioRead (Windows では戻らない)",
+        OtherDiskMessage = "測っていない DOS の手続きへの知らせ",
+        SkippedChunkOutOfRange = "終わりが 31 ビットを越える塊を飛ばす",
+    }
+}
 
 /// MMIOINFO の dwFlags: 入れ物を winmm が確保した (MMIO_ALLOCBUF)・書いたままの中身がある (MMIO_DIRTY)。
 pub const ALLOCATED: u32 = 0x1_0000;

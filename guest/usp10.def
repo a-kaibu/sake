@@ -5,9 +5,11 @@ ScriptBreak@16
 ScriptCPtoX@36
 ScriptFreeCache@4
 ScriptGetFontProperties@12
+ScriptGetProperties@8
 ScriptItemize@28
 ScriptJustify@24
 ScriptPlace@36
+ScriptRecordDigitSubstitution@8
 ScriptShape@40
 ScriptStringAnalyse@52
 ScriptStringCPtoX@16

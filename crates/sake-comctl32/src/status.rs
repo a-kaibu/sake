@@ -1,139 +1,149 @@
-//! 状態の帯: `CreateStatusWindowW` と msctls_statusbar32 の手続き (sakecomctl32 の StatusProc)。
-//!
-//! Windows 実機 (guest/statusbar.golden・statusbar6.golden) で測った決まり: 作成は親に WM_NOTIFYFORMAT (NF_QUERY) を送り、帯は
-//! 親の下の端に親の幅で置く。WM_SIZE (親が大きさを変えた後にアプリが送る) と帯を動かした後も、同じ所へ戻る。
+//! 状態の帯の頼みの運び方。`CreateStatusWindowW` と手続きの扱いは [`sake_comctl32_core::status::calls`] が持つ。
+
+use core::fmt::Debug;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, Dll, api, unsupported};
-use sake::win::args::{Flags, Hwnd, Number};
-use sake::win::callback::{Arg, Callback};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
-use sake::win::leaf;
-use sake_comctl32_core::status::{self, Status};
-use sake_geom::{Point, Size};
+use sake::win::kernel32::codepage;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_comctl32_core::status::calls::{Bars, CreateStatusWindow, Facts, Function, Parent, Request, Told};
+use sake_comctl32_core::status::paint::{Draw, Shade};
+use sake_gdi32::look::{Op, Smoothing};
+use sake_gdi32::surface::{Area, Rgb};
+use sake_gdi32::{Gdi, Hgdi};
 use sake_save::Save;
-use sake_user32::User;
+use sake_user32::syscolor::system_color;
+use sake_user32::{Family, User};
+use sake_winapi::guest::Guest;
 
 use crate::cases::Comctl32Case;
-use crate::{Comctl32, Next, needs};
+use crate::{Comctl32, needs};
 
-mod draw;
-mod parts;
-mod proc;
-
-pub(crate) use draw::painted;
-pub(crate) use proc::status_proc;
+pub(crate) use sake_comctl32_core::status::extent;
 
 const API: &str = "StatusProc";
-/// SWP_NOZORDER | SWP_NOACTIVATE。
-const PLACING: u32 = 0x0014;
+/// 版 6 の区切りの線と、つまみの点の色。
+const SEPARATOR: Rgb = Rgb { red: 0xD7, green: 0xD7, blue: 0xD7 };
+const DOT: Rgb = Rgb { red: 0xBF, green: 0xBF, blue: 0xBF };
 
 /// comctl32 の状態の帯の関数。
-pub(crate) static APIS: [Api; 1] = [api!(Comctl32, "CreateStatusWindowW", create_status_window)];
+pub(crate) static APIS: [Api; 1] = [api!(Comctl32, "CreateStatusWindowW", narrow step(bars) CreateStatusWindow)];
 
-/// 手続きが呼んだ user32 の関数の後ですること。
-#[derive(Clone, Copy, Debug, Save)]
-pub enum Stage {
-    /// 呼んだ関数の答えを返す (DefWindowProcW と CreateWindowExW)。
-    Defaulted,
-    /// 親の WM_NOTIFYFORMAT が戻ったので帯を置く。
-    Notified(u32),
-    /// SetWindowPos が戻ったので 0 を返す。
-    Placed,
-    /// InvalidateRect が戻ったので、値を返す。
-    Invalidated(u32),
+/// 手続きの借りるもの。
+pub(crate) fn bars<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Bars<'a> {
+    let process = ctx.process();
+    let (own, _, _, env) = ctx.layers();
+    Bars { guest: Guest::new(env, process), bars: &mut own.statuses }
 }
 
-/// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。
-///
-/// # 契約
-/// - 拒む: 入口の無い関数なら `End`
-/// - 後: 呼び出し @test(sake::guests statusbar::the_default_host_matches_windows)
-fn user32(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, stage: Stage) -> Result<Reply, End> {
-    let target = ctx.whole().0.api_gate(Dll::User32, name)?;
-    let args = args.into_iter().map(Arg::Value).collect();
-    Ok(Reply::Call(Callback { target, args, then: leaf::then::<Comctl32>(&Next::Status(stage)) }))
-}
-
-/// 帯 `hwnd` の全体を描き直させて、戻ったら `answer` を返す。
-///
-/// # 契約
-/// - 拒む: 入口の無い関数なら `End`
-/// - 後: InvalidateRect の呼び出し @test(sake::guests statusshow::the_default_host_matches_windows)
-fn invalidate(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, answer: u32) -> Result<Reply, End> {
-    user32(ctx, "InvalidateRect", vec![hwnd, 0, 1], Stage::Invalidated(answer))
-}
-
-/// ウィンドウ `hwnd` の帯の状態。
-///
-/// # 契約
-/// - 拒む: WM_CREATE を受けていないウィンドウなら `End`
-/// - 後: その状態 @test(sake::guests statusbar::the_default_host_matches_windows)
-fn held(comctl32: &mut Comctl32, hwnd: u32) -> Result<&mut Status, End> {
-    comctl32.statuses.get_mut(&hwnd).ok_or(unsupported(API, Comctl32Case::StatusWindow))
-}
-
-/// `CreateStatusWindowW`。
-///
-/// # 契約
-/// - 拒む: WS_CHILD | WS_VISIBLE の他の様式なら `End`
-/// - 後: msctls_statusbar32 の子を作り、そのハンドル @test(sake::guests statusbar::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — クラスを登録した後で作れない
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Flags, Va, Hwnd, Number)) -> Result<Reply, End>)]
-fn create_status_window(ctx: &mut Ctx<'_, '_, Comctl32>, (style, text, parent, id): (Flags, Va, Hwnd, Number)) -> Result<Reply, End> {
-    if style.0 != status::STYLE {
-        return Err(unsupported(API, Comctl32Case::StatusStyle));
-    }
-    let class = sake_user32::controls::status_atom(&mut ctx.on::<User>())?;
-    let args = vec![0, u32::from(class), text.get(), style.0, 0, 0, 0, 0, parent.0, id.0, 0, 0];
-    user32(ctx, "CreateWindowExW", args, Stage::Defaulted)
-}
-
-/// 長方形の幅と高さ。
-///
-/// # 契約
-/// - 後: 右下のクライアント座標 @test(sake::guests statusbar::the_default_host_matches_windows)
-pub(crate) const fn extent(rect: sake_user32::Rect) -> Size<i32> {
-    let corner = rect.to_client(Point { x: rect.right, y: rect.bottom });
-    Size { width: corner.x, height: corner.y }
-}
-
-/// 帯 `hwnd` を親の下の端へ置く。もうそこにあれば何も呼ばない。
-///
-/// # 契約
-/// - 拒む: 状態の無い帯か、親の無い帯なら `End`
-/// - 後: SetWindowPos か 0 @test(sake::guests statusbar::the_default_host_matches_windows)
-fn settle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
-    let height = held(ctx.dll_mut(), hwnd)?.height;
-    let lost = unsupported(API, Comctl32Case::StatusWindow);
-    let window = ctx.under().user.window(hwnd).ok_or(lost.clone())?;
-    let (now, family) = (window.window, window.family);
-    let sake_user32::Family::Child { parent, .. } = family else {
-        return Err(lost);
+/// ウィンドウ `hwnd` の様子。
+fn facts(ctx: &Ctx<'_, '_, Comctl32>, hwnd: u32) -> Option<Facts> {
+    let user = &ctx.under().user;
+    let window = user.window(hwnd)?;
+    let parent = match window.family {
+        Family::Child { parent, .. } => user.window(parent.0).map(|found| Parent { hwnd: parent, style: found.style, client: found.client() }),
+        Family::Top | Family::Owned { .. } => None,
     };
-    let client = ctx.under().user.window(parent.0).ok_or(lost)?.client();
-    let seat = status::seat(extent(client), height);
-    let target = seat.wrapped(Point { x: client.left, y: client.top });
-    if now == target {
-        return Ok(Reply::Return(0));
-    }
-    let [x, y, width, height] = status::placing(seat);
-    user32(ctx, "SetWindowPos", vec![hwnd, 0, x, y, width, height, PLACING], Stage::Placed)
+    Some(Facts { window: window.window, client: window.client(), parent })
 }
 
-/// [`user32`] で呼んだ関数が戻った。
+/// 色の番号の色。
+fn color(shade: Shade) -> Rgb {
+    match shade {
+        Shade::Face => system_color(15),
+        Shade::Highlight => system_color(20),
+        Shade::Shadow => system_color(16),
+        Shade::Separator => SEPARATOR,
+        Shade::Dot => DOT,
+    }
+}
+
+/// DC の論理の矩形の、描く面の矩形。
 ///
 /// # 契約
-/// - 拒む: [`settle`] の拒むものなら `End`
-/// - 後: [`Stage`] の通り @test(sake::guests statusbar::the_default_host_matches_windows)
-pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32) -> Result<Reply, End> {
-    match stage {
-        Stage::Defaulted => Ok(Reply::Return(result)),
-        Stage::Notified(hwnd) => settle(ctx, hwnd),
-        Stage::Placed => Ok(Reply::Return(0)),
-        Stage::Invalidated(answer) => Ok(Reply::Return(answer)),
+/// - 拒む: [`sake_gdi32::look::device`] の拒むもの
+/// - 後: [`sake_gdi32::look::device`] と同じ @test(sake::guests statuspaint::the_default_host_matches_windows)
+fn area(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, rect: sake_geom::Rect<i32>) -> Result<Area, End> {
+    sake_gdi32::look::device(&ctx.on::<Gdi>(), API, dc, [rect.left, rect.top, rect.right, rect.bottom])
+}
+
+/// DC `dc` に `draws` を描く。`font` があれば描く間だけ DC に選ぶ。
+///
+/// # 契約
+/// - 拒む: コードページに無い文字、DC でないハンドルなら `End`
+/// - 後: 帯を DC に描く。DC に選んでいる書体は変えない @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statusshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 前のものを描いた後で止まる
+fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, font: Option<u32>, draws: Vec<Draw>, texts: &[Vec<u16>]) -> Result<(), End> {
+    let refuse = || unsupported(API, Comctl32Case::StatusMessage);
+    let before = match font {
+        Some(font) => Some(ctx.on::<Gdi>().dll_mut().lend_font(Hgdi(dc), font).ok_or_else(refuse)?),
+        None => None,
+    };
+    for draw in draws {
+        let ops = match draw {
+            Draw::Fill(rect, shade) => vec![Op::Fill(area(ctx, dc, rect)?, color(shade))],
+            Draw::Text { part, at, within } => {
+                let units = texts.get(part).ok_or_else(refuse)?;
+                let text = codepage::ansi(units, ctx.core().code_page).ok_or_else(refuse)?;
+                let start = area(ctx, dc, sake_geom::Rect { left: at.x, top: at.y, right: at.x, bottom: at.y })?;
+                vec![Op::Within(area(ctx, dc, within)?), Op::Text((start.left, start.top), text, system_color(18), Smoothing::Font)]
+            }
+        };
+        sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), API, dc, &ops)?;
+    }
+    if let Some(before) = before {
+        ctx.on::<Gdi>().dll_mut().restore_font(Hgdi(dc), before);
+    }
+    Ok(())
+}
+
+/// user32 の関数の名前。
+const fn name(function: Function) -> &'static str {
+    match function {
+        Function::CreateWindow => "CreateWindowExW",
+        Function::DefaultProcedure => "DefWindowProcW",
+        Function::Send => "SendMessageW",
+        Function::SetPos => "SetWindowPos",
+        Function::Invalidate => "InvalidateRect",
+        Function::BeginPaint => "BeginPaint",
+        Function::EndPaint => "EndPaint",
+    }
+}
+
+impl Carry<Comctl32> for Request {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
+        let reply = match self {
+            Self::Facts(hwnd) => Told::Facts(facts(ctx, hwnd.0)),
+            Self::Version6 => Told::Version6(needs::is_version6(ctx)?),
+            Self::Atom => Told::Value(u32::from(sake_user32::controls::status_atom(&mut ctx.on::<User>())?)),
+            Self::CreateFont => Told::Value(sake_user32::controls::create(&mut ctx.on::<User>())?.0),
+            Self::Metrics(font) => {
+                let (tall, leading) = sake_user32::controls::tall_and_leading(&mut ctx.on::<User>(), API, Hgdi(font))?;
+                Told::Metrics { tall, leading }
+            }
+            Self::Height(font) => {
+                let (_, tall) = sake_user32::controls::size(&mut ctx.on::<User>(), API, Hgdi(font), b"")?;
+                Told::Value(tall.cast_unsigned())
+            }
+            Self::DeleteFont(font) => {
+                sake_user32::controls::delete(&mut ctx.on::<User>(), Hgdi(font));
+                Told::Done
+            }
+            Self::Call(function, args) => {
+                return needs::call_user32(ctx, name(function), args, keep);
+            }
+            Self::Allocate(bytes) => Told::Block(ctx.heap_alloc(bytes)?),
+            Self::Release(block) => Told::Freed(ctx.heap_free(block)),
+            Self::Draw { dc, font, draws, texts } => {
+                draw(ctx, dc, font, draws, &texts)?;
+                Told::Done
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Told, End> {
+        needs::returned(arrived).map(Told::Value)
     }
 }

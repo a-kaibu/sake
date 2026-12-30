@@ -11,7 +11,7 @@
 
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::run::CodePage;

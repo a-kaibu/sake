@@ -25,6 +25,10 @@ impl clipping::Table for Gdi {
     fn windows(&self) -> &WindowSurfaces {
         &self.windows
     }
+
+    fn standard_space(&self) -> Hgdi {
+        crate::dcattr::default_color_space()
+    }
 }
 
 /// 待つものが無いので TRUE。

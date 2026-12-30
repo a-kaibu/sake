@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod address;
 pub mod bmp;
 pub mod bstr;
+pub mod cases;
 pub mod change;
 pub mod descriptor;
 pub mod jpeg;

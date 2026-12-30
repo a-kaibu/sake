@@ -1,6 +1,8 @@
 //! comctl32 が他の DLL に頼むこと。comctl32 の処理の関数が自分の状態 ([`super::Comctl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+mod carry;
+pub(crate) use carry::{call_user32, returned};
 use sake_gdi32::Gdi;
 use sake_winapi::guest::Guest;
 use sake_user32::User;

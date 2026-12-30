@@ -15,11 +15,11 @@ use sake::win::{Reply, state};
 use super::super::Winmm;
 use super::super::api::write_word;
 use super::super::needs::{self};
-use super::Opened;
+use sake_winmm_core::mmio::table::{Hmmio, Opened};
 use sake_winmm_core::mmio::{File, INFO_WORDS};
-use super::machine::Machine;
-use super::opening::{ASKING, PARSE};
-use super::want::{Answer, DONE, Device, Disk, First, Operation, Stop, Want};
+use sake_winmm_core::mmio::machine::Machine;
+use sake_winmm_core::mmio::{ASKING, PARSE};
+use sake_winmm_core::mmio::want::{Answer, DONE, Device, Disk, First, Call as Operation, Stop, Want};
 
 /// 名前の入れ物の大きさ (MAX_PATH)。
 const NAME_ROOM: u32 = 260;
@@ -91,7 +91,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job) -> Result<Repl
                 Performed::Done(answer) => job.past.push(answer),
                 Performed::Calls { target, args } => {
                     if job.asked.is_none() {
-                        ctx.dll_mut().mmio.open.insert(job.handle, Opened { file, device: job.device });
+                        ctx.dll_mut().mmio.keep(Hmmio(job.handle), Opened { file, device: job.device });
                     }
                     job.waiting = Some((want, file));
                     return Ok(leaf::call(ctx, target, args, &job));
@@ -110,7 +110,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job) -> Result<Repl
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Job, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(in super::super) fn returned(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let (want, kept) = job.waiting.take().ok_or(state("mmio の待っていない続き"))?;
-    if job.asked.is_none() && ctx.dll().mmio.open.get(&job.handle) != Some(&Opened { file: kept, device: job.device }) {
+    if job.asked.is_none() && ctx.dll().mmio.opened(Hmmio(job.handle)) != Ok(Some(Opened { file: kept, device: job.device })) {
         return Err(unsupported(job.api(), WinmmCase::MmioChangedByProcedure));
     }
     let mut answer = Answer::one(result);
@@ -159,11 +159,11 @@ fn finish(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, file: File, value: u32) -> Re
     if let Some(asked) = job.asked {
         return opened(ctx, job, asked, file, value);
     }
-    let open = &mut ctx.dll_mut().mmio.open;
+    let mmio = &mut ctx.dll_mut().mmio;
     if matches!(job.operation, Operation::Close { .. }) && value == DONE {
-        open.remove(&job.handle);
+        mmio.forget(Hmmio(job.handle));
     } else {
-        open.insert(job.handle, Opened { file, device: job.device });
+        mmio.keep(Hmmio(job.handle), Opened { file, device: job.device });
     }
     Ok(Reply::Return(value))
 }
@@ -185,7 +185,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, asked: Asked, file: File, val
         return Ok(Reply::Return(0));
     }
     if job.start.flags & ASKING == 0 {
-        ctx.dll_mut().mmio.open.insert(job.handle, Opened { file, device: job.device });
+        ctx.dll_mut().mmio.keep(Hmmio(job.handle), Opened { file, device: job.device });
         return Ok(Reply::Return(job.handle));
     }
     if job.start.flags & PARSE != 0 && (asked.wide || job.device == Device::Disk) {

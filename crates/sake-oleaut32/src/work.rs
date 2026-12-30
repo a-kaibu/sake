@@ -11,7 +11,7 @@ use sake::win::callback::Arg;
 use sake::win::leaf;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::api::unsupported;
 
 use super::answer::{S_OK, Stop, put};

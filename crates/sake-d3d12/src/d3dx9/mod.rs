@@ -27,7 +27,7 @@ mod font;
 mod save;
 mod sprite;
 use sake_shader::assemble as asm;
-pub mod cases;
+pub use sake_d3dx9_core::cases;
 mod math;
 mod needs;
 mod resource;
@@ -41,7 +41,7 @@ pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
     assembled: bool,
     /// 作った ID3DXMatrixStack。
-    stacks: Counted<math::api::stack::Stack>,
+    stacks: sake_d3dx9_core::calls::Stacks,
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
     names: u32,
     /// 画像のファイルの読み込みと、答えを書く先。
@@ -140,11 +140,10 @@ impl sake::win::leaf::Continues for D3dx9 {
 
 impl sake::win::ctx::SetsLastError for D3dx9 {}
 
-impl From<sake_shader::assemble::Refusal> for cases::D3dx9Case {
-    fn from(refusal: sake_shader::assemble::Refusal) -> Self {
-        match refusal {
-            sake_shader::assemble::Refusal::UnmeasuredErrors => cases::D3dx9Case::UnmeasuredErrors,
-            sake_shader::assemble::Refusal::UnmeasuredSource => cases::D3dx9Case::UnmeasuredSource,
-        }
+/// 組み立ての拒みの、扱わない使い方。
+const fn refusal_case(refusal: sake_shader::assemble::Refusal) -> cases::D3dx9Case {
+    match refusal {
+        sake_shader::assemble::Refusal::UnmeasuredErrors => cases::D3dx9Case::UnmeasuredErrors,
+        sake_shader::assemble::Refusal::UnmeasuredSource => cases::D3dx9Case::UnmeasuredSource,
     }
 }

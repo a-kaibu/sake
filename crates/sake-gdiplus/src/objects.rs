@@ -125,6 +125,11 @@ impl Objects {
         (&mut self.made, &mut self.brushes, &mut self.matrices, &self.paths)
     }
 
+    /// 絵の筆が絵を分け合うときの表: これまでに渡した物の数と、筆の表と、絵の表。
+    pub(super) const fn sharing_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Brush>, &mut BTreeMap<u32, Image>) {
+        (&mut self.made, &mut self.brushes, &mut self.images)
+    }
+
     /// ペンを渡す先: これまでに渡した物の数と、ペンの表。
     pub(super) const fn pen_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Pen>) {
         (&mut self.made, &mut self.pens)

@@ -931,6 +931,7 @@ name = "sake-d3dx9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "sake-core",
  "sake-cpu",
@@ -971,6 +972,7 @@ name = "sake-ddraw-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "sake-core",
  "sake-gdi32-core",
@@ -1204,6 +1206,7 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
@@ -1611,10 +1614,13 @@ name = "sake-oleaut32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-geom",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-variant",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2042,6 +2048,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake-core",
+ "sake-geom",
  "sake-isa",
  "sake-mem",
  "sake-ordered",

@@ -43,8 +43,7 @@ pub(super) const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 pub(super) const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 /// WS_SYSMENU。
 pub(super) const WS_SYSMENU: u32 = 0x0008_0000;
-/// WS_MAXIMIZE。
-pub(super) const WS_MAXIMIZE: u32 = 0x0100_0000;
+pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
 /// WS_MINIMIZEBOX。
 pub(super) const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 /// WS_MAXIMIZEBOX。

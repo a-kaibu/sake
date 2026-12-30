@@ -5,36 +5,19 @@ use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::faces::{Face, Iid};
+use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::resource::{Resource, Shape};
-use sake_d3d11_core::view::{Role, ten_desc};
 use sake_d3d11_core::ten::{self, Profile};
 use sake::end::End;
-use sake::win::{Reply, state};
-use sake::win::api::unsupported;
+use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
-use super::cases::D3d11Case;
-use super::create::{failed, finish, words};
-use super::view::build;
+use crate::dxgi::object::ended;
+use sake_d3d11_core::object::lookup::profile;
+use super::create::{finish, words};
 use super::map::located;
 use crate::dxgi::object::{face, put, put_words};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
-mod views;
-pub(super) use views::*;
-
-/// `this` の装置の D3D10 の段階。
-///
-/// # 契約
-/// - 拒む: 装置でないか、9 の段 (測っていない) なら `End`
-/// - 後: D3D10 の装置は 10.0 か 10.1、D3D11 の装置の面は `Emulated` @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(sake::guests d3d11ctxten::the_default_host_matches_windows)
-fn profile(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Profile, End> {
-    let device = ctx.dll().device(api, this)?.1;
-    if !device.is_ten() {
-        return Ok(Profile::Emulated);
-    }
-    Profile::of(device.level()).ok_or(unsupported(api, D3d11Case::FeatureLevel))
-}
 
 /// D3D10 の資源を作る: 説明を読んで `check` で確かめ、面 `seen` を書く。
 ///
@@ -49,7 +32,7 @@ fn created<const N: usize>(
     check: fn([u32; N], Profile) -> Result<Resource<()>, Refused>,
     seen: Face,
 ) -> Result<Reply, End> {
-    let profile = profile(ctx, api, this.0)?;
+    let profile = profile(&ctx.dll().objects, this.0).map_err(|halt| ended(api, halt))?;
     let checked = words(ctx, api, desc.get())?.ok_or(Refused::Bad).and_then(|words| check(words, profile));
     finish(ctx, api, this.0, checked, (data, out, seen))
 }

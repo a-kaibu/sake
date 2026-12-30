@@ -6,12 +6,14 @@ pub mod end;
 #[cfg(test)]
 mod fake;
 pub mod keyboard;
+pub mod modal;
 pub mod navigate;
 pub mod number;
 pub mod open;
 pub mod press;
 pub mod proc;
 pub mod relay;
+pub mod show;
 pub mod state;
 pub mod tab;
 pub mod text;

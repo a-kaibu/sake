@@ -98,7 +98,7 @@ impl World<FoldedPath> for Host<'_, '_> {
 }
 
 /// パイプを進める所の失敗を、実行の終わり方にする。拒むのは失われた OVERLAPPED だけ。
-pub(super) const fn ending(halt: Halt) -> End {
+pub(super) fn ending(halt: Halt) -> End {
     ended("GetOverlappedResult", halt)
 }
 

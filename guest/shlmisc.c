@@ -320,7 +320,7 @@ static void shared(void) {
         SetLastError(MARK);
         first = SHLockShared(handle, self);
         put(" lock");
-        value("aligned", ((DWORD)first & 7u) == 0);
+        value("aligned", ((unsigned long long)first & 7u) == 0);
         ends(first != NULL);
         SetLastError(MARK);
         second = SHLockShared(handle, self);

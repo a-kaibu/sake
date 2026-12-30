@@ -1,9 +1,7 @@
 //! ビットマップのブラシの生成と、ビットマップの付け替えと、塗る色。値を読み書きする方法は [`sake_d2d1_core::bbrush`]。
 
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::ComObject;
+use sake_d2d1_core::release::{Rebinding, Swapping};
+use sake::win::step::Guest;
 use sake::win::ctx::Ctx;
 use sake_d2d1_core::bbrush::{BitmapBrush, BitmapBrushes, Modes, Sampling, State};
 use sake_vector::paint::{Canvas, Placed, Source};
@@ -12,7 +10,7 @@ use sake_vector::picture::{Drawing, Extend};
 use crate::d2d1::D2d1;
 use crate::d2d1::cases::D2d1Case;
 use crate::d2d1::factory::E_INVALIDARG;
-use crate::d2d1::object::{Object, Thing, release, stranger, owned, thing};
+use crate::d2d1::object::{Object, Thing, owned};
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
@@ -27,18 +25,6 @@ impl BitmapBrushes for D2d1 {
 #[flux_rs::spec(fn(&mut Ctx<D2d1>) -> State)]
 pub(in crate::d2d1) fn bitmap_brushes<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> State<'a> {
     State { brushes: ctx.dll_mut() }
-}
-
-/// ビットマップ `this` の属する装置。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `NotObject`
-/// - 後: 装置のポインタ @test(sake::guests d2dbbrush::the_default_host_matches_windows)
-fn device_of(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End> {
-    match thing(dll, api, this)? {
-        (device, Thing::Bitmap(_) | Thing::Shared(_)) => Ok(device),
-        _ => Err(stranger(api)),
-    }
 }
 
 /// ブラシ `this` でビットマップのブラシとして描くと覚える誤り。`bound` は描く先のビットマップ。
@@ -72,23 +58,22 @@ pub(in crate::d2d1) fn ink(dll: &D2d1, brush: &BitmapBrush, (canvas, placed): (&
     picture.map(Source::Picture).ok_or_else(unmeasured)
 }
 
-/// ID2D1BitmapBrush::SetBitmap。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、ビットマップでないポインタなら `End`。他の装置のビットマップは `UnmeasuredOptions`
-/// - 後: 新しいビットマップの参照を一つ持ち、前のビットマップの参照を返す @test(sake::guests d2dbbrush::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn set_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, held): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID2D1BitmapBrush::SetBitmap";
-    let device = thing(ctx.dll(), API, this.0)?.0;
-    if held.0 != 0 {
-        if device_of(ctx.dll(), API, held.0)? != device {
-            return Err(unsupported(API, D2d1Case::UnmeasuredOptions));
-        }
-        ctx.dll_mut().objects.add_ref(held.0, stranger(API))?;
+impl Rebinding for D2d1 {
+    fn owner(&self, at: u32) -> Option<u32> {
+        owned(self, at).ok().map(|(device, _)| device)
     }
-    let brush = ctx.dll_mut().bitmap_brush_mut(this.0).ok_or_else(|| stranger(API))?;
-    let old = core::mem::replace(&mut brush.bitmap, held.0);
-    if old == 0 { Ok(Reply::Return(0)) } else { release(ctx, (ComObject(old),)) }
+
+    fn bitmap_owner(&self, at: u32) -> Option<u32> {
+        match owned(self, at) {
+            Ok((device, Thing::Bitmap(_) | Thing::Shared(_))) => Some(device),
+            _ => None,
+        }
+    }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Swapping)]
+pub fn swapping<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Swapping<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Swapping { objects: dll, guest: Guest::new(env, process) }
 }
