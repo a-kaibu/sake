@@ -105,12 +105,12 @@ fn incorporate<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, ef
 
     let mut missing = false;
     let mut root = |value: Value| {
-        if let Some(mapped) = final_map.get(value.index()).copied().flatten() {
-            mapped
-        } else {
+        let Some(mapped) = final_map.get(value.index()).copied().flatten() else {
+            // map の型は失敗を返せない。この値は外へ返さず、変換全体を None で拒む。
             missing = true;
-            value
-        }
+            return value;
+        };
+        mapped
     };
     let mut new_effects = Vec::with_capacity(renumber.kept);
     for (k, effect) in effects.iter().enumerate() {
