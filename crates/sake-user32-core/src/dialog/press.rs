@@ -11,7 +11,7 @@ use kome::ThreadId;
 use sake_kernel32_core::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
 use sake_winapi::portable::MsgAt;
 use sake_core::end::Broken;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -60,9 +60,9 @@ fn read(guest: &mut Guest<'_>, at: MsgAt) -> Result<Msg, Halt> {
 }
 
 /// 文字種 `encoding` の関数でメッセージを扱う。
-fn handle(state: Pressing<'_>, encoding: Encoding, (hwnd, msg): (Hwnd, Va)) -> Turn {
+fn handle(state: Pressing<'_>, encoding: Encoding, (hwnd, msg): (Hwnd, MsgAt)) -> Turn {
     let Pressing { mut guest, thread, keyboard } = state;
-    let message = read(&mut guest, MsgAt::narrow(msg))?;
+    let message = read(&mut guest, msg)?;
     // 無いダイアログは 0 で、最後のエラーを変えない (guest/dlgmsgw.golden)。
     if message.hwnd == 0 || !keyboard.windows().contains_key(&hwnd) {
         return done(FALSE);
@@ -77,7 +77,7 @@ fn handle(state: Pressing<'_>, encoding: Encoding, (hwnd, msg): (Hwnd, Va)) -> T
     if keyboard.windows().get(&target).is_none_or(|window| window.thread != thread) {
         return Err(refused(User32Case::MessageToOtherThreadWindow));
     }
-    let input = Input { dialog: hwnd, message, msg: msg.get() };
+    let input = Input { dialog: hwnd, message, msg: msg.at().get() };
     match route(message.message) {
         Route::Unmeasured => return Err(refused(User32Case::DialogInputMessage)),
         Route::Key => return then(pressed(keyboard, input)?),
@@ -101,12 +101,12 @@ macro_rules! pressing {
         pub struct $name;
 
         impl Operation for $name {
-            type Args = (Hwnd, Va);
+            type Args = (Hwnd, MsgAt);
             type State<'a> = Pressing<'a>;
             type Ask = Sequence;
             type Next = Pressed;
 
-            fn start(state: Pressing<'_>, args: (Hwnd, Va)) -> Turn {
+            fn start(state: Pressing<'_>, args: (Hwnd, MsgAt)) -> Turn {
                 handle(state, Encoding::$encoding, args)
             }
 
