@@ -4,7 +4,6 @@ use sake::run::OpenGl;
 use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
-use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::order::Order;
 use sake_gl::order::perform::Perform;
@@ -40,23 +39,6 @@ pub(super) fn submit(ctx: &mut Ctx<'_, '_, Opengl32>, order: Order) -> Result<Re
     match ctx.dll_mut().current_state(thread).and_then(|(context, _)| context.keep(order)) {
         Some(order) => perform(ctx, &order),
         None => Ok(Reply::Return(0)),
-    }
-}
-
-/// 値を読む前に引数を `check` で確かめる。リストを作っている間の誤りは、リストに取っておく。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。今の文脈が無いか、誤りなら `None`
-/// - 後: `check` の答え @test(sake::guests glfault::the_default_host_matches_windows) @test(sake::guests gllist::the_default_host_matches_windows)
-pub(super) fn taken<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl Fn(&Context) -> Result<T, GlError>) -> Result<Option<T>, End> {
-    let thread = ctx.thread();
-    let Some((context, _)) = ctx.dll_mut().current_state(thread) else { return Ok(None) };
-    if context.draft.is_none() {
-        return Ok(checked(ctx, check));
-    }
-    match check(context) {
-        Ok(value) => Ok(Some(value)),
-        Err(error) => submit(ctx, Order::Raise(error)).map(|_| None),
     }
 }
 

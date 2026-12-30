@@ -48,14 +48,6 @@ pub static APIS: [Api; 3] = [
     api!(Opengl32, "glReadPixels", gl_read_pixels),
 ];
 
-/// 画像の先頭 `base` からの、一行の一部 `piece` の番地。
-///
-/// # 契約
-/// - 後: 32 ビットで回る足し算の番地 @test(sake::guests gldib::the_default_host_matches_windows)
-pub(super) const fn place(base: Va, piece: &Piece) -> Va {
-    Va::new(Places::bytes(base.get()).wrapped(piece.at))
-}
-
 /// 渡された画像の画素のある所と、並び。
 #[derive(Clone, Copy)]
 pub(super) enum Pixels<'a> {
@@ -110,7 +102,7 @@ pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece
         Pixels::Guest(_, base) => *base,
         Pixels::Kept(kept) => return Ok((kept.bytes(piece).to_vec(), None)),
     };
-    let (process, start) = (ctx.process(), place(base, piece));
+    let (process, start) = (ctx.process(), piece.address(base));
     match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
         Ok(bytes) => Ok((bytes, None)),
         Err(fault) => {
@@ -135,7 +127,7 @@ pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, 
         Pixels::Guest(_, base) => *base,
         Pixels::Kept(kept) => return Ok(Ok(kept.bytes(piece).to_vec())),
     };
-    let (process, start) = (ctx.process(), place(base, piece));
+    let (process, start) = (ctx.process(), piece.address(base));
     let mut fault = match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
         Ok(bytes) => return Ok(Ok(bytes)),
         Err(fault) => fault,
@@ -224,7 +216,7 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
             .collect::<Vec<_>>()
     })?;
     for (piece, bytes, kept) in made.absent_default(Absent::Unset) {
-        let start = place(out, &piece);
+        let start = piece.address(out);
         let stopped = if kept.is_empty() {
             write_part(ctx, start, &bytes, image.unit(false))?
         } else {
