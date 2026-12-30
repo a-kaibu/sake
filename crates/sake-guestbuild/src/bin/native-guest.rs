@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use sake_guestbuild::{apart, each};
 use sake_guestbuild::guests::{self, Guest, Libraries};
-use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
+use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, initial_input, native_run, needed, recheck_set, uses_the_desktop};
 #[path = "native-guest/check.rs"]
 mod check;
 use sake_guestbuild::tool::{self, at};
@@ -377,7 +377,7 @@ impl Native<'_> {
     fn compare<'g>(&mut self, run: &[&'g Guest], chosen: &[&str]) -> Result<Vec<&'g str>, String> {
         let mut differed = Vec::new();
         for guest in run {
-            let wanted = Ime::of(&guest.name, self.workshop.guests.iter().map(|guest| guest.name.as_str()));
+            let wanted = Ime::of(&guest.name, self.workshop.guests.iter().map(|guest| guest.name.as_str()), self.machine == Machine::Windows2025);
             if wanted.is_some() && wanted != self.ime {
                 self.ime = wanted;
                 wanted.map_or(Ok(()), |ime| self.settings.set_ime(ime))?;
@@ -393,15 +393,15 @@ impl Native<'_> {
 
     /// 選んだゲストを確かめ、最後まで記録と違ったものを返す。全件を分けた組 (`part`) では確かめ直さず最初の差を返す。
     ///
-    /// まず、初めに入力を送る二つだけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも前に動いていたものは、
+    /// 初めの入力を再現する。変更による抜き取りで記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも前に動いていたものは、
     /// 一覧で直前のゲストを動かした後で確かめ直す (前のゲストの残した状態が出力に出る。[`recheck_set`])。
     fn near<'g>(&mut self, chosen: &[&'g str], part: bool) -> Result<Vec<&'g str>, String> {
         let place = Path::new(PLACE);
         let workshop = self.workshop;
         let early = !chosen.iter().any(|name| FIRST_INPUTS.contains(name));
-        let first = if early { workshop.build(Path::new(FIRST_PLACE), &FIRST_INPUTS, Before::Nothing)? } else { Vec::new() };
+        let inputs = initial_input(workshop.guests.iter().map(|guest| guest.name.as_str()), chosen.first().copied().filter(|_| part));
+        let first = if early { workshop.build(Path::new(FIRST_PLACE), &inputs, Before::Nothing)? } else { Vec::new() };
         let starter = &mut self.starter;
-        // 二つは、選んだゲストを作る間に動かし終える (作るのも動かすのも 10 秒ほどかかる)。
         let mut run = thread::scope(|scope| {
             let running = scope.spawn(|| first.iter().try_for_each(|guest| starter.run(FIRST_PLACE, guest).map(drop)));
             let run = workshop.build(place, chosen, Before::Input);

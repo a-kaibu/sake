@@ -22,6 +22,22 @@ pub fn uses_the_desktop(exe: &[u8]) -> bool {
 /// 切り替わりの状態 (GetKeyState の下位のビット) を session に残し、二つがどちらも動いた後の状態が `keyboard` の記録に出る。
 pub const FIRST_INPUTS: [&str; 2] = ["input", "gui"];
 
+/// 分けた全件照合で組の初めのマウス位置を作る。SetCursorPos や SendInput で最後に位置を決めたゲストを、初めの二つに続けて動かす。
+/// 例えば raiseback は (5, 5) に置く。gui の残す (220, 190) のままでは minimize の窓に WM_MOUSEMOVE が届く。
+pub fn initial_input<'a>(names: impl Iterator<Item = &'a str>, first: Option<&str>) -> Vec<&'a str> {
+    let mut inputs = FIRST_INPUTS.to_vec();
+    if let Some(first) = first {
+        let moves = |name: &&str| matches!(*name,
+            "ddwindow" | "nchit" | "sdlwindow" | "track" | "capture" | "oncedraw" | "dinputformat" | "dinputdata" | "dinputproperty" | "dinputnotify" |
+            "dxutwin" | "d3d8full" | "comboface" | "sfxpress" | "richja" | "ownedform" | "dinputwheel" | "dinput5" | "dinput5data" | "rawbuffer" | "rawmsg" |
+            "ctlinput" | "dlgspy" | "movequiet" | "reframeshown" | "formshow" | "formstay" | "formbare" | "inputstate" | "inputscan" | "inputextra" |
+            "enumthread" | "raiseback" | "dlgstart" | "menupopup" | "menubar" | "tabinput" | "flashw" | "listdrag"
+        );
+        inputs.extend(names.take_while(|name| *name != first).filter(moves).last());
+    }
+    inputs
+}
+
 /// IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI)。
 ///
 /// 切れていないと、フォーカスの移りで WM_IME_NOTIFY (IMN_OPENSTATUSWINDOW と IMN_CLOSESTATUSWINDOW) が届き、最後のエラーも変わる。CI の
@@ -36,8 +52,11 @@ pub enum Ime {
 
 impl Ime {
     /// 一覧 `names` のゲスト `name` の記録を測ったときの設定。`spi` と `spi400` の記録はまだ出す設定で、`spi400` より後のゲストは出さない設定で
-    /// 測った。他のゲストの出力は設定に依らない。
-    pub fn of<'a>(name: &str, mut names: impl Iterator<Item = &'a str>) -> Option<Self> {
+    /// 測った。CI の sdlwindow は spi より前にあっても状態の窓が消えた後の記録 (guest/windows-2025/sdlwindow.diff)。
+    pub fn of<'a>(name: &str, mut names: impl Iterator<Item = &'a str>, windows_2025: bool) -> Option<Self> {
+        if windows_2025 && name == "sdlwindow" {
+            return Some(Self::Hidden);
+        }
         if matches!(name, "spi" | "spi400") {
             return Some(Self::Shown);
         }
@@ -165,9 +184,21 @@ mod tests {
     }
 
     #[test]
+    fn the_last_cursor_move_before_the_part_runs_after_the_first_inputs() {
+        let names = ["input", "gui", "capture", "raiseback", "dwlayobj", "minimize", "dlgstart"];
+        assert_eq!(super::initial_input(names.into_iter(), Some("dwlayobj")), ["input", "gui", "raiseback"]);
+        assert_eq!(super::initial_input(names.into_iter(), Some("raiseback")), ["input", "gui", "capture"]);
+        assert_eq!(super::initial_input(names.into_iter(), Some("capture")), ["input", "gui"]);
+        assert_eq!(super::initial_input(names.into_iter(), None), ["input", "gui"]);
+    }
+
+    #[test]
     fn the_guests_after_spi400_were_measured_without_the_ime_window() {
+        let names = ["sdlwindow", "spi", "spi400"].into_iter();
+        assert_eq!(Ime::of("sdlwindow", names.clone(), true), Some(Ime::Hidden));
+        assert_eq!(Ime::of("sdlwindow", names, false), None);
         for (name, wanted) in [("spi", Some(Ime::Shown)), ("early", None), ("spi400", Some(Ime::Shown)), ("late", Some(Ime::Hidden))] {
-            assert_eq!(Ime::of(name, ["spi", "early", "spi400", "late"].into_iter()), wanted, "{name}");
+            assert_eq!(Ime::of(name, ["spi", "early", "spi400", "late"].into_iter(), true), wanted, "{name}");
         }
     }
 
