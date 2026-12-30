@@ -1,7 +1,6 @@
 //! ビットマップのブラシの生成と、ビットマップの付け替えと、塗る色。値を読み書きする方法は [`sake_d2d1_core::bbrush`]。
 
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
@@ -10,12 +9,10 @@ use sake_d2d1_core::bbrush::{BitmapBrush, BitmapBrushes, Modes, Sampling, State}
 use sake_vector::paint::{Canvas, Placed, Source};
 use sake_vector::picture::{Drawing, Extend};
 
-use super::look;
 use crate::d2d1::D2d1;
 use crate::d2d1::cases::D2d1Case;
-use crate::d2d1::factory::{E_INVALIDARG, refuse};
-use crate::d2d1::object::{Object, Thing, given, release, stranger, thing};
-use crate::d2d1::target::{WRONG_DOMAIN, keep, target};
+use crate::d2d1::factory::E_INVALIDARG;
+use crate::d2d1::object::{Object, Thing, release, stranger, thing};
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
@@ -73,57 +70,6 @@ pub(in crate::d2d1) fn ink(dll: &D2d1, api: &'static str, brush: &BitmapBrush, (
     let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity: brush.look.opacity, linear: sampling == 1, opaque: false, extend: [across, down] };
     let picture = drawing.brushed(canvas, placed, brush.look.matrix).map_err(|case| unsupported(api, D2d1Case::from(case)))?;
     picture.map(Source::Picture).ok_or_else(unmeasured)
-}
-
-/// ID2D1RenderTarget::CreateBitmapBrush。
-///
-/// # 契約
-/// - 後: [`create`] の描画先の方法 @test(sake::guests d2dbbrush::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn create_bitmap_brush(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    create(ctx, "ID2D1RenderTarget::CreateBitmapBrush", args, Sampling::Bitmap)
-}
-
-/// ID2D1DeviceContext::CreateBitmapBrush (1.1)。
-///
-/// # 契約
-/// - 後: [`create`] の装置の文脈の方法 @test(sake::guests d2dbbrush::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn create_in_context(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    create(ctx, "ID2D1DeviceContext::CreateBitmapBrush", args, Sampling::Interpolation)
-}
-
-/// `by` の方法でビットマップのブラシを作る。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、ビットマップでないポインタか、NULL の出力先なら `End`
-/// - 後: ビットマップの参照を一つ持つブラシを作って S_OK。他の装置のビットマップは D2DERR_WRONG_RESOURCE_DOMAIN、知らない番号の記述は E_INVALIDARG で、NULL を書く @test(sake::guests d2dbbrush::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (ComObject, ComObject, Va, Va, Va), Sampling) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, held, modes, properties, out): (ComObject, ComObject, Va, Va, Va), by: Sampling) -> Result<Reply, End> {
-    target(ctx.dll(), api, this.0)?;
-    let device = thing(ctx.dll(), api, this.0)?.0;
-    given(api, &[out])?;
-    if held.0 != 0 && device_of(ctx.dll(), api, held.0)? != device {
-        return refuse(ctx, api, out, WRONG_DOMAIN);
-    }
-    let modes = if modes.get() == 0 {
-        Modes::PLAIN
-    } else {
-        match ctx.read_or_raise::<[u32; 3]>(modes)? {
-            Ok([across, down, sampling]) => Modes { across, down, sampling },
-            Err(raised) => return Ok(raised),
-        }
-    };
-    if !modes.acceptable(by) {
-        return refuse(ctx, api, out, E_INVALIDARG);
-    }
-    match look(ctx, properties)? {
-        Ok(look) => keep(ctx, api, this.0, Thing::BitmapBrush(BitmapBrush { look, modes, bitmap: held.0 }), out),
-        Err(raised) => Ok(raised),
-    }
 }
 
 /// ID2D1BitmapBrush::SetBitmap。

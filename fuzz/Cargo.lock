@@ -1052,6 +1052,7 @@ dependencies = [
  "sake-font",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
@@ -1812,9 +1813,11 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",

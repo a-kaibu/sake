@@ -103,6 +103,14 @@ fn every_job_that_builds_rust_has_llvm() {
     assert_eq!(without_llvm(broken), ["flux"]);
 }
 
+/// 性能のゲートは 10 分を超えるので、PR の run では走らせず、main の run が前に確かめたコミットと比べる。
+#[test]
+fn bench_stays_off_pull_requests() {
+    let ci = include_str!("../../../../.github/workflows/ci.yml");
+    let job = ci.split_once("\n  bench:\n").and_then(|(_, rest)| rest.split_once("\n    steps:\n")).map_or("", |(job, _)| job);
+    assert!(job.lines().any(|line| line.starts_with("    if:") && line.contains("github.event_name != 'pull_request'")));
+}
+
 const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
 /// ワークスペースの外の crate は本体の crate に依存し、本体の依存を変えると lock が古くなる。変えたディレクトリだけを調べると、古い lock が
