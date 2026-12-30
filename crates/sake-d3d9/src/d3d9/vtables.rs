@@ -3,11 +3,12 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::buffer::{buffer_desc, buffer_type, create_index_buffer, create_vertex_buffer, index_buffer_desc, lock_buffer, unlock_buffer};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, get_chain_device, get_chain_display_mode, get_present_parameters, get_swap_chain};
-use super::clear::clear;
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
+use sake_d3d9_core::d3d9::buffers::{IndexBuffer, VertexBuffer, buffer_desc, buffer_type, index_buffer_desc, lock_buffer, unlock_buffer};
+use sake_d3d9_core::d3d9::clear::clear;
+use sake_d3d9_core::d3d9::plain::PlainSurface;
 use sake_d3d9_core::d3d9::blit::surfaces::{color_fill, get_render_target_data, stretch_rect, update_surface};
 use sake_d3d9_core::d3d9::blit::textures::update_texture;
 use sake_d3d9_core::d3d9::locking::{add_dirty_cube_rect, add_dirty_rect, get_surface_desc, lock_cube, lock_surface, lock_texture, surface_type, unlock_cube, unlock_surface, unlock_texture};
@@ -37,7 +38,7 @@ use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
-use super::surface::{create_offscreen_plain_surface, get_surface_dc, release_surface_dc};
+use super::surface::{get_surface_dc, release_surface_dc};
 use super::texture::{create_cube_texture, create_texture, get_level_count, get_level_desc, get_surface_level, texture_type};
 use super::validator::{begin, end, instruction};
 use sake::win::ole32::com::{Interface, Slot};
@@ -119,10 +120,10 @@ pub static IDIRECT3DVERTEXBUFFER9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::SetPriority", pure(calling) set_priority)),
         Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetPriority", pure(calling) get_priority)),
         Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::PreLoad", pure(calling) pre_load)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetType", buffer_type)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Lock", lock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Unlock", unlock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetDesc", buffer_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetType", pure(calling) buffer_type)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Lock", pure(calling) lock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::Unlock", pure(calling) unlock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexBuffer9::GetDesc", pure(calling) buffer_desc)),
     ],
 };
 
@@ -141,10 +142,10 @@ pub static IDIRECT3DINDEXBUFFER9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::SetPriority", pure(calling) set_priority)),
         Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetPriority", pure(calling) get_priority)),
         Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::PreLoad", pure(calling) pre_load)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetType", buffer_type)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Lock", lock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Unlock", unlock_buffer)),
-        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetDesc", index_buffer_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetType", pure(calling) buffer_type)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Lock", pure(calling) lock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::Unlock", pure(calling) unlock_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DIndexBuffer9::GetDesc", pure(calling) index_buffer_desc)),
     ],
 };
 

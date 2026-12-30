@@ -13,7 +13,7 @@ use crate::common::reclaim::Reclaiming;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, INVALIDCALL};
 use crate::d3d9::block::{Block, Change, Made};
-use crate::d3d9::calling::{Calling, NewChild, device, device_mut, kind, kind_mut, refused, stopped, write_words};
+use crate::d3d9::calling::{Calling, NewChild, Wanted, device, device_mut, kind, kind_mut, refused, stopped, write_words};
 use crate::d3d9::cases::D3d9Case;
 use crate::d3d9::making::{Making, Outcome};
 use crate::d3d9::object::{Kind, Private};
@@ -92,7 +92,7 @@ impl Making for CreateStateBlock {
         }
         let block = Block::new(Made { device: this.0, kind: kind.0 }, now);
         keep_values(objects, &block.values)?;
-        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateStateBlock", device: this.0, kind: Kind::StateBlock(block) }, out))
+        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateStateBlock", device: this.0, kind: Wanted::Ready(Kind::StateBlock(block)) }, out))
     }
 }
 
@@ -126,7 +126,7 @@ impl Making for EndStateBlock {
             return Ok(Outcome::Answer(INVALIDCALL));
         };
         let kind = Kind::StateBlock(Block::recorded(this.0, values));
-        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::EndStateBlock", device: this.0, kind }, out))
+        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::EndStateBlock", device: this.0, kind: Wanted::Ready(kind) }, out))
     }
 }
 
