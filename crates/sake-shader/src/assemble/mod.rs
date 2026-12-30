@@ -11,11 +11,13 @@ mod operand;
 #[cfg(kani)]
 mod proofs;
 
-
 use self::check::Written;
 use self::fault::Fault;
 use self::lexer::{Lexer, Placed, Token};
 use self::operand::{Channels, Reading, Register, Selector, destination, mask, Taken, reads, register, selector, source};
+mod mnemonic;
+use mnemonic::{Operation, Mnemonic, mnemonic, plain};
+mod instructions;
 
 /// 組み立てが答えを決められないソース。sake は d3dx9 の扱わない使い方にする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,95 +49,6 @@ pub struct Assembly {
     pub outcome: Result<Vec<u32>, u32>,
     /// 知らせの文 (終わりの 0 は含まない)。
     pub messages: String,
-}
-
-/// 計算の命令。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Operation {
-    /// 写す。
-    Move,
-    /// 足す。
-    Add,
-    /// 引く。
-    Subtract,
-    /// 掛ける。
-    Multiply,
-    /// 色の内積。
-    Product,
-}
-
-impl Operation {
-    /// 命令の語。
-    ///
-    /// # 契約
-    /// - 後: D3DSIO_MOV・ADD・SUB・MUL・DP3 の番号 @test(sake::guests asmps10::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> u32{n: 1 <= n && n <= 8})]
-    const fn word(self) -> u32 {
-        match self {
-            Operation::Move => 1,
-            Operation::Add => 2,
-            Operation::Subtract => 3,
-            Operation::Multiply => 5,
-            Operation::Product => 8,
-        }
-    }
-
-    /// 二つめの読み元を取るか。
-    ///
-    /// # 契約
-    /// - 後: `mov` の他は取る @test(sake::guests asmps10::the_default_host_matches_windows)
-    const fn takes_two(self) -> bool {
-        match self {
-            Operation::Move => false,
-            Operation::Add | Operation::Subtract | Operation::Multiply | Operation::Product => true,
-        }
-    }
-}
-
-/// 命令の名前。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mnemonic {
-    /// `def`。
-    Define,
-    /// `tex`。
-    Sample,
-    /// 計算の命令。
-    Compute(Operation),
-}
-
-/// 他のシェーダーの命令の名前 (Direct3D 9 の d3d9types.h の D3DSIO_*)。この版での答えは測っていない。
-const OTHER_MNEMONICS: [&str; 69] = [
-    "abs", "bem", "break", "breakc", "breakp", "call", "callnz", "cmp", "cnd", "crs", "dcl", "defb", "defi", "dp2add", "dp4", "dst", "dsx", "dsy",
-    "else", "endif", "endloop", "endrep", "exp", "expp", "frc", "if", "ifc", "label", "lit", "log", "logp", "loop", "lrp", "m3x2", "m3x3", "m3x4",
-    "m4x3", "m4x4", "mad", "max", "min", "mova", "nop", "nrm", "phase", "pow", "rcp", "rep", "ret", "rsq", "setp", "sge", "sgn", "sincos", "slt",
-    "texbem", "texbeml", "texcoord", "texcrd", "texdepth", "texdp3", "texdp3tex", "texkill", "texld", "texldb", "texldd", "texldl", "texldp", "texm3x3",
-];
-
-/// 命令の名前を読む。
-///
-/// # 契約
-/// - 拒む: 他の版か測っていない命令 (`tex` の仲間を含む) と、命令の名前の形でない語なら `UnmeasuredSource`
-/// - 後: 命令。命令でない小文字の語は `None` (文法の誤り) @test(only_measured_mnemonics_answer)
-fn mnemonic(word: &str) -> Result<Option<Mnemonic>, Refusal> {
-    match word {
-        "def" => Ok(Some(Mnemonic::Define)),
-        "tex" => Ok(Some(Mnemonic::Sample)),
-        "mov" => Ok(Some(Mnemonic::Compute(Operation::Move))),
-        "add" => Ok(Some(Mnemonic::Compute(Operation::Add))),
-        "sub" => Ok(Some(Mnemonic::Compute(Operation::Subtract))),
-        "mul" => Ok(Some(Mnemonic::Compute(Operation::Multiply))),
-        "dp3" => Ok(Some(Mnemonic::Compute(Operation::Product))),
-        _ if OTHER_MNEMONICS.contains(&word) || word.starts_with("tex") || !plain(word) => Err(Refusal::UnmeasuredSource),
-        _ => Ok(None),
-    }
-}
-
-/// 誤りの知らせに出る形を測った語か: 小文字と数字だけの語。
-///
-/// # 契約
-/// - 後: 小文字と数字だけなら真 @test(only_measured_mnemonics_answer)
-fn plain(word: &str) -> bool {
-    word.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
 }
 
 /// 文の途中で止まる理由。
@@ -250,106 +163,6 @@ impl<'a> Assembler<'a> {
     fn comma(&mut self) -> Result<(), Halt> {
         let placed = self.lexer.next()?;
         if placed.token == Token::Comma { Ok(()) } else { Err(unexpected(placed)) }
-    }
-
-    /// `def c0, x, y, z, w`。
-    ///
-    /// # 契約
-    /// - 拒む: 文法の誤りか、数でない引数、印の付いた書き先なら `Halt`
-    /// - 後: 命令の語・書き先・四つの単精度の数を足した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 語を足した後で止まる
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Halt>)]
-    fn define(&mut self, line: u32) -> Result<(), Halt> {
-        let target = self.operand()?;
-        let mut values = [0; 4];
-        for value in &mut values {
-            self.comma()?;
-            let Token::Number(number) = self.lexer.next()?.token else { return Err(Halt::Case(Refusal::UnmeasuredSource)) };
-            *value = number.to_bits();
-        }
-        let Some((register, suffix)) = target else { return Ok(()) };
-        if !suffix.is_empty() {
-            return Err(Halt::Case(Refusal::UnmeasuredSource));
-        }
-        let fault = self.written.define(register)?;
-        self.note(fault, line)?;
-        self.words.extend([DEFINE, destination(register, Channels::ALL)]);
-        self.words.extend(values);
-        Ok(())
-    }
-
-    /// `tex t0`。
-    ///
-    /// # 契約
-    /// - 拒む: 文法の誤りか、印の付いた書き先なら `Halt`
-    /// - 後: 命令の語と書き先を足した @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 語を読んだ後で止まる
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Halt>)]
-    fn sample(&mut self, line: u32) -> Result<(), Halt> {
-        let Some((register, suffix)) = self.operand()? else { return Ok(()) };
-        if !suffix.is_empty() {
-            return Err(Halt::Case(Refusal::UnmeasuredSource));
-        }
-        let fault = self.written.sample(register)?;
-        self.note(fault, line)?;
-        self.words.extend([SAMPLE, destination(register, Channels::ALL)]);
-        Ok(())
-    }
-
-    /// 計算の命令。
-    ///
-    /// # 契約
-    /// - 拒む: 文法の誤りか、測っていない印と選び方、測っていない誤りの重なりなら `Halt`
-    /// - 後: 命令の語・書き先・読み元を足し、読み元・書き先の誤りを並べた @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 誤りを並べた後で止まる
-    #[flux_rs::spec(fn(&mut Self, Operation, u32) -> Result<(), Halt>)]
-    fn compute(&mut self, operation: Operation, line: u32) -> Result<(), Halt> {
-        let target = self.operand()?;
-        self.comma()?;
-        let first = self.operand()?;
-        let second = if operation.takes_two() {
-            self.comma()?;
-            Some(self.operand()?)
-        } else {
-            None
-        };
-        // 範囲の外の登録のある命令は語にしない (誤りは並べた)。
-        let (Some((target, suffix)), Some(first)) = (target, first) else { return Ok(()) };
-        let second = match second {
-            Some(None) => return Ok(()),
-            Some(Some(second)) => Some(second),
-            None => None,
-        };
-        let product = operation == Operation::Product;
-        let mask = mask(suffix)?;
-        match (mask, product) {
-            (Channels::ALL | Channels::COLOR, _) | (Channels::ALPHA, false) => {}
-            (Channels::ALPHA, true) => self.note(Some(Fault::ProductMask), line)?,
-            (_, false) => self.note(Some(Fault::DestinationMask), line)?,
-            (_, true) => return Err(Halt::Case(Refusal::UnmeasuredErrors)),
-        }
-        self.words.extend([operation.word(), destination(target, mask)]);
-        for (index, (register, suffix)) in core::iter::once(first).chain(second).enumerate() {
-            let alpha = match (selector(suffix)?, index) {
-                (Selector::Whole, _) => false,
-                (Selector::Alpha, _) => true,
-                (Selector::Blue, 0) if mask != Channels::ALPHA => {
-                    self.note(Some(Fault::BlueSelector), line)?;
-                    false
-                }
-                (Selector::Color, 0) => {
-                    self.note(Some(Fault::SourceSwizzle), line)?;
-                    false
-                }
-                (Selector::Blue | Selector::Color, _) => return Err(Halt::Case(Refusal::UnmeasuredSource)),
-            };
-            let fault = self.written.read(register, reads(mask, Taken { alpha, product }))?;
-            self.note(fault, line)?;
-            self.words.push(source(register, alpha));
-        }
-        let fault = self.written.write(target, mask)?;
-        self.note(fault, line)?;
-        Ok(())
     }
 
     /// 命令を全て読み、文の終わりまで検査した結果の値と、並べる誤り。
