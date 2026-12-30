@@ -30,17 +30,9 @@ pub fn begin_stacked<D: SetsLastError + DllState, O: Operation<Ask: Carry<D>, Ne
 ) -> Result<Reply, End> {
     alone(
         |ctx: &mut Ctx<'_, '_, D>, ()| {
-            let args = if call.is_slots() {
-                read::<O::Args>(call)?
-            } else {
-                let first = ctx.stack_args()?;
-                let bytes = match ctx.read_vec_or_raise(first, stacked_bytes(<O::Args as PortableArgs>::ARGS))? {
-                    Ok(bytes) => bytes,
-                    Err(raised) => return Ok(raised),
-                };
-                let slots: Vec<u64> = bytes.as_chunks::<4>().0.iter().map(|word| u64::from(u32::from_le_bytes(*word))).collect();
-                let args = <O::Args as PortableArgs>::from_slots(&slots, Word::Narrow).ok_or(state("引数の数が表と違う"))?;
-                args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.api.name, lost }))?
+            let args = match arguments::<D, O::Args>(ctx, call)? {
+                Ok(args) => args,
+                Err(raised) => return Ok(raised),
             };
             let step = O::start(view(ctx), args);
             driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
@@ -50,4 +42,19 @@ pub fn begin_stacked<D: SetsLastError + DllState, O: Operation<Ask: Carry<D>, Ne
         Ok(()),
         |(), _| false,
     )
+}
+
+/// x64 の呼び出しはスロットから、32 ビットの呼び出しはスタックから引数を読む。読めなければ起こした例外の戻り方。
+fn arguments<D: SetsLastError + DllState, A: PortableArgs>(ctx: &mut Ctx<'_, '_, D>, call: &Call<'_>) -> Result<Result<A, Reply>, End> {
+    if call.is_slots() {
+        return read::<A>(call).map(Ok);
+    }
+    let first = ctx.stack_args()?;
+    let bytes = match ctx.read_vec_or_raise(first, stacked_bytes(A::ARGS))? {
+        Ok(bytes) => bytes,
+        Err(raised) => return Ok(Err(raised)),
+    };
+    let slots: Vec<u64> = bytes.as_chunks::<4>().0.iter().map(|word| u64::from(u32::from_le_bytes(*word))).collect();
+    let args = A::from_slots(&slots, Word::Narrow).ok_or(state("引数の数が表と違う"))?;
+    args.map(Ok).map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.api.name, lost }))
 }
