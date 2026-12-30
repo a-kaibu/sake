@@ -131,7 +131,7 @@ fn listed(mut state: View<'_>, Listed { primitive, count, kind, from, range }: L
     let Some(count) = state.taken(|context| {
         let count = drawn(context, Drawn { primitive, count })?;
         match range {
-            Some(range) => range.ordered().map(|()| count),
+            Some(range) => range.ordered().map(|_| count),
             None => Ok(count),
         }
     }) else {
