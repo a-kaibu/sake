@@ -236,6 +236,16 @@ impl Handles for Known<'_> {
     }
 }
 
+impl Handles for User {
+    fn combo_list(&self, hwnd: Hwnd) -> bool {
+        crate::inherited::lists(&self.inherited, hwnd)
+    }
+
+    fn ime_window(&self, hwnd: Hwnd) -> bool {
+        self.ime_windows.owner(hwnd.0).is_some()
+    }
+}
+
 /// 無いウィンドウに返す値。
 #[derive(Clone, Copy, Debug)]
 pub struct Answer(pub u32);
