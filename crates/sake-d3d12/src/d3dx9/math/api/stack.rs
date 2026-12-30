@@ -1,16 +1,10 @@
 //! ID3DXMatrixStack の仮想関数の表と、区画とブロックの取り方。処理は [`sake_d3dx9_core::calls`] にある。
 
-use core::fmt::Debug;
-
-use sake::end::End;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
 use sake::win::ole32::com::{Interface, Slot};
-use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_d3dx9_core::calls::{CreateStack, Math, Need, Push, Release, Stacked, query_interface, add_ref, pop, load_identity, load_matrix, mult_matrix, mult_matrix_local, rotate_axis, rotate_axis_local, rotate_yaw_pitch_roll, rotate_yaw_pitch_roll_local, scale, scale_local, translate, translate_local, get_top};
-use sake_save::Save;
+use sake_d3dx9_core::calls::{CreateStack, Math, Push, Release, Stacked, query_interface, add_ref, pop, load_identity, load_matrix, mult_matrix, mult_matrix_local, rotate_axis, rotate_axis_local, rotate_yaw_pitch_roll, rotate_yaw_pitch_roll_local, scale, scale_local, translate, translate_local, get_top};
 
 use crate::d3dx9::D3dx9;
 
@@ -46,26 +40,4 @@ pub(in crate::d3dx9) static APIS: [Api; 1] = [api!(D3dx9, "D3DXCreateMatrixStack
 fn stacked<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Stacked<'a> {
     let (d3dx9, guest, cpu) = thread::with_memory(ctx);
     Stacked { math: Math { guest, cpu }, stacks: &mut d3dx9.stacks }
-}
-
-impl Carry<D3dx9> for Need {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dx9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
-        let reply = match self {
-            Need::Take(size) => ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?,
-            Need::Return(block) => {
-                ctx.heap_return(block, "ID3DXMatrixStack の行列のブロック")?;
-                0
-            }
-            Need::Face => ctx.com_object(&ID3DXMATRIXSTACK)?,
-            Need::Discard(face) => {
-                ctx.free_com_object(face)?;
-                0
-            }
-        };
-        Ok(Carried::Now(reply, keep))
-    }
-
-    fn received(_: Arrived<'_>) -> Result<u32, End> {
-        Err(state("その場で済むスタックの頼みに、後からの知らせが届いた"))
-    }
 }

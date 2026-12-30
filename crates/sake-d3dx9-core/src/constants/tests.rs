@@ -5,7 +5,7 @@ use super::write::{Cell, ENTRY, Kind, Layout, Pointed, Source, convert, planned,
 use super::*;
 
 /// 名前が `names` の順の、float4 の定数の表。
-fn table(names: &[String], elements: u16) -> Vec<u8> {
+pub(crate) fn table(names: &[String], elements: u16) -> Vec<u8> {
     let mut data = vec![0u8; 28];
     let put = |data: &mut Vec<u8>, at: usize, value: u32| {
         if let Some(to) = data.get_mut(at..).and_then(|rest| rest.first_chunk_mut::<4>()) {

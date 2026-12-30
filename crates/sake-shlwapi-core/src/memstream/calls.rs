@@ -24,15 +24,6 @@ pub struct Streams<'a> {
     pub streams: &'a mut MemStreams,
 }
 
-/// NULL でない出力先 `out` に語を書く。
-pub(super) fn put_optional(guest: &mut Guest<'_>, out: Va, words: &[u32]) -> Result<(), Halt> {
-    if out.get() == 0 {
-        return Ok(());
-    }
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    guest.write(out, &bytes)
-}
-
 /// ゲストのメモリの `from` から `count` バイト。読めなければ扱わない使い方。
 pub(super) fn contents(guest: &mut Guest<'_>, from: u32, count: u32) -> Result<Vec<u8>, Halt> {
     if count == 0 {
@@ -73,7 +64,7 @@ pub fn query_interface(mut view: Streams<'_>, (this, iid, out): (ComObject, Va, 
         Face::Marshaled => return Err(Halt::Refused(ShlwapiCase::MarshaledStream.into())),
         Face::Unknown => (0, E_NOINTERFACE),
     };
-    put_optional(&mut view.guest, out, &[found])?;
+    view.guest.write_optional_words(out, &[found])?;
     Ok(Answer::new(answer))
 }
 
@@ -97,7 +88,7 @@ pub fn read(mut view: Streams<'_>, (this, buffer, count, done): (ComObject, Va, 
         view.guest.write(buffer, &bytes)?;
     }
     let got = u32::try_from(bytes.len()).map_err(|_| Halt::Broken(sake_core::end::Broken::State("読んだ数")))?;
-    put_optional(&mut view.guest, done, &[got])?;
+    view.guest.write_optional_words(done, &[got])?;
     Ok(Answer::new(if count.0 != 0 && got == 0 { S_FALSE } else { S_OK }))
 }
 
@@ -111,7 +102,7 @@ pub fn seek(mut view: Streams<'_>, (this, by, _above, origin, out): (ComObject, 
     match now.cursor().sought(Seek { by: by.0, origin: origin.0 }) {
         Ok(position) => {
             view.streams.seek_to(this.0, position)?;
-            put_optional(&mut view.guest, out, &[position, 0])?;
+            view.guest.write_optional_words(out, &[position, 0])?;
             Ok(Answer::new(S_OK))
         }
         Err(answer) => Ok(Answer::new(answer)),
@@ -171,7 +162,7 @@ pub fn stat(mut view: Streams<'_>, (this, out, _flags): (ComObject, Va, Flags)) 
         return Err(Halt::Refused(ShlwapiCase::NullStreamOut.into()));
     }
     let words = [0, STGTY_STREAM, now.data.length, 0, 0, 0, 0, 0, 0, 0, STGM_READWRITE, 0, 0, 0, 0, 0, 0, 0];
-    put_optional(&mut view.guest, out, &words)?;
+    view.guest.write_optional_words(out, &words)?;
     Ok(Answer::new(S_OK))
 }
 

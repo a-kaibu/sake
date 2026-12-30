@@ -7,7 +7,6 @@ use sake_ordered::BTreeMap;
 
 use kome::IoId;
 use sake::guest::Va;
-use sake::win::ole32::com::Counted;
 use sake::win::leaf::{Reads, enter};
 use sake_save::Save;
 use sake_d3dx9_core::font::Fonts;
@@ -16,6 +15,7 @@ use sake_user32::desk::Desk;
 use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
+mod asks;
 mod image;
 mod constants;
 mod effect;
@@ -51,7 +51,7 @@ pub struct D3dx9 {
     /// 面に読み込む画像のファイルの読み込み。
     surface_reads: BTreeMap<IoId, load::Reading>,
     /// 作った ID3DXConstantTable。
-    constant_tables: Counted<constants::ConstantTable>,
+    constant_tables: sake_d3dx9_core::calls::ConstantTables,
     /// 作った ID3DXSprite。
     sprites: Sprites,
     /// 作った ID3DXFont。
@@ -121,7 +121,6 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::File(job) => job.held(),
             profile::Asked::Load(job) => job.held(),
             profile::Asked::Fill(job) => job.held(),
-            profile::Asked::Constants(job) => job.held(),
             profile::Asked::Vertex | profile::Asked::Pixel | profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
         };
         let reply = match next {
@@ -129,7 +128,6 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
             profile::Asked::Surface(step) => from_surface::returned(ctx, step, result, contents),
             profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
-            profile::Asked::Constants(job) => constants::set::returned(ctx, job, result),
             profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
             profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
