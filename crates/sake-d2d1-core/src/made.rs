@@ -17,11 +17,13 @@ mod others;
 mod pixels;
 mod collections;
 mod shapes;
+mod sinks;
 #[cfg(test)]
 mod tests;
 
 pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
 pub use pixels::CreateBitmap;
+pub use sinks::OpenSink;
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
 pub use shapes::{
     Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
@@ -76,6 +78,8 @@ pub enum Kept {
     },
     /// 大きさを持つレイヤー。
     Layer([Real; 2]),
+    /// 道 (ポインタ) の口。装置に属さない。
+    Sink(u32),
     /// 色の並び。
     Stops {
         /// 位置と、赤、緑、青、透け。

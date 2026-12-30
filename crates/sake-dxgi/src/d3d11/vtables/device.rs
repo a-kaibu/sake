@@ -1,4 +1,6 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use sake_d3d11_core::object::context::{annotation_end, annotation_begin, annotation_mark, annotation_status};
+use crate::dxgi::views::contexts;
 use super::*;
 
 /// ID3D11Device3。
@@ -149,9 +151,9 @@ pub static ID3DUSERDEFINEDANNOTATION: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::QueryInterface", query_interface)),
         Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::AddRef", add_ref)),
         Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::Release", drop_reference)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::BeginEvent", annotation_begin)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::EndEvent", annotation_end)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::SetMarker", annotation_mark)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::GetStatus", annotation_status)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::BeginEvent", narrow pure(contexts) annotation_begin)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::EndEvent", narrow pure(contexts) annotation_end)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::SetMarker", narrow pure(contexts) annotation_mark)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::GetStatus", narrow pure(contexts) annotation_status)),
     ],
 };

@@ -1,6 +1,8 @@
 //! 描画先の ID2D1GdiInteropRenderTarget の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
-use crate::d2d1::object::{add_ref, query_interface, release};
+use crate::d2d1::figures::counting;
+use sake_d2d1_core::unknown::add_ref;
+use crate::d2d1::object::{query_interface, release};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -10,7 +12,7 @@ pub static ID2D1GDIINTEROPRENDERTARGET: Interface = Interface {
     name: "ID2D1GdiInteropRenderTarget",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::Release", portable release)),
         Slot::Missing("ID2D1GdiInteropRenderTarget::GetDC"),
         Slot::Missing("ID2D1GdiInteropRenderTarget::ReleaseDC"),

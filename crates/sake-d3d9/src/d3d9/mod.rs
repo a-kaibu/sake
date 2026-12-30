@@ -6,21 +6,15 @@
 
 mod adapter;
 pub use sake_d3d9_core::d3d9::cases;
-mod chain;
 use sake_user32::desk::Desk;
 use sake_save::Save;
-mod depth;
-mod device;
-mod draw;
 mod factory;
 mod image;
-mod indexed;
 mod made;
 mod needs;
 mod object;
 mod perf;
 mod reset;
-mod state;
 mod surface;
 pub(crate) mod validator;
 pub mod vtables;

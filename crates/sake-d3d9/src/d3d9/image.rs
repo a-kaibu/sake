@@ -1,12 +1,10 @@
 //! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
-use std::rc::Rc;
 
 use sake_d3d9_core::d3d9::bits::{A1R5G5B5, R5G6B5, X1R5G5B5};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
@@ -18,7 +16,7 @@ use sake_raster::geom::Size;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 pub(super) use sake_d3d9_core::d3d9::locking::spot::Spot;
-pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_DEFAULT, POOL_MANAGED};
+pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image};
 
 mod types;
 
@@ -83,31 +81,4 @@ pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
 pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(api, D3d9Case::UnwritableOut)
-}
-
-/// 番地 `from` の `N` 語。読めなければ、実機と同じアクセス違反の例外にする。
-///
-/// # 契約
-/// - 拒む: ホストが止めれば `End`
-/// - 後: `from` からの `N` 語。読めない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32) -> Result<Result<[u32; N], Reply>, End>)]
-pub(super) fn get_or_raise<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, from: u32) -> Result<Result<[u32; N], Reply>, End> {
-    let at = ctx.at();
-    abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_raise(at)
-}
-
-/// 番地 `from` の `N` 語。
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<[u32; N], End>)]
-pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, from: u32) -> Result<[u32; N], End> {
-    abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_unsupported(api, D3d9Case::UnreadableArgs)
-}
-
-/// CPU が Lock できない色の面 (画素は 0)。
-///
-/// # 契約
-/// - 拒む: 面の大きさを扱えなければ `End`
-/// - 後: [`Image::hosted`] の面 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-pub(super) fn hosted(shape: Shape) -> Result<Image, End> {
-    Image::hosted(shape).ok_or(state("CPU が Lock できない面の大きさ"))
 }

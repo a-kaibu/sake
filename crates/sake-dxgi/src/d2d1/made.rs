@@ -53,9 +53,10 @@ impl Resources for D2d1 {
     }
 }
 
-/// 値から装置の物を組む。
-fn thing(kept: Kept) -> Thing {
-    match kept {
+/// 値から、装置 `device` の物か、道の口を組む。
+fn object(device: u32, kept: Kept) -> Object {
+    let thing = match kept {
+        Kept::Sink(path) => return Object::Sink(path),
         Kept::Solid { look, color } => Thing::Solid(Solid { look, color }),
         Kept::Linear { look, start, end, stops } => Thing::Linear(Linear { look, start, end, stops }),
         Kept::Radial { look, center, offset, radius, stops } => Thing::Radial(RadialBrush { look, center, offset, radius, stops }),
@@ -66,12 +67,13 @@ fn thing(kept: Kept) -> Thing {
         Kept::Context { factory } => {
             Thing::Target(Box::new(Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2])))
         }
-    }
+    };
+    Object::Owned(device, thing)
 }
 
 impl Carry<D2d1> for Keeping {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
-        let address = create(ctx, "ID2D1RenderTarget", Object::Owned(self.device, thing(self.kept)))?;
+        let address = create(ctx, "ID2D1RenderTarget", object(self.device, self.kept))?;
         Ok(Carried::Now(address, keep))
     }
 

@@ -18,7 +18,7 @@ use crate::drawing::{given, put, refused, words};
 use crate::places::{Table, word_bytes};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 線の旗 (D2D1_PATH_SEGMENT) の全て。
 const SEGMENT_FLAGS: u32 = 3;
@@ -29,6 +29,8 @@ const LAST_BEGIN: u32 = 1;
 pub trait Paths {
     /// 番地 `at` の道の状態。
     fn path(&self, at: u32) -> Option<&Path>;
+    /// 番地 `at` の道の状態を変えるために借りる。
+    fn opening(&mut self, at: u32) -> Option<&mut Path>;
     /// 番地 `at` の口の、道の状態と輪郭。
     fn sink(&mut self, at: u32) -> Option<(&mut Path, &mut Outline)>;
 }

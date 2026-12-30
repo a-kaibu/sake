@@ -91,7 +91,7 @@ const fn activation_error(code_page: CodePage) -> WinError {
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
-    let first = super::first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
+    let first = super::first_tab_stop(&ctx.dll().windows, hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
     let mut steps = vec![Step::Focus(first)];
     steps.extend(asking(ctx.dll(), hwnd));
     steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
@@ -130,7 +130,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     if owner.and_then(|owner| user.window(owner.0)).is_some_and(|owner| owner.thread != thread) {
         return Err(unsupported(API, User32Case::DialogOwner));
     }
-    let first = super::first_tab_stop(user, hwnd);
+    let first = super::first_tab_stop(&user.windows, hwnd);
     // 活性のウィンドウがまだ無く、持ち主が無いか隠れていれば、隠れたまま活性にしてから見せる列へ戻る (Windows 実機
     // guest/dlgsplash.golden・dlgplain.golden)。
     if user.desktop.activation.active().is_none() && owner.is_none_or(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
