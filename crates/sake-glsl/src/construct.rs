@@ -12,7 +12,7 @@ fn cut(mut parts: Vec<Expr>, total: usize, wanted: usize) -> Result<Vec<Expr>, R
     let last = parts.pop().ok_or(Refused::Invalid)?;
     let before = total.saturating_sub(usize::from(last.kind.components()));
     let used = wanted.checked_sub(before).filter(|&used| used > 0).ok_or(Refused::Invalid)?;
-    let kind = Kind::of_components(used).ok_or(Refused::Invalid)?;
+    let kind = Kind::sized(last.kind, used).ok_or(Refused::Invalid)?;
     let letters = "xyzw".chars().take(used).collect();
     parts.push(Expr { node: Node::Pick(Box::new(last), letters), kind });
     Ok(parts)

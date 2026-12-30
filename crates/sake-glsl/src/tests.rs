@@ -236,3 +236,29 @@ fn samplers_are_only_the_arguments_of_texture2d() {
     let linked = pair("void main() { gl_Position = gl_Vertex; }", "uniform vec4 a; uniform sampler2D s; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, a.xy) + texture2D(s, a.zw); }").unwrap();
     builds(&linked);
 }
+
+/// ベクトルの型の名前と、成分の型と数。
+fn vector() -> impl Strategy<Value = (&'static str, Kind, u8)> {
+    let named = [("vec", Kind::Float), ("ivec", Kind::Int), ("bvec", Kind::Bool)];
+    (prop::sample::select(named.to_vec()), 2u8..=4).prop_map(|((name, base), size)| (name, base, size))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+
+    /// 成分の型が何のベクトルも、比べた答えは同じ長さの `bvec` で、命令になる。大小は `bvec` を受けない。
+    #[test]
+    fn vectors_of_every_base_are_compared((name, base, size) in vector(), comparison in prop::sample::select(crate::relational::COMPARISONS.to_vec())) {
+        let (called, _) = comparison;
+        let kind = Kind::sized(base, usize::from(size)).unwrap();
+        prop_assert_eq!((kind.base(), kind.components()), (base, size));
+        let held = format!("{name}{size}");
+        let text = format!("void main() {{ bvec{size} answer = {called}({held}(1), {held}(0)); gl_FragColor = vec4(any(answer) ? 1.0 : 0.0, all(not(answer)) ? 1.0 : 0.0, float({held}(1).x), 1.0); }}");
+        let linked = pair("void main() { gl_Position = gl_Vertex; }", &text);
+        if base != Kind::Bool || matches!(called, "equal" | "notEqual") {
+            prop_assert_eq!(linked.and_then(Linked::build).map(drop), Ok(()), "{}", text);
+        } else {
+            prop_assert_eq!(linked.map(drop), Err(Refused::Invalid), "{}", text);
+        }
+    }
+}
