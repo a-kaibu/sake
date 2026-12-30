@@ -1,6 +1,6 @@
 //! Direct3D 9 のオブジェクトの種類の関数の表の証明。Windows 実機との照合は guest/d3d9init.c の縦断試験。
 
-use super::super::declaration::Declaration;
+use sake_d3d9_core::d3d9::declaration::Declaration;
 use super::{Buffer, ComKind, Kind, Shader, Stage, Surface};
 use sake::guest::Va;
 
