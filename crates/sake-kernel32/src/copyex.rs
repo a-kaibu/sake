@@ -18,8 +18,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use crate::relocate::{copied, Pair, copy_error, guarded, read_pair};
-use sake::win::kernel32::stat::file_time;
-use sake::win::kernel32::{Kernel32, notify};
+use sake::win::kernel32::{Kernel32, notify, stat::file_time};
 use sake::win::kernel32::copyex::{Job, Progress};
 use crate::secured::Doing;
 use sake::win::kernel32::look::marks_of_name;
@@ -28,7 +27,8 @@ use sake::win::args::Flags;
 use crate::folders::Chars;
 use crate::look::length_of;
 use crate::mapping::backed::{USER_MAPPED_FILE, held};
-use crate::open::{obstacle_error, register};
+use crate::open::register;
+use sake_winfiles::files::obstacle_error;
 use crate::link::same_file;
 
 /// 関数の表。

@@ -16,6 +16,7 @@ pub use sake_kernel32_core::handles::FileKey;
 use sake_host::{FoldedPath, Namespace};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
+use sake_winapi::error::WinError;
 
 use crate::attributes::Marks;
 use crate::stamps::{Stamp, Stamps};
@@ -138,4 +139,16 @@ impl Files {
         self.open.values().map(|file| Held { token: file.token.0, path: file.path.clone(), read: file.opening.reads_host(), write: file.opening.access.write })
     }
 
+}
+
+/// 開けない訳 `obstacle` の最後のエラー。
+///
+/// # 契約
+/// - 後: 共有の衝突は ERROR_SHARING_VIOLATION、消えるのを待つファイルは ERROR_ACCESS_DENIED @test(sake::guests closedel::the_default_host_matches_windows) @kani(create_file_obstacles)
+#[must_use]
+pub const fn obstacle_error(obstacle: Obstacle) -> WinError {
+    match obstacle {
+        Obstacle::Sharing => WinError::SHARING_VIOLATION,
+        Obstacle::Vanishing => WinError::ACCESS_DENIED,
+    }
 }
