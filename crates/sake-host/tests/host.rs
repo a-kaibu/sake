@@ -157,5 +157,10 @@ fn a_filled_payload_holds_what_was_written() {
         Ok::<(), ()>(())
     });
     assert_eq!(filled.map(|payload| payload.bytes().to_vec()), Ok(b"sake".to_vec()));
+    let large = sake_host::Payload::filled(1 << 13, |bytes| {
+        bytes.fill(7);
+        Ok::<(), ()>(())
+    });
+    assert_eq!(large.map(|payload| payload.bytes().to_vec()), Ok(vec![7; 1 << 13]));
     assert!(sake_host::Payload::filled(2, |_| Err("refused")).is_err_and(|why| why == "refused"));
 }
