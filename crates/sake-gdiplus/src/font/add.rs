@@ -4,7 +4,7 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{DataLength, GpCollection};
+use sake::win::args::GpCollection;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
@@ -19,9 +19,8 @@ use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_b
 use sake::win::{Answered, Pending, Reply, Whole, state};
 
 /// 書体を加える関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 1] = [
     api!(Gdiplus, "GdipPrivateAddFontFile", private_add_font_file),
-    api!(Gdiplus, "GdipPrivateAddMemoryFont", private_add_memory_font),
 ];
 
 /// 加えるファイルの読み込みが終端した。中身の族を集まりに加え、ファイルを閉じて答えを返す。
@@ -76,25 +75,5 @@ fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (Gp
         }
         Err(Unstarted::Unopenable) => ctx.fail(WinError::ACCESS_DENIED, Status::GenericError.code()),
         Err(Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, GdiplusCase::UnopenableFontFile)),
-    }
-}
-
-/// `GdipPrivateAddMemoryFont(集まり, 中身, 大きさ)`。
-///
-/// # 契約
-/// - 拒む: [`add_faces`] の拒むもの
-/// - 後: 集まりか中身が NULL か、大きさが正でなければ InvalidParameter。他は中身の書体の族を加えて Ok (書体でなければ何も加えない) @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の面を加えた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va, DataLength)) -> Result<Reply, End>)]
-fn private_add_memory_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, font, size): (GpCollection, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "GdipPrivateAddMemoryFont";
-    if let Err(status) = objects::held_object::<Collection>(ctx, API, collection.0)? {
-        return Ok(status.reply());
-    }
-    let Some(size) = usize::try_from(size.0.cast_signed()).ok().filter(|size| *size > 0 && font.get() != 0) else { return Ok(Status::InvalidParameter.reply()) };
-    let read = abi::read_vec(ctx.process(), ctx.env(), font, size).or_fault()?;
-    match ctx.or_raise(read) {
-        Ok(bytes) => add_faces(ctx, API, collection.0, &bytes, false).map(|()| Status::Ok.reply()),
-        Err(reply) => Ok(reply),
     }
 }
