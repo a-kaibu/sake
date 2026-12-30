@@ -254,6 +254,7 @@ jobs:
     env:
       SAKE_DST_SEEDS: "1000"
       SAKE_DST_TIMING: "1"
+      SAKE_DST_SHARE_MAC_SLOW: "1"
       SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

@@ -76,30 +76,93 @@ proptest! {
     }
 }
 
-/// 組の実行ファイルのうち、`part` 番目の分を全て確かめる。
+/// 一つのゲストの種を、既存の試験の組に重複なく分ける。
+fn seed_part(seeds: std::ops::Range<u64>, part: usize) -> std::ops::Range<u64> {
+    assert!(part < PARTS);
+    let parts = u64::try_from(PARTS).unwrap();
+    let part = u64::try_from(part).unwrap();
+    let count = seeds.end.saturating_sub(seeds.start);
+    let (each, extra) = (count.div_euclid(parts), count.rem_euclid(parts));
+    let start = seeds.start.saturating_add(each.saturating_mul(part)).saturating_add(extra.min(part));
+    let end = start.saturating_add(each).saturating_add(u64::from(part < extra));
+    start..end
+}
+
+/// 一つの実行ファイルを、その種で確かめる。
+fn fixture(index: usize, name: &str, exe: &[u8], seeds: std::ops::Range<u64>, trace: bool) -> Result<(), String> {
+    let timing = trace.then(std::time::Instant::now);
+    let max_steps = std::cell::Cell::new(0);
+    if timing.is_some() {
+        eprintln!("dst mac start {index} {name} seeds={}..{}", seeds.start, seeds.end);
+    }
+    let result = explore(seeds.clone(), Invariance::Schedule, |plan| {
+        let ran = execute(exe, plan)?;
+        if trace {
+            max_steps.set(max_steps.get().max(ran.steps));
+        }
+        Ok(ran)
+    });
+    if let Some(start) = timing {
+        eprintln!("dst mac end {index} {name} seeds={}..{} elapsed_ms={} max_steps={}", seeds.start, seeds.end, start.elapsed().as_millis(), max_steps.get());
+    }
+    result.map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))
+}
+
+/// 全件を走らせる毎朝の検査だけで分担する。種を指定した再現と、試験を選ぶ通常の CI は従来の組を守る。
+fn shared_seeds(seeds: std::ops::Range<u64>, part: usize, nightly: bool, replay: bool) -> Option<std::ops::Range<u64>> {
+    (nightly && !replay).then(|| seed_part(seeds, part))
+}
+
+/// thread_both は 300 万回のループを持つため、全件の検査では既存の四つの試験で種を分担する。
 fn holds(part: usize) -> Result<(), String> {
     let all = sake_testkit::mac::dynamic_files()?;
     let seeds = sake_dst::seeds(SEEDS)?;
     let trace = std::env::var_os("SAKE_DST_TIMING").is_some();
+    let nightly = std::env::var_os("SAKE_DST_SHARE_MAC_SLOW").is_some();
+    let replay = std::env::var_os("SAKE_DST_SEED").is_some();
+    let shared = shared_seeds(seeds.clone(), part, nightly, replay);
+    let slow_index = if let Some(shared) = shared {
+        let mut slow = all.iter().enumerate().filter(|(_, (name, _, _))| *name == "thread_both");
+        let (index, (name, exe, _)) = slow.next().ok_or("thread_both が無い")?;
+        if slow.next().is_some() {
+            return Err("thread_both が重複している".to_owned());
+        }
+        if !shared.is_empty() {
+            fixture(index, name, exe, shared, trace)?;
+        }
+        Some(index)
+    } else {
+        None
+    };
     for (index, (name, exe, _)) in all.iter().enumerate().skip(part).step_by(PARTS) {
-        let timing = trace.then(std::time::Instant::now);
-        let max_steps = std::cell::Cell::new(0);
-        if timing.is_some() {
-            eprintln!("dst mac start {index} {name}");
+        if Some(index) != slow_index {
+            fixture(index, name, exe, seeds.clone(), trace)?;
         }
-        let result = explore(seeds.clone(), Invariance::Schedule, |plan| {
-            let ran = execute(exe, plan)?;
-            if trace {
-                max_steps.set(max_steps.get().max(ran.steps));
-            }
-            Ok(ran)
-        });
-        if let Some(start) = timing {
-            eprintln!("dst mac end {index} {name} elapsed_ms={} max_steps={}", start.elapsed().as_millis(), max_steps.get());
-        }
-        result.map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))?;
     }
     Ok(())
+}
+
+#[test]
+fn shared_seeds_are_covered_once_in_order() {
+    for seeds in [0..0, 0..1, 0..6, 0..1000, 42..43, u64::MAX.saturating_sub(11)..u64::MAX] {
+        let actual: Vec<_> = (0..PARTS).flat_map(|part| seed_part(seeds.clone(), part)).collect();
+        assert_eq!(actual, seeds.collect::<Vec<_>>());
+    }
+    let whole = 0..u64::MAX;
+    let ranges: Vec<_> = (0..PARTS).map(|part| seed_part(whole.clone(), part)).collect();
+    assert_eq!(ranges.first().unwrap().start, whole.start);
+    assert_eq!(ranges.last().unwrap().end, whole.end);
+    assert!(ranges.windows(2).all(|pair| pair[0].end == pair[1].start));
+}
+
+#[test]
+fn only_full_nightly_exploration_shares_seeds() {
+    for part in 0..PARTS {
+        assert_eq!(shared_seeds(0..6, part, false, false), None);
+        assert_eq!(shared_seeds(42..43, part, false, true), None);
+        assert_eq!(shared_seeds(42..43, part, true, true), None);
+        assert_eq!(shared_seeds(0..1000, part, true, false), Some(seed_part(0..1000, part)));
+    }
 }
 
 macro_rules! parts {
