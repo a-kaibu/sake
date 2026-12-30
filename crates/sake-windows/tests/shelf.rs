@@ -122,7 +122,7 @@ include!("../../sake/tests/common/x64sources.rs");
 
 /// ゲストの行 `line` が関数 `name` を呼ぶか、呼ぶための番地を名前で引くか。
 fn calls(line: &str, name: &str) -> bool {
-    line.contains(&format!("{name}(")) || (line.contains("GetProcAddress(") && line.contains(&format!("\"{name}\"")))
+    line.contains(&format!("{name}(")) || ((line.contains("GetProcAddress(") || line.contains("found(module,")) && line.contains(&format!("\"{name}\"")))
 }
 
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。

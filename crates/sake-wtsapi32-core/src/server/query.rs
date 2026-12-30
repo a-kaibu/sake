@@ -3,7 +3,7 @@
 use sake_advapi32_core::account::{MACHINE_NAME, USER_NAME};
 use sake_kernel32_core::sessions::{Asked, Clock, Form, Listing, Names, Refusal, Server, Told, query};
 use sake_save::Save;
-use sake_winapi::args::Number;
+use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::portable::WordOut;
@@ -58,7 +58,7 @@ pub struct Listed {
 }
 
 impl<const WIDE: bool> Operation for Enumerate<WIDE> {
-    type Args = (Va, Number, Number, WordOut, Va);
+    type Args = (Handle, Number, Number, WordOut, Va);
     type State<'a> = Querying<'a>;
     type Ask = Block;
     type Next = Listed;
@@ -124,7 +124,7 @@ const fn refused(refusal: Refusal) -> WinError {
 }
 
 impl<const WIDE: bool> Operation for Query<WIDE> {
-    type Args = (Va, Number, Number, WordOut, Va);
+    type Args = (Handle, Number, Number, WordOut, Va);
     type State<'a> = Querying<'a>;
     type Ask = Block;
     type Next = Queried;
