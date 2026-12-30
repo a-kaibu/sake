@@ -16,17 +16,4 @@ impl Dxgi {
     pub(crate) fn answers_ten(&self, device: Id) -> Result<bool, End> {
         Ok(self.object(device)?.held().len() > 1)
     }
-
-    /// 文脈 `id` の呼び出しが効かないか。効かない呼び出しは状態が残らず、描く・写す・消す命令は行わない。
-    ///
-    /// D3D10 の装置の ID3D11DeviceContext は効かない (guest/d3d10ghost.golden・d3d10pipe.golden)。D3D11 の装置は、D3D10 の形の
-    /// 状態が入っている間は D3D11 の文脈が、他の間は D3D10 の面が効かない (guest/d3d11ctxten.golden)。
-    pub(super) fn detached(&self, id: Id) -> Result<bool, End> {
-        lookup::detached(&self.objects, id).map_err(|halt| ended("ID3D11DeviceContext", halt))
-    }
-
-    /// 面 `this` の文脈が、内容を変える命令を捨てるか。
-    pub(super) fn drops(&self, api: &'static str, this: u32) -> Result<bool, End> {
-        self.detached(self.context(api, this)?)
-    }
 }
