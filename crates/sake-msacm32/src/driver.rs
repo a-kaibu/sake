@@ -70,7 +70,7 @@ impl Msacm32 {
     /// - 後: 流れは変換している駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
     fn behind(&self, object: u32) -> Option<Place> {
         let open = self.open.get(&object).copied();
-        Place::listed(object).or(open).or_else(|| self.streams.get(&object).map(super::stream::Stream::place))
+        Place::listed(object).or(open).or_else(|| self.streams.get(&object).map(|stream| stream.place))
     }
 }
 
