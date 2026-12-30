@@ -173,15 +173,6 @@ pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
     Ok(true)
 }
 
-/// 呼んだスレッドの既定の IME のウィンドウ `hwnd` を持つウィンドウ (スレッドの最初の一番上のウィンドウ、GetParent の答え)。
-///
-/// # 契約
-/// - 拒む: [`is_own`] の拒むものなら `Unsupported`。`hwnd` が既定の IME のウィンドウでなければ `None`
-/// - 後: 持ち主 @test(sake::guests dlgplain::the_default_host_matches_windows)
-pub(super) fn holder(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<Option<Hwnd>, End> {
-    Ok(if is_own(ctx, hwnd)? { ctx.dll().ime_owner(ctx.thread()) } else { None })
-}
-
 /// GetWindowLongW の答え。
 ///
 /// # 契約
