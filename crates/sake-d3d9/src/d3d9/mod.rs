@@ -19,7 +19,6 @@ mod draw;
 mod factory;
 mod image;
 mod indexed;
-mod level;
 mod made;
 mod needs;
 mod object;
@@ -27,7 +26,6 @@ mod perf;
 mod present;
 #[cfg(kani)]
 mod proofs;
-mod rendertarget;
 mod reset;
 mod state;
 mod stretch;

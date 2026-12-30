@@ -1,0 +1,5 @@
+--- guest/x64sfc.golden
++++ windows-2025/x64sfc
+@@ -3 +3 @@
+-C:\sake-none\missing.dll result=0x00000000 error=0x00000005
++C:\sake-none\missing.dll result=0x00000000 error=0x00000002

@@ -28,7 +28,7 @@ pub struct Name {
 }
 
 /// 定数バッファ。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Buffer {
     /// 名前。
     pub name: Name,
@@ -45,7 +45,7 @@ pub struct Buffer {
 }
 
 /// 変数。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Variable {
     /// 名前。
     pub name: Name,
@@ -68,7 +68,7 @@ pub struct Variable {
 }
 
 /// 型。同じ記録を指す型も、使われる所ごとに別の番号になる。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Type {
     /// 区画の中の記録の位置。型が同じかはこれで決まる。
     pub at: u32,
@@ -91,7 +91,7 @@ pub struct Type {
 }
 
 /// 割り当て。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Binding {
     /// 名前。
     pub name: Name,
@@ -102,7 +102,7 @@ pub struct Binding {
 }
 
 /// 反映の情報。
-#[derive(Debug, Default, Save)]
+#[derive(Clone, Debug, Default, Save)]
 pub struct Resources {
     /// 作り手の名前の位置。
     pub creator: Option<Place>,

@@ -89,9 +89,9 @@ process_globals = []
 
 [component.sake-bench]
 about = "性能を数で守るゲート (開発の道具 `sake-bench`): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
-dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows"]
+dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows", "serde_json"]
 unsafe = false
-host_io = ["build.rs", "src/command.rs", "src/command/files.rs", "src/command/summary.rs", "src/main.rs"]
+host_io = ["build.rs", "src/command.rs", "src/command/files.rs", "src/command/summary.rs", "src/main.rs", "src/report.rs", "src/sites.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
@@ -177,7 +177,7 @@ process_globals = []
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num"]
+dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-num", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -905,10 +905,10 @@ process_globals = []
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
 dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered"]
 unsafe = true
-host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs", "tests/node.rs"]
+host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs"]
 io_paths = ["crate::imports"]
 real_time = []
-thread_locals = ["src/engine.rs", "src/exports.rs"]
+thread_locals = ["src/engine.rs", "src/engine/lent.rs", "src/exports.rs"]
 process_globals = []
 swappable = 10
 calculations = 18
@@ -1321,7 +1321,7 @@ process_globals = []
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-core", "sake-raster", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "sake-core", "sake-gdi32-core", "sake-ordered", "sake-raster", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

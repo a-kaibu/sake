@@ -5,6 +5,7 @@
 
 mod destroy;
 mod face;
+use crate::ddraw::faces::Interfaced as _;
 use destroy::destroy;
 pub(super) use face::{new_object, core_of, counted, draw_version, surface_version, draw_face, surface_face, texture_face, gamma_face};
 
@@ -209,7 +210,7 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
     let owner = first.map(|known| counted(ctx.dll(), known)).absent(Absent::Unset, this);
     let made = new_object(ctx, version.interface(), Kind::Direct3d { owner, version })?;
     set_refs(ctx.dll_mut(), made, 0);
-    super::api::body_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made)?;
+    super::faces::kept(super::api::body_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made))?;
     ctx.set_last_error(sake::win::WinError::SUCCESS)?;
     Ok(made)
 }

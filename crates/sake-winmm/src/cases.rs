@@ -66,7 +66,6 @@ sake::cases! {
         UnmeasuredMciDevice = "開いていない装置の番号への測っていない命令",
         UnmeasuredMciFlags = "測っていない MCI の命令の旗か値",
         UnmeasuredMciNotify = "測っていない MCI の命令への知らせ",
-        UnmeasuredMciText = "測っていない大きさか番号の mciGetErrorStringW",
         UnmeasuredMciWord = "測っていない MCI の命令の語",
         UnmeasuredMixerCapsSize = "測っていない大きさの MIXERCAPSA",
         UnmeasuredMixerLineSize = "測っていない大きさの MIXERLINEA",

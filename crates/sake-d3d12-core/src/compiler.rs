@@ -8,6 +8,7 @@ pub mod blob;
 pub mod cases;
 pub mod container;
 pub mod parts;
+pub mod reflect;
 
 /// D3DERR_INVALIDCALL。
 pub const INVALID_CALL: u32 = 0x8876_086C;

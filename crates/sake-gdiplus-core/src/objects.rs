@@ -102,6 +102,15 @@ pub fn give<T>(shelf: Shelf<'_, T>, guest: &mut Guest<'_>, object: T, out: Va) -
     Ok(answer(Status::Ok))
 }
 
+/// 物を作れなかった関数の答え: NULL を `out` へ書いて `status`。
+///
+/// # 契約
+/// - 後: NULL を書いて `status`。書けなければ access violation @test(sake_gdiplus_core::path::calls::tests::a_listed_path_is_refused_in_order)
+pub fn give_nothing(guest: &mut Guest<'_>, status: Status, out: Va) -> Result<Answer, Halt> {
+    guest.write(out, &[0; 4])?;
+    Ok(answer(status))
+}
+
 /// ゲストの `at` から `N` 個の 32 ビットの値を順に読む。
 ///
 /// # 契約

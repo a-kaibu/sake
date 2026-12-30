@@ -66,6 +66,13 @@ IMPORT HWND WINAPI GetLastActivePopup(HWND h);
 IMPORT HWND WINAPI FindWindowW(const WCHAR *cls, const WCHAR *title);
 IMPORT int WINAPI GetClassNameA(HWND h, char *name, int size);
 IMPORT int WINAPI GetWindowTextA(HWND h, char *text, int size);
+IMPORT int WINAPI GetWindowTextW(HWND h, WCHAR *text, int size);
+IMPORT int WINAPI GetWindowTextLengthA(HWND h);
+IMPORT int WINAPI GetWindowTextLengthW(HWND h);
+IMPORT BOOL WINAPI SetWindowTextA(HWND h, const char *text);
+IMPORT BOOL WINAPI SetWindowTextW(HWND h, const WCHAR *text);
+IMPORT BOOL WINAPI IsWindowUnicode(HWND h);
+IMPORT HWND WINAPI CreateWindowExA(DWORD ex_style, const char *class_name, const char *title, DWORD style, int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, void *param);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND h, DWORD *process);
 IMPORT BOOL WINAPI GetWindowPlacement(HWND h, WINDOWPLACEMENT *placement);
 IMPORT BOOL WINAPI SetWindowPos(HWND h, HWND after, int x, int y, int w, int height, UINT flags);
@@ -614,6 +621,28 @@ static BOOL WINAPI walk_ex_w(HWND h, const WCHAR *name, HANDLE data, LPARAM para
     return TRUE;
 }
 
+/* 題名の読み書き。W 版の関数で登録したクラスのウィンドウと、A 版のシステムのコントロール。 */
+static void titles(void) {
+    static const WCHAR wide[] = {'w', 'i', 'd', 'e', 0};
+    char narrow_text[16];
+    WCHAR wide_text[16];
+    HWND own = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 0, 0, 100, 100, NULL, NULL, GetModuleHandleW(NULL), NULL);
+    HWND label = CreateWindowExA(0, "STATIC", "first", 0x40000000u, 0, 0, 10, 10, own, NULL, GetModuleHandleW(NULL), NULL);
+    line("unicode_w", IsWindowUnicode(own));
+    line("unicode_a", IsWindowUnicode(label));
+    line("length_a", GetWindowTextLengthA(label));
+    line("set_a", SetWindowTextA(label, "second"));
+    line("get_a", GetWindowTextA(label, narrow_text, 16));
+    line("got_a", narrow_text[0] == 's' && narrow_text[5] == 'd' && narrow_text[6] == 0);
+    line("cut_a", GetWindowTextA(label, narrow_text, 4));
+    line("set_w", SetWindowTextW(own, wide));
+    line("length_w", GetWindowTextLengthW(own));
+    line("get_w", GetWindowTextW(own, wide_text, 16));
+    line("got_w", wide_text[0] == 'w' && wide_text[3] == 'e' && wide_text[4] == 0);
+    line("gone_a", GetWindowTextA(NULL, narrow_text, 16));
+    DestroyWindow(own);
+}
+
 static void properties(void) {
     HWND own = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 0, 0, 100, 100, NULL, NULL, GetModuleHandleW(NULL), NULL);
     static const WCHAR two[] = {'t', 'w', 'o', 0};
@@ -678,6 +707,7 @@ void entry(void) {
     copies();
     layouts();
     properties();
+    titles();
     DestroyWindow(window);
     ExitProcess(42);
 }
