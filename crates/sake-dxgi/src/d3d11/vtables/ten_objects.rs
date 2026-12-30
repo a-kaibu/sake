@@ -115,8 +115,8 @@ pub static ID3D10BLENDSTATE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10BlendState1::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10BlendState1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10BlendState1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10BlendState1::GetDesc", blend_desc10)),
-        Slot::Api(api!(D3d11, "ID3D10BlendState1::GetDesc1", blend_desc101)),
+        Slot::Api(api!(D3d11, "ID3D10BlendState1::GetDesc", narrow pure(described) blend_desc10)),
+        Slot::Api(api!(D3d11, "ID3D10BlendState1::GetDesc1", narrow pure(described) blend_desc101)),
     ],
 };
 
@@ -132,7 +132,7 @@ pub static ID3D10DEPTHSTENCILSTATE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10DepthStencilState::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10DepthStencilState::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10DepthStencilState::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10DepthStencilState::GetDesc", depth_desc)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilState::GetDesc", narrow pure(described) depth_desc)),
     ],
 };
 
@@ -148,7 +148,7 @@ pub static ID3D10RASTERIZERSTATE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10RasterizerState::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10RasterizerState::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10RasterizerState::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10RasterizerState::GetDesc", raster_desc)),
+        Slot::Api(api!(D3d11, "ID3D10RasterizerState::GetDesc", narrow pure(described) raster_desc)),
     ],
 };
 
@@ -164,7 +164,7 @@ pub static ID3D10SAMPLERSTATE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10SamplerState::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10SamplerState::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10SamplerState::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10SamplerState::GetDesc", sampler_desc)),
+        Slot::Api(api!(D3d11, "ID3D10SamplerState::GetDesc", narrow pure(described) sampler_desc)),
     ],
 };
 
