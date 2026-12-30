@@ -71,7 +71,7 @@ impl Carry<Comctl32> for Call {
                 let args = vec![Arg::Value(parent.0), Arg::Value(WM_NOTIFY), Arg::Value(id), Arg::Block(block)];
                 return call(ctx, "SendMessageA", args, keep.then()).map(Carried::Later);
             }
-            Self::Send { to, hwnd, message, args: (wparam, lparam) } => {
+            Self::Send { to, hwnd, message, wparam, lparam } => {
                 let name = match to {
                     Forward::Send => "SendMessageA",
                     Forward::Default => "DefWindowProcA",

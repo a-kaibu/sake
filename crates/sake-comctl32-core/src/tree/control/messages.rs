@@ -75,7 +75,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     match number {
         wm::CREATE => return create(state, message, facts),
         wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY => {
-            return Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, args: (wparam, lparam) }, Next::Returned));
+            return Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned));
         }
         wm::NC_DESTROY => {
             let Some(control) = state.trees.0.remove(&hwnd) else {
@@ -126,7 +126,7 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
 pub(super) fn fonted(state: View<'_>, hwnd: sake_winapi::args::Hwnd, font: u32) -> Stepped {
     let control = held(state.trees, hwnd)?;
     control.font = font;
-    Ok(Step::Ask(Call::Send { to: Forward::Send, hwnd: control.parent, message: wm::NOTIFY_FORMAT, args: (hwnd.0, NF_QUERY) }, Next::Formatted))
+    Ok(Step::Ask(Call::Send { to: Forward::Send, hwnd: control.parent, message: wm::NOTIFY_FORMAT, wparam: hwnd.0, lparam: NF_QUERY }, Next::Formatted))
 }
 
 /// 親の答えた知らせの形。

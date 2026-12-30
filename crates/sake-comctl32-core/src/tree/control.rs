@@ -108,8 +108,10 @@ pub enum Call {
         hwnd: Hwnd,
         /// 番号。
         message: u32,
-        /// wParam と lParam。
-        args: (u32, u32),
+        /// wParam。
+        wparam: u32,
+        /// lParam。
+        lparam: u32,
     },
     /// 縦のスクロールバーの様式を付けるか外す。
     Scrollbar {
