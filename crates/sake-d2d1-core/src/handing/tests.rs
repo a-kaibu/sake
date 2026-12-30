@@ -62,10 +62,8 @@ fn settings_are_exchanged() {
     assert_eq!(first, Ok(vec![0x1001, 0x1001]));
     let second = run::<SetTextRenderingParams>(&mut world, &mut memory, (TARGET, Va::new(0x2000)));
     assert_eq!(second, Ok(vec![0x2001, 0x2001, 0x1002, 0x1002]));
-    let block = run::<SetBlockParams>(&mut world, &mut memory, (BLOCK, Va::new(0x1000)));
-    assert_eq!(block, Ok(vec![0x1001]));
-    let cleared = run::<SetBlockParams>(&mut world, &mut memory, (BLOCK, Va::new(0)));
-    assert_eq!(cleared, Ok(vec![0x1002]));
+    let block = [0x1000, 0].map(|params| run::<SetBlockParams>(&mut world, &mut memory, (BLOCK, Va::new(params))));
+    assert_eq!(block, [Ok(vec![0x1001]), Ok(vec![0x1002])]);
     assert!(run::<SetTextRenderingParams>(&mut world, &mut memory, (BLOCK, Va::new(0))).is_err());
     assert!(run::<SetBlockParams>(&mut world, &mut memory, (TARGET, Va::new(0))).is_err());
 }
