@@ -81,6 +81,8 @@ width_shaped! {
     IeProxyOut,
     /// SCRIPT_TABDEF を指す引数。タブの位置の番地の欄の幅が違う。
     TabDefAt,
+    /// BP_PAINTPARAMS を指す引数。番地の欄の幅が違う。
+    PaintParamsAt,
     /// FDSA の番地。配列の番地の欄の大きさが違うので、全体の長さと後の欄の場所が幅で違う。
     FdsaAt,
     /// URL_COMPONENTS の番地。番地の欄の幅で、欄の場所と全体の長さが違う。

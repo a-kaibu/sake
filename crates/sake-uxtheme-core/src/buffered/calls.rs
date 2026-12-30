@@ -12,9 +12,11 @@ use sake_winapi::args::{Bool32, BufferFormat, Hdc, PaintBuffer};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
+use sake_winapi::portable::{HandleOut, PaintParamsAt};
+use sake_winapi::word::Word;
 
 use super::paints::{Buffered, Paint, Surface};
-use super::{PARAMS_SIZE, dib_size, entered, form, handle, left, pieces};
+use super::{Params, dib_size, entered, form, handle, left, pieces};
 use crate::cases::UxthemeCase;
 use crate::themes::Themes;
 
@@ -56,6 +58,24 @@ const fn words(bytes: [u8; 16]) -> [u32; 4] {
     [u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), u32::from_le_bytes([i, j, k, l]), u32::from_le_bytes([m, n, o, p])]
 }
 
+/// NULL でない BP_PAINTPARAMS。
+fn params_at(guest: &mut Guest<'_>, at: PaintParamsAt) -> Result<Option<Params>, Halt> {
+    if at.at().get() == 0 {
+        return Ok(None);
+    }
+    let mut bytes = [0u8; 24];
+    match at.width() {
+        Word::Narrow => {
+            let narrow = refuse_fault(guest.read::<16>(at.at()), UxthemeCase::UnreadablePaintParams)?;
+            for (to, from) in bytes.iter_mut().zip(narrow) {
+                *to = from;
+            }
+        }
+        Word::Wide => bytes = refuse_fault(guest.read::<24>(at.at()), UxthemeCase::UnreadablePaintParams)?,
+    }
+    super::params(at.width(), bytes).map(Some).ok_or(Halt::Refused(UxthemeCase::UnreadablePaintParams.into()))
+}
+
 /// NULL でないポインタの RECT。
 pub(super) fn rect_at(guest: &mut Guest<'_>, at: u32) -> Result<Option<Rect<i32>>, Halt> {
     Ok(read_16(guest, at)?.map(|bytes| {
@@ -94,7 +114,7 @@ impl<S> Ask for Open<S> {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Beginning {
     /// DC を書く所。
-    dc: Va,
+    dc: HandleOut,
     /// 写す先の DC。
     target: u32,
     /// 写す先の四角。
@@ -111,27 +131,28 @@ pub struct Beginning {
 pub struct Begin<S>(PhantomData<S>);
 
 impl<S: Surface + 'static> Operation for Begin<S> {
-    type Args = (Hdc, Va, BufferFormat, Va, Va);
+    type Args = (Hdc, Va, BufferFormat, PaintParamsAt, HandleOut);
     type State<'a> = Paints<'a, S>;
     type Ask = Open<S>;
     type Next = Beginning;
 
     fn start(mut view: Paints<'_, S>, (target, rect, format, params, dc): Self::Args) -> Result<Step<Open<S>, Beginning>, Halt> {
         view.themes.called();
-        if dc.get() == 0 {
+        if dc.at().get() == 0 {
             return Ok(Step::Done(Answer::new(0)));
         }
+        view.buffered.inits = Some(view.buffered.inits.absent(Absent::Omitted, 0));
         let area = rect_at(&mut view.guest, rect.get())?.filter(|area| !area.is_empty());
-        let params = read_16(&mut view.guest, params.get())?.map(words);
-        let [size, _, exclude, blend] = params.absent(Absent::Omitted, [PARAMS_SIZE, 0, 0, 0]);
-        let (Some(area), Some(form), true, true) = (area, form(format.0), target.0 != 0, size == PARAMS_SIZE) else {
-            answer_at(&mut view.guest, dc, &0u32.to_le_bytes())?;
+        let params = params_at(&mut view.guest, params)?;
+        let Params { sized, exclude, blend } = params.absent(Absent::Omitted, Params { sized: true, exclude: 0, blend: 0 });
+        let (Some(area), Some(form), true, true) = (area, form(format.0), target.0 != 0, sized) else {
+            answer_at(&mut view.guest, dc.at(), &dc.encoded(0))?;
             return Ok(Step::Done(cleared(0)));
         };
         let exclude = rect_at(&mut view.guest, exclude)?;
         let blend = if blend == 0 { None } else { Some(u32::from_le_bytes(refuse_fault(view.guest.read::<4>(Va::new(blend)), UxthemeCase::UnreadablePaintParams)?)) };
         if exclude.is_some_and(Rect::is_empty) {
-            answer_at(&mut view.guest, dc, &0u32.to_le_bytes())?;
+            answer_at(&mut view.guest, dc.at(), &dc.encoded(0))?;
             return Ok(Step::Done(cleared(0)));
         }
         let size = dib_size(form, area).ok_or(Halt::Refused(UxthemeCase::PaintAreaTooLarge.into()))?;
@@ -147,7 +168,7 @@ impl<S: Surface + 'static> Operation for Begin<S> {
         let made = handle(view.buffered.begun).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
         view.buffered.begun = view.buffered.begun.saturating_add(1);
         view.buffered.paints.insert(made, Paint { target, area, exclude, blend, form, surface });
-        answer_at(&mut view.guest, dc, &shown.to_le_bytes())?;
+        answer_at(&mut view.guest, dc.at(), &dc.encoded(shown))?;
         Ok(Step::Done(cleared(made)))
     }
 }
@@ -220,22 +241,27 @@ impl<S: Surface + 'static> Operation for End<S> {
 /// # Errors
 ///
 /// 無い。
-pub const fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
+pub fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     view.themes.called();
-    view.buffered.inits = entered(view.buffered.inits);
+    let before = view.buffered.inits.absent(Absent::Omitted, 0);
+    view.buffered.inits = Some(entered(before));
     Ok(cleared(S_OK))
 }
 
-/// `BufferedPaintUnInit()`。BufferedPaintInit の数が残っていなければ E_FAIL。
+/// `BufferedPaintUnInit()`。BufferedPaintInit の数が残っていなければ E_FAIL。BufferedPaintInit も BeginBufferedPaint もまだ呼んでいない
+/// プロセスでは、最後のエラーを変えない (guest/uxuninit.c・guest/uxunbegin.c)。他は 0 にする。
 ///
 /// # Errors
 ///
 /// 無い。
 pub const fn un_init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     view.themes.called();
-    let result = match left(view.buffered.inits) {
+    let Some(inits) = view.buffered.inits else {
+        return Ok(Answer::new(E_FAIL));
+    };
+    let result = match left(inits) {
         Some(remaining) => {
-            view.buffered.inits = remaining;
+            view.buffered.inits = Some(remaining);
             S_OK
         }
         None => E_FAIL,
