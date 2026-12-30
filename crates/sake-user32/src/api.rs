@@ -128,9 +128,7 @@ pub const WS_VISIBLE: u32 = 0x1000_0000;
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// 名前の長さの上限 (クラスの名前と題名)。
 pub(super) const NAME_LIMIT: usize = 256;
-/// システムのウィンドウクラスの名前 (大文字)。
-pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
-    [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
+pub(super) use sake_user32_core::findwindow::SYSTEM_CLASSES;
 
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]

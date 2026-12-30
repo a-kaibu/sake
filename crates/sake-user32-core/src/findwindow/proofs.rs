@@ -1,7 +1,7 @@
 //! FindWindowA の題の比べ方 (`folded_title`) の性質。ウィンドウの選び方と Windows 実機との照合は guest/findwin.c の縦断試験。
 
 use super::folded_title;
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
 
 /// 1252 の題: ASCII の 2 バイトなら ASCII の大文字にした単位で、二つの題の畳んだ形が等しいのは大文字と小文字を
 /// 区別せずに等しいときだけ。ASCII でないバイトがあっても表の文字にして畳み、同じ長さの単位になる。

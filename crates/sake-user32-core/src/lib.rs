@@ -62,6 +62,7 @@ pub mod minmax;
 pub mod fixed;
 pub mod flash;
 pub mod focus;
+pub mod findwindow;
 pub mod frames;
 pub mod metrics;
 pub mod monitors;
