@@ -1,11 +1,9 @@
 //! IDirect3DDevice9::Present と GetRasterStatus。
 
-use sake_d3d9_core::common::beam::Refresh;
 use sake::guest::Va;
-use sake::win::args::{ComObject, Flags, Index};
+use sake::win::args::{ComObject, Flags};
 use sake::win::args::Hwnd;
-use super::adapter::TABLES;
-use super::image::{Pixels, put_words};
+use super::image::Pixels;
 use sake_d3d9_core::d3d9::present::FLIP;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -13,7 +11,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_d3d9_core::common::beam::raster_status;
 use sake::win::error::WinError;
 use sake::win::state;
 
@@ -112,40 +109,4 @@ fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
     }
     d3d.chain_mut(api, this)?.backs.flip = Some(flip);
     Ok(())
-}
-
-/// 今の時刻の走査線の位置を `out` に書く。
-///
-/// # 契約
-/// - 拒む: 書けない出力先なら `api` の `End`
-/// - 後: 今の時刻の [`raster_status`] で D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<Reply, End>)]
-fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<Reply, End> {
-    let words = raster_status(ctx.now().nanos(), Refresh(TABLES.display_mode[2])).ok_or(sake::win::state("画面の更新の速さ"))?;
-    put_words(ctx, api, out, &words)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice9::GetRasterStatus。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: `chain` が 0 なら [`put_beam`]、他は何も書かず INVALIDCALL。最後のエラーは変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetRasterStatus";
-    ctx.dll().device(API, this.0)?;
-    if chain.0 == 0 { put_beam(ctx, API, out.get()) } else { Ok(Reply::Return(INVALIDCALL)) }
-}
-
-/// IDirect3DSwapChain9::GetRasterStatus。
-///
-/// # 契約
-/// - 拒む: スワップチェーンでないか、書けない出力先なら `End`
-/// - 後: [`put_beam`] @test(sake::guests d3d9chain::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_chain_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSwapChain9::GetRasterStatus";
-    ctx.dll().chain(API, this.0)?;
-    put_beam(ctx, API, out.get())
 }

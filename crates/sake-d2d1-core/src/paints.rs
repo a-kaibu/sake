@@ -22,11 +22,13 @@ use crate::drawing::{given, refused, words};
 mod layers;
 mod lines;
 mod pictures;
+mod rules;
 #[cfg(test)]
 mod tests;
 
 pub use layers::push_layer;
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
+pub use rules::{Renderer, draw_strikethrough, draw_underline};
 pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer, spread};
 
 /// D2DERR_INCOMPATIBLE_BRUSH_TYPES。
@@ -78,6 +80,12 @@ pub trait Painting: Targets + References {
     ///
     /// 単色でないブラシは測っていない。
     fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case>;
+    /// 描き手 `at` の描く先とブラシ。
+    ///
+    /// # Errors
+    ///
+    /// 描き手でない。
+    fn renderer(&self, at: u32) -> Result<Renderer, D2d1Case>;
 }
 
 /// 描く方法の借りる状態。

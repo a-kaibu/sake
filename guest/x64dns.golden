@@ -1,0 +1,101 @@
+nameA 1 nameW 0 validA 7b validU 7b validW 0
+same 1 1
+copyW t 1 n 4 f 2008 01020304
+equal 1
+copyU t 1 n 4 f 2010 01020304
+equal 2
+same 1c 1
+copyW t 1c n 10 f 2008 01000000000000000000000002000000
+equal 1
+copyU t 1c n 10 f 2010 01000000000000000000000002000000
+equal 2
+same 5 1
+copyW t 5 n 8 f 3008 [target.example.com]
+equal 1
+copyU t 5 n 8 f 3010 [target.example.com]
+equal 2
+same 27 1
+copyW t 27 n 8 f 3008 [target.example.com]
+equal 0
+copyU t 27 n 8 f 3010 [target.example.com]
+equal 2
+same 6 1
+copyW t 6 n 28 f 3008 [target.example.com][second.example.com]040000000500000006000000070000000800000000000000
+equal 1
+copyU t 6 n 28 f 3010 [target.example.com][second.example.com]040000000500000006000000070000000800000000000000
+equal 2
+same e 1
+copyW t e n 10 f 3008 [target.example.com][second.example.com]
+equal 1
+copyU t e n 10 f 3010 [target.example.com][second.example.com]
+equal 2
+same f 1
+copyW t f n 10 f 3008 [target.example.com]0a00000000000000
+equal 1
+copyU t f n 10 f 3010 [target.example.com]0a00000000000000
+equal 2
+same 10 1
+copyW t 10 n 20 f 3008 0200000000000000[target.example.com][second.example.com]0000000000000000
+equal 1
+copyU t 10 n 20 f 3010 0200000000000000[target.example.com][second.example.com]0000000000000000
+equal 2
+same 21 1
+copyW t 21 n 10 f 3008 [target.example.com]0100020050000000
+equal 1
+copyU t 21 n 10 f 3010 [target.example.com]0100020050000000
+equal 2
+same 23 1
+copyW t 23 n 28 f 3008 0100020000000000[target.example.com][target.example.com][target.example.com][second.example.com]
+equal 1
+copyU t 23 n 28 f 3010 0100020000000000[target.example.com][target.example.com][target.example.com][second.example.com]
+equal 2
+same 2e 1
+copyW t 2e n 2e f 3008 010000000000000000000000000000000000060000000000[target.example.com]6161616100000000000000000000
+equal 1
+copyU t 2e n 2e f 3010 010000000000000000000000000000000000060000000000[target.example.com]6161616100000000000000000000
+equal 2
+same 2f 1
+copyW t 2f n 16 f 3008 [target.example.com]0600000041414141000000000000
+equal 1
+copyU t 2f n 16 f 3010 [target.example.com]0600000041414141000000000000
+equal 2
+same f9 1
+copyW t f9 n 38 f 3008 [target.example.com][00000000][00000000][00000000]000000000000000000000000060006000600000000000000
+equal 0
+copyU t f9 n 38 f 3010 [target.example.com][00000000][00000000][00000000]000000000000000000000000060006000600000000000000
+equal 2
+same fa 1
+copyW t fa n 38 f 3008 [target.example.com][null][00000000][00000000]000000000000000000000000000006000600000000000000
+equal 0
+copyU t fa n 38 f 3010 [target.example.com][null][00000000][00000000]000000000000000000000000000006000600000000000000
+equal 2
+same 63 1
+copyW t 63 n 5 f 2008 4142434400
+equal 1
+copyU t 63 n 5 f 2010 4142434400
+equal 2
+keyed f9 38 38
+keyed f9 40 38
+keyed f9 48 38
+keyed f9 50 38
+keyed fa 38 38
+keyed fa 40 38
+keyed fa 48 38
+keyed fa 50 38
+set t 1 n 4 f 2008 01020304
+set t 1 n 4 f 8 09000000
+set t 5 n 8 f 1008 [target.example.com]
+detach 1 cut 1
+compare 0
+onlyA t 1 n 4 f 2008 01020304
+onlyB t 1 n 4 f 2008 09000000
+extractW 0
+extractW t 1 n 4 f 2009 01020304
+extractW t f n 16 f 2009 [mx]0a000000000000006d0078000000
+extractW t 10 n 18 f 2009 0200000000000000[ab][cd]
+extractW t 6 n 30 f 2009 [a][b]0100000002000000030000000400000005000000000000006100000062000000
+extractU 0
+extractU t 1 n 4 f 2011 01020304
+extractU t f n 13 f 2011 [mx]0a000000000000006d7800
+extractU t 10 n 18 f 2011 0200000000000000[ab][cd]
+extractU t 6 n 2c f 2011 [a][b]01000000020000000300000004000000050000000000000061006200

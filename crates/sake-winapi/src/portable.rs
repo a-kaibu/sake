@@ -44,7 +44,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, UrlComponentsAt, StringListAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, UrlComponentsAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -155,7 +155,7 @@ impl Portable for VaList {
 
 crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
-    CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
+    CodePageNumber, DataLength, GpBrush, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
     Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ErrorCode, HostLong, HostShort, InAddr, WsaVersion,
     AddressFamily, SocketKind, Protocol, SocketHandle, SockOptLevel, SockOptName, IoctlCode,
@@ -163,8 +163,8 @@ crate::portable_low! {
     InfoClass, ProviderType, CharByte, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
-    Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer,
-    GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
+    Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer, PropertyPage,
+    GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
     GlBits,
 }
 // HDRAWDIB は型の表でポインタの幅の符号付きの整数なので、64 ビットの全部を読み、下の 32 ビットの符号を広げた値だけを受ける。

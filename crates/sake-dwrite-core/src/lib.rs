@@ -28,6 +28,7 @@ pub mod justify;
 pub mod layout;
 pub mod levels;
 pub mod locales;
+pub mod mapping;
 pub mod marks;
 pub mod matching;
 pub mod measure;

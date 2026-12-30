@@ -12,6 +12,7 @@ use sake_winapi::alloc::{Allocate, Release};
 use sake_winapi::args::InfoClass;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::{Dns, DnsapiCase, case};
@@ -45,7 +46,7 @@ pub struct Extract<const WIDE: bool>(PhantomData<()>);
 #[derive(Clone, Debug, Save)]
 pub struct Extracting {
     message: Vec<u8>,
-    out: u32,
+    out: WordOut,
 }
 
 fn extraction(message: &[u8], wide: bool, state: &Dns<'_>) -> Result<Option<Extraction>, Halt> {
@@ -58,13 +59,13 @@ fn extraction(message: &[u8], wide: bool, state: &Dns<'_>) -> Result<Option<Extr
 }
 
 impl<const WIDE: bool> Operation for Extract<WIDE> {
-    type Args = (Va, MessageLength, Va);
+    type Args = (Va, MessageLength, WordOut);
     type State<'a> = Dns<'a>;
     type Ask = Allocate;
     type Next = Extracting;
 
     fn start(mut state: Dns<'_>, (message, length, out): Self::Args) -> Result<Step<Allocate, Extracting>, Halt> {
-        if message.get() == 0 || out.get() == 0 {
+        if message.get() == 0 || out.at().get() == 0 {
             return Err(case(DnsapiCase::UnreadableMessage));
         }
         let mut bytes = vec![0; usize::from(length.0)];
@@ -72,9 +73,9 @@ impl<const WIDE: bool> Operation for Extract<WIDE> {
         let Some(extraction) = extraction(&bytes, WIDE, &state)? else { return Ok(Step::Done(Answer::new(dns::INVALID_PARAMETER))) };
         let mut sizes = Vec::with_capacity(extraction.records.len());
         for record in &extraction.records {
-            sizes.push(sake_num::len32(record.block_length()).ok_or(case(DnsapiCase::HeapExhausted))?);
+            sizes.push(sake_num::len32(record.block_length(out.width())).ok_or(case(DnsapiCase::HeapExhausted))?);
         }
-        Ok(Step::Ask(Allocate(sizes), Extracting { message: bytes, out: out.get() }))
+        Ok(Step::Ask(Allocate(sizes), Extracting { message: bytes, out }))
     }
 
     fn resume(mut state: Dns<'_>, next: Extracting, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Extracting>, Halt> {
@@ -84,10 +85,10 @@ impl<const WIDE: bool> Operation for Extract<WIDE> {
         };
         for (index, (record, &at)) in records.iter().zip(&blocks).enumerate() {
             let after = blocks.get(index.saturating_add(1)).copied().absent(Absent::PastEnd, 0);
-            refuse_fault(state.guest.write(Va::new(at), &record.block(Placement { at, next: after })), DnsapiCase::UnwritableReceiver)?;
+            refuse_fault(state.guest.write(Va::new(at), &record.block(Placement { at, next: after }, next.out.width())), DnsapiCase::UnwritableReceiver)?;
         }
         let first = blocks.first().copied().absent(Absent::PastEnd, 0);
-        refuse_fault(state.guest.write(Va::new(next.out), &first.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
+        refuse_fault(state.guest.write(next.out.at(), &next.out.encoded(first)), DnsapiCase::UnwritableReceiver)?;
         let error = last_error.map(|error| match error {
             LastError::EmptyText => WinError::INVALID_PARAMETER,
             LastError::NoTranslation => WinError::code::<1113>(),

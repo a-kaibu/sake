@@ -1,17 +1,11 @@
 //! IDWriteFactory から IDWriteFactory3 の、[`sake_dwrite_core::factory::makers`] に貸すもの。
 
-use sake_dwrite_core::strings::STRING_LIMIT;
 use super::api::{created, works};
-use super::cases::DwriteCase;
 use super::first::Work;
 use super::held::referenced;
 use super::object::{Face, Kind};
 use super::{Dwrite, needs};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest as _};
-use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::state;
@@ -20,22 +14,6 @@ use sake_dwrite_core::factory::makers::{Makers, Table, Wanted};
 use sake_dwrite_core::locales::names::Found;
 use sake_save::Save;
 use core::fmt::Debug;
-
-/// 0 で終わる UTF-16 の文字列の引数を読む。
-///
-/// # 契約
-/// - 拒む: 0x100000 単位までに終わらなければ `End`
-/// - 後: 終わりの 0 を含めない単位の並び。読めなければ access violation の答え @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Va) -> Result<Result<Vec<u16>, Reply>, End>)]
-pub(super) fn string(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, at: Va) -> Result<Result<Vec<u16>, Reply>, End> {
-    let (process, place) = (ctx.process(), ctx.at());
-    match abi::read_wide(process, ctx.env(), at, STRING_LIMIT).or_raise(place)? {
-        Ok(Some(text)) => Ok(Ok(text.into_units())),
-        Ok(None) => Err(unsupported(api, DwriteCase::LongString)),
-        Err(reply) => Ok(Err(reply)),
-    }
-}
 
 /// 工場の方法に貸すオブジェクトの表と呼び出し元のメモリ。
 pub(super) fn makers<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Makers<'a> {

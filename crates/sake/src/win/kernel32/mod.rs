@@ -2,6 +2,7 @@
 
 pub mod atoms;
 pub mod collation;
+pub mod directories;
 pub mod conversions;
 pub mod images;
 pub mod owners;

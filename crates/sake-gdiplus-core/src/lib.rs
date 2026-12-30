@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod attributes;
+pub mod brush;
 pub mod cap;
 pub mod cases;
 pub mod format;

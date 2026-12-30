@@ -8,6 +8,12 @@
 //! - 最後のエラーは、COM の初期化ごとの一回目の呼び出しと、口の数 0 の成功で 0、0x8 (APPID) の成功で ERROR_MOD_NOT_FOUND。
 
 use sake_save::Save;
+use sake_winapi::args::Number;
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer as Told, Halt};
+
+use crate::cases::Ole32Case;
 
 #[cfg(kani)]
 mod proofs;
@@ -124,4 +130,45 @@ impl Security {
         self.asked = false;
         self.set = false;
     }
+}
+
+/// CO_E_NOTINITIALIZED。
+const CO_E_NOTINITIALIZED: u32 = 0x8004_01F0;
+
+/// `CoInitializeSecurity` が借りる状態。
+#[derive(Debug)]
+pub struct Securing<'a> {
+    /// プロセスの安全性の状態。
+    pub security: &'a mut Security,
+    /// 呼んだスレッドが COM を初期化している。
+    pub initialized: bool,
+}
+
+/// `CoInitializeSecurity(記述子, 口の数, 口の列, 予約, 認証の段, なりすましの段, 認証の列, 能力, 予約)`。
+///
+/// # 契約
+/// - 拒む: NULL でない記述子、口の数が 0 より大きく口の列がある呼び出しは `Unsupported`
+/// - 後: COM を初期化していなければ CO_E_NOTINITIALIZED (最後のエラーは変えない)。他は [`Security::initialize`] の答え @test(sake::guests comerrs::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒むもの。
+pub fn co_initialize_security(state: Securing<'_>, (descriptor, count, services, reserved, level, impersonation, _list, capabilities, reserved_last): (Va, Number, Va, Number, Number, Number, Va, Number, Number)) -> Result<Told, Halt> {
+    if !state.initialized {
+        return Ok(Told::new(CO_E_NOTINITIALIZED));
+    }
+    if descriptor.get() != 0 {
+        return Err(Halt::Refused(Ole32Case::SecurityDescriptor.into()));
+    }
+    let count = count.0.cast_signed();
+    if count > 0 && services.get() != 0 {
+        return Err(Halt::Refused(Ole32Case::SecurityServices.into()));
+    }
+    let request = Request { count, level: level.0, impersonation: impersonation.0, capabilities: capabilities.0, reserved: reserved.0 != 0 || reserved_last.0 != 0 };
+    let answer = state.security.initialize(request);
+    Ok(match answer.last_error {
+        None => Told::new(answer.result),
+        Some(ERROR_SUCCESS) => Told::fail(WinError::SUCCESS, answer.result),
+        Some(_) => Told::fail(WinError::MOD_NOT_FOUND, answer.result),
+    })
 }

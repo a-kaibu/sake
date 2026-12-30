@@ -5,6 +5,7 @@ use sake_net_core::dns::{Comparing, Shape, Slot, Strings, Typed, View, head_leng
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 
 use crate::{DnsapiCase, case};
 
@@ -12,8 +13,19 @@ use crate::{DnsapiCase, case};
 pub(crate) const LIMIT: usize = 0x1_0000;
 /// たどるレコードの数の上限。
 const MOST_RECORDS: usize = 0x400;
-/// DNS_RECORD の先頭の欄の大きさ。
-const HEAD: u32 = 24;
+/// DNS_RECORD の先頭の欄の大きさ (pNext、pName の後に 16 バイトの数の欄)。
+const fn head_size(width: Word) -> u32 {
+    width.size().wrapping_mul(2).wrapping_add(16)
+}
+
+/// `bytes` の位置 `at` の番地の幅の番地。4 GiB より上は読めないブロック。
+fn address(bytes: &[u8], at: usize, width: Word) -> Result<u32, Halt> {
+    let low = word(bytes, at);
+    if width == Word::Wide && word(bytes, at.saturating_add(4)) != 0 {
+        return Err(case(DnsapiCase::UnknownBlock));
+    }
+    Ok(low)
+}
 
 /// レコードの先頭の欄。
 #[derive(Debug, Clone, Copy)]
@@ -35,14 +47,18 @@ pub(crate) fn bytes(guest: &mut Guest<'_>, at: u32, length: usize) -> Result<Vec
 }
 
 /// レコード `at` の先頭の欄。
-pub(crate) fn header(guest: &mut Guest<'_>, at: u32) -> Result<Header, Halt> {
-    let raw = bytes(guest, at, 24)?;
-    let (words, _) = raw.as_chunks::<4>();
-    let &[next, name, typed, flags, ttl, reserved] = words else { return Err(case(DnsapiCase::UnknownBlock)) };
+pub(crate) fn header(guest: &mut Guest<'_>, at: u32, width: Word) -> Result<Header, Halt> {
+    let raw = bytes(guest, at, sake_num::host_len(head_size(width)))?;
+    let size = sake_num::host_len(width.size());
+    let next = address(&raw, 0, width)?;
+    let name = address(&raw, size, width)?;
+    let numbers = raw.get(size.saturating_mul(2)..).absent_default(Absent::PastEnd);
+    let (words, _) = numbers.as_chunks::<4>();
+    let &[typed, flags, ttl, reserved] = words else { return Err(case(DnsapiCase::UnknownBlock)) };
     let [kind_low, kind_high, length_low, length_high] = typed;
     Ok(Header {
-        next: u32::from_le_bytes(next),
-        name: u32::from_le_bytes(name),
+        next,
+        name,
         kind: u16::from_le_bytes([kind_low, kind_high]),
         length: u16::from_le_bytes([length_low, length_high]),
         flags: u32::from_le_bytes(flags),
@@ -52,7 +68,7 @@ pub(crate) fn header(guest: &mut Guest<'_>, at: u32) -> Result<Header, Halt> {
 }
 
 /// つないだレコードの番地。
-pub(crate) fn list(guest: &mut Guest<'_>, first: u32) -> Result<Vec<u32>, Halt> {
+pub(crate) fn list(guest: &mut Guest<'_>, first: u32, width: Word) -> Result<Vec<u32>, Halt> {
     let mut records = Vec::new();
     let mut at = first;
     while at != 0 {
@@ -60,7 +76,7 @@ pub(crate) fn list(guest: &mut Guest<'_>, first: u32) -> Result<Vec<u32>, Halt> 
             return Err(case(DnsapiCase::LongList));
         }
         records.push(at);
-        at = header(guest, at)?.next;
+        at = header(guest, at, width)?.next;
     }
     Ok(records)
 }
@@ -80,11 +96,11 @@ pub(crate) fn text(guest: &mut Guest<'_>, at: u32, strings: Strings) -> Result<O
 }
 
 /// レコード `at` を版 `strings` で読む。
-pub(crate) fn view(guest: &mut Guest<'_>, at: u32, strings: Strings) -> Result<(View, Shape), Halt> {
-    let head = header(guest, at)?;
-    let data_at = at.wrapping_add(HEAD);
-    let start = bytes(guest, data_at, head_length(head.kind))?;
-    let shaped = shape(Typed { kind: head.kind, length: head.length }, &start).ok_or(case(DnsapiCase::TooManyStrings))?;
+pub(crate) fn view(guest: &mut Guest<'_>, at: u32, strings: Strings, width: Word) -> Result<(View, Shape), Halt> {
+    let head = header(guest, at, width)?;
+    let data_at = at.wrapping_add(head_size(width));
+    let start = bytes(guest, data_at, head_length(head.kind, width))?;
+    let shaped = shape(Typed { kind: head.kind, length: head.length, width }, &start).ok_or(case(DnsapiCase::TooManyStrings))?;
     let used = if shaped.comparing == Comparing::Raw { shaped.used().max(usize::from(head.length)) } else { shaped.used() };
     let data = bytes(guest, data_at, used)?;
     let mut texts = Vec::new();
@@ -93,11 +109,11 @@ pub(crate) fn view(guest: &mut Guest<'_>, at: u32, strings: Strings) -> Result<(
         match *slot {
             Slot::Bytes { .. } => {}
             Slot::Text { at, .. } => {
-                let pointer = word(&data, at);
+                let pointer = address(&data, at, width)?;
                 texts.push(text(guest, pointer, strings)?);
             }
             Slot::Buffer { at, length } => {
-                let pointer = word(&data, at);
+                let pointer = address(&data, at, width)?;
                 buffers.push(if pointer == 0 { None } else { Some(bytes(guest, pointer, length)?) });
             }
         }
