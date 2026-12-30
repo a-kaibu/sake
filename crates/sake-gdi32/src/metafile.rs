@@ -9,7 +9,7 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
-use sake::win::args::{DataLength, Hdc, RecordableDc};
+use sake::win::args::{Hdc, RecordableDc};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::svc::files::FileKey;
@@ -19,8 +19,8 @@ use sake_kernel32::output::{self, Created};
 use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::metafile::{self, Drawing, Heading};
+use sake_gdi32_core::metafile::calls as reads;
 use sake_geom::{Point, Rect};
-use sake_num::host_len;
 use sake_save::Save;
 use kome::{IoId, IoOutcome, Resource};
 
@@ -39,12 +39,12 @@ pub(crate) static APIS: [Api; 11] = [
     api!(Gdi32, "CreateMetaFileW", create_meta_file_w),
     api!(Gdi32, "DeleteEnhMetaFile", delete_enh_meta_file),
     api!(Gdi32, "DeleteMetaFile", delete_meta_file),
-    api!(Gdi32, "GetEnhMetaFileBits", get_enh_meta_file_bits),
-    api!(Gdi32, "GetEnhMetaFileHeader", get_enh_meta_file_header),
-    api!(Gdi32, "GetMetaFileBitsEx", get_meta_file_bits_ex),
+    api!(Gdi32, "GetEnhMetaFileBits", narrow pure(reading) reads::get_enh_meta_file_bits),
+    api!(Gdi32, "GetEnhMetaFileHeader", narrow pure(reading) reads::get_enh_meta_file_header),
+    api!(Gdi32, "GetMetaFileBitsEx", narrow pure(reading) reads::get_meta_file_bits_ex),
 ];
 
-pub use sake_gdi32_core::metafile::{Format, Recording};
+pub use sake_gdi32_core::metafile::{Format, Metafile, Recording};
 
 /// 閉じる関数の名前。
 const fn closing(format: Format) -> &'static str {
@@ -52,15 +52,6 @@ const fn closing(format: Format) -> &'static str {
         Format::Windows => "CloseMetaFile",
         Format::Enhanced => "CloseEnhMetaFile",
     }
-}
-
-/// 閉じたメタファイル。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Metafile {
-    /// 形。
-    pub(crate) format: Format,
-    /// バイト列。
-    bytes: Vec<u8>,
 }
 
 /// ハンドル `handle` がメタファイルの DC なら、その中身。
@@ -360,65 +351,6 @@ fn delete_enh_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Resul
     delete(ctx, handle.0, Format::Enhanced)
 }
 
-/// 形 `format` のメタファイル `handle` のバイト列。
-fn bytes_of(gdi: &Gdi, handle: u32, format: Format) -> Option<&[u8]> {
-    match gdi.get(Hgdi(handle)) {
-        Some(Object::Metafile(held)) if held.format == format => Some(&held.bytes),
-        _ => None,
-    }
-}
-
-/// GetMetaFileBitsEx と GetEnhMetaFileBits。短い入れ物の最後のエラーは `short`。
-fn copy_bits(ctx: &mut Ctx<'_, '_, Gdi>, [handle, size, out]: [u32; 3], format: Format, short: Option<WinError>) -> Result<Reply, End> {
-    let Some(bytes) = bytes_of(ctx.dll(), handle, format).map(<[u8]>::to_vec) else {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    };
-    let length = sake_num::Clamped::clamped(bytes.len());
-    if out == 0 {
-        return Ok(Reply::Return(length));
-    }
-    if host_len(size) < bytes.len() {
-        return match short {
-            Some(error) => ctx.fail(error, 0),
-            None => Ok(Reply::Return(0)),
-        };
-    }
-    Ok(Reply::after(ctx.write_or_raise(Va::new(out), &bytes)?, Reply::Return(length)))
-}
-
-/// # 契約
-/// - 後: NULL の入れ物は WMF の大きさ、短い入れ物は最後のエラーを変えずに 0、他は写して大きさ。WMF でなければ ERROR_INVALID_HANDLE で 0 @test(sake::guests gdimeta::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi, DataLength, Va)) -> Result<Reply, End>)]
-fn get_meta_file_bits_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
-    copy_bits(ctx, [handle.0, size.0, out.get()], Format::Windows, None)
-}
-
-/// # 契約
-/// - 後: NULL の入れ物は EMF の大きさ、短い入れ物は ERROR_INSUFFICIENT_BUFFER で 0、他は写して大きさ。EMF でなければ ERROR_INVALID_HANDLE で 0 @test(sake::guests gdimeta::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi, DataLength, Va)) -> Result<Reply, End>)]
-fn get_enh_meta_file_bits(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
-    copy_bits(ctx, [handle.0, size.0, out.get()], Format::Enhanced, Some(WinError::INSUFFICIENT_BUFFER))
-}
-
-/// # 契約
-/// - 後: NULL の入れ物は説明を含む見出しの大きさ。入れ物が 88 より小さければ ERROR_INSUFFICIENT_BUFFER で 0、他は 88・100・108 のうち入る最も大きい見出しを写す。EMF でなければ ERROR_INVALID_HANDLE で 0 @test(sake::guests gdimeta::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi, DataLength, Va)) -> Result<Reply, End>)]
-fn get_enh_meta_file_header(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetEnhMetaFileHeader";
-    let Some(bytes) = bytes_of(ctx.dll(), handle.0, Format::Enhanced).map(<[u8]>::to_vec) else {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    };
-    if out.get() == 0 {
-        let length = metafile::header_size(&bytes).ok_or(unsupported(API, Gdi32Case::MetafileHeader))?;
-        return Ok(Reply::Return(length));
-    }
-    let Some(header) = metafile::header_copy(&bytes, size.0) else {
-        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
-    };
-    let length = sake_num::Clamped::clamped(header.len());
-    Ok(Reply::after(ctx.write_or_raise(out, &header)?, Reply::Return(length)))
-}
-
 /// LineTo をメタファイルの DC に記録する。
 pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>) -> Result<Reply, End> {
     let Some(recording) = recording_mut(ctx.dll_mut(), dc) else {
@@ -426,4 +358,20 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>) -> Re
     };
     recording.drawing_mut().line_to(to);
     Ok(Reply::Return(TRUE))
+}
+
+/// メタファイルを読む関数の借りる状態。
+fn reading<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> reads::Reading<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    reads::Reading { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl reads::Table for Gdi {
+    fn metafile(&self, handle: Hgdi) -> Option<&Metafile> {
+        match self.get(handle) {
+            Some(Object::Metafile(held)) => Some(held),
+            _ => None,
+        }
+    }
 }
