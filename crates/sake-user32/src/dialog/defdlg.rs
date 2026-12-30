@@ -1,170 +1,108 @@
-//! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
+//! DefDlgProcA・W の借りる状態と頼みの運び方。処理は [`sake_user32_core::dialog::proc`]。
 
-use crate::seq::Words;
-use crate::api::procedure_args;
-use sake_user32_core::le::dword;
+use core::fmt::Debug;
+
+use kome::ThreadId;
 use sake::end::End;
-use sake::win::api::unsupported;
-use sake::win::step::halted;
+use sake::win::Reply;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
-use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
-use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::User;
-use crate::derived::WM_CHANGEUISTATE;
-use crate::input::WM_ACTIVATE;
-use crate::seq::{Done, Send, Step};
-use crate::{Hwnd, control};
-use sake::win::{Reply, state};
-use super::{DM_GETDEFID, DM_SETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_INITDIALOG};
-use super::{first_tab_stop, modal, own_class, put_word};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use sake_user32_core::dialog::proc::{DefAsk, Letter, Procedures, Proceeding};
+use sake_user32_core::le::dword;
 
-/// WM_NCDESTROY。
-const WM_NCDESTROY: u32 = 0x0082;
+use crate::api::procedure_args;
+use crate::seq::{Check, Done, Param, Send, Step};
+use crate::{Hwnd, User};
+use super::{DWLP_DLGPROC, DWLP_MSGRESULT, own_class, put_word};
 
-/// # 契約
-/// - 拒む: ダイアログの欄の無いウィンドウなら `End`
-/// - 後: ゲストのクラスのウィンドウは [`own_class::default`]。ダイアログは DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 既定の処理の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    def_dlg_proc(ctx, false, args)
+/// DLGWINDOWEXTRA。
+const DLGWINDOWEXTRA: usize = 30;
+
+impl Procedures for User {
+    fn dlgproc(&self, hwnd: Hwnd) -> u32 {
+        dword(self.words.extra(hwnd), DWLP_DLGPROC)
+    }
+
+    fn result(&self, hwnd: Hwnd) -> u32 {
+        dword(self.words.extra(hwnd), DWLP_MSGRESULT)
+    }
+
+    fn clear_result(&mut self, hwnd: Hwnd) {
+        put_word(self.words.extra_mut(hwnd), DWLP_MSGRESULT, 0);
+    }
+
+    fn message_box(&self, hwnd: Hwnd) -> bool {
+        self.message_boxes.get(&hwnd).copied().and_then(sake_user32_core::msgbox::kind).is_some()
+    }
+
+    fn holds_dialog_words(&self, hwnd: Hwnd) -> bool {
+        self.roles.of(hwnd).guest_class() && self.words.extra(hwnd).len() >= DLGWINDOWEXTRA
+    }
+
+    fn deactivated(&self, hwnd: Hwnd) -> bool {
+        self.marks.deactivations(hwnd) != 0
+    }
+
+    fn point_arrow(&mut self, thread: ThreadId) {
+        self.cursors.select(thread, Some(crate::cursor::ARROW));
+    }
 }
 
-/// # 契約
-/// - 拒む: [`def_dlg_proc_a`] の拒むもの
-/// - 後: [`def_dlg_proc_a`] の、既定の処理が DefWindowProcW のもの (W 版で作ったダイアログの手続き) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 既定の処理の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn def_dlg_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    def_dlg_proc(ctx, true, args)
+/// DefDlgProc の借りる状態。
+pub(super) fn proceeding<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Proceeding<'a> {
+    let thread = ctx.thread();
+    let (user, _, _, _) = ctx.layers();
+    Proceeding { thread, state: user }
 }
 
-/// [`def_dlg_proc_a`] と [`def_dlg_proc_w`] の中身。`wide` なら既定の処理は W 版。
-///
-/// # 契約
-/// - 拒む: ダイアログの欄の無いウィンドウなら `End`
-/// - 後: [`def_dlg_proc_a`] の後のとおり @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 既定の処理の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, bool, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    let handle = hwnd;
-    if modal(ctx.dll(), handle).is_none() {
-        return own_class::default(ctx, handle, message.0, wparam.0, lparam.0);
-    }
-    let extra = ctx.dll_mut().words.extra_mut(handle);
-    put_word(extra, DWLP_MSGRESULT, 0);
-    let dlgproc = dword(extra, DWLP_DLGPROC);
-    if dlgproc == 0 {
-        return default(ctx, wide, handle, message.0, wparam.0, lparam.0);
-    }
-    let args = procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0));
-    Ok(Reply::Call(Callback { target: dlgproc, args, then: UserThen::DefDlg { hwnd: handle, message: message.0, wparam: wparam.0, lparam: lparam.0, wide }.then() }))
-}
-
-/// ダイアログの手続きの答えをそのまま返すメッセージ (WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG)。
-///
-/// # 契約
-/// - 後: その六種なら真 @kani(user_dialog_direct_results)
-#[must_use]
-pub const fn direct_result(message: u32) -> bool {
-    matches!(message, 0x0132..=0x0138 | 0x0039 | 0x002E | 0x002F | 0x0037 | WM_INITDIALOG)
-}
-
-/// DefDlgProcA の続き: ダイアログの手続きの答え `result` を受ける。
-///
-/// # 契約
-/// - 拒む: 既定の処理の拒むもの
-/// - 後: 0 なら (ダイアログが残っていれば) 既定の処理、0 でなければ [`direct_result`] のメッセージと壊されたダイアログは答えを、他は DWLP_MSGRESULT を返す @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 既定の処理の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, bool, Hwnd, u32, u32, u32, u32) -> Result<Reply, End>)]
-pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, result: u32) -> Result<Reply, End> {
-    if ctx.dll().window(hwnd.0).is_none() {
-        return Ok(Reply::Return(result));
-    }
-    if result == 0 {
-        return default(ctx, wide, hwnd, message, wparam, lparam);
-    }
-    if direct_result(message) {
-        return Ok(Reply::Return(result));
-    }
-    Ok(Reply::Return(dword(ctx.dll().words.extra(hwnd), DWLP_MSGRESULT)))
-}
-
-/// ダイアログの既定の処理。
-///
-/// # 契約
-/// - 拒む: DefWindowProcA の拒むものなら `End`
-/// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は [`sake_user32_core::dialog::default_id_answer`]、
-///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へ WM_GETDLGCODE を問うてからフォーカスを渡し (Windows 実機 guest/dlgfocus.golden。見えるダイアログは隠した子から来たときだけ、guest/hidefocus.golden)、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
-///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — DefWindowProcA の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, bool, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
-fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    const API: &str = "DefDlgProcA";
-    let flags = ctx.dll().message_boxes.get(&hwnd).copied();
-    if let Some(kind) = flags.and_then(sake_user32_core::msgbox::kind)
-        && let Some(reply) = crate::msgbox::default(ctx, hwnd, kind, message, wparam)?
-    {
-        return Ok(reply);
-    }
-    let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
-    match message {
-        control::WM_SETFONT | WM_INITDIALOG | crate::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
-        control::WM_GETFONT => Ok(Reply::Return(modal.font)),
-        DM_GETDEFID => Ok(Reply::Return(sake_user32_core::dialog::default_id_answer(super::modal(ctx.dll(), sake_user32_core::dialog::defid::root(&ctx.dll().windows, ctx.dll(), hwnd)).and_then(|outer| outer.def_chosen.then_some(outer.def_id))))),
-        DM_SETDEFID => match sake_user32_core::dialog::defid::set(ctx.dll_mut(), hwnd, wparam) {
-            Ok(acts) => {
-                let thread = ctx.at().thread;
-                crate::seq::run(ctx, thread, acts.into_iter().map(super::end::step).collect(), Done::Value(sake::win::api::TRUE))
+/// 頼み `ask` を果たす。
+fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+    match ask {
+        DefAsk::Call { target, letter: Letter { hwnd, message, wparam, lparam } } => {
+            let args = procedure_args(hwnd, message, Arg::Value(wparam), Arg::Value(lparam));
+            Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
+        }
+        DefAsk::MessageBox(Letter { hwnd, message, wparam, .. }) => {
+            let kind = ctx.dll().message_boxes.get(&hwnd).copied().and_then(sake_user32_core::msgbox::kind).ok_or(state("箱が無い"))?;
+            Ok(match crate::msgbox::default(ctx, hwnd, kind, message, wparam)? {
+                Some(reply) => Carried::Later(reply),
+                None => Carried::Now(None, keep),
+            })
+        }
+        DefAsk::Window { wide, letter: Letter { hwnd, message, wparam, lparam }, font } => {
+            if let Some(font) = font {
+                crate::needs::delete_font(ctx, sake_gdi32::Hgdi(font));
             }
-            Err(halt) => halted(API, ctx.at(), halt),
-        },
-        // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
-        WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.focus.is_none() => Ok(Reply::Return(0)),
-        // 覚えた子のあるダイアログは、活性になるとその子へ戻し、自分へは移さない (Windows 実機 guest/dlgfront.golden)。
-        WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.ended.is_none() && modal.focus.is_some_and(|saved| ctx.dll().windows.descendants(hwnd).contains(&saved)) => {
-            let thread = ctx.at().thread;
-            let steps = modal.focus.into_iter().map(Step::Focus).collect();
-            crate::seq::run(ctx, thread, steps, Done::Value(0))
+            let args = (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam));
+            let reply = if wide { crate::defproc::def_window_proc_w(ctx, args) } else { crate::defproc::def_window_proc_a(ctx, args) };
+            reply.map(Carried::Later)
         }
-        // フォーカスを得たら最初の WS_TABSTOP の子へ渡す。終わったダイアログは持ったまま (Windows 実機 guest/dxmenu.golden)。
-        crate::seq::WM_SETFOCUS if modal.ended.is_none() => {
-            // 見えるダイアログは、隠した子からフォーカスが来たときだけ扱う (Windows 実機 guest/hidefocus.golden の dialog.hide)。
-            if ctx.dll().windows.shown(hwnd) && !ctx.dll().window(wparam).is_some_and(|from| !from.visible() && ctx.dll().windows.descendants(hwnd).contains(&Hwnd(wparam))) {
-                return Err(unsupported(API, User32Case::DialogFocusElsewhere));
-            }
-            let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
-            let thread = ctx.at().thread;
-            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, Words { message: control::WM_GETDLGCODE, wparam: 0, lparam: 0 })), Step::Focus(first)], Done::Value(0))
+        DefAsk::Run(sequence) => {
+            let thread = ctx.thread();
+            crate::seq::run(ctx, thread, sequence.acts.into_iter().map(super::end::step).collect(), Done::Value(sequence.value)).map(Carried::Later)
         }
-        // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
-        crate::retrieve::WM_SETCURSOR => {
-            let thread = ctx.at().thread;
-            ctx.dll_mut().cursors.select(thread, Some(crate::cursor::ARROW));
-            Ok(Reply::Return(0))
+        DefAsk::Erase { hwnd, dc } => {
+            let thread = ctx.thread();
+            let send = Send { hwnd, message: own_class::WM_CTLCOLORDLG, wparam: Param::Value(dc), lparam: Param::Value(hwnd.0), check: Check::Fill { hwnd, dc } };
+            crate::seq::run(ctx, thread, vec![Step::Send(send)], Done::Value(sake::win::api::TRUE)).map(Carried::Later)
         }
-        // 背景はダイアログ自身に色を問うて塗る。
-        crate::defproc::WM_ERASEBKGND => own_class::erase(ctx, hwnd, wparam),
-        // どちらも sake が送る番号 で、答えは DefWindowProcA のもの。
-        WM_CHANGEUISTATE | WM_NCDESTROY => {
-            if message == WM_NCDESTROY {
-                crate::needs::delete_font(ctx, sake_gdi32::Hgdi(modal.font));
-            }
-            window_default(ctx, wide, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
+        DefAsk::Color { message, dc } => {
+            let brush = own_class::color_brush(ctx, message, dc).ok_or(state("コントロールの色の問い"))?;
+            Ok(Carried::Later(Reply::Return(brush)))
         }
-        _ => window_default(ctx, wide, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
     }
 }
 
-/// ダイアログの既定の処理が任せる DefWindowProc (`wide` なら W 版)。
-///
-/// # 契約
-/// - 拒む: DefWindowProcA・DefWindowProcW の拒むもの
-/// - 後: `wide` の版の DefWindowProc @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 既定の処理の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, bool, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn window_default(ctx: &mut Ctx<'_, '_, User>, wide: bool, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    if wide { crate::defproc::def_window_proc_w(ctx, args) } else { crate::defproc::def_window_proc_a(ctx, args) }
+impl Carry<User> for DefAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+        carried(self, ctx, keep)
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Option<u32>, End> {
+        arrived.result().map(Some)
+    }
 }
