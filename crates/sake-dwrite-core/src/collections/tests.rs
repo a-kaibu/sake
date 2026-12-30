@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::ComObject;
@@ -35,12 +33,11 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 fn fonts<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Fonts<'a> {
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    Fonts { subject: Subject::Font, table, guest: Guest::new(memory, process), machine: &WESTERN }
+    Fonts { subject: Subject::Font, table, guest: Guest::sole(memory), machine: &WESTERN }
 }
 
 fn read<const N: usize>(memory: &mut BTreeMap<u32, u8>, at: u32) -> [u8; N] {
-    Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))).read(Va::new(at)).unwrap()
+    Guest::sole(memory).read(Va::new(at)).unwrap()
 }
 
 pub(crate) fn every_font() -> Vec<&'static FontRow> {
@@ -111,7 +108,7 @@ proptest! {
         let (_, name) = families[index].names[0];
         let name = if shout { name.to_ascii_uppercase() } else { name.to_owned() };
         let bytes: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-        Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))).write(Va::new(NAME), &bytes).unwrap();
+        Guest::sole(&mut memory).write(Va::new(NAME), &bytes).unwrap();
         let asked = (ComObject(1), Va::new(NAME), Va::new(OUT), Va::new(OUT + 4));
         prop_assert_eq!(find_family_name(fonts(&table, &mut memory), asked), Ok(Answer::new(0)));
         let found = usize::try_from(u32::from_le_bytes(read(&mut memory, OUT))).unwrap();

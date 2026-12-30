@@ -16,18 +16,14 @@ use crate::Comctl32;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::Reply;
-use sake::win::dllversion::{self, DllVersion};
+use sake_comctl32_core::version::dll_get_version;
 
 /// コモンコントロールの初期化の関数。
 pub static APIS: [Api; 3] = [
-    api!(Comctl32, "DllGetVersion", dll_get_version),
+    api!(Comctl32, "DllGetVersion", narrow pure(super::needs::guest) dll_get_version),
     api!(Comctl32, "InitCommonControls", portable init_common_controls),
     api!(Comctl32, "InitCommonControlsEx", portable init_common_controls_ex, loads Unmeasured),
 ];
-
-/// comctl32.dll の版 (808 の Windows 11 の、5.82 の方)。
-const VERSION: DllVersion = DllVersion { file: [5, 82, 0x295A, 0x2149], platform: 2 };
-
 
 /// # 契約
 /// - 後: 何もしない (最後のエラーも変えない) @test(sake::guests commctl::the_default_host_matches_windows)
@@ -54,13 +50,4 @@ fn init_common_controls_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (init,): (Va,)) -> R
         }
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: [`dllversion::answer`] の拒むもの
-/// - 後: 版 [`VERSION`] の [`dllversion::answer`] @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`dllversion::answer`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
-fn dll_get_version(ctx: &mut Ctx<'_, '_, Comctl32>, (info,): (Va,)) -> Result<Reply, End> {
-    dllversion::answer(ctx, info, VERSION)
 }

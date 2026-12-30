@@ -1,115 +1,63 @@
-//! キーボードの配列の関数 (GetKeyboardLayout・GetKeyboardLayoutNameA・LoadKeyboardLayoutA・
-//! GetKeyboardState・SetKeyboardState・MapVirtualKey・ToAscii・ToUnicode・GetKeyboardType)。
-//!
-//! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
-//! 文字は [`sake_user32_core::keys::us_char`]、走査コードは [`sake_user32_core::layout`] (guest/keyboard.golden・
-//! guest/keynames.golden)。A と W、Ex の有り無しは同じ答え。
-//!
-//! 仮想キーは下位のバイトだけ、走査コードは離した印 (0x8000) だけを見る (guest/keypacket.golden)。VK_PACKET だけは仮想キーの
-//! 下位の語が 0xE7 で走査コードの下位のバイトが 0 のときに文字 0 になり、他の走査コードでは文字にならない。
+//! キーボードの配列の関数の表の行。規則と処理は [`sake_user32_core::keyboard`]。LoadKeyboardLayoutA は配列を読み込む関数として
+//! 表に載り、SetKeyboardState は待ち行列を作るので、引数の確かめと読み取りだけを呼ぶ。
 
-use sake_num::{Absent, OrAbsent};
-use sake::win::args::{DataLength, Flags, Hkl, Number, ScanCode, ThreadNumber, ValueType, VirtualKey};
-use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use crate::User;
-use sake::win::abi::{self, Guest};
-use sake_user32_core::keys::{Keys, VK_PACKET, us_char};
-use sake_user32_core::layout::{Mapping, map};
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::Vk;
-use sake::win::api::{Api, TRUE, unsupported};
-use sake::win::error::WinError;
 use sake::win::Reply;
+use sake::win::api::{Api, TRUE};
+use sake::win::args::Flags;
+use sake::win::ctx::Ctx;
+use sake::win::step::{Guest, concluded};
+use sake_user32_core::keyboard::calls::{self, Keyboard};
+use sake_user32_core::keyboard::names;
+use sake_user32_core::keys::Keys;
+
+use crate::User;
+use crate::frame::FirstUse;
+
+/// キーボードの関数の借りる状態。
+fn keyboard<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Keyboard<'a> {
+    let (thread, wide_program) = (ctx.thread(), ctx.view().is_wide());
+    let (user, core, env) = ctx.parts();
+    let process = core.process;
+    let own = core.thread_id(thread);
+    Keyboard { guest: Guest::new(env, process), own, keys: user.queues.get(&thread).map(|queue| &queue.keys), wide_program }
+}
 
 /// キーボードの配列の関数。
-pub static APIS: [Api; 14] = [
-    row!(User32, "GetKeyboardLayout", portable get_keyboard_layout, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
+pub static APIS: [Api; 22] = [
+    row!(User32, "GetKeyboardLayout", pure(keyboard) calls::layout, FirstUse::BOTH),
+    row!(User32, "GetKeyboardLayoutNameA", pure(keyboard) calls::layout_name),
+    row!(User32, "GetKeyboardState", pure(keyboard) calls::keyboard_state),
+    row!(User32, "MapVirtualKeyExA", pure(keyboard) calls::map_key_ex, FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyA", pure(keyboard) calls::map_key, FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyW", pure(keyboard) calls::map_key, FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyExW", pure(keyboard) calls::map_key_ex, FirstUse::CALLED),
+    row!(User32, "ToAscii", pure(keyboard) calls::to_ascii, FirstUse::CALLED),
+    row!(User32, "ToAsciiEx", pure(keyboard) calls::to_ascii_ex, FirstUse::CALLED),
+    row!(User32, "ToUnicode", pure(keyboard) calls::to_unicode, FirstUse::CALLED),
+    row!(User32, "ToUnicodeEx", pure(keyboard) calls::to_unicode_ex, FirstUse::CALLED),
+    row!(User32, "GetKeyboardType", pure(keyboard) calls::keyboard_type, FirstUse::BOTH),
+    row!(User32, "VkKeyScanA", pure(keyboard) names::vk_key_scan_a, FirstUse::CALLED),
+    row!(User32, "VkKeyScanW", pure(keyboard) names::vk_key_scan_w, FirstUse::CALLED),
+    row!(User32, "VkKeyScanExA", pure(keyboard) names::vk_key_scan_ex_a, FirstUse::CALLED),
+    row!(User32, "VkKeyScanExW", pure(keyboard) names::vk_key_scan_ex_w, FirstUse::CALLED),
+    row!(User32, "GetKeyNameTextA", pure(keyboard) names::key_name_a, FirstUse::CALLED),
+    row!(User32, "GetKeyNameTextW", pure(keyboard) names::key_name_w, FirstUse::CALLED),
+    row!(User32, "GetKeyboardLayoutList", pure(keyboard) names::layout_list, FirstUse::CALLED),
+    row!(User32, "ActivateKeyboardLayout", pure(keyboard) names::activate, FirstUse::CALLED),
     row!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
-    row!(User32, "GetKeyboardState", portable get_keyboard_state),
     row!(User32, "SetKeyboardState", set_keyboard_state),
-    row!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "MapVirtualKeyA", map_virtual_key_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "MapVirtualKeyW", portable map_virtual_key_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "MapVirtualKeyExW", map_virtual_key_ex_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "ToAscii", portable to_ascii, crate::frame::FirstUse::CALLED),
-    row!(User32, "ToAsciiEx", to_ascii_ex, crate::frame::FirstUse::CALLED),
-    row!(User32, "ToUnicode", to_unicode, crate::frame::FirstUse::CALLED),
-    row!(User32, "ToUnicodeEx", to_unicode_ex, crate::frame::FirstUse::CALLED),
-    row!(User32, "GetKeyboardType", get_keyboard_type, crate::frame::FirstUse::BOTH),
 ];
 
-/// 米国の配列の HKL。
-pub(super) const HKL_US: u32 = 0x0409_0409;
-
-/// 入力の言語 (配列の下の語)。クリップボードの CF_LOCALE に入る。
-///
 /// # 契約
-/// - 後: 米国の英語 0x0409 @test(sake::guests clipboard2::the_default_host_matches_windows)
-pub(crate) const fn language() -> u32 {
-    HKL_US & 0xFFFF
-}
-
-/// 米国の配列の名前 (0 で終わる)。
-const NAME_US: &[u8; 9] = b"00000409\0";
-/// LoadKeyboardLayoutA の扱う印 (KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL)。
-const KLF_KNOWN: u32 = 0x0001 | 0x0002 | 0x0080;
-/// 走査コードの、キーを離した印。
-const KEY_UP: u32 = 0x8000;
-/// ToUnicode の場所の長さの上限 (WCHAR の数)。
-const UNICODE_LIMIT: u32 = 256;
-
-/// # 契約
-/// - 拒む: 呼んだスレッドでないスレッドの番号は `Unsupported`
-/// - 後: 0 か呼んだスレッドの番号なら米国の配列の HKL @test(sake::guests keyboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber,)) -> Result<Reply, End>)]
-fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (ThreadNumber,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let own = super::own_thread_is(ctx.core(), at.thread, thread.0);
-    if thread.0 != 0 && !own {
-        return Err(unsupported("GetKeyboardLayout", User32Case::ForeignThreadId));
-    }
-    Ok(Reply::Return(HKL_US))
-}
-
-/// # 契約
-/// - 拒む: 書けない場所は `Unsupported`
-/// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
-    abi::write_bytes(ctx.core().process, ctx.env(), out, NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", User32Case::UnwritablePlace))?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 米国の配列でない名前、読めない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は `Unsupported`
+/// - 拒む: [`calls::load_layout`] の拒むもの
 /// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(sake::guests keyboard::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
-fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "LoadKeyboardLayoutA";
-    if flags.0 & !KLF_KNOWN != 0 {
-        return Err(unsupported(API, User32Case::OtherLayoutFlags));
-    }
-    let text = abi::read_c_string(ctx.core().process, ctx.env(), name, NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, User32Case::UnreadableName))?;
-    let us = NAME_US.strip_suffix(b"\0").absent(Absent::NotFound, NAME_US);
-    if text.as_deref() != Some(us) {
-        return Err(unsupported(API, User32Case::NonUsLayoutName));
-    }
-    // Windows 実機は最後のエラーを 0 にする。
-    ctx.fail(WinError::SUCCESS, HKL_US)
-}
-
-/// # 契約
-/// - 拒む: 書けない場所は `Unsupported`
-/// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ [`QUEUELESS`]) の 256 バイトを書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let bytes = ctx.dll().queues.get(&at.thread).map(|queue| queue.keys.bytes()).absent_with(Absent::Unset, queueless);
-    abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", User32Case::UnwritablePlace))?;
-    Ok(Reply::Return(TRUE))
+fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Flags)) -> Result<Reply, End> {
+    let process = ctx.core().process;
+    let outcome = calls::load_layout(&mut Guest::new(ctx.env(), process), args);
+    concluded(ctx, "LoadKeyboardLayoutA", outcome)
 }
 
 /// # 契約
@@ -118,197 +66,13 @@ fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Repl
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn set_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (state,): (Va,)) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let mut bytes = [0u8; 256];
-    abi::read_into(ctx.core().process, ctx.env(), state, &mut bytes).or_fault()?.map_err(|_| unsupported("SetKeyboardState", User32Case::UnreadableKeyState))?;
+    let process = ctx.core().process;
+    let read = calls::read_state(&mut Guest::new(ctx.env(), process), state);
+    let bytes = match read {
+        Ok(bytes) => bytes,
+        Err(halt) => return concluded(ctx, "SetKeyboardState", Err(halt)),
+    };
     crate::msg::ensure_queue_in(ctx, thread)?;
     crate::msg::queue(ctx.dll_mut(), thread)?.keys = Keys::set_from(bytes);
     Ok(Reply::Return(TRUE))
-}
-
-/// 待ち行列の無いスレッドの GetKeyboardState の切り替えの印 (Windows 実機: VK_RBUTTON と
-/// 0xF0・0xF3・0xF6・0xFB の切り替えの印が立っている)。
-const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
-
-/// 待ち行列の無いスレッドのキーの状態。
-///
-/// # 契約
-/// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(sake::guests keyboard::the_default_host_matches_windows)
-fn queueless() -> [u8; 256] {
-    let mut bytes = [0; 256];
-    for vk in QUEUELESS {
-        if let Some(byte) = bytes.get_mut(usize::from(vk)) {
-            *byte = 1;
-        }
-    }
-    bytes
-}
-
-/// 配列のハンドルを確かめる。
-pub(super) fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
-    if hkl != 0 && hkl != HKL_US {
-        return Err(unsupported(api, User32Case::NonUsLayout));
-    }
-    Ok(())
-}
-
-/// MapVirtualKey の四つの形。
-///
-/// # 契約
-/// - 拒む: 米国の配列でない HKL は `Unsupported`
-/// - 後: 米国の配列の対応 (無ければ 0)。0 から 4 でない種類と、文字の無い仮想キーの文字は、最後のエラーを ERROR_INVALID_PARAMETER にして 0 @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, (Number, ValueType, Hkl)) -> Result<Reply, End>)]
-fn map_virtual_key(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (code, kind, hkl): (Number, ValueType, Hkl)) -> Result<Reply, End> {
-    us_layout(api, hkl.0)?;
-    if let Some(mapping) = Mapping::from_code(kind.0)
-        && let Some(value) = map(code.0, mapping)
-    {
-        return Ok(Reply::Return(value));
-    }
-    ctx.fail(WinError::INVALID_PARAMETER, 0)
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の MapVirtualKeyA と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType)) -> Result<Reply, End>)]
-fn map_virtual_key_a(ctx: &mut Ctx<'_, '_, User>, (code, kind): (Number, ValueType)) -> Result<Reply, End> {
-    map_virtual_key("MapVirtualKeyA", ctx, (code, kind, Hkl(0)))
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の MapVirtualKeyW と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType)) -> Result<Reply, End>)]
-fn map_virtual_key_w(ctx: &mut Ctx<'_, '_, User>, (code, kind): (Number, ValueType)) -> Result<Reply, End> {
-    map_virtual_key("MapVirtualKeyW", ctx, (code, kind, Hkl(0)))
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の MapVirtualKeyExA と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType, Hkl)) -> Result<Reply, End>)]
-fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, args: (Number, ValueType, Hkl)) -> Result<Reply, End> {
-    map_virtual_key("MapVirtualKeyExA", ctx, args)
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の MapVirtualKeyExW と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType, Hkl)) -> Result<Reply, End>)]
-fn map_virtual_key_ex_w(ctx: &mut Ctx<'_, '_, User>, args: (Number, ValueType, Hkl)) -> Result<Reply, End> {
-    map_virtual_key("MapVirtualKeyExW", ctx, args)
-}
-
-/// 仮想キー `vk` と走査コード `scan` を、キーの状態 `keys` で文字にする。
-///
-/// # 契約
-/// - 拒む: 離したキー (走査コードの 0x8000)、文字の無いキーなら `None`
-/// - 後: 仮想キーの下位の語が VK_PACKET なら、走査コードの下位のバイトが 0 のときだけ文字 0。他は仮想キーの下位のバイトの米国の配列の文字 @test(sake::guests keypacket::the_default_host_matches_windows) @kani(user_typed_ignored_bits)
-pub(crate) fn typed(vk: u32, scan: u32, keys: &Keys) -> Option<u8> {
-    let ([vk, middle, _, _], [scan_code, _, _, _]) = (vk.to_le_bytes(), scan.to_le_bytes());
-    if scan & KEY_UP != 0 {
-        return None;
-    }
-    if middle == 0 && vk == VK_PACKET.0 {
-        return if scan_code == 0 { Some(0) } else { None };
-    }
-    us_char(Vk(vk), keys)
-}
-
-/// 渡されたキーの状態で仮想キーを文字にする。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32, u32) -> Result<Option<u8>, End>)]
-fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
-    let mut bytes = [0u8; 256];
-    abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnreadableKeyState))?;
-    Ok(typed(vk, scan, &Keys::from_bytes(bytes)))
-}
-
-/// 書く (書けなければ止める)。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u8]) -> Result<(), End>)]
-pub(super) fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnwritablePlace))
-}
-
-/// ToAscii と ToAsciiEx。
-///
-/// # 契約
-/// - 拒む: メニューの印、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
-/// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか文字にならなければ何も書かずに 0 @test(sake::guests keyboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End>)]
-fn ascii(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End> {
-    us_layout(api, hkl.0)?;
-    if flags.0 != 0 {
-        return Err(unsupported(api, User32Case::MenuCheckMark));
-    }
-    let Some(char) = translate(ctx, api, vk.0, scan.0, state.get())? else { return Ok(Reply::Return(0)) };
-    put(ctx, api, out.get(), &[char])?;
-    Ok(Reply::Return(1))
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の ToAscii と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, Flags)) -> Result<Reply, End>)]
-fn to_ascii(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags): (VirtualKey, ScanCode, Va, Va, Flags)) -> Result<Reply, End> {
-    ascii("ToAscii", ctx, (vk, scan, state, out, flags, Hkl(0)))
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の ToAsciiEx と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End>)]
-fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, args: (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End> {
-    ascii("ToAsciiEx", ctx, args)
-}
-
-/// ToUnicode と ToUnicodeEx。
-///
-/// # 契約
-/// - 拒む: 印、長さが 0 か 256 を超える場所、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
-/// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか文字にならなければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End>)]
-fn unicode(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags, hkl): (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End> {
-    us_layout(api, hkl.0)?;
-    if flags.0 != 0 {
-        return Err(unsupported(api, User32Case::Mark));
-    }
-    if len.0 == 0 || len.0 > UNICODE_LIMIT {
-        return Err(unsupported(api, User32Case::PlaceZeroOrOver256));
-    }
-    let char = translate(ctx, api, vk.0, scan.0, state.get())?;
-    let units = usize::try_from(len.0).map_err(|_| sake::win::state("長さ"))?;
-    let mut bytes = vec![0u8; units.saturating_mul(2)];
-    if let (Some(char), Some(first)) = (char, bytes.first_mut()) {
-        *first = char;
-    }
-    put(ctx, api, out.get(), &bytes)?;
-    Ok(Reply::Return(u32::from(char.is_some())))
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の ToUnicode と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
-fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (VirtualKey, ScanCode, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
-    unicode("ToUnicode", ctx, (vk, scan, state, out, len, flags, Hkl(0)))
-}
-
-/// # 契約
-/// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の ToUnicodeEx と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End>)]
-fn to_unicode_ex(ctx: &mut Ctx<'_, '_, User>, args: (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End> {
-    unicode("ToUnicodeEx", ctx, args)
-}
-
-/// GetKeyboardType の答え (種類 0・1・2 の順): 101・102 キーの機器 (4)、副種類 0、ファンクション
-/// キー 12 個 (米国の配列の Windows 実機)。
-const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
-
-/// # 契約
-/// - 後: 種類 0・1・2 は [`KEYBOARD_TYPE`] のその値、他の種類は 0。最後のエラーは変えない @test(sake::guests keyboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (ValueType,)) -> Result<Reply, End>)]
-fn get_keyboard_type(_: &mut Ctx<'_, '_, User>, (kind,): (ValueType,)) -> Result<Reply, End> {
-    let value = usize::try_from(kind.0).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().absent(Absent::OutOfRange, 0);
-    Ok(Reply::Return(value))
 }

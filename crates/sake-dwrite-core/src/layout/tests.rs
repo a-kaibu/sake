@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength, Index, SingleBits};
@@ -45,12 +43,8 @@ pub(crate) fn memory() -> BTreeMap<u32, u8> {
     (OUT..OUT + 0x200).map(|at| (at, 0xAA)).collect()
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 pub(crate) fn layouts<'a>(table: &'a mut One, memory: &'a mut BTreeMap<u32, u8>) -> Layouts<'a> {
-    Layouts { table, guest: Guest::new(memory, process()) }
+    Layouts { table, guest: Guest::sole(memory) }
 }
 
 proptest! {

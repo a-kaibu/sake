@@ -17,7 +17,7 @@ const ERF: u32 = 0x1000;
 const INFO: u32 = 0x2000;
 
 fn state<'a>(cabinets: &'a mut Cabinets, memory: &'a mut BTreeMap<u32, u8>) -> Unpacker<'a> {
-    Unpacker { cabinets, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    Unpacker { cabinets, guest: Guest::sole(memory) }
 }
 
 /// 読み書きできる `from` からの `len` バイト。

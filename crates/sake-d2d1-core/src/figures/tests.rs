@@ -3,7 +3,7 @@ use sake_ordered::BTreeMap;
 use sake_vector::stroke::Transformed;
 
 use super::*;
-use crate::tests::{process, put, words};
+use crate::tests::{put, words};
 
 /// 番地 1 は長方形、2 は角の丸い長方形、3 は楕円、4 は集まり、5 は変換した図形、6 は線の書式、7 は描画の状態。
 struct Held {
@@ -56,7 +56,7 @@ fn world(bits: [u32; 6], dashes: Vec<u32>) -> World {
 
 impl World {
     fn figures(&mut self) -> Figures<'_> {
-        Figures { objects: &mut self.held, guest: Guest::new(&mut self.memory, process()) }
+        Figures { objects: &mut self.held, guest: Guest::sole(&mut self.memory) }
     }
 }
 
