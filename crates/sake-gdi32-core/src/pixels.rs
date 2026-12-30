@@ -31,7 +31,7 @@ use crate::surface::{Area, from_raw, to_raw};
 use crate::windowed::Pane;
 
 /// 標準のパレットの GetStockObject の番号 (DEFAULT_PALETTE)。
-const DEFAULT_PALETTE: u32 = 15;
+pub(crate) const DEFAULT_PALETTE: u32 = 15;
 /// CLR_INVALID。
 const CLR_INVALID: u32 = 0xFFFF_FFFF;
 /// COLORREF の上位のバイト。
