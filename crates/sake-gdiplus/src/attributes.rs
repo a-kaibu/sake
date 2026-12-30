@@ -7,7 +7,7 @@ use sake_gdiplus_core::attributes::calls;
 
 use crate::Gdiplus;
 
-pub(crate) use sake_gdiplus_rules::attributes::{Adjust, Attributes};
+pub(crate) use sake_gdiplus_rules::attributes::Attributes;
 
 /// `ImageAttributes` の関数が借りる状態。
 fn attributes<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {

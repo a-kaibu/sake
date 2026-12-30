@@ -506,7 +506,7 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-font", "sake-gdi32", "sake-gdi32-core", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32", "sake-kernel32-core", "sake-num", "sake-ole32", "sake-ordered", "sake-raster", "sake-save", "sake-tablegen", "sake-user32", "sake-vector"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-font", "sake-gdi32", "sake-gdi32-core", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32", "sake-kernel32-core", "sake-num", "sake-ole32", "sake-ordered", "sake-raster", "sake-save", "sake-tablegen", "sake-user32", "sake-vector", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -516,8 +516,8 @@ process_globals = []
 
 [component.sake-gdiplus-core]
 about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-core", "sake-font", "sake-geom", "sake-gdiplus-rules", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-vector", "sake-winapi", "sake-winfiles"]
-optional = ["proptest", "kome", "sake-testkit"]
+dependencies = ["flux-rs", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-vector", "sake-winapi", "sake-winfiles"]
+optional = ["sake-host", "proptest", "kome", "sake-testkit"]
 unsafe = false
 host_io = []
 io_paths = []

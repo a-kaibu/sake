@@ -1185,7 +1185,6 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
- "libm",
  "sake",
  "sake-cpu",
  "sake-font",
@@ -1201,9 +1200,9 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
  "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1211,8 +1210,10 @@ name = "sake-gdiplus-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-core",
  "sake-font",
+ "sake-gdi32-core",
  "sake-gdiplus-rules",
  "sake-geom",
  "sake-kernel32-core",

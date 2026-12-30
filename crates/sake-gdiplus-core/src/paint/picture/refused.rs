@@ -8,7 +8,7 @@ use sake_geom::Size;
 use sake_vector::real::Real;
 
 use super::placed::Sampling;
-use crate::attributes::Adjust;
+use sake_gdiplus_rules::attributes::Adjust;
 use crate::cases::GdiplusCase;
 
 /// 描こうとしている絵の形。
