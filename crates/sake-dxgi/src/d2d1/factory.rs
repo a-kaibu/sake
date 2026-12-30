@@ -25,9 +25,6 @@ pub(super) use sake_vector::form::DPI;
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
-/// D2DERR_WRONG_FACTORY。
-pub(super) const WRONG_FACTORY: u32 = 0x8899_0012;
-
 pub(super) use sake_d2d1_core::canvases::PLAIN_STATE;
 
 /// 工場を作る関数。
