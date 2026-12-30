@@ -297,6 +297,7 @@ pub fn key_name(bytes: &[u8; DYNAMIC_LEN]) -> Vec<u16> {
     units.iter().map(|pair| u16::from_le_bytes(*pair)).take(KEY_UNITS).take_while(|unit| *unit != 0).collect()
 }
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

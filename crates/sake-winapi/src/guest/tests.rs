@@ -33,6 +33,20 @@ proptest! {
         }
     }
 
+    /// 読める確かめは、全ての番地が在るときだけ成り立つ。
+    #[test]
+    fn a_range_is_readable_only_when_every_byte_is(len in 0_u32..3 * CHUNK_LEN, hole in prop::option::of(0_u32..3 * CHUNK_LEN)) {
+        let gap = hole.filter(|at| *at < len);
+        let mut memory: BTreeMap<u32, u8> = (0..len).filter(|at| Some(*at) != gap).map(|at| (at, 0)).collect();
+        let asked = usize::try_from(len).map_err(|_| TestCaseError::fail("長さ"))?;
+        let found = Guest::sole(&mut memory).readable(Va::new(0), asked);
+        match (found, gap) {
+            (Ok(()), None) => {}
+            (Err(Halt::Fault(fault)), Some(gap)) => prop_assert!(fault.addr == gap),
+            (other, gap) => prop_assert!(false, "{:?} {:?}", other, gap),
+        }
+    }
+
     /// 語は小さい桁から並び、NULL の任意の出力先には何も書かない。
     #[test]
     fn words_are_written_low_byte_first(words in prop::collection::vec(any::<u32>(), 0..6)) {
