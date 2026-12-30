@@ -14,7 +14,9 @@ use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
-use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
+use crate::d2d1::target::create_compatible_render_target;
+use crate::d2d1::frames::framing;
+use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::state::view::drawing;
 use sake::win::api::api;
 use sake_d2d1_core::drawing as drawings;
@@ -75,14 +77,14 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", flush)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", narrow step(framing) Flush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", narrow step(handing) SaveDrawingState)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", narrow step(handing) RestoreDrawingState)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Clear", narrow pure(painter) paint_calls::clear)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::BeginDraw", begin_draw)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::EndDraw", end_draw)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::BeginDraw", narrow step(framing) BeginDraw)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::EndDraw", narrow step(framing) EndDraw)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetDpi", narrow pure(drawing) drawings::set_dpi)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetDpi", narrow pure(drawing) drawings::get_dpi)),

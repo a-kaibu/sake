@@ -14,7 +14,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use super::paint::Draw;
 use super::{STYLE, Status, extent, placing, seat};
 use crate::cases::Comctl32Case;
-pub use crate::user32::Function;
+pub use crate::outside::Function;
 
 mod creating;
 mod drawing;

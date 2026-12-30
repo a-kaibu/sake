@@ -1,5 +1,6 @@
 //! 描画のバッファの問いと呼び出しの数を、素朴な記録と比べる性質。
 
+use sake_winapi::portable::WordOut;
 use proptest::prelude::*;
 use sake_gdi32_core::surface::{Depth, Layout};
 use sake_ordered::BTreeMap;
@@ -62,7 +63,7 @@ proptest! {
         let word = |memory: &BTreeMap<u32, u8>, at: u32| u32::from_le_bytes(core::array::from_fn(|index| memory.get(&at.saturating_add(u32::try_from(index).unwrap_or(0))).copied().unwrap_or(0)));
         prop_assert_eq!([0, 4, 8, 12].map(|at| word(&memory, OUT.saturating_add(at)).cast_signed()), [area.left, area.top, area.right, area.bottom]);
         let lent = form.lends_bits();
-        let bits = get_bits(view!(), (PaintBuffer(handle), Va::new(OUT.saturating_add(16)), Va::new(OUT.saturating_add(20))));
+        let bits = get_bits(view!(), (PaintBuffer(handle), WordOut::narrow(Va::new(OUT.saturating_add(16))), Va::new(OUT.saturating_add(20))));
         prop_assert_eq!(bits.map(|answer| answer.value).ok(), Some(if lent { S_OK } else { E_FAIL }));
         prop_assert_eq!((word(&memory, OUT.saturating_add(16)), word(&memory, OUT.saturating_add(20))), if lent { (BITS, 7) } else { (0, 0) });
         prop_assert_eq!(get_target_rect(view!(), (PaintBuffer(handle), Va::new(0))).map(|answer| answer.value).ok(), Some(E_POINTER));

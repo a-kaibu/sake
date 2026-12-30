@@ -1,130 +1,109 @@
-//! ToolbarWindow32 のウィンドウの手続き (sakecomctl32 の ToolbarProc)。
-//!
-//! Windows 実機 (guest/toolbar.golden・toolbar6.golden) で測った決まり: 作成は親に WM_NOTIFYFORMAT (NF_QUERY) を送り、
-//! CCS_TOP と (TBSTYLE_FLAT なら) TBSTYLE_TRANSPARENT を様式に足し、CCS_NORESIZE がなければ親の幅と自分の高さに広がる。
-//! CCS_NODIVIDER がなければ上の 2 画素は非クライアント。
+//! ToolbarWindow32 と CreateToolbarEx の頼みの運び方。手続きの扱いは [`sake_comctl32_core::toolbar::calls`] が持つ。
+
+use core::fmt::Debug;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Dll, TRUE, unsupported};
-use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
-use sake::win::callback::{Arg, Callback};
+use sake::win::api::{Api, Dll, api};
 use sake::win::ctx::Ctx;
-use sake::win::leaf;
-use sake_comctl32_core::toolbar::{self, Counted, Rows, Toolbar};
+use sake::win::kernel32::codepage;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_comctl32_core::outside::Library;
+use sake_comctl32_core::toolbar::calls::{Bars, CreateToolbarEx, Request, Seen, Told};
+use sake_comctl32_core::toolbar::{Label, Styles, added};
+use sake_gdi32::Hgdi;
 use sake_save::Save;
 use sake_user32::User;
+use sake_winapi::args::Hwnd;
+use sake_winapi::guest::Guest;
 
-use crate::cases::Comctl32Case;
-use crate::{Comctl32, Next, creating};
+use crate::{Comctl32, needs};
 
-mod buttons;
 mod draw;
-mod painting;
-mod ex;
-mod proc;
-
-pub(crate) use ex::APIS;
-pub(crate) use painting::screen;
-pub(crate) use proc::toolbar_proc;
 
 const API: &str = "ToolbarProc";
 
-/// SWP_NOZORDER | SWP_NOACTIVATE。
-const PLACING: u32 = 0x0014;
+/// comctl32 の帯の関数。
+pub(crate) static APIS: [Api; 1] = [api!(Comctl32, "CreateToolbarEx", narrow step(bars) CreateToolbarEx)];
 
-/// ウィンドウ一つの帯。
-#[derive(Debug, Save)]
-pub struct Bar {
-    /// ボタンと画像の並び。
-    state: Toolbar,
-    /// 帯の書体。
-    font: u32,
-    /// 書体が WM_SETFONT で渡されたアプリのものか (帯は消さない)。
-    lent: bool,
-    /// TB_GETSTYLE の答える様式: 作成の後の窓の様式で、WM_STYLECHANGED だけが替える。ShowWindow の WS_VISIBLE の上げ下げは
-    /// 映らない (guest/toolbarshow.golden の style)。
-    style: u32,
+/// 手続きの借りるもの。
+pub(crate) fn bars<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Bars<'a> {
+    let process = ctx.process();
+    let (own, _, _, env) = ctx.layers();
+    Bars { guest: Guest::new(env, process), bars: &mut own.toolbars }
 }
 
-/// 手続きが呼んだ user32 の関数の後ですること。
-#[derive(Clone, Copy, Debug, Save)]
-pub enum Stage {
-    /// DefWindowProcW の答えを返す。
-    Defaulted,
-    /// 親の WM_NOTIFYFORMAT が戻ったので大きさを決める。
-    Notified(u32),
-    /// SetWindowPos が戻ったので `answer` を返す。
-    Placed(u32),
-    /// CreateToolbarEx の CreateWindowExW が戻った ([`ex::created`])。
-    Created(ex::Pending),
-    /// 描画の中で呼んだ関数が戻った ([`painting::resumed`])。
-    Painting(painting::Step),
-}
-
-/// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。
-///
-/// # 契約
-/// - 拒む: 入口の無い関数なら `End`
-/// - 後: 呼び出し @test(sake::guests toolbar::the_default_host_matches_windows)
-fn user32(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, stage: Stage) -> Result<Reply, End> {
-    let target = ctx.whole().0.api_gate(Dll::User32, name)?;
-    let args = args.into_iter().map(Arg::Value).collect();
-    Ok(Reply::Call(Callback { target, args, then: leaf::then::<Comctl32>(&Next::Toolbar(stage)) }))
-}
-
-/// ウィンドウ `hwnd` の帯。
-///
-/// # 契約
-/// - 拒む: WM_CREATE を受けていないウィンドウなら `End`
-/// - 後: その帯 @test(sake::guests toolbar::the_default_host_matches_windows)
-fn bar(comctl32: &mut Comctl32, hwnd: u32) -> Result<&mut Bar, End> {
-    comctl32.toolbars.get_mut(&hwnd).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))
-}
-
-/// 帯 `hwnd` の窓の様式。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウなら `End`
-/// - 後: 様式 @test(sake::guests toolbar::the_default_host_matches_windows)
-fn window_style(ctx: &Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<u32, End> {
-    ctx.under().user.window(hwnd).map(|window| window.style).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))
-}
-
-/// 帯が自分で大きさを決めるなら SetWindowPos を呼び、戻ったら `answer`。
-///
-/// # 契約
-/// - 拒む: 親が無いなら `End`
-/// - 後: CCS_NORESIZE なら `answer`、他は親の幅と `counted` の [`Toolbar::height`] の大きさに左上へ置く @test(sake::guests toolbar::the_default_host_matches_windows)
-fn settle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, counted: Counted, answer: u32) -> Result<Reply, End> {
-    let style = window_style(ctx, hwnd)?;
-    let Some(height) = bar(ctx.dll_mut(), hwnd)?.state.height(style, counted) else {
-        return Ok(Reply::Return(answer));
+/// ウィンドウ `hwnd` の様子。
+fn seen(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Option<Seen> {
+    let window = ctx.under().user.window(hwnd.0)?;
+    let parent = match window.family {
+        sake_user32::Family::Child { parent, .. } => Some(Hwnd(parent.0)),
+        sake_user32::Family::Top | sake_user32::Family::Owned { .. } => None,
     };
-    let Some(sake_user32::Family::Child { parent, .. }) = ctx.under().user.window(hwnd).map(|window| window.family) else {
-        return Err(unsupported(API, Comctl32Case::ToolbarWindow));
-    };
-    let (width, rows) = sake_user32::screen::client_size(&ctx.under().user, parent).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?;
-    let room = Rows { parent: i32::try_from(rows).map_err(|_| unsupported(API, Comctl32Case::ToolbarWindow))?, tall: height };
-    let top = sake_comctl32_core::toolbar::top(style, room).cast_unsigned();
-    let height = u32::try_from(height).map_err(|_| unsupported(API, Comctl32Case::ToolbarWindow))?;
-    user32(ctx, "SetWindowPos", vec![hwnd, 0, 0, top, width, height, PLACING], Stage::Placed(answer))
+    Some(Seen { style: window.style, window: window.window, parent })
 }
 
-/// [`user32`] で呼んだ関数が戻った。
-///
-/// # 契約
-/// - 拒む: [`settle`] の拒むものなら `End`
-/// - 後: [`Stage`] の通り @test(sake::guests toolbar::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`settle`] の失敗
-pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32) -> Result<Reply, End> {
-    match stage {
-        Stage::Defaulted => Ok(Reply::Return(result)),
-        Stage::Notified(hwnd) => settle(ctx, hwnd, Counted::Images, 0),
-        Stage::Placed(answer) => Ok(Reply::Return(answer)),
-        Stage::Created(pending) => ex::created(ctx, pending, result),
-        Stage::Painting(step) => painting::resumed(ctx, step, result),
+/// 子のウィンドウの様式に帯の様式を足して、親と足す前の様式を返す。
+fn restyle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd, own: u32, created: u32) -> Option<(Hwnd, u32)> {
+    let window = ctx.under_mut().user.windows.get_mut(sake::win::args::Hwnd(hwnd.0))?;
+    let before = window.style;
+    window.style = added(Styles { window: before, own, created });
+    match window.family {
+        sake_user32::Family::Child { parent, .. } => Some((Hwnd(parent.0), before)),
+        sake_user32::Family::Top | sake_user32::Family::Owned { .. } => None,
+    }
+}
+
+/// UTF-16 の文字を ANSI にして `font` で測る。ANSI にできない文字は `None`。
+fn measure(ctx: &mut Ctx<'_, '_, Comctl32>, font: u32, units: &[u16]) -> Result<Option<Label>, End> {
+    let Some(text) = codepage::ansi(units, ctx.core().code_page) else {
+        return Ok(None);
+    };
+    let (width, height) = sake_user32::controls::size(&mut ctx.on::<User>(), API, Hgdi(font), &text)?;
+    Ok(Some(Label { text, size: sake_geom::Size { width, height } }))
+}
+
+impl Carry<Comctl32> for Request {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
+        let reply = match self {
+            Self::Seen(hwnd) => Told::Seen(seen(ctx, hwnd)),
+            Self::Client(hwnd) => Told::Client(sake_user32::screen::client_size(&ctx.under().user, sake::win::args::Hwnd(hwnd.0))),
+            Self::Version6 => Told::Version6(needs::is_version6(ctx)?),
+            Self::Restyle { hwnd, own, created } => Told::Restyled(restyle(ctx, hwnd, own, created)),
+            Self::CreateFont => Told::Value(sake_user32::controls::create(&mut ctx.on::<User>())?.0),
+            Self::DeleteFont(font) => {
+                sake_user32::controls::delete(&mut ctx.on::<User>(), Hgdi(font));
+                Told::Done
+            }
+            Self::Measure { font, units } => Told::Label(measure(ctx, font, &units)?),
+            Self::ImageSize(list) => Told::ImageSize(crate::imagelist::image_size(ctx.dll(), list)),
+            Self::Atom => Told::Value(u32::from(sake_user32::controls::toolbar_atom(&mut ctx.on::<User>())?)),
+            Self::Call(function, args) => {
+                let dll = match function.library() {
+                    Library::User32 => Dll::User32,
+                    Library::Gdi32 => Dll::Gdi32,
+                    Library::Uxtheme => Dll::Uxtheme,
+                };
+                return needs::call(ctx, (dll, function.name()), args, keep);
+            }
+            Self::Divider(hwnd, lines) => {
+                draw::divider(ctx, hwnd, lines)?;
+                Told::Done
+            }
+            Self::Face { dc, rect } => {
+                draw::face(ctx, dc, rect)?;
+                Told::Done
+            }
+            Self::Paint { dc, font, images, draws, texts } => {
+                draw::painted(ctx, (dc, font, images), draws, &texts)?;
+                Told::Done
+            }
+            Self::Allocate(bytes) => Told::Block(ctx.heap_alloc(bytes)?),
+            Self::Release(block) => Told::Freed(ctx.heap_free(block)),
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Told, End> {
+        needs::returned(arrived).map(Told::Value)
     }
 }
