@@ -9,7 +9,7 @@ pub mod transfer;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 
