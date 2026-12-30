@@ -1,5 +1,8 @@
 //! IDirect3DDevice9 の表。
 
+use sake_d3d9_core::d3d9::framing::making::{CreateChain};
+use sake_d3d9_core::d3d9::framing::reset::Reset;
+use super::super::made::framing;
 use super::super::made::presenting;
 use sake_d3d9_core::d3d9::showing::{FromDevice, Present};
 use super::*;
@@ -22,10 +25,10 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Missing("IDirect3DDevice9::SetCursorProperties"),
         Slot::Missing("IDirect3DDevice9::SetCursorPosition"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::ShowCursor", pure(calling) show_cursor)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateAdditionalSwapChain", create_additional_swap_chain)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateAdditionalSwapChain", step(framing) CreateChain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetSwapChain", pure(calling) get_swap_chain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetNumberOfSwapChains", pure(calling) get_number_of_swap_chains)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::Reset", reset)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::Reset", step(framing) Reset)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::Present", step(presenting) Present<FromDevice>)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetBackBuffer", pure(calling) get_back_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetRasterStatus", pure(watching) get_raster_status)),

@@ -20,7 +20,7 @@ use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::state;
 use crate::counts::Counted;
-pub(in crate::d3d9) use crate::counts::{pin, retain, unpin};
+pub(in crate::d3d9) use crate::counts::retain;
 use sake_d3d9_core::common::lives::{Counts, Link, Objects, Refused, Remains};
 
 impl Objects for D3d9 {

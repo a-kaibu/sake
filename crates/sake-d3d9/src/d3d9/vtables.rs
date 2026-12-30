@@ -3,7 +3,6 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::chain::create_additional_swap_chain;
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
 use sake_d3d9_core::d3d9::buffers::{IndexBuffer, VertexBuffer, buffer_desc, buffer_type, index_buffer_desc, lock_buffer, unlock_buffer};
@@ -28,8 +27,8 @@ use sake_d3d9_core::d3d9::setting::{begin_scene, end_scene};
 use sake_d3d9_core::d3d9::resource::private::{FreePrivateData, SetPrivateData, get_private_data};
 use sake_d3d9_core::d3d9::resource::{LetGo, add_ref, get_container, get_device, get_priority, get_volume_container, pre_load, query_interface, set_priority};
 use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
-use super::device::create_device;
-use super::reset::reset;
+use sake_d3d9_core::d3d9::framing::making::{CreateDevice};
+use super::made::framing;
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::adapters;
 use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
@@ -105,7 +104,7 @@ pub static IDIRECT3D9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", pure(adapters) check_device_format_conversion)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", pure(adapters) get_adapter_caps)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", pure(adapters) get_adapter_monitor)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", create_device)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", step(framing) CreateDevice)),
     ],
 };
 
