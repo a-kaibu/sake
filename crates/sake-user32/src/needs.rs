@@ -749,8 +749,7 @@ pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8])
 /// - 失敗: 変えうる ctx — [`sake_gdi32::control::merge`] に従う
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
 pub(super) fn merge<F: FnMut((u32, u32), sake_gdi32::surface::Rgb) -> Option<sake_gdi32::surface::Rgb>>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: ((i32, i32), (u32, u32)), pixel: F) -> Result<(), End> {
-    let ((x, y), (width, height)) = place;
-    sake_gdi32::control::merge(&mut ctx.on::<Gdi>(), api, dc, (sake_geom::Point { x, y }, sake_geom::Size { width, height }), pixel)
+    sake_gdi32::control::merge(&mut ctx.on::<Gdi>(), api, dc, (sake_geom::Point { x: place.0.0, y: place.0.1 }, sake_geom::Size { width: place.1.0, height: place.1.1 }), pixel)
 }
 /// WM_SETFONT で覚えたフォント `font` (0 は既定のフォント) の tmHeight。
 ///
