@@ -1,12 +1,14 @@
 //! 保存と再開、隣のファイル、場面の台本。
 
+use sake_node_core::counts::Steps;
+
 use super::*;
 
 /// `session` を、命令の数が `at` に達する (その後の、最初の実行権の切れ目) まで進める。画面と音は [`JsHost`] が捨てるものなので、取り出して捨てる。
 fn advanced<X: Executor>(mut session: Session<JsHost, X>, at: u64) -> Advanced<JsHost, X, All> {
     loop {
         while session.output().is_some() {}
-        let steps = at.saturating_sub(session.status().steps);
+        let steps = Steps(session.status().steps).left_to(Steps(at));
         match session.advance(Slice { steps, wait: Wait::Sleep }) {
             Advanced::Ended(ended) => return Advanced::Ended(ended),
             Advanced::Paused(mut paused, Pause::Budget) => {
@@ -112,7 +114,8 @@ impl Beside {
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
     BESIDE.with(|beside| {
-        let mut bytes = vec![0; name.saturating_add(len)];
+        let mut bytes = vec![0; name];
+        bytes.extend(core::iter::repeat_n(0, len));
         let at = bytes.as_mut_ptr();
         beside.borrow_mut().push(Beside { font: font != 0, name, bytes });
         at

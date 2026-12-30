@@ -30,12 +30,13 @@ use sake_meter::capture::Capture;
 use sake_meter::recorder::{NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Translator};
-use sake_meter::jit::Stats;
 use sake_wasm::abi::Import;
 use sake_wasm::adapter;
 use sake_wasm::float;
 use sake_wasm::wide::dispatch::{Arch, Profile, WideTranslator};
 use sake_ssa::x64::X64;
+
+use sake_node_core::counts::Counts;
 
 use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word, wide_compute, wide_memory};
 use crate::host::{JsClock, JsHost, JsInput};
@@ -183,7 +184,7 @@ arith! {
 }
 
 /// 実行の結果 `outcome` と、翻訳したなら翻訳の数 `stats` を一行に一つずつ書いた報告。
-fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
+fn report(outcome: &Outcome, stats: Option<Counts>) -> String {
     let mut text = format!(
         "end {:?}\nsteps {}\ntime {}\npeak_guest_bytes {}\nmemory_calls {}\nhelper_calls {}\n",
         outcome.end,
@@ -198,8 +199,8 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 }
 
 /// 翻訳したなら、翻訳の数 `stats` を一行に一つずつ書いたもの。翻訳していなければ空。
-fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
-    let Some((stats, blocks, bytes)) = stats else { return String::new() };
+fn stats_lines(stats: Option<Counts>) -> String {
+    let Some(Counts { stats, blocks, bytes }) = stats else { return String::new() };
     format!(
         "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblock_calls {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
         stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes, stats.calls
@@ -207,7 +208,7 @@ fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
 }
 
 /// 結果 `outcome` の報告を出力の領域へ書き、終了コード (終了しなかったら u32::MAX) を返す。
-fn reported(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> u32 {
+fn reported(outcome: &Outcome, stats: Option<Counts>) -> u32 {
     set_output(&report(outcome, stats));
     match outcome.end {
         End::Exited { code, .. } => code,
@@ -246,10 +247,14 @@ fn translator(profile: TargetProfile) -> Result<Windows, String> {
     Ok(sake_jit::Dual { narrow, x64: wide_translator::<X64>(wide)? })
 }
 
+/// 32 ビットの翻訳の数と、置いているブロックの数とバイト数。
+fn narrow_counts(jit: &sake_jit::Jit<JsEngine<u32>>) -> Counts {
+    Counts { stats: jit.stats(), blocks: jit.blocks(), bytes: jit.bytes() }
+}
+
 /// 翻訳の数と、置いているブロックの数とバイト数 (32 ビットと x64 の和)。
-fn counted(translator: &Windows) -> (Stats, usize, usize) {
+fn counted(translator: &Windows) -> Counts {
     let (narrow, x64) = (&translator.narrow, &translator.x64);
-    let (stats, blocks, bytes) = wide_counts(x64);
-    (narrow.stats().plus(&stats), narrow.blocks().saturating_add(blocks), narrow.bytes().saturating_add(bytes))
+    narrow_counts(narrow).plus(&wide_counts(x64))
 }
 
