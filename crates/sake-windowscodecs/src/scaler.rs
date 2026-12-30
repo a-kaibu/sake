@@ -16,7 +16,7 @@ use sake_windowscodecs_core::scaling::calls::{self, Supplied, Wanted};
 use sake_windowscodecs_core::source::calls as sourcing;
 use super::loads::inked;
 use super::objects::{Halt, Object, made, releasing, counting};
-use super::source::{self, CopyPalette, copy_pixels, copying, sourced};
+use super::source::{self, CopyPalette, copy_pixels, sourced};
 use super::Windowscodecs;
 use sake::end::End;
 use sake::win::Reply;
@@ -39,7 +39,7 @@ pub static IWICBITMAPSCALER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(copying) CopyPalette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(counting) CopyPalette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapScaler::Initialize", step(initializing) calls::InitializeScaler)),
     ],
