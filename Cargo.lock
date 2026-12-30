@@ -2117,6 +2117,7 @@ dependencies = [
  "sake-gdiplus-rules",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-vector",
  "sake-winapi",
 ]
