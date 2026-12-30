@@ -50,8 +50,7 @@ pub const WM_SETCURSOR: u32 = 0x0020;
 pub use super::hit::HTCLIENT;
 /// CS_DBLCLKS。
 const CS_DBLCLKS: u32 = 0x0008;
-/// 二度押しの時間 (GetDoubleClickTime の既定、ミリ秒)。
-pub(super) const DOUBLE_CLICK_TIME: u32 = 500;
+pub(super) use sake_user32_core::fixed::DOUBLE_CLICK_TIME;
 /// 二度押しの範囲の半分 (SM_CXDOUBLECLK・SM_CYDOUBLECLK の既定 4 の半分)。
 const DOUBLE_CLICK_HALF: i32 = 2;
 /// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分と、

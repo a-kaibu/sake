@@ -58,6 +58,7 @@ pub mod update;
 pub mod menubar;
 pub mod message;
 pub mod minmax;
+pub mod fixed;
 pub mod flash;
 pub mod focus;
 pub mod frames;

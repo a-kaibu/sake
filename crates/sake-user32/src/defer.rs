@@ -6,10 +6,11 @@
 
 use sake_save::Save;
 use sake_user32_core::batch;
+use sake_user32_core::batch::calls;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::args::{Coord, Extent, Flags, Number};
+use sake::win::args::Number;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
@@ -25,61 +26,20 @@ use crate::{Hwnd, Rect, User};
 
 /// まとめて窓を動かす関数。
 pub(crate) static APIS: [Api; 3] = [
-    row!(User32, "BeginDeferWindowPos", portable begin_defer_window_pos),
-    row!(User32, "DeferWindowPos", portable defer_window_pos),
+    row!(User32, "BeginDeferWindowPos", pure(views) calls::begin),
+    row!(User32, "DeferWindowPos", pure(views) calls::defer),
     row!(User32, "EndDeferWindowPos", portable end_defer_window_pos),
 ];
-
-/// 束に覚えた一つのウィンドウ: SetWindowPos の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Deferred {
-    /// ウィンドウ。
-    pub(crate) hwnd: Hwnd,
-    /// 後ろの窓。
-    pub(crate) after: u32,
-    /// 渡した位置と大きさ (x、y、cx、cy)。
-    pub(crate) given: [u32; 4],
-    /// 旗。
-    pub(crate) flags: u32,
-}
 
 /// まだ終えていない束。
 pub type Batches = batch::Batches<Deferred>;
 
-/// BeginDeferWindowPos。`count` は覚える数の見込みで、超えて覚えてもハンドルは変わらない。
-///
-/// # 契約
-/// - 拒む: 負の数は ERROR_INVALID_PARAMETER で NULL。ハンドルの番号が尽きたら `End`
-/// - 後: 新しい束のハンドル @test(sake::guests defer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
-fn begin_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (count,): (Number,)) -> Result<Reply, End> {
-    if count.0.cast_signed() < 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    let handle = ctx.dll_mut().batches.begin().ok_or(unsupported("BeginDeferWindowPos", User32Case::DeferHandlesExhausted))?;
-    Ok(Reply::Return(handle))
+fn views<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> calls::View<'a> {
+    let user = ctx.dll_mut();
+    calls::View { batches: &mut user.batches, windows: &user.windows }
 }
 
-/// DeferWindowPos。
-///
-/// # 契約
-/// - 拒む: 無い束は ERROR_INVALID_DWP_HANDLE、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL (束は残る)
-/// - 後: ウィンドウの置き場所を覚えて、同じ束のハンドル @test(sake::guests defer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number, Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
-fn defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch, hwnd, after, x, y, cx, cy, flags): (Number, Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
-    if !ctx.dll().batches.is_open(batch.0) {
-        return ctx.fail(WinError::INVALID_DWP_HANDLE, 0);
-    }
-    if ctx.dll().window(hwnd.0).is_none() {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
-    }
-    let given = [x.0, y.0, cx.0, cy.0].map(i32::cast_unsigned);
-    let kept = ctx.dll_mut().batches.add(batch.0, Deferred { hwnd, after: after.0, given, flags: flags.0 });
-    if !kept {
-        return Err(state("覚える束が無い"));
-    }
-    Ok(Reply::Return(batch.0))
-}
+pub use sake_user32_core::batch::Deferred;
 
 /// EndDeferWindowPos。
 ///
