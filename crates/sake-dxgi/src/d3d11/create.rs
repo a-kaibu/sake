@@ -1,5 +1,7 @@
 //! 資源を作る方法 (CreateBuffer・CreateTexture1D・CreateTexture2D・CreateTexture3D)。説明の確かめ方は [`sake_d3d11_core::describe`]。
 
+use sake_d3d11_core::object::binding::Rows;
+use sake_winapi::args::DataLength;
 use sake_d3d11_core::address::Table;
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::ComObject;
@@ -94,7 +96,7 @@ fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource<(
             return Ok(None);
         }
         let part = resource.part(sub).ok_or_else(bad)?;
-        parts.push(super::copy::gather(ctx, api, resource.unit, part.level.size, (memory, row, slice))?);
+        parts.push(super::copy::gather(ctx, api, resource.unit, part.level.size, Rows { at: sake_winapi::guest::Va::new(memory), row: DataLength(row), slice: DataLength(slice) })?);
     }
     Ok(Some(parts))
 }

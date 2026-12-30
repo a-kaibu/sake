@@ -17,7 +17,7 @@ use sake_user32_core::listview::search::{self, Outcome, Typed};
 
 use super::act::Act;
 use super::keyboard::{held, steps_of};
-use super::note::{Ask, Note};
+use sake_user32_core::listview::notice::{Ask, Note};
 use super::{API, WM_NOTIFY, notify, state_of, text, then, view::viewed};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};

@@ -21,9 +21,9 @@ use sake::win::ctx::Ctx;
 use sake_user32_core::listview as model;
 use sake_user32_core::listview::requests;
 use sake_user32_core::listview::Wanted;
-use super::note::Ask;
+use sake_user32_core::listview::notice::Ask;
 use super::fetch::{Wanted as Receive, fetch};
-use super::note::Note;
+use sake_user32_core::listview::notice::Note;
 use super::{API, act::Act, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, text, notify, state::state_of, then};
 
 /// LVITEMA の測った欄の語の数。

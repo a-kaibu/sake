@@ -24,7 +24,7 @@ use super::faces::{DrawVersion, SurfaceVersion};
 use super::make::root_plane;
 use super::modes::MODES;
 use super::query::DescForm;
-use super::refs::{children, core_of, draw_version, retain, surface_face};
+use super::refs::{core_of, draw_version, retain, surface_face};
 use super::surface::describe;
 use super::{DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, Kind, Owner, Surface};
 use sake_raster::pixels::Masks;
@@ -169,7 +169,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
     }
     // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
     let mut surfaces = Vec::new();
-    for at in children(ctx.dll(), core_of(ctx.dll(), this.0)).into_iter().rev() {
+    for at in ctx.dll().table.children(core_of(ctx.dll(), this.0)).into_iter().rev() {
         let Kind::Surface(made) = super::api::kind(ctx.dll(), API_ENUM, at)? else { continue };
         let wanted = match search {
             Search::Match => answers(&asked, &describe(made, 0, form)),

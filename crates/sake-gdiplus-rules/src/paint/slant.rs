@@ -17,7 +17,7 @@ pub enum Corners {
 }
 
 /// 傾いた平行四辺形の描く先。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Slant {
     start: Point,
     along: Point,

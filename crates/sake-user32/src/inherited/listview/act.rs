@@ -19,7 +19,7 @@ use sake_user32_core::listview::keys;
 use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
 use sake_user32_core::listview::{edits, protocol};
-use super::note::Note;
+use sake_user32_core::listview::notice::Note;
 use super::{API, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, state::ListView, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
 
 /// 親の答えを待って進める段。

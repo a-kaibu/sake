@@ -1,13 +1,9 @@
 //! ゲストのメモリの画像を出し入れする関数 (glReadPixels・glDrawPixels・glBitmap)。
 
-use sake_gl::memory::Places;
-use sake_num::{Absent, OrAbsent};
-use sake_gl::number::index;
 
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::{Guest as _, write_bytes};
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake_gl::order::Bitmap;
@@ -39,18 +35,4 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), le
         }),
         Err(halt) => Err(ended("glBitmap", halt)),
     }
-}
-
-/// ゲストの `start` へ `bytes` を、`group` バイトずつ先頭から書く。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 全て書ければ `None`。触れられなければ、その前の `group` の倍数のバイトだけを書いて access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, &[u8], u32) -> Result<Option<Reply>, End>)]
-pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8], group: u32) -> Result<Option<Reply>, End> {
-    let process = ctx.process();
-    let Err(fault) = write_bytes(process, ctx.env(), start, bytes).or_fault()? else { return Ok(None) };
-    let reached = bytes.get(..index(Places { start: start.get(), stride: group }.before(fault.addr))).absent(Absent::PastEnd, &[]);
-    write_bytes(process, ctx.env(), start, reached).or_none()?;
-    Ok(ctx.or_raise(Err::<(), _>(fault)).err())
 }

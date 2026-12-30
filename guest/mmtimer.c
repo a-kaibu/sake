@@ -15,11 +15,19 @@
 #include "out.h"
 
 typedef unsigned int UINT;
-typedef void(WINAPI *TIMECALLBACK)(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2);
+/* DWORD_PTR (番地の幅の整数)。 */
+typedef __SIZE_TYPE__ WORD_PTR;
+/* 手続きへ渡す値。x64 では上の 32 ビットにも値を入れて、8 バイトのまま届くことを確かめる。 */
+#ifdef _WIN64
+#define USER_VALUE ((WORD_PTR)0x76543210u << 32 | 0x1234ABCDu)
+#else
+#define USER_VALUE ((WORD_PTR)0x1234ABCDu)
+#endif
+typedef void(WINAPI *TIMECALLBACK)(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2);
 IMPORT DWORD WINAPI timeGetTime(void);
 IMPORT UINT WINAPI timeBeginPeriod(UINT period);
 IMPORT UINT WINAPI timeEndPeriod(UINT period);
-IMPORT UINT WINAPI timeSetEvent(UINT delay, UINT resolution, TIMECALLBACK callback, DWORD user, UINT flags);
+IMPORT UINT WINAPI timeSetEvent(UINT delay, UINT resolution, TIMECALLBACK callback, WORD_PTR user, UINT flags);
 IMPORT UINT WINAPI timeKillEvent(UINT id);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 
@@ -35,13 +43,13 @@ static HANDLE stopped;
 static volatile UINT oneshot_id;
 static volatile UINT got_id;
 static UINT got_msg;
-static DWORD got_user;
-static DWORD got_dw1;
-static DWORD got_dw2;
+static WORD_PTR got_user;
+static WORD_PTR got_dw1;
+static WORD_PTR got_dw2;
 static DWORD oneshot_thread;
 static volatile UINT chained_id;
 static UINT chained_got;
-static DWORD chained_user;
+static WORD_PTR chained_user;
 static DWORD chained_thread;
 static volatile UINT periodic_id;
 static volatile DWORD rounds;
@@ -50,7 +58,7 @@ static DWORD periodic_same;
 static UINT self_kill;
 static UINT self_kill_again;
 
-static void WINAPI chained(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+static void WINAPI chained(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2) {
     (void)msg;
     (void)dw1;
     (void)dw2;
@@ -60,7 +68,7 @@ static void WINAPI chained(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) 
     SetEvent(chained_fired);
 }
 
-static void WINAPI oneshot(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+static void WINAPI oneshot(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2) {
     got_id = id;
     got_msg = msg;
     got_user = user;
@@ -71,7 +79,7 @@ static void WINAPI oneshot(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) 
     SetEvent(fired);
 }
 
-static void WINAPI periodic(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+static void WINAPI periodic(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2) {
     DWORD now = GetCurrentThreadId();
     (void)msg;
     (void)user;
@@ -123,21 +131,22 @@ static void refused(void) {
 static void once(void) {
     DWORD start = timeGetTime();
     DWORD elapsed;
-    oneshot_id = timeSetEvent(ONESHOT_DELAY, 1, oneshot, 0x1234ABCDu, TIME_ONESHOT);
+    oneshot_id = timeSetEvent(ONESHOT_DELAY, 1, oneshot, USER_VALUE, TIME_ONESHOT);
     line("oneshot.id", oneshot_id != 0);
     line("oneshot.wait", WaitForSingleObject(fired, 5000));
     elapsed = timeGetTime() - start;
     line("oneshot.elapsed", elapsed + 2u >= ONESHOT_DELAY);
     line("oneshot.got_id", got_id == oneshot_id);
     line("oneshot.msg", got_msg);
-    line("oneshot.user", got_user);
-    line("oneshot.dw1", got_dw1);
-    line("oneshot.dw2", got_dw2);
+    line("oneshot.user", (DWORD)got_user);
+    line("oneshot.user.whole", got_user == USER_VALUE);
+    line("oneshot.dw1", (DWORD)got_dw1);
+    line("oneshot.dw2", (DWORD)got_dw2);
     line("oneshot.other_thread", oneshot_thread != GetCurrentThreadId());
     line("chained.id", chained_id != 0 && chained_id != oneshot_id);
     line("chained.wait", WaitForSingleObject(chained_fired, 5000));
     line("chained.got_id", chained_got == chained_id);
-    line("chained.user", chained_user);
+    line("chained.user", (DWORD)chained_user);
     line("chained.same_thread", chained_thread == oneshot_thread);
     line("oneshot.kill.after", timeKillEvent(oneshot_id));
 }

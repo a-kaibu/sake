@@ -15,7 +15,7 @@ use sake_gdiplus_core::brush::calls::{self, sharing};
 use crate::Gdiplus;
 
 
-pub(crate) use sake_gdiplus_rules::brush::{Brush, Hatch};
+pub(crate) use sake_gdiplus_rules::brush::Brush;
 
 /// 筆の関数が借りる状態。
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {

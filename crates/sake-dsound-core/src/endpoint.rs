@@ -2,6 +2,8 @@
 
 use sake_num::guid;
 
+pub mod enumerate;
+
 /// 列挙する一つの音の出力装置。
 #[derive(Debug)]
 pub struct EnumDevice {

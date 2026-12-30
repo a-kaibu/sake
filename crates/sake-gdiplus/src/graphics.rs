@@ -10,7 +10,7 @@ use sake_gdiplus_core::graphics::{calls, create};
 
 use crate::Gdiplus;
 
-pub(crate) use sake_gdiplus_rules::graphics::{Graphics, Settings, Target};
+pub(crate) use sake_gdiplus_rules::graphics::Graphics;
 
 /// 描く先を作る関数の借りる状態。
 fn creating<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> create::State<'a> {

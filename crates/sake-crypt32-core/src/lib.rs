@@ -22,6 +22,7 @@ pub mod msg;
 pub mod query;
 pub mod roots;
 pub mod signed;
+pub mod store;
 pub mod trust;
 
 /// CRYPT_STRING_BASE64。

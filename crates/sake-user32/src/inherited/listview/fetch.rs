@@ -19,7 +19,7 @@ use sake::win::kernel32::codepage;
 use sake_save::Save;
 use sake_user32_core::listview::rows::converted;
 
-use super::note::Ask;
+use sake_user32_core::listview::notice::Ask;
 use super::{API, WM_NOTIFY, act::Act, state_of, text, then};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};
