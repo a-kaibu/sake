@@ -150,11 +150,11 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32
         Plan::BytesOfText(string) => {
             let contents = bstr::contents(ctx, api, string.absent(Absent::Omitted, 0))?;
             ctx.set_last_error(WinError::SUCCESS)?;
-            words(BYTES, u64::from(bytes::make(ctx, api, &contents)?))
+            words(BYTES, u64::from(bytes::make(ctx, &contents)?))
         }
         Plan::CopyBytes(array) => words(BYTES, u64::from(copy::plain(ctx, api, array)?)),
         Plan::TextOfBytes(array) => {
-            let contents = bytes::contents(ctx, api, array)?;
+            let contents = bytes::contents(ctx, array)?;
             words(TEXT, u64::from(bstr::made(ctx, api, contents)?))
         }
         Plan::KeepObject(object) => {

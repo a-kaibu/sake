@@ -14,19 +14,7 @@ struct World {
     memory: BTreeMap<u32, u8>,
 }
 
-impl Memory for World {
-    fn load(&mut self, process: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        self.memory.load(process, at, into)
-    }
-
-    fn store(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        self.memory.store(process, at, bytes)
-    }
-
-    fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
-        self.memory.writable(process, at, len)
-    }
-}
+sake_winapi::forward_memory!(World, memory);
 
 impl Signals for World {
     fn kernel(&mut self) -> &mut Kernel {
