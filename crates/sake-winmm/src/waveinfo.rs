@@ -8,9 +8,8 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_winmm_core::volume::Louder;
-use sake_winmm_core::wave::open::Route;
 use sake_winmm_core::waveinfo::{
-    Opening, SetVolume, Waving, wave_out_get_dev_caps_a, wave_out_get_dev_caps_w, wave_out_get_id, wave_out_get_volume, wave_out_message,
+    SetVolume, Waving, wave_out_get_dev_caps_a, wave_out_get_dev_caps_w, wave_out_get_id, wave_out_get_volume, wave_out_message,
 };
 
 use super::{Wave, Winmm};
@@ -25,12 +24,6 @@ pub static APIS: [Api; 6] = [
     api!(Winmm, "waveOutMessage", narrow pure(waving) wave_out_message::<Wave>, loads Unmeasured),
     api!(Winmm, "waveOutSetVolume", narrow step(waving) SetVolume<Wave>, loads Unmeasured),
 ];
-
-impl Opening for Wave {
-    fn route(&self) -> Option<Route> {
-        (!self.closed).then_some(self.route)
-    }
-}
 
 /// waveOut の装置の関数の借りる状態。
 fn waving<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Waving<'a, Wave> {

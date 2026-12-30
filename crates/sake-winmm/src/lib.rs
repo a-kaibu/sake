@@ -96,15 +96,6 @@ impl Winmm {
         }
     }
 
-    /// 開いている HWAVEOUT があるか。
-    ///
-    /// # 契約
-    /// - 後: 閉じていない装置が一つでもあれば真 @test(sake::guests waveinfo::the_default_host_matches_windows)
-    fn any_open(&self) -> bool {
-        self.waves.values().any(|wave| !wave.closed)
-    }
-
-
     /// 新しい HWAVEOUT の値。
     ///
     /// # 契約
