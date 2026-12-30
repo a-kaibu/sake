@@ -1,0 +1,192 @@
+/*
+ * SysTreeView32 がマウスと縦の送りで何をするかを問うゲスト。隠れた親の木にボタンの上げを投函してから押しを送り、親が受ける知らせと、
+ * 後の選び、最初に見える項目、開きを書く。
+ */
+#include "treeprobe.h"
+
+IMPORT HWND WINAPI GetCapture(void);
+
+/* 親が知らせに返す答え (NM_CLICK・NM_DBLCLK・NM_RCLICK)。 */
+static LRESULT clicked;
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging && msg == WM_NOTIFY) {
+        const Notify *notify = (const Notify *)lparam;
+        DWORD code = notify->code;
+        put("  notify");
+        field("code", code);
+        if (code == 0xFFFFFE6Fu || code == 0xFFFFFE6Eu || code == 0xFFFFFE6Bu || code == 0xFFFFFE6Au || code == 0xFFFFFE69u) {
+            const DWORD *words = (const DWORD *)(notify + 1);
+            field("action", words[0]);
+            field("x", words[21]);
+            field("y", words[22]);
+        }
+        field("capture", (DWORD)(GetCapture() == tree));
+        put("\r\n");
+        if (code == 0xFFFFFFFEu || code == 0xFFFFFFFDu || code == 0xFFFFFFFBu) {
+            return clicked;
+        }
+        return 0;
+    }
+    if (logging && msg != 0x0020u) {
+        put("  parent");
+        field("msg", msg);
+        put("\r\n");
+    }
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
+static void shown(void) {
+    BOOL was = logging;
+    int at;
+    logging = FALSE;
+    put("  caret");
+    put_hex(number(next(9u, NULL)));
+    field("top", number(next(5u, NULL)));
+    field("drop", number(next(8u, NULL)));
+    put(" states");
+    for (at = 1; at <= 8; at++) {
+        put(" ");
+        put_hex((DWORD)SendMessageA(tree, TVM_GETITEMSTATE, (WPARAM)items[at], 0xFFFF));
+    }
+    field("capture", (DWORD)(GetCapture() == tree));
+    put("\r\n");
+    logging = was;
+}
+
+static void open(HWND parent, DWORD style) {
+    logging = FALSE;
+    create(parent, style, 150, 80);
+    fill();
+}
+
+static void pump(void) {
+    MSG msg;
+    while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+        DispatchMessageA(&msg);
+    }
+}
+
+static LPARAM point(int x, int y) {
+    return (LPARAM)(((DWORD)(y & 0xFFFF) << 16) | (DWORD)(x & 0xFFFF));
+}
+
+static void report(DWORD answer) {
+    MSG msg;
+    line("  answer", answer);
+    while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+        put("  queued");
+        field("msg", msg.message);
+        put("\r\n");
+    }
+    shown();
+}
+
+/* 押しを送る。上げは先に投函しておく。 */
+static void press(const char *name, UINT down, UINT up, WPARAM keys, int x, int y) {
+    DWORD answer;
+    put(name);
+    put(":\r\n");
+    pump();
+    PostMessageA(tree, up, 0, point(x, y));
+    logging = TRUE;
+    answer = (DWORD)SendMessageA(tree, down, keys, point(x, y));
+    logging = FALSE;
+    report(answer);
+}
+
+static void send(const char *name, UINT message, WPARAM wparam, LPARAM lparam) {
+    DWORD answer;
+    put(name);
+    put(":\r\n");
+    logging = TRUE;
+    answer = (DWORD)SendMessageA(tree, message, wparam, lparam);
+    logging = FALSE;
+    report(answer);
+}
+
+static void clicks(HWND parent) {
+    open(parent, 0x0007u);
+    press("label.cherry", 0x0201u, 0x0202u, 1, 45, 8);
+    press("label.cherry.again", 0x0201u, 0x0202u, 1, 45, 8);
+    press("button.cherry", 0x0201u, 0x0202u, 1, 8 + 0, 8);
+    press("button.cherry.line", 0x0201u, 0x0202u, 1, 27, 8);
+    press("right.of.label", 0x0201u, 0x0202u, 1, 140, 26);
+    press("indent", 0x0201u, 0x0202u, 1, 3, 26);
+    press("below", 0x0201u, 0x0202u, 1, 40, 79);
+    press("double.cherry", 0x0203u, 0x0202u, 1, 45, 8);
+    press("double.cherry.again", 0x0203u, 0x0202u, 1, 45, 8);
+    press("double.leaf", 0x0203u, 0x0202u, 1, 45, 26);
+    press("right.label", 0x0204u, 0x0205u, 2, 45, 44);
+    press("right.nothing", 0x0204u, 0x0205u, 2, 140, 79);
+    clicked = 1;
+    press("answered.label", 0x0201u, 0x0202u, 1, 45, 26);
+    press("answered.double", 0x0203u, 0x0202u, 1, 45, 8);
+    press("answered.right", 0x0204u, 0x0205u, 2, 45, 44);
+    clicked = 0;
+    send("up.alone", 0x0202u, 0, point(45, 8));
+    send("move", 0x0200u, 0, point(45, 8));
+    DestroyWindow(tree);
+}
+
+static void drags(HWND parent) {
+    open(parent, 0x0007u);
+    pump();
+    put("drag:\r\n");
+    PostMessageA(tree, 0x0200u, 1, point(90, 40));
+    PostMessageA(tree, 0x0202u, 0, point(90, 40));
+    logging = TRUE;
+    line("  answer", (DWORD)SendMessageA(tree, 0x0201u, 1, point(45, 8)));
+    logging = FALSE;
+    pump();
+    shown();
+    DestroyWindow(tree);
+    open(parent, 0x0017u);
+    pump();
+    put("drag.disabled:\r\n");
+    PostMessageA(tree, 0x0200u, 1, point(90, 40));
+    PostMessageA(tree, 0x0202u, 0, point(90, 40));
+    logging = TRUE;
+    line("  answer", (DWORD)SendMessageA(tree, 0x0201u, 1, point(45, 8)));
+    logging = FALSE;
+    pump();
+    shown();
+    DestroyWindow(tree);
+}
+
+static void scrolls(HWND parent) {
+    open(parent, 0x0007u);
+    expand(1);
+    expand(5);
+    expand(3);
+    send("line.down", 0x0115u, 1, 0);
+    send("line.down.again", 0x0115u, 1, 0);
+    send("line.up", 0x0115u, 0, 0);
+    send("page.down", 0x0115u, 3, 0);
+    send("page.up", 0x0115u, 2, 0);
+    send("bottom", 0x0115u, 7, 0);
+    send("top", 0x0115u, 6, 0);
+    send("thumb.track", 0x0115u, (3u << 16) | 5u, 0);
+    send("thumb.position", 0x0115u, (1u << 16) | 4u, 0);
+    send("end.scroll", 0x0115u, 8, 0);
+    send("wheel.down", 0x020Au, 0xFF880000u, point(10, 10));
+    send("wheel.up", 0x020Au, 0x00780000u, point(10, 10));
+    send("wheel.part", 0x020Au, 0xFFC40000u, point(10, 10));
+    send("wheel.part.again", 0x020Au, 0xFFC40000u, point(10, 10));
+    send("horizontal", 0x0114u, 1, 0);
+    DestroyWindow(tree);
+}
+
+void entry(void) {
+    HWND parent;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("treemouse: start\r\n");
+    parent = parent_window(proc, 0x00CF0000u);
+    clicks(parent);
+    put("== drags\r\n");
+    drags(parent);
+    put("== scrolls\r\n");
+    scrolls(parent);
+    put("treemouse: end\r\n");
+    ExitProcess(42);
+}
