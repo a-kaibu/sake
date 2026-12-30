@@ -432,8 +432,8 @@ process_globals = []
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core"]
-optional = ["proptest", "kome", "sake-ordered"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core", "kome"]
+optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

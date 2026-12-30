@@ -1040,6 +1040,7 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-core",
  "sake-font",
  "sake-kernel32-core",
