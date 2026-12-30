@@ -7,6 +7,7 @@ pub mod blocks;
 pub mod bound;
 pub mod buffer;
 pub mod cases;
+pub mod chain;
 pub mod clear;
 pub mod copy;
 pub mod copying;

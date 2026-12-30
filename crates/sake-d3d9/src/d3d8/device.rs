@@ -15,7 +15,8 @@ use super::screen::display_mode;
 use super::screen::{self, Change, Finish};
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::block::Block;
-use super::chain::{Chain, build, build_depth, put_count, put_format, refuse};
+use sake_d3d9_core::d3d8::chain::Chain;
+use super::chain::{build, build_depth, put_count, put_format, refuse};
 use super::image::{get_words, put_words};
 use super::object::{Kind, new_object, pin};
 use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
@@ -31,7 +32,7 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
-use sake_user32::cursor::Hcursor;
+use sake_d3d9_core::d3d8::cursor::CursorHandle;
 
 /// D3DCREATE_FPU_PRESERVE。
 pub(super) const FPU_PRESERVE: u32 = 2;
@@ -74,7 +75,7 @@ pub(super) struct Device {
     /// Reset に失敗して、まだ成功していないか。
     pub(super) lost: bool,
     /// 装置のマウスの印。
-    pub(super) cursor: Option<Hcursor>,
+    pub(super) cursor: Option<CursorHandle>,
 }
 
 impl Device {
