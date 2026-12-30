@@ -3,6 +3,7 @@
 mod lights;
 pub(in crate::ddraw) use lights::{add_light, delete_light, next_light, query_interface_part};
 
+pub(crate) use sake_ddraw_core::scene::Viewport;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -13,9 +14,7 @@ use sake::win::api::unsupported;
 use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::view::{Part, Walk, Window, fits, walked};
 use sake_raster::geom::Size;
-use sake_save::Save;
 
-use super::backdrop::Backdrop;
 use super::early::{any_early, any_early_mut, give, root_owner};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7};
 use crate::ddraw::Ddraw;
@@ -24,7 +23,7 @@ use crate::ddraw::api::{DD_OK, kind, kind_mut, read_word, read_words, surface, w
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::refs::{core_of, drop_ref, lend, retain};
 use crate::ddraw::vtables::IDIRECT3DVIEWPORT3;
-use crate::ddraw::{Kind, Owner};
+use crate::ddraw::Kind;
 
 /// 視野を決めていないビューポート。
 const D3DERR_VIEWPORTDATANOTSET: u32 = 0x8876_0305;
@@ -38,23 +37,6 @@ const D3DERR_LIGHTHASVIEWPORT: u32 = 0x8876_02EF;
 const D3DERR_LIGHTNOTINTHISVIEWPORT: u32 = 0x8876_02F0;
 /// D3DVIEWPORT と D3DVIEWPORT2 の大きさ。
 const SIZE: u32 = 44;
-
-/// ビューポートの状態。
-#[derive(Debug, Save)]
-pub(crate) struct Viewport {
-    /// 作った DirectDraw。
-    pub(crate) owner: Owner,
-    /// 付いている装置。
-    pub(crate) device: Option<u32>,
-    /// 視野。決めるまでは無い。
-    pub(crate) window: Option<Window>,
-    /// 背景の材料の番号。
-    pub(crate) background: Option<u32>,
-    /// 照らす光 (付けた順)。参照を一つずつ持つ。
-    pub(crate) lights: Vec<u32>,
-    /// 背景の深度面。
-    pub(crate) depth: Option<Backdrop>,
-}
 
 /// ビューポート `this` の状態。
 pub(super) fn viewport<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Viewport, End> {

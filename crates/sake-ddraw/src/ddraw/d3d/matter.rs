@@ -1,5 +1,6 @@
 //! IDirect3DMaterial2・3 と IDirect3DLight。
 
+pub(crate) use sake_ddraw_core::scene::{Light, Material};
 use sake_ddraw_core::sizes;
 use sake::end::End;
 use sake::guest::Va;
@@ -9,7 +10,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake_ddraw_core::view::{LIGHT_WORDS, LIGHT2_WORDS, MaterialVersion, light_accepted};
 use sake::win::ole32::com::Interface;
-use sake_save::Save;
 
 use super::{E_INVALIDARG, E_NOINTERFACE};
 use super::early::{any_early, give, root_owner};
@@ -20,34 +20,10 @@ use crate::ddraw::ask::{read_iid, refuse};
 use crate::ddraw::faces::{Direct3dVersion, Known};
 use crate::ddraw::refs::{core_of, lend, new_object};
 use crate::ddraw::vtables::{IDIRECT3DLIGHT, IDIRECT3DMATERIAL, IDIRECT3DMATERIAL3};
-use crate::ddraw::{Kind, Owner};
+use crate::ddraw::Kind;
 
 /// D3DMATERIAL の大きさ。
 const MATERIAL_SIZE: u32 = 80;
-
-/// 材料の状態。
-#[derive(Debug, Save)]
-pub(crate) struct Material {
-    /// 作った DirectDraw。
-    pub(crate) owner: Owner,
-    /// D3DMATERIAL の 20 語。先頭は大きさ。
-    pub(crate) words: [u32; 20],
-    /// 本体の番地の版。
-    pub(crate) version: MaterialVersion,
-    /// 本体でない版のインターフェイス。
-    pub(crate) faces: Known<MaterialVersion>,
-}
-
-/// 光の状態。
-#[derive(Debug, Save)]
-pub(crate) struct Light {
-    /// 作った DirectDraw。
-    pub(crate) owner: Owner,
-    /// 渡された D3DLIGHT か D3DLIGHT2 の語。先頭は大きさ。決めるまでは空。
-    pub(crate) words: Vec<u32>,
-    /// 照らすビューポート。
-    pub(crate) viewport: Option<u32>,
-}
 
 /// 材料 `this` の状態。
 fn material<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Material, End> {
