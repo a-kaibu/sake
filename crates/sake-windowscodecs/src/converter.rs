@@ -28,7 +28,7 @@ use super::palette::sampled;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::lines;
 use sake_windowscodecs_core::words::{Halves, entries};
-use super::source::{self, Rows, copy_palette, copy_pixels, sourced};
+use super::source::{self, Rows, CopyPalette, copy_pixels, copying, sourced};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -58,7 +58,7 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", step(copying) CopyPalette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICFormatConverter::Initialize", initialize)),
         Slot::Api(api!(Windowscodecs, "IWICFormatConverter::CanConvert", pure(asking) calls::can_convert::<Inked<'_>>)),

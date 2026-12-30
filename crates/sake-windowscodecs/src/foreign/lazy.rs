@@ -96,7 +96,7 @@ pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<R
     let reply = match fill.then {
         Use::Pixels { rect, stride, size, out } => source::copy_pixels(ctx, (this, Va::new(rect), DataLength(stride), DataLength(size), Va::new(out))),
         Use::Lock { rect, flags, out } => return bitmap::lock_filled(ctx, (this, Va::new(rect), Flags(flags), Va::new(out))),
-        Use::Palette(out) => source::copy_palette(ctx, (this, Va::new(out))),
+        Use::Palette(out) => return Ok(source::copy_palette_filled(ctx, this, Va::new(out))?),
         Use::Change(change) => {
             let outcome = bitmap::changing(ctx).applied(this, change);
             concluded(ctx, "IWICBitmap", outcome)
@@ -109,16 +109,12 @@ pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<R
 ///
 /// # 契約
 /// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG
-/// - 後: 大きさ・形式・解像度は源の方法そのもの。CopyPalette と CopyPixels は写してから行う @test(sake::guests wiclazy::the_default_host_matches_windows)
+/// - 後: 大きさ・形式・解像度は源の方法そのもの。CopyPixels は写してから行う @test(sake::guests wiclazy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Call) -> Result<Reply, Halt> {
     let Object::GuestBitmap(lazy) = object(ctx, API, this)? else { return Err(sake::win::state("写していないビットマップ").into()) };
     let source = lazy.source;
-    match call {
-        Call::Palette(out) => fill(ctx, source, this, Use::Palette(out.get())),
-        Call::Pixels(rect, stride, size, out) => {
-            given(Va::new(out))?;
-            fill(ctx, source, this, Use::Pixels { rect: rect.get(), stride, size, out })
-        }
-    }
+    let Call(rect, stride, size, out) = call;
+    given(Va::new(out))?;
+    fill(ctx, source, this, Use::Pixels { rect: rect.get(), stride, size, out })
 }
