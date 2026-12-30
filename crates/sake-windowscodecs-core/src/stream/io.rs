@@ -10,8 +10,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::Flow;
-use super::calls::Flows;
-use crate::answering::{Stop, foreign, given, settled};
+use super::calls::{Flows, flow_of};
+use crate::answering::{Stop, given, settled};
 use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 use crate::seek::Origin;
@@ -125,10 +125,6 @@ pub struct State<'a> {
 /// 進む先。
 type Stepped = Result<Step<Wanted, Next>, Halt>;
 
-fn flow_of(state: &State<'_>, this: ComObject) -> Result<Flow, Halt> {
-    state.flows.flow(this.0).ok_or_else(foreign)
-}
-
 fn refused(refusal: Refusal) -> Stepped {
     Ok(Step::Done(settled(Err(Stop::Refused(refusal)))?))
 }
@@ -148,7 +144,7 @@ const fn mismatched() -> Halt {
 
 /// 置き場の NULL を断ってから、読み書きを頼む。
 fn moving(state: &State<'_>, this: ComObject, buffer: Va, wanted: Wanted, next: Next) -> Stepped {
-    flow_of(state, this)?;
+    flow_of(state.flows, this)?;
     if let Err(refusal) = given(buffer.get()) {
         return refused(refusal);
     }
@@ -224,7 +220,7 @@ impl Operation for Seek {
     /// - 拒む: IWICStream でない物は `NotWicObject` で止まる
     /// - 後: 初期化の前は WINCODEC_ERR_NOTINITIALIZED、知らない起点は E_INVALIDARG @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake_windowscodecs_core::stream::io::tests::a_failed_seek_still_tells_the_outer_position)
     fn start(state: State<'_>, (this, low, high, origin, out): Self::Args) -> Stepped {
-        if flow_of(&state, this)? == Flow::New {
+        if flow_of(state.flows, this)? == Flow::New {
             return refused(Refusal::NotInitialized);
         }
         let origin = match Origin::of(origin.0) {
