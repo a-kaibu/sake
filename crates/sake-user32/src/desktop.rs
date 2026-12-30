@@ -157,7 +157,7 @@ impl User {
             caption_icons: sake_user32_core::captionicons::CaptionIcons::default(),
             next_hwnd: 0,
             access: sake_user32_core::accesskeys::AccessKeys::default(),
-            station: super::station::Handed::default(),
+            station: sake_user32_core::station::Handed::default(),
         }
     }
 }
