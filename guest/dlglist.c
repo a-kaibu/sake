@@ -215,14 +215,62 @@ static void column_with_subitem(HWND list) {
     rects("  column.sub.rect", list);
 }
 
+/* 幅を変える 13 回を、二つのダイアログで測る。記録が違ったときだけ、最後に標準エラーへ書く。 */
+typedef struct {
+    DWORD before_set, after_set, before_get, after_get, final_error;
+    DWORD answer, width;
+} ResizeSample;
+
+static ResizeSample resize_samples[2 * 13];
+static DWORD resize_count;
+static BOOL resize_differs;
+
 /* 列の幅の指定 `width` (-1 は LVSCW_AUTOSIZE、-2 は LVSCW_AUTOSIZE_USEHEADER。7zG.exe は MAKELPARAM で下位の語に渡す)。 */
 static void resize(const char *name, HWND list, WPARAM column, int width) {
+    ResizeSample sample;
     SetLastError(MARK);
     put(name);
-    field("answer", (DWORD)SendMessageW(list, LVM_SETCOLUMNWIDTH, column, (LPARAM)(DWORD)(WORD)width));
-    field("width", (DWORD)SendMessageW(list, LVM_GETCOLUMNWIDTH, column, 0));
-    field("error", GetLastError());
+    sample.before_set = GetLastError();
+    sample.answer = (DWORD)SendMessageW(list, LVM_SETCOLUMNWIDTH, column, (LPARAM)(DWORD)(WORD)width);
+    sample.after_set = GetLastError();
+    field("answer", sample.answer);
+    sample.before_get = GetLastError();
+    sample.width = (DWORD)SendMessageW(list, LVM_GETCOLUMNWIDTH, column, 0);
+    sample.after_get = GetLastError();
+    field("width", sample.width);
+    sample.final_error = GetLastError();
+    field("error", sample.final_error);
     put("\r\n");
+    if (sample.final_error != MARK) {
+        resize_differs = TRUE;
+    }
+    if (resize_count < sizeof resize_samples / sizeof resize_samples[0]) {
+        resize_samples[resize_count++] = sample;
+    }
+}
+
+static void describe_resize(void) {
+    DWORD at;
+    HANDLE saved;
+    if (!resize_differs) {
+        return;
+    }
+    saved = out;
+    out = GetStdHandle(STD_ERROR_HANDLE);
+    for (at = 0; at < resize_count; at++) {
+        const ResizeSample *sample = &resize_samples[at];
+        put("resize.diag");
+        field("case", at);
+        field("before.set", sample->before_set);
+        field("after.set", sample->after_set);
+        field("before.get", sample->before_get);
+        field("after.get", sample->after_get);
+        field("final", sample->final_error);
+        field("answer", sample->answer);
+        field("width", sample->width);
+        put("\r\n");
+    }
+    out = saved;
 }
 
 static void column_widths(HWND list) {
@@ -348,5 +396,6 @@ void entry(void) {
         line("result", (DWORD)DialogBoxIndirectParamW(GetModuleHandleA(NULL), words, NULL, proc, 0));
     }
     put("dlglist: exit\r\n");
+    describe_resize();
     ExitProcess(42);
 }

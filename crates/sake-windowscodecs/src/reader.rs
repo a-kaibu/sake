@@ -6,11 +6,11 @@
 //! - 居場所は、尋ねた名前をそのままつないだもの。
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
+use super::objects::creating;
+use sake_windowscodecs_core::metadata::creating as creations;
 use sake_num::{Absent, OrAbsent};
-use sake_ordered::BTreeSet;
-use std::rc::Rc;
 
-use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
+use sake_image::{Container, Entry, Found, Kind, Miss, Place, Value};
 
 use super::Windowscodecs;
 pub(super) use sake_windowscodecs_core::metadata::state::{Asked, MetaReader, Source};
@@ -18,12 +18,10 @@ use sake::win::step::Guest;
 use sake_windowscodecs_core::metadata::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, container_guid, faulted};
-use super::flow::Tap;
 use super::frame;
 use super::loads;
-use super::names::Listing;
 use super::needs;
-use super::objects::{Face, Halt, Object, given, hand_out, made, object, release, retain, settled, shown, write, counting};
+use super::objects::{Face, Halt, Object, given, made, object, release, retain, settled, shown, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
@@ -46,7 +44,7 @@ mod values;
 mod naming;
 
 pub(super) use values::{placed};
-use values::{VT_UNKNOWN, get_enumerator, laid, variant};
+use values::{VT_UNKNOWN, laid, variant};
 use naming::named;
 
 
@@ -61,7 +59,7 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", pure(listings) calls::get_container_format)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", pure(listings) calls::get_location)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", get_metadata_by_name)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", get_enumerator)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", step(creating) creations::GetEnumerator)),
     ],
 };
 
@@ -78,35 +76,6 @@ pub(super) struct Stir {
     pub(super) opened: Vec<Place>,
     /// 名前を並べただけか。
     pub(super) listing: bool,
-}
-
-/// デコーダーか絵 `owner` の、新しい読み手。
-///
-/// # 契約
-/// - 拒む: 塊の並びを持たない入れ物は UNSUPPORTEDOPERATION
-/// - 後: 出力先に、参照 1 の読み手。`owner` の参照は一つ増える @test(sake::guests wicholds::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<u32>, Va) -> Result<(), Halt>)]
-pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, owner: u32, picture: Option<u32>, out: Va) -> Result<(), Halt> {
-    let decoding = frame::settle(ctx, api, owner)?;
-    if matches!(decoding.tap, Tap::Guest(_)) {
-        return Err(unsupported(api, WindowscodecsCase::ForeignStream).into());
-    }
-    let meta = if let Some(asked) = decoding.asked.get(&picture) {
-        Rc::clone(&asked.meta)
-    } else {
-        let read = Meta::read(&decoding.data, decoding.file.container, picture).ok_or(Refusal::UnsupportedOperation)?;
-        let meta = Rc::new(read);
-        decoding.asked.insert(picture, Asked { meta: Rc::clone(&meta), opened: BTreeSet::new(), reached: 0, sought: false });
-        meta
-    };
-    retain(ctx, api, owner)?;
-    // GIF は読み手を作るだけで塊の読み手を作る。
-    if meta.container == Container::Gif {
-        let sniffing = ctx.dll().sniffing.read();
-        ctx.dll_mut().sniffing = sniffing;
-    }
-    hand_out(ctx, Object::Reader(MetaReader { source: Source { owner, picture, meta, place: Place::Whole }, path: Vec::new() }), out)
 }
 
 /// `source` の並びから、これまでに読んだところ。

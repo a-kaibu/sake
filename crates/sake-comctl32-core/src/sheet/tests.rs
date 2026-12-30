@@ -1,6 +1,6 @@
 //! プロパティシートのページの欄の形の性質。
 
-use super::{AT_HEADING, AT_TEMPLATE, Duties, Header, acceptable, text_fields};
+use super::{AT_HEADING, AT_TEMPLATE, Counted, Duties, Header, acceptable, narrowed, recounted, text_fields};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
 /// 受ける値・境の値・整数の端の混ざる大きさ。
@@ -35,6 +35,17 @@ proptest! {
         let duties = Duties { flags, callback, references };
         prop_assert_eq!(duties.call(), (flags & 0x80 != 0 && callback != 0).then_some(callback));
         prop_assert_eq!(duties.counted(), (flags & 0x40 != 0 && references != 0).then_some(references));
+    }
+    #[test]
+    fn wide_copies_keep_the_low_flags(flags: u32) {
+        prop_assert_eq!(narrowed(flags), flags % 0x4000);
+    }
+
+    #[test]
+    fn counting_up_and_down_returns(value: u32) {
+        let up = recounted(value, Counted(1));
+        prop_assert_eq!(recounted(up, Counted(u32::MAX)), value);
+        prop_assert_eq!(u64::from(up), (u64::from(value) + 1) % (1 << 32));
     }
 }
 

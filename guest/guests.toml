@@ -8383,6 +8383,8 @@ about = "ダイアログのテンプレートの SysListView32 を作るゲス�
 golden = true
 exit = 42
 codepage = 1252
+# 幅の指定が成功したときに、最後のエラーを 0 にする回と保存する回がある。全ての行を二通りの実測の一方と照合する。
+two_ways = true
 
 [[guest]]
 name = "listimages"

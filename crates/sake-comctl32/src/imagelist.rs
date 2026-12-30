@@ -23,8 +23,9 @@ pub(super) mod system;
 mod proofs;
 
 use sake_num::{Absent, OrAbsent};
-use sake_comctl32_core::layout::{COLUMNS, cell, next_list};
-use sake_comctl32_core::stream::{FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Strip, TAIL_LEN, Unread, after, chunk, opening};
+use sake_comctl32_core::layout::{cell, expanse, next_list};
+use sake_raster::geom::Size;
+use sake_comctl32_core::stream::{Bits, Progress, FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Strip, TAIL_LEN, Unread, after, chunk, opening};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;

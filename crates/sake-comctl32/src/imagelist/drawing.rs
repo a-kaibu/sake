@@ -23,9 +23,9 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Share, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use sake_comctl32_core::layout::{Bench, frame, inside};
+use sake_comctl32_core::layout::{Bench, frame, holds, inside};
 use sake_raster::geom::{Point, Size};
-use sake_comctl32_core::pixels::{CLR_NONE, TOP, speckled, under};
+use sake_comctl32_core::pixels::{CLR_NONE, Cell, TOP, screen, speckled, under};
 use super::making::{solid_width, tint, touch_corner};
 use super::{Blend, List, list_of};
 
