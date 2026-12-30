@@ -3476,6 +3476,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-advapi32-core",
+ "sake-core",
  "sake-geom",
  "sake-host",
  "sake-kernel32-core",
@@ -3483,6 +3484,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-text",
+ "sake-winapi",
 ]
 
 [[package]]
