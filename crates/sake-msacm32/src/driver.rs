@@ -5,11 +5,12 @@
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
 mod calls;
-use self::calls::{acm_get_version, acm_driver_enum, acm_driver_id, acm_driver_open, acm_driver_close};
+use self::calls::{acm_driver_enum, acm_driver_open, acm_driver_close};
 pub(super) use self::calls::{listed, returned};
 use super::Msacm32;
+use sake_msacm32_core::calls as calls_core;
 pub(super) use sake_msacm32_core::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
-pub(super) use sake_msacm32_core::builtin::{AcmDriver, Place, SUPPORT_CODEC, VERSION, every, searched};
+pub(super) use sake_msacm32_core::builtin::{AcmDriver, Place, SUPPORT_CODEC, every, searched};
 use sake_msacm32_core::host::{Block, Offset};
 use sake::end::End;
 use sake::guest::Va;
@@ -23,9 +24,9 @@ use sake::win::error::WinError;
 pub static APIS: [Api; 5] = [
     api!(Msacm32, "acmDriverClose", acm_driver_close),
     api!(Msacm32, "acmDriverEnum", acm_driver_enum),
-    api!(Msacm32, "acmDriverID", acm_driver_id),
+    api!(Msacm32, "acmDriverID", narrow pure(super::view::naming) calls_core::driver_id),
     api!(Msacm32, "acmDriverOpen", acm_driver_open, loads Unmeasured),
-    api!(Msacm32, "acmGetVersion", acm_get_version),
+    api!(Msacm32, "acmGetVersion", narrow pure(super::view::handles) calls_core::get_version),
 ];
 
 /// acmDriverEnum の旗: ACM_DRIVERENUMF_NOLOCAL と ACM_DRIVERENUMF_DISABLED。

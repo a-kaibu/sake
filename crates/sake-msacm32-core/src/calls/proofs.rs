@@ -1,4 +1,4 @@
-//! 変換の流れの決まり の証明。Windows 実機との照合は guest/acmstream.c の縦断試験。
+//! 旗だけで決まる答えの証明。Windows 実機との照合は guest/acmstream.c の縦断試験。
 
 use super::plain;
 

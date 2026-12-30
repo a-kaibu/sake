@@ -11,6 +11,7 @@ extern crate flux_core;
 pub mod adpcm;
 pub mod answers;
 pub mod builtin;
+pub mod calls;
 pub mod cases;
 pub mod drivers;
 pub mod format;
