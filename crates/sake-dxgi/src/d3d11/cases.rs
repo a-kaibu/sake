@@ -45,7 +45,6 @@ sake::cases! {
         SampleFlags = "測っていない旗の質の段の問い",
         ReadOnlyDepth = "書くのを止めた深さの見え方",
         ShaderCode = "答えを確かめていない命令のあるシェーダで描く",
-        ShaderModel = "5.0 より新しい版のシェーダ",
         SharedKind = "NT ハンドルの共有の資源のハンドル",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
         ComputeView = "シェーダーの宣言と違う形の、計算の段のバッファの見え方",

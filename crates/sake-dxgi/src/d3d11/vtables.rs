@@ -43,7 +43,6 @@ use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
 use super::query::{begin10, end10, get_data10};
 use sake_d3d11_core::object::resources::{get_eviction_priority, resource_desc, resource_desc1, resource_desc10, resource_type, set_eviction_priority};
-use super::shader::{create_geometry_shader10, create_input_layout10, create_pixel_shader10, create_vertex_shader10, create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
 use crate::dxgi::views::{creating, linking, described, objects};
 use sake_d3d11_core::object::asking::{get_data_size, instance_desc, instance_name, instance_type_name, query_desc, query_desc1, view_desc, view_desc1};
 use super::states::{blend_desc, blend_desc1, blend_desc10, blend_desc101, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
@@ -51,6 +50,7 @@ use sake_d3d11_core::object::viewing::{CreateDepthStencilView, CreateDepthStenci
 use sake_d3d11_core::object::asking::view_desc10;
 use sake_d3d11_core::object::linking::{CreateClassInstance, CreateClassLinkage, GetClassInstance};
 use sake_d3d11_core::object::querying::{CreatePredicate, CreatePredicate10, CreateQuery, CreateQuery1, CreateQuery10, check_counter, create_counter, create_counter10, get_data_size10};
+use sake_d3d11_core::object::shading::{CreateComputeShader, CreateDomainShader, CreateGeometryShader, CreateGeometryShader10, CreateHullShader, CreateInputLayout, CreateInputLayout10, CreatePixelShader, CreatePixelShader10, CreateVertexShader, CreateVertexShader10};
 use sake_d3d11_core::object::creating::{CreateBlendState, CreateBlendState1, CreateBlendState10, CreateBlendState101, CreateDepthStencilState, CreateDepthStencilState10, CreateRasterizerState, CreateRasterizerState1, CreateRasterizerState10, CreateRasterizerState2, CreateSamplerState, CreateSamplerState10};
 use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
