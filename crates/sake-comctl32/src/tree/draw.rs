@@ -3,7 +3,8 @@
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_comctl32_core::tree::control::Canvas;
+use sake_comctl32_core::tree::control::{Canvas, Name};
+use sake_comctl32_core::tree::metrics::Client;
 use sake_comctl32_core::tree::paint::{Channels, Draw, Ink, mixed};
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Rgb};
@@ -64,7 +65,7 @@ fn focus(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, at: Rect<i32>, both: Rgb) -> 
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, canvas: &Canvas) -> Result<(), End> {
     let refuse = || unsupported(API, Comctl32Case::TreeMessage);
     let dc = canvas.dc;
-    let (width, height) = canvas.client;
+    let Client { width, height } = canvas.client;
     let whole = area(ctx, dc, Rect { left: 0, top: 0, right: width, bottom: height })?;
     let brush = Op::Brush(whole, Hgdi(canvas.brush));
     sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), API, dc, &[Op::Within(whole), brush])?;
@@ -78,7 +79,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, canvas: &Canvas) -> Result<(
                 ops
             }
             Draw::Label { item, at, ink } => {
-                let (_, text) = canvas.names.iter().find(|(named, _)| *named == item).ok_or_else(refuse)?;
+                let Name { text, .. } = canvas.names.iter().find(|name| name.item == item).ok_or_else(refuse)?;
                 let start = area(ctx, dc, Rect { left: at.x, top: at.y, right: at.x, bottom: at.y })?;
                 vec![Op::Within(whole), Op::Text((start.left, start.top), text.clone(), color(ink), Smoothing::Font)]
             }

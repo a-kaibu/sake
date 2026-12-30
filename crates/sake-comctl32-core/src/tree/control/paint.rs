@@ -48,6 +48,15 @@ pub struct Painting {
     erasing: bool,
 }
 
+/// 描く項目の名前。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Name {
+    /// 項目。
+    pub item: ItemId,
+    /// 名前のバイト。
+    pub text: Vec<u8>,
+}
+
 /// 描くもの。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Canvas {
@@ -56,13 +65,13 @@ pub struct Canvas {
     /// 名前の書体。
     pub font: u32,
     /// クライアントの大きさ。
-    pub client: (i32, i32),
+    pub client: Client,
     /// 地を塗るブラシ。
     pub brush: u32,
     /// 地の上に描くもの。
     pub draws: Vec<Draw>,
     /// 描く項目の名前。
-    pub names: Vec<(ItemId, Vec<u8>)>,
+    pub names: Vec<Name>,
 }
 
 /// 描き始めのメッセージか。
@@ -113,10 +122,10 @@ fn canvas(control: &Control, painting: &Painting, brush: u32, draws: Vec<Draw>) 
     let mut names = Vec::new();
     for draw in &draws {
         if let Draw::Label { item, .. } = draw {
-            names.push((*item, name(&control.tree, *item)?));
+            names.push(Name { item: *item, text: name(&control.tree, *item)? });
         }
     }
-    Ok(Canvas { dc: painting.dc, font: control.font, client: (painting.width, painting.height), brush, draws, names })
+    Ok(Canvas { dc: painting.dc, font: control.font, client: Client { width: painting.width, height: painting.height }, brush, draws, names })
 }
 
 /// 項目の名前。
@@ -133,7 +142,7 @@ pub(super) fn coloured(state: View<'_>, painting: Painting, brush: u32) -> Stepp
     let control = held(state.trees, painting.hwnd)?;
     if painting.erasing {
         // WM_ERASEBKGND はクライアントより広く、DC の切り抜きの全体を塗る (guest/treepaint.golden の erase)。
-        let canvas = Canvas { client: (WHOLE, WHOLE), ..canvas(control, &painting, brush, Vec::new())? };
+        let canvas = Canvas { client: Client { width: WHOLE, height: WHOLE }, ..canvas(control, &painting, brush, Vec::new())? };
         return Ok(Step::Ask(Call::Draw(Box::new(canvas)), Next::Answer(painting.hwnd, 1)));
     }
     let header = Header { from: painting.hwnd.0, id: painting.id, code: CUSTOM_DRAW };

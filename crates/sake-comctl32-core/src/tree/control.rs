@@ -23,7 +23,7 @@ mod notify;
 mod paint;
 mod steps;
 
-pub use paint::{Canvas, Painting};
+pub use paint::{Canvas, Name, Painting};
 pub use steps::{Forward, Call, Replied, Message, After, Running, Next};
 
 /// 窓ごとの状態。
