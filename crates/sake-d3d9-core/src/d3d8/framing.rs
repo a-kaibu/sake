@@ -10,6 +10,7 @@ mod reset;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_raster::geom::Size;
 use sake_save::Save;
@@ -230,7 +231,7 @@ fn covering(windows: &Windows, screen: [u32; 2], window: u32, previous: Option<F
         Some(full) => full.ex_style,
         None => windows.get(&Hwnd(window)).ok_or_else(|| refused(D3d8Case::WindowMissing))?.ex_style,
     };
-    let home = previous.map_or(screen, |full| full.home);
+    let home = previous.map(|full| full.home).absent(Absent::Unset, screen);
     let presented = previous.is_some_and(|full| full.presented);
     Ok(Full { window, style: 0, ex_style, home, presented })
 }

@@ -56,7 +56,7 @@ impl<K: Framed + 'static> Operation for CreateSwapChain<K> {
 pub(super) fn lined<K: Framed>(state: Framing<'_, K>, (device, frame): (u32, Frame), (present, out): (Va, Va), made: &[u32]) -> Stepped {
     let focus = state.objects.get(&device).and_then(|object| object.kind.equipment()).map(|found| found.chain.window).ok_or_else(|| Halt::Refused(D3d8Case::NotDirect3dObject.into()))?;
     let (layout, window) = surfaces(state.windows, focus, frame)?;
-    let assembled = layout.assemble(made, window, frame.swap).ok_or_else(|| Halt::Refused(D3d8Case::NotDirect3dObject.into()))?;
+    let assembled = layout.assemble(made, Frame { window, ..frame }).ok_or_else(|| Halt::Refused(D3d8Case::NotDirect3dObject.into()))?;
     Ok(Step::Ask(Request::Chain { device, chain: assembled.chain }, Next::Linking { frame, present, out }))
 }
 

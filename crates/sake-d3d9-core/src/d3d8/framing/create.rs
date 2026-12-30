@@ -13,7 +13,7 @@ use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::device::{Behavior, behavior};
 use crate::d3d8::equipment::{Framed, equipment, furnish};
 use crate::d3d8::release::Full;
-use crate::d3d8::settle::{Purpose, Verdict, settle};
+use crate::d3d8::settle::{Frame, Purpose, Verdict, settle};
 use crate::d3d8::state::Values;
 use crate::d3d8::switch::Switch;
 use crate::d3d8::words::write_words;
@@ -119,7 +119,7 @@ pub(super) fn furnished<K: Framed>(state: Framing<'_, K>, built: Built, kept: Va
     let Framing { objects, windows, .. } = &state;
     let focus = objects.get(&built.device).and_then(|object| object.kind.equipment()).map(|device| device.creation).ok_or_else(|| Halt::Refused(D3d8Case::NotDirect3dObject.into()))?;
     let (layout, window) = surfaces(windows, focus[2], built.frame)?;
-    let assembled = layout.assemble(made, window, built.frame.swap).ok_or_else(|| Halt::Refused(D3d8Case::NotDirect3dObject.into()))?;
+    let assembled = layout.assemble(made, Frame { window, ..built.frame }).ok_or_else(|| Halt::Refused(D3d8Case::NotDirect3dObject.into()))?;
     furnish(state.objects, built.device, assembled, layout.size, kept)?;
     if built.out.is_some() && equipment(state.objects, built.device)?.creation[3] & FPU_PRESERVE == 0 {
         return Ok(Step::Ask(Request::SinglePrecision, Next::Rounding(built)));

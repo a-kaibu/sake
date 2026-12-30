@@ -112,7 +112,7 @@ pub fn settle(tables: &Tables, words: [u32; PRESENT], purpose: Purpose) -> Resul
     if format == 0 || odd {
         return Ok(Verdict::Refused);
     }
-    let Some(count) = settled_count(asked, swap) else {
+    let Some(count) = settled_count(Backs { asked, swap }) else {
         return Ok(Verdict::Corrected(asked));
     };
     let format = replaced_format(words).absent(Absent::Declined, format);
@@ -152,13 +152,23 @@ fn moded(tables: &Tables, size: (u32, u32), format: u32, refresh: u32, interval:
     Ok(true)
 }
 
-/// 表への出し方 `swap` で頼んだ裏の面の数 `asked` を直した数。
+/// 頼んだ裏の面。
+#[derive(Clone, Copy, Debug)]
+pub struct Backs {
+    /// 数。
+    pub asked: u32,
+    /// 表への出し方 (D3DSWAPEFFECT)。
+    pub swap: u32,
+}
+
+/// 裏の面の頼み `backs` を直した数。
 ///
 /// # 契約
 /// - 拒む: 無い出し方なら `None`
 /// - 後: 0 は 1、写す出し方 (3 と 4) は 1 まで、他は 3 まで @test(tests::the_back_count_stays_within_the_swap_effect) @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_back_counts)
 #[must_use]
-pub const fn settled_count(asked: u32, swap: u32) -> Option<u32> {
+pub const fn settled_count(backs: Backs) -> Option<u32> {
+    let Backs { asked, swap } = backs;
     let most = match swap {
         1 | 2 => MOST_BACKS,
         3 | COPY_VSYNC => 1,

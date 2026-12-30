@@ -22,7 +22,7 @@ proptest! {
     fn an_accepted_request_is_one_the_runtime_can_make(words in words(), purpose in prop_oneof![Just(Purpose::Device), Just(Purpose::Reset), Just(Purpose::Chain)]) {
         if let Ok(Verdict::Accepted(frame)) = settle(&TABLES, words, purpose) {
             prop_assert!(matches!(frame.format, 21 | 22));
-            prop_assert_eq!(Some(frame.count), settled_count(frame.count, frame.swap));
+            prop_assert_eq!(Some(frame.count), settled_count(Backs { asked: frame.count, swap: frame.swap }));
             prop_assert!(purpose != Purpose::Chain || (frame.depth.is_none() && !frame.full));
         }
         if purpose == Purpose::Chain && words[7] == 0 {
@@ -43,6 +43,6 @@ proptest! {
             3 | 4 => Some(1),
             _ => None,
         };
-        prop_assert_eq!(settled_count(asked, swap), most.map(|most| asked.clamp(1, most)));
+        prop_assert_eq!(settled_count(Backs { asked, swap }), most.map(|most| asked.clamp(1, most)));
     }
 }

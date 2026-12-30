@@ -142,13 +142,13 @@ pub struct Surfaces {
 }
 
 impl Layout {
-    /// 作った面の番地 `made` ([`Layout::surfaces`] の順) を、窓 `window` へ出し方 `swap` で出す並びにする。
+    /// 作った面の番地 `made` ([`Layout::surfaces`] の順) を、頼み `frame` の窓と出し方の並びにする。
     ///
     /// # 契約
     /// - 拒む: 番地の数が面の数と違えば `None`
     /// - 後: 裏の面、表の面、深度の面に分けた並び @test(tests::a_layout_holds_the_surfaces_that_were_asked_for)
     #[must_use]
-    pub fn assemble(&self, made: &[u32], window: u32, swap: u32) -> Option<Surfaces> {
+    pub fn assemble(&self, made: &[u32], frame: Frame) -> Option<Surfaces> {
         if made.len() != self.surfaces.len() {
             return None;
         }
@@ -156,7 +156,7 @@ impl Layout {
         let backs: Vec<u32> = (0..self.backs).map_while(|_| rest.next()).collect();
         let front = if self.front { rest.next()? } else { 0 };
         let depth = if self.depth { Some(rest.next()?) } else { None };
-        Some(Surfaces { chain: Chain { backs, window, swap, front }, depth })
+        Some(Surfaces { chain: Chain { backs, window: frame.window, swap: frame.swap, front }, depth })
     }
 }
 
