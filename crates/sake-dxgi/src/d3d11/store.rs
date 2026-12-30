@@ -1,58 +1,41 @@
 //! 資源の中身の読み書き。段と枚の置き方は [`sake_d3d11_core::layout`]。
 
 pub(crate) use sake_d3d11_core::object::parts::Memory;
-use sake_d3d11_core::address::Window;
+use sake_d3d11_core::object::contents;
+use sake_d3d11_core::draw::Span;
+use sake_winapi::guest::Guest;
+use crate::dxgi::object::ended;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::needs;
 use sake_d3d11_core::lives::Id;
 use sake_raster::shading::contents::Contents;
+
+/// 止まる理由に書く方法の名。
+const API: &str = "ID3D11DeviceContext";
 
 /// 資源 `id` の中身の `offset` から `len` バイト。
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32) -> Result<Vec<u8>, End>)]
 pub(crate) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len: u32) -> Result<Vec<u8>, End> {
-    // 塗った中身は資源が持ち続けるので、続けて読んでも塗るのは一度。
-    let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
-        Memory::Host(contents) => {
-            contents.settle();
-            return cut(&contents.bytes(), offset, len).map(<[u8]>::to_vec).ok_or(outside());
-        }
-        Memory::Guest(base) => *base,
-    };
-    needs::read_surface(ctx, base, offset, len)
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    contents::read(&mut dll.objects, &mut Guest::new(env, process), id, Span { offset, len }).map_err(|halt| ended(API, halt))
 }
 
 /// 資源 `id` の中身の `offset` から `bytes` を書く。
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, &[u8]) -> Result<(), End>)]
 pub(crate) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u8]) -> Result<(), End> {
-    let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
-        Memory::Host(contents) => {
-            return contents.change(|all| {
-                let place = Window { offset, len: bytes.len() }.of_mut(all);
-                place.ok_or(outside())?.copy_from_slice(bytes);
-                Ok(())
-            });
-        }
-        Memory::Guest(base) => *base,
-    };
-    needs::write_surface(ctx, base, offset, bytes)
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    contents::write(&mut dll.objects, &mut Guest::new(env, process), id, offset, bytes).map_err(|halt| ended(API, halt))
 }
 
-/// 資源 `id` の全体の、今の中身。
-///
-/// # 契約
-/// - 拒む: 資源でなければ内部の不変条件の違反
-/// - 後: 後で資源が変わっても変わらない中身
-/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+/// 資源 `id` の全体の、今の中身 ([`contents::whole`])。
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id) -> Result<Contents, End>)]
 pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<Contents, End> {
-    let resource = ctx.dll().resource_of(id)?;
-    let (base, len) = match &resource.memory {
-        Memory::Host(contents) => return Ok(contents.clone()),
-        Memory::Guest(base) => (*base, resource.total().ok_or(outside())?),
-    };
-    needs::read_surface(ctx, base, 0, len).map(Contents::of)
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    contents::whole(&dll.objects, &mut Guest::new(env, process), id).map_err(|halt| ended(API, halt))
 }
 
 /// 資源 `id` の中身を `new` にする。
@@ -70,9 +53,4 @@ pub(super) fn replace(dxgi: &mut Dxgi, id: Id, new: Contents) -> Result<(), End>
 /// 中身の外を触った。
 const fn outside() -> End {
     sake::win::state("資源の中身の外を触った")
-}
-
-/// `bytes` の `offset` から `len` バイト。
-fn cut(bytes: &[u8], offset: u32, len: u32) -> Option<&[u8]> {
-    Window { offset, len: usize::try_from(len).ok()? }.of(bytes)
 }

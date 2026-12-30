@@ -13,7 +13,7 @@
 //! 測った像は 32x32 の白黒か 256 色 (guest/cursor8.golden、資源は guest/cursor8.rc) の一つだけの組 (BITMAPINFOHEADER、色の表、
 //! 像の面、AND の面)。カーソルの形は CreateCursor と同じ形 (上から下への行、2 バイトの境) で覚える。
 
-use sake_save::Save;
+use sake_user32_core::classes::MenuName;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake_kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
@@ -40,16 +40,6 @@ const RT_GROUP_CURSOR: u16 = 12;
 const RT_GROUP_ICON: u16 = 14;
 /// RT_CURSOR の内容の初めの熱点の大きさ。
 const HOTSPOT: usize = 4;
-
-/// クラスのメニューの名前 (WNDCLASSA の lpszMenuName)。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum MenuName {
-    /// 番号か ASCII の名前の資源の鍵。
-    Key(Key),
-    /// ASCII でない名前のバイト (体験版 0b71 は Shift_JIS の題名を書く)。名前つきのメニューの資源の無いモジュールでは、
-    /// どの綴りとも一致しない (Windows 実機 guest/classnomenu.golden の sjis)。
-    NonAscii(Vec<u8>),
-}
 
 /// クラスのメニューの名前を読む。
 ///

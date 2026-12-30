@@ -2,14 +2,14 @@
 //!
 //! 駆動部は呼び手の手続き (DRIVERPROC) で、管理は全ての仕事を知らせとして頼む。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 //! 並びは、このプロセスだけの駆動部 (新しい順)、Windows に入っている駆動部、全てのプロセスの駆動部の順。全てのプロセスの駆動部が
-//! 二つあれば、並びを確かめる関数 ([`refresh`]) のたびに入れ替わり、全ての駆動部へ知らせが届く。
+//! 二つあれば、並びを確かめる関数のたびに入れ替わり、全ての駆動部へ知らせが届く。
 //! 手順は [`manage`] と [`flow`]、手順を進めるのは [`run`]。
 
 mod converting;
 pub(super) use self::converting::{Asked, suggest, short, begin};
 mod describing;
 use self::describing::{shape};
-pub(super) use self::describing::{open, close, describe, describe_tag};
+pub(super) use self::describing::{describe, describe_tag};
 mod adding;
 use self::adding::{acm_driver_add_a, acm_driver_add_w, acm_driver_remove};
 pub mod run;
@@ -18,6 +18,7 @@ use super::Msacm32;
 pub(super) use sake_msacm32_core::state::{Candidate, OpenOwn, OwnFlow};
 pub(super) use sake_msacm32_core::state::handles::{Pair, Pick, Want};
 use sake_msacm32_core::script::Whom;
+use sake_msacm32_core::visit::MOST_GLOBALS;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
@@ -25,7 +26,6 @@ use sake::win::ctx::Ctx;
 use sake::win::leaf::Departure;
 
 use sake_msacm32_core::drivers::{Beginning, SUPPORT_CONVERTER, Suggestion};
-pub(super) use sake_msacm32_core::drivers::Refreshed;
 use self::run::{Operation, depart, start};
 pub(crate) use self::run::start as drive;
 
@@ -44,29 +44,10 @@ const ADD_FUNCTION: u32 = 3;
 const ADD_NOTIFY: u32 = 4;
 /// 駆動部を使っている間に外した答え (MMSYSERR_ALLOCATED)。
 const ALLOCATED: u32 = 4;
-/// 一つのプロセスが足せる、全てのプロセスの駆動部の数。
-const MOST_GLOBALS: usize = 2;
 /// MMSYSERR_ERROR。
 const ERROR: u32 = 1;
 /// 元の種類を PCM に決めて勧めを聞く旗 (ACM_FORMATSUGGESTF_WFORMATTAG)。
 const SUGGEST_TAG: u32 = 0x0001_0000;
-
-/// 並びを確かめる。確かめた後の `then` を続ける。
-///
-/// # 契約
-/// - 拒む: [`start`] の拒むもの
-/// - 後: 全てのプロセスの駆動部が二つなければ `None` で何も変えない。あれば二つを入れ替え、最後のエラーを 0 にして、全ての駆動部へ並びの順に ACMDM_DRIVER_NOTIFY を送った後の `then` の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, Refreshed) -> Result<Option<Reply>, End>)]
-pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, then: Refreshed) -> Result<Option<Reply>, End> {
-    let state = &mut ctx.dll_mut().handles;
-    if state.globals.len() < MOST_GLOBALS {
-        return Ok(None);
-    }
-    state.globals.reverse();
-    let everyone = state.everyone();
-    start(ctx, Operation::Refresh { everyone, then }).map(Some)
-}
 
 /// 終わるプロセスの、残った駆動部を片付ける。片付けた後は `departure` を続ける。
 ///

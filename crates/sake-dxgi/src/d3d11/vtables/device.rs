@@ -6,6 +6,8 @@ use crate::dxgi::views::swapping;
 use sake_d3d11_core::object::creating::{CreateBuffer, CreateTexture1D, CreateTexture2D, CreateTexture2D1, CreateTexture3D, CreateTexture3D1};
 use sake_d3d11_core::object::polling::{CreateDeferredContext};
 use crate::dxgi::views::creating;
+use sake_d3d11_core::object::storing::{read_from_subresource, write_to_subresource};
+use crate::dxgi::views::storing;
 use sake_d3d11_core::object::capabilities::{check_feature_support, check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
 use sake_d3d11_core::object::settings::{check_counter_info, get_creation_flags, get_exception_mode, get_feature_level, get_list_flags, set_exception_mode, succeed_on_device};
 use sake_d3d11_core::object::unknown::{GetClassLinkage};
@@ -85,8 +87,8 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", narrow step(creating) CreateQuery1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", narrow step(unknown) GetImmediateContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext3", narrow step(creating) CreateDeferredContext)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::WriteToSubresource", write_to_subresource)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::ReadFromSubresource", read_from_subresource)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::WriteToSubresource", narrow pure(storing) write_to_subresource)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::ReadFromSubresource", narrow pure(storing) read_from_subresource)),
     ],
 };
 

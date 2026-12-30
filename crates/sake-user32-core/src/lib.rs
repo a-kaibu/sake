@@ -25,6 +25,7 @@ pub mod cases;
 pub mod batch;
 pub mod cascade;
 pub mod changes;
+pub mod classes;
 pub mod charstep;
 pub mod chartype;
 pub mod child;

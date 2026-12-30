@@ -4,11 +4,10 @@
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
-mod calls;
-use self::calls::{acm_driver_enum, acm_driver_open, acm_driver_close};
-pub(super) use self::calls::{listed, returned};
 use super::Msacm32;
 use sake_msacm32_core::calls as calls_core;
+use sake_msacm32_core::metrics::asking::Metrics;
+use sake_msacm32_core::{listing, opening};
 pub(super) use sake_msacm32_core::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 pub(super) use sake_msacm32_core::builtin::{AcmDriver, Place, SUPPORT_CODEC, every, searched};
 use sake_msacm32_core::host::{Block, Offset};
@@ -21,17 +20,15 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 /// 駆動部を答える関数。
-pub static APIS: [Api; 5] = [
-    api!(Msacm32, "acmDriverClose", acm_driver_close),
-    api!(Msacm32, "acmDriverEnum", acm_driver_enum),
+pub static APIS: [Api; 6] = [
+    api!(Msacm32, "acmDriverClose", narrow step(super::view::driven) opening::Close),
+    api!(Msacm32, "acmDriverEnum", narrow step(super::view::driven) listing::Enum),
     api!(Msacm32, "acmDriverID", narrow pure(super::view::naming) calls_core::driver_id),
-    api!(Msacm32, "acmDriverOpen", acm_driver_open, loads Unmeasured),
+    api!(Msacm32, "acmDriverOpen", narrow step(super::view::driven) opening::Open, loads Unmeasured),
     api!(Msacm32, "acmGetVersion", narrow pure(super::view::handles) calls_core::get_version),
+    api!(Msacm32, "acmMetrics", narrow step(super::view::driven) Metrics),
 ];
 
-/// acmDriverEnum の旗: ACM_DRIVERENUMF_NOLOCAL と ACM_DRIVERENUMF_DISABLED。
-const ENUM_NO_LOCAL: u32 = 0x4000_0000;
-const ENUM_DISABLED: u32 = 0x8000_0000;
 /// 駆動部 `driver` を使うと最後のエラーが 0 になるなら、0 にする。
 ///
 /// # 契約

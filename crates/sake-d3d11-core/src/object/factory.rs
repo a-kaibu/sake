@@ -98,5 +98,7 @@ pub fn shared_resource_adapter_luid(view: Described<'_>, (this, resource, out): 
     Ok(Answer::new(if resource.0 == 0 || out.get() == 0 { INVALID_CALL } else { NOT_SHARED }))
 }
 
+mod founding;
+pub use founding::{CreateDxgiFactory, CreateDxgiFactory1, Founding, Marking};
 #[cfg(test)]
 mod tests;

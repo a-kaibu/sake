@@ -8,13 +8,11 @@ use sake_winapi::step::{Halt, Operation, Step};
 use sake_winapi::wait::Woken;
 
 use super::{Held, Hold, Locking, Stepped, done};
-use crate::cases::D3d11CoreCase;
 use crate::lives::Id;
-use crate::object::Kind;
 use crate::object::binding::outputs::view_of;
-use crate::object::child::Child;
 use crate::object::lookup::{self, missing};
-use crate::object::resources::found;
+use crate::object::Kind;
+use crate::object::resources::backed;
 use crate::object::Acquiring;
 use crate::sharing::{Acquired, Mutex};
 
@@ -55,11 +53,7 @@ pub enum Keyed {
 
 /// 面 `this` の IDXGIKeyedMutex の、資源の物と中身を持つ資源の番号。
 fn keyed_resource(state: &Locking<'_>, this: ComObject) -> Result<(Id, Id), Halt> {
-    let (id, root) = found(state.objects, this)?;
-    if !matches!(lookup::object_of(state.objects, root)?.kind, Kind::Child(Child::Resource(_))) {
-        return Err(Halt::Refused(D3d11CoreCase::NotResource.into()));
-    }
-    Ok((id, root))
+    backed(state.objects, this)
 }
 
 /// 待ちが解けた。時間切れまで錠を渡されなければ、待つ者に残っている。
