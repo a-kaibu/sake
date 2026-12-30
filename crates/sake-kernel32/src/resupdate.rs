@@ -406,7 +406,7 @@ fn replace(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> R
     let token = opened.file;
     let opening = Opening { access: Access::WRITE, share: Share { read: true, write: false, delete: false }, vanishes: false };
     let key: FileKey = core.files.insert(token, folded, opening, opened.len);
-    let transfer = writing(ctx, (key, token), 0, data)?;
+    let transfer = writing(ctx, (key, token), 0, sake::host::Payload::new(data))?;
     let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(key))? else { return Err(unsupported(API, Kernel32Case::UpdateNoSystemResources)) };
     ctx.dll_mut().updates.stages.insert(io, Stage::Write);
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Update, answer: None }))

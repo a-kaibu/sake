@@ -13,6 +13,7 @@ pub mod stream;
 pub mod subclass;
 pub mod sysart;
 pub mod toolbar;
+pub mod tree;
 pub mod tooltip;
 
 #[cfg(flux)]

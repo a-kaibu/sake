@@ -14,7 +14,7 @@ use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
 use sake_d3d9_core::d3d9::layout::Faces;
 use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
-use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
+use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, put_or_raise, put_words};
 use super::object::{Kind, Surface, VolumeLevel, give_child, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -147,48 +147,3 @@ pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out):
     give_level(ctx, "IDirect3DTexture9::GetSurfaceLevel", this.0, Place::of(Numbers { face: 0, level: level.0 }), out.get())
 }
 
-/// テクスチャ `this` の場所 `place` の段の Lock。規則は [`lock_image`]。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、[`lock_image`] が拒めば `api` の `End`
-/// - 後: 面か段が無ければ INVALIDCALL、在ればその段の [`lock_image`] @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn lock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place, (out, rect, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    match ctx.dll().texture(api, this)?.level(place) {
-        Some(_) => lock_image(ctx, api, Spot::Level(this, place), out, rect, flags),
-        None => Ok(Reply::Return(INVALIDCALL)),
-    }
-}
-
-/// テクスチャ `this` の場所 `place` の段の Lock を解く。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ `api` の `End`
-/// - 後: 面か段が無ければ INVALIDCALL、在れば段は Lock していない @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place) -> Result<Reply, End>)]
-pub(super) fn unlock_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place) -> Result<Reply, End> {
-    match ctx.dll().texture(api, this)?.level(place) {
-        Some(_) => Ok(Reply::Return(unlock_image(ctx.dll_mut(), api, Spot::Level(this, place))?)),
-        None => Ok(Reply::Return(INVALIDCALL)),
-    }
-}
-
-/// IDirect3DTexture9::LockRect。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、[`lock_image`] が拒めば `End`
-/// - 後: 段 `level` の [`lock_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect, flags): (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End> {
-    lock_level(ctx, "IDirect3DTexture9::LockRect", this.0, Place::of(Numbers { face: 0, level: level.0 }), (out.get(), rect.get(), flags.0))
-}
-
-/// IDirect3DTexture9::UnlockRect。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ `End`
-/// - 後: 段 `level` の [`unlock_level`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
-pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (ComObject, Index)) -> Result<Reply, End> {
-    unlock_level(ctx, "IDirect3DTexture9::UnlockRect", this.0, Place::of(Numbers { face: 0, level: level.0 }))
-}

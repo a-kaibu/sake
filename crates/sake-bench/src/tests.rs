@@ -204,7 +204,11 @@ fn clean() -> Table {
             }
         }
     }
-    crate::contracts::nudge(&mut out, "writeloop.2x.optimizing", "host.write_bytes", i64::from(crate::synth::CALLS).saturating_mul(16));
+    let calls = i64::from(crate::synth::CALLS);
+    crate::contracts::nudge(&mut out, "writeloop.2x.optimizing", "host.write_bytes", calls.saturating_mul(16));
+    for (scenario, per) in [("allocloop", 2), ("writeloop", 23), ("rewriteloop", 1)] {
+        crate::contracts::nudge(&mut out, &format!("{scenario}.2x.optimizing"), "allocs", calls.saturating_mul(per));
+    }
     out
 }
 
@@ -260,4 +264,22 @@ fn a_broken_contract_reports_one_json_line() {
     odd.case = "a\"b\\c\nd";
     let quoted = crate::contracts::Verdict { contract: odd, checks: Vec::new() }.json();
     assert!(quoted.contains("\"case\":\"a\\\"b\\\\c\\u000ad\""), "{quoted}");
+}
+
+#[test]
+fn a_broken_allocation_contract_names_its_loops() {
+    let mut table = clean();
+    crate::contracts::nudge(&mut table, "writeloop.2x.optimizing", "allocs", 64);
+    let named: Vec<_> = crate::contracts::evaluate(&table).iter().flat_map(crate::contracts::allocation_scenarios).collect();
+    assert_eq!(named, [("writeloop.1x.optimizing", "writeloop.2x.optimizing")]);
+}
+
+#[test]
+fn the_grown_sites_are_listed_most_first() {
+    let dhat = |a: u64, b: u64| format!(r#"{{"ftbl":["0x1: malloc (in x)","0x2: sake::write (in x)","0x3: sake::open (in x)"],"pps":[{{"tbk":{a},"fs":[0,1]}},{{"tbk":{b},"fs":[0,2]}}]}}"#);
+    let once = crate::sites::sites(&dhat(1, 1)).unwrap();
+    let twice = crate::sites::sites(&dhat(3, 9)).unwrap();
+    assert_eq!(crate::sites::compare(&once, &twice), "  +8 sake::open\n  +2 sake::write\n");
+    assert_eq!(crate::sites::compare(&twice, &once), "");
+    assert!(crate::sites::sites("{}").is_err() && crate::sites::sites("no").is_err());
 }

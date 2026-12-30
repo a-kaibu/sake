@@ -211,7 +211,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: Overlap, data: Vec<u8>) -> Re
     let transfer = if overlap.reading {
         Transfer::Read { file: token, offset: start, len }
     } else {
-        writing(ctx, (file, token), start, data)?
+        writing(ctx, (file, token), start, sake::host::Payload::new(data))?
     };
     let process = ctx.process();
     let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(file))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };

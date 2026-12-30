@@ -7,7 +7,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::context::Context;
 use crate::error::GlError;
-use crate::memory::Places;
+use crate::memory::{Batch, Places};
 use crate::shared::Shared;
 
 #[cfg(test)]
@@ -47,6 +47,14 @@ impl View<'_> {
             names.push(u32::from_le_bytes(self.guest.read::<4>(Va::new(at))?));
         }
         Ok(Some(names))
+    }
+
+    /// 番地 `at` の語の並びの `batch` の分。
+    pub(crate) fn words(&mut self, at: Va, Batch { start, count }: Batch) -> Result<Vec<u32>, Halt> {
+        let places = Places::words(at.get());
+        let mut bytes = vec![0; crate::number::index(places.length(count))];
+        self.guest.read_into(Va::new(places.at(start)), &mut bytes)?;
+        Ok(bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect())
     }
 
     /// `bytes` を番地 `start` へ書く。触れられなければ、その手前の `group` バイトの組の分だけを書いて止まる。
