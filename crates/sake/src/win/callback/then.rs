@@ -19,6 +19,8 @@ pub enum Then {
     Leaf(crate::win::leaf::Resume),
     /// 純粋な crate に書いた関数の続き ([`crate::win::step`])。
     Step(crate::win::step::Called),
+    /// [`Then::Step`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
+    StepSingle(crate::win::step::Called),
     /// [`Then::Leaf`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
     LeafSingle(crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
@@ -62,6 +64,7 @@ impl Then {
             | Then::Methods(_)
             | Then::Leaf(_)
             | Then::Step(_)
+            | Then::StepSingle(_)
             | Then::LeafSingle(_)
             | Then::Service
             | Then::Apcs(_)

@@ -13,7 +13,7 @@ use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveD
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
-use crate::d2d1::text::draw_glyph_run;
+use sake_d2d1_core::glyphs::DrawGlyphRun;
 use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap};
 use crate::d2d1::state::view::drawing;
 use sake::win::api::api;
@@ -62,7 +62,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", draw_text_layout)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGlyphRun", draw_glyph_run)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGlyphRun", narrow step(painter) DrawGlyphRun)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTransform", narrow pure(drawing) drawings::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTransform", narrow pure(drawing) drawings::get_transform)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetAntialiasMode", narrow pure(drawing) drawings::set_antialias_mode)),

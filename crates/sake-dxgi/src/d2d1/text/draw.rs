@@ -19,9 +19,9 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use super::load::unmeasured;
 use super::raster::{Smoothing, dots, gradient, hard, outlined, set};
-use super::{ALIASED, API, CLEARTYPE, GRAYSCALE, MEASURED_NATURAL, Run};
+use super::{ALIASED, API, CLEARTYPE, GRAYSCALE, MEASURED_NATURAL, unmeasured};
+use sake_d2d1_core::glyphs::Run;
 
 /// 面の番号まで分かった字の並びを、描く命令にする。
 ///
