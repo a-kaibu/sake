@@ -1932,6 +1932,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-core",
+ "sake-gdi32-core",
  "sake-raster",
  "sake-save",
  "sake-winapi",
