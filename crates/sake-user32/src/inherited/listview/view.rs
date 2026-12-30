@@ -29,6 +29,11 @@ use super::{API, state::ListView, NONE, state::state_of};
 /// 一覧の既定のフォントの高さ (Segoe UI 9 ポイント、96 DPI)。
 const DEFAULT_HEIGHT: i32 = -12;
 
+/// 当たり判定の欄。
+const fn probed(list: &ListView) -> spot::Probed {
+    spot::Probed { full: list.extended.full_row(), icon: list.images.icon.is_some(), header: list.header }
+}
+
 /// 見えている行。`height` はクライアントの高さ。
 pub(super) fn viewed(list: &ListView, height: u32) -> View {
     View::of(list.top.absent(Absent::Unset, 0), Height(height), RowHeight(list.line), Header(list.header))
@@ -149,18 +154,10 @@ fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Resul
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let full = list.extended.full_row();
-    // 像の無い行全体の選びは測っていない。
-    if full && list.images.icon.is_none() {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
+    spot::probeable(probed(list), y).map_err(|case| unsupported(API, case))?;
     let widths: Vec<Width> = list.columns.iter().map(|column| Width(column.width)).collect();
-    let head = list.header;
     let view = viewed(list, height);
     let count = list.count()?;
-    // 見出しの上の点は測っていない。
-    if y >= 0 && y.cast_unsigned() < head {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
     let Some(item) = view.item_at(y, count) else {
         return Ok((spot::NOWHERE.flags, None));
     };
@@ -172,9 +169,7 @@ fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Resul
 /// クライアントの点 `at` に文字のある項目。像か行全体の選びのある一覧の押した所は測っていない。
 pub(super) fn hit_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, at: (i32, i32)) -> Result<Option<u32>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    if list.images.icon.is_some() || list.extended.full_row() {
-        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
-    }
+    spot::clickable(probed(list)).map_err(|case| unsupported(API, case))?;
     Ok(touched(ctx, hwnd, at)?.1)
 }
 
@@ -189,11 +184,8 @@ pub(super) fn string_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -
 
 /// WM_SETFONT: フォントを覚えて、行の高さを測り直す。0 は既定のフォント。
 pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
-    // 見出しや像のある一覧のフォントを替えた後の行は測っていない。
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    if list.header != 0 || list.images.icon.is_some() {
-        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
-    }
+    spot::fontable(probed(list)).map_err(|case| unsupported(API, case))?;
     list.font = font;
     let line = if font == 0 { RowHeight::DEFAULT } else { RowHeight::of_text(measure(ctx, hwnd, &[])?.1) };
     state_of(ctx.dll_mut(), hwnd)?.line = line.0;
