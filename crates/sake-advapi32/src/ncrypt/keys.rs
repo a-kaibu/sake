@@ -8,13 +8,15 @@ use sake::win::Reply;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_cng_core::ncrypt::agreement::{Agreeing, Deriving, Parameter};
+use sake::win::word::Word;
+use sake_cng_core::ncrypt::agreement::{Agreeing, Deriving};
 use sake_cng_core::ncrypt::crypt::{Crypting, Direction, Gate, Given, OaepInfo, dangling_label};
 use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Opening, Signing, Verification};
 use sake_cng_core::Output;
 use sake_cng_core::storage::{INVALID_HANDLE, NULL_REF, SUCCESS};
 
 use super::cases::NcryptCase;
+use super::parameters::parameters_at;
 use super::{Ncrypt, ObjectHandle, give_handle, refused_key_call, refused_provider};
 use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, pointer_at, pointers, room, seed, signed_input, word_at};
 
@@ -213,6 +215,10 @@ fn crypt(
     };
     let unmeasured = refusal(api, NcryptCase::UnmeasuredCrypt);
     let (width, padding) = (padding.width(), padding.at());
+    // NCRYPT_PAD_CIPHER_FLAG の padding info は別の構造体で、x64 の Windows は他の構造体を渡すと落ちる。
+    if width == Word::Wide && padding.get() != 0 && flags & 0x10 != 0 {
+        return Err(unmeasured.end());
+    }
     let info = match ctx.dll().keys.gate(Flagged { handle, flags }, padding.get() != 0) {
         Gate::Refused { status, on_key } => return on_key_status(ctx, status, on_key),
         Gate::Unmeasured => return Err(unmeasured.end()),
@@ -274,33 +280,6 @@ pub(super) fn secret_agreement(
     on_key_status(ctx, agreed.status, agreed.on_keys)
 }
 
-/// NCryptBufferDesc `at` の中身。NULL なら空。
-///
-/// # 契約
-/// - 拒む: 読めないもの、64 を超える数は `Unsupported`
-/// - 後: 並びの順の種類と中身 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-fn parameters_at(ctx: &mut Ctx<'_, '_, Ncrypt>, unmeasured: Refusal, list: BufferListAt) -> Result<Vec<Parameter>, End> {
-    let (at, width) = (list.at(), list.width());
-    let mut parameters = Vec::new();
-    if at.get() == 0 {
-        return Ok(parameters);
-    }
-    let count = word_at(ctx, unmeasured, Va::new(at.get().wrapping_add(4)))?;
-    if count > PARAMETER_LIMIT {
-        return Err(unmeasured.end());
-    }
-    let mut buffer = pointer_at(ctx, unmeasured, Va::new(at.get().wrapping_add(8)), width)?.get();
-    for _ in 0..count {
-        let length = Capacity(word_at(ctx, unmeasured, Va::new(buffer))?);
-        let kind = word_at(ctx, unmeasured, Va::new(buffer.wrapping_add(4)))?;
-        let value = pointer_at(ctx, unmeasured, Va::new(buffer.wrapping_add(8)), width)?;
-        parameters.push(Parameter { kind, value: bytes_at(ctx, unmeasured, value, length)? });
-        buffer = pointers(width).after_buffer(buffer);
-    }
-    Ok(parameters)
-}
-
 /// `NCryptDeriveKey(値, 方式, 引数, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
 ///
 /// # 契約
@@ -317,7 +296,3 @@ pub(super) fn derive_key(
     let derived = ctx.dll().keys.derive(secret, result.get() != 0, request).ok_or(unmeasured.end())?;
     give(ctx, unmeasured, Output { status: derived.status, length: derived.length, bytes: derived.bytes }, (out, result))
 }
-
-/// 読む NCryptBuffer の数の上限。
-const PARAMETER_LIMIT: u32 = 64;
-

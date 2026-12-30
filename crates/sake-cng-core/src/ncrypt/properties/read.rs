@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use super::call::{LastError, Query, Reading, asked};
-use super::{MAX_NAME, MODIFIED_SIZE, PROVIDER_IMPLEMENTATION, PROVIDER_VERSION, Property, RSA_SUPPORTED, Settings, UI_POLICY_SIZE};
+use super::{MAX_NAME, MODIFIED_SIZE, PROVIDER_IMPLEMENTATION, PROVIDER_VERSION, Property, RSA_SUPPORTED, Settings};
 use crate::ncrypt::named::{MACHINE, algorithm_name};
 use crate::ncrypt::{NOT_FOUND_PROPERTY, NcryptKeys, Slot};
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, NOT_SUPPORTED};
@@ -20,6 +20,14 @@ enum Held {
 /// 32 ビットの値。
 fn number(value: u32) -> Held {
     Held::Value(value.to_le_bytes().to_vec())
+}
+
+/// "UI Policy" が無いときに返す大きさ (NCRYPT_UI_POLICY: 二つの DWORD と三つの番地)。
+const fn ui_policy_size(pointers: Pointers) -> usize {
+    match pointers {
+        Pointers::Four => 20,
+        Pointers::Eight => 32,
+    }
 }
 
 /// ハンドルの値。番地の幅の大きさ。
@@ -105,7 +113,7 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, (settings, poi
             Some(context) => Held::Value(context.clone()),
             None => Held::Failed(NOT_FOUND_PROPERTY, 0),
         },
-        Property::UiPolicy => Held::Failed(NOT_FOUND_PROPERTY, UI_POLICY_SIZE),
+        Property::UiPolicy => Held::Failed(NOT_FOUND_PROPERTY, ui_policy_size(pointers)),
         Property::Modified => Held::Failed(NOT_FOUND_PROPERTY, MODIFIED_SIZE),
         Property::Security => Held::Failed(BAD_FLAGS, 0),
         Property::CurveName => match algorithm {

@@ -234,8 +234,6 @@ private 10
 e=80090027!0 5555 untouched
 d=80090027!0 5555 untouched
 dshort=80090027!0 5555 untouched
-ei=80090027!0 5555 untouched
-di=80090027!0 5555 untouched
 private 20
 e=80090009!0 0 untouched
 d=80090009!0 0 untouched
@@ -338,8 +336,6 @@ public 10
 e=80090027!0 5555 untouched
 d=80090027!0 5555 untouched
 dshort=80090027!0 5555 untouched
-ei=80090027!0 5555 untouched
-di=80090027!0 5555 untouched
 public 20
 e=80090009!0 0 untouched
 d=80090009!0 0 untouched
@@ -442,8 +438,6 @@ curve 10
 e=80090027!0 5555 untouched
 d=80090027!0 5555 untouched
 dshort=80090027!0 5555 untouched
-ei=80090027!0 5555 untouched
-di=80090027!0 5555 untouched
 curve 20
 e=8009000b!0 0 untouched
 d=80090009!0 0 untouched
@@ -546,8 +540,6 @@ unfinished 10
 e=80090027!0 5555 untouched
 d=80090027!0 5555 untouched
 dshort=80090027!0 5555 untouched
-ei=80090027!0 5555 untouched
-di=80090027!0 5555 untouched
 unfinished 20
 e=8009000b!0 0 untouched
 d=80090009!0 0 untouched
