@@ -84,6 +84,7 @@ pub mod rawinfo;
 pub mod rawreg;
 pub mod rawcalls;
 pub mod windowstate;
+pub mod threadinfo;
 pub mod windowrects;
 pub mod inputask;
 pub mod scrollread;
