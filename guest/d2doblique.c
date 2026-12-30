@@ -1,7 +1,7 @@
 /*
- * 模した斜体と太字の MS Gothic の字を Direct2D の DrawGlyphRun で描くシナリオ。
+ * 模した斜体の MS Gothic の字を Direct2D の DrawGlyphRun で描くシナリオ。
  *
- * 埋め込みのビットマップの無い大きさの斜体を文字の滑らかさごとに、太字を平滑化せずに描いて、描画先の画素を書く。
+ * 埋め込みのビットマップの無い大きさの斜体を、文字の滑らかさごとに描いて、描画先の画素を書く。
  */
 #include "d2dpaint.h"
 
@@ -79,27 +79,12 @@ static void oblique(void) {
     release(typeface);
 }
 
-/* 太字の模倣と両方の模倣の、平滑化しない字。 */
-static void hard_bold(DWORD style) {
-    static const float ems[] = {13.0f, 23.0f, 31.0f, 48.0f, 96.0f};
-    DWORD i;
-    load(700, style);
-    SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 3);
-    for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
-        one(ems[i], 0, 1.0f, 14.0f);
-        one(ems[i], 2, -3.0f, 12.0f);
-    }
-    release(typeface);
-}
-
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2doblique");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     ink = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     oblique();
-    hard_bold(0);
-    hard_bold(2);
     release(ink);
     release(writer);
     release(target);

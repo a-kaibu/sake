@@ -9602,7 +9602,7 @@ exit = 42
 
 [[guest]]
 name = "d2doblique"
-about = "Direct2D の DrawGlyphRun が模した斜体と太字の字を塗る画素のゲスト (`guest/d2doblique.c`)。"
+about = "Direct2D の DrawGlyphRun が模した斜体の字を塗る画素のゲスト (`guest/d2doblique.c`)。"
 golden = true
 exit = 42
 
