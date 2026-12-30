@@ -7286,9 +7286,21 @@ about = "別のプロセスの起こしたディレクトリの変化の通知�
 golden = true
 
 [[guest]]
+name = "x64wtsquery"
+about = "x64 の wtsapi32 のゲスト (`guest/x64wtsquery.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wtsquery"
 about = "端末のセッションを尋ねる関数 (wtsapi32 と kernel32 の WTSGetActiveConsoleSessionId・ProcessIdToSessionId)を確かめるゲスト (`guest/wtsquery.c`)。"
 golden = true
+
+[[guest]]
+name = "x64wtsnotif"
+about = "x64 の wtsapi32 のゲスト (`guest/x64wtsnotif.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "wtsnotif"

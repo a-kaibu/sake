@@ -6,6 +6,7 @@ use sake_save::Save;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, OrFault, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::Servers;
@@ -52,18 +53,18 @@ pub struct Enumerate<const WIDE: bool>;
 /// [`Enumerate`] の続き。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Listed {
-    out: Va,
+    out: WordOut,
     count: Va,
 }
 
 impl<const WIDE: bool> Operation for Enumerate<WIDE> {
-    type Args = (Va, Number, Number, Va, Va);
+    type Args = (Va, Number, Number, WordOut, Va);
     type State<'a> = Querying<'a>;
     type Ask = Block;
     type Next = Listed;
 
     fn start(mut state: Querying<'_>, (server, reserved, version, out, count): Self::Args) -> Result<Step<Block, Listed>, Halt> {
-        if out.get() == 0 || count.get() == 0 {
+        if out.at().get() == 0 || count.get() == 0 {
             return Ok(Step::Done(Answer::fail(WinError::WTS_NULL_OUT, FALSE)));
         }
         let refused = if reserved.0 != 0 || version.0 != 1 {
@@ -76,18 +77,18 @@ impl<const WIDE: bool> Operation for Enumerate<WIDE> {
             }
         };
         if let Some(error) = refused {
-            put(&mut state.guest, out, &[0; 4])?;
+            put(&mut state.guest, out.at(), &out.encoded(0))?;
             put(&mut state.guest, count, &[0; 4])?;
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
-        let size = sake_num::len32(Listing { base: 0, form: form::<WIDE>() }.bytes().len()).ok_or_else(exhausted)?;
+        let size = sake_num::len32(Listing { base: 0, form: form::<WIDE>(), width: out.width() }.bytes().len()).ok_or_else(exhausted)?;
         Ok(Step::Ask(Block { size }, Listed { out, count }))
     }
 
     fn resume(mut state: Querying<'_>, next: Listed, block: Option<u32>) -> Result<Step<Block, Listed>, Halt> {
         let base = block.ok_or_else(exhausted)?;
-        put(&mut state.guest, Va::new(base), &Listing { base, form: form::<WIDE>() }.bytes())?;
-        put(&mut state.guest, next.out, &base.to_le_bytes())?;
+        put(&mut state.guest, Va::new(base), &Listing { base, form: form::<WIDE>(), width: next.out.width() }.bytes())?;
+        put(&mut state.guest, next.out.at(), &next.out.encoded(base))?;
         put(&mut state.guest, next.count, &Listing::COUNT.to_le_bytes())?;
         Ok(Step::Done(Answer::fail(WinError::SUCCESS, TRUE)))
     }
@@ -103,7 +104,7 @@ pub struct Query<const WIDE: bool>;
 /// [`Query`] の続き。
 #[derive(Clone, Debug, Save)]
 pub struct Queried {
-    out: Va,
+    out: WordOut,
     size: Va,
     bytes: Vec<u8>,
     told: Told,
@@ -123,13 +124,13 @@ const fn refused(refusal: Refusal) -> WinError {
 }
 
 impl<const WIDE: bool> Operation for Query<WIDE> {
-    type Args = (Va, Number, Number, Va, Va);
+    type Args = (Va, Number, Number, WordOut, Va);
     type State<'a> = Querying<'a>;
     type Ask = Block;
     type Next = Queried;
 
     fn start(state: Querying<'_>, (server, session, kind, out, size): Self::Args) -> Result<Step<Block, Queried>, Halt> {
-        if out.get() == 0 || size.get() == 0 {
+        if out.at().get() == 0 || size.get() == 0 {
             return Ok(Step::Done(Answer::fail(WinError::WTS_NULL_OUT, FALSE)));
         }
         if state.servers.of(server)? != Server::Local {
@@ -148,7 +149,7 @@ impl<const WIDE: bool> Operation for Query<WIDE> {
         let base = block.ok_or_else(exhausted)?;
         let len = sake_num::len32(next.bytes.len()).ok_or_else(exhausted)?;
         put(&mut state.guest, Va::new(base), &next.bytes)?;
-        put(&mut state.guest, next.out, &base.to_le_bytes())?;
+        put(&mut state.guest, next.out.at(), &next.out.encoded(base))?;
         put(&mut state.guest, next.size, &len.to_le_bytes())?;
         Ok(Step::Done(match next.told {
             Told::Unchanged => Answer::new(TRUE),

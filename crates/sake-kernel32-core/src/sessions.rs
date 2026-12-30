@@ -3,6 +3,7 @@
 //! sake は利用者がコンソールで使っている Windows と同じく、切れているサービスのセッション 0 と、つながっているコンソールの
 //! セッション 1 を持ち、プロセスはセッション 1 で動く。答えの形と失敗は Windows 実機 (guest/wtsquery.golden) で測った。
 
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
@@ -385,6 +386,8 @@ pub struct Listing {
     pub base: u32,
     /// 名前の形。
     pub form: Form,
+    /// 番地の欄の幅。
+    pub width: Word,
 }
 
 impl Listing {
@@ -398,12 +401,21 @@ impl Listing {
     #[must_use]
     pub fn bytes(self) -> Vec<u8> {
         let sessions = [Session::Services, Session::Console];
-        let head = sessions.len().saturating_mul(12);
+        // x64 の WTS_SESSION_INFO は番地を 8 バイトの境に置くので、番号と状態の後ろに 4 バイトの隙間がある (24 バイト)。
+        let entry: usize = match self.width {
+            Word::Narrow => 12,
+            Word::Wide => 24,
+        };
+        let head = sessions.len().saturating_mul(entry);
         let mut names = Vec::new();
         let mut entries = Vec::new();
         for session in sessions {
             let at = sake_num::len32(head.saturating_add(names.len())).absent(Absent::PastEnd, 0);
-            entries.extend(words(&[session.id(), self.base.wrapping_add(at), session.state()]));
+            let name = self.base.wrapping_add(at);
+            entries.extend(match self.width {
+                Word::Narrow => words(&[session.id(), name, session.state()]),
+                Word::Wide => words(&[session.id(), 0, name, 0, session.state(), 0]),
+            });
             names.extend(self.form.text(session.station()));
         }
         entries.extend(names);
