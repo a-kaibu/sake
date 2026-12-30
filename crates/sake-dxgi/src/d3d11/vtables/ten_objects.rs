@@ -243,7 +243,7 @@ pub static ID3D10QUERY: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Query::Begin", begin10)),
         Slot::Api(api!(D3d11, "ID3D10Query::End", end10)),
         Slot::Api(api!(D3d11, "ID3D10Query::GetData", get_data10)),
-        Slot::Api(api!(D3d11, "ID3D10Query::GetDataSize", get_data_size10)),
+        Slot::Api(api!(D3d11, "ID3D10Query::GetDataSize", narrow pure(described) get_data_size10)),
         Slot::Api(api!(D3d11, "ID3D10Query::GetDesc", narrow pure(described) query_desc)),
     ],
 };

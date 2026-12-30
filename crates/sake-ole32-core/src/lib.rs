@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod cases;
 pub mod classes;
 pub mod classobj;
+pub mod errinfo;
 pub mod flow;
 pub mod guid;
 pub mod malloc;

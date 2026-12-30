@@ -13,6 +13,8 @@ use crate::view::View;
 
 mod attribute;
 pub use attribute::{vertex_attrib, vertex_attrib_scaled};
+mod plain;
+pub use plain::{blend_func, clip_plane, multi_tex_coord};
 #[cfg(test)]
 mod tests;
 

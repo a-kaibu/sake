@@ -2,12 +2,19 @@
 
 use std::rc::Rc;
 
-use sake_image::{Format, Held, Scaler, Shrink};
+pub use sake_image::Interpolation;
+use sake_image::{Format, Held, ScaleRefused, Scaler, Shrink};
 use sake_save::Save;
 
+use crate::answering::Stop;
+use crate::cases::WindowscodecsCase;
+use crate::converting::refusal;
 use crate::holds::Kind;
 use crate::refusal::Refusal;
 
+pub mod calls;
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 
@@ -80,5 +87,44 @@ impl Scaling {
     #[must_use]
     pub fn holds(&self) -> Vec<u32> {
         vec![self.source; self.kind.scaler_holds(self.converts)]
+    }
+}
+
+/// 一行を聞く幅が、読む左端から源の右端までの形式か。
+///
+/// # 契約
+/// - 後: 8 ビットの青緑赤の形式と灰色 @test(sake::guests wicguestscale::the_default_host_matches_windows)
+#[must_use]
+pub const fn native(format: Format) -> bool {
+    matches!(format, Format::Gray8 | Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Bgra32 | Format::Pbgra32)
+}
+
+/// 計算を作れない訳を、止まる訳にする。
+pub(crate) fn scaler_refused(refused: ScaleRefused) -> Stop {
+    let case = match refused {
+        ScaleRefused::Conversion(refused) => return Stop::Refused(refusal(refused)),
+        ScaleRefused::FloatAnswer => WindowscodecsCase::FloatScaler,
+        ScaleRefused::Extent => WindowscodecsCase::HugeScaler,
+    };
+    Stop::Halted(sake_winapi::step::Halt::Refused(case.into()))
+}
+
+/// WICBitmapInterpolationMode の値の補間。
+///
+/// # 契約
+/// - 拒む: 5 から 0x7ffffffc は `InvalidArgument` @kani(wic_interpolation_modes)
+/// - 後: 0 から 4 は宣言の順、0x7ffffffd からは面積の平均 @kani(wic_interpolation_modes) @test(sake::guests wicscaler::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 受けない値は `InvalidArgument`。
+pub const fn interpolation(mode: u32) -> Result<Interpolation, Refusal> {
+    match mode {
+        0 => Ok(Interpolation::Nearest),
+        1 => Ok(Interpolation::Linear),
+        2 => Ok(Interpolation::Cubic),
+        3 | 0x7FFF_FFFD.. => Ok(Interpolation::Fant),
+        4 => Ok(Interpolation::HighQualityCubic),
+        5..=0x7FFF_FFFC => Err(Refusal::InvalidArgument),
     }
 }

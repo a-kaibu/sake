@@ -7,7 +7,7 @@ pub use sake_isa::{Access, Cause, MemFault};
 pub use sake_mem::guest::{Ptr, Va};
 use sake_ordered::BTreeMap;
 
-use crate::step::Halt;
+use crate::step::{Answer, Halt};
 
 #[cfg(test)]
 mod tests;
@@ -154,6 +154,38 @@ impl<'a> Guest<'a> {
     /// 触れられなければ [`Halt::Fault`]。
     pub fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {
         self.memory.store(self.process, at, bytes)
+    }
+
+    /// `at` へ語の列を小さい桁から書く。
+    ///
+    /// # Errors
+    ///
+    /// 触れられなければ [`Halt::Fault`]。
+    pub fn write_words(&mut self, at: Va, words: &[u32]) -> Result<(), Halt> {
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        self.write(at, &bytes)
+    }
+
+    /// NULL でない `at` へ語の列を書く。NULL なら何もしない。
+    ///
+    /// # Errors
+    ///
+    /// 触れられなければ [`Halt::Fault`]。
+    pub fn write_optional_words(&mut self, at: Va, words: &[u32]) -> Result<(), Halt> {
+        if at.get() == 0 {
+            return Ok(());
+        }
+        self.write_words(at, words)
+    }
+
+    /// `at` へ語の列を書いて 0 (S_OK) を答える。
+    ///
+    /// # Errors
+    ///
+    /// 触れられなければ [`Halt::Fault`]。
+    pub fn answer_words(&mut self, at: Va, words: &[u32]) -> Result<Answer, Halt> {
+        self.write_words(at, words)?;
+        Ok(Answer::new(0))
     }
 
     /// `at` から `len` バイトに書けるかを確かめる。内容は読まない。

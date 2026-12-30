@@ -1,6 +1,11 @@
 //! ゲストの関数を呼ぶ頼み。関数の番地を受け取る API (cabinet の pfnalloc・pfnread など) が、呼んで戻りを受け取る。
 
-use crate::step::Ask;
+use crate::args::ComObject;
+use crate::guest::{Guest, Va};
+use crate::step::{Ask, Halt};
+
+#[cfg(test)]
+mod tests;
 
 /// ゲストの関数の引数。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +25,34 @@ pub struct Invoke {
     pub target: u32,
     /// 引数 (左から)。
     pub args: Vec<Argument>,
+}
+
+impl Invoke {
+    /// 32 ビットのオブジェクト `this` の今の関数の表の `slot` 番目を、`this` と `rest` で呼ぶ頼み。
+    ///
+    /// # Errors
+    ///
+    /// 表を読めなければ access violation。
+    pub fn method(guest: &mut Guest<'_>, this: ComObject, slot: Slot, rest: Vec<Argument>) -> Result<Self, Halt> {
+        let table = u32::from_le_bytes(guest.read::<4>(Va::new(this.0))?);
+        let target = u32::from_le_bytes(guest.read::<4>(Va::new(table.wrapping_add(slot.0.wrapping_mul(4))))?);
+        let mut args = vec![Argument::Value(this.0)];
+        args.extend(rest);
+        Ok(Self { target, args })
+    }
+}
+
+/// 関数の表の中の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slot(pub u32);
+
+impl Slot {
+    /// IUnknown の QueryInterface。
+    pub const QUERY_INTERFACE: Self = Self(0);
+    /// IUnknown の AddRef。
+    pub const ADD_REF: Self = Self(1);
+    /// IUnknown の Release。
+    pub const RELEASE: Self = Self(2);
 }
 
 /// 呼んだ関数の戻り。

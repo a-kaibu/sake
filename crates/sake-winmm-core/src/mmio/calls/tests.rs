@@ -5,7 +5,10 @@ use sake_winapi::args::{Flags, Fourcc, FromArg, MmioHandle};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{BuiltIn, Handling, InstallProcedure, get_info, set_info};
+use sake_kernel32_core::codepage::CodePage;
+
+use super::{BuiltIn, InstallProcedure, get_info, set_info};
+use crate::mmio::run::Handling;
 use crate::mmio::procs::{DISK, MEMORY};
 use crate::mmio::table::{Mmio, Opened};
 use crate::mmio::want::Device;
@@ -22,9 +25,9 @@ proptest! {
         let opened = Opened { file: File::from_words(words), device: Device::Memory };
         mmio.keep(handle, opened);
         let args = (MmioHandle::from_arg(handle.0), Va::new(0x100), Flags::from_arg(0));
-        let got = get_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio }, args).unwrap();
+        let got = get_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western }, args).unwrap();
         prop_assert_eq!(got.value, 0);
-        let set = set_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio }, args).unwrap();
+        let set = set_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western }, args).unwrap();
         prop_assert_eq!(set, Answer::new(0));
         prop_assert_eq!(mmio.opened(handle), Ok(Some(opened)));
     }
