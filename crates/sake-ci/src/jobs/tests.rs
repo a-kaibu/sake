@@ -63,6 +63,21 @@ fn a_run_on_main_leaves_runners_for_pull_requests() {
     assert_eq!(crowding(&format!("{capped}{free}")), 1);
 }
 
+/// ci.yml のジョブ `job` の打ち切りの分。
+fn minutes(job: &str) -> Option<u64> {
+    let ci = include_str!("../../../../.github/workflows/ci.yml");
+    let (_, body) = ci.split_once(&format!("\n  {job}:\n"))?;
+    body.split_once("timeout-minutes: ")?.1.lines().next()?.parse().ok()
+}
+
+/// 全件の run の実測は、試験の一組も Windows の照合も 50 分あまり。打ち切りがそれより短いと、毎朝の run が終わらない。
+#[test]
+fn a_full_run_has_time_to_finish() {
+    for job in ["test", "windows"] {
+        assert!(minutes(job).is_some_and(|minutes| minutes >= 75), "{job}");
+    }
+}
+
 const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
 /// ワークスペースの外の crate は本体の crate に依存し、本体の依存を変えると lock が古くなる。変えたディレクトリだけを調べると、古い lock が
