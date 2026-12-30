@@ -17,9 +17,9 @@ use super::super::api::write_word;
 use super::super::needs::{self};
 use super::Opened;
 use sake_winmm_core::mmio::{File, INFO_WORDS};
-use super::machine::Machine;
-use super::opening::{ASKING, PARSE};
-use super::want::{Answer, DONE, Device, Disk, First, Operation, Stop, Want};
+use sake_winmm_core::mmio::machine::Machine;
+use sake_winmm_core::mmio::{ASKING, PARSE};
+use sake_winmm_core::mmio::want::{Answer, DONE, Device, Disk, First, Call as Operation, Stop, Want};
 
 /// 名前の入れ物の大きさ (MAX_PATH)。
 const NAME_ROOM: u32 = 260;

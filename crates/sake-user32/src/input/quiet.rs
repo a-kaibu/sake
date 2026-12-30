@@ -8,18 +8,16 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_user32_core::restack::Unmeasured;
-use sake_user32_core::showing::{self, Behind, Command, Desk, Plan};
+use sake_user32_core::showing::{self, Command, Desk, Plan};
 
 use super::front::{placed, placing};
-use super::api::{OTHER_APP_WINDOW, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
+use super::api::{WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
 use super::{WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGING, size_and_move};
 use crate::cases::User32Case;
 use crate::group::yield_steps;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, User};
 
-/// HWND_BOTTOM。
-const HWND_BOTTOM: u32 = 1;
 /// SW_HIDE。
 const SW_HIDE: u32 = 0;
 /// SW_SHOWNOACTIVATE。
@@ -63,16 +61,6 @@ fn applies(user: &User, hwnd: Hwnd, command: u32) -> Option<Command> {
     };
     let foreground = activation.focused() && !activation.behind() && measured;
     (plain && foreground && !super::front::topmost_shown(user)).then_some(command)
-}
-
-/// 後ろの窓の語。
-pub(crate) const fn word(behind: Behind<Hwnd>) -> u32 {
-    match behind {
-        Behind::Unset => 0,
-        Behind::Foreign => OTHER_APP_WINDOW,
-        Behind::Bottom => HWND_BOTTOM,
-        Behind::Window(window) => window.0,
-    }
 }
 
 /// 前面で `from` から `to` へ活性を移して、フォーカスを当てる段。

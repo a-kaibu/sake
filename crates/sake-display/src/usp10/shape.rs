@@ -6,6 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_usp10_core::places::{offsets_len, script_of};
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::WordOut;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::Hdc;
@@ -30,11 +31,12 @@ sake::word_args! {
     /// グリフを書く部屋の数。
     GlyphRoom,
 }
+sake::portable_low!(ShapeChars, GlyphRoom);
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(Usp10, "ScriptPlace", script_place),
-    api!(Usp10, "ScriptShape", script_shape),
+    api!(Usp10, "ScriptPlace", portable script_place),
+    api!(Usp10, "ScriptShape", portable script_shape),
 ];
 
 /// E_PENDING: SCRIPT_CACHE が空で、DC も無い。
@@ -121,13 +123,13 @@ fn unshaped(api: &'static str, units: &[u16]) -> Result<Shaped, End> {
 /// # 契約
 /// - 拒む: 読めない引数、[`cached_font`] と [`shaped`] の拒むもの、[`analysis_of`] の拒む SCRIPT_ANALYSIS、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数 (塊を除く) と負の数と 1 より少ない部屋は E_INVALIDARG、0 文字は数に 0 を書いて S_OK で、どちらも最後のエラーを変えない。他は最後のエラーを 0 にして、SCRIPT_CACHE も DC も無ければ E_PENDING、書体に数字が無ければ USP_E_SCRIPT_NOT_IN_FONT、文字より少ない部屋は E_OUTOFMEMORY、NULL の塊は E_FAIL、他は [`shaped`] と一文字ずつの塊を書いて S_OK @test(sake::guests uspshape::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va, ShapeChars, GlyphRoom, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, WordOut, Va, ShapeChars, GlyphRoom, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_shape(
     ctx: &mut Ctx<'_, '_, Usp10>,
-    (dc, cache, text, ShapeChars(count), GlyphRoom(room), analysis, glyphs, clusters, visible, made): (Hdc, Va, Va, ShapeChars, GlyphRoom, Va, Va, Va, Va, Va),
+    (dc, cache, text, ShapeChars(count), GlyphRoom(room), analysis, glyphs, clusters, visible, made): (Hdc, WordOut, Va, ShapeChars, GlyphRoom, Va, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "ScriptShape";
-    if [cache, text, analysis, glyphs, visible, made].iter().any(|at| at.get() == 0) || count < 0 {
+    if [cache.at(), text, analysis, glyphs, visible, made].iter().any(|at| at.get() == 0) || count < 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if count == 0 {
@@ -137,7 +139,7 @@ fn script_shape(
     if room <= 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let Some(Held { font, .. }) = cached_font(ctx, API, dc.0, cache.get())? else {
+    let Some(Held { font, .. }) = cached_font(ctx, API, dc.0, cache)? else {
         return ctx.fail(WinError::SUCCESS, E_PENDING);
     };
     let units = read_units(ctx, API, text.get(), count.cast_unsigned())?;
@@ -221,13 +223,13 @@ fn spaced(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, units: &[u16
 /// # 契約
 /// - 拒む: 読めない引数、[`cached_font`] と [`placed`] の拒むもの、[`analysis_of`] の拒む SCRIPT_ANALYSIS、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数 (ずらしと余白を除く) と負の数は E_INVALIDARG、0 個は余白に 0 を書いて S_OK で、どちらも最後のエラーを変えない。他は最後のエラーを 0 にして、SCRIPT_CACHE も DC も無ければ E_PENDING、NULL のずらしは E_FAIL、他は 0 のずらしと進みを書いて、覚えていないグリフを測る DC が無ければその前までで E_PENDING、[`placeable`] でなければ E_FAIL、他は余白 ([`edges`]、NULL なら書かない) も書いて S_OK @test(sake::guests uspshape::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va, GlyphCount, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, WordOut, Va, GlyphCount, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_place(
     ctx: &mut Ctx<'_, '_, Usp10>,
-    (dc, cache, glyphs, GlyphCount(count), visible, analysis, out, offsets, sides): (Hdc, Va, Va, GlyphCount, Va, Va, Va, Va, Va),
+    (dc, cache, glyphs, GlyphCount(count), visible, analysis, out, offsets, sides): (Hdc, WordOut, Va, GlyphCount, Va, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "ScriptPlace";
-    if [cache, glyphs, visible, analysis, out].iter().any(|at| at.get() == 0) || count < 0 {
+    if [cache.at(), glyphs, visible, analysis, out].iter().any(|at| at.get() == 0) || count < 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if count == 0 {
@@ -236,7 +238,7 @@ fn script_place(
         }
         return Ok(Reply::Return(S_OK));
     }
-    let Some(Held { cell, font }) = cached_font(ctx, API, dc.0, cache.get())? else {
+    let Some(Held { cell, font }) = cached_font(ctx, API, dc.0, cache)? else {
         return ctx.fail(WinError::SUCCESS, E_PENDING);
     };
     if offsets.get() == 0 {

@@ -6,16 +6,15 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpBrush, GpImage};
+use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpImage};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_core::brush::calls;
 use sake_vector::real::Real;
 
 use crate::Gdiplus;
-use crate::brush::{Brush, view};
+use crate::brush::{Brush, sharing_view, view};
 use crate::cases::GdiplusCase;
 use crate::image::part::cut_image;
-use crate::image::share_image;
 use crate::matrix::Matrix;
 use crate::objects;
 use crate::status::{Answer, Status};
@@ -29,7 +28,7 @@ pub static APIS: [Api; 15] = [
     api!(Gdiplus, "GdipCreateTexture2I", create_texture_part_i),
     api!(Gdiplus, "GdipCreateTextureIA", create_texture_ia),
     api!(Gdiplus, "GdipCreateTextureIAI", create_texture_ia_i),
-    api!(Gdiplus, "GdipGetTextureImage", get_texture_image),
+    api!(Gdiplus, "GdipGetTextureImage", narrow pure(sharing_view) sake_gdiplus_core::brush::calls::sharing::get_texture_image),
     api!(Gdiplus, "GdipGetTextureTransform", narrow pure(view) calls::texture::get_texture_transform),
     api!(Gdiplus, "GdipGetTextureWrapMode", narrow pure(view) calls::texture::get_texture_wrap_mode),
     api!(Gdiplus, "GdipMultiplyTextureTransform", narrow pure(view) calls::texture::multiply_texture_transform),
@@ -130,25 +129,4 @@ fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, w
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
     give_plain(ctx, "GdipCreateTextureIAI", (image.0, attributes.0), ([x.0, y.0, width.0, height.0].map(i32::cast_unsigned), out))
-}
-
-/// `GdipGetTextureImage(筆, 出力先)`。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] と [`share_image`] と [`objects::give_object`] の拒むもの
-/// - 後: 筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は筆の絵の写しのポインタを書いて Ok。写しを変えても筆は変わらない @test(sake::guests gdiptex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
-fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
-    const API: &str = "GdipGetTextureImage";
-    if out.get() == 0 {
-        return Ok(Status::InvalidParameter.reply());
-    }
-    match objects::held_object::<Brush>(ctx, API, brush.0)? {
-        Ok(Brush::Texture(texture)) => {
-            share_image(ctx, texture.image)?;
-            objects::give_object(ctx, API, texture.image, out)
-        }
-        Ok(Brush::Solid { .. } | Brush::Hatch { .. } | Brush::Line(_) | Brush::PathGradient(_)) => Err(unsupported(API, GdiplusCase::AnotherBrush)),
-        Err(status) => Ok(status.reply()),
-    }
 }

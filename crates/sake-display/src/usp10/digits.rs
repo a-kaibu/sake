@@ -17,7 +17,7 @@ use crate::usp10::cases::Usp10Case;
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(Usp10, "ScriptApplyDigitSubstitution", script_apply_digit_substitution),
+    api!(Usp10, "ScriptApplyDigitSubstitution", portable script_apply_digit_substitution),
 ];
 
 /// ScriptApplyDigitSubstitution: 数字の置き換えの設定を SCRIPT_CONTROL と SCRIPT_STATE に移す。

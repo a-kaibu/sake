@@ -13,32 +13,20 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
-use sake::win::series::{self, Method};
 use sake::win::state;
 
 use super::super::Windowscodecs;
-use super::super::objects::{Halt, Object, given};
+use super::super::objects::{Halt, given};
 use super::{
-    ADD_REF, Call, COPY_PALETTE, GET_PIXEL_FORMAT, Start, asked, failed, passed, size_in, sized, 
+    Call, COPY_PALETTE, GET_PIXEL_FORMAT, asked, failed, passed,
 };
 
 /// IWICBitmapSourceTransform::CopyPixels。
 pub(super) const TURNED_COPY: u32 = 3;
-/// IWICBitmapSourceTransform::DoesSupportTransform。
-const SUPPORTS: u32 = 6;
 
 /// 源を呼んだ後の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Step {
-    /// 源に参照を足した。
-    SourceHeld(Start),
-    /// 写しのインターフェイスに参照を足した。
-    TransformHeld(Start),
-    /// DoesSupportTransform を尋ねた。
-    Supports(Start),
-    /// 大きさを聞いた。
-    Sized(Start),
     /// 写しの前に形式を聞いた。
     Format(Copying),
 }
@@ -68,64 +56,15 @@ fn then(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, slot: u32, args: Vec<
     asked(ctx, source, slot, args, super::Step::Direct(step))
 }
 
-/// 源が写しのインターフェイス `transform` を答えた: まず源に参照を足す。
-///
-/// # 契約
-/// - 拒む: [`asked`] の拒むもの
-/// - 後: 源の AddRef の呼び出し @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 表を読むために借りる
-pub(super) fn found(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, transform: u32) -> Result<Reply, Halt> {
-    let start = Start { transform, ..start };
-    then(ctx, start.source, ADD_REF, Vec::new(), Step::SourceHeld(start))
-}
-
-/// 画素を読む道に移った後で、[`found`] の足した参照を返してから `code` を返す。写しのインターフェイスが無ければ `code` だけ。
-///
-/// # 契約
-/// - 拒む: スレッドが無ければ `End`
-/// - 後: 写しのインターフェイス、源、写しのインターフェイスの順の Release。`kept` なら先に源の AddRef @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 呼び出しの並びを作るために借りる
-pub(super) fn settled(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, kept: bool, code: u32) -> Result<Reply, Halt> {
-    let mut methods = Vec::new();
-    if kept {
-        methods.push(Method::add_ref(start.source));
-    }
-    if start.transform != 0 {
-        methods.extend([Method::release(start.transform), Method::release(start.source), Method::release(start.transform)]);
-    }
-    Ok(series::methods(ctx, methods, code)?)
-}
-
 /// 源を呼んで戻った続き。
 ///
 /// # 契約
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: 源の形式の答えの失敗はそのまま返す
-/// - 後: 次の呼び出しか、始めの方法の答え @test(sake::guests wicturned::the_default_host_matches_windows)
+/// - 後: 写しのインターフェイスの CopyPixels の呼び出し @test(sake::guests wicturned::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
-        Step::SourceHeld(start) => then(ctx, start.transform, ADD_REF, Vec::new(), Step::TransformHeld(start)),
-        Step::TransformHeld(start) => {
-            let args = vec![Arg::Value(start.options), Arg::Block(vec![0; 4])];
-            then(ctx, start.transform, SUPPORTS, args, Step::Supports(start))
-        }
-        Step::Supports(start) => {
-            let yes = contents.first().is_some_and(|answer| answer.iter().any(|byte| *byte != 0));
-            if failed(result) || !yes {
-                return super::formatted(ctx, start);
-            }
-            sized(ctx, start.source, super::Step::Direct(Step::Sized(start)))
-        }
-        Step::Sized(start) => {
-            if failed(result) {
-                return super::formatted(ctx, start);
-            }
-            let size = start.turn.size(size_in(contents)?);
-            let Start { this, source, transform, options, turn } = start;
-            super::became(ctx, this, Object::GuestDirect(Direct { source, transform, options, turn, size }))?;
-            Ok(series::methods(ctx, vec![Method::release(transform)], S_OK)?)
-        }
         Step::Format(copying) => {
             if failed(result) {
                 return Ok(Reply::Return(result));

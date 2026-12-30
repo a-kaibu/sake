@@ -2,7 +2,9 @@ use proptest::prelude::*;
 use sake_mem::guest::Va;
 use sake_winapi::args::GlEnum;
 
+use super::{vertex_attrib, vertex_attrib_scaled};
 use super::{fog, light, light_model, material, tex_env, tex_gen, tex_parameter};
+use crate::component::Component;
 use crate::error::GlError;
 use crate::view::testing::Host;
 
@@ -48,5 +50,19 @@ proptest! {
         ] {
             prop_assert_eq!(answer.unwrap().value, 0);
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+    /// 属性は、数のままか、最も大きい整数を 1 にした値になる。
+    #[test]
+    fn attribute_values_are_read(values in any::<[u8; 4]>(), number in 0u32..8) {
+        let mut host = Host::new();
+        host.place(Va::new(0x100), &values);
+        vertex_attrib::<u8, 4>(host.view(), (GlEnum(number), Va::new(0x100))).unwrap();
+        prop_assert_eq!(host.context.groups.current.generic.get(crate::number::index(number)).copied(), Some(values.map(f32::from)));
+        vertex_attrib_scaled::<u8, 4>(host.view(), (GlEnum(number), Va::new(0x100))).unwrap();
+        prop_assert_eq!(host.context.groups.current.generic.get(crate::number::index(number)).copied(), Some(values.map(Component::color)));
     }
 }

@@ -7,6 +7,7 @@ use crate::holds::Kind;
 use crate::refusal::Refusal;
 
 pub mod calls;
+pub mod rotating;
 #[cfg(test)]
 mod tests;
 

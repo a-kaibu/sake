@@ -192,3 +192,15 @@ proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn raised_flags_stay_on_the_cpu(sse in proptest::num::u16::ANY, x87 in proptest::num::u16::ANY) {
+        let mut cpu = sake_cpu::Cpu::new(0);
+        let raised = crate::Raised::sse(sake_cpu::f80::Exceptions::from_bits(sse)).with(crate::Raised::x87(sake_cpu::f80::Exceptions::from_bits(x87)));
+        raised.settle(&mut cpu);
+        let once = (cpu.sse.mxcsr_bits(), cpu.fpu.status());
+        crate::Raised::default().settle(&mut cpu);
+        proptest::prop_assert_eq!((cpu.sse.mxcsr_bits(), cpu.fpu.status()), once);
+    }
+}

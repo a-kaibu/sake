@@ -1,14 +1,7 @@
 //! 最小化の、すること・旗・置き場所の答え。メッセージの順は実機の golden で確かめる。
 
-use proptest::prelude::*;
-
-use super::{Act, After, Order, Parked, act, minimize_flags, placement, restore_flags};
-use crate::Rect;
+use super::{Act, After, Order, act, minimize_flags, restore_flags};
 use crate::cases::User32Case;
-
-fn rect() -> impl Strategy<Value = Rect> {
-    any::<[i32; 4]>().prop_map(|[left, top, right, bottom]| Rect { left, top, right, bottom })
-}
 
 /// 最小化していないウィンドウは 2・6・7 だけが最小化し、最小化したウィンドウは 1・9 で戻り、5・6 は何もせず、他は止まる。
 #[test]
@@ -38,17 +31,4 @@ fn the_flags_are_those_of_windows() {
     assert_eq!(words(minimize_flags(Order::Kept)), [0x8160, 0x9924, 0x8124]);
     assert_eq!(words(restore_flags(Order::Lowered)), [0x8120, 0x9920, 0x8120]);
     assert_eq!(words(restore_flags(Order::Kept)), [0x8120, 0x9924, 0x8124]);
-}
-
-proptest! {
-    /// 置き場所は、最小化している間だけ前の長方形で、一度でも最小化していれば最小化の位置が画面の外になる。
-    #[test]
-    fn the_placement_remembers_the_minimizing(window in rect(), normal in rect()) {
-        let told = |show: u32, least: u32, Rect { left, top, right, bottom }: Rect| {
-            [44, 0, show, least, least, u32::MAX, u32::MAX, left.cast_unsigned(), top.cast_unsigned(), right.cast_unsigned(), bottom.cast_unsigned()]
-        };
-        prop_assert_eq!(placement(None, window), told(1, u32::MAX, window));
-        prop_assert_eq!(placement(Some(Parked::Restored), window), told(1, 0xFFFF_8300, window));
-        prop_assert_eq!(placement(Some(Parked::Minimized { normal, order: Order::Kept }), window), told(2, 0xFFFF_8300, normal));
-    }
 }

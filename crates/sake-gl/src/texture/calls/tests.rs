@@ -31,3 +31,23 @@ proptest! {
         prop_assert_eq!(host.context.ask_error(), None);
     }
 }
+
+#[test]
+fn a_negative_count_is_refused_and_priorities_need_their_address() {
+    let mut host = crate::view::testing::Host::new();
+    let at = sake_mem::guest::Va::new(0x100);
+    super::prioritize_textures(host.view(), (sake_winapi::args::GlInt(-1), at, at)).unwrap();
+    assert_eq!(host.context.ask_error(), Some(crate::error::GlError::InvalidValue));
+    assert!(super::prioritize_textures(host.view(), (sake_winapi::args::GlInt(1), at, sake_mem::guest::Va::new(0x10))).is_err());
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(32))]
+    /// どの数でも、読める番地なら答える。
+    #[test]
+    fn priorities_of_any_count_are_answered(count in -2i32..8) {
+        let mut host = crate::view::testing::Host::new();
+        let at = sake_mem::guest::Va::new(0x100);
+        proptest::prop_assert!(super::prioritize_textures(host.view(), (sake_winapi::args::GlInt(count), at, at)).is_ok());
+    }
+}
