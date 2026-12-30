@@ -152,5 +152,23 @@ pub fn length(x: Real, y: Real, z: Real) -> Real {
     (x * x + y * y + z * z).root()
 }
 
+/// D2D1SinCos: 弧度の角 `angle` の正弦と余弦。
+///
+/// # 契約
+/// - 後: [`Real::trig`] の FSINCOS の二つの答え @test(sake::guests d2dmath::the_default_host_matches_windows)
+#[must_use]
+pub fn radian_sine_cosine(angle: Real) -> (Real, Real) {
+    angle.trig(Function::SinCos)
+}
+
+/// D2D1Tan: 弧度の角 `angle` の正接。
+///
+/// # 契約
+/// - 後: [`Real::trig`] の FPTAN の一つ目の答え @test(sake::guests d2dmath::the_default_host_matches_windows)
+#[must_use]
+pub fn radian_tangent(angle: Real) -> Real {
+    angle.trig(Function::Tan).0
+}
+
 #[cfg(test)]
 mod tests;

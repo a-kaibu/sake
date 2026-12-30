@@ -5,7 +5,7 @@
 use sake_vector::color::Route;
 use sake_vector::ramp::Mix;
 use super::D2d1;
-use sake_d2d1_core::paints::{self, canvas_of, queued};
+use sake_d2d1_core::paints::{canvas_of, queued};
 use super::blend;
 use super::brush::{Linear, Stops, held_stops};
 use super::factory::reals;
@@ -20,18 +20,6 @@ use sake::win::api::unsupported;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
-
-
-/// [`sake_d2d1_core::paints::ready`] の、断る使い方を方法 `api` の誤りにする形。
-///
-/// # 契約
-/// - 拒む: [`sake_d2d1_core::paints::ready`] の断る使い方
-/// - 後: その答え @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画先に誤りを覚える
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Option<u32>) -> Result<bool, End>)]
-pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, used: Option<u32>) -> Result<bool, End> {
-    paints::ready(ctx.dll_mut(), this, used).map_err(|case| unsupported(api, case))
-}
 
 /// 描画先 `this` に、`plan` の決めた描く命令を順に足す。
 ///

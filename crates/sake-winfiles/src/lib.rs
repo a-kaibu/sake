@@ -3,10 +3,15 @@
 pub use sake_kernel32_core::files::attributes;
 pub mod directories;
 pub mod files;
+pub mod info;
 pub mod locking;
 pub mod longname;
+pub mod marking;
 pub mod path;
 pub mod pipes;
+pub mod seek;
 pub mod stamps;
+#[cfg(test)]
+mod testing;
 pub mod volume;
 pub mod watches;

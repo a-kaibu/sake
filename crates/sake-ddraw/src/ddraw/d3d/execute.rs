@@ -4,11 +4,13 @@
 
 pub(crate) use sake_ddraw_core::scene::ExecuteBuffer;
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
 use sake::guest::{PageLen, Va};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags, Number, ValueType};
 use sake::win::ctx::Ctx;
+use sake_ddraw_core::execute::calls::DESC_SIZE;
 use sake_ddraw_core::execute::{Data, Parts, Run, Step, run, vertex_count};
 use sake_ddraw_core::tracking::holds;
 
@@ -17,21 +19,14 @@ use super::draw::draw_bytes;
 use super::early::{any_early, any_early_mut, set_render_state_early};
 use super::early_draw::ready_with;
 use super::view::viewport;
-use crate::ddraw::api::{DD_OK, read_in, read_word, read_words, write_out, write_words};
+use crate::ddraw::api::{DD_OK, read_in, read_words, write_out};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::refs::{core_of, new_object};
 use crate::ddraw::vtables::IDIRECT3DEXECUTEBUFFER;
 use crate::ddraw::{Ddraw, Kind};
 
-const D3DERR_EXECUTE_LOCKED: u32 = 0x8876_02ca;
-const D3DERR_EXECUTE_NOT_LOCKED: u32 = 0x8876_02cb;
-/// D3DEXECUTEBUFFERDESC の大きさ。
-const DESC_SIZE: u32 = 20;
-/// D3DEXECUTEDATA の大きさ。
-const DATA_SIZE: u32 = 48;
-/// dwFlags の「dwBufferSize を指定した」と「lpData を指定した」。
+/// dwFlags の「dwBufferSize を指定した」。
 const BUFSIZE: u32 = 1;
-const LPDATA: u32 = 4;
 /// 実行の後の dsStatus.dwStatus (D3DSTATUS_ZNOTVISIBLE)。
 const AFTER_STATUS: u32 = 0x0100_0000;
 /// D3DEXECUTE_CLIPPED と D3DEXECUTE_UNCLIPPED。
@@ -43,17 +38,11 @@ const TLVERTEX: u32 = 0x1c4;
 const UNTRACKED: u32 = 0xc;
 
 fn buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a ExecuteBuffer, End> {
-    match ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::ExecuteBuffer(state)) => Ok(state),
-        Some(_) | None => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
-    }
+    ddraw.table.execute_buffer(this).map_err(|halt| ended(api, halt))
 }
 
 fn buffer_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut ExecuteBuffer, End> {
-    match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
-        Some(Kind::ExecuteBuffer(state)) => Ok(state),
-        Some(_) | None => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
-    }
+    ddraw.table.execute_buffer_mut(this).map_err(|halt| ended(api, halt))
 }
 
 /// IDirect3DDevice::CreateExecuteBuffer。大きさだけを指定した記述を受ける。
@@ -70,60 +59,6 @@ pub(in crate::ddraw) fn create_execute_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
     let made = ExecuteBuffer { memory, size, locked: false, data: [0; 12] };
     let at = new_object(ctx, &IDIRECT3DEXECUTEBUFFER, Kind::ExecuteBuffer(Box::new(made)))?;
     write_out(ctx, API, out.get(), &at.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DExecuteBuffer::Lock。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn lock_execute_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DExecuteBuffer::Lock";
-    let state = buffer(ctx.dll(), API, this.0)?;
-    let (memory, size, locked) = (state.memory, state.size, state.locked);
-    if locked {
-        return Ok(Reply::Return(D3DERR_EXECUTE_LOCKED));
-    }
-    if read_word(ctx, API, desc.get())? != DESC_SIZE {
-        return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
-    }
-    write_words(ctx, API, desc.get().wrapping_add(4), &[LPDATA, 0, size, memory])?;
-    buffer_mut(ctx.dll_mut(), API, this.0)?.locked = true;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DExecuteBuffer::Unlock。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn unlock_execute_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DExecuteBuffer::Unlock";
-    let state = buffer_mut(ctx.dll_mut(), API, this.0)?;
-    if !state.locked {
-        return Ok(Reply::Return(D3DERR_EXECUTE_NOT_LOCKED));
-    }
-    state.locked = false;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DExecuteBuffer::SetExecuteData。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn set_execute_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DExecuteBuffer::SetExecuteData";
-    buffer(ctx.dll(), API, this.0)?;
-    let words: [u32; 12] = read_words(ctx, API, given.get())?;
-    if words.first() != Some(&DATA_SIZE) {
-        return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
-    }
-    buffer_mut(ctx.dll_mut(), API, this.0)?.data = words;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DExecuteBuffer::GetExecuteData。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_execute_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DExecuteBuffer::GetExecuteData";
-    let words = buffer(ctx.dll(), API, this.0)?.data;
-    if read_word(ctx, API, out.get())? != DATA_SIZE {
-        return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
-    }
-    write_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(DD_OK))
 }
 

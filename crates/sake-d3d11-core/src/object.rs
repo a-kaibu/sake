@@ -10,11 +10,13 @@ use crate::watches::Watches;
 
 pub mod asking;
 pub mod binding;
+pub mod capabilities;
 pub mod child;
 pub mod commands;
 pub mod context;
 pub mod creating;
 pub mod describing;
+pub mod factory;
 pub mod lookup;
 pub mod linking;
 pub mod making;
@@ -23,6 +25,11 @@ pub mod parts;
 pub mod querying;
 pub mod resources;
 pub mod shading;
+pub mod offering;
+pub mod polling;
+pub mod settings;
+pub mod shaping;
+pub mod unknown;
 pub mod viewing;
 pub mod viewports;
 #[cfg(test)]

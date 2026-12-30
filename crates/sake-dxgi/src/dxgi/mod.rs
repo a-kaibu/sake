@@ -15,7 +15,6 @@ use sake_ordered::BTreeMap;
 mod adapter;
 pub mod cases;
 mod factory;
-pub(crate) mod iid;
 pub(crate) mod needs;
 pub(crate) mod object;
 pub(crate) mod private;
@@ -61,8 +60,6 @@ pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(crate) const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_OUTOFMEMORY。
 pub(crate) const E_OUTOFMEMORY: u32 = 0x8007_000E;
-/// E_FAIL。
-pub(crate) const E_FAIL: u32 = 0x8000_4005;
 /// DXGI_ERROR_INVALID_CALL。
 pub(crate) const INVALID_CALL: u32 = 0x887A_0001;
 /// DXGI_ERROR_NOT_FOUND。

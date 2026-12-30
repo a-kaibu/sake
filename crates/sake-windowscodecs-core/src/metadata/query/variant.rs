@@ -1,0 +1,86 @@
+//! 見つかった値の PROPVARIANT。
+
+use sake_core::end::Broken;
+use sake_image::Value;
+use sake_save::Save;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Halt, Step};
+
+use super::{Next, State, Stepped, Wanted};
+
+/// VT_UNKNOWN。
+pub(super) const VT_UNKNOWN: u8 = 13;
+/// VT_VECTOR の、PROPVARIANT の二つ目のバイト。
+pub(super) const VECTOR: u8 = 0x10;
+
+/// 値のブロックを置いた後に書く PROPVARIANT。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Head {
+    /// 種類。
+    pub kind: u8,
+    /// 数。`None` ならブロックの番地が一つ目の語。
+    pub count: Option<u32>,
+    /// 並び。
+    pub many: bool,
+}
+
+/// PROPVARIANT の値の二つの語。
+#[derive(Clone, Copy, Debug)]
+pub struct Words {
+    /// 一つ目の語。
+    pub first: u32,
+    /// 二つ目の語。
+    pub second: u32,
+}
+
+/// 種類 `kind` と二つの語の PROPVARIANT。
+///
+/// # 契約
+/// - 後: 種類・0 の予約・値の 16 バイト @kani(wic_variants_keep_their_words) @test(sake::guests wicmeta::the_default_host_matches_windows)
+#[must_use]
+pub const fn laid(kind: u8, words: Words) -> [u8; 16] {
+    let ([a, b, c, d], [e, f, g, h]) = (words.first.to_le_bytes(), words.second.to_le_bytes());
+    [kind, 0, 0, 0, 0, 0, 0, 0, a, b, c, d, e, f, g, h]
+}
+
+/// 並びの種類にする。
+///
+/// # 契約
+/// - 後: 種類に VT_VECTOR を足した PROPVARIANT @kani(wic_variants_keep_their_words) @test(sake::guests wicmeta::the_default_host_matches_windows)
+#[must_use]
+pub const fn vector(laid: [u8; 16]) -> [u8; 16] {
+    let [kind, _, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = laid;
+    [kind, VECTOR, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
+}
+
+/// 値の PROPVARIANT。文字列と並びはブロックを頼む。
+pub(super) fn varied(mut state: State<'_>, out: Va, value: Value) -> Stepped {
+    let count = |len: usize| u32::try_from(len).map_err(|_| Halt::Broken(Broken::State("値の長さが 32 ビットに収まらない")));
+    let done = |state: &mut State<'_>, bytes: [u8; 16]| -> Stepped {
+        state.guest.write(out, &bytes)?;
+        Ok(Step::Done(Answer::new(0)))
+    };
+    let placing = |bytes: Vec<u8>, head: Head| Ok(Step::Ask(Wanted::Place(bytes), Next::Placed { out, head }));
+    match value {
+        Value::Empty => done(&mut state, laid(0, Words { first: 0, second: 0 })),
+        Value::Flag(flag) => done(&mut state, laid(11, Words { first: u32::from(flag), second: 0 })),
+        Value::Byte(byte) => done(&mut state, laid(17, Words { first: u32::from(byte), second: 0 })),
+        Value::Short(word) => done(&mut state, laid(18, Words { first: u32::from(word), second: 0 })),
+        Value::Long(long) => done(&mut state, laid(19, Words { first: long, second: 0 })),
+        Value::Text(text) => placing([text.as_slice(), &[0]].concat(), Head { kind: 30, count: None, many: false }),
+        Value::Wide(units) => placing(units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect(), Head { kind: 31, count: None, many: false }),
+        Value::Blob(bytes) => {
+            let head = Head { kind: 65, count: Some(count(bytes.len())?), many: false };
+            placing(bytes, head)
+        }
+        Value::Bytes(bytes) => {
+            let head = Head { kind: 17, count: Some(count(bytes.len())?), many: true };
+            placing(bytes, head)
+        }
+        Value::Shorts(words) => {
+            let head = Head { kind: 18, count: Some(count(words.len())?), many: true };
+            placing(words.iter().flat_map(|word| word.to_le_bytes()).collect(), head)
+        }
+        Value::Block(_) => Err(Halt::Broken(Broken::State("塊の値が値として見つかった"))),
+    }
+}

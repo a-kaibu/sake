@@ -6,6 +6,7 @@
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod answers;
 pub mod arguments;
 pub mod bbrush;
 pub mod bitmaps;
@@ -14,6 +15,7 @@ pub mod cleartype;
 pub mod dc;
 pub mod drawing;
 pub mod frames;
+pub mod glyphs;
 pub mod factory;
 pub mod figures;
 pub mod handing;
@@ -22,7 +24,9 @@ pub mod held;
 pub mod image;
 pub mod interfaces;
 pub mod layer;
+pub mod layouts;
 pub mod made;
+pub mod math;
 pub mod paints;
 pub mod places;
 pub mod query;

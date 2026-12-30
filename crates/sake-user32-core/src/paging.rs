@@ -7,6 +7,9 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Page(pub u32);
 
+/// ゲスト (x86) のページ。
+pub const GUEST_PAGE: Page = Page(0x1000);
+
 /// 番地の起点と、その中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Within {

@@ -11,7 +11,6 @@ use sake::run::CodePage;
 use sake::svc::files::FileKey;
 use sake::win::Reply;
 use sake::win::error::WinError;
-use sake::win::env::abi::{self, Guest as _};
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, western_fit};
@@ -22,7 +21,6 @@ use sake_ole32::flow;
 use sake::win::state;
 
 use super::Windowscodecs;
-use super::objects::Halt;
 
 /// DLL `stem` がプロセスに読み込まれているか。
 ///
@@ -203,19 +201,6 @@ pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, ou
 pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) {
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, 0, env.host);
-}
-
-/// 番地 `name` の、0 で終わる UTF-16 の文字列 (終わりの 0 を含めない)。
-///
-/// # 契約
-/// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
-/// - 後: 名前の単位 @test(sake::guests wicnames::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va) -> Result<Vec<u16>, Halt>)]
-pub(super) fn units(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va) -> Result<Vec<u16>, Halt> {
-    let (process, at) = (ctx.process(), ctx.at());
-    let text = abi::read_wide(process, ctx.env(), name, usize::MAX).or_raise(at)?.map_err(Halt::Answer)?;
-    Ok(text.ok_or(state("終わりの無い名前"))?.units().to_vec())
 }
 
 /// 名前を、既定の ANSI のコードページへ似た文字に置き換えて変換する関数。

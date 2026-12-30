@@ -219,6 +219,7 @@ IMPORT void * WINAPI MonitorFromRect(const RECT *r, DWORD flags);
 IMPORT BOOL WINAPI GetMonitorInfoW(void *monitor, MONITORINFO *info);
 IMPORT BOOL WINAPI GetMonitorInfoA(void *monitor, MONITORINFO *info);
 IMPORT BOOL WINAPI PeekMessageW(MSG *m, HWND h, UINT first, UINT last, UINT remove);
+IMPORT BOOL WINAPI PeekMessageA(MSG *m, HWND h, UINT first, UINT last, UINT remove);
 IMPORT HBRUSH WINAPI CreateSolidBrush(DWORD color);
 IMPORT BOOL WINAPI DeleteObject(void *object);
 IMPORT HDC WINAPI CreateCompatibleDC(HDC dc);
@@ -430,6 +431,15 @@ static void messages(void) {
     while (PeekMessageW(&message, NULL, 0, 0, 1)) {
         DispatchMessageW(&message);
     }
+    /* A 版: スレッドへのメッセージだけの選び方は、投函したものを返し、空が続いた後の投函も返す。 */
+    PostMessageW(NULL, 0x403, 5, 0);
+    line("peek_a", PeekMessageA(&message, (HWND)-1, 0, 0, 1));
+    line("peek_a_message", message.message);
+    line("peek_a_empty", PeekMessageA(&message, (HWND)-1, 0, 0, 1));
+    line("peek_a_empty_again", PeekMessageA(&message, (HWND)-1, 0, 0, 1));
+    PostMessageW(NULL, 0x404, 6, 0);
+    line("peek_a_after", PeekMessageA(&message, (HWND)-1, 0, 0, 1));
+    line("peek_a_after_message", message.message);
     PostMessageW(window, 0x400, 1, 0);
     line("got", GetMessageW(&message, window, 0x400, 0x400));
     line("got_message", message.message);

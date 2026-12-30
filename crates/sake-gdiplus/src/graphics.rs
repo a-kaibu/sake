@@ -1,20 +1,26 @@
 //! GDI+ の描く先 (GpGraphics) の 36 個の関数の表。
 //!
-//! 状態と規則は [`sake_gdiplus_rules::graphics`]、作る三つの関数の他の処理は [`sake_gdiplus_core::graphics::calls`] にある。
-//! ここは表の行、実行の文脈から状態を借りる関数、DC・ウィンドウ・絵から描く先を作る関数 (`create`) を持つ。
+//! 状態と規則は [`sake_gdiplus_rules::graphics`]、処理は [`sake_gdiplus_core::graphics::calls`] と、DC・ウィンドウ・絵から描く先を作る
+//! [`sake_gdiplus_core::graphics::create`] にある。ここは表の行と、実行の文脈から状態を借りる関数を持つ。
 
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::graphics::calls;
+use sake_gdiplus_core::graphics::{calls, create};
 
 use crate::Gdiplus;
 
 pub(crate) use sake_gdiplus_rules::graphics::{Graphics, Settings, Target};
 
-mod create;
+/// 描く先を作る関数の借りる状態。
+fn creating<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> create::State<'a> {
+    let process = ctx.process();
+    let (gdiplus, under, _, env) = ctx.layers();
+    let (made, graphics, images) = gdiplus.objects.creation_shelf();
+    create::State { running: gdiplus.running != 0, made, graphics, images, sheets: &gdiplus.sheets, dcs: &under.gdi, windows: &under.user, guest: Guest::new(env, process) }
+}
 
-use create::{create_from_dc, create_from_window, get_image_graphics_context};
+
 
 /// 描く先の関数が借りる状態。
 fn graphics<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
@@ -40,13 +46,13 @@ pub static APIS: [Api; 36] = [
     api!(Gdiplus, "GdipEndContainer", narrow pure(graphics) calls::end_container),
     api!(Gdiplus, "GdipRestoreGraphics", narrow pure(graphics) calls::restore_graphics),
     api!(Gdiplus, "GdipSaveGraphics", narrow pure(graphics) calls::save_graphics),
-    api!(Gdiplus, "GdipCreateFromHDC", create_from_dc),
-    api!(Gdiplus, "GdipCreateFromHWND", create_from_window),
+    api!(Gdiplus, "GdipCreateFromHDC", narrow pure(creating) create::create_from_dc),
+    api!(Gdiplus, "GdipCreateFromHWND", narrow pure(creating) create::create_from_window),
     api!(Gdiplus, "GdipDeleteGraphics", narrow pure(graphics) calls::delete_graphics),
     api!(Gdiplus, "GdipFlush", narrow pure(graphics) calls::flush),
     api!(Gdiplus, "GdipGetCompositingMode", narrow pure(graphics) calls::get_compositing_mode),
     api!(Gdiplus, "GdipGetCompositingQuality", narrow pure(graphics) calls::get_compositing_quality),
-    api!(Gdiplus, "GdipGetImageGraphicsContext", get_image_graphics_context),
+    api!(Gdiplus, "GdipGetImageGraphicsContext", narrow pure(creating) create::get_image_graphics_context),
     api!(Gdiplus, "GdipGetInterpolationMode", narrow pure(graphics) calls::get_interpolation_mode),
     api!(Gdiplus, "GdipGetPageScale", narrow pure(graphics) calls::get_page_scale),
     api!(Gdiplus, "GdipGetPageUnit", narrow pure(graphics) calls::get_page_unit),

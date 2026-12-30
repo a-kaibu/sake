@@ -1,4 +1,11 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::binding::{GetPredication10, SetPredication};
+use sake_d3d11_core::object::capabilities::{check_format_support10, check_multisample_quality_levels10};
+use sake_d3d11_core::object::settings::{check_counter_info, get_creation_flags, get_exception_mode, get_feature_level, get_protected, get_text_filter_size10, set_exception_mode, set_protected, set_text_filter_size10, succeed_on_device};
+use crate::dxgi::views::described;
+use crate::dxgi::views::objects;
+use sake_d3d11_core::object::unknown::{AddRef, GetPrivateData, QueryInterface, Release, SetPrivateData, SetPrivateDataInterface};
+use crate::dxgi::views::unknown;
 use sake_d3d11_core::object::binding::{ClearState, Flush, Geometry, GetBlendState10, GetConstantBuffers10, GetDepthStencilState10, GetIndexBuffer10, GetInputLayout10, GetRasterState10, GetRenderTargets10, GetSamplers10, GetShader10, GetShaderResources10, GetStreamTargets10, GetVertexBuffers10, Pixel, SetBlendState, SetConstantBuffers, SetDepthStencilState, SetIndexBuffer, SetInputLayout, SetRasterState, SetRenderTargets, SetSamplers, SetShader10, SetShaderResources, SetStreamTargets, SetVertexBuffers10, Vertex};
 use crate::dxgi::views::binding;
 use sake_d3d11_core::object::context::{ia_set_primitive_topology, ia_get_primitive_topology};
@@ -11,9 +18,9 @@ pub static ID3D10DEVICE1: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
     name: "ID3D10Device1",
     slots: &[
-        Slot::Api(api!(D3d11, "ID3D10Device1::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::AddRef", add_ref)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::Release", narrow step(unknown) Release)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetConstantBuffers", narrow step(binding) SetConstantBuffers<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::PSSetShaderResources", narrow step(binding) SetShaderResources<Pixel>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::PSSetShader", narrow step(binding) SetShader10<Pixel>)),
@@ -32,7 +39,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::IASetPrimitiveTopology", narrow pure(contexts) ia_set_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetShaderResources", narrow step(binding) SetShaderResources<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetSamplers", narrow step(binding) SetSamplers<Vertex>)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::SetPredication", set_predication)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::SetPredication", narrow step(binding) SetPredication)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetShaderResources", narrow step(binding) SetShaderResources<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetSamplers", narrow step(binding) SetSamplers<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMSetRenderTargets", narrow step(binding) SetRenderTargets)),
@@ -64,7 +71,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::IAGetPrimitiveTopology", narrow pure(contexts) ia_get_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSGetShaderResources", narrow step(binding) GetShaderResources10<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSGetSamplers", narrow step(binding) GetSamplers10<Vertex>)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetPredication", get_predication10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetPredication", narrow step(binding) GetPredication10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetShaderResources", narrow step(binding) GetShaderResources10<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetSamplers", narrow step(binding) GetSamplers10<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMGetRenderTargets", narrow step(binding) GetRenderTargets10)),
@@ -74,12 +81,12 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::RSGetState", narrow step(binding) GetRasterState10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::RSGetViewports", narrow pure(contexts) rs_get_viewports10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::RSGetScissorRects", narrow pure(contexts) rs_get_scissor_rects)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetDeviceRemovedReason", get_device_removed_reason)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::SetExceptionMode", set_exception_mode)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetExceptionMode", get_exception_mode)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetPrivateData", get_private_data)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateData", set_private_data)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetDeviceRemovedReason", narrow pure(described) succeed_on_device)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::SetExceptionMode", narrow pure(objects) set_exception_mode)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetExceptionMode", narrow pure(described) get_exception_mode)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetPrivateData", narrow step(unknown) GetPrivateData)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
         Slot::Api(api!(D3d11, "ID3D10Device1::ClearState", narrow step(binding) ClearState)),
         Slot::Api(api!(D3d11, "ID3D10Device1::Flush", narrow step(binding) Flush)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateBuffer", create_buffer10)),
@@ -101,17 +108,17 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateQuery", narrow step(creating) CreateQuery10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreatePredicate", narrow step(creating) CreatePredicate10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateCounter", narrow pure(described) create_counter10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CheckFormatSupport", check_format_support10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CheckMultisampleQualityLevels", check_multisample_quality_levels10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounterInfo", check_counter_info)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CheckFormatSupport", narrow pure(described) check_format_support10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CheckMultisampleQualityLevels", narrow pure(described) check_multisample_quality_levels10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounterInfo", narrow pure(described) check_counter_info)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounter", narrow pure(described) check_counter)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetCreationFlags", get_creation_flags)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetCreationFlags", narrow pure(described) get_creation_flags)),
         Slot::Missing("ID3D10Device1::OpenSharedResource"),
-        Slot::Api(api!(D3d11, "ID3D10Device1::SetTextFilterSize", set_text_filter_size10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetTextFilterSize", get_text_filter_size10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::SetTextFilterSize", narrow pure(described) set_text_filter_size10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetTextFilterSize", narrow pure(described) get_text_filter_size10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateShaderResourceView1", narrow step(creating) CreateShaderResourceView101)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateBlendState1", narrow step(creating) CreateBlendState101)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetFeatureLevel", get_feature_level_ten)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetFeatureLevel", narrow pure(described) get_feature_level)),
     ],
 };
 
@@ -120,12 +127,12 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
     name: "ID3D10Multithread",
     slots: &[
-        Slot::Api(api!(D3d11, "ID3D10Multithread::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d11, "ID3D10Multithread::AddRef", add_ref)),
-        Slot::Api(api!(D3d11, "ID3D10Multithread::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Release", narrow step(unknown) Release)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::Enter", multithread::enter_lock)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::Leave", multithread::leave_lock)),
-        Slot::Api(api!(D3d11, "ID3D10Multithread::SetMultithreadProtected", multithread::set_protected)),
-        Slot::Api(api!(D3d11, "ID3D10Multithread::GetMultithreadProtected", multithread::get_protected)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::SetMultithreadProtected", narrow pure(objects) set_protected)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::GetMultithreadProtected", narrow pure(objects) get_protected)),
     ],
 };

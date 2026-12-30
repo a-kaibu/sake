@@ -5,7 +5,7 @@ use sake_user32_core::keys;
 use super::scans::{Scans, dik};
 use sake::host::{Scan, Vk};
 use crate::cases::User32Case;
-use crate::threadinfo::Popups;
+use sake_user32_core::lastpopup::Popups;
 use crate::{Hwnd, Point};
 
 /// 前面と活性の変え方のどの三つの並びでも、前面は活性のウィンドウか無く、前面でない印は活性のウィンドウがあるときだけ立つ。

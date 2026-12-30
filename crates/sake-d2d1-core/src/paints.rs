@@ -24,7 +24,7 @@ mod lines;
 mod pictures;
 mod rules;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use layers::push_layer;
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};

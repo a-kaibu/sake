@@ -17,7 +17,7 @@ use crate::Oleaut32;
 
 use sake_oleaut32_core::descriptor::{Front, HIDDEN, VECTOR_DATA, block_len, vector_room};
 use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, VT_RECORD, size};
-use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, S_OK, Stop, after, block, bounds_at, failed, free, put, settled};
+use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, S_OK, Stop, after, block, bounds_at, failed, free, put, settled, read, written};
 
 /// 配列を作る関数。
 pub static APIS: [Api; 6] = [
@@ -95,7 +95,7 @@ pub(super) fn apart(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype:
     let dims = u16::try_from(bounds.len()).map_err(|_| failed(0))?;
     let made = descriptor(ctx, Front { dims, vartype: Some(vartype), element, features }, 0)?.ok_or(failed(0))?;
     let bytes: Vec<u8> = bounds.iter().flat_map(|bound| bound.to_bytes()).collect();
-    let array = Array::read(ctx, made, 0)?;
+    let array = read(ctx, made, 0)?;
     put(ctx, array.bounds(), &bytes)?;
     if fill(ctx, array, bounds)? {
         return Ok(made);
@@ -113,7 +113,7 @@ pub(super) fn apart(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype:
 fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, bounds: &[Bound]) -> Result<bool, Stop> {
     let Some(bytes) = size(array.element, bounds) else { return Ok(false) };
     let Some(data) = block(ctx, bytes)? else { return Ok(false) };
-    array.set_data(ctx, data)?;
+    written(ctx, |guest| array.set_data(guest, data))?;
     Ok(true)
 }
 
@@ -127,9 +127,9 @@ fn vector(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: u16, bound: Bound) -> Result
     let (element, features) = layout::element(vartype).ok_or(failed(0))?;
     let room = vector_room(element, bound).ok_or(failed(0))?;
     let made = descriptor(ctx, Front { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR }, room)?.ok_or(failed(0))?;
-    let array = Array::read(ctx, made, 0)?;
+    let array = read(ctx, made, 0)?;
     put(ctx, array.bounds(), &bound.to_bytes())?;
-    array.set_data(ctx, after(made, VECTOR_DATA).get())?;
+    written(ctx, |guest| array.set_data(guest, after(made, VECTOR_DATA).get()))?;
     Ok(made)
 }
 
@@ -140,7 +140,7 @@ fn vector(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: u16, bound: Bound) -> Result
 /// - 後: S_OK @test(sake::guests samake::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
 fn allocate(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
-    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    let array = read(ctx, array, E_INVALIDARG)?;
     let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
     Ok(if fill(ctx, array, &bounds)? { S_OK } else { E_OUTOFMEMORY })
 }

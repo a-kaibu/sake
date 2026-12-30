@@ -9,11 +9,11 @@ use crate::event::signaling;
 
 /// セマフォの関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "CreateSemaphoreA", narrow pure(namespace) create_semaphore_a),
+    api!(Kernel32, "CreateSemaphoreA", pure(namespace) create_semaphore_a),
     api!(Kernel32, "CreateSemaphoreW", pure(namespace) create_semaphore_w),
-    api!(Kernel32, "CreateSemaphoreExA", narrow pure(namespace) create_semaphore_ex_a),
-    api!(Kernel32, "CreateSemaphoreExW", narrow pure(namespace) create_semaphore_ex_w),
-    api!(Kernel32, "OpenSemaphoreA", narrow pure(namespace) open_semaphore_a),
-    api!(Kernel32, "OpenSemaphoreW", narrow pure(namespace) open_semaphore_w),
+    api!(Kernel32, "CreateSemaphoreExA", pure(namespace) create_semaphore_ex_a),
+    api!(Kernel32, "CreateSemaphoreExW", pure(namespace) create_semaphore_ex_w),
+    api!(Kernel32, "OpenSemaphoreA", pure(namespace) open_semaphore_a),
+    api!(Kernel32, "OpenSemaphoreW", pure(namespace) open_semaphore_w),
     api!(Kernel32, "ReleaseSemaphore", pure(signaling) release_semaphore),
 ];

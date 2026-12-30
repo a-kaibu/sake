@@ -15,25 +15,27 @@ pub use sake_windowscodecs_core::bitmap::Held;
 pub(super) use sake_windowscodecs_core::bitmap::{Bitmap, Pixels};
 use super::Windowscodecs;
 use sake_windowscodecs_core::relay::Relay;
+use sake_windowscodecs_core::bitmap::calls;
+use sake_save::Save;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_windowscodecs_core::source::calls as sourcing;
 use super::cases::WindowscodecsCase;
 use super::format::guid_of;
-use super::foreign::{lazy, view};
+use super::foreign::lazy;
 use super::loads;
 use super::needs;
-use super::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, read_many, releasing, replied, retain, settled, write, counting};
+use super::objects::{Halt, Object, drop_reference, made, object, object_mut, read_many, releasing, replied, write, counting, carried as carried_on};
 use sake_windowscodecs_core::object::calls as unknown;
-use sake_windowscodecs_core::buffer::{Lines, aligned};
+use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
-use sake_windowscodecs_core::lock::{Access, Locks};
-use sake_windowscodecs_core::rect::inside;
+use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, Rows, copy_palette, copy_pixels, sourced};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, Flags, Offset};
+use sake::win::args::{ComObject, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
@@ -42,8 +44,10 @@ mod lock;
 mod pixels;
 
 pub use lock::{IWICBITMAPLOCK};
-pub(crate) use lock::lock;
-pub(super) use lock::{attach, unlock};
+pub(crate) use lock::lock_filled;
+pub(super) use lock::unlock;
+use lock::locking;
+use sake_windowscodecs_core::bitmap::calls::locking::LockBitmap;
 pub(super) use pixels::{carried, copied, discard, load, placed, rows};
 use pixels::{grid, returned};
 
@@ -60,9 +64,9 @@ pub static IWICBITMAP: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmap::Lock", lock)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetPalette", set_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetResolution", set_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmap::Lock", step(locking) LockBitmap)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetPalette", step(changing) calls::SetPalette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetResolution", step(changing) calls::SetResolution)),
     ],
 };
 
@@ -85,37 +89,23 @@ fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     if let Object::Bitmap(bitmap) = object(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
-/// IWICBitmap::SetPalette。
-///
-/// # 契約
-/// - 拒む: ビットマップでない物と、パレットでないポインタなら `End`
-/// - 後: NULL は E_INVALIDARG。他はパレットの写しを持って S_OK (据え付けの間でもよい) @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(crate) fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmap::SetPalette";
-    if let Some(source) = lazy::source_of(ctx, this.0) {
-        return replied(lazy::fill(ctx, source, this.0, lazy::Use::SetPalette(palette.0)));
-    }
-    settled(palette_at(ctx, API, palette.0).and_then(|palette| {
-        load(ctx, API, this.0)?;
-        bitmap_mut(ctx, API, this.0)?.palette = Some(palette);
-        Ok(())
-    }))
+/// 解像度とパレットを入れる方法の借りる状態。
+pub(crate) fn changing<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    calls::State { objects: &mut ctx.dll_mut().objects }
 }
 
-/// IWICBitmap::SetResolution。
-///
-/// # 契約
-/// - 拒む: ビットマップでない物なら `End`
-/// - 後: どの値でも横と縦の解像度にして S_OK (据え付けの間でもよい) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
-pub(crate) fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmap::SetResolution";
-    if let Some(source) = lazy::source_of(ctx, this.0) {
-        return replied(lazy::fill(ctx, source, this.0, lazy::Use::Resolution([x0.0, x1.0, y0.0, y1.0])));
+impl Carry<Windowscodecs> for calls::Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        match self {
+            Self::Fill { this, source, change } => Ok(Carried::Later(replied(lazy::fill(ctx, source, this, lazy::Use::Change(change)))?)),
+            Self::Load { this } => {
+                let loaded = load(ctx, keep.api(), this);
+                carried_on(loaded, keep)
+            }
+        }
     }
-    settled(load(ctx, API, this.0).and_then(|()| {
-        bitmap_mut(ctx, API, this.0)?.resolution = [x0.0, x1.0, y0.0, y1.0];
-        Ok(())
-    }))
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("ビットマップの画素を写す頼みは後から届かない"))
+    }
 }

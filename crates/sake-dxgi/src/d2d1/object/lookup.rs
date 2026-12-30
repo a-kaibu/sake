@@ -4,7 +4,6 @@ use crate::d2d1::D2d1;
 use sake_d2d1_core::interfaces::Face;
 use crate::d2d1::vtables::interface;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::unsupported;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
@@ -14,11 +13,6 @@ use sake_d2d1_core::release::SHARED_DEVICE_REFS;
 /// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
 pub(in crate::d2d1) fn stranger(api: &'static str) -> End {
     unsupported(api, D2d1Case::NotObject)
-}
-
-/// 方法 `api` のポインタの引数 `pointers` に NULL が無いことを確かめる。
-pub(in crate::d2d1) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
-    if pointers.iter().any(|pointer| pointer.get() == 0) { Err(unsupported(api, D2d1Case::NullPointer)) } else { Ok(()) }
 }
 
 /// 番地 `this` の装置の物と、その装置。

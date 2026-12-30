@@ -2103,6 +2103,7 @@ dependencies = [
  "sake-cpu",
  "sake-font",
  "sake-gdi32",
+ "sake-gdi32-core",
  "sake-gdiplus-core",
  "sake-gdiplus-rules",
  "sake-geom",
@@ -2174,6 +2175,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-core",
+ "sake-cpu",
  "sake-gdi32-core",
  "sake-geom",
  "sake-glsl",
@@ -3212,6 +3214,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-core",
  "sake-cpu",
  "sake-font",
  "sake-gdi32",
@@ -3229,6 +3232,7 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-user32-core",
+ "sake-winapi",
 ]
 
 [[package]]

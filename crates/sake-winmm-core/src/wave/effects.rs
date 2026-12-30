@@ -17,8 +17,6 @@ use super::queue::Settled;
 pub const WOM_DONE: u32 = 0x3BD;
 /// 装置を閉じた通知 (MM_WOM_CLOSE と WOM_CLOSE は同じ番号)。
 pub const WOM_CLOSE: u32 = 0x3BC;
-/// WAVEHDR の dwFlags の位置。
-pub(super) const FLAGS_AT: u32 = 16;
 
 /// 届ける通知。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,11 +91,18 @@ pub const fn deliver(notify: Notify, notice: Notice) -> Option<Effect> {
 pub fn callback(notify: Notify, notice: Notice) -> Option<Invoke> {
     match notify {
         Notify::Function { proc_addr, instance } => {
-            let args = [notice.handle, notice.message, instance, notice.param, 0].map(Argument::Value).to_vec();
+            let args = arguments(notice, instance);
             Some(Invoke { target: proc_addr, args })
         }
         Notify::Nothing | Notify::Event(_) | Notify::Window(_) | Notify::Thread(_) => None,
     }
+}
+
+/// 通知の手続き (`proc(hwo, uMsg, dwInstance, dwParam1, dwParam2)`) の引数。dwInstance は番地の幅。
+#[must_use]
+pub fn arguments(notice: Notice, instance: u64) -> Vec<Argument> {
+    let [handle, message, param, zero] = [notice.handle, notice.message, notice.param, 0].map(Argument::Value);
+    vec![handle, message, Argument::LongPtr(instance), param, zero]
 }
 
 /// 返ったバッファ `header` の通知: 手続きの通知は通知のスレッドの列へ積んで起こし、他は届けることを並べる。
@@ -128,7 +133,7 @@ pub fn advance(wave: &mut Wave, guest: &mut Guest<'_>, handle: Handle, now: Inst
         effects.push(Effect::Play { stream: handle.0, at: now, bytes });
     }
     for &header in &progress.done {
-        mark_returned(guest, header)?;
+        mark_returned(guest, header, wave.width)?;
     }
     for header in progress.done {
         notify_done(wave, handle, header, &mut effects);

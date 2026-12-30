@@ -1,5 +1,9 @@
 //! 処理の関数に渡す、状態の借用。
 
+use sake_d3d11_core::object::polling::Polling;
+use sake_kernel32::clock::PERFORMANCE_FREQUENCY;
+use sake_d3d11_core::object::offering::Offering;
+use sake_d3d11_core::object::unknown::Unknown;
 use sake_d3d11_core::object::binding::Binding;
 use sake_d3d11_core::object::creating::Creating;
 use sake_d3d11_core::object::linking::Linking;
@@ -50,4 +54,25 @@ pub(crate) fn binding<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Binding<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Binding { objects: &mut dll.objects, discarded: &mut dll.discarded, mutexes: &dll.mutexes, guest: Guest::new(env, process) }
+}
+
+/// IUnknown と付けるデータの方法の、オブジェクトの表と後で手放すものとゲストのメモリ。
+pub(crate) fn unknown<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Unknown<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Unknown { objects: &mut dll.objects, farewells: &mut dll.farewells, guest: Guest::new(env, process) }
+}
+
+/// 資源の並びの方法の、オブジェクトの表とゲストのメモリ。
+pub(crate) fn offering<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Offering<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Offering { objects: &mut dll.objects, guest: Guest::new(env, process) }
+}
+
+/// 答えの受け取りの方法の、オブジェクトの表と時刻の周波数とゲストのメモリ。
+pub(crate) fn polling<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Polling<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Polling { objects: &dll.objects, frequency: PERFORMANCE_FREQUENCY, guest: Guest::new(env, process) }
 }

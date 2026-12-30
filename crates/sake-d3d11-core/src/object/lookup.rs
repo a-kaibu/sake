@@ -18,7 +18,15 @@ pub(super) const fn missing(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 
-pub(super) fn object_of(objects: &Objects<Kind>, id: Id) -> Result<&Object<Kind>, Halt> {
+/// 番号 `id` のオブジェクト。
+///
+/// # 契約
+/// - 拒む: 表に無い番号 (内部の不変条件の違反)
+/// - 後: その番号のオブジェクト @test(sake::guests d3d11device::the_default_host_matches_windows)
+///
+/// # Errors
+/// 表に無い番号。
+pub fn object_of(objects: &Objects<Kind>, id: Id) -> Result<&Object<Kind>, Halt> {
     objects.get(id).ok_or_else(|| missing("DXGI のオブジェクトが無い"))
 }
 

@@ -4,10 +4,11 @@
 //! import として止まる。IUnknown の facade (実機は本体とは別のポインタを返す) は同じ表を指す —
 //! 集約の内側の不明 (IUnknown) として、方法は本体に委譲する。
 
-use super::api::{add_ref, create_sound_buffer, duplicate_sound_buffer, query_interface, release};
-use super::device::{compact, get_caps as get_device_caps, get_speaker_config, set_cooperative_level, set_speaker_config, verify_certification};
-use super::stage::initialize;
-use super::notify::set_notification_positions;
+use super::api::{create_sound_buffer, duplicate_sound_buffer};
+use super::view::devices;
+use sake_dsound_core::device;
+use sake_dsound_core::com::{query, release as release_core};
+use sake_dsound_core::notify as notify_core;
 use super::buffer::buffers;
 use sake_dsound_core::buffer::{controls, formats, locking, playing, queries};
 use sake::win::api::api;
@@ -18,17 +19,17 @@ pub static IDIRECTSOUND: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSound",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSound::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSound::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSound::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSound::Release", narrow step(buffers) release_core::Release)),
         Slot::Api(api!(Dsound, "IDirectSound::CreateSoundBuffer", create_sound_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", get_device_caps)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", narrow pure(devices) device::get_caps)),
         Slot::Api(api!(Dsound, "IDirectSound::DuplicateSoundBuffer", duplicate_sound_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Api(api!(Dsound, "IDirectSound::Compact", compact)),
-        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", get_speaker_config)),
-        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", set_speaker_config)),
-        Slot::Api(api!(Dsound, "IDirectSound::Initialize", initialize)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", narrow pure(devices) device::set_cooperative_level)),
+        Slot::Api(api!(Dsound, "IDirectSound::Compact", narrow pure(devices) device::compact)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", narrow pure(devices) device::get_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", narrow pure(devices) device::set_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::Initialize", narrow pure(devices) device::initialize)),
     ],
 };
 
@@ -37,18 +38,18 @@ pub static IDIRECTSOUND8: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSound8",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSound::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSound::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSound::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSound::Release", narrow step(buffers) release_core::Release)),
         Slot::Api(api!(Dsound, "IDirectSound::CreateSoundBuffer", create_sound_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", get_device_caps)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", narrow pure(devices) device::get_caps)),
         Slot::Api(api!(Dsound, "IDirectSound::DuplicateSoundBuffer", duplicate_sound_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Api(api!(Dsound, "IDirectSound::Compact", compact)),
-        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", get_speaker_config)),
-        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", set_speaker_config)),
-        Slot::Api(api!(Dsound, "IDirectSound::Initialize", initialize)),
-        Slot::Api(api!(Dsound, "IDirectSound8::VerifyCertification", verify_certification)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", narrow pure(devices) device::set_cooperative_level)),
+        Slot::Api(api!(Dsound, "IDirectSound::Compact", narrow pure(devices) device::compact)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", narrow pure(devices) device::get_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", narrow pure(devices) device::set_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::Initialize", narrow pure(devices) device::initialize)),
+        Slot::Api(api!(Dsound, "IDirectSound8::VerifyCertification", narrow pure(devices) device::verify_certification)),
     ],
 };
 
@@ -58,17 +59,17 @@ pub static IDIRECTSOUND_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundUnknown",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSound::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSound::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSound::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSound::Release", narrow step(buffers) release_core::Release)),
         Slot::Api(api!(Dsound, "IDirectSound::CreateSoundBuffer", create_sound_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", get_device_caps)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", narrow pure(devices) device::get_caps)),
         Slot::Api(api!(Dsound, "IDirectSound::DuplicateSoundBuffer", duplicate_sound_buffer)),
-        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Api(api!(Dsound, "IDirectSound::Compact", compact)),
-        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", get_speaker_config)),
-        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", set_speaker_config)),
-        Slot::Api(api!(Dsound, "IDirectSound::Initialize", initialize)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", narrow pure(devices) device::set_cooperative_level)),
+        Slot::Api(api!(Dsound, "IDirectSound::Compact", narrow pure(devices) device::compact)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", narrow pure(devices) device::get_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", narrow pure(devices) device::set_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::Initialize", narrow pure(devices) device::initialize)),
     ],
 };
 
@@ -77,9 +78,9 @@ pub static IDIRECTSOUNDBUFFER: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundBuffer",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", narrow step(buffers) release_core::Release)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCaps", narrow pure(buffers) queries::get_caps)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCurrentPosition", narrow pure(buffers) queries::get_current_position)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFormat", narrow pure(buffers) queries::get_format)),
@@ -106,9 +107,9 @@ pub static IDIRECTSOUNDBUFFER8: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundBuffer8",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", narrow step(buffers) release_core::Release)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCaps", narrow pure(buffers) queries::get_caps)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCurrentPosition", narrow pure(buffers) queries::get_current_position)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFormat", narrow pure(buffers) queries::get_format)),
@@ -138,9 +139,9 @@ pub static IDIRECTSOUNDBUFFER_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundBufferUnknown",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", narrow step(buffers) release_core::Release)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCaps", narrow pure(buffers) queries::get_caps)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCurrentPosition", narrow pure(buffers) queries::get_current_position)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFormat", narrow pure(buffers) queries::get_format)),
@@ -167,10 +168,10 @@ pub static IDIRECTSOUNDNOTIFY: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundNotify",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::Release", release)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", set_notification_positions)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::Release", narrow step(buffers) release_core::Release)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", narrow step(buffers) notify_core::SetNotificationPositions)),
     ],
 };
 
@@ -179,10 +180,10 @@ pub static IDIRECTSOUNDNOTIFY_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundNotifyUnknown",
     slots: &[
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", query_interface)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::AddRef", add_ref)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::Release", release)),
-        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", set_notification_positions)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", narrow step(buffers) query::QueryInterface)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::AddRef", narrow pure(buffers) release_core::add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::Release", narrow step(buffers) release_core::Release)),
+        Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", narrow step(buffers) notify_core::SetNotificationPositions)),
     ],
 };
 

@@ -16,24 +16,24 @@ use super::views::sounding;
 use sake_winmm_core::devices::{Counting, wave_in_get_num_devs, wave_out_get_num_devs};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::Env;
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 12] = [
-    api!(Winmm, "waveInGetNumDevs", narrow pure(counting) wave_in_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutGetNumDevs", narrow pure(counting) wave_out_get_num_devs, loads WaveDevices),
-    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
-    api!(Winmm, "waveOutClose", narrow step(playing) Close),
-    api!(Winmm, "waveOutPrepareHeader", narrow pure(playing) wave_out_prepare_header),
-    api!(Winmm, "waveOutUnprepareHeader", narrow step(playing) UnprepareHeader),
-    api!(Winmm, "waveOutWrite", narrow step(playing) Write),
-    api!(Winmm, "waveOutPause", narrow step(playing) Pause),
-    api!(Winmm, "waveOutRestart", narrow step(playing) Restart),
-    api!(Winmm, "waveOutReset", narrow step(playing) Reset),
-    api!(Winmm, "waveOutBreakLoop", narrow step(playing) BreakLoop),
-    api!(Winmm, "waveOutGetPosition", narrow step(playing) GetPosition),
+    api!(Winmm, "waveInGetNumDevs", pure(counting) wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", pure(counting) wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured),
+    api!(Winmm, "waveOutClose", step(playing) Close),
+    api!(Winmm, "waveOutPrepareHeader", pure(playing) wave_out_prepare_header),
+    api!(Winmm, "waveOutUnprepareHeader", step(playing) UnprepareHeader),
+    api!(Winmm, "waveOutWrite", step(playing) Write),
+    api!(Winmm, "waveOutPause", step(playing) Pause),
+    api!(Winmm, "waveOutRestart", step(playing) Restart),
+    api!(Winmm, "waveOutReset", step(playing) Reset),
+    api!(Winmm, "waveOutBreakLoop", step(playing) BreakLoop),
+    api!(Winmm, "waveOutGetPosition", step(playing) GetPosition),
 ];
 
 /// MMSYSERR_NOERROR と WAVERR_BADFORMAT。

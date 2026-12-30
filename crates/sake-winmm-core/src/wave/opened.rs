@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 use kome::{ObjectId, ThreadId};
 use sake_save::Save;
+use sake_winapi::word::Word;
 
 use super::open::{Notify, Route};
 use super::queue::Device;
@@ -18,6 +19,8 @@ pub struct Wave {
     pub route: Route,
     /// 通知の仕方。
     pub notify: Notify,
+    /// プログラムの番地の幅 (WAVEHDR の形が決まる)。
+    pub width: Word,
     /// 通知のスレッド。
     pub service: ThreadId,
     /// 通知のスレッドを起こす資源。

@@ -9,7 +9,6 @@ pub(super) mod early_draw;
 pub(super) mod matter;
 pub(super) mod view;
 pub(crate) mod backdrop;
-pub(crate) mod transform_vertices;
 mod draw;
 mod enumerate;
 mod image;
@@ -26,9 +25,8 @@ mod xyz;
 pub(super) use self::early::get_texture_early;
 pub(super) use self::device::{create_device, load, get_device_caps, set_render_target};
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
-pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, enum_zbuffer_formats_early, evict_managed_textures};
-pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
-pub(super) use self::xyz::{compute_sphere_visibility};
+pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, enum_zbuffer_formats_early};
+pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, process_vertices, process_vertices_strided};
 
 use crate::ddraw::cases::DdrawCase;
 use super::{Device7 as Device7State, Kind};
@@ -93,20 +91,7 @@ pub(super) fn d3d3_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
     }
 }
 
-/// [`vertex_buffer`] の書き換える形。
-fn vertex_buffer_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut super::VertexBuffer7, End> {
-    match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
-        Some(Kind::VertexBuffer7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, DdrawCase::NotVertexBuffer7)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
-}
-
 /// IDirect3DVertexBuffer7 のオブジェクトの状態。
 fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
-    match ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::VertexBuffer7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, DdrawCase::NotVertexBuffer7)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
+    ddraw.table.vertex_buffer(this).map_err(|halt| ended(api, halt))
 }

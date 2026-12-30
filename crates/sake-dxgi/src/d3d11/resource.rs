@@ -1,13 +1,9 @@
 //! 資源 (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
 
-use sake::win::args::{ComObject, SingleBits};
 use super::Kind as Child;
-use sake_d3d11_core::resource::{MISC_CLAMP, level_floor};
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
-use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::Kind;
 use sake_d3d11_core::lives::Id;
@@ -49,35 +45,4 @@ impl Dxgi {
         };
         Ok((id, resource))
     }
-}
-
-/// ID3D11DeviceContext::SetResourceMinLOD。
-///
-/// # 契約
-/// - 拒む: 文脈と資源でなければ `End`
-/// - 後: 下限を持てる旗 (D3D11_RESOURCE_MISC_RESOURCE_CLAMP) のある資源の下限は渡した値。旗が無いか、正の無限大か非数なら前のまま @test(sake::guests d3d11tags::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, SingleBits)) -> Result<Reply, End>)]
-pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, floor): (ComObject, ComObject, SingleBits)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::SetResourceMinLOD";
-    ctx.dll().context(API, this.0)?;
-    let id = ctx.dll().resource(API, resource.0)?.0;
-    let resource = ctx.dll_mut().resource_mut(id)?;
-    if resource.misc & MISC_CLAMP != 0
-        && let Some(floor) = level_floor(floor.0)
-    {
-        resource.floor = floor;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::GetResourceMinLOD。
-///
-/// # 契約
-/// - 拒む: 文脈と資源でなければ `End`
-/// - 後: 最後に受けた下限 (初めは 0) を単精度で返す @test(sake::guests d3d11tags::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn get_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::GetResourceMinLOD";
-    ctx.dll().context(API, this.0)?;
-    Ok(Reply::ReturnSingle(ctx.dll().resource(API, resource.0)?.1.floor))
 }

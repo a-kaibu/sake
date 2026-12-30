@@ -42,7 +42,11 @@ struct Handle {
 fn walked(keys: &mut NcryptKeys, side: u32) -> Vec<KeyName> {
     keys.start_walk(Walking { state: 1, flags: side });
     let mut found = Vec::new();
-    while let Some(Some(one)) = keys.walk(1) {
+    loop {
+        let next = keys.next_name(1);
+        let walked = keys.walk(1);
+        assert_eq!(next, walked);
+        let Some(Some(one)) = walked else { break };
         found.push(one);
     }
     found

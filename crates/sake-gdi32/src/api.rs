@@ -1,17 +1,13 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
-pub(super) use sake_gdi32_core::making::header_word;
-use sake_gdi32_core::measures::table_colors;
-use sake_gdi32_core::tile::table_len;
-use sake_gdi32_core::selecting::no_pixels;
-use sake::win::{args::{Hdc, Number, Offset, RecordableDc}, portable::WordOut};
+use sake::win::args::RecordableDc;
 use crate::cases::Gdi32Case;
-use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
 use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
 use sake_gdi32_core::clipping;
+use sake_gdi32_core::dibsection::calls::{CreateDibSection, Sections};
 use super::deletion::freeing;
 use super::making::selection;
 use sake_gdi32_core::selecting::calls as calls_select;
@@ -22,8 +18,7 @@ mod colors;
 use super::pen;
 use sake_gdi32_core::tools::calls;
 use sake_geom::Size;
-use super::surface::{Depth, Layout, Quad};
-use sake::win::pixels::Masks;
+use super::surface::{Depth, Layout};
 use super::{Bitmap, DcState, Dib, Hgdi, Object};
 use sake::end::End;
 use sake::win::error::WinError;
@@ -38,7 +33,7 @@ use crate::Gdi;
 pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateCompatibleDC", pure(selection) calls_select::create_compatible_dc),
     api!(Gdi32, "DeleteDC", portable delete_dc),
-    api!(Gdi32, "CreateDIBSection", portable create_dib_section),
+    api!(Gdi32, "CreateDIBSection", step(sections) CreateDibSection),
     api!(Gdi32, "SelectObject", step(selection) freed::Freeing<calls_select::SelectObject>),
     api!(Gdi32, "DeleteObject", step(freeing) freed::Freeing<freed::DeleteObject>),
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
@@ -90,16 +85,6 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "GetDIBColorTable", narrow pure(color_tables) colortable::get_dib_color_table),
 ];
 
-/// BITMAPINFOHEADER の大きさ。
-pub(super) const HEADER_LEN: usize = 40;
-/// DIB_RGB_COLORS。
-pub(super) const DIB_RGB_COLORS: u32 = 0;
-/// BI_RGB。
-pub(super) const BI_RGB: u32 = 0;
-
-/// BI_BITFIELDS (16 ビットの画素のマスクが見出しに続く)。
-pub(super) const BI_BITFIELDS: u32 = 3;
-
 /// そのハンドルの DC の現在の状態。
 pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
     gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, Gdi32Case::NotDc))
@@ -136,106 +121,6 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply
     ctx.dll_mut().retire_dc(Hgdi(dc.0));
     release_orphans(ctx)?;
     Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 色表のあるビット数 (1・4・8) の DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
-/// - 後: 範囲の外の使い方 (2 以上) は ppvBits へ NULL を書いて ERROR_INVALID_PARAMETER で NULL。他はページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す。色表の無いビット数の DIB_PAL_COLORS は DIB_RGB_COLORS と同じ (Windows 実機 guest/dibpal.golden) @test(sake::guests dibpal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
-/// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Number, WordOut, KernelHandle, Offset)) -> Result<Reply, End>)]
-fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (Hdc, Va, Number, WordOut, KernelHandle, Offset)) -> Result<Reply, End> {
-    const API: &str = "CreateDIBSection";
-    let usage = dib_usage(usage.0);
-    if usage == DibUsage::Invalid {
-        if bits_out.at().get() != 0 {
-            abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(0)).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
-        }
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    if section.0 != 0 {
-        return Err(unsupported(API, Gdi32Case::FileMapping));
-    }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), info, HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-    if header_word(&header, 0) != 40 {
-        return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
-    }
-    let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
-    if u16::from_le_bytes([planes_low, planes_high]) != 1 {
-        return Err(unsupported(API, Gdi32Case::PlanesNotOne));
-    }
-    let bits = u16::from_le_bytes([bits_low, bits_high]);
-    let compression = header_word(&header, 16);
-    let depth = if compression == BI_RGB {
-        Depth::from_bits(bits).ok_or(unsupported(API, Gdi32Case::OtherBitCount))?
-    } else if compression == BI_BITFIELDS && bits == 16 {
-        // 5-6-5 のマスクだけを扱う。マスクは見出しに続く 3 DWORD。
-        let masks = abi::read_vec(ctx.core().process, ctx.env(), info.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?, 12).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-        if masks != Masks::RGB565.bitfields() {
-            return Err(unsupported(API, Gdi32Case::MaskNot565));
-        }
-        Depth::Rgb565
-    } else {
-        return Err(unsupported(API, Gdi32Case::OtherCompressionNot16Bitfields));
-    };
-    let width = header_word(&header, 4).cast_signed();
-    let height = header_word(&header, 8).cast_signed();
-    if no_pixels(Size { width, height }) {
-        // 画素の無い大きさは ppvBits へ NULL を書いて NULL を返し、最後のエラーを変えない (guest/dibdevice.golden の section.*)。
-        if bits_out.at().get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(0)).or_none()?.is_none() {
-            return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
-        }
-        return Ok(Reply::Return(0));
-    }
-    let layout = Layout::new(Size { width, height }, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
-    let palette = match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 if usage == DibUsage::Palette => return Err(unsupported(API, Gdi32Case::DibPalColors)),
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
-            let used = header_word(&header, 32);
-            let cap = table_colors(depth).ok_or(state("色表の無い深さ"))?;
-            let count = if used == 0 { cap } else { used };
-            if count > cap {
-                return Err(unsupported(API, Gdi32Case::ColorsBeyondBitCount));
-            }
-            let table = info.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?;
-            let bytes = abi::read_vec(ctx.core().process, ctx.env(), table, host_len(table_len(count))).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-            bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
-        }
-        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
-    };
-    let bits = dib_bits(ctx, layout)?;
-    if bits_out.at().get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(bits.get())).or_none()?.is_none() {
-        ctx.free_pages(bits)?;
-        return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
-    }
-    Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette })?.0))
-}
-
-/// CreateDIBSection の使い方 (iUsage)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DibUsage {
-    /// DIB_RGB_COLORS: 色表は RGBQUAD。
-    Rgb,
-    /// DIB_PAL_COLORS: 色表は DC のパレットの番号。
-    Palette,
-    /// 範囲の外 (2 以上): ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で失敗する。
-    Invalid,
-}
-
-/// DIB_PAL_COLORS。
-const DIB_PAL_COLORS: u32 = 1;
-
-/// CreateDIBSection の使い方を分ける (Windows 実機 guest/dibpal.golden)。
-///
-/// # 契約
-/// - 後: 0 は `Rgb`、1 は `Palette`、他は `Invalid` @kani(gdi_dib_usage)
-#[must_use]
-pub const fn dib_usage(usage: u32) -> DibUsage {
-    match usage {
-        DIB_RGB_COLORS => DibUsage::Rgb,
-        DIB_PAL_COLORS => DibUsage::Palette,
-        _ => DibUsage::Invalid,
-    }
 }
 
 /// DIB の画素のメモリの長さ (ページの倍数)。
@@ -332,4 +217,17 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, object: Hgdi) -> Result<(), End
         ctx.free_pages(base)?;
     }
     Ok(())
+}
+
+/// CreateDIBSection の借りる状態。
+fn sections<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Sections<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    Sections { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl sake_gdi32_core::dibsection::calls::Table for Gdi {
+    fn insert_dib(&mut self, dib: Dib) -> Option<Hgdi> {
+        self.insert(Object::Bitmap(Bitmap::Dib(dib), None))
+    }
 }

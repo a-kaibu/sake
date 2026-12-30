@@ -506,7 +506,7 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["sake-font", "sake-kernel32", "sake-kernel32-core", "sake-ole32", "flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-font", "sake-gdi32", "sake-gdi32-core", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32", "sake-kernel32-core", "sake-num", "sake-ole32", "sake-ordered", "sake-raster", "sake-save", "sake-tablegen", "sake-user32", "sake-vector"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -547,7 +547,7 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi", "sake-core", "sake-gdi32-core", "kome"]
+dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi", "sake-core", "sake-gdi32-core", "sake-cpu", "kome"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1297,7 +1297,7 @@ process_globals = []
 
 [component.sake-user32]
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
-dependencies = ["sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-geom", "sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
+dependencies = ["sake-core", "sake-winapi", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-geom", "sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

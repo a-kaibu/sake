@@ -16,8 +16,6 @@ pub(crate) mod create;
 pub(crate) mod device;
 mod device10;
 mod draw;
-mod features;
-mod formats;
 pub(crate) mod keyed;
 mod linkage;
 mod map;

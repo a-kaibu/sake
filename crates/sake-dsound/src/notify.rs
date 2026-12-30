@@ -3,129 +3,37 @@
 mod scanning;
 use self::scanning::{scan_mode};
 use sake_dsound_core::{clock, cursor};
+use sake_dsound_core::notify::{STOP, Watching};
+use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
-use sake::guest::Va;
-use sake::win::args::{ComObject, DataLength};
 use crate::cases::DsoundCase;
-use sake::win::ole32::com::IID_IUNKNOWN;
-use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, dobject, dnew_object, dread, dretain, dwrite};
-use super::{Kind, Notification};
+use super::Kind;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::{Loans, enter};
 use super::Dsound;
 use sake::win::api::{At, unsupported};
-use sake::win::{Env, Reply, Windows};
+use sake::win::{Env, Reply, Windows, state};
 
 const API: &str = "IDirectSoundNotify";
-const STOP: u32 = 0xffff_ffff;
 
-/// Notify のオブジェクトから通知対象のバッファへ辿る。
-fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
-    match dobject(ctx, API, this)? {
-        Kind::Notify { buffer } => Ok(*buffer),
-        Kind::NotifyUnknown { notify } => match dobject(ctx, API, *notify)? {
-            Kind::Notify { buffer } => Ok(*buffer),
-            Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::NotifyUnknown { .. } => Err(unsupported(API, DsoundCase::NotifyFacadeBody)),
-        },
-        Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } => Err(unsupported(API, DsoundCase::NotNotify)),
+impl Carry<Dsound> for Watching {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dsound>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        let answer = match self {
+            Self::Events(handles) => handles.iter().all(|&handle| ctx.core().event(handle).is_some()),
+            Self::Armed(target) => {
+                scan(ctx, target)?;
+                wake_service(ctx, target)?;
+                true
+            }
+        };
+        Ok(Carried::Now(answer, keep))
     }
-}
 
-/// QueryInterface — 実機: 自身は同じポインタ、IUnknown は別の facade。
-///
-/// # 契約
-/// - 拒む: 読めない IID・書けない出力先なら `End`
-/// - 後: IID_IDirectSoundNotify は本体、IID_IUnknown は facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<Reply, End>)]
-pub(super) fn query_interface_notify(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
-    let wanted = dread(ctx, API, iid, 16)?;
-    if matches!(dobject(ctx, API, this)?, Kind::Notify { .. }) {
-        if wanted == IID_IDIRECTSOUNDNOTIFY {
-            dretain(ctx, API, this)?;
-            dwrite(ctx, API, out, &this.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-        if wanted == IID_IUNKNOWN {
-            let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN, Kind::NotifyUnknown { notify: this })?;
-            dwrite(ctx, API, out, &addr.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-    } else if let Kind::NotifyUnknown { notify } = dobject(ctx, API, this)? {
-        let notify = *notify;
-        if wanted == IID_IUNKNOWN {
-            dretain(ctx, API, this)?;
-            dwrite(ctx, API, out, &this.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-        if wanted == IID_IDIRECTSOUNDNOTIFY {
-            dretain(ctx, API, notify)?;
-            dwrite(ctx, API, out, &notify.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
+        Err(state("通知の登録はその場で進める"))
     }
-    dwrite(ctx, API, out, &0u32.to_le_bytes())?;
-    Ok(Reply::Return(E_NOINTERFACE))
-}
-
-/// 通知の走査の起点を今の状態へ戻す。
-fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
-    buffer.notify_cursor = buffer.position(now);
-    buffer.notify_total = u64::from(buffer.notify_cursor);
-    buffer.notify_scan_time = now;
-    buffer.notify_was_playing = buffer.is_playing(now);
-    buffer.notify_looping = buffer.is_looping();
-}
-
-/// SetNotificationPositions — 実機の検査 (dsound.golden の snp-*)。
-///
-/// # 契約
-/// - 拒む: Notify でない、読めない位置の列なら `End`
-/// - 後: count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ通知を覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, count, positions): (ComObject, DataLength, Va)) -> Result<Reply, End> {
-    let target = notify_buffer(ctx, this.0)?;
-    let now = ctx.now();
-    let playing = {
-        let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        buffer.is_playing(now)
-    };
-    if playing {
-        return Ok(Reply::Return(DSERR_INVALIDCALL));
-    }
-    if count.0 == 0 {
-        let now = ctx.now();
-        let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        buffer.notifications.clear();
-        reset_tracking(buffer, now);
-        return Ok(Reply::Return(DS_OK));
-    }
-    if positions.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let len = clock::notes_len(count.0).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
-    let bytes = dread(ctx, API, positions.get(), len)?;
-    let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-    let size = buffer.bytes.get();
-    let mut found = Vec::new();
-    for pair in bytes.as_chunks::<8>().0 {
-        let offset = super::api::u32_at(pair, 0);
-        let event = super::api::u32_at(pair, 4);
-        let valid_offset = offset == STOP || offset < size;
-        let valid_event = event != 0 && ctx.core().event(event).is_some();
-        if !valid_offset || !valid_event || found.iter().any(|entry: &Notification| entry.offset == offset) {
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-
-        found.push(Notification { offset, event });
-    }
-    let now = ctx.now();
-    let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-    buffer.notifications = found;
-    reset_tracking(buffer, now);
-    scan(ctx, target)?;
-    wake_service(ctx, target)?;
-    Ok(Reply::Return(DS_OK))
 }
 
 /// 今の再生位置までに越えた通知を合図する。バッファの操作の境でも確かめ、

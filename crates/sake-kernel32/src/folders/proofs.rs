@@ -53,21 +53,6 @@ fn folders_wide_errors() {
     assert_eq!(guest_error(Change::RemoveDirectory, error), expected);
 }
 
-/// 覚えていない名前のファイルは ARCHIVE (0x20)、ディレクトリは DIRECTORY (0x10) だけで、覚えた印はその種類のときだけ答えに出る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn file_attribute_bits_of_files() {
-    let bits: u32 = kani::any();
-    let marks = Attributes::set(bits);
-    assert_eq!(crate::folders::file_bits(None), 0x20);
-    assert_eq!(crate::folders::directory_bits(None), 0x10);
-    assert_eq!(crate::folders::file_bits(Some(Marks::Directory(marks))), 0x20);
-    assert_eq!(crate::folders::directory_bits(Some(Marks::File(marks))), 0x10);
-    assert_eq!(crate::folders::file_bits(Some(Marks::File(marks))), marks.file_bits());
-    assert_eq!(crate::folders::directory_bits(Some(Marks::Directory(marks))), marks.directory_bits());
-    assert_eq!(crate::folders::file_bits(Some(Marks::File(Attributes::created(0x100)))), 0x120);
-}
-
 /// 読み取り専用で消すのを拒むのは、消す種類と印の種類が合い、READONLY を持つときだけ。作るのは拒まない。
 #[kani::proof]
 #[kani::unwind(1)]

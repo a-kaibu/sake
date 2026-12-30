@@ -1,6 +1,7 @@
 //! waveOut の装置の能力を書く。
 
-use sake_winapi::args::{DataLength, WaveOut};
+use sake_winapi::args::DataLength;
+use sake_winapi::portable::SizeT;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, refuse_fault};
@@ -120,14 +121,19 @@ fn flag_support(guest: &mut Guest<'_>, caps: Va) -> Result<(), Halt> {
 /// # 契約
 /// - 拒む: 構造体より大きい大きさ (Windows は後ろにも何かを書く) と、書けない入れ物
 /// - 後: 大きさ 0 は MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM (どちらも最後のエラーを変えない)。無い装置は MMSYSERR_BADDEVICEID で、W 版だけが最後のエラーを 0 にする。他は説明を写して MMSYSERR_NOERROR、W 版の小さい大きさは仮想の装置の dwSupport の位置に旗を足すだけで MMSYSERR_INVALPARAM。どちらも最後のエラーは、開いている装置があれば ERROR_SXS_KEY_NOT_FOUND、無ければ 0 @test(prop_caps_are_copied_to_the_asked_size) @test(sake::guests waveinfo::the_default_host_matches_windows)
-fn dev_caps<W: Opening>(mut view: Waving<'_, W>, chars: Chars, (device, caps, size): (WaveOut, Va, DataLength)) -> Result<Answer, Halt> {
+fn dev_caps<W: Opening>(mut view: Waving<'_, W>, chars: Chars, (device, caps, size): (SizeT, Va, DataLength)) -> Result<Answer, Halt> {
     let wish = Wish::of(chars, size.0, caps.get());
     match wish {
         Wish::Nothing => return Ok(Answer::new(MMSYSERR_NOERROR)),
         Wish::NoRoom => return Ok(Answer::new(MMSYSERR_INVALPARAM)),
         Wish::Copy(_) | Wish::Short | Wish::Long => {}
     }
-    let Some(named) = view.named(device.0) else {
+    // uDeviceID は UINT_PTR で、32 ビットに収まらない番号はどの装置でもない。
+    let named = match u32::try_from(device.0) {
+        Ok(number) => view.named(number),
+        Err(core::num::TryFromIntError { .. }) => None,
+    };
+    let Some(named) = named else {
         return Ok(match chars {
             Chars::Ansi => Answer::new(MMSYSERR_BADDEVICEID),
             Chars::Wide => Answer::fail(WinError::SUCCESS, MMSYSERR_BADDEVICEID),
@@ -160,7 +166,7 @@ fn dev_caps<W: Opening>(mut view: Waving<'_, W>, chars: Chars, (device, caps, si
 /// # Errors
 ///
 /// 測っていない大きさと書けない入れ物は拒む。
-pub fn wave_out_get_dev_caps_a<W: Opening>(view: Waving<'_, W>, args: (WaveOut, Va, DataLength)) -> Result<Answer, Halt> {
+pub fn wave_out_get_dev_caps_a<W: Opening>(view: Waving<'_, W>, args: (SizeT, Va, DataLength)) -> Result<Answer, Halt> {
     dev_caps(view, Chars::Ansi, args)
 }
 
@@ -173,6 +179,6 @@ pub fn wave_out_get_dev_caps_a<W: Opening>(view: Waving<'_, W>, args: (WaveOut, 
 /// # Errors
 ///
 /// 測っていない大きさと書けない入れ物は拒む。
-pub fn wave_out_get_dev_caps_w<W: Opening>(view: Waving<'_, W>, args: (WaveOut, Va, DataLength)) -> Result<Answer, Halt> {
+pub fn wave_out_get_dev_caps_w<W: Opening>(view: Waving<'_, W>, args: (SizeT, Va, DataLength)) -> Result<Answer, Halt> {
     dev_caps(view, Chars::Wide, args)
 }

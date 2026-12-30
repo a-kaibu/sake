@@ -11,7 +11,7 @@ use sake_windowscodecs_core::stream::io::{State, Supplied, Wanted};
 
 use crate::Windowscodecs;
 use crate::flow::{self, Tap};
-use crate::objects::Halt;
+use crate::objects::{Halt, carried};
 
 /// 読み書きの方法の行が借りる状態。
 pub(super) fn transferring<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> State<'a> {
@@ -51,11 +51,7 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
 
 impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
-        match supplied(ctx, self) {
-            Ok(done) => Ok(Carried::Now(done, keep)),
-            Err(Halt::Answer(reply)) => Ok(Carried::Later(reply)),
-            Err(Halt::End(end)) => Err(end),
-        }
+        carried(supplied(ctx, self), keep)
     }
 
     fn received(_: Arrived<'_>) -> Result<Supplied, End> {

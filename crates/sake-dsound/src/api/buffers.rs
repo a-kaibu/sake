@@ -4,11 +4,12 @@ use sake::win::args::ComObject;
 use crate::cases::DsoundCase;
 use kome::Instant;
 use sake_dsound_core::frame::FrameLen;
+use sake_dsound_core::com::retain;
+use sake_dsound_core::device::ready_device;
 use sake_dsound_core::buffer::formats::{Primary, described, read_wave};
 use sake_dsound_core::wave::{self, Wave};
 use sake::win::step::{Guest, ended};
 use sake_dsound_core::wave::Pcm;
-use super::super::stage::ready_device;
 use super::super::{Buffer, Kind, Object, Version};
 use super::super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, primary_flags, verdict};
 use sake::end::End;
@@ -60,7 +61,7 @@ pub(super) const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, wa
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::CreateSoundBuffer";
-    let device = match ready_device(ctx, API, this.0)? {
+    let device = match ready_device(&mut ctx.dll_mut().objects, this.0).map_err(|halt| ended(API, halt))? {
         Ok(device) => device,
         Err(answer) => return Ok(Reply::Return(answer)),
     };
@@ -129,7 +130,7 @@ pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     if primary
         && let Some(&made) = ctx.dll().objects.iter().find_map(|(addr, object)| matches!(&object.kind, Kind::Buffer(buffer) if buffer.primary == Some(this.0)).then_some(addr))
     {
-        dretain(ctx, API, made)?;
+        retain(&mut ctx.dll_mut().objects, made).map_err(|halt| ended(API, halt))?;
         dwrite(ctx, API, out.get(), &made.to_le_bytes())?;
         return Ok(Reply::Return(DS_OK));
     }
@@ -178,7 +179,7 @@ pub(super) fn new_sound(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, out: u
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, out): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::DuplicateSoundBuffer";
-    if let Err(answer) = ready_device(ctx, API, this.0)? {
+    if let Err(answer) = ready_device(&mut ctx.dll_mut().objects, this.0).map_err(|halt| ended(API, halt))? {
         return Ok(Reply::Return(answer));
     }
     if out.get() == 0 || buf.0 == 0 {

@@ -41,7 +41,8 @@ use sake::svc::watches::Kinds;
 use crate::open::obstacle_error;
 use sake::win::kernel32::stat::file_time;
 use sake::svc::attributes;
-use sake::svc::attributes::{Attributes, Marks};
+pub(crate) use sake_winfiles::info::layout::{directory_bits, file_bits};
+use sake::svc::attributes::Marks;
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 8] = [
@@ -66,26 +67,6 @@ pub(crate) const fn read_only(marks: Option<Marks>, change: Change) -> bool {
     match (marks, change) {
         (Some(Marks::File(marks)), Change::RemoveFile) | (Some(Marks::Directory(marks)), Change::RemoveDirectory) => marks.any(attributes::READONLY),
         (Some(Marks::File(_) | Marks::Directory(_)) | None, Change::CreateDirectory | Change::CreateTree | Change::RemoveFile | Change::RemoveDirectory) => false,
-    }
-}
-
-/// 覚えている印 `marks` の名前をファイルとして見た GetFileAttributesA の答え。覚えていなければ作った直後のファイルと同じ
-/// ARCHIVE (guest/tmpattr.golden・guest/fileattr.golden)。
-///
-/// # 契約
-/// - 後: ファイルの印なら [`Attributes::file_bits`]、他は 0x20 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
-pub(crate) const fn file_bits(marks: Option<Marks>) -> u32 {
-    Marks::file_or(marks, Attributes::FRESH_FILE).file_bits()
-}
-
-/// 覚えている印 `marks` の名前をディレクトリとして見た GetFileAttributesA の答え。覚えていなければ DIRECTORY だけ。
-///
-/// # 契約
-/// - 後: ディレクトリの印なら [`Attributes::directory_bits`]、他は 0x10 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
-pub(crate) const fn directory_bits(marks: Option<Marks>) -> u32 {
-    match marks {
-        Some(Marks::Directory(marks)) => marks.directory_bits(),
-        Some(Marks::File(_)) | None => Attributes::FRESH_DIRECTORY.directory_bits(),
     }
 }
 

@@ -17,6 +17,7 @@ kome.workspace = true
 sake.workspace = true
 sake-ole32.workspace = true
 sake-gdi32.workspace = true
+sake-gdi32-core.workspace = true
 sake-gdiplus-core.workspace = true
 sake-gdiplus-rules.workspace = true
 sake-user32.workspace = true

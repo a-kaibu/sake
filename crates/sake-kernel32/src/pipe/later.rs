@@ -5,7 +5,6 @@
 //! 端の合図は、同期の端にもある (Windows 実機 guest/npasync.golden)。
 
 use sake::win::kernel32::pipe::EndKey;
-use sake::win::kernel32::pipe::later::Signal as _;
 use sake::end::End;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
@@ -15,18 +14,6 @@ use sake::win::kernel32::Kernel32;
 use crate::overlapped::{Unbound, quieter};
 use sake::win::kernel32::ports::Binding;
 use sake::win::{Reply, state};
-
-/// 端 `end` の長さを聞いた: 合図はシグナルになる。
-///
-/// # 契約
-/// - 拒む: 合図を送れなければ `End`
-/// - 後: 名前のパイプの端の合図はシグナル @test(sake::guests npasync::the_default_host_matches_windows)
-pub(crate) fn sized(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
-    match ctx.dll().pipes.lamp(end) {
-        Some(lamp) => lamp.set(ctx.env(), 1),
-        None => Ok(()),
-    }
-}
 
 /// 端 `end` を完了ポートに結べるか。
 ///

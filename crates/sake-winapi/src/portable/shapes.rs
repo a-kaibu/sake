@@ -57,6 +57,14 @@ macro_rules! width_shaped {
 }
 
 width_shaped! {
+    /// WAVEHDR を指す引数。lpData・dwUser・lpNext・reserved が番地の幅なので、欄の場所は幅で決まる。
+    WaveHeaderAt,
+    /// MIXERLINEA を指す引数。dwUser が番地の幅なので、後ろの欄の場所は幅で決まる。
+    MixerLineAt,
+    /// MIXERLINECONTROLSA を指す引数。pamxctrl が番地の幅。
+    MixerControlsAt,
+    /// MIXERCONTROLDETAILS を指す引数。hwndOwner と paDetails が番地の幅。
+    MixerDetailsAt,
     /// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
     SecurityIn,
     /// CREDENTIAL を指す引数。番地の欄の幅が違う。

@@ -3,6 +3,8 @@
 use super::states::Class;
 use sake_save::Save;
 mod iid;
+mod names;
+pub use names::iid;
 mod shape;
 pub use iid::*;
 pub use shape::Shape;

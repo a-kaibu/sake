@@ -57,6 +57,8 @@ pub mod fiber;
 pub mod fls;
 pub mod sync;
 pub mod lockex;
+pub mod seeking;
+pub mod informing;
 pub mod park;
 pub mod pipe;
 pub(in crate::win) mod version;

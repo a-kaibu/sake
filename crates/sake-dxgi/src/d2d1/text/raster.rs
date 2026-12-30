@@ -15,9 +15,9 @@ use sake_vector::real::Real;
 use crate::d2d1::D2d1;
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use super::load::unmeasured;
 use super::draw::stamp;
-use super::{MEASURED_NATURAL, NATURAL_GDI, Run};
+use super::{MEASURED_NATURAL, NATURAL_GDI, unmeasured};
+use sake_d2d1_core::glyphs::Run;
 
 /// 描く字の書体と置き方。
 pub(super) struct Set<'a> {
