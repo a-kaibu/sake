@@ -10,7 +10,6 @@ sake::cases! {
         EndedDc = "消した DC か、破棄したウィンドウの DC の画素の形式の選びと入れ替え",
         NumberedTexels = "色の番号の面の文脈で、番号からテクスチャの画像を作る使い方 (Windows は並びの崩れた、前の中身の混ざる色を入れる)",
         UnsetNormals = "法線を面ごと (GLU_FLAT) にした球と円柱の、塗り以外の描き方 (Windows の glu32 は値を入れていないメモリを法線にする)",
-        WeavePastTable = "形の表の後の語の glInterleavedArrays (Windows は表の後のメモリを形として読み、決まらない配列を覚える)",
         WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
         OutsideBuffer = "バッファの中身の外か、写しているバッファの要素で描く (仕様で答えが決まらない)",
         OutsideRange = "番号が範囲の外の glDrawRangeElementsWIN (Windows は呼び出しの中で不正なアドレスに触れて落ちる)",

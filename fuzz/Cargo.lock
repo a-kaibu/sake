@@ -1417,6 +1417,7 @@ dependencies = [
  "sake-mem",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-tablegen",
  "sake-variant",

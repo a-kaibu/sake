@@ -18,7 +18,7 @@ use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use crate::folders::Chars;
 use crate::path::encode_units;
-use crate::findres::read_key;
+use sake::win::kernel32::images::{Width, read_key};
 use sake::win::series::{self, OnZero};
 
 /// 資源を列挙する関数。
@@ -60,7 +60,11 @@ fn argument(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, key: &
 /// - 拒む: [`read_key`] の拒む名前
 /// - 後: A 版は鍵の写し ([`argument`])、W 版は `given` そのもの。読めなければ ERROR_INVALID_PARAMETER で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
 fn asked(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<(Key, Arg), Reply>, End> {
-    let key = match read_key(ctx, api, chars, given)? {
+    let width = match chars {
+        Chars::Ansi => Width::Ansi,
+        Chars::Wide => Width::Wide,
+    };
+    let key = match read_key(ctx, api, width, given.get())? {
         Ok(key) => key,
         Err(reply) => return Ok(Err(reply)),
     };

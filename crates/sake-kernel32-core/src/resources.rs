@@ -61,5 +61,12 @@ pub fn pick(available: &[u16], wanted: Wanted, screen: Screen) -> Picked {
     }
 }
 
+pub mod calls;
+pub mod names;
 #[cfg(test)]
 mod tests;
+
+/// 扱わない使い方。
+fn refused(case: crate::cases::Kernel32Case) -> sake_winapi::step::Halt {
+    sake_winapi::step::Halt::Refused(case.into())
+}
