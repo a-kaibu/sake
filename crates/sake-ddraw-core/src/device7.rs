@@ -1,15 +1,21 @@
 //! IDirect3DDevice7 (と Direct3D 6 までの装置) の状態の引き当てと、状態だけを読み書きする関数。
 
+use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
+use crate::codes::DD_OK;
 use crate::devices::Rasterizer;
 use crate::held::{Device7, Early};
 use crate::objects::{Kind, Table};
 use sake_core::end::Broken;
-use sake_winapi::step::Halt;
+use sake_winapi::args::ComObject;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Halt};
 
 pub mod blocks;
 pub mod clip;
 pub mod matrices;
+pub mod early;
+pub mod shading;
 pub mod state;
 #[cfg(test)]
 mod tests;
@@ -22,6 +28,13 @@ fn other_hardware() -> Halt {
 /// 表の番号などの、あり得ない値。
 pub(crate) const fn broken(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
+}
+
+/// 装置 `this` の欄 `field` の語を `out` へ写して DD_OK。
+fn copy_out<const N: usize>(mut state: Surfaces<'_>, (this, out): (ComObject, Va), field: fn(&Device7) -> [u32; N]) -> Result<Answer, Halt> {
+    let words = field(state.table.device7(this.0)?);
+    state.put_words(out, &words)?;
+    Ok(Answer::new(DD_OK))
 }
 
 impl Table {

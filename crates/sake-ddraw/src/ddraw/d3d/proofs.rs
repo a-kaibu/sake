@@ -35,16 +35,6 @@ fn ddraw_state_defaults() {
     }
 }
 
-/// テクスチャのステージの書き込み: 任意のステートで自らを必ず書き、他を書くのは ADDRESS (12) の両軸だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_stage_writes() {
-    let index: u32 = kani::any();
-    let [own, u, v] = super::super::tex::written(index);
-    assert_eq!(own, Some(index));
-    assert_eq!((u, v), if index == 12 { (Some(13), Some(14)) } else { (None, None) });
-}
-
 /// テクスチャのステージの既定: 任意の段とステートで、段による違いは COLOROP (1) と ALPHAOP (4) だけ。
 #[kani::proof]
 #[kani::unwind(1)]

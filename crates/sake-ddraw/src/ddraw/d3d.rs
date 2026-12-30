@@ -24,12 +24,12 @@ mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::early::{get_stats_early, get_texture_early};
+pub(super) use self::early::get_texture_early;
 pub(super) use self::device::{create_device, load, get_device_caps, set_render_target};
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, enum_zbuffer_formats_early, evict_managed_textures};
 pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
-pub(super) use self::xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
+pub(super) use self::xyz::{compute_sphere_visibility};
 
 use crate::ddraw::cases::DdrawCase;
 use super::{Device7 as Device7State, Kind};

@@ -1,7 +1,7 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
 mod lighting;
-pub(in crate::ddraw) use lighting::{set_material, get_material, set_light, get_light, light_enable, get_light_enable, compute_sphere_visibility};
+pub(in crate::ddraw) use lighting::compute_sphere_visibility;
 
 use sake_ddraw_core::buffers::{Row, Run};
 use sake_num::by_byte;
@@ -10,9 +10,9 @@ use sake_ddraw_core::spheres::{Volume, frustum, visibility6, visibility7};
 use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use crate::ddraw::Kind;
 use sake::guest::Va;
-use sake::win::args::{Bool32, ComObject, DataLength, Flags, Index};
+use sake::win::args::{ComObject, DataLength, Flags};
 use crate::ddraw::cases::DdrawCase;
-use super::super::api::{DD_OK, read_in, read_words, write_out, write_words};
+use super::super::api::{DD_OK, read_in, write_out};
 use super::super::Device7 as Device7State;
 use sake_raster::soft3d::clip::ClipVertex;
 use sake_raster::soft3d::light::{Camera, Light, Material, OtherKind, Rig};
@@ -23,7 +23,7 @@ use sake_ddraw_core::lamps;
 use sake_ddraw_core::transformed::through;
 use sake_ddraw_core::vertices;
 use super::render::{Drawing, render};
-use super::{any_device7, device7, device7_mut};
+use super::{any_device7, device7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
