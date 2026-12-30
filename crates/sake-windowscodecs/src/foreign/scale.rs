@@ -47,7 +47,7 @@ mod reading;
 mod asking;
 
 pub use steps::{Known, Measured, Reading, Scaled, Start, Step};
-pub(super) use reading::{copy, held, shown};
+pub(super) use reading::{copy, held};
 use reading::{finished, read_back, turned_line};
 use asking::asking;
 
