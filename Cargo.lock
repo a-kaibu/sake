@@ -2068,6 +2068,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-gdiplus-core",
  "sake-gdiplus-rules",
  "sake-geom",
  "sake-kernel32",
@@ -2080,6 +2081,20 @@ dependencies = [
  "sake-tablegen",
  "sake-user32",
  "sake-vector",
+]
+
+[[package]]
+name = "sake-gdiplus-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-gdiplus-rules",
+ "sake-ordered",
+ "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
