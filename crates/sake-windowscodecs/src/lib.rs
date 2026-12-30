@@ -16,7 +16,7 @@ mod file;
 pub mod flat;
 mod flow;
 mod foreign;
-mod format;
+use sake_windowscodecs_core::format;
 mod loads;
 pub mod frame;
 pub mod info;

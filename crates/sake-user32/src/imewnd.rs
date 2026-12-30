@@ -145,7 +145,7 @@ pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>,
 ///
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `Limit`
-/// - 後: スレッドにウィンドウがあれば既定の IME のウィンドウと、`japanese` なら文字の入力のためのウィンドウ。無ければ空 @test(sake::wizard wizlong_matches_japanese_windows) @test(sake::guests enumthread::the_default_host_matches_windows)
+/// - 後: スレッドにウィンドウがあれば既定の IME のウィンドウと、`japanese` なら文字の入力のためのウィンドウ。無ければ空 @test(sake::guests japan::wizlong::the_japanese_host_matches_windows) @test(sake::guests enumthread::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 二つ目のハンドルが尽きたときは、一つ目だけを取っている
 pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Result<Vec<Hwnd>, End> {
     let Some(own) = default_window(user, thread).map_err(End::Limit)? else { return Ok(Vec::new()) };
@@ -198,7 +198,7 @@ pub(super) fn long(index: u32) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: [`control`] の拒むメッセージなら `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 状態の窓の開け閉めを覚え、最後のエラーを 0 にして 0 @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests imewnd_matches_japanese_windows)
+/// - 後: 状態の窓の開け閉めを覚え、最後のエラーを 0 にして 0 @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests japan::imewnd::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let act = control(message.0, wparam.0, lparam.0).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;

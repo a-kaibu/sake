@@ -114,7 +114,7 @@ pub const fn default_lcid(state: Localed<'_>, (): ()) -> Result<Answer, Halt> {
 /// 無い。
 ///
 /// # 契約
-/// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(thread_locales_round_trip) @test(sake::guests lcdump::the_default_host_matches_windows) @test(sake::guests uilang_matches_japanese_windows) @test(sake::guests idealproc::the_default_host_matches_windows)
+/// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(thread_locales_round_trip) @test(sake::guests lcdump::the_default_host_matches_windows) @test(sake::guests japan::uilang::the_japanese_host_matches_windows) @test(sake::guests idealproc::the_default_host_matches_windows)
 pub const fn get_system_default_lang_id(state: Localed<'_>, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(Word(locale_of(state.code_page)).low()))
 }

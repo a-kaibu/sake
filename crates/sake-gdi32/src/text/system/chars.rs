@@ -43,7 +43,7 @@ impl Chars {
 ///
 /// # 契約
 /// - 拒む: usFirstCharIndex が 0 でも (1252 の) 13 か 0x20 でもないか、usLastCharIndex が 0xFF より小さい面は測っていないので `None`
-/// - 後: 最初が 0 なら 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden)。最初が 13 なら 11・0xFF・12・13 (guest/msgbox.golden)、0x20 なら 0x1E・0xFF・0x1F・0x20 @test(sake::guests shellsnap::the_default_host_matches_windows) @kani(gdi_system_chars) @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 最初が 0 なら 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden)。最初が 13 なら 11・0xFF・12・13 (guest/msgbox.golden)、0x20 なら 0x1E・0xFF・0x1F・0x20 @test(sake::guests shellsnap::the_default_host_matches_windows) @kani(gdi_system_chars) @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows)
 pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
     if range.last < 0xFF {
         return None;
@@ -67,7 +67,7 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 ///
 /// # 契約
 /// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と 0x20 と (1252 の) 13 でない面は測っていないので `None`
-/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests verdana::the_default_host_matches_windows)
+/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows) @test(sake::guests verdana::the_default_host_matches_windows)
 pub(crate) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
     if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
         return None;

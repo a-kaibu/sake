@@ -63,7 +63,7 @@ pub fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<
 ///
 /// # 契約
 /// - 拒む: DC でない、読めない RECT、面積の無い矩形、黒でない文字の色、[`super::super::look::dots`] の拒むものは `End`
-/// - 後: 枠の、x + y が奇数の画素と背景の色の排他的論理和をとって 1。最後のエラーは変えない @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 枠の、x + y が奇数の画素と背景の色の排他的論理和をとって 1。最後のエラーは変えない @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 前の辺を書いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 pub fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {

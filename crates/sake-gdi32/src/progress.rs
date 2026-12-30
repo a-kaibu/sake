@@ -29,7 +29,7 @@ const PULSE_SIDES: (i64, i64) = (21, 20);
 ///
 /// # 契約
 /// - 拒む: [`bar_width`] の拒む矩形、幅が [`LIGHT_SPAN`] でない光は `None`
-/// - 後: 枠は縁の四つの辺と中、塗りは 上下に 1 と左右に [`margins`] を空けた一色、光は左上からの絵、明るくする絵は左右の縁を残して幅を合わせた絵 @test(sake::wizard themebar_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizrange_matches_japanese_windows) @test(sake::guests progcc6::the_default_host_matches_windows)
+/// - 後: 枠は縁の四つの辺と中、塗りは 上下に 1 と左右に [`margins`] を空けた一色、光は左上からの絵、明るくする絵は左右の縁を残して幅を合わせた絵 @test(sake::guests japan::themebar::the_japanese_host_matches_windows) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows) @test(sake::guests japan::wizrange::the_japanese_host_matches_windows) @test(sake::guests progcc6::the_default_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Part, Area) -> Option<Vec<Op>>)]
 pub fn ops(part: Part, area: Area) -> Option<Vec<Op>> {

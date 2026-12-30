@@ -142,7 +142,7 @@ pub fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32, hold: bo
 /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
 ///
 /// # 契約
-/// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 #[must_use]
 pub fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     ctx.view().allocated_bytes()

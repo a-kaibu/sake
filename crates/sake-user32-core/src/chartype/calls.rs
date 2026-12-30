@@ -27,7 +27,7 @@ fn unit_kind(text: u32, wanted: u16) -> Result<Answer, Halt> {
 /// is_char_alpha の A。
 ///
 /// # 契約
-/// - 後: 下位のバイトの文字が英字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
+/// - 後: 下位のバイトの文字が英字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests japan::chartype::the_japanese_host_matches_windows)
 pub fn is_char_alpha_a(pages: CodePage, (text,): (Number,)) -> Result<Answer, Halt> {
     byte_kind(pages, text, C1_ALPHA)
 }
@@ -43,7 +43,7 @@ pub fn is_char_alpha_w((): (), (text,): (WideUnit,)) -> Result<Answer, Halt> {
 /// is_char_alpha_numeric の A。
 ///
 /// # 契約
-/// - 後: 下位のバイトの文字が英字か数字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
+/// - 後: 下位のバイトの文字が英字か数字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests japan::chartype::the_japanese_host_matches_windows)
 pub fn is_char_alpha_numeric_a(pages: CodePage, (text,): (Number,)) -> Result<Answer, Halt> {
     byte_kind(pages, text, C1_ALPHA | C1_DIGIT)
 }
@@ -59,7 +59,7 @@ pub fn is_char_alpha_numeric_w((): (), (text,): (WideUnit,)) -> Result<Answer, H
 /// is_char_upper の A。
 ///
 /// # 契約
-/// - 後: 下位のバイトの文字が大文字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
+/// - 後: 下位のバイトの文字が大文字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests japan::chartype::the_japanese_host_matches_windows)
 pub fn is_char_upper_a(pages: CodePage, (text,): (Number,)) -> Result<Answer, Halt> {
     byte_kind(pages, text, C1_UPPER)
 }
@@ -75,7 +75,7 @@ pub fn is_char_upper_w((): (), (text,): (WideUnit,)) -> Result<Answer, Halt> {
 /// is_char_lower の A。
 ///
 /// # 契約
-/// - 後: 下位のバイトの文字が小文字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
+/// - 後: 下位のバイトの文字が小文字なら TRUE、先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests japan::chartype::the_japanese_host_matches_windows)
 pub fn is_char_lower_a(pages: CodePage, (text,): (Number,)) -> Result<Answer, Halt> {
     byte_kind(pages, text, C1_LOWER)
 }

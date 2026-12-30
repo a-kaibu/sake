@@ -103,7 +103,7 @@ fn replace(state: &mut Imm<'_>, context: Himc, change: impl FnOnce(Status) -> St
 /// `ImmSetOpenStatus(入力文脈, 開くか)`。NULL は FALSE と ERROR_INVALID_HANDLE。
 ///
 /// # 契約
-/// - 順序: 状態を書いてから知らせる @test(sake::guests imewnd_matches_japanese_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
+/// - 順序: 状態を書いてから知らせる @test(sake::guests japan::imewnd::the_japanese_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
 pub enum ImmSetOpenStatus {}
 
 impl Operation for ImmSetOpenStatus {
@@ -124,7 +124,7 @@ impl Operation for ImmSetOpenStatus {
 /// `ImmSetConversionStatus(入力文脈, 変換の方式, 文の方式)`。NULL は FALSE と ERROR_INVALID_HANDLE。
 ///
 /// # 契約
-/// - 順序: 状態を書いてから知らせる @test(sake::guests imestatus_matches_japanese_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
+/// - 順序: 状態を書いてから知らせる @test(sake::guests japan::imestatus::the_japanese_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
 pub enum ImmSetConversionStatus {}
 
 impl Operation for ImmSetConversionStatus {
@@ -147,7 +147,7 @@ impl Operation for ImmSetConversionStatus {
 ///
 /// # 契約
 /// - 拒む: 1252 の Windows の NULL でない入力文脈と、既定の他の入力文脈
-/// - 後: 知らせてから TRUE @test(sake::guests imestatus_matches_japanese_windows)
+/// - 後: 知らせてから TRUE @test(sake::guests japan::imestatus::the_japanese_host_matches_windows)
 pub enum ImmSetCompositionFontA {}
 
 impl Operation for ImmSetCompositionFontA {

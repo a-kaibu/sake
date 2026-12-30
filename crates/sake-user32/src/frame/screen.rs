@@ -38,7 +38,7 @@ const fn least() -> Size<i32> {
 /// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。
 ///
 /// # 契約
-/// - 後: [`core::min_max_words`] の語の並び @test(the_frame_scenario_translated_matches_windows)
+/// - 後: [`core::min_max_words`] の語の並び @test(sake::translated guest::frame::the_translated_run_matches_windows)
 #[must_use]
 pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
     let limits = core::Limits { min: least(), max: Size { width: MAX_TRACK.0, height: MAX_TRACK.1 } };
@@ -53,7 +53,7 @@ pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 40 バイトでなければ `None`
 /// - 後: [`super::track`] の長方形の、幅を SM_CXMINTRACK 以上、高さを SM_CYMINTRACK 以上にしたもの (左上は同じ) @test(sake::guests movequiet::the_default_host_matches_windows) @kani(user_tracked_floor)
-/// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::frame::the_translated_run_matches_windows)
 #[must_use]
 pub fn tracked(rect: Rect, info: &[u8]) -> Option<Rect> {
     super::track(rect, info).map(floored)
