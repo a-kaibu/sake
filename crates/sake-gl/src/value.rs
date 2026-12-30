@@ -97,6 +97,7 @@ mod tests {
         assert_eq!([Value::Int(16_777_217), Value::Bool(true), Value::Color(0.5)].map(Value::float), [16_777_216.0, 1.0, 0.5]);
         assert_eq!([2.5, -2.5, 3.75, -0.25].map(|v| Value::Cut(v).integer()), [2, -2, 3, 0]);
         assert_eq!([0.5, -1.5, 2.5, -3e9].map(|v| Value::Wrapped(v).integer()), [1, -2, 3, 1_294_967_296]);
+        assert_eq!([1e10, 1e20, -1e20, f32::INFINITY, f32::NAN].map(|v| Value::Wrapped(v).integer()), [0x540b_e400, 0, 0, 0, 0]);
         assert_eq!([Value::Int(16_777_217), Value::Bool(false), Value::Float(0.1)].map(Value::double), [16_777_217.0, 0.0, f64::from(0.1f32)]);
         assert_eq!([Value::Int(0), Value::Float(0.1), Value::Color(0.0), Value::Bool(true)].map(Value::boolean), [false, true, false, true]);
     }
