@@ -1,43 +1,27 @@
-//! 名前の指すファイルかディレクトリを調べる関数 (kernel32 の `GetFileAttributesA`・`GetFileAttributesW` と、GetFileAttributesExW・
-//! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
-
+//! 名前の指すファイルかディレクトリを調べる関数の口。処理は [`sake_winfiles::looking`] にある。
 
 use sake::win::step;
-use sake_kernel32_core::pipe::naming as pipes;
 use sake::win::ctx::Ctx;
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Create, HostPath, OpenHow, StorageError};
-use sake::win::api::{Api, api, unsupported};
-use sake::win::cases::Kernel32Case;
+use sake::win::api::{Api, api};
 use sake::win::error::WinError;
 use sake::win::Reply;
 use sake::win::kernel32::Kernel32;
-use crate::folders::{Chars, INVALID_FILE_ATTRIBUTES, ROOT_ATTRIBUTES, Spelled, directory_bits, file_bits, part_ending, spelled};
-use sake::win::kernel32::path::{Ending, PathError};
-use sake::win::kernel32::look::{Kind, marks_of_name};
+use sake::win::kernel32::looking::looking;
+use sake::win::kernel32::path::Ending;
+use sake::win::kernel32::look::Kind;
+use sake_winfiles::looking::{self as looked, get_file_attributes_a, get_file_attributes_w};
+pub use sake_winfiles::looking::Seen;
+
+use crate::folders::Chars;
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFileAttributesA", portable get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", portable get_file_attributes_w),
+    api!(Kernel32, "GetFileAttributesA", pure(looking) get_file_attributes_a),
+    api!(Kernel32, "GetFileAttributesW", pure(looking) get_file_attributes_w),
 ];
-
-/// # 契約
-/// - 拒む: `read_path` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES (日本語版 Windows 実機、guest/sjispath.ja-golden の attr.*) @test(sake::guests japan::sjispath::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesA", name.get(), Chars::Ansi)
-}
-
-/// # 契約
-/// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesW", name.get(), Chars::Wide)
-}
 
 /// 名前の引数を調べた結果。
 pub enum Looked {
@@ -49,70 +33,15 @@ pub enum Looked {
     Raise(Reply),
 }
 
-/// 有った名前。
-pub struct Seen {
-    /// 記憶域の道筋。
-    pub(crate) path: HostPath,
-    /// ファイルかディレクトリか。
-    pub(crate) kind: Kind,
-    /// GetFileAttributes の答え。
-    pub attributes: u32,
-}
-
-/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` の、有るものの種類と属性。
+/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` の、有るものの種類と属性 ([`looked::look`])。
 ///
-/// # 契約
-/// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋 (C: 以外のドライブの他)、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 無いドライブと、現在のディレクトリとつないで MAX_PATH を超える名前は ERROR_PATH_NOT_FOUND。根は隠し・システム・ディレクトリ、ディレクトリは [`directory_bits`]、ファイルは [`file_bits`] の属性。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー @test(sake::guests attrex::the_default_host_matches_windows) @test(sake::guests attrlong::the_default_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Looked, End>)]
+/// # Errors
+/// [`looked::look`] の拒むもの。
 pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
-    let (path, ending) = match spelled(ctx, api, name, chars)? {
-        Spelled::Name(Ok((path, ending))) => {
-            let ending = part_ending(&path, ending);
-            (path, ending)
-        }
-        Spelled::Name(Err(PathError::Guest(error))) => return Ok(Looked::Fail(error)),
-        // この機械には C: しか無い (GetDriveTypeA も他のドライブを無いと答える)。長すぎる名前も途中が無いのと同じに答える。
-        Spelled::Name(Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC | Kernel32Case::NameOverMaxPath))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
-        Spelled::Name(Err(PathError::Unsupported(case))) => return Err(unsupported(api, case)),
-        Spelled::Raise(reply) => return Ok(Looked::Raise(reply)),
-    };
-    if path.parts().is_empty() {
-        return Ok(Looked::There(Seen { path, kind: Kind::Directory, attributes: ROOT_ATTRIBUTES }));
-    }
-    let kind = match kind_of(ctx, &path, ending)? {
-        Ok(kind) => kind,
-        Err(error) => return Ok(Looked::Fail(error)),
-    };
-    let marks = marks_of_name(ctx, &path.folded());
-    let attributes = match kind {
-        Kind::File => file_bits(marks),
-        Kind::Directory => directory_bits(marks),
-    };
-    Ok(Looked::There(Seen { path, kind, attributes }))
-}
-
-/// A 版か W 版の GetFileAttributes。
-///
-/// # 契約
-/// - 拒む: [`look`] の拒むもの
-/// - 後: パイプの名前は [`crate::pipe::named::look`] の答え @test(sake::guests npopen::the_default_host_matches_windows)。有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(sake::guests japan::sjispath::the_japanese_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
-fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
-    let pipe = match pipes::open::look(ctx, Va::new(name), chars) {
-        Ok(pipe) => pipe,
-        Err(halt) => return step::halted(api, ctx.at(), halt),
-    };
-    if let Some(answer) = pipe {
-        return match answer {
-            Ok(attributes) => Ok(Reply::Return(attributes)),
-            Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-        };
-    }
-    match look(ctx, api, name, chars)? {
-        Looked::There(seen) => Ok(Reply::Return(seen.attributes)),
-        Looked::Fail(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-        Looked::Raise(reply) => Ok(reply),
+    match looked::look(looking(ctx), Va::new(name), chars) {
+        Ok(Ok(seen)) => Ok(Looked::There(seen)),
+        Ok(Err(error)) => Ok(Looked::Fail(error)),
+        Err(halt) => step::halted(api, ctx.at(), halt).map(Looked::Raise),
     }
 }
 

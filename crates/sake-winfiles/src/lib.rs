@@ -7,6 +7,7 @@ pub mod files;
 pub mod info;
 pub mod locking;
 pub mod longname;
+pub mod looking;
 pub mod marking;
 pub mod path;
 pub mod opening;

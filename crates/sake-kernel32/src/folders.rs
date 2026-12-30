@@ -31,7 +31,6 @@ use crate::path::resolve_wide;
 use kome::ProcessId;
 use sake::guest::Va;
 use sake::text::Wide;
-use sake::svc::attributes;
 pub(crate) use sake_winfiles::info::layout::{directory_bits, file_bits};
 
 /// ディレクトリとファイルを作る・消す関数。
@@ -46,20 +45,8 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "SetCurrentDirectoryW", pure(changing_view) set_current_directory_w),
 ];
 
-/// ディレクトリの属性。
-pub(crate) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;
-
 /// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
-pub(super) const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
-
-/// FILE_ATTRIBUTE_HIDDEN。
-const FILE_ATTRIBUTE_HIDDEN: u32 = attributes::HIDDEN;
-
-/// FILE_ATTRIBUTE_SYSTEM。
-const FILE_ATTRIBUTE_SYSTEM: u32 = attributes::SYSTEM;
-
-/// 属性を得られなかった。
-pub(crate) const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
+pub(super) use sake_winfiles::looking::ROOT_ATTRIBUTES;
 
 /// ゲストの名前を読んで記憶域の道筋にした結果。
 pub enum Named {
