@@ -3,6 +3,7 @@
 use sake_geom::Size;
 use sake_winapi::error::WinError;
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 

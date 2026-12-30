@@ -70,11 +70,33 @@ fn refused(case: Gdi32Case) -> Halt {
     Halt::Refused(case.into())
 }
 
-/// 表を変えた結果。
+/// 表を変えた結果。返すメモリがあるのは、最後のエラーを変えない答えだけ。
+#[must_use]
+#[derive(Debug)]
+pub enum Changed {
+    /// このまま答える。
+    Answered(Answer),
+    /// メモリを返してから、値を答える。
+    Freed {
+        /// 関数の戻り値。
+        value: u32,
+        /// 返すメモリの番地。
+        bases: Vec<Va>,
+    },
+}
+
+impl Changed {
+    /// 値 `value` を、返すメモリ `bases` を返してから答える。
+    pub const fn freed(value: u32, bases: Vec<Va>) -> Self {
+        Self::Freed { value, bases }
+    }
+}
+
+/// 消した結果。
 #[must_use]
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Changed {
-    /// 関数の戻り値。
+pub struct Deleted {
+    /// `DeleteObject` の戻り値。
     pub value: u32,
     /// 返すメモリの番地。
     pub bases: Vec<Va>,
@@ -85,8 +107,8 @@ pub struct Changed {
 /// # Errors
 ///
 /// DC のハンドル、DC に選んであるパレット、測っていない消し方。
-pub fn delete(table: &mut dyn Table, object: Hgdi) -> Result<Changed, Halt> {
-    let done = |value| Changed { value, bases: Vec::new() };
+pub fn delete(table: &mut dyn Table, object: Hgdi) -> Result<Deleted, Halt> {
+    let done = |value| Deleted { value, bases: Vec::new() };
     Ok(match table.deletion(object) {
         Deletion::Refuse(case) => return Err(refused(case)),
         Deletion::Missing => done(FALSE),
@@ -100,8 +122,8 @@ pub fn delete(table: &mut dyn Table, object: Hgdi) -> Result<Changed, Halt> {
             done(TRUE)
         }
         // 閉じた WMF は画素のメモリを持たない。
-        Deletion::Destroy => Changed { value: FALSE, bases: table.discard(object).into_iter().collect() },
-        Deletion::Remove => Changed { value: TRUE, bases: table.discard(object).into_iter().collect() },
+        Deletion::Destroy => Deleted { value: FALSE, bases: table.discard(object).into_iter().collect() },
+        Deletion::Remove => Deleted { value: TRUE, bases: table.discard(object).into_iter().collect() },
     })
 }
 
@@ -109,13 +131,15 @@ pub fn delete(table: &mut dyn Table, object: Hgdi) -> Result<Changed, Halt> {
 pub trait Frees {
     /// 引数の組。
     type Args: PortableArgs;
+    /// 借りる表。
+    type Table: ?Sized + 'static;
 
     /// 表を変え、戻り値と返すメモリを渡す。
     ///
     /// # Errors
     ///
     /// 答えずに止まる訳。
-    fn change(table: &mut dyn Table, args: Self::Args) -> Result<Changed, Halt>;
+    fn change(table: &mut Self::Table, args: Self::Args) -> Result<Changed, Halt>;
 }
 
 /// [`Frees`] の関数の一手: 表を変え、返すメモリがあれば返してから答える。
@@ -123,13 +147,15 @@ pub struct Freeing<F>(PhantomData<F>);
 
 impl<F: Frees> Operation for Freeing<F> {
     type Args = F::Args;
-    type State<'a> = &'a mut dyn Table;
+    type State<'a> = &'a mut F::Table;
     type Ask = Unmap;
     type Next = Unmapped;
 
     fn start(table: Self::State<'_>, args: Self::Args) -> Result<Step<Unmap, Unmapped>, Halt> {
-        let Changed { value, bases } = F::change(table, args)?;
-        Ok(answered(value, bases))
+        Ok(match F::change(table, args)? {
+            Changed::Answered(answer) => Step::Done(answer),
+            Changed::Freed { value, bases } => answered(value, bases),
+        })
     }
 
     fn resume(_: Self::State<'_>, next: Unmapped, (): ()) -> Result<Step<Unmap, Unmapped>, Halt> {
@@ -146,9 +172,11 @@ pub struct DeleteObject;
 
 impl Frees for DeleteObject {
     type Args = (Hgdi,);
+    type Table = dyn Table;
 
-    fn change(table: &mut dyn Table, (object,): Self::Args) -> Result<Changed, Halt> {
-        delete(table, object)
+    fn change(table: &mut Self::Table, (object,): Self::Args) -> Result<Changed, Halt> {
+        let Deleted { value, bases } = delete(table, object)?;
+        Ok(Changed::freed(value, bases))
     }
 }
 
@@ -173,13 +201,14 @@ pub struct RestoreDc;
 
 impl Frees for RestoreDc {
     type Args = (Hdc, Number);
+    type Table = dyn Table;
 
-    fn change(table: &mut dyn Table, (dc, level): Self::Args) -> Result<Changed, Halt> {
+    fn change(table: &mut Self::Table, (dc, level): Self::Args) -> Result<Changed, Halt> {
         let dc = Hgdi(dc.0);
         if dc.0 == 0 || table.is_dead_dc(dc) {
-            return Ok(Changed { value: FALSE, bases: Vec::new() });
+            return Ok(Changed::Answered(Answer::new(FALSE)));
         }
         let restored = table.restore_dc(dc, level.0.cast_signed()).ok_or_else(|| refused(Gdi32Case::NotDc))?;
-        Ok(Changed { value: u32::from(restored), bases: table.orphans() })
+        Ok(Changed::freed(u32::from(restored), table.orphans()))
     }
 }

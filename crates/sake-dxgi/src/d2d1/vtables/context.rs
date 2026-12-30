@@ -1,5 +1,7 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::window::hosted;
+use sake_d2d1_core::hosted::CreateCompatibleRenderTarget;
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
@@ -14,7 +16,6 @@ use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
-use crate::d2d1::target::create_compatible_render_target;
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::state::view::drawing;
@@ -47,7 +48,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", create_compatible_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", narrow step(hosted) CreateCompatibleRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1DeviceContext::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawLine", narrow pure(painter) paint_calls::draw_line)),
