@@ -10,6 +10,7 @@ use crate::error::GlError;
 use crate::memory::{Batch, Places};
 use crate::shared::Shared;
 
+mod issue;
 #[cfg(test)]
 pub(crate) mod testing;
 

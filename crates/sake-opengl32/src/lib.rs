@@ -24,7 +24,6 @@ mod lighting;
 mod lists;
 pub(crate) mod needs;
 mod images;
-mod maps;
 mod multi;
 mod orders;
 pub(crate) mod paint;
@@ -139,7 +138,6 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &layers::APIS,
     &lighting::APIS,
     &lists::APIS,
-    &maps::APIS,
     &paint::APIS,
     &query::APIS,
     &shapes::APIS,
