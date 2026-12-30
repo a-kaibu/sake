@@ -13,4 +13,3 @@
 //! 読み方は [`sake::win::kernel32::path`] にある。
 
 pub use sake::win::kernel32::path::{Search, absent_device, current_name, current_units, encode_name, encode_units, ntfs_order, resolve_wide, search, search_units, terminated};
-pub(super) use sake::win::kernel32::path::answer_units;
