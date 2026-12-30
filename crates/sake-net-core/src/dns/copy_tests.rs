@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::word::Word;
 
 use super::{Converting, Folding, MOST_STRINGS, Placement, Rule, Slot, Strings, Text, Typed, View, decode, head_length, leftovers, shape};
 
@@ -18,13 +19,15 @@ fn view(kind: u16, name: &str, data: Vec<u8>) -> View {
 
 proptest! {
     #[test]
-    fn shapes_read_only_the_head(kind in prop_oneof![0u16..60, Just(249u16), Just(250), Just(0xFF02)], length in any::<u16>(), head in prop::collection::vec(any::<u8>(), 0..40)) {
-        let head: Vec<u8> = head.into_iter().take(head_length(kind)).collect();
-        if let Some(shaped) = shape(Typed { kind, length }, &head) {
+    fn shapes_read_only_the_head(kind in prop_oneof![0u16..60, Just(249u16), Just(250), Just(0xFF02)], length in any::<u16>(), head in prop::collection::vec(any::<u8>(), 0..60), wide: bool) {
+        let width = if wide { Word::Wide } else { Word::Narrow };
+        let pointer = if wide { 8 } else { 4 };
+        let head: Vec<u8> = head.into_iter().take(head_length(kind, width)).collect();
+        if let Some(shaped) = shape(Typed { kind, length, width }, &head) {
             for slot in &shaped.slots {
                 let end = match *slot {
                     Slot::Bytes { at, length } => at.saturating_add(length),
-                    Slot::Text { at, .. } | Slot::Buffer { at, .. } => at.saturating_add(4),
+                    Slot::Text { at, .. } | Slot::Buffer { at, .. } => at.saturating_add(pointer),
                 };
                 prop_assert!(end <= shaped.used());
             }
@@ -60,10 +63,11 @@ proptest! {
     }
 
     #[test]
-    fn records_equal_themselves_and_ignore_the_ttl(kind in 1u16..60, data in prop::collection::vec(any::<u8>(), 36..40), ttl in any::<u32>(), reserved in any::<u32>(), section in 0u32..8) {
+    fn records_equal_themselves_and_ignore_the_ttl(kind in 1u16..60, data in prop::collection::vec(any::<u8>(), 52..56), ttl in any::<u32>(), reserved in any::<u32>(), section in 0u32..8, wide: bool) {
+        let width = if wide { Word::Wide } else { Word::Narrow };
         prop_assume!(!matches!(kind, 13 | 16 | 19 | 20));
-        let head: Vec<u8> = data.iter().copied().take(head_length(kind)).collect();
-        let shaped = shape(Typed { kind, length: 36 }, &head).ok_or_else(|| TestCaseError::reject("多すぎる文字列"))?;
+        let head: Vec<u8> = data.iter().copied().take(head_length(kind, width)).collect();
+        let shaped = shape(Typed { kind, length: 36, width }, &head).ok_or_else(|| TestCaseError::reject("多すぎる文字列"))?;
         let mut first = view(kind, "a.example", data);
         first.texts = vec![Some(b"t.example".to_vec()); shaped.slots.len()];
         let mut second = first.clone();
@@ -110,7 +114,7 @@ proptest! {
 
     #[test]
     fn copies_keep_the_header_and_convert_strings(flags in any::<u32>(), ttl in any::<u32>(), name in prop::option::of("[a-z]{1,8}"), target in "[a-z]{1,8}", at in 0x1000u32..0x2000) {
-        let shaped = shape(Typed { kind: 5, length: 4 }, &[]).ok_or_else(|| TestCaseError::reject("CNAME の形"))?;
+        let shaped = shape(Typed { kind: 5, length: 4, width: Word::Narrow }, &[]).ok_or_else(|| TestCaseError::reject("CNAME の形"))?;
         let source = View { kind: 5, length: 4, flags, ttl, reserved: 3, name: name.as_ref().map(|name| name.as_bytes().to_vec()), data: vec![0; 4], texts: vec![Some(target.as_bytes().to_vec())], buffers: Vec::new() };
         let copied = CONVERTING.copy(&source, &shaped, Strings::Utf8, Strings::Utf8).ok_or_else(|| TestCaseError::fail("写せる"))?;
         prop_assert_eq!(copied.flags, flags & 0x1_0007 | 2 << 3 | 0x1000);

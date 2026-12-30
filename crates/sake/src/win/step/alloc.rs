@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake_save::Save;
-use sake_winapi::alloc::{Allocate, Release};
+use sake_winapi::alloc::{Allocate, Heap, Heaped, Release};
 
 use super::{Arrived, Carried, Carry, Keep};
 use crate::end::End;
@@ -40,5 +40,27 @@ impl<D: DllState> Carry<D> for Release {
 
     fn received(_: Arrived<'_>) -> Result<bool, End> {
         Err(state("その場で済むブロックの頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl<D: DllState> Carry<D> for Heap {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Heaped, N>, End> {
+        let done = match self {
+            Self::Take(size) => Heaped::Block(ctx.heap_alloc(size)?),
+            Self::Free(block) => Heaped::Freed(ctx.heap_free(block)),
+            Self::Size(block) => Heaped::Size(ctx.heap_size(block)),
+            Self::Resize { block, size } => {
+                if ctx.heap_size(block).is_none() {
+                    Heaped::Foreign
+                } else {
+                    Heaped::Block(ctx.heap_resize(sake_geom::Span { start: block, len: size })?)
+                }
+            }
+        };
+        Ok(Carried::Now(done, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Heaped, End> {
+        Err(state("その場で済むヒープの頼みに、後からの知らせが届いた"))
     }
 }

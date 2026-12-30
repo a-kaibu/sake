@@ -22,7 +22,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use crate::folders::{Chars, Out, read_text, write_name};
+use crate::directories::{Out, write_name};
+use crate::folders::{Chars, read_text};
 use crate::look::kind_of;
 use crate::lookup::ansi;
 use sake::win::kernel32::path::{COLON, DOT, PathError, ending_of, separator};
@@ -160,7 +161,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, form
 /// - 後: 長い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    answer(ctx, "GetLongPathNameA", Chars::Ansi, Form::Long, name.get(), Out { buffer: buffer.get(), size: size.0 })
+    answer(ctx, "GetLongPathNameA", Chars::Ansi, Form::Long, name.get(), Out { buffer, size: size.0 })
 }
 
 /// `GetLongPathNameW(名前, 入れ物, 大きさ)`。
@@ -170,7 +171,7 @@ fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (
 /// - 後: 長い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    answer(ctx, "GetLongPathNameW", Chars::Wide, Form::Long, name.get(), Out { buffer: buffer.get(), size: size.0 })
+    answer(ctx, "GetLongPathNameW", Chars::Wide, Form::Long, name.get(), Out { buffer, size: size.0 })
 }
 
 /// `GetShortPathNameA(名前, 入れ物, 大きさ)`。
@@ -180,7 +181,7 @@ fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (
 /// - 後: 短い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    answer(ctx, "GetShortPathNameA", Chars::Ansi, Form::Short, name.get(), Out { buffer: buffer.get(), size: size.0 })
+    answer(ctx, "GetShortPathNameA", Chars::Ansi, Form::Short, name.get(), Out { buffer, size: size.0 })
 }
 
 /// `GetShortPathNameW(名前, 入れ物, 大きさ)`。
@@ -190,5 +191,5 @@ fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): 
 /// - 後: 短い形の [`answer`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_short_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    answer(ctx, "GetShortPathNameW", Chars::Wide, Form::Short, name.get(), Out { buffer: buffer.get(), size: size.0 })
+    answer(ctx, "GetShortPathNameW", Chars::Wide, Form::Short, name.get(), Out { buffer, size: size.0 })
 }

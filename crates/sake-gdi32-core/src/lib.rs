@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod advances;
 pub mod baseunits;
+pub mod bitmapbits;
 pub mod blend;
 pub mod blt;
 pub mod brushing;
