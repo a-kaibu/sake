@@ -67,7 +67,7 @@ proptest! {
                     Some(reporting.invoke)
                 }
                 Need::Call(invoke) => Some(invoke),
-                Need::Face(_) | Need::Discard(_) | Need::Blob(_) | Need::Fill { .. } => return Err(TestCaseError::fail("塗りに要らない頼み")),
+                Need::Face(_) | Need::Discard(_) | Need::Blob(_) | Need::Fill { .. } | Need::Read(_) | Need::Resource { .. } => return Err(TestCaseError::fail("塗りに要らない頼み")),
             };
             if let Some(invoke) = invoke {
                 if invoke.target == FUNCTION {

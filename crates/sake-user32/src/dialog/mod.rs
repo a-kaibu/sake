@@ -67,9 +67,6 @@ use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
 
-/// コンボボックスの中の Edit の右の余白 (開くボタンの幅を含む)。
-const COMBO_EDIT_RIGHT: i32 = control::COMBO_EDIT_MARGIN + control::SM_CXVSCROLL;
-
 /// ダイアログの関数。
 pub static APIS: [Api; 11] = [
     row!(User32, "DialogBoxParamA", narrow step(open::none) DialogBoxParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
@@ -91,8 +88,6 @@ const RT_DIALOG: u16 = 5;
 const DS_FIXEDSYS: u32 = 0x0008;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
-/// WS_EX_NOPARENTNOTIFY。
-const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// DWLP_MSGRESULT。
 const DWLP_MSGRESULT: usize = 0;
 /// DWLP_DLGPROC。

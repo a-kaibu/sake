@@ -30,8 +30,9 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 fn sharing_view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> sharing::State<'a> {
     let process = ctx.process();
     let (gdiplus, _, _, env) = ctx.layers();
+    let running = gdiplus.running != 0;
     let (made, brushes, images) = gdiplus.objects.sharing_shelf();
-    sharing::State { made, brushes, images, sheets: &mut gdiplus.sheets, pixels: &mut gdiplus.pixels, guest: Guest::new(env, process) }
+    sharing::State { running, made, brushes, images, sheets: &mut gdiplus.sheets, pixels: &mut gdiplus.pixels, guest: Guest::new(env, process) }
 }
 
 /// 筆の関数。

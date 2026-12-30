@@ -1,7 +1,5 @@
 //! プロパティシートが使うメッセージと様式の番号。
 
-
-pub(super) const API: &str = "PropertySheetA";
 /// PSH_USECALLBACK。
 pub(super) const PSH_USECALLBACK: u32 = 0x0100;
 /// PSCB_INITIALIZED。

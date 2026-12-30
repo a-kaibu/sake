@@ -30,7 +30,7 @@ use crate::status::{Answer, Status};
 
 mod held;
 
-pub(crate) use held::{leave_sheet, fresh_plane, pixel_block, open_sheet, sole_sheet};
+pub(crate) use held::{fresh_plane, open_sheet};
 
 use sake_gdiplus_core::image::create::MOST_SIDE;
 
@@ -38,11 +38,6 @@ use sake_gdiplus_core::image::create::MOST_SIDE;
 pub(crate) trait Placed {
     /// 行 `y` の、横 `x` 番目の画素を含むバイトの番地と、そのバイトの中で前にある画素の数。
     fn place(&self, x: u32, y: u32) -> (Va, u32);
-
-    /// [`Placed::place`] を画素の位置で受ける。
-    fn placed(&self, at: Point<u32>) -> (Va, u32) {
-        self.place(at.x, at.y)
-    }
 }
 
 impl Placed for Plane {
@@ -52,7 +47,7 @@ impl Placed for Plane {
     }
 }
 
-pub(crate) use sake_gdiplus_core::image::sheets::{Loan, Sheet, Sheets, Source};
+pub(crate) use sake_gdiplus_core::image::sheets::{Sheet, Sheets, Source};
 
 /// 番号 `key` の画素が表に無いときの失敗。
 pub(crate) const fn lost() -> End {

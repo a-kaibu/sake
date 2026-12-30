@@ -21,6 +21,7 @@ pub mod gradient_get;
 pub mod gradient_set;
 pub mod line;
 pub mod line_set;
+pub mod make;
 pub mod sharing;
 pub mod solid;
 pub mod texture;

@@ -32,7 +32,7 @@ use super::ctx::{Ctx, DllState, SetsLastError, alone};
 use super::leaf::Loans;
 use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
-pub use called::Called;
+pub use called::{Called, arrived};
 pub use stacked::begin_stacked;
 pub use memory::unfaulted;
 pub(in crate::win) use memory::{stopped, touched};
@@ -98,6 +98,14 @@ pub enum Carried<R, N> {
 pub struct Keep<N> {
     api: &'static Api,
     next: N,
+}
+
+impl<N> Keep<N> {
+    /// この続きの関数の名前。扱わない場合の知らせに使う。
+    #[must_use]
+    pub const fn api(&self) -> &'static str {
+        self.api.name
+    }
 }
 
 impl<N: Save + Clone + Debug + 'static> Keep<N> {

@@ -6,7 +6,6 @@
 use sake_ordered::BTreeMap;
 
 use kome::IoId;
-use sake::guest::Va;
 use sake::win::leaf::{Reads, enter};
 use sake_save::Save;
 use sake_d3dx9_core::font::Fonts;
@@ -31,6 +30,7 @@ mod math;
 mod needs;
 mod resource;
 mod profile;
+mod reading;
 mod texture;
 
 
@@ -43,8 +43,8 @@ pub struct D3dx9 {
     stacks: sake_d3dx9_core::calls::Stacks,
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
     names: u32,
-    /// 画像のファイルの読み込みと、答えを書く先。
-    image_reads: BTreeMap<IoId, Va>,
+    /// core の処理の頼みのファイルの読み込み。
+    reads: BTreeMap<IoId, reading::Parked>,
     /// テクスチャにする画像のファイルの読み込み。
     texture_reads: BTreeMap<IoId, file::Reading>,
     /// 面に読み込む画像のファイルの読み込み。
@@ -71,10 +71,14 @@ const READS: Reads = Reads {
         } else if ctx.dll().surface_reads.contains_key(&read.io) {
             load::settled(&mut ctx, read)
         } else {
-            image::settled(&mut ctx, read)
+            reading::settled(&mut ctx, read)
         }
     },
     resumed: Some(|loans, process, at, io| {
+        let parked = enter::<D3dx9>(&mut *loans, (&mut *process.0, &mut *process.1), at)?.dll_mut().reads.remove(&io);
+        if let Some(reading::Parked { resume, bytes }) = parked {
+            return sake::win::step::arrived(resume, loans, process, at, &[bytes]).map(Some);
+        }
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
         match file::resumed(&mut ctx, io)? {
             Some(reply) => Ok(Some(reply)),
@@ -83,7 +87,7 @@ const READS: Reads = Reads {
     }),
     forget: |loans, win, io| {
         if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
-            d3dx9.image_reads.remove(&io);
+            d3dx9.reads.remove(&io);
             d3dx9.texture_reads.remove(&io);
             d3dx9.surface_reads.remove(&io);
         }

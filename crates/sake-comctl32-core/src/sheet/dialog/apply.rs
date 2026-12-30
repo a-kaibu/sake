@@ -1,0 +1,107 @@
+//! 適用と、開いたままのシートへの問い合わせ (PSM_CHANGED・PSM_GETCURRENTPAGEHWND)。
+
+use sake_save::Save;
+
+use super::messages::{APPLY_ID, BM_SETSTYLE, DM_SETDEFID, DWLP_MSGRESULT, IDOK, SWP_NOMOVE, SWP_NOSIZE};
+use super::{Closing, Export, Notice, Procedure, Sheets, Told, activation, call, closing, done, open_of, refused, value};
+use super::{After, Frame};
+use crate::cases::Comctl32Case;
+
+/// 呼んだ関数の戻りを待つ段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Stage {
+    /// 適用の PSN_KILLACTIVE が戻った。
+    Checking { closing: Closing },
+    /// 適用の PSN_APPLY が戻った。
+    Committing { closing: Closing },
+    /// 適用の後、適用のボタンの GetDlgItem が戻った。
+    Settling { closing: Closing },
+    /// 適用のボタンを EnableWindow で使えなくした。
+    Settled { closing: Closing },
+    /// 適用の後のシートへの DM_SETDEFID が戻った。
+    Redefaulted { closing: Closing },
+    /// 適用の後の知らせ (-211) が戻った。シートは開いたまま。
+    Kept { closing: Closing },
+    /// PSHNOTIFY を返した。
+    Returned,
+    /// PSM_CHANGED の適用のボタンの GetDlgItem が戻った。
+    Changing,
+    /// 適用のボタンを EnableWindow で使えるようにした。
+    Changed,
+    /// PSM_GETCURRENTPAGEHWND の答えを SetWindowLongA で置いた。
+    Answered,
+    /// 適用の後の見せ直しで、ページへの DM_SETDEFID が戻った。
+    Reactivated { closing: Closing },
+    /// 適用の後、今のページを SetWindowPos で一番上にした。
+    Raised { frame: Frame },
+    /// 適用のボタンへの BM_SETSTYLE が戻った。
+    Unstyled { closing: Closing, button: u32 },
+}
+
+/// 呼んだ関数が戻った後の `stage` を続ける。
+///
+/// # 契約
+/// - 拒む: 測っていない形
+/// - 後: 次の呼び出し @test(sake::guests sheetapply::the_default_host_matches_windows)
+pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
+    if stage == Stage::Returned {
+        return done(0);
+    }
+    let result = value(reply)?;
+    match stage {
+        Stage::Checking { closing } => {
+            closing::accepted(result)?;
+            closing::tell(state, Vec::new(), closing, Notice::ApplyNow, Stage::Committing { closing })
+        }
+        Stage::Committing { closing } => {
+            closing::accepted(result)?;
+            // 二つ以上のページを作ったシートの適用は測っていない。
+            if open_of(state.sheets, closing.hwnd)?.pages.iter().filter(|page| page.window != 0).count() > 1 {
+                return Err(refused(Comctl32Case::SheetPages));
+            }
+            if let Some(open) = state.sheets.get_mut(&closing.hwnd) {
+                open.applied = true;
+            }
+            call(Export::Item, vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
+        }
+        // 使えなくする前に、既定のボタンの様式を外して描き直させる (guest/sheetapply.golden の適用のボタンの BM_SETSTYLE)。
+        Stage::Settling { closing } => call(Export::Send, vec![result, BM_SETSTYLE, 0, 1], Stage::Unstyled { closing, button: result }),
+        Stage::Unstyled { closing, button } => call(Export::Enable, vec![button, 0], Stage::Settled { closing }),
+        Stage::Settled { closing } => call(Export::Send, vec![closing.hwnd, DM_SETDEFID, IDOK, 0], Stage::Redefaulted { closing }),
+        Stage::Redefaulted { closing } => {
+            // 適用の後は、開いた時と同じ順で今のページを見せ直す。
+            let shown = open_of(state.sheets, closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+            let frame = Frame { after: After::Applying { closing }, ..shown };
+            call(Export::Position, vec![frame.page, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE], Stage::Raised { frame })
+        }
+        Stage::Raised { frame } => activation::activate(Vec::new(), frame),
+        Stage::Kept { closing } => super::give_back(vec![(closing.header, "適用の PSHNOTIFY")], Stage::Returned),
+        Stage::Changing => call(Export::Enable, vec![result, 1], Stage::Changed),
+        Stage::Answered => done(1),
+        Stage::Reactivated { closing } => closing::tell(state, Vec::new(), closing, Notice::Applied, Stage::Kept { closing }),
+        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
+        Stage::Changed | Stage::Returned => done(0),
+    }
+}
+
+/// PSM_CHANGED(`page`): 適用のボタンを使えるようにする。
+///
+/// # 契約
+/// - 拒む: 開いていないシートと、今のページの他の番号
+/// - 後: 適用のボタンの GetDlgItem @test(sake::guests sheetapply::the_default_host_matches_windows)
+pub(super) fn changed(state: &Sheets<'_>, hwnd: u32, page: u32) -> Procedure {
+    if open_of(state.sheets, hwnd)?.page != page {
+        return Err(refused(Comctl32Case::SheetMessage));
+    }
+    call(Export::Item, vec![hwnd, APPLY_ID], Stage::Changing)
+}
+
+/// PSM_GETCURRENTPAGEHWND: 今のページをメッセージの答えに置く。
+///
+/// # 契約
+/// - 拒む: 開いていないシート
+/// - 後: DWLP_MSGRESULT への SetWindowLongA @test(sake::guests sheetapply::the_default_host_matches_windows)
+pub(super) fn current(state: &Sheets<'_>, hwnd: u32) -> Procedure {
+    let page = open_of(state.sheets, hwnd)?.page;
+    call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, page], Stage::Answered)
+}

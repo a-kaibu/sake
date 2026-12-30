@@ -82,6 +82,7 @@ impl Carry<Comctl32> for Request {
                     Library::User32 => Dll::User32,
                     Library::Gdi32 => Dll::Gdi32,
                     Library::Uxtheme => Dll::Uxtheme,
+                    Library::Sakeuser32 => Dll::Sakeuser32,
                 };
                 return needs::call(ctx, (dll, function.name()), args, keep);
             }

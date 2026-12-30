@@ -153,3 +153,4 @@ pub mod template;
 mod proofs;
 #[cfg(test)]
 mod tests;
+pub mod dialog;
