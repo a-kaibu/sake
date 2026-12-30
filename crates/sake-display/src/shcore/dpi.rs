@@ -14,7 +14,7 @@ use sake_user32::monitors::PRIMARY;
 
 /// 画面の DPI の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shcore, "GetDpiForMonitor", get_dpi_for_monitor),
+    api!(Shcore, "GetDpiForMonitor", portable get_dpi_for_monitor),
 ];
 
 /// MDT_EFFECTIVE_DPI。

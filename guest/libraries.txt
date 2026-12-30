@@ -58,3 +58,5 @@ wintrust
 dbghelp
 sensapi
 wininet
+shcore
+kernel.appcore
