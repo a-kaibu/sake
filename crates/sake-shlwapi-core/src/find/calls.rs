@@ -15,7 +15,7 @@ use core::marker::PhantomData;
 use sake_kernel32_core::codepage::CodePage;
 use sake_save::Save;
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
@@ -23,19 +23,12 @@ use super::First;
 use super::text::{Extent, Found, Piece, find_alone, find_first, find_last, pieces_of_bytes, pieces_of_units};
 use crate::cases::ShlwapiCase;
 use crate::family::Family;
+use crate::view::Texts;
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
-
-/// 探す処理が借りるもの。
-pub struct Searching<'a> {
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-    /// プロセスの ANSI コードページ。
-    pub code_page: CodePage,
-}
 
 /// 関数の働き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,7 +163,7 @@ pub const fn prepared(done: Prepared, sorts_last: bool) -> Option<WinError> {
 }
 
 /// ゲストの文字列 `at` (終わりの 0 まで) を字に分ける。長さ (族の単位の数) も返す。
-fn read_pieces(state: &mut Searching<'_>, family: Family, at: Va) -> Result<(Vec<Piece>, usize), Halt> {
+fn read_pieces(state: &mut Texts<'_>, family: Family, at: Va) -> Result<(Vec<Piece>, usize), Halt> {
     let unreadable = Halt::Refused(ShlwapiCase::UnreadableText.into());
     match family {
         Family::Ansi => {
@@ -190,11 +183,11 @@ pub struct Finding<S>(PhantomData<S>);
 
 impl<S: Search> Operation for Finding<S> {
     type Args = S::Args;
-    type State<'a> = Searching<'a>;
+    type State<'a> = Texts<'a>;
     type Ask = Prepare;
     type Next = Finishing;
 
-    fn start(mut state: Searching<'_>, args: S::Args) -> Result<Step<Prepare, Finishing>, Halt> {
+    fn start(mut state: Texts<'_>, args: S::Args) -> Result<Step<Prepare, Finishing>, Halt> {
         let Request { family, op, text, wanted } = S::request(args);
         if text.get() == 0 || wanted.get() == 0 {
             return Ok(Step::Done(Answer::new(0)));
@@ -240,7 +233,7 @@ impl<S: Search> Operation for Finding<S> {
         Ok(Step::Ask(Prepare { api: S::API, walks, sorts }, Finishing { sorts_last: splits && op == Op::Alone, place }))
     }
 
-    fn resume(_: Searching<'_>, next: Finishing, reply: Prepared) -> Result<Step<Prepare, Finishing>, Halt> {
+    fn resume(_: Texts<'_>, next: Finishing, reply: Prepared) -> Result<Step<Prepare, Finishing>, Halt> {
         let value = match next.place {
             Place::At(place) => place,
             Place::Missing => 0,

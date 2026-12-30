@@ -9,9 +9,8 @@ use sake_dwrite_core::faces::calls::{GetDesignGlyphMetrics, TryGetFontTable, get
 use sake_dwrite_core::faces::{get_glyph_count, get_index, get_type, release_font_table};
 use super::family::givers;
 use sake_dwrite_core::giving::Give;
-use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
-use super::file::get_files;
-use super::font::{create_font_face, get_informational_strings, has_character};
+use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FaceOfFont, FilesOfFace, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
+use sake_dwrite_core::fonts::calls::{GetInformationalStrings, has_character};
 use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get_font_family_model, get_metrics, get_simulations, get_stretch, get_style, get_weight, is_symbol_font};
 use super::outline::get_glyph_run_outline;
 use sake::win::api::{Dll, api};
@@ -96,11 +95,11 @@ pub static IDWRITEFONT3: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFont::GetStyle", pure(collections) get_style)),
         Slot::Api(api!(Dwrite, "IDWriteFont::IsSymbolFont", pure(collections) is_symbol_font)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetFaceNames", step(givers) Give<NamesOfFont>)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetInformationalStrings", get_informational_strings)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetInformationalStrings", step(glyphs) GetInformationalStrings)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetSimulations", pure(collections) get_simulations)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetMetrics", pure(collections) get_metrics)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::HasCharacter", has_character)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::CreateFontFace", create_font_face)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::HasCharacter", pure(glyphs) has_character)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::CreateFontFace", step(givers) Give<FaceOfFont>)),
         Slot::Missing("IDWriteFont1::GetMetrics"),
         Slot::Missing("IDWriteFont1::GetPanose"),
         Slot::Missing("IDWriteFont1::GetUnicodeRanges"),
@@ -123,7 +122,7 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::Release", portable release)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetType", pure(faces) get_type)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetFiles", get_files)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetFiles", step(givers) Give<FilesOfFace>)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetIndex", pure(faces) get_index)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetSimulations", pure(faces) get_simulations)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::IsSymbolFont", pure(faces) is_symbol_font)),

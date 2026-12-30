@@ -3,12 +3,11 @@
 
 mod codes;
 mod guest;
-use codes::DDERR_UNSUPPORTED;
 pub(super) use codes::{DD_OK, E_NOTIMPL, E_OUTOFMEMORY, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_INVALIDRECT, DDERR_SURFACEBUSY, DDERR_NOCOOPERATIVELEVELSET, DDERR_NOEXCLUSIVEMODE, DDERR_PRIMARYSURFACEALREADYEXISTS, DDERR_NOPALETTEATTACHED, DDERR_NOTLOCKED, DDERR_NOTFLIPPABLE, DDERR_NODC, DDERR_DCALREADYCREATED, DDERR_INVALIDCAPS, DDERR_INVALIDPIXELFORMAT, DDERR_NOTFOUND, DDERR_MOREDATA, DDSCL_NORMAL, DDSCL_FULLSCREEN, DDSCL_EXCLUSIVE, DDFLIP_WAIT, DDFLIP_EVEN, DDFLIP_ODD, DDFLIP_NOVSYNC, DDFLIP_INTERVAL2, DDSD_CAPS, DDSD_HEIGHT, DDSD_WIDTH, DDSD_PITCH, DDSD_LINEARSIZE, DDSD_PIXELFORMAT, DDSD_BACKBUFFERCOUNT, DDLOCK_WAIT, DDLOCK_READONLY, DDLOCK_WRITEONLY, DDLOCK_NOSYSLOCK, DDLOCK_DONOTWAIT, DDERR_NOCOLORKEY, DDERR_BLTFASTCANTCLIP, DDERR_NOCLIPLIST, DDERR_NOCLIPPERATTACHED, DDBLTFAST_WAIT, DDCKEY_SRCBLT, DDCKEY_DESTBLT, DDCKEY_COLORSPACE, DDCKEY_DESTOVERLAY, DDCKEY_SRCOVERLAY, DDERR_NOCOLORKEYHW, CO_E_NOTINITIALIZED};
 pub(super) use guest::{read_in, read_words, laid_out, write_words, write_out, read_word, read_rect};
 
 use sake_ddraw_core::palette;
-use sake::win::args::{ComObject, Flags, Param};
+use sake::win::args::{ComObject, Flags};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
 
@@ -22,66 +21,18 @@ use crate::ddraw::Ddraw;
 use sake::win::ole32::com::CLASS_E_NOAGGREGATION;
 use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
-use sake::run::CodePage;
-use sake::win::callback::{Arg, Callback, Then};
 use sake::win::{Reply, state};
 
 use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
 use super::query::surface_from_dc;
 
 /// 実装している ddraw の関数。
-pub static APIS: [Api; 7] = [
-    api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
-    api!(Ddraw, "DirectDrawEnumerateW", direct_draw_enumerate_w),
-    api!(Ddraw, "DirectDrawEnumerateExW", direct_draw_enumerate_ex_w),
+pub static APIS: [Api; 4] = [
     api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
     api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
     api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
     api!(Ddraw, "GetSurfaceFromDC", surface_from_dc),
 ];
-
-/// 最初の表示の装置の説明 (Windows 実機 guest/ddenuma.golden・ddenuma.ja-golden。日本語は CP932 の「プライマリ ディスプレイ ドライバー」)。
-const PRIMARY_ENGLISH: &[u8] = b"Primary Display Driver\0";
-const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\x66\x83\x42\x83\x58\x83\x76\x83\x8c\x83\x43 \x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b\0";
-/// 最初の表示の装置の名前。
-pub(super) const PRIMARY_NAME: &[u8] = b"display\0";
-
-/// DirectDrawEnumerateW。呼び返しを呼ばず、呼び返しが NULL なら DDERR_INVALIDPARAMS、ほかは DDERR_UNSUPPORTED (guest/ddcom.golden)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va)) -> Result<Reply, End>)]
-const fn direct_draw_enumerate_w(_ctx: &mut Ctx<'_, '_, Ddraw>, (callback, _context): (Va, Va)) -> Result<Reply, End> {
-    Ok(Reply::Return(if callback.get() == 0 { E_INVALIDARG } else { DDERR_UNSUPPORTED }))
-}
-
-/// DirectDrawEnumerateExW。引数に関わらず DDERR_UNSUPPORTED (guest/ddcom.golden)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va, Flags)) -> Result<Reply, End>)]
-const fn direct_draw_enumerate_ex_w(_ctx: &mut Ctx<'_, '_, Ddraw>, (_callback, _context, _flags): (Va, Va, Flags)) -> Result<Reply, End> {
-    Ok(Reply::Return(DDERR_UNSUPPORTED))
-}
-
-/// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
-///
-/// # 契約
-/// - 後: 1252 は英語、932 は日本語 @test(sake::guests ddenuma::the_default_host_matches_windows) @kani(ddraw_primary_description)
-pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
-    match page {
-        CodePage::Western => PRIMARY_ENGLISH,
-        CodePage::Japanese => PRIMARY_JAPANESE,
-    }
-}
-
-/// DirectDrawEnumerateA — 最初の表示の装置だけを呼び返しに渡す。
-///
-/// # 契約
-/// - 後: 呼び返しが NULL なら DDERR_INVALIDPARAMS。他は GUID に NULL、プロセスのコードページの言語の説明、名前 display、`context` で一度だけ呼び、その答えに関わらず DD_OK。最後のエラーは変えない @test(sake::guests ddenuma::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Param)) -> Result<Reply, End>)]
-fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (Va, Param)) -> Result<Reply, End> {
-    if callback.get() == 0 {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    let description = primary_description(ctx.core().code_page);
-    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context.0)];
-    Ok(Reply::Call(Callback { target: callback.get(), args, then: Then::Value(DD_OK) }))
-}
 
 pub(super) use super::desc::FX_LEN;
 

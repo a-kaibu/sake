@@ -11,7 +11,7 @@ use sake_ssa::lift::Reach;
 use crate::wide::head::Head;
 use crate::abi::Span;
 use crate::compiler::Passes;
-use crate::region::{Regions, loop_starts};
+use crate::region::{Regions, Selection, loop_selection};
 use super::{Arch, Bounds, Content, Shape};
 
 /// 番地 `start` から翻訳する。
@@ -21,9 +21,9 @@ use super::{Arch, Bounds, Content, Shape};
 /// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、`start` から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
 pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
     let Shape { gate, limit, rounding, regions } = shape;
-    let starts = match regions {
-        Regions::Single => vec![start],
-        Regions::Joined => loop_starts::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
+    let Selection { starts, continuation } = match regions {
+        Regions::Single => Selection::single(start),
+        Regions::Joined => loop_selection::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
     };
     let mut blocks: Vec<Block<I>> = Vec::with_capacity(starts.len());
     for at in starts {
@@ -37,7 +37,7 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
     let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(start.get())).max()?;
     let span = Span { start, bytes: u32::try_from(bytes).ok()? };
     let open = meter.enter(Frame::Phase(Phase::Emit));
-    let wasm = crate::wide::module(head, &blocks);
+    let wasm = crate::wide::joined(head, &blocks, continuation.as_ref());
     meter.leave(open);
     Some(Content { span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
 }

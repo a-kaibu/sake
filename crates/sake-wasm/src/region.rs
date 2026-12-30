@@ -68,31 +68,36 @@ impl<A: PartialEq> Selection<A> {
     }
 }
 
-/// [`chosen`] の領域のうち、入口を回るループのブロックの先頭: 入口と、直接の分岐で入口へ戻れるもの。
+/// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。
 ///
 /// 戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが変える欄の全てを
 /// 書くので、ループの外へ出る所も遅くなる。
 ///
 /// # 契約
-/// - 後: 先頭はアドレスの順に並び、`entry` から始まる。どれも領域の中の分岐で `entry` へ戻れる @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop)
-pub(crate) fn loop_starts<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Vec<A> {
+/// - 後: 先頭はアドレスの順に並び、`entry` から始まる。どれも領域の中の分岐か継続先への復帰で `entry` へ戻れる。継続先が残るのは、継続先が `entry` へ戻れるときだけ @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop) @test(a_wide_loop_with_a_call_is_one_module)
+pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Selection<A> {
     let mut seen: Vec<Outline<A>> = Vec::new();
-    let starts = chosen::<A, P, _>(entry, gate, |at| {
+    let Selection { mut starts, continuation } = chosen::<A, P, _>(entry, gate, |at| {
         let part = outline(at)?;
         seen.push(part);
         Some(part)
-    })
-    .direct_starts();
+    });
     let mut back = vec![entry];
     // 一回で一つ以上増えなければ、もう戻れるブロックは無い。
     for _ in 0..starts.len() {
         for part in &seen {
-            if starts.contains(&part.start) && !back.contains(&part.start) && part.targets().any(|target| back.contains(&target)) {
+            let returns = continuation.as_ref().filter(|plan| plan.returns.contains(&part.start)).map(|plan| plan.target);
+            if starts.contains(&part.start) && !back.contains(&part.start) && part.targets().chain(returns).any(|target| back.contains(&target)) {
                 back.push(part.start);
             }
         }
     }
-    starts.into_iter().filter(|start| back.contains(start)).collect()
+    starts.retain(|start| back.contains(start));
+    let continuation = continuation.filter(|plan| starts.contains(&plan.target)).map(|Continuation { target, mut returns }| {
+        returns.retain(|start| starts.contains(start));
+        Continuation { target, returns }
+    });
+    Selection { starts, continuation }
 }
 
 /// 32 ビットの、入口 `eip` の領域。引数は [`sake_ssa::lift::lift`] と同じ。

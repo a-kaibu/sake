@@ -1,13 +1,14 @@
 //! 手順を進める: 頼むことを行い、手続きへの知らせはゲストの呼び出しとして待つ。
 
 mod finishing;
+use sake_msacm32_core::script::{Shown, Values};
 use self::finishing::finish;
 mod operation;
 pub(super) use self::operation::{Operation};
 use sake_save::Save;
 use super::flow::{self, Start};
 use super::manage::{self};
-use super::script::{Answer, Param, Script, Step, Stop, Want, Whom};
+use sake_msacm32_core::script::{Answer, Param, Script, Step, Stop, Want, Whom};
 use super::Added;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -15,7 +16,7 @@ use sake::win::Reply;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
-use crate::cases::Msacm32Case;
+use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::leaf::{self, Departure};
@@ -108,17 +109,17 @@ fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
             Err(answer) => Done::Answer(answer),
         },
         Operation::Close { whom, .. } => {
-            script.tell(*whom, super::script::CLOSE, 0, 0)?;
+            script.tell(*whom, sake_msacm32_core::script::CLOSE, Values::default())?;
             Done::Answer(NOERROR)
         }
         Operation::Details { whom, .. } => {
-            let asked = super::script::block(&[manage::DETAILS_SIZE], host_len(manage::DETAILS_SIZE));
-            let told = script.show(*whom, super::script::DETAILS, asked, 0)?;
+            let asked = sake_msacm32_core::script::block(&[manage::DETAILS_SIZE], host_len(manage::DETAILS_SIZE));
+            let told = script.show(*whom, sake_msacm32_core::script::DETAILS, Shown { block: asked, second: 0 })?;
             if told.value == NOERROR { Done::Described(told.block) } else { Done::Answer(told.value) }
         }
         Operation::Tag { whom, index, tag, flags, .. } => {
-            let asked = super::script::block(&[manage::TAG_SIZE, *index, *tag], host_len(manage::TAG_SIZE));
-            let told = script.show(*whom, super::script::TAG_DETAILS, asked, *flags)?;
+            let asked = sake_msacm32_core::script::block(&[manage::TAG_SIZE, *index, *tag], host_len(manage::TAG_SIZE));
+            let told = script.show(*whom, sake_msacm32_core::script::TAG_DETAILS, Shown { block: asked, second: *flags })?;
             if told.value == NOERROR { Done::Tagged(told.block) } else { Done::Answer(told.value) }
         }
         Operation::Suggest(asked) => Done::Answer(manage::suggest(script, asked)?),

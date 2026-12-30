@@ -92,3 +92,13 @@ fn gdi_region_remove() {
     let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(Point { x, y })));
     assert_eq!(above + below + left + right, u32::from(whole.contains(Point { x, y }) && !cut.contains(Point { x, y })));
 }
+
+/// 画面は装置のパレットを持たない: 全ての画面で RASTERCAPS に RC_PALETTE が無く、パレットの使い方の答えは SYSPAL_ERROR。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_no_system_palette() {
+    use sake::run::Screen;
+    let screen = if kani::any() { Screen::Xga } else { Screen::Hd };
+    let raster = crate::device::told_cap(screen, 38);
+    assert!(raster & 0x100 == 0 && sake_gdi32_core::palette::system::NO_PALETTE == 0);
+}

@@ -8,6 +8,8 @@ repository.workspace = true
 description = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
 
 [dependencies]
+sake-core.workspace = true
+sake-mem.workspace = true
 flux-rs.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true

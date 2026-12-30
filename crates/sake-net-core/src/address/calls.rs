@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/netaddr.golden) で測った。
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use kome::ThreadId;
 use sake_num::{Absent, OrAbsent as _};

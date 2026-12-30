@@ -65,7 +65,7 @@ fn handed(figures: &mut Figures<'_>, source: u32, out: Va) -> Result<(), Halt> {
 }
 
 /// 並びの長さ `len` の語。
-fn length(len: usize) -> Result<Answer, Halt> {
+pub(crate) fn length(len: usize) -> Result<Answer, Halt> {
     u32::try_from(len).map(Answer::new).map_err(|_| Halt::Broken(Broken::State("Direct2D の並びが 32 ビットの数より長い")))
 }
 

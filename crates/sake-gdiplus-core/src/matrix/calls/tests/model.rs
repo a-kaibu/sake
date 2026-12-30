@@ -1,6 +1,6 @@
 //! 行列の関数の列と、それを当てるモデル。モデルは行列の並び・渡した数・メモリだけを持ち、引数の確かめをその場に書き下す。
 
-use super::memory::{BASE, Mapped, PLACES, fault};
+use crate::testing::{BASE, Mapped, PLACES, fault};
 use super::*;
 
 mod calls;
