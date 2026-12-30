@@ -12,42 +12,24 @@ use super::vector::{doubled, width};
 
 mod bitwise;
 mod lanewise;
+mod variable;
 mod widen;
 
-/// 持ち上げる命令か。要素ごとに違う量のシフト・符号を混ぜた飽和の足し算・逆数の見積もりは参照実行器が動かす。
+/// 持ち上げる命令か。符号を混ぜた飽和の足し算・逆数の見積もりは参照実行器が動かす。
 ///
 /// # 契約
 /// - 後: [`ArmExec::vector`] が拒まない命令なら真 @test(the_arm64_reach_is_where_the_lifter_ends)
 #[must_use]
 pub(super) const fn lifted(inst: Vector) -> bool {
     match inst {
-        Vector::Lanes { op, .. } | Vector::Pairs { op, .. } | Vector::Across { op, .. } => match op {
-            LaneOp::Shift { .. } => false,
-            LaneOp::Add
-            | LaneOp::Sub
-            | LaneOp::Mul
-            | LaneOp::PolyMul
-            | LaneOp::MulAdd
-            | LaneOp::MulSub
-            | LaneOp::HalvingAdd { .. }
-            | LaneOp::HalvingSub
-            | LaneOp::SaturatingAdd
-            | LaneOp::SaturatingSub
-            | LaneOp::Greater
-            | LaneOp::GreaterEqual
-            | LaneOp::Equal
-            | LaneOp::Test
-            | LaneOp::Max
-            | LaneOp::Min
-            | LaneOp::Difference
-            | LaneOp::DifferenceAdd
-            | LaneOp::DoubleMulHigh { .. } => true,
-        },
         Vector::Unary { op, .. } => match op {
             LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => false,
             LaneUnary::LeadingSigns | LaneUnary::LeadingZeros | LaneUnary::Ones | LaneUnary::Not | LaneUnary::ReverseBits | LaneUnary::Abs { .. } | LaneUnary::Neg { .. } | LaneUnary::Compare(_) => true,
         },
-        Vector::Long { .. }
+        Vector::Lanes { .. }
+        | Vector::Pairs { .. }
+        | Vector::Across { .. }
+        | Vector::Long { .. }
         | Vector::Logic { .. }
         | Vector::AcrossLong { .. }
         | Vector::PairsLong { .. }

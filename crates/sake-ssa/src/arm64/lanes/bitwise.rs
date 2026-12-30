@@ -37,14 +37,18 @@ impl ArmExec<'_> {
         self.both(VectorBin::Sub(crate::arm64::vector::width(lane)), zeros, one)
     }
 
+    /// ビット `at` が立っている要素だけ全て 1 の値。
+    pub(super) fn bit_mask(&mut self, lane: Lane, value: V128, at: u32) -> V128 {
+        let top = lane.bits().wrapping_sub(1);
+        let raised = self.moved(Shift::Left, lane, value, top.wrapping_sub(at));
+        self.right(true, lane, raised, top, false)
+    }
+
     /// 要素ごとの繰り上がりのない積の、要素の幅の下位。
     pub(super) fn carryless_product(&mut self, lane: Lane, a: V128, b: V128) -> V128 {
-        let top = lane.bits().wrapping_sub(1);
         let mut product = self.constant(0);
         for at in 0..lane.bits() {
-            // b のビット at が立っている要素だけ、全て 1。
-            let raised = self.moved(Shift::Left, lane, b, top.wrapping_sub(at));
-            let mask = self.right(true, lane, raised, top, false);
+            let mask = self.bit_mask(lane, b, at);
             let moved = self.moved(Shift::Left, lane, a, at);
             let term = self.both(VectorBin::And, moved, mask);
             product = self.both(VectorBin::Xor, product, term);
