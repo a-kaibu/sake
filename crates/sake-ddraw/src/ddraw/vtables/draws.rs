@@ -1,5 +1,8 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::clippers as clip_calls;
+use sake_ddraw_core::palette::calls as pal_calls;
+use super::super::surface::surfaces;
 use super::super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::super::ask::{query_interface, query_interface_surface};
 use super::super::refs::add_ref;
@@ -10,8 +13,8 @@ use super::super::search::enum_surfaces;
 use super::super::modes::enum_display_modes;
 use super::super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, start_mode_test};
 use super::super::surface::wait_for_vertical_blank;
-use super::super::palettes::{get_caps, get_entries, query_interface_palette, initialize_palette, set_entries};
-use super::super::clippers::{get_clip_list, get_hwnd, query_interface_clipper, initialize_clipper, is_clip_list_changed, set_clip_list, set_hwnd};
+use super::super::palettes::{set_entries};
+use super::super::clippers::{set_hwnd};
 use super::super::screen::{restore_display_mode, set_display_mode, set_display_mode_first};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -158,12 +161,12 @@ pub static IDIRECTDRAWPALETTE: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawPalette",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawPalette::QueryInterface", query_interface_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawPalette::QueryInterface", narrow pure(surfaces) pal_calls::query_interface_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::Release", release)),
-        Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetCaps", get_caps)),
-        Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetEntries", get_entries)),
-        Slot::Api(api!(Ddraw, "IDirectDrawPalette::Initialize", initialize_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetCaps", narrow pure(surfaces) pal_calls::get_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetEntries", narrow pure(surfaces) pal_calls::get_entries)),
+        Slot::Api(api!(Ddraw, "IDirectDrawPalette::Initialize", narrow pure(surfaces) pal_calls::initialize_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::SetEntries", set_entries)),
     ],
 };
@@ -173,14 +176,14 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawClipper",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::QueryInterface", query_interface_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::QueryInterface", narrow pure(surfaces) clip_calls::query_interface_clipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::Release", release)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::GetClipList", get_clip_list)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::GetHWnd", get_hwnd)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::Initialize", initialize_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::IsClipListChanged", is_clip_list_changed)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetClipList", set_clip_list)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::GetClipList", narrow pure(surfaces) clip_calls::get_clip_list)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::GetHWnd", narrow pure(surfaces) clip_calls::get_hwnd)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::Initialize", narrow pure(surfaces) clip_calls::initialize_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::IsClipListChanged", narrow pure(surfaces) clip_calls::is_clip_list_changed)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetClipList", narrow pure(surfaces) clip_calls::set_clip_list)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", set_hwnd)),
     ],
 };
