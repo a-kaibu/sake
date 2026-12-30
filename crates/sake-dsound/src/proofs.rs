@@ -76,16 +76,6 @@ fn dsound_buffer8() {
     assert_eq!(super::version::buffer8(Version::Eight, primary), !primary);
 }
 
-/// 音量・パン・周波数の制御は、それぞれ別の一つのビットだけで決まる。
-#[kani::proof]
-#[kani::unwind(4)]
-fn dsound_controls() {
-    use super::version::{Control, controllable};
-    let flags: u32 = kani::any();
-    let given = [Control::Frequency, Control::Pan, Control::Volume].map(|control| controllable(flags, control));
-    assert_eq!(given, [flags >> 5 & 1 == 1, flags >> 6 & 1 == 1, flags >> 7 & 1 == 1]);
-}
-
 /// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -96,54 +86,4 @@ fn dsound_device_query() {
     let eight: bool = kani::any();
     assert_eq!(device_answers(Version::Seven, seven, eight), seven);
     assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
-}
-
-/// 一次バッファの SetFormat は協調レベル 2 と 3 だけが受け、Lock は 0 から 3 のどれも断る。4 からは答えない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dsound_primary_access() {
-    let level: u32 = kani::any();
-    match super::buffer::primary_access(level) {
-        Some(access) => {
-            assert!(level <= 3);
-            assert_eq!(access.set_format, if level >= 2 { 0 } else { 0x8878_0046 });
-            assert_eq!(access.lock, 0x8878_0046);
-        }
-        None => assert!(level > 3),
-    }
-}
-
-/// 音の形式の扱い: 覚える形式は値が合い、合わない整数と浮動小数は必ず拒む。3 チャンネル以上で断るのは WAVEFORMATEXTENSIBLE でない整数だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dsound_wave_verdicts() {
-    use super::wave::{Head, Samples, Verdict, consistent, verdict};
-    let samples = match kani::any::<u8>() % 3 {
-        0 => Samples::Integer,
-        1 => Samples::Float,
-        _ => Samples::Other,
-    };
-    let extended: Option<(u16, u16)> = kani::any();
-    let head = Head { samples, extended, channels: u16::from(kani::any::<u8>()), rate: kani::any(), average: kani::any(), align: kani::any(), bits: u16::from(kani::any::<u8>()) };
-    let given = verdict(head);
-    let fits = consistent(head);
-    if fits {
-        assert!(head.channels != 0 && head.rate >= 100 && head.rate <= 200_000 && head.bits % 8 == 0);
-    }
-    if samples == Samples::Other {
-        assert_eq!(given == Verdict::Foreign, extended.is_none() || (fits && extended.is_some_and(|(extra, valid)| extra >= 22 && valid <= head.bits)));
-    } else {
-        assert!(given != Verdict::Foreign);
-        assert_eq!(given == Verdict::Invalid, !fits || extended.is_some_and(|(extra, valid)| extra < 22 || valid > head.bits));
-    }
-    if given == Verdict::Crowded {
-        assert!(samples == Samples::Integer && extended.is_none() && head.channels > 2);
-    }
-    if given == Verdict::Narrowed {
-        assert!(samples == Samples::Integer && head.bits == 16 && extended.is_some_and(|(_, valid)| valid == 8));
-    }
-    if given == Verdict::Direct {
-        assert!(matches!(head.bits, 8 | 16 | 24 | 32) && (samples == Samples::Integer || head.bits == 32));
-        assert!(extended.is_some() || head.channels <= 2);
-    }
 }

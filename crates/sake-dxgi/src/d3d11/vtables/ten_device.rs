@@ -1,5 +1,5 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
-use sake_d3d11_core::object::binding::{Geometry, GetBlendState10, GetConstantBuffers10, GetDepthStencilState10, GetIndexBuffer10, GetInputLayout10, GetRasterState10, GetSamplers10, GetShader10, GetShaderResources10, GetStreamTargets10, GetVertexBuffers10, Pixel, SetBlendState, SetConstantBuffers, SetDepthStencilState, SetIndexBuffer, SetInputLayout, SetRasterState, SetSamplers, SetShader10, SetShaderResources, SetStreamTargets, SetVertexBuffers10, Vertex};
+use sake_d3d11_core::object::binding::{ClearState, Flush, Geometry, GetBlendState10, GetConstantBuffers10, GetDepthStencilState10, GetIndexBuffer10, GetInputLayout10, GetRasterState10, GetRenderTargets10, GetSamplers10, GetShader10, GetShaderResources10, GetStreamTargets10, GetVertexBuffers10, Pixel, SetBlendState, SetConstantBuffers, SetDepthStencilState, SetIndexBuffer, SetInputLayout, SetRasterState, SetRenderTargets, SetSamplers, SetShader10, SetShaderResources, SetStreamTargets, SetVertexBuffers10, Vertex};
 use crate::dxgi::views::binding;
 use sake_d3d11_core::object::context::{ia_set_primitive_topology, ia_get_primitive_topology};
 use sake_d3d11_core::object::viewports::{rs_set_viewports10, rs_get_viewports10, rs_set_scissor_rects, rs_get_scissor_rects};
@@ -35,7 +35,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::SetPredication", set_predication)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetShaderResources", narrow step(binding) SetShaderResources<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetSamplers", narrow step(binding) SetSamplers<Geometry>)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::OMSetRenderTargets", om_set_render_targets)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::OMSetRenderTargets", narrow step(binding) SetRenderTargets)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMSetBlendState", narrow step(binding) SetBlendState)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMSetDepthStencilState", narrow step(binding) SetDepthStencilState)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SOSetTargets", narrow step(binding) SetStreamTargets)),
@@ -67,7 +67,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::GetPredication", get_predication10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetShaderResources", narrow step(binding) GetShaderResources10<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetSamplers", narrow step(binding) GetSamplers10<Geometry>)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::OMGetRenderTargets", om_get_render_targets10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::OMGetRenderTargets", narrow step(binding) GetRenderTargets10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMGetBlendState", narrow step(binding) GetBlendState10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMGetDepthStencilState", narrow step(binding) GetDepthStencilState10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SOGetTargets", narrow step(binding) GetStreamTargets10)),
@@ -80,8 +80,8 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::ClearState", clear_state)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::Flush", flush)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::ClearState", narrow step(binding) ClearState)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::Flush", narrow step(binding) Flush)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateBuffer", create_buffer10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture1D", create_texture1d10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture2D", create_texture2d10)),

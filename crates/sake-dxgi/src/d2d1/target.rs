@@ -5,18 +5,14 @@
 //! factory.refs) は、描画先が工場を二つ、装置が工場を一つ持つとしたものと同じ。
 
 use super::D2d1;
-use super::object::{Object, Thing, create, stranger, thing};
+use super::object::{Object, Thing, stranger, thing};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 
 mod drawing;
 pub(super) use sake_d2d1_core::canvases::{Place, Target};
 pub(super) use drawing::renew;
 
-pub(super) use sake_d2d1_core::frames::RECREATE_TARGET;
 
 /// 描画先が持つ参照を返す、呼んだプログラムのオブジェクト。
 ///
@@ -53,14 +49,3 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
     }
 }
 
-/// 物 `maker` と同じ装置の物 `made` を作り、ポインタを出力先 `out` に書く。
-///
-/// # 契約
-/// - 拒む: 装置の物のポインタでなければ `NotObject`
-/// - 後: 書ければ S_OK、触れられなければ access violation @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Thing, Va) -> Result<Reply, End>)]
-pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, made: Thing, out: Va) -> Result<Reply, End> {
-    let device = thing(ctx.dll(), api, maker)?.0;
-    let addr = create(ctx, api, Object::Owned(device, made))?;
-    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
-}

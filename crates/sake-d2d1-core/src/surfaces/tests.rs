@@ -1,3 +1,4 @@
+use crate::cases::E_INVALIDARG;
 use sake_d3d11_core::lives::{Kind, Objects};
 use sake_ordered::BTreeMap;
 use sake_vector::form::{DPI, PREMULTIPLIED};

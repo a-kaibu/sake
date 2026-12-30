@@ -149,27 +149,3 @@ pub(super) const fn verdict(version: Version, positional: bool, algorithm: Algor
         (Version::Eight, Algorithm::NoVirtualization | Algorithm::Hrtf | Algorithm::Unknown) => if positional { Verdict::Unmeasured } else { Verdict::Invalid },
     }
 }
-
-/// 旗で頼まないと使えないバッファの制御。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Control {
-    /// DSBCAPS_CTRLFREQUENCY。
-    Frequency,
-    /// DSBCAPS_CTRLPAN。
-    Pan,
-    /// DSBCAPS_CTRLVOLUME。
-    Volume,
-}
-
-/// 旗 `flags` で作ったバッファが `control` を持つか。持たないバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL。
-///
-/// # 契約
-/// - 後: 制御の旗のビットがあれば真 (Windows 実機 guest/dsdup8.golden) @test(sake::guests dsdup8::the_default_host_matches_windows) @kani(dsound_controls)
-pub(super) const fn controllable(flags: u32, control: Control) -> bool {
-    let bit = match control {
-        Control::Frequency => 0x20,
-        Control::Pan => 0x40,
-        Control::Volume => 0x80,
-    };
-    flags & bit != 0
-}

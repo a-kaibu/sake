@@ -8,6 +8,7 @@ pub mod call;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::word::Word;
 use sake_comctl32_core::sysart::Art;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::Va;
@@ -122,9 +123,14 @@ pub fn error_after(subject: Subject, art: Art, documents: &mut bool) -> Option<A
 
 /// 番地 `info` の SHFILEINFOW への、番号 `index` の答えの書き込み (書く順)。
 #[must_use]
-pub fn writes(info: Va, index: u32) -> [(Va, Vec<u8>); 3] {
-    let mut head = vec![0; 4];
+pub fn writes(info: Va, index: u32, word: Word) -> [(Va, Vec<u8>); 3] {
+    let icon: u32 = match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
+    };
+    let mut head = vec![0; sake_num::host_len(icon)];
     head.extend_from_slice(&index.to_le_bytes());
     head.extend_from_slice(&[0; 4]);
-    [(info, head), (info.wrapping_add(12), vec![0; 2]), (info.wrapping_add(532), vec![0; 2])]
+    let display = info.wrapping_add(icon).wrapping_add(8);
+    [(info, head), (display, vec![0; 2]), (display.wrapping_add(520), vec![0; 2])]
 }

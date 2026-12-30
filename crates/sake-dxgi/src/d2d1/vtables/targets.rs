@@ -14,8 +14,9 @@ use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
-use crate::d2d1::wic::create_from_wic;
-use crate::d2d1::bitmap::copy_from_render_target;
+use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap};
+use crate::d2d1::frames::snapshot;
+use sake_d2d1_core::frames::CopyFromRenderTarget;
 use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
@@ -47,7 +48,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
@@ -115,7 +116,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapBrush"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
@@ -185,7 +186,7 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelFormat", narrow pure(bitmaps) bitmap_calls::get_pixel_format)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetDpi", narrow pure(bitmaps) bitmap_calls::get_dpi)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromBitmap", narrow pure(bitmaps) bitmap_calls::copy_from_bitmap)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromRenderTarget", copy_from_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromRenderTarget", narrow step(snapshot) CopyFromRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", narrow pure(bitmaps) bitmap_calls::copy_from_memory)),
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", narrow pure(held) held_calls::get_options)),

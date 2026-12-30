@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
-use super::{Shown, append_item, encode, first_located, items, kind_in, kind_of, split_csidl, item_at};
+use sake_winapi::error::WinError;
+use sake_winapi::word::Word;
+use super::{Shown, append_item, encode, first_located, items, kind_in, kind_of, split_csidl, item_at, Located};
 
 /// ITEMIDLIST のバイトを項目ごとに読んで道筋にする。
 fn read(mut bytes: &[u8]) -> Vec<u8> {
@@ -73,4 +75,15 @@ fn an_item_names_its_kind() {
     }
     assert_eq!(kind_in(b"xx\x01"), None);
     assert_eq!(kind_in(b"sk"), None);
+}
+
+proptest! {
+    /// 最後のエラーは、作る指定が先、次に初めての問い合わせ。幅で違うのはネットワークの初めての問い合わせだけ。
+    #[test]
+    fn only_the_network_folder_differs_by_width(creating: bool, first: bool, network: bool) {
+        let located = Located { creating, first, network };
+        let [narrow, wide] = [Word::Narrow, Word::Wide].map(|word| located.error(word));
+        prop_assert_eq!(narrow == wide, creating || !first || !network);
+        prop_assert_eq!(narrow == WinError::SUCCESS, !creating && first);
+    }
 }

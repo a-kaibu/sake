@@ -3,26 +3,17 @@
 //! [`ready_device`] でしか装置を引けない。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{DS_OK, DSERR_ALREADYINITIALIZED, DSERR_NODRIVER, DSERR_UNINITIALIZED, dobject, dobject_mut, names_device};
 use super::{Dsound, Kind};
+pub(crate) use sake_dsound_core::object::Stage;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::DsoundCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-
-/// 装置が Initialize を済ませたか (Windows 実機 guest/comdsound.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Stage {
-    /// CoCreateInstance で作ったまま: IUnknown の方法と Initialize だけが働き、他は DSERR_UNINITIALIZED。
-    Fresh,
-    /// DirectSoundCreate・DirectSoundCreate8 で作ったか、Initialize が成功した。
-    Ready,
-}
 
 /// 装置のオブジェクトの番地 — IUnknown の facade なら本体に辿る (集約の内側)。
 fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {

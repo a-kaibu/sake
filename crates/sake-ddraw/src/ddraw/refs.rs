@@ -26,52 +26,30 @@ use crate::ddraw::cases::DdrawCase;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::ole32::com::Interface;
-use sake::win::{Reply, state};
+use sake::win::state;
 
 /// 方法の名前 (扱わない使い方の報告に使う)。
-const fn method_name(kind: &Kind, add: bool) -> &'static str {
-    match (kind, add) {
-        (Kind::Device(_) | Kind::DrawFace { .. }, true) => "IDirectDraw7::AddRef",
-        (Kind::Device(_) | Kind::DrawFace { .. }, false) => "IDirectDraw7::Release",
-        (Kind::Surface(_) | Kind::SurfaceFace { .. }, true) => "IDirectDrawSurface7::AddRef",
-        (Kind::Surface(_) | Kind::SurfaceFace { .. }, false) => "IDirectDrawSurface7::Release",
-        (Kind::Palette(_), true) => "IDirectDrawPalette::AddRef",
-        (Kind::Palette(_), false) => "IDirectDrawPalette::Release",
-        (Kind::Clipper(_), true) => "IDirectDrawClipper::AddRef",
-        (Kind::Clipper(_), false) => "IDirectDrawClipper::Release",
-        (Kind::Texture { .. }, true) => "IDirect3DTexture2::AddRef",
-        (Kind::Texture { .. }, false) => "IDirect3DTexture2::Release",
-        (Kind::Gamma { .. }, true) => "IDirectDrawGammaControl::AddRef",
-        (Kind::Gamma { .. }, false) => "IDirectDrawGammaControl::Release",
-        (Kind::Direct3d { .. }, true) => "IDirect3D7::AddRef",
-        (Kind::Direct3d { .. }, false) => "IDirect3D7::Release",
-        (Kind::Device7(_) | Kind::DeviceFace { .. }, true) => "IDirect3DDevice7::AddRef",
-        (Kind::Device7(_) | Kind::DeviceFace { .. }, false) => "IDirect3DDevice7::Release",
-        (Kind::VertexBuffer7(buffer), true) if matches!(buffer.version, VertexBufferVersion::First) => "IDirect3DVertexBuffer::AddRef",
-        (Kind::VertexBuffer7(buffer), false) if matches!(buffer.version, VertexBufferVersion::First) => "IDirect3DVertexBuffer::Release",
-        (Kind::VertexBuffer7(_), true) => "IDirect3DVertexBuffer7::AddRef",
-        (Kind::VertexBuffer7(_), false) => "IDirect3DVertexBuffer7::Release",
-        (Kind::Viewport(_), true) => "IDirect3DViewport3::AddRef",
-        (Kind::Viewport(_), false) => "IDirect3DViewport3::Release",
-        (Kind::Material(_) | Kind::MaterialFace { .. }, true) => "IDirect3DMaterial3::AddRef",
-        (Kind::Material(_) | Kind::MaterialFace { .. }, false) => "IDirect3DMaterial3::Release",
-        (Kind::Light(_), true) => "IDirect3DLight::AddRef",
-        (Kind::Light(_), false) => "IDirect3DLight::Release",
-        (Kind::ExecuteBuffer(_), true) => "IDirect3DExecuteBuffer::AddRef",
-        (Kind::ExecuteBuffer(_), false) => "IDirect3DExecuteBuffer::Release",
+const fn method_name(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Device(_) | Kind::DrawFace { .. } => "IDirectDraw7::Release",
+        Kind::Surface(_) | Kind::SurfaceFace { .. } => "IDirectDrawSurface7::Release",
+        Kind::Palette(_) => "IDirectDrawPalette::Release",
+        Kind::Clipper(_) => "IDirectDrawClipper::Release",
+        Kind::Texture { .. } => "IDirect3DTexture2::Release",
+        Kind::Gamma { .. } => "IDirectDrawGammaControl::Release",
+        Kind::Direct3d { .. } => "IDirect3D7::Release",
+        Kind::Device7(_) | Kind::DeviceFace { .. } => "IDirect3DDevice7::Release",
+        Kind::VertexBuffer7(buffer) if matches!(buffer.version, VertexBufferVersion::First) => "IDirect3DVertexBuffer::Release",
+        Kind::VertexBuffer7(_) => "IDirect3DVertexBuffer7::Release",
+        Kind::Viewport(_) => "IDirect3DViewport3::Release",
+        Kind::Material(_) | Kind::MaterialFace { .. } => "IDirect3DMaterial3::Release",
+        Kind::Light(_) => "IDirect3DLight::Release",
+        Kind::ExecuteBuffer(_) => "IDirect3DExecuteBuffer::Release",
     }
 }
 
-/// オブジェクトでないポインタの AddRef・Release を報告するときの名前。
-const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
+/// オブジェクトでないポインタの Release を報告するときの名前。
 pub(super) const ANY_RELEASE: &str = "IDirectDraw7::Release";
-
-/// 参照を一つ増やし、増やした後の数を返す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let api = ctx.dll().objects.get(&this.0).map(|object| method_name(&object.kind, true)).absent(Absent::NotFound, ANY_ADD_REF);
-    Ok(Reply::Return(retain(ctx, api, this.0)?))
-}
 
 /// 参照を一つ増やす。増やした後の数を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
@@ -124,7 +102,7 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> Result<u32, End> {
     let at = counted(ctx.dll(), this);
     let object = ctx.dll().objects.get(&at).ok_or(state("DirectDraw のオブジェクトが無い"))?;
-    let api = method_name(&object.kind, false);
+    let api = method_name(&object.kind);
     let refs = sizes::dropped(Refs(object.refs), count).ok_or(unsupported(api, DdrawCase::ReleaseWithoutReference))?;
     set_refs(ctx.dll_mut(), at, refs);
     let core = core_of(ctx.dll(), at);

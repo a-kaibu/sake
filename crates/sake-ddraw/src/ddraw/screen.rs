@@ -35,9 +35,6 @@ const DDPF_PALETTEINDEXED8: u32 = 0x20;
 /// 表示モードを決める前の画面の深さ。
 pub(super) const HOME_BITS: u32 = 32;
 
-/// 表示モードを決めていないときの GetDisplayMode の答え (幅・高さ・深さ。参照機の既定、ddcaps.golden)。
-pub(super) const DEFAULT_MODE: (u32, u32, u32) = (2560, 1440, 32);
-
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の規則 — 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。

@@ -3,7 +3,7 @@
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_d2d1_core::frames::{Drawn, Frames, Framing};
+use sake_d2d1_core::frames::{Drawn, Frames, Framing, Snapshot};
 use sake_save::Save;
 use sake_vector::image::Image;
 use sake_winapi::invoke::{Invoke, Returned};
@@ -26,6 +26,13 @@ pub(super) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Framing<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Framing { frames: dll, guest: Guest::new(env, process) }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Snapshot)]
+pub(super) fn snapshot<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Snapshot<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Snapshot { objects: dll, guest: Guest::new(env, process) }
 }
 
 impl Carry<D2d1> for Drawn {

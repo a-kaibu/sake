@@ -4,7 +4,7 @@
 mod codes;
 mod guest;
 pub(super) use codes::{DD_OK, E_NOTIMPL, E_OUTOFMEMORY, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_INVALIDRECT, DDERR_SURFACEBUSY, DDERR_NOCOOPERATIVELEVELSET, DDERR_NOEXCLUSIVEMODE, DDERR_PRIMARYSURFACEALREADYEXISTS, DDERR_NOPALETTEATTACHED, DDERR_NOTLOCKED, DDERR_NOTFLIPPABLE, DDERR_NODC, DDERR_DCALREADYCREATED, DDERR_INVALIDCAPS, DDERR_INVALIDPIXELFORMAT, DDERR_NOTFOUND, DDSCL_NORMAL, DDSCL_FULLSCREEN, DDSCL_EXCLUSIVE, DDFLIP_WAIT, DDFLIP_EVEN, DDFLIP_ODD, DDFLIP_NOVSYNC, DDFLIP_INTERVAL2, DDSD_CAPS, DDSD_HEIGHT, DDSD_WIDTH, DDSD_PIXELFORMAT, DDSD_BACKBUFFERCOUNT, DDLOCK_WAIT, DDLOCK_READONLY, DDLOCK_WRITEONLY, DDLOCK_NOSYSLOCK, DDLOCK_DONOTWAIT, DDERR_BLTFASTCANTCLIP, DDERR_NOCLIPLIST, DDBLTFAST_WAIT, DDCKEY_COLORSPACE, DDERR_NOCOLORKEYHW, CO_E_NOTINITIALIZED};
-pub(super) use guest::{read_in, read_words, laid_out, write_words, write_out, read_word, read_rect};
+pub(super) use guest::{read_in, read_words, write_words, write_out, read_word, read_rect};
 
 use sake_ddraw_core::palette;
 use sake::win::args::{ComObject, Flags};
@@ -128,16 +128,6 @@ pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     device(ctx.dll(), "IDirectDraw7::RestoreAllSurfaces", this.0)?;
     // システムメモリとビデオメモリの面は、表示の形式が変わらない限り失われない。
-    Ok(Reply::Return(DD_OK))
-}
-
-/// DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::TestCooperativeLevel";
-    if device(ctx.dll(), API, this.0)?.level.is_none() {
-        return Err(unsupported(API, DdrawCase::QueryBeforeCooperativeLevel));
-    }
     Ok(Reply::Return(DD_OK))
 }
 
