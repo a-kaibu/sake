@@ -2,7 +2,8 @@
  * x64 のアプリがダイアログの項目を取り (GetDlgItem・GetNextDlgTabItem)、チェックを置いて読み (CheckDlgButton・CheckRadioButton・
  * IsDlgButtonChecked)、単位を問い矩形を画素にする (GetDialogBaseUnits・MapDialogRect)、
  * 無いウィンドウのダイアログを終える (EndDialog)、無い番号の
- * 項目の文字列を置いて読む (SetDlgItemTextW・GetDlgItemTextW) 縦断シナリオ。
+ * 項目の文字列を置いて読む (SetDlgItemTextW・GetDlgItemTextW)、
+ * 番号の項目へメッセージを送る (SendDlgItemMessageA・W) 縦断シナリオ。
  * 項目はダイアログでない、ゲストのクラスの親の子のチェックボックス。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。出力には、実行のたびに変わる値 (ハンドル) を含めない。
@@ -34,8 +35,10 @@ IMPORT BOOL WINAPI MapDialogRect(HWND dialog, int *rect);
 IMPORT BOOL WINAPI EndDialog(HWND dialog, unsigned long long result);
 IMPORT BOOL WINAPI SetDlgItemTextW(HWND dialog, int id, const unsigned short *text);
 IMPORT unsigned int WINAPI GetDlgItemTextW(HWND dialog, int id, unsigned short *text, int room);
+IMPORT long long WINAPI SendDlgItemMessageA(HWND dialog, int id, unsigned int msg, unsigned long long wparam, long long lparam);
+IMPORT long long WINAPI SendDlgItemMessageW(HWND dialog, int id, unsigned int msg, unsigned long long wparam, long long lparam);
 
-enum { FIRST = 21, SECOND = 22, THIRD = 23, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, BS_AUTOCHECKBOX = 3, WS_TABSTOP = 0x00010000 };
+enum { FIRST = 21, SECOND = 22, THIRD = 23, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, BS_AUTOCHECKBOX = 3, WS_TABSTOP = 0x00010000, BM_GETCHECK = 0xF0 };
 
 /* 戻り値と、呼んだ後の最後のエラー。 */
 static void told(const char *name, DWORD value) {
@@ -108,5 +111,9 @@ void entry(void) {
     told("set.text.missing", (DWORD)SetDlgItemTextW(top, 99, text));
     told("get.text.missing", GetDlgItemTextW(top, 99, buffer, 4));
     line("  first", buffer[0]);
+    told("send.a", (DWORD)SendDlgItemMessageA(top, SECOND, BM_GETCHECK, 0, 0));
+    told("send.a.missing", (DWORD)SendDlgItemMessageA(top, 99, BM_GETCHECK, 0, 0));
+    told("send.w", (DWORD)SendDlgItemMessageW(top, SECOND, BM_GETCHECK, 0, 0));
+    told("send.w.missing", (DWORD)SendDlgItemMessageW(top, 99, BM_GETCHECK, 0, 0));
     ExitProcess(42);
 }
