@@ -12,10 +12,11 @@
 
 use sake_num::Table;
 use sake_save::Save;
-use sake_winapi::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
+use sake_winapi::args::{DataLength, DeviceNumber, Flags, Mixer};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::portable::{HandleOut, MixerLineAt, SizeT};
 use sake_ordered::BTreeMap;
 
 pub use self::setting::{Adjusting, SetControlDetails};
@@ -23,6 +24,7 @@ pub use self::controls::{mixer_get_control_details_a, mixer_get_line_controls_a,
 use self::table::{DESTINATION_AT, LINE_ID_AT, MIXER_LINES, SOURCE_AT, caps_bytes, is_source};
 
 mod controls;
+mod layout;
 #[cfg(kani)]
 mod proofs;
 mod setting;
@@ -125,10 +127,7 @@ const CONTROL_VOLUME: u32 = 0x5003_0001;
 /// 構造体の大きさ。
 const CAPS_LEN: u32 = 48;
 const CAPS_SHORT: u32 = 4;
-const LINE_LEN: u32 = 168;
 const CONTROL_LEN: u32 = 148;
-const LIST_LEN: u32 = 24;
-const DETAILS_LEN: u32 = 24;
 /// MIXERCONTROLDETAILS の値の大きさ (MIXERCONTROLDETAILS_UNSIGNED)。
 const VALUE_LEN: u32 = 4;
 /// 初めの引数が装置の番号ではなく HMIXER だと言う旗 (MIXER_OBJECTF_HMIXER)。
@@ -184,12 +183,15 @@ pub fn mixer_get_num_devs(view: Mixing<'_>, (): ()) -> Result<Answer, Halt> {
 /// mixerOpen の知らせる相手のウィンドウ (知らせないなら 0)。
 ///
 /// # 契約
-/// - 拒む: 渡す値があるか、ウィンドウの他の相手か、知らせないのに相手があれば `None`
+/// - 拒む: 渡す値があるか、ウィンドウの他の相手か、知らせないのに相手があるか、相手が 32 ビットに収まらなければ `None`
 /// - 後: 旗 0 は 0、CALLBACK_WINDOW は `callback` @kani(mixer_open_window)
-const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
+const fn notified(callback: u64, instance: u64, flags: u32) -> Option<u32> {
     match (flags, instance) {
         (0, 0) if callback == 0 => Some(0),
-        (CALLBACK_WINDOW, 0) => Some(callback),
+        (CALLBACK_WINDOW, 0) => match callback.to_le_bytes() {
+            [first, second, third, fourth, 0, 0, 0, 0] => Some(u32::from_le_bytes([first, second, third, fourth])),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -203,18 +205,18 @@ const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
 /// # Errors
 ///
 /// 拒むものは [`Halt::Refused`]。
-pub fn mixer_open(mut view: Mixing<'_>, (out, id, callback, instance, flags): (Va, DeviceNumber, Param, Param, Flags)) -> Result<Answer, Halt> {
+pub fn mixer_open(mut view: Mixing<'_>, (out, id, callback, instance, flags): (HandleOut, DeviceNumber, SizeT, SizeT, Flags)) -> Result<Answer, Halt> {
     view.speakers()?;
     let window = notified(callback.0, instance.0, flags.0).ok_or(refused(MixerCase::NotifyOrObjectFlags))?;
     if id.0 != 0 {
         return Ok(Answer::new(MMSYSERR_BADDEVICEID));
     }
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(refused(MixerCase::NullMixerOut));
     }
     let handle = if view.mixers.next == 0 { FIRST_MIXER } else { view.mixers.next };
     let next = handle.checked_add(MIXER_STEP).ok_or(refused(MixerCase::MixerHandlesExhausted))?;
-    view.guest.write(out, &handle.to_le_bytes()).map_err(|_| refused(MixerCase::UnwritableMixerOut))?;
+    view.guest.write(out.at(), &out.encoded(handle)).map_err(|_| refused(MixerCase::UnwritableMixerOut))?;
     view.mixers.next = next;
     view.mixers.open.insert(handle, window);
     if view.mixers.opened {
@@ -246,10 +248,10 @@ pub fn mixer_close(view: Mixing<'_>, (mixer,): (Mixer,)) -> Result<Answer, Halt>
 /// # Errors
 ///
 /// 拒むものは [`Halt::Refused`]。
-pub fn mixer_get_dev_caps_a(mut view: Mixing<'_>, (id, caps, size): (DeviceNumber, Va, DataLength)) -> Result<Answer, Halt> {
+pub fn mixer_get_dev_caps_a(mut view: Mixing<'_>, (id, caps, size): (SizeT, Va, DataLength)) -> Result<Answer, Halt> {
     view.speakers()?;
     if id.0 != 0 {
-        view.opened(id.0)?;
+        view.opened(u32::try_from(id.0).map_err(|_| refused(MixerCase::UnopenedMixer))?)?;
     }
     if size.0 != CAPS_LEN && size.0 != CAPS_SHORT {
         return Err(refused(MixerCase::UnmeasuredMixerCapsSize));
@@ -263,16 +265,18 @@ pub fn mixer_get_dev_caps_a(mut view: Mixing<'_>, (id, caps, size): (DeviceNumbe
 /// mixerGetLineInfoA。
 ///
 /// # 契約
-/// - 拒む: 開いていない HMIXER、読めないか大きさが 168 でない MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物
+/// - 拒む: 開いていない HMIXER、読めないか大きさが幅の MIXERLINEA (32 ビットで 168、x64 で 172) と違う MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物
 /// - 後: 引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::guests mixer::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
 /// 拒むものは [`Halt::Refused`]。
-pub fn mixer_get_line_info_a(mut view: Mixing<'_>, (mixer, addr, flags): (Mixer, Va, Flags)) -> Result<Answer, Halt> {
+pub fn mixer_get_line_info_a(mut view: Mixing<'_>, (mixer, addr, flags): (Mixer, MixerLineAt, Flags)) -> Result<Answer, Halt> {
     view.opened(mixer.0)?;
+    let width = addr.width();
+    let addr = addr.at();
     let [size, destination, source, id] = view.words::<4>(addr.get(), MixerCase::UnreadableMixerLine)?;
-    if size != LINE_LEN {
+    if size != layout::sizes(width).line {
         return Err(refused(MixerCase::UnmeasuredMixerLineSize));
     }
     let found = match flags.0 {
@@ -287,7 +291,7 @@ pub fn mixer_get_line_info_a(mut view: Mixing<'_>, (mixer, addr, flags): (Mixer,
         _ => return Err(refused(MixerCase::UnmeasuredLineInfoQuery)),
     };
     let Some(line) = found else { return Ok(Answer::new(MIXERR_INVALLINE)) };
-    view.write_parts(addr.get(), &line.parts(), MixerCase::UnwritableMixerLine)?;
+    view.write_parts(addr.get(), &line.parts(width), MixerCase::UnwritableMixerLine)?;
     if is_source(line) {
         return Ok(Answer::new(MMSYSERR_NOERROR));
     }

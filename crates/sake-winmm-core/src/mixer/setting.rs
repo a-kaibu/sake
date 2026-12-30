@@ -2,7 +2,8 @@
 
 use sake_winapi::args::{Flags, Mixer};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
+use sake_winapi::portable::MixerDetailsAt;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{MMSYSERR_NOERROR, MixerCase, Mixers, Mixing, mixer_set_control_details};
@@ -30,12 +31,12 @@ pub struct Adjusting<'a> {
 pub struct SetControlDetails;
 
 impl Operation for SetControlDetails {
-    type Args = (Mixer, Va, Flags);
+    type Args = (Mixer, MixerDetailsAt, Flags);
     type State<'a> = Adjusting<'a>;
     type Ask = Louder;
     type Next = Answer;
 
-    fn start(state: Adjusting<'_>, args: (Mixer, Va, Flags)) -> Result<Step<Louder, Answer>, Halt> {
+    fn start(state: Adjusting<'_>, args: (Mixer, MixerDetailsAt, Flags)) -> Result<Step<Louder, Answer>, Halt> {
         let loudest = state.loudness.volume().loudest();
         let mixing = Mixing { guest: state.guest, mixers: state.mixers, speakers: state.speakers, loudest };
         let Some(level) = mixer_set_control_details(mixing, args)? else {
