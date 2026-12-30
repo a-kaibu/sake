@@ -492,25 +492,36 @@ static void typing_focus(HWND parent) {
         close_tree(parent);
     }
     {
-        static const UINT keys[8] = {0x0Du, 0x20u, 0x28u, 0x42u, 0x1Bu, 0x10u, 0x6Au, 0x08u};
-        for (at = 0; at < 8; at++) {
-            open(parent, 0x0007u);
-            SetFocus(tree);
-            pump();
-            SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
-            SendMessageA(tree, 0x0100u, keys[at], 1);
-            put("after.key:");
-            field("key", keys[at]);
-            put("\r\n");
-            logging = TRUE;
-            field("  answer", (DWORD)SendMessageA(tree, 0x0102u, 0x62u, 1));
-            field("again", (DWORD)SendMessageA(tree, 0x0102u, 0x61u, 1));
-            SendMessageA(tree, 0x0101u, keys[at], 1);
-            field("released", (DWORD)SendMessageA(tree, 0x0102u, 0x66u, 1));
-            put("\r\n");
-            logging = FALSE;
-            shown();
-            close_tree(parent);
+        /* 直前のキー (二つまで) と焦点ごとの、続く三つの字の答え。 */
+        static const UINT keys[12][2] = {{0, 0}, {0x28u, 0}, {0x26u, 0}, {0x20u, 0}, {0x0Du, 0}, {0x6Au, 0}, {0x08u, 0}, {0x20u, 0x0Du}, {0x28u, 0x0Du}, {0x0Du, 0x28u}, {0x25u, 0}, {0x23u, 0}};
+        int focused;
+        for (focused = 0; focused < 2; focused++) {
+            for (at = 0; at < 12; at++) {
+                int press;
+                open(parent, 0x0007u);
+                if (focused) {
+                    SetFocus(tree);
+                } else {
+                    SetFocus(parent);
+                }
+                pump();
+                SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
+                for (press = 0; press < 2; press++) {
+                    if (keys[at][press] != 0) {
+                        SendMessageA(tree, 0x0100u, keys[at][press], 1);
+                    }
+                }
+                put("after.key:");
+                field("focused", (DWORD)focused);
+                field("first", keys[at][0]);
+                field("then", keys[at][1]);
+                field("b", (DWORD)SendMessageA(tree, 0x0102u, 0x62u, 1));
+                field("a", (DWORD)SendMessageA(tree, 0x0102u, 0x61u, 1));
+                field("f", (DWORD)SendMessageA(tree, 0x0102u, 0x66u, 1));
+                put("\r\n");
+                shown();
+                close_tree(parent);
+            }
         }
     }
 }
