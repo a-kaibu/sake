@@ -40,39 +40,21 @@ fn lod_or_priority(state: &Surfaces<'_>, this: ComObject) -> Result<Answer, Halt
     Ok(Answer::new(if texture { E_INVALIDARG } else { DDERR_INVALIDOBJECT }))
 }
 
-/// GetLOD。
+/// GetLOD と GetPriority。
 ///
 /// # Errors
 ///
 /// 面でなければ扱わない使い方。
-pub fn get_lod(state: Surfaces<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
+pub fn get_lod_or_priority(state: Surfaces<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
     lod_or_priority(&state, this)
 }
 
-/// SetLOD。
+/// SetLOD と SetPriority。オフスクリーンへの SetPriority は実機が壊れるので、ほかと同じ答えにする。
 ///
 /// # Errors
 ///
 /// 面でなければ扱わない使い方。
-pub fn set_lod(state: Surfaces<'_>, (this, _lod): (ComObject, Number)) -> Result<Answer, Halt> {
-    lod_or_priority(&state, this)
-}
-
-/// GetPriority。
-///
-/// # Errors
-///
-/// 面でなければ扱わない使い方。
-pub fn get_priority(state: Surfaces<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
-    lod_or_priority(&state, this)
-}
-
-/// SetPriority。オフスクリーンへの呼び出しは実機が壊れるので、GetPriority と同じ答えにする。
-///
-/// # Errors
-///
-/// 面でなければ扱わない使い方。
-pub fn set_priority(state: Surfaces<'_>, (this, _priority): (ComObject, Number)) -> Result<Answer, Halt> {
+pub fn set_lod_or_priority(state: Surfaces<'_>, (this, _value): (ComObject, Number)) -> Result<Answer, Halt> {
     lod_or_priority(&state, this)
 }
 
@@ -142,22 +124,12 @@ pub fn free_private_data(mut state: Surfaces<'_>, (this, key): (ComObject, Va)) 
     Ok(Answer::new(if found { DD_OK } else { DDERR_NOTFOUND }))
 }
 
-/// 面は失われないので DD_OK (表示の形式を変えないので、主面もシステムメモリとビデオメモリの面も失われない)。
+/// IsLost と Restore。表示の形式を変えないので、主面もシステムメモリとビデオメモリの面も失われず、戻すものも無い。
 ///
 /// # Errors
 ///
 /// 面でなければ扱わない使い方。
-pub fn is_lost(state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    state.table.surface(this.0)?;
-    Ok(Answer::new(DD_OK))
-}
-
-/// 何もせず DD_OK。
-///
-/// # Errors
-///
-/// 面でなければ扱わない使い方。
-pub fn restore(state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn keep(state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
     state.table.surface(this.0)?;
     Ok(Answer::new(DD_OK))
 }

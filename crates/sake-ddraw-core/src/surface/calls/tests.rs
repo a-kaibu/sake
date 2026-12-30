@@ -85,12 +85,10 @@ proptest! {
         let (mut table, mut memory) = (table(caps, SurfaceVersion::Seventh), memory());
         let expected = if caps & DDSCAPS_TEXTURE != 0 { E_INVALIDARG } else { DDERR_INVALIDOBJECT };
         let answers = [
-            run(&mut table, &mut memory, |s| get_lod(s, (THIS, OUT))).unwrap().value,
-            run(&mut table, &mut memory, |s| set_lod(s, (THIS, Number(value)))).unwrap().value,
-            run(&mut table, &mut memory, |s| get_priority(s, (THIS, OUT))).unwrap().value,
-            run(&mut table, &mut memory, |s| set_priority(s, (THIS, Number(value)))).unwrap().value,
+            run(&mut table, &mut memory, |s| get_lod_or_priority(s, (THIS, OUT))).unwrap().value,
+            run(&mut table, &mut memory, |s| set_lod_or_priority(s, (THIS, Number(value)))).unwrap().value,
         ];
-        prop_assert_eq!(answers, [expected; 4]);
+        prop_assert_eq!(answers, [expected; 2]);
     }
 
     #[test]
@@ -101,8 +99,7 @@ proptest! {
         let blt = run(&mut table, &mut memory, |s| get_blt_status(s, (THIS, Flags(flags)))).unwrap().value;
         prop_assert_eq!((lock, unlock), if flags == 0 { (DD_OK, DD_OK) } else { (E_INVALIDARG, E_INVALIDARG) });
         prop_assert_eq!(blt, if flags == 0 { E_INVALIDARG } else { DD_OK });
-        prop_assert_eq!(run(&mut table, &mut memory, |s| is_lost(s, (THIS,))).unwrap().value, DD_OK);
-        prop_assert_eq!(run(&mut table, &mut memory, |s| restore(s, (THIS,))).unwrap().value, DD_OK);
+        prop_assert_eq!(run(&mut table, &mut memory, |s| keep(s, (THIS,))).unwrap().value, DD_OK);
     }
 
     #[test]
@@ -110,11 +107,13 @@ proptest! {
         let (mut table, mut memory) = (table(0, SurfaceVersion::Seventh), memory());
         prop_assume!(other != THIS.0);
         prop_assert_eq!(table.core_of(other), other);
-        let lost = run(&mut table, &mut memory, |s| is_lost(s, (ComObject(other),)));
+        let lost = run(&mut table, &mut memory, |s| keep(s, (ComObject(other),)));
         prop_assert!(matches!(lost, Err(Halt::Refused(_))));
         table.objects.insert(other, Object { refs: 1, kind: Kind::SurfaceFace { core: THIS.0, version: SurfaceVersion::First }, serial: 1 });
         prop_assert_eq!(table.core_of(other), THIS.0);
         prop_assert_eq!(table.surface_version(other).unwrap(), SurfaceVersion::First);
+        table.surface_mut(other).unwrap().rewritten();
+        prop_assert_eq!(table.surface(THIS.0).unwrap().uniqueness, 2);
     }
 
     #[test]

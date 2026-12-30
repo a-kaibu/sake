@@ -1,5 +1,6 @@
 //! 処理の関数が借りるものと、表の引き方。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Halt, refuse_fault};
 
@@ -52,10 +53,7 @@ impl Table {
     /// - 後: 版ごとのインターフェイスなら本体の番地、ほかは `this` @test(ddraw_lookups_lead_to_the_surface) @test(sake::guests ddfaces::the_default_host_matches_windows)
     #[must_use]
     pub fn core_of(&self, this: u32) -> u32 {
-        match self.objects.get(&this).and_then(|object| object.kind.core()) {
-            Some(core) => core,
-            None => this,
-        }
+        self.objects.get(&this).and_then(|object| object.kind.core()).absent(Absent::NotFound, this)
     }
 
     /// インターフェイス `this` の状態。
