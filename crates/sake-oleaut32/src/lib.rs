@@ -7,8 +7,11 @@ use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::Continues;
 use sake::win::api::api;
-use sake::win::step::Blocks;
+use sake::guest::Va;
+use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf};
+use sake::win::step::{Blocks, concluded};
 use sake_oleaut32_core::safearray::make;
+use sake_oleaut32_core::strings::{self, Speaking};
 
 #[cfg(flux)]
 extern crate flux_core;
@@ -17,7 +20,6 @@ mod answer;
 mod bstr;
 mod errinfo;
 mod needs;
-mod parse;
 mod picture;
 mod safearray;
 mod variant;
@@ -53,22 +55,46 @@ fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> &'a mut dyn Blocks {
     ctx
 }
 
+/// 値と文字列の間の関数。処理は sake-oleaut32-core。
+static STRINGS: [sake::win::api::Api; 4] = [
+    api!(Oleaut32, "VarBstrCat", narrow pure(speaking) strings::var_bstr_cat),
+    api!(Oleaut32, "VarBstrFromBool", narrow pure(speaking) strings::var_bstr_from_bool),
+    api!(Oleaut32, "VarBstrFromR8", var_bstr_from_r8),
+    api!(Oleaut32, "VarParseNumFromStr", narrow pure(speaking) strings::var_parse_num_from_str),
+];
+
+/// 文字列を扱う関数が借りる、メモリとヒープと既定のロケール。
+fn speaking<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Speaking<'a> {
+    let default = variant::change::default_locale(ctx);
+    Speaking { machine: ctx, default }
+}
+
+/// `VarBstrFromR8(値の二語, ロケール, 旗, 答え)`。処理は [`strings::var_bstr_from_r8`]。倍精度の値を二語で受ける形は x64 に無いので、表の行は 32 ビットだけ。
+///
+/// # 契約
+/// - 拒む: 測っていないロケールと旗は `Unsupported`、kome の失敗なら `End`
+/// - 後: core の答え @test(sake::guests varbstr::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End>)]
+fn var_bstr_from_r8(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End> {
+    let done = strings::var_bstr_from_r8(speaking(ctx), args);
+    concluded(ctx, "VarBstrFromR8", done)
+}
+
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &bstr::APIS,
     &errinfo::APIS,
-    &parse::APIS,
     &picture::APIS,
     &safearray::access::APIS,
     &safearray::copy::APIS,
     &MAKERS,
+    &STRINGS,
     &safearray::redim::APIS,
     &safearray::release::APIS,
     &variant::APIS,
     &variant::change::APIS,
     &variant::change::compare::APIS,
     &variant::change::math::APIS,
-    &variant::change::string::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Oleaut32 {}

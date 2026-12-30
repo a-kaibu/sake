@@ -56,7 +56,7 @@ fn text_bytes(guest: &mut Guest<'_>, text: Va) -> Result<Vec<u8>, Halt> {
 }
 
 /// BSTR `string` のバイトの長さ。NULL は 0。読めなければ access violation。
-fn length(guest: &mut Guest<'_>, string: Va) -> Result<u32, Halt> {
+pub(super) fn length(guest: &mut Guest<'_>, string: Va) -> Result<u32, Halt> {
     match block_of(string.get()) {
         Some(block) => Ok(u32::from_le_bytes(guest.read::<4>(Va::new(block))?)),
         None => Ok(0),

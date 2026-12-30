@@ -27,7 +27,6 @@ use super::{DATA, Reference, Stored};
 
 pub(crate) mod compare;
 pub(crate) mod math;
-pub(crate) mod string;
 use sake_num::{Absent, OrAbsent};
 use sake_oleaut32_core::change::{Asked, BYREF, BYTES, Content, DATE, DECIMAL, DISPATCH, EMPTY, ERROR, MEASURED, NULL, Number, Plan, Scalar, TEXT, TRUTH, UNKNOWN, ARRAY, amount, from_text, number as number_of, plan, scalar, spelled, words};
 use sake_variant::amount::Kind;
@@ -257,13 +256,20 @@ fn numbered(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content
 ///
 /// # 契約
 /// - 拒む: 測っていないロケールは `Unsupported`
-/// - 後: 既定は、コードページが日本語なら日本語、西欧なら英語 @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 後: 既定は [`default_locale`] @test(sake::guests varflag::the_default_host_matches_windows)
 pub(crate) fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, id: u32) -> Result<Locale, End> {
-    let default = match ctx.core().code_page {
+    Locale::of(id, default_locale(ctx)).ok_or(unsupported(api, Oleaut32Case::ChangeLocale))
+}
+
+/// プロセスのコードページのロケール。
+///
+/// # 契約
+/// - 後: 日本語のコードページなら日本語、西欧なら英語 @test(sake::guests varflag::the_default_host_matches_windows)
+pub(crate) const fn default_locale(ctx: &Ctx<'_, '_, Oleaut32>) -> Locale {
+    match ctx.core().code_page {
         CodePage::Japanese => Locale::Japanese,
         CodePage::Western => Locale::English,
-    };
-    Locale::of(id, default).ok_or(unsupported(api, Oleaut32Case::ChangeLocale))
+    }
 }
 
 /// 地方時の今年。

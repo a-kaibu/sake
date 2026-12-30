@@ -103,6 +103,14 @@ impl Context {
     }
 }
 
+/// 真偽に置く値。小数は 0 (負の 0 を含む) でなければ真。
+const fn truth(shape: Shape, word: u32) -> bool {
+    match shape {
+        Shape::Floats(_) => f32::from_bits(word).abs().to_bits() != 0,
+        Shape::Integers | Shape::Matrix { .. } => word != 0,
+    }
+}
+
 /// 場所 `place` の要素が有効か。一覧が無ければ、どれも有効とする。
 fn read(built: &Built, place: usize) -> bool {
     let Some(active) = &built.active else { return true };
@@ -154,9 +162,10 @@ impl Shaders {
         let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length } = target.uniform;
         let fits = match put.shape {
-            Shape::Floats(count) => kind.order().is_none() && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
-            // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` だけ。
-            Shape::Integers => *kind == Kind::Sampler2D,
+            // 整数には小数を置けない。真偽には置ける。
+            Shape::Floats(count) => kind.order().is_none() && !matches!(kind, Kind::Sampler2D | Kind::Int) && usize::from(kind.components()) == count,
+            // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` と、整数と真偽。
+            Shape::Integers => matches!(kind, Kind::Sampler2D | Kind::Int | Kind::Bool),
             Shape::Matrix { order, .. } => kind.order() == Some(order),
         };
         if name.as_slice() == TRANSFORM || !fits || (length.is_none() && count > 1) {
@@ -170,7 +179,7 @@ impl Shaders {
                 Shape::Floats(_) | Shape::Integers => {
                     let mut one = [0; 4];
                     for (part, &word) in one.iter_mut().zip(words) {
-                        *part = word;
+                        *part = if *kind == Kind::Bool { u32::from(truth(put.shape, word)) } else { word };
                     }
                     made.push(one);
                 }

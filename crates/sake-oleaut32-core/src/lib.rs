@@ -19,5 +19,6 @@ pub mod layout;
 pub mod pixels;
 pub mod render;
 pub mod safearray;
+pub mod strings;
 #[cfg(test)]
 mod fixture;

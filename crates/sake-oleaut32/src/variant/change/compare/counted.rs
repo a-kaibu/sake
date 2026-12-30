@@ -15,7 +15,8 @@ use sake_variant::Halves;
 use sake_variant::amount::{Amount, Kind};
 use sake_variant::decimal::Precise;
 use crate::variant::change::{Asked, Content, Stops, Stored, TEXT, TRUTH, amount, plain, spelled};
-use super::{ALPHABOOL, E_FAIL, LONG, numbering, operand, ordering, standard, units};
+use crate::variant::change::default_locale;
+use super::{ALPHABOOL, E_FAIL, LONG, numbering, operand, ordering, units};
 
 /// VARIANT の片側: 数。
 #[derive(Debug, Clone, Copy)]
@@ -54,7 +55,7 @@ pub(super) fn read_as(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, (string,
             Err(end) => return Err(end),
         }
     } else {
-        let fallback = standard(ctx);
+        let fallback = default_locale(ctx);
         let lc = found.absent(Absent::Declined, fallback);
         let truth = number.kind == TRUTH;
         if !number::bare(&text, truth) {
@@ -109,7 +110,7 @@ pub(super) fn written_as(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, strin
             ctx.set_last_error(WinError::INVALID_PARAMETER)?;
             return Err(failed(E_FAIL));
         }
-        None => standard(ctx),
+        None => default_locale(ctx),
     };
     let shown = operand(number.kind, number.stored)?.amount;
     let written = spelled(&shown, number.kind, Asked { kind: TEXT, flags: ALPHABOOL, locale: 0 }, lc).map_err(|refused| refused.stop(API))?;
