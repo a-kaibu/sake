@@ -5,6 +5,7 @@
 use sake_advapi32_core::random::Stream;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::{HandleOut, PaddingAt};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{Capacity, Flags};
@@ -21,6 +22,7 @@ sake::word_args! {
     /// 鍵のハンドル (BCRYPT_KEY_HANDLE)。
     KeyHandle,
 }
+sake::portable_low!(KeyHandle);
 
 /// BCRYPT_NO_KEY_VALIDATION。
 const NO_KEY_VALIDATION: u32 = 8;
@@ -38,14 +40,14 @@ fn refusal(api: &'static str, case: BcryptCase) -> Refusal {
 /// - 拒む: 公開鍵の提供者でないハンドル、包む鍵、測っていない旗と並び、書けない出力先は `Unsupported`
 /// - 後: 提供者が NULL なら STATUS_INVALID_HANDLE、種類が NULL か旗が 1 なら STATUS_INVALID_PARAMETER。他は [`Key::import`] の答えで、成功ならだけ鍵を書く @test(sake::guests bcryptkey::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-pub(super) fn import_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), wrap, kind, out, input, length, Flags(flags)): (AlgorithmHandle, Va, Va, Va, Va, Capacity, Flags)) -> Result<Reply, End> {
+pub(super) fn import_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), wrap, kind, out, input, length, Flags(flags)): (AlgorithmHandle, KeyHandle, Va, HandleOut, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptImportKeyPair";
     const CASE: BcryptCase = BcryptCase::UnmeasuredImport;
     if handle == 0 {
         return Ok(Reply::Return(INVALID_HANDLE));
     }
     let algorithm = ctx.dll().keys.algorithm(handle).ok_or(unsupported(API, CASE))?;
-    if wrap.get() != 0 || out.get() == 0 {
+    if wrap.0 != 0 || out.at().get() == 0 {
         return Err(unsupported(API, CASE));
     }
     let Some(kind) = name_at(ctx, refusal(API, BcryptCase::UnreadableName), kind)? else { return Ok(Reply::Return(INVALID_PARAMETER)) };
@@ -64,7 +66,7 @@ pub(super) fn import_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(ha
         Err(status) => return Ok(Reply::Return(status)),
     };
     let key = ctx.dll_mut().keys.add(Held::Ready(key)).ok_or(unsupported(API, BcryptCase::KeysExhausted))?;
-    write(ctx, refusal(API, CASE), out, &key.to_le_bytes())?;
+    write(ctx, refusal(API, CASE), out.at(), &out.encoded(key))?;
     Ok(Reply::Return(SUCCESS))
 }
 
@@ -87,14 +89,14 @@ fn usable(ctx: &Ctx<'_, '_, Bcrypt>, api: &'static str, case: BcryptCase, handle
 /// - 拒む: 公開鍵の提供者でないハンドル、NULL の出力先、[`Unfinished::begin`] が拒むもの、書けない出力先は `Unsupported`
 /// - 後: 提供者が NULL なら STATUS_INVALID_HANDLE。他は [`Unfinished::begin`] の答えで、成功ならだけ鍵を書く @test(sake::guests bcryptsign::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-pub(super) fn generate_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), out, bits, Flags(flags)): (AlgorithmHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
+pub(super) fn generate_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), out, bits, Flags(flags)): (AlgorithmHandle, HandleOut, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptGenerateKeyPair";
     const CASE: BcryptCase = BcryptCase::UnmeasuredGenerate;
     if handle == 0 {
         return Ok(Reply::Return(INVALID_HANDLE));
     }
     let algorithm = ctx.dll().keys.algorithm(handle).ok_or(unsupported(API, CASE))?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(unsupported(API, CASE));
     }
     let started = match Unfinished::begin(algorithm, Request { bits: bits.0, flags }).ok_or(unsupported(API, CASE))? {
@@ -102,7 +104,7 @@ pub(super) fn generate_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(
         Err(status) => return Ok(Reply::Return(status)),
     };
     let key = ctx.dll_mut().keys.add(Held::Unfinished(started)).ok_or(unsupported(API, BcryptCase::KeysExhausted))?;
-    write(ctx, refusal(API, CASE), out, &key.to_le_bytes())?;
+    write(ctx, refusal(API, CASE), out.at(), &out.encoded(key))?;
     Ok(Reply::Return(SUCCESS))
 }
 
@@ -132,7 +134,7 @@ pub(super) fn finalize_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle
 /// - 後: 仕上げていない鍵は [`Unfinished::sign_refusal`]、他は [`Key::sign`] の答えを書く @test(sake::guests bcryptsign::the_default_host_matches_windows)
 pub(super) fn sign_hash(
     ctx: &mut Ctx<'_, '_, Bcrypt>,
-    (KeyHandle(handle), padding, hash, hash_length, out, length, result, Flags(flags)): (KeyHandle, Va, Va, Capacity, Va, Capacity, Va, Flags),
+    (KeyHandle(handle), padding, hash, hash_length, out, length, result, Flags(flags)): (KeyHandle, PaddingAt, Va, Capacity, Va, Capacity, Va, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "BCryptSignHash";
     const CASE: BcryptCase = BcryptCase::UnmeasuredSign;
@@ -156,7 +158,7 @@ pub(super) fn sign_hash(
 /// - 拒む: 渡していない鍵と、[`sake_cng_core::PublicKey::verify`] が拒む使い方は `Unsupported`
 /// - 後: 仕上げていない鍵は STATUS_INVALID_HANDLE、他は [`sake_cng_core::PublicKey::verify`] の答え @test(sake::guests bcryptkey::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-pub(super) fn verify_signature(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), padding, hash, hash_length, signature, signature_length, Flags(flags)): (KeyHandle, Va, Va, Capacity, Va, Capacity, Flags)) -> Result<Reply, End> {
+pub(super) fn verify_signature(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), padding, hash, hash_length, signature, signature_length, Flags(flags)): (KeyHandle, PaddingAt, Va, Capacity, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptVerifySignature";
     const CASE: BcryptCase = BcryptCase::UnmeasuredVerify;
     let key = match usable(ctx, API, CASE, handle)? {
@@ -175,10 +177,10 @@ pub(super) fn verify_signature(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle)
 /// # 契約
 /// - 拒む: 渡していない鍵、包む鍵、NULL の種類か大きさの出力先、0 でない旗、[`Key::export`] が拒む種類、書けない出力先は `Unsupported`
 /// - 後: 仕上げていない鍵は STATUS_INVALID_HANDLE、他は [`Key::export`] の答えを書く @test(sake::guests bcryptkey::the_default_host_matches_windows)
-pub(super) fn export_key(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), wrap, kind, out, length, result, Flags(flags)): (KeyHandle, Va, Va, Va, Capacity, Va, Flags)) -> Result<Reply, End> {
+pub(super) fn export_key(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), wrap, kind, out, length, result, Flags(flags)): (KeyHandle, KeyHandle, Va, Va, Capacity, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptExportKey";
     const CASE: BcryptCase = BcryptCase::UnmeasuredExport;
-    if wrap.get() != 0 || result.get() == 0 || flags != 0 {
+    if wrap.0 != 0 || result.get() == 0 || flags != 0 {
         return Err(unsupported(API, CASE));
     }
     let Some(kind) = name_at(ctx, refusal(API, BcryptCase::UnreadableName), kind)? else { return Err(unsupported(API, CASE)) };

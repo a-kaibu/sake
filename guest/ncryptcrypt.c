@@ -269,7 +269,9 @@ void entry(void) {
             tried("e", encrypt, keys[which], input, 16, NULL, output, 512, flags[at]);
             tried("d", decrypt, keys[which], input, 128, NULL, output, 0x10000, flags[at]);
             tried("dshort", decrypt, keys[which], input, 16, NULL, output, 512, flags[at]);
-            if ((flags[at] & 0x20) == 0) {
+            /* 0x10 (NCRYPT_PAD_CIPHER_FLAG) の padding info は別の構造体なので、x64 の Windows は OAEP の情報を渡すと
+             * access violation で落ちる。x64 では呼ばない。 */
+            if ((flags[at] & 0x20) == 0 && (sizeof(void *) == 4 || flags[at] != 0x10)) {
                 tried("ei", encrypt, keys[which], input, 16, &sha1, output, 512, flags[at]);
                 tried("di", decrypt, keys[which], input, 128, &sha1, output, 512, flags[at]);
             }

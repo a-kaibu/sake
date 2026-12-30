@@ -1,5 +1,6 @@
 //! 名前の付いた鍵の性質の試験。
 
+use crate::{Placed, Pointers};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
@@ -126,13 +127,15 @@ proptest! {
 
     /// 一覧の一つの並びは、見出しの番地が文字列を指す。
     #[test]
-    fn a_key_name_block_points_at_its_strings(name in "[a-z]{0,8}", spec in 0u32..3, base in 0u32..0x7000_0000) {
+    fn a_key_name_block_points_at_its_strings(name in "[a-z]{0,8}", spec in 0u32..3, base in 0u32..0x7000_0000, wide_pointers in any::<bool>()) {
+        let pointers = if wide_pointers { Pointers::Eight } else { Pointers::Four };
         let one = KeyName { name: wide(&name), algorithm: "RSA", spec };
-        let Some(block) = one.block(base) else { return Err(TestCaseError::fail("block")) };
+        let Some(block) = one.block(Placed { base, pointers }) else { return Err(TestCaseError::fail("block")) };
         let word = |at: usize| block.get(at..at.saturating_add(4)).and_then(|bytes| bytes.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes));
-        prop_assert_eq!(word(8), Some(spec));
-        prop_assert_eq!(word(12), Some(0));
-        for (pointer, text) in [(0, name.as_str()), (4, "RSA")] {
+        let size = pointers.size();
+        prop_assert_eq!(word(size.saturating_mul(2)), Some(spec));
+        prop_assert_eq!(word(size.saturating_mul(2).saturating_add(4)), Some(0));
+        for (pointer, text) in [(0, name.as_str()), (size, "RSA")] {
             let start = word(pointer).and_then(|at| usize::try_from(at.wrapping_sub(base)).ok());
             let wanted: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
             prop_assert_eq!(start.and_then(|start| block.get(start..start.saturating_add(wanted.len()))), Some(wanted.as_slice()));
