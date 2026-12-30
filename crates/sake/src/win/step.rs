@@ -34,27 +34,14 @@ use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub use stacked::begin_stacked;
+pub use memory::unfaulted;
 pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};
-use crate::end::{End, Unsupported};
+use crate::end::End;
 
 /// 止まった関数 `api` の結果。
 pub fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
     Ok(Reply::Raise(access_violation(at.eip, unfaulted(api, halt)?)))
-}
-
-/// 関数 `api` が止まった訳を、触れられない番地と実行の終わりに分ける。
-///
-/// # Errors
-///
-/// 触れられない番地でなければ、その訳の [`End`]。
-pub const fn unfaulted(api: &'static str, halt: Halt) -> Result<crate::win::MemFault, End> {
-    match halt {
-        Halt::Fault(fault) => Ok(fault),
-        Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
-        Halt::Exhausted(resource) => Err(End::Limit(resource)),
-        Halt::Broken(broken) => Err(End::Broken(broken)),
-    }
 }
 
 /// 最後のエラーを書いて答える。
