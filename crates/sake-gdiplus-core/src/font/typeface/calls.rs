@@ -1,5 +1,6 @@
 //! フォントを作る・写す・消す・尋ねる関数。測った出力は guest/gdipfont.golden。
 
+use crate::font::tables::use_cells;
 use sake_gdiplus_rules::font::cells::Cells;
 use sake_gdiplus_rules::status::Status;
 use sake_num::{Absent, OrAbsent as _};
@@ -66,7 +67,7 @@ fn cells_of(state: &mut State<'_>, handle: u32, out: Va) -> Result<Result<(Font,
         Ok(font) => font,
         Err(status) => return Ok(Err(status)),
     };
-    Ok(state.tables.use_cells(font.family)?.map(|(cells, error)| (font, cells, error)))
+    Ok(use_cells(state.tables.families, font.family)?.map(|(cells, error)| (font, cells, error)))
 }
 
 /// `GdipCloneFont(フォント, 出力先)`。
@@ -92,7 +93,7 @@ pub fn create_font(mut state: State<'_>, (family, size, style, unit, out): (GpFa
         return Ok(answer(status));
     }
     let Some(font) = Font::of(family.0, size, style.0, unit.0) else { return Ok(answer(Status::InvalidParameter)) };
-    let error = match state.tables.use_cells(family.0)? {
+    let error = match use_cells(state.tables.families, family.0)? {
         Ok((_, error)) => error,
         Err(status) => return Ok(answer(status)),
     };

@@ -4,6 +4,7 @@ use sake_d2d1_core::places::{Bearing, Cell, Pen, in_bytes};
 use sake_d2d1_core::cleartype::{Counts, Order, Shading, Strength, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
+use sake_dwrite_core::simulate::widening;
 use sake_d2d1_core::text::{Advanced, Designed, Grid, bitmapped, designed, origins, pens, placed, runs, same_name};
 use sake_font::cleartype::{Dropout, Em, aliased, coverage, gray, toned_coverage};
 use sake_font::sysface::{Face, FontFile};
@@ -16,7 +17,7 @@ use crate::d2d1::D2d1;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use super::draw::stamp;
-use super::{OBLIQUE, MEASURED_NATURAL, NATURAL_GDI, unmeasured};
+use super::{BOLD, OBLIQUE, MEASURED_NATURAL, NATURAL_GDI, unmeasured};
 use sake_d2d1_core::glyphs::Run;
 
 /// 描く字の書体と置き方。
@@ -49,7 +50,10 @@ pub(super) fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (n
         } else {
             let units = face.advances.get(usize::from(glyph)).or(face.advances.last());
             match run.measuring {
-                MEASURED_NATURAL => units.map(|&units| designed(Designed { units, per_em: face.upm }, run.em)),
+                MEASURED_NATURAL => units.map(|&units| {
+                    let wider = if run.simulations & BOLD == 0 { 0 } else { widening(face.upm) };
+                    designed(Designed { units, wider, per_em: face.upm }, run.em)
+                }),
                 mode => units.and_then(|&units| compatible(file, face, index, (Glyph { number: glyph, units }, run.em, grid.scale), mode == NATURAL_GDI)),
             }
         };

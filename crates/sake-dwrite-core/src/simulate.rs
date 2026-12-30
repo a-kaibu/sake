@@ -28,6 +28,15 @@ pub fn shift(high: i16) -> f32 {
     (f32::from(high) * SLANT_SIXTY_FOURTHS + 0.5).floor() / 64.0
 }
 
+/// 太字の模倣が、em を `unit` に分ける書体の送りと箱に足す長さ (em の単位)。
+///
+/// # 契約
+/// - 後: `unit` / 50 に最も近い整数 (半分は上へ) @test(sake_dwrite_core::simulate::tests::boldness_is_a_fiftieth_of_the_em) @test(sake::guests dwsimoutline::the_default_host_matches_windows)
+#[must_use]
+pub const fn widening(unit: u16) -> u16 {
+    unit.saturating_add(BOLDNESS.wrapping_div(2)).wrapping_div(BOLDNESS)
+}
+
 /// 箱の端の高さ `high` のずれ (em の単位、切り捨て)。
 fn leaned(edge: i16, high: i16) -> i16 {
     let moved = i32::from(high).saturating_mul(SLANT).div_euclid(256).saturating_add(i32::from(edge));
@@ -41,7 +50,7 @@ fn leaned(edge: i16, high: i16) -> i16 {
 #[must_use]
 pub fn extent(mut of: Extent, simulations: u32, unit: u16) -> Extent {
     if simulations & BOLD != 0 {
-        let wider = unit.saturating_add(BOLDNESS.wrapping_div(2)).wrapping_div(BOLDNESS);
+        let wider = widening(unit);
         let [left, low, right, high] = of.bounds;
         of.width = of.width.saturating_add(wider);
         of.height = of.height.saturating_add(wider);

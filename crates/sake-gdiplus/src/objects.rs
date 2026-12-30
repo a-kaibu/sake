@@ -12,7 +12,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::attributes::Attributes;
 use crate::brush::Brush;
@@ -30,13 +29,9 @@ use crate::pen::Pen;
 use crate::region::Region;
 use crate::status::{Answer, Status};
 
-/// 平面の点。
-pub(super) use sake_gdiplus_rules::Point;
-use sake_gdiplus_core::objects::MOST_POINTS;
-
 mod loans;
 
-pub(super) use loans::{give_object, give_nothing, held_mut, read_rows};
+pub(super) use loans::{give_object, give_nothing};
 
 /// 描く関数が借りる表。
 pub(super) struct Painting<'a> {
@@ -46,6 +41,20 @@ pub(super) struct Painting<'a> {
     pub(super) brushes: &'a BTreeMap<u32, Brush>,
     pub(super) pens: &'a BTreeMap<u32, Pen>,
     pub(super) attributes: &'a BTreeMap<u32, Attributes>,
+}
+
+/// 文章の関数が借りる表。
+pub(super) struct Lettering<'a> {
+    pub(super) made: &'a mut u32,
+    pub(super) images: &'a mut BTreeMap<u32, Image>,
+    pub(super) graphics: &'a BTreeMap<u32, Graphics>,
+    pub(super) brushes: &'a BTreeMap<u32, Brush>,
+    pub(super) pens: &'a BTreeMap<u32, Pen>,
+    pub(super) attributes: &'a BTreeMap<u32, Attributes>,
+    pub(super) fonts: &'a BTreeMap<u32, Font>,
+    pub(super) formats: &'a BTreeMap<u32, Format>,
+    pub(super) families: &'a mut BTreeMap<u32, Family>,
+    pub(super) regions: &'a mut BTreeMap<u32, Region>,
 }
 
 /// 渡した物の表。
@@ -130,6 +139,11 @@ impl Objects {
         Painting { made: &mut self.made, images: &mut self.images, graphics: &self.graphics, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes }
     }
 
+    /// 文章の関数が使う表。
+    pub(super) const fn text_shelf(&mut self) -> Lettering<'_> {
+        Lettering { made: &mut self.made, images: &mut self.images, graphics: &self.graphics, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions }
+    }
+
     /// 切り抜きの関数が使う描く先の表。
     pub(super) const fn graphics_table(&mut self) -> &mut BTreeMap<u32, Graphics> {
         &mut self.graphics
@@ -174,11 +188,6 @@ impl Objects {
     /// 描く先を作る関数が使う表: これまでに渡した物の数、描く先の表、絵の表。
     pub(super) const fn creation_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Graphics>, &BTreeMap<u32, Image>) {
         (&mut self.made, &mut self.graphics, &self.images)
-    }
-
-    /// ポインタ `handle` の族。
-    pub(super) fn family(&self, handle: u32) -> Option<&Family> {
-        self.families.get(&handle)
     }
 }
 
@@ -264,4 +273,3 @@ fn upcoming(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<(u32, u32),
         None => Err(unsupported(api, GdiplusCase::ObjectsRunOut)),
     }
 }
-
