@@ -243,3 +243,14 @@ fn attributes_replace_the_position() {
     }, &mut made).unwrap();
     assert_eq!(made, [Command::VertexAttrib(3, [0.0, 0.0, 0.0, 1.0]), Command::VertexAttrib(0, [0.0, 0.0, 0.0, 1.0])]);
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_refused_attribute_pointer_changes_nothing(index in 0u32..20, size in -1i32..6, kind in 0x13ffu32..0x140c, stride in -2i32..8) {
+        let mut arrays = Arrays::START;
+        let asked = arrays.point_attribute(Pointing { index, shape: Shape { size, kind, stride }, normalized: true }, 0x300);
+        let taken = index < 16 && (1..=4).contains(&size) && stride >= 0 && Kind::new(kind).is_some();
+        proptest::prop_assert_eq!(asked.is_ok(), taken);
+        proptest::prop_assert_eq!(arrays == Arrays::START, !taken);
+    }
+}
