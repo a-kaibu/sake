@@ -103,6 +103,71 @@ fn a_loop_head_is_one_cold_entry_until_it_is_translated() {
     assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(runs).wrapping_add(2), 1), "{stats:?}");
 }
 
+/// 一周に `entries` 個の入口を通るよう、INC と JMP +0 を並べ、最後に DEC ECX と JNZ で戻る。
+/// 翻訳した入口を一つずつ数えられるよう、領域にまとめない。
+fn ring(profile: TargetProfile, entries: u8, rounds: u8) -> sake_meter::jit::Stats {
+    let mut code = vec![0xB9, rounds, 0, 0, 0];
+    for _ in 1..entries {
+        code.extend([0x40, 0xEB, 0]);
+    }
+    code.extend([0x49, 0x75, 0u8.wrapping_sub(entries.wrapping_mul(3)), 0xF4]);
+    let (ram, cpu) = super::harness::program(&code);
+    let profile = TargetProfile { regions: sake_wasm::region::Regions::Single, ..profile };
+    let mut translator = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
+    super::harness::same_for(&mut translator, &ram, cpu, None, 10_000);
+    translator.stats()
+}
+
+/// 直近の二つの入口に戻る短い周は、20 周でも従来の回数で訳し、実際にそのコードを通る。
+/// 同じ上限を指定した固定回数の形は、短い周でもその上限を守る。
+#[test]
+fn v8_translates_tight_loops_early() {
+    let fixed = TargetProfile { tiering: sake_wasm::Tiering::Direct, ..TargetProfile::V8 };
+    for entries in 1..=2 {
+        let early = ring(TargetProfile::V8, entries, 20);
+        let normal = ring(TargetProfile::OPTIMIZING, entries, 20);
+        assert_eq!((early.fallbacks.cold, early.compiled), (normal.fallbacks.cold, normal.compiled));
+        assert!(early.compiled > 0);
+        assert_eq!(ring(fixed, entries, 20).translated, 0);
+    }
+}
+
+/// 広く回る入口は 20 周では訳さず、回数が届けばまとめて最適化する。
+#[test]
+fn v8_waits_longer_for_scattered_entries() {
+    for entries in 3..=6 {
+        let cold = ring(TargetProfile::V8, entries, 20);
+        assert_eq!((cold.translated, cold.compiled), (0, 0));
+        let hot = ring(TargetProfile::V8, entries, 80);
+        assert_eq!(hot.optimized, u64::from(entries), "{hot:?}");
+        assert!(hot.compiled > 0);
+    }
+}
+
+/// 八つの入口を 15 周 (240 命令) では訳さず、20 周まで続ければ実行の途中で訳し始める。
+#[test]
+fn v8_translates_during_sustained_execution() {
+    let cold = ring(TargetProfile::V8, 8, 15);
+    let hot = ring(TargetProfile::V8, 8, 20);
+    assert_eq!(cold.translated, 0);
+    assert_eq!(hot.optimized, 8, "{hot:?}");
+    assert!(hot.compiled > 0);
+}
+
+/// 実行量を一周ずつ渡す。前の実行の入口へ戻っても短い周とは数えず、通算の回数で訳す。
+#[test]
+fn v8_counts_visits_but_forgets_recent_entries_between_runs() {
+    let (ram, cpu) = super::harness::program(&[0x40, 0xEB, 0xFD]);
+    let profile = TargetProfile::V8;
+    let mut translator = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
+    for _ in 0..profile.translate_after {
+        super::harness::same_for(&mut translator, &ram, cpu, None, 2);
+    }
+    assert_eq!(translator.stats().translated, 0);
+    super::harness::same_for(&mut translator, &ram, cpu, None, 2);
+    assert_eq!(translator.stats().compiled, 2);
+}
+
 /// 別のメモリへ移って置き場を空にしたら、冷たい入口の回数も忘れる: ループの頭へ translate_after より少なく
 /// 入るプログラムを二つのメモリで一度ずつ走らせても、どちらも参照実行器だけで走り何も翻訳しない。
 #[test]

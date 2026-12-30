@@ -166,7 +166,12 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     also("stages", !staged.is_empty());
     also("kikizake", rebuilt);
     let profiles = profiles_changed(change);
-    also("bench", profiles || host);
+    // V8 の翻訳方針を選ぶ場所や昇格の判定だけを変えても、回数と実行時間が変わる。
+    let tiering = change.touches(&[
+        "crates/sake-node/src/exports.rs", "crates/sake-wasm/src/emit/profile.rs",
+        "crates/sake-wasm/src/dispatch/run.rs", "crates/sake-wasm/src/dispatch/manage.rs",
+    ]);
+    also("bench", profiles || host || tiering);
     also("shipped", profiles || edited.contains("wasm"));
     let edited_oracle = edited.contains("oracle");
     also("oracle-cpu", edited_oracle);
