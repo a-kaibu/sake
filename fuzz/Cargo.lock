@@ -1604,6 +1604,7 @@ dependencies = [
  "sake-kernel32",
  "sake-num",
  "sake-ole32",
+ "sake-ole32-core",
  "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
