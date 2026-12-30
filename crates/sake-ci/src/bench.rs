@@ -113,51 +113,6 @@ fn allowed() -> Result<Option<&'static str>, String> {
     Ok(labelled_merge(commit, &pulls).then_some("--allow-increase"))
 }
 
-#[cfg(test)]
-mod waiver_tests {
-    use super::*;
-
-    const ONE: &str = "1111111111111111111111111111111111111111";
-    const TWO: &str = "2222222222222222222222222222222222222222";
-
-    fn pull(commit: &str, branch: &str, merged: bool, labelled: bool) -> AssociatedPull {
-        AssociatedPull {
-            merge_commit_sha: Some(commit.to_owned()),
-            merged_at: merged.then(|| "2026-12-30T00:00:00Z".to_owned()),
-            base: PullBase { r#ref: branch.to_owned() },
-            labels: labelled.then(|| PullLabel { name: "perf-increase".to_owned() }).into_iter().collect(),
-        }
-    }
-
-    #[test]
-    fn more_than_one_commit_never_waives_the_range() {
-        assert_eq!(sole_commit(ONE), Some(ONE));
-        assert_eq!(sole_commit(&format!("{ONE}\n{TWO}")), None);
-        assert_eq!(sole_commit(""), None);
-        assert_eq!(sole_commit("not-a-commit"), None);
-    }
-
-    #[test]
-    fn only_the_one_exact_labelled_main_merge_waives_an_increase() {
-        assert!(labelled_merge(ONE, &[pull(ONE, "main", true, true)]));
-        assert!(!labelled_merge(ONE, &[pull(ONE, "main", true, false), pull(TWO, "main", true, true)]));
-        assert!(!labelled_merge(ONE, &[pull(ONE, "main", false, true)]));
-        assert!(!labelled_merge(ONE, &[pull(ONE, "other", true, true)]));
-        assert!(!labelled_merge(ONE, &[pull(ONE, "main", true, true), pull(ONE, "main", true, true)]));
-        assert!(!labelled_merge(ONE, &[]));
-        let truncated: Vec<_> = std::iter::once(pull(ONE, "main", true, true)).chain((0..99).map(|_| pull(TWO, "main", true, true))).collect();
-        assert!(!labelled_merge(ONE, &truncated));
-    }
-
-    #[test]
-    fn github_response_identifies_the_merge_not_a_related_pr() {
-        let response = format!(r#"[{{"merge_commit_sha":"{ONE}","merged_at":"2026-12-30T00:00:00Z","base":{{"ref":"main"}},"labels":[{{"name":"perf-increase"}}]}}]"#);
-        let pulls: Vec<AssociatedPull> = serde_json::from_str(&response).unwrap();
-        assert!(labelled_merge(ONE, &pulls));
-        assert!(!labelled_merge(TWO, &pulls));
-    }
-}
-
 /// 計測に使う本体を Chrome の Worker にも読み込み、3 OS の翻訳実行と参照実行を照合する。
 fn browser(wasm: &str) -> Result<(), String> {
     let directory = "target/bench/browser";
@@ -205,4 +160,49 @@ pub fn counts() -> Result<bool, String> {
         code => return Err(format!("変更前の数を測れない ({code:?})")),
     }
     Ok(gate.status().map_err(|error| format!("sake-bench: {error}"))?.success())
+}
+
+#[cfg(test)]
+mod waiver_tests {
+    use super::*;
+
+    const ONE: &str = "1111111111111111111111111111111111111111";
+    const TWO: &str = "2222222222222222222222222222222222222222";
+
+    fn pull(commit: &str, branch: &str, merged: bool, labelled: bool) -> AssociatedPull {
+        AssociatedPull {
+            merge_commit_sha: Some(commit.to_owned()),
+            merged_at: merged.then(|| "2026-12-30T00:00:00Z".to_owned()),
+            base: PullBase { r#ref: branch.to_owned() },
+            labels: labelled.then(|| PullLabel { name: "perf-increase".to_owned() }).into_iter().collect(),
+        }
+    }
+
+    #[test]
+    fn more_than_one_commit_never_waives_the_range() {
+        assert_eq!(sole_commit(ONE), Some(ONE));
+        assert_eq!(sole_commit(&format!("{ONE}\n{TWO}")), None);
+        assert_eq!(sole_commit(""), None);
+        assert_eq!(sole_commit("not-a-commit"), None);
+    }
+
+    #[test]
+    fn only_the_one_exact_labelled_main_merge_waives_an_increase() {
+        assert!(labelled_merge(ONE, &[pull(ONE, "main", true, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "main", true, false), pull(TWO, "main", true, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "main", false, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "other", true, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "main", true, true), pull(ONE, "main", true, true)]));
+        assert!(!labelled_merge(ONE, &[]));
+        let truncated: Vec<_> = std::iter::once(pull(ONE, "main", true, true)).chain((0..99).map(|_| pull(TWO, "main", true, true))).collect();
+        assert!(!labelled_merge(ONE, &truncated));
+    }
+
+    #[test]
+    fn github_response_identifies_the_merge_not_a_related_pr() {
+        let response = format!(r#"[{{"merge_commit_sha":"{ONE}","merged_at":"2026-12-30T00:00:00Z","base":{{"ref":"main"}},"labels":[{{"name":"perf-increase"}}]}}]"#);
+        let pulls: Vec<AssociatedPull> = serde_json::from_str(&response).unwrap();
+        assert!(labelled_merge(ONE, &pulls));
+        assert!(!labelled_merge(TWO, &pulls));
+    }
 }
