@@ -3,6 +3,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 倍精度の指数の、単精度の最も小さい正規の数の値。
 const SMALLEST: u64 = 897;
 
@@ -61,6 +63,17 @@ pub const fn truncated(value: f32) -> i32 {
 #[must_use]
 pub const fn nearest(value: f32) -> i32 {
     truncated(value.round())
+}
+
+/// 浮動小数点数を四捨五入した整数の下位 32 ビット (互換パックの glGetUniformiv)。
+///
+/// # 契約
+/// - 後: 半分は 0 から遠い方に丸めて 2 の 32 乗で割った余り @test(singles_become_integers_as_measured)
+#[must_use]
+pub fn wrapped(value: f32) -> i32 {
+    let low = wide(f64::from(value).abs().round()) & u64::from(u32::MAX);
+    let size = u32::try_from(low).ok().absent(Absent::OutOfRange, 0).cast_signed();
+    if value.is_sign_negative() { size.wrapping_neg() } else { size }
 }
 
 /// 0 以上の倍精度の値を 64 ビットの整数にする。

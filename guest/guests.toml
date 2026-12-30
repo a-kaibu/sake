@@ -15451,8 +15451,8 @@ golden = true
 compat = true
 
 [[guest]]
-name = "gl2active"
-about = "有効な一様変数と属性の一覧と、一様変数の値の問い合わせのゲスト (`guest/gl2active.c`)。"
+name = "gl2uniformget"
+about = "一様変数の値の問い合わせのゲスト (`guest/gl2uniformget.c`)。"
 golden = true
 compat = true
 
