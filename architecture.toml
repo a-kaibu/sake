@@ -91,7 +91,7 @@ process_globals = []
 about = "性能を数で守るゲート (開発の道具 `sake-bench`): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
 dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows"]
 unsafe = false
-host_io = ["build.rs", "src/command.rs", "src/main.rs"]
+host_io = ["build.rs", "src/command.rs", "src/command/files.rs", "src/command/summary.rs", "src/main.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
@@ -340,7 +340,7 @@ process_globals = []
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -378,7 +378,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 1
 
 [component.sake-dsound-core]
 about = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
@@ -507,7 +506,18 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["sake-kernel32", "sake-kernel32-core", "sake-ole32", "flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-geom", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["sake-kernel32", "sake-kernel32-core", "sake-ole32", "flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-gdiplus-core]
+about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-core", "sake-gdiplus-rules", "sake-ordered", "sake-vector", "sake-winapi"]
+optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -561,7 +571,7 @@ process_globals = []
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
 dependencies = ["serde", "toml"]
 unsafe = false
-host_io = ["src/apart.rs", "src/bin/native-guest.rs", "src/bin/native-guest/launch.rs", "src/guests.rs", "src/lib.rs", "src/mac.rs", "src/tool.rs"]
+host_io = ["src/apart.rs", "src/bin/native-guest.rs", "src/bin/native-guest/launch.rs", "src/bin/native-guest/sake.rs", "src/bin/native-guest/windows.rs", "src/guests.rs", "src/guests/libraries.rs", "src/lib.rs", "src/mac.rs", "src/tool.rs"]
 io_paths = []
 real_time = ["src/bin/native-guest.rs"]
 thread_locals = []
@@ -670,7 +680,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 6
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
@@ -883,8 +892,8 @@ process_globals = []
 
 [component.sake-net-core]
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "sake-ordered", "sake-save"]
-optional = ["proptest"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
+optional = ["proptest", "sake-testkit"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1183,7 +1192,7 @@ process_globals = []
 
 [component.sake-shlwapi-core]
 about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-tablegen", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs"]
@@ -1250,7 +1259,7 @@ process_globals = []
 about = "実ゲームの体験版で sake を確かめる開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
 dependencies = ["ruzstd", "sake-guestbuild", "sake-raster", "serde_json", "sha2", "tar"]
 unsafe = false
-host_io = ["src/main.rs", "src/record.rs", "src/runs.rs", "src/store.rs"]
+host_io = ["src/main.rs", "src/record.rs", "src/record/player.rs", "src/runs.rs", "src/runs/library.rs", "src/runs/scenes.rs", "src/store.rs"]
 io_paths = []
 real_time = ["src/record.rs", "src/runs.rs", "src/store.rs"]
 thread_locals = []
@@ -1286,7 +1295,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 210
+calculations = 206
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1312,7 +1321,7 @@ process_globals = []
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "sake-core", "sake-raster", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

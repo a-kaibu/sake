@@ -89,9 +89,37 @@ IMPORT BOOL WINAPI SetCaretPos(int x, int y);
 IMPORT BOOL WINAPI DestroyCaret(void);
 IMPORT short WINAPI GetKeyState(int key);
 IMPORT BOOL WINAPI GetKeyboardState(unsigned char *state);
+IMPORT BOOL WINAPI GetKeyboardLayoutNameA(char *name);
+IMPORT UINT WINAPI MapVirtualKeyA(UINT code, UINT kind);
+IMPORT UINT WINAPI MapVirtualKeyExA(UINT code, UINT kind, void *layout);
+IMPORT UINT WINAPI MapVirtualKeyExW(UINT code, UINT kind, void *layout);
+IMPORT int WINAPI ToAsciiEx(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags, void *layout);
+IMPORT int WINAPI ToUnicode(UINT key, UINT scan, const unsigned char *state, WCHAR *out_chars, int room, UINT flags);
+IMPORT int WINAPI ToUnicodeEx(UINT key, UINT scan, const unsigned char *state, WCHAR *out_chars, int room, UINT flags, void *layout);
+IMPORT int WINAPI GetKeyboardType(int kind);
+IMPORT short WINAPI VkKeyScanA(char c);
+IMPORT short WINAPI VkKeyScanW(WCHAR c);
+IMPORT short WINAPI VkKeyScanExA(char c, void *layout);
+IMPORT short WINAPI VkKeyScanExW(WCHAR c, void *layout);
+IMPORT int WINAPI GetKeyNameTextA(long lparam, char *text, int room);
+IMPORT int WINAPI GetKeyNameTextW(long lparam, WCHAR *text, int room);
+IMPORT int WINAPI GetKeyboardLayoutList(int count, void **list);
+IMPORT void *WINAPI ActivateKeyboardLayout(void *layout, UINT flags);
 IMPORT void * WINAPI GetKeyboardLayout(DWORD thread);
 IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
 IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
+IMPORT BOOL WINAPI OemToCharA(const char *from, char *to);
+IMPORT BOOL WINAPI CharToOemA(const char *from, char *to);
+IMPORT BOOL WINAPI OemToCharBuffA(const char *from, char *to, DWORD length);
+IMPORT BOOL WINAPI CharToOemBuffA(const char *from, char *to, DWORD length);
+IMPORT char *WINAPI CharLowerA(char *text);
+IMPORT DWORD WINAPI CharLowerBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharLowerW(WCHAR *text);
+IMPORT DWORD WINAPI CharLowerBuffW(WCHAR *text, DWORD length);
+IMPORT char *WINAPI CharUpperA(char *text);
+IMPORT DWORD WINAPI CharUpperBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharUpperW(WCHAR *text);
+IMPORT DWORD WINAPI CharUpperBuffW(WCHAR *text, DWORD length);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
 IMPORT BOOL WINAPI IsCharAlphaA(char c);
 IMPORT BOOL WINAPI IsCharAlphaNumericA(char c);
@@ -482,6 +510,56 @@ static void monitors(void) {
 }
 
 /* ほかの三つの登録の関数も、64 ビットの構造体を読む。 */
+/* 一バイトの写し (大文字と小文字、OEM と ANSI)。 */
+static void copies(void) {
+    char text[4] = {'a', 'B', 'c', 0};
+    char other[4] = {0, 0, 0, 0};
+    WCHAR wide[4] = {'a', 'B', 'c', 0};
+    line("char_upper_a", CharUpperA(text) == text && text[0] == 'A' && text[2] == 'C');
+    line("char_lower_a", CharLowerA(text) == text && text[0] == 'a' && text[1] == 'b');
+    line("char_upper_buff_a", CharUpperBuffA(text, 3));
+    line("char_lower_buff_a", CharLowerBuffA(text, 3));
+    line("char_upper_w", CharUpperW(wide) == wide && wide[0] == 'A' && wide[2] == 'C');
+    line("char_lower_w", CharLowerW(wide) == wide && wide[0] == 'a' && wide[1] == 'b');
+    line("char_upper_buff_w", CharUpperBuffW(wide, 3));
+    line("char_lower_buff_w", CharLowerBuffW(wide, 3));
+    line("oem_to_char", OemToCharA(text, other) && other[0] == 'a' && other[2] == 'c');
+    line("char_to_oem", CharToOemA(text, other) && other[1] == 'b');
+    line("oem_to_char_buff", OemToCharBuffA(text, other, 3) && other[2] == 'c');
+    line("char_to_oem_buff", CharToOemBuffA(text, other, 3) && other[0] == 'a');
+}
+
+/* 米国の配列の関数。 */
+static void layouts(void) {
+    static unsigned char state[256];
+    char name[9] = {0};
+    char text[32] = {0};
+    WCHAR wide[32] = {0};
+    unsigned short chars[2] = {0, 0};
+    void *list[1] = {NULL};
+    void *layout = GetKeyboardLayout(0);
+    line("layout_name", GetKeyboardLayoutNameA(name) && name[7] == '9');
+    line("map_a", MapVirtualKeyA(0x41, 0));
+    line("map_ex_a", MapVirtualKeyExA(0x41, 0, layout));
+    line("map_ex_w", MapVirtualKeyExW(0x41, 2, layout));
+    line("to_ascii_ex", (DWORD)ToAsciiEx(0x41, 0x1e, state, chars, 0, layout));
+    line("to_unicode", (DWORD)ToUnicode(0x41, 0x1e, state, wide, 4, 0));
+    line("to_unicode_char", wide[0]);
+    line("to_unicode_ex", (DWORD)ToUnicodeEx(0x41, 0x1e, state, wide, 4, 0, layout));
+    line("type", (DWORD)GetKeyboardType(2));
+    line("vk_a", (DWORD)(unsigned short)VkKeyScanA('A'));
+    line("vk_w", (DWORD)(unsigned short)VkKeyScanW('a'));
+    line("vk_ex_a", (DWORD)(unsigned short)VkKeyScanExA('a', layout));
+    line("vk_ex_w", (DWORD)(unsigned short)VkKeyScanExW('1', layout));
+    line("name_a", (DWORD)GetKeyNameTextA(0x001e0000, text, 32));
+    line("name_a_char", (DWORD)text[0]);
+    line("name_w", (DWORD)GetKeyNameTextW(0x001c0000, wide, 32));
+    line("name_w_char", wide[0]);
+    line("list", (DWORD)GetKeyboardLayoutList(1, list));
+    line("list_value", list[0] == layout);
+    line("activate", ActivateKeyboardLayout(layout, 0) == layout);
+}
+
 static void classes(HINSTANCE instance) {
     static const WCHAR wide_name[] = {'s', 'a', 'k', 'e', '_', 'w', 0};
     WNDCLASSW w = {0};
@@ -518,6 +596,8 @@ void entry(void) {
     menus();
     clipboard();
     monitors();
+    copies();
+    layouts();
     DestroyWindow(window);
     ExitProcess(42);
 }

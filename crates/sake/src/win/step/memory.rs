@@ -1,5 +1,6 @@
 //! 処理の関数のゲストのメモリ ([`Memory`]) を、実行の環境につなぐ。
 
+use crate::end::Unsupported;
 use sake_winapi::guest::Memory;
 use sake_winapi::step::Halt;
 
@@ -30,6 +31,18 @@ pub(in crate::win) fn touched(error: GuestError) -> Halt {
         GuestError::End(End::Broken(broken)) => Halt::Broken(broken),
         GuestError::End(End::Exited { .. } | End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Host(_)) => {
             Halt::Broken(Broken::State("メモリの読み書きが、障害でも上限でもない訳で終わった"))
+        }
+    }
+}
+
+/// 文脈の関数が終わった訳を、処理の関数の止まり方にする。
+pub(in crate::win) fn stopped(end: End) -> Halt {
+    match end {
+        End::Unsupported(Unsupported::Api { case, .. }) => Halt::Refused(case),
+        End::Limit(resource) => Halt::Exhausted(resource),
+        End::Broken(broken) => Halt::Broken(broken),
+        End::Exited { .. } | End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Host(_) => {
+            Halt::Broken(Broken::State("処理の関数が文脈に頼んだことが、障害でも上限でもない訳で終わった"))
         }
     }
 }

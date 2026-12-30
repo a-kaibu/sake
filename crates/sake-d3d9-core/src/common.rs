@@ -10,6 +10,7 @@ pub mod shader;
 pub mod table;
 
 use sake_save::Save;
+use sake_winapi::guest::{Guest, Va};
 
 /// S_OK。
 pub const D3D_OK: u32 = 0;
@@ -81,6 +82,29 @@ pub const fn early_answer(Query { data, room, len }: Query) -> Option<u32> {
     } else {
         None
     }
+}
+
+/// [`sized`] が触れられなかった側。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsized {
+    /// 渡された大きさを読めない。
+    Unreadable,
+    /// 要る大きさを書けない。
+    Unwritable,
+}
+
+/// 私有のデータの要る大きさ `len` を `size` へ書き、データを書く前に答えが決まればその答え。
+///
+/// # 契約
+/// - 拒む: 渡された大きさを読めないか、要る大きさを書けなければ、その側
+/// - 後: `size` の語は `len`。答えは [`early_answer`] @test(tests::the_needed_size_is_written_first)
+///
+/// # Errors
+/// 触れられなかった側。
+pub fn sized(guest: &mut Guest<'_>, (data, size): (Va, Va), len: u32) -> Result<Option<u32>, Unsized> {
+    let room = u32::from_le_bytes(guest.read(size).map_err(|_| Unsized::Unreadable)?);
+    guest.write(size, &len.to_le_bytes()).map_err(|_| Unsized::Unwritable)?;
+    Ok(early_answer(Query { data: data.get(), room, len }))
 }
 
 /// 状態のブロックの覆う状態。

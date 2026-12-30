@@ -27,7 +27,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::error::WinError;
 use crate::lock::{Lockable, lockable, wide};
 use crate::overlapped::event_of;
-use crate::park::signal_of;
+use sake::win::kernel32::ports::signal_of;
 use sake::win::kernel32::lockex::Waiting;
 
 /// 関数の表。
@@ -173,7 +173,7 @@ pub(crate) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, outcome: Wa
 pub fn freed(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'_>) -> Result<(), End> {
     for granted in dll.lock_waits.grant(&mut core.files) {
         core.files.end(granted.key, 0, None, env.host);
-        crate::park::wake(&dll.parking, env, (core.process, granted.thread))?;
+        sake::win::kernel32::park::wake(&dll.parking, env, (core.process, granted.thread))?;
     }
     Ok(())
 }

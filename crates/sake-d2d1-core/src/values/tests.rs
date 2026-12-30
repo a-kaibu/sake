@@ -22,6 +22,16 @@ struct Held {
     refs: u32,
 }
 
+impl References for Held {
+    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
+        if at != 9 {
+            return Err(Halt::Refused(D2d1Case::NotObject.into()));
+        }
+        self.refs = self.refs.wrapping_add(1);
+        Ok(())
+    }
+}
+
 impl Brushes for Held {
     fn look(&mut self, at: u32) -> Option<&mut Look> {
         self.looks.get_mut(usize::try_from(at.checked_sub(1)?).ok()?)
@@ -41,14 +51,6 @@ impl Brushes for Held {
 
     fn layer(&self, at: u32) -> Option<[Real; 2]> {
         (at == 4).then_some(self.size)
-    }
-
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
-        if at != 9 {
-            return Err(Halt::Refused(D2d1Case::NotObject.into()));
-        }
-        self.refs = self.refs.wrapping_add(1);
-        Ok(())
     }
 }
 

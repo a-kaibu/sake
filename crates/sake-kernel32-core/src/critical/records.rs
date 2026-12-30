@@ -1,7 +1,8 @@
 //! クリティカルセクションごとに互換層が持つ部分と、待たせたセクションの記録の置き場の使い方。Windows 実機との照合は sake の guest/csreinit.c の縦断試験。
 
-use kome::ObjectId;
+use kome::{ObjectId, ThreadId};
 use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use super::{Placed, Pool, Slot};
@@ -18,6 +19,33 @@ pub struct Section {
     pub abandoned: u32,
     /// 初めてスレッドが待ったときに置いた記録のアドレス (DebugInfo が指す)。
     pub record: Option<u32>,
+}
+
+/// 互換層が持つクリティカルセクションの状態の全て。
+#[derive(Debug, Default, Save)]
+pub struct Critical {
+    /// 初期化したセクション (アドレスごと)。
+    pub sections: BTreeMap<u32, Section>,
+    /// 待たせたセクションの記録の置き場。
+    pub records: Records,
+    /// セクションを待っているスレッドと、そのセクションのアドレス。
+    pub waiting: BTreeMap<ThreadId, u32>,
+}
+
+impl Critical {
+    /// スレッド `thread` が終わった。セクションを待ったまま終わったなら覚える。Windows と同じくゲストの LockCount の
+    /// 待つスレッドの数は減らさない (guest/tls.golden の process.detach.section.lock_count) ので、削除と初期化し直しは
+    /// その数を待つスレッドに数えない。
+    ///
+    /// # 契約
+    /// - 後: `thread` は待つ表から消え、待っていたセクションがあればその終わった数が 1 増える @test(a_thread_that_ends_while_waiting_is_remembered)
+    pub fn thread_ended(&mut self, thread: ThreadId) {
+        if let Some(cs) = self.waiting.remove(&thread)
+            && let Some(section) = self.sections.get_mut(&cs)
+        {
+            section.abandoned = section.abandoned.saturating_add(1);
+        }
+    }
 }
 
 /// 待たせたセクションの記録の置き場の使い方。
