@@ -33,6 +33,18 @@ pub struct Scaled {
     pub transform: u32,
 }
 
+impl Scaled {
+    /// 物を消すときに参照を返すポインタを、返す順に。
+    ///
+    /// # 契約
+    /// - 後: 源、持っていれば写しのインターフェイス @test(sake::guests wicshrunk::the_default_host_matches_windows) @test(sake::guests wicguestscale::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held_references(&self) -> Vec<u32> {
+        let transform = (self.transform != 0).then_some(self.transform);
+        core::iter::once(self.source).chain(transform).collect()
+    }
+}
+
 /// 写していないビットマップ。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Lazy {

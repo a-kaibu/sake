@@ -18,11 +18,17 @@ use crate::grid::Grid;
 use crate::guestly::words_at;
 pub use crate::object::calls::State;
 
+mod direct;
 mod guest;
+mod paste;
+mod scaled;
 #[cfg(test)]
 mod tests;
 
+pub use direct::Shown;
 pub use guest::{Copying, Sizing, row_len, turned_out};
+pub use paste::pasted;
+pub use scaled::{Reading, scaled_out};
 
 /// 呼び出しの引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -50,6 +56,13 @@ pub enum Wanted {
     Turn(Copying),
     /// 向きの変換の読みの置き場を返す。
     Free(u32),
+    /// 読んだ行から [`scaled_out`] で画素を作って書き、読みの置き場を返す。
+    Scale {
+        /// 読みの状態。
+        reading: Reading,
+        /// 源の答え。
+        result: u32,
+    },
     /// 変換器・大きさの変換・写していないビットマップなど、ほかのゲストの作った源の上の物と、ゲームの流れの絵なら、呼び出しの全体を行う。
     Elsewhere(Call),
     /// 源の矩形の画素を作って、行の幅 `stride` の置き場 `out` に書く。
@@ -78,6 +91,8 @@ pub enum Supplied {
     Returned(Returned),
     /// 取ったブロック (取れなければ `None`)。
     Block(Option<u32>),
+    /// 画素を作った呼び出しの答え。
+    Finished(u32),
 }
 
 impl Ask for Wanted {
@@ -103,6 +118,16 @@ pub enum Next {
     Turned(Copying),
     /// 読みの置き場を返した。
     Freed(u32),
+    /// 写しのインターフェイスの前に源の形式を聞いた。
+    Shown(Shown),
+    /// 大きさの変換の読みの置き場を取った。
+    Reserved(Reading),
+    /// 大きさの変換の行の前に源の形式を聞いた。
+    LineFormat(Reading),
+    /// 大きさの変換の行を読んだ。
+    Line(Reading),
+    /// 画素を作った。
+    Finished,
 }
 
 /// 引数を物の順に確かめ、画素を頼む。
@@ -163,7 +188,11 @@ impl Operation for CopyPixels {
             (Next::Allocated(copying), Supplied::Block(block)) => stepped(guest::allocated(&mut state, copying, block)),
             (Next::Read(copying), Supplied::Returned(returned)) => stepped(guest::read_back(copying, &returned)),
             (Next::Turned(copying), Supplied::Done) => stepped(guest::turned_next(&mut state, copying)),
-            (Next::Freed(value), Supplied::Done) => Ok(Step::Done(Answer::new(value))),
+            (Next::Freed(value), Supplied::Done) | (Next::Finished, Supplied::Finished(value)) => Ok(Step::Done(Answer::new(value))),
+            (Next::Shown(shown), Supplied::Returned(returned)) => stepped(direct::formatted(&mut state, shown, &returned)),
+            (Next::Reserved(reading), Supplied::Block(block)) => stepped(scaled::reserved(&mut state, reading, block)),
+            (Next::LineFormat(reading), Supplied::Returned(returned)) => stepped(scaled::line_formatted(&mut state, reading, &returned)),
+            (Next::Line(reading), Supplied::Returned(returned)) => stepped(scaled::line_read(&mut state, reading, &returned)),
             _ => Err(Halt::Broken(Broken::State("CopyPixels の頼みと違う答えが届いた"))),
         }
     }

@@ -10,22 +10,14 @@ pub(crate) struct Call(pub Va, pub u32, pub u32, pub u32);
 ///
 /// # 契約
 /// - 拒む: 各々の写しの拒み
-/// - 後: 変換器・写していないビットマップ・向きを変えた写しを持つ源の上の物・大きさの変換の写し。切り抜きと向きの変換は core の `source::pixels` が写す @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 後: 変換器と写していないビットマップの写し。他の形は core の `source::pixels` が写す @test(sake::guests wicguest::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Call) -> Result<Option<Reply>, Halt>)]
 pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Call) -> Result<Option<Reply>, Halt> {
     const API: &str = "IWICBitmapSource";
     match object(ctx, API, this)? {
         Object::Converter(_) => convert::answered(ctx, this, call),
         Object::GuestBitmap(_) => lazy::answered(ctx, this, call).map(Some),
-        Object::GuestDirect(direct) | Object::GuestDirectScaler(direct) => {
-            let direct = *direct;
-            direct::answered(ctx, direct, call).map(Some)
-        }
-        Object::GuestScaler(_) => {
-            let Call(rect, stride, bytes, out) = call;
-            scale::copy(ctx, this, rect, Buffer { stride, size: bytes }, out).map(Some)
-        }
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::Bitmap(_) | Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Ok(None),
+        Object::GuestDirect(_) | Object::GuestDirectScaler(_) | Object::GuestScaler(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::Bitmap(_) | Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Ok(None),
     }
 }
 
@@ -36,7 +28,7 @@ pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
 pub(crate) fn held(object: &Object) -> Vec<u32> {
     let one = match object {
         Object::GuestDirect(direct) | Object::GuestDirectScaler(direct) => return direct.held().to_vec(),
-        Object::GuestScaler(scaled) => return scale::held(scaled),
+        Object::GuestScaler(scaled) => return scaled.held_references(),
         Object::GuestClipper(clipper) => Some((clipper.source, 1)),
         Object::GuestTurner(turner) => Some((turner.source, 1)),
         Object::Bitmap(bitmap) => bitmap.guest().map(|source| (source, 1)),
