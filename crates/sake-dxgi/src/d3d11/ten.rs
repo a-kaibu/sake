@@ -119,19 +119,6 @@ pub(super) fn get_device10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
     Ok(Reply::Return(0))
 }
 
-/// D3D10 の資源の GetDesc。
-///
-/// # 契約
-/// - 拒む: 資源でないか、書けない出力先なら `End`
-/// - 後: [`ten::described`] の語を書く @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn resource_desc10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Resource::GetDesc";
-    let words = ten::described(ctx.dll().resource(API, this.0)?.1);
-    put_words(ctx, API, out, words)?;
-    Ok(Reply::Return(0))
-}
-
 /// 資源 `this` の番 `sub` を写し、`out` へ、写せれば番地と歩幅の先頭 `count` 語を、写せなければ 0 を `count` 語書く。
 ///
 /// # 契約

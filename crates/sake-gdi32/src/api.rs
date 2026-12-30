@@ -2,16 +2,17 @@
 //! 描画の関数は [`super::draw`]。
 
 pub(super) use sake_gdi32_core::making::header_word;
-use sake_gdi32_core::measures::{entry_bytes, table_colors};
+use sake_gdi32_core::measures::table_colors;
 use sake_gdi32_core::tile::table_len;
-use sake_gdi32_core::selecting::{Choice, Entries, Selecting, choice, entries_of, no_pixels};
-use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
+use sake_gdi32_core::selecting::{Choice, Selecting, choice, no_pixels};
+use sake::win::args::{Hdc, Number, Offset, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
 use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel};
 use sake_gdi32_core::objects::Deletion;
+use sake_gdi32_core::colortable::{self, Colors};
 use super::pen;
 use sake_gdi32_core::tools::calls;
 use sake_geom::Size;
@@ -79,9 +80,30 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "InvertRgn", invert_rgn),
     api!(Gdi32, "FrameRgn", frame_rgn),
     api!(Gdi32, "GdiFlush", gdi_flush),
-    api!(Gdi32, "SetDIBColorTable", set_dib_color_table),
-    api!(Gdi32, "GetDIBColorTable", get_dib_color_table),
+    api!(Gdi32, "SetDIBColorTable", narrow pure(color_tables) colortable::set_dib_color_table),
+    api!(Gdi32, "GetDIBColorTable", narrow pure(color_tables) colortable::get_dib_color_table),
 ];
+
+/// 色表の関数の借りるもの。
+fn color_tables<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Colors<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    Colors { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl colortable::Table for Gdi {
+    fn state(&self, dc: Hgdi) -> Option<&DcState> {
+        self.dc_ref(dc)
+    }
+
+    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
+        self.bitmap(handle)
+    }
+
+    fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
+        self.palette_mut(handle)
+    }
+}
 
 /// BITMAPINFOHEADER の大きさ。
 pub(super) const HEADER_LEN: usize = 40;
@@ -141,11 +163,6 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply
     ctx.dll_mut().retire_dc(Hgdi(dc.0));
     release_orphans(ctx)?;
     Ok(Reply::Return(TRUE))
-}
-
-/// BITMAPINFOHEADER の biWidth と biHeight (負の高さは上から下の行順)。
-pub(super) fn header_extent(header: &[u8]) -> Size<i32> {
-    Size { width: header_word(header, 4).cast_signed(), height: header_word(header, 8).cast_signed() }
 }
 
 /// # 契約
@@ -401,67 +418,4 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
         ctx.free_pages(dib.bits)?;
     }
     Ok(Reply::Return(TRUE))
-}
-
-
-/// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
-fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
-    let current = dc_ref_of(ctx.dll(), api, dc)?;
-    let dib = ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DibWithoutColorTable))?;
-    if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
-        return Err(unsupported(api, Gdi32Case::DibWithoutColorTable));
-    }
-    let (first, end) = entries_of(Entries { start: host_len(start), count: host_len(count), len: dib.palette.len() }).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
-    Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
-}
-
-/// 色表の範囲を読んだ色で置き換え、`count` を返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
-fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "SetDIBColorTable";
-    let (bitmap, first, end) = table_range(ctx, API, dc.0, start.0, count.0)?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), colors, entry_bytes(first..end)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
-    let palette = ctx.dll_mut().palette_mut(bitmap).ok_or(state("色表が無い"))?;
-    for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *slot = Quad::from_bytes(*quad);
-    }
-    Ok(Reply::Return(count.0))
-}
-
-/// # 契約
-/// - 拒む: DC でない、ウィンドウか画面の DC、範囲が `table_range` の拒むものか、既定のビットマップの色表の外から始まる範囲、書けない出力先なら `End`
-/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す。`count` が 0 なら 0 を返し、最後のエラーは変えない。装置のビットマップと色表の無い DIB (16・24・32 ビット) は ERROR_INVALID_HANDLE で 0。
-///   既定のビットマップは黒と白の 2 色まで (数もその残りまでに切る) @test(sake::guests compatbits::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
-fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetDIBColorTable";
-    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
-    let selected = current.bitmap().and_then(|bitmap| ctx.dll().bitmap(bitmap));
-    let tableless = match selected {
-        Some(Bitmap::Device(_) | Bitmap::Artwork(_)) => true,
-        Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
-        Some(Bitmap::Default) | None => false,
-    };
-    if count.0 == 0 && selected.is_some() {
-        return Ok(Reply::Return(0));
-    }
-    if tableless {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    if matches!(selected, Some(Bitmap::Default)) {
-        let rest = super::device::MONO_TABLE.get(host_len(start.0)..).filter(|rest| !rest.is_empty()).ok_or(unsupported(API, Gdi32Case::RangeBeyondColorTable))?;
-        let quads: Vec<_> = rest.iter().take(host_len(count.0)).collect();
-        let written: Vec<u8> = quads.iter().flat_map(|quad| quad.bytes()).collect();
-        let colors_written = sake::guest::len32(quads.len()).ok_or(state("色表の長さ"))?;
-        abi::write_bytes(ctx.core().process, ctx.env(), colors, &written).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-        return Ok(Reply::Return(colors_written));
-    }
-    let (bitmap, first, end) = table_range(ctx, API, dc.0, start.0, count.0)?;
-    let palette = match ctx.dll().bitmap(bitmap) {
-        Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_)) | None => return Err(state("色表が無い")),
-    };
-    let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
-    abi::write_bytes(ctx.core().process, ctx.env(), colors, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    Ok(Reply::Return(count.0))
 }

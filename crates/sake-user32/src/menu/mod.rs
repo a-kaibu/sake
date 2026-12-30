@@ -16,14 +16,11 @@
 
 pub(crate) mod font;
 pub(crate) mod init;
+pub(crate) mod items;
 pub(crate) mod system;
-pub(crate) mod info;
-pub(crate) mod names;
-pub(crate) mod edit;
 pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
-pub(crate) mod whole;
 pub(crate) mod tracking;
 
 use sake_user32_core::mapping::extent;
@@ -91,14 +88,6 @@ impl User {
             self.menus.release(before);
         }
     }
-}
-
-/// メニュー `menu` が、あるウィンドウのメニューの行そのものか。
-///
-/// # 契約
-/// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::guests insertmenu::the_default_host_matches_windows)
-pub(crate) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
-    ctx.dll().bars.holds(menu)
 }
 
 /// メニュー `handle` の最上段の項目の幅 (文字の幅の和に [`ITEM_PAD`] を足す)。

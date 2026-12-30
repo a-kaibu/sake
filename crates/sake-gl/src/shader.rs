@@ -12,6 +12,7 @@ use crate::error::GlError;
 mod attributes;
 pub mod calls;
 mod places;
+mod values;
 pub mod uniforms;
 
 /// GL_FRAGMENT_SHADER。

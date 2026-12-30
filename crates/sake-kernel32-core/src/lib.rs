@@ -37,6 +37,7 @@ pub mod movefile;
 pub mod notice;
 pub mod pipe;
 pub mod ports;
+pub mod pointer;
 pub mod processor;
 pub mod process;
 pub mod status;

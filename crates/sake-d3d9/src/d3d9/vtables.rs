@@ -3,7 +3,6 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::chain::create_additional_swap_chain;
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d9::making::Creating;
 use sake_d3d9_core::d3d9::buffers::{IndexBuffer, VertexBuffer, buffer_desc, buffer_type, index_buffer_desc, lock_buffer, unlock_buffer};
@@ -28,13 +27,14 @@ use sake_d3d9_core::d3d9::setting::{begin_scene, end_scene};
 use sake_d3d9_core::d3d9::resource::private::{FreePrivateData, SetPrivateData, get_private_data};
 use sake_d3d9_core::d3d9::resource::{LetGo, add_ref, get_container, get_device, get_priority, get_volume_container, pre_load, query_interface, set_priority};
 use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
-use super::device::create_device;
-use super::reset::reset;
+use sake_d3d9_core::d3d9::framing::making::{CreateDevice};
+use super::made::framing;
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::adapters;
 use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
-use super::present::{present, present_chain};
+use super::made::presenting;
+use sake_d3d9_core::d3d9::showing::{FromChain, Present};
 use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
 use super::surface::{get_surface_dc, release_surface_dc};
@@ -43,7 +43,7 @@ use sake_d3d9_core::d3d9::watching::{get_chain_display_mode, get_chain_raster_st
 use sake_d3d9_core::d3d9::inquiry::{get_back_buffer, get_chain_back_buffer, get_chain_device, get_creation_parameters, get_direct3d, get_number_of_swap_chains, get_present_parameters, get_render_target, get_swap_chain, set_dialog_box_mode, show_cursor, test_cooperative_level};
 use sake_d3d9_core::d3d9::leveling::{CubeSurface, Levelled, SurfaceLevel, VolumeSlice, get_level_count, get_level_desc, texture_type};
 use sake_d3d9_core::d3d9::texturing::{CubeTexture, FlatTexture, Textured, VolumeTexture};
-use super::validator::{begin, end, instruction};
+use sake_d3d9_core::d3d9::validator::calls::{Begin, End, Instruction, Told};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// 表の一行。失われた装置の物の方法は、処理の前に [`super::reset::gate`] が答える。
@@ -104,7 +104,7 @@ pub static IDIRECT3D9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", pure(adapters) check_device_format_conversion)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", pure(adapters) get_adapter_caps)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", pure(adapters) get_adapter_monitor)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", create_device)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", step(framing) CreateDevice)),
     ],
 };
 
@@ -199,7 +199,7 @@ pub static IDIRECT3DSWAPCHAIN9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::QueryInterface", pure(calling) query_interface)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Release", step(calling) Releasing<LetGo>)),
-        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Present", present_chain)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Present", step(presenting) Present<FromChain>)),
         Slot::Missing("IDirect3DSwapChain9::GetFrontBufferData"),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetBackBuffer", pure(calling) get_chain_back_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetRasterStatus", pure(watching) get_chain_raster_status)),
@@ -231,9 +231,9 @@ pub static IDIRECT3DSHADERVALIDATOR9: Interface = Interface {
         Slot::Missing("IDirect3DShaderValidator9::QueryInterface"),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Release", step(calling) Releasing<LetGo>)),
-        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", begin)),
-        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", instruction)),
-        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", end)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", step(calling) Told<Begin>)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", step(calling) Told<Instruction>)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", step(calling) Told<End>)),
     ],
 };
 

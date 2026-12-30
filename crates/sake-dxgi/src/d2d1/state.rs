@@ -4,51 +4,12 @@
 //! antialias・dots・matrix の行と、guest/d2dbegin.golden の saved・restored の行)。
 
 use super::D2d1;
-use sake_d2d1_core::state::State;
-use super::object::{Body, made, stranger};
-use super::target::{change, target};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
-use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 
-mod lettering;
 pub(super) mod view;
-pub(super) use lettering::{set_text_rendering_params, Exchange, exchanged, handed_params, get_text_rendering_params};
-
-/// ID2D1RenderTarget::SaveDrawingState。
-///
-/// # 契約
-/// - 拒む: 描画先か描画の状態のポインタでなければ `End`
-/// - 後: 描画先の状態と描画の設定を描画の状態へ写す。設定の参照を一つ足してから、前の設定の参照を返す @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画の状態を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::SaveDrawingState";
-    let target = target(ctx.dll(), API, this.0)?;
-    let (words, params) = (target.state.words(), target.params);
-    let old = super::style::hold_state(ctx, API, block.0, (words, params))?;
-    exchanged(ctx, Exchange { new: params, old, refs: 1 })
-}
-
-/// ID2D1RenderTarget::RestoreDrawingState。
-///
-/// # 契約
-/// - 拒む: 描画先か描画の状態のポインタでなければ `End`
-/// - 後: 描画の状態を [`State::restored`] で描画先へ写し、描画の設定は SetTextRenderingParams と同じに持ち替える @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::RestoreDrawingState";
-    target(ctx.dll(), API, this.0)?;
-    let (_, Body::Block(words, params)) = made(ctx.dll(), API, block.0)? else { return Err(stranger(API)) };
-    let (state, params) = (State::new(*words), *params);
-    let target = change(ctx, API, this.0)?;
-    target.state = target.state.restored(state);
-    let old = core::mem::replace(&mut target.params, params);
-    exchanged(ctx, Exchange { new: params, old, refs: 2 })
-}
 
 /// 二つの出力先 `outs` のうち NULL でない方に、印 `tags` の 64 ビットをそれぞれ書く。
 ///

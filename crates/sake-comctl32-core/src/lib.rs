@@ -3,6 +3,7 @@
 pub mod cases;
 pub mod comboex;
 pub mod flat;
+pub mod imagelist;
 pub mod init;
 pub mod layout;
 pub mod mouse;
