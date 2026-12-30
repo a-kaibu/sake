@@ -172,6 +172,7 @@ fn a_changed_path_runs_its_jobs() {
         ("crates/sake-linux/src/lib.rs", "arm64 wasm"),
         ("guest/linux/cat.c", "arm64"),
         ("crates/sake-node/src/exports.rs", "bench wasm"),
+        ("crates/sake-node/src/exports/measured.rs", "bench wasm"),
         ("crates/sake-wasm/src/emit/profile.rs", "bench wasm"),
         ("crates/sake-wasm/src/dispatch/run.rs", "bench wasm"),
         ("crates/sake-wasm/src/dispatch/manage.rs", "bench wasm"),
