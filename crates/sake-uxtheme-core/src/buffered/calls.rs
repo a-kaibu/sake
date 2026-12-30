@@ -242,20 +242,27 @@ impl<S: Surface + 'static> Operation for End<S> {
 /// 無い。
 pub const fn init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     view.themes.called();
-    view.buffered.inits = entered(view.buffered.inits);
+    view.buffered.inits = Some(match view.buffered.inits {
+        Some(inits) => entered(inits),
+        None => entered(0),
+    });
     Ok(cleared(S_OK))
 }
 
-/// `BufferedPaintUnInit()`。BufferedPaintInit の数が残っていなければ E_FAIL。
+/// `BufferedPaintUnInit()`。BufferedPaintInit の数が残っていなければ E_FAIL。Init もバッファの開始もまだ無いプロセスでは、最後のエラーを
+/// 変えない (guest/uxuninit.c)。他は 0 にする。
 ///
 /// # Errors
 ///
 /// 無い。
 pub const fn un_init<S>(view: Paints<'_, S>, (): ()) -> Result<Answer, Halt> {
     view.themes.called();
-    let result = match left(view.buffered.inits) {
+    let Some(inits) = view.buffered.inits else {
+        return Ok(if view.buffered.begun == 0 { Answer::new(E_FAIL) } else { cleared(E_FAIL) });
+    };
+    let result = match left(inits) {
         Some(remaining) => {
-            view.buffered.inits = remaining;
+            view.buffered.inits = Some(remaining);
             S_OK
         }
         None => E_FAIL,

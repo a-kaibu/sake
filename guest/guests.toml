@@ -12587,6 +12587,12 @@ about = "uxtheme の描画のバッファ (BeginBufferedPaint から EndBuffered
 golden = true
 
 [[guest]]
+name = "uxunbegin"
+about = "失敗した BeginBufferedPaint の後の BufferedPaintUnInit の最後のエラー (`guest/uxunbegin.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "uxuninit"
 about = "BufferedPaintInit と BufferedPaintUnInit が最後のエラーを変える条件 (`guest/uxuninit.c`)。"
 golden = true
