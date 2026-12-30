@@ -85,7 +85,8 @@ impl Tables<'_> {
     /// - 拒む: 番号が尽きれば `ObjectsRunOut`
     /// - 後: いつも同じポインタ。初めて使うときだけ、その機械で測った値を最後のエラーにする @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn installed_collection(&mut self) -> Result<(u32, Option<WinError>), Halt> {
-        if let Some(handle) = *self.installed {
+        let known = *self.installed;
+        if let Some(handle) = known {
             return Ok((handle, None));
         }
         let handle = adopt(self.made, self.collections, Collection { given: Vec::new(), installed: true })?;
@@ -222,8 +223,13 @@ impl Tables<'_> {
     /// # 契約
     /// - 後: 測った族のうち、`listing` が並べる族を、測った順に。GDI の列挙と同じ決め方 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests listed::the_supplied_fonts_are_the_installed_families)
     fn shown(&self, listing: Listing<'_>) -> Vec<(usize, &'static [u16])> {
-        let listed = self.machine().families.iter().enumerate();
-        listed.filter(|(_, family)| listing.shows(family.titled(ENGLISH))).map(|(index, family)| (index, family.titled(0))).collect()
+        let mut shown = Vec::new();
+        for (index, family) in self.machine().families.iter().enumerate() {
+            if listing.shows(family.titled(ENGLISH)) {
+                shown.push((index, family.titled(0)));
+            }
+        }
+        shown
     }
 
     /// 集まり `collection` の族の数。

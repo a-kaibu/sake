@@ -197,8 +197,11 @@ pub fn get_family_name(mut state: State<'_>, (family, out, language): (GpFamily,
     }
     let [first, second, _, _] = language.0.to_le_bytes();
     let Some(name) = family.called(u16::from_le_bytes([first, second])) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredNameLanguage.into())) };
-    let units = name.iter().take(LONGEST_NAME).copied().chain([0]);
-    let bytes: Vec<u8> = units.flat_map(u16::to_le_bytes).collect();
+    let mut bytes = Vec::new();
+    for unit in name.iter().take(LONGEST_NAME) {
+        bytes.extend(unit.to_le_bytes());
+    }
+    bytes.extend([0; 2]);
     tell(&mut state.guest, &bytes, out, None)
 }
 
