@@ -493,9 +493,9 @@ static void typing_focus(HWND parent) {
     }
     {
         /* 直前のキー (二つまで) と焦点ごとの、続く三つの字の答え。 */
-        static const UINT keys[12][2] = {{0, 0}, {0x28u, 0}, {0x26u, 0}, {0x20u, 0}, {0x0Du, 0}, {0x6Au, 0}, {0x08u, 0}, {0x20u, 0x0Du}, {0x28u, 0x0Du}, {0x0Du, 0x28u}, {0x25u, 0}, {0x23u, 0}};
+        static const UINT keys[12][2] = {{0x6Bu, 0}, {0x6Du, 0}, {0x6Au, 0x6Au}, {0x08u, 0x08u}, {0xBBu, 0}, {0xBDu, 0}, {0x6Fu, 0}, {0x6Au, 0x28u}, {0x108u, 0}, {0x16Au, 0}, {0x06Bu, 0x06Du}, {0x25u, 0x25u}};
         int focused;
-        for (focused = 0; focused < 2; focused++) {
+        for (focused = 0; focused < 1; focused++) {
             for (at = 0; at < 12; at++) {
                 int press;
                 open(parent, 0x0007u);
@@ -508,7 +508,8 @@ static void typing_focus(HWND parent) {
                 SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
                 for (press = 0; press < 2; press++) {
                     if (keys[at][press] != 0) {
-                        SendMessageA(tree, 0x0100u, keys[at][press], 1);
+                        /* 0x100 を足した番号は WM_SYSKEYDOWN で送る。 */
+                        SendMessageA(tree, keys[at][press] >= 0x100u ? 0x0104u : 0x0100u, keys[at][press] & 0xFFu, 1);
                     }
                 }
                 put("after.key:");
