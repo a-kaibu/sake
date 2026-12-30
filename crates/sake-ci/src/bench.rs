@@ -19,9 +19,12 @@ fn git(args: &[&str]) -> Result<String, String> {
     output(Command::new("git").args(args)).map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
 }
 
-/// 変更前を別の作業木に出す。main の上 (main の毎時の run) では一つ前。
+/// 変更前を別の作業木に出す。main の毎時の run では前に確かめたコミット (`BASE`)、それが無ければ main との分かれ目。main の上では一つ前。
 fn before() -> Result<(), String> {
-    let base = git(&["merge-base", "HEAD", "origin/main"])?;
+    let base = match std::env::var("BASE") {
+        Ok(base) if !base.is_empty() => base,
+        _ => git(&["merge-base", "HEAD", "origin/main"])?,
+    };
     let base = if base == git(&["rev-parse", "HEAD"])? { "HEAD^".to_owned() } else { base };
     remove(Path::new(BEFORE))?;
     git(&["worktree", "prune"])?;
@@ -60,12 +63,21 @@ fn built_node(wasm: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 増えた数を報告だけにする旗。増えるのを認める PR にはラベル perf-increase を付ける (ジョブを再実行すれば読み直す)。main の毎時の run の見るものは合流済み。
+/// 増えた数を報告だけにする旗。比べる範囲に、増えるのを認めるラベル perf-increase を付けた PR が入っていれば立てる (ジョブを再実行すれば
+/// 読み直す)。
 fn allowed() -> Result<Option<&'static str>, String> {
-    let from = |name: &str| std::env::var(name).unwrap_or_default();
-    let number = from("PR_NUMBER");
-    let labelled = || output(Command::new("gh").args(["api", &format!("repos/{}/issues/{number}/labels", from("GITHUB_REPOSITORY")), "--jq", ".[].name"])).map(|names| names.split(|byte| *byte == b'\n').any(|name| name == b"perf-increase"));
-    Ok((from("SAKE_HOURLY") == "true" || (!number.is_empty() && labelled()?)).then_some("--allow-increase"))
+    let repo = std::env::var("GITHUB_REPOSITORY").unwrap_or_default();
+    if repo.is_empty() {
+        return Ok(None);
+    }
+    let base = git(&["-C", BEFORE, "rev-parse", "HEAD"])?;
+    for commit in git(&["rev-list", &format!("{base}..HEAD")])?.lines() {
+        let names = output(Command::new("gh").args(["api", &format!("repos/{repo}/commits/{commit}/pulls"), "--jq", ".[].labels[].name"]))?;
+        if names.split(|byte| *byte == b'\n').any(|name| name == b"perf-increase") {
+            return Ok(Some("--allow-increase"));
+        }
+    }
+    Ok(None)
 }
 
 /// 計測に使う本体を Chrome の Worker にも読み込み、3 OS の翻訳実行と参照実行を照合する。
