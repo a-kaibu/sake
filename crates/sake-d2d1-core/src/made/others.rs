@@ -58,7 +58,7 @@ impl Operation for CreateBitmapBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -79,7 +79,7 @@ impl Operation for CreateContextBitmapBrush {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
 
@@ -102,6 +102,6 @@ impl Operation for CreateLayer {
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
-        placed(maker, next, address)
+        placed(maker.guest, next, address)
     }
 }
