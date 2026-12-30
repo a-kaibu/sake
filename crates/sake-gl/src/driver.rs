@@ -16,6 +16,7 @@ use crate::shared::Shared;
 use crate::surface::{Aim, Seen, Target, Usage};
 
 pub mod address;
+pub mod fitted;
 pub mod surfacing;
 pub mod swap;
 pub mod calls;

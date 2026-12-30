@@ -31,6 +31,7 @@ pub mod language;
 pub mod resources;
 pub mod sessions;
 pub mod sortkey;
+pub mod mapping;
 pub mod memory;
 pub mod message;
 pub mod modules;

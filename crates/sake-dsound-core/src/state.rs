@@ -131,6 +131,13 @@ impl Buffer {
         clock::Speed::of(self.frequency(), self.wave.align)
     }
 
+    /// 移動で飛ばした区間を鳴らさず、次の出力を移動先から始める。
+    pub fn seek_output(&mut self) {
+        if self.output.is_some() {
+            self.output = Some(u64::from(frame::start(self.pos, self.wave.align)));
+        }
+    }
+
     /// 錨から時刻 `now` までに進んだバイト数。
     #[must_use]
     pub fn advanced(&self, play: Play, now: Instant) -> u64 {

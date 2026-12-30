@@ -40,7 +40,6 @@ pub mod named_pipes;
 pub mod names;
 pub mod notice;
 pub mod notify;
-pub mod objects;
 pub mod open;
 pub mod overlapped;
 pub mod path;

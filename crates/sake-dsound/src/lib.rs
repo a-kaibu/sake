@@ -20,13 +20,12 @@ mod proofs;
 mod stage;
 pub mod vtables;
 mod version;
-mod wave;
 
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 pub(crate) use sake_dsound_core::object::{Kind, Object, Version};
-pub(crate) use sake_dsound_core::state::{Buffer, Device, Notification, Play};
+pub(crate) use sake_dsound_core::state::{Buffer, Device, Notification};
 
 use kome::{ObjectId, ThreadId};
 
