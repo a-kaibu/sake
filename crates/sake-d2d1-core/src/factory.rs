@@ -12,14 +12,13 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_mem::guest::Va;
 
+use crate::cases::E_INVALIDARG;
 use crate::arguments::{Factory, known_factory, succeeds_quietly};
 use crate::cases::D2d1Case;
 use crate::interfaces::{Class, Wanted, wanted};
 
 /// S_OK。
 const S_OK: u32 = 0;
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 

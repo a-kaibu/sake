@@ -1,0 +1,207 @@
+//! 参照実行器と実 CPU の差分試験。
+//!
+//! 乱数で作った命令を、同じバイト列・同じレジスタ・同じフラグ・同じメモリで両方に実行させ、
+//! 命令の後のレジスタ、フラグ (仕様が定めていないビットを除く)、メモリを比べる。
+#![cfg(all(target_arch = "x86_64", target_os = "linux"))]
+
+use proptest::prelude::*;
+use sake_cpu::exec::{Bus, Cause, Exit, MemFault, step};
+use sake_cpu::inst::Trap;
+use sake_cpu::{Cpu, Flags, Reg};
+use x86_oracle::{Native, PAGE, State};
+
+mod x64;
+mod x87;
+mod sse;
+mod mmx;
+mod ieee;
+mod rng;
+use rng::Rng;
+mod generate;
+use generate::generate;
+mod image;
+
+/// 命令を置く、ゲストから見たアドレス。
+const CODE: u32 = 0x1000;
+/// 比べるフラグ。
+const COMPARED: u32 = Flags::STATUS | Flags::DF;
+
+/// 参照実行器から見たメモリ: 命令と、実 CPU と同じアドレスに置いた一ページ。
+struct Model {
+    code: Vec<u8>,
+    scratch: Vec<u8>,
+    scratch_at: u32,
+}
+
+impl Model {
+    fn slice(&mut self, addr: u32, len: usize) -> Option<&mut [u8]> {
+        let (base, bytes) = if addr >= self.scratch_at { (self.scratch_at, &mut self.scratch) } else { (CODE, &mut self.code) };
+        let start = usize::try_from(addr.checked_sub(base)?).ok()?;
+        bytes.get_mut(start..start.checked_add(len)?)
+    }
+}
+
+impl Bus for Model {
+    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        let fault = MemFault { addr, access: sake_cpu::exec::Access::Read, cause: Cause::NotPresent };
+        out.copy_from_slice(self.slice(addr, out.len()).ok_or(fault)?);
+        Ok(())
+    }
+
+    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        let fault = MemFault { addr, access: sake_cpu::exec::Access::Execute, cause: Cause::NotPresent };
+        out.copy_from_slice(self.slice(addr, out.len()).ok_or(fault)?);
+        Ok(())
+    }
+
+    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
+        let fault = MemFault { addr, access: sake_cpu::exec::Access::Write, cause: Cause::NotPresent };
+        self.slice(addr, data.len()).ok_or(fault)?.copy_from_slice(data);
+        Ok(())
+    }
+}
+
+/// 割り算が例外になるかを、実行器とは別の書き方で求める。
+fn divide_faults(signed: bool, bits: u32, low: u32, high: u32, divisor: u32) -> bool {
+    let mask = if bits == 32 { u64::from(u32::MAX) } else { (1u64 << bits) - 1 };
+    let dividend = ((u64::from(high) & mask) << bits) | (u64::from(low) & mask);
+    let divisor = u64::from(divisor) & mask;
+    if divisor == 0 {
+        return true;
+    }
+    if !signed {
+        return dividend / divisor > mask;
+    }
+    let extend = |value: u64, bits: u32| (value << (64 - bits)).cast_signed() >> (64 - bits);
+    let dividend = if bits == 32 { dividend.cast_signed() } else { extend(dividend, bits * 2) };
+    let quotient = i128::from(dividend) / i128::from(extend(divisor, bits));
+    quotient < -(1i128 << (bits - 1)) || quotient >= (1i128 << (bits - 1))
+}
+
+/// 小さな値に寄せた、無作為な scratch のページ。
+fn scratch_memory(rng: &mut Rng) -> Vec<u8> {
+    let mut memory = vec![0u8; PAGE];
+    for byte in &mut memory {
+        *byte = if rng.below(4) == 0 { rng.byte() } else { rng.small(3) };
+    }
+    memory
+}
+
+/// 命令 `bytes` を CODE に置き、レジスタとフラグを入れた参照実行器と、そのメモリ。
+fn reference(bytes: &[u8], regs: [u32; 8], flags: u32, memory: &[u8], scratch_at: u32) -> (Cpu, Model) {
+    let mut cpu = Cpu::new(CODE);
+    for (reg, value) in Reg::ALL.into_iter().zip(regs) {
+        cpu.set_reg(reg, value);
+    }
+    cpu.flags = Flags::from_bits(flags);
+    let mut code = bytes.to_vec();
+    code.resize(bytes.len() + 16, 0x90);
+    (cpu, Model { code, scratch: memory.to_vec(), scratch_at })
+}
+
+fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
+    let case = generate(seed);
+    let mut rng = Rng(sake_harness::Rng::new(seed ^ 0xA5A5_5A5A_0F0F_F0F0));
+    let scratch_at = native.scratch_addr();
+    let mut regs = [0u32; 8];
+    for reg in &mut regs {
+        *reg = rng.value();
+    }
+    let mut flags = rng.word() & Flags::STATUS;
+    if case.ebx_points {
+        regs[3] = scratch_at + (PAGE as u32) / 2;
+    }
+    if case.string {
+        regs[6] = scratch_at + 1024 + rng.below(1024);
+        regs[7] = scratch_at + 1024 + rng.below(1024);
+        regs[1] = rng.below(9);
+        if rng.chance() {
+            flags |= Flags::DF;
+        }
+    }
+    let memory = scratch_memory(&mut rng);
+    if let Some(disp) = case.compares_pair
+        && rng.chance()
+    {
+        let at = (PAGE / 2).strict_add_signed(isize::from(disp));
+        regs[0] = u32::from_le_bytes(memory[at..at + 4].try_into().unwrap());
+        regs[2] = u32::from_le_bytes(memory[at + 4..at + 8].try_into().unwrap());
+    }
+
+    // 参照実行器。
+    let (mut cpu, mut model) = reference(&case.bytes, regs, flags, &memory, scratch_at);
+    let end = CODE + case.bytes.len() as u32;
+    let mut undefined = 0;
+    let mut steps = 0;
+    let trapped = loop {
+        match step(&mut cpu, &mut model) {
+            Ok(stepped) => undefined |= stepped.undefined,
+            Err(Exit::Trap(Trap::DivideError(_))) => break true,
+            Err(other) => return Err(TestCaseError::fail(format!("{:02x?}: {other:?}", case.bytes))),
+        }
+        steps += 1;
+        prop_assert!(steps <= 16, "{:02x?}: 終わらない", case.bytes);
+        if cpu.eip != CODE {
+            break false;
+        }
+    };
+    prop_assert!(trapped || cpu.eip == end, "{:02x?}: 長さが違う (EIP = {:#x})", case.bytes, cpu.eip);
+
+    if let Some((signed, rm)) = case.divide {
+        let narrow = case.bytes[0] == 0x66;
+        let bits = if case.bytes[usize::from(narrow)] & 1 == 0 { 8 } else if narrow { 16 } else { 32 };
+        let divisor = if rm == 0xFF {
+            // メモリの形は `[ebx + disp8]` で、変位は命令の最後のバイトにある。
+            let at = (PAGE / 2).wrapping_add_signed(isize::from(case.bytes[case.bytes.len() - 1].cast_signed()));
+            u32::from_le_bytes([memory[at], memory[at + 1], memory[at + 2], memory[at + 3]])
+        } else if bits == 8 && rm >= 4 {
+            regs[usize::from(rm - 4)] >> 8
+        } else {
+            regs[usize::from(rm)]
+        };
+        let (low, high) = if bits == 8 { (regs[0], regs[0] >> 8) } else { (regs[0], regs[2]) };
+        let expected = divide_faults(signed, bits, low, high, divisor);
+        prop_assert_eq!(trapped, expected, "{:02x?}: 割り算の例外", &case.bytes);
+        if expected {
+            return Ok(());
+        }
+    }
+    prop_assert!(!trapped, "{:02x?}: 例外にならないはず", case.bytes);
+
+    // 実 CPU。
+    native.scratch().copy_from_slice(&memory);
+    let mut state = State { regs, flags: u64::from(flags | 2) };
+    // SAFETY: 参照実行器が同じレジスタ・フラグ・メモリで、命令のページと scratch のページ
+    // だけを置いたメモリ (Model) の上で命令を実行し、例外無しに命令列の終わりへ進んだ (上で
+    // trapped と EIP を確かめた)。命令は scratch のページの外に触れず、分岐も例外も起こさない。
+    unsafe { native.run(&case.bytes, &mut state) };
+
+    for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
+        if reg != Reg::Esp {
+            prop_assert_eq!(cpu.reg(reg), expected, "{:02x?}: {:?} (入力 {:x?} フラグ {:#x})", &case.bytes, reg, regs, flags);
+        }
+    }
+    let mask = COMPARED & !undefined;
+    prop_assert_eq!(
+        cpu.flags.bits() & mask,
+        state.flags as u32 & mask,
+        "{:02x?}: フラグ (入力 {:x?} フラグ {:#x})",
+        &case.bytes,
+        regs,
+        flags
+    );
+    prop_assert!(model.scratch == native.scratch(), "{:02x?}: メモリ (入力 {:x?})", case.bytes, regs);
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 200_000, ..ProptestConfig::default() })]
+
+    #[test]
+    fn the_reference_interpreter_matches_the_real_cpu(seed in any::<u64>()) {
+        thread_local! {
+            static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
+        }
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut()))?;
+    }
+}
