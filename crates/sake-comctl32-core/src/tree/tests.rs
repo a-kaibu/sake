@@ -45,7 +45,7 @@ fn state(tree: &Tree, item: u32) -> u32 {
 }
 
 fn press(tree: &mut Tree, key: u32) -> (Vec<Notice>, u32) {
-    let flow = tree.key(Stroke { key, shift: false, control: false }, CLIENT);
+    let flow = tree.key(Stroke { key, control: false }, CLIENT);
     quiet(tree, flow)
 }
 
@@ -118,7 +118,7 @@ fn keys_follow_the_record() {
         press(&mut tree, key);
         assert_eq!((tree.caret(), tree.first_visible()), (Some(ItemId(caret)), Some(ItemId(top))), "{key:#x}");
     }
-    let flow = tree.key(Stroke { key: 0x28, shift: false, control: true }, CLIENT);
+    let flow = tree.key(Stroke { key: 0x28, control: true }, CLIENT);
     quiet(&mut tree, flow);
     assert_eq!((tree.caret(), tree.first_visible()), (Some(ItemId(4)), Some(ItemId(4))));
     assert_eq!(press(&mut tree, 0x0D), (vec![Notice::Return], 0));

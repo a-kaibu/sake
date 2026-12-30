@@ -7,6 +7,7 @@ use super::super::flow::{Action, Flow, Fold};
 use super::super::keys::Stroke;
 use super::super::metrics::Client;
 use super::super::order::Side;
+use super::super::scroll::Scroll;
 use super::super::paint::{Channels, Draw, Ink, Look, mixed};
 use super::super::{After, EXPANDED, ItemId, SELECTED, Tree};
 use super::{CLIENT, content, run};
@@ -107,7 +108,7 @@ fn apply(tree: &mut Tree, call: &Call) {
         Call::Select(at) => Some(tree.select(some(tree, at), Action::Message)),
         Call::Delete(at) => Some(tree.delete(some(tree, at))),
         Call::Ensure(at) => some(tree, at).map(|item| tree.ensure(item)),
-        Call::Key(key, control) => Some(tree.key(Stroke { key: u32::from(key), shift: false, control }, CLIENT)),
+        Call::Key(key, control) => Some(tree.key(Stroke { key: u32::from(key), control }, CLIENT)),
         Call::Sort(at) => {
             let parent = some(tree, at);
             tree.sort(parent).expect("英数字の名前は並べられる");
@@ -128,7 +129,7 @@ fn apply(tree: &mut Tree, call: &Call) {
         }
         Call::Scroll(row, down) => {
             tree.scroll_to(usize::from(row), CLIENT);
-            tree.line(down, CLIENT);
+            tree.scroll(if down { Scroll::LineDown } else { Scroll::LineUp }, CLIENT);
             return;
         }
         Call::Return => Some(Ok(Tree::entered())),

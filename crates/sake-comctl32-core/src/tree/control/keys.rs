@@ -30,11 +30,11 @@ pub(super) fn answered(state: View<'_>, message: Message, result: u32) -> Steppe
 /// TVN_KEYDOWN の後: キーの動き。
 pub(super) fn pressed(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let control = held(state.trees, message.hwnd)?;
-    let (shift, held_control) = facts.modifiers;
-    if swallows(message.wparam) {
+    let held_control = facts.control;
+    if !held_control && swallows(message.wparam) {
         control.ignored = control.ignored.saturating_add(1);
     }
-    let stroke = Stroke { key: message.wparam, shift, control: held_control };
+    let stroke = Stroke { key: message.wparam, control: held_control };
     let flow = measured(control.tree.key(stroke, messages::area(facts)))?;
     notify::advance(state, Running { hwnd: message.hwnd, flow, after: After::Cued }, facts, 0)
 }

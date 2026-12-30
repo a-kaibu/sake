@@ -568,8 +568,8 @@ static void answered_keys(HWND parent) {
 static void all_keys(HWND parent) {
     static unsigned char state[256];
     UINT code;
-    /* 何も押さない・Shift・Ctrl の三回。 */
-    for (code = 0; code < 768; code++) {
+    /* 何も押さない・Shift・Ctrl・両方・末尾まで送った後の Ctrl の五回。 */
+    for (code = 0; code < 1280; code++) {
         UINT key = code & 0xFFu;
         UINT held = code >> 8;
         DWORD answer;
@@ -582,9 +582,12 @@ static void all_keys(HWND parent) {
         SendMessageA(tree, 0x1102u, 2, (LPARAM)next(0u, NULL));
         SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(1u, next(4u, next(0u, NULL))));
         GetKeyboardState(state);
-        state[0x10] = held == 1 ? 0x80 : 0;
-        state[0x11] = held == 2 ? 0x80 : 0;
+        state[0x10] = held == 1 || held == 3 ? 0x80 : 0;
+        state[0x11] = held >= 2 ? 0x80 : 0;
         SetKeyboardState(state);
+        if (held == 4) {
+            SendMessageA(tree, 0x0100u, 0x23u, 1);
+        }
         answer = (DWORD)SendMessageA(tree, 0x0100u, key, 1);
         caret = number(next(9u, NULL));
         top = number(next(5u, NULL));
@@ -599,7 +602,7 @@ static void all_keys(HWND parent) {
         state[0x10] = 0;
         state[0x11] = 0;
         SetKeyboardState(state);
-        if (answer != 0 || swallowed != 0 || caret != 5 || top != 1 || opened != 6) {
+        if (answer != 0 || swallowed != 0 || caret != 5 || top != (held == 4 ? 5u : 1u) || opened != 6) {
             put("vk:");
             field("held", held);
             field("key", key);
@@ -612,6 +615,40 @@ static void all_keys(HWND parent) {
         }
         close_tree(parent);
     }
+}
+
+/* 開いた後の送り。高さと、開く前の選びや送りと、開く項目を変える。 */
+static void reveal_one(HWND parent, const char *name, int height, int first, int scrolled, int opened, int again) {
+    logging = FALSE;
+    create(parent, 0x0007u, 150, height);
+    fill();
+    if (first != 0) {
+        expand(first);
+    }
+    if (again != 0) {
+        expand(again);
+    }
+    SendMessageA(tree, 0x0115u, (WPARAM)scrolled, 0);
+    put(name);
+    put(":\r\n");
+    shown();
+    expand(opened);
+    put("  opened:\r\n");
+    shown();
+    close_tree(parent);
+}
+
+static void reveals(HWND parent) {
+    /* scrolled は WM_VSCROLL の要求 (6 は先頭、7 は末尾)。 */
+    reveal_one(parent, "fits", 80, 0, 6, 1, 0);
+    reveal_one(parent, "below", 80, 1, 6, 3, 5);
+    reveal_one(parent, "tall.children", 40, 0, 6, 1, 0);
+    reveal_one(parent, "tall.middle", 40, 1, 6, 5, 0);
+    reveal_one(parent, "above", 40, 1, 7, 5, 3);
+    reveal_one(parent, "above.root", 40, 3, 7, 1, 0);
+    reveal_one(parent, "hidden", 40, 0, 6, 5, 0);
+    reveal_one(parent, "again", 40, 1, 6, 1, 0);
+    reveal_one(parent, "leaf", 40, 1, 6, 8, 0);
 }
 
 void entry(void) {
@@ -640,6 +677,8 @@ void entry(void) {
     answered_keys(parent);
     put("== keys\r\n");
     all_keys(parent);
+    put("== reveals\r\n");
+    reveals(parent);
     put("treemouse: end\r\n");
     ExitProcess(42);
 }

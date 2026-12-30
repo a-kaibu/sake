@@ -145,15 +145,6 @@ impl Tree {
         core::mem::replace(&mut self.top, next) != next
     }
 
-    /// 一行送る (`down` なら下へ)。
-    ///
-    /// # 契約
-    /// - 後: [`Tree::scroll_to`] の範囲で一行 @test(tests::scrolling_keeps_the_row_in_view)
-    pub fn line(&mut self, down: bool, client: Client) {
-        let row = if down { self.top.saturating_add(1) } else { self.top.saturating_sub(1) };
-        self.scroll_to(row, client);
-    }
-
     /// WM_VSCROLL で送る。ページは一度に見える数より一行少ない。動いたら真。
     ///
     /// # 契約

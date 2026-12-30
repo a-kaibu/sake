@@ -48,7 +48,7 @@ fn facts(ctx: &Ctx<'_, '_, Comctl32>, hwnd: sake::win::args::Hwnd) -> Option<Fac
         Family::Top | Family::Owned { .. } => (None, 0),
     };
     let size = crate::status::extent(window.client());
-    Some(Facts { parent, id, style: window.style, client: (size.width, size.height), focused: input.focused, modifiers: (input.shift, input.control), time: input.time })
+    Some(Facts { parent, id, style: window.style, client: (size.width, size.height), focused: input.focused, control: input.control, time: input.time })
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `then`。

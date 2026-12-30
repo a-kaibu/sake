@@ -80,8 +80,8 @@ pub struct Facts {
     pub client: (i32, i32),
     /// 鍵盤の焦点を持つか。
     pub focused: bool,
-    /// Shift と Ctrl を押しているか。
-    pub modifiers: (bool, bool),
+    /// Ctrl を押しているか。
+    pub control: bool,
     /// 今取り出したメッセージの時刻。
     pub time: u32,
 }
