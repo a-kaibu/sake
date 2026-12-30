@@ -6,7 +6,7 @@ mod proofs;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
-use crate::paint::mix::low_word;
+use sake_num::low_word;
 
 use sake_raster::division::ceil_div;
 use crate::paint::area::{Samples, density, sample_place};

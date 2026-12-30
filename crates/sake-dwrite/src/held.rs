@@ -9,7 +9,7 @@ use super::Dwrite;
 use super::cases::DwriteCase;
 use sake_dwrite_core::layout::grips::{Grip, gripped};
 use super::fonts::FaceKey;
-use super::object::{Factory, FontFace, Kind};
+use super::object::{Factory, Kind};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::unsupported;
@@ -81,16 +81,6 @@ pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this:
 pub(super) fn factory_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     let Kind::Collection { factory, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*factory)
-}
-
-/// 書体の実体 `this`。
-///
-/// # 契約
-/// - 拒む: 書体の実体のポインタでなければ `End`
-/// - 後: 実体の写し @test(sake::guests dwface::the_default_host_matches_windows)
-pub(super) fn face_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<FontFace, End> {
-    let Kind::FontFace { face, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(*face)
 }
 
 /// 工場 `this` の状態を、書き換えられる形で借りる。

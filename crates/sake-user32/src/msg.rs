@@ -187,7 +187,7 @@ fn send_message_timeout(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding,
         write_result(ctx, api, out, 0)?;
         return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
     };
-    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
+    super::wintext::same_encoding(ctx, api, encoding, hwnd, (message, sake::win::portable::MessageWparam(u64::from(wparam.0))))?;
     if owner != thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
@@ -246,7 +246,7 @@ fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Enc
         Notify::FailsSilently => return Ok(Reply::Return(FALSE)),
         Notify::Unmeasured => return Err(unsupported(api, User32Case::PostedPointer)),
     }
-    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
+    super::wintext::same_encoding(ctx, api, encoding, hwnd, (message, sake::win::portable::MessageWparam(u64::from(wparam.0))))?;
     if owner != ctx.at().thread {
         return super::sent::notify_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
     }
@@ -437,7 +437,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
     if window.thread != at.thread {
         return Err(unsupported(api, User32Case::MessageToOtherThreadWindow));
     }
-    super::wintext::same_encoding(ctx, api, encoding, Hwnd(hwnd), message)?;
+    super::wintext::same_encoding(ctx, api, encoding, Hwnd(hwnd), (MessageNumber(message), sake::win::portable::MessageWparam(u64::from(wparam))))?;
     if (message, wparam) == (super::defproc::WM_DWMNCRENDERINGCHANGED, 0) {
         return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller);
     }

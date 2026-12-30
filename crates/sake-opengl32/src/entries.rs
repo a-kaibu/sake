@@ -17,7 +17,7 @@ use super::{arrays, borrowed, multi, palette};
 use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 214] = [
+pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -173,6 +173,8 @@ pub static ENTRIES: [Api; 214] = [
     api!(Opengl32, "glValidateProgram", narrow pure(glsl) shaders::validate_program),
     api!(Opengl32, "glUseProgram", uniforms::gl_use_program),
     api!(Opengl32, "glGetUniformLocation", narrow pure(glsl) shaders::uniform_location),
+    api!(Opengl32, "glGetUniformfv", narrow pure(glsl) shaders::get_uniform::<f32>),
+    api!(Opengl32, "glGetUniformiv", narrow pure(glsl) shaders::get_uniform::<i32>),
     api!(Opengl32, "glUniform1f", Do(uniforms::floats::<1>)),
     api!(Opengl32, "glUniform2f", Do(uniforms::floats::<2>)),
     api!(Opengl32, "glUniform3f", Do(uniforms::floats::<3>)),

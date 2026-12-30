@@ -10,89 +10,15 @@
 //! GlobalMemoryStatusEx は切り詰めない 64 ビットの量を書く (guest/machinfo.golden)。長さの欄が 64 でなければ何も書かずに
 //! ERROR_INVALID_PARAMETER で FALSE。物理と頁ファイルの量はページの倍数で、頁ファイルの全体は物理の全体以上、仮想の
 //! 全体と空きは GlobalMemoryStatus と同じ値、拡張の空きは 0。
+//!
+//! 処理は [`sake_kernel32_core::memory::status`] にある。
 
-use sake_kernel32_core::counts::Remaining;
-use sake_num::Clamped as _;
-
-use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::error::WinError;
-use sake::win::Reply;
-use sake::end::End;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::needs;
+use sake::win::api::{Api, api};
+pub use sake::win::kernel32::memory_status::PHYSICAL_LIMIT;
+use sake::win::kernel32::memory_status::{global_memory_status, global_memory_status_ex, status};
 
 /// メモリの状態の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GlobalMemoryStatus", global_memory_status),
-    api!(Kernel32, "GlobalMemoryStatusEx", portable global_memory_status_ex),
+    api!(Kernel32, "GlobalMemoryStatus", narrow pure(status) global_memory_status),
+    api!(Kernel32, "GlobalMemoryStatusEx", pure(status) global_memory_status_ex),
 ];
-
-/// 物理のメモリの全体と空き (sake の機械は 8 GiB)。
-const PHYSICAL: u64 = 0x2_0000_0000;
-/// 頁ファイルの全体と空き (物理の全体を含む)。
-const PAGE_FILE: u64 = 0x2_8000_0000;
-/// GlobalMemoryStatus の物理の量の上限 (2 GB)。
-pub const PHYSICAL_LIMIT: u32 = 0x7FFF_FFFF;
-/// GlobalMemoryStatus の頁ファイルの量の上限 (4 GB)。
-const PAGE_FILE_LIMIT: u32 = 0xFFFF_FFFF;
-/// 利用者の仮想の空間の大きさ (0x10000 から 0x7FFEFFFF)。
-const TOTAL_VIRTUAL: u32 = 0x7FFE_0000;
-/// 物理のメモリの使用率 (空きが全体と同じなので 0)。
-const LOAD: u32 = 0;
-/// MEMORYSTATUS の大きさ。
-const LENGTH: u32 = 32;
-/// MEMORYSTATUSEX の大きさ。
-const LENGTH_EX: u32 = 64;
-
-/// 量 `bytes` を、GlobalMemoryStatus の上限 `limit` で切り詰めた値。
-///
-/// # 契約
-/// - 後: `bytes` と `limit` の小さい方 @kani(memory_status_clamps)
-fn clamped(bytes: u64, limit: u32) -> u32 {
-    u32::clamped(bytes).min(limit)
-}
-
-/// # 契約
-/// - 拒む: 書けなければ呼び出し元のスレッドのアクセス違反の返事
-/// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
-    let avail_virtual = Remaining { total: TOTAL_VIRTUAL, done: needs::allocated_bytes(ctx) }.left();
-    let physical = clamped(PHYSICAL, PHYSICAL_LIMIT);
-    let page_file = clamped(PAGE_FILE, PAGE_FILE_LIMIT);
-    let fields = [LENGTH, LOAD, physical, physical, page_file, page_file, TOTAL_VIRTUAL, avail_virtual];
-    let mut bytes = [0u8; 32];
-    for (slot, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
-        *slot = value.to_le_bytes();
-    }
-    Ok(Reply::after(ctx.write_or_raise(status, &bytes)?, Reply::Return(0)))
-}
-
-/// `GlobalMemoryStatusEx`。
-///
-/// # 契約
-/// - 拒む: 長さの欄を読めないか、書けなければ呼び出し元のスレッドのアクセス違反の返事
-/// - 後: 長さの欄が 64 なら、MEMORYSTATUSEX へ使用率 0・物理の全体と空き 8 GiB・頁ファイルの全体と空き 10 GiB・仮想の全体 0x7FFE0000 と GlobalMemoryStatus と同じ空き・拡張の空き 0 を書いて TRUE で、最後のエラーを変えない。他の長さは何も書かずに ERROR_INVALID_PARAMETER で FALSE @test(sake::guests machinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn global_memory_status_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
-    let length = match ctx.read_or_raise::<u32>(status)? {
-        Ok(length) => length,
-        Err(reply) => return Ok(reply),
-    };
-    if length != LENGTH_EX {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let avail_virtual = Remaining { total: TOTAL_VIRTUAL, done: needs::allocated_bytes(ctx) }.left();
-    let mut bytes = Vec::with_capacity(64);
-    bytes.extend_from_slice(&LENGTH_EX.to_le_bytes());
-    bytes.extend_from_slice(&LOAD.to_le_bytes());
-    for value in [PHYSICAL, PHYSICAL, PAGE_FILE, PAGE_FILE, u64::from(TOTAL_VIRTUAL), u64::from(avail_virtual), 0] {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    Ok(Reply::after(ctx.write_or_raise(status, &bytes)?, Reply::Return(TRUE)))
-}
-
-#[cfg(kani)]
-mod proofs;

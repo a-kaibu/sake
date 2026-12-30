@@ -18,10 +18,8 @@ use super::flow::{self, Flow};
 use super::format::format_of;
 use super::info::{informing, info_of};
 use sake_windowscodecs_core::factory::components;
-use super::loads;
-use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, read_many, release, retain, settled, write, counting};
+use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, release, retain, settled, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use sake_windowscodecs_core::buffer::{Lines, cached, wide_enough};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::{Wish, cut};
 use sake_windowscodecs_core::refusal::Refusal;
@@ -32,7 +30,7 @@ use sake::win::error::WinError;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{AccessMask, ComObject, DataLength, EnumNumber, Pixel, Span};
+use sake::win::args::{AccessMask, ComObject, EnumNumber, Pixel, Span};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -41,7 +39,8 @@ mod created;
 
 use created::factories;
 use sake_windowscodecs_core::factory::calls;
-use bitmaps::{create_bitmap, create_bitmap_from_memory, create_bitmap_from_source, create_bitmap_from_source_rect};
+use bitmaps::{create_bitmap_from_source, create_bitmap_from_source_rect};
+use sake_windowscodecs_core::factory::bitmaps as creating;
 
 /// 二つの工場に共通の並び (wincodec.h の宣言の順)。
 macro_rules! factory_slots {
@@ -64,10 +63,10 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", step(factories) calls::CreateStream)),
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", create_bitmap)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", step(created::bitmaps) creating::CreateBitmap)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", create_bitmap_from_source)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", create_bitmap_from_source_rect)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", create_bitmap_from_memory)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", step(created::bitmaps) creating::CreateBitmapFromMemory)),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHBITMAP"),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHICON"),
             Slot::Missing("IWICImagingFactory::CreateComponentEnumerator"),

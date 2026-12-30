@@ -5,7 +5,6 @@ pub(in crate::ddraw) use sake_ddraw_core::drivers::DD_OK;
 pub(in crate::ddraw) const E_NOTIMPL: u32 = 0x8000_4001;
 /// 表示装置か表示の合成が、写すための面を作れない。
 pub(in crate::ddraw) const E_OUTOFMEMORY: u32 = 0x8007_000e;
-pub(in crate::ddraw) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(in crate::ddraw) use sake_ddraw_core::drivers::DDERR_INVALIDPARAMS;
 /// 参照機に無い装置の GUID。
 pub(in crate::ddraw) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
@@ -22,8 +21,6 @@ pub(in crate::ddraw) const DDERR_DCALREADYCREATED: u32 = 0x8876_026C;
 pub(in crate::ddraw) const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
 pub(in crate::ddraw) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
 
-pub(in crate::ddraw) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
-pub(in crate::ddraw) const DDERR_MOREDATA: u32 = 0x8876_02B2;
 
 pub(in crate::ddraw) const DDSCL_NORMAL: u32 = 0x8;
 pub(in crate::ddraw) const DDSCL_FULLSCREEN: u32 = 0x1;
@@ -54,3 +51,4 @@ pub(in crate::ddraw) const DDERR_NOCOLORKEYHW: u32 = 0x8876_00dc;
 /// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
 pub(in crate::ddraw) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
 pub(in crate::ddraw) use sake_ddraw_core::creation::{DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH};
+pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOTFOUND, E_INVALIDARG};

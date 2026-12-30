@@ -25,11 +25,6 @@ impl D3d9 {
         Ok(&mut self.object_mut(api, this)?.kind)
     }
 
-    /// `this` が IDirect3D9 であることを確かめる。
-    pub(in crate::d3d9) fn factory(&self, api: &'static str, this: u32) -> Result<(), End> {
-        if matches!(self.kind(api, this)?, Kind::Factory) { Ok(()) } else { Err(unsupported(api, D3d9Case::NotFactory)) }
-    }
-
     /// 装置 `this` の状態。
     pub(in crate::d3d9) fn device(&self, api: &'static str, this: u32) -> Result<&Device, End> {
         let Kind::Device(device) = self.kind(api, this)? else {
@@ -78,23 +73,6 @@ impl D3d9 {
             return Err(unsupported(api, D3d9Case::NotIndexBuffer));
         };
         Ok(buffer)
-    }
-
-    /// スワップチェーン `this`。
-    pub(in crate::d3d9) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
-        let Kind::SwapChain(chain) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotSwapChain));
-        };
-        Ok(chain)
-    }
-
-    /// 書き換えられるスワップチェーン `this`。
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Chain, End>)]
-    pub(in crate::d3d9) fn chain_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Chain, End> {
-        let Kind::SwapChain(chain) = self.kind_mut(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotSwapChain));
-        };
-        Ok(chain)
     }
 
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。

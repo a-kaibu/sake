@@ -12,7 +12,8 @@ use sake_ordered::BTreeMap;
 
 use sake::win::env::abi::Batch;
 use sake_cpu::exec::MemFault;
-use sake_gdiplus_rules::paint::mix::{low_word, recast};
+use sake_gdiplus_rules::paint::mix::recast;
+use sake_num::low_word;
 use sake_gdiplus_rules::paint::wrap::Wrap;
 use sake_num::{Absent, OrAbsent as _};
 use sake_gdiplus_rules::paint::sample::{Blend, Pair, Span};
