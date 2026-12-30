@@ -7,7 +7,6 @@ use sake_gl::driver::address::GetString;
 use sake::win::api::{Api, api};
 
 use super::view::view;
-use super::Opengl32;
 use super::contexts::wgl;
 
 /// 状態を読む関数。

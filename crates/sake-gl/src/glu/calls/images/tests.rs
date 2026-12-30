@@ -1,13 +1,11 @@
 use proptest::prelude::*;
-use sake_gdi32_core::dc::Hgdi;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{GlEnum, GlInt};
 
 use super::*;
 use crate::driver::Driver;
-use crate::driver::tests::{thread, wgl, window};
-use crate::held::ContextHandle;
+use crate::driver::tests::{single, thread, wgl};
 
 /// GL_RGBA と GL_UNSIGNED_BYTE と GL_TEXTURE_2D と GL_TEXTURE_1D。
 const RGBA: u32 = 0x1908;
@@ -17,10 +15,7 @@ const LINE: u32 = 0x0de0;
 
 /// 文脈を今のものにしたドライバーと、番地 0x1000 からの画像のあるメモリ。
 fn ready(image: &[u8]) -> (Driver, BTreeMap<u32, u8>) {
-    let (mut driver, aim) = (Driver::default(), window((4, 4)));
-    driver.set(aim, 1).unwrap();
-    let context = ContextHandle(driver.create(aim).unwrap().value);
-    driver.make_current(thread(1), Hgdi(5), aim, context).unwrap();
+    let (driver, _) = single((4, 4));
     let mut memory: BTreeMap<u32, u8> = (0x1000_u32..).zip(image.iter().copied()).collect();
     memory.extend((0x2000..0x2100).map(|at| (at, 0)));
     (driver, memory)

@@ -1,5 +1,4 @@
 use proptest::prelude::*;
-use sake_gdi32_core::dc::Hgdi;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
 
@@ -8,9 +7,8 @@ use crate::command::Command;
 use crate::driver::Driver;
 use crate::driver::calls::Wgl;
 use crate::driver::surfacing::{Surfaced, Surfacing};
-use crate::driver::tests::{thread, wgl, window};
+use crate::driver::tests::{single, thread, wgl};
 use crate::frame::cells::Cells;
-use crate::held::ContextHandle;
 use crate::list::calls::{end_list, new_list};
 use crate::order::{Bitmap, Order};
 use crate::view::View;
@@ -29,15 +27,6 @@ const BYTES: u32 = 0x1401;
 
 fn view<'a>(driver: &'a mut Driver, memory: &'a mut BTreeMap<u32, u8>) -> View<'a> {
     View { current: driver.current_state(thread(1)), guest: Guest::sole(memory) }
-}
-
-/// 単面の形式で今の文脈を持つウィンドウ。
-fn single(size: (u32, u32)) -> (Driver, Aim) {
-    let (mut driver, aim) = (Driver::default(), window(size));
-    driver.set(aim, 1).unwrap();
-    let context = ContextHandle(driver.create(aim).unwrap().value);
-    driver.make_current(thread(1), Hgdi(5), aim, context).unwrap();
-    (driver, aim)
 }
 
 /// 描く先の行は番号で、頼みに答えながら終わりまで進める。書いた行を返す。
