@@ -63,16 +63,6 @@ pub struct ImeWindows {
     of: BTreeMap<ThreadId, Pair>,
 }
 
-impl sake_user32_core::sending::ImeDefault for ImeWindows {
-    fn default_window(&self, hwnd: Hwnd, thread: ThreadId) -> Result<bool, User32Case> {
-        let Some(owner) = self.owner(hwnd.0) else { return Ok(false) };
-        if owner != thread || self.of.get(&owner).is_none_or(|pair| pair.default != hwnd) {
-            return Err(User32Case::ImeWindowOtherUse);
-        }
-        Ok(true)
-    }
-}
-
 impl sake_user32_core::send::Windows for ImeWindows {
     fn thread_of(&self, hwnd: Hwnd) -> Option<ThreadId> {
         self.owner(hwnd.0)

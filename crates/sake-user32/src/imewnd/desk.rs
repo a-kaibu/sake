@@ -1,5 +1,6 @@
 //! imm32 の見る user32 の状態 ([`sake_user32_core::imedesk::Desk`])。
 
+use super::ImeWindows;
 use kome::ThreadId;
 use sake::win::error::WinError;
 use sake_user32_core::cases::User32Case;
@@ -38,5 +39,15 @@ impl Desk for User {
 
     fn stray(&self, hwnd: Hwnd) -> Result<WinError, User32Case> {
         absent(&Known { ime: &self.ime_windows, inherited: &self.inherited }, hwnd)
+    }
+}
+
+impl sake_user32_core::sending::ImeDefault for ImeWindows {
+    fn default_window(&self, hwnd: Hwnd, thread: ThreadId) -> Result<bool, User32Case> {
+        let Some(owner) = self.owner(hwnd.0) else { return Ok(false) };
+        if owner != thread || self.of.get(&owner).is_none_or(|pair| pair.default != hwnd) {
+            return Err(User32Case::ImeWindowOtherUse);
+        }
+        Ok(true)
     }
 }
