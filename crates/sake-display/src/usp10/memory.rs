@@ -5,6 +5,7 @@ use sake_usp10_core::places::array_len;
 use super::Usp10;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::WordOut;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::usp10::cases::Usp10Case;
@@ -80,6 +81,32 @@ pub(super) fn read_steps(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u3
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u32, End>)]
 pub(super) fn read_word(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Result<u32, End> {
     abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, Usp10Case::UnreadableArgs)
+}
+
+/// 番地の幅の値の置き場 `slot` の値 (SCRIPT_CACHE と SCRIPT_STRING_ANALYSIS。sake の渡す値は 32 ビットに収まる)。
+///
+/// # 契約
+/// - 拒む: 読めないか、32 ビットに収まらない値なら `Unsupported`
+/// - 後: `slot` の値 @test(sake::guests x64uniscribe::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, WordOut) -> Result<u32, End>)]
+pub(super) fn read_slot(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, slot: WordOut) -> Result<u32, End> {
+    let at = slot.at().get();
+    if slot.is_narrow() {
+        return read_word(ctx, api, at);
+    }
+    let value = read_values::<8>(ctx, api, at, 1)?.first().copied().map(u64::from_le_bytes).ok_or(state("読んだ番地の幅の値"))?;
+    u32::try_from(value).map_err(|_| unsupported(api, Usp10Case::UnreadableArgs))
+}
+
+/// 番地の幅の値の置き場 `slot` へ `value` を書く。
+///
+/// # 契約
+/// - 拒む: [`store_bytes`] の拒むもの
+/// - 後: `slot` の値が `value` @test(sake::guests x64uniscribe::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, WordOut, u32) -> Result<(), End>)]
+pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, slot: WordOut, value: u32) -> Result<(), End> {
+    store_bytes(ctx, api, slot.at().get(), &slot.encoded(value))
 }
 
 /// `bytes` を `out` へ書く。

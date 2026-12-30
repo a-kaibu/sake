@@ -25,6 +25,7 @@ pub mod exception;
 pub mod file;
 pub mod find;
 pub mod folders;
+pub mod long_names;
 pub mod look;
 pub mod heap;
 pub mod library;

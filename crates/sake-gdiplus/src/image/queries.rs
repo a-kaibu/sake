@@ -1,6 +1,7 @@
 //! 絵のパレットを替える関数。
 
 use super::*;
+use sake_gdiplus_rules::pixel::palette::Palette;
 
 /// `GdipSetImagePalette(絵, パレット)`。
 ///

@@ -301,7 +301,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
     steps.push(tell(hwnd, WM_NCACTIVATE, Param::Value(u32::from(!behind)), Param::Value(0), Check::Nothing));
     steps.push(tell(hwnd, WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing));
     steps.push(Step::Focus(focus));
-    steps.extend(dialog::painted(hwnd, &children, None));
+    steps.extend(dialog::painted(hwnd, &children));
     seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
 }
 

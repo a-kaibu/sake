@@ -12,7 +12,7 @@ use super::api::aimed;
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
-use sake::win::args::{ComObject, SingleBits};
+use sake::win::args::ComObject;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
@@ -22,14 +22,12 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use sake_dwrite_core::ink::lifted;
-use super::api::E_INVALIDARG;
 use super::compose::composed;
 use super::layout::state::Compatible;
-use super::measuring::{Asked, answer};
 use super::font::faced;
 use super::held::dropped;
 use super::ink::{Ink, Line, Paint, Stroke, looks, strokes};
-use super::layout::measured::GET_METRICS;
+use sake_dwrite_core::layout::measured::GET_METRICS;
 use super::layout::snap::Grid;
 use super::textlayout::layout_at;
 use super::{Dwrite, Next};
@@ -216,16 +214,6 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing, resu
         }
     };
     ask(ctx, drawing)
-}
-
-/// IDWriteTextLayout::Draw: NULL の描き手は E_INVALIDARG。他は行の中のオブジェクトを測ってから [`painted_layout`] で描く。
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, ComObject, SingleBits, SingleBits)) -> Result<Reply, End>)]
-pub(super) fn draw(ctx: &mut Ctx<'_, '_, Dwrite>, (this, context, renderer, x, y): (ComObject, Va, ComObject, SingleBits, SingleBits)) -> Result<Reply, End> {
-    layout_at(ctx, API, this.0)?;
-    if renderer.0 == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    answer(ctx, Asked::Draw { this: this.0, context: context.get(), renderer: renderer.0, origin: [x.0, y.0] })
 }
 
 /// レイアウトの DWRITE_MEASURING_MODE: 自然な測り方は 0、GDI に合わせたレイアウトは classic が 1 で自然な測り方が 2。

@@ -7,7 +7,7 @@ use sake_dwrite_core::units::is_selector;
 use sake_dwrite_core::wrap::Role;
 
 use super::super::drawing::{Asking, Step, step};
-use super::measured::conditioned;
+use sake_dwrite_core::layout::measured::conditioned;
 use super::snap::Grid;
 
 /// MUST_BREAK は必ず折り返し、MAY_NOT_BREAK は折り返さず、他の条件は文字の折り返しのまま。
