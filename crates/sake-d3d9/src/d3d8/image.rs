@@ -10,7 +10,6 @@ use super::D3d8;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::abi::{self, Guest};
-use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 pub(super) use sake_d3d9_core::d3d8::image::{Area, D16_LOCKABLE, POOL_DEFAULT, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET};
@@ -80,69 +79,6 @@ impl Image {
             Place::Host(_) | Place::Depth(_) => None,
         }
     }
-}
-
-/// 画素を読み書きする面か立体の段のオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Spot(pub(super) u32);
-
-impl Spot {
-    /// 指す段。
-    ///
-    /// # 契約
-    /// - 拒む: 段か面でない、または在る数を越える段なら `api` の `End`
-    /// - 後: 段の面ならテクスチャの段の中身、他は面の中身 @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    pub(super) fn look<'a>(self, d3d: &'a D3d8, api: &'static str) -> Result<&'a Image, End> {
-        d3d.image(api, self.0)
-    }
-
-    /// 指す段を変えるもの。
-    ///
-    /// # 契約
-    /// - 拒む: 段か面でない、または在る数を越える段なら `api` の `End`
-    /// - 後: 段の中身 @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &mut D3d8, &str) -> Result<&mut Image, End>)]
-    pub(super) fn look_mut<'a>(self, d3d: &'a mut D3d8, api: &'static str) -> Result<&'a mut Image, End> {
-        d3d.image_mut(api, self.0)
-    }
-}
-
-/// 段 `spot` の、並びの詰まった画素。
-///
-/// # 契約
-/// - 拒む: 段か面でないか、深度の面か、読めなければ `api` の `End`
-/// - 後: [`Shape::bytes`] バイトの画素 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Spot) -> Result<Vec<u8>, End>)]
-pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -> Result<Vec<u8>, End> {
-    let image = spot.look(ctx.dll(), api)?;
-    let base = match image.place {
-        Place::Host(ref pixels) => return Ok(pixels.clone()),
-        Place::Guest(base) => base,
-        Place::Depth(_) => return Err(unsupported(api, D3d8Case::CopyShape)),
-    };
-    let len = host_len(image.shape.bytes().ok_or(state("面のバイト数"))?);
-    abi::read_vec(ctx.process(), ctx.env(), base, len).or_unsupported(api, D3d8Case::UnreadableArgs)
-}
-
-/// 段 `spot` の画素を `pixels` にする。
-///
-/// # 契約
-/// - 前: `pixels` は [`Shape::bytes`] バイト @caller
-/// - 拒む: 段か面でないか、深度の面か、書けなければ `api` の `End`
-/// - 後: 画素は `pixels` @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Spot, Vec<u8>) -> Result<(), End>)]
-pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot, pixels: Vec<u8>) -> Result<(), End> {
-    let image = spot.look_mut(ctx.dll_mut(), api)?;
-    image.seen = None;
-    let base = match image.place {
-        Place::Host(ref mut kept) => {
-            *kept = pixels;
-            return Ok(());
-        }
-        Place::Guest(base) => base,
-        Place::Depth(_) => return Err(unsupported(api, D3d8Case::CopyShape)),
-    };
-    abi::write_bytes(ctx.process(), ctx.env(), base, &pixels).or_unsupported(api, D3d8Case::UnwritableOut)
 }
 
 /// `words` を小さい方からのバイトの並びで `out` へ書く。

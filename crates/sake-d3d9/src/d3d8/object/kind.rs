@@ -1,5 +1,6 @@
 //! オブジェクトの種類が、core の表と方法に教えること。
 
+use sake_d3d9_core::d3d8::chain::{Chain, Chained};
 use sake::guest::Va;
 use sake_d3d9_core::common::{Dirty, Guid};
 use sake_d3d9_core::d3d8::lock::{Latch, Latching};
@@ -85,6 +86,18 @@ fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
             Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
         },
         Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+    }
+}
+
+impl Chained for Kind {
+    fn device_chain(&self) -> Option<(&Chain, bool)> {
+        let Kind::Device(device) = self else { return None };
+        Some((&device.chain, device.lost))
+    }
+
+    fn swap_chain(&self) -> Option<&Chain> {
+        let Kind::Chain(chain) = self else { return None };
+        Some(chain)
     }
 }
 

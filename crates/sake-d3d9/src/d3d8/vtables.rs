@@ -10,7 +10,9 @@ pub use self::device::{IDIRECT3DDEVICE8};
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d8::{blocks, bound, clear, drawing, copying, create, lock, release, surfaces, targets};
 use sake_d3d9_core::d3d8::{buffer, query};
-use super::chain::{create_additional_swap_chain, present, present_chain};
+use super::chain::create_additional_swap_chain;
+use super::paint::presenter;
+use sake_d3d9_core::d3d8::present;
 use super::cursor::fronted;
 use sake_d3d9_core::d3d8::cursor;
 use super::device::{create_device, queried};
@@ -62,7 +64,7 @@ pub static IDIRECT3DSWAPCHAIN8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Release", step(releasable) release::Release<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Present", present_chain)),
+        Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Present", step(presenter) present::Present<Kind, present::FromChain>)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::GetBackBuffer", pure(resourcing) surfaces::get_chain_back_buffer::<Kind>)),
     ],
 };

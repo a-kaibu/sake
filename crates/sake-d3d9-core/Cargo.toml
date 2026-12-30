@@ -13,6 +13,7 @@ kome.workspace = true
 sake-core.workspace = true
 sake-ordered.workspace = true
 sake-winapi.workspace = true
+sake-user32-core.workspace = true
 flux-rs.workspace = true
 libm.workspace = true
 sake-num.workspace = true
