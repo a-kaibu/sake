@@ -112,6 +112,19 @@ pub enum Act {
     ShowFamily(Hwnd),
     /// 子を更新の領域にする。
     Expose(Hwnd),
+    /// フォーカスを外す。
+    Unfocus,
+    /// WS_DISABLED を付ける。
+    Disable(Hwnd),
+    /// 押しボタンの既定の印を替える。
+    Default {
+        /// ボタン。
+        hwnd: Hwnd,
+        /// 既定か。
+        default: bool,
+    },
+    /// 描き直しの要るものにする。
+    Invalidate(Hwnd),
     /// `from` の WM_NCACTIVATE (0) を送り、0 の答えは扱わない。
     Yield {
         /// 活性を手放すウィンドウ。

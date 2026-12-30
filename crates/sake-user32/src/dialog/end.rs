@@ -93,6 +93,10 @@ pub(super) fn step(act: Act) -> Step {
         Act::Present(hwnd) => Step::Effect(Effect::Present(hwnd)),
         Act::ShowFamily(hwnd) => Step::Effect(Effect::ShowFamily(hwnd)),
         Act::Expose(hwnd) => Step::Effect(Effect::Expose(hwnd)),
+        Act::Unfocus => Step::Unfocus,
+        Act::Disable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: true }),
+        Act::Default { hwnd, default } => Step::Effect(Effect::Default { hwnd, default }),
+        Act::Invalidate(hwnd) => Step::Effect(Effect::Invalidate(hwnd)),
         Act::Yield { from, to } => Step::Send(Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported }),
     }
 }
