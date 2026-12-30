@@ -14,6 +14,7 @@
 mod proofs;
 
 use sake::end::End;
+use sake::win::portable::FileInfoAt;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
@@ -28,7 +29,7 @@ use sake_shell32_core::folders::Shown;
 
 /// ファイルの種類のアイコンの関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "SHGetFileInfoA", sh_get_file_info_a),
+    api!(Shell32, "SHGetFileInfoA", portable sh_get_file_info_a),
 ];
 
 /// FILE_ATTRIBUTE_DIRECTORY。
@@ -115,9 +116,9 @@ pub(crate) const fn request(attributes: u32, flags: u32, empty: bool) -> Result<
 /// # 契約
 /// - 拒む: 読めないか長すぎる名前、[`request`] の拒む呼び出し、SHGFI_USEFILEATTRIBUTES の無い、[`STANDING`] に無い在る名前と途中の無い名前 (Windows で測っていない)、書けない SHFILEINFOA は `Unsupported`
 /// - 後: [`Request::Location`] はアイコンのハンドル 0・番号・属性 0・在る所の名前・空の種類の名前を書いて 1、最後のエラーは 0。在るディレクトリも同じ形で、番号と最後のエラーは [`STANDING`] のもの。無い名前は何も書かずに 0 と ERROR_FILE_NOT_FOUND。どれも [`Shown`] のフォルダーの組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (TextIn<Ansi>, FileAttributes, Va, DataLength, Flags)) -> Result<Reply, End>)]
-fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _size, flags): (TextIn<Ansi>, FileAttributes, Va, DataLength, Flags)) -> Result<Reply, End> {
-    let (path, attributes, info, flags) = (path.va().get(), attributes.0, info.get(), flags.0);
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (TextIn<Ansi>, FileAttributes, FileInfoAt, DataLength, Flags)) -> Result<Reply, End>)]
+fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _size, flags): (TextIn<Ansi>, FileAttributes, FileInfoAt, DataLength, Flags)) -> Result<Reply, End> {
+    let (path, attributes, flags) = (path.va().get(), attributes.0, flags.0);
     const API: &str = "SHGetFileInfoA";
     let too_long = unsupported(API, Shell32Case::UnreadableFileInfoName);
     let name = abi::read_name(ctx.process(), ctx.env(), Va::new(path), MAX_PATH, too_long).or_unsupported(API, Shell32Case::UnreadableFileInfoName)?;
@@ -141,7 +142,7 @@ fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _
     ctx.dll_mut().namespace.load();
     ctx.dll_mut().lookups.shown(shown);
     let filled = Filled { index, name: LOCATION, kind: &[0] };
-    for (address, bytes) in filled.writes(info) {
+    for (address, bytes) in filled.writes(info.at().get(), info.width()) {
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(address), &bytes).or_unsupported(API, Shell32Case::UnwritableFileInfo)?;
     }
     ctx.set_last_error(error)?;

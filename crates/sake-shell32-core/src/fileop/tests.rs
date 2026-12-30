@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
-use super::{Counts, Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
+use sake_winapi::word::Word;
+
+use super::{Layout, layout, Counts, Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -37,6 +39,16 @@ fn wildcards_and_separators() {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 欄は重ならずに順に並び、番地の欄は 64 ビットでは 8 バイトに揃う。
+    #[test]
+    fn layouts_keep_their_order(wide: bool) {
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        let Layout { size, function, from, to, flags, aborted, mappings } = layout(word);
+        let ordered = [function, from, to, flags, sake_num::host_len(aborted), sake_num::host_len(mappings)];
+        prop_assert!(ordered.is_sorted() && ordered.iter().all(|&at| at < size));
+        prop_assert_eq!(from % if wide { 8 } else { 4 }, 0);
+    }
 
     #[test]
     fn flags_keep_their_bits(value in any::<u16>()) {

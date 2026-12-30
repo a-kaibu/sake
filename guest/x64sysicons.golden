@@ -1,0 +1,78 @@
+sysicons: start
+empty.large got=0x00000001 large=0x00000000 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+empty.small got=0x00000001 large=0x00000000 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+empty.large got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+empty.small got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+large x=0x00000000 y=0x00000000 error=0x00001234
+small x=0x00000000 y=0x00000000 error=0x00001234
+drives location=0x00000000 error=0x00000000 items=0x00000001 path=0x00000000 first=0x00000000 error=0x00000000
+drives got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00001234
+drives got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00001234
+personal location=0x00000000 error=0x00000000 items=0x00000001 path=0x00000001 first=0x00000001 error=0x00000000
+personal got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x0000012a
+personal got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00001234
+network location=0x00000000 error=0x00000000 items=0x00000001 path=0x00000000 first=0x00000000 error=0x00000000
+network got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00001234
+network got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00001234
+txt got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+txt got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+txt same_small=0x00000001
+txt2 got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+txt2 got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+txt2 same_small=0x00000001 txt=0x00000001
+zzqq got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+zzqq got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+zzqq same_small=0x00000001 txt=0x00000000 txt2=0x00000000
+yyqq got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+yyqq got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+yyqq same_small=0x00000001 txt=0x00000000 txt2=0x00000000 zzqq=0x00000001
+noext got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+noext got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+noext same_small=0x00000001 txt=0x00000000 txt2=0x00000000 zzqq=0x00000001 yyqq=0x00000001
+dir got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+dir got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+dir same_small=0x00000001 txt=0x00000000 txt2=0x00000000 zzqq=0x00000000 yyqq=0x00000000 noext=0x00000000
+dirtxt got=0x00000001 large=0x00000001 small=0x00000000 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+dirtxt got=0x00000001 large=0x00000000 small=0x00000001 icon=0x00000000 attributes=0x00000000 written=0x0000021a name=0x00000002 kind=0x00000002 error=0x00000000
+dirtxt same_small=0x00000001 txt=0x00000000 txt2=0x00000000 zzqq=0x00000000 yyqq=0x00000000 noext=0x00000000 dir=0x00000001
+zzqq same=zzqq
+txt same=txt
+log same=txt
+ini same=ini
+inf same=ini
+dll same=dll
+sys same=dll
+exe same=exe
+com same=exe
+bat same=bat
+cmd same=bat
+chm same=chm
+bmp same=bmp
+png same=bmp
+jpg same=bmp
+gif same=bmp
+zip same=zip
+cab same=cab
+xml same=xml
+htm same=xml
+html same=xml
+msi same=msi
+lnk same=zzqq
+cur same=zzqq
+ico same=zzqq
+ttf same=ttf
+sfx same=zzqq
+7z same=zip
+dat same=zzqq
+bin same=zzqq
+TXT same=txt
+DLL same=dll
+path same=txt
+bare same=txt
+dot same=zzqq
+a0 same=txt
+a20 same=txt
+a21 same=txt
+dir10 same=dir10
+dir11 same=dir10
+sysicons: end
