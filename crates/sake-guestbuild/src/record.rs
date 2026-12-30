@@ -186,6 +186,36 @@ mod tests {
     }
 
     #[test]
+    fn dlglist_accepts_only_the_two_complete_windows_records() {
+        const OLD: &[u8] = include_bytes!("../../../guest/dlglist.golden");
+        const DIFFERENCE: &str = include_str!("../../../guest/windows-2025/dlglist.diff");
+        let observed = measured_there(OLD, DIFFERENCE).unwrap();
+        let measured = Measured { changes: DIFFERENCE, two_ways: true, same: &[] };
+        assert_eq!(OLD.len(), observed.len());
+        assert_eq!(matches(OLD, Some(measured), OLD), Ok(true));
+        assert_eq!(matches(OLD, Some(measured), &observed), Ok(true));
+        assert_eq!(matches(OLD, None, &observed), Ok(false));
+        let mut offset = 0_usize;
+        let mut changed = 0_usize;
+        for (before, after) in super::rows(OLD).unwrap().into_iter().zip(super::rows(&observed).unwrap()) {
+            assert_eq!(before.len(), after.len());
+            let end = offset.saturating_add(before.len());
+            if before != after {
+                changed = changed.saturating_add(1);
+                let mut mixed = OLD.to_vec();
+                mixed[offset..end].copy_from_slice(after);
+                assert_eq!(matches(OLD, Some(measured), &mixed), Ok(false));
+                let mut mixed = observed.clone();
+                mixed[offset..end].copy_from_slice(before);
+                assert_eq!(matches(OLD, Some(measured), &mixed), Ok(false));
+            }
+            offset = end.saturating_add(2);
+        }
+        assert_eq!(changed, 16);
+        assert_eq!(offset, OLD.len());
+    }
+
+    #[test]
     fn a_two_way_guest_answers_wholly_one_way_or_the_other() {
         let measured = Measured { changes: CHANGES, two_ways: true, same: &[] };
         for (native, wanted) in [(GOLDEN, true), (NATIVE, true), (b"one=1\r\ntwo=7\r\nthree=3\r\nfour=4\r\n".as_slice(), false)] {
