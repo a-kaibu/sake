@@ -8,6 +8,9 @@ use sake_ordered::BTreeMap;
 
 use crate::step::{Answer, Halt};
 
+/// 文字列を読むとき最初に確保する単位の数。引数がこれに収まれば取り直しが起きない。
+const TYPICAL_UNITS: usize = 64;
+
 mod forward;
 mod painting;
 mod readable;
@@ -138,7 +141,7 @@ impl<'a> Guest<'a> {
 
     /// 一つずつ読むので、0 の後ろのバイトには触れない。
     fn terminated<T: Unit>(&mut self, at: Va, limit: usize) -> Result<Option<Vec<T>>, Halt> {
-        let mut units = Vec::new();
+        let mut units = Vec::with_capacity(limit.min(TYPICAL_UNITS));
         let mut next = at.get();
         while units.len() < limit {
             let unit = T::read(self, Va::new(next))?;
