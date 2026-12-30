@@ -13,6 +13,30 @@ use super::wide_module::{Loaded, Table, case, compare, lifted, modules_match};
 
 mod crc;
 
+/// 同じ writer の二つの生成 module を数え、必要なら実測用の成果物に残す。
+fn generated_pair(head: &Head, blocks: [&sake_ssa::arm64::Block; 2], names: [String; 2]) -> [(Vec<u8>, usize); 2] {
+    let directory = std::env::var_os("SAKE_CRC_MODULE_DIR").filter(|path| !path.is_empty()).map(std::path::PathBuf::from);
+    if let Some(path) = &directory {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let mut names = names.into_iter();
+    blocks.map(|block| {
+        let bytes = sake_wasm::wide::module::<Arm64>(head, core::slice::from_ref(block)).unwrap();
+        let operators = wasmparser::Parser::new(0).parse_all(&bytes).filter_map(|item| {
+            if let wasmparser::Payload::CodeSectionEntry(body) = item.unwrap() {
+                Some(body.get_operators_reader().unwrap().into_iter().map(Result::unwrap).count())
+            } else {
+                None
+            }
+        }).sum();
+        let name = names.next().unwrap();
+        if let Some(path) = &directory {
+            std::fs::write(path.join(name), &bytes).unwrap();
+        }
+        (bytes, operators)
+    })
+}
+
 /// 番号 `number` のレジスタ。
 fn x(number: u8) -> Gpr {
     Gpr::X(Index::new(number).unwrap())

@@ -7,10 +7,10 @@ use sake_ssa::ir::{Node, V128, Value};
 use sake_ssa::ir::vector::{Half, Packed, Short, Sign, VectorBin, VectorUn};
 use sake_ssa::simplify::simplify;
 use sake_wasm::abi::Code;
-use sake_wasm::wide::{head::Head, module};
+use sake_wasm::wide::head::Head;
 use wasmi::Engine;
 
-use super::program;
+use super::{generated_pair, program};
 use super::super::wide_module::{Loaded, Table, compare, lifted};
 
 fn packed(block: &mut Block, operation: Packed) -> V128 {
@@ -51,16 +51,6 @@ fn sixteen_rounds(block: &Block, half: Half) -> Block {
     simplify(&old)
 }
 
-fn module_operators(bytes: &[u8]) -> usize {
-    let mut count = 0usize;
-    for payload in wasmparser::Parser::new(0).parse_all(bytes) {
-        if let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() {
-            count = count.strict_add(body.get_operators_reader().unwrap().into_iter().map(Result::unwrap).count());
-        }
-    }
-    count
-}
-
 /// すべてのバイトの組を、下位の組と上位の組の両方で実行する。
 #[test]
 fn arm64_pmull_omits_zero_high_terms() {
@@ -71,16 +61,8 @@ fn arm64_pmull_omits_zero_high_terms() {
         assert_eq!(entry.steps.len(), 1);
         let short = simplify(&entry);
         let old = sixteen_rounds(&entry, half);
-        let new_bytes = module::<Arm64>(&head, core::slice::from_ref(&short)).unwrap();
-        let old_bytes = module::<Arm64>(&head, core::slice::from_ref(&old)).unwrap();
-        let (new_ops, old_ops) = (module_operators(&new_bytes), module_operators(&old_bytes));
+        let [(new_bytes, new_ops), (old_bytes, old_ops)] = generated_pair(&head, [&short, &old], [format!("pmull-{word:08x}-after.wasm"), format!("pmull-{word:08x}-before.wasm")]);
         println!("PMULL {word:08x} bytes {} -> {}, operators {old_ops} -> {new_ops}", old_bytes.len(), new_bytes.len());
-        if let Some(directory) = std::env::var_os("SAKE_CRC_MODULE_DIR").filter(|path| !path.is_empty()) {
-            let directory = std::path::PathBuf::from(directory);
-            std::fs::create_dir_all(&directory).unwrap();
-            std::fs::write(directory.join(format!("pmull-{word:08x}-before.wasm")), &old_bytes).unwrap();
-            std::fs::write(directory.join(format!("pmull-{word:08x}-after.wasm")), &new_bytes).unwrap();
-        }
         assert!(new_bytes.len() < old_bytes.len() && new_ops < old_ops, "{word:#x} must shrink");
         let mut actual = Loaded::new(&engine, &head, &short, &case, Table::Empty);
         let mut before = Loaded::new(&engine, &head, &old, &case, Table::Empty);
