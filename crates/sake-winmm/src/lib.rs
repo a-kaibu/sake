@@ -29,8 +29,6 @@ mod views;
 mod waveinfo;
 pub mod wasapi;
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
@@ -80,15 +78,6 @@ pub struct Winmm {
 /// 最初の HWAVEOUT。
 const FIRST_WAVE: u32 = 0x0000_C001;
 
-/// 装置の数を尋ねる: 数えたことがあるか `counted`、次の HWAVEOUT の番号 `next` (0 なら装置を開いたことが無い)。
-///
-/// # 契約
-/// - 後: 初めの問い合わせで、装置を開いたことが無ければ真。以後は偽 @kani(winmm_first_count) @test(sake::guests oncewavein::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut bool, u32) -> bool)]
-const fn first_count(counted: &mut bool, next: u32) -> bool {
-    !core::mem::replace(counted, true) && next == 0
-}
-
 impl Winmm {
     /// 裏のスレッド `thread` の種類。
     ///
@@ -115,14 +104,6 @@ impl Winmm {
         self.waves.values().any(|wave| !wave.closed)
     }
 
-    /// 装置の数を尋ねる。装置をまだ数えても開いてもいなかったかを答える。
-    ///
-    /// # 契約
-    /// - 後: [`first_count`] の答え @test(sake::guests oncewavein::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self) -> bool)]
-    const fn count(&mut self) -> bool {
-        first_count(&mut self.counted, self.next)
-    }
 
     /// 新しい HWAVEOUT の値。
     ///
