@@ -19,7 +19,7 @@ use super::object::{Kind, new_object};
 
 /// 実装している d3d9 の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3d9, "Direct3DCreate9", step(creating) Direct3dCreate9),
+    api!(D3d9, "Direct3DCreate9", narrow step(creating) Direct3dCreate9),
 ];
 
 /// Direct3DCreate9 の借りる状態: 版を受けたことと拒んだことがあるか。
