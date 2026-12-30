@@ -871,7 +871,7 @@ process_globals = []
 
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
-dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "sake-msacm32-core", "sake-save", "sake-tablegen", "sake-user32", "sake-ordered", "sake-num"]
+dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "sake-msacm32-core", "sake-save", "sake-user32", "sake-ordered", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -881,10 +881,10 @@ process_globals = []
 
 [component.sake-msacm32-core]
 about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-save", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
-host_io = []
+host_io = ["build.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
