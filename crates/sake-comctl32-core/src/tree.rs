@@ -11,6 +11,7 @@ pub mod flow;
 pub mod control;
 pub mod keys;
 pub mod metrics;
+pub mod paint;
 mod order;
 pub mod wire;
 #[cfg(test)]

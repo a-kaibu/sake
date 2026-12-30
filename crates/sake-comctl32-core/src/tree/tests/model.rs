@@ -1,12 +1,13 @@
 //! 乱数で作った呼び出しの列を当てる性質。
 
 use proptest::prelude::*;
-use sake_geom::Point;
+use sake_geom::{Point, Rect};
 
 use super::super::flow::{Action, Flow, Fold};
 use super::super::keys::Stroke;
 use super::super::metrics::Client;
 use super::super::order::Side;
+use super::super::paint::{Draw, Ink, Look};
 use super::super::{After, EXPANDED, ItemId, SELECTED, Tree};
 use super::{CLIENT, content, run};
 
@@ -177,6 +178,33 @@ proptest! {
                 let within = row < top.saturating_add(page) || tree.page(client) == 0;
                 prop_assert!(within);
             }
+        }
+    }
+
+    #[test]
+    fn painting_covers_the_visible_rows(calls in proptest::collection::vec(call(), 0..40), height in 0..200_i32, lines in any::<bool>(), focused in any::<bool>(), show_selection in any::<bool>()) {
+        let mut tree = Tree::default();
+        for call in &calls {
+            apply(&mut tree, call);
+        }
+        let client = Client { width: 200, height };
+        let look = Look { client, lines, show_selection, focused, tall: 15 };
+        if let Ok(draws) = tree.paint(look) {
+            prop_assert_eq!(draws.first(), Some(&Draw::Fill(Rect { left: 0, top: 0, right: 200, bottom: height }, Ink::Window)));
+            let labelled: Vec<ItemId> = draws.iter().filter_map(|draw| match draw {
+                Draw::Label { item, .. } => Some(*item),
+                Draw::Fill(..) | Draw::Focus { .. } => None,
+            }).collect();
+            let mut seen = Vec::new();
+            let mut top = 0;
+            for item in tree.rows().into_iter().skip(tree.top()) {
+                if top >= height {
+                    break;
+                }
+                seen.push(item);
+                top += tree.metrics.height;
+            }
+            prop_assert_eq!(labelled, seen);
         }
     }
 
