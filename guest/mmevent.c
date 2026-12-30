@@ -5,13 +5,13 @@
 #include "out.h"
 
 typedef unsigned int UINT;
-typedef void(WINAPI *TIMECALLBACK)(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2);
-IMPORT UINT WINAPI timeSetEvent(UINT delay, UINT resolution, void *callback, DWORD user, UINT flags);
+typedef __SIZE_TYPE__ WORD_PTR;
+typedef void(WINAPI *TIMECALLBACK)(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2);
+IMPORT UINT WINAPI timeSetEvent(UINT delay, UINT resolution, void *callback, WORD_PTR user, UINT flags);
 IMPORT UINT WINAPI timeKillEvent(UINT id);
 IMPORT BOOL WINAPI PulseEvent(HANDLE event);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
-IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD(WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 
 #define PERIODIC 1u
 #define SET 0x10u
@@ -22,7 +22,7 @@ static HANDLE event, entered, woke;
 static volatile DWORD finished;
 static DWORD inner_kill;
 
-static void WINAPI slow(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+static void WINAPI slow(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2) {
     (void)id;
     (void)msg;
     (void)user;
@@ -33,7 +33,7 @@ static void WINAPI slow(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
     finished = 1;
 }
 
-static void WINAPI itself(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+static void WINAPI itself(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2) {
     (void)msg;
     (void)user;
     (void)dw1;
@@ -43,7 +43,7 @@ static void WINAPI itself(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
 }
 
 static DWORD WINAPI waiter(void *timeout) {
-    DWORD result = WaitForSingleObject(event, (DWORD)timeout);
+    DWORD result = WaitForSingleObject(event, (DWORD)(WORD_PTR)timeout);
     SetEvent(woke);
     return result;
 }
@@ -128,7 +128,7 @@ static void flags_alone(DWORD flags) {
 
 static volatile DWORD calls;
 
-static void WINAPI counted(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+static void WINAPI counted(UINT id, UINT msg, WORD_PTR user, WORD_PTR dw1, WORD_PTR dw2) {
     (void)msg;
     (void)dw1;
     (void)dw2;
