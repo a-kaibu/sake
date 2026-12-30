@@ -2,18 +2,12 @@
 
 
 use super::D3d9;
-use super::image::Image;
-use sake_d3d9_core::d3d9::texture::{Place, Texture};
 use sake::end::End;
-use sake::win::api::unsupported;
-use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::lives;
-use sake::win::state;
 use self::counts::retain;
 
 pub(super) mod counts;
-mod lookup;
 mod kinds;
 
 pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Private, Surface};
