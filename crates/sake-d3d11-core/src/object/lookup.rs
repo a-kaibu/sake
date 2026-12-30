@@ -7,6 +7,7 @@ use sake_winapi::step::Halt;
 
 use super::Kind;
 use super::child::Child;
+use super::device::Device;
 use crate::cases::D3d11CoreCase;
 use crate::faces::Face;
 use crate::lives::{Id, Object, Objects};
@@ -18,6 +19,19 @@ pub(super) const fn missing(what: &'static str) -> Halt {
 
 pub(super) fn object_of(objects: &Objects<Kind>, id: Id) -> Result<&Object<Kind>, Halt> {
     objects.get(id).ok_or_else(|| missing("DXGI のオブジェクトが無い"))
+}
+
+/// 面 `this` の装置の番号と状態。
+///
+/// # 契約
+/// - 拒む: 知らない面、装置でないオブジェクト
+/// - 後: どの装置の面も同じ番号 @test(sake_d3d11_core::object::lookup::tests::only_a_device_answers_as_a_device) @test(sake::guests d3d11make::the_default_host_matches_windows)
+pub fn device(objects: &Objects<Kind>, this: u32) -> Result<(Id, &Device), Halt> {
+    let id = objects.id(this).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
+    let Kind::Device(device) = &object_of(objects, id)?.kind else {
+        return Err(Halt::Refused(D3d11CoreCase::NotDevice.into()));
+    };
+    Ok((id, device))
 }
 
 /// 面 `this` (文脈か ID3D10Device) の文脈の番号。

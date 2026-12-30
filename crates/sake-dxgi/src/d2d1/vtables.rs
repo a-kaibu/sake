@@ -13,6 +13,8 @@ mod interop;
 mod radial;
 mod targets;
 
+use crate::d2d1::object::querying;
+use sake_d2d1_core::unknown::{QueryInterface, query_renderer};
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -32,10 +34,9 @@ pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET,
     ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
 };
-use super::layout::{query_renderer, renderer_glyph_run};
+use super::layout::renderer_glyph_run;
 use super::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
-use super::object::query_interface;
 use super::figures::figures;
 use sake_d2d1_core::figures::{get_description, set_description};
 use sake::win::api::api;
@@ -49,7 +50,7 @@ pub static IDWRITETEXTRENDERER: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "IDWriteTextRenderer",
     slots: &[
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::QueryInterface", query_renderer)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::QueryInterface", narrow pure(querying) query_renderer)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::IsPixelSnappingDisabled", narrow pure(held) held_calls::snapping_disabled)),
@@ -67,7 +68,7 @@ pub static ID2D1MULTITHREAD: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1Multithread",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1Multithread::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1Multithread::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1Multithread::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Multithread::Release", step(droppings) Release)),
         Slot::Missing("ID2D1Multithread::GetMultithreadProtected"),
@@ -81,7 +82,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1DrawingStateBlock1",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", narrow pure(held) held_calls::get_factory)),
