@@ -1,89 +1,31 @@
-//! RegisterHotKey・UnregisterHotKey と、押したキーの WM_HOTKEY。決まりは [`sake_user32_core::hotkey`]
-//! (Windows 実機 guest/smallwin.golden)。
-//!
-//! ホットキーは前面かどうかによらず届く。WM_HOTKEY は登録したスレッドへ投函し、スレッドのホットキーは hwnd が NULL。
+//! RegisterHotKey・UnregisterHotKey の表と、押したキーの WM_HOTKEY。決まりと登録の関数は
+//! [`sake_user32_core::hotkey`] にある。
 
-use kome::ThreadId;
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::Env;
+use sake::win::api::Api;
 use sake::win::ctx::Ctx;
-use sake::win::{Env, Reply, WinError};
-use sake_save::Save;
-use sake_user32_core::hotkey::{Chord, Pressed, Taken, Unregistered, known_modifiers};
+use sake_user32_core::hotkey::calls::{View, register_hot_key, unregister_hot_key};
+use sake_user32_core::hotkey::{Chord, Pressed};
 
-use crate::cases::User32Case;
-use crate::{Hwnd, Message, TickCount, User};
+use crate::frame::FirstUse;
+use crate::{Message, TickCount, User};
+
+pub use sake_user32_core::hotkey::calls::Target;
 
 /// WM_HOTKEY。
 pub(crate) const WM_HOTKEY: u32 = 0x0312;
 
-sake::word_args! {
-    u32, std::convert::identity;
-    /// ホットキーの番号。
-    HotKeyId,
-    /// MOD_* の印の組。
-    Modifiers,
-    /// 仮想キーコード。
-    VirtualKey,
-}
-
-/// ホットキーの送り先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Target {
-    /// ウィンドウ (スレッドのホットキーは無し)。
-    pub window: Option<Hwnd>,
-    /// 登録したスレッド。
-    pub thread: ThreadId,
-}
-
 /// ホットキーの関数。
-pub static APIS: [Api; 2] = [row!(User32, "RegisterHotKey", register_hot_key), row!(User32, "UnregisterHotKey", unregister_hot_key)];
+pub static APIS: [Api; 2] = [
+    row!(User32, "RegisterHotKey", narrow pure(view) register_hot_key, FirstUse::UNMEASURED),
+    row!(User32, "UnregisterHotKey", narrow pure(view) unregister_hot_key, FirstUse::UNMEASURED),
+];
 
-/// 引数の `hwnd` の送り先。
-///
-/// # 契約
-/// - 拒む: NULL でなく自分のスレッドのウィンドウでもなければ `End`
-/// - 後: 呼んだスレッドと、NULL でなければそのウィンドウ @test(sake::guests smallwin::the_default_host_matches_windows)
-fn target(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Target, End> {
-    let thread = ctx.at().thread;
-    if hwnd.0 == 0 {
-        return Ok(Target { window: None, thread });
-    }
-    crate::input::api::own_window(ctx, api, hwnd.0)?;
-    Ok(Target { window: Some(hwnd), thread })
-}
-
-/// RegisterHotKey。
-///
-/// # 契約
-/// - 拒む: [`target`] の拒む形と、知らない修飾の印なら `End`
-/// - 後: 登録して TRUE。同じキーの組の登録があれば ERROR_HOTKEY_ALREADY_REGISTERED で FALSE @test(sake::guests smallwin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを書けない
-fn register_hot_key(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, modifiers, vk): (Hwnd, HotKeyId, Modifiers, VirtualKey)) -> Result<Reply, End> {
-    const API: &str = "RegisterHotKey";
-    let target = target(ctx, API, hwnd)?;
-    let modifiers = modifiers.0;
-    if !known_modifiers(modifiers) {
-        return Err(unsupported(API, User32Case::OtherHotKey));
-    }
-    match ctx.dll_mut().desktop.hot_keys.register(target, id.0, Chord { modifiers, vk: vk.0 }) {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(Taken) => ctx.fail(WinError::HOTKEY_ALREADY_REGISTERED, FALSE),
-    }
-}
-
-/// UnregisterHotKey。
-///
-/// # 契約
-/// - 拒む: [`target`] の拒む形なら `End`
-/// - 後: その送り先と番号の登録を全て消して TRUE。無ければ ERROR_HOTKEY_NOT_REGISTERED で FALSE @test(sake::guests smallwin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを書けない
-fn unregister_hot_key(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, HotKeyId)) -> Result<Reply, End> {
-    let target = target(ctx, "UnregisterHotKey", hwnd)?;
-    match ctx.dll_mut().desktop.hot_keys.unregister(target, id.0) {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(Unregistered) => ctx.fail(WinError::HOTKEY_NOT_REGISTERED, FALSE),
-    }
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let thread = ctx.thread();
+    let (user, _, _, _) = ctx.layers();
+    View { windows: &user.windows, thread, hot_keys: &mut user.desktop.hot_keys }
 }
 
 /// 押したキーと修飾の組 `chord` がホットキーなら WM_HOTKEY を投函して真 (キーはウィンドウへ送らない)。
