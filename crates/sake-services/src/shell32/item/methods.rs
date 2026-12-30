@@ -3,17 +3,17 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{S_OK, guid};
-use sake_shell32_core::item::{self as core, Form, Hint, Item, Kind, NameError};
+use sake_shell32_core::item::{self as core, Form, Hint, Item, Kind, NameError, Opened};
 
-use super::{facts, object, open, put};
+use super::{CLASS, facts, open};
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
+use crate::shell32::com::{put, text_block};
 
 /// BHID_SFObject。
 const BHID_SFOBJECT: [u8; 16] = guid(0x3981E224_F559_11D3_8E3A_00C04F6837D5);
@@ -23,8 +23,14 @@ const BHID_STREAM: [u8; 16] = guid(0x1CEBB3AB_7C10_499A_A417_92CA16C4CB83);
 /// ポインタ `this` の項目。
 #[flux_rs::spec(fn(&Ctx<Shell32>, &str, u32) -> Result<Item, End>)]
 fn item_of(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<Item, End> {
-    let object = object(ctx, api, this)?;
-    ctx.dll().items.item(object).cloned().ok_or(unsupported(api, Shell32Case::NotShellItem))
+    let object = CLASS.object(ctx, api, this)?;
+    ctx.dll().items.get(object).map(|opened| opened.item.clone()).ok_or(unsupported(api, Shell32Case::NotShellItem))
+}
+
+/// ポインタ `this` の項目が、隠しのフォルダーの親として作ったものか。
+fn hidden_below(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<bool, End> {
+    let object = CLASS.object(ctx, api, this)?;
+    ctx.dll().items.get(object).map(|opened| opened.hidden_below).ok_or(unsupported(api, Shell32Case::NotShellItem))
 }
 
 /// 項目の種類 (ファイルとフォルダーは記憶域を調べる)。
@@ -60,10 +66,7 @@ pub(super) fn get_display_name(ctx: &mut Ctx<'_, '_, Shell32>, (this, form, out)
         Err(NameError::Extension) => return Err(unsupported(API, Shell32Case::UnmeasuredExtension)),
         Err(NameError::Unmeasured) => return Err(unsupported(API, Shell32Case::UnmeasuredItemForm)),
     };
-    let bytes: Vec<u8> = name.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect();
-    let length = u32::try_from(bytes.len()).map_err(|_| unsupported(API, Shell32Case::HeapExhausted))?;
-    let block = ctx.heap_alloc(length)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
+    let block = text_block(ctx, API, &name)?;
     let editing = matches!(form, Form::RelativeEditing | Form::AbsoluteEditing | Form::AddressBar | Form::Relative | Form::RelativeForUi);
     if form == Form::Normal || (item == Item::Computer && editing) {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -87,12 +90,8 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Shell32>, (this, out): (ComObject
     let Some(parent) = item.parent() else {
         return put(ctx, out, &0_u32.to_le_bytes(), Reply::Return(core::MK_E_NOOBJECT));
     };
-    let source = object(ctx, API, this.0)?;
-    let inherits = ctx.dll().items.hidden_below(source) || matches!(kind(ctx, API, &item)?, Kind::Node(node) if node.folder && node.hidden);
-    let created = open(ctx, parent)?;
-    if inherits {
-        ctx.dll_mut().items.inherit_hidden(created).ok_or(unsupported(API, Shell32Case::NotShellItem))?;
-    }
+    let inherits = hidden_below(ctx, API, this.0)? || matches!(kind(ctx, API, &item)?, Kind::Node(node) if node.folder && node.hidden);
+    let created = open(ctx, Opened { item: parent, hidden_below: inherits })?;
     put(ctx, out, &created.to_le_bytes(), Reply::Return(S_OK))
 }
 
@@ -109,12 +108,11 @@ pub(super) fn get_attributes(ctx: &mut Ctx<'_, '_, Shell32>, (this, mask, out): 
         return Err(unsupported(API, Shell32Case::NullItemOutput));
     }
     let mut kind = kind(ctx, API, &item)?;
-    let source = object(ctx, API, this.0)?;
     if let Kind::Node(node) = &mut kind {
-        node.hidden |= ctx.dll().items.hidden_below(source);
+        node.hidden |= hidden_below(ctx, API, this.0)?;
     }
     let full = core::attributes(&item, kind).ok_or(unsupported(API, Shell32Case::UnmeasuredExtension))?;
-    let (result, found) = core::answer(full, mask.0);
+    let (result, found) = core::answer(full, core::Mask(mask.0));
     put(ctx, out, &found.to_le_bytes(), Reply::Return(result))
 }
 

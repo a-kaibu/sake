@@ -16,10 +16,11 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use sake_shell32_core::item::{self as core, Alias, Item, Parsed};
+use sake_shell32_core::item::{self as core, Item, Opened, Parsed};
 
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
+use crate::shell32::com::{Asked, Class, Face, put};
 
 /// IID_IShellItem。
 const IID_ISHELLITEM: [u8; 16] = guid(0x43826D1E_E718_42EE_BC55_A1E261C37BFE);
@@ -58,12 +59,8 @@ pub static IUNKNOWN: Interface = Interface {
     ],
 };
 
-/// 項目が答えるインターフェイス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Face {
-    Unknown,
-    Item,
-}
+/// 項目のオブジェクトの種類。
+const CLASS: Class<Opened> = Class { table: |shell| &shell.items, table_mut: |shell| &mut shell.items, unknown: &IUNKNOWN, missing: Shell32Case::NotShellItem };
 
 /// 項目が IID `iid` に答えるインターフェイス (答えなければ `None`)。
 ///
@@ -74,43 +71,17 @@ enum Face {
 const fn wanted(iid: [u8; 16]) -> Result<Option<Face>, Shell32Case> {
     match iid {
         IID_IUNKNOWN => Ok(Some(Face::Unknown)),
-        IID_ISHELLITEM => Ok(Some(Face::Item)),
+        IID_ISHELLITEM => Ok(Some(Face::Main)),
         IID_IDATAOBJECT => Ok(None),
         _ => Err(Shell32Case::ItemInterface),
     }
 }
 
-/// 書けなければ呼び出し元の access violation にして、`bytes` を `out` へ書く。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Va, &[u8], Reply) -> Result<Reply, End>)]
-fn put(ctx: &mut Ctx<'_, '_, Shell32>, out: Va, bytes: &[u8], reply: Reply) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(out, bytes)?, reply))
-}
-
-/// ポインタ `this` の項目のオブジェクト。
-#[flux_rs::spec(fn(&Ctx<Shell32>, &str, u32) -> Result<u32, End>)]
-fn object(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<u32, End> {
-    ctx.dll().items.object_of(this).ok_or(unsupported(api, Shell32Case::NotShellItem))
-}
-
-/// オブジェクト `object` のインターフェイス `face` のポインタ。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Face) -> Result<u32, End>)]
-fn pointer(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, object: u32, face: Face) -> Result<u32, End> {
-    if face == Face::Item {
-        return Ok(object);
-    }
-    if let Some(unknown) = ctx.dll().items.unknown_of(object) {
-        return Ok(unknown);
-    }
-    let unknown = ctx.com_object(&IUNKNOWN)?;
-    ctx.dll_mut().items.name_unknown(Alias { object, pointer: unknown }).ok_or(unsupported(api, Shell32Case::NotShellItem))?;
-    Ok(unknown)
-}
-
 /// 項目 `item` の新しいオブジェクト。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Item) -> Result<u32, End>)]
-fn open(ctx: &mut Ctx<'_, '_, Shell32>, item: Item) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, Opened) -> Result<u32, End>)]
+fn open(ctx: &mut Ctx<'_, '_, Shell32>, opened: Opened) -> Result<u32, End> {
     let created = ctx.com_object(&ISHELLITEM)?;
-    ctx.dll_mut().items.open(created, item);
+    ctx.dll_mut().items.open(created, opened);
     Ok(created)
 }
 
@@ -172,8 +143,8 @@ fn sh_create_item_from_parsing_name(ctx: &mut Ctx<'_, '_, Shell32>, (name, conte
         return refuse_name(ctx, out, core::E_NOINTERFACE, Some(WinError::SUCCESS));
     };
     let drive = found == Item::Drive;
-    let created = open(ctx, found)?;
-    let object = pointer(ctx, API, created, face)?;
+    let created = open(ctx, Opened { item: found, hidden_below: false })?;
+    let object = CLASS.pointer(ctx, API, created, face)?;
     ctx.set_last_error(if drive { WinError::MORE_DATA } else { WinError::SUCCESS })?;
     put(ctx, out, &object.to_le_bytes(), Reply::Return(S_OK))
 }
@@ -186,38 +157,21 @@ fn sh_create_item_from_parsing_name(ctx: &mut Ctx<'_, '_, Shell32>, (name, conte
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Shell32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IShellItem::QueryInterface";
-    let object = object(ctx, API, this.0)?;
-    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
-        Ok(iid) => iid,
-        Err(reply) => return Ok(reply),
-    };
-    let (address, result) = match wanted(iid).map_err(|case| unsupported(API, case))? {
-        Some(face) => {
-            ctx.dll_mut().items.add_reference(object).ok_or(unsupported(API, Shell32Case::NotShellItem))?;
-            (pointer(ctx, API, object, face)?, S_OK)
-        }
-        None => (0, core::E_NOINTERFACE),
-    };
-    put(ctx, out, &address.to_le_bytes(), Reply::Return(result))
+    CLASS.query(ctx, Asked { api: API, this: this.0, iid, out }, wanted)
 }
 
 /// IUnknown::AddRef。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Shell32>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IShellItem::AddRef";
-    let object = object(ctx, API, this.0)?;
-    let left = ctx.dll_mut().items.add_reference(object).ok_or(unsupported(API, Shell32Case::NotShellItem))?;
-    Ok(Reply::Return(left))
+    let object = CLASS.object(ctx, API, this.0)?;
+    Ok(Reply::Return(CLASS.add_reference(ctx, API, object)?))
 }
 
 /// IUnknown::Release。残りが 0 なら区画を空ける。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Shell32>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IShellItem::Release";
-    let object = object(ctx, API, this.0)?;
-    let (left, freed) = ctx.dll_mut().items.release(object).ok_or(unsupported(API, Shell32Case::NotShellItem))?;
-    for pointer in freed {
-        ctx.free_com_object(pointer)?;
-    }
-    Ok(Reply::Return(left))
+    let object = CLASS.object(ctx, API, this.0)?;
+    Ok(Reply::Return(CLASS.release(ctx, API, object)?))
 }

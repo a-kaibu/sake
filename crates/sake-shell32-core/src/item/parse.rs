@@ -2,6 +2,8 @@
 
 /// `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}` (PC)。
 pub const COMPUTER: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+use crate::is_word;
+
 /// MAX_PATH (終わりの 0 を含む)。
 const MAX_PATH: usize = 260;
 
@@ -74,11 +76,6 @@ fn split(rest: &[u16]) -> Vec<Vec<u16>> {
     parts
 }
 
-/// 単位の列が ASCII の `text` と、大文字と小文字を区別せずに同じか。
-fn same_text(units: &[u16], text: &str) -> bool {
-    units.len() == text.len() && units.iter().zip(text.bytes()).all(|(&unit, byte)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte)))
-}
-
 /// 名前 `name` (終わりの 0 を含まない) を読む。
 ///
 /// # 契約
@@ -86,7 +83,7 @@ fn same_text(units: &[u16], text: &str) -> bool {
 ///   末尾の名前の `.` は除く。C: の他のドライブは無い @test(tests::names_are_read_as_windows_reads_them)
 #[must_use]
 pub fn parse(name: &[u16]) -> Parsed {
-    if name.is_empty() || same_text(name, COMPUTER) {
+    if name.is_empty() || is_word(name, COMPUTER) {
         return Parsed::Computer;
     }
     if is_url(name) || name.len() >= MAX_PATH || name.first().is_some_and(|&unit| is(unit, b'\\') || is(unit, b':')) {
@@ -108,12 +105,15 @@ pub fn parse(name: &[u16]) -> Parsed {
     if drive.is_some() && rest.first().is_some_and(|&unit| !is(unit, b'\\')) {
         return Parsed::Unmeasured;
     }
-    let rest = if drive.is_some() { rest.get(1..).map_or(rest, |after| after) } else { rest };
+    let rest = match (drive, rest.split_first()) {
+        (Some(_), Some((_, after))) => after,
+        _ => rest,
+    };
     let mut parts = split(rest);
     if parts.last().is_some_and(Vec::is_empty) {
         parts.pop();
     }
-    if parts.iter().any(|part| same_text(part, ".") || same_text(part, "..")) {
+    if parts.iter().any(|part| is_word(part, ".") || is_word(part, "..")) {
         return refused(Some(0));
     }
     if parts.iter().any(|part| part.is_empty() || part.last().is_some_and(|&unit| is(unit, b' ') || is(unit, b':')) || part.iter().any(|&unit| is(unit, b':'))) {
@@ -130,7 +130,7 @@ pub fn parse(name: &[u16]) -> Parsed {
     let nested = parts.len() > 1;
     match drive {
         None => Parsed::Relative { nested, parts },
-        Some(letter) if !same_text(&[letter], "C") => Parsed::NoDrive,
+        Some(letter) if !is_word(&[letter], "C") => Parsed::NoDrive,
         Some(_) if parts.is_empty() => Parsed::Drive,
         Some(_) => Parsed::Below(parts),
     }

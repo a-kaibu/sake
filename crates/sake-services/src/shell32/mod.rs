@@ -6,6 +6,7 @@ use sake_save::Save;
 mod argv;
 mod change;
 pub mod cases;
+mod com;
 pub(super) mod malloc;
 mod needs;
 pub(super) mod folder;
@@ -38,7 +39,7 @@ pub struct Shell32 {
     /// ウィンドウのプロパティの保管所。
     pub(crate) stores: sake_shell32_core::store::Stores,
     /// 道筋から作った項目。
-    pub(crate) items: sake_shell32_core::item::Items,
+    pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Opened>,
 }
 
 static INTERFACES: [&sake::win::ole32::com::Interface; 4] = [&store::IPROPERTYSTORE, &store::IUNKNOWN, &item::ISHELLITEM, &item::IUNKNOWN];

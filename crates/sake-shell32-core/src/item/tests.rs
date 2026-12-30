@@ -40,7 +40,7 @@ proptest! {
 
     #[test]
     fn any_name_is_read(name in proptest::collection::vec(prop_oneof![0x20..0x7Fu16, any::<u16>()], 0..40)) {
-        let _: Parsed = parse(&name);
+        prop_assert!(parse(&name) != Parsed::Computer || name.is_empty() || name.len() == parse::COMPUTER.len());
     }
 
     #[test]
@@ -52,25 +52,25 @@ proptest! {
     #[test]
     fn parents_climb_to_the_desktop(item in node()) {
         let mut current = item.clone();
-        let mut steps = 0;
+        let mut steps = 0usize;
         while let Some(parent) = current.parent() {
             current = parent;
-            steps += 1;
+            steps = steps.saturating_add(1);
         }
-        let Item::Node(parts) = item else { unreachable!() };
+        let Item::Node(parts) = item else { return Ok(()) };
         prop_assert_eq!(current, Item::Desktop);
-        prop_assert_eq!(steps, parts.len() + 2);
+        prop_assert_eq!(steps, parts.len().saturating_add(2));
     }
 
     #[test]
-    fn a_name_keeps_its_stem(item in node(), folder in any::<bool>(), value in 0u32..12) {
+    fn a_name_keeps_its_stem(item in node(), folder in any::<bool>(), value in 0usize..12) {
         let forms = [0, 0x8001_8001, 0x8002_8000, 0x8003_1001, 0x8004_C000, 0x8005_8000, 0x8006_8000, 0x8007_C001, 0x8008_0001, 0x8009_4001, 1, 2];
-        let Some(form) = Form::of(forms[value as usize]) else { return Ok(()) };
+        let Some(form) = forms.get(value).copied().and_then(Form::of) else { return Ok(()) };
         let shown = display_name(&item, folder, &[], form);
-        let Item::Node(parts) = &item else { unreachable!() };
-        let last = parts.last().map(Vec::as_slice).unwrap_or_default();
+        let Item::Node(parts) = &item else { return Ok(()) };
+        let Some(last) = parts.last() else { return Ok(()) };
         match shown {
-            Ok(shown) if matches!(form, Form::AbsoluteParsing | Form::AbsoluteEditing | Form::FileSystem) => prop_assert!(shown.ends_with(last)),
+            Ok(shown) if matches!(form, Form::AbsoluteParsing | Form::AbsoluteEditing | Form::FileSystem) => prop_assert!(shown.ends_with(last.as_slice())),
             Ok(shown) if form != Form::Url => prop_assert!(last.starts_with(&shown)),
             _ => {}
         }
@@ -88,7 +88,7 @@ proptest! {
 
     #[test]
     fn the_answer_stays_inside_the_mask(full in any::<u32>(), mask in any::<u32>()) {
-        let (result, found) = answer(full, mask);
+        let (result, found) = answer(full, Mask(mask));
         prop_assert_eq!(found & !mask, 0);
         prop_assert_eq!(result == S_OK, full & mask == mask);
     }
@@ -96,7 +96,7 @@ proptest! {
     #[test]
     fn the_path_order_reverses(left in node(), right in node()) {
         let forward = order(&left, &right, Hint::Path, upper);
-        let back = order(&right, &left, Hint::Path, upper).map(|(order, result)| (-order, result));
+        let back = order(&right, &left, Hint::Path, upper).map(|(order, result)| (order.saturating_neg(), result));
         prop_assert_eq!(forward, back);
         prop_assert_eq!(order(&left, &left, Hint::Display, upper), Some((0, S_OK)));
     }

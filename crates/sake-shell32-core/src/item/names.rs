@@ -164,7 +164,7 @@ pub fn display_name(item: &Item, folder: bool, desktop: &[u16], form: Form) -> R
         Item::Desktop => match form {
             Form::Normal => Ok(wide("Desktop")),
             Form::AbsoluteParsing => Ok(desktop.to_vec()),
-            _ => Err(NameError::Unmeasured),
+            Form::RelativeParsing | Form::RelativeEditing | Form::AbsoluteEditing | Form::FileSystem | Form::Url | Form::AddressBar | Form::Relative | Form::RelativeForUi => Err(NameError::Unmeasured),
         },
         Item::Node(parts) => {
             let name = parts.last().ok_or(NameError::Unmeasured)?;

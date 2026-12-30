@@ -29,9 +29,17 @@ pub(super) const fn win_error(number: u32) -> WinError {
     }
 }
 
-/// 名前の列 `parts` を C: から引く。(見つかった道筋、記憶域の名前の列、種類)。無ければ測った HRESULT と最後のエラー。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[Vec<u16>]) -> Result<Result<(HostPath, Vec<Vec<u16>>, Kind), (u32, WinError)>, End>)]
-fn walk(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> Result<Result<(HostPath, Vec<Vec<u16>>, Kind), (u32, WinError)>, End> {
+/// 引けた名前。
+struct Found {
+    path: HostPath,
+    /// 記憶域の名前の列。
+    stored: Vec<Vec<u16>>,
+    kind: Kind,
+}
+
+/// 名前の列 `parts` を C: から引く。無ければ測った HRESULT と最後のエラー。
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[Vec<u16>]) -> Result<Result<Found, (u32, WinError)>, End>)]
+fn walk(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> Result<Result<Found, (u32, WinError)>, End> {
     let mut path = HostPath::new(Vec::new());
     let mut stored = Vec::with_capacity(parts.len());
     let mut kind = Kind::Directory;
@@ -51,12 +59,12 @@ fn walk(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> Result<Result<(Ho
         stored.push(name.to_units());
         kind = found;
     }
-    Ok(Ok((path, stored, kind)))
+    Ok(Ok(Found { path, stored, kind }))
 }
 
 /// デスクトップのフォルダーの道筋の文字列。
 pub(super) fn desktop(ctx: &Ctx<'_, '_, Shell32>) -> String {
-    Folder::Desktop.path(crate::shell32::needs::word(ctx)).to_owned()
+    Folder::Desktop.path(crate::shell32::needs::word(ctx))
 }
 
 /// デスクトップのフォルダーの、C: からの名前の列 (畳んだ単位)。
@@ -76,7 +84,7 @@ pub(super) fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &
     if on_desktop(ctx, parts) {
         return Err(unsupported(api, Shell32Case::UnmeasuredItemName));
     }
-    Ok(walk(ctx, parts)?.map(|(_, stored, _)| Item::Node(stored)))
+    Ok(walk(ctx, parts)?.map(|found| Item::Node(found.stored)))
 }
 
 /// ドライブの無い名前がデスクトップに無いことを確かめる (在れば測っていない)。
@@ -93,7 +101,7 @@ pub(super) fn absent_from_desktop(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static 
 /// 項目がファイルかフォルダーなら、その事実。作った後に消えていれば止める。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[Vec<u16>]) -> Result<Facts, End>)]
 pub(super) fn facts(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<Facts, End> {
-    let Ok((path, _, kind)) = walk(ctx, parts)? else {
+    let Ok(Found { path, kind, .. }) = walk(ctx, parts)? else {
         return Err(unsupported(api, Shell32Case::ItemGone));
     };
     let folder = kind == Kind::Directory;

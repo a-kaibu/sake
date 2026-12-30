@@ -97,12 +97,16 @@ pub fn attributes(item: &Item, kind: Kind) -> Option<u32> {
     Some(base | hidden | readonly | system)
 }
 
+/// 問う印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mask(pub u32);
+
 /// 問う印 `mask` への答え: 問うた印が全て立てば S_OK、他は S_FALSE。出力する印は `full & mask`。
 ///
 /// # 契約
 /// - 後: 出力は `mask` の内 @test(tests::the_answer_stays_inside_the_mask)
 #[must_use]
-pub const fn answer(full: u32, mask: u32) -> (u32, u32) {
+pub const fn answer(full: u32, Mask(mask): Mask) -> (u32, u32) {
     let found = full & mask;
     (if found == mask { S_OK } else { S_FALSE }, found)
 }
