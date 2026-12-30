@@ -3,6 +3,7 @@
 sake_core::cases! {
     /// d3d11-core の、扱わない使い方。
     D3d11CoreCase {
+        ShaderModel = "5.0 より新しい版のシェーダ",
         QueryFlags = "旗のある問い合わせ",
         FeatureLevel = "測っていない能力の段",
         NotDevice = "装置でないオブジェクト",

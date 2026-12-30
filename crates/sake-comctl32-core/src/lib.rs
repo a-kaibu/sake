@@ -18,6 +18,7 @@ pub mod sysart;
 pub mod toolbar;
 pub mod tree;
 pub mod tooltip;
+pub mod user32;
 
 #[cfg(flux)]
 extern crate flux_core;

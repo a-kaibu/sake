@@ -1,0 +1,5 @@
+uninit=80004005
+uninit=80004005
+!0init=0
+!0uninit=0
+!0uninit=80004005

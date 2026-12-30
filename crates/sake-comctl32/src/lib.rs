@@ -59,7 +59,7 @@ pub struct Comctl32 {
     /// msctls_statusbar32 の状態 (ウィンドウごと)。
     statuses: sake_ordered::BTreeMap<u32, sake_comctl32_core::status::Status>,
     /// ComboBoxEx32 の状態 (ウィンドウごと)。
-    comboexes: sake_ordered::BTreeMap<u32, comboex::Held>,
+    comboexes: sake_ordered::BTreeMap<u32, sake_comctl32_core::comboex::calls::Held>,
     /// tooltips_class32 の状態 (ウィンドウごと)。
     tooltips: sake_ordered::BTreeMap<u32, sake_comctl32_core::tooltip::ToolTip>,
     /// SysTreeView32 の状態 (ウィンドウごと)。
@@ -77,8 +77,6 @@ pub enum Next {
     Toolbar(toolbar::Stage),
     /// 画面に出した帯の描画が呼んだ user32 の関数が戻った ([`screen::resumed`])。
     Screen(screen::Stage),
-    /// ComboBoxEx32 の手続きが呼んだ user32 の関数が戻った ([`comboex::resumed`])。
-    ComboEx(comboex::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -88,7 +86,6 @@ impl Continues for Comctl32 {
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
             Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
-            Next::ComboEx(stage) => comboex::resumed(ctx, stage, result),
             Next::Screen(stage) => screen::resumed(ctx, stage, result),
         }
     }

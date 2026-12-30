@@ -1,5 +1,7 @@
 //! 文字の種類と、大文字と小文字の写し (guest/ctype.golden と guest/casemap.golden)。
 
+pub mod calls;
+
 use sake_num::{Absent, OrAbsent as _};
 
 include!(concat!(env!("OUT_DIR"), "/ctype_table.rs"));

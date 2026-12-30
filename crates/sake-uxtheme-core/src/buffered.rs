@@ -2,9 +2,43 @@
 
 use sake_save::Save;
 use sake_raster::geom::{Rect, Size};
+use sake_winapi::word::Word;
 
-/// BP_PAINTPARAMS の大きさ。
+/// 32 ビットの BP_PAINTPARAMS の大きさ。
 pub const PARAMS_SIZE: u32 = 16;
+/// 64 ビットの BP_PAINTPARAMS の大きさ (二つの番地の欄が 8 バイト)。
+pub const WIDE_PARAMS_SIZE: u32 = 24;
+
+/// 読んだ BP_PAINTPARAMS。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Params {
+    /// cbSize が、呼んだ幅の構造体の大きさか。
+    pub sized: bool,
+    /// prcExclude (省くなら 0)。
+    pub exclude: u32,
+    /// pBlendFunction (省くなら 0)。
+    pub blend: u32,
+}
+
+/// 幅 `word` の BP_PAINTPARAMS を読む。32 ビットは初めの 16 バイトだけを使う。
+///
+/// # 契約
+/// - 拒む: 上の 32 ビットに値のある番地の欄は `None`
+/// - 後: cbSize が [`PARAMS_SIZE`] か [`WIDE_PARAMS_SIZE`] かと、二つの番地 @test(params_are_read_at_both_widths)
+#[must_use]
+pub const fn params(word: Word, bytes: [u8; 24]) -> Option<Params> {
+    let [s0, s1, s2, s3, _, _, _, _, e0, e1, e2, e3, m0, m1, m2, m3, b0, b1, b2, b3, h0, h1, h2, h3] = bytes;
+    let size = u32::from_le_bytes([s0, s1, s2, s3]);
+    let exclude = u32::from_le_bytes([e0, e1, e2, e3]);
+    let middle = u32::from_le_bytes([m0, m1, m2, m3]);
+    match word {
+        Word::Narrow => Some(Params { sized: size == PARAMS_SIZE, exclude, blend: middle }),
+        Word::Wide if middle == 0 && u32::from_le_bytes([h0, h1, h2, h3]) == 0 => {
+            Some(Params { sized: size == WIDE_PARAMS_SIZE, exclude, blend: u32::from_le_bytes([b0, b1, b2, b3]) })
+        }
+        Word::Wide => None,
+    }
+}
 
 /// 最初の描画のバッファのハンドル (値はゲストが見比べるだけで、読みに行かない)。
 const FIRST: u32 = 0x00D8_0008;

@@ -73,8 +73,8 @@ impl<S> Paint<S> {
 /// 描画のバッファの状態 (プロセスごと)。
 #[derive(Debug, Save)]
 pub struct Buffered<S> {
-    /// BufferedPaintInit の回数から BufferedPaintUnInit の回数を引いた数。
-    pub(super) inits: u32,
+    /// BufferedPaintInit の回数から BufferedPaintUnInit の回数を引いた数。BufferedPaintInit も BeginBufferedPaint もまだ呼んでいなければ `None`。
+    pub(super) inits: Option<u32>,
     /// 始めたバッファの数 (ハンドルを決める)。
     pub(super) begun: u32,
     /// 終えていないバッファ。
@@ -83,7 +83,7 @@ pub struct Buffered<S> {
 
 impl<S> Default for Buffered<S> {
     fn default() -> Self {
-        Self { inits: 0, begun: 0, paints: BTreeMap::new() }
+        Self { inits: None, begun: 0, paints: BTreeMap::new() }
     }
 }
 

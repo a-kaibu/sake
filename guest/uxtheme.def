@@ -14,3 +14,6 @@ GetBufferedPaintTargetDC@4
 GetBufferedPaintTargetRect@8
 OpenThemeData@8
 SetWindowTheme@12
+IsAppThemed@0
+IsThemeActive@0
+GetThemeAppProperties@0

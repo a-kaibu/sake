@@ -2,27 +2,10 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
 use super::*;
-use crate::made::Factories;
-use crate::tests::{put, words};
-
-struct One;
-
-impl Factories for One {
-    fn is_factory(&self, at: u32) -> bool {
-        at == 1
-    }
-
-    fn geometry_factory(&self, _at: u32) -> Option<u32> {
-        None
-    }
-}
+use crate::tests::{put, shaper, words};
 
 fn memory() -> BTreeMap<u32, u8> {
     (0x100..0x140).chain(0x1000..0x1020).map(|at| (at, 0)).collect()
-}
-
-fn shaper(memory: &mut BTreeMap<u32, u8>) -> Shaper<'_> {
-    Shaper { factories: &One, guest: Guest::sole(memory) }
 }
 
 #[test]

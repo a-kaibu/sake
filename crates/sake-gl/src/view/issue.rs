@@ -1,5 +1,7 @@
 //! 描く先の面の要らない呼び出しを作る関数の道。作っているリストがあれば取っておく。
 
+use sake_winapi::step::Halt;
+
 use super::View;
 use crate::command::Command;
 use crate::context::Context;
@@ -63,6 +65,15 @@ impl View<'_> {
     /// リストを呼ぶ引数の誤り。
     pub(crate) fn bad_calls(&mut self, error: GlError) {
         self.issue(Order::Calls(Err(error)));
+    }
+
+    /// 画像を受け取る呼び出し。
+    pub(crate) fn issue_image(&mut self, order: Order) -> Result<(), Halt> {
+        let Some((context, shared)) = self.current.as_mut() else { return Ok(()) };
+        match context.keep(order) {
+            Some(order) => context.apply_image(shared, &order),
+            None => Ok(()),
+        }
     }
 
     fn issue(&mut self, order: Order) {

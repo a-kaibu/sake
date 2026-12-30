@@ -29,7 +29,7 @@ pub const fn sdk_matches(Versions { d3d, d3dx }: Versions) -> bool {
 }
 
 /// d3dx9_35 が返すプロファイルの名前。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Profile {
     /// vs_1_1。
     Vs11,
