@@ -13,12 +13,11 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, blocking, told_after};
+use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, bad_buffer, blocking, told_after};
 use super::stream::{self, MSG_PEEK, MSG_REFUSED, MSG_WAITALL};
-use super::{Opened, destination, error_of_denied, failed, put_name, too_short};
+use super::{Opened, error_of_denied, failed, put_name, too_short};
 use crate::cases::Ws2_32Case;
 use crate::inet::{Endpoint, Transport};
-use crate::socket::Family;
 use crate::winsock::Denied;
 use crate::winsock::datagram::{Front, LARGEST};
 
@@ -74,31 +73,26 @@ pub(super) struct Attempt {
 }
 
 /// 長さが usize に収まらない。
-fn too_long() -> Halt {
+const fn too_long() -> Halt {
     Halt::Broken(Broken::State("伝文の長さ"))
 }
 
 fn send_to(state: &mut Blocking<'_>, (socket, data, length, flags, to, to_length): (SocketHandle, Va, DataLength, Flags, Va, DataLength)) -> Result<Flow, Halt> {
-    let Opened { key, transport, family } = match state.winsock.opened(socket.0)? {
-        Ok(opened) => opened,
-        Err(error) => return Ok(Step::Done(failed(error))),
-    };
     let sending = Sending { data, length, flags };
-    if transport == Transport::Stream {
-        return stream::send_stream(state, (socket, key), sending);
-    }
-    let to = if to.get() == 0 {
-        None
-    } else {
-        if family == Family::Inet6 {
-            return Err(Halt::Refused(Ws2_32Case::UnmeasuredInet6Name.into()));
+    state.with_opened(socket, |state, Opened { key, transport, family }| {
+        if transport == Transport::Stream {
+            return stream::send_stream(state, (socket, key), sending);
         }
-        match destination(&mut state.guest, (to, to_length.0))? {
-            Ok(to) => Some(to),
-            Err(error) => return Ok(Step::Done(failed(error))),
-        }
-    };
-    send(state, key, sending, to)
+        let to = if to.get() == 0 {
+            None
+        } else {
+            match state.inet_destination(family, (to, to_length.0))? {
+                Ok(to) => Some(to),
+                Err(error) => return Ok(Step::Done(failed(error))),
+            }
+        };
+        send(state, key, sending, to)
+    })
 }
 
 /// UDP のソケットの送り。`to` が `None` なら `connect` の相手へ。
@@ -109,7 +103,7 @@ pub(super) fn send(state: &mut Blocking<'_>, key: SocketKey, sending: Sending, t
         MSG_OOB | MSG_REFUSED => return Ok(Step::Done(failed(WinError::WSA_OPERATION_NOT_SUPPORTED))),
         _ => return Err(Halt::Refused(Ws2_32Case::UnmeasuredTransferFlags.into())),
     }
-    if length.0.cast_signed() < 0 || (data.get() == 0 && length.0 != 0) {
+    if bad_buffer(data, length.0) {
         return Ok(Step::Done(failed(WinError::WSA_FAULT)));
     }
     // 一つの伝文より長ければ表が断るので、断るのに足りる分だけ読む。
@@ -123,19 +117,17 @@ pub(super) fn send(state: &mut Blocking<'_>, key: SocketKey, sending: Sending, t
 }
 
 fn recv_from(state: &mut Blocking<'_>, (socket, data, length, flags, name, name_length): (SocketHandle, Va, DataLength, Flags, Va, Va)) -> Result<Flow, Halt> {
-    let Opened { key, transport, .. } = match state.winsock.opened(socket.0)? {
-        Ok(opened) => opened,
-        Err(error) => return Ok(Step::Done(failed(error))),
-    };
     let receiving = Receiving { data, length, flags, name: (name, name_length) };
-    if transport == Transport::Stream {
-        let owner = state.winsock.owner(key);
-        if state.winsock.machine.name(owner).is_none() {
-            return Ok(Step::Done(failed(WinError::WSA_INVALID)));
+    state.with_opened(socket, |state, Opened { key, transport, .. }| {
+        if transport == Transport::Stream {
+            let owner = state.winsock.owner(key);
+            if state.winsock.machine.name(owner).is_none() {
+                return Ok(Step::Done(failed(WinError::WSA_INVALID)));
+            }
+            return stream::receive_stream(state, (socket, key), receiving);
         }
-        return stream::receive_stream(state, (socket, key), receiving);
-    }
-    receive(state, (socket, key), receiving)
+        receive(state, (socket, key), receiving)
+    })
 }
 
 /// UDP のソケットの受け。

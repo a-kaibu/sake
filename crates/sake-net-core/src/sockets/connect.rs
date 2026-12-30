@@ -1,5 +1,6 @@
-//! `connect` と `accept`。接続の規則は [`crate::winsock::stream`]。Windows 実機 (guest/winstream.golden・winwait.golden) で
-//! 測った引数の扱い: 受け付けは、列が空なら引数を見ず、16 に足りない長さは WSAEFAULT で接続を列に残す。長さが NULL なら番地を
+//! `connect` と `accept`。接続の規則は [`crate::winsock::stream`]。
+//!
+//! Windows 実機 (guest/winstream.golden・winwait.golden) で測った引数の扱い: 受け付けは、列が空なら引数を見ず、16 に足りない長さは WSAEFAULT で接続を列に残す。長さが NULL なら番地を
 //! 書かない。受け付けたソケットは、待ち受けの待たない設定を引き継ぐ。
 
 use sake_core::end::Broken;
@@ -10,7 +11,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::blocking::{Blocking, Call, Flow, Next, Outcome, SocketAsk, Tried, Waiting, blocking, told_after};
-use super::{Opened, answered, destination, done, error_of_denied, failed, put_name, told, too_short};
+use super::{Opened, answered, done, error_of_denied, failed, put_name, told, too_short};
 use crate::cases::Ws2_32Case;
 use crate::inet::Transport;
 use crate::socket::Family;
@@ -26,12 +27,12 @@ blocking!(
 );
 
 /// 成功して 0。
-fn succeeded() -> Tried {
+const fn succeeded() -> Tried {
     Tried::done(done())
 }
 
 /// 失敗が分かる時刻 `at` が来ていれば理由 `failure` で失敗し、まだなら待つ。
-pub(super) fn timed_out(state: &Blocking<'_>, at: u64, failure: Failure) -> Tried {
+pub(super) const fn timed_out(state: &Blocking<'_>, at: u64, failure: Failure) -> Tried {
     if state.now >= at { Tried::done(failed(told(failure))) } else { Tried::wait(Call::Connect { at, failure }) }
 }
 
@@ -50,14 +51,11 @@ pub(super) fn dialing(state: &Blocking<'_>, key: SocketKey) -> Tried {
 
 /// UDP は相手を決めて 0。TCP は待ち受けにつながれば 0 (待たないソケットは WSAEWOULDBLOCK)、いなければ後で失敗する。
 fn connect(state: &mut Blocking<'_>, (socket, address, length): (SocketHandle, Va, DataLength)) -> Result<Flow, Halt> {
-    let Opened { key, transport, family } = match state.winsock.opened(socket.0)? {
-        Ok(opened) => opened,
-        Err(error) => return Ok(Step::Done(failed(error))),
-    };
-    if family == Family::Inet6 {
-        return Err(Halt::Refused(Ws2_32Case::UnmeasuredInet6Name.into()));
-    }
-    let to = match destination(&mut state.guest, (address, length.0))? {
+    state.with_opened(socket, |state, opened| connect_to(state, socket, opened, (address, length.0)))
+}
+
+fn connect_to(state: &mut Blocking<'_>, socket: SocketHandle, Opened { key, transport, family }: Opened, name: (Va, u32)) -> Result<Flow, Halt> {
+    let to = match state.inet_destination(family, name)? {
         Ok(to) => to,
         Err(error) => return Ok(Step::Done(failed(error))),
     };

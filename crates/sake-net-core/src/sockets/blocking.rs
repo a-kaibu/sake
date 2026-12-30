@@ -6,14 +6,16 @@
 
 use sake_kernel32_core::handles::{Handle, SocketKey};
 use sake_save::Save;
+use sake_winapi::args::SocketHandle;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
 use super::select::{self, Selection};
-use super::{Winsock, datagram, failed, stream, connect};
+use super::{Opened, Winsock, connect, datagram, destination, failed, stream};
 use crate::cases::Ws2_32Case;
-use crate::socket::Lookup;
+use crate::inet::Endpoint;
+use crate::socket::{Family, Lookup};
 use crate::winsock::stream::{Failure, Filling};
 
 /// 待つ呼び出しが外へ頼むこと。
@@ -155,22 +157,52 @@ pub struct Blocking<'a> {
     pub now: u64,
 }
 
+/// 負の長さか、長さがあるのに NULL の入れ物か。
+#[must_use]
+pub(super) const fn bad_buffer(data: Va, length: u32) -> bool {
+    length.cast_signed() < 0 || (data.get() == 0 && length != 0)
+}
+
 /// 呼び出しを終える一手。
 pub type Flow = Step<SocketAsk, Next>;
 
 /// 答え `answer` を、表を変えていれば起こしてから返す。
 #[must_use]
-pub const fn told_after(answer: Answer, changed: bool) -> Flow {
+pub(super) const fn told_after(answer: Answer, changed: bool) -> Flow {
     if changed { Step::Ask(SocketAsk::Ring, Next::Finish(answer)) } else { Step::Done(answer) }
 }
 
 impl Blocking<'_> {
+    /// 番号 `socket` のソケットで `then` を続ける。引けなければ、そのエラーを答える。
+    ///
+    /// # Errors
+    ///
+    /// 番号を引けない使い方と、`then` の扱わない使い方。
+    pub(super) fn with_opened(&mut self, socket: SocketHandle, then: impl FnOnce(&mut Self, Opened) -> Result<Flow, Halt>) -> Result<Flow, Halt> {
+        match self.winsock.opened(socket.0)? {
+            Ok(opened) => then(self, opened),
+            Err(error) => Ok(Step::Done(failed(error))),
+        }
+    }
+
+    /// AF_INET のソケットの宛先 `(address, length)`。AF_INET6 のソケットは扱わない。
+    ///
+    /// # Errors
+    ///
+    /// AF_INET6 のソケットと、読めない宛先。
+    pub(super) fn inet_destination(&mut self, family: Family, to: (Va, u32)) -> Result<Result<Endpoint, WinError>, Halt> {
+        if family == Family::Inet6 {
+            return Err(Halt::Refused(Ws2_32Case::UnmeasuredInet6Name.into()));
+        }
+        destination(&mut self.guest, to)
+    }
+
     /// ソケット `key` が待たないソケットか。
     ///
     /// # Errors
     ///
     /// 覚えが無い。
-    pub fn nonblocking(&mut self, key: SocketKey) -> Result<bool, Halt> {
+    pub(super) fn nonblocking(&mut self, key: SocketKey) -> Result<bool, Halt> {
         Ok(self.winsock.entry(key)?.nonblocking)
     }
 
@@ -193,7 +225,7 @@ impl Blocking<'_> {
     /// # Errors
     ///
     /// 呼び出しの扱わない使い方。
-    pub fn run(&mut self, waiting: Waiting) -> Result<Flow, Halt> {
+    pub(super) fn run(&mut self, waiting: Waiting) -> Result<Flow, Halt> {
         let Tried { outcome, changed } = self.attempt(&waiting)?;
         let call = match outcome {
             Outcome::Done(answer) => return Ok(told_after(answer, changed)),
@@ -217,7 +249,7 @@ impl Blocking<'_> {
     /// # Errors
     ///
     /// 閉じたソケットの送りと、呼び出しの扱わない使い方。
-    pub fn retry(&mut self, waiting: Waiting) -> Result<Flow, Halt> {
+    fn retry(&mut self, waiting: Waiting) -> Result<Flow, Halt> {
         let handle = Handle(waiting.socket);
         let held = self.winsock.held(handle);
         let open = matches!(self.winsock.table.lookup(handle, held), Lookup::Open(key) if key == waiting.key);
@@ -242,7 +274,7 @@ impl Blocking<'_> {
     /// # Errors
     ///
     /// 呼び出しの扱わない使い方。
-    pub fn proceed(&mut self, next: Next) -> Result<Flow, Halt> {
+    pub(crate) fn proceed(&mut self, next: Next) -> Result<Flow, Halt> {
         match next {
             Next::Finish(answer) => Ok(Step::Done(answer)),
             Next::Changed(answer) => Ok(told_after(answer, true)),

@@ -9,7 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, blocking};
+use super::blocking::{Blocking, Call, Flow, Outcome, Tried, Waiting, bad_buffer, blocking};
 use super::datagram::{self, Receiving, Sending};
 use super::{Opened, error_of_denied, failed};
 use crate::cases::Ws2_32Case;
@@ -44,15 +44,11 @@ const fn sent(value: u32) -> Answer {
 }
 
 fn send(state: &mut Blocking<'_>, (socket, data, len, flags): (SocketHandle, Va, DataLength, Flags)) -> Result<Flow, Halt> {
-    let Opened { key, transport, .. } = match state.winsock.opened(socket.0)? {
-        Ok(opened) => opened,
-        Err(error) => return Ok(Step::Done(failed(error))),
-    };
     let sending = Sending { data, length: len, flags };
-    match transport {
+    state.with_opened(socket, |state, Opened { key, transport, .. }| match transport {
         Transport::Stream => send_stream(state, (socket, key), sending),
         Transport::Datagram => datagram::send(state, key, sending, None),
-    }
+    })
 }
 
 /// TCP のソケットの送り。
@@ -61,7 +57,7 @@ pub(super) fn send_stream(state: &mut Blocking<'_>, (socket, key): (SocketHandle
     if flags.0 != 0 {
         return Err(Halt::Refused(Ws2_32Case::UnmeasuredTransferFlags.into()));
     }
-    if length.0.cast_signed() < 0 || (data.get() == 0 && length.0 != 0) {
+    if bad_buffer(data, length.0) {
         return Ok(Step::Done(failed(WinError::WSA_FAULT)));
     }
     if length.0 > LARGEST {
@@ -87,15 +83,11 @@ pub(super) fn sending(state: &mut Blocking<'_>, key: SocketKey, (data, len): (Va
 }
 
 fn recv(state: &mut Blocking<'_>, (socket, data, len, flags): (SocketHandle, Va, DataLength, Flags)) -> Result<Flow, Halt> {
-    let Opened { key, transport, .. } = match state.winsock.opened(socket.0)? {
-        Ok(opened) => opened,
-        Err(error) => return Ok(Step::Done(failed(error))),
-    };
     let receiving = Receiving { data, length: len, flags, name: (Va::new(0), Va::new(0)) };
-    match transport {
+    state.with_opened(socket, |state, Opened { key, transport, .. }| match transport {
         Transport::Stream => receive_stream(state, (socket, key), receiving),
         Transport::Datagram => datagram::receive(state, (socket, key), receiving),
-    }
+    })
 }
 
 /// TCP のソケットの受け。番地は書かない。
@@ -108,7 +100,7 @@ pub(super) fn receive_stream(state: &mut Blocking<'_>, (socket, key): (SocketHan
         MSG_REFUSED => return Ok(Step::Done(failed(WinError::WSA_OPERATION_NOT_SUPPORTED))),
         _ => return Err(Halt::Refused(Ws2_32Case::UnmeasuredTransferFlags.into())),
     };
-    if length.0.cast_signed() < 0 || (data.get() == 0 && length.0 != 0) {
+    if bad_buffer(data, length.0) {
         return Err(Halt::Refused(Ws2_32Case::SocketBadPointer.into()));
     }
     state.run(Waiting { socket: socket.0, key, call: Call::Receive { data, filling: Filling::new(length.0, all), keep } })

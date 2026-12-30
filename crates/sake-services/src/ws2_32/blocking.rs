@@ -2,22 +2,19 @@
 
 use core::fmt::Debug;
 
-use kome::{Deadline, Instant, WaitMode};
 use sake::end::End;
 use sake::win::api::{Api, api};
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_net_core::sockets::blocking::{Blocking, SocketAsk};
 use sake_net_core::sockets::connect::{Accept, Connect};
 use sake_net_core::sockets::datagram::{RecvFrom, SendTo};
 use sake_net_core::sockets::select::Select;
 use sake_net_core::sockets::stream::{Recv, Send};
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_winapi::wait::{Signals, Wait, Woken};
 
+use crate::sakenet::{park, rung};
 use crate::ws2_32::sockets::lent;
 use crate::ws2_32::{Ws2_32, only_32_bit, waits};
 
@@ -51,24 +48,13 @@ impl Carry<Ws2_32> for SocketAsk {
                 Ok(Carried::Now((), keep))
             }
             Self::Wait(deadline) => {
-                let thread = ctx.thread();
-                let process = ctx.process();
                 let bell = waits::bell(ctx)?;
-                ctx.beside().dll_mut().blocked.insert((process, thread), bell);
-                let deadline = deadline.map(|at| Deadline::At(Instant::from_nanos(at))).absent(Absent::Unset, Deadline::Never);
-                let wait = Wait { signals: Signals::One(bell), mode: WaitMode::Any, deadline, alertable: false };
-                Ok(match wait.carry(ctx, keep)? {
-                    Carried::Now(_, keep) => Carried::Now((), keep),
-                    Carried::Later(reply) => Carried::Later(reply),
-                })
+                park(ctx, (bell, deadline), keep)
             }
         }
     }
 
     fn received(arrived: Arrived<'_>) -> Result<(), End> {
-        match arrived {
-            Arrived::Woken(Woken::Signaled(_) | Woken::TimedOut) => Ok(()),
-            Arrived::Returned(..) | Arrived::Woken(_) => Err(state("鈴を待つ続きに、別の知らせが届いた")),
-        }
+        rung(arrived)
     }
 }
