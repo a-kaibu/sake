@@ -158,21 +158,21 @@ macro_rules! api {
             resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
     };
-    ($dll:ident, $name:literal, step($view:expr, via $port:ty) $operation:ty) => {
+    ($dll:ident, $name:literal, step($view:expr, via $port:ty) $operation:ty $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::ARGS,
             wide_args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::WIDE_ARGS,
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin_ported::<_, $operation, $port>($view, loans, (win, env), call)),
-            deeds: $crate::win::companions::deeds!(),
+            deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
             classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
             resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed_ported::<_, $operation, $port>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
     };
-    ($dll:ident, $name:literal, narrow step($view:expr, via $port:ty) $operation:ty) => {
-        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, step($view, via $port) $operation) }
+    ($dll:ident, $name:literal, narrow step($view:expr, via $port:ty) $operation:ty $(, loads $deed:ident)?) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, step($view, via $port) $operation $(, loads $deed)?) }
     };
     ($dll:ident, $name:literal, cdecl step($view:expr) $operation:ty) => {
         $crate::win::api::Api {
