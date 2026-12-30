@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::change::Change;
 use crate::pick::{Choice, spread};
-use crate::repo::{Repo, ends, including};
+use crate::repo::{Repo, ends, including, resolved};
 
 /// ゲストの一覧。
 const LIST: &str = "guest/guests.toml";
@@ -13,7 +13,10 @@ const NATIVE_SAMPLE: usize = 32;
 /// 実機で一つに 7〜18 秒かかるゲスト。変えたときと毎朝だけ動かし、標本には選ばない。
 pub const SLOW: [&str; 5] = ["dlgspy", "filetimes", "loaddx", "loadpairs", "strfold5"];
 /// 変えたら、全てのゲストの作り方が変わりうるもの。
-pub(crate) const TOOLS: [&str; 2] = ["crates/sake-guestbuild/", "crates/sake-testkit/build.rs"];
+pub(crate) const TOOLS: [&str; 4] = [
+    "crates/sake-guestbuild/", "crates/sake-testkit/build.rs",
+    ".github/actions/llvm/action.yml", ".github/actions/llvm/install.rs",
+];
 /// 実機の環境を作るもの。
 const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "crates/sake-guestbuild/src/fonts.rs"];
 
@@ -29,13 +32,30 @@ fn rows(text: &str) -> Result<Rows, String> {
     Ok(list.get("guest").and_then(toml::Value::as_array).into_iter().flatten().filter_map(|row| Some((row.get("name")?.as_str()?.to_owned(), row.clone()))).collect())
 }
 
+/// .c と .rc は別のゲストにも取り込まれる。画像などの材料だけの変更も、それを読む .rc の変更と同じに扱う。
+fn sources_changed<'a>(sources: &[(&'a str, &str)], change: &Change) -> BTreeSet<&'a str> {
+    let files: BTreeSet<&str> = change.paths().filter(|path| path.starts_with("guest/")).collect();
+    if files.is_empty() {
+        return BTreeSet::new();
+    }
+    let mut direct: BTreeSet<String> = files.iter().filter(|path| ends(path, &["c", "rc"])).map(|path| (*path).to_owned()).collect();
+    for &(path, text) in sources.iter().filter(|(path, _)| ends(path, &["rc"])) {
+        if sake_guestbuild::resource_files(text).any(|name| files.contains(resolved(path, name).as_str())) {
+            direct.insert(path.to_owned());
+        }
+    }
+    including(sources, &direct)
+}
+
 /// 変えたゲスト。
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Changed {
-    /// 源・記録・一覧の行を変えたもの。
+    /// 源・埋め込む資源・記録・一覧の行を変えたもの。
     pub own: BTreeSet<String>,
     /// 取り込むヘッダを変えたもの。
     pub through: BTreeSet<String>,
+    /// `own` のうち一覧で専用の照合を指定したゲストの名前と、使う試験の名前。
+    pub tests: BTreeMap<String, String>,
 }
 
 /// 変えたゲストの名前。
@@ -61,9 +81,18 @@ pub fn changed(change: &Change, repo: &Repo) -> Result<Changed, String> {
         }
     }
     let sources: Vec<(&str, &str)> = repo.under("guest/", "").filter(|(path, _)| path.matches('/').count() == 1).collect();
+    own.extend(sources_changed(&sources, change).into_iter().filter_map(|path| path.strip_prefix("guest/")?.split('.').next()).map(str::to_owned));
     let through = including(&sources, &headers).into_iter().filter_map(|path| path.strip_prefix("guest/")?.split('.').next()).filter(|name| known.contains_key(*name)).map(str::to_owned).collect();
     own.retain(|name| known.contains_key(name));
-    Ok(Changed { own, through })
+    let tests = own.iter().filter_map(|name| {
+        let row = known.get(name)?;
+        if row.get("own")?.as_bool()? {
+            Some((name.clone(), row.get("tests").and_then(toml::Value::as_str).unwrap_or(name).to_owned()))
+        } else {
+            None
+        }
+    }).collect();
+    Ok(Changed { own, through, tests })
 }
 
 /// 変えたら、Windows で全てのゲストを動かすもの。ゲストの源を変えずに結果を変えるので、標本では気づけない。
@@ -142,6 +171,22 @@ mod tests {
     }
 
     #[test]
+    fn a_shared_resource_changes_every_guest_that_embeds_it() {
+        let repo = repo(&[
+            (LIST, ROWS),
+            ("guest/alpha.rc", "1 BITMAP \"images/four.bmp\"\n"),
+            ("guest/beta.rc", "2 BITMAP \"images/four.bmp.bak\"\n"),
+            ("guest/loaddx.rc", "#include \"alpha.rc\"\n"),
+        ]);
+        // 消した資源も名前だけで選ぶ。時間のかかるゲストもヘッダの標本にはしない。
+        let removed = Change { files: vec![edit("guest/images/four.bmp", Some("a"), None)] };
+        let found = compared(&removed, &repo).map(|compared| names(&compared.native));
+        assert_eq!(found, Ok(Some("alpha loaddx".to_owned())));
+        assert_eq!(compared(&change("guest/alpha.rc"), &repo).map(|compared| names(&compared.native)), found);
+        assert_eq!(changed(&change("guest/other/four.bmp"), &repo), Ok(Changed::default()));
+    }
+
+    #[test]
     fn windows_runs_the_changed_guests_and_the_host_only_when_it_changed() {
         for (path, native, hosted) in [
             ("guest/beta.c", Some("beta"), Some("")),
@@ -151,6 +196,7 @@ mod tests {
             // 時間のかかるゲストは標本に入れない。
             (".github/actions/windows-machine/action.yml", Some("alpha beta"), Some("")),
             ("crates/sake-guestbuild/src/lib.rs", Some("alpha beta"), Some("")),
+            (".github/actions/llvm/install.rs", Some("alpha beta"), Some("")),
             ("rust-toolchain.toml", None, None),
             (".gitattributes", None, None),
             ("crates/sake-ci/src/times.rs", None, None),
