@@ -2,17 +2,6 @@
 
 use super::Version;
 
-/// 版 `version` の装置が、IID_IDirectSound か `seven`、IID_IDirectSound8 か `eight` の照会に自身を返すか。
-///
-/// # 契約
-/// - 後: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 の装置だけ (Windows 実機 guest/dsound.golden の qi-ds8、guest/dsound8.golden の qi-ds8-same・qi-ds-same) @test(sake::guests dsound8::the_default_host_matches_windows) @kani(dsound_device_query)
-pub(super) const fn device_answers(version: Version, seven: bool, eight: bool) -> bool {
-    match version {
-        Version::Seven => seven,
-        Version::Eight => seven || eight,
-    }
-}
-
 /// 版 `version` の装置の、一次バッファか `primary` のバッファが IDirectSoundBuffer8 か。
 ///
 /// # 契約

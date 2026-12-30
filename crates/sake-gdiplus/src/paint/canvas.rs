@@ -122,7 +122,7 @@ pub(crate) fn surface_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held
     };
     let Size { width, height } = canvas.size;
     let window = match canvas.onto {
-        Onto::Lent(sheet) => sake_gdi32::draw::client_extent(&ctx.under().gdi, sheet),
+        Onto::Lent(sheet) => sake_gdi32_core::lending::client_extent(&ctx.under().gdi, sheet),
         Onto::Image(_) => None,
     };
     Ok(Ok(clip::surface(window.absent(Absent::NotFound, Size { width, height })).met(&held.device)))

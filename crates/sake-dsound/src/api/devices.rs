@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake::win::series::{self, OnZero};
 use sake::win::args::{ComObject, Param};
 use super::super::{Device, Kind, Version};
-use super::super::version::device_answers;
+use sake_dsound_core::com::device_answers;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use super::super::Dsound;
@@ -15,7 +15,8 @@ use sake::win::step::{Guest, ended};
 use sake::guest::Va;
 use sake::win::callback::Arg;
 use sake::win::error::WinError;
-use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, IID_IUNKNOWN};
+use sake::win::ole32::com::CLASS_E_NOAGGREGATION;
+use sake_dsound_core::com::IID_IUNKNOWN;
 use sake::win::Reply;
 use super::*;
 
@@ -77,7 +78,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, ve
 /// - 失敗: 変えうる ctx — 装置を作った後で facade を作れずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, Version, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    if device_answers(version, iid == IID_IDIRECTSOUND, iid == IID_IDIRECTSOUND8) {
+    if device_answers(version, iid) {
         return new_device(ctx, version, Stage::Fresh).map(Some);
     }
     if iid != IID_IUNKNOWN {

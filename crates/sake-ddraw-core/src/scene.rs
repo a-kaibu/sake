@@ -111,4 +111,5 @@ fn version_of(ddraw: &Table, face: u32) -> Option<SurfaceVersion> {
 mod tests;
 
 pub mod calls;
+pub mod backdrop;
 pub mod viewports;

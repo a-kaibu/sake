@@ -140,7 +140,7 @@ impl Windows {
 
         let First { thread, id, stack, esp } = self.first_flat(env, GateTarget::WideReturn, narrow)?;
         let room = self.wide_room(env, stack)?.map_err(End::Limit)?;
-        self.furnish(env, (thread, id, esp), room, (Va::new(At { base: base.get(), offset: entry }.address()), environment))?;
+        self.furnish(env, (thread, id, esp), room, Some((Va::new(At { base: base.get(), offset: entry }.address()), environment)))?;
         Ok(())
     }
 }

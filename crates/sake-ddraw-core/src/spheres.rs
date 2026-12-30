@@ -64,5 +64,6 @@ pub fn visibility6(planes: &Planes, center: [f32; 3], radius: f32) -> u32 {
     found | whole
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

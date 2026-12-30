@@ -83,5 +83,6 @@ pub fn answer(found: &[Hit], room: u32) -> (u32, Vec<u8>) {
     (count, bytes)
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod cases;
 pub mod api;
 pub mod buffer;
+mod com;
 mod needs;
 pub mod notify;
 mod playback;

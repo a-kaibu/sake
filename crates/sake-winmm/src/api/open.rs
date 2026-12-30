@@ -4,6 +4,7 @@ use kome::{ProcessId, Resource};
 use sake::end::End;
 use sake::host::{Output, Sound, SoundStream};
 use sake::run::Speakers;
+use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -17,7 +18,7 @@ use crate::cases::WinmmCase;
 use super::super::device::{Device, FormatError, Pcm, WaveFormat, sound};
 use super::super::needs::{self, Service};
 use super::super::{Wave, Winmm};
-use super::{WAVERR_BADFORMAT, WOM_OPEN, announce, read_words, write_word};
+use super::{WAVERR_BADFORMAT, WOM_OPEN, announce, read_words};
 
 const API: &str = "waveOutOpen";
 
@@ -62,11 +63,9 @@ fn install(ctx: &mut Ctx<'_, '_, Winmm>, Install { out, route, pcm, notify }: In
     let handle = ctx.dll_mut().take_handle().ok_or(End::Limit(Resource::Objects))?;
     let (service, wake) = needs::spawn_service(ctx, Service::Wave, handle)?;
     let (winmm, core, env) = ctx.parts();
-    if !write_word(core.process, env, out.get(), handle)? {
-        return Err(unsupported(API, WinmmCase::UnwritableWaveOutOut));
-    }
+    abi::write_bytes(core.process, env, out.at(), &out.encoded(handle)).or_unsupported(API, WinmmCase::UnwritableWaveOutOut)?;
     winmm.services.insert(service, handle);
-    winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
+    winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, width: out.width(), service, wake, calls: std::collections::VecDeque::new(), closed: false });
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: sound(pcm) }));
     ctx.set_last_error(WinError::SUCCESS)?;
     announce(ctx, handle, WOM_OPEN)

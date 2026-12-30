@@ -113,5 +113,6 @@ pub fn depth_of([_, _, z, w]: [f32; 4]) -> Option<Depth> {
     let rhw = 1.0 / w;
     Some(Depth { rhw, z: z * rhw })
 }
+pub mod calls;
 #[cfg(test)]
 mod tests;

@@ -23,6 +23,17 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(300))]
 
     #[test]
+    fn ddraw_background_depth_and_eviction_answer(face in proptest::option::of(1_u32..0x100)) {
+        let mut held = viewports(None, Vec::new(), None);
+        held.viewport_mut(THIS.0).unwrap().depth = face.map(|face| crate::scene::Backdrop { face });
+        let mut memory = memory();
+        let answer = run(&mut held, &mut memory, |s| crate::scene::backdrop::get_background_depth(s, (THIS, OUT, DATA))).unwrap();
+        prop_assert_eq!(answer.value, DD_OK);
+        prop_assert_eq!((word(&mut memory, OUT), word(&mut memory, DATA)), (face.unwrap_or_default(), u32::from(face.is_some())));
+        prop_assert!(run(&mut held, &mut memory, |s| crate::legacy::calls::evict_managed_textures(s, (THIS,))).is_err());
+    }
+
+    #[test]
     fn ddraw_viewport_queries_follow_the_state(background in proptest::option::of(0x41..0x50_u32), scaled in any::<bool>()) {
         let (mut held, mut memory) = (viewports(None, Vec::new(), background), memory());
         poke(&mut memory, DATA, &44_u32.to_le_bytes());

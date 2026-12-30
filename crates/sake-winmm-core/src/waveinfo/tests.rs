@@ -2,9 +2,10 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{DataLength, MessageNumber, Number, Param, WaveOut};
+use sake_winapi::args::{DataLength, MessageNumber, Number, WaveOut};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Operation, Step};
 
 use super::{Opening, SetVolume, Waving, wave_out_get_dev_caps_a, wave_out_get_dev_caps_w, wave_out_get_id, wave_out_get_volume, wave_out_message};
@@ -87,7 +88,7 @@ proptest! {
     #[test]
     fn prop_caps_are_copied_to_the_asked_size(size in 1_u32..=52, wide: bool, open: bool, mapper: bool) {
         let mut setup = if open { Setup::opened(Route::Device) } else { Setup::default() };
-        let device = WaveOut(if mapper { u32::MAX } else { 0 });
+        let device = SizeT(u64::from(if mapper { u32::MAX } else { 0 }));
         let args = (device, Va::new(Window::BASE), DataLength(if wide { 84 } else { size }));
         let answer = if wide { wave_out_get_dev_caps_w(setup.view(), args) } else { wave_out_get_dev_caps_a(setup.view(), args) }.unwrap();
         prop_assert_eq!(answer.value, 0);
@@ -105,7 +106,7 @@ proptest! {
     fn prop_only_measured_messages_are_answered(message in prop_oneof![Just(3_u32), Just(4), Just(0x10), Just(0x80D), 0x100_u32..0x800], handle: bool) {
         let mut setup = Setup::opened(Route::Device);
         let device = if handle { OPEN } else { 0 };
-        let args = (WaveOut(device), MessageNumber(message), Param(Window::BASE), Param(0));
+        let args = (WaveOut(device), MessageNumber(message), SizeT(u64::from(Window::BASE)), SizeT(0));
         let answered = wave_out_message(setup.view(), args).map(|answer| answer.value);
         let expected = match message {
             3 => Some(0x6_0000),

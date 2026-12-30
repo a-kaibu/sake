@@ -1190,6 +1190,7 @@ dependencies = [
  "sake-cpu",
  "sake-font",
  "sake-gdi32",
+ "sake-gdi32-core",
  "sake-gdiplus-core",
  "sake-gdiplus-rules",
  "sake-geom",
