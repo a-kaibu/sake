@@ -76,3 +76,29 @@ test("読み込みの途中で失敗しても、他の module だけが表に残
     assert.equal(table.get(1), kept);
   }
 });
+
+test("64 ビットの組を繰り返し作っても、使用中の番号を動かさず、捨てた組の番号が残らない", () => {
+  const { jit } = setup();
+  // つなぎの代わりに、組ごとに別の Wasm の関数を呼び口にする。
+  jit.makeSide = (_state, _adapter, chain) => ({ call: new WebAssembly.Instance(chain).exports.a });
+  jit.narrow = { call: new WebAssembly.Instance(new WebAssembly.Module(pair)).exports.b };
+  jit.sides = [jit.narrow];
+  const { jit_wide, jit_use, jit_drop } = jit.imports();
+  const wide = () => jit_wide(0, pair.length, 0, pair.length);
+  for (let round = 0; round < 4; round++) {
+    const first = wide();
+    const second = wide();
+    const kept = jit.side;
+    assert.deepEqual([first, second], [1, 2]);
+    jit_drop(first);
+    const next = wide();
+    assert.equal(next, first);
+    jit_use(second);
+    assert.equal(jit.callers.get(0), kept.call);
+    jit_drop(next);
+    jit_use(0);
+    jit_drop(second);
+    assert.equal(jit.callers.get(0), jit.narrow.call);
+    assert.deepEqual(jit.sides, [jit.narrow]);
+  }
+});
