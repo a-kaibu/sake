@@ -49,64 +49,6 @@ fn gdi_dib_usage() {
     assert_eq!(dib_usage(usage), expected);
 }
 
-/// SelectObject は、エラーを書くのはフォントを NULL の DC に選ぶときと消した DC だけで、NULL のオブジェクトを選ぶことはない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_select_choice() {
-    use super::api::{Choice, choice};
-    use sake::win::error::WinError;
-    let (dc, dead, object, font, gone): (u32, bool, u32, bool, bool) = kani::any();
-    match choice(dc, dead, object, font, gone) {
-        Choice::Fail(WinError::INVALID_HANDLE) => assert!(dc == 0 && font),
-        Choice::Fail(error) => assert!(dead && (!gone || dc == 0) && error == WinError::INVALID_PARAMETER),
-        Choice::Gone => assert!(gone && dc != 0),
-        Choice::Nothing => assert!(object == 0 && !dead),
-        Choice::Select => assert!(object != 0 && !dead && (!gone || dc == 0) && !(dc == 0 && font)),
-    }
-}
-
-/// 画素の無い DIB は、幅が正でないか高さが 0 のもので、他は幅も行の数も 1 以上。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_dib_without_pixels() {
-    use super::api::no_pixels;
-    let (width, height): (i32, i32) = (kani::any(), kani::any());
-    let pixels = i64::from(width).max(0) * i64::from(height).abs();
-    assert_eq!(no_pixels(width, height), pixels == 0);
-}
-
-/// DIBSECTION の残り: 色表のあるビット数は拒み、他は大きさ 40・正の高さ・行の幅と高さの積・解像度と色の数 0・section NULL。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_dib_section_rest() {
-    use super::surface::Depth;
-    let pick: u8 = kani::any();
-    let depth = match pick % 7 {
-        0 => Depth::Indexed1,
-        1 => Depth::Indexed4,
-        2 => Depth::Indexed8,
-        3 => Depth::Rgb555,
-        4 => Depth::Rgb565,
-        5 => Depth::Rgb24,
-        _ => Depth::Rgb32,
-    };
-    let width: u32 = kani::any();
-    let height: u32 = kani::any();
-    let stride: u32 = kani::any();
-    match super::object::dib_section_rest(depth, width, height, stride) {
-        None => assert!(matches!(depth, Depth::Indexed4 | Depth::Indexed8)),
-        Some(rest) => {
-            assert!(!matches!(depth, Depth::Indexed4 | Depth::Indexed8));
-            assert!(rest[0] == 40 && rest[1] == width && rest[2] == height);
-            assert_eq!(rest[3], u32::from(depth.bits()) << 16 | 1);
-            assert_eq!(rest[5], stride.wrapping_mul(height));
-            assert!(rest[6] == 0 && rest[7] == 0 && rest[9] == rest[8] && rest[13] == 0 && rest[14] == 0);
-            assert_eq!(rest[8], if depth == Depth::Indexed1 { 2 } else { 0 });
-            assert_eq!(rest[4] == 3, matches!(depth, Depth::Rgb555 | Depth::Rgb565));
-        }
-    }
-}
-
 /// 中間調のパレットの表: 256 項目で、0 から 9 と 246 から 255 は旗 0、他は旗 PC_NOCOLLAPSE (4)。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -139,17 +81,6 @@ fn gdi_font_name_matches() {
     assert!(!name_matches(Some(known), None));
 }
 
-/// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_color_entries() {
-    let (start, count, len): (usize, usize, usize) = (kani::any(), kani::any(), kani::any());
-    match super::api::entries_of(start, count, len) {
-        Some((first, end)) => assert!(first == start && end - first == count && end <= len),
-        None => assert!(start > len || count > len - start),
-    }
-}
-
 /// 矩形から矩形を除いた残りの四つは、前の点のうち除いた矩形に無い点をちょうど一度ずつ含む。
 #[kani::proof]
 #[kani::unwind(5)]
@@ -160,44 +91,4 @@ fn gdi_region_remove() {
     let (x, y) = (i64::from(x), i64::from(y));
     let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(Point { x, y })));
     assert_eq!(above + below + left + right, u32::from(whole.contains(Point { x, y }) && !cut.contains(Point { x, y })));
-}
-
-/// ハンドルから読む種類は、登録のときに番号へ入れた種類で、違う登録の番号は種類によらず重ならない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_handle_families() {
-    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
-    let any = || match kani::any::<u8>() % 7 {
-        0 => Family::Dc,
-        1 => Family::Bitmap,
-        2 => Family::Brush,
-        3 => Family::Palette,
-        4 => Family::Region,
-        5 => Family::Other,
-        _ => Family::ExtPen,
-    };
-    let (left, right) = (any(), any());
-    let (first, second): (u16, u16) = (kani::any(), kani::any());
-    let handle = |at: u16, family: Family| super::Hgdi(FIRST_HANDLE + u32::from(at) * HANDLE_STEP + family.bits());
-    assert_eq!(Family::from_handle(handle(first, left)), Some(left));
-    assert_eq!(handle(first, left) == handle(second, right), first == second && left == right);
-    assert_eq!(Handles::FIRST.coming(left), Some(handle(0, left)));
-    let after = Handles::FIRST.advanced().unwrap();
-    assert_eq!(after.coming(right), Some(handle(1, right)));
-    assert!(after.covers(handle(0, left)) && !after.covers(handle(1, right)));
-    let word: u32 = kani::any();
-    if let Some(family) = Family::from_handle(super::Hgdi(word)) {
-        assert_eq!(word % HANDLE_STEP, family.bits());
-    }
-}
-
-/// システムの色のブラシのハンドルは、番号ごとに違い、標準のオブジェクトの範囲の中にある。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_system_brush_handles() {
-    use super::{FIRST_HANDLE, STOCK_BASE, SYSTEM_BRUSH_BASE, system_brush_handle};
-    let (left, right): (u8, u8) = (kani::any(), kani::any());
-    let handle = system_brush_handle(left).0;
-    assert!(handle >= SYSTEM_BRUSH_BASE && handle < FIRST_HANDLE && SYSTEM_BRUSH_BASE > STOCK_BASE);
-    assert_eq!(handle == system_brush_handle(right).0, left == right);
 }

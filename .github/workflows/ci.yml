@@ -246,12 +246,16 @@ jobs:
       - name: 変更した GPU 照合を実行
         if: github.event_name == 'pull_request' && matrix.share == 1
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE: ${{ needs.scope.outputs.base }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # checkout の depth=2 は PR の合流コミットと両親を取る。別の木を黙って照合しない。
-          test "$(git rev-parse HEAD^1)" = "$PR_BASE"
-          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          # checkout の depth=2 は PR の合流コミットと両親を取る。scope と同じ木を確かめる。イベントの base は古いことがある。
+          actual=$(git rev-parse --verify 'HEAD^{commit}')
+          parent=$(git rev-parse --verify 'HEAD^1^{commit}')
+          head=$(git rev-parse --verify 'HEAD^2^{commit}')
+          test "$actual" = "$GITHUB_SHA"
+          test "$parent" = "$PR_BASE"
+          test "$head" = "$PR_HEAD"
           if git diff --quiet "$PR_BASE" HEAD -- crates/sake-raster/src/shading/wgsl/tests/differential.rs node/gpu.mjs; then
             exit 0
           else
@@ -550,11 +554,15 @@ jobs:
         if: github.event_name == 'pull_request' && matrix.share == 1
         shell: bash
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE: ${{ needs.scope.outputs.base }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          test "$(git rev-parse HEAD^1)" = "$PR_BASE"
-          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          actual=$(git rev-parse --verify 'HEAD^{commit}')
+          parent=$(git rev-parse --verify 'HEAD^1^{commit}')
+          head=$(git rev-parse --verify 'HEAD^2^{commit}')
+          test "$actual" = "$GITHUB_SHA"
+          test "$parent" = "$PR_BASE"
+          test "$head" = "$PR_HEAD"
           # 一般の PR では選ばれた証明だけを解く。道具や Kani のジョブを変えたときは main と同じコンパイルも確かめる。
           jobs() {
             git show "$1:.github/workflows/ci.yml" | awk '
@@ -599,6 +607,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/flux
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/llvm

@@ -10,6 +10,7 @@ description = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
 # 依存は architecture.toml の表だけ。
 [dependencies]
 sake-kernel32.workspace = true
+sake-geom.workspace = true
 sake-num.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
