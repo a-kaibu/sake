@@ -26,7 +26,7 @@ mod place;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use self::drivetype::{get_drive_type_a, get_drive_type_w};
 pub use self::information::{get_volume_information_a, get_volume_information_w};
@@ -83,7 +83,7 @@ pub trait Volumes: Directories {
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前
 /// - 後: 名前の単位 @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-fn read_text(state: &mut dyn Volumes, at: Va, chars: Chars) -> Result<Vec<u16>, Halt> {
+pub(crate) fn read_text(state: &mut dyn Volumes, at: Va, chars: Chars) -> Result<Vec<u16>, Halt> {
     if at.get() == 0 {
         return Err(Halt::Refused(Kernel32Case::NullName.into()));
     }
