@@ -15,34 +15,63 @@ const TABLES: [(&str, &str, &str, &str); 6] = [
     ("passed", "PASSED", "(u32, u32)", "語末のシグマの判断で、読み飛ばす符号位置の範囲。"),
 ];
 
-/// 一行の値を `kind` の一つの値の式にする。欄の数が違えば `None`。
+/// 表の一行の値を `kind` の一つの値の式にする。欄の数が違えば `None`。
 fn entry(kind: &str, values: &[&str]) -> Option<String> {
-    match (kind, values) {
-        ("Run", [first, last, step, delta]) => Some(format!("Run {{ first: {first}, last: {last}, step: {step}, delta: {delta} }}")),
-        ("Many", [code, units @ ..]) if !units.is_empty() => Some(format!("Many {{ code: {code}, units: &[{}] }}", units.join(", "))),
-        ("(u32, u32)", [first, last]) => Some(format!("({first}, {last})")),
-        _ => None,
+    let mut fields = values.iter();
+    let first = fields.next()?;
+    if kind == "Many" {
+        let mut units = String::new();
+        for unit in fields {
+            units.push_str(unit);
+            units.push(',');
+        }
+        return (!units.is_empty()).then(|| format!("Many {{ code: {first}, units: &[{units}] }}"));
     }
+    let last = fields.next()?;
+    if kind == "Run" {
+        let (step, delta) = (fields.next()?, fields.next()?);
+        return fields.next().is_none().then(|| format!("Run {{ first: {first}, last: {last}, step: {step}, delta: {delta} }}"));
+    }
+    fields.next().is_none().then(|| format!("({first}, {last})"))
+}
+
+/// `text` のうち `key` の行から、定数の要素の並びと数を作る。
+fn entries(text: &str, key: &str, kind: &str) -> Result<(String, usize), String> {
+    let mut code = String::new();
+    let mut count = 0_usize;
+    for line in text.lines() {
+        let mut values: Vec<&str> = Vec::new();
+        for value in line.split('\t') {
+            values.push(value);
+        }
+        let Some((found, values)) = values.split_first() else { continue };
+        if *found != key {
+            continue;
+        }
+        let Some(value) = entry(kind, values) else { return Err(format!("欄の数が違う行: {line}")) };
+        code.push_str(&format!("    {value},\n"));
+        count = count.saturating_add(1);
+    }
+    Ok((code, count))
 }
 
 /// `text` の行から表の Rust を作る。
 fn generate(text: &str) -> Result<String, String> {
-    let rows: Vec<Vec<&str>> = text.lines().filter(|line| !line.starts_with('#')).map(|line| line.split('\t').collect()).collect();
-    if let Some(unknown) = rows.iter().find(|row| !TABLES.iter().any(|table| row.first() == Some(&table.0))) {
-        return Err(format!("知らない表の行: {unknown:?}"));
-    }
     let mut code = String::new();
+    let mut taken = 0_usize;
     for (key, name, kind, about) in TABLES {
-        let entries = rows
-            .iter()
-            .filter(|row| row.first() == Some(&key))
-            .map(|row| row.get(1..).and_then(|values| entry(kind, values)).ok_or_else(|| format!("欄の数が違う行: {row:?}")))
-            .collect::<Result<Vec<_>, _>>()?;
-        code.push_str(&format!("/// {about}\npub(super) const {name}: [{kind}; {}] = [\n", entries.len()));
-        for entry in entries {
-            code.push_str(&format!("    {entry},\n"));
+        let (values, count) = entries(text, key, kind)?;
+        code.push_str(&format!("/// {about}\npub(super) const {name}: [{kind}; {count}] = [\n{values}];\n"));
+        taken = taken.saturating_add(count);
+    }
+    let mut rows = 0_usize;
+    for line in text.lines() {
+        if !line.starts_with('#') {
+            rows = rows.saturating_add(1);
         }
-        code.push_str("];\n");
+    }
+    if rows != taken {
+        return Err(format!("知らない表の行がある: {rows} 行のうち {taken} 行だけを読んだ"));
     }
     Ok(code)
 }
