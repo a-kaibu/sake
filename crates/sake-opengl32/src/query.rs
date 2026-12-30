@@ -4,6 +4,7 @@ use sake_gl::framebuffer::{self, Way};
 use sake_gl::query::calls::{self, Written};
 use sake_num::{Absent, OrAbsent};
 use sake_gl::context::Context;
+use sake_gl::driver::address::GetString;
 use sake_gl::error::GlError;
 use sake_gl::shared::Shared;
 use sake_gl::value::Value;
@@ -20,7 +21,8 @@ use super::images::write_part;
 use super::contexts::Stage;
 use super::paint::fitted;
 use super::view::view;
-use super::{Opengl32, needs};
+use super::Opengl32;
+use super::contexts::wgl;
 
 /// 状態を読む関数。
 pub static APIS: [Api; 12] = [
@@ -34,7 +36,7 @@ pub static APIS: [Api; 12] = [
     api!(Opengl32, "glGetLightiv", narrow pure(view) calls::get_light::<i32>),
     api!(Opengl32, "glGetMaterialfv", narrow pure(view) calls::get_material::<f32>),
     api!(Opengl32, "glGetMaterialiv", narrow pure(view) calls::get_material::<i32>),
-    api!(Opengl32, "glGetString", get_string),
+    api!(Opengl32, "glGetString", narrow step(wgl) GetString),
     api!(Opengl32, "glIsEnabled", narrow pure(view) calls::is_enabled),
 ];
 
@@ -106,13 +108,4 @@ pub(super) fn store<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, values:
 fn get_state<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), at): (GlEnum, Va)) -> Result<Reply, End> {
     let values = read(ctx, name);
     store::<T>(ctx, at, values)
-}
-
-/// # 契約
-/// - 拒む: 文字列の置き場を確保できなければ `End`
-/// - 後: 名前の文字列の番地 (同じ名前は同じ番地)。誤りと、文脈の無いときは NULL @test(sake::guests glstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
-fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) -> Result<Reply, End> {
-    let Some(text) = ask(ctx, |_| Context::text(name)) else { return Ok(Reply::Return(0)) };
-    Ok(Reply::Return(needs::text_address(ctx, text)?.get()))
 }

@@ -8,6 +8,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Invoke, Returned, Slot};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::word::Word;
 
 use crate::canvases::clips::Targets;
 use crate::canvases::{Place, Target};
@@ -140,7 +141,7 @@ fn counting(framing: &mut Framing<'_>, mut rest: Vec<Counted>, answer: u32) -> S
     }
     let Counted { object, add } = rest.remove(0);
     let slot = if add { Slot::ADD_REF } else { Slot::RELEASE };
-    let call = Invoke::method(&mut framing.guest, ComObject(object), slot, Vec::new())?;
+    let call = Invoke::method(&mut framing.guest, (ComObject(object), Word::Narrow), slot, Vec::new())?;
     Ok(Step::Ask(Drawn::Call(call), Framed::Counting { rest, answer }))
 }
 

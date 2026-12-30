@@ -80,6 +80,8 @@ impl Carry<D2d1> for Wanting {
             }
             Self::Own { source, pixels, format } => Replied::Surface(needs::own_surface(ctx, API, source, pixels, format)?),
             Self::Make { maker, held, retain } => Replied::Word(make(ctx, maker, held, retain)?),
+            Self::Source(surface) => Replied::Source(needs::surface_source(ctx, API, ComObject(surface))?),
+            Self::Build(made) => Replied::Word(super::straight::straight(ctx, API, made)?),
             Self::Hand(surface) => Replied::Word(needs::hand_surface(ctx, surface)?),
             Self::Settle(target) => {
                 super::draw::settle(ctx, API, target)?;

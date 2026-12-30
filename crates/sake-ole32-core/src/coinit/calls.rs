@@ -48,6 +48,9 @@ const RPC_E_CHANGED_MODE: u32 = 0x8001_0106;
 pub trait Companions {
     /// 種類 `apartment` のアパートメントに初めて入った。
     fn entered(&mut self, apartment: Apartment);
+
+    /// どの DLL が読み込まれるか測っていないことをした。
+    fn unmeasured(&mut self);
 }
 
 /// 初期化の関数が借りる状態。

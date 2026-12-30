@@ -64,14 +64,3 @@ pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, m
     let addr = create(ctx, api, Object::Owned(device, made))?;
     Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
-
-/// 番地 `from` の描画先の記述 (D2D1_RENDER_TARGET_PROPERTIES) の 7 語。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[u32; _], Reply>, End>)]
-pub(super) fn render_properties(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<[u32; 7], Reply>, End> {
-    ctx.read_or_raise::<[u32; 7]>(from)
-}

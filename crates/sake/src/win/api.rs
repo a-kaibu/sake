@@ -128,7 +128,8 @@ pub struct At {
 /// 表の一行を作る。
 ///
 /// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。呼ぶと Windows が DLL を読み込む関数の行は、終わりに `loads <動作>`
-/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。32bit からしか呼べない DLL の切り出した処理は `narrow pure(..)` と `narrow step(..)`。user32 の行は、user32 の crate の `row` で作る。
+/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。32bit からしか呼べない DLL の切り出した処理は `narrow pure(..)` と `narrow step(..)`。葉の DLL にも頼む処理は
+/// `step(ビュー, via 運び手)` ([`crate::win::step::Port`])。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
     ($dll:ident, $name:literal, pure($view:expr) $handler:expr $(, loads $deed:ident)?) => {
@@ -156,6 +157,22 @@ macro_rules! api {
             classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
             resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
+    };
+    ($dll:ident, $name:literal, step($view:expr, via $port:ty) $operation:ty) => {
+        $crate::win::api::Api {
+            module: $crate::win::api::Dll::$dll,
+            name: $name,
+            args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::ARGS,
+            wide_args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::WIDE_ARGS,
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin_ported::<_, $operation, $port>($view, loans, (win, env), call)),
+            deeds: $crate::win::companions::deeds!(),
+            widths: $crate::win::api::Widths::Both,
+            classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
+            resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed_ported::<_, $operation, $port>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
+        }
+    };
+    ($dll:ident, $name:literal, narrow step($view:expr, via $port:ty) $operation:ty) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, step($view, via $port) $operation) }
     };
     ($dll:ident, $name:literal, cdecl step($view:expr) $operation:ty) => {
         $crate::win::api::Api {

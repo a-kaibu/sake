@@ -7,6 +7,9 @@ use kome::ThreadId;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
+#[cfg(test)]
+mod tests;
+
 /// 一つの登録。
 #[derive(Clone, Copy, Debug, Save)]
 struct Held {

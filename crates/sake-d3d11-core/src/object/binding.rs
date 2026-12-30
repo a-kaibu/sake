@@ -18,12 +18,19 @@ use crate::cases::D3d11CoreCase;
 use crate::dxbc::Stage;
 use crate::lives::{Id, Objects, Refused};
 use crate::pipeline::{Exchange, Slot};
-use crate::resource::MISC_KEYED;
+use crate::resource::{MISC_KEYED, Shape};
 use crate::sharing::Mutex;
+use crate::states::Class;
 
 mod getting;
+mod input;
 mod setting;
+mod shaders;
+mod state;
 pub use getting::{GetConstantBuffers, GetConstantBuffers1, GetConstantBuffers10, GetSamplers, GetSamplers10, GetShaderResources, GetShaderResources10, Handing};
+pub use input::{GetIndexBuffer, GetIndexBuffer10, GetStreamTargets, GetStreamTargets10, GetVertexBuffers, GetVertexBuffers10, SetIndexBuffer, SetStreamTargets, SetVertexBuffers, SetVertexBuffers10};
+pub use shaders::{GetInputLayout, GetInputLayout10, GetShader, GetShader10, SetInputLayout, SetShader, SetShader10, TenStage};
+pub use state::{GetBlendState, GetBlendState10, GetDepthStencilState, GetDepthStencilState10, GetRasterState, GetRasterState10, SetBlendState, SetDepthStencilState, SetRasterState};
 pub use setting::{SetConstantBuffers, SetConstantBuffers1, SetSamplers, SetShaderResources};
 #[cfg(test)]
 mod tests;
@@ -126,11 +133,29 @@ const fn uncounted(why: Refused) -> Halt {
     }
 }
 
-/// 面 `this` の資源の番号。
-fn resource_at(objects: &Objects<Kind>, this: u32) -> Result<(Id, &crate::object::parts::Resource), Halt> {
-    let (id, root) = found(objects, ComObject(this))?;
-    let Some(Kind::Child(Child::Resource(resource))) = objects.get(root).map(|object| &object.kind) else {
+/// 面 `this` の、種類 `class` の状態の物 (NULL は空)。
+fn state_object(binding: &Binding<'_>, this: u32, class: Class) -> Result<Option<Id>, Halt> {
+    if this == 0 {
+        return Ok(None);
+    }
+    let id = binding.objects.id(this).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
+    match binding.objects.get(id).map(|object| &object.kind) {
+        Some(Kind::Child(Child::State(state))) if state.class == class => Ok(Some(id)),
+        _ => Err(Halt::Refused(D3d11CoreCase::NotState.into())),
+    }
+}
+
+/// 面 `this` の、旗 `bind` を持つバッファ (NULL は空)。
+fn buffer(binding: &Binding<'_>, this: u32, bind: u32) -> Result<Option<Id>, Halt> {
+    if this == 0 {
+        return Ok(None);
+    }
+    let (id, root) = found(binding.objects, ComObject(this))?;
+    let Some(Kind::Child(Child::Resource(resource))) = binding.objects.get(root).map(|object| &object.kind) else {
         return Err(Halt::Refused(D3d11CoreCase::NotResource.into()));
     };
-    Ok((id, resource))
+    if resource.shape != Shape::Buffer {
+        return Err(Halt::Refused(D3d11CoreCase::NotResource.into()));
+    }
+    if resource.bind & bind == 0 { Err(Halt::Refused(D3d11CoreCase::BufferBind.into())) } else { Ok(Some(id)) }
 }

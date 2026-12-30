@@ -15,6 +15,10 @@ impl Companions for Deeds {
             Apartment::Multi => Deed::MultiApartment,
         });
     }
+
+    fn unmeasured(&mut self) {
+        self.mark(Deed::Unmeasured);
+    }
 }
 
 /// 呼んだスレッドの初期化の状態。ole32 と combase の表の行が同じ回数を見る。

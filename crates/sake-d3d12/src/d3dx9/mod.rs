@@ -112,11 +112,9 @@ impl sake::win::leaf::Continues for D3dx9 {
         let held = match &next {
             profile::Asked::Texture(job) => job.held(),
             profile::Asked::File(job) => job.held(),
-            profile::Asked::Save(_) => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
-            profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
         }?;
         file::released(ctx, held, reply)
