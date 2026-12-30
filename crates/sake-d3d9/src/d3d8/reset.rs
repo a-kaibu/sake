@@ -6,7 +6,8 @@
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::screen::{self, Change, Finish};
-use super::chain::{DEVICELOST, put_count, put_format};
+use super::chain::{put_count, put_format};
+use sake_d3d9_core::d3d8::chain::DEVICELOST;
 use super::device::equip;
 use super::image::{POOL_DEFAULT, get_words};
 use super::object::{Kind, unpin};

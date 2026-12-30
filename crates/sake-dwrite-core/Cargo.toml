@@ -17,12 +17,12 @@ flux-rs.workspace = true
 sake-winapi.workspace = true
 sake-core.workspace = true
 sake-kernel32-core.workspace = true
+kome.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true
 
 [dev-dependencies]
-kome.workspace = true
 sake-ordered.workspace = true
 proptest.workspace = true
 sake-testkit.workspace = true

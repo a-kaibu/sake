@@ -13,6 +13,7 @@ pub mod form;
 pub mod image;
 pub mod indices;
 pub mod layout;
+pub mod making;
 pub mod object;
 pub mod present;
 #[cfg(kani)]

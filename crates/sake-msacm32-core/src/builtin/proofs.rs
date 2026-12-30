@@ -1,4 +1,4 @@
-//! msacm32 の番号の付け方と版の語の証明。Windows 実機との照合は guest/dxsound.c の縦断試験。
+//! msacm32 の版の語の証明。Windows 実機との照合は guest/dxsound.c の縦断試験。
 
 use super::VERSION;
 

@@ -16,6 +16,7 @@ mod image;
 mod misc;
 mod needs;
 mod object;
+mod paint;
 #[cfg(kani)]
 mod proofs;
 mod made;

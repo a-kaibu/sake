@@ -38,7 +38,6 @@ mod proofs;
 mod rendertarget;
 mod reset;
 mod scene;
-mod shader;
 mod state;
 mod stretch;
 mod surface;

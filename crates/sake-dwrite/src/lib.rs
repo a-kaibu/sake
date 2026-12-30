@@ -20,7 +20,7 @@ mod factory;
 mod fallback;
 mod family;
 mod file;
-mod first;
+use sake_dwrite_core::first;
 mod font;
 pub mod fontvtables;
 pub mod grips;

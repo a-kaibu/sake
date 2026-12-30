@@ -1,6 +1,6 @@
 //! DirectWrite の書体の番号と表とファイルの鍵の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use crate::face::{known_glyph, lent_table};
+use crate::face::{lent_table};
 use crate::font::{Information, information, present};
 use crate::object::{Lent};
 use sake::guest::le_bytes;
@@ -33,14 +33,11 @@ fn dwrite_lent_tables() {
     }
 }
 
-/// 実体に在る番号はそのままで、無い番号は 0。文字は、グリフが 0 でないときだけ在る。
+/// 文字は、グリフが 0 でないときだけ在る。
 #[kani::proof]
 #[kani::unwind(1)]
-fn dwrite_known_glyphs() {
-    let (glyph, glyphs): (u16, u32) = (kani::any(), kani::any());
-    let known = known_glyph(glyph, glyphs);
-    assert!(glyphs == 0 || u32::from(known) < glyphs);
-    assert!(if u32::from(glyph) < glyphs { known == glyph } else { known == 0 });
+fn dwrite_present() {
+    let glyph: u16 = kani::any();
     assert_eq!(present(glyph), u32::from(glyph != 0));
 }
 

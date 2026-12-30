@@ -1,5 +1,6 @@
 //! オブジェクトの種類が、core の表と方法に教えること。
 
+use sake_d3d9_core::d3d8::chain::{Chain, Chained};
 use sake::guest::Va;
 use sake_d3d9_core::common::{Dirty, Guid};
 use sake_d3d9_core::d3d8::lock::{Latch, Latching};
@@ -88,10 +89,22 @@ fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
     }
 }
 
+impl Chained for Kind {
+    fn device_chain(&self) -> Option<(&Chain, bool)> {
+        let Kind::Device(device) = self else { return None };
+        Some((&device.chain, device.lost))
+    }
+
+    fn swap_chain(&self) -> Option<&Chain> {
+        let Kind::Chain(chain) = self else { return None };
+        Some(chain)
+    }
+}
+
 impl Deviced for Kind {
     fn device(&mut self) -> Option<Parts<'_>> {
         let Kind::Device(device) = self else { return None };
-        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: &mut device.target, depth: &mut device.depth, factory: device.factory, creation: device.creation, drawing: &mut device.drawing, blocks: &mut device.blocks, lost: device.lost })
+        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: &mut device.target, depth: &mut device.depth, factory: device.factory, creation: device.creation, drawing: &mut device.drawing, blocks: &mut device.blocks, lost: device.lost, cursor: &mut device.cursor })
     }
 
     fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {

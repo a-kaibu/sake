@@ -3,6 +3,8 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::d3d9::making::Creating;
+use sake_winapi::step::{Operation, Step};
 use crate::d3d9::world::{AT, DEVICE, NOWHERE, World, answer};
 
 const QUERY: u32 = 2;
@@ -22,7 +24,7 @@ fn data(world: &mut World, length: u32) -> Result<Answer, Halt> {
 }
 
 fn create(world: &mut World, this: u32, kind: u32, out: u32) -> Result<Step<NewChild, Va>, Halt> {
-    CreateQuery::start(world.lent(), (ComObject(this), ValueType(kind), Va::new(out)))
+    Creating::<CreateQuery>::start(world.lent(), (ComObject(this), ValueType(kind), Va::new(out)))
 }
 
 #[test]
@@ -34,9 +36,9 @@ fn a_query_is_made_only_when_it_can_be() {
     let Step::Ask(made, out) = asked else { panic!("作る頼み") };
     assert_eq!((made.device, out), (DEVICE, Va::new(AT)));
     assert!(matches!(made.kind, Kind::Query(query) if query.asked() == Asked::Occlusion && query.device() == DEVICE));
-    assert!(matches!(CreateQuery::resume(world.lent(), out, 0x55), Ok(Step::Done(done)) if done == Answer::new(D3D_OK)));
+    assert!(matches!(Creating::<CreateQuery>::resume(world.lent(), out, 0x55), Ok(Step::Done(done)) if done == Answer::new(D3D_OK)));
     assert_eq!(world.word(AT), 0x55);
-    assert!(matches!(CreateQuery::resume(world.lent(), Va::new(NOWHERE), 0x55), Err(halt) if halt == refused(D3d9Case::UnwritableOut)));
+    assert!(matches!(Creating::<CreateQuery>::resume(world.lent(), Va::new(NOWHERE), 0x55), Err(halt) if halt == refused(D3d9Case::UnwritableOut)));
 }
 
 #[test]

@@ -2,6 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake_gdi32::Gdi;
+use sake_winapi::guest::Guest;
 use sake_user32::User;
 use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::Planes;
@@ -288,4 +289,11 @@ pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub(super) fn is_version6(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<bool, End> {
     Ok(sake_kernel32::manifest::common_controls(&mut ctx.base())?.version6)
+}
+
+/// 呼んだプロセスのメモリの口。
+pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Guest<'a> {
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    Guest::new(env, process)
 }

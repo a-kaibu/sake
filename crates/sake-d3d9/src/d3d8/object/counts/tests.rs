@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 
 use crate::d3d8::D3d8;
 use crate::d3d8::buffer::Buffer;
-use crate::d3d8::chain::Chain;
+use sake_d3d9_core::d3d8::chain::Chain;
 use crate::d3d8::image::{Image, Place, Shape};
 use crate::d3d8::object::{Kind, Level, Object};
 use crate::d3d8::texture::{Layout, Texture};

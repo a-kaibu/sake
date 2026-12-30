@@ -164,6 +164,7 @@ pub use self::parting::{part, authority, applied, is_file, fragment, ends_with_d
 mod spelling;
 pub use self::spelling::{file_url, percent, part_text, applied_text};
 mod kinds;
+pub mod calls;
 pub use self::kinds::{Span, Part, Refusal, Kind, Applied, Spelled};
 #[cfg(kani)]
 mod proofs;

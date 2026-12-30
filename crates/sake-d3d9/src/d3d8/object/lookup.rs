@@ -56,30 +56,6 @@ impl D3d8 {
         Ok(device)
     }
 
-    /// IDirect3DSwapChain8 `this`。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSwapChain8 でなければ `api` の `End`
-    /// - 後: スワップチェーンの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(in crate::d3d8) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
-        let Kind::Chain(chain) = &self.object(api, this)?.kind else {
-            return Err(unsupported(api, D3d8Case::NotDirect3dObject));
-        };
-        Ok(chain)
-    }
-
-    /// テクスチャ `this`。
-    ///
-    /// # 契約
-    /// - 拒む: テクスチャでなければ `api` の `End`
-    /// - 後: テクスチャの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(in crate::d3d8) fn texture(&self, api: &'static str, this: u32) -> Result<&Texture, End> {
-        let Kind::Texture(texture) = &self.object(api, this)?.kind else {
-            return Err(unsupported(api, D3d8Case::NotDirect3dObject));
-        };
-        Ok(texture)
-    }
-
     /// テクスチャ `this` を変えるもの。
     ///
     /// # 契約
@@ -91,49 +67,6 @@ impl D3d8 {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
         };
         Ok(texture)
-    }
-
-    /// 段の面か立体の段 `this` の、テクスチャと段の番号。
-    ///
-    /// # 契約
-    /// - 拒む: テクスチャの段でなければ `None`
-    /// - 後: テクスチャと番号 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(in crate::d3d8) fn level(&self, this: u32) -> Option<Level> {
-        match self.objects.get(&this)?.kind {
-            Kind::Level(level) | Kind::Volume(level) => Some(level),
-            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
-        }
-    }
-
-    /// 面か立体の段 `this` の中身。
-    ///
-    /// # 契約
-    /// - 拒む: 面か立体の段でなければ `api` の `End`
-    /// - 後: 段の面ならテクスチャの段の中身、他は面の中身 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(in crate::d3d8) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
-        if let Some(level) = self.level(this) {
-            return self.texture(api, level.texture)?.images.get(level.index).ok_or(state("面の指すテクスチャの段が無い"));
-        }
-        let Kind::Surface(image) = &self.object(api, this)?.kind else {
-            return Err(unsupported(api, D3d8Case::NotDirect3dObject));
-        };
-        Ok(image)
-    }
-
-    /// 面か立体の段 `this` の中身を変えるもの。
-    ///
-    /// # 契約
-    /// - 拒む: 面か立体の段でなければ `api` の `End`
-    /// - 後: 段の面ならテクスチャの段の中身、他は面の中身 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Image, End>)]
-    pub(in crate::d3d8) fn image_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Image, End> {
-        if let Some(level) = self.level(this) {
-            return self.texture_mut(api, level.texture)?.images.get_mut(level.index).ok_or(state("面の指すテクスチャの段が無い"));
-        }
-        let Kind::Surface(image) = &mut self.object_mut(api, this)?.kind else {
-            return Err(unsupported(api, D3d8Case::NotDirect3dObject));
-        };
-        Ok(image)
     }
 
     /// 装置 `device` を持ち主とする、参照のある物が条件 `lost` を満たすか。
