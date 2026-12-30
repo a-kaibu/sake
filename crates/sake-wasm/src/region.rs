@@ -11,7 +11,7 @@
 //! - 周が無ければ、入口に近いブロックを [`FORWARD_MOST`] 命令まで。関数の途中 (呼び出しの戻り先) ごとに領域ができて
 //!   同じブロックが何度も入るので、大きくすると翻訳の量が増えるだけで速くならない (docs/measurements.md)。
 //!
-//! 64 ビットの領域は、入口より低い番地の呼び出し先を通って入口へ戻る周もまとめる ([`lower`])。
+//! 64 ビットの領域は、入口より低い番地の呼び出し先を通って入口へ戻る周もまとめる ([`loops`])。
 //!
 //! 入口でないブロックへ戻る周 (内側の周) の先頭は入れない。その先頭が自分の領域の入口になる。
 
@@ -24,7 +24,8 @@ use sake_ssa::lift::{Ending, Outline, outline};
 
 use crate::translate::touches_empty;
 
-mod lower;
+mod loops;
+pub(crate) use self::loops::loop_selection;
 
 /// ブロックを領域にまとめるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,48 +71,6 @@ impl<A: PartialEq> Selection<A> {
         starts.retain(|start| continuation.as_ref().is_none_or(|plan| plan.target != *start));
         starts
     }
-}
-
-/// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。
-///
-/// 戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが変える欄の全てを
-/// 書くので、ループの外へ出る所も遅くなる。
-///
-/// 呼び出し先が入口より低い番地にある周は、番地の順ではない並びで返す ([`lower`])。
-///
-/// # 契約
-/// - 後: `entry` から始まる。どれも領域の中の分岐か継続先への復帰で `entry` へ戻れる。継続先が残るのは、継続先が `entry` へ戻れるときだけ @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop) @test(a_wide_loop_with_a_call_is_one_module) @test(a_wide_loop_calling_lower_code_is_one_module)
-pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Selection<A> {
-    let mut seen: Vec<Outline<A>> = Vec::new();
-    let Selection { mut starts, continuation } = chosen::<A, P, _>(entry, gate, |at| {
-        let part = outline(at)?;
-        seen.push(part);
-        Some(part)
-    });
-    let mut back = vec![entry];
-    // 一回で一つ以上増えなければ、もう戻れるブロックは無い。
-    for _ in 0..starts.len() {
-        for part in &seen {
-            let returns = continuation.as_ref().filter(|plan| plan.returns.contains(&part.start)).map(|plan| plan.target);
-            if starts.contains(&part.start) && !back.contains(&part.start) && part.targets().chain(returns).any(|target| back.contains(&target)) {
-                back.push(part.start);
-            }
-        }
-    }
-    starts.retain(|start| back.contains(start));
-    let continuation = continuation.filter(|plan| starts.contains(&plan.target)).map(|Continuation { target, mut returns }| {
-        returns.retain(|start| starts.contains(start));
-        Continuation { target, returns }
-    });
-    // 高い番地だけでは周が無いときは、低い番地の呼び出し先を探す。
-    let alone = seen.iter().any(|part| part.start == entry && part.targets().any(|target| target == entry));
-    if starts.len() == 1 && continuation.is_none() && !alone {
-        let mut finder = Finder::<A, P, F> { entry, page: P::holding(entry), gate, outline };
-        if let Some(selection) = finder.lower() {
-            return selection;
-        }
-    }
-    Selection { starts, continuation }
 }
 
 /// 32 ビットの、入口 `eip` の領域。引数は [`sake_ssa::lift::lift`] と同じ。
