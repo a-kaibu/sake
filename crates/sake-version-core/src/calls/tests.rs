@@ -1,6 +1,4 @@
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_shell32_core::folders::Lookups;
@@ -44,7 +42,7 @@ fn memory(path: &str, wide: bool) -> BTreeMap<u32, u8> {
 }
 
 fn ask(memory: &mut BTreeMap<u32, u8>, lookups: &mut Lookups, wide: bool) -> Result<Answer, Halt> {
-    let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+    let guest = Guest::sole(memory);
     let state = Querying { guest, lookups };
     let args = (Va::new(BLOCK), Va::new(SUB), WordOut::narrow(Va::new(VALUE)), Va::new(LEN));
     if wide { query_value_w(state, args) } else { query_value_a(state, args) }

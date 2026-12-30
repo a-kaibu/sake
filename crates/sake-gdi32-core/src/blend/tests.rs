@@ -3,8 +3,6 @@ use crate::canvas::fake::{Fake, dc};
 use crate::canvas::{Canvas, target};
 use crate::dc::Hgdi;
 use crate::state::{Bitmap, Device, Format, Spare};
-use core::num::NonZeroU32;
-use kome::{InstanceId, ProcessId};
 use sake_ordered::BTreeMap;
 use sake_raster::color::Rgb;
 use sake_winapi::guest::Guest;
@@ -80,7 +78,7 @@ proptest! {
         let to = target(&canvas, &dc(TARGET)).expect("描ける DC");
         let blended = Blended { pixels: &pixels, size: Size { width: 3, height: 3 }, formula: Formula::Except([key, key, key]) };
         let mut memory = BTreeMap::new();
-        let mut guest = Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+        let mut guest = Guest::sole(&mut memory);
         prop_assert_eq!(blended.draw(&mut canvas, &mut guest, &to, Area { left: 0, top: 0, right: 3, bottom: 3 }), Ok(()));
         let Some(Bitmap::Device(device)) = canvas.bitmap(TARGET) else { return Err(TestCaseError::fail("装置のビットマップ")) };
         let wanted: Vec<Rgb> = sources.iter().map(|&value| if value == key { black } else { Rgb { red: value, green: value, blue: value } }).collect();

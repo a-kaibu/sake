@@ -1,8 +1,5 @@
 //! バイトの写しの関数の性質。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
@@ -29,7 +26,7 @@ fn memory(bytes: &[u8]) -> BTreeMap<u32, u8> {
 }
 
 fn state(memory: &mut BTreeMap<u32, u8>) -> Copying<'_> {
-    Copying { guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))), pages: CodePage::Western }
+    Copying { guest: Guest::sole(memory), pages: CodePage::Western }
 }
 
 fn taken(memory: &BTreeMap<u32, u8>, base: u32, len: usize) -> Vec<u8> {

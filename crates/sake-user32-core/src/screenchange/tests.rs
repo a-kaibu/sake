@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId, ThreadId};
+use kome::{InstanceId, ThreadId};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_host::screen::Screen;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
@@ -66,7 +66,7 @@ proptest! {
         let mut fake = Fake { now: &mut now, tops };
         let mut surfaces = WindowSurfaces::new(Screen::Xga);
         let thread = ThreadId::saved(1, NonZeroU32::MIN, INSTANCE);
-        let view = View { monitor: &mut fake, surfaces: &mut surfaces, thread, wide_program: false, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+        let view = View { monitor: &mut fake, surfaces: &mut surfaces, thread, wide_program: false, guest: Guest::sole(&mut memory) };
         let (devmode, flags, nothing) = (Va::new(AT), Flags(flags), Va::new(0));
         let step = match which {
             0 => ChangeDisplaySettingsA::start(view, (devmode, flags)),

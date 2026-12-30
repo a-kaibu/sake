@@ -1556,6 +1556,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-win64",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1568,6 +1569,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2598,7 +2600,6 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
 ]
 
@@ -2610,6 +2611,7 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]

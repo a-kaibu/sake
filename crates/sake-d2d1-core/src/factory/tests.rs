@@ -1,6 +1,4 @@
-use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
@@ -21,7 +19,7 @@ const OUT: u32 = 0x3000;
 const FACTORY: [u8; 16] = [0x47, 0x22, 0x15, 0x06, 0x50, 0x6F, 0x5A, 0x46, 0x92, 0x45, 0x11, 0x8B, 0xFD, 0x3B, 0x60, 0x07];
 
 fn state<'a>(memory: &'a mut BTreeMap<u32, u8>, refused: &'a mut bool) -> Factories<'a> {
-    Factories { refused, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    Factories { refused, guest: Guest::sole(memory) }
 }
 
 fn memory(level: u32) -> BTreeMap<u32, u8> {

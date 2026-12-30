@@ -48,6 +48,21 @@ pub(crate) fn stopped(refused_by: Refused) -> Halt {
     }
 }
 
+/// `from` の `N` 語を読む。
+///
+/// # 契約
+/// - 拒む: 読めなければ `UnreadableArgs` で止まる
+/// - 後: 小さい方からのバイトの並びの語 @test(crate::d3d9::resource::tests::only_known_interfaces_are_given)
+pub(crate) fn read_words<const N: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; N], Halt> {
+    let mut words = [0; N];
+    let mut at = from.get();
+    for word in &mut words {
+        *word = u32::from_le_bytes(guest.read(Va::new(at)).map_err(|_| refused(D3d9Case::UnreadableArgs))?);
+        at = at.wrapping_add(4);
+    }
+    Ok(words)
+}
+
 /// 番地 `this` の物の種類。
 ///
 /// # 契約

@@ -369,7 +369,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
             return ctx.fail(WinError::SUCCESS, handle);
         }
         Some(Data::Delayed) => return render(ctx, wanted, wanted),
-        Some(Data::Made) if wanted == CF_LOCALE => super::input::keyboard::language().to_le_bytes().to_vec(),
+        Some(Data::Made) if wanted == CF_LOCALE => sake_user32_core::keyboard::LANGUAGE.to_le_bytes().to_vec(),
         Some(Data::Made) => {
             let source = TextFormat::of(wanted).and_then(|text| ctx.dll().clipboard.source(text)).ok_or(state("足した文字の形式の元が無い"))?;
             let from = source.from.format();
@@ -417,7 +417,7 @@ fn locale(ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
             Ok(u32::from_le_bytes(*word))
         }
         Some(Data::Delayed) => Err(unsupported(API, ClipboardCase::Locale)),
-        Some(Data::Made) | None => Ok(super::input::keyboard::language()),
+        Some(Data::Made) | None => Ok(sake_user32_core::keyboard::LANGUAGE),
     }
 }
 

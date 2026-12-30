@@ -4,7 +4,7 @@ use sake_vector::form::Format;
 
 use super::*;
 use crate::cases::D2d1Case;
-use crate::tests::{process, put, words};
+use crate::tests::{put, words};
 
 /// 番地 1 と 2 にビットマップ、番地 3 に DXGI の面のビットマップがある。
 struct Two {
@@ -38,7 +38,7 @@ fn world(alpha: u32) -> World {
 
 impl World {
     fn held(&mut self) -> Held<'_> {
-        Held { bitmaps: &mut self.two, guest: Guest::new(&mut self.memory, process()) }
+        Held { bitmaps: &mut self.two, guest: Guest::sole(&mut self.memory) }
     }
 
     fn pixels(&mut self, at: u32) -> Vec<u8> {
@@ -58,7 +58,7 @@ proptest! {
         prop_assert_eq!(world.pixels(this), expected);
         prop_assert!(copy_from_memory(world.held(), (ComObject(this), Va::new(0), Va::new(0x200), DataLength(8))).is_err());
         prop_assert_eq!(copy_from_memory(world.held(), (ComObject(this), Va::new(0), Va::new(0), DataLength(8))), Err(Halt::Refused(D2d1Case::NullPointer.into())));
-        let mut guest = Guest::new(&mut world.memory, process());
+        let mut guest = Guest::sole(&mut world.memory);
         prop_assert_eq!(fill_rows(&mut guest, world.two.image(this).unwrap(), Area::whole([2, 2].into()), (Va::new(0x100), 8)), Ok(()));
     }
 

@@ -1,8 +1,5 @@
 //! 装置の細かい方法を、装置一つの表で動かす。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
@@ -27,8 +24,7 @@ impl World {
     }
 
     fn lent(&mut self) -> Odds<'_, Thing> {
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        Odds { objects: &mut self.objects, now: NOW, refresh: Refresh(60), guest: Guest::new(&mut self.env, process) }
+        Odds { objects: &mut self.objects, now: NOW, refresh: Refresh(60), guest: Guest::sole(&mut self.env) }
     }
 
     fn bytes(&self, from: u32, len: usize) -> Vec<u8> {

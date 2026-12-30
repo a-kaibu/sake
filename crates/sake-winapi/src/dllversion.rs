@@ -3,14 +3,13 @@
 //! Windows 実機 (guest/shlmisc.golden の shlwapi.dll・comctl32.dll): cbSize が 20 (DLLVERSIONINFO) か 32 (DLLVERSIONINFO2) なら
 //! 埋めて S_OK、他は E_INVALIDARG で何も書かない。cbSize は変えない。最後のエラーも変えない。
 
+use crate::guest::{Guest, Va};
+use crate::step::{Answer, Halt};
+
 #[cfg(kani)]
 mod proofs;
-
-use sake_kernel32_core::counts::Halves16;
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::ctx::{Ctx, DllState};
+#[cfg(test)]
+mod tests;
 
 /// DLLVERSIONINFO の大きさ。
 const SIZE: u32 = 20;
@@ -34,11 +33,11 @@ pub struct DllVersion {
 ///
 /// # 契約
 /// - 拒む: 20 と 32 の他の大きさは `None`
-/// - 後: 版の上、版の下、建ての番号、`platform` の 4 語。32 なら続けて dwFlags の 0 と、版の 4 語を上から詰めた ullVersion @kani(dll_version_words) @test(sake::guests shlmisc::the_default_host_matches_windows)
+/// - 後: 版の上、版の下、建ての番号、`platform` の 4 語。32 なら続けて dwFlags の 0 と、版の 4 語を上から詰めた ullVersion @kani(dll_version_words) @test(sake-winapi::dllversion tests::only_the_two_sizes_are_filled) @test(sake::guests shlmisc::the_default_host_matches_windows)
 fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
     let [major, minor, build, qfe] = version.file;
-    let high = Halves16 { high: major, low: minor }.word();
-    let low = Halves16 { high: build, low: qfe }.word();
+    let high = u32::from(major) << 16 | u32::from(minor);
+    let low = u32::from(build) << 16 | u32::from(qfe);
     let words = [u32::from(major), u32::from(minor), u32::from(build), version.platform, 0, low, high];
     match size {
         SIZE => Some((words, 4)),
@@ -50,18 +49,12 @@ fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
 /// 版が `version` の DLL の DllGetVersion(`info`)。
 ///
 /// # 契約
-/// - 拒む: kome の失敗は `End`。読み書きできない構造体はアクセス違反の答え
-/// - 後: [`words`] の語を cbSize の後ろに書いて S_OK。拒む大きさは何も書かずに E_INVALIDARG @test(sake::guests shlmisc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D>, Va, DllVersion) -> Result<Reply, End>)]
-pub fn answer<D: DllState>(ctx: &mut Ctx<'_, '_, D>, info: Va, version: DllVersion) -> Result<Reply, End> {
-    let size = match ctx.read_or_raise::<u32>(info)? {
-        Ok(size) => size,
-        Err(raise) => return Ok(raise),
-    };
-    let Some((words, count)) = words(size, version) else { return Ok(Reply::Return(E_INVALIDARG)) };
+/// - 拒む: 読み書きできない構造体はアクセス違反
+/// - 後: [`words`] の語を cbSize の後ろに書いて S_OK。拒む大きさは何も書かずに E_INVALIDARG @test(sake-winapi::dllversion tests::only_the_two_sizes_are_filled) @test(sake::guests shlmisc::the_default_host_matches_windows)
+pub fn dll_get_version(guest: &mut Guest<'_>, info: Va, version: DllVersion) -> Result<Answer, Halt> {
+    let size = u32::from_le_bytes(guest.read(info)?);
+    let Some((words, count)) = words(size, version) else { return Ok(Answer::new(E_INVALIDARG)) };
     let bytes: Vec<u8> = words.iter().take(count).flat_map(|word| word.to_le_bytes()).collect();
-    match ctx.write_or_raise(info.wrapping_add(4), &bytes)? {
-        Ok(()) => Ok(Reply::Return(S_OK)),
-        Err(raise) => Ok(raise),
-    }
+    guest.write(Va::new(info.get().wrapping_add(4)), &bytes)?;
+    Ok(Answer::new(S_OK))
 }

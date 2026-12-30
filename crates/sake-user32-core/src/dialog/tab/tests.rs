@@ -1,8 +1,6 @@
 //! ダイアログの項目の並びの性質の試験。
 
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::Rect;
@@ -73,13 +71,12 @@ proptest! {
             windows.open(&mut surfaces, hwnd, window(Family::Child { parent: dialog, id }, Vec::new()));
         }
         let mut bytes = sake_ordered::BTreeMap::new();
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let at = from.index(hwnds.len());
         let one = *hwnds.get(at).unwrap();
-        prop_assert_eq!(get_dlg_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::new(&mut bytes, process) }, (dialog, Number(u32::try_from(at).unwrap().saturating_add(100)))).unwrap().value, one.0);
+        prop_assert_eq!(get_dlg_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::sole(&mut bytes) }, (dialog, Number(u32::try_from(at).unwrap().saturating_add(100)))).unwrap().value, one.0);
         let step = if previous { hwnds.len().saturating_sub(1) } else { 1 };
         let beside = *hwnds.iter().cycle().nth(at.saturating_add(step)).unwrap();
-        let answered = get_next_dlg_tab_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::new(&mut bytes, process) }, (dialog, one, Bool32(u32::from(previous)))).unwrap();
+        let answered = get_next_dlg_tab_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::sole(&mut bytes) }, (dialog, one, Bool32(u32::from(previous)))).unwrap();
         prop_assert_eq!(answered.value, beside.0);
     }
 }
