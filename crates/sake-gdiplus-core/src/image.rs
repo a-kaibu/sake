@@ -3,6 +3,8 @@
 pub mod calls;
 pub mod create;
 pub mod leave;
+pub mod lock;
 pub mod pixel;
 pub mod sole;
+pub mod turn;
 pub mod sheets;

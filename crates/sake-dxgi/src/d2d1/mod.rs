@@ -14,7 +14,7 @@ use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake_vector::{blend, color, figure, form, image, matrix, paint, path, picture, queue, ramp, scene, stroke};
+use sake_vector::{blend, color, figure, form, image, matrix, paint, path, picture, queue, ramp, stroke};
 mod bitmap;
 mod brush;
 pub mod cases {
@@ -26,6 +26,7 @@ mod context;
 mod dc;
 mod device;
 mod draw;
+mod frames;
 mod factory;
 mod figures;
 pub(crate) mod needs;
@@ -76,8 +77,6 @@ pub enum Next {
     Text(text::Step),
     /// DrawText と DrawTextLayout の呼ぶ方法。
     Layout(layout::Step),
-    /// 描画先の WIC のビットマップの方法。
-    Target(wictarget::Step),
 }
 
 impl sake::win::leaf::Continues for D2d1 {
@@ -86,7 +85,6 @@ impl sake::win::leaf::Continues for D2d1 {
             Next::Wic(step) => wic::returned(ctx, step, result, contents),
             Next::Text(step) => text::returned(ctx, step, result, contents),
             Next::Layout(step) => layout::returned(ctx, step, result, contents),
-            Next::Target(step) => wictarget::returned(ctx, step, result, contents),
         }
     }
 }

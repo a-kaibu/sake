@@ -54,7 +54,7 @@ pub(super) fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Cont
 /// - 後: `ask` の答え。拒まれた誤りは文脈が覚える @test(sake::guests gltexname::the_default_host_matches_windows)
 pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context, &mut Shared) -> Result<T, GlError>) -> Option<T> {
     let thread = ctx.thread();
-    let (state, shared) = ctx.dll_mut().current_state(thread)?;
+    let (state, shared) = ctx.dll_mut().driver.current_state(thread)?;
     match ask(state, shared) {
         Ok(answer) => Some(answer),
         Err(error) => {
@@ -73,7 +73,7 @@ pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut
 fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
     let thread = ctx.thread();
     fitted(ctx)?;
-    let Stage { context, shared, frame } = ctx.dll_mut().stage(thread)?;
+    let Stage { context, shared, frame } = ctx.dll_mut().driver.stage(thread)?;
     let look = match framebuffer::blank(context, shared) {
         Some(offscreen) => offscreen.look(),
         None => frame.look(),

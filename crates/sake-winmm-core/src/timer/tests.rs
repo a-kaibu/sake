@@ -1,4 +1,4 @@
-use kome::{AddrWidth, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start};
+use kome::{Kernel, SignalMode, SignalSpec, Start};
 use proptest::prelude::*;
 use sake_kernel32_core::handles::Signal;
 use sake_kernel32_core::handles::rights::{Kind, Rights};
@@ -42,9 +42,7 @@ struct Bench {
 }
 
 fn bench() -> Bench {
-    let (mut kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
-    let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap();
-    let thread = kernel.create_thread(process, Start::Ready).unwrap().0;
+    let (mut kernel, process, thread) = crate::testing::kernel();
     let caller = kernel.create_thread(process, Start::Ready).unwrap().0;
     let wake = kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)).unwrap();
     let idle = kernel.create_object(process, SignalSpec::new(SignalMode::Keep, 1).starting_at(1)).unwrap();

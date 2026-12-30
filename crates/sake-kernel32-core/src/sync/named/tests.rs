@@ -6,8 +6,8 @@ use sake_winapi::guest::Va;
 use super::*;
 use crate::testing::Bytes;
 
-pub(super) struct World {
-    pub(super) bytes: Bytes,
+pub(crate) struct World {
+    pub(crate) bytes: Bytes,
     handles: Handles,
     objects: Objects,
     kernel: Kernel,

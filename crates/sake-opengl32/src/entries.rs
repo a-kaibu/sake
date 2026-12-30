@@ -19,7 +19,9 @@ use super::uniforms;
 use super::glsl::{gl_compile_shader, glsl};
 use super::{borrowed, multi};
 
-use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
+use super::{attributes, extensions::blit_order};
+use super::contexts::wgl;
+use sake_gl::driver::calls as wgl_calls;
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
 pub static ENTRIES: [Api; 216] = [
@@ -28,7 +30,7 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
     api!(Opengl32, "SetPixelFormat", borrowed::set_pixel_format),
     api!(Opengl32, "SwapBuffers", borrowed::swap_buffers),
-    api!(Opengl32, "glAddSwapHintRectWIN", gl_add_swap_hint_rect),
+    api!(Opengl32, "glAddSwapHintRectWIN", narrow pure(wgl) wgl_calls::add_swap_hint_rect),
     api!(Opengl32, "glColorSubTableEXT", narrow pure(view) table::color_sub_table),
     api!(Opengl32, "glColorTableEXT", narrow pure(view) table::color_table),
     api!(Opengl32, "glDrawRangeElementsWIN", narrow step(view) Issue<draw::DrawRangeElements>),

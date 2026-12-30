@@ -11,10 +11,9 @@ use sake_winapi::args::{Color, Coord, GpImage};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use crate::image::calls::State;
-use crate::image::leave::lost;
-use crate::image::sole::{Job, Splitting, begin, finish, place};
-use crate::objects::{answer, held, rows};
+use crate::image::calls::{State, keyed};
+use crate::image::sole::{Job, Waiting, begin, finish, place};
+use crate::objects::{answer, rows};
 
 /// パレットの色の数の最大。
 const MOST_COLORS: u32 = 256;
@@ -54,11 +53,8 @@ pub fn get_pixel(mut state: State<'_>, (image, x, y, out): (GpImage, Coord, Coor
     if out.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    let sheet = match held(state.images, image.0)? {
-        Ok(found) => match state.sheets.held.get(&found.sheet) {
-            Some(sheet) => sheet,
-            None => return Err(Halt::Broken(lost())),
-        },
+    let sheet = match keyed(state.images, state.sheets, image.0)? {
+        Ok((_, sheet)) => sheet,
         Err(status) => return Ok(answer(status)),
     };
     if sheet.loan.is_some() {
@@ -84,13 +80,13 @@ impl Operation for PutPixel {
     type Args = (GpImage, Coord, Coord, Color);
     type State<'a> = State<'a>;
     type Ask = Allocate;
-    type Next = Splitting;
+    type Next = Waiting;
 
-    fn start(state: State<'_>, (image, x, y, color): Self::Args) -> Result<Step<Allocate, Splitting>, Halt> {
+    fn start(state: State<'_>, (image, x, y, color): Self::Args) -> Result<Step<Allocate, Waiting>, Halt> {
         begin(state, image.0, Job::Pixel { x: x.0.cast_unsigned(), y: y.0.cast_unsigned(), color: color.0 })
     }
 
-    fn resume(state: State<'_>, next: Splitting, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Splitting>, Halt> {
+    fn resume(state: State<'_>, next: Waiting, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Waiting>, Halt> {
         finish(state, next, reply)
     }
 }
@@ -106,9 +102,9 @@ impl Operation for SetPalette {
     type Args = (GpImage, Va);
     type State<'a> = State<'a>;
     type Ask = Allocate;
-    type Next = Splitting;
+    type Next = Waiting;
 
-    fn start(mut state: State<'_>, (image, palette): Self::Args) -> Result<Step<Allocate, Splitting>, Halt> {
+    fn start(mut state: State<'_>, (image, palette): Self::Args) -> Result<Step<Allocate, Waiting>, Halt> {
         if image.0 == 0 || palette.get() == 0 {
             return Ok(Step::Done(answer(Status::InvalidParameter)));
         }
@@ -120,7 +116,7 @@ impl Operation for SetPalette {
         begin(state, image.0, Job::Palette { flags, colors })
     }
 
-    fn resume(state: State<'_>, next: Splitting, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Splitting>, Halt> {
+    fn resume(state: State<'_>, next: Waiting, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Waiting>, Halt> {
         finish(state, next, reply)
     }
 }

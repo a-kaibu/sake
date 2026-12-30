@@ -14,12 +14,13 @@ use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::image::view;
 use sake_gdiplus_core::image::create;
+use sake_gdiplus_core::image::turn::{Side, reads_as, turn_area};
+use sake::win::step::{Guest, halted};
 use sake_gdiplus_rules::pixel::convert::Way;
 use sake_gdiplus_rules::pixel::over::{Background, Over};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Plane};
-use crate::image::turn::{self, Side};
 use crate::needs;
 use crate::objects;
 use crate::status::{Answer, Status};
@@ -67,14 +68,16 @@ fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background)
         Ok(sheet) => (sheet.plane, sheet.palette.clone()),
         Err(status) => return Ok(status.reply()),
     };
-    if !turn::reads_as(PixelFormat::Pargb32, (plane.format, &palette)) {
+    if !reads_as(PixelFormat::Pargb32, (plane.format, &palette)) {
         return Ok(Status::InvalidParameter.reply());
     }
     let (handle, bits) = needs::section(ctx, API, (plane.width, plane.height))?;
     let copy = Plane::upended(Size { width: plane.width, height: plane.height }, bits.get());
     let sides = (&Side { plane, corner: (0, 0), palette }, &Side { plane: copy, corner: (0, 0), palette: Palette::default() });
-    if let Err(reply) = turn::turn_area(ctx, Way::Read, sides, (plane.width, plane.height))? {
-        return Ok(reply);
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    if let Err(halt) = turn_area(&mut Guest::new(env, process), Way::Read, sides, Size { width: plane.width, height: plane.height }) {
+        return halted(API, ctx.at(), halt);
     }
     let laid = lay_over(ctx, &copy, background.0)?;
     if let Err(reply) = ctx.or_raise(laid) {

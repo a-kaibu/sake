@@ -21,20 +21,21 @@ pub(crate) mod checks;
 mod open;
 mod defdlg;
 use sake_user32_core::template::Styles;
-use sake_user32_core::insets::{fits, placed};
+use sake_user32_core::insets::placed;
 pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::Hinstance;
-use sake_user32_core::dialog::proc::{DefDlgProcA, DefDlgProcW, first_tab_stop};
+use sake_user32_core::dialog::proc::{DefDlgProcA, DefDlgProcW};
+use sake_user32_core::dialog::begin as plan;
 pub(super) mod items;
 pub(crate) mod modal;
 mod end;
 pub(crate) use end::finish_dialog;
 pub(crate) mod show;
 pub(crate) use self::show::painted;
-pub use sake_user32_core::dialog::{Base, Units, centered, to_pixels};
+pub use sake_user32_core::dialog::{Base, Units, to_pixels};
 use sake::win::kernel32::codepage::ansi;
 use sake_user32_core::dialog::font_height;
 pub(super) mod message;
@@ -57,12 +58,11 @@ use sake::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, SystemClass};
 use super::Encoding;
-use super::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
 mod child;
+mod initialized;
 pub(super) mod children;
 use super::{Family, Hwnd, Life, Rect, Role};
-use sake_user32_core::placing::Placing;
-use sake_user32_core::dialog::window::{DS_ABSALIGN, DS_CENTER, TemplateStyle, created, frame_bits, kept_frame};
+use sake_user32_core::dialog::window::{TemplateStyle, created, frame_bits, kept_frame};
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
@@ -342,13 +342,12 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
     let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
-    let (instance, owner, dlgproc, param, mode, wide) = (*instance, *owner, *dlgproc, *param, *mode, *wide);
+    let (instance, dlgproc, param, mode, wide) = (*instance, *dlgproc, *param, *mode, *wide);
     const API: &str = "DialogBoxParamA";
     let style = template.style;
     if style & super::family::WS_CHILD != 0 {
         return child::create(ctx, opening);
     }
-    let center = style & DS_CENTER != 0;
     let (handle, units) = template_font(ctx, template)?;
     let upper = frame_bits(style);
     let [_, _, width, height] = to_pixels(Units { x: 0, y: 0, cx: i32::from(template.units.cx), cy: i32::from(template.units.cy) }, base(units));
@@ -360,39 +359,28 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     };
     let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, Styles { style: frame_style, ex_style: frame_ex }, false)?;
     let outer = insets.outer(Size { width, height });
-    let (outer_width, outer_height) = (outer.width, outer.height);
     let work = super::spi::work_area(ctx.dll().desktop.screen()).ok_or(state("作業の領域"))?;
-    if !fits(outer, work) {
-        return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
-    }
-    let (left, top) = if center {
-        let left = centered(work.left..work.right, outer_width).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
-        let top = centered(work.top..work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
-        (left, top)
-    } else {
-        // DS_CENTER の無いダイアログは、持ち主のクライアントの左上から (持ち主が無いか DS_ABSALIGN なら画面の左上から) 置く。
-        let origin = match owner.filter(|_| style & DS_ABSALIGN == 0) {
-            Some(owner) => {
-                let client = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.client();
-                Point { x: client.left, y: client.top }
-            }
-            None => Point { x: 0, y: 0 },
-        };
-        let placing = Placing {
-            origin,
-            units: Point { x: i32::from(template.units.x), y: i32::from(template.units.y) },
-            base: Size { width: units.0, height: units.1 },
-            outer: Size { width: outer_width, height: outer_height },
-            work,
-        };
-        let corner = placing.corner().ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
-        (corner.x, corner.y)
+    let owner_at = match *owner {
+        Some(owner) => {
+            let client = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.client();
+            Some(Point { x: client.left, y: client.top })
+        }
+        None => None,
     };
-    let window = placed(Point { x: left, y: top }, outer);
+    let at = plan::position(plan::Spot {
+        style,
+        owner: owner_at,
+        units: Point { x: i32::from(template.units.x), y: i32::from(template.units.y) },
+        base: Size { width: units.0, height: units.1 },
+        outer,
+        work,
+    })
+    .map_err(|case| unsupported(API, case))?;
+    let window = placed(at, outer);
     let client = insets.inner(window);
     let made = created(Styles { style: frame_style, ex_style: frame_ex }, TemplateStyle(style));
     let disabled = match mode {
-        Mode::Modal => owner,
+        Mode::Modal => *owner,
         Mode::Modeless => None,
     };
     let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
@@ -419,15 +407,9 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 fn init(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
     let style = ctx.dll().dialogs.get(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0.style;
-    // 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず、WM_INITDIALOG の wParam は 0。
-    let first = if style & super::family::WS_CHILD == 0 {
-        first_tab_stop(&ctx.dll().windows, hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
-    } else {
-        0
-    };
-    let param = modal(ctx.dll(), hwnd).map(|modal| modal.param).absent(Absent::NotFound, 0);
+    let init = plan::initial(ctx.dll(), hwnd, style).map_err(|case| unsupported(API, case))?;
     let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
-    control::send_dialog(ctx, own, WM_INITDIALOG, first, param, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
+    control::send_dialog(ctx, own, WM_INITDIALOG, init.wparam, init.lparam, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
 }
 
 /// DialogBoxParamA の続き: 戻ってきたメッセージ `step` の答え `result` を受けて次を送る。
@@ -448,36 +430,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
         DialogStep::Font => children::fill(ctx, hwnd, 0),
         DialogStep::ItemFont => children::ask_code(ctx, hwnd),
         DialogStep::ItemCode => children::resumed(ctx, hwnd, result),
-        DialogStep::Init => {
-            let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
-            // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。
-            if result != 0 && mode == Mode::Modal {
-                let focus = first_tab_stop(&ctx.dll().windows, hwnd);
-                modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
-            }
-            // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする
-            // (Windows 実機 guest/dlgcombo.golden・dlgowner.golden)。riched32.dll を先に読み込んでいればしない (dlgfirst.golden)。
-            let rich = super::needs::table_loaded(ctx, "riched32");
-            if ctx.dll_mut().local.metrics.first_dialog(rich) {
-                ctx.set_last_error(WinError::SUCCESS)?;
-            }
-            let child = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::family::WS_CHILD != 0);
-            if child {
-                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0;
-                return child::show(ctx, thread, hwnd, template.style & WS_VISIBLE != 0);
-            }
-            let state_now = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
-            if state_now.mode == Mode::Modeless {
-                let asked = result != 0 && state_now.ended.is_none();
-                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0;
-                return show::modeless(ctx, thread, hwnd, asked, template.style & WS_VISIBLE != 0);
-            }
-            if state_now.ended.is_none() {
-                return show::start(ctx, thread, hwnd);
-            }
-            let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
-            control::send_dialog(ctx, own, WM_CHANGEUISTATE, UIS_INITIALIZE, 0, UserThen::Dialog { hwnd, step: DialogStep::UiState }.then())
-        }
+        DialogStep::Init => initialized::initialized(ctx, thread, hwnd, result),
         DialogStep::Dispatched => modal::next(ctx, thread, hwnd),
         DialogStep::UiState => {
             let ended = modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).ok_or(state("終わったダイアログの値が無い"))?;

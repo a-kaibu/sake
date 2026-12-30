@@ -10,50 +10,12 @@
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::args::{Ansi, TextIn, Wide};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::namespace::read;
 use sake_kernel32_core::sync::named::NameAt;
 
 pub(crate) use sake_kernel32_core::sync::named::Name;
-
-/// 名前の引数の番地と、その文字の種類。A 版の番地を W 版の文字として読むことはできない。
-#[derive(Clone, Copy, Debug)]
-pub enum NameIn {
-    /// 既定の ANSI コードページの文字列。
-    Ansi(TextIn<Ansi>),
-    /// UTF-16 の文字列。
-    Wide(TextIn<Wide>),
-}
-
-impl From<TextIn<Ansi>> for NameIn {
-    fn from(name: TextIn<Ansi>) -> Self {
-        NameIn::Ansi(name)
-    }
-}
-
-impl From<TextIn<Wide>> for NameIn {
-    fn from(name: TextIn<Wide>) -> Self {
-        NameIn::Wide(name)
-    }
-}
-
-/// 名前の引数 `name` を読む。
-///
-/// # 契約
-/// - 拒む: [`read_name`] と [`read_name_wide`] の拒むもの
-/// - 後: 文字の種類の読み方の答え @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-impl NameIn {
-    /// 番地と文字の幅。
-    pub(crate) const fn at(self) -> NameAt {
-        match self {
-            NameIn::Ansi(name) => NameAt::Ansi(name.va()),
-            NameIn::Wide(name) => NameAt::Wide(name.va()),
-        }
-    }
-}
 
 /// 写像の名前 (既定の ANSI コードページ) を読む。
 ///

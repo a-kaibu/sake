@@ -1,6 +1,6 @@
 //! 描く方法 (Clear、FillRectangle、DrawBitmap、切り抜き) と、描いた物をウィンドウへ見せる仕事。
 //!
-//! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
+//! 誤りは返さず、初めの一つを [`sake_vector::scene::Scene`] が覚える。
 
 use sake_vector::color::Route;
 use sake_vector::ramp::Mix;

@@ -12,6 +12,7 @@ use crate::testing::{BASE, Mapped, PLACES};
 
 mod gradient;
 mod line;
+mod make;
 mod sharing;
 mod solid;
 
