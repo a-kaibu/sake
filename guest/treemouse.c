@@ -417,6 +417,38 @@ static void scrolls(HWND parent) {
     close_tree(parent);
 }
 
+/* キーの操作が親へ知らせる UI の状態 (WM_CHANGEUISTATE) を、キーと今の状態ごとに調べる。 */
+static void cues(HWND parent) {
+    static const UINT keys[10] = {0x28u, 0x28u, 0x26u, 0x09u, 0x1Bu, 0x41u, 0x20u, 0x10u, 0x12u, 0x25u};
+    int round;
+    for (round = 0; round < 2; round++) {
+        int at;
+        open(parent, 0x0007u);
+        SetFocus(tree);
+        pump();
+        for (at = 0; at < 10; at++) {
+            put("cue:");
+            field("round", (DWORD)round);
+            field("key", keys[at]);
+            field("state", (DWORD)SendMessageA(tree, 0x0129u, 0, 0));
+            field("parent", (DWORD)SendMessageA(parent, 0x0129u, 0, 0));
+            put("\r\n");
+            logging = TRUE;
+            SendMessageA(tree, 0x0100u, keys[at], 0);
+            SendMessageA(tree, 0x0101u, keys[at], 0);
+            logging = FALSE;
+        }
+        put("cue.other:\r\n");
+        logging = TRUE;
+        SendMessageA(tree, 0x0102u, 0x61u, 0);
+        SendMessageA(tree, 0x0104u, 0x41u, 0);
+        logging = FALSE;
+        close_tree(parent);
+        /* 二巡目は親の状態を隠した形へ戻してから問う。 */
+        SendMessageA(parent, 0x0128u, 0x00030001u, 0);
+    }
+}
+
 void entry(void) {
     HWND parent;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -436,6 +468,8 @@ void entry(void) {
     tall(parent);
     put("== scrolls\r\n");
     scrolls(parent);
+    put("== cues\r\n");
+    cues(parent);
     put("treemouse: end\r\n");
     ExitProcess(42);
 }

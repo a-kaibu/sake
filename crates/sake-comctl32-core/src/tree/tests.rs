@@ -218,7 +218,7 @@ proptest::proptest! {
     fn a_drag_leaves_the_square(x in -100..100_i32, y in -100..100_i32, dx in -20..20_i32, dy in -20..20_i32) {
         let down = Point { x, y };
         let at = Point { x: x.saturating_add(dx), y: y.saturating_add(dy) };
-        proptest::prop_assert_eq!(dragged(down, at), dx.abs() > 4 || dy.abs() > 4);
+        proptest::prop_assert_eq!(dragged(down, at), !((-4..4).contains(&dx) && (-4..4).contains(&dy)));
     }
 }
 
