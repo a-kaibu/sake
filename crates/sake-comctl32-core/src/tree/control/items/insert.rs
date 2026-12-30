@@ -23,7 +23,8 @@ pub struct Pending {
 
 /// TVM_INSERTITEMA: TVINSERTSTRUCTA を読み、名前の幅を測る。
 pub(super) fn read_insert(mut state: View<'_>, message: Message) -> Stepped {
-    let [parent, after, item @ ..] = words::<12>(&mut state.guest, message.lparam)?;
+    let [parent, after] = words::<2>(&mut state.guest, message.lparam)?;
+    let item = words::<10>(&mut state.guest, message.lparam.wrapping_add(8))?;
     let item = Item::from_words(item);
     let control = held(state.trees, message.hwnd)?;
     let parent = if parent == 0 || parent == ROOT { None } else { Some(ItemId(parent)) };

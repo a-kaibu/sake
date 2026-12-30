@@ -34,13 +34,26 @@ fn found(tree: &Tree, typed: &[u8]) -> Option<ItemId> {
     let rows = tree.rows();
     let at = tree.caret().and_then(|caret| rows.iter().position(|row| *row == caret));
     let start = at.map(|at| at.saturating_add(usize::from(typed.len() == 1))).absent(Absent::Unset, 0);
-    let (before, after) = rows.split_at_checked(start.min(rows.len()))?;
-    after.iter().chain(before).copied().find(|row| {
-        tree.node(*row).is_some_and(|node| match &node.content.text {
-            Text::Held(text) => text.get(..typed.len()).is_some_and(|head| head.eq_ignore_ascii_case(typed)),
-            Text::Asked => false,
-        })
-    })
+    let start = start.min(rows.len());
+    for step in 0..rows.len() {
+        let at = start.saturating_add(step).checked_rem(rows.len())?;
+        let row = *rows.get(at)?;
+        if named(tree, row, typed) {
+            return Some(row);
+        }
+    }
+    None
+}
+
+/// 名前が `typed` で始まるか (ASCII の大文字と小文字は同じ)。
+fn named(tree: &Tree, row: ItemId, typed: &[u8]) -> bool {
+    let Some(node) = tree.node(row) else {
+        return false;
+    };
+    match &node.content.text {
+        Text::Held(text) => text.get(..typed.len()).is_some_and(|head| head.eq_ignore_ascii_case(typed)),
+        Text::Asked => false,
+    }
 }
 
 /// WM_CHAR。焦点が無ければ 1、あれば打った字を足して探して 0。
