@@ -100,6 +100,10 @@ impl Table for NoGdi {
     fn standard_space(&self) -> Hgdi {
         Hgdi(1)
     }
+
+    fn halftone_palette(&self, _: Hgdi) -> bool {
+        false
+    }
 }
 
 /// 絵 1 (2 四方、番地 BASE) を描く元、絵 2 (4 四方、番地 BASE + 64) を描く先にする。描く先 1 は絵 2。

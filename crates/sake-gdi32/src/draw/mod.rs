@@ -24,10 +24,8 @@ mod trace;
 #[cfg(kani)]
 mod proofs;
 
-pub(super) use self::blend::{gdi_alpha_blend, gdi_transparent_blt};
-pub use self::blend::{alpha_blend, over, transparent_blt};
-pub(super) use self::blit::*;
-pub use self::blit::fill_gradient;
+pub use self::blend::{alpha_blend, fill_gradient, over, transparent_blt};
+use self::blit::blit;
 pub use self::dib_blit::stretch_di_bits;
 pub(super) use self::clip::*;
 pub(super) use self::curve::*;
