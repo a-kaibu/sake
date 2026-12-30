@@ -23,7 +23,7 @@ pub static APIS: [Api; 1] = [
 ];
 
 pub use sake_user32_core::window::DESKTOP;
-pub(super) use sake_user32_core::desktop_window::{DESKTOP_ATOM, DESKTOP_STYLE};
+pub(super) use sake_user32_core::desktop_window::DESKTOP_STYLE;
 /// 最初のウィンドウのハンドル。
 const FIRST_HWND: u32 = 0x0001_0002;
 /// GWL_STYLE。
