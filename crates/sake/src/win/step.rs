@@ -8,6 +8,7 @@
 //! 頼み ([`Ask`]) の運び方は [`Carry`] に一度だけ書く。止まった関数の続きは、表の行と一緒に [`Resume`] にして、手続きの戻り ([`Then::Step`]) か
 //! スレッドの待ち ([`wait`]) に積む。その場で済んだ頼みは、続きを積まずに次の一手へ進む。
 
+mod never;
 mod alloc;
 mod called;
 mod columns;
@@ -137,16 +138,6 @@ pub trait Carry<D: DllState>: Ask + Sized {
     ///
     /// 届いたものが頼みと違う。
     fn received(arrived: Arrived<'_>) -> Result<Self::Reply, End>;
-}
-
-impl<D: DllState> Carry<D> for core::convert::Infallible {
-    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, _: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
-        match self {}
-    }
-
-    fn received(_: Arrived<'_>) -> Result<Self::Reply, End> {
-        Err(crate::win::state("何も頼まない関数に答えが届いた"))
-    }
 }
 
 /// 表の行の続きの進め方。
