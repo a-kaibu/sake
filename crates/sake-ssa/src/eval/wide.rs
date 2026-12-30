@@ -93,6 +93,11 @@ pub trait Guest: Isa<Word = u64> {
     /// # 契約
     /// - 後: statepoint のフラグの値と同じ形の、`cpu` のフラグ @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
     fn flags(cpu: &Self::Cpu) -> u64;
+    /// フラグを `flags` にした状態。
+    ///
+    /// # 契約
+    /// - 後: `cpu` のフラグだけを `flags` (statepoint のフラグの値と同じ形) にした状態 @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
+    fn with_flags(cpu: Self::Cpu, flags: u64) -> Self::Cpu;
 }
 
 /// `cpu` からブロックを実行する。メモリは `bus` を通して読み書きし、書き込みのたびに `rewritten(bus)` を問う。
@@ -128,11 +133,11 @@ pub fn eval_watched<M: Guest, B: Bus<Addr64>>(block: &Block<M>, cpu: &M::Cpu, bu
         }
         machine.compute(step.range().end, |input| M::input(cpu, input))?;
         now = M::after(cpu, step.after(), &machine)?;
+        // 遅延したフラグがある statepoint のフラグは、その形が作る値である (statepoint の値は使わない)。
         if let Some(lazy) = step.lazy() {
             let prior = u32::try_from(machine.value(lazy.prior)?).map_err(|_| BROKEN)?;
-            if u64::from(lazy.op.flags(machine.value(lazy.a)?, machine.value(lazy.b)?, prior)) != M::flags(&now) {
-                return Err(Refused::Lazy);
-            }
+            let flags = lazy.op.flags(machine.value(lazy.a)?, machine.value(lazy.b)?, prior);
+            now = M::with_flags(now, u64::from(flags));
         }
         if changed {
             return Ok(Ran { steps: done.saturating_add(1), cpu: now, left: false, rewritten: true });

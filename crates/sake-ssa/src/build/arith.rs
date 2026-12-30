@@ -164,7 +164,7 @@ impl<M: Isa> Builder<M> {
     }
 
     /// `width` に切った `a`・`b` と、`(a op b) op carry` を `width` に切った結果。
-    pub(super) fn carried(&mut self, op: Bin, width: impl Breadth, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
+    pub(crate) fn carried(&mut self, op: Bin, width: impl Breadth, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
         let a = self.bin_c(Bin::And, a, width.cover());
         let b = self.bin_c(Bin::And, b, width.cover());
         let once = self.bin(op, a, b);

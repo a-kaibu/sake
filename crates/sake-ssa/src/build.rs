@@ -18,6 +18,7 @@ mod arith;
 mod shift;
 pub(crate) use self::shift::{Shift3};
 mod cond;
+pub(crate) use self::cond::cond_lazy;
 
 /// 命令の幅。値は幅の中に収まり、上は 0。
 pub(crate) trait Breadth: Copy {

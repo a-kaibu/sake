@@ -133,7 +133,8 @@ impl<M: Target> Writer<'_, M> {
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
         let mut moves: Vec<(Value, u32)> = changes(block, step).into_iter().map(|(input, value)| (value, self.entry_local(input))).collect();
         let flags = self.entry_local(M::Input::FLAGS);
-        let op = match flags_write(block, step) {
+        let write = flags_write(block, step);
+        let op = match write {
             FlagsWrite::Unchanged => None,
             FlagsWrite::Lazy(form) if !full => {
                 moves.extend([form.a, form.b].into_iter().zip(lazy::<M>()));
@@ -147,8 +148,22 @@ impl<M: Target> Writer<'_, M> {
                 Some(0)
             }
         };
-        for (value, _) in &moves {
-            self.value(*value);
+        // full で遅延した形のとき、欄の値は形を env.compute で作ったもの (形の値は statepoint の値でないので、積む順の位置だけ合わせる)。
+        let reconstruct = match write {
+            FlagsWrite::Lazy(form) if full => Some(form),
+            FlagsWrite::Lazy(_) | FlagsWrite::Unchanged | FlagsWrite::Value(_) => None,
+        };
+        for (at, (value, _)) in moves.iter().enumerate() {
+            match reconstruct.filter(|_| at == moves.len().saturating_sub(1)) {
+                Some(form) => {
+                    self.op(Instruction::I32Const(form.op.code().saturating_add(super::far::FLAGS).cast_signed()));
+                    self.value(form.a);
+                    self.value(form.b);
+                    self.value(form.prior);
+                    self.op(Instruction::Call(super::writer::COMPUTE));
+                }
+                None => self.value(*value),
+            }
         }
         for (_, local) in moves.iter().rev() {
             self.op(Instruction::LocalSet(*local));

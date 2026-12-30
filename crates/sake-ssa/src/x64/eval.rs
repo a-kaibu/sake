@@ -100,4 +100,9 @@ impl Guest for X64 {
     fn flags(cpu: &Cpu) -> u64 {
         u64::from(cpu.flags.bits())
     }
+
+    fn with_flags(mut cpu: Cpu, flags: u64) -> Cpu {
+        cpu.flags = Flags::from_bits(u32::try_from(flags).unwrap_or(0));
+        cpu
+    }
 }

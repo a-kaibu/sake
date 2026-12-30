@@ -67,7 +67,9 @@ fn x64_blocks_and_their_rewrites_match_the_reference() {
     let tally = sweep(block, 0..6000, |seed| length(seed, 16), |case, steps| seen.extend(instructions(case, steps).iter().flat_map(names)));
     let [lifted, kept, completed, left, rewritten, branches] = tally;
     assert!(completed > 20_000 && left > 200 && rewritten > 20 && branches > 200, "偏っている: {tally:?}");
-    assert!(kept.wrapping_mul(3) < lifted.wrapping_mul(2), "値 {lifted} 個が {kept} 個にしか減らない");
+    // 遅延した形が通貨になってから、持ち上げは簡約の消せる式を出さない: 率ではなく絶対数で見る
+    // (遅延した形の前は 1,299,955 が 835,023 だった)。
+    assert!(kept.wrapping_mul(4) < lifted.wrapping_mul(3), "値 {lifted} 個が {kept} 個にしか減らない");
     let kinds = [
         "Alu", "Test", "Mov", "MovExtend", "Lea", "Xchg", "Unary", "MulDiv", "Imul", "Shift", "DoubleShift", "Bit", "BitScan", "Bswap", "Xadd", "Cmpxchg", "Setcc", "Cmov", "Push", "Pop", "Leave",
         "Lahf", "Sahf", "Flag", "Extend", "SignSplit", "Xlat", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop",

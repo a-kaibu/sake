@@ -2,7 +2,7 @@
 //! XMM・x87・MMX の見通し。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_ssa::demand::{ALL, FlagsWrite, demand_at, flags_write, state_uses};
+use sake_ssa::demand::{ALL, FlagsWrite, demand_at, flags_write, materialized_uses, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
@@ -90,7 +90,7 @@ fn fault_uses(block: &Block) -> Vec<u8> {
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
     let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
-    let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
+    let value = block.steps.last().filter(|_| full).into_iter().flat_map(|last| materialized_uses(block, last).into_iter().flatten());
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(Value::at)
         .map(|target| demand_at(block, effects.chain(exits).chain(value), target)).absent(Absent::Omitted, 0)
 }
@@ -133,7 +133,7 @@ impl<'a> Sketch<'a> {
         let roots = |terminal: Option<Value>| state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
             .chain(last.after().regs.contains(&eip).then_some(eip))
             .chain(terminal)
-            .chain(full.then_some(last.after().flags));
+            .chain(if full { materialized_uses(block, &last).into_iter().flatten().map(|(value, _)| value).collect::<Vec<_>>() } else { Vec::new() });
         let mut main = alloc_flags(block.nodes.len());
         reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots(leaves)), &mut main);
         // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。

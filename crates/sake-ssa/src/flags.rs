@@ -1,4 +1,9 @@
 //! 一つの命令の持ち上げの途中のフラグと、フラグを変える命令の式。32 ビットと 64 ビットの x86 が同じものを使う。
+//!
+//! フラグは**遅延した形**が通貨: ADD・SUB・論理演算の後は、状態フラグの式を作らず演算と引数だけを覚える
+//! ([`Rep::Lazy`])。式を作るのは、使う所 (条件・CF の読み出し・遅延できない書き込みの前の値) で、使う
+//! ビットだけをその場で作る。statepoint の EFLAGS の値は、遅延した形があるとき意味を持たない (eval は
+//! 形が作る値を使う) ので、覚えた形の前の値を指すだけにする。
 
 use sake_cpu::Flags;
 use sake_cpu::alu::Cond;
@@ -6,80 +11,210 @@ use sake_cpu::inst::{Alu, FlagOp, LoopKind, Unary};
 
 use crate::build::{Breadth, Builder};
 use crate::ir::{Bin, Lazy, LazyKind, LazyOp, Value};
-use crate::isa::Isa;
+use crate::isa::{Isa, Word};
+
+/// CF の由来: 遅延した演算 (CF を決めるもの) か、値そのもの (入口の EFLAGS や実体化した値)。
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Carry<B> {
+    /// 値の CF ビットが正しい (入口の EFLAGS・実体化した値)。
+    Value(Value),
+    /// 遅延した演算が CF を決める (CF は取り出すときに作る)。
+    Op(Lazy<LazyOp<B>>),
+}
+
+/// フラグの状態の表し方。
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Rep<B> {
+    /// 値そのもの (入口・遅延できない書き込みの後)。
+    Value(Value),
+    /// 遅延した形。`carry` は CF の由来。
+    Lazy {
+        /// 演算と引数。
+        lazy: Lazy<LazyOp<B>>,
+        /// CF の由来。
+        carry: Carry<B>,
+    },
+}
+
+/// 幅に切る (一語の幅ならそのまま)。
+pub(crate) fn truncated<M: Isa, B: Breadth>(b: &mut Builder<M>, width: B, x: Value) -> Value {
+    if width.fills::<M::Word>() { x } else { b.bin_c(Bin::And, x, width.cover()) }
+}
+
+/// 遅延した演算の、幅に切った結果 (論理演算は `a` が結果)。
+pub(crate) fn lazy_result<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Lazy<LazyOp<B>>) -> Value {
+    let width = lazy.op.width;
+    match lazy.op.kind {
+        LazyKind::Logic => truncated::<M, B>(b, width, lazy.a),
+        LazyKind::Add => {
+            // 足し算・引き算の下位のビットは、幅を越える上位のビットに寄らない (切ってから演算する必要はない)。
+            let sum = b.bin(Bin::Add, lazy.a, lazy.b);
+            truncated::<M, B>(b, width, sum)
+        }
+        LazyKind::Sub => {
+            let diff = b.bin(Bin::Sub, lazy.a, lazy.b);
+            truncated::<M, B>(b, width, diff)
+        }
+    }
+}
+
+/// 遅延した演算の CF (0 か 1)。`current` は命令の前の遅延した形 (CF を残す演算なら、CF はその `prior` が正しい)。
+pub(crate) fn carry_bit<M: Isa, B: Breadth>(b: &mut Builder<M>, carry: Carry<B>, current: Lazy<LazyOp<B>>) -> Value {
+    match carry {
+        Carry::Value(value) => b.flag(value, Flags::CF),
+        Carry::Op(_) if current.op.keeps_carry => b.flag(current.prior, Flags::CF),
+        Carry::Op(op) => match op.op.kind {
+            LazyKind::Logic => b.c(M::Word::from(0)),
+            LazyKind::Sub => {
+                let a = truncated::<M, B>(b, op.op.width, op.a);
+                let bb = truncated::<M, B>(b, op.op.width, op.b);
+                b.bin(Bin::Ult, a, bb)
+            }
+            LazyKind::Add => {
+                let a = truncated::<M, B>(b, op.op.width, op.a);
+                let r = lazy_result::<M, B>(b, op);
+                b.bin(Bin::Ult, r, a)
+            }
+        },
+    }
+}
+
+/// 遅延した形のフラグを値にする: 演算の状態フラグの式を作り、決めないビットは前の値から合わせる。
+pub(crate) fn materialize_lazy<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Lazy<LazyOp<B>>) -> Value {
+    let zero = b.c(M::Word::from(0));
+    let (_, status) = match lazy.op.kind {
+        LazyKind::Add => b.add(lazy.op.width, lazy.a, lazy.b, zero),
+        LazyKind::Sub => b.sub(lazy.op.width, lazy.a, lazy.b, zero),
+        LazyKind::Logic => b.logic(lazy.op.width, lazy.a),
+    };
+    let base = lazy.prior;
+    b.with(base, M::Word::from(lazy.op.defines()), status)
+}
 
 /// 一つの命令の途中のフラグ。
 pub(crate) struct Status<B> {
-    /// 命令の前の値。
-    old: Value,
-    /// 命令の後の値。
-    next: Value,
-    /// 命令の前の値の遅延した形 (あれば)。
-    prior: Option<Lazy<LazyOp<B>>>,
-    /// 最後に遅延した形で入れた値と、その形。
-    lazy: Option<(Lazy<LazyOp<B>>, Value)>,
+    /// 命令の前の表し方 (読み出しはこちらを見る)。
+    before: Rep<B>,
+    /// 今の表し方 (書き込みが変える)。
+    rep: Rep<B>,
+    /// 状態フラグの外のビットが正しい値。
+    env: Value,
+    /// CF の由来。
+    carry: Carry<B>,
+    /// 命令の前の値を実体化したもの (一度だけ作る)。
+    materialized: Option<Value>,
 }
 
 impl<B: Breadth> Status<B> {
-    /// 命令の前の値が `flags` で、まだ変えていない状態。
-    pub(crate) const fn new(flags: Value, prior: Option<Lazy<LazyOp<B>>>) -> Status<B> {
-        Status { old: flags, next: flags, prior, lazy: None }
+    /// 命令の前の状態が `rep` (状態フラグの外は `env`、CF は `carry`) の、まだ変えていない状態。
+    pub(crate) const fn new(rep: Rep<B>, env: Value, carry: Carry<B>) -> Status<B> {
+        Status { before: rep, rep, env, carry, materialized: None }
     }
 
-    /// 命令の後の値と、その遅延した形。フラグを変えない命令は前の遅延した形を引き継ぐ。変えた命令は、最後に入れた値が
-    /// 遅延した形のときだけその形を持つ (他の式で入れ直したら持たない)。
+    /// 命令の後の statepoint に置く EFLAGS の値と、遅延した形と、次の命令へ渡す状態。
+    /// 遅延した形があるとき、値は形の前の値を指すだけ (意味は形が持つ)。
     ///
     /// # 契約
-    /// - 後: 命令の後の値と、それと等価な遅延した形 (あれば) @test(lazy_flags_describe_the_statepoints)
-    pub(crate) fn finish(self) -> (Value, Option<Lazy<LazyOp<B>>>) {
-        let lazy = if self.next == self.old { self.prior } else { self.lazy.filter(|(_, flags)| *flags == self.next).map(|(lazy, _)| lazy) };
-        (self.next, lazy)
+    /// - 後: 命令の後の statepoint の値 (遅延した形があれば意味を持たない) と、遅延した形と、次の命令の状態 @test(lazy_flags_describe_the_statepoints)
+    pub(crate) const fn finish(self) -> (Value, Option<Lazy<LazyOp<B>>>, Rep<B>, Value, Carry<B>) {
+        match self.rep {
+            Rep::Value(value) => (value, None, self.rep, self.env, self.carry),
+            Rep::Lazy { lazy, .. } => (lazy.prior, Some(lazy), self.rep, self.env, self.carry),
+        }
     }
 
-    /// 命令の前の値。
-    pub(crate) const fn old(&self) -> Value {
-        self.old
+    /// 状態フラグの外のビットが正しい値 (DF などを読むのに使う)。
+    pub(crate) const fn nonstatus(&self) -> Value {
+        self.env
     }
 
-    /// `mask` のフラグを `value` にする。
+    /// 命令の前の値を実体化したもの (要るときだけ作る)。
+    pub(crate) fn materialize<M: Isa>(&mut self, b: &mut Builder<M>) -> Value {
+        if let Some(value) = self.materialized {
+            return value;
+        }
+        let value = match self.before {
+            Rep::Value(value) => value,
+            Rep::Lazy { lazy, .. } => materialize_lazy(b, lazy),
+        };
+        self.materialized = Some(value);
+        value
+    }
+
+    /// 命令の前の CF (0 か 1)。
+    pub(crate) fn carry_in<M: Isa>(&self, b: &mut Builder<M>) -> Value {
+        match self.before {
+            Rep::Value(value) => b.flag(value, Flags::CF),
+            Rep::Lazy { lazy, carry, .. } => carry_bit(b, carry, lazy),
+        }
+    }
+
+    /// `mask` のフラグを `value` にする。遅延した形は終わる。
     #[flux_rs::spec(fn<M>(&mut Self, &mut Builder<M>, u32, Value))]
     pub(crate) fn set<M: Isa>(&mut self, b: &mut Builder<M>, mask: u32, value: Value) {
-        let next = self.next;
-        self.next = b.with(next, M::Word::from(mask), value);
+        // mask が状態フラグを全て覆うなら、前の値の状態フラグは要らない: 外のビットは env が正しい。
+        let base = if mask & Flags::STATUS == Flags::STATUS {
+            self.env
+        } else {
+            self.materialize::<M>(b)
+        };
+        let next = b.with(base, M::Word::from(mask), value);
+        self.rep = Rep::Value(next);
+        self.env = next;
+        self.carry = Carry::Value(next);
     }
 
-    /// STATUS のフラグを `value` にし、それが遅延した形 `op` (引数 `x`・`y`) でも表せることを覚える。
+    /// 遅延した形で表せる演算のフラグを入れる: 式は作らず、演算と引数を覚える。
     ///
     /// # 契約
-    /// - 前: `value` は `op` の x・y の状態フラグの式 (Builder の add・sub・logic) @caller
-    /// - 後: 命令の後の値の op.defines() のビットを `value` にし、遅延した形を覚える @test(lazy_flags_describe_the_statepoints)
-    fn set_lazy<M: Isa>(&mut self, b: &mut Builder<M>, op: LazyOp<B>, (x, y): (Value, Value), value: Value) {
-        // 演算が決めるビットは apply が作り直すので、前の値はそのビットを落としたものにする (簡約が前の演算のフラグの式から
-        // 決めないビットだけを残す: INC・DEC の前の ADD なら CF だけ)。
-        let next = self.next;
-        let prior = b.bin_c(Bin::And, next, !M::Word::from(op.defines()));
-        self.set(b, op.defines(), value);
-        self.lazy = Some((Lazy { op, a: x, b: y, prior }, self.next));
+    /// - 後: 命令の後の状態は遅延した形 `op` (引数 x・y) @test(lazy_flags_describe_the_statepoints)
+    fn set_lazy<M: Isa>(&mut self, b: &mut Builder<M>, op: LazyOp<B>, (x, y): (Value, Value)) {
+        let env = self.env;
+        // 前の値: 演算が決めないビットが正しい値。CF を残す演算は CF のビットを由来から取り出して合わせる。
+        let masked = b.bin_c(Bin::And, env, !M::Word::from(op.defines()));
+        let prior = if op.keeps_carry {
+            let cf = self.carry_in::<M>(b);
+            let cleared = b.bin_c(Bin::And, masked, !M::Word::from(Flags::CF));
+            b.bin(Bin::Or, cleared, cf)
+        } else {
+            masked
+        };
+        let lazy = Lazy { op, a: x, b: y, prior };
+        // CF を決める演算は由来をこの演算に、残す演算は由来そのまま。
+        if !op.keeps_carry {
+            self.carry = Carry::Op(lazy);
+        }
+        let carry = self.carry;
+        self.rep = Rep::Lazy { lazy, carry };
     }
 
-    /// シフトと回転のフラグ: 回数 `count` が 0 なら変わらない。
+    /// シフトと回転のフラグ: 回数 `count` が 0 なら変わらない。回数が 0 でない定数なら前の値は要らない。
     #[flux_rs::spec(fn<M>(&mut Self, &mut Builder<M>, u32, Value, Value))]
     pub(crate) fn set_if_counted<M: Isa>(&mut self, b: &mut Builder<M>, mask: u32, value: Value, count: Value) {
-        let before = self.next;
-        self.set(b, mask, value);
-        let changed = self.next;
+        let counted = matches!(b.nodes.get(count.index()), Some(crate::ir::Node::Const(k)) if k.low() & 31 != 0);
+        if counted {
+            self.set::<M>(b, mask, value);
+            return;
+        }
+        let before = self.materialize::<M>(b);
+        self.set::<M>(b, mask, value);
+        let Rep::Value(changed) = self.rep else { return };
         let none = b.bin_n(Bin::Eq, count, 0);
-        self.next = b.select(none, before, changed);
+        let next = b.select(none, before, changed);
+        self.rep = Rep::Value(next);
+        self.env = next;
+        self.carry = Carry::Value(next);
     }
 
     /// 条件 `cond` が命令の前のフラグで成り立つか (0 か 1)。
-    pub(crate) fn cond<M: Isa>(&self, b: &mut Builder<M>, cond: Cond) -> Value {
-        if let Some(lazy) = self.prior
-            && let Some(predicate) = b.sub_predicate(cond, lazy)
+    pub(crate) fn cond<M: Isa>(&mut self, b: &mut Builder<M>, cond: Cond) -> Value {
+        if let Rep::Lazy { lazy, carry, .. } = self.before
+            && let Some(predicate) = crate::build::cond_lazy(b, cond, lazy, carry)
         {
             return predicate;
         }
-        b.cond(cond, self.old)
+        let flags = self.materialize::<M>(b);
+        b.cond(cond, flags)
     }
 
     /// 二項演算 `op` の結果 (CMP なら捨てる差) を作り、フラグを入れる。
@@ -92,7 +227,7 @@ impl<B: Breadth> Status<B> {
             Alu::Add => self.add(b, width, x, y),
             Alu::Sub | Alu::Cmp => self.compare(b, width, x, y),
             Alu::Adc | Alu::Sbb => {
-                let carry = b.flag(self.old, Flags::CF);
+                let carry = self.carry_in::<M>(b);
                 let (result, flags) = if op == Alu::Adc { b.add(width, x, y, carry) } else { b.sub(width, x, y, carry) };
                 self.set(b, Flags::STATUS, flags);
                 result
@@ -106,25 +241,25 @@ impl<B: Breadth> Status<B> {
     /// `x + y` (幅に切る)。フラグは ADD と同じ。
     pub(crate) fn add<M: Isa>(&mut self, b: &mut Builder<M>, width: B, x: Value, y: Value) -> Value {
         let zero = b.c(M::Word::from(0));
-        let (result, flags) = b.add(width, x, y, zero);
-        self.set_lazy(b, LazyOp { kind: LazyKind::Add, width, keeps_carry: false }, (x, y), flags);
+        let (_, _, result) = b.carried(Bin::Add, width, x, y, zero);
+        self.set_lazy::<M>(b, LazyOp { kind: LazyKind::Add, width, keeps_carry: false }, (x, y));
         result
     }
 
     /// `x - y` (幅に切る)。フラグは CMP と同じ。
     pub(crate) fn compare<M: Isa>(&mut self, b: &mut Builder<M>, width: B, x: Value, y: Value) -> Value {
         let zero = b.c(M::Word::from(0));
-        let (result, flags) = b.sub(width, x, y, zero);
-        self.set_lazy(b, LazyOp { kind: LazyKind::Sub, width, keeps_carry: false }, (x, y), flags);
+        let (_, _, result) = b.carried(Bin::Sub, width, x, y, zero);
+        self.set_lazy::<M>(b, LazyOp { kind: LazyKind::Sub, width, keeps_carry: false }, (x, y));
         result
     }
 
     /// ビットごとの演算 `op` の結果。フラグは参照実行器の logic と同じ。
     pub(crate) fn logic<M: Isa>(&mut self, b: &mut Builder<M>, op: Bin, width: B, x: Value, y: Value) -> Value {
         let raw = b.bin(op, x, y);
-        let (result, flags) = b.logic(width, raw);
+        let result = if width.fills::<M::Word>() { raw } else { b.bin_c(Bin::And, raw, width.cover()) };
         let zero = b.c(M::Word::from(0));
-        self.set_lazy(b, LazyOp { kind: LazyKind::Logic, width, keeps_carry: false }, (raw, zero), flags);
+        self.set_lazy::<M>(b, LazyOp { kind: LazyKind::Logic, width, keeps_carry: false }, (raw, zero));
         result
     }
 
@@ -136,19 +271,20 @@ impl<B: Breadth> Status<B> {
     pub(crate) fn unary<M: Isa>(&mut self, b: &mut Builder<M>, op: Unary, width: B, x: Value) -> Value {
         let zero = b.c(M::Word::from(0));
         let one = b.c(M::Word::from(1));
-        let (kind, (result, flags)) = match op {
+        let (kind, result) = match op {
             Unary::Not => return b.bin_c(Bin::Xor, x, width.cover()),
             Unary::Neg => return self.compare(b, width, zero, x),
-            Unary::Inc => (LazyKind::Add, b.add(width, x, one, zero)),
-            Unary::Dec => (LazyKind::Sub, b.sub(width, x, one, zero)),
+            Unary::Inc => (LazyKind::Add, b.carried(Bin::Add, width, x, one, zero).2),
+            Unary::Dec => (LazyKind::Sub, b.carried(Bin::Sub, width, x, one, zero).2),
         };
-        self.set_lazy(b, LazyOp { kind, width, keeps_carry: true }, (x, one), flags);
+        self.set_lazy::<M>(b, LazyOp { kind, width, keeps_carry: true }, (x, one));
         result
     }
 
     /// LAHF が AH に入れる値。
-    pub(crate) fn low_byte<M: Isa>(&self, b: &mut Builder<M>) -> Value {
-        let low = b.bin_n(Bin::And, self.old, Flags::LAHF);
+    pub(crate) fn low_byte<M: Isa>(&mut self, b: &mut Builder<M>) -> Value {
+        let flags = self.materialize::<M>(b);
+        let low = b.bin_n(Bin::And, flags, Flags::LAHF);
         b.bin_n(Bin::Or, low, 2)
     }
 
@@ -165,14 +301,24 @@ impl<B: Breadth> Status<B> {
             FlagOp::Std => (Bin::Or, direction),
             FlagOp::Cmc => (Bin::Xor, carry),
         };
-        self.next = b.bin_c(bin, self.old, mask);
+        let before = self.materialize::<M>(b);
+        let next = b.bin_c(bin, before, mask);
+        self.rep = Rep::Value(next);
+        self.env = next;
+        self.carry = Carry::Value(next);
     }
 
     /// LOOP・LOOPE・LOOPNE が、減らした回数 `left` で分岐するか。
-    pub(crate) fn loops<M: Isa>(&self, b: &mut Builder<M>, kind: LoopKind, left: Value) -> Value {
+    pub(crate) fn loops<M: Isa>(&mut self, b: &mut Builder<M>, kind: LoopKind, left: Value) -> Value {
         let ended = b.bin_n(Bin::Eq, left, 0);
         let more = b.not1(ended);
-        let zf = b.flag(self.old, Flags::ZF);
+        let zf = match self.before {
+            Rep::Lazy { lazy, carry, .. } => crate::build::cond_lazy(b, Cond::E, lazy, carry).unwrap_or_else(|| {
+                let flags = self.materialize::<M>(b);
+                b.flag(flags, Flags::ZF)
+            }),
+            Rep::Value(value) => b.flag(value, Flags::ZF),
+        };
         match kind {
             LoopKind::Loope => b.bin(Bin::And, more, zf),
             LoopKind::Loopne => {

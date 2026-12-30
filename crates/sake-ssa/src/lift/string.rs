@@ -44,7 +44,7 @@ impl Exec<'_> {
             }
         }
         // 進める量: DF = 0 なら幅、1 なら −幅。
-        let down = self.b.bin_c(Bin::And, self.flags.old(), Flags::DF);
+        let down = self.b.bin_c(Bin::And, self.flags.nonstatus(), Flags::DF);
         let forward = self.b.c(width.bytes());
         let backward = self.b.c(width.bytes().wrapping_neg());
         let step = self.b.select(down, backward, forward);

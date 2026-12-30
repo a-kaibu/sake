@@ -4,7 +4,7 @@ use sake_isa::Operands;
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Cpu, Flags, Reg};
 use sake_harness::{CODE, Rng};
-use sake_ssa::eval::{Refused, eval};
+use sake_ssa::eval::eval;
 use sake_ssa::ir::{LazyKind, LazyOp};
 use sake_ssa::lazy::{A, B, materialize};
 use sake_ssa::lift::lift;
@@ -91,20 +91,17 @@ fn simplified(seed: u64) -> (super::harness::Case, sake_ssa::ir::Block) {
     (case, block)
 }
 
-/// 持ち上げたブロックの多くの命令は遅延したフラグを持ち、壊した遅延したフラグは eval が拒む (差分試験の
-/// 全て (持ち上げ・簡約・重複ロードの削減・最適化の段) が遅延したフラグも確かめる)。
+/// 持ち上げたブロックの多くの命令は遅延したフラグを持ち、eval は statepoint の値でなくその形が作る
+/// フラグを使う (差分試験の全て (持ち上げ・簡約・重複ロードの削減・最適化の段) が遅延したフラグも確かめる)。
 #[test]
 fn lazy_flags_describe_the_statepoints() {
     let (mut steps, mut lazy) = (0usize, 0usize);
-    let mut caught = 0usize;
     for seed in 0..3000u64 {
-        let (count, held, refused) = broken_flags(seed);
+        let (count, held) = broken_flags(seed);
         steps += count;
         lazy += held;
-        caught += usize::from(refused);
     }
     assert!(lazy * 4 > steps, "遅延したフラグが {lazy}/{steps} の命令にしかない");
-    assert!(caught > 500, "壊した遅延したフラグを {caught} 回しか拒まなかった");
 }
 
 /// 値を入口の状態 (`regs`・`flags`) と読み出しの値 `loads` で計算する。
@@ -149,25 +146,22 @@ fn demanded_bits_cover_every_observed_bit() {
     assert!(free > 500, "入口の状態フラグを要らないブロックが {free} しかない");
 }
 
-/// 種 `seed` のブロックの命令の数と、遅延したフラグを持つ命令の数と、演算を替えた遅延したフラグを eval が拒んだか。
-pub(super) fn broken_flags(seed: u64) -> (usize, usize, bool) {
+/// 種 `seed` のブロックの命令の数と、遅延したフラグを持つ命令の数。eval は statepoint の値を遅延した
+/// 形が作る値で上書きするので、壊した statepoint の値は結果に影響しない。
+pub(super) fn broken_flags(seed: u64) -> (usize, usize) {
     let (case, block) = simplified(seed);
     let counts = (block.steps.len(), block.steps.iter().filter(|step| step.lazy.is_some()).count());
-    assert!(eval(&block, &case.cpu, &mut case.ram.clone()).is_ok(), "種 {seed}");
-    // 最初の遅延したフラグの演算を別の演算に変えると、作用で止まらない限り eval が拒む。
-    let Some(at) = block.steps.iter().position(|step| step.lazy.is_some()) else { return (counts.0, counts.1, false) };
+    let before = eval(&block, &case.cpu, &mut case.ram.clone());
+    assert!(before.is_ok(), "種 {seed}");
+    // 遅延したフラグのある statepoint の EFLAGS の値を壊しても (0 にしても)、eval の結果は変わらない。
+    let Some(at) = block.steps.iter().position(|step| step.lazy.is_some()) else { return counts };
     let mut broken = block.clone();
     let step = &mut broken.steps[at];
-    let original = step.lazy.unwrap();
-    let other = LazyOp { kind: match original.op.kind { LazyKind::Add => LazyKind::Logic, LazyKind::Sub | LazyKind::Logic => LazyKind::Add }, ..original.op };
-    step.lazy = Some(sake_ssa::ir::Lazy { op: other, ..original });
-    let refused = match eval(&broken, &case.cpu, &mut case.ram.clone()) {
-        Err(Refused::Lazy) => true,
-        // 作用で止まったか、たまたま同じフラグになる値なら通る。
-        Ok(_) => false,
-        Err(other) => panic!("種 {seed}: {other:?}"),
-    };
-    (counts.0, counts.1, refused)
+    let zero = sake_ssa::ir::Value::at(0).unwrap();
+    step.after.flags = zero;
+    let after = eval(&broken, &case.cpu, &mut case.ram.clone());
+    assert_eq!(after.ok().map(|ran| (ran.steps, ran.cpu.flags, ran.cpu.eip)), before.ok().map(|ran| (ran.steps, ran.cpu.flags, ran.cpu.eip)), "種 {seed}: statepoint の値を壊すと結果が変わった");
+    counts
 }
 
 /// 種 `seed` のブロックの要るビットの見積もりが健全。状態の書き方ごとの命令の数と、入口の状態フラグを要らないか。

@@ -95,6 +95,20 @@ pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_US
     [Some((r0, ALL)), Some((r1, ALL)), Some((r2, ALL)), Some((r3, ALL)), Some((r4, ALL)), Some((r5, ALL)), Some((r6, ALL)), Some((r7, ALL)), Some((after.eip, ALL)), f0, f1, f2]
 }
 
+/// statepoint の後で EFLAGS の値そのものが要るときの、ブロックの中の需要の根:
+/// 値そのものならその値、遅延した形なら再構成の材料 (演算は定数なので根に要らない)。入口のままなら無し。
+///
+/// # 契約
+/// - 後: EFLAGS の値そのものを作るのに十分な需要の根。遅延した形の a・b は state_uses も根にする (重複してよい) @test(demanded_bits_cover_every_observed_bit)
+#[must_use]
+pub fn materialized_uses<M: Isa>(block: &Block<M>, step: &Step<M>) -> [Option<(Value, u32)>; 3] {
+    match flags_write(block, step) {
+        FlagsWrite::Unchanged => [None; 3],
+        FlagsWrite::Lazy(lazy) => [Some((lazy.a, ALL)), Some((lazy.b, ALL)), Some((lazy.prior, !lazy.op.defines()))],
+        FlagsWrite::Value(value) => [Some((value, ALL)), None, None],
+    }
+}
+
 /// [`state_uses`] の欄の数 (レジスタ 8 つ・EIP・EFLAGS の 3 つ)。
 pub const STATE_USES: usize = 12;
 
