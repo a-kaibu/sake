@@ -78,7 +78,7 @@ const FACE_LIT: Rows = [
 /// 測っていない欄を断る。
 ///
 /// # 契約
-/// - 後: UnmeasuredField @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: UnmeasuredField @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 fn unmeasured() -> End {
     unsupported(API, User32Case::UnmeasuredField)
 }
@@ -98,7 +98,7 @@ const fn color(word: u32) -> Rgb {
 ///
 /// # 契約
 /// - 拒む: COLOR_WINDOW と COLOR_3DFACE の他の地なら `End`
-/// - 後: 測った色の表 @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 測った色の表 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Rgb, bool) -> Result<Rows, End>)]
 fn shades(ground: Rgb, lit: bool) -> Result<Rows, End> {
     if ground == rgb(Color::Window) {
@@ -113,7 +113,7 @@ fn shades(ground: Rgb, lit: bool) -> Result<Rows, End> {
 /// ウィンドウの矩形 `whole` の、色 `shades` の縁の絵。
 ///
 /// # 契約
-/// - 後: 太さ 2 の縁の、角の 4 画素ずつと四辺の塗り @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 太さ 2 の縁の、角の 4 画素ずつと四辺の塗り @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Area, Rows) -> Vec<Op>)]
 fn edge(whole: Area, shades: Rows) -> Vec<Op> {
     let cuts = |from: i64, to: i64| [from, from.saturating_add(1), from.saturating_add(EDGE), to.saturating_sub(EDGE), to.saturating_sub(1), to];
@@ -134,7 +134,7 @@ fn edge(whole: Area, shades: Rows) -> Vec<Op> {
 ///
 /// # 契約
 /// - 拒む: 子でないウィンドウは内部の不変条件の違反
-/// - 後: 答えを [`colored`] で確かめる段 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 答えを [`colored`] で確かめる段 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, Hgdi, u32) -> Result<(Hwnd, Step), End>)]
 pub(super) fn ask(user: &User, hwnd: Hwnd, dc: Hgdi, message: u32) -> Result<(Hwnd, Step), End> {
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else { return Err(state("子でない入力欄")) };
@@ -144,7 +144,7 @@ pub(super) fn ask(user: &User, hwnd: Hwnd, dc: Hgdi, message: u32) -> Result<(Hw
 /// 欄 `field` の、文字の地の色の問い。
 ///
 /// # 契約
-/// - 後: 一行の欄は WM_CTLCOLOREDIT、測った複数行の欄 (ES_READONLY) は WM_CTLCOLORSTATIC @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 一行の欄は WM_CTLCOLOREDIT、測った複数行の欄 (ES_READONLY) は WM_CTLCOLORSTATIC @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Field) -> u32)]
 const fn question(field: Field) -> u32 {
@@ -155,7 +155,7 @@ const fn question(field: Field) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 親の左か上へはみ出すか、全てはみ出す欄 (Windows で測っていない) なら `End`
-/// - 後: 右と下を親のクライアントまでに切った幅と高さ @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 右と下を親のクライアントまでに切った幅と高さ @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<(u32, u32), End>)]
 fn shown_size(user: &User, hwnd: Hwnd) -> Result<(u32, u32), End> {
     let whole = super::outline(user, hwnd)?;
@@ -169,7 +169,7 @@ fn shown_size(user: &User, hwnd: Hwnd) -> Result<(u32, u32), End> {
 ///
 /// # 契約
 /// - 拒む: [`ask`] の拒むもの、DC を作れなければ `End`
-/// - 後: このファイルの頭の順の列を始めて 1。縁は今のフォーカスの色になる @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: このファイルの頭の順の列を始めて 1。縁は今のフォーカスの色になる @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     let size = shown_size(ctx.dll(), hwnd)?;
@@ -193,7 +193,7 @@ pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
 ///
 /// # 契約
 /// - 拒む: [`super::paint::begin`]・[`ask`] の拒むものなら `End`
-/// - 後: このファイルの頭の順の列を始めて 1 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: このファイルの頭の順の列を始めて 1 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -223,7 +223,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
 ///
 /// # 契約
 /// - 拒む: DC を作れないか、[`ask`] の拒むものなら `End`
-/// - 後: 上の段 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 上の段 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, Area) -> Result<[Step; 2], End>)]
 fn redraw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, area: Area) -> Result<[Step; 2], End> {
@@ -236,7 +236,7 @@ fn redraw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, area: Area) -> 
 /// 書式の長方形 (左・上・右・下) の領域。
 ///
 /// # 契約
-/// - 後: 同じ端の領域 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 同じ端の領域 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn([i32; 4]) -> Area)]
 pub(super) fn area([left, top, right, bottom]: [i32; 4]) -> Area {
@@ -247,7 +247,7 @@ pub(super) fn area([left, top, right, bottom]: [i32; 4]) -> Area {
 ///
 /// # 契約
 /// - 拒む: [`field::line`] と [`field::scrolled`] の拒む文字、見えない欄で送る文字なら `End`
-/// - 後: 文字の右の端が書式の長方形に入るように文字を送る。送る量が替われば [`redraw`] の列を始め、替わらなければ何も送らない。1 @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 後: 文字の右の端が書式の長方形に入るように文字を送る。送る量が替われば [`redraw`] の列を始め、替わらなければ何も送らない。1 @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 pub(super) fn slide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     let line = field::line(ctx, hwnd, field)?;
     let (sent, _) = line.left_of(line.letters.len()).and_then(|end| field_rules::scrolled(field_rules::Ends { text: end, room: line.room[2] })).ok_or_else(unmeasured)?;
@@ -268,7 +268,7 @@ pub(super) fn slide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
 ///
 /// # 契約
 /// - 拒む: 見えない欄、既にフォーカスのある欄、[`caret`] と [`memo::caret`] の拒むものなら `End`
-/// - 後: このファイルの頭の順の列を始めて 1 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: このファイルの頭の順の列を始めて 1 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 挿入点を置いた後で止まる
 pub(super) fn gain(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     if field.active() || !ctx.dll().windows.shown(hwnd) {
@@ -292,7 +292,7 @@ pub(super) fn gain(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
 ///
 /// # 契約
 /// - 拒む: 全てを選んでいないか文字の無い欄、[`field::scrolled`] の拒む文字か、選んだときに [`slide`] で送っていない文字なら `End`
-/// - 後: 選びの終わりの文字の右端と、書式の長方形 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 選びの終わりの文字の右端と、書式の長方形 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<(Point, Area), End> {
     let line = field::line(ctx, hwnd, field)?;
@@ -309,7 +309,7 @@ fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<(Point
 ///
 /// # 契約
 /// - 拒む: フォーカスの無い欄なら `End`
-/// - 後: 挿入点を消し (もう無ければ最後のエラーは ERROR_ACCESS_DENIED)、複数行の欄は、選んだ文字があれば選びを隠して描き直してから、EN_KILLFOCUS を送り、最後のエラーを 0 にして 1 を返す列を始める。全体と縁を描き直させる @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 挿入点を消し (もう無ければ最後のエラーは ERROR_ACCESS_DENIED)、複数行の欄は、選んだ文字があれば選びを隠して描き直してから、EN_KILLFOCUS を送り、最後のエラーを 0 にして 1 を返す列を始める。全体と縁を描き直させる @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 挿入点を消した後で止まる
 pub(super) fn lose(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     if !field.active() {
@@ -337,7 +337,7 @@ pub(super) fn lose(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
 ///
 /// # 契約
 /// - 拒む: `want` の単色でないブラシか、COLOR_WINDOWTEXT でない文字の色なら `End`
-/// - 後: 何も描かない @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 何も描かない @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Rgb, Rgb, Rgb) -> Result<(), End>)]
 pub(super) fn colored(want: Rgb, fill: Rgb, text: Rgb) -> Result<(), End> {
     if fill != want {
@@ -353,7 +353,7 @@ pub(super) fn colored(want: Rgb, fill: Rgb, text: Rgb) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: [`shown_size`] の拒むものなら `End`
-/// - 後: 複数行の欄なら、DC の切り取りから縁の内側を抜いた。一行の欄なら何も変えない @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 複数行の欄なら、DC の切り取りから縁の内側を抜いた。一行の欄なら何も変えない @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, dc: Hgdi) -> Result<(), End> {
     if !field.many() {
         return Ok(());
@@ -370,7 +370,7 @@ pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, dc: 
 ///
 /// # 契約
 /// - 拒む: 無い DC は内部の不変条件の違反
-/// - 後: 親が色の問いに答えるときに決めた背景の色 @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 親が色の問いに答えるときに決めた背景の色 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Result<Rgb, End>)]
 pub(super) fn background(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Result<Rgb, End> {
     needs::dc_colors(ctx, dc).and_then(|(_, back)| back.plain()).ok_or(state("描く DC が無い"))
@@ -380,7 +380,7 @@ pub(super) fn background(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Result<Rgb, End> 
 ///
 /// # 契約
 /// - 拒む: [`shades`]・[`needs::frame_dc`] と [`needs::draw_look`] の拒むものなら `End`
-/// - 後: 親の面の、クライアントの外に [`edge`] と、複数行の欄なら [`memo::bars`] を描いた @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 親の面の、クライアントの外に [`edge`] と、複数行の欄なら [`memo::bars`] を描いた @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 pub(super) fn draw_edge(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, buffer: Hgdi) -> Result<(), End> {
     let whole = super::outline(ctx.dll(), hwnd)?;
     let ground = if field.many() { background(ctx, buffer)? } else { rgb(Color::Window) };
@@ -398,7 +398,7 @@ pub(super) fn draw_edge(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, b
 ///
 /// # 契約
 /// - 拒む: [`field::line`] の拒むもの、升の高さが [`field::CELL`] でない書体、一部だけの選びなら `End`
-/// - 後: 地を塗り、文字を描いた。フォーカスがあって選んでいれば、文字の後ろは COLOR_HIGHLIGHT。送った分だけ左から、書式の長方形の中だけに描く @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 地を塗り、文字を描いた。フォーカスがあって選んでいれば、文字の後ろは COLOR_HIGHLIGHT。送った分だけ左から、書式の長方形の中だけに描く @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, dc: Hgdi) -> Result<(), End> {
     if field.many() {
         return memo::draw(ctx, hwnd, field, dc);

@@ -243,7 +243,7 @@ path_call!(PathGetArgsW, "PathGetArgsW", Wide, GetArgs);
 ///
 /// # 契約
 /// - 拒む: NULL の文字列、NULL の拡張子の PathRenameExtension、読めない・書けない文字列と拡張子、MAX_PATH を超える文字列は `Refused` (NULL の PathIsNetworkPath は偽)
-/// - 後: [`apply`] の答え (位置は道筋からの単位の数の番地、NULL は 0、真偽は 1 と 0、返り値の無い関数は 0) を返し、書き換えたバッファの変わった単位を書く。初めて字を歩く A の呼び出しは準備の最後のエラー @test(sake-shlwapi-core::path::calls tests::a_path_is_rewritten_like_the_rules) @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
+/// - 後: [`apply`] の答え (位置は道筋からの単位の数の番地、NULL は 0、真偽は 1 と 0、返り値の無い関数は 0) を返し、書き換えたバッファの変わった単位を書く。初めて字を歩く A の呼び出しは準備の最後のエラー @test(sake-shlwapi-core::path::calls tests::a_path_is_rewritten_like_the_rules) @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests japan::pathgrid::the_japanese_host_matches_windows)
 pub struct PathOp<C>(PhantomData<C>);
 
 impl<C: PathCall> Walked for PathOp<C> {

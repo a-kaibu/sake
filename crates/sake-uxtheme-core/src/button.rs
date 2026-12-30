@@ -83,7 +83,7 @@ pub fn square(area: Area) -> bool {
 ///
 /// # 契約
 /// - 拒む: 測った三つの他の名前は `None`
-/// - 後: "Button" はボタン、"Progress" は進み具合の棒、"SakeNone" は無いクラス @test(sake::wizard themebtn_matches_japanese_windows) @kani(uxtheme_known_classes)
+/// - 後: "Button" はボタン、"Progress" は進み具合の棒、"SakeNone" は無いクラス @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @kani(uxtheme_known_classes)
 #[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Option<Class>)]
 fn class_of(units: &[u16]) -> Option<Class> {
@@ -103,7 +103,7 @@ fn class_of(units: &[u16]) -> Option<Class> {
 ///
 /// # 契約
 /// - 拒む: 測っていない部品と状態は `None`
-/// - 後: 部品 2 は状態 1〜8 のラジオ、部品 3 は状態 1〜12 のチェック @kani(uxtheme_button_sprites) @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 部品 2 は状態 1〜8 のラジオ、部品 3 は状態 1〜12 のチェック @kani(uxtheme_button_sprites) @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> Option<&Sprite>)]
 fn sprite(part: u32, state: u32) -> Option<&'static Sprite> {
@@ -119,7 +119,7 @@ fn sprite(part: u32, state: u32) -> Option<&'static Sprite> {
 ///
 /// # 契約
 /// - 拒む: 渡したハンドルでないか、そのクラスを一度も開いていなければ `None` @kani(uxtheme_closed)
-/// - 後: そのクラスだけが一つ少ない数 @kani(uxtheme_closed) @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: そのクラスだけが一つ少ない数 @kani(uxtheme_closed) @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Open, u32) -> Option<(Theme, Open)>)]
 const fn closed(open: Open, theme: u32) -> Option<(Theme, Open)> {
     match (theme, open.buttons.checked_sub(1), open.bars.checked_sub(1)) {

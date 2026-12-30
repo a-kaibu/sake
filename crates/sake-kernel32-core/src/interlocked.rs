@@ -64,7 +64,7 @@ fn old_value(mut guest: Guest<'_>, target: Va, change: Change) -> Result<Answer,
 /// 書けないか、内部の障害。
 ///
 /// # 契約
-/// - 後: 上の通り (guest/krkrboot.golden の increment・increment.wrap・increment.odd) @test(each_exchange_answers_its_value) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 上の通り (guest/krkrboot.golden の increment・increment.wrap・increment.odd) @test(each_exchange_answers_its_value) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 pub fn interlocked_increment(guest: Guest<'_>, (target,): (Va,)) -> Result<Answer, Halt> {
     new_value(guest, target, Change::Add(1))
 }
@@ -76,7 +76,7 @@ pub fn interlocked_increment(guest: Guest<'_>, (target,): (Va,)) -> Result<Answe
 /// 書けないか、内部の障害。
 ///
 /// # 契約
-/// - 後: 上の通り (guest/krkrboot.golden の decrement・decrement.wrap) @test(each_exchange_answers_its_value) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 上の通り (guest/krkrboot.golden の decrement・decrement.wrap) @test(each_exchange_answers_its_value) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 pub fn interlocked_decrement(guest: Guest<'_>, (target,): (Va,)) -> Result<Answer, Halt> {
     new_value(guest, target, Change::Add(u32::MAX))
 }
@@ -88,7 +88,7 @@ pub fn interlocked_decrement(guest: Guest<'_>, (target,): (Va,)) -> Result<Answe
 /// 書けないか、内部の障害。
 ///
 /// # 契約
-/// - 後: 上の通り (guest/krkrboot.golden の exchange・exchange.odd) @test(each_exchange_answers_its_value) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 上の通り (guest/krkrboot.golden の exchange・exchange.odd) @test(each_exchange_answers_its_value) @test(sake::translated guest::krkrboot::the_translated_run_matches_windows)
 pub fn interlocked_exchange(guest: Guest<'_>, (target, value): (Va, Number)) -> Result<Answer, Halt> {
     old_value(guest, target, Change::Set(value.0))
 }

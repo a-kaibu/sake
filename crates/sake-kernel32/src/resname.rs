@@ -66,7 +66,7 @@ pub fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static 
 ///
 /// # 契約
 /// - 拒む: 複数の言語なら `End`
-/// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
+/// - 後: 一つの言語の在りか、無ければ `None` @test(sake::translated guest::rescursor::the_translated_run_matches_windows)
 pub fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
     match languages {
         [] => Ok(None),

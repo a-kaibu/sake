@@ -67,7 +67,7 @@ impl StockRaster {
     /// 96 dpi の画面の `code_page` の Windows が使うファイル (HKLM\SYSTEM\CurrentControlSet\Hardware Profiles の Software\Fonts の値)。
     ///
     /// # 契約
-    /// - 後: 日本語版は vga932・jvgasys・jvgafix、西欧の版は vgaoem・vgasys・vgafix @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 日本語版は vga932・jvgasys・jvgafix、西欧の版は vgaoem・vgasys・vgafix @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     const fn file(self, code_page: CodePage) -> &'static str {
         match (code_page, self) {
             (CodePage::Japanese, StockRaster::Oem) => "vga932.fon",
@@ -121,7 +121,7 @@ const NO_BREAK_SPACE_932: u16 = 0xF8F0;
 ///
 /// # 契約
 /// - 拒む: MS ゴシックを添えていないか、その面に像の無い字 (Windows は次につないだフォントから描く) なら `None`
-/// - 後: 16 画素の像の点 @test(sake::guests stockfont_matches_japanese_windows)
+/// - 後: 16 画素の像の点 @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
 pub(super) fn linked(files: &[FontFile], code: u16, ascent: i64) -> Option<Vec<(i64, i64)>> {
     let name: Vec<u16> = "MS GOTHIC".encode_utf16().collect();
     let (file, face) = named(files, &name)?;
@@ -171,7 +171,7 @@ impl Raster {
     ///
     /// # 契約
     /// - 拒む: Windows が測っていない別のフォントから描く字のうち、表に無い制御文字なら `ControlCharacter`
-    /// - 後: 表の字。日本語のフォントの、既定の字の 0x80 は [`Cell::Elsewhere`] @test(sake::guests gditext_matches_japanese_windows)。西欧の文字集合の 1252 に文字の無いバイトは幅の無い字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 表の字。日本語のフォントの、既定の字の 0x80 は [`Cell::Elsewhere`] @test(sake::guests japan::gditext::the_japanese_host_matches_windows)。西欧の文字集合の 1252 に文字の無いバイトは幅の無い字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     fn single(&self, byte: u8) -> Result<Cell<'_>, Gdi32Case> {
         let [first, _, default, .., charset] = self.tail;
         if byte.is_ascii_control() && byte < first && charset != OEM_CHARSET {
@@ -190,7 +190,7 @@ impl Raster {
     ///
     /// # 契約
     /// - 拒む: `code_page` で変換できなければ `None`
-    /// - 後: TEXTMETRICA の字を UTF-16 にしたもの。最後の字は、日本語の文字集合なら 0xFFFF、他は表の字の中の一番大きいもの @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: TEXTMETRICA の字を UTF-16 にしたもの。最後の字は、日本語の文字集合なら 0xFFFF、他は表の字の中の一番大きいもの @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     pub(super) fn wide_chars(&self, code_page: CodePage) -> Option<[u16; 4]> {
         let [first, last, default, space, ..] = self.tail;
         let unit = |byte: u8| match (self.doubles(), byte) {
@@ -204,7 +204,7 @@ impl Raster {
     /// 932 の 2 バイトの字を持つ文字集合か。
     ///
     /// # 契約
-    /// - 後: 文字集合が SHIFTJIS_CHARSET なら真 @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 文字集合が SHIFTJIS_CHARSET なら真 @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     pub(super) const fn doubles(&self) -> bool {
         let [.., charset] = self.tail;
         charset == SHIFTJIS_CHARSET
@@ -263,7 +263,7 @@ impl Raster {
     ///
     /// # 契約
     /// - 拒む: 既定の字がフォントに無ければ `None`
-    /// - 後: 表の字の幅。日本語のフォントの表に無い 0 と 0x0D は 0、2 バイトの字は [`LINKED`] @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 表の字の幅。日本語のフォントの表に無い 0 と 0x0D は 0、2 バイトの字は [`LINKED`] @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     pub(super) fn code_step(&self, code: u32) -> Option<u16> {
         let [first, ..] = self.tail;
         match u8::try_from(code) {
@@ -277,7 +277,7 @@ impl Raster {
     ///
     /// # 契約
     /// - 拒む: [`single`](Self::single) の拒む字なら、その場合
-    /// - 後: 字ごとの (字、バイト数) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 字ごとの (字、バイト数) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     pub(super) fn cells(&self, text: &[u8]) -> Result<Vec<(Cell<'_>, usize)>, Gdi32Case> {
         if !self.doubles() {
             return text.iter().map(|byte| Ok((self.single(*byte)?, 1))).collect();
@@ -300,7 +300,7 @@ impl Cell<'_> {
     /// 送り幅。
     ///
     /// # 契約
-    /// - 後: 自分の字は表の幅、つないだフォントの字は [`LINKED`]、0x80 は [`ELSEWHERE`]、他は 0 @test(sake::guests gditext_matches_japanese_windows) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 自分の字は表の幅、つないだフォントの字は [`LINKED`]、0x80 は [`ELSEWHERE`]、他は 0 @test(sake::guests japan::gditext::the_japanese_host_matches_windows) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows)
     pub(super) fn step(self) -> i64 {
         match self {
             Cell::Own(letter) => i64::from(letter.width),

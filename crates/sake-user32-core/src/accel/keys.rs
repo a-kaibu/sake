@@ -55,7 +55,7 @@ pub fn first_match(rows: &[Row], input: Input, held: u8) -> Option<u16> {
 /// 932 の二バイト `bytes` の、UTF-16 の二つの単位 (足りない単位は 0)。
 ///
 /// # 契約
-/// - 後: 先頭のバイトと次のバイトは一つの文字 (文字が無ければ U+30FB)、他のバイトは一つずつの文字。終わりに一つ残った先頭のバイトは文字にならず 0 @kani(user_accel_japanese_pair) @test(sake::guests accelansi_matches_japanese_windows)
+/// - 後: 先頭のバイトと次のバイトは一つの文字 (文字が無ければ U+30FB)、他のバイトは一つずつの文字。終わりに一つ残った先頭のバイトは文字にならず 0 @kani(user_accel_japanese_pair) @test(sake::guests japan::accelansi::the_japanese_host_matches_windows)
 #[must_use]
 pub(super) fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
     let single = |byte: u8| match cp932::decode_one(byte, &[], Invalid::Replace) {
@@ -76,7 +76,7 @@ pub(super) fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
 ///
 /// # 契約
 /// - 拒む: 日本語の設定の WM_CHAR で最上位のビットが立てば `None` (どの行とも合わない)
-/// - 後: 下位のバイト、次のバイトの順。日本語の設定の WM_CHAR は、次のバイトが 0 でなければ逆の順 (先頭のバイトを上位に置く WM_CHAR の形)。他の上位の 16 ビットは見ない @kani(user_accel_typed_bytes) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
+/// - 後: 下位のバイト、次のバイトの順。日本語の設定の WM_CHAR は、次のバイトが 0 でなければ逆の順 (先頭のバイトを上位に置く WM_CHAR の形)。他の上位の 16 ビットは見ない @kani(user_accel_typed_bytes) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests japan::accelansi::the_japanese_host_matches_windows)
 #[must_use]
 pub const fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 2]> {
     let [low, high, _, _] = wparam.to_le_bytes();
@@ -90,7 +90,7 @@ pub const fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[
 /// [`typed_bytes`] の二バイトの文字。
 ///
 /// # 契約
-/// - 後: 二バイトを `pages` の文字の列として読んだ UTF-16 の二つの単位の、最初を下位、次を上位に置いた値 (二つ目が文字なら 16 ビットのどの行とも合わない) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
+/// - 後: 二バイトを `pages` の文字の列として読んだ UTF-16 の二つの単位の、最初を下位、次を上位に置いた値 (二つ目が文字なら 16 ビットのどの行とも合わない) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests japan::accelansi::the_japanese_host_matches_windows)
 #[must_use]
 pub fn typed(pages: CodePage, bytes: [u8; 2]) -> u32 {
     let [first, second] = match pages {

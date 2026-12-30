@@ -133,7 +133,7 @@ const ORDERED_CHARS: [(u16, Weight); 4] = [
 /// 普通の大きさの清音のかなの重み。
 ///
 /// # 契約
-/// - 後: 主の重み `primary` と種類 `script` の、濁点の無い普通の大きさのかな @test(sake::guests lonebyte_matches_japanese_windows)
+/// - 後: 主の重み `primary` と種類 `script` の、濁点の無い普通の大きさのかな @test(sake::guests japan::lonebyte::the_japanese_host_matches_windows)
 const fn full_kana(primary: [u8; 2], script: Script) -> Weight {
     Weight::Kana(Kana { primary, voicing: Voicing::Plain, size: KanaSize::Normal, script })
 }
@@ -214,7 +214,7 @@ impl Rules {
     /// 1 バイトの文字の重みを、この決まりで並べる重みにする。
     ///
     /// # 契約
-    /// - 後: SORT_STRINGSORT なら特別の重み (w, 12) は主の重み (06, w)、他の重みはそのまま。12 でない特別の重みは測っていない @kani(string_sort_weights) @test(sake::guests stringsort_matches_japanese_windows)
+    /// - 後: SORT_STRINGSORT なら特別の重み (w, 12) は主の重み (06, w)、他の重みはそのまま。12 でない特別の重みは測っていない @kani(string_sort_weights) @test(sake::guests japan::stringsort::the_japanese_host_matches_windows)
     const fn placed(self, weight: Weight) -> Weight {
         match weight {
             Weight::Special([value, SPECIAL_KIND]) if self.string_sort => Weight::Primary([SYMBOL, value]),
@@ -239,7 +239,7 @@ fn weight(byte: u8, rules: Rules) -> Weight {
 /// 日本語 (日本) の地域の 2 バイトの文字 `code` (先頭のバイトが上) の重み。
 ///
 /// # 契約
-/// - 後: guest/sortkeyja.ja-golden で測った文字と [`ORDERED_CHARS`] の文字はその重み、他は `Unmeasured` @test(sake::guests lonebyte_matches_japanese_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 後: guest/sortkeyja.ja-golden で測った文字と [`ORDERED_CHARS`] の文字はその重み、他は `Unmeasured` @test(sake::guests japan::lonebyte::the_japanese_host_matches_windows) @test(sake::guests japan::sortkeyja::the_japanese_host_matches_windows)
 fn japanese_char(code: u16) -> Weight {
     if let Some((_, weight)) = ORDERED_CHARS.iter().find(|(ordered, _)| *ordered == code) {
         return *weight;
@@ -251,7 +251,7 @@ fn japanese_char(code: u16) -> Weight {
 ///
 /// # 契約
 /// - 拒む: 列の終わり、測っていない文字は `None`
-/// - 後: 文字の重み (`Unmeasured` でない) と、その文字のバイトの数 (1 か 2)。列の終わりの先頭のバイトは [`LONE_LEAD`] @test(sake::guests lonebyte_matches_japanese_windows) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 後: 文字の重み (`Unmeasured` でない) と、その文字のバイトの数 (1 か 2)。列の終わりの先頭のバイトは [`LONE_LEAD`] @test(sake::guests japan::lonebyte::the_japanese_host_matches_windows) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests japan::sortkeyja::the_japanese_host_matches_windows)
 fn char_weight(text: &[u8], at: usize, rules: Rules) -> Option<(Weight, usize)> {
     let byte = *text.get(at)?;
     let (found, len) = match rules.code_page {
@@ -351,7 +351,7 @@ const fn script_weight(script: Script) -> u8 {
 /// かなごとの大きさの重み `sizes` と種類の重み `scripts` (かなの順、終わりの既定の重みを除いたもの) からの余りの重み。
 ///
 /// # 契約
-/// - 後: かなが無ければ (`sizes` に何も足していなければ) 空、あれば「大きさの重み、FF、02、種類の重み、FF、FF」 @kani(kana_extra_shape) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 後: かなが無ければ (`sizes` に何も足していなければ) 空、あれば「大きさの重み、FF、02、種類の重み、FF、FF」 @kani(kana_extra_shape) @test(sake::guests japan::sortkeyja::the_japanese_host_matches_windows)
 fn kana_extra(sizes: Trailing, scripts: Trailing) -> Vec<u8> {
     if sizes.bytes.is_empty() && sizes.pending == 0 {
         return Vec::new();
@@ -409,7 +409,7 @@ fn part(weight: Weight, ignore_case: bool) -> Part {
 ///
 /// # 契約
 /// - 拒む: 0x00、表に無い文字、二文字以上の列の中の 0x80 以上の 1 バイトの文字を含めば `None`
-/// - 後: 主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終えたキー (NORM_IGNORECASE なら大文字の印を 02 に、SORT_STRINGSORT なら特別の重みを主の重みにする) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 後: 主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終えたキー (NORM_IGNORECASE なら大文字の印を 02 に、SORT_STRINGSORT なら特別の重みを主の重みにする) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests japan::sortkeyja::the_japanese_host_matches_windows)
 #[must_use]
 pub fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     if let [byte] = text && !rules.numbers && !rules.ignore_symbols {
@@ -421,7 +421,7 @@ pub fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 /// 一バイトのキーは途中のバッファを作らず、一度だけ確保する。
 /// # 契約
 /// - 拒む: 重みが未測定なら None
-/// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える。932 の設定の 0x80 以上は測ったキー (どの決まりでも同じ) @test(sake::guests lonebyte_matches_japanese_windows)
+/// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える。932 の設定の 0x80 以上は測ったキー (どの決まりでも同じ) @test(sake::guests japan::lonebyte::the_japanese_host_matches_windows)
 fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
     const S: u8 = SEPARATOR;
     if let (Page::Japanese, Some(at)) = (rules.code_page, byte.checked_sub(0x80)) {
@@ -532,7 +532,7 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 拒む: 0x00 を含むか、英語 (米国) の地域で ASCII でないバイトを含むか、932 の日本語 (日本) の地域でキーの表に無い文字を含み主の重みで順が決まらない (SORT_STRINGSORT で片方の残りが記号だけの組も) なら `None`
-/// - 後: 両方のキーを作れれば [`compare_full_keys`] の順 (ASCII と guest/sortkeyja.ja-golden の文字)、他は主の重みの列の順 ([`primary::order`]) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows) @test(the_measured_pairs_order_like_windows)
+/// - 後: 両方のキーを作れれば [`compare_full_keys`] の順 (ASCII と guest/sortkeyja.ja-golden の文字)、他は主の重みの列の順 ([`primary::order`]) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests japan::sortkeyja::the_japanese_host_matches_windows) @test(the_measured_pairs_order_like_windows)
 #[must_use]
 pub fn compare_keys(Pair { first, second }: Pair<'_>, rules: Rules) -> Option<Ordering> {
     if let Some(order) = compare_full_keys(first, second, rules) {
@@ -557,7 +557,7 @@ pub fn compare_keys(Pair { first, second }: Pair<'_>, rules: Rules) -> Option<Or
 ///
 /// # 契約
 /// - 拒む: どちらかのキーが作れなければ (0x00、英語 (米国) の地域の ASCII でないバイト、日本語の地域のキーの表に無い文字) `None`
-/// - 後: 二つのキーのバイトの列の辞書順、SORT_STRINGSORT なら [`string_sort_order`] の順 @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 後: 二つのキーのバイトの列の辞書順、SORT_STRINGSORT なら [`string_sort_order`] の順 @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests japan::sortkeyja::the_japanese_host_matches_windows)
 fn compare_full_keys(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
     let (first, second) = (sort_key(first, rules)?, sort_key(second, rules)?);
     Some(if rules.string_sort { string_sort_order(&first, &second) } else { first.cmp(&second) })
@@ -583,7 +583,7 @@ fn primary_part(key: &[u8]) -> (&[u8], &[u8]) {
 ///
 /// # 契約
 /// - 前: `first` と `second` は SORT_STRINGSORT の決まりの [`sort_key`] のキー @caller
-/// - 後: 片方の主の重みがもう片方の先頭と同じで、残りが [`only_symbols`] なら、主の重みより後の欄の順、それも同じなら主の重みの短い方が先。他はキーのバイトの列の辞書順 @kani(string_sort_tails) @test(sake::guests stringtail_matches_japanese_windows) @test(sake::guests stringsort_matches_japanese_windows)
+/// - 後: 片方の主の重みがもう片方の先頭と同じで、残りが [`only_symbols`] なら、主の重みより後の欄の順、それも同じなら主の重みの短い方が先。他はキーのバイトの列の辞書順 @kani(string_sort_tails) @test(sake::guests japan::stringtail::the_japanese_host_matches_windows) @test(sake::guests japan::stringsort::the_japanese_host_matches_windows)
 fn string_sort_order(first: &[u8], second: &[u8]) -> Ordering {
     let ((a, a_rest), (b, b_rest)) = (primary_part(first), primary_part(second));
     match a.strip_prefix(b).or_else(|| b.strip_prefix(a)) {

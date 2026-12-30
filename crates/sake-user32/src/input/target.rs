@@ -18,7 +18,7 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 ///
 /// # 契約
 /// - 拒む: 捕まえておらず、点が見える子の上なら `End`。宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_finds_its_window)
+/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(sake::translated guest::capture::the_translated_run_matches_windows) @test(a_point_over_a_shown_child_finds_its_window)
 pub(crate) fn mouse_target(user: &User, pt: Point, button: bool) -> Result<Option<(Hwnd, bool)>, End> {
     let (capture, under) = (user.desktop.capture, user.window_at(pt));
     let child = capture.is_none() && under.is_some_and(|hwnd| over_child(user, hwnd, pt));

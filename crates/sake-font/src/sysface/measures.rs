@@ -54,7 +54,7 @@ pub(super) fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>,
 /// そのとき対応にある BMP の最後の文字 (U+FFEE) を答える。
 ///
 /// # 契約
-/// - 後: 最後が 0xFFFF なら対応の 0xFFFF より小さい最後の文字 (無ければ 0xFFFF)、他は `written` のまま @test(the_last_character_comes_from_the_map_beyond_the_plane) @test(sake::guests meiryow_matches_japanese_windows)
+/// - 後: 最後が 0xFFFF なら対応の 0xFFFF より小さい最後の文字 (無ければ 0xFFFF)、他は `written` のまま @test(the_last_character_comes_from_the_map_beyond_the_plane) @test(sake::guests japan::meiryow::the_japanese_host_matches_windows)
 pub(super) fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
     if written.last != u16::MAX {
         return written;

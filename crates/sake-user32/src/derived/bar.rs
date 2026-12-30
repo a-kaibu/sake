@@ -20,7 +20,7 @@ use super::super::syscolor::{Color, rgb};
 ///
 /// # 契約
 /// - 拒む: [`thumb`] の拒むものは `None`
-/// - 後: 縁の並びと、棒の地とつまみの並び @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: 縁の並びと、棒の地とつまみの並び @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Area, Option<Extent>) -> Option<Vec<Op>>)]
 pub(super) fn frame(whole: Area, bar: Option<Extent>) -> Option<Vec<Op>> {
     let mut ops = Vec::new();
@@ -33,7 +33,7 @@ pub(super) fn frame(whole: Area, bar: Option<Extent>) -> Option<Vec<Op>> {
 /// クライアントの矩形 `client` の右と下の、動かせない縦と横の棒の絵。
 ///
 /// # 契約
-/// - 後: 棒の地と、四つの灰色の矢印の並び @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 棒の地と、四つの灰色の矢印の並び @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Area) -> Vec<Op>)]
 pub(super) fn faded(client: Area) -> Vec<Op> {
     faded_fills(client, rgb(Color::Window)).into_iter().map(|(area, color)| Op::Fill(area, color)).collect()

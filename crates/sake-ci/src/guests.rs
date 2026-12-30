@@ -56,6 +56,8 @@ pub struct Changed {
     pub through: BTreeSet<String>,
     /// `own` のうち一覧で専用の照合を指定したゲストの名前と、使う試験の名前。
     pub tests: BTreeMap<String, String>,
+    /// `own` のうち、翻訳した実行でも比べるもの。
+    pub translated: BTreeSet<String>,
 }
 
 /// 変えたゲストの名前。
@@ -92,7 +94,8 @@ pub fn changed(change: &Change, repo: &Repo) -> Result<Changed, String> {
             None
         }
     }).collect();
-    Ok(Changed { own, through, tests })
+    let translated = own.iter().filter(|name| known.get(*name).is_some_and(|row| row.get("translated").is_some())).cloned().collect();
+    Ok(Changed { own, through, tests, translated })
 }
 
 /// 変えたら、Windows で全てのゲストを動かすもの。ゲストの源を変えずに結果を変えるので、標本では気づけない。

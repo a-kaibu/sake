@@ -62,7 +62,7 @@ impl FrameEra {
     /// 太い枠の無い、題名の欄のあるウィンドウの枠の幅。
     ///
     /// # 契約
-    /// - 後: `Thin` は [`Self::dialog`]、`Padded` は [`Self::sizing`] @test(sake::guests framever400::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows)
+    /// - 後: `Thin` は [`Self::dialog`]、`Padded` は [`Self::sizing`] @test(sake::guests framever400::the_default_host_matches_windows) @test(sake::translated guest::frame::the_translated_run_matches_windows)
     #[must_use]
     pub const fn captioned(self) -> i32 {
         match self {
