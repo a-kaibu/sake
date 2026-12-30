@@ -3,6 +3,15 @@
 sake_core::cases! {
     /// d3d11-core の、扱わない使い方。
     D3d11CoreCase {
+        ChainDesc = "測っていない組の鎖の説明",
+        ChainFormat = "8 ビットずつの 4 つの色でない、画面へ出せる形",
+        ChainOutput = "出力を一つに決めた鎖",
+        ChainStretch = "裏の面と寸法の違うウィンドウの中へ伸ばして出す",
+        LaterBuffer = "二枚目からの裏の面",
+        PresentFlags = "DXGI_PRESENT_TEST でない旗",
+        ResizeFlags = "測っていない旗か裏の面の数の ResizeBuffers",
+        VerticalWait = "垂直の帰線を待って出す",
+        ZeroChain = "寸法が 0 の鎖",
         ShaderModel = "5.0 より新しい版のシェーダ",
         QueryFlags = "旗のある問い合わせ",
         FeatureLevel = "測っていない能力の段",

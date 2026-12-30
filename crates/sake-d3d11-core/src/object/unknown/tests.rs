@@ -186,3 +186,16 @@ proptest! {
         prop_assert_eq!(words(&bytes).first().copied(), Some(0x1234));
     }
 }
+
+proptest! {
+    #[test]
+    fn only_the_first_back_buffer_is_given(index in 0u32..3) {
+        let mut objects = crate::object::testing::a_swap_chain([2, 2]);
+        let mut farewells = Vec::new();
+        let mut bytes = named(UNKNOWN);
+        let asked = GetSwapChainBuffer::start(view(&mut objects, &mut farewells, &mut bytes), (ComObject(THIS), sake_winapi::args::Index(index), Va::new(NAME), Va::new(OUT)));
+        prop_assert_eq!(asked.as_ref().err(), None);
+        prop_assert_eq!(matches!(asked, Ok(Step::Ask(_, _))), index == 0);
+        prop_assert_eq!(matches!(asked, Ok(Step::Done(_))), index >= 1);
+    }
+}
