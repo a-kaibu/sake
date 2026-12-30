@@ -1,6 +1,7 @@
 //! MCI の構造体の命令の引数の欄の位置。mmsystem の構造体は 1 バイト詰めで、DWORD_PTR・ポインタ・ハンドルの欄は
 //! 番地の幅なので、x64 では後ろの欄がずれる。
 
+use sake_winapi::guest::Va;
 use sake_winapi::word::Word;
 
 /// 欄の幅の種類。
@@ -48,10 +49,25 @@ pub fn offset(word: Word, fields: &[Field], index: usize) -> u32 {
     fields.iter().take(index).map(|field| size(word, *field)).fold(0, u32::saturating_add)
 }
 
+/// `base` の構造体の欄の並び `fields` の `index` 番目の番地。
+#[must_use]
+pub fn address(word: Word, base: Va, fields: &[Field], index: usize) -> Va {
+    Va::new(base.get().wrapping_add(offset(word, fields, index)))
+}
+
+/// 番地の幅の欄の下と上の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Halves {
+    /// 下の 32 ビット。
+    pub low: u32,
+    /// 上の 32 ビット。
+    pub high: u32,
+}
+
 /// 番地の幅の欄の二語を 32 ビットの値にする。ハンドルと番地は下の 32 ビット (x64 の擬似ハンドルは符号を広げた値)、
 /// 4 GiB を超える番地は読めない番地 (すべて 1) にする。
 #[must_use]
-pub const fn pointer(low: u32, high: u32) -> u32 {
+pub const fn pointer(Halves { low, high }: Halves) -> u32 {
     if high == 0 || (high == u32::MAX && low > 0x7FFF_FFFF) { low } else { u32::MAX }
 }
 
@@ -69,6 +85,7 @@ mod tests {
             let narrow = offset(Word::Narrow, &fields, index);
             let wide = offset(Word::Wide, &fields, index);
             prop_assert_eq!(wide, narrow.saturating_add(u32::try_from(before).unwrap().saturating_mul(4)));
+            prop_assert_eq!(address(Word::Wide, Va::new(0x1000), &fields, index), Va::new(wide.saturating_add(0x1000)));
             if let Some(field) = fields.get(index) {
                 prop_assert_eq!(offset(Word::Wide, &fields, index.saturating_add(1)), wide.saturating_add(size(Word::Wide, *field)));
             }
@@ -77,9 +94,9 @@ mod tests {
         /// 32 ビットに収まる番地と符号を広げたハンドルは下の語、他は読めない番地。
         #[test]
         fn pointers_keep_their_low_word_when_they_fit(value: u32) {
-            prop_assert_eq!(pointer(value, 0), value);
-            prop_assert_eq!(pointer(value, u32::MAX), if value > 0x7FFF_FFFF { value } else { u32::MAX });
-            prop_assert_eq!(pointer(value, 1), u32::MAX);
+            prop_assert_eq!(pointer(Halves { low: value, high: 0 }), value);
+            prop_assert_eq!(pointer(Halves { low: value, high: u32::MAX }), if value > 0x7FFF_FFFF { value } else { u32::MAX });
+            prop_assert_eq!(pointer(Halves { low: value, high: 1 }), u32::MAX);
         }
     }
 }

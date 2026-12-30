@@ -131,8 +131,11 @@ static void inner(const char *name) {
 static void standing(const char *name) {
     put(name);
     put(".standing");
+#ifndef _WIN64
+    /* GetForegroundWindow と GetFocus は x64 の表に無いので、x64 では前面とフォーカスを書かない。 */
     put_window(" foreground", GetForegroundWindow());
     put_window(" focus", GetFocus());
+#endif
     put("\r\n");
 }
 

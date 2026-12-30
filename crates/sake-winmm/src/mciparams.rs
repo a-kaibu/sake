@@ -6,7 +6,7 @@ use sake::win::ctx::Ctx;
 use sake::guest::Va;
 use sake_winapi::portable::MciParamsAt;
 use sake_winapi::word::Word;
-use sake_winmm_core::mciparams::{Field, offset, pointer, size};
+use sake_winmm_core::mciparams::{Field, Halves, pointer, size};
 
 use crate::cases::WinmmCase;
 
@@ -15,7 +15,7 @@ use super::api::{read_words, write_word};
 
 /// 構造体の欄 `index` の番地。
 pub(super) fn address(params: MciParamsAt, fields: &[Field], index: usize) -> Va {
-    Va::new(params.at().get().wrapping_add(offset(params.width(), fields, index)))
+    sake_winmm_core::mciparams::address(params.width(), params.at(), fields, index)
 }
 
 /// 欄の並び `fields` の初めの `N` 個を、32 ビットの値にして読む。
@@ -33,7 +33,7 @@ pub(super) fn read<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static s
         let unreadable = || unsupported(api, WinmmCase::UnreadableMciStruct);
         *value = if size(width, *field) == 8 {
             let [low, high] = read_words::<2>(core.process, env, at)?.ok_or_else(unreadable)?;
-            pointer(low, high)
+            pointer(Halves { low, high })
         } else {
             let [word] = read_words::<1>(core.process, env, at)?.ok_or_else(unreadable)?;
             word
