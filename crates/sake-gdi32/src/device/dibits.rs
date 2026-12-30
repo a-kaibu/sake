@@ -1,7 +1,7 @@
 //! DIB セクションか装置のビットマップと、ゲストのバッファの間で走査線を写す。
 //! 走査線の番号は下から、メモリの行は高さの符号に従う。部分転送のバッファは写す行だけを詰める。
 
-use sake_num::Clamped;
+use sake_gdi32_core::measures::{high_word, table_colors};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -104,7 +104,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
         return Err(unsupported(api, Gdi32Case::ZeroHeightForm));
     }
     let table = info.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
-    let depth = match (compression, u16::clamped(format >> 16)) {
+    let depth = match (compression, high_word(format)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
             Some(if image.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })
@@ -131,7 +131,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
         return Err(unsupported(api, Gdi32Case::TrueColorTo8BitPalette));
     }
     let palette = if depth.bits() <= 8 {
-        let cap = 1u32 << depth.bits();
+        let cap = table_colors(depth).ok_or(state("色表の無い深さ"))?;
         let used = header_word(&header, 32);
         let count = if used == 0 { cap } else { used };
         if count > cap {
