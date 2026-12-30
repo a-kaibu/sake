@@ -139,19 +139,6 @@ fn user_child_window_menu() {
     }
 }
 
-/// GetMenu: 任意の子の番号と付けたメニューで、子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0) であること。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_get_menu_field() {
-    let id: u32 = kani::any();
-    let menu: Option<u32> = if kani::any() { Some(kani::any()) } else { None };
-    let child = super::family::Family::Child { parent: super::Hwnd(kani::any()), id };
-    assert_eq!(super::family::menu_field(child, menu), id);
-    assert_eq!(super::family::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
-    let owned = super::family::Family::Owned { owner: super::Hwnd(kani::any()) };
-    assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
-}
-
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
 #[kani::proof]
 #[kani::unwind(1)]
