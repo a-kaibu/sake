@@ -7,7 +7,7 @@ use sake_winapi::step::{Answer, Halt, KeepError, Operation, Step};
 use super::{Naming, Ntoa, SetLastError, Texts, inet_addr, swap_long, swap_short};
 use crate::address::{dotted, parsed};
 
-fn process() -> kome::ProcessId {
+pub(crate) fn process() -> kome::ProcessId {
     kome::ProcessId::saved(1, core::num::NonZeroU32::MIN, kome::InstanceId::new(1))
 }
 
