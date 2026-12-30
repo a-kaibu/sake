@@ -62,6 +62,8 @@ IMPORT HWND WINAPI SetCapture(HWND h);
 IMPORT BOOL WINAPI ReleaseCapture(void);
 IMPORT HWND WINAPI GetAncestor(HWND h, UINT kind);
 IMPORT HWND WINAPI GetWindow(HWND h, UINT kind);
+IMPORT HWND WINAPI GetTopWindow(HWND h);
+IMPORT BOOL WINAPI IsChild(HWND parent, HWND h);
 IMPORT HWND WINAPI GetLastActivePopup(HWND h);
 IMPORT HWND WINAPI FindWindowW(const WCHAR *cls, const WCHAR *title);
 IMPORT int WINAPI GetClassNameA(HWND h, char *name, int size);
@@ -324,6 +326,8 @@ static void state(void) {
     line("release", ReleaseCapture());
     line("ancestor", GetAncestor(window, 2) == window);
     line("child", GetWindow(window, 5) != NULL);
+    line("top_child", GetTopWindow(window) == GetWindow(window, 5));
+    line("is_child", IsChild(window, window));
     line("popup", GetLastActivePopup(window) == window);
     line("class", (DWORD)GetClassNameA(NULL, text, 32));
     line("title", (DWORD)GetWindowTextA(NULL, text, 32));
