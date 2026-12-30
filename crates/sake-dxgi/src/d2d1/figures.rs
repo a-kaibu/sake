@@ -1,6 +1,7 @@
 //! 図形と描画の状態の値の方法が借りる状態。
 
 use sake::win::ctx::Ctx;
+use sake_d2d1_core::unknown::Counting;
 use sake::win::step::{Guest, Halt};
 use sake_d2d1_core::References;
 use sake_d2d1_core::figures::{Figure, Figures, Objects};
@@ -10,9 +11,14 @@ use super::cases::D2d1Case;
 use super::object::{Body, Object};
 
 impl References for D2d1 {
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
-        self.objects.add_ref(at, Halt::Refused(D2d1Case::NotObject.into())).map(|_| ())
+    fn add_ref(&mut self, at: u32) -> Result<u32, Halt> {
+        self.objects.add_ref(at, Halt::Refused(D2d1Case::NotObject.into()))
     }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Counting)]
+pub fn counting<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Counting<'a> {
+    Counting { objects: ctx.dll_mut() }
 }
 
 impl Objects for D2d1 {

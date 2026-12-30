@@ -1,5 +1,7 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
+use crate::d2d1::figures::counting;
+use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
@@ -10,7 +12,7 @@ use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
 use crate::d2d1::brush::stops::{listed_stops, stop_collections};
-use crate::d2d1::object::{add_ref, query_interface, release};
+use crate::d2d1::object::{query_interface, release};
 use crate::d2d1::surface::get_surface;
 use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
 use crate::d2d1::window::{check_window_state, resize};
@@ -35,7 +37,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
     name: "ID2D1HwndRenderTarget",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
@@ -103,7 +105,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
     name: "ID2D1BitmapRenderTarget",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
@@ -169,7 +171,7 @@ pub static ID2D1BITMAP: Interface = Interface {
     name: "ID2D1Bitmap",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1Bitmap::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSize", narrow pure(bitmaps) bitmap_calls::get_size)),
@@ -193,7 +195,7 @@ pub static ID2D1SOLIDCOLORBRUSH: Interface = Interface {
     name: "ID2D1SolidColorBrush",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
@@ -211,7 +213,7 @@ pub static ID2D1LINEARGRADIENTBRUSH: Interface = Interface {
     name: "ID2D1LinearGradientBrush",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
@@ -232,7 +234,7 @@ pub static ID2D1GRADIENTSTOPCOLLECTION: Interface = Interface {
     name: "ID2D1GradientStopCollection",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStopCount", narrow pure(listed_stops) calls::get_gradient_stop_count)),

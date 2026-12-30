@@ -1,6 +1,5 @@
 //! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
-use std::rc::Rc;
 
 use sake_d3d9_core::d3d9::bits::{A1R5G5B5, R5G6B5, X1R5G5B5};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -17,7 +16,7 @@ use sake_raster::geom::Size;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 pub(super) use sake_d3d9_core::d3d9::locking::spot::Spot;
-pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_MANAGED};
+pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image};
 
 mod types;
 
