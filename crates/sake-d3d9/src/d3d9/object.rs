@@ -2,13 +2,11 @@
 
 
 use super::D3d9;
-use super::device::USAGE_RENDERTARGET;
-use super::image::{Image, POOL_DEFAULT, Pixels};
+use super::image::Image;
 use super::texture::{Place, Texture};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::ComObject;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::lives;
@@ -20,7 +18,7 @@ pub(super) mod counts;
 mod lookup;
 mod kinds;
 
-pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Class, ComKind, Kind, Object, Private, Surface, VolumeLevel};
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, ComKind, Kind, Object, Private, Surface, VolumeLevel};
 pub(in crate::d3d9) use kinds::interface;
 use sake_d3d9_core::d3d9::chain::Chain;
 use sake_d3d9_core::d3d9::device::Device;

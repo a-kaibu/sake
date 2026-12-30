@@ -396,10 +396,7 @@ pub(crate) fn hiding_steps(hwnd: Hwnd, rect: Rect, owned: bool) -> [crate::seq::
     ]
 }
 
-/// SetWindowPos・DestroyWindow が隠すときの旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
-pub(crate) const SWP_HIDE: u32 = 0x0097;
-/// 隠した後の WM_WINDOWPOSCHANGED の旗 (Windows 実機。EndDialog も同じ、guest/dxmenu.golden)。
-pub(crate) const SWP_HIDDEN: u32 = 0x2000_1897;
+pub(crate) use sake_user32_core::dialog::end::{SWP_HIDDEN, SWP_HIDE};
 /// 持ち主つきのウィンドウを隠した後の WM_WINDOWPOSCHANGED の旗 (Windows 実機 guest/ownedform.golden の destroy.form)。
 const SWP_HIDDEN_OWNED: u32 = 0x0000_1897;
 

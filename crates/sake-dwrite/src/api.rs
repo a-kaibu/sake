@@ -48,18 +48,6 @@ pub(super) fn works(ctx: &mut Ctx<'_, '_, Dwrite>, work: Work) -> Result<(), End
     Ok(())
 }
 
-/// 投げて失敗する: E_INVALIDARG。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: E_INVALIDARG。プロセスで初めて投げるなら最後のエラーが 0 @test(sake::guests dwfirst::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 済ませた印を付けた後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>) -> Result<Reply, End>)]
-pub(super) fn thrown(ctx: &mut Ctx<'_, '_, Dwrite>) -> Result<Reply, End> {
-    works(ctx, Work::Throw)?;
-    Ok(Reply::Return(E_INVALIDARG))
-}
-
 /// 参照 1 の新しいオブジェクトを `face` のポインタで作る。
 ///
 /// # 契約

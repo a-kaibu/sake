@@ -62,7 +62,6 @@ use kome::ThreadId;
 use super::control::{self, SystemClass};
 use super::Encoding;
 use super::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
-use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 pub(super) mod children;
@@ -87,7 +86,7 @@ pub static APIS: [Api; 11] = [
     row!(User32, "CreateDialogIndirectParamA", create_dialog_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogIndirectParamW", create_dialog_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxIndirectParamW", dialog_box_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "EndDialog", end_dialog, crate::frame::FirstUse::BOTH),
+    row!(User32, "EndDialog", step(end::ending) EndDialog, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcW", def_dlg_proc_w, crate::frame::FirstUse::BOTH),
 ];
@@ -111,6 +110,7 @@ const WM_INITDIALOG: u32 = 0x0110;
 /// DM_GETDEFID。
 pub use sake_user32_core::dialog::state::{Modal, Mode};
 use sake_user32_core::dialog::state::Dialogs;
+use sake_user32_core::dialog::end::EndDialog;
 const DM_GETDEFID: u32 = 0x0400;
 /// DM_SETDEFID。
 const DM_SETDEFID: u32 = 0x401;

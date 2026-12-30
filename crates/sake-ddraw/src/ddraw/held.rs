@@ -143,12 +143,3 @@ impl Device {
         Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, display: screen::Display::UNSET, pending: false }
     }
 }
-
-/// 面の画素のメモリ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Backing {
-    /// 画素の先頭の番地。
-    pub(crate) pixels: u32,
-    /// 確保した長さ。
-    pub(crate) reserved: u32,
-}
