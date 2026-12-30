@@ -7,56 +7,45 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
-use sake_gdi32_core::measures::pixel_count;
-use sake::win::args::{Hbitmap, Hglobal, Number};
-use kome::Resource;
+use sake::win::args::{Hglobal, Number};
 
 use sake_gdi32_core::family::Family;
-use sake_gdi32_core::brushing::{BS_PATTERN, Cells, Painting, Tile, white_of};
-use sake_gdi32_core::tile::{Table, after_table, color_entries, table_len};
-use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
-use super::surface::{Depth, Layout, Quad, from_raw, to_raw};
-use super::{Bitmap, Brush, Dib, Gdi, Hgdi, Object};
+use sake_gdi32_core::brushing::Tile;
+use sake_gdi32_core::brushing::calls::{self, Brushes, Brushing};
+use sake_gdi32_core::tile::table_len;
+use super::surface::Quad;
+use super::{Bitmap, Brush, Gdi, Hgdi, Object};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
-use sake::win::{Reply, state};
+use sake::win::Reply;
+use sake::win::step::concluded;
 
 /// 模様のブラシを作る関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "CreatePatternBrush", portable create_pattern_brush),
+    api!(Gdi32, "CreatePatternBrush", pure(brushes) calls::create_pattern_brush),
     api!(Gdi32, "CreateDIBPatternBrush", create_dib_pattern_brush),
-    api!(Gdi32, "CreateDIBPatternBrushPt", create_dib_pattern_brush_pt),
+    api!(Gdi32, "CreateDIBPatternBrushPt", narrow pure(brushes) calls::packed_brush),
 ];
 
-/// LOGBRUSH の形 BS_PATTERN と BS_DIBPATTERNPT。
-const BS_DIBPATTERN: u32 = 5;
-/// 色の表の使い方の、知らない値の始め (DIB_PAL_INDICES の 2 の次)。
-const UNKNOWN_USAGE: u32 = 3;
+/// 模様のブラシを作る関数の借りるもの。
+fn brushes<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Brushing<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    Brushing { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
 
-/// 並び `layout` の画素 `bytes` の、上の行からの画素。
-///
-/// # 契約
-/// - 拒む: 画素が足りないか、色表の外の番号の画素があれば `None`
-/// - 後: 幅 × 高さの画素。32 ビットの画素の値はそのまま (上の 8 ビットも)、他は色 (上の 8 ビットは 0)。白は [`white_of`] の値の画素 @test(sake::guests bmpmake::the_default_host_matches_windows)
-fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Painting> {
-    let band = layout.band(0..layout.height())?;
-    let white = white_of(layout.depth(), palette);
-    let count = pixel_count(sake_geom::Size { width: layout.width(), height: layout.height() });
-    let (mut words, mut whites) = (Vec::with_capacity(count), Vec::with_capacity(count));
-    let mut row = Vec::new();
-    for y in 0..layout.height() {
-        band.read_row(bytes, y, 0..layout.width(), &mut row)?;
-        for raw in &row {
-            let cell = if layout.depth() == Depth::Rgb32 { *raw } else { to_raw(from_raw(*raw, layout.depth(), palette)?, Depth::Rgb32, &[])? };
-            words.push(cell);
-            whites.push(Some(*raw) == white);
-        }
+impl Brushes for Gdi {
+    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
+        self.bitmap(handle)
     }
-    Some(Painting { words, whites })
+
+    fn add_tile(&mut self, tile: Tile) -> Option<Hgdi> {
+        self.insert_tile(tile)
+    }
 }
 
 impl Gdi {
@@ -82,82 +71,9 @@ impl Gdi {
     }
 }
 
-/// DIB セクション `dib` の画素の値を読む。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Dib) -> Result<Painting, End>)]
-fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Result<Painting, End> {
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), dib.bits, host_len(dib.layout.bytes())).or_none()?.ok_or(state("DIB のメモリを読めない"))?;
-    cells_of(&bytes, dib.layout, &dib.palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))
-}
-
 /// # 契約
-/// - 拒む: 色表の外の番号の画素のある DIB セクションか、システムのカーソルの絵なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: ビットマップの今の画素を写した模様のブラシを作り、ハンドルを返す (DC に選んであるビットマップでも)。ビットマップでなければ NULL。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 画素を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap,)) -> Result<Reply, End>)]
-fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Hbitmap,)) -> Result<Reply, End> {
-    const API: &str = "CreatePatternBrush";
-    let found = ctx.dll().bitmap(Hgdi(bitmap.0)).cloned();
-    let tile = match found {
-        None => return Ok(Reply::Return(0)),
-        Some(Bitmap::Artwork(_)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
-        Some(Bitmap::Default) => Tile { width: 1, height: 1, cells: Cells::Mono(vec![false]), depth: Depth::Indexed1, style: BS_PATTERN },
-        Some(Bitmap::Device(device)) => Tile::of_device(&device),
-        Some(Bitmap::Dib(dib)) => Tile { width: dib.layout.width(), height: dib.layout.height(), cells: Cells::Color(section_cells(ctx, API, &dib)?), depth: dib.layout.depth(), style: BS_PATTERN },
-    };
-    let handle = ctx.dll_mut().insert_tile(tile).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
-}
-
-/// 詰めた DIB `packed` の模様のブラシを作る。
-///
-/// # 契約
-/// - 拒む: DIB_PAL_COLORS と DIB_PAL_INDICES、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、知らないビット数、BI_RGB 以外の圧縮、作れない大きさ、2^ビット数を超える色の数、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: NULL か、知らない `usage` なら NULL。他はビットマップの大きさのままの模様のブラシを作りハンドルを返す。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdipat::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Reply, End>)]
-fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usage: u32) -> Result<Reply, End> {
-    if packed == 0 || usage >= UNKNOWN_USAGE {
-        return Ok(Reply::Return(0));
-    }
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(api, Gdi32Case::DibPalColors));
-    }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(packed), HEADER_LEN).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    if header_word(&header, 0) != 40 {
-        return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
-    }
-    let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
-    if u16::from_le_bytes([planes_low, planes_high]) != 1 {
-        return Err(unsupported(api, Gdi32Case::PlanesNotOne));
-    }
-    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(api, Gdi32Case::OtherBitCount))?;
-    if header_word(&header, 16) != BI_RGB {
-        return Err(unsupported(api, Gdi32Case::OtherCompression));
-    }
-    let layout = Layout::new(header_extent(&header), depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
-    let count = color_entries(depth, header_word(&header, 32)).ok_or(unsupported(api, Gdi32Case::PackedColorsUsed))?;
-    let table = packed.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
-    let palette = color_table(ctx, api, table, count)?;
-    let bits = after_table(Table { at: table, count }).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits), host_len(layout.bytes())).or_unsupported(api, Gdi32Case::UnreadablePixels)?;
-    let cells = cells_of(&bytes, layout, &palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-    let tile = Tile { width: layout.width(), height: layout.height(), cells: Cells::Color(cells), depth, style: BS_DIBPATTERN };
-    let handle = ctx.dll_mut().insert_tile(tile).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
-}
-
-/// # 契約
-/// - 拒む: [`packed_brush`] の拒むもの
-/// - 後: 詰めた DIB の模様のブラシ ([`packed_brush`])。ブラシは写しなので元のメモリを消しても残る @test(sake::guests gdipat::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Number)) -> Result<Reply, End>)]
-fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Va, Number)) -> Result<Reply, End> {
-    packed_brush(ctx, "CreateDIBPatternBrushPt", packed.get(), usage.0)
-}
-
-/// # 契約
-/// - 拒む: kernel32 の GlobalLock と GlobalUnlock の拒む手、[`packed_brush`] の拒むもの
-/// - 後: NULL なら NULL。他は GlobalLock した詰めた DIB の模様のブラシ ([`packed_brush`]) で、GlobalUnlock してから返す (鍵が残らなければ最後のエラーは 0、残れば変わらない) @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 拒む: kernel32 の GlobalLock と GlobalUnlock の拒む手、[`calls::packed_brush`] の拒むもの
+/// - 後: NULL なら NULL。他は GlobalLock した詰めた DIB の模様のブラシ ([`calls::packed_brush`]) で、GlobalUnlock してから返す (鍵が残らなければ最後のエラーは 0、残れば変わらない) @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 鍵を足した後で止まる
 /// - 順序: 鍵を足し、読んで作り、鍵を外す
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hglobal, Number)) -> Result<Reply, End>)]
@@ -167,7 +83,8 @@ fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hgloba
         return Ok(Reply::Return(0));
     }
     let at = super::needs::lock_global(ctx, packed.0)?;
-    let made = packed_brush(ctx, API, at, usage.0)?;
+    let answer = calls::packed_brush(brushes(ctx), (Va::new(at), usage));
+    let made = concluded(ctx, API, answer)?;
     super::needs::unlock_global(ctx, packed.0)?;
     Ok(made)
 }
@@ -181,5 +98,5 @@ fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hgloba
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Vec<Quad>, End>)]
 pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: u32, count: u32) -> Result<Vec<Quad>, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(table_len(count))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    Ok(bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect())
+    Ok(calls::quads(&bytes))
 }
