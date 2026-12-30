@@ -6913,8 +6913,6 @@ name = "richja"
 about = "見えるダイアログの RichEdit 1.0 が日本語の書体で一行の記録を描く所・行の高さ・キャレットのゲスト (`guest/richja.c`、体験版 2061)。"
 golden = true
 codepage = 932
-# 点滅を観測し始めたときの点灯状態が二通り。4 回分の配達前後を一組で照合する。
-two_ways = true
 
 [[guest]]
 name = "sfxfile"
