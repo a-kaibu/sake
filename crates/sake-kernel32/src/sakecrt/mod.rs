@@ -14,10 +14,8 @@ use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::seh::unwind::{raise_status, report_failure};
 use sake::win::{Reply, state};
 
-use sake::win::kernel32::park::benches;
-use sake::win::kernel32::sync::critical;
-use sake_kernel32_core::critical::calls::{SectionWait, section_wake};
-use sake_kernel32_core::wait::park::{ParkWait, park_enter, park_matching, park_wake};
+use sake::win::kernel32::{park::benches, sync::critical};
+use sake_kernel32_core::{critical::calls::{SectionWait, section_wake}, wait::park::{ParkWait, park_enter, park_matching, park_wake}};
 use crate::slots::tls_expand;
 use crate::wait::wait_refusal;
 use cases::CrtCase;
