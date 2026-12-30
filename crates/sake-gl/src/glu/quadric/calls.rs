@@ -46,11 +46,7 @@ impl Kept {
 
     /// 番地 `at` の並びを読む。知らない番号を持つ並びは扱わない。
     fn read(guest: &mut Guest<'_>, at: Va) -> Result<Kept, Halt> {
-        let bytes = guest.read::<20>(at)?;
-        let mut words = [0; 5];
-        for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*bytes);
-        }
+        let words = guest.words::<5>(at)?;
         let [normals, textured, orientation, style, on_error] = words;
         let (Some(normals), Some(orientation), Some(style)) = (Normals::from_number(normals), Orientation::from_number(orientation), DrawStyle::from_number(style)) else {
             return Err(Halt::Refused(GlCase::BrokenQuadric.into()));
@@ -62,11 +58,7 @@ impl Kept {
     fn write(self, guest: &mut Guest<'_>, at: Va) -> Result<(), Halt> {
         let Quadric { normals, textured, orientation, style } = self.quadric;
         let words = [normals.number(), u32::from(textured), orientation.number(), style.number(), self.on_error];
-        let mut bytes = [0; 20];
-        for (into, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-            *into = word.to_le_bytes();
-        }
-        guest.write(at, &bytes)
+        guest.write_words(at, &words)
     }
 }
 
