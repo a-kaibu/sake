@@ -15,10 +15,10 @@ proptest! {
         use_program(host.view(), (GlEnum(name),)).unwrap();
         uniform_integer(host.view(), (GlInt(0), GlInt(value))).unwrap();
         prop_assert!(uniform_floats::<2>(host.view(), (GlInt(-1), count, bad)).is_ok());
-        prop_assert!(uniform_integers(host.view(), (GlInt(-1), count, bad)).is_ok());
+        prop_assert!(uniform_integers::<1>(host.view(), (GlInt(-1), count, bad)).is_ok());
         prop_assert!(uniform_matrix::<2>(host.view(), (GlInt(-1), count, GlEnum(transpose), bad)).is_ok());
         prop_assert!(uniform_floats::<2>(host.view(), (GlInt(0), count, bad)).is_err());
-        prop_assert!(uniform_integers(host.view(), (GlInt(0), count, bad)).is_err());
+        prop_assert!(uniform_integers::<1>(host.view(), (GlInt(0), count, bad)).is_err());
         prop_assert!(uniform_matrix::<2>(host.view(), (GlInt(0), count, GlEnum(transpose), bad)).is_err());
     }
 }

@@ -17,6 +17,18 @@ pub enum Kind {
     Vec3,
     /// `vec4`
     Vec4,
+    /// `ivec2`
+    Ivec2,
+    /// `ivec3`
+    Ivec3,
+    /// `ivec4`
+    Ivec4,
+    /// `bvec2`
+    Bvec2,
+    /// `bvec3`
+    Bvec3,
+    /// `bvec4`
+    Bvec4,
     /// `mat2`
     Mat2,
     /// `mat3`
@@ -69,10 +81,9 @@ impl Sides {
     /// 片方だけが `int` の組の、`int` を `float` にした組。
     pub(crate) const fn promoted(self) -> Sides {
         let Sides { left, right } = self;
-        match (left, right) {
-            (Kind::Int, Kind::Int) => self,
-            (Kind::Int, _) => Sides { left: Kind::Float, right },
-            (_, Kind::Int) => Sides { left, right: Kind::Float },
+        match (left.base(), right.base()) {
+            (Kind::Int, Kind::Float) => Sides { left: left.floated(), right },
+            (Kind::Float, Kind::Int) => Sides { left, right: right.floated() },
             _ => self,
         }
     }
@@ -88,6 +99,12 @@ impl Kind {
             b"vec2" => Some(Self::Vec2),
             b"vec3" => Some(Self::Vec3),
             b"vec4" => Some(Self::Vec4),
+            b"ivec2" => Some(Self::Ivec2),
+            b"ivec3" => Some(Self::Ivec3),
+            b"ivec4" => Some(Self::Ivec4),
+            b"bvec2" => Some(Self::Bvec2),
+            b"bvec3" => Some(Self::Bvec3),
+            b"bvec4" => Some(Self::Bvec4),
             b"mat2" => Some(Self::Mat2),
             b"mat3" => Some(Self::Mat3),
             b"mat4" => Some(Self::Mat4),
@@ -104,6 +121,12 @@ impl Kind {
             Self::Vec2 => "float2",
             Self::Vec3 => "float3",
             Self::Vec4 => "float4",
+            Self::Ivec2 => "int2",
+            Self::Ivec3 => "int3",
+            Self::Ivec4 => "int4",
+            Self::Bvec2 => "bool2",
+            Self::Bvec3 => "bool3",
+            Self::Bvec4 => "bool4",
             Self::Mat2 => "float2x2",
             Self::Mat3 => "float3x3",
             Self::Mat4 => "float4x4",
@@ -116,9 +139,9 @@ impl Kind {
     pub const fn components(self) -> u8 {
         match self {
             Self::Int | Self::Bool | Self::Float | Self::Sampler2D => 1,
-            Self::Vec2 => 2,
-            Self::Vec3 => 3,
-            Self::Vec4 | Self::Mat2 => 4,
+            Self::Vec2 | Self::Ivec2 | Self::Bvec2 => 2,
+            Self::Vec3 | Self::Ivec3 | Self::Bvec3 => 3,
+            Self::Vec4 | Self::Ivec4 | Self::Bvec4 | Self::Mat2 => 4,
             Self::Mat3 => 9,
             Self::Mat4 => 16,
         }
@@ -131,33 +154,62 @@ impl Kind {
             Self::Mat2 => Some(2),
             Self::Mat3 => Some(3),
             Self::Mat4 => Some(4),
-            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Sampler2D => None,
+            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Sampler2D => None,
         }
     }
 
     /// ベクトルか。
     pub(crate) const fn is_vector(self) -> bool {
-        matches!(self, Self::Vec2 | Self::Vec3 | Self::Vec4)
+        matches!(self, Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4)
+    }
+
+    /// 成分の型。行列の成分は小数。
+    #[must_use]
+    pub const fn base(self) -> Self {
+        match self {
+            Self::Int | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 => Self::Int,
+            Self::Bool | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 => Self::Bool,
+            Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Mat2 | Self::Mat3 | Self::Mat4 | Self::Sampler2D => Self::Float,
+        }
+    }
+
+    /// 同じ大きさで成分が小数の型。整数のほかはそのまま。
+    pub(crate) const fn floated(self) -> Self {
+        match self {
+            Self::Int => Self::Float,
+            Self::Ivec2 => Self::Vec2,
+            Self::Ivec3 => Self::Vec3,
+            Self::Ivec4 => Self::Vec4,
+            Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Mat2 | Self::Mat3 | Self::Mat4 | Self::Sampler2D => self,
+        }
     }
 
     /// 一様変数が使う定数のレジスタの数。行列は列ごと。
     #[must_use]
     pub const fn registers(self) -> u8 {
         match self {
-            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Sampler2D => 1,
+            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Sampler2D => 1,
             Self::Mat2 => 2,
             Self::Mat3 => 3,
             Self::Mat4 => 4,
         }
     }
 
-    /// `components` 個の小数の型。
-    pub(crate) const fn of_components(components: usize) -> Option<Self> {
+    /// 成分の型が `base` の、`components` 個の型。
+    pub(crate) const fn sized(base: Self, components: usize) -> Option<Self> {
+        let base = base.base();
+        let [one, two, three, four] = if matches!(base, Self::Int) {
+            [Self::Int, Self::Ivec2, Self::Ivec3, Self::Ivec4]
+        } else if matches!(base, Self::Bool) {
+            [Self::Bool, Self::Bvec2, Self::Bvec3, Self::Bvec4]
+        } else {
+            [Self::Float, Self::Vec2, Self::Vec3, Self::Vec4]
+        };
         match components {
-            1 => Some(Self::Float),
-            2 => Some(Self::Vec2),
-            3 => Some(Self::Vec3),
-            4 => Some(Self::Vec4),
+            1 => Some(one),
+            2 => Some(two),
+            3 => Some(three),
+            4 => Some(four),
             _ => None,
         }
     }
@@ -202,16 +254,17 @@ impl Operator {
         }
     }
 
-    /// 同じ型か、ベクトルや行列と小数の組の演算の型。`*` だけは行列とベクトルを掛けられる。
+    /// 同じ型か、ベクトルや行列とその成分の型の組の演算の型。`*` だけは行列とベクトルを掛けられる。
     fn arithmetic(self, sides: Sides) -> Option<Kind> {
         let Sides { left, right } = sides;
         let multiply = self == Self::Multiply;
+        if left.base() == Kind::Bool || left.base() != right.base() {
+            return None;
+        }
         match (left, right) {
-            (Kind::Int, Kind::Int) => Some(Kind::Int),
-            (Kind::Bool | Kind::Int, _) | (_, Kind::Bool | Kind::Int) => None,
             (matrix, vector) | (vector, matrix) if vector.is_vector() && matrix.order().is_some() => (multiply && matrix.order() == Some(vector.components())).then_some(vector),
-            (one, Kind::Float) => Some(one),
-            (Kind::Float, other) => Some(other),
+            (one, scalar) if scalar == one.base() => Some(one),
+            (scalar, other) if scalar == other.base() => Some(other),
             (one, other) => (one == other).then_some(one),
         }
     }

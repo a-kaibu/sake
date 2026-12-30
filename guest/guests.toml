@@ -15979,6 +15979,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2ivec"
+about = "整数と真偽のベクトルと比較の組み込み関数のゲスト (`guest/gl2ivec.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2loop"
 about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
 golden = true

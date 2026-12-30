@@ -17,9 +17,10 @@ fn element(values: &[[u32; 4]], register: usize, kind: Kind) -> Vec<Value> {
     let mut made = Vec::new();
     for column in values.iter().skip(register).take(columns) {
         for &word in column.iter().take(rows) {
-            made.push(match kind {
-                Kind::Int | Kind::Bool | Kind::Sampler2D => Value::Int(word.cast_signed()),
-                Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 | Kind::Mat2 | Kind::Mat3 | Kind::Mat4 => Value::Wrapped(f32::from_bits(word)),
+            made.push(if kind.base() == Kind::Float && kind != Kind::Sampler2D {
+                Value::Wrapped(f32::from_bits(word))
+            } else {
+                Value::Int(word.cast_signed())
             });
         }
     }

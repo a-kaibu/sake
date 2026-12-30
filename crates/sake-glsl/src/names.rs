@@ -6,9 +6,8 @@ use crate::tokens::{Token, Version};
 use crate::tree::Stage;
 
 /// どちらの段にも書ける、1.10 の型と関数。
-const UNREAD: [&[u8]; 40] = [
-    b"ivec2", b"ivec3", b"ivec4", b"bvec2", b"bvec3", b"bvec4", b"sin", b"cos", b"tan", b"lessThan", b"lessThanEqual", b"greaterThan",
-    b"greaterThanEqual", b"equal", b"notEqual", b"any", b"all", b"not", b"texture1D", b"texture1DProj", b"texture2D", b"texture2DProj",
+const UNREAD: [&[u8]; 25] = [
+    b"sin", b"cos", b"tan", b"texture1D", b"texture1DProj", b"texture2D", b"texture2DProj",
     b"texture3D", b"texture3DProj", b"textureCube", b"shadow1D", b"shadow2D", b"shadow1DProj", b"shadow2DProj", b"noise1", b"noise2",
     b"noise3", b"noise4", b"struct", b"sampler1D", b"sampler2D", b"sampler3D", b"samplerCube", b"sampler1DShadow", b"sampler2DShadow",
 ];
