@@ -149,7 +149,9 @@ proptest! {
         }
         prop_assert!(!world.families.contains_key(&family.0));
         prop_assert_eq!(delete_family(world.state(&mut memory), (family,)), Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
-        prop_assert_eq!(world.state(&mut memory).tables.drop_collection(private), Ok(()));
+        prop_assert_eq!(world.state(&mut memory).tables.drop_collection(0), Ok(()));
+        let gone = world.state(&mut memory).tables.drop_collection(private);
+        prop_assert_eq!(gone, Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
     }
 
     /// NULL は断り、起きていなければ物を作らず、書けない出力先は access violation。
