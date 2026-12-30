@@ -122,17 +122,17 @@ pub(super) const fn control(message: u32, command: u32, lparam: u32) -> Option<S
 /// スレッド `thread` の既定の IME のウィンドウ。まだ無ければハンドルを取る。
 ///
 /// # 契約
-/// - 拒む: ハンドルが尽きれば `Limit`
+/// - 拒む: ハンドルが尽きれば、その資源
 /// - 後: スレッドにウィンドウがあれば、いつも同じハンドル。無ければ `None` @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — ハンドルが尽きたときは何も書かない
-pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>, End> {
+pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>, kome::Resource> {
     if let Some(own) = user.ime_windows.of.get(&thread) {
         return Ok(Some(own.default));
     }
     if !user.windows.values().any(|window| window.thread == thread) {
         return Ok(None);
     }
-    let own = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let own = user.take_hwnd().ok_or(kome::Resource::HostMemory)?;
     user.ime_windows.of.insert(thread, Pair { default: own, text: None, closed: false });
     Ok(Some(own))
 }
@@ -147,7 +147,7 @@ pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>,
 /// - 後: スレッドにウィンドウがあれば既定の IME のウィンドウと、`japanese` なら文字の入力のためのウィンドウ。無ければ空 @test(sake::wizard wizlong_matches_japanese_windows) @test(sake::guests enumthread::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 二つ目のハンドルが尽きたときは、一つ目だけを取っている
 pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Result<Vec<Hwnd>, End> {
-    let Some(own) = default_window(user, thread)? else { return Ok(Vec::new()) };
+    let Some(own) = default_window(user, thread).map_err(End::Limit)? else { return Ok(Vec::new()) };
     if !japanese {
         return Ok(vec![own]);
     }
@@ -249,6 +249,37 @@ pub struct Answer(pub u32);
 pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, Answer(value): Answer) -> Result<Reply, End> {
     let error = absent(ctx.dll(), hwnd)?;
     ctx.fail(error, value)
+}
+
+impl sake_user32_core::send::Windows for User {
+    fn thread_of(&self, hwnd: Hwnd) -> Option<ThreadId> {
+        self.window(hwnd.0).map(|window| window.thread)
+    }
+}
+
+impl sake_user32_core::imedesk::Desk for User {
+    fn focus(&self, thread: ThreadId) -> Option<Hwnd> {
+        self.queues.get(&thread).and_then(|queue| queue.focus.hwnd())
+    }
+
+    fn association(&self, hwnd: Hwnd) -> Option<u32> {
+        self.ime_contexts.get(&hwnd).copied()
+    }
+
+    fn associate(&mut self, hwnd: Hwnd, context: Option<u32>) {
+        match context {
+            Some(context) => self.ime_contexts.insert(hwnd, context),
+            None => self.ime_contexts.remove(&hwnd),
+        };
+    }
+
+    fn default_window(&mut self, thread: ThreadId) -> Result<Option<Hwnd>, kome::Resource> {
+        default_window(self, thread)
+    }
+
+    fn stray(&self, hwnd: Hwnd) -> Result<WinError, User32Case> {
+        sake_user32_core::stray::absent(&Known { ime: &self.ime_windows, inherited: &self.inherited }, hwnd)
+    }
 }
 
 #[cfg(test)]
