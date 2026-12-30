@@ -17,7 +17,6 @@ mod device10;
 mod draw;
 pub(crate) mod keyed;
 mod linkage;
-mod map;
 pub(crate) mod multithread;
 mod query;
 mod rebinding;
@@ -29,7 +28,6 @@ mod subres;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;
-mod ten;
 pub(crate) mod view;
 pub mod vtables;
 

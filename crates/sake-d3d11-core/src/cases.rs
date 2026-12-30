@@ -54,6 +54,9 @@ sake_core::cases! {
         SharedSurface = "中身のある共有の指定の CreateSurface",
         SurfaceUsage = "測っていない使い道の CreateSurface",
         SurfaceMemory = "CreateSurface の中身を確保できない",
+        MapFlags = "STAGING の資源の、待たない写し",
+        ViewSurface = "番の多い資源か、違う形の見え方の IDXGISurface の説明",
+        BufferSurface = "写せる使い方のバッファの IDXGISurface の写し",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }

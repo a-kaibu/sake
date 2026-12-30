@@ -3,6 +3,8 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use sake_d3d11_core::object::binding::{DescribeSurface, MapSurface, UnmapSurface};
+use crate::dxgi::views::binding;
 use sake_d3d11_core::object::creating::{CreateSurface};
 use crate::dxgi::views::creating;
 use sake_d3d11_core::object::factory::{create_software_adapter, get_window_association, is_current, is_windowed_stereo_enabled, shared_resource_adapter_luid};
@@ -16,7 +18,7 @@ use sake_d3d11_core::object::unknown::{AddRef, GetPrivateData, QueryInterface, R
 use crate::dxgi::views::unknown;
 use super::modes::get_display_mode_list;
 use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write_eviction_priority};
-use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
+use crate::d3d11::surface::{get_resource};
 use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
 use super::status::{register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, unregister_occlusion, unregister_stereo};
 use super::work::{enqueue_set_event};
@@ -233,9 +235,9 @@ pub static IDXGISURFACE2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetDevice", narrow step(unknown) GetOwner)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::GetDesc", describe_surface)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::Map", map_surface)),
-        Slot::Api(api!(Dxgi, "IDXGISurface2::Unmap", unmap_surface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetDesc", narrow step(binding) DescribeSurface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::Map", narrow step(binding) MapSurface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::Unmap", narrow step(binding) UnmapSurface)),
         Slot::Missing("IDXGISurface2::GetDC"),
         Slot::Missing("IDXGISurface2::ReleaseDC"),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetResource", get_resource)),

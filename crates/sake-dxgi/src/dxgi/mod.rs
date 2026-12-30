@@ -58,8 +58,6 @@ pub(crate) const S_FALSE: u32 = 1;
 pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// E_INVALIDARG。
 pub(crate) const E_INVALIDARG: u32 = 0x8007_0057;
-/// E_OUTOFMEMORY。
-pub(crate) const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// DXGI_ERROR_INVALID_CALL。
 pub(crate) const INVALID_CALL: u32 = 0x887A_0001;
 /// DXGI_ERROR_NOT_FOUND。
