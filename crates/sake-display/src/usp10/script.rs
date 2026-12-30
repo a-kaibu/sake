@@ -7,6 +7,7 @@ use sake_usp10_core::places::Base;
 use sake::win::args::LocaleNumber;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::WordOut;
 use sake::run::CodePage;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -16,15 +17,15 @@ use sake::win::error::WinError;
 use sake::win::{Reply, state};
 
 use super::Usp10;
-use super::memory::write_words;
+use super::memory::{write_slot, write_words};
 use super::needs;
 
 include!(concat!(env!("OUT_DIR"), "/scripts_table.rs"));
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(Usp10, "ScriptGetProperties", script_get_properties),
-    api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
+    api!(Usp10, "ScriptGetProperties", portable script_get_properties),
+    api!(Usp10, "ScriptRecordDigitSubstitution", portable script_record_digit_substitution),
 ];
 
 pub(super) use sake_usp10_core::places::SCRIPT_BITS;
@@ -36,15 +37,25 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// SCRIPT_CACHE の区画の大きさ。
 const CACHE_CELL: u32 = 16;
 
-/// 領域の中の置き場所: 種類ごとの SCRIPT_PROPERTIES へのポインタの並びは先頭、その後に SCRIPT_PROPERTIES の並び、
-/// 残りが SCRIPT_CACHE の区画。
+/// 領域の中の置き場所。先頭は 32 ビットのプログラムへ見せる、種類ごとの SCRIPT_PROPERTIES へのポインタの並び。
+pub(super) struct Layout {
+    /// 64 ビットのプログラムへ見せるポインタの並び。
+    pub(super) wide: u32,
+    /// SCRIPT_PROPERTIES の並び。
+    pub(super) records: u32,
+    /// SCRIPT_CACHE の区画の始まり。
+    pub(super) cells: u32,
+}
+
+/// 領域の中の置き場所。二つのポインタの並び、SCRIPT_PROPERTIES の並び、残りが SCRIPT_CACHE の区画。
 ///
 /// # 契約
-/// - 後: (SCRIPT_PROPERTIES の並びの始まり、SCRIPT_CACHE の区画の始まり) の領域の先頭からの位置。どちらも並びの長さで決まる @kani(usp10_layout_fits)
-pub(super) const fn layout() -> (u32, u32) {
-    const RECORDS: u32 = SCRIPT_COUNT * 4;
-    const CELLS: u32 = (SCRIPT_COUNT * 12).next_multiple_of(CACHE_CELL);
-    (RECORDS, CELLS)
+/// - 後: 領域の先頭からの位置。どれも並びの長さで決まる @kani(usp10_layout_fits)
+pub(super) const fn layout() -> Layout {
+    const WIDE: u32 = (SCRIPT_COUNT * 4).next_multiple_of(8);
+    const RECORDS: u32 = WIDE + SCRIPT_COUNT * 8;
+    const CELLS: u32 = (RECORDS + SCRIPT_COUNT * 8).next_multiple_of(CACHE_CELL);
+    Layout { wide: WIDE, records: RECORDS, cells: CELLS }
 }
 
 /// 領域の先頭。最初に要ったときに確保し、文字の種類の表を書く。
@@ -58,12 +69,16 @@ pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
         return Ok(base);
     }
     let base = needs::allocate_tables(ctx)?.get();
-    let (records, _) = layout();
+    let Layout { wide, records, .. } = layout();
     let first = Base(base).offset(records).ok_or(state("文字の種類の表の番地"))?;
-    // 組ごとの番地の並びの後ろに、組の二語の並び。
+    // 組ごとの番地の並び (4 バイトと 8 バイト) の後ろに、組の二語の並び。
     let mut bytes = Vec::new();
     for (at, _) in (first..).step_by(8).zip(SCRIPTS) {
         bytes.extend(at.to_le_bytes());
+    }
+    bytes.resize(sake::guest::host_len(wide), 0);
+    for (at, _) in (first..).step_by(8).zip(SCRIPTS) {
+        bytes.extend(u64::from(at).to_le_bytes());
     }
     for word in SCRIPTS.iter().flatten() {
         bytes.extend(word.to_le_bytes());
@@ -80,15 +95,16 @@ pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 書けない出力先なら `Unsupported`
 /// - 後: どちらの出力先も NULL なら E_INVALIDARG。NULL でない出力先に、並びの番地 (呼ぶ度に同じ) と数 225 を書いて S_OK。最後のエラーは変えない @test(sake::guests dxfont::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, Va)) -> Result<Reply, End>)]
-fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (WordOut, Va)) -> Result<Reply, End>)]
+fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (WordOut, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptGetProperties";
-    if out.get() == 0 && count.get() == 0 {
+    if out.at().get() == 0 && count.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if out.get() != 0 {
+    if out.at().get() != 0 {
         let base = tables(ctx)?;
-        write_words(ctx, API, out.get(), &[base])?;
+        let table = if out.is_narrow() { base } else { Base(base).offset(layout().wide).ok_or(state("文字の種類の表の番地"))? };
+        write_slot(ctx, API, out, table)?;
     }
     if count.get() != 0 {
         write_words(ctx, API, count.get(), &[SCRIPT_COUNT])?;

@@ -5,17 +5,24 @@ use super::*;
 /// 番号 `key` の画素を分け合う絵を一つ減らす。
 ///
 /// # 契約
-/// - 拒む: 表に無ければ内部の不変条件の違反、[`Ctx::return`] の拒むもの
-/// - 後: 絵が無くなれば表から消し、GDI+ が確保した画素なら返す。色の並びを替えて貸し出したままのブロックは、GDI+ が終わるまで残る @test(sake::guests gdipshare::the_default_host_matches_windows)
+/// - 拒む: [`leave`] の拒むもの、[`discard`] の拒むもの
+/// - 後: 絵が無くなれば表から消し、返すものを返す @test(sake::guests gdipshare::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
 pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
-    let sheet = sheet_mut(ctx, key)?;
-    if let Some(users) = sheet.users.checked_sub(1).filter(|users| *users != 0) {
-        sheet.users = users;
-        return Ok(());
+    let gdiplus = ctx.dll_mut();
+    match leave(&mut gdiplus.sheets, &mut gdiplus.pixels, key).map_err(End::Broken)? {
+        Some(left) => discard(ctx, left),
+        None => Ok(()),
     }
-    let block = if sheet.owned { Some(sheet.plane.scan0) } else { None };
-    let source = ctx.dll_mut().sheets.held.remove(&key).and_then(|sheet| sheet.source);
+}
+
+/// 無くなった画素の後始末をする。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`、返せないブロックなら `End`
+/// - 後: 流れの参照を放し、ファイルを閉じ、ブロックを返す @test(sake::guests gdipshare::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, Discard) -> Result<(), End>)]
+pub(crate) fn discard(ctx: &mut Ctx<'_, '_, Gdiplus>, Discard { block, source }: Discard) -> Result<(), End> {
     if let Some(source) = source {
         for _ in 0..source.holds {
             needs::count_stream(ctx, "GdipDisposeImage", source.stream, false)?;
@@ -25,12 +32,19 @@ pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
         }
     }
     match block {
-        Some(block) => {
-            ctx.heap_return(block, "GdipAlloc のブロック")?;
-            ctx.dll_mut().pixels.remove(&block);
-            Ok(())
-        }
+        Some(block) => ctx.heap_return(block, "GdipAlloc のブロック"),
         None => Ok(()),
+    }
+}
+
+impl Carry<Gdiplus> for Discard {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdiplus>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        discard(ctx, self)?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(End::Broken(Broken::State("その場で済む画素の後始末の頼みに、後からの知らせが届いた")))
     }
 }
 

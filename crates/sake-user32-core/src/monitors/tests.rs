@@ -4,11 +4,11 @@ use proptest::prelude::*;
 use sake_geom::Rect;
 use sake_host::screen::Screen;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{Flags, Hmonitor, Hwnd};
+use sake_winapi::args::{Coord, Flags, Hmonitor, Hwnd};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::{PRIMARY, View, chosen_for, get_monitor_info_a, get_monitor_info_w, monitor_from_rect, monitor_from_window};
+use super::{PRIMARY, View, chosen_for, get_monitor_info_a, get_monitor_info_w, monitor_from_point, monitor_from_rect, monitor_from_window};
 use crate::testing::{guest_of, memory_at, no_strays, windows_of};
 use crate::windows::Windows;
 
@@ -85,6 +85,21 @@ proptest! {
         // 表の窓は (0,0)-(1,1) なので画面にある。
         let own = if flags <= 2 { PRIMARY } else { 0 };
         prop_assert_eq!(value(monitor_from_window(world.state(), (OWN, Flags(flags)))), Some(own));
+    }
+}
+
+proptest! {
+    /// 画面の中の点は画面、外は旗が 0 なら NULL。
+    #[test]
+    fn a_point_finds_the_screen(x in -3000i32..3000, y in -3000i32..3000, flags in 0u32..5) {
+        let mut world = World::new(&[]);
+        let inside = (0..1024).contains(&x) && (0..768).contains(&y);
+        let expected = match flags {
+            0 => if inside { PRIMARY } else { 0 },
+            1 | 2 => PRIMARY,
+            _ => 0,
+        };
+        prop_assert_eq!(value(monitor_from_point(world.state(), (Coord(x), Coord(y), Flags(flags)))), Some(expected));
     }
 }
 

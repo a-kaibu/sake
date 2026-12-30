@@ -1,8 +1,6 @@
 //! d3dx9 が他の DLL とプロセス全体に頼むこと。d3dx9 の処理の関数が自分の状態 ([`super::D3dx9`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake_cpu::f80::F80;
-
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -12,7 +10,6 @@ use sake::win::ctx::Ctx;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::svc::files::FileKey;
 use crate::d3dcompiler::{blob, reflect};
-use sake::win::state;
 
 pub use sake_float::Floats;
 pub use sake::win::float::thread;
@@ -50,22 +47,6 @@ pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<
     thread::environment(ctx)?.ok_or(unsupported(api, D3dx9Case::UnmaskedFloats))
 }
 
-/// 呼んだスレッドの xmm5 と xmm6 の上の二つの欄 (単精度のビット)。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 欄の順に、xmm5 の二つと xmm6 の二つ @test(sake::guests dxnear::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>) -> Result<[u32; 4], End>)]
-pub(super) fn upper_lanes(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<[u32; 4], End> {
-    let [.., fifth, sixth, _] = thread::cpu(ctx)?.sse.xmm;
-    let upper = |register: u128| {
-        let [_, _, _, _, _, _, _, _, a, b, c, d, e, f, g, h] = register.to_le_bytes();
-        [u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h])]
-    };
-    let ([a, b], [c, d]) = (upper(fifth), upper(sixth));
-    Ok([a, b, c, d])
-}
-
 /// 呼んだスレッドの x87 の制御語。
 ///
 /// # 契約
@@ -74,21 +55,6 @@ pub(super) fn upper_lanes(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<[u32; 4], End>
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>) -> Result<u16, End>)]
 pub(super) fn x87_control(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<u16, End> {
     Ok(thread::cpu(ctx)?.fpu.control())
-}
-
-/// 単精度の値 `bits` を、呼んだスレッドの x87 の登録に積む (float を返す関数の答え)。
-///
-/// # 契約
-/// - 拒む: 積む先が空きでなければ `End`
-/// - 後: ST(0) が `bits` の値 @test(sake::guests dxmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<(), End>)]
-pub(super) fn push_single(ctx: &mut Ctx<'_, '_, D3dx9>, bits: u32) -> Result<(), End> {
-    let fpu = &mut thread::cpu(ctx)?.fpu;
-    if !fpu.room() {
-        return Err(state("float を返す x87 の登録に空きが無い"));
-    }
-    fpu.push(F80::from_f32_bits(bits).value);
-    Ok(())
 }
 
 /// A 版か W 版の名前の引数を読んで道筋にする (kernel32 の `read_path_in`)。

@@ -19,7 +19,7 @@ use sake_core::end::Case;
 use sake_geom::{Point, Rect};
 use sake_host::screen::Screen;
 use sake_kernel32_core::encoding::Encoding;
-use sake_winapi::args::{Flags, Hmonitor, Hwnd};
+use sake_winapi::args::{Coord, Flags, Hmonitor, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -234,6 +234,19 @@ pub fn monitor_from_rect(mut state: View<'_>, (rect, flags): (Va, Flags)) -> Res
     }
     let [left, top, right, bottom] = state.guest.words::<4>(rect)?.map(u32::cast_signed);
     let found = on_screen(screen_rect(state.screen), Rect { left, top, right, bottom });
+    Ok(answer(found, flags))
+}
+
+/// `MonitorFromPoint`。
+///
+/// # Errors
+///
+/// 失敗しない。
+///
+/// # 契約
+/// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は点が画面にあるかと旗の答え @test(a_point_finds_the_screen) @test(sake::translated guest::monitors::the_translated_run_matches_windows)
+pub fn monitor_from_point(state: View<'_>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Answer, Halt> {
+    let found = screen_rect(state.screen).contains(Point { x: x.0, y: y.0 });
     Ok(answer(found, flags))
 }
 
