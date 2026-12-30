@@ -15,7 +15,6 @@ use sake_ordered::BTreeMap;
 mod adapter;
 pub mod cases;
 mod factory;
-pub(crate) mod iid;
 pub(crate) mod needs;
 pub(crate) mod object;
 pub(crate) mod private;

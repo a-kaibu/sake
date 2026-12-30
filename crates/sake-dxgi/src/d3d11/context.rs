@@ -2,14 +2,9 @@
 
 use crate::dxgi::object::ended;
 use sake_d3d11_core::object::lookup;
-use sake::guest::Va;
-use sake::win::args::ComObject;
 use sake::end::End;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Kind, face, put};
-use sake_d3d11_core::faces::Face;
+use crate::dxgi::object::Kind;
 use sake_d3d11_core::lives::Id;
 
 impl Dxgi {
@@ -43,21 +38,4 @@ impl Dxgi {
             Some(_) | None => self.kept(device),
         }
     }
-}
-
-/// ID3D11DeviceChild::GetDevice — 装置の子はどれも同じ。
-///
-/// # 契約
-/// - 拒む: 面でないか、書けない出力先なら `End`
-/// - 後: 装置の主な面を書き、参照を一つ増やす @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceChild::GetDevice";
-    let id = ctx.dll().id(API, this.0)?;
-    let device = ctx.dll().device_of(id)?;
-    ctx.dll_mut().retain(device)?;
-    let addr = face(ctx, device, Face::Main)?;
-    put(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(0))
 }

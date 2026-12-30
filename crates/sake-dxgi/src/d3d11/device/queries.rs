@@ -70,27 +70,6 @@ pub(in crate::d3d11) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, o
     Ok(Reply::Return(0))
 }
 
-/// ID3D11Device::GetImmediateContext と、版 1・2 の装置の同じ方法 (文脈の面は一つ)。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: 直ちの文脈の主な面を書き、参照を一つ増やす @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device::GetImmediateContext";
-    let (device, state) = ctx.dll().device(API, this.0)?;
-    if state.draws_nothing() {
-        // 何も描かないドライバの装置の文脈が描かないことは、まだ描く側に無い。文脈を渡さない。
-        return Err(unsupported(API, D3d11Case::DriverType));
-    }
-    let context = ctx.dll().immediate(device)?;
-    ctx.dll_mut().retain(context)?;
-    let addr = face(ctx, context, Face::Main)?;
-    put(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(0))
-}
-
 /// ID3D10Device1::GetFeatureLevel。
 ///
 /// # 契約
