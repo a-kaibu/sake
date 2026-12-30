@@ -4,6 +4,7 @@
 //! antialias・dots・matrix の行と、guest/d2dbegin.golden の saved・restored の行)。
 
 use sake_save::Save;
+use sake_vector::blend::Blend;
 use sake_vector::form;
 
 #[cfg(test)]
@@ -113,6 +114,27 @@ impl Modes {
     #[must_use]
     pub const fn measuring(self, unit: u32) -> Modes {
         if unit > LAST_UNIT { self } else { Modes { unit, ..self } }
+    }
+
+    /// 上に重ねる代わりの混ぜ方。上に重ねるなら `None`。
+    ///
+    /// # 契約
+    /// - 後: 番号 1 から 4 は COPY・MIN・ADD・MAX @test(sake_d2d1_core::canvases::tests::blends_change_only_fills)
+    #[must_use]
+    pub const fn blend(self) -> Option<Blend> {
+        match self.blend {
+            0 => None,
+            1 => Some(Blend::Copy),
+            2 => Some(Blend::Min),
+            3 => Some(Blend::Add),
+            _ => Some(Blend::Max),
+        }
+    }
+
+    /// 長さの単位が画素か。
+    #[must_use]
+    pub const fn pixels(self) -> bool {
+        self.unit == LAST_UNIT
     }
 
     /// 混ぜ方と長さの単位の番号。

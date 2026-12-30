@@ -1,5 +1,8 @@
 use proptest::prelude::*;
 
+use sake_vector::figure::{Figure, Outline};
+use sake_vector::form::{DPI, IGNORED};
+
 use super::*;
 
 proptest! {
@@ -18,5 +21,32 @@ proptest! {
         let canvas = target.canvas();
         prop_assert_eq!(canvas.pixels, [width, height]);
         prop_assert_eq!(canvas.smooth, smoothing == 0);
+    }
+}
+
+proptest! {
+    #[test]
+    fn pixel_units_ignore_the_dots(dots in 1i32..800, unit in 0u32..2) {
+        let mut target = Target::new(1, Place::Context, ([8, 8], Format { code: 87, alpha: IGNORED }), [Real::from_int(dots); 2]);
+        target.modes = Modes::PLAIN.measuring(unit);
+        prop_assert_eq!(target.drawing_dots(), [if unit == 1 { DPI } else { Real::from_int(dots) }; 2]);
+    }
+
+    #[test]
+    fn blends_change_only_fills(blend in 0u32..5) {
+        let mut target = Target::new(1, Place::Context, ([8, 8], Format { code: 87, alpha: IGNORED }), [DPI; 2]);
+        target.modes = Modes::PLAIN.blending(blend);
+        let cleared = Step::Clear([0; 4], target.canvas().area);
+        prop_assert_eq!(target.add(cleared), Ok(()));
+        prop_assert_eq!(target.add(Step::PopLayer), if blend == 0 { Ok(()) } else { Err(D2d1Case::UnmeasuredModes) });
+        let area = target.canvas().area;
+        for (smoothing, filled) in [(1, true), (0, blend != 1 && blend != 2)] {
+            target.state.smoothing = smoothing;
+            let canvas = target.canvas();
+            let placed = canvas.shape(&Figure::of(Outline::ellipse([4, 4, 3, 3].map(Real::from_int)))).ok().flatten();
+            if let Some(placed) = placed {
+                prop_assert_eq!(target.add(Step::Fill(placed, Box::new(Source::Solid([1, 2, 3, 4])))).is_ok(), filled, "{:?}", area);
+            }
+        }
     }
 }

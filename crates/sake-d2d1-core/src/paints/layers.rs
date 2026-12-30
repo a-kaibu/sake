@@ -55,7 +55,7 @@ fn stack(painting: &mut dyn Painting, this: u32, held: u32, words: &Parameters) 
     let area = made.extent;
     let name = if held == 0 { UNNAMED } else { held };
     if onto.scene.push_layer(name, onto.state.tags) {
-        onto.queue.add(Step::PushLayer(Box::new(made)));
+        onto.add(Step::PushLayer(Box::new(made))).map_err(refused)?;
     } else {
         onto.queue.abandon();
     }
