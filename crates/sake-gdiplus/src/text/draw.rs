@@ -16,7 +16,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake_gdi32::text::letter::{Depth, FINE, POINT, Row as Strip, Sized, Stamp};
+use sake_gdi32_core::letter::{Depth, FINE, POINT, Row as Strip, Sized, Stamp};
 use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::objects::{self};

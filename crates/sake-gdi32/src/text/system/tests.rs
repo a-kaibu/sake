@@ -91,7 +91,7 @@ fn the_binary_search_finds_what_a_scan_finds() {
     for face in &gdi.system[0].faces {
         for code in (0..0x1_0100).step_by(7).chain([0x20, 0x41, 0x3042, 0x6F22, 0xFFEE, u32::MAX]) {
             let scanned = face.cmap.iter().find(|(have, _)| *have == code).map(|(_, glyph)| *glyph);
-            assert_eq!(super::glyph_of(face, code), scanned, "{code:#x}");
+            assert_eq!(face.glyph_of(code), scanned, "{code:#x}");
         }
     }
 }
