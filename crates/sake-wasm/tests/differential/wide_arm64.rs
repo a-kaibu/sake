@@ -37,6 +37,24 @@ fn generated_pair(head: &Head, blocks: [&sake_ssa::arm64::Block; 2], names: [Str
     })
 }
 
+/// 一命令の新旧の形を同じ入口から作り、同じ writer で計測する。
+struct ComparedModules {
+    case: Case<Cpu>,
+    direct: sake_ssa::arm64::Block,
+    old: sake_ssa::arm64::Block,
+    metrics: [(Vec<u8>, usize); 2],
+}
+
+fn compare_modules(head: &Head, word: u32, old_shape: impl FnOnce(&sake_ssa::arm64::Block) -> sake_ssa::arm64::Block, names: [String; 2]) -> ComparedModules {
+    let case = program(&[word], 0);
+    let entry = lifted::<Arm64>(&case);
+    assert_eq!(entry.steps.len(), 1);
+    let direct = simplify(&entry);
+    let old = old_shape(&entry);
+    let metrics = generated_pair(head, [&direct, &old], names);
+    ComparedModules { case, direct, old, metrics }
+}
+
 /// 番号 `number` のレジスタ。
 fn x(number: u8) -> Gpr {
     Gpr::X(Index::new(number).unwrap())

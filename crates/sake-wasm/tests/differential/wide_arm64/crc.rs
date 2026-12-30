@@ -11,7 +11,7 @@ use sake_wasm::abi::Code;
 use sake_wasm::wide::head::Head;
 use wasmi::Engine;
 
-use super::{generated_pair, program, x};
+use super::{ComparedModules, compare_modules, program, x};
 use super::super::wide_module::{Loaded, Table, compare, lifted};
 
 fn append(block: &mut Block, node: NodeOf<Arm64>) -> Value {
@@ -68,12 +68,7 @@ fn arm64_direct_crc_is_smaller_and_matches_reference() {
         (0x1AC2_4820u32, CrcPoly::Ieee, MemSize::B4), (0x9AC2_4C20, CrcPoly::Ieee, MemSize::B8),
         (0x1AC2_5820, CrcPoly::Castagnoli, MemSize::B4), (0x9AC2_5C20, CrcPoly::Castagnoli, MemSize::B8),
     ] {
-        let mut case = program(&[word], 0);
-        let entry = lifted::<Arm64>(&case);
-        assert_eq!(entry.steps.len(), 1);
-        let direct = simplify(&entry);
-        let old = bytewise(&entry, poly, width);
-        let [(direct_wasm, direct_ops), (old_wasm, old_ops)] = generated_pair(&head, [&direct, &old], [format!("{word:08x}-direct.wasm"), format!("{word:08x}-bytewise.wasm")]);
+        let ComparedModules { mut case, direct, old, metrics: [(direct_wasm, direct_ops), (old_wasm, old_ops)] } = compare_modules(&head, word, |entry| bytewise(entry, poly, width), [format!("{word:08x}-direct.wasm"), format!("{word:08x}-bytewise.wasm")]);
         println!("CRC {word:08x} module bytes {} -> {}, operators {old_ops} -> {direct_ops}", old_wasm.len(), direct_wasm.len());
         // Actual generated-code timing favors the old IEEE 32-bit path.
         smaller &= if word == 0x1AC2_4820 {

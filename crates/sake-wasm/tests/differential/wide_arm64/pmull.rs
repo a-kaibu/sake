@@ -10,7 +10,7 @@ use sake_wasm::abi::Code;
 use sake_wasm::wide::head::Head;
 use wasmi::Engine;
 
-use super::{generated_pair, program};
+use super::{ComparedModules, compare_modules, program};
 use super::super::wide_module::{Loaded, Table, compare, lifted};
 
 fn packed(block: &mut Block, operation: Packed) -> V128 {
@@ -56,12 +56,7 @@ fn sixteen_rounds(block: &Block, half: Half) -> Block {
 fn arm64_pmull_omits_zero_high_terms() {
     let (engine, head) = (Engine::default(), Head::new());
     for (word, half, begin) in [(0x0E22_E020u32, Half::Low, 0usize), (0x4E22_E020, Half::High, 8)] {
-        let mut case = program(&[word], 0);
-        let entry = lifted::<Arm64>(&case);
-        assert_eq!(entry.steps.len(), 1);
-        let short = simplify(&entry);
-        let old = sixteen_rounds(&entry, half);
-        let [(new_bytes, new_ops), (old_bytes, old_ops)] = generated_pair(&head, [&short, &old], [format!("pmull-{word:08x}-after.wasm"), format!("pmull-{word:08x}-before.wasm")]);
+        let ComparedModules { mut case, direct: short, old, metrics: [(new_bytes, new_ops), (old_bytes, old_ops)] } = compare_modules(&head, word, |entry| sixteen_rounds(entry, half), [format!("pmull-{word:08x}-after.wasm"), format!("pmull-{word:08x}-before.wasm")]);
         println!("PMULL {word:08x} bytes {} -> {}, operators {old_ops} -> {new_ops}", old_bytes.len(), new_bytes.len());
         assert!(new_bytes.len() < old_bytes.len() && new_ops < old_ops, "{word:#x} must shrink");
         let mut actual = Loaded::new(&engine, &head, &short, &case, Table::Empty);
