@@ -107,17 +107,11 @@ pub(super) const fn handles(message: u32) -> bool {
     matches!(message, LEFT_DOWN | LEFT_DOUBLE | RIGHT_DOWN)
 }
 
-/// lParam の点。
-fn point(lparam: u32) -> Point<i32> {
-    let [x0, x1, y0, y1] = lparam.to_le_bytes();
-    Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
-}
-
 /// 押しを受けた。右の押しとダブルクリックは先に焦点を移す。
 pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let control = held(state.trees, message.hwnd)?;
     let tree = &control.tree;
-    let found = tree.hit(point(message.lparam), client(facts), |item| tree.text_width(item));
+    let found = tree.hit(Point::from_words(message.lparam), client(facts), |item| tree.text_width(item));
     let (item, flags) = match found {
         Some(found) => (found.item, found.flags),
         None => (None, 0),
@@ -186,7 +180,7 @@ fn act(state: View<'_>, press: Press, facts: Facts) -> Stepped {
 /// 取り出した MSG の番号と点。
 fn taken(block: &[u8]) -> Option<(u32, Point<i32>)> {
     let word = |at: usize| block.get(at..).and_then(|rest| rest.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes));
-    Some((word(4)?, point(word(12)?)))
+    Some((word(4)?, Point::from_words(word(12)?)))
 }
 
 /// WM_VSCROLL。答えは 0。
@@ -261,7 +255,7 @@ fn peeked(press: Press, block: Vec<u8>) -> Stepped {
     };
     match message {
         LEFT_DOWN..=MIDDLE_DOUBLE => press.then(Stage::Released(false), Call::Release),
-        MOUSE_MOVE if press.item.is_some() && !press.fixed && dragged(point(press.message.lparam), at) => press.then(Stage::Released(true), Call::Release),
+        MOUSE_MOVE if press.item.is_some() && !press.fixed && dragged(Point::from_words(press.message.lparam), at) => press.then(Stage::Released(true), Call::Release),
         MOUSE_MOVE..=MOUSE_LAST => press.then(Stage::Peeked, Call::Peek),
         QUIT => press.then(Stage::Released(false), Call::Quit(block)),
         _ => press.then(Stage::Dispatched, Call::Dispatch(block)),
@@ -275,5 +269,5 @@ fn begun(state: View<'_>, mut press: Press, facts: Facts) -> Stepped {
         return refused(Comctl32Case::TreeMissing);
     };
     press.stage = Stage::Dragged;
-    notify::dragging(control, press.message, facts, item, press.right(), point(press.message.lparam), Next::Mouse(Box::new(press)))
+    notify::dragging(control, press.message, facts, item, press.right(), Point::from_words(press.message.lparam), Next::Mouse(Box::new(press)))
 }

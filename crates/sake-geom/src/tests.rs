@@ -247,3 +247,12 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn a_packed_word_holds_two_signed_halves(x in any::<i16>(), y in any::<i16>()) {
+        let [a, b] = x.to_le_bytes();
+        let [c, d] = y.to_le_bytes();
+        prop_assert_eq!(Point::from_words(u32::from_le_bytes([a, b, c, d])), Point { x: i32::from(x), y: i32::from(y) });
+    }
+}

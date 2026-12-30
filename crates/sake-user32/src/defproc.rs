@@ -134,12 +134,6 @@ pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 const WINDOWPOS_WORDS: usize = 7;
 
 
-/// lParam の点 (符号つき 16 ビットの組)。
-pub(super) fn point(lparam: u32) -> Point {
-    let [x0, x1, y0, y1] = lparam.to_le_bytes();
-    Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
-}
-
 /// 題名を `title` の文字列にする (NULL なら空)。
 ///
 /// # 契約
@@ -363,7 +357,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
         WM_NCHITTEST => {
-            let pt = point(lparam.0);
+            let pt = Point::from_words(lparam.0);
             if client_rect.contains(pt) {
                 return Ok(Reply::Return(HTCLIENT));
             }
