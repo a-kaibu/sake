@@ -117,3 +117,28 @@ proptest! {
         prop_assert_eq!(after == before, step == 0);
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+    /// 並びをまとめて行うのは、一つずつ行うのと同じ面になる。
+    #[test]
+    fn run_is_the_same_as_submitting_each(red in 0_u8..=255, width in 1_u32..6, height in 1_u32..6) {
+        let color = Command::ClearColor([f32::from(red) / 255.0, 0.0, 0.0, 1.0]);
+        let orders = vec![set(color), Order::Clear(COLOR)];
+        let mut written = [Vec::new(), Vec::new()];
+        for (together, written) in [true, false].into_iter().zip(&mut written) {
+            let ((mut driver, aim), mut memory) = (single((width, height)), BTreeMap::new());
+            if together {
+                let stepped = named(super::run(wgl(&mut driver, &mut memory), orders.clone()));
+                written.extend(drive(&mut driver, &mut memory, aim, stepped));
+            } else {
+                for order in &orders {
+                    let stepped = named(submit(wgl(&mut driver, &mut memory), order.clone()));
+                    written.extend(drive(&mut driver, &mut memory, aim, stepped));
+                }
+            }
+        }
+        let [together, each] = written;
+        prop_assert_eq!(together, each);
+    }
+}

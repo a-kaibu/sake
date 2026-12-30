@@ -14,6 +14,7 @@ mod called;
 mod columns;
 mod invoke;
 mod deed;
+pub use self::invoke::told;
 mod keep;
 mod memory;
 mod ported;
