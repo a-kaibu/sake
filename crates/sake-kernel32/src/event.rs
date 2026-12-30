@@ -12,9 +12,9 @@ use sake::win::kernel32::Kernel32;
 pub static APIS: [Api; 9] = [
     api!(Kernel32, "CreateEventA", pure(namespace) create_event_a),
     api!(Kernel32, "CreateEventW", pure(namespace) create_event_w),
-    api!(Kernel32, "CreateEventExA", narrow pure(namespace) create_event_ex_a),
-    api!(Kernel32, "CreateEventExW", narrow pure(namespace) create_event_ex_w),
-    api!(Kernel32, "OpenEventA", narrow pure(namespace) open_event_a),
+    api!(Kernel32, "CreateEventExA", pure(namespace) create_event_ex_a),
+    api!(Kernel32, "CreateEventExW", pure(namespace) create_event_ex_w),
+    api!(Kernel32, "OpenEventA", pure(namespace) open_event_a),
     api!(Kernel32, "OpenEventW", pure(namespace) open_event_w),
     api!(Kernel32, "SetEvent", pure(signaling) set_event),
     api!(Kernel32, "ResetEvent", pure(signaling) reset_event),

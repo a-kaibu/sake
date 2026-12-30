@@ -27,12 +27,12 @@ use sake::win::handles::{Handle, Object};
 
 /// mutex の関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "CreateMutexA", narrow pure(namespace) create_mutex_a),
+    api!(Kernel32, "CreateMutexA", pure(namespace) create_mutex_a),
     api!(Kernel32, "CreateMutexW", pure(namespace) create_mutex_w),
-    api!(Kernel32, "CreateMutexExA", narrow pure(namespace) create_mutex_ex_a),
-    api!(Kernel32, "CreateMutexExW", narrow pure(namespace) create_mutex_ex_w),
-    api!(Kernel32, "OpenMutexA", narrow pure(namespace) open_mutex_a),
-    api!(Kernel32, "OpenMutexW", narrow pure(namespace) open_mutex_w),
+    api!(Kernel32, "CreateMutexExA", pure(namespace) create_mutex_ex_a),
+    api!(Kernel32, "CreateMutexExW", pure(namespace) create_mutex_ex_w),
+    api!(Kernel32, "OpenMutexA", pure(namespace) open_mutex_a),
+    api!(Kernel32, "OpenMutexW", pure(namespace) open_mutex_w),
     api!(Kernel32, "ReleaseMutex", portable release_mutex),
 ];
 

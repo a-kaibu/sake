@@ -28,12 +28,12 @@ use sake::win::kernel32::waitable::{Setting, set, timer_of};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "CreateWaitableTimerA", narrow pure(namespace) create_waitable_timer_a),
-    api!(Kernel32, "CreateWaitableTimerW", narrow pure(namespace) create_waitable_timer_w),
-    api!(Kernel32, "CreateWaitableTimerExA", narrow pure(namespace) create_waitable_timer_ex_a),
-    api!(Kernel32, "CreateWaitableTimerExW", narrow pure(namespace) create_waitable_timer_ex_w),
-    api!(Kernel32, "OpenWaitableTimerA", narrow pure(namespace) open_waitable_timer_a),
-    api!(Kernel32, "OpenWaitableTimerW", narrow pure(namespace) open_waitable_timer_w),
+    api!(Kernel32, "CreateWaitableTimerA", pure(namespace) create_waitable_timer_a),
+    api!(Kernel32, "CreateWaitableTimerW", pure(namespace) create_waitable_timer_w),
+    api!(Kernel32, "CreateWaitableTimerExA", pure(namespace) create_waitable_timer_ex_a),
+    api!(Kernel32, "CreateWaitableTimerExW", pure(namespace) create_waitable_timer_ex_w),
+    api!(Kernel32, "OpenWaitableTimerA", pure(namespace) open_waitable_timer_a),
+    api!(Kernel32, "OpenWaitableTimerW", pure(namespace) open_waitable_timer_w),
     api!(Kernel32, "SetWaitableTimer", set_waitable_timer),
     api!(Kernel32, "SetWaitableTimerEx", set_waitable_timer_ex),
     api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
