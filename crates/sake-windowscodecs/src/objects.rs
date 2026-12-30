@@ -41,7 +41,7 @@ use sake::win::series::{self, Method};
 mod lifetime;
 mod unknown;
 
-pub(super) use unknown::counting;
+pub(super) use unknown::{counting, creating};
 
 pub(crate) use sake_windowscodecs_core::object::{Face, Object};
 use sake_windowscodecs_core::object::faces;

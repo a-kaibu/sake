@@ -1,6 +1,6 @@
 //! 帯の中の枠の位置と持てる数の性質。
 
-use super::{Adding, Bench, Capacity, Images, capacities, cell, expanse, frame, inside, next_list, room};
+use super::{Adding, Bench, Capacity, Cut, Images, area, capacities, cell, expanse, frame, holds, inside, next_list, room};
 use sake_raster::geom::{Point, Size};
 use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
@@ -89,5 +89,39 @@ proptest! {
     fn benches_are_replaced_only_by_what_does_not_fit(bench in [-4i32..5, -4i32..5], size in [-4i32..5, -4i32..5]) {
         let fits = size[0] <= bench[0] && size[1] <= bench[1];
         prop_assert_eq!(Bench(bench.into()).grown(size.into()), (!fits).then_some(size.into()));
+    }
+
+    #[test]
+    fn a_rectangle_fits_when_its_far_edges_are_on_the_strip(x: i32, y: i32, width: i32, height: i32, wide: u32, high: u32) {
+        let fits = holds(Point { x, y }, Size { width, height }, Size { width: wide, height: high });
+        let right = i128::from(x).saturating_add(i128::from(width));
+        let bottom = i128::from(y).saturating_add(i128::from(height));
+        prop_assert_eq!(fits, right <= i128::from(wide) && bottom <= i128::from(high));
+    }
+
+    #[test]
+    fn cut_pictures_fit_in_the_bitmap(width: u32, each in 0u32..5000, step: u32) {
+        let cut = Cut { width, each };
+        let count = u64::from(cut.pictures());
+        let each = u64::from(each);
+        if each == 0 {
+            prop_assert_eq!(count, 0);
+        } else {
+            prop_assert!(count.saturating_mul(each) <= u64::from(width) && count.saturating_add(1).saturating_mul(each) > u64::from(width));
+        }
+        let left = (each.saturating_mul(u64::from(step))).min(u64::from(i32::MAX.cast_unsigned()));
+        prop_assert_eq!(u64::try_from(cut.left(step)).ok(), Some(left));
+    }
+
+    #[test]
+    fn an_area_counts_every_pixel(width in 0u32..200_000, height in 0u32..200_000) {
+        let exact = u64::from(width).saturating_mul(u64::from(height)).min(u64::from(u32::MAX));
+        prop_assert_eq!(u64::from(area(Size { width, height })), exact);
+    }
+
+    #[test]
+    fn added_images_are_counted(count: u32, more: u32) {
+        let exact = u64::from(count).saturating_add(u64::from(more)).min(u64::from(u32::MAX));
+        prop_assert_eq!(u64::from(Images(count).after(more)), exact);
     }
 }

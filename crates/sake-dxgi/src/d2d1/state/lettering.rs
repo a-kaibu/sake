@@ -7,33 +7,8 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::series::{Method, methods};
-use sake::win::args::{ComObject, EnumNumber};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-
-/// ID2D1RenderTarget::SetTextAntialiasMode。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 0 から 3 なら文字の滑らかさを変え、他は変えない @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::SetTextAntialiasMode";
-    let target = change(ctx, API, this.0)?;
-    target.state = target.state.lettered(mode.0);
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1RenderTarget::GetTextAntialiasMode。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 文字の滑らかさ @test(sake::guests d2dtarget::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::GetTextAntialiasMode";
-    Ok(Reply::Return(target(ctx.dll(), API, this.0)?.state.text))
-}
 
 /// ID2D1RenderTarget::SetTextRenderingParams。
 ///

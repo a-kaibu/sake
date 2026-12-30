@@ -288,7 +288,7 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[sake_user32_co
 /// - 失敗: 変えうる ctx — [`sake_gdi32::erase_background`] に従う
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, sake_gdi32::ClassBrush, i32, i32) -> Result<(), End>)]
 pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: sake_gdi32::ClassBrush, width: i32, height: i32) -> Result<(), End> {
-    sake_gdi32::erase_background(&mut ctx.on::<Gdi>(), dc, brush, width, height)
+    sake_gdi32::erase_background(&mut ctx.on::<Gdi>(), dc, brush, sake_geom::Size { width, height })
 }
 
 /// 色 `colors` (白か黒) の白黒の装置のビットマップを gdi32 に作る (GetIconInfo)。
@@ -298,7 +298,7 @@ pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: sake
 /// - 後: 新しいビットマップのハンドル @test(sake::guests iconinfo::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, Vec<sake_gdi32::surface::Rgb>) -> Result<u32, End>)]
 pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, colors: Vec<sake_gdi32::surface::Rgb>) -> Result<u32, End> {
-    sake_gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), width, height, colors)
+    sake_gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), sake_geom::Size { width, height }, colors)
 }
 
 /// ビットマップ `source` の全体を、形 `grain` へ写した画素 ([`sake_gdi32::draw::copied_bitmap`])。
@@ -317,7 +317,7 @@ pub(super) fn copied_bitmap(ctx: &mut Ctx<'_, '_, User>, api: &'static str, sour
 /// - 後: 新しいビットマップのハンドル @test(sake::guests iconinfo::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<u32, End>)]
 pub(super) fn artwork_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32) -> Result<u32, End> {
-    sake_gdi32::artwork::insert_artwork(&mut ctx.on::<Gdi>(), width, height)
+    sake_gdi32::artwork::insert_artwork(&mut ctx.on::<Gdi>(), sake_geom::Size { width, height })
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る (LoadBitmapA)。
@@ -327,7 +327,7 @@ pub(super) fn artwork_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u3
 /// - 後: 新しいビットマップのハンドル @test(sake::guests loadbitmap::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, sake_gdi32::packed::Pixels) -> Result<u32, End>)]
 pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, pixels: sake_gdi32::packed::Pixels) -> Result<u32, End> {
-    sake_gdi32::device::insert_packed(&mut ctx.on::<Gdi>(), width, height, pixels)
+    sake_gdi32::device::insert_packed(&mut ctx.on::<Gdi>(), sake_geom::Size { width, height }, pixels)
 }
 
 /// 互換層の関数 `name` (DLL `dll` の表の行) の境界の入口のアドレス (無ければ作る)。
@@ -543,7 +543,7 @@ pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
 /// - 失敗: 変えうる ctx — ビットマップを登録した後で番号が尽きる
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Hgdi, End>)]
 pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -> Result<Hgdi, End> {
-    ctx.under_mut().buffer(width, height).ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().buffer(sake_geom::Size { width, height }).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// [`buffer`] の DC の原点を `at` にする。
@@ -561,7 +561,7 @@ pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: Point<i32>)
 /// - 後: DC の切り取りが、全体から `hole` を抜いた領域 @test(sake::wizard wizmemo_matches_japanese_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (u32, u32), Area))]
 pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: (u32, u32), hole: Area) {
-    ctx.under_mut().hollow(dc, size, hole);
+    ctx.under_mut().hollow(dc, sake_geom::Size { width: size.0, height: size.1 }, hole);
 }
 
 /// [`buffer`] の DC の画素が全て `color` か。
@@ -580,7 +580,7 @@ pub(super) fn plain(ctx: &Ctx<'_, '_, User>, dc: Hgdi, color: sake_gdi32::surfac
 /// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::wizard wizpaint_matches_japanese_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
 pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, size: (u32, u32)) -> Result<(), End> {
-    sake_gdi32::drawnbuffer::show_buffer(&mut ctx.on::<Gdi>(), to, from, size)
+    sake_gdi32::drawnbuffer::show_buffer(&mut ctx.on::<Gdi>(), to, from, sake_geom::Size { width: size.0, height: size.1 })
 }
 
 /// [`buffer`] の DC とそのビットマップを消す。
@@ -749,7 +749,7 @@ pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8])
 /// - 失敗: 変えうる ctx — [`sake_gdi32::control::merge`] に従う
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
 pub(super) fn merge<F: FnMut((u32, u32), sake_gdi32::surface::Rgb) -> Option<sake_gdi32::surface::Rgb>>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: ((i32, i32), (u32, u32)), pixel: F) -> Result<(), End> {
-    sake_gdi32::control::merge(&mut ctx.on::<Gdi>(), api, dc, place, pixel)
+    sake_gdi32::control::merge(&mut ctx.on::<Gdi>(), api, dc, (sake_geom::Point { x: place.0.0, y: place.0.1 }, sake_geom::Size { width: place.1.0, height: place.1.1 }), pixel)
 }
 /// WM_SETFONT で覚えたフォント `font` (0 は既定のフォント) の tmHeight。
 ///

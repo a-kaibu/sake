@@ -1,5 +1,6 @@
 //! 塗る面の色の選び方と、ビットマップのブラシの画素の、面での値。
 
+use sake_geom::{Point, Size};
 use sake_num::host_len;
 use sake_winapi::step::Halt;
 
@@ -105,12 +106,12 @@ fn dithered(tile: &Tile, colors: &[Rgb]) -> Vec<bool> {
     }
     if tile.depth == Depth::Indexed1 {
         let lit: Vec<bool> = levels.iter().map(|level| *level > darkest).collect();
-        levels = halftone::smooth::smoothed(&lit, host_len(tile.width), host_len(tile.height), Tones { dark: darkest, light: lightest });
+        levels = halftone::smooth::smoothed(&lit, Size { width: host_len(tile.width), height: host_len(tile.height) }, Tones { dark: darkest, light: lightest });
     }
     let mut whites = Vec::with_capacity(levels.len());
     let (mut x, mut y) = (0u32, 0u32);
     for level in levels {
-        whites.push(halftone::white(level, x, y));
+        whites.push(halftone::white(level, Point { x, y }));
         x = x.wrapping_add(1);
         if x == tile.width {
             (x, y) = (0, y.wrapping_add(1));

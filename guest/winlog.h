@@ -52,6 +52,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define WM_PARENTNOTIFY 0x0210u
 #define WM_IME_SETCONTEXT 0x0281u
 #define WM_IME_NOTIFY 0x0282u
+#define WM_NCMOUSELEAVE 0x02A2u
 #define WM_PRINTCLIENT 0x0318u
 #define GWL_ID (-12)
 #define GWL_HWNDPARENT (-8)
@@ -69,6 +70,8 @@ static int logging;
 static int watched_by_others;
 /* 見えるウィンドウのある間 1 にすると、他のプロセスの問い合わせと、マウスの位置で来るかどうかが変わるメッセージを書かない (最後のエラーは書く)。 */
 static int on_screen;
+/* マウスの操作をしないシナリオで、非クライアント領域の離脱も書かない窓。既定では窓を選ばない。 */
+static HWND incidental_nc_leave;
 /* 1 の間は手続きに届くメッセージの行に最後のエラーを書かない (見えるウィンドウの描き直しの途中の値は実行ごとに変わる)。呼び出しの答えには書く。 */
 static int hide_errors;
 /* WM_ACTIVATE に入ったときの最後のエラーが、同じ exe でも回ごとに 0 か前の値のままかで変わるシナリオは、立てて書かない。 */
@@ -174,6 +177,11 @@ static inline int unlogged(UINT msg, LPARAM lparam) {
         return 1;
     }
     return !logging || msg >= 0xC000u || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == 0x0164u || (msg == WM_GETICON && lparam != 0);
+}
+
+/* 指定した窓の、外からのマウス位置による通知だけ。文書どおりの引数でなければ書く。 */
+static inline int unlogged_nc_leave(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    return on_screen && incidental_nc_leave != NULL && hwnd == incidental_nc_leave && msg == WM_NCMOUSELEAVE && wparam == 0 && lparam == 0;
 }
 
 /* メッセージの引数を書く。 */
@@ -299,7 +307,7 @@ static inline void leave(HWND hwnd, UINT msg, LPARAM lparam, LRESULT result) {
 /* 全て書いて DefWindowProcA に任せる手続き。 */
 static inline LRESULT CALLBACK log_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (unlogged(msg, lparam)) {
+    if (unlogged(msg, lparam) || unlogged_nc_leave(hwnd, msg, wparam, lparam)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     enter(hwnd, msg, wparam, lparam);
@@ -402,7 +410,7 @@ static inline void drain(void) {
     MSG msg;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE); i++) {
-        if (is_watched(msg.hwnd) && !unlogged(msg.message, msg.lparam)) {
+        if (is_watched(msg.hwnd) && !unlogged(msg.message, msg.lparam) && !unlogged_nc_leave(msg.hwnd, msg.message, msg.wparam, msg.lparam)) {
             put_window("peek", msg.hwnd);
             put_value(" msg", msg.message);
             put_value(" wparam", msg.wparam);

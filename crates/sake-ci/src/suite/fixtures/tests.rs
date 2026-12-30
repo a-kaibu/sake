@@ -1,0 +1,98 @@
+//! 古い関数の表にも、計測できない V8 にも、変更した入力を使う照合を落とさない。
+
+use super::*;
+use crate::change::edit;
+use crate::map::{map, test};
+use crate::pick::Choice;
+use crate::repo::repo;
+use crate::suite::{Picked, select};
+
+const DEFAULT: &str = "sake::guests alpha::the_default_host_matches_windows";
+const NATIVE: &str = "sake-linux::native programs::cat_copies_like_linux";
+
+/// 表には Windows の偽ホストと Linux の実機の照合だけ。残りの試験は表の後に足したものとする。
+fn chosen(paths: &[&str]) -> Picked {
+    let repo = repo(&[
+        ("guest/guests.toml", "[[guest]]\nname = \"alpha\"\ngolden = true\n"),
+        ("guest/alpha.rc", "7 BITMAP \"images/four.bmp\"\n"),
+        ("crates/sake/Cargo.toml", ""),
+        ("crates/sake/tests/guests.rs", ""),
+        ("crates/sake/tests/pe_object.rs", "use sake_testkit::x64::SHAPE;"),
+        ("crates/sake-linux/Cargo.toml", ""),
+        ("crates/sake-linux/tests/native/main.rs", "use sake_testkit::linux;"),
+        ("crates/sake-mac/Cargo.toml", ""),
+        ("crates/sake-mac/tests/messaging.rs", "let path = root.join(\"guest/mac/golden\");"),
+        ("crates/sake-mac/tests/macos.rs", "let files = sake_testkit::mac::files();"),
+        ("crates/sake-mac-core/Cargo.toml", ""),
+        ("crates/sake-mac-core/src/lib.rs", ""),
+        ("crates/sake-cli/Cargo.toml", ""),
+        ("crates/sake-cli/tests/agent.rs", "let x = sake_testkit::linux::XWINDOW;"),
+        ("crates/sake-node/Cargo.toml", ""),
+        ("crates/sake-node/tests/node.rs", "let data = sake_testkit::ALPHA_GOLDEN;"),
+        ("crates/sake-node/tests/linux.rs", "use sake_testkit::linux::{self as i386, arm64};"),
+        ("crates/sake-node/tests/mac.rs", "let files = sake_testkit::mac::files();"),
+    ]);
+    let files = paths.iter().map(|path| edit(path, Some("a"), Some("b"))).collect();
+    let table = map(&[(DEFAULT, &[]), (NATIVE, &[])]);
+    let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&table), &repo) else { panic!("試験を選べない") };
+    picked
+}
+
+fn whole(picked: &Picked) -> BTreeSet<&str> {
+    picked.fresh.iter().filter(|(_, part)| *part == Part::Whole).map(|(binary, _)| binary.as_str()).collect()
+}
+
+#[test]
+fn windows_record_and_resource_reach_the_fake_host_and_v8() {
+    for path in ["guest/alpha.golden", "guest/images/four.bmp"] {
+        let picked = chosen(&[path]);
+        assert!(picked.known.contains(&test(DEFAULT)), "{path}");
+        assert_eq!(whole(&picked), BTreeSet::from(["sake-node::node"]), "{path}");
+    }
+    assert_eq!(whole(&chosen(&["guest/x64/shape.rc"])), BTreeSet::from(["sake::pe_object"]));
+}
+
+#[test]
+fn a_dedicated_comparison_can_share_a_name_with_other_guests_in_a_different_crate() {
+    let repo = repo(&[
+        ("guest/guests.toml", "[[guest]]\nname = \"alpha\"\ngolden = true\nown = true\ntests = \"matrix\"\n"),
+        ("crates/sake/Cargo.toml", ""),
+        ("crates/sake/tests/guests.rs", ""),
+        ("crates/sake-draw/Cargo.toml", ""),
+        ("crates/sake-draw/tests/matrix.rs", ""),
+        ("crates/sake-guestbuild/Cargo.toml", ""),
+        ("crates/sake-guestbuild/tests/records.rs", ""),
+    ]);
+    for (name, expected) in [("alpha", vec!["sake-draw::matrix", "sake-guestbuild::records"]), ("unlisted", vec!["sake-guestbuild::records"])] {
+        let files = vec![edit(&format!("guest/{name}.golden"), None, Some("a"))];
+        let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&map(&[])), &repo) else { panic!("試験を選べない") };
+        assert_eq!(whole(&picked), expected.into_iter().collect());
+        assert_eq!(picked.len(), whole(&picked).len());
+    }
+}
+
+#[test]
+fn linux_guest_reaches_the_native_cli_and_v8_tests() {
+    let picked = chosen(&["guest/linux/cat.c"]);
+    assert!(picked.known.contains(&test(NATIVE)));
+    assert_eq!(whole(&picked), BTreeSet::from(["sake-cli::agent", "sake-node::linux"]));
+}
+
+#[test]
+fn macos_records_reach_the_consumers_of_each_format() {
+    for path in ["guest/mac/objc.m", "guest/mac/golden/objc.exit", "guest/mac/golden/objc.stdout", "guest/mac/libobjc.tbd"] {
+        assert_eq!(whole(&chosen(&[path])), BTreeSet::from(["sake-mac::messaging"]), "{path}");
+    }
+    let strings = chosen(&["guest/mac/golden/strings.stdout"]);
+    assert!(strings.fresh.iter().any(|(binary, _)| binary == "sake-mac-core"));
+    let programs = chosen(&["crates/sake-macho/tests/macos/answers.txt"]);
+    assert_eq!(whole(&programs), BTreeSet::from(["sake-mac::macos", "sake-node::mac"]));
+}
+
+#[test]
+fn simultaneous_edits_select_the_union_without_other_systems() {
+    let picked = chosen(&["guest/images/four.bmp", "guest/alpha.golden", "guest/mac/golden/objc.exit"]);
+    assert_eq!(whole(&picked), BTreeSet::from(["sake-mac::messaging", "sake-node::node"]));
+    assert_eq!(picked.known, BTreeSet::from([test(DEFAULT)]));
+    assert!(chosen(&["guest/nothing.c"]).is_empty());
+}

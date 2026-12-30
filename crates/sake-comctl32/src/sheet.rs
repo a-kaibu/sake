@@ -17,7 +17,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::callback::{Arg, Callback, Then};
 use crate::Next;
-use sake_comctl32_core::sheet::{AT_CALLBACK, AT_FLAGS, Duties, Header, SMALLEST, acceptable, text_fields};
+use sake_comctl32_core::sheet::{AT_CALLBACK, AT_FLAGS, Counted, Duties, Header, SMALLEST, acceptable, narrowed, recounted, text_fields};
 use sake::win::leaf;
 use crate::cases::Comctl32Case;
 use crate::Comctl32;
@@ -35,7 +35,6 @@ pub static APIS: [Api; 4] = [
 /// 写しの前の、ページの見出しの長さ (ハンドルは見出しの番地)。
 const PAGE_HEAD: u32 = 8;
 /// W の写しに残る旗。
-const FLAGS_WIDE: u32 = 0x0000_3FFF;
 /// PSPCB_ADDREF・PSPCB_RELEASE。
 const PSPCB_ADDREF: u32 = 0;
 const PSPCB_RELEASE: u32 = 1;
@@ -117,7 +116,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, source: Va, wide: 
         }
     }
     if wide && let Some(field) = word_at(&mut copy, AT_FLAGS) {
-        *field = (flags & FLAGS_WIDE).to_le_bytes();
+        *field = narrowed(flags).to_le_bytes();
     }
     if let Some(count) = duties.counted()
         && let Err(raise) = add(ctx, count, 1)?
@@ -242,7 +241,7 @@ fn call(target: u32, message: u32, page: u32, then: Then) -> Reply {
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32) -> Result<Result<(), Reply>, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Comctl32>, count: u32, by: u32) -> Result<Result<(), Reply>, End> {
     match ctx.read_or_raise::<[u32; 1]>(Va::new(count))? {
-        Ok([value]) => ctx.write_or_raise(Va::new(count), &value.wrapping_add(by).to_le_bytes()),
+        Ok([value]) => ctx.write_or_raise(Va::new(count), &recounted(value, Counted(by)).to_le_bytes()),
         Err(raise) => Ok(Err(raise)),
     }
 }

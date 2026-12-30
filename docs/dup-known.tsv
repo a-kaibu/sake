@@ -3,8 +3,8 @@ fragment	crates/sake-gdi32/src/draw/blit.rs#bit_blt crates/sake-gdi32/src/draw/b
 exact	crates/sake-cpu/src/exec/context.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec.rs#Ctx<'_,B>::flags	フラグの更新 (Update::apply) は sake-cpu の一つを使い、残りは CPU ごとに別の型の文脈へ書く 2 文だけ。意図した写し
 fragment	crates/sake-cpu/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と状態の型が CPU ごとに違う。意図した写し
 fragment	crates/sake-cpu/src/exec/execute.rs#Ctx<'_,B>::execute crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::execute	演算の式は sake-cpu の alu に抽出済みで、残りは命令の種類ごとに読んで書く腕の並び。値の幅と命令の型が違う。意図した写し
-fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-linux/tests/files/calls.rs#number crates/sake-mac/tests/calls.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
-fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-mac/tests/calls.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
+fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-linux/tests/files/calls.rs#number crates/sake-mac/tests/calls/lines.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
+fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-mac/tests/calls/lines.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
 fragment	crates/sake-arm64/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と、完了した命令を数える決まりが CPU ごとに違う。意図した写し
 exact	crates/sake-arm64/src/bits.rs#wide crates/sake-x64/src/alu.rs#wide	const fn で u32 を u64 に広げる 2 文 (From は const fn で呼べない)。CPU の crate は互いを知らず、共通の語彙 (sake-isa) は番地とメモリだけを持つ。意図した写し
 shaped	crates/sake-d3d9/build/d3d8.rs#generate crates/sake-d3d9/build/d3d9.rs#generate	表の名前と行を並べて書き出す骨格だけが並行し、読む golden の書き方と表の中身は版ごとに違う。共通の書き出しは put_subjects と put_tables
@@ -20,7 +20,7 @@ exact	crates/sake-arm64/src/exec.rs#Cpu::interpret crates/sake-x64/src/exec.rs#C
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::lift crates/sake-wasm/src/wide/x64.rs#X64::lift	CPU ごとの持ち上げ (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。ブロックの型が違う
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::outline crates/sake-wasm/src/wide/x64.rs#X64::outline	CPU ごとの外形 (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。呼ぶ関数が違う
 renamed	crates/sake-image/src/file/tests.rs#bytes crates/sake-linux/tests/files/settle.rs#unhex	試験の記録の 16 進をバイト列へ戻す一行。絵の計算だけの crate と Linux の crate の試験は互いに依存しない (architecture.toml)。意図した写し
-exact	crates/sake-linux/src/mman/tests.rs#Empty::memory crates/sake-mac/tests/calls.rs#Empty::view	試験の持ち主が、自分のメモリの見方を組み立てる一行だけが同じ。ProcessMemory と Layout は OS ごとに別の型。意図した写し
+exact	crates/sake-linux/src/mman/tests.rs#Empty::memory crates/sake-mac/tests/calls/guest.rs#Empty::view	試験の持ち主が、自分のメモリの見方を組み立てる一行だけが同じ。ProcessMemory と Layout は OS ごとに別の型。意図した写し
 table	crates/sake-msacm32-core/src/adpcm.rs#ADAPTS crates/sake-xaudio2-core/src/adpcm.rs#ADAPT	同じ Microsoft ADPCM の刻み幅の倍率だが、XAudio2 の計算の crate は DLL の crate に依らず、二つの DLL は予測の丸めと初めの刻み幅の扱いが違う別の復号器。意図した写し
 fragment	crates/sake-ssa/src/lift/arith.rs#Exec<'_>::rotate crates/sake-ssa/src/x64/arith.rs#Exec<'_>::rotate	回転の式は Builder::rotate に抽出済みで、残りは CPU ごとに違う型のレジスタを読み、フラグを置いて書く数文だけ。意図した写し
 fragment	crates/sake-files/tests/macos/answers.rs#stat crates/sake-linux/src/calls/stat.rs#Shape::of	種類を st_mode の上の桁にする対応。試験の答えは製品の式と別に持つ。意図した写し

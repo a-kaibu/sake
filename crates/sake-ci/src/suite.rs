@@ -14,12 +14,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::change::{Change, File};
-use crate::code::{self, Touched, enclosing, functions, idle, in_name};
+use crate::code::{self, Touched, enclosing, functions, idle};
 use crate::guests;
 use crate::map::{Map, Test};
 use crate::tables::tables;
 use crate::pick::{Choice, sample};
 use crate::repo::{PENDING, Repo, Targets, ends, resolved};
+
+mod fixtures;
 
 /// 表に無い試験の指し方。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -57,7 +59,7 @@ impl Picked {
 
 /// リンターの試験は、リンターのジョブがいつも全て走らせる。
 const LINT: &str = "sake-lint";
-/// Node で Wasm を動かす試験の crate。通る関数を計測できないので、Node のホストを変えたときと毎朝だけ走らせる。
+/// Node で Wasm を動かす試験の crate。通る関数を計測できないので、ホストや入力を変えたときに実行ファイルで選ぶ。
 pub const NODE: &str = "sake-node";
 /// ゲストの一覧から作る試験の実行ファイル。
 const GUESTS: &str = "sake::guests";
@@ -260,49 +262,6 @@ impl Selection<'_> {
         let named = self.of(binary, |test| function == Some(test.function()));
         if named.is_empty() { (self.of(binary, |_| true), false) } else { (named, true) }
     }
-
-    /// ゲスト -> それを動かす試験。
-    fn guests(&self, names: &BTreeSet<String>) -> BTreeMap<String, BTreeSet<Test>> {
-        let mut found: BTreeMap<String, BTreeSet<Test>> = names.iter().map(|name| (name.clone(), BTreeSet::new())).collect();
-        if names.is_empty() {
-            return found;
-        }
-        for (name, tests) in &mut found {
-            let word = format!("_{name}_");
-            let named = |test: &&Test| test.binary.split_once("::").is_some_and(|(_, file)| file == name) || test.name.split("::").any(|part| format!("_{part}_").contains(&word));
-            tests.extend(self.map.tests().filter(named).cloned());
-        }
-        let by_name = found.clone();
-        for (name, binary, function) in self.mentions(|line| guest_words(line, names)) {
-            let (tests, exact) = self.there(&binary, function.as_deref());
-            // 名前にゲストの名前の付いた試験がある実行ファイルでは、試験でない所 (一覧の定数など) に書いた名前から全てには広げない。
-            // ゲストの一覧から作る実行ファイル ([`GUESTS`]) は、試験の名前がゲストの名前を持つ。名前で引けないゲストは足したもので、
-            // その試験は [`select`] が名前で走らせる。一覧に名前を書いた行から全てには広げない (PR 1602 は 3276 件を走らせた)。
-            let unnamed = binary != GUESTS && !by_name.get(&name).is_some_and(|tests| tests.iter().any(|test| test.binary == binary));
-            if (exact || unnamed) && let Some(all) = found.get_mut(&name) {
-                all.extend(tests);
-            }
-        }
-        found
-    }
-}
-
-/// 行 `line` に、文字列 (`"menu"`) か定数 (`MENU`・`MENU_GOLDEN`) で書いた、`names` のゲスト。
-fn guest_words(line: &str, names: &BTreeSet<String>) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut before = "";
-    for word in line.split_inclusive(|c: char| !in_name(c)) {
-        let (name, end) = word.char_indices().next_back().filter(|(_, c)| !in_name(*c)).map_or((word, ""), |(at, _)| word.split_at(at));
-        if before == "\"" && end == "\"" && names.contains(name) {
-            found.push(name.to_owned());
-        } else if !name.is_empty() && !name.contains(|c: char| c.is_ascii_lowercase()) {
-            let lower = name.to_ascii_lowercase();
-            let short = lower.rsplit_once('_').map(|(guest, _)| guest.to_owned());
-            found.extend([Some(lower), short].into_iter().flatten().find(|name| names.contains(name)));
-        }
-        before = end;
-    }
-    found
 }
 
 /// 試験の土台のソース `file` の変更に関わる試験の全て。変えた行が表にある関数の中だけか、宣言を足しただけなら、その関数を通る試験。表に無い
@@ -355,6 +314,10 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
             }
             selection.source(file, package)?;
         } else if inside.starts_with("tests/") {
+            // macOS のファイル操作の記録などは、別の crate の試験も同じものを読む。
+            if !ends(&file.path, &["rs"]) {
+                selection.readers(&file.path);
+            }
             selection.integration(file);
         } else if inside == "Cargo.toml" || inside == "build.rs" || inside.starts_with("build/") {
             // ビルドが作る表と、依存の設定は crate のどこにも効く。
@@ -368,18 +331,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         selection.groups.push(map.tests().filter(|test| test.binary.starts_with("sake::")).cloned().collect());
     }
     selection.chosen.known.extend(map.unseen(change, repo.text("guest/guests.toml")).into_iter().map(|name| Test { binary: GUESTS.to_owned(), name: name + DEFAULT_HOST }));
-    let changed = guests::changed(change, repo)?;
-    for (name, tests) in selection.guests(&changed.own) {
-        if tests.is_empty() {
-            selection.chosen.fresh.insert((GUESTS.to_owned(), Part::Module(name)));
-        }
-        selection.chosen.known.extend(tests);
-    }
-    let through = selection.guests(&changed.through).into_values().flatten().collect();
-    selection.groups.push(through);
-    if change.touches(&["guest/linux/"]) {
-        selection.chosen.known.extend(map.tests().filter(|test| test.binary.starts_with("sake-linux::") || test.binary == "sake-cli::linux").cloned());
-    }
+    selection.fixtures(change)?;
     if change.touches(&["node/", &format!("crates/{NODE}/")]) {
         selection.chosen.fresh.extend(repo.targets(NODE)?.tests.into_iter().map(|name| (format!("{NODE}::{name}"), Part::Whole)));
     }
@@ -662,7 +614,7 @@ mod tests {
         let mentioned = |body: &str| picked(vec![edit("crates/sake/tests/menu.rs", None, Some(body)), edit("guest/beta.c", Some(""), Some("b"))], &table()).unwrap_or_default().contains(&PICK.to_owned());
         assert!(mentioned("mod menu {\n    #[test]\n    fn picks() {\n        go(BETA_GOLDEN);\n    }\n}\n"));
         assert!(mentioned("mod menu {\n    #[test]\n    fn picks() {\n        go(\"beta\");\n    }\n}\n"));
-        assert!(guest_words("go(\"betas\", beta, BETAS, \"a beta\")", &BTreeSet::from(["beta".to_owned()])).is_empty());
+        assert!(fixtures::guest_words("go(\"betas\", beta, BETAS, \"a beta\")", &BTreeSet::from(["beta".to_owned()])).is_empty());
     }
 
     #[test]

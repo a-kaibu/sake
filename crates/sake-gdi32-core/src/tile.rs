@@ -36,6 +36,24 @@ pub const fn color_entries(depth: Depth, used: u32) -> Option<u32> {
     }
 }
 
+/// 詰めた DIB の色表の番地と色の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Table {
+    /// 色表の番地。
+    pub at: u32,
+    /// 色の数。
+    pub count: u32,
+}
+
+/// 色表の直後の番地 (画素の始まり)。
+///
+/// # 契約
+/// - 拒む: 番地が溢れれば `None` @test(the_pixels_follow_the_table)
+#[must_use]
+pub const fn after_table(Table { at, count }: Table) -> Option<u32> {
+    at.checked_add(table_len(count))
+}
+
 /// `entries` 個の色の表のバイト数。32 ビットに入らなければ `u32::MAX`。
 ///
 /// # 契約
