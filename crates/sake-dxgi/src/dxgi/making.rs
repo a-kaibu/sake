@@ -19,7 +19,10 @@ impl Carry<Dxgi> for Making {
             Which::New { kind, parents, held } => place(ctx.dll_mut(), *kind, parents, held)?,
         };
         ctx.dll_mut().retain(id)?;
-        let address = face(ctx, id, self.face)?;
+        let mut address = face(ctx, id, self.face)?;
+        if let Some(then) = self.then {
+            address = face(ctx, id, then)?;
+        }
         Ok(Carried::Now(address, keep))
     }
 

@@ -10,9 +10,12 @@ use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, poly_polyline, set_pixel_v, fill_rgn, paint_rgn, invert_rgn, frame_rgn, pat_blt, set_pixel, clipping};
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, poly_polyline, set_pixel_v, pat_blt, set_pixel, clipping};
 use sake_gdi32_core::{clipping, objects::Deletion};
-use sake_gdi32_core::colortable::{self, Colors};
+use sake_gdi32_core::colortable;
+use self::colors::color_tables;
+
+mod colors;
 use super::pen;
 use sake_gdi32_core::tools::calls;
 use sake_geom::Size;
@@ -75,35 +78,14 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "SelectClipRgn", pure(clipping) clipping::select_clip_rgn),
     api!(Gdi32, "ExtSelectClipRgn", narrow pure(clipping) clipping::ext_select_clip_rgn),
     api!(Gdi32, "GetClipRgn", pure(clipping) clipping::get_clip_rgn),
-    api!(Gdi32, "FillRgn", fill_rgn),
-    api!(Gdi32, "PaintRgn", paint_rgn),
-    api!(Gdi32, "InvertRgn", invert_rgn),
-    api!(Gdi32, "FrameRgn", frame_rgn),
+    api!(Gdi32, "FillRgn", narrow pure(clipping) clipping::fill_rgn),
+    api!(Gdi32, "PaintRgn", narrow pure(clipping) clipping::paint_rgn),
+    api!(Gdi32, "InvertRgn", narrow pure(clipping) clipping::invert_rgn),
+    api!(Gdi32, "FrameRgn", narrow pure(clipping) clipping::frame_rgn),
     api!(Gdi32, "GdiFlush", portable gdi_flush),
     api!(Gdi32, "SetDIBColorTable", narrow pure(color_tables) colortable::set_dib_color_table),
     api!(Gdi32, "GetDIBColorTable", narrow pure(color_tables) colortable::get_dib_color_table),
 ];
-
-/// 色表の関数の借りるもの。
-fn color_tables<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Colors<'a> {
-    let process = ctx.core().process;
-    let (gdi, _, _, env) = ctx.layers();
-    Colors { table: gdi, guest: sake::win::step::Guest::new(env, process) }
-}
-
-impl colortable::Table for Gdi {
-    fn state(&self, dc: Hgdi) -> Option<&DcState> {
-        self.dc_ref(dc)
-    }
-
-    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
-        self.bitmap(handle)
-    }
-
-    fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
-        self.palette_mut(handle)
-    }
-}
 
 /// BITMAPINFOHEADER の大きさ。
 pub(super) const HEADER_LEN: usize = 40;

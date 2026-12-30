@@ -15,7 +15,6 @@ mod pixel;
 mod polygon;
 mod raw;
 mod rect;
-mod region;
 mod boxes;
 mod shape;
 mod sink;
@@ -25,7 +24,6 @@ mod trace;
 #[cfg(kani)]
 mod proofs;
 
-pub(super) use self::region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use self::blend::{gdi_alpha_blend, gdi_transparent_blt};
 pub use self::blend::{alpha_blend, over, transparent_blt};
 pub(super) use self::blit::*;

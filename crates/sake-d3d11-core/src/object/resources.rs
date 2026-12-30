@@ -25,7 +25,7 @@ mod tests;
 const S_OK: u32 = 0;
 
 /// 面 `this` の資源の番号と、中身を持つ資源の番号 (開いた共有の資源なら元の資源)。
-fn found(objects: &Objects<Kind>, this: ComObject) -> Result<(Id, Id), Halt> {
+pub(super) fn found(objects: &Objects<Kind>, this: ComObject) -> Result<(Id, Id), Halt> {
     let id = objects.id(this.0).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
     let object = objects.get(id).ok_or(Halt::Broken(Broken::State("番号のオブジェクトが無い")))?;
     let root = match &object.kind {

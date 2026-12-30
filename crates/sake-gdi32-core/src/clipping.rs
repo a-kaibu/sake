@@ -6,6 +6,10 @@
 #[cfg(test)]
 mod tests;
 
+mod painted;
+
+pub use painted::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
+
 use sake_core::end::Broken;
 use sake_raster::geom::Point;
 use sake_winapi::args::{Coord, Hdc, Hrgn, Number};
@@ -33,6 +37,9 @@ pub trait Table: Canvas + Regions {
 
     /// ウィンドウの面。
     fn windows(&self) -> &WindowSurfaces;
+
+    /// 標準の色空間のハンドル。
+    fn standard_space(&self) -> Hgdi;
 }
 
 /// 処理の関数の引数のほかに借りるもの。
