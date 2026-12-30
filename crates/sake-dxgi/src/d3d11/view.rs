@@ -11,7 +11,7 @@ use sake::win::{Reply, state};
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Kind, face, make, put, put_words};
+use crate::dxgi::object::{Kind, face, make, put};
 use sake_d3d11_core::faces::{Face, Iid};
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
@@ -213,33 +213,5 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
     ctx.dll_mut().retain(resource)?;
     let addr = face(ctx, resource, Face::Main)?;
     put(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// 見え方の GetDesc。
-///
-/// # 契約
-/// - 拒む: 見え方でないか、書けない出力先なら `End`
-/// - 後: 形・次元・番の範囲の、次元の使う語だけを書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11View::GetDesc";
-    let id = ctx.dll().id(API, this.0)?;
-    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described().ok_or(state("見え方の次元"))?;
-    put_words(ctx, API, out, words)?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// 版1の見え方の GetDesc1。
-///
-/// # 契約
-/// - 拒む: 見え方でないか、書けない出力先なら `End`
-/// - 後: [`view_desc`] の語に、2D の次元は面の番号を足して書く @test(sake::guests d3d11planes::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn view_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11View::GetDesc1";
-    let id = ctx.dll().id(API, this.0)?;
-    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described_later().ok_or(state("見え方の次元"))?;
-    put_words(ctx, API, out, words)?;
     Ok(Reply::Return(S_OK))
 }
