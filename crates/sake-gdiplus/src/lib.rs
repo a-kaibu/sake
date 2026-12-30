@@ -7,7 +7,7 @@ mod attributes;
 mod block;
 mod brush;
 mod cap;
-pub mod cases;
+pub use sake_gdiplus_core::cases;
 mod font;
 mod format;
 mod clip;

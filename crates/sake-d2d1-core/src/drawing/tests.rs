@@ -9,7 +9,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::*;
 use crate::cases::D2d1Case;
 use crate::state::State;
-use crate::tests::{process, put, words};
+use crate::tests::{put, words};
 
 /// 番地 1 にだけ描画先がある。
 #[derive(Clone)]
@@ -49,7 +49,7 @@ fn world(kind: Option<u32>, pixels: [u32; 2], dots: [u32; 2]) -> World {
 
 impl World {
     fn drawing(&mut self) -> Drawing<'_> {
-        Drawing { targets: &mut self.one, guest: Guest::new(&mut self.memory, process()) }
+        Drawing { targets: &mut self.one, guest: Guest::sole(&mut self.memory) }
     }
 
     fn put(&mut self, at: u32, words: &[u32]) {

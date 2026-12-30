@@ -1,14 +1,11 @@
 //! 関数を、番地の表をゲストのメモリにして呼ぶ性質。
 
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::Size;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{GlEnum, GlInt};
 use sake_winapi::guest::Guest;
-
-use std::num::NonZeroU32;
 
 use super::*;
 use crate::format::Number;
@@ -30,7 +27,7 @@ impl Host {
     }
 
     fn fbo(&mut self) -> Fbo<'_> {
-        Fbo { current: Some((&mut self.context, &mut self.shared)), guest: Guest::new(&mut self.memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Fbo { current: Some((&mut self.context, &mut self.shared)), guest: Guest::sole(&mut self.memory) }
     }
 
     /// 番地 `at` のバイト。

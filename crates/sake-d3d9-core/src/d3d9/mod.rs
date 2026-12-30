@@ -2,6 +2,8 @@
 
 pub mod bits;
 pub mod block;
+pub mod calling;
+pub mod cases;
 pub mod chain;
 pub mod copy;
 pub mod declaration;
@@ -17,6 +19,7 @@ pub mod present;
 mod proofs;
 pub mod query;
 pub mod reset;
+pub mod resource;
 pub mod scale;
 pub mod shader;
 pub mod sizes;
@@ -26,3 +29,5 @@ pub mod tally;
 pub mod texture;
 pub mod validator;
 pub mod window;
+#[cfg(test)]
+mod world;

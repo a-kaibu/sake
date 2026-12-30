@@ -1,8 +1,5 @@
 //! 領域の関数が、同じ形を作る道どうしと、調べる答えで合うか。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::map::Bits;
@@ -52,8 +49,7 @@ fn memory(words: &[i32]) -> BTreeMap<u32, u8> {
 /// `run` をメモリ `words` で呼ぶ。
 fn with(regions: &mut Kept, words: &[i32], run: impl FnOnce(Shaping<'_>) -> Result<Answer, Halt>) -> Result<Answer, Halt> {
     let mut memory = memory(words);
-    let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    run(Shaping { regions, guest: Guest::new(&mut memory, process), bits: Bits::Wide })
+    run(Shaping { regions, guest: Guest::sole(&mut memory), bits: Bits::Wide })
 }
 
 /// x64 のプログラムが調べる表。
@@ -132,10 +128,9 @@ proptest! {
         prop_assert!(combine_rgn(wide(&mut kept), (Hrgn(3), Hrgn(1), Hrgn(2), Number(2))).is_ok());
         let needed = with(&mut kept, &[], |state| get_region_data(state, (Hrgn(3), DataLength(0), OUT))).expect("大きさ");
         let mut memory = memory(&[]);
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let written = get_region_data(Shaping { regions: &mut kept, guest: Guest::new(&mut memory, process), bits: Bits::Wide }, (Hrgn(3), DataLength(256), OUT));
+        let written = get_region_data(Shaping { regions: &mut kept, guest: Guest::sole(&mut memory), bits: Bits::Wide }, (Hrgn(3), DataLength(256), OUT));
         prop_assert_eq!(written, Ok(needed));
-        let again = ext_create_region(Shaping { regions: &mut kept, guest: Guest::new(&mut memory, process), bits: Bits::Wide }, (Va::new(0), DataLength(256), OUT));
+        let again = ext_create_region(Shaping { regions: &mut kept, guest: Guest::sole(&mut memory), bits: Bits::Wide }, (Va::new(0), DataLength(256), OUT));
         prop_assert_eq!(again, Ok(Answer::new(4)));
         prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(3), Hrgn(4))), Ok(Answer::new(1)));
         let boxed = with(&mut kept, &[], |state| get_rgn_box(state, (Hrgn(3), OUT))).expect("囲む矩形");
@@ -155,8 +150,7 @@ proptest! {
         for (at, byte) in (0x3000u32..).zip(4i32.to_le_bytes()) {
             memory.insert(at, byte);
         }
-        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let shaping = Shaping { regions: &mut kept, guest: Guest::new(&mut memory, process), bits: Bits::Wide };
+        let shaping = Shaping { regions: &mut kept, guest: Guest::sole(&mut memory), bits: Bits::Wide };
         prop_assert!(create_poly_polygon_rgn(shaping, (AT, Va::new(0x3000), Number(1), Number(mode))).is_ok());
         prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(1), Hrgn(2))), Ok(Answer::new(1)));
         // 丸い角の矩形は、対角の矩形の外の点を持たない。
