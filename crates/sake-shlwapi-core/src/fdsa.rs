@@ -30,6 +30,31 @@ pub struct Array {
     pub rest: u8,
 }
 
+/// 64 ビットの構造体の欄。詰め物 (4 バイト目から) は書き換えないので、欄ごとに分ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WideFields {
+    /// 0 バイト目の数。
+    pub count: [u8; 4],
+    /// 8 バイト目の配列の番地と、16 バイト目の持てる数と四つのバイト。
+    pub rest: [u8; 16],
+}
+
+/// 64 ビットの 24 バイトの構造体を 32 ビットの 16 バイトの形にする。
+///
+/// # 契約
+/// - 拒む: 上の 32 ビットに値のある配列の番地 (全てのビットが立つ番地を除く) は `None`
+/// - 後: [`Array::wide_fields`] の逆。詰め物は読まない @test(the_wide_layout_keeps_every_field)
+#[must_use]
+pub const fn narrowed(wide: [u8; 24]) -> Option<[u8; 16]> {
+    let [c0, c1, c2, c3, _, _, _, _, i0, i1, i2, i3, h0, h1, h2, h3, a0, a1, a2, a3, grow, size, flags, rest] = wide;
+    let low = u32::from_le_bytes([i0, i1, i2, i3]);
+    let high = u32::from_le_bytes([h0, h1, h2, h3]);
+    if high != 0 && (high != u32::MAX || low != u32::MAX) {
+        return None;
+    }
+    Some([c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, grow, size, flags, rest])
+}
+
 /// 配列の中の写し (重なってもよい)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shift {
@@ -84,6 +109,16 @@ impl Array {
         let [i0, i1, i2, i3] = self.items.to_le_bytes();
         let [a0, a1, a2, a3] = self.capacity.to_le_bytes();
         [c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, self.grow, self.size, self.flags, self.rest]
+    }
+
+    /// 64 ビットの構造体に書く欄。
+    ///
+    /// # 契約
+    /// - 後: 配列の番地は 8 バイトで、上の 32 ビットは 0 @test(the_wide_layout_keeps_every_field)
+    #[must_use]
+    pub const fn wide_fields(self) -> WideFields {
+        let [c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, grow, size, flags, rest] = self.bytes();
+        WideFields { count: [c0, c1, c2, c3], rest: [i0, i1, i2, i3, 0, 0, 0, 0, a0, a1, a2, a3, grow, size, flags, rest] }
     }
 
     /// `index` 番目の要素の、配列の初めからの位置 (バイトの数)。
