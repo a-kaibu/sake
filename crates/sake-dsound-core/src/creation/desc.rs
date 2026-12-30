@@ -1,12 +1,13 @@
-//! DirectSoundCreate8 の装置 (版 8) と DirectSoundCreate の装置 (版 7) の違い — Windows 実機 guest/dsound8.golden。
+//! CreateSoundBuffer が受ける DSBUFFERDESC と、版ごとの違い — Windows 実機 guest/dsound8.golden・guest/dsdesc.golden。
 
-use super::Version;
+use crate::object::Version;
 
 /// 版 `version` の装置の、一次バッファか `primary` のバッファが IDirectSoundBuffer8 か。
 ///
 /// # 契約
 /// - 後: 8 の装置の二次バッファだけが真 (Windows 実機 guest/dsound8.golden の second-qi-dsb8・second14-qi-dsb8。一次バッファへの照会は測っておらず照会で止める) @test(sake::guests dsound8::the_default_host_matches_windows) @kani(dsound_buffer8)
-pub(super) const fn buffer8(version: Version, primary: bool) -> bool {
+#[must_use]
+pub const fn buffer8(version: Version, primary: bool) -> bool {
     match version {
         Version::Seven => false,
         Version::Eight => !primary,
@@ -15,7 +16,7 @@ pub(super) const fn buffer8(version: Version, primary: bool) -> bool {
 
 /// CreateSoundBuffer の DSBUFFERDESC の大きさへの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DescShape {
+pub enum DescShape {
     /// DirectX 7 までの 0x14 バイト。
     Short,
     /// guid3DAlgorithm のある 0x24 バイト。
@@ -24,7 +25,7 @@ pub(super) enum DescShape {
 
 /// DSBUFFERDESC の大きさへの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Desc {
+pub enum Desc {
     /// 受ける形。
     Taken(DescShape),
     /// 出力先に触れずに E_INVALIDARG。
@@ -37,7 +38,8 @@ pub(super) enum Desc {
 ///
 /// # 契約
 /// - 後: 0x14 と 0x24 は `Taken` の `Short` と `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsdesc.golden の uncoop.second、 guest/dsdesc7.golden の second.14・second.24、guest/dsoundseven.golden の second.short・second.zero)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
-pub(super) const fn desc_shape(version: Version, size: u32) -> Desc {
+#[must_use]
+pub const fn desc_shape(version: Version, size: u32) -> Desc {
     match (version, size) {
         (Version::Seven | Version::Eight, 0x14) => Desc::Taken(DescShape::Short),
         (Version::Seven | Version::Eight, 0x24) => Desc::Taken(DescShape::WithAlgorithm),
@@ -47,11 +49,11 @@ pub(super) const fn desc_shape(version: Version, size: u32) -> Desc {
 }
 
 /// DSBCAPS_PRIMARYBUFFER
-pub(super) const PRIMARYBUFFER: u32 = 0x1;
+pub const PRIMARYBUFFER: u32 = 0x1;
 
 /// 一次バッファの旗の組への答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PrimaryFlags {
+pub enum PrimaryFlags {
     /// 作れる。
     Made,
     /// 出力先に触れずに E_INVALIDARG。
@@ -73,7 +75,8 @@ const PRIMARY_WITH_ALGORITHM: u32 = 0x4_0000;
 /// # 契約
 /// - 拒む: 測っていない旗があれば [`PrimaryFlags::Unmeasured`]
 /// - 後: 拒む旗が一つでもあるか、0x14 バイトの形で LOCDEFER なら `Refused`、他の測った旗だけなら `Made` (Windows 実機 guest/dsdesc.golden の primary の行と guest/dsdesc7.golden の primary.*) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_primary_flags)
-pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags {
+#[must_use]
+pub const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags {
     if flags & !(PRIMARY_REFUSED | PRIMARY_TAKEN | PRIMARY_WITH_ALGORITHM) != 0 {
         return PrimaryFlags::Unmeasured;
     }
@@ -86,7 +89,7 @@ pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags 
 
 /// guid3DAlgorithm の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Algorithm {
+pub enum Algorithm {
     /// 既定 (全て 0 の GUID、または算法の欄の無い形)。
     Default,
     /// DS3DALG_NO_VIRTUALIZATION。
@@ -106,7 +109,8 @@ const HRTF_LIGHT: [u8; 16] = [0x42, 0x33, 0x41, 0xC2, 0x1B, 0x1C, 0xD2, 0x11, 0x
 ///
 /// # 契約
 /// - 後: 0 は既定、DS3DALG_* はその算法、他は知られていない GUID @test(sake::guests dsoundseven::the_default_host_matches_windows)
-pub(super) const fn algorithm_of(guid: &[u8; 16]) -> Algorithm {
+#[must_use]
+pub const fn algorithm_of(guid: &[u8; 16]) -> Algorithm {
     match *guid {
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] => Algorithm::Default,
         NO_VIRTUALIZATION => Algorithm::NoVirtualization,
@@ -117,7 +121,7 @@ pub(super) const fn algorithm_of(guid: &[u8; 16]) -> Algorithm {
 
 /// CreateSoundBuffer が算法をどう扱うか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Verdict {
+pub enum Verdict {
     /// 算法に依らずバッファを作る。
     Accept,
     /// E_INVALIDARG。
@@ -130,7 +134,8 @@ pub(super) enum Verdict {
 ///
 /// # 契約
 /// - 後: 既定の算法はいつも受ける。7 の装置は知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D のあるときだけ受ける (Windows 実機 guest/dsoundseven.golden)。8 の装置は DSBCAPS_CTRL3D の無い算法を拒む (guest/dsound8.golden)。7 の装置の HRTF の算法と 8 の装置の DSBCAPS_CTRL3D の算法は測っていない @kani(dsound_algorithm_verdicts) @test(sake::guests dsoundseven::the_default_host_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
-pub(super) const fn verdict(version: Version, positional: bool, algorithm: Algorithm) -> Verdict {
+#[must_use]
+pub const fn verdict(version: Version, positional: bool, algorithm: Algorithm) -> Verdict {
     match (version, algorithm) {
         (Version::Seven | Version::Eight, Algorithm::Default) | (Version::Seven, Algorithm::Unknown) => Verdict::Accept,
         (Version::Seven, Algorithm::Hrtf) => Verdict::Unmeasured,
