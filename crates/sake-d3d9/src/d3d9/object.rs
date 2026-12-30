@@ -1,15 +1,12 @@
 //! Direct3D 9 のオブジェクトの種類と、番地から引くこと。参照の数は [`counts`]。
 
-use sake_d3d9_core::d3d9::sizes::total;
 
 use super::D3d9;
-use super::device::USAGE_RENDERTARGET;
-use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
+use super::image::Image;
 use super::texture::{Place, Texture};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::ComObject;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::lives;
@@ -21,47 +18,13 @@ pub(super) mod counts;
 mod lookup;
 mod kinds;
 
-pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Class, ComKind, Kind, Object, Private, Surface, VolumeLevel};
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Private, Surface, VolumeLevel};
 pub(in crate::d3d9) use kinds::interface;
 use sake_d3d9_core::d3d9::chain::Chain;
 use sake_d3d9_core::d3d9::device::Device;
-use sake_d3d9_core::d3d9::declaration::Declaration;
-use sake_d3d9_core::d3d9::shader::Shader;
 use sake_d3d9_core::d3d9::validator::Validator;
-use sake_d3d9_core::d3d9::block::Block;
 
 impl D3d9 {
-    /// 装置 `device` の DEFAULT の資源のバイト数の和。
-    ///
-    /// # 契約
-    /// - 拒む: 面のバイト数が 32 ビットに収まらなければ `End`
-    /// - 後: 装置の面・テクスチャの段・頂点とインデックスのバッファのうち、置き場所が DEFAULT のもののバイト数の和 @test(sake::guests d3d9view::the_default_host_matches_windows)
-    pub(super) fn video_bytes(&self, device: u32) -> Result<u64, End> {
-        let mut lengths = Vec::new();
-        for object in self.objects.values() {
-            if object.kind.owner() != Some(device) {
-                continue;
-            }
-            let images = match &object.kind {
-                Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) => std::slice::from_ref(image).iter().collect(),
-                Kind::Texture(texture) => texture.images(),
-                Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => {
-                    if buffer.pool == POOL_DEFAULT {
-                        lengths.push(buffer.length);
-                    }
-                    Vec::new()
-                }
-                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => Vec::new(),
-            };
-            for image in images {
-                if image.shape.pool == POOL_DEFAULT {
-                    lengths.push(image.shape.bytes()?);
-                }
-            }
-        }
-        Ok(total(lengths))
-    }
-
     /// オブジェクト `this` の装置が失われているか。装置を持たないオブジェクトは偽。
     ///
     /// # 契約

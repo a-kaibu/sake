@@ -11,7 +11,6 @@ extern crate flux_core;
 pub mod api;
 pub use sake_dwrite_core::cases;
 mod collection;
-mod color;
 mod compatible;
 mod compose;
 pub mod drawing;
@@ -25,11 +24,9 @@ mod font;
 pub mod fontvtables;
 pub mod grips;
 mod held;
-mod ids;
 mod ink;
 mod layout;
 pub mod layoutvtables;
-mod locale;
 pub mod mapchars;
 use sake_dwrite_core::measure;
 mod measuring;
@@ -71,7 +68,7 @@ pub struct Dwrite {
     /// 済ませた準備。
     first: first::First,
     /// 前に受けた地域の名前。
-    names: locale::Names,
+    names: sake_dwrite_core::locales::names::Names,
 }
 
 /// 呼んだゲストの方法の続き。

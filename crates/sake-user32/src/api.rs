@@ -21,7 +21,7 @@ use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
+use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, post_message_a, post_thread_message_a, post_quit_message, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
@@ -44,7 +44,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "DestroyWindow", portable destroy_window),
     row!(User32, "DefWindowProcA", portable def_window_proc_row_a),
     row!(User32, "DefWindowProcW", portable def_window_proc_row_w, crate::frame::FirstUse::SIZED),
-    row!(User32, "SendMessageA", portable send_message_a),
+    row!(User32, "SendMessageA", step(sending) sake_user32_core::sending::calls::SendMessageA),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
@@ -236,7 +236,7 @@ pub(crate) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 
 /// # 契約
 /// - 拒む: W で登録したクラス、アトムで問うた NULL のモジュール、[`super::sysclass::fields`] の拒むシステムのクラス、実行ファイルでないモジュールに問うた RichEdit と版 6 のコモンコントロールのクラス、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが何でもシステムのクラスを引き ([`super::derived::class::describe`]・[`super::sysclass::fields`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが何でもシステムのクラスを引き ([`super::derived::class::describe`]・[`super::sysclass::fields`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(sake::translated guest::delphiapp::the_translated_run_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。ゲストのクラスは変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {

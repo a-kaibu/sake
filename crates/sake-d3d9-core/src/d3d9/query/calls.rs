@@ -12,14 +12,15 @@ use sake_core::end::Broken;
 use sake_num::host_len;
 use sake_winapi::args::{ComObject, DataLength, Flags, ValueType};
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt};
 
 use super::{Asked, Clock, Counting, Query};
 use crate::common::lives::retain;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, NOTAVAILABLE};
-use crate::d3d9::calling::{Calling, NewChild, device, device_mut, kind, kind_mut, raise_words, refused, stopped, write_words};
+use crate::d3d9::calling::{Calling, NewChild, Wanted, device, device_mut, kind, kind_mut, raise_words, refused, stopped};
 use crate::d3d9::cases::D3d9Case;
+use crate::d3d9::making::{Making, Outcome};
 use crate::d3d9::object::{Kind, Private};
 use crate::d3d9::tally::Unwritten;
 
@@ -52,32 +53,24 @@ fn query(objects: &Table<Kind, Private>, this: u32) -> Result<&Query, Halt> {
 /// IDirect3DDevice9::CreateQuery。
 pub struct CreateQuery;
 
-impl Operation for CreateQuery {
+impl Making for CreateQuery {
     type Args = (ComObject, ValueType, Va);
-    type State<'a> = Calling<'a>;
-    type Ask = NewChild;
-    type Next = Va;
 
     /// IDirect3DDevice9::CreateQuery。
     ///
     /// # 契約
     /// - 拒む: 装置でなければ止まる
     /// - 後: 作れる種類で出力先があれば、クエリを作る頼み。作れない種類なら何も書かず D3DERR_NOTAVAILABLE、出力先が NULL なら作れるかの答えだけ @test(tests::a_query_is_made_only_when_it_can_be)
-    fn start(state: Calling<'_>, (this, kind, out): Self::Args) -> Result<Step<NewChild, Va>, Halt> {
+    fn run(state: Calling<'_>, (this, kind, out): Self::Args) -> Result<Outcome, Halt> {
         device(state.objects, this.0)?;
         let Some(asked) = Asked::from_word(kind.0) else {
-            return Ok(Step::Done(Answer::new(NOTAVAILABLE)));
+            return Ok(Outcome::Answer(NOTAVAILABLE));
         };
         if out.get() == 0 {
-            return Ok(Step::Done(Answer::new(D3D_OK)));
+            return Ok(Outcome::Answer(D3D_OK));
         }
-        let made = NewChild { api: "IDirect3DDevice9::CreateQuery", device: this.0, kind: Kind::Query(Query::new(this.0, asked)) };
-        Ok(Step::Ask(made, out))
-    }
-
-    fn resume(mut state: Calling<'_>, out: Va, made: u32) -> Result<Step<NewChild, Va>, Halt> {
-        write_words(&mut state.guest, out, &[made])?;
-        Ok(Step::Done(Answer::new(D3D_OK)))
+        let made = NewChild { api: "IDirect3DDevice9::CreateQuery", device: this.0, kind: Wanted::Ready(Kind::Query(Query::new(this.0, asked))) };
+        Ok(Outcome::Make(made, out))
     }
 }
 

@@ -6,10 +6,11 @@
 #[cfg(kani)]
 mod proofs;
 mod links;
-pub(super) use links::{Role, Link, Links, Shape};
+pub(super) use links::shape_of;
+pub(super) use sake_ddraw_core::attach::{Link, Role};
 
+use sake::win::state;
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -57,10 +58,10 @@ fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Res
         }
     }
     let version = surface_version(ddraw, api, this)?;
-    if at == core_of(ddraw, this) || !Shape::of(onto).takes(Shape::of(other), version) {
+    if at == core_of(ddraw, this) || !shape_of(onto).takes(shape_of(other), version) {
         return Ok(Err(DDERR_CANNOTATTACHSURFACE));
     }
-    let role = Shape::of(onto).role(Shape::of(other));
+    let role = shape_of(onto).role(shape_of(other));
     let (above, below) = (onto.is(DDSCAPS_VIDEOMEMORY), other.is(DDSCAPS_VIDEOMEMORY));
     let unmeasured = match role {
         Role::Ring => above != below || other.links.latest(Role::Ring).is_some() || !matches!((&onto.chain, &other.chain), (Chain::None, Chain::None)),
@@ -198,7 +199,7 @@ pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, ou
     let version = surface_version(ctx.dll(), API, this.0)?.attached();
     // 実機: 三つ目までの版は DDSCAPS を渡し、IDirectDrawSurface4 は DDSCAPS2 を渡すが最初の語だけを比べる。
     let asked = match surface_version(ctx.dll(), API, this.0)? {
-        SurfaceVersion::Seventh => Caps2::read(&read_in(ctx, API, caps.get(), Caps2::LEN)?)?,
+        SurfaceVersion::Seventh => Caps2::read(&read_in(ctx, API, caps.get(), Caps2::LEN)?).ok_or(state("構造体の長さ"))?,
         SurfaceVersion::First | SurfaceVersion::Second | SurfaceVersion::Third | SurfaceVersion::Fourth => Caps2 { caps: read_word(ctx, API, caps.get())?, ..Caps2::default() },
     };
     let Some(found) = answering(ctx.dll(), API, this.0, asked)? else {

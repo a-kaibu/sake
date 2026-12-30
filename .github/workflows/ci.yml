@@ -287,13 +287,13 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.scope.outputs.bench-parts || '["node","counts"]') }}
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.bench == 'true'
+    # PR では走らせない: 中央値 12 分で、PR の CI を 5 分に収められなかった。main の毎時の run が、前に確かめたコミットと比べる。
+    if: github.event.action != 'closed' && github.event_name != 'pull_request' && needs.scope.outputs.bench == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
-      # 数のゲートが PR のラベル perf-increase を読む。
-      issues: read
+      # 数のゲートが、比べる範囲に入った PR のラベル perf-increase を読む。
       pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -324,13 +324,91 @@ jobs:
         with:
           has: valgrind
           packages: valgrind
+      # counts の二つの作業木のコンパイルを、同じ道の入力ごとに引き継ぐ。
+      # キャッシュが無くても、従来どおり二つを作って実際に測る。
+      - name: counts compiler cache tool
+        if: matrix.part == 'counts'
+        id: bench-cache-tool
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/sake-bench-sccache-tool"
+          archive="$RUNNER_TEMP/sake-bench-sccache.tar.gz"
+          mkdir -p "$tool"
+          curl --fail --location --proto '=https' --connect-timeout 15 --max-time 60 \
+            https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-unknown-linux-musl.tar.gz -o "$archive"
+          echo "14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb  $archive" | sha256sum -c -
+          tar -xzf "$archive" --strip-components=1 -C "$tool"
+          test "$("$tool/sccache" --version)" = "sccache 0.23.0"
+          test -n "${ImageVersion:-}"
+          compiler=$(rustc -vV | sha256sum | cut -d' ' -f1)
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
+          echo "exe=$tool/sccache" >> "$GITHUB_OUTPUT"
+      - name: counts compiler cache restore
+        if: matrix.part == 'counts' && steps.bench-cache-tool.outputs.exe != ''
+        id: bench-cache
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/sake-bench-sccache
+          key: sake-bench-counts-sccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.bench-cache-tool.outputs.image }}-${{ steps.bench-cache-tool.outputs.compiler }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sake-bench-counts-sccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.bench-cache-tool.outputs.image }}-${{ steps.bench-cache-tool.outputs.compiler }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml') }}-
+      - name: counts compiler cache start
+        if: matrix.part == 'counts' && steps.bench-cache.outcome == 'success'
+        id: bench-cache-start
+        continue-on-error: true
+        shell: bash
+        env:
+          CACHE_EXE: ${{ steps.bench-cache-tool.outputs.exe }}
+          SCCACHE_DIR: ${{ runner.temp }}/sake-bench-sccache
+          SCCACHE_CACHE_SIZE: 1G
+          SCCACHE_LOCAL_RW_MODE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'READ_WRITE' || 'READ_ONLY' }}
+        run: |
+          set -euo pipefail
+          "$CACHE_EXE" --start-server
+          expected_mode=ReadOnly
+          if [ "$SCCACHE_LOCAL_RW_MODE" = READ_WRITE ]; then expected_mode=ReadWrite; fi
+          stats=$("$CACHE_EXE" --show-stats --stats-format=json)
+          # 道の正規化や遠隔キャッシュはこの比較には使わない。
+          jq -e --arg mode "$expected_mode" --arg location "Local disk: \"$SCCACHE_DIR\"" \
+            '.basedirs == [] and .effective_cache_mode == $mode and .cache_location == $location' <<< "$stats" >/dev/null
+          "$CACHE_EXE" --zero-stats
+          echo "exe=$CACHE_EXE" >> "$GITHUB_OUTPUT"
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ needs.scope.outputs.base }}
+          SAKE_BENCH_SCCACHE: ${{ steps.bench-cache-start.outputs.exe }}
+          SCCACHE_DIR: ${{ runner.temp }}/sake-bench-sccache
+          SCCACHE_CACHE_SIZE: 1G
+          SCCACHE_LOCAL_RW_MODE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'READ_WRITE' || 'READ_ONLY' }}
         run: |
           if [ "${{ matrix.part }}" = node ]; then node node/bench.mjs --test; fi
           sake-ci bench ${{ matrix.part }}
+      - name: counts compiler cache statistics
+        if: "!cancelled() && steps.bench-cache-start.outputs.exe != ''"
+        id: bench-cache-stats
+        continue-on-error: true
+        shell: bash
+        env:
+          CACHE_EXE: ${{ steps.bench-cache-start.outputs.exe }}
+        run: |
+          set -euo pipefail
+          stats=$("$CACHE_EXE" --show-stats --stats-format=json)
+          echo "$stats"
+          "$CACHE_EXE" --stop-server
+          if jq -e '.stats.cache_writes > 0 and .effective_cache_mode == "ReadWrite"' <<< "$stats" >/dev/null; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: counts compiler cache save
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.bench-cache-stats.outcome == 'success' && steps.bench-cache-stats.outputs.save == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/sake-bench-sccache
+          key: ${{ steps.bench-cache.outputs.cache-primary-key }}
 
   trials:
     # sake (release) を一度だけ作り、Windows の記録 (kikizake) との照合と体験版の両方に使う。

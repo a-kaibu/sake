@@ -16,18 +16,6 @@ fn user_dialog_direct_results() {
     assert_eq!(direct_result(message), expected);
 }
 
-/// EndDialog の値: 最後に覚えた値が答えになり、他の欄は変えない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_dialog_end_value() {
-    let modal = super::Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), def_chosen: kani::any(), focus: None, ended: None, param: kani::any(), owner: kani::any::<bool>().then(|| sake::win::args::Hwnd(kani::any())), mode: kani::any(), wide: kani::any(), idle_told: kani::any() };
-    let first: u32 = kani::any();
-    let last: u32 = kani::any();
-    let got = modal.ended_with(first).ended_with(last);
-    assert_eq!(got.ended, Some(last));
-    assert_eq!(super::Modal { ended: None, ..got }, modal);
-}
-
 /// 任意の基準の単位を決められない理由 (機械のフォントの理由も全て) の扱わない使い方。結びつかなければ DialogFontUnbound、
 /// 機械のフォントの寸法なら DialogFontUnmeasuredSize、他は DialogFontUnsized であること。
 #[kani::proof]

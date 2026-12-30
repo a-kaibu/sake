@@ -40,7 +40,7 @@ pub const ALL_ACCESS: u32 = 0x001F_FFFF;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 自分のプロセスの ID (下位 2 ビットは見ない) なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。権利が 0 なら ERROR_ACCESS_DENIED、他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden、guest/othermem.golden の handle) @test(the_affinity_scenario_translated_matches_windows)
+/// - 後: 自分のプロセスの ID (下位 2 ビットは見ない) なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。権利が 0 なら ERROR_ACCESS_DENIED、他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden、guest/othermem.golden の handle) @test(sake::translated guest::affinity::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, ProcessNumber)) -> Result<Reply, End>)]
 fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (AccessMask, Bool32, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "OpenProcess";
@@ -64,7 +64,7 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (AccessM
 
 /// # 契約
 /// - 拒む: PROCESS_QUERY_INFORMATION の無いプロセスのハンドル、レジストリのキーのハンドル、書けない出力先なら `Unsupported`
-/// - 後: 現在のプロセスの疑似ハンドル・開いたプロセス・子のプロセス (終わったものも) のハンドルなら、プロセスのマスクとシステムのマスク ([`PROCESSORS`]) を書いて TRUE で最後のエラーを変えない。他のハンドル (スレッドの疑似ハンドル・閉じたハンドルを含む) は ERROR_INVALID_HANDLE で FALSE、出力先は書かない (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows) @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
+/// - 後: 現在のプロセスの疑似ハンドル・開いたプロセス・子のプロセス (終わったものも) のハンドルなら、プロセスのマスクとシステムのマスク ([`PROCESSORS`]) を書いて TRUE で最後のエラーを変えない。他のハンドル (スレッドの疑似ハンドル・閉じたハンドルを含む) は ERROR_INVALID_HANDLE で FALSE、出力先は書かない (guest/affinity.golden) @test(sake::translated guest::affinity::the_translated_run_matches_windows) @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 一つ目のマスクを書いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, WordOut, WordOut)) -> Result<Reply, End>)]
 fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (Handle, WordOut, WordOut)) -> Result<Reply, End> {
@@ -116,7 +116,7 @@ fn access_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> u32 {
 
 /// # 契約
 /// - 拒む: 終わったスレッド、現在のプロセスの疑似ハンドル、レジストリのキーのハンドルなら `Unsupported`。スレッドの状態が無ければ内部の不変条件の違反
-/// - 後: 動いているスレッド (止まっているもの・自分の疑似ハンドルを含む) に [`PROCESSORS`] の中でプロセスのマスクと重なるマスクなら、前のマスク (始めはプロセスのマスク) を返して重なる部分を覚え、最後のエラーを変えない。在る CPU の外のビットは読み捨てる。残りが無いマスク (0 を含む) とプロセスのマスクと重ならないマスクは ERROR_INVALID_PARAMETER で 0 (マスクは変えない)。スレッドでないハンドルは、マスクに関わらず ERROR_INVALID_HANDLE で 0。前のマスクを問う権利 (THREAD_QUERY_INFORMATION か THREAD_QUERY_LIMITED_INFORMATION) が無ければマスクより先に、置く権利 (THREAD_SET_INFORMATION か THREAD_SET_LIMITED_INFORMATION) が無ければマスクの後に ERROR_ACCESS_DENIED で 0 (guest/affinity.golden、guest/procthr.golden の rights) @test(the_affinity_scenario_translated_matches_windows)
+/// - 後: 動いているスレッド (止まっているもの・自分の疑似ハンドルを含む) に [`PROCESSORS`] の中でプロセスのマスクと重なるマスクなら、前のマスク (始めはプロセスのマスク) を返して重なる部分を覚え、最後のエラーを変えない。在る CPU の外のビットは読み捨てる。残りが無いマスク (0 を含む) とプロセスのマスクと重ならないマスクは ERROR_INVALID_PARAMETER で 0 (マスクは変えない)。スレッドでないハンドルは、マスクに関わらず ERROR_INVALID_HANDLE で 0。前のマスクを問う権利 (THREAD_QUERY_INFORMATION か THREAD_QUERY_LIMITED_INFORMATION) が無ければマスクより先に、置く権利 (THREAD_SET_INFORMATION か THREAD_SET_LIMITED_INFORMATION) が無ければマスクの後に ERROR_ACCESS_DENIED で 0 (guest/affinity.golden、guest/procthr.golden の rights) @test(sake::translated guest::affinity::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AffinityMask)) -> Result<Reply, End>)]
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Handle, AffinityMask)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";

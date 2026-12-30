@@ -62,10 +62,19 @@ IMPORT HWND WINAPI SetCapture(HWND h);
 IMPORT BOOL WINAPI ReleaseCapture(void);
 IMPORT HWND WINAPI GetAncestor(HWND h, UINT kind);
 IMPORT HWND WINAPI GetWindow(HWND h, UINT kind);
+IMPORT HWND WINAPI GetTopWindow(HWND h);
+IMPORT BOOL WINAPI IsChild(HWND parent, HWND h);
 IMPORT HWND WINAPI GetLastActivePopup(HWND h);
 IMPORT HWND WINAPI FindWindowW(const WCHAR *cls, const WCHAR *title);
 IMPORT int WINAPI GetClassNameA(HWND h, char *name, int size);
 IMPORT int WINAPI GetWindowTextA(HWND h, char *text, int size);
+IMPORT int WINAPI GetWindowTextW(HWND h, WCHAR *text, int size);
+IMPORT int WINAPI GetWindowTextLengthA(HWND h);
+IMPORT int WINAPI GetWindowTextLengthW(HWND h);
+IMPORT BOOL WINAPI SetWindowTextA(HWND h, const char *text);
+IMPORT BOOL WINAPI SetWindowTextW(HWND h, const WCHAR *text);
+IMPORT BOOL WINAPI IsWindowUnicode(HWND h);
+IMPORT HWND WINAPI CreateWindowExA(DWORD ex_style, const char *class_name, const char *title, DWORD style, int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, void *param);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND h, DWORD *process);
 IMPORT BOOL WINAPI GetWindowPlacement(HWND h, WINDOWPLACEMENT *placement);
 IMPORT BOOL WINAPI SetWindowPos(HWND h, HWND after, int x, int y, int w, int height, UINT flags);
@@ -183,6 +192,9 @@ IMPORT void * WINAPI SetClipboardData(UINT format, void *handle);
 IMPORT void * WINAPI GetClipboardData(UINT format);
 IMPORT BOOL WINAPI IsClipboardFormatAvailable(UINT format);
 IMPORT UINT WINAPI RegisterClipboardFormatW(const WCHAR *name);
+IMPORT UINT WINAPI RegisterClipboardFormatA(const char *name);
+IMPORT UINT WINAPI RegisterWindowMessageA(const char *name);
+IMPORT UINT WINAPI RegisterWindowMessageW(const WCHAR *name);
 IMPORT BOOL WINAPI AddClipboardFormatListener(HWND h);
 IMPORT BOOL WINAPI RemoveClipboardFormatListener(HWND h);
 IMPORT HWND WINAPI SetClipboardViewer(HWND h);
@@ -215,6 +227,21 @@ static const WCHAR TITLE[] = {'w', 'i', 'n', 0};
 /* 0x402 と WM_TIMER は、届いた値を覚える。 */
 static WPARAM sent_wparam;
 static LPARAM sent_lparam;
+
+IMPORT BOOL WINAPI SetPropA(HWND window, const char *name, HANDLE data);
+IMPORT BOOL WINAPI SetPropW(HWND window, const WCHAR *name, HANDLE data);
+IMPORT HANDLE WINAPI GetPropA(HWND window, const char *name);
+IMPORT HANDLE WINAPI GetPropW(HWND window, const WCHAR *name);
+IMPORT HANDLE WINAPI RemovePropA(HWND window, const char *name);
+IMPORT HANDLE WINAPI RemovePropW(HWND window, const WCHAR *name);
+typedef BOOL (WINAPI *PROPENUMPROCA)(HWND window, const char *name, HANDLE data);
+typedef BOOL (WINAPI *PROPENUMPROCW)(HWND window, const WCHAR *name, HANDLE data);
+typedef BOOL (WINAPI *PROPENUMPROCEXA)(HWND window, const char *name, HANDLE data, LPARAM param);
+typedef BOOL (WINAPI *PROPENUMPROCEXW)(HWND window, const WCHAR *name, HANDLE data, LPARAM param);
+IMPORT int WINAPI EnumPropsA(HWND window, PROPENUMPROCA proc);
+IMPORT int WINAPI EnumPropsW(HWND window, PROPENUMPROCW proc);
+IMPORT int WINAPI EnumPropsExA(HWND window, PROPENUMPROCEXA proc, LPARAM param);
+IMPORT int WINAPI EnumPropsExW(HWND window, PROPENUMPROCEXW proc, LPARAM param);
 
 static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lparam) {
     if (message == 0x402 || message == 0x113) {
@@ -299,6 +326,8 @@ static void state(void) {
     line("release", ReleaseCapture());
     line("ancestor", GetAncestor(window, 2) == window);
     line("child", GetWindow(window, 5) != NULL);
+    line("top_child", GetTopWindow(window) == GetWindow(window, 5));
+    line("is_child", IsChild(window, window));
     line("popup", GetLastActivePopup(window) == window);
     line("class", (DWORD)GetClassNameA(NULL, text, 32));
     line("title", (DWORD)GetWindowTextA(NULL, text, 32));
@@ -485,6 +514,10 @@ static void clipboard(void) {
     UINT format = RegisterClipboardFormatW(name);
     HWND next;
     line("format", format >= 0xc000);
+    line("format_a", RegisterClipboardFormatA("SAKE FMT") == format);
+    line("message_a", RegisterWindowMessageA("Sake Fmt") == format);
+    line("message_w", RegisterWindowMessageW(name) == format);
+    line("message_empty", RegisterWindowMessageA(""));
     line("listen", AddClipboardFormatListener(window));
     line("unlisten", RemoveClipboardFormatListener(window));
     next = SetClipboardViewer(window);
@@ -560,6 +593,92 @@ static void layouts(void) {
     line("activate", ActivateKeyboardLayout(layout, 0) == layout);
 }
 
+/* ウィンドウのプロパティ。 */
+static DWORD walked;
+
+static BOOL WINAPI walk_a(HWND h, const char *name, HANDLE data) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (name[0] == 'o' ? 1 : 0);
+    return TRUE;
+}
+
+static BOOL WINAPI walk_w(HWND h, const WCHAR *name, HANDLE data) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (name[0] == 't' ? 1 : 0);
+    return TRUE;
+}
+
+static BOOL WINAPI walk_ex_a(HWND h, const char *name, HANDLE data, LPARAM param) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (param == 0x100000003LL ? 1 : 0);
+    return FALSE;
+}
+
+static BOOL WINAPI walk_ex_w(HWND h, const WCHAR *name, HANDLE data, LPARAM param) {
+    (void)h;
+    if ((QWORD)name < 0x10000) {
+        return TRUE;
+    }
+    walked = walked * 16 + (DWORD)(QWORD)data + (param == 0x100000003LL ? 1 : 0);
+    return TRUE;
+}
+
+/* 題名の読み書き。W 版の関数で登録したクラスのウィンドウと、A 版のシステムのコントロール。 */
+static void titles(void) {
+    static const WCHAR wide[] = {'w', 'i', 'd', 'e', 0};
+    char narrow_text[16];
+    WCHAR wide_text[16];
+    HWND own = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 0, 0, 100, 100, NULL, NULL, GetModuleHandleW(NULL), NULL);
+    HWND label = CreateWindowExA(0, "STATIC", "first", 0x40000000u, 0, 0, 10, 10, own, NULL, GetModuleHandleW(NULL), NULL);
+    line("unicode_w", IsWindowUnicode(own));
+    line("unicode_a", IsWindowUnicode(label));
+    line("length_a", GetWindowTextLengthA(label));
+    line("set_a", SetWindowTextA(label, "second"));
+    line("get_a", GetWindowTextA(label, narrow_text, 16));
+    line("got_a", narrow_text[0] == 's' && narrow_text[5] == 'd' && narrow_text[6] == 0);
+    line("cut_a", GetWindowTextA(label, narrow_text, 4));
+    line("set_w", SetWindowTextW(own, wide));
+    line("length_w", GetWindowTextLengthW(own));
+    line("get_w", GetWindowTextW(own, wide_text, 16));
+    line("got_w", wide_text[0] == 'w' && wide_text[3] == 'e' && wide_text[4] == 0);
+    line("gone_a", GetWindowTextA(NULL, narrow_text, 16));
+    DestroyWindow(own);
+}
+
+static void properties(void) {
+    HWND own = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 0, 0, 100, 100, NULL, NULL, GetModuleHandleW(NULL), NULL);
+    static const WCHAR two[] = {'t', 'w', 'o', 0};
+    line("set_prop_a", SetPropA(own, "one", (HANDLE)2));
+    line("set_prop_w", SetPropW(own, two, (HANDLE)4));
+    line("get_prop_a", (DWORD)(QWORD)GetPropA(own, "ONE"));
+    line("get_prop_w", (DWORD)(QWORD)GetPropW(own, two));
+    walked = 0;
+    line("enum_a", (DWORD)EnumPropsA(own, walk_a));
+    line("walked_a", walked);
+    walked = 0;
+    line("enum_w", (DWORD)EnumPropsW(own, walk_w));
+    line("walked_w", walked);
+    walked = 0;
+    line("enum_ex_a", (DWORD)EnumPropsExA(own, walk_ex_a, 0x100000003LL));
+    line("walked_ex_a", walked);
+    walked = 0;
+    line("enum_ex_w", (DWORD)EnumPropsExW(own, walk_ex_w, 0x100000003LL));
+    line("walked_ex_w", walked);
+    line("remove_prop_a", (DWORD)(QWORD)RemovePropA(own, "one"));
+    line("remove_prop_w", (DWORD)(QWORD)RemovePropW(own, two));
+    line("gone", GetPropA(own, "one") == NULL);
+    DestroyWindow(own);
+}
+
 static void classes(HINSTANCE instance) {
     static const WCHAR wide_name[] = {'s', 'a', 'k', 'e', '_', 'w', 0};
     WNDCLASSW w = {0};
@@ -598,6 +717,8 @@ void entry(void) {
     monitors();
     copies();
     layouts();
+    properties();
+    titles();
     DestroyWindow(window);
     ExitProcess(42);
 }

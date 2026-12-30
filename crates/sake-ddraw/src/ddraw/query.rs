@@ -6,10 +6,11 @@
 
 mod display;
 mod identity;
-pub use display::DescForm;
+pub use sake_ddraw_core::faces::DescForm;
 pub(super) use display::{mode_desc, get_display_mode, get_monitor_frequency, get_scan_line, get_vertical_blank_status};
 pub(super) use identity::{get_caps, get_device_identifier};
 
+use crate::ddraw::faces::Interfaced as _;
 use sake_ddraw_core::listing::Row;
 use sake_ddraw_core::caps;
 use sake_ddraw_core::listing;

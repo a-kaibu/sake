@@ -3,7 +3,7 @@
 use kome::ThreadId;
 use sake::end::End;
 use sake::win::state;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_kernel32_core::sessions::Clock;
@@ -27,24 +27,19 @@ sake::win::leaf::leaf!(Wtsapi32, Wtsapi32, over Desk);
 static TABLES: &[&[Api]] = &[&APIS];
 
 static APIS: [Api; 10] = [
-    only_32_bit(api!(Wtsapi32, "WTSOpenServerA", step(serving) Open<false>)),
-    only_32_bit(api!(Wtsapi32, "WTSOpenServerW", step(serving) Open<true>)),
-    only_32_bit(api!(Wtsapi32, "WTSCloseServer", step(serving) Close)),
-    only_32_bit(api!(Wtsapi32, "WTSEnumerateSessionsA", step(querying) Enumerate<false>)),
-    only_32_bit(api!(Wtsapi32, "WTSEnumerateSessionsW", step(querying) Enumerate<true>)),
-    only_32_bit(api!(Wtsapi32, "WTSQuerySessionInformationA", step(querying) Query<false>)),
-    only_32_bit(api!(Wtsapi32, "WTSQuerySessionInformationW", step(querying) Query<true>)),
-    only_32_bit(api!(Wtsapi32, "WTSFreeMemory", step(serving) Free)),
-    only_32_bit(api!(Wtsapi32, "WTSRegisterSessionNotification", pure(notifying) session::register)),
-    only_32_bit(api!(Wtsapi32, "WTSUnRegisterSessionNotification", pure(notifying) session::unregister)),
+    api!(Wtsapi32, "WTSOpenServerA", step(serving) Open<false>),
+    api!(Wtsapi32, "WTSOpenServerW", step(serving) Open<true>),
+    api!(Wtsapi32, "WTSCloseServer", step(serving) Close),
+    api!(Wtsapi32, "WTSEnumerateSessionsA", step(querying) Enumerate<false>),
+    api!(Wtsapi32, "WTSEnumerateSessionsW", step(querying) Enumerate<true>),
+    api!(Wtsapi32, "WTSQuerySessionInformationA", step(querying) Query<false>),
+    api!(Wtsapi32, "WTSQuerySessionInformationW", step(querying) Query<true>),
+    api!(Wtsapi32, "WTSFreeMemory", step(serving) Free),
+    api!(Wtsapi32, "WTSRegisterSessionNotification", pure(notifying) session::register),
+    api!(Wtsapi32, "WTSUnRegisterSessionNotification", pure(notifying) session::unregister),
 ];
 
 impl sake::win::ctx::SetsLastError for Wtsapi32 {}
-
-/// 32 ビットのプログラムの呼び出しだけを扱う行。
-const fn only_32_bit(api: Api) -> Api {
-    Api { widths: Widths::Narrow, ..api }
-}
 
 /// サーバーの関数が借りる状態。
 fn serving<'a>(ctx: &'a mut Ctx<'_, '_, Wtsapi32>) -> Serving<'a> {

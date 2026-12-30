@@ -14,7 +14,7 @@ use super::font::Font;
 ///
 /// # 契約
 /// - 拒む: [`Gdi::measured_font`] の拒むものなら `None`
-/// - 後: 測ったフォントの答え @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 後: 測ったフォントの答え @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests japan::dxfont::the_japanese_host_matches_windows)
 pub(super) fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static MeasuredFont> {
     ctx.dll().measured_font(dc, ctx.core().code_page)
 }
@@ -55,7 +55,7 @@ impl MeasuredFont {
 ///
 /// # 契約
 /// - 拒む: コードページ `page` で測っていない論理フォントなら `None`
-/// - 後: 頭の七語が同じで名前が大文字と小文字まで同じ、測ったフォント @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 後: 頭の七語が同じで名前が大文字と小文字まで同じ、測ったフォント @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests japan::dxfont::the_japanese_host_matches_windows)
 pub(super) fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
     row_of(page, font.header(), font.name())
 }

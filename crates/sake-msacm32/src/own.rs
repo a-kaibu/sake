@@ -17,7 +17,6 @@ mod flow;
 mod heads;
 mod manage;
 pub mod run;
-mod script;
 
 use sake_msacm32_core::host::{Installed, Serial};
 use sake_save::Save;
@@ -38,10 +37,7 @@ pub(super) use self::heads::{convert, end, prepare, size, unprepare};
 use self::manage::{SUPPORT_CONVERTER, Suggestion};
 pub(super) use self::run::Refreshed;
 use self::run::{Operation, start};
-use self::script::Whom;
-
-#[cfg(kani)]
-mod proofs;
+use sake_msacm32_core::script::Whom;
 
 /// 駆動部を足す関数と外す関数。
 pub static APIS: [Api; 3] = [

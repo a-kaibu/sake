@@ -160,9 +160,9 @@ impl Files {
             && let Some(file) = self.open.remove(&key)
         {
             storage.close(file.token);
-            let subject = self.linked.subject(&file.path);
-            if !self.open.values().any(|other| self.linked.subject(&other.path) == subject) {
-                self.lengths.remove(&subject);
+            let subject = self.linked.head(&file.path);
+            if !self.open.values().any(|other| self.linked.head(&other.path) == subject) {
+                self.lengths.remove(subject);
             }
         }
     }

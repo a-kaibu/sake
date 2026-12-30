@@ -52,6 +52,7 @@ pub const fn decide(Asked { size, classes }: Asked, registered: u32) -> Decision
     Decision::Register { registered: registered | classes, again: registered & classes & EARLY != 0 }
 }
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

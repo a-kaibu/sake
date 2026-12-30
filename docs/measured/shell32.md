@@ -40,8 +40,7 @@
 持ち主・見る所・旗は 0、固定のドライブ C:。3 回とも同じ、終了コード 42。
 
 - 無い道筋は、最後の一つだけが無くても 0x80070003 で、何も作らない。最後のエラーは 3 だが、プロセスで最初の呼び出しだけは 0。
-  CI の Windows Server 2025 では、二度目からの最後のエラーが ERROR_MORE_DATA (0xEA) (guest/windows-2025/pathwrite.diff)。C:\Windows の下の無い名前だけは、実行によって 3 のままのこともある (2 回の
-  うち 1 回)。
+  CI の Windows Server 2025 では、二度目からの最後のエラーが機械と実行によって 3 か ERROR_MORE_DATA (0xEA) になる (guest/pathwrite.c はどちらも 3 と書く)。
 - 在るフォルダー (根も、終わりの `\` のあるものも) は 0 で、最後のエラーは 0x57。
 
 ## ShellExecuteExA (guest/runas.golden、808、2026-12-21、体験版 c02c)
@@ -112,3 +111,12 @@
 - 親はフォルダー、ドライブ、PC、デスクトップの順で、デスクトップの親は MK_E_NOOBJECT。
 - Compare は同じ項目が 0 と S_OK。違う項目の SICHINT_TEST_FILESYSPATH_IF_NOT_EQUAL は、大文字の道筋の順で S_FALSE。
 
+
+## ExtractIconA の失敗する呼び方 (guest/exticon.golden、CI の windows-2025)
+
+番号 0・1・-1 で同じ答え。
+
+- 資源の無い実行ファイル自身: 0 と 0x714 (ERROR_RESOURCE_DATA_NOT_FOUND)。
+- 空のファイル、文章のファイル、"MZ" の 2 バイトだけのファイル: 0 と 0。
+- ディレクトリ ("."): 0 と 5 (ERROR_ACCESS_DENIED)。
+- 16x16 のアイコンのファイル (名前が .txt でも): 番号 0 は 32x32 (32bpp) のアイコンと最後のエラー 6、番号 1 は 0 と 0、番号 -1 は 1 と 0。sake は絵のファイルをまだ受けず、実行を止める。

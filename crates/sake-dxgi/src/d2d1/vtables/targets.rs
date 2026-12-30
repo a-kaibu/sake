@@ -1,7 +1,5 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
-use crate::d2d1::brush::bitmap::create_bitmap_brush;
-use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
@@ -9,23 +7,27 @@ use crate::d2d1::bitmap::{copy_from_render_target, create_bitmap};
 use crate::d2d1::bitmap::view::bitmaps;
 use sake_d2d1_core::bitmaps as bitmap_calls;
 use sake_d2d1_core::stops as calls;
-use crate::d2d1::brush::stops::{get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1, stop_collections};
-use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
-use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
-use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
-use crate::d2d1::factory::get_factory;
-use crate::d2d1::layer::{create_layer, pop_layer, push_layer};
+use crate::d2d1::brush::stops::{listed_stops, stop_collections};
+use crate::d2d1::layer::push_layer;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
-use crate::d2d1::surface::{get_options, get_surface};
-use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush, get_bitmap};
-use crate::d2d1::window::{check_window_state, get_hwnd, resize};
+use crate::d2d1::surface::get_surface;
+use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
+use crate::d2d1::window::{check_window_state, resize};
 use crate::d2d1::state::view::drawing;
 use crate::d2d1::brush::view::values;
 use sake::win::api::api;
 use sake_d2d1_core::values as brush_values;
 use sake_d2d1_core::drawing as drawings;
 use sake::win::ole32::com::{Interface, Slot};
+use crate::d2d1::held::held;
+use sake_d2d1_core::held as held_calls;
+use crate::d2d1::made::maker;
+use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
+use crate::d2d1::paints::painter;
+use sake_d2d1_core::paints as paint_calls;
+use crate::d2d1::clips::clipping;
+use sake_d2d1_core::canvases::clips as clip_calls;
 
 /// ウィンドウの描画先。
 pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
@@ -35,30 +37,30 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", create_bitmap_brush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateRadialGradientBrush", create_radial_gradient_brush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLayer", create_layer)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateMesh"),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", draw_line)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", draw_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawEllipse", draw_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGeometry", draw_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillGeometry", fill_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", narrow pure(painter) paint_calls::draw_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRectangle", narrow pure(painter) paint_calls::fill_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRoundedRectangle", narrow pure(painter) paint_calls::draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRoundedRectangle", narrow pure(painter) paint_calls::fill_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawEllipse", narrow pure(painter) paint_calls::draw_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillEllipse", narrow pure(painter) paint_calls::fill_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGeometry", narrow pure(painter) paint_calls::draw_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1HwndRenderTarget::FillMesh"),
         Slot::Missing("ID2D1HwndRenderTarget::FillOpacityMask"),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawBitmap", draw_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawTextLayout", draw_text_layout)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGlyphRun", draw_glyph_run)),
@@ -73,13 +75,13 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushLayer", push_layer)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopLayer", pop_layer)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopAxisAlignedClip", pop_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Clear", clear)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Clear", narrow pure(painter) paint_calls::clear)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::EndDraw", end_draw)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
@@ -91,7 +93,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::IsSupported", narrow pure(drawing) drawings::is_supported)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CheckWindowState", check_window_state)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Resize", resize)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetHwnd", get_hwnd)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetHwnd", narrow pure(held) held_calls::get_hwnd)),
     ],
 };
 
@@ -103,30 +105,30 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapBrush"),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateRadialGradientBrush", create_radial_gradient_brush)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLayer", create_layer)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateMesh"),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", draw_line)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", draw_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawEllipse", draw_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGeometry", draw_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillGeometry", fill_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", narrow pure(painter) paint_calls::draw_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRectangle", narrow pure(painter) paint_calls::fill_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRoundedRectangle", narrow pure(painter) paint_calls::draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRoundedRectangle", narrow pure(painter) paint_calls::fill_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawEllipse", narrow pure(painter) paint_calls::draw_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillEllipse", narrow pure(painter) paint_calls::fill_ellipse)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGeometry", narrow pure(painter) paint_calls::draw_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1BitmapRenderTarget::FillMesh"),
         Slot::Missing("ID2D1BitmapRenderTarget::FillOpacityMask"),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawBitmap", draw_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawTextLayout", draw_text_layout)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGlyphRun", draw_glyph_run)),
@@ -141,13 +143,13 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushLayer", push_layer)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopLayer", pop_layer)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopAxisAlignedClip", pop_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Clear", clear)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Clear", narrow pure(painter) paint_calls::clear)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::EndDraw", end_draw)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
@@ -157,7 +159,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetPixelSize", narrow pure(drawing) drawings::get_pixel_size)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::IsSupported", narrow pure(drawing) drawings::is_supported)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetBitmap", get_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetBitmap", narrow pure(held) held_calls::get_target_bitmap)),
     ],
 };
 
@@ -169,7 +171,7 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSize", narrow pure(bitmaps) bitmap_calls::get_size)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelSize", narrow pure(bitmaps) bitmap_calls::get_pixel_size)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetPixelFormat", narrow pure(bitmaps) bitmap_calls::get_pixel_format)),
@@ -178,7 +180,7 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromRenderTarget", copy_from_render_target)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", narrow pure(bitmaps) bitmap_calls::copy_from_memory)),
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
-        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", get_options)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", narrow pure(held) held_calls::get_options)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", get_surface)),
         Slot::Missing("ID2D1Bitmap::Map"),
         Slot::Missing("ID2D1Bitmap::Unmap"),
@@ -193,7 +195,7 @@ pub static ID2D1SOLIDCOLORBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::SetTransform", narrow pure(values) brush_values::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1SolidColorBrush::GetOpacity", narrow pure(values) brush_values::get_opacity)),
@@ -211,7 +213,7 @@ pub static ID2D1LINEARGRADIENTBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetOpacity", narrow pure(values) brush_values::set_opacity)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::SetTransform", narrow pure(values) brush_values::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1LinearGradientBrush::GetOpacity", narrow pure(values) brush_values::get_opacity)),
@@ -232,12 +234,12 @@ pub static ID2D1GRADIENTSTOPCOLLECTION: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStopCount", get_gradient_stop_count)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStops", get_gradient_stops)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetFactory", narrow pure(held) held_calls::get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStopCount", narrow pure(listed_stops) calls::get_gradient_stop_count)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStops", narrow pure(listed_stops) calls::get_gradient_stops)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetColorInterpolationGamma", pure(stop_collections) calls::get_color_interpolation_gamma)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetExtendMode", get_extend_mode)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetGradientStops1", get_gradient_stops1)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetExtendMode", narrow pure(listed_stops) calls::get_extend_mode)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetGradientStops1", narrow pure(listed_stops) calls::get_gradient_stops1)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetPreInterpolationSpace", pure(stop_collections) calls::get_pre_interpolation_space)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetPostInterpolationSpace", pure(stop_collections) calls::get_post_interpolation_space)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetBufferPrecision", pure(stop_collections) calls::get_buffer_precision)),

@@ -223,7 +223,7 @@ fn selected_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, font: u32)
 /// `byte` は ANSI コードページ `code_page` で二バイトの文字の頭のバイトか。
 ///
 /// # 契約
-/// - 後: 932 なら頭のバイトの範囲、1252 なら常に偽 @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: 932 なら頭のバイトの範囲、1252 なら常に偽 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(sake::run::CodePage, u8) -> bool)]
 pub(crate) const fn leads(code_page: sake::run::CodePage, byte: u8) -> bool {

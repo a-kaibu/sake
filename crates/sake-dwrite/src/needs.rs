@@ -11,14 +11,6 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake_gdi32::text::sysface::FontFile;
 
-/// `handle` が画面の HMONITOR か (user32 の画面)。
-///
-/// # 契約
-/// - 後: 画面の HMONITOR なら真 @test(sake::guests dwparams::the_default_host_matches_windows)
-pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
-    handle == sake_user32::monitors::PRIMARY
-}
-
 /// `key` (小文字、`-` の区切り) が Windows の地域の表にある名前か (kernel32 の EnumSystemLocalesEx の表)。
 ///
 /// # 契約

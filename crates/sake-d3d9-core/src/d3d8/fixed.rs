@@ -23,6 +23,7 @@ mod palette;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use super::cursor::CursorHandle;
 pub use self::light::{get_light, get_light_enable, light_enable, set_light};
 pub use self::palette::{get_current_texture_palette, get_palette_entries, set_current_texture_palette, set_palette_entries};
 
@@ -57,6 +58,8 @@ pub struct Parts<'a> {
     pub drawing: &'a mut bool,
     /// Reset に失敗して失われたか。
     pub lost: bool,
+    /// 装置のマウスの印。
+    pub cursor: &'a mut Option<CursorHandle>,
 }
 
 /// 装置を持ちうる、オブジェクトの種類。

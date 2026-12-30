@@ -20,7 +20,7 @@ use sake::win::portable::WordOut;
 mod asking;
 mod covering;
 
-pub(super) use asking::{get_system_font_fallback, map_characters, source_answered};
+pub(super) use asking::{map_characters, source_answered};
 pub(super) use covering::{Cover, Wish, covering, tongue_of};
 
 /// IDWriteFontFallback::MapCharacters。

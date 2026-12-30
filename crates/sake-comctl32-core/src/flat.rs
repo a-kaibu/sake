@@ -1,5 +1,8 @@
 //! 平らなスクロールバーの答えと、元の手続きへの渡し方。
 
+pub mod calls;
+pub mod proc;
+
 /// Win32 の TRUE。
 const TRUE: u32 = 1;
 

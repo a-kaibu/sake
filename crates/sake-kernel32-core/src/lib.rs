@@ -17,6 +17,7 @@ pub mod locale;
 pub mod boundary;
 pub mod cases;
 pub mod clock;
+pub mod compare;
 pub mod codepage;
 pub mod critical;
 pub mod dates;

@@ -131,7 +131,7 @@ impl Creatable {
         let Ok(plan) = plan(self.version, desc, self.exclusive) else { return Ok(None) };
         let plane = root_plane((self.width, self.height), &plan)?;
         let form: DescForm = self.version.surface().form();
-        let made = Surface::new(Owner::borrowed(self.this), &plan, plane, None, self.version.surface());
+        let made = Surface::new(Owner::borrowed(self.this), plan.traits(), plane, None, self.version.surface());
         // 実機: DDSURFACEDESC でも、深度の面を DDSURFACEDESC2 のように形式で述べる。
         let described = describe(&made, 0, DescForm::Second);
         let placed = plan.body != Body::Screen && !made.is(DDSCAPS_VIDEOMEMORY);

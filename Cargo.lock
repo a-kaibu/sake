@@ -1438,6 +1438,7 @@ dependencies = [
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
+ "serde_json",
 ]
 
 [[package]]
@@ -1565,8 +1566,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
  "sake-geom",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-winapi",
@@ -1576,8 +1579,13 @@ dependencies = [
 name = "sake-comdlg32-core"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1659,12 +1667,16 @@ name = "sake-d3d11-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
+ "sake-mem",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1688,6 +1700,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1698,6 +1711,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-hlsl",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -1736,12 +1750,15 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-gdi32-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
  "sake-tablegen",
+ "sake-text",
+ "sake-user32-core",
  "sake-winapi",
 ]
 
@@ -1805,10 +1822,14 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-gdi32-core",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
+ "zerocopy",
 ]
 
 [[package]]
@@ -1979,6 +2000,7 @@ dependencies = [
  "sake-testkit",
  "sake-user32",
  "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2094,6 +2116,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-num",
  "sake-ordered",
  "sake-vector",
  "sake-winapi",
@@ -2132,6 +2155,7 @@ dependencies = [
  "kome",
  "libm",
  "proptest",
+ "sake-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",
@@ -2305,6 +2329,7 @@ dependencies = [
  "sake-save",
  "sake-user32",
  "sake-user32-core",
+ "sake-xinput-core",
 ]
 
 [[package]]
@@ -2385,6 +2410,7 @@ dependencies = [
  "sake-mem",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-tablegen",
  "sake-variant",
@@ -2529,12 +2555,17 @@ name = "sake-media-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "proptest",
+ "sake-core",
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-num",
  "sake-ordered",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2609,6 +2640,8 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
+ "sake-mem",
  "sake-num",
  "sake-save",
  "sake-tablegen",
@@ -2646,12 +2679,28 @@ dependencies = [
  "sake-linux",
  "sake-mac",
  "sake-meter",
+ "sake-node-core",
  "sake-num",
  "sake-ordered",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-windows",
+]
+
+[[package]]
+name = "sake-node-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-host",
+ "sake-isa",
+ "sake-meter",
+ "sake-num",
+ "sake-ordered",
+ "sake-text",
 ]
 
 [[package]]
@@ -3042,6 +3091,7 @@ dependencies = [
  "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
@@ -3197,8 +3247,12 @@ name = "sake-uxtheme-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-core",
+ "sake-gdi32-core",
+ "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-winapi",
@@ -3461,7 +3515,6 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-testkit",
  "sake-user32",
  "sake-winmm-core",
@@ -3480,6 +3533,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-winapi",
 ]
 
@@ -3551,6 +3605,18 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-xinput-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-ordered",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

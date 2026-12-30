@@ -36,7 +36,7 @@ use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{adopt, give_object, held_generic, is_generic, adopt_generic, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
+pub(super) use loans::{adopt, give_object, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -80,12 +80,6 @@ pub(super) struct Objects {
 }
 
 impl Objects {
-    /// 次の保存か入れ物の番号。2^32 回で一回りする。
-    pub(super) const fn state_id(&mut self) -> u32 {
-        self.states = self.states.wrapping_add(1);
-        self.states
-    }
-
     /// 渡した物を全て消す (GDI+ が終わると、残ったポインタは使えない)。
     pub(super) fn clear(&mut self) {
         *self = Objects { made: self.made, states: self.states, ..Objects::default() };
@@ -94,6 +88,26 @@ impl Objects {
     /// 行列を渡す先: これまでに渡した物の数と、行列の表。
     pub(super) const fn matrix_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Matrix>) {
         (&mut self.made, &mut self.matrices)
+    }
+
+    /// 並べ方を渡す先: これまでに渡した物の数、並べ方の表、渡した共有の並べ方。
+    pub(super) const fn format_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Format>, &mut BTreeMap<Generic, u32>) {
+        (&mut self.made, &mut self.formats, &mut self.generics)
+    }
+
+    /// 線の端を渡す先: これまでに渡した物の数、端の表、道の表。
+    pub(super) const fn cap_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Cap>, &BTreeMap<u32, Path>) {
+        (&mut self.made, &mut self.caps, &self.paths)
+    }
+
+    /// 描く先の関数が使う表: 描く先の表、行列の表、配った保存と入れ物の番号の数。
+    pub(super) const fn graphics_shelf(&mut self) -> (&mut BTreeMap<u32, Graphics>, &mut BTreeMap<u32, Matrix>, &mut u32) {
+        (&mut self.graphics, &mut self.matrices, &mut self.states)
+    }
+
+    /// 道を渡す先: これまでに渡した物の数と、道の表。
+    pub(super) const fn path_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Path>) {
+        (&mut self.made, &mut self.paths)
     }
 
     /// ポインタ `handle` の族。

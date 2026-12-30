@@ -8,8 +8,6 @@ use sake::win::ctx::{Ctx, Then};
 use sake::win::abi::Layout;
 use sake_gl::command::Command;
 use sake_gl::component::Component;
-use sake_gl::context::Context;
-use sake_gl::error::GlError;
 
 use super::Opengl32;
 use super::orders::submit;
@@ -40,13 +38,4 @@ where
         Ok(values) => submit(ctx, Command::multi_tex_coord(target, &values.map(Component::number)).into()),
         Err(reply) => Ok(reply),
     }
-}
-
-/// glClientActiveTexture。
-///
-/// # 契約
-/// - 拒む: 単位の外の語は [`GlError::InvalidEnum`]
-/// - 後: 座標の配列の呼び出しが、その単位を向く @test(sake::guests gl2multi::the_default_host_matches_windows)
-pub(super) fn client_active(context: &mut Context, (GlEnum(unit),): (GlEnum,)) -> Result<(), GlError> {
-    context.arrays.point_unit(unit)
 }

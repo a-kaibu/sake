@@ -22,10 +22,12 @@ pub(super) const REGION: u32 = 5;
 pub(super) const CODE: u32 = 6;
 /// ブロックの境の、遅延したフラグの演算の番号。
 pub(super) const LAZY_OP: u32 = 7;
+/// 継続先へ戻る復帰が、`loop` の頭を通って継続先へ移る印。
+pub(super) const RESUME: u32 = 8;
 /// i32 の作業用の数。
-const WORDS: u32 = 6;
+const WORDS: u32 = 7;
 /// 入口の状態の一語の最初の局所変数。
-const ENTRY: u32 = 8;
+const ENTRY: u32 = 9;
 /// 領域が使う i64 の数 (次の番地と、ブロックの境の遅延したフラグの引数二つ)。
 const REGION_WORDS: u32 = 3;
 

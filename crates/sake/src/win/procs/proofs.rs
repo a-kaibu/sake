@@ -1,7 +1,7 @@
 //! 終わる子のプロセスのハンドルの数え方の Kani の検証。
 
 use sake_advapi32_core::token::{Kind, Rights};
-use super::exit_count;
+use super::exit::exit_count;
 use crate::win::kernel32::mapping::{SectionKey, SectionRights};
 use crate::win::kernel32::objects::Shared;
 use crate::win::handles::{Object, ThreadRef};

@@ -2,17 +2,20 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use crate::state::{TEXTURE0, TEXTURE1, UNITS};
+use crate::state::{MOST_ATTRIBUTES, TEXTURE0, TEXTURE1, UNITS};
 use crate::buffer::{Bindings, Source};
 use crate::command::Command;
 use crate::component::Component;
 use crate::error::GlError;
 use crate::names::gl_enum;
 
+pub mod calls;
+mod attribute;
 mod kinds;
 mod weave;
 
 pub use kinds::{Array, Kind, PickKind, PlaceName};
+pub use attribute::{Attribute, Pointing};
 pub use weave::{Shape, Woven};
 use weave::Weave;
 
@@ -82,6 +85,8 @@ pub struct Arrays {
     other_coord: Track,
     /// テクスチャの座標の配列の呼び出しが向く単位 (glClientActiveTexture)。
     pub unit: u32,
+    /// 汎用の属性の配列。
+    attributes: [Attribute; attribute::ATTRIBUTES],
 }
 
 
@@ -91,7 +96,7 @@ const ORDER: [Array; 6] = [Array::Edge, Array::Coord, Array::Color, Array::Index
 
 impl Arrays {
     /// 文脈を作ったときの配列。
-    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 }, other_coord: Array::Coord.start(), unit: 0 };
+    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 }, other_coord: Array::Coord.start(), unit: 0, attributes: [Attribute::START; attribute::ATTRIBUTES] };
 
     /// 配列 `array`。
     ///
@@ -234,7 +239,7 @@ impl Arrays {
                 track.buffer = 0;
             }
         }
-        for track in [&mut self.coord, &mut self.other_coord] {
+        for track in [&mut self.coord, &mut self.other_coord].into_iter().chain(self.attributes.iter_mut().map(|attribute| &mut attribute.track)) {
             if track.buffer == name {
                 track.buffer = 0;
             }
@@ -250,6 +255,16 @@ impl Arrays {
     #[flux_rs::spec(fn<E, R>(&Self, u32, &mut R, &mut Vec<Command>) -> Result<(), E>)]
     pub fn element<E, R: FnMut(Source, &mut [u8]) -> Result<(), E>>(&self, element: u32, read: &mut R, made: &mut Vec<Command>) -> Result<(), E> {
         for array in ORDER {
+            if array == Array::Vertex {
+                for index in 1..MOST_ATTRIBUTES {
+                    made.extend(self.attribute_element(index, element, read)?);
+                }
+                // 番号 0 の属性の配列は、位置の配列の代わりに頂点を渡す。
+                if let Some(position) = self.attribute_element(0, element, read)? {
+                    made.push(position);
+                    continue;
+                }
+            }
             // テクスチャの座標は、向いている単位によらず両方の単位を読む。
             let tracks = match array {
                 Array::Coord => [Some((&self.coord, 0)), Some((&self.other_coord, 1))],

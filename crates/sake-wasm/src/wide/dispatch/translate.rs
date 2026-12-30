@@ -11,19 +11,19 @@ use sake_ssa::lift::Reach;
 use crate::wide::head::Head;
 use crate::abi::Span;
 use crate::compiler::Passes;
-use crate::region::{Regions, loop_starts};
+use crate::region::{Regions, Selection, loop_selection};
 use super::{Arch, Bounds, Content, Shape};
 
 /// 番地 `start` から翻訳する。
 ///
 /// # 契約
 /// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
-/// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、`start` から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
+/// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、一番低い先頭から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
 pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
     let Shape { gate, limit, rounding, regions } = shape;
-    let starts = match regions {
-        Regions::Single => vec![start],
-        Regions::Joined => loop_starts::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
+    let Selection { starts, continuation } = match regions {
+        Regions::Single => Selection::single(start),
+        Regions::Joined => loop_selection::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
     };
     let mut blocks: Vec<Block<I>> = Vec::with_capacity(starts.len());
     for at in starts {
@@ -34,12 +34,13 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
         stats.deduped = stats.deduped.saturating_add(u64::from(prepared.deduped));
         blocks.push(prepared.block);
     }
-    let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(start.get())).max()?;
-    let span = Span { start, bytes: u32::try_from(bytes).ok()? };
+    let lowest = blocks.iter().map(|block| block.start().long()).min()?;
+    let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(lowest)).max()?;
+    let span = Span { start: Addr64::new(lowest), bytes: u32::try_from(bytes).ok()? };
     let open = meter.enter(Frame::Phase(Phase::Emit));
-    let wasm = crate::wide::module(head, &blocks);
+    let wasm = crate::wide::joined(head, &blocks, continuation.as_ref());
     meter.leave(open);
-    Some(Content { span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
+    Some(Content { entry: start, span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
 }
 
 /// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで

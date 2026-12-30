@@ -1,91 +1,35 @@
-//! Windows ソケットの始まりと終わり (ws2_32 の `WSAStartup`・`WSACleanup`・`WSAGetLastError`)。
-//!
-//! 全て Windows 実機 (guest/wsastart.golden) で測った:
-//! - WSAStartup は WSADATA に、使う版・最高の版 2.2・説明 "WinSock 2.0"・状態 "Running"・ソケットの最大数と UDP の最大の
-//!   大きさ (1.1 だけ 0x7FFF と 0xFFBB、他は 0) を書く。使う版は頼んだ版 (2.2 より上なら 2.2)。主の版 0 は
-//!   WSAVERNOTSUPPORTED (10092) を返すが、WSADATA は 2.2 として書き、始めた数に入れない。
-//! - 始めた数が 0 のときに成功した WSAStartup は最後のエラーを 0 にし (全て返した後も。guest/sockend.golden の open.restart)、他と失敗は変えない。
-//! - WSACleanup は始めた数があれば一つ減らして 0 と最後のエラー 0、無ければ SOCKET_ERROR (-1) と WSANOTINITIALISED (10093)。
-//! - WSAGetLastError は最後のエラー (GetLastError と同じ値)。
+//! ws2_32 の始まりと終わりの関数の表と、状態を借りる所。処理は [`sake_net_core::startup::calls`]。
 
-use sake::win::args::WsaVersion;
-use sake_net_core::startup::negotiate;
-use crate::ws2_32::cases::Ws2_32Case;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, api, unsupported};
-use sake::win::error::WinError;
-use sake::win::Reply;
-use sake::end::End;
-use sake::guest::Va;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use crate::ws2_32::{Ws2_32, waits};
+use sake::win::step::{Guest, Halt};
+use sake_net_core::startup::calls::{GetLastError, Session, Starting, wsa_cleanup, wsa_startup};
+
+use crate::ws2_32::{Calling, Ringing as _, Ws2_32, calling, only_32_bit, unit};
 
 /// 始まりと終わりの関数。
 pub static APIS: [Api; 3] = [
-    api!(Ws2_32, "WSAStartup", wsa_startup),
-    api!(Ws2_32, "WSACleanup", wsa_cleanup),
-    api!(Ws2_32, "WSAGetLastError", wsa_get_last_error),
+    api!(Ws2_32, "WSAStartup", narrow pure(starting) wsa_startup),
+    api!(Ws2_32, "WSACleanup", narrow pure(calling) wsa_cleanup::<Calling>),
+    only_32_bit(api!(Ws2_32, "WSAGetLastError", step(unit) GetLastError)),
 ];
 
-/// WSAVERNOTSUPPORTED。
-const WSAVERNOTSUPPORTED: u32 = 10092;
-/// SOCKET_ERROR。
-const SOCKET_ERROR: u32 = 0xFFFF_FFFF;
-/// `WSAStartup(版, WSADATA)`。
-///
-/// # 契約
-/// - 拒む: `negotiate` の拒む版、NULL の WSADATA、全て WSACleanup した後の WSAStartup (Windows で測っていない)、書けない WSADATA なら `End`
-/// - 後: WSADATA に `negotiate` の版・最高の版 2.2・説明・状態・最大数を書く (lpVendorInfo と文字列の後ろは書かない)。扱える版は始めた数を一つ足して 0 を返し、プロセスで最初の成功なら最後のエラーを 0 にする。扱えない版は WSAVERNOTSUPPORTED を返して最後のエラーを変えない @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — WSADATA を書く途中で止まる (始めた数は書いた後で足す)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (WsaVersion, Va)) -> Result<Reply, End>)]
-fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va)) -> Result<Reply, End> {
-    const API: &str = "WSAStartup";
-    let [low, high, ..] = requested.0.to_le_bytes();
-    let Some(negotiated) = negotiate(u16::from_le_bytes([low, high])) else { return Err(unsupported(API, Ws2_32Case::UnmeasuredWinsockVersion)) };
-    if data.get() == 0 {
-        return Err(unsupported(API, Ws2_32Case::NullWsaData));
-    }
-    let process = ctx.core().process;
-    for (at, bytes) in negotiated.writes(data.get()) {
-        abi::write_bytes(process, ctx.env(), Va::new(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;
-    }
-    if !negotiated.supported {
-        return Ok(Reply::Return(WSAVERNOTSUPPORTED));
-    }
-    let first = ctx.dll().started == 0;
-    let state = ctx.dll_mut();
-    state.started = state.started.saturating_add(1);
-    if first {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    Ok(Reply::Return(0))
+/// WSAStartup が借りる状態。
+fn starting<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Starting<'a> {
+    let process = ctx.process();
+    let (ws2, _, env) = ctx.parts();
+    Starting { started: &mut ws2.started, guest: Guest::new(env, process) }
 }
 
-/// `WSACleanup()`。
-///
-/// # 契約
-/// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。最後の一つなら全てのソケットの覚えを消す (guest/sockend.golden の open.*)。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
-fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
-    let Some(left) = ctx.dll().started.checked_sub(1) else { return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR) };
-    ctx.dll_mut().started = left;
-    if left == 0 {
-        ctx.dll_mut().sockets.forget();
-        let process = ctx.core().process;
-        let bells = ctx.beside().dll_mut().cleaned(process);
-        waits::ring(ctx, &bells)?;
+impl Session for Calling<'_, '_, '_> {
+    fn started(&mut self) -> &mut u32 {
+        &mut self.0.dll_mut().started
     }
-    ctx.fail(WinError::SUCCESS, 0)
-}
 
-/// `WSAGetLastError()`。
-///
-/// # 契約
-/// - 拒む: スレッド環境を読めなければ `End`
-/// - 後: 呼び出したスレッドの最後のエラー (guest/wsastart.golden の wsa=) @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
-fn wsa_get_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.last_error()?))
+    fn close_all(&mut self) -> Result<(), Halt> {
+        self.0.dll_mut().sockets.forget();
+        let process = self.0.process();
+        let bells = self.0.beside().dll_mut().cleaned(process);
+        self.ring(bells)
+    }
 }

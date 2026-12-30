@@ -32,7 +32,7 @@ use super::{Hwnd, User};
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: [`sake_gdi32::Gdi::measured`] が真なら最後のエラーが 0 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: [`sake_gdi32::Gdi::measured`] が真なら最後のエラーが 0 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測ったと覚えた後で止まる
 pub(super) fn text_measured(ctx: &mut Ctx<'_, '_, User>) -> Result<(), End> {
     if ctx.under_mut().measured(false) {
@@ -68,7 +68,7 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<
 ///
 /// # 契約
 /// - 拒む: 子でないか、他の見える兄弟と重なる (重なり方を測っていない) ウィンドウ、DC を作れなければ `End`
-/// - 後: `whole` のうち、クライアントの外で親の見える所だけに描く DC @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: `whole` のうち、クライアントの外で親の見える所だけに描く DC @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> Result<Hgdi, End> {
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(sake::win::state("枠を描く子が無い"))?;
@@ -220,7 +220,7 @@ pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: 
 /// 大域のアトムの表 (kernel32) に名前を足す。
 ///
 /// # 契約
-/// - 後: 名前のアトム (あれば参照を一つ増やす)。番号か参照の数が尽きれば `None` @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 名前のアトム (あれば参照を一つ増やす)。番号か参照の数が尽きれば `None` @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &[u16]) -> Option<u16>)]
 pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.whole().0.atoms_mut().add(name)
@@ -242,24 +242,15 @@ pub(super) fn endpoints<T>(ctx: &mut Ctx<'_, '_, User>, run: impl FnOnce(&mut En
 ///
 /// # 契約
 /// - 拒む: 無ければ `None`
-/// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 名前のアトム @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().atoms().find(name)
-}
-
-/// 大域のアトムの表 (kernel32) のアトムの名前。
-///
-/// # 契約
-/// - 拒む: 生きている名前のアトムでなければ `None`
-/// - 後: 最初に足した綴り @test(sake::guests propwide::the_default_host_matches_windows)
-pub(super) fn atom_name(ctx: &Ctx<'_, '_, User>, atom: u16) -> Option<Vec<u16>> {
-    ctx.view().atoms().name(atom).map(<[u16]>::to_vec)
 }
 
 /// 大域のアトムの表 (kernel32) のアトムの参照を一つ減らす。
 ///
 /// # 契約
-/// - 後: 参照が減る。0 になれば消える @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 参照が減る。0 になれば消える @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u16))]
 pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
     ctx.whole().0.atoms_mut().delete(atom);
@@ -269,7 +260,7 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
 /// 記録を Release せずに捨てる。
 ///
 /// # 契約
-/// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &[sake_user32_core::props::Prop]))]
 pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[sake_user32_core::props::Prop]) {
     if let Some(atom) = ctx.view().atoms().find(&super::dragdrop::ENDPOINT.encode_utf16().collect::<Vec<u16>>()) {
@@ -440,7 +431,7 @@ pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, b
 ///
 /// # 契約
 /// - 拒む: gdi32 の拒むもの
-/// - 後: tmHeight と tmAveCharWidth @test(sake::wizard drawcalc_matches_japanese_windows)
+/// - 後: tmHeight と tmAveCharWidth @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(i32, i32), End>)]
 pub(super) fn text_cell(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
     sake_gdi32::text::extent::cell(ctx.under(), api, dc)
@@ -450,7 +441,7 @@ pub(super) fn text_cell(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32) -> 
 ///
 /// # 契約
 /// - 拒む: gdi32 の拒むもの
-/// - 後: 画素の数 @test(sake::wizard drawcalc_matches_japanese_windows)
+/// - 後: 画素の数 @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32, u16) -> Result<i32, End>)]
 pub(super) fn text_letter(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, unit: u16) -> Result<i32, End> {
     sake_gdi32::text::extent::letter(ctx.under(), api, dc, ctx.core().code_page, unit)
@@ -460,7 +451,7 @@ pub(super) fn text_letter(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, u
 ///
 /// # 契約
 /// - 拒む: コードページに無い文字と、制御文字は `None`
-/// - 後: 高さと、文字と同じ数の幅 @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 高さと、文字と同じ数の幅 @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, &[u16]) -> Option<(i32, Vec<i32>)>)]
 pub(super) fn stock_text(ctx: &Ctx<'_, '_, User>, letters: &[u16]) -> Option<(i32, Vec<i32>)> {
     sake_gdi32::text::extent::stock(ctx.core().code_page, letters)
@@ -469,7 +460,7 @@ pub(super) fn stock_text(ctx: &Ctx<'_, '_, User>, letters: &[u16]) -> Option<(i3
 /// `font` が、画素を測っていない DEFAULT_GUI_FONT か。
 ///
 /// # 契約
-/// - 後: GetStockObject(DEFAULT_GUI_FONT) のハンドルなら真 @test(sake::wizard rich20ja_matches_japanese_windows)
+/// - 後: GetStockObject(DEFAULT_GUI_FONT) のハンドルなら真 @test(sake::guests japan::rich20ja::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
 pub(super) fn is_gui_font(ctx: &Ctx<'_, '_, User>, font: u32) -> bool {
     /// DEFAULT_GUI_FONT。
@@ -539,7 +530,7 @@ pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `Limit(Objects)`
-/// - 後: 新しいメモリ DC @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: 新しいメモリ DC @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — ビットマップを登録した後で番号が尽きる
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Hgdi, End>)]
 pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -> Result<Hgdi, End> {
@@ -549,7 +540,7 @@ pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -
 /// [`buffer`] の DC の原点を `at` にする。
 ///
 /// # 契約
-/// - 後: DC の原点が `at` @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: DC の原点が `at` @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Point<i32>))]
 pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: Point<i32>) {
     ctx.under_mut().move_origin(dc, at);
@@ -558,7 +549,7 @@ pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: Point<i32>)
 /// [`buffer`] の大きさ `size` の DC から、`hole` を抜く ([`sake_gdi32::Gdi::hollow`])。
 ///
 /// # 契約
-/// - 後: DC の切り取りが、全体から `hole` を抜いた領域 @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: DC の切り取りが、全体から `hole` を抜いた領域 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (u32, u32), Area))]
 pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: (u32, u32), hole: Area) {
     ctx.under_mut().hollow(dc, sake_geom::Size { width: size.0, height: size.1 }, hole);
@@ -567,7 +558,7 @@ pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: (u32, u32), ho
 /// [`buffer`] の DC の画素が全て `color` か。
 ///
 /// # 契約
-/// - 後: 全て `color` なら真 @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: 全て `color` なら真 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[must_use]
 pub(super) fn plain(ctx: &Ctx<'_, '_, User>, dc: Hgdi, color: sake_gdi32::surface::Rgb) -> bool {
     ctx.under().plain(dc, color)
@@ -577,7 +568,7 @@ pub(super) fn plain(ctx: &Ctx<'_, '_, User>, dc: Hgdi, color: sake_gdi32::surfac
 ///
 /// # 契約
 /// - 拒む: [`sake_gdi32::drawnbuffer::show_buffer`] の拒むもの
-/// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
 pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, size: (u32, u32)) -> Result<(), End> {
     sake_gdi32::drawnbuffer::show_buffer(&mut ctx.on::<Gdi>(), to, from, sake_geom::Size { width: size.0, height: size.1 })
@@ -586,7 +577,7 @@ pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, siz
 /// [`buffer`] の DC とそのビットマップを消す。
 ///
 /// # 契約
-/// - 後: DC もビットマップも無い @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: DC もビットマップも無い @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 pub(super) fn discard_buffer(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     ctx.under_mut().discard_buffer(dc);
 }
@@ -595,7 +586,7 @@ pub(super) fn discard_buffer(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 ///
 /// # 契約
 /// - 拒む: ブラシでないか単色でないか、番号の色なら `None`
-/// - 後: ブラシの色 @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: ブラシの色 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<sake_gdi32::surface::Rgb>)]
 pub(super) fn solid_brush(ctx: &Ctx<'_, '_, User>, brush: u32) -> Option<sake_gdi32::surface::Rgb> {
     ctx.under().plain_brush(Hgdi(brush))
@@ -641,7 +632,7 @@ pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(ColorRef, 
 /// DC `dc` が文字の背景を塗らないようにする ([`sake_gdi32::Gdi::leave_background`])。
 ///
 /// # 契約
-/// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi))]
 pub(super) fn leave_background(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     ctx.under_mut().leave_background(dc);
@@ -651,7 +642,7 @@ pub(super) fn leave_background(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 ///
 /// # 契約
 /// - 拒む: DC でないか、TA_* の印のある DC は `None`
-/// - 後: 文字の色と背景の色 @test(sake::wizard drawpanel_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 文字の色と背景の色 @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(sake_gdi32::surface::Rgb, Option<sake_gdi32::surface::Rgb>)>)]
 pub(super) fn text_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(sake_gdi32::surface::Rgb, Option<sake_gdi32::surface::Rgb>)> {
     ctx.under().text_colors(dc)

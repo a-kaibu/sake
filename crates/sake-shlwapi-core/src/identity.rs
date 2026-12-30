@@ -41,7 +41,7 @@ const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
 /// `IsOS(種類)`。
 ///
 /// # 契約
-/// - 後: Windows 11 Home の 32 ビットのプロセスに当たる種類だけ TRUE。種類 0x0E・0x1C は初めだけ、0x23 はいつも、最後のエラーを変える。問うた種類を覚える @test(sake-shlwapi-core::identity tests::one_time_errors_happen_once) @test(sake::guests shlmisc::the_default_host_matches_windows) @test(sake::guests shlmisc_matches_japanese_windows)
+/// - 後: Windows 11 Home の 32 ビットのプロセスに当たる種類だけ TRUE。種類 0x0E・0x1C は初めだけ、0x23 はいつも、最後のエラーを変える。問うた種類を覚える @test(sake-shlwapi-core::identity tests::one_time_errors_happen_once) @test(sake::guests shlmisc::the_default_host_matches_windows) @test(sake::guests japan::shlmisc::the_japanese_host_matches_windows)
 pub fn is_os(asked: &mut Asked, (kind,): (ValueType,)) -> Result<Answer, Halt> {
     let (holds, error) = os_answer(kind.0, *asked);
     asked.switching |= kind.0 == 0x0E;

@@ -10,7 +10,7 @@ impl Gdi {
     /// 標準のフォントを、コードページ `page` の Windows のものにし、DEFAULT_GUI_FONT は同じ LOGFONT で作ったフォントと同じ実体に対応づける。
     ///
     /// # 契約
-    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests stock_matches_japanese_windows)
+    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests japan::stock::the_japanese_host_matches_windows)
     /// - 後: DEFAULT_GUI_FONT の測り方は CreateFontIndirect の同じ論理フォントと同じ @test(sake::guests listfont::the_default_host_matches_windows)
     pub(crate) fn use_stock_fonts(&mut self, page: CodePage) {
         match page {

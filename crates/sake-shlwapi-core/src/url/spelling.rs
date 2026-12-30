@@ -5,7 +5,7 @@ use super::*;
 /// ファイルの名前 `name` の file の URL。
 ///
 /// # 契約
-/// - 後: タブと改行と、終わりの空白以下の字を除き、二重の `\\\\` は一つにし、[`without_marked`] の要素を除き、UNC は `file://`、他は `file:///` の後ろに [`spelled`] の字を並べ、`.` で終わるかサーバーだけなら `/` を足し、[`fragment`] から後ろはそのまま @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: タブと改行と、終わりの空白以下の字を除き、二重の `\\\\` は一つにし、[`without_marked`] の要素を除き、UNC は `file://`、他は `file:///` の後ろに [`spelled`] の字を並べ、`.` で終わるかサーバーだけなら `/` を足し、[`fragment`] から後ろはそのまま @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub fn file_url(name: &[u16]) -> Vec<u16> {
     let mut path: Vec<u16> = name.iter().copied().filter(|&unit| spelled(unit) != Spelled::Dropped).collect();
@@ -37,7 +37,7 @@ pub fn file_url(name: &[u16]) -> Vec<u16> {
 /// ファイルの名前 `place` から、U+0008 と `|` で始まる要素を、区切りの一つと共に除いたもの。
 ///
 /// # 契約
-/// - 後: 区切りは `/` と `\`。残る要素の間の区切りはそのまま @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: 区切りは `/` と `\`。残る要素の間の区切りはそのまま @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 pub(super) fn without_marked(place: &[u16]) -> Vec<u16> {
     let mut kept = Vec::with_capacity(place.len());
     let mut start = 0;
@@ -77,7 +77,7 @@ pub(super) fn hex(digit: u8) -> u16 {
 ///
 /// # 契約
 /// - 拒む: 宛先の無い URL は `Fail`、宛先に無い部分は `Absent`
-/// - 後: [`part`] の範囲の列。スキームは小文字。file の宛先と、スキームと問い合わせの前には何も置かない @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
+/// - 後: [`part`] の範囲の列。スキームは小文字。file の宛先と、スキームと問い合わせの前には何も置かない @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid)
 pub fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, Refusal> {
     let span = part(url, which)?;
     let text = span.of(url);
@@ -103,7 +103,7 @@ pub fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, Refus
 ///
 /// # 契約
 /// - 拒む: 付けないなら `None` (S_FALSE)
-/// - 後: [`applied`] の列 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: [`applied`] の列 @test(sake-shlwapi-core::url::calls tests::the_url_rules_match_the_windows_grid) @test(sake-shlwapi-core::url::calls tests::the_rules_match_the_windows_characters)
 #[must_use]
 pub fn applied_text(url: &[u16], flags: u32) -> Option<Vec<u16>> {
     match applied(url, flags) {

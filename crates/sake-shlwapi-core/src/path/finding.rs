@@ -114,7 +114,7 @@ pub fn get_args(form: Form, s: &[u16]) -> usize {
 ///
 /// # 契約
 /// - 拒む: `"` の外に空白が無ければ `None`
-/// - 後: 字の頭を歩き、`"` で内と外を替え、外の初めの空白の位置 @test(sake win::shlwapi::path::tests::the_rules_match_the_windows_grids) @kani(path_get_args_never_panics)
+/// - 後: 字の頭を歩き、`"` で内と外を替え、外の初めの空白の位置 @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids) @kani(path_get_args_never_panics)
 pub(super) fn first_bare_space(form: Form, s: &[u16]) -> Option<usize> {
     let mut quoted = false;
     let mut i = 0usize;

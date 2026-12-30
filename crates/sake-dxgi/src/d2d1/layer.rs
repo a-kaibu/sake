@@ -9,7 +9,6 @@ use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_d2d1_core::layer::{self as calls, Parameters};
-use sake_num::{Absent, OrAbsent as _};
 use sake_vector::image::Image;
 use sake_vector::layer::Layer;
 use sake_vector::paint::Canvas;
@@ -17,26 +16,10 @@ use sake_vector::queue::{Queue, Step};
 use sake_vector::real::Real;
 use sake_vector::scene::UNNAMED;
 use super::factory::E_INVALIDARG;
-use super::factory::reals;
-use super::draw::{drawable_shape, ready};
+use super::draw::ready;
+use sake_d2d1_core::paints::{Shaped, drawable_shape};
 use super::object::{Object, Thing, release, stranger, thing};
-use super::target::{change, keep, optional, target};
-
-/// ID2D1RenderTarget::CreateLayer。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の出力先なら `End`
-/// - 後: 大きさ (NULL なら 0 と 0) を持つレイヤーを作って S_OK @test(sake::guests d2dlayer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, size, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::CreateLayer";
-    target(ctx.dll(), API, this.0)?;
-    let size = match optional::<2>(ctx, size)? {
-        Ok(size) => reals(size.absent(Absent::Omitted, [0; 2])),
-        Err(raised) => return Ok(raised),
-    };
-    keep(ctx, API, this.0, Thing::Layer(size), out)
-}
+use super::target::{change, target};
 
 /// ID2D1RenderTarget::PushLayer と ID2D1DeviceContext::PushLayer (D2D1_LAYER_PARAMETERS1 は同じ並び)。
 ///
@@ -71,7 +54,7 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
     };
     let mask = match words.mask {
         0 => None,
-        geometry => match drawable_shape(ctx, API, (this.0, geometry))? {
+        geometry => match drawable_shape(ctx.dll_mut(), Shaped { target: this.0, geometry }).map_err(|case| unsupported(API, case))? {
             Some(figure) => Some(figure),
             None => return Ok(Reply::Return(0)),
         },
@@ -94,23 +77,6 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
         let target = change(ctx, API, this.0)?;
         target.held.extend([layer; 2]);
         target.layers.push((layer, area));
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1RenderTarget::PopLayer。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 一番内側のレイヤーを外して重ねる。違う物か無ければ誤りを覚える @test(sake::guests d2dlayer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn pop_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::PopLayer";
-    if ready(ctx, API, this.0, None)? {
-        let held = change(ctx, API, this.0)?;
-        if held.scene.pop_layer(held.state.tags) {
-            held.queue.add(Step::PopLayer);
-        }
     }
     Ok(Reply::Return(0))
 }

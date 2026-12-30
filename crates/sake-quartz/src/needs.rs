@@ -23,7 +23,7 @@ use super::music::VFW_E_NOT_FOUND;
 ///
 /// # 契約
 /// - 拒む: kernel32 の `read_path_in` の拒む名前なら `End`
-/// - 後: 道筋。空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で VFW_E_NOT_FOUND、読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests graphmidi::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 道筋。空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で VFW_E_NOT_FOUND、読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::guests japan::dsalloc::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
 pub(super) fn song_path(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {

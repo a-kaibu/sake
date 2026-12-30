@@ -14,7 +14,8 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::cases::Kernel32Case;
-use crate::priority::{QUERY_ANY, thread_object};
+use crate::priority::QUERY_ANY;
+use sake_kernel32_core::thread::access::thread_object;
 use crate::settings::{Held, granted};
 use sake::win::stack::{Asked, reservation};
 

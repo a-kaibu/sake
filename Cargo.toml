@@ -97,6 +97,7 @@ sake-mpr-core = { path = "crates/sake-mpr-core" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
 sake-net-core = { path = "crates/sake-net-core" }
+sake-node-core = { path = "crates/sake-node-core" }
 sake-num = { path = "crates/sake-num" }
 sake-ole32 = { path = "crates/sake-ole32" }
 sake-ole32-core = { path = "crates/sake-ole32-core" }
@@ -154,6 +155,7 @@ sake-wtsapi32-core = { path = "crates/sake-wtsapi32-core" }
 sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
+sake-xinput-core = { path = "crates/sake-xinput-core" }
 # Windows のハードリンクの数を読む (sake-host-native。標準ライブラリの安定版に無い)。
 winapi-util = "0.1.11"
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
@@ -391,6 +393,9 @@ opt-level = 2
 [profile.test.package.sake-raster]
 opt-level = 2
 [profile.test.package.sake-font]
+opt-level = 2
+# 字形の輪郭を画素にする計算 (最適化しないと glyphdense などの字形の試験が 2 倍かかる)。
+[profile.test.package.sake-gdi32-core]
 opt-level = 2
 # 絵のファイルの読み方の試験は、何千ものファイルを読む。
 [profile.test.package.sake-image]

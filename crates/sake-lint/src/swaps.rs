@@ -6,7 +6,7 @@
 use crate::arch::{self, Ceiling};
 use crate::{Repo, Report};
 
-/// 配る wasm に入る crate の `pub fn` は、同じ基本の型の引数を二つ以上取らない。
+/// 配る wasm に入る crate の `pub fn` は、同じ基本の型の引数を二つ以上取らない (他の言語が呼ぶ `extern "C"` は除く)。
 ///
 /// まだ直していない crate は、表の `swappable` に今の数を上限として持ち、増やせない。
 pub(crate) fn swappable_arguments(repo: &Repo, report: &mut Report) {
@@ -47,6 +47,7 @@ mod tests {
             "pub fn f(at: u32, len: usize) {}",
             "fn f(a: u32, b: u32) {}",
             "pub(crate) fn f(a: u32, b: u32) {}",
+            "#[unsafe(no_mangle)]\npub extern \"C\" fn f(a: u32, b: u32) {}",
             "pub fn f(size: Size<u32>, at: Point<u32>, bytes: &[u8], more: &[u8]) {}",
             "pub fn f(rows: [u32; 4], one: u32) {}",
             "#[cfg(test)]\nmod tests { pub fn f(a: u32, b: u32) {} }",

@@ -8,22 +8,20 @@ use super::private::{FreePrivateData, SetPrivateData, get_private_data};
 use super::*;
 use crate::common::lives::Freed;
 use crate::common::{INVALIDCALL, MOREDATA, NOTFOUND, OUTOFMEMORY};
-use crate::d3d9::object::{Buffer, ComKind, VolumeLevel};
-use crate::d3d9::world::{AT, DEVICE, NOWHERE, World, answer};
+use crate::d3d9::object::{ComKind, VolumeLevel};
+use crate::d3d9::world::{AT, DEVICE, NOWHERE, World, answer, buffer};
 
 const BUFFER: u32 = 2;
 const LEVEL: u32 = 3;
 const FACTORY: u32 = 4;
 const VOLUME: u32 = 5;
-const BASE: u32 = 0x9000;
 const KEY: u32 = AT;
 const DATA: u32 = AT.wrapping_add(0x100);
 const SIZE: u32 = AT.wrapping_add(0x200);
 const OUT: u32 = AT.wrapping_add(0x300);
 
 fn world(pool: u32) -> World {
-    let buffer = Buffer { device: DEVICE, length: 16, usage: 0, form: 0, pool, base: Va::new(BASE) };
-    let mut world = World::with([(BUFFER, Kind::VertexBuffer(buffer)), (LEVEL, Kind::Surface(Surface::Level { texture: BUFFER, level: 0, face: 0 })), (FACTORY, Kind::Factory), (VOLUME, Kind::Volume(VolumeLevel { texture: BUFFER, level: 0 }))]);
+    let mut world = World::with([(BUFFER, Kind::VertexBuffer(buffer(pool))), (LEVEL, Kind::Surface(Surface::Level { texture: BUFFER, level: 0, face: 0 })), (FACTORY, Kind::Factory), (VOLUME, Kind::Volume(VolumeLevel { texture: BUFFER, level: 0 }))]);
     // 装置は、頂点バッファの取った参照も持つ。
     assert_eq!(add_ref(world.lent(), (ComObject(DEVICE),)), answer(2));
     world
@@ -52,7 +50,7 @@ fn references_come_and_go() {
     assert_eq!(LetGo::run(world.lent(), object(BUFFER)), Ok((1, Cleanup::default())));
     let (left, cleanup) = LetGo::run(world.lent(), object(BUFFER)).expect("手放せる");
     assert_eq!((left, world.refs(BUFFER), world.refs(DEVICE)), (0, None, Some(1)));
-    assert!(cleanup.into_order().contains(&Freed::Memory(Va::new(BASE))));
+    assert!(cleanup.into_order().contains(&Freed::Memory(buffer(0).base)));
     assert_eq!(add_ref(world.lent(), object(99)), Err(refused(D3d9Case::NotDirect3dObject)));
 }
 
