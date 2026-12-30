@@ -1,4 +1,4 @@
-//! つながるソケット (ws2_32 の `connect`・`accept`・`send`・`recv`・`shutdown`・`getpeername`)。UDP の送受は
+//! つながるソケット (ws2_32 の `connect`・`accept`・`send`・`recv`)。UDP の送受は
 //! [`datagram`] にある。
 //!
 //! 接続の規則は `sake-net-core` の `winsock::stream` で、ここはゲストの引数を読み、答えを書き戻す。Windows 実機
@@ -30,16 +30,14 @@ use crate::ws2_32::waits::{self, Call, Step, Waiting};
 
 mod transfer;
 pub(crate) use transfer::{send_stream, receive_stream};
-use transfer::{send, sending, recv, receiving, shutdown, getpeername};
+use transfer::{send, sending, recv, receiving};
 
 /// つながったソケットの関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 4] = [
     api!(Ws2_32, "accept", accept),
     api!(Ws2_32, "connect", connect),
-    api!(Ws2_32, "getpeername", getpeername),
     api!(Ws2_32, "recv", recv),
     api!(Ws2_32, "send", send),
-    api!(Ws2_32, "shutdown", shutdown),
 ];
 
 /// MSG_PEEK。

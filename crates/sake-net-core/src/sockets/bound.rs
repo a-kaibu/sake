@@ -81,3 +81,18 @@ pub fn getsockname(mut state: Naming<'_>, (socket, out, length): (SocketHandle, 
     let Some(name) = state.winsock.machine.name(owner) else { return Ok(failed(WinError::WSA_INVALID)) };
     write_name(&mut state.guest, (out, length), name)
 }
+
+/// `getpeername(ソケット, 番地, 長さの入れ物)`。つながっていなければ WSAENOTCONN。
+///
+/// # Errors
+///
+/// 読めないか書けない引数は扱わない。
+pub fn getpeername(mut state: Naming<'_>, (socket, out, length): (SocketHandle, Va, Va)) -> Result<Answer, Halt> {
+    let key = match state.winsock.find(socket.0)? {
+        Ok(key) => key,
+        Err(error) => return Ok(failed(error)),
+    };
+    let owner = state.winsock.owner(key);
+    let Some(remote) = state.winsock.machine.remote(owner) else { return Ok(failed(WinError::WSA_NOT_CONNECTED)) };
+    write_name(&mut state.guest, (out, length), remote)
+}

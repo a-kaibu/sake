@@ -5,6 +5,9 @@
 //! WSANOTINITIALISED (10093)、ソケットでない番号は WSAENOTSOCK (10038) で SOCKET_ERROR。成功は最後のエラーを 0 にする。
 
 pub mod bound;
+pub mod free;
+pub mod halting;
+pub mod listed;
 pub mod make;
 pub mod options;
 #[cfg(test)]
@@ -43,6 +46,19 @@ pub struct Winsock<'a> {
     pub machine: &'a mut Machine<NetOwner>,
     /// 呼んだプロセス。
     pub process: ProcessId,
+}
+
+/// 呼び出しの間、ソケットの状態を借り直し、止まっているスレッドを起こせるもの。
+pub trait Live {
+    /// ソケットの状態。
+    fn winsock(&mut self) -> Winsock<'_>;
+
+    /// 表が変わったので、止まっているスレッドを全て起こす。
+    ///
+    /// # Errors
+    ///
+    /// 起こせないカーネルの失敗。
+    fn changed(&mut self) -> Result<(), Halt>;
 }
 
 /// 開いているソケットの通し番号と、種類と家族。
