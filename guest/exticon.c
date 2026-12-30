@@ -18,7 +18,7 @@ typedef struct {
     void *data;
 } BITMAP;
 
-IMPORT HANDLE WINAPI ExtractIconA(HANDLE instance, LPCSTR file, UINT index);
+IMPORT HANDLE WINAPI ExtractIconA(HANDLE instance, LPCSTR file, DWORD index);
 IMPORT BOOL WINAPI DestroyIcon(HANDLE icon);
 IMPORT BOOL WINAPI GetIconInfo(HANDLE icon, ICONINFO *info);
 IMPORT int WINAPI GetObjectA(HANDLE object, int size, void *into);
@@ -96,7 +96,7 @@ static void describe(HANDLE icon) {
 }
 
 static void ask(const char *name, const char *path) {
-    static const UINT indexes[] = {0, 1, 0xffffffffu};
+    static const DWORD indexes[] = {0, 1, 0xffffffffu};
     DWORD i;
     put(name);
     put("\r\n");
