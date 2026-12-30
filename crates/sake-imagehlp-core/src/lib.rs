@@ -6,6 +6,8 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod calls;
+pub mod cases;
 pub mod cert;
 pub mod checksum;
 pub mod digest;

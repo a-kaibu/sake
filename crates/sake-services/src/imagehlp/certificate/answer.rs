@@ -14,7 +14,7 @@ use sake_imagehlp_core::cert::{COPIED, Enumerated, Image, Removed, Unmeasured, W
 use super::flow::{refused, waiting};
 use super::job::{Call, Job, Stage, Then};
 use crate::imagehlp::Imagehlp;
-use crate::imagehlp::cases::ImagehlpCase;
+use sake_imagehlp_core::cases::ImagehlpCase;
 
 /// ファイルの全体 `bytes` に、呼び出し `call` の答えを出す。
 ///

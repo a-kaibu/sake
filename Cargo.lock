@@ -2321,8 +2321,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-pe",
+ "sake-winapi",
 ]
 
 [[package]]
