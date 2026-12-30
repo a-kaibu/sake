@@ -32,30 +32,6 @@ mod table;
 mod methods;
 pub(crate) use methods::*;
 
-/// `kind` のオブジェクトを、見せる参照 1 で作り、主な面の番地を返す。
-///
-/// # 契約
-/// - 拒む: 相手が無い、番号・参照の数・COM の区画が尽きれば `End`
-/// - 後: `parents` の見せる参照と `held` の内の参照を一つずつ持つ、参照 1 のオブジェクトの主な面 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 相手の参照を増やした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Kind, Vec<Id>, Vec<Id>) -> Result<u32, End>)]
-pub(crate) fn make(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<u32, End> {
-    make_shown(ctx, kind, parents, held, Face::Main)
-}
-
-/// `kind` のオブジェクトを、見せる参照 1 で作り、面 `shown` の番地を返す。
-///
-/// # 契約
-/// - 拒む: 相手が無い、番号・参照の数・COM の区画が尽きれば `End`
-/// - 後: `parents` の見せる参照と `held` の内の参照を一つずつ持つ、参照 1 のオブジェクトの面 @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 相手の参照を増やした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Kind, Vec<Id>, Vec<Id>, Face) -> Result<u32, End>)]
-pub(crate) fn make_shown(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, held: Vec<Id>, shown: Face) -> Result<u32, End> {
-    let id = place(ctx.dll_mut(), kind, parents, held)?;
-    ctx.dll_mut().retain(id)?;
-    face(ctx, id, shown)
-}
-
 /// `kind` のオブジェクトを、見せる参照 0 で作る (内の参照だけで生きる物)。
 pub(crate) fn place(dxgi: &mut Dxgi, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<Id, End> {
     dxgi.objects.place(kind, parents, held).map_err(refused)

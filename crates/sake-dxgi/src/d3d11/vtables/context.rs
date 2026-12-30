@@ -1,5 +1,7 @@
 //! 直ちの文脈の仮想関数の表。
 
+use sake_d3d11_core::object::swapping::{SwapDeviceContextState};
+use crate::dxgi::views::swapping;
 use sake_d3d11_core::object::binding::{FinishCommandList, Map, Unmap};
 use sake_d3d11_core::object::binding::{ClearDepthStencilView, ClearRenderTargetView, ClearUnorderedAccessViewFloat, ClearUnorderedAccessViewUint, ClearView, CopyResource, CopyStructureCount, CopySubresourceRegion, CopySubresourceRegion1, Dispatch, DispatchIndirect, Draw, DrawIndexed, DrawIndexedInstanced, DrawIndexedInstancedIndirect, DrawInstanced, DrawInstancedIndirect, GenerateMips, ResolveSubresource, UpdateSubresource, UpdateSubresource1};
 use sake_d3d11_core::object::binding::{Begin, End, ExecuteCommandList, GetPredication, SetPredication};
@@ -13,7 +15,6 @@ use crate::dxgi::views::binding;
 use sake_d3d11_core::object::context::{get_type, context_word, mark_with_number, annotation_status, ia_set_primitive_topology, ia_get_primitive_topology};
 use sake_d3d11_core::object::viewports::{rs_set_viewports, rs_get_viewports, rs_set_scissor_rects, rs_get_scissor_rects};
 use crate::dxgi::views::contexts;
-use crate::d3d11::context_state::swap_context_state;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -153,7 +154,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSGetConstantBuffers1", narrow step(binding) GetConstantBuffers1<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::PSGetConstantBuffers1", narrow step(binding) GetConstantBuffers1<Pixel>)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetConstantBuffers1", narrow step(binding) GetConstantBuffers1<Compute>)),
-        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SwapDeviceContextState", swap_context_state)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SwapDeviceContextState", narrow step(swapping) SwapDeviceContextState)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearView", narrow step(binding) ClearView)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardView1", narrow pure(polling) discard_view1)),
         Slot::Missing("ID3D11DeviceContext2::UpdateTileMappings"),
