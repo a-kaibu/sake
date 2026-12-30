@@ -27,11 +27,11 @@ fn xinput_absent_strokes() {
     assert_eq!(got.user.is_some(), valid && user <= 3 && version == Strokes::Numbered);
     if let Some(number) = got.user {
         assert_eq!(u32::from(number), user);
-        assert_eq!(got.answer.value, SUCCESS);
+        assert_eq!(got.verdict.value, SUCCESS);
     } else if valid && user == ANY_PAD {
-        assert_eq!(got.answer.value, EMPTY);
+        assert_eq!(got.verdict.value, EMPTY);
     } else {
-        assert_eq!(got.answer, absent(user, valid, reports));
+        assert_eq!(got.verdict, absent(user, valid, reports));
     }
-    assert_eq!(got.answer.clears, enable != 0 && got.answer.value != BAD_ARGUMENTS);
+    assert_eq!(got.verdict.clears, enable != 0 && got.verdict.value != BAD_ARGUMENTS);
 }
