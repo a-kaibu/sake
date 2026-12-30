@@ -18,7 +18,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::answer::answer;
 use super::job::{Call, Job, Stage, Then};
 use crate::imagehlp::Imagehlp;
-use crate::imagehlp::cases::ImagehlpCase;
+use sake_imagehlp_core::cases::ImagehlpCase;
 
 /// ERROR_INVALID_PARAMETER で FALSE。
 pub(in crate::imagehlp) fn refused(ctx: &mut Ctx<'_, '_, Imagehlp>) -> Result<Reply, End> {

@@ -1,20 +1,10 @@
 //! メモリの DIB からの転送の性質。
 
-use std::num::NonZeroU32;
-
-use kome::InstanceId;
 use proptest::prelude::*;
-use sake_winapi::guest::Memory;
 
 use super::*;
-use crate::canvas::fake::Fake;
-use crate::colorref::ColorRef;
-use crate::dc::Hgdi;
-use crate::testing::Placed;
-use crate::tools::Brush;
-use sake_raster::color::Rgb;
+use crate::drawing::testing::{Counted, DC, canvas, lent};
 
-const DC: u32 = 5;
 const INFO: u32 = 0x1000;
 const BITS: u32 = 0x2000;
 /// `SRCCOPY`。
@@ -22,49 +12,12 @@ const SRC_COPY: u32 = 0x00CC_0020;
 /// 転送元の DIB の一辺。
 const SIDE: u32 = 4;
 
-/// 描いた画素の数を覚えるメモリ。
-struct Counted {
-    placed: Placed,
-    drawn: u64,
-}
-
-impl Memory for Counted {
-    fn load(&mut self, process: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        self.placed.load(process, at, into)
-    }
-
-    fn store(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        self.placed.store(process, at, bytes)
-    }
-
-    fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
-        self.placed.writable(process, at, len)
-    }
-}
-
-impl Painting for Counted {
-    fn drew(&mut self, pixels: u64) {
-        self.drawn = self.drawn.saturating_add(pixels);
-    }
-}
-
 /// 4x4 の 32 ビットの DIB。
 fn memory() -> Counted {
     let header: Vec<u8> = [40, SIDE, SIDE, 0x0020_0001, 0, 0, 0, 0, 0, 0].into_iter().flat_map(u32::to_le_bytes).collect();
     let pixels = vec![0x55; 64];
     let placed = (INFO..).zip(header).chain((BITS..).zip(pixels)).collect();
-    Counted { placed: Placed(placed), drawn: 0 }
-}
-
-fn canvas() -> Fake {
-    let mut table = Fake::default();
-    table.memory_dc((Hgdi(DC), Hgdi(7)), 8);
-    table.put_brush(Brush::Solid(ColorRef::of(Rgb { red: 255, green: 255, blue: 255 })));
-    table
-}
-
-fn lent<'a>(table: &'a mut Fake, memory: &'a mut Counted) -> Blitting<'a> {
-    Blitting { table, memory, process: ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)) }
+    Counted::new(placed)
 }
 
 fn to_device(memory: &mut Counted, dc: u32, (height, start, lines): (u32, u32, u32)) -> Result<u32, Halt> {

@@ -2,21 +2,19 @@
 //!
 //! ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。呼び手が cbStruct に書いた大きさまでを写す。
 
-use sake_msacm32_core::host::Layout;
+use sake_msacm32_core::describe::driver::{Head, details, size as full};
 use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, touch};
-use super::needs::{Text, driver_icon, narrowed, text};
+use sake_msacm32_core::describe::Text;
+use super::needs::driver_icon;
 use sake::end::End;
-use sake::guest::{Va, host_len, le_bytes};
+use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
-
-#[cfg(kani)]
-mod proofs;
 
 /// 説明の関数。
 pub static APIS: [Api; 2] = [
@@ -28,37 +26,6 @@ pub static APIS: [Api; 2] = [
 const ERROR: u32 = 1;
 /// acmDriverDetailsW が成功と答える、最も小さい cbStruct (fdwSupport の終わり)。
 const WIDE_LEAST: u32 = 28;
-/// szShortName・szLongName・szCopyright・szLicensing・szFeatures の文字の数。
-const ROOMS: [u32; 5] = [32, 128, 80, 128, 512];
-/// 五つの文字列の文字の数の和。
-const LETTERS: u32 = {
-    let [short, long, copyright, licensing, features] = ROOMS;
-    short + long + copyright + licensing + features
-};
-
-/// 構造体のバイト数。
-///
-/// # 契約
-/// - 後: 語と HICON の 40 バイトと、文字の欄 @kani(acm_details_sizes)
-const fn full(text: Text) -> u32 {
-    Layout { head: 40, letters: LETTERS }.full(matches!(text, Text::Wide))
-}
-
-/// 駆動部 `driver` の説明の全てのバイト。cbStruct は `size`。
-///
-/// # 契約
-/// - 拒む: 既定のコードページに直せない文字列なら `None`
-/// - 後: cbStruct、語、HICON、五つの文字列。文字列の後ろは 0 @test(sake::guests dxsound::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows)
-fn details(ctx: &Ctx<'_, '_, Msacm32>, driver: &AcmDriver, kind: Text, size: u32) -> Option<Vec<u8>> {
-    let icon = if driver.icon { driver_icon() } else { 0 };
-    let mut bytes = le_bytes(&[size]);
-    bytes.extend(le_bytes(&driver.words));
-    bytes.extend(le_bytes(&[icon]));
-    for (name, room) in driver.texts.iter().zip(ROOMS) {
-        bytes.extend(text(ctx, name, kind, host_len(room))?);
-    }
-    Some(bytes)
-}
 
 /// 説明を `out` へ写す。引数の検めは済んでいる。
 ///
@@ -69,7 +36,7 @@ fn details(ctx: &Ctx<'_, '_, Msacm32>, driver: &AcmDriver, kind: Text, size: u32
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, &AcmDriver, u32, Text) -> Result<Reply, End>)]
 fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, driver: &AcmDriver, out: u32, kind: Text) -> Result<Reply, End> {
     let Some(size) = room(ctx, api, out, kind)? else { return Ok(Reply::Return(INVALPARAM)) };
-    let bytes = details(ctx, driver, kind, size).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
+    let bytes = details(ctx.view().core.code_page, driver, kind, Head { size, icon: driver_icon() }).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
     let reply = hand(ctx, api, out, bytes, size, kind)?;
     touch(ctx, driver)?;
     Ok(reply)
@@ -97,18 +64,6 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, out: u32, 
     bytes.truncate(host_len(size));
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)?;
     Ok(Reply::Return(if kind == Text::Wide && size < WIDE_LEAST { ERROR } else { NOERROR }))
-}
-
-/// 駆動部の答えた ACMDRIVERDETAILSW `block` を、文字の種類 `kind` の構造体にする。
-///
-/// # 契約
-/// - 拒む: 既定のコードページに直せない文字列なら `None`
-/// - 後: 語と HICON はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
-pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
-    if kind == Text::Wide {
-        return Some(block);
-    }
-    narrowed(ctx, &block, 40, &ROOMS)
 }
 
 /// acmDriverDetailsA。

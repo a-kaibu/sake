@@ -12,38 +12,32 @@ pub mod direct;
 pub mod lazy;
 pub mod sample;
 pub mod scale;
-pub mod view;
 
-use sake_windowscodecs_core::grid::{Grid, column};
 use sake::win::args::ComObject;
 use sake_image::{Format, Size};
 use sake_save::Save;
 
-use sake_windowscodecs_core::turned::{self, Piece, Plan, Slab, Space, Way};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::format_of;
 use super::source::Buffer;
-use super::objects::{Halt, Object, given, object, write};
-use sake_windowscodecs_core::rect::{self, clipped};
-use sake_windowscodecs_core::refusal::Refusal;
+use super::objects::{Halt, Object, object};
 use sake::win::callback::{Callback, Then};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{S_OK, guid};
+use sake::win::ole32::com::guid;
 use sake::win::state;
 
 mod steps;
 mod calls;
-mod turning;
 mod answers;
 
-pub use steps::{Copying, Sizing, Step};
+pub use steps::Step;
 use calls::{asked, failed, format_in, passed, queried, size_in, sized};
-use turning::{begin, copied_from, read_back, rect_bytes};
+use calls::rect_bytes;
 pub(super) use answers::{Call, answered, held};
 
 /// E_NOINTERFACE。
@@ -80,13 +74,6 @@ const IID_CONVERTING: [u8; 16] = guid(0x7543696A_BC8D_46B0_5F81_8D95728972BE);
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
         Step::Direct(step) => direct::returned(ctx, step, result, contents),
-        Step::Sizing(sizing) => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
-            }
-            begin(ctx, sizing, size_in(contents)?)
-        }
-        Step::Read(copying) => read_back(ctx, copying, result),
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
         Step::Create(step) => create::returned(ctx, step, result, contents),
         Step::Sample(step) => sample::returned(ctx, step, result, contents),

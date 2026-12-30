@@ -1,47 +1,22 @@
-//! キーと打った文字 ([`super`])。
+//! キーと打った字 ([`super`])。決まりは [`sake_user32_core::listview::keyboard`]。
 
-use sake_user32_core::listview::state::ListView;
-use crate::User;
-use crate::seq;
-use crate::seq::Check;
-use crate::seq::Step;
 use sake::end::End;
 use sake::host::Vk;
 use sake::win::Reply;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::keys;
+use sake_user32_core::listview::keyboard::{self, Keyed};
 use sake_user32_core::listview::keys::Held;
-use sake_user32_core::listview::keys::Notified;
-use sake_user32_core::listview::keys::Listing;
-use sake_user32_core::listview::keys::Pressed;
-use sake_user32_core::listview::keys::Reaction;
-use sake_user32_core::listview::notice::Note;
-use sake_user32_core::listview::act::{Act, key_steps};
-use super::{act::steps, notify, state::state_of, then};
+use sake_user32_core::listview::state::ListView;
+
+use super::{act::steps, state::state_of};
+use crate::User;
+use crate::seq;
+use crate::seq::Step;
 
 /// LVN_KEYDOWN の答えを受けた後の段。
-pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
-    let after = keys::notified(list.swallow, Notified { vk, held, taken: answer != 0, empty: list.rows.is_empty() });
-    list.swallow = after.swallow;
-    if after.forget_typed {
-        list.search.reset();
-    }
-    Ok(match after.reaction {
-        Reaction::Nothing => Vec::new(),
-        Reaction::Activate => vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)],
-        Reaction::Press(key) => {
-            let view = list.view(height);
-            let states = list.states();
-            let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
-            steps_of(list, hwnd, pressed)
-        }
-    })
-}
-
-/// 起点を覚えて、キーの手順の段を作る。
-pub(super) fn steps_of(list: &mut ListView, hwnd: Hwnd, pressed: Pressed) -> Vec<Step> {
-    let todos = key_steps(&mut list.mark, pressed);
+pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, keyed: Keyed) -> Vec<Step> {
+    let todos = keyboard::key_answered(list, keyed);
     steps(list, hwnd, todos)
 }
 
@@ -56,8 +31,7 @@ pub(super) fn held(ctx: &Ctx<'_, '_, User>) -> Held {
 pub(super) fn key_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vk: u32) -> Result<Reply, End> {
     let held = held(ctx);
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    list.swallow = list.swallow.pressed(vk, held);
-    let steps = vec![notify(list, hwnd, Note::Key(vk), Check::Answer), then(hwnd, Act::Pressed { vk, held })];
+    let todos = keyboard::key_down(list, vk, held);
+    let steps = steps(list, hwnd, todos);
     seq::answering(ctx, steps, 0)
 }
-

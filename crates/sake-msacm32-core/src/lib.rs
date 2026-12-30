@@ -13,6 +13,7 @@ pub mod answers;
 pub mod builtin;
 pub mod calls;
 pub mod cases;
+pub mod describe;
 pub mod drivers;
 pub mod format;
 pub mod host;

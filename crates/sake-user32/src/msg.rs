@@ -1,9 +1,9 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
 use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
-use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, Wparam};
+use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Wparam};
 use crate::cases::User32Case;
-use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
+use sake::win::{ctx::Ctx, portable::MsgAt};
 use sake::win::error::WinError;
 use crate::User;
 use crate::seq::Words;
@@ -11,8 +11,8 @@ use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
+pub(crate) mod queued;
 mod dispatcher;
-mod enqueue;
 mod send;
 mod window_proc;
 #[cfg(kani)]
@@ -24,7 +24,6 @@ use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
 pub use send::{CopiedBack, Passing, procedure_words, write_back};
 pub(crate) use send::sending;
-use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 pub(crate) use super::message::read_msg;
 use super::message::words;
@@ -251,98 +250,6 @@ fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Enc
         return super::sent::notify_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
     }
     send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Value(TRUE))
-}
-
-/// # 契約
-/// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
-/// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End>)]
-pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End> {
-    post_message(ctx, (Encoding::Ansi, "PostMessageA"), args)
-}
-
-/// PostMessageA と PostMessageW の共通 (文字種 `encoding` と関数の名前 `api` はどちらか)。
-///
-/// # 契約
-/// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
-/// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End>)]
-pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if hwnd.0 == HWND_BROADCAST {
-        return Err(unsupported(api, User32Case::Broadcast));
-    }
-    // 番号の範囲はウィンドウより先に、番号ごとの投函の可否は後に見る (guest/postsys.golden の gone)。
-    if message.0 > LAST_MESSAGE {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let owner = if hwnd.0 == 0 {
-        at.thread
-    } else {
-        match window_or_fail(ctx, hwnd.0, FALSE)? {
-            Ok(window) => window.thread,
-            Err(reply) => return Ok(reply),
-        }
-    };
-    // 投函されたキーは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
-    let to = if hwnd.0 == 0 { PostTo::Thread } else { PostTo::Window };
-    let wparam = match posting((encoding, ctx.core().code_page), to, message.0, wparam.0, lparam.0).map_err(|case| unsupported(api, case))? {
-        Posting::Queued { wparam } => wparam,
-        Posting::Dropped => return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(TRUE)),
-        Posting::Failed(error) => return ctx.fail(error, FALSE),
-    };
-    enqueue::enqueue(ctx, owner, hwnd, message.0, (wparam, lparam.0))
-}
-
-/// `PostThreadMessageA(idThread, Msg, wParam, lParam)`。
-///
-/// # 契約
-/// - 拒む: [`post_thread_message`] の拒むもの
-/// - 後: [`post_thread_message`] の A 版 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    post_thread_message(ctx, (Encoding::Ansi, "PostThreadMessageA"), args)
-}
-
-/// PostThreadMessageA と PostThreadMessageW の共通 (文字種 `encoding` と関数の名前 `api` はどちらか)。
-///
-/// # 契約
-/// - 拒む: 投函を測っていない番号、kome の失敗なら `End`
-/// - 後: 番号の範囲を外れれば ERROR_INVALID_PARAMETER。捨てる番号は、スレッドが無くても ERROR_INVALID_WINDOW_HANDLE で TRUE。このプロセスの番号 `id` のスレッドが無いか、メッセージの列をまだ持たなければ ERROR_INVALID_THREAD_ID で FALSE。他は PostMessageA の NULL 宛てと同じ規則で、そのスレッドへ hwnd が NULL のメッセージを投函する @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (id, message, wparam, lparam): (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    if message.0 > LAST_MESSAGE {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message.0, u64::from(wparam.0), sake_user32_core::message::signed(lparam.0)).map_err(|case| unsupported(api, case))?;
-    if rule == Posting::Dropped {
-        return super::imewnd::missing(ctx, 0, crate::imewnd::Answer(TRUE));
-    }
-    let Some(thread) = sake_user32_core::threadinfo::with_queue(ctx.core(), ctx.dll(), ctx.thread(), id.0) else {
-        return ctx.fail(WinError::INVALID_THREAD_ID, FALSE);
-    };
-    let wparam = match rule {
-        Posting::Queued { wparam } => wparam,
-        Posting::Failed(error) => return ctx.fail(error, FALSE),
-        Posting::Dropped => return Err(state("捨てる投函は先に答えた")),
-    };
-    enqueue::enqueue(ctx, thread, Hwnd(0), message.0, (wparam, sake_user32_core::message::signed(lparam.0)))
-}
-
-/// 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
-pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (Number,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    ensure_queue_in(ctx, at.thread)?;
-    let entry = queue(ctx.dll_mut(), at.thread)?;
-    entry.post_quit(code.0);
-    let wake = entry.wake;
-    ctx.raise_signal(wake)?;
-    Ok(Reply::Return(0))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。

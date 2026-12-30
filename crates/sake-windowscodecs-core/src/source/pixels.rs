@@ -9,6 +9,7 @@ use sake_image::{Container, Format, Rect};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
+use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{Buffer, asked, facts, framed};
@@ -17,8 +18,11 @@ use crate::grid::Grid;
 use crate::guestly::words_at;
 pub use crate::object::calls::State;
 
+mod guest;
 #[cfg(test)]
 mod tests;
+
+pub use guest::{Copying, Sizing, row_len, turned_out};
 
 /// 呼び出しの引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -38,7 +42,15 @@ pub struct Call {
 /// 殻への頼み。
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wanted {
-    /// ゲストの作った源の上の物と、ゲームの流れの絵なら、呼び出しの全体を行う。
+    /// ゲストの関数を呼ぶ。
+    Call(Invoke),
+    /// 中身を 0 にしたブロックを取る。
+    Alloc(u32),
+    /// 読んだ行を [`turned_out`] で写す。書けずに止まるときは、読みの置き場を返してから止まる。
+    Turn(Copying),
+    /// 向きの変換の読みの置き場を返す。
+    Free(u32),
+    /// 変換器・大きさの変換・写していないビットマップなど、ほかのゲストの作った源の上の物と、ゲームの流れの絵なら、呼び出しの全体を行う。
     Elsewhere(Call),
     /// 源の矩形の画素を作って、行の幅 `stride` の置き場 `out` に書く。
     Copy {
@@ -60,8 +72,12 @@ pub enum Wanted {
 pub enum Supplied {
     /// ほかで行う呼び出しではない。
     Own,
-    /// 画素を書いた。
-    Copied,
+    /// 画素を書いた。ブロックを返した。
+    Done,
+    /// 呼んだ関数の戻り。
+    Returned(Returned),
+    /// 取ったブロック (取れなければ `None`)。
+    Block(Option<u32>),
 }
 
 impl Ask for Wanted {
@@ -75,6 +91,18 @@ pub enum Next {
     Check(Call),
     /// 画素を書いた。
     Copied,
+    /// 源の方法の答えをそのまま返す。
+    Passed,
+    /// 源の大きさを聞いた。
+    Sized(Sizing),
+    /// 読みの置き場を取った。
+    Allocated(Copying),
+    /// 源の行を読んだ。
+    Read(Copying),
+    /// 読んだ行を写した。
+    Turned(Copying),
+    /// 読みの置き場を返した。
+    Freed(u32),
 }
 
 /// 引数を物の順に確かめ、画素を頼む。
@@ -112,10 +140,15 @@ impl Operation for CopyPixels {
     type Next = Next;
 
     /// # 契約
-    /// - 後: ほかで行う呼び出しかを先に殻に聞く @test(sake_windowscodecs_core::source::pixels::tests::the_rectangle_is_checked_before_copying)
-    fn start(_: State<'_>, (this, rect, stride, size, out): Self::Args) -> Result<Step<Wanted, Next>, Halt> {
+    /// - 拒む: 矩形を読めなければ access violation
+    /// - 後: ゲストの作った源の上の切り抜き・向きの変換・毎回読むビットマップは、源を呼んで写す。他は、ほかで行う呼び出しかを先に殻に聞く @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicview::the_default_host_matches_windows) @test(sake_windowscodecs_core::source::pixels::tests::the_rectangle_is_checked_before_copying)
+    fn start(mut state: State<'_>, (this, rect, stride, size, out): Self::Args) -> Result<Step<Wanted, Next>, Halt> {
         let call = Call { this: this.0, rect, stride: stride.0, size: size.0, out };
-        Ok(Step::Ask(Wanted::Elsewhere(call), Next::Check(call)))
+        match guest::started(&mut state, call) {
+            Ok(Some(step)) => Ok(step),
+            Ok(None) => Ok(Step::Ask(Wanted::Elsewhere(call), Next::Check(call))),
+            Err(stop) => stepped(Err(stop)),
+        }
     }
 
     /// # 契約
@@ -124,8 +157,14 @@ impl Operation for CopyPixels {
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Result<Step<Wanted, Next>, Halt> {
         match (next, supplied) {
             (Next::Check(call), Supplied::Own) => stepped(checked(&mut state, call)),
-            (Next::Copied, Supplied::Copied) => Ok(Step::Done(Answer::new(0))),
-            (Next::Check(_) | Next::Copied, Supplied::Own | Supplied::Copied) => Err(Halt::Broken(Broken::State("CopyPixels の頼みと違う答えが届いた"))),
+            (Next::Copied, Supplied::Done) => Ok(Step::Done(Answer::new(0))),
+            (Next::Passed, Supplied::Returned(returned)) => Ok(Step::Done(Answer::new(returned.value))),
+            (Next::Sized(sizing), Supplied::Returned(returned)) => stepped(guest::sized(&mut state, sizing, &returned)),
+            (Next::Allocated(copying), Supplied::Block(block)) => stepped(guest::allocated(&mut state, copying, block)),
+            (Next::Read(copying), Supplied::Returned(returned)) => stepped(guest::read_back(copying, &returned)),
+            (Next::Turned(copying), Supplied::Done) => stepped(guest::turned_next(&mut state, copying)),
+            (Next::Freed(value), Supplied::Done) => Ok(Step::Done(Answer::new(value))),
+            _ => Err(Halt::Broken(Broken::State("CopyPixels の頼みと違う答えが届いた"))),
         }
     }
 }
