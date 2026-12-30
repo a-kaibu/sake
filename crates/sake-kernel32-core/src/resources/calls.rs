@@ -68,7 +68,7 @@ fn based(images: &dyn Images, module: u32) -> u32 {
 
 /// 名前の引数の鍵。名前を読むのは関数の中で受けるので、読めなければ ERROR_INVALID_PARAMETER で FALSE
 /// (guest/rawptrk.golden の kernel と guarded)。
-fn read_key(state: &mut dyn Modules, width: Width, given: Va) -> Result<Result<Key, Answer>, Halt> {
+pub(super) fn read_key(state: &mut dyn Modules, width: Width, given: Va) -> Result<Result<Key, Answer>, Halt> {
     match key_at(state.guest(), (width, given.get()), Hash::Number) {
         Ok(key) => Ok(Ok(key)),
         Err(Halt::Fault(_)) => Ok(Err(Answer::fail(WinError::INVALID_PARAMETER, 0))),
