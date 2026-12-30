@@ -200,8 +200,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut between = String::from("struct Between {\n    float4 gl_Position : SV_Position;\n");
     let mut at = 0_usize;
     for variable in &passed {
-        between.push_str(&format!("    {} {} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
-        at = at.saturating_add(usize::from(variable.kind.registers()));
+        let (sized, elements) = match variable.length {
+            Some(length) => (format!("[{length}]"), usize::from(length)),
+            None => (String::new(), 1),
+        };
+        between.push_str(&format!("    {} {}{sized} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
+        at = at.saturating_add(usize::from(variable.kind.registers()).saturating_mul(elements));
     }
     between.push_str("};\n");
 

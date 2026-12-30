@@ -15789,6 +15789,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2varray"
+about = "配列の varying のゲスト (`guest/gl2varray.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniform"
 about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
 golden = true

@@ -31,14 +31,12 @@ impl Parser {
         let mut variable = self.declared(kind)?;
         variable.length = self.sized()?;
         if variable.length.is_some() {
-            // 段の間の配列は読まない。
             match storage {
-                Storage::Private => self.uninitialized(false)?,
+                Storage::Private | Storage::Varying => self.uninitialized(false)?,
                 Storage::Constant => self.uninitialized(true)?,
                 // 一様変数の初めの値は下で断る。
                 Storage::Uniform if kind == Kind::Sampler2D => return Err(Refused::Type),
                 Storage::Uniform => {}
-                Storage::Varying => return Err(Refused::Type),
                 Storage::Attribute => return Err(Refused::Invalid),
             }
         }
