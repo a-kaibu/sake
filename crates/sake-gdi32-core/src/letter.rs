@@ -3,16 +3,16 @@
 //! CI の Windows (guest/gdipstr.golden) で測った形の作り方は四つある。白黒 ([`Sized::solid`]) と濃さ ([`Sized::fine`]) は、命令を実行した輪郭を
 //! 一画素に 1 か 4 × 4 の標本で走査し、命令を実行しない白黒 ([`Sized::bare`]) は細い所も補わない。三色 ([`Sized::colored`]) は、命令を実行した輪郭を横に 6 の標本で走査する。
 
-use super::bytecode::Ppem;
-use super::cleartype::{self, Dropout, Point};
-use super::glyphform::raster;
-use super::strike::{Dots, StrikeError};
-use super::sysface::{Face, FontFile, Hinted};
-use sake_gdi32_core::letters::{self, Advance, Corner, Raster};
+use sake_font::bytecode::Ppem;
+use sake_font::cleartype::{self, Dropout, Point};
+use crate::glyphform::raster;
+use sake_font::strike::{Dots, StrikeError};
+use sake_font::sysface::{Face, FontFile, Hinted};
+use crate::letters::{self, Advance, Corner, Raster};
 use sake_geom::Point as Spot;
 use sake_num::{Absent, OrAbsent as _};
 
-pub use sake_gdi32_core::letters::{ACROSS, Depth, FINE, POINT, Row, plate};
+pub use crate::letters::{ACROSS, Depth, FINE, POINT, Row, plate};
 
 /// 画素の境に置く字。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -278,3 +278,6 @@ fn leaned(slanted: bool, point: Point) -> Point {
     let moved = letters::leaned(Spot { x: point.x, y: point.y });
     Point { x: moved.x, y: moved.y, on: point.on }
 }
+
+#[cfg(test)]
+mod tests;

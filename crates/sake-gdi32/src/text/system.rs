@@ -438,7 +438,7 @@ impl Sized<'_> {
     /// - 拒む: 面の対応 (cmap) に無ければ `MissingGlyph`
     /// - 後: cmap のグリフの番号 @test(the_pgothic_advances_follow_hmtx)
     pub(super) fn glyph(&self, code: u32) -> Result<u16, SystemError> {
-        glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)
+        self.face.glyph_of(code).ok_or(SystemError::MissingGlyph)
     }
 
     /// em の単位の幅 `units` の画素の数。等幅の面の、平均の幅の 2 倍の幅 (全角) は、`doubled` なら平均の幅の画素の数の 2 倍。太字の合成は [`Sized::emboldened`]。
@@ -571,20 +571,6 @@ pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code
 /// - 後: `ppem` が `linear` より小さければ真 @kani(gdi_system_hinted) @test(sake::guests japan::kanawidth::the_japanese_host_matches_windows)
 pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
     ppem < u32::from(linear)
-}
-
-/// 面 `face` の文字 `code` のグリフの番号 (対応の並びは符号位置の順なので、半分ずつ狭めて探す)。
-///
-/// # 契約
-/// - 拒む: 文字が面の対応に無ければ `None`
-/// - 後: 対応の並びのその文字のグリフ @test(the_binary_search_finds_what_a_scan_finds)
-#[must_use]
-pub fn glyph_of(face: &Face, code: u32) -> Option<u16> {
-    let at = face.cmap.partition_point(|(have, _)| *have < code);
-    match face.cmap.get(at) {
-        Some((have, glyph)) if *have == code => Some(*glyph),
-        Some(_) | None => None,
-    }
 }
 
 pub(super) use sake_gdi32_core::smooth::CLEARTYPE_QUALITIES;

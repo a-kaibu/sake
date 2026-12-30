@@ -26,6 +26,7 @@ sake-winapi.workspace = true
 sake-tablegen.workspace = true
 
 [dev-dependencies]
+sake-testkit.workspace = true
 proptest.workspace = true
 
 [lints]
