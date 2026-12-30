@@ -6,11 +6,13 @@ use kome::{Instant, ObjectId, SignalMode, SignalSpec, ThreadId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Handle, Hwnd, WaveOut};
+use sake_winapi::portable::{Portable, WaveHeaderAt};
+use sake_winapi::word::Word;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
 
 use super::control::{BreakLoop, Close, Pause, Playing, Reset, Restart, Waiting};
-use super::effects::{Asked, Effect, Notice, WOM_CLOSE, WOM_DONE, advance, callback, deliver};
+use super::effects::{Asked, Effect, Notice, WOM_CLOSE, WOM_DONE, advance, arguments, callback, deliver};
 use super::header::{DONE, IN_QUEUE, PREPARED};
 use super::headers::{UnprepareHeader, Write, wave_out_prepare_header};
 use super::open::{Notify, Route};
@@ -51,7 +53,7 @@ impl Setup {
         let (service, wake) = ids();
         let mut waves = BTreeMap::new();
         for (handle, closed) in [(OPEN, false), (CLOSED, true)] {
-            waves.insert(handle, Wave { device: Device::new(pcm()), route: Route::Device, notify, service, wake, calls: VecDeque::new(), closed });
+            waves.insert(handle, Wave { device: Device::new(pcm()), route: Route::Device, notify, service, wake, calls: VecDeque::new(), closed, width: Word::Narrow });
         }
         Self { window: Window::default(), waves, loudness: Loudness::default(), now: Instant::ZERO }
     }
@@ -71,7 +73,7 @@ impl Setup {
 
     fn write(&mut self, len: u32) -> Step<Asked, Waiting> {
         self.header(len, PREPARED);
-        Write::start(self.view(), (WaveOut(OPEN), Va::new(HEADER), DataLength(32))).unwrap()
+        Write::start(self.view(), (WaveOut(OPEN), WaveHeaderAt::narrow(Va::new(HEADER)), DataLength(32))).unwrap()
     }
 
     fn wave(&self) -> &Wave {
@@ -105,7 +107,7 @@ fn notifies() -> impl Strategy<Value = Notify> {
         any::<u32>().prop_map(|handle| Notify::Event(Handle(handle))),
         any::<u32>().prop_map(|hwnd| Notify::Window(Hwnd(hwnd))),
         any::<u32>().prop_map(Notify::Thread),
-        (1..u32::MAX, any::<u32>()).prop_map(|(proc_addr, instance)| Notify::Function { proc_addr, instance }),
+        (1..u32::MAX, any::<u64>()).prop_map(|(proc_addr, instance)| Notify::Function { proc_addr, instance }),
     ]
 }
 
@@ -130,13 +132,15 @@ proptest! {
     }
 
     #[test]
-    fn prop_the_callback_takes_the_notice(proc_addr in any::<u32>(), instance in any::<u32>(), message in any::<u32>(), handle in any::<u32>(), param in any::<u32>()) {
+    fn prop_the_callback_takes_the_notice(proc_addr in any::<u32>(), instance in any::<u64>(), message in any::<u32>(), handle in any::<u32>(), param in any::<u32>()) {
         let notice = Notice { message, handle, param };
         prop_assert_eq!(callback(Notify::Event(Handle(proc_addr)), notice), None);
         let invoke = callback(Notify::Function { proc_addr, instance }, notice).unwrap();
-        let args = [handle, message, instance, param, 0].map(sake_winapi::invoke::Argument::Value).to_vec();
+        let [handle, message, param, zero] = [handle, message, param, 0].map(sake_winapi::invoke::Argument::Value);
+        let args = vec![handle, message, sake_winapi::invoke::Argument::LongPtr(instance), param, zero];
         prop_assert_eq!(invoke.target, proc_addr);
-        prop_assert_eq!(invoke.args, args);
+        prop_assert_eq!(&invoke.args, &args);
+        prop_assert_eq!(arguments(notice, instance), args);
     }
 
     #[test]
@@ -179,7 +183,7 @@ proptest! {
     #[test]
     fn prop_functions_refuse_an_unopened_device(handle in prop_oneof![Just(CLOSED), Just(0u32), 0x200u32..0x300]) {
         let mut setup = Setup::new(Notify::Nothing);
-        let (at, size) = (Va::new(HEADER), DataLength(32));
+        let (at, size) = (WaveHeaderAt::narrow(Va::new(HEADER)), DataLength(32));
         let refused = Step::Done(sake_winapi::step::Answer::new(5));
         prop_assert_eq!(Close::start(setup.view(), (WaveOut(handle),)).unwrap(), refused.clone());
         prop_assert_eq!(Pause::start(setup.view(), (WaveOut(handle),)).unwrap(), refused.clone());
@@ -227,7 +231,7 @@ proptest! {
         let flags = flags & DONE;
         let mut setup = Setup::new(Notify::Nothing);
         setup.header(64, flags);
-        let args = (WaveOut(OPEN), Va::new(HEADER), DataLength(32));
+        let args = (WaveOut(OPEN), WaveHeaderAt::narrow(Va::new(HEADER)), DataLength(32));
         prop_assert_eq!(wave_out_prepare_header(setup.view(), args).unwrap().value, 0);
         prop_assert_eq!(setup.word(HEADER.checked_add(16).unwrap()), flags | PREPARED);
         let step = UnprepareHeader::start(setup.view(), args).unwrap();
@@ -239,7 +243,7 @@ proptest! {
     fn prop_writing_queues_prepared_buffers(frames in frames()) {
         let mut setup = Setup::new(Notify::Nothing);
         setup.header(frames.checked_mul(2).unwrap(), 0);
-        let args = (WaveOut(OPEN), Va::new(HEADER), DataLength(32));
+        let args = (WaveOut(OPEN), WaveHeaderAt::narrow(Va::new(HEADER)), DataLength(32));
         prop_assert_eq!(Write::start(setup.view(), args).unwrap(), Step::Done(sake_winapi::step::Answer::new(34)));
         let step = setup.write(frames.checked_mul(2).unwrap());
         let (value, effects, _) = finish::<Write>(&mut setup, step);
@@ -260,5 +264,18 @@ proptest! {
         prop_assert_eq!(finish::<GetPosition>(&mut setup, step).0, 0);
         prop_assert_eq!(setup.word(TIME), 4);
         prop_assert_eq!(u64::from(setup.word(TIME.checked_add(4).unwrap())), u64::from(len).min(millis.checked_mul(16).unwrap()));
+    }
+}
+
+proptest! {
+    #[test]
+    fn prop_the_wide_header_keeps_its_flags_behind_the_pointers(flags in 0u32..2) {
+        let mut setup = Setup::new(Notify::Nothing);
+        let wave = setup.waves.get_mut(&OPEN).unwrap();
+        wave.width = Word::Wide;
+        Guest::sole(&mut setup.window).write_words(Va::new(HEADER), &[DATA, 0, 64, 0, 0, 0, flags, 0, 0, 0, 0, 0]).unwrap();
+        let header = WaveHeaderAt::from_slot(u64::from(HEADER), Word::Wide).unwrap();
+        prop_assert_eq!(wave_out_prepare_header(setup.view(), (WaveOut(OPEN), header, DataLength(48))).unwrap().value, 0);
+        prop_assert_eq!(setup.word(HEADER.checked_add(24).unwrap()), flags | PREPARED);
     }
 }

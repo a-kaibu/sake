@@ -64,6 +64,11 @@ impl Carry<Winmm> for Asked {
     }
 }
 
+/// 通知の手続きの引数 (`[HWAVEOUT, メッセージ, param1]` と番地の幅の dwInstance)。
+fn callback_args([handle, message, param]: [u32; 3], instance: u64) -> Vec<Arg> {
+    vec![Arg::Value(handle), Arg::Value(message), Arg::Exact(instance), Arg::Value(param), Arg::Value(0)]
+}
+
 /// 開いた・閉じたの通知 (呼んだスレッドで、関数から戻る前に届ける)。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) -> Result<Reply, End> {
@@ -71,7 +76,7 @@ pub(super) fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) 
     let notice = Notice { message, handle, param: 0 };
     match notify {
         Notify::Function { proc_addr, instance } => {
-            let args = [handle, message, instance, 0, 0].map(Arg::Value).to_vec();
+            let args = callback_args([handle, message, 0], instance);
             Ok(Reply::Call(Callback { target: proc_addr, args, then: Then::Value(MMSYSERR_NOERROR) }))
         }
         Notify::Nothing | Notify::Event(_) | Notify::Window(_) | Notify::Thread(_) => {
@@ -108,7 +113,7 @@ pub fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
         let wave = winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
         if let (Some((message, param)), Notify::Function { proc_addr, instance }) = (wave.calls.front().copied(), wave.notify) {
             wave.calls.pop_front();
-            let args = [handle, message, instance, param, 0].map(Arg::Value).to_vec();
+            let args = callback_args([handle, message, param], instance);
             return Ok(Reply::Call(Callback { target: proc_addr, args, then: Then::Service }));
         }
         if wave.closed {
