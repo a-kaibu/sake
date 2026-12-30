@@ -56,9 +56,9 @@ fn gl_array_places() {
     assert!(1 <= track.len() && track.len() <= 32);
 }
 
-/// まとめた並びは、テクスチャの座標・色・法線・位置が隙間なく並び、渡さない間は全体の大きさになる。
+/// まとめた並びは、テクスチャの座標・色・法線・位置が隙間なく並び、渡さない間は全体の大きさになる。巻き戻しの回数は汎用の属性の数 (16) の比較の分。
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(17)]
 fn gl_array_weaves() {
     let (form, at): (u32, u32) = kani::any();
     let mut arrays = Arrays::START;

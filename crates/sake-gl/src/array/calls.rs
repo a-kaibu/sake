@@ -5,7 +5,7 @@ use sake_mem::guest::Va;
 use sake_winapi::args::{GlBits, GlEnum, GlInt};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Array, PlaceName, Shape, Woven};
+use super::{Array, PlaceName, Pointing, Shape, Woven};
 use crate::cases::GlCase;
 use crate::context::Context;
 use crate::error::GlError;
@@ -160,4 +160,29 @@ pub fn get_pointerv(mut state: View<'_>, (GlEnum(name), out): (GlEnum, Va)) -> R
         PlaceName::new(name).map(|name| context.arrays.place(name)).ok_or(GlError::InvalidEnum)
     });
     state.put(out, place.map(|place| place.to_le_bytes().to_vec()))
+}
+
+/// `glVertexAttribPointer(index, size, type, normalized, stride, pointer)`。
+///
+/// # 契約
+/// - 後: [`crate::array::Arrays::point_attribute`] @test(sake-gl array::calls::tests::attribute_arrays_are_kept)
+pub fn vertex_attrib_pointer(mut state: View<'_>, (index, GlInt(size), GlEnum(kind), normalized, GlInt(stride), at): (GlEnum, GlInt, GlEnum, GlEnum, GlInt, Va)) -> Result<Answer, Halt> {
+    let pointing = Pointing { index: index.0, shape: Shape { size, kind, stride }, normalized: normalized.0.to_le_bytes()[0] != 0 };
+    state.tell(|context| context.arrays.point_attribute(pointing, at.get()))
+}
+
+/// `glEnableVertexAttribArray(index)`。
+///
+/// # 契約
+/// - 後: [`crate::array::Arrays::enable_attribute`] @test(sake-gl array::calls::tests::attribute_arrays_are_kept)
+pub fn enable_vertex_attrib_array(mut state: View<'_>, (GlEnum(index),): (GlEnum,)) -> Result<Answer, Halt> {
+    state.tell(|context| context.arrays.enable_attribute(index, true))
+}
+
+/// `glDisableVertexAttribArray(index)`。
+///
+/// # 契約
+/// - 後: [`crate::array::Arrays::enable_attribute`] @test(sake-gl array::calls::tests::attribute_arrays_are_kept)
+pub fn disable_vertex_attrib_array(mut state: View<'_>, (GlEnum(index),): (GlEnum,)) -> Result<Answer, Halt> {
+    state.tell(|context| context.arrays.enable_attribute(index, false))
 }
