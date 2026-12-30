@@ -7,7 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
 use super::{Asked, Described, Listed, Made, Rejected, State, StopCollections, described, get_buffer_precision, get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1};
-use crate::tests::{process, words};
+use crate::tests::words;
 
 /// 番地 1 にだけ並びがある。
 struct One;
@@ -26,16 +26,16 @@ proptest! {
     #[test]
     fn colors_are_listed(count in 0u32..4) {
         let mut memory: BTreeMap<u32, u8> = (0x100..0x180).map(|at| (at, 0)).collect();
-        let listed = |memory: &mut BTreeMap<u32, u8>, call: fn(Listed<'_>, (ComObject, Va, DataLength)) -> _| call(Listed { collections: &One, guest: Guest::new(memory, process()) }, (ComObject(1), Va::new(0x100), DataLength(count)));
+        let listed = |memory: &mut BTreeMap<u32, u8>, call: fn(Listed<'_>, (ComObject, Va, DataLength)) -> _| call(Listed { collections: &One, guest: Guest::sole(memory) }, (ComObject(1), Va::new(0x100), DataLength(count)));
         let held = count.min(2).wrapping_mul(5);
         for call in [get_gradient_stops, get_gradient_stops1] {
             prop_assert_eq!(listed(&mut memory, call), Ok(Answer::new(0)));
             prop_assert_eq!(words(&mut memory, 0x100, held), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].into_iter().zip(0..held).map(|(word, _)| word).collect::<Vec<u32>>());
         }
-        let mut values = |this| get_gradient_stop_count(Listed { collections: &One, guest: Guest::new(&mut memory, process()) }, (ComObject(this),));
+        let mut values = |this| get_gradient_stop_count(Listed { collections: &One, guest: Guest::sole(&mut memory) }, (ComObject(this),));
         prop_assert_eq!(values(1), Ok(Answer::new(2)));
         prop_assert!(values(2).is_err());
-        prop_assert_eq!(get_extend_mode(Listed { collections: &One, guest: Guest::new(&mut memory, process()) }, (ComObject(1),)), Ok(Answer::new(2)));
+        prop_assert_eq!(get_extend_mode(Listed { collections: &One, guest: Guest::sole(&mut memory) }, (ComObject(1),)), Ok(Answer::new(2)));
     }
 
     #[test]

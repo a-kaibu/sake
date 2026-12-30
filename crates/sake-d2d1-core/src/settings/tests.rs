@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
 use super::*;
-use crate::tests::{process, put as place, words as read};
+use crate::tests::{put as place, words as read};
 
 /// 番地 1 は装置、2 は描画先。
 struct Held {
@@ -44,7 +44,7 @@ fn world(bitmap: Option<u32>) -> World {
 
 impl World {
     fn settings(&mut self) -> Settings<'_> {
-        Settings { devices: &mut self.held, guest: Guest::new(&mut self.memory, process()) }
+        Settings { devices: &mut self.held, guest: Guest::sole(&mut self.memory) }
     }
 }
 
