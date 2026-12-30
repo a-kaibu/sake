@@ -1,8 +1,5 @@
 //! 色空間の関数の性質の試験。
 
-use std::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_winapi::args::{DataLength, Hcolorspace, Hdc};
@@ -81,10 +78,6 @@ impl Spaces for Table {
     }
 }
 
-fn process() -> ProcessId {
-    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
-}
-
 fn zeroed(len: u32) -> BTreeMap<u32, u8> {
     (0..len).map(|offset| (AT.wrapping_add(offset), 0)).collect()
 }
@@ -97,10 +90,10 @@ fn round_trip(wide: bool) -> Result<(), Halt> {
     let at = Va::new(AT);
     let handle = Hcolorspace(STANDARD.0);
     let args = (handle, at, DataLength(length));
-    let colors = Colors { spaces: &mut table, guest: Guest::new(&mut memory, process()) };
+    let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
     let answer = if wide { calls::get_log_color_space_w(colors, args)? } else { calls::get_log_color_space_a(colors, args)? };
     assert_eq!((answer.value, answer.error), (1, Some(WinError::FILE_NOT_FOUND)));
-    let colors = Colors { spaces: &mut table, guest: Guest::new(&mut memory, process()) };
+    let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
     let made = if wide { calls::create_color_space_w(colors, (at,))? } else { calls::create_color_space_a(colors, (at,))? };
     // 名前は一度求めたので、最後のエラーは変わらない。
     assert_eq!(made.error, None);
@@ -132,7 +125,7 @@ proptest! {
         let mut table = Table::fresh();
         let mut memory = zeroed(0x300);
         let args = (Hcolorspace(STANDARD.0), Va::new(AT), DataLength(size));
-        let colors = Colors { spaces: &mut table, guest: Guest::new(&mut memory, process()) };
+        let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
         let answer = if wide { calls::get_log_color_space_w(colors, args) } else { calls::get_log_color_space_a(colors, args) };
         let answer = answer.map_err(|_| TestCaseError::fail("書けなかった"))?;
         let wrote = memory.values().any(|byte| *byte != 0);
@@ -151,18 +144,18 @@ proptest! {
         let made = table.add_space(ColorSpace::STANDARD).map_or_default(|handle| handle.0);
         let mut memory = zeroed(4);
         if !keep {
-            let colors = Colors { spaces: &mut table, guest: Guest::new(&mut memory, process()) };
+            let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
             let gone = calls::delete_color_space(colors, (Hcolorspace(made),)).map_err(|_| TestCaseError::fail("消せなかった"))?;
             prop_assert_eq!(gone.value, 1);
         }
-        let colors = Colors { spaces: &mut table, guest: Guest::new(&mut memory, process()) };
+        let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
         let set = calls::set_color_space(colors, (Hdc(dc), Hcolorspace(made)));
         match (dc, keep) {
             (0, _) => prop_assert_eq!(set.map(|answer| answer.error).ok(), Some(Some(WinError::INVALID_HANDLE))),
             (_, false) => prop_assert_eq!(set.map(|answer| answer.value).ok(), Some(0)),
             (2, true) => {
                 prop_assert_eq!(set.map(|answer| answer.value).ok(), Some(STANDARD.0));
-                let colors = Colors { spaces: &mut table, guest: Guest::new(&mut memory, process()) };
+                let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
                 let now = calls::get_color_space(colors, (Hdc(dc),)).map(|answer| answer.value);
                 prop_assert_eq!(now.ok(), Some(made));
                 prop_assert_eq!(calls::choose(&mut table, Selection { dc: DC, space: STANDARD }).map(|answer| answer.value).ok(), Some(made));

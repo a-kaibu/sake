@@ -1,12 +1,9 @@
 //! 処理の関数の試験の、呼ぶ側: 一つの文脈と、番地の表にしたゲストのメモリ。
 
-use kome::{InstanceId, ProcessId};
 use sake_geom::Size;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
-
-use std::num::NonZeroU32;
 
 use super::View;
 use crate::context::Context;
@@ -27,7 +24,7 @@ impl Host {
     }
 
     pub(crate) fn view(&mut self) -> View<'_> {
-        View { current: Some((&mut self.context, &mut self.shared)), guest: Guest::new(&mut self.memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        View { current: Some((&mut self.context, &mut self.shared)), guest: Guest::sole(&mut self.memory) }
     }
 
     /// 番地 `at` から `bytes` を置く。

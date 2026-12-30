@@ -1,8 +1,5 @@
 //! 資源の方法を、装置・テクスチャ・段・面を持つ小さな表で動かす。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength, Flags, Number};
@@ -82,7 +79,7 @@ impl<K> World<K> {
     }
 
     pub(crate) fn lent(&mut self) -> Resourcing<'_, K> {
-        Resourcing { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+        Resourcing { objects: &mut self.objects, guest: Guest::sole(&mut self.env) }
     }
 
     /// `at` から `length` バイトの 0 を足す。
@@ -102,7 +99,7 @@ impl<K> World<K> {
     }
 
     fn word(&mut self, at: u32) -> u32 {
-        u32::from_le_bytes(self.lent().guest.read(Va::new(at)).expect("読める番地"))
+        crate::testing::word(self.lent().guest, at)
     }
 
     /// `from` からの `N` 語。

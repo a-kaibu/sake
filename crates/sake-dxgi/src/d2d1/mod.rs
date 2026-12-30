@@ -14,7 +14,7 @@ use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
+use sake_vector::{blend, color, cover, figure, form, image, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
 mod brush;
 pub mod cases {

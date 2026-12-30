@@ -68,7 +68,7 @@ pub fn child_by_id(windows: &Windows, parent: Hwnd, id: u32) -> Option<Hwnd> {
 
 impl Items<'_> {
     /// 表に無いウィンドウの答え。
-    fn missing(&self, hwnd: Hwnd, value: u32) -> Result<Answer, Halt> {
+    pub(crate) fn missing(&self, hwnd: Hwnd, value: u32) -> Result<Answer, Halt> {
         let error = stray::absent(self.handles, hwnd).map_err(|case| Halt::Refused(case.into()))?;
         Ok(Answer::fail(error, value))
     }
@@ -81,16 +81,24 @@ impl Items<'_> {
         }
     }
 
-    /// 親 `hwnd` の番号 `id` の、呼んだスレッドの子。無ければ `value` を返す答え。
-    fn item(&self, hwnd: Hwnd, id: Number, value: u32) -> Result<Result<Hwnd, Answer>, Halt> {
+    /// 親 `hwnd` の番号 `id` の子。無ければ `value` を返す答え。
+    pub(crate) fn item_of_any_thread(&self, hwnd: Hwnd, id: Number, value: u32) -> Result<Result<Hwnd, Answer>, Halt> {
         if !self.windows.contains_key(&hwnd) {
             return self.missing(hwnd, value).map(Err);
         }
-        let Some(child) = child_by_id(self.windows, hwnd, id.0) else {
-            return Ok(Err(Answer::fail(WinError::CONTROL_ID_NOT_FOUND, value)));
-        };
-        self.own(child)?;
-        Ok(Ok(child))
+        Ok(match child_by_id(self.windows, hwnd, id.0) {
+            Some(child) => Ok(child),
+            None => Err(Answer::fail(WinError::CONTROL_ID_NOT_FOUND, value)),
+        })
+    }
+
+    /// 親 `hwnd` の番号 `id` の、呼んだスレッドの子。無ければ `value` を返す答え。
+    fn item(&self, hwnd: Hwnd, id: Number, value: u32) -> Result<Result<Hwnd, Answer>, Halt> {
+        let found = self.item_of_any_thread(hwnd, id, value)?;
+        if let Ok(child) = found {
+            self.own(child)?;
+        }
+        Ok(found)
     }
 }
 

@@ -6,6 +6,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::collections::{Fonts, number};
 use crate::fonts::Word;
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 
