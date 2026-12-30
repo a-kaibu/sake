@@ -1,6 +1,6 @@
 //! d3dx9 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// d3dx9 の、扱わない使い方。
     D3dx9Case {
         DefinesOrInclude = "NULL でない定義の列か取り込みの口",
