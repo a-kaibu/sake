@@ -243,6 +243,22 @@ jobs:
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+      - name: 変更した GPU 照合を実行
+        if: github.event_name == 'pull_request' && matrix.share == 1
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # checkout の depth=2 は PR の合流コミットと両親を取る。別の木を黙って照合しない。
+          test "$(git rev-parse HEAD^1)" = "$PR_BASE"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          if git diff --quiet "$PR_BASE" HEAD -- crates/sake-raster/src/shading/wgsl/tests/differential.rs node/gpu.mjs; then
+            exit 0
+          else
+            code=$?
+            test "$code" = 1
+          fi
+          sake-ci gpu
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main' && matrix.share == 1"
         with:
