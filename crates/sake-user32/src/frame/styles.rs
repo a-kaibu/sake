@@ -4,7 +4,7 @@
 mod proofs;
 
 use sake_user32_core::template::Styles;
-use super::{CAPTIONED_POPUP, CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
+use super::{CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
 use crate::cases::User32Case;
 use sake_geom::Size;
 
@@ -28,15 +28,6 @@ pub const fn overlapped_style(style: u32) -> Option<u32> {
         return None;
     }
     Some(style)
-}
-
-/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。
-///
-/// # 契約
-/// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が `CAPTIONED_POPUP` なら真 @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
-#[must_use]
-pub const fn is_captioned_popup(style: u32) -> bool {
-    style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
 }
 
 /// WS_VISIBLE で作るポップアップの、測った形。

@@ -27,11 +27,13 @@ use crate::pipe::table::types::{Asked, LinkKey, Quiet};
 use crate::ports::{Packet, PortKey};
 
 /// 偽の呼び出しの文脈。
-struct Desk {
-    flow: Flow,
+pub(crate) struct Desk {
+    pub(crate) flow: Flow,
     sheet: Sheets,
-    handles: BTreeMap<u32, Object>,
+    pub(crate) handles: BTreeMap<u32, Object>,
     thread: u32,
+    /// 名前を開く関数の読むメモリ。
+    pub(crate) text: crate::testing::Bytes,
 }
 
 const SERVER: u32 = 4;
@@ -39,11 +41,11 @@ const CLIENT: u32 = 8;
 const NUL: u32 = 12;
 
 impl Desk {
-    fn new(width: Word) -> (Self, EndKey, EndKey, LinkKey) {
+    pub(crate) fn new(width: Word) -> (Self, EndKey, EndKey, LinkKey) {
         let mut flow = Flow::new();
         let (key, server, client) = flow.joined();
         let handles = [(SERVER, Object::Pipe(server)), (CLIENT, Object::Pipe(client)), (NUL, Object::Null)].into_iter().collect();
-        (Self { flow, sheet: Sheets::new(width), handles, thread: 1 }, server, client, key)
+        (Self { flow, sheet: Sheets::new(width), handles, thread: 1, text: crate::testing::Bytes::default() }, server, client, key)
     }
 }
 

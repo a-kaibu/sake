@@ -10,8 +10,8 @@ use sake_winapi::step::{Answer, Ask, Halt, Step};
 use crate::canvases::Target;
 use crate::canvases::clips::Targets;
 use crate::made::Factories;
-use crate::cases::{D2d1Case, E_INVALIDARG};
-use crate::drawing::{put, refused};
+use crate::cases::D2d1Case;
+use crate::drawing::{hresult, put, refused};
 use crate::surface::Shared;
 use crate::{Refused, made::S_OK};
 
@@ -25,10 +25,6 @@ pub use making::{CreateBitmapFromSurface, CreateOwnBitmap, GetSurface};
 pub use retargeting::SetTarget;
 pub use straight::{CreateContextAlone, CreateSurfaceTarget};
 
-/// E_OUTOFMEMORY。
-const E_OUTOFMEMORY: u32 = 0x8007_000E;
-/// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
-const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 
 /// 描画先と、装置の物。
 pub trait Surfaces: Targets + Factories {
@@ -217,12 +213,7 @@ const fn done(code: u32) -> Stepped {
 
 /// NULL を書いて、作れない理由の HRESULT を答える。
 fn turned_down(surfacing: &mut Surfacing<'_>, out: u32, why: Refused) -> Stepped {
-    let code = match why {
-        Refused::Argument => E_INVALIDARG,
-        Refused::PixelFormat => UNSUPPORTED_FORMAT,
-        Refused::Memory => E_OUTOFMEMORY,
-        Refused::Unmeasured(what) => return Err(refused(D2d1Case::from(what))),
-    };
+    let code = hresult(why)?;
     put(&mut surfacing.guest, Va::new(out), &[0])?;
     done(code)
 }

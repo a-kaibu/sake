@@ -5,17 +5,13 @@
 use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
 use sake_save::Save;
 use super::D2d1;
-use super::object::{Object, answering, create, given};
+use super::object::{Object, answering, create};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
-use sake_d2d1_core::Refused;
 pub(super) use sake_vector::form::DPI;
 
 
@@ -34,40 +30,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: どのビットも変えない @kani(d2d_values_are_kept)
 pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
-}
-
-/// 作れなかった答え: 出力先 `out` に NULL を書き、`failure` を返す。
-///
-/// # 契約
-/// - 拒む: NULL の出力先は `NullPointer`
-/// - 後: 書ければ `failure`、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, u32) -> Result<Reply, End>)]
-pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, failure: u32) -> Result<Reply, End> {
-    given(api, &[out])?;
-    Ok(Reply::after(ctx.write_or_raise(out, &0_u32.to_le_bytes())?, Reply::Return(failure)))
-}
-
-/// E_OUTOFMEMORY。
-const E_OUTOFMEMORY: u32 = 0x8007_000E;
-
-/// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
-const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
-
-/// core の判定が作れないと言った理由 `why` で答える。
-///
-/// # 契約
-/// - 拒む: 測っていない組か、`out` が NULL なら `End`
-/// - 後: `out` に NULL を書き、理由の HRESULT @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 失敗: 変えない ctx
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Refused) -> Result<Reply, End>)]
-pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, why: Refused) -> Result<Reply, End> {
-    let failure = match why {
-        Refused::Argument => E_INVALIDARG,
-        Refused::PixelFormat => UNSUPPORTED_FORMAT,
-        Refused::Memory => E_OUTOFMEMORY,
-        Refused::Unmeasured(what) => return Err(unsupported(api, D2d1Case::from(what))),
-    };
-    refuse(ctx, api, out, failure)
 }
 
 /// D2D1CreateFactory の借りる状態。

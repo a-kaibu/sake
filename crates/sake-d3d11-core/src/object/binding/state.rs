@@ -31,7 +31,7 @@ fn replace(mut binding: Binding<'_>, context: Id, slot: Slot, new: Option<Id>) -
 /// 混ぜ方の状態と係数と覆いを書く。
 fn blend(binding: Binding<'_>, (this, out, factor, mask): (ComObject, Va, Va, Va), shown: Shown) -> Got {
     let context = lookup::context(binding.objects, this.0)?;
-    let places = single(&binding, context, Slot::Blend, out)?;
+    let places = single(&binding, context, Slot::Blend, out, shown)?;
     let pipeline = lookup::pipeline(binding.objects, context)?;
     let mut after = Vec::new();
     if factor.get() != 0 {
@@ -40,23 +40,23 @@ fn blend(binding: Binding<'_>, (this, out, factor, mask): (ComObject, Va, Va, Va
     if mask.get() != 0 {
         after.push((mask, pipeline.mask.to_le_bytes().to_vec()));
     }
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// 深さの試し方の状態とステンシルの基準を書く。
 fn depth(binding: Binding<'_>, (this, out, reference): (ComObject, Va, Va), shown: Shown) -> Got {
     let context = lookup::context(binding.objects, this.0)?;
-    let places = single(&binding, context, Slot::DepthState, out)?;
+    let places = single(&binding, context, Slot::DepthState, out, shown)?;
     let known = lookup::pipeline(binding.objects, context)?.reference;
     let after = if reference.get() == 0 { Vec::new() } else { vec![(reference, known.to_le_bytes().to_vec())] };
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// 塗り方の状態を書く。
 fn raster(binding: Binding<'_>, (this, out): (ComObject, Va), shown: Shown) -> Got {
     let context = lookup::context(binding.objects, this.0)?;
-    let places = single(&binding, context, Slot::Raster, out)?;
-    pour(binding, places, shown, Vec::new())
+    let places = single(&binding, context, Slot::Raster, out, shown)?;
+    pour(binding, places, Vec::new())
 }
 
 /// ID3D11DeviceContext::OMSetBlendState。

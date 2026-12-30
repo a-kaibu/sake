@@ -11,13 +11,11 @@ use sake::win::ctx::Ctx;
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::formats::support;
 use sake_d3d11_core::ten::after_ten;
-use super::bind::{om_get_render_targets, pointers};
+use super::bind::{pointers};
 use super::query::get_predication;
 use super::formats::{check_multisample_quality_levels, write_support};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 use crate::dxgi::object::{face, put, put_words};
-mod state;
-pub(super) use state::*;
 
 /// 出力先 `out` の `count` 個のポインタ (NULL の出力先は無いもの) を、面 `shown` の番地に差し替える。
 ///

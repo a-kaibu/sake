@@ -198,4 +198,35 @@ proptest! {
         prop_assert!(GetVertexBuffers::start(world.view(&mut bound), strides).is_ok());
         prop_assert_eq!(words(&bound), vec![BOUND]);
     }
+
+    #[test]
+    fn clearing_drops_everything_bound(slot in 0u32..14) {
+        let mut world = World::new();
+        let held = world.buffer(BOUND, 4, 0);
+        let mut bound = memory(BOUND);
+        prop_assert!(SetConstantBuffers::<Vertex>::start(world.view(&mut bound), one(slot)).is_ok());
+        let done = ClearState::start(world.view(&mut bound), (ComObject(CONTEXT),));
+        let dropped = matches!(done, Ok(Step::Ask(Dropping(ref ids), Dropped)) if ids == &[held]);
+        prop_assert!(dropped);
+        prop_assert_eq!(world.at(Slot::Constants(Stage::Vertex, slot)), None);
+    }
+
+    #[test]
+    fn targets_are_handed_out_before_depth(count in 1u32..8) {
+        let mut world = World::new();
+        let held = world.buffer(BOUND, 4, 0);
+        let context = world.context;
+        let mut unused = memory(0);
+        let exchanged = lookup::pipeline_mut(world.view(&mut unused).objects, &mut None, context).expect("文脈").exchange(Slot::Depth, Some(held));
+        prop_assert_eq!(exchanged.held, Some(held));
+        let mut memory = memory(0);
+        let depth = Va::new(OUT.wrapping_add(64));
+        let asked = GetRenderTargets::start(world.view(&mut memory), (ComObject(CONTEXT), DataLength(count), Va::new(OUT), depth));
+        let Ok(Step::Ask(Making { which: Which::Known(known), face: Face::Main, then: None }, _)) = asked else {
+            return Err(TestCaseError::fail("面を頼む"));
+        };
+        prop_assert_eq!(known, held);
+        let zeros: Vec<u32> = (0..count).map(|_| 0).collect();
+        prop_assert_eq!(words(&memory), zeros);
+    }
 }

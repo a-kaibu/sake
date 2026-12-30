@@ -21,7 +21,8 @@ use crate::mapping::backed::{USER_MAPPED_FILE, held};
 use crate::folders::{Chars, Named, read_name, read_path_in};
 use crate::look::length_of;
 use crate::path::absent_device;
-use sake::win::Reply;
+use sake::win::{Reply, step};
+use sake_kernel32_core::pipe::naming::{self as pipes, open::PipeOpen};
 use sake::end::End;
 use sake::host::{Create, FileToken, FoldedPath, OpenHow, StorageError};
 use sake::svc::attributes::{Attributes, Marks};
@@ -160,8 +161,11 @@ pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
     if template.0 != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
     }
-    if let Some(reply) = crate::pipe::named::open(ctx, api, chars, (name, access, inherit, how, flags))? {
-        return Ok(reply);
+    let asked = PipeOpen { name, access, inherit, how, flags };
+    match pipes::open::open(ctx, chars, asked) {
+        Ok(Some(answer)) => return step::concluded(ctx, api, Ok(answer)),
+        Ok(None) => {}
+        Err(halt) => return step::halted(api, ctx.at(), halt),
     }
     if !plain_attributes(flags.0) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));

@@ -71,8 +71,6 @@ impl sake::win::ctx::SetsLastError for D2d1 {}
 /// ゲストの方法を呼んだ後の続き。
 #[derive(Clone, Debug, Save)]
 pub enum Next {
-    /// WIC の源の方法。
-    Wic(wic::Step),
     /// 文字の並びの書体の方法。
     Text(text::Step),
     /// DrawText と DrawTextLayout の呼ぶ方法。
@@ -82,7 +80,6 @@ pub enum Next {
 impl sake::win::leaf::Continues for D2d1 {
     fn returned(ctx: &mut Ctx<'_, '_, D2d1>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
-            Next::Wic(step) => wic::returned(ctx, step, result, contents),
             Next::Text(step) => text::returned(ctx, step, result, contents),
             Next::Layout(step) => layout::returned(ctx, step, result, contents),
         }

@@ -1,7 +1,7 @@
 //! 文字セットの組の証明。
 
 use super::{CHARSETS, Key, Place, Set, oem_bits, place, set_of};
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
 
 /// 三つの鍵のどれで引いても同じ組になり、表に無い鍵では引けない。
 #[kani::proof]

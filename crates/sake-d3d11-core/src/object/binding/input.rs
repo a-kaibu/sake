@@ -54,7 +54,7 @@ fn set_vertices(mut binding: Binding<'_>, (this, start, count): (ComObject, u32,
 /// 頂点のバッファと歩幅とずれを書く。
 fn get_vertices(binding: Binding<'_>, (this, start, count): (ComObject, u32, u32), (out, strides, offsets): (Va, Va, Va), shown: Shown) -> Got {
     let context = slots_of(&binding, this, VERTICES, (start, count))?;
-    let places = if out.get() == 0 { Vec::new() } else { bound(&binding, context, (out, count), |at| Slot::Vertex(Slots { start, count: 0 }.nth(at)))? };
+    let places = if out.get() == 0 { Vec::new() } else { bound(&binding, context, (out, count), shown, |at| Slot::Vertex(Slots { start, count: 0 }.nth(at)))? };
     let known = &lookup::pipeline(binding.objects, context)?.vertices;
     let mut lists = [Vec::new(), Vec::new()];
     for (slot, _) in (start..VERTICES).zip(0..count) {
@@ -64,22 +64,22 @@ fn get_vertices(binding: Binding<'_>, (this, start, count): (ComObject, u32, u32
         }
     }
     let after = [strides, offsets].into_iter().zip(lists).filter(|(at, _)| at.get() != 0).collect();
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// 番号のバッファと形とずれを書く。
 fn get_index(binding: Binding<'_>, (this, out, format, offset): (ComObject, Va, Va, Va), shown: Shown) -> Got {
     let context = lookup::context(binding.objects, this.0)?;
-    let places = single(&binding, context, Slot::Index, out)?;
+    let places = single(&binding, context, Slot::Index, out, shown)?;
     let [known_format, known_offset] = lookup::pipeline(binding.objects, context)?.index;
     let after = words_at([(format, [known_format]), (offset, [known_offset])]);
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// 流し出す先を書く。NULL でない `offsets` には、付いた口なら全てのビット、空の口なら 0。
 fn get_streams(binding: Binding<'_>, (this, count, out): (ComObject, u32, Va), offsets: Va, shown: Shown) -> Got {
     let context = slots_of(&binding, this, STREAMS, (0, count))?;
-    let places = bound(&binding, context, (out, count), Slot::Stream)?;
+    let places = bound(&binding, context, (out, count), shown, Slot::Stream)?;
     let mut after = Vec::new();
     if offsets.get() != 0 {
         let pipeline = lookup::pipeline(binding.objects, context)?;
@@ -89,7 +89,7 @@ fn get_streams(binding: Binding<'_>, (this, count, out): (ComObject, u32, Va), o
         }
         after.push((offsets, bytes(words)));
     }
-    pour(binding, places, shown, after)
+    pour(binding, places, after)
 }
 
 /// ID3D11DeviceContext::IASetVertexBuffers。

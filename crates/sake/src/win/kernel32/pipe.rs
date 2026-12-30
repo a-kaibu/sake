@@ -36,6 +36,7 @@ pub type Pipe = table::types::Pipe<FoldedPath>;
 pub mod calls;
 pub mod later;
 pub mod named;
+pub mod naming;
 pub mod waits;
 pub use sake_kernel32_core::pipe::codes::NO_DATA;
 pub use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};

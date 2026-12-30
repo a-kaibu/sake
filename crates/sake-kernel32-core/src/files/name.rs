@@ -2,6 +2,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+/// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
+pub const MAX_PATH_CHARS: usize = 259;
 /// 区切りの `\`。
 pub const BACKSLASH: u16 = 0x5C;
 /// 区切りの `/`。

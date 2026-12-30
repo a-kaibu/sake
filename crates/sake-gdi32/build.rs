@@ -1,8 +1,6 @@
 //! 測った出力 (guest/) から、gdi32 が `include!` する表を `OUT_DIR` に作る。書き方と、変わったときに作り直す印は sake-tablegen が持つ。
 //! どの表がどの出力から来るかは、下の関数の説明にある。
 
-#[path = "build/charsets.rs"]
-mod charsets;
 #[path = "build/dxfont.rs"]
 mod dxfont;
 #[path = "build/fontlist.rs"]
@@ -60,9 +58,8 @@ fn wizard_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
     emit(out, &guest.join("linkdraw.ja-golden"), "linked_table.rs", |golden| wizfont::linked(golden, cp932))
 }
 
-/// 文字の表: 文字セットの組・書体の名前・日本語のシェルのダイアログの書体。
+/// 文字の表: 書体の名前・日本語のシェルのダイアログの書体。
 fn letter_tables(guest: &Path, out: &Path) -> Done {
-    emit(out, &guest.join("charset.golden"), "charset_table.rs", charsets::generate)?;
     emit(out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)?;
     pair(guest, out, ["shelldlg.ja-golden", "shelllink.golden"], "shell_font_table.rs", shellfont::fonts)
 }

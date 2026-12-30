@@ -5,6 +5,7 @@ use crate::cases::DsoundCase;
 use kome::Instant;
 use sake_dsound_core::frame::FrameLen;
 use super::super::wave::{self, Wave};
+use sake_dsound_core::wave::Pcm;
 use super::super::stage::ready_device;
 use super::super::{Buffer, Kind, Object, Version};
 use super::super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, primary_flags, verdict};
@@ -106,9 +107,9 @@ pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         }
     }
     let wave = if primary {
-        Wave::pcm(PRIMARY_RATE, PRIMARY_CHANNELS, PRIMARY_BITS)
+        Wave::pcm(Pcm { rate: PRIMARY_RATE, channels: PRIMARY_CHANNELS, bits: PRIMARY_BITS })
     } else {
-        let given = Wave::read(ctx, API, wfx)?;
+        let given = wave::read(ctx, API, wfx)?;
         let refused = match wave::verdict(given.head()) {
             wave::Verdict::Direct => None,
             wave::Verdict::Invalid => return Ok(Reply::Return(E_INVALIDARG)),

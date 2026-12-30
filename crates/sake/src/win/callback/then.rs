@@ -23,8 +23,6 @@ pub enum Then {
     LeafSingle(crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
     Service,
-    /// CoMarshalInterface と取り出しがオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    Marshal(Box<crate::win::ole32::marshal::Step>),
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
     Apcs(crate::win::kernel32::apc::Delivered),
     /// CopyFileEx の進みの手続きの戻り ([`crate::win::kernel32::copyex`])。
@@ -66,7 +64,6 @@ impl Then {
             | Then::Step(_)
             | Then::LeafSingle(_)
             | Then::Service
-            | Then::Marshal(_)
             | Then::Apcs(_)
             | Then::CopyProgress(_)
             | Then::Notify { .. }
