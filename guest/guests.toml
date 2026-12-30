@@ -15285,6 +15285,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2pointer"
+about = "汎用の頂点属性の配列のゲスト (`guest/gl2pointer.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
