@@ -57,3 +57,30 @@ test("同時実行を拒み、二度目は実行ファイルを送らず、閉�
     else globalThis.Worker = previous;
   }
 });
+
+test("Worker が要求を読み取れなければ、待っている実行を拒んでアプリを閉じる", async () => {
+  const previousWorker = globalThis.Worker;
+  const previousSelf = globalThis.self;
+  let stopped = 0;
+  globalThis.self = {};
+  globalThis.Worker = class {
+    postMessage() {
+      // 送信には成功し、受け取る Worker 側だけで messageerror が起きる。
+      self.postMessage = (data) => this.onmessage({ data });
+      self.onmessageerror(new MessageEvent("messageerror"));
+    }
+    terminate() { stopped++; }
+  };
+  try {
+    await import("./worker.mjs");
+    const app = new GuestApp(null, null);
+    await assert.rejects(app.run(), /要求を読み取れない/);
+    await assert.rejects(app.run(), /閉じたアプリ/);
+    assert.equal(stopped, 1);
+  } finally {
+    if (previousSelf === undefined) delete globalThis.self;
+    else globalThis.self = previousSelf;
+    if (previousWorker === undefined) delete globalThis.Worker;
+    else globalThis.Worker = previousWorker;
+  }
+});
