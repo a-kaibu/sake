@@ -15,13 +15,14 @@ use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::ole32::shared::Dropped;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d2d1_core::release::{Cleanup, Droppings, Effect, Going, Lowered, Releasing, released};
+use sake_save::Save;
+use sake_winapi::invoke::{Invoke, Returned};
 use super::lookup::{given, stranger};
 
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
-
-/// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
-pub(super) const SHARED_DEVICE_REFS: usize = 2;
 
 /// `this` のオブジェクトの、IID `iid` に答えるポインタ (無ければ作る)。参照の数は変えない。
 ///
@@ -76,66 +77,70 @@ pub(in crate::d2d1) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, 
     }
 }
 
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: Direct2D のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll_mut().objects.add_ref(this.0, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
-}
-
-/// IUnknown::Release。
+/// 作った側が持つ参照を一つ返す。ID2D1 の呼び出しの表の行は [`sake_d2d1_core::release::Release`]。
 ///
 /// # 契約
 /// - 拒む: Direct2D のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らし、0 になったオブジェクトは持っていた参照を返して消える @test(sake::guests d2dfact::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::d2d1) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Resource::Release";
-    let mut calls = Vec::new();
-    let left = match drop_one(ctx, API, this.0, &mut calls)? {
-        Ok(left) => return Ok(Reply::Return(left)),
-        Err(held) => held,
-    };
-    let mut returned = left;
-    while let Some(held) = returned.pop() {
-        if let Err(more) = drop_one(ctx, API, held, &mut calls)? {
-            returned.extend(more);
-        }
+    let cascade = released(ctx.dll_mut(), this.0).map_err(|_| stranger("ID2D1Resource::Release"))?;
+    if cascade.effects.is_empty() && cascade.calls.is_empty() {
+        return Ok(Reply::Return(cascade.left));
     }
-    methods(ctx, calls, 0)
+    discard(ctx, cascade.effects)?;
+    methods(ctx, cascade.calls.into_iter().map(Method::release).collect(), 0)
 }
 
-/// `this` の参照を一つ減らす。
-///
-/// # 契約
-/// - 拒む: オブジェクトのポインタでなければ `NotObject`
-/// - 後: 残りの数。最後だったなら、オブジェクトの区画を空け、持っていた参照の並び @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End>)]
-fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, calls: &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End> {
-    let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
-    let mut held = object.holds();
-    let shares = object.shares();
-    let outside = object.outside();
-    let returns = object.returns();
-    match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
-        Dropped::Left(left) => Ok(Ok(left)),
-        Dropped::Last(faces) => {
-            if let Some(device) = shares.filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device))) {
-                held.extend([device; SHARED_DEVICE_REFS]);
-            }
-            calls.extend(returns);
-            for face in faces {
-                ctx.free_com_object(face)?;
-            }
-            if let Some((source, refs)) = outside {
-                for _ in 0..refs {
-                    needs::return_reference(ctx, source)?;
-                }
-            }
-            Ok(Err(held))
+/// 後始末 `effects` を順にする。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Vec<Effect>) -> Result<(), End>)]
+fn discard(ctx: &mut Ctx<'_, '_, D2d1>, effects: Vec<Effect>) -> Result<(), End> {
+    for effect in effects {
+        match effect {
+            Effect::Free(face) => ctx.free_com_object(face)?,
+            Effect::Return(source) => needs::return_reference(ctx, source)?,
         }
     }
+    Ok(())
+}
+
+impl Carry<D2d1> for Cleanup {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
+        match self {
+            Cleanup::Discard(effects) => {
+                discard(ctx, effects)?;
+                Ok(Carried::Now(Returned { value: 0, blocks: Vec::new() }, keep))
+            }
+            Cleanup::Call(invoke) => invoke.carry(ctx, keep),
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Returned, End> {
+        <Invoke as Carry<D2d1>>::received(arrived)
+    }
+}
+
+impl Releasing for D2d1 {
+    fn going(&self, at: u32) -> Option<Going> {
+        let object = self.objects.kind_ref(at)?;
+        Some(Going { holds: object.holds(), shares: object.shares(), outside: object.outside(), returns: object.returns() })
+    }
+
+    fn lower(&mut self, at: u32) -> Option<Lowered> {
+        Some(match self.objects.release(at)? {
+            Dropped::Left(left) => Lowered::Left(left),
+            Dropped::Last(faces) => Lowered::Last(faces),
+        })
+    }
+
+    fn shared(&self, device: u32) -> bool {
+        self.objects.any(|other| other.shares() == Some(device))
+    }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Droppings)]
+pub fn droppings<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Droppings<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Droppings { objects: dll, guest: Guest::new(env, process) }
 }

@@ -42,7 +42,7 @@ pub struct Counted {
 /// まだ呼んでいない方法 (後ろから呼ぶ)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Owed {
-    rest: Vec<Counted>,
+    pub(crate) rest: Vec<Counted>,
 }
 
 type Handed = Result<Step<Invoke, Owed>, Halt>;
@@ -68,7 +68,7 @@ fn word(guest: &mut Guest<'_>, at: u32) -> Result<u32, Halt> {
 }
 
 /// 初めの方法を呼ぶ。無ければ 0 を答える。方法の番地は呼ぶ直前に仮想関数の表から読む。
-fn call(guest: &mut Guest<'_>, mut owed: Vec<Counted>) -> Handed {
+pub(crate) fn call(guest: &mut Guest<'_>, mut owed: Vec<Counted>) -> Handed {
     if owed.is_empty() {
         return Ok(Step::Done(Answer::new(0)));
     }

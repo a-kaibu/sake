@@ -119,35 +119,3 @@ pub(in crate::d3d11) fn so_get_targets10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cou
     }
     Ok(reply)
 }
-
-/// ID3D10Device1::RSSetViewports。
-///
-/// # 契約
-/// - 拒む: 文脈にできない面、16 より多い範囲、測っていない大きさ、読めない番地なら `End`
-/// - 後: D3D10_VIEWPORT の整数を float にして、直ちの文脈の設定と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn rs_set_viewports10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Device1::RSSetViewports";
-    let context = ctx.dll().context(API, this.0)?;
-    let mut new = list(ctx, API, count.0, at.get())?;
-    for words in &mut new {
-        *words = from_ten(*words);
-    }
-    keep_viewports(ctx, API, context, new)
-}
-
-/// ID3D10Device1::RSGetViewports。
-///
-/// # 契約
-/// - 拒む: 文脈にできない面か、書けない出力先なら `End`
-/// - 後: 今の範囲を D3D10_VIEWPORT で、直ちの文脈の取り出しと同じ数だけ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn rs_get_viewports10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Device1::RSGetViewports";
-    let context = ctx.dll().context(API, this.0)?;
-    let mut known = ctx.dll().pipeline(context)?.viewports.clone();
-    for words in &mut known {
-        *words = to_ten(*words);
-    }
-    report(ctx, API, &known, (many, out))
-}

@@ -9,7 +9,7 @@ use sake::win::api::unsupported;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use super::{Object, Thing};
-use super::unknown::SHARED_DEVICE_REFS;
+use sake_d2d1_core::release::SHARED_DEVICE_REFS;
 
 /// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
 pub(in crate::d2d1) fn stranger(api: &'static str) -> End {

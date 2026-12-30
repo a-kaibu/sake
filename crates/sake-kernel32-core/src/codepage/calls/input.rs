@@ -41,7 +41,7 @@ fn readable<T>(read: Result<T, Halt>) -> Result<Option<T>, Halt> {
     match read {
         Ok(value) => Ok(Some(value)),
         Err(Halt::Fault(_)) => Ok(None),
-        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => Err(other),
+        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => Err(other),
     }
 }
 

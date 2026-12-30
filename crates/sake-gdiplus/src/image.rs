@@ -12,8 +12,7 @@ pub(super) mod section;
 pub(super) mod turn;
 
 use sake_geom::Size;
-use sake_gdiplus_rules::pixel::plane::{Given, given, palette_bytes};
-use sake_num::{Absent, OrAbsent as _};
+use sake_gdiplus_rules::pixel::plane::{Given, given};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -24,32 +23,41 @@ use sake::win::ctx::Ctx;
 use crate::Gdiplus;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
-use crate::image::sheet::{Plane, Sheet};
-use crate::objects::{self, whole};
+use crate::image::sheet::Plane;
+use crate::objects;
 use crate::status::{Answer, Status};
 
 mod queries;
 
-use queries::{get_dimension, get_flags, get_height, get_palette, get_palette_size, get_format, get_type, get_width, set_palette};
+use sake::win::step::Guest;
+use sake_gdiplus_core::image::calls;
+
+use queries::set_palette;
+
+/// 絵の関数が借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (gdiplus, _, _, env) = ctx.layers();
+    let (made, images) = gdiplus.objects.image_shelf();
+    calls::State { made, images, sheets: &mut gdiplus.sheets, guest: Guest::new(env, process) }
+}
 
 /// 絵の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdiplus, "GdipCloneImage", clone_image),
+    api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", create_bitmap),
     api!(Gdiplus, "GdipDisposeImage", dispose_image),
-    api!(Gdiplus, "GdipGetImageDimension", get_dimension),
-    api!(Gdiplus, "GdipGetImageFlags", get_flags),
-    api!(Gdiplus, "GdipGetImageHeight", get_height),
-    api!(Gdiplus, "GdipGetImagePalette", get_palette),
-    api!(Gdiplus, "GdipGetImagePaletteSize", get_palette_size),
-    api!(Gdiplus, "GdipGetImagePixelFormat", get_format),
-    api!(Gdiplus, "GdipGetImageType", get_type),
-    api!(Gdiplus, "GdipGetImageWidth", get_width),
+    api!(Gdiplus, "GdipGetImageDimension", narrow pure(view) calls::get_image_dimension),
+    api!(Gdiplus, "GdipGetImageFlags", narrow pure(view) calls::get_image_flags),
+    api!(Gdiplus, "GdipGetImageHeight", narrow pure(view) calls::get_image_height),
+    api!(Gdiplus, "GdipGetImagePalette", narrow pure(view) calls::get_image_palette),
+    api!(Gdiplus, "GdipGetImagePaletteSize", narrow pure(view) calls::get_image_palette_size),
+    api!(Gdiplus, "GdipGetImagePixelFormat", narrow pure(view) calls::get_image_pixel_format),
+    api!(Gdiplus, "GdipGetImageType", narrow pure(view) calls::get_image_type),
+    api!(Gdiplus, "GdipGetImageWidth", narrow pure(view) calls::get_image_width),
     api!(Gdiplus, "GdipSetImagePalette", set_palette),
 ];
 
-/// 絵の種類 (ImageTypeBitmap)。
-const BITMAP: u32 = 1;
 /// パレットの色の数の最大。
 const MOST_COLORS: u32 = 256;
 
@@ -80,40 +88,6 @@ pub(super) fn paintable(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u
 /// - 後: 分け合う絵の数が一つ減り、無くなれば画素を返す @test(sake::guests gdiptex::the_default_host_matches_windows)
 pub(super) fn leave_image(ctx: &mut Ctx<'_, '_, Gdiplus>, image: Image) -> Result<(), End> {
     sheet::leave_sheet(ctx, image.sheet)
-}
-
-/// 絵 `image` についての 32 ビットの答え `ask` を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: [`sheet::held_sheet`] の拒むもの、kome の失敗なら `End`
-/// - 後: 絵か `out` が NULL なら InvalidParameter、他は答えを書いて Ok。書けなければ access violation @test(sake::guests gdipbmp::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va), fn(&Sheet) -> u32) -> Result<Reply, End>)]
-fn tell_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, out): (u32, Va), ask: fn(&Sheet) -> u32) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Status::InvalidParameter.reply());
-    }
-    let word = match sheet::held_sheet(ctx, api, image)? {
-        Ok(sheet) => ask(sheet),
-        Err(status) => return Ok(status.reply()),
-    };
-    Ok(Reply::after(ctx.write_or_raise(out, &word.to_le_bytes())?, Status::Ok.reply()))
-}
-
-/// `GdipCloneImage(絵, 出力先)`。
-///
-/// # 契約
-/// - 拒む: [`objects::held_for_output`] と [`objects::give_object`] の拒むもの
-/// - 後: 絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ画素を分け合う絵のポインタを書いて Ok。貸し出している絵の写しも、同じ貸し出しを分け合う @test(sake::guests gdipbmp::the_default_host_matches_windows) @test(sake::guests gdipshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
-fn clone_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
-    const API: &str = "GdipCloneImage";
-    match objects::held_for_output::<Image>(ctx, API, image.0, out)? {
-        Ok(image) => {
-            sheet::share_sheet(ctx, image.sheet)?;
-            objects::give_object(ctx, API, image, out)
-        }
-        Err(status) => Ok(status.reply()),
-    }
 }
 
 /// `GdipCreateBitmapFromScan0(幅, 高さ, 行の幅, 色の並び, 画素, 出力先)`。

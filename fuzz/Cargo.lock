@@ -1071,6 +1071,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -1203,6 +1204,7 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

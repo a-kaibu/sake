@@ -36,9 +36,9 @@ struct World {
 }
 
 impl References for World {
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
+    fn add_ref(&mut self, at: u32) -> Result<u32, Halt> {
         self.added.push(at);
-        Ok(())
+        Ok(1)
     }
 }
 

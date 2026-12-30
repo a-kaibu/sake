@@ -236,7 +236,7 @@ pub struct Local {
     /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
     pub common_controls: u32,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
-    message_filter: filter::MessageFilter,
+    message_filter: sake_user32_core::ask::filter::MessageFilter,
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
     pub(crate) hooks: hook::Hooks,
 }
@@ -275,7 +275,7 @@ pub struct User {
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
     pub dialogs: BTreeMap<Hwnd, (sake_user32_core::template::Template, Option<dialog::children::Building>)>,
     /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
-    pub openings: BTreeMap<ThreadId, Vec<dialog::owner::Opening>>,
+    pub openings: BTreeMap<ThreadId, Vec<sake_user32_core::dialog::open::Opening>>,
     /// 画面とポインタとキーボードと活性化。
     pub desktop: input::Desktop,
     /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。

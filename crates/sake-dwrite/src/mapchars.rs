@@ -4,8 +4,7 @@ use core::fmt::Debug;
 
 use super::Dwrite;
 use super::api::aimed;
-use super::cases::DwriteCase;
-use super::collection::{family_made, font_made, machine as collections, system_collection, usual_families};
+use super::collection::{family_made, font_made, machine as collections, system_collection};
 use super::held::{dropped, referenced};
 use super::object::{Home, Kind};
 use sake::end::End;
@@ -18,13 +17,10 @@ use sake::win::error::WinError;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::factory::system::Asked;
-use sake_dwrite_core::fallback::covering::{Lookup, covering as covered};
-use sake_dwrite_core::fallback::{Fallbacks, Halt, JAPANESE_FALLBACK, Tongue, WESTERN_FALLBACK};
+use sake_dwrite_core::fallback::{Fallbacks, JAPANESE_FALLBACK, Tongue, WESTERN_FALLBACK};
 use sake_dwrite_core::first::Work;
 use sake_dwrite_core::mapping::{Asking, Mapper, Seek, Sought, Table};
 use sake_save::Save;
-
-pub(super) use sake_dwrite_core::fallback::covering::{Cover, Spoken, Wish, tongue_of};
 
 /// IDWriteFontFallback::MapCharacters。
 const API: &str = "IDWriteFontFallback::MapCharacters";
@@ -36,7 +32,7 @@ const ASKED_SOURCE: [u32; 4] = [0x4A1B_37B6, 0x494D_E40B, 0xB1F5_5195, 0x7753_E9
 ///
 /// # 契約
 /// - 後: ANSI コードページごとの、測った機械の表 @test(sake::guests dwfall::the_default_host_matches_windows)
-const fn machine(page: CodePage) -> &'static Fallbacks {
+pub(super) const fn fallbacks(page: CodePage) -> &'static Fallbacks {
     match page {
         CodePage::Western => &WESTERN_FALLBACK,
         CodePage::Japanese => &JAPANESE_FALLBACK,
@@ -52,16 +48,6 @@ pub(super) const fn user_tongue(page: CodePage) -> Tongue {
         CodePage::Western => Tongue::Other,
         CodePage::Japanese => Tongue::Japanese,
     }
-}
-
-/// [`covered`] を、この機械の表と書体のファイルと、工場 `factory` のいつもの集まりの家族で。
-///
-/// # 契約
-/// - 拒む: [`covered`] の止まる理由と、工場でないポインタ
-/// - 後: [`covered`] の答え @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, factory: u32, wish: Wish<'_>) -> Result<Option<(usize, Cover)>, Halt> {
-    let rows = usual_families(ctx, API, factory).map_err(|_| Halt::Stop(sake::win::step::Halt::Refused(DwriteCase::NotObject.into())))?;
-    covered(Lookup { tables: machine(ctx.core().code_page), files: &ctx.under().system, rows }, wish)
 }
 
 impl Table for Dwrite {
@@ -84,7 +70,7 @@ impl Table for Dwrite {
 pub(super) fn mapper<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Mapper<'a> {
     let (process, page) = (ctx.process(), ctx.core().code_page);
     let (dwrite, under, _, env) = ctx.layers();
-    Mapper { table: dwrite, fallbacks: machine(page), user: user_tongue(page), machine: collections(page), files: &under.system, guest: Guest::new(env, process) }
+    Mapper { table: dwrite, fallbacks: fallbacks(page), user: user_tongue(page), machine: collections(page), files: &under.system, guest: Guest::new(env, process) }
 }
 
 /// 渡し手の方法を呼ぶ。

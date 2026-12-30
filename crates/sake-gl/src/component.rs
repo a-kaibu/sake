@@ -134,6 +134,58 @@ impl Component for f64 {
     }
 }
 
+/// ゲストのメモリに小さい端の順で並ぶ成分の型。
+pub trait Stored: Component {
+    /// 一つの値のバイトの数。
+    const SIZE: u32;
+
+    /// 並んだバイトの値。
+    ///
+    /// # 契約
+    /// - 後: 小さい端の順の値の並び @test(entries_come_back_as_measured)
+    fn list(bytes: &[u8]) -> Vec<Self>;
+}
+
+impl Stored for f32 {
+    const SIZE: u32 = 4;
+
+    fn list(bytes: &[u8]) -> Vec<f32> {
+        bytes.as_chunks().0.iter().map(|bytes| f32::from_le_bytes(*bytes)).collect()
+    }
+}
+
+impl Stored for f64 {
+    const SIZE: u32 = 8;
+
+    fn list(bytes: &[u8]) -> Vec<f64> {
+        bytes.as_chunks().0.iter().map(|bytes| f64::from_le_bytes(*bytes)).collect()
+    }
+}
+
+impl Stored for i32 {
+    const SIZE: u32 = 4;
+
+    fn list(bytes: &[u8]) -> Vec<i32> {
+        bytes.as_chunks().0.iter().map(|bytes| i32::from_le_bytes(*bytes)).collect()
+    }
+}
+
+impl Stored for u32 {
+    const SIZE: u32 = 4;
+
+    fn list(bytes: &[u8]) -> Vec<u32> {
+        bytes.as_chunks().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect()
+    }
+}
+
+impl Stored for u16 {
+    const SIZE: u32 = 2;
+
+    fn list(bytes: &[u8]) -> Vec<u16> {
+        bytes.as_chunks().0.iter().map(|bytes| u16::from_le_bytes(*bytes)).collect()
+    }
+}
+
 #[cfg(kani)]
 mod proofs;
 

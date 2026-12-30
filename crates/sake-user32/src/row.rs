@@ -16,6 +16,19 @@ macro_rules! row {
             ..ROW
         }
     }};
+    ($dll:ident, $name:literal, narrow step($view:expr) $operation:ty, $first:expr, loads $deed:ident) => {
+        ::sake::win::api::Api { deeds: ::sake::win::companions::deeds!($deed), ..row!($dll, $name, narrow step($view) $operation, $first) }
+    };
+    ($dll:ident, $name:literal, narrow step($view:expr) $operation:ty, $first:expr) => {{
+        const ROW: ::sake::win::api::Api = ::sake::win::api::api!($dll, $name, narrow step($view) $operation);
+        ::sake::win::api::Api {
+            call: ::sake::win::api::Handler(|loans, win, env, call| {
+                $crate::saw(loans, win, $first)?;
+                (ROW.call.0)(loans, win, env, call)
+            }),
+            ..ROW
+        }
+    }};
     ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr, $first:expr) => {
         ::sake::win::api::Api { widths: ::sake::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..row!($dll, $name, pure($view) $handler, $first) }
     };

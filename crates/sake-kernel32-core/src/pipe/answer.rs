@@ -87,7 +87,7 @@ pub fn answer<S: Answering + ?Sized>(sheet: &mut S, done: Done, outs: Outs, noti
         match sheet.write(buffer, &bytes) {
             Ok(()) => None,
             Err(Halt::Fault(fault)) => Some(fault),
-            Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => return Err(halt),
+            Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(halt),
         }
     };
     for (at, number) in numbers {

@@ -1,101 +1,23 @@
-//! 終了を止める理由: ShutdownBlockReasonCreate・ShutdownBlockReasonDestroy。
-//!
-//! Windows は終了の画面に理由の文字列を出す。sake に終了の画面は無いので、ゲストに見えるのは答えと最後のエラーだけで、
-//! それはウィンドウが理由を持つかで決まる (Windows 実機 guest/shutblock.golden、808): 作るのは持っていても TRUE、
-//! 除くのは持つときだけ TRUE で、持たなければ FALSE と ERROR_INVALID_PARAMETER。ウィンドウが無ければどちらも FALSE と
-//! ERROR_INVALID_WINDOW_HANDLE。TRUE の時は最後のエラーを変えない。
+//! 終了を止める理由の関数の表。関数は [`sake_user32_core::marks::shutdown`] にある。
 
-#[cfg(kani)]
-mod proofs;
-
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use crate::cases::User32Case;
+use sake::win::api::Api;
 use sake::win::ctx::Ctx;
-use sake::win::abi::{self, Guest};
-use sake::win::error::WinError;
-use crate::{Hwnd, User};
-use sake::win::Reply;
+use sake::win::step::Guest;
+use sake_user32_core::marks::shutdown::{View, shutdown_block_reason_create, shutdown_block_reason_destroy};
+use sake_user32_core::stray::Strays;
+
+use crate::User;
+use crate::frame::FirstUse;
 
 /// 終了を止める理由の関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "ShutdownBlockReasonCreate", shutdown_block_reason_create),
-    row!(User32, "ShutdownBlockReasonDestroy", shutdown_block_reason_destroy),
+    row!(User32, "ShutdownBlockReasonCreate", narrow pure(view) shutdown_block_reason_create, FirstUse::UNMEASURED),
+    row!(User32, "ShutdownBlockReasonDestroy", narrow pure(view) shutdown_block_reason_destroy, FirstUse::UNMEASURED),
 ];
 
-/// 理由の文字列の長さの上限 (終わりの 0 を含む、MAX_STR_BLOCKREASON)。
-const REASON_LIMIT: usize = 256;
-
-/// 理由への操作。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Action {
-    /// 作る。
-    Create,
-    /// 除く。
-    Destroy,
-}
-
-/// 理由を持つか `held` のときの操作 `action` の答え。`Ok` は TRUE で、その後に理由を持つか。
-/// `Err` は FALSE と最後のエラー (何も変えない)。
-///
-/// # 契約
-/// - 拒む: 除く理由が無ければ、FALSE とともに書く最後のエラー
-/// - 後: 作れば持つ。除けば持たず、元から持たなければ ERROR_INVALID_PARAMETER @kani(user32_shutdown_reason) @test(sake::guests shutblock::the_default_host_matches_windows)
-const fn answer(held: bool, action: Action) -> Result<bool, WinError> {
-    match (held, action) {
-        (_, Action::Create) => Ok(true),
-        (true, Action::Destroy) => Ok(false),
-        (false, Action::Destroy) => Err(WinError::INVALID_PARAMETER),
-    }
-}
-
-/// ウィンドウ `hwnd` の理由へ操作 `action` をして答える。
-///
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`。[`super::imewnd::missing`] の拒むもの
-/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Action) -> Result<Reply, End>)]
-fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Action) -> Result<Reply, End> {
-    let thread = ctx.at().thread;
-    let Some(window) = ctx.dll_mut().windows.get_mut(Hwnd(hwnd)) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE)) };
-    if window.thread != thread {
-        return Err(unsupported(api, User32Case::OtherThreadsWindow));
-    }
-    match answer(ctx.dll().marks.shutdown_reason(Hwnd(hwnd)), action) {
-        Ok(held) => {
-            ctx.dll_mut().marks.set_shutdown_reason(Hwnd(hwnd), held);
-            Ok(Reply::Return(TRUE))
-        }
-        Err(error) => ctx.fail(error, FALSE),
-    }
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、NULL か空か 256 語以上の理由なら `Unsupported`
-/// - 後: [`answer`] の答え。読めない理由は access violation @test(sake::guests shutblock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`change`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (Hwnd, Va)) -> Result<Reply, End> {
-    const API: &str = "ShutdownBlockReasonCreate";
-    let at = ctx.at();
-    if reason.get() == 0 {
-        return Err(unsupported(API, User32Case::UnmeasuredShutdownReason));
-    }
-    let (_, core, env) = ctx.parts();
-    match abi::read_wide(core.process, env, reason, REASON_LIMIT).or_raise(at)? {
-        Ok(Some(text)) if !text.units().is_empty() => {}
-        Ok(_) => return Err(unsupported(API, User32Case::UnmeasuredShutdownReason)),
-        Err(reply) => return Ok(reply),
-    }
-    change(ctx, API, hwnd.0, Action::Create)
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
-/// - 後: [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`change`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn shutdown_block_reason_destroy(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    change(ctx, "ShutdownBlockReasonDestroy", hwnd.0, Action::Destroy)
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let (thread, process) = (ctx.thread(), ctx.process());
+    let (user, _, _, env) = ctx.layers();
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    View { windows: &user.windows, strays, thread, marks: &mut user.marks, guest: Guest::new(env, process) }
 }

@@ -194,12 +194,12 @@ fn transact<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, send, send_
     match state.writable(buffer, size) {
         Ok(()) => {}
         Err(Halt::Fault(fault)) => return refused(WinError::of_buffer(fault, Touch::Out)),
-        Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => return Err(halt),
+        Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(halt),
     }
     let bytes = match state.bytes(send, usize::clamped(send_len.0)) {
         Ok(bytes) => bytes,
         Err(Halt::Fault(fault)) => return refused(WinError::of_buffer(fault, Touch::In)),
-        Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => return Err(halt),
+        Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(halt),
     };
     match overlapping(state, overlapped)? {
         Ok(notice) => start(state, end, Work::Trade(bytes, size), Outs::Read { buffer, count }, notice),

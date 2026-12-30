@@ -1,4 +1,6 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use sake_d3d11_core::object::context::{annotation_end, annotation_begin, annotation_mark, annotation_status};
+use crate::dxgi::views::contexts;
 use super::*;
 
 /// ID3D11Device3。
@@ -26,10 +28,10 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDomainShader", create_domain_shader)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateComputeShader", create_compute_shader)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateClassLinkage", create_class_linkage)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState", create_blend_state)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDepthStencilState", create_depth_stencil_state)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState", create_rasterizer_state)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateSamplerState", create_sampler_state)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState", narrow step(creating) CreateBlendState)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDepthStencilState", narrow step(creating) CreateDepthStencilState)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState", narrow step(creating) CreateRasterizerState)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateSamplerState", narrow step(creating) CreateSamplerState)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery", create_query)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", create_predicate)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateCounter", create_counter)),
@@ -51,8 +53,8 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::GetExceptionMode", get_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext1", get_immediate_context)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", create_deferred_context)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", create_blend_state1)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", create_rasterizer_state1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", narrow step(creating) CreateBlendState1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", narrow step(creating) CreateRasterizerState1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", create_context_state)),
         Slot::Missing("ID3D11Device3::OpenSharedResource1"),
         Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
@@ -62,7 +64,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", check_multisample_quality_levels1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", create_texture2d1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D1", create_texture3d1)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", create_rasterizer_state2)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", narrow step(creating) CreateRasterizerState2)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView1", create_shader_resource_view1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateUnorderedAccessView1", create_unordered_access_view1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView1", create_render_target_view1)),
@@ -149,9 +151,9 @@ pub static ID3DUSERDEFINEDANNOTATION: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::QueryInterface", query_interface)),
         Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::AddRef", add_ref)),
         Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::Release", drop_reference)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::BeginEvent", annotation_begin)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::EndEvent", annotation_end)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::SetMarker", annotation_mark)),
-        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::GetStatus", annotation_status)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::BeginEvent", narrow pure(contexts) annotation_begin)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::EndEvent", narrow pure(contexts) annotation_end)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::SetMarker", narrow pure(contexts) annotation_mark)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::GetStatus", narrow pure(contexts) annotation_status)),
     ],
 };

@@ -18,8 +18,7 @@
 //! 既定の処理 (WM_GETFONT はダイアログのフォント)、0 でなければ WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub(crate) mod checks;
-mod indirect;
-use self::indirect::{create_dialog_indirect_param_a, create_dialog_indirect_param_w, dialog_box_indirect_param_a, dialog_box_indirect_param_w};
+mod open;
 mod defdlg;
 use sake_user32_core::template::Styles;
 use sake_user32_core::insets::{fits, placed};
@@ -27,9 +26,8 @@ pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
-use sake::win::args::{Hinstance, Param};
-use self::defdlg::{def_dlg_proc_a, def_dlg_proc_w};
-pub(crate) use self::defdlg::def_dlg_returned;
+use sake::win::args::Hinstance;
+use sake_user32_core::dialog::proc::{DefDlgProcA, DefDlgProcW, first_tab_stop};
 pub(super) mod items;
 pub(crate) mod modal;
 mod end;
@@ -60,13 +58,12 @@ use kome::ThreadId;
 use super::control::{self, SystemClass};
 use super::Encoding;
 use super::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
-use self::owner::Opening;
 mod child;
 pub(super) mod children;
 use super::{Family, Hwnd, Life, Rect, Role};
 use sake_user32_core::placing::Placing;
 use sake_user32_core::dialog::calls::child_by_id;
-use sake_user32_core::dialog::window::{DS_ABSALIGN, DS_CENTER, TemplateStyle, created, frame_bits, kept_frame, measured};
+use sake_user32_core::dialog::window::{DS_ABSALIGN, DS_CENTER, TemplateStyle, created, frame_bits, kept_frame};
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
@@ -76,17 +73,17 @@ const COMBO_EDIT_RIGHT: i32 = control::COMBO_EDIT_MARGIN + control::SM_CXVSCROLL
 
 /// ダイアログの関数。
 pub static APIS: [Api; 11] = [
-    row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "DialogBoxParamW", dialog_box_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogParamW", create_dialog_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "DialogBoxIndirectParamA", dialog_box_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogParamA", create_dialog_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogIndirectParamA", create_dialog_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogIndirectParamW", create_dialog_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "DialogBoxIndirectParamW", dialog_box_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxParamA", narrow step(open::none) DialogBoxParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxParamW", narrow step(open::none) DialogBoxParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogParamW", narrow step(open::none) CreateDialogParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxIndirectParamA", narrow step(open::none) DialogBoxIndirectParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogParamA", narrow step(open::none) CreateDialogParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogIndirectParamA", narrow step(open::none) CreateDialogIndirectParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogIndirectParamW", narrow step(open::none) CreateDialogIndirectParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxIndirectParamW", narrow step(open::none) DialogBoxIndirectParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", step(end::ending) EndDialog, crate::frame::FirstUse::BOTH),
-    row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "DefDlgProcW", def_dlg_proc_w, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcA", narrow step(defdlg::proceeding) DefDlgProcA, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcW", narrow step(defdlg::proceeding) DefDlgProcW, crate::frame::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。
@@ -95,8 +92,6 @@ const RT_DIALOG: u16 = 5;
 const DS_FIXEDSYS: u32 = 0x0008;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
-/// WS_TABSTOP。
-const WS_TABSTOP: u32 = 0x0001_0000;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// DWLP_MSGRESULT。
@@ -105,13 +100,11 @@ const DWLP_MSGRESULT: usize = 0;
 const DWLP_DLGPROC: usize = 4;
 /// WM_INITDIALOG。
 const WM_INITDIALOG: u32 = 0x0110;
-/// DM_GETDEFID。
 pub use sake_user32_core::dialog::state::{Modal, Mode};
 use sake_user32_core::dialog::state::Dialogs;
 use sake_user32_core::dialog::end::EndDialog;
-const DM_GETDEFID: u32 = 0x0400;
-/// DM_SETDEFID。
-const DM_SETDEFID: u32 = 0x401;
+use sake_user32_core::dialog::open::{CreateDialogIndirectParamA, CreateDialogIndirectParamW, CreateDialogParamA, CreateDialogParamW, DialogBoxIndirectParamA, DialogBoxIndirectParamW, DialogBoxParamA, DialogBoxParamW, Opening};
+use sake_user32_core::dialog::keyboard::DM_GETDEFID;
 /// 覚えた基準の単位 (横, 縦)。
 const fn base((across, down): (i32, i32)) -> Base {
     Base { across, down }
@@ -166,18 +159,6 @@ pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> 
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
-}
-
-/// ダイアログの最初の WS_TABSTOP の子 (WS_VISIBLE があり WS_DISABLED が無いもの)。
-///
-/// # 契約
-/// - 拒む: 当てはまる子が無ければ `None`
-/// - 後: 子の並びの順で最初の、WS_TABSTOP と WS_VISIBLE があり WS_DISABLED が無い子 (Windows 実機 guest/dialog.golden の init.wparam) @test(sake::guests dialog::the_default_host_matches_windows)
-fn first_tab_stop(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
-    let window = user.windows.get(&hwnd)?;
-    window.children.iter().copied().find(|child| {
-        user.windows.get(child).is_some_and(|entry| entry.style & (WS_TABSTOP | WS_VISIBLE | super::family::WS_DISABLED) == WS_TABSTOP | WS_VISIBLE)
-    })
 }
 
 /// ホストが作るウィンドウの形。
@@ -242,93 +223,6 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
 #[must_use]
 pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
     sake_user32_core::dialog::child_edge(Styles { style, ex_style })
-}
-
-/// # 契約
-/// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
-///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
-/// - 後: NULL のモジュールは実行ファイルの資源を引く (@test(sake::guests dlgnull::the_default_host_matches_windows))。無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-/// - 順序: 資源を引く → 持ち主を止める → フォント → ダイアログを作る → WM_SETFONT
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    const API: &str = "DialogBoxParamA";
-    let bytes = match template_resource(ctx, API, Encoding::Ansi, instance, name, u32::MAX)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    open(ctx, API, (Mode::Modal, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// # 契約
-/// - 拒む: [`dialog_box_param_a`] の拒むもの
-/// - 後: 名前を UTF-16 で読み、ダイアログとテンプレートの子を Unicode の窓にする他は [`dialog_box_param_a`] と同じ (Windows 実機 guest/dlgwide.golden) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn dialog_box_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    const API: &str = "DialogBoxParamW";
-    let bytes = match template_resource(ctx, API, Encoding::Wide, instance, name, u32::MAX)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    open(ctx, API, (Mode::Modal, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// # 契約
-/// - 拒む: [`create_dialog_param_a`] の拒むもの
-/// - 後: 名前を UTF-16 で読み、ダイアログとテンプレートの子を Unicode の窓にする他は [`create_dialog_param_a`] と同じ (Windows 実機 guest/dlgwide.golden) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn create_dialog_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    const API: &str = "CreateDialogParamW";
-    let bytes = match template_resource(ctx, API, Encoding::Wide, instance, name, 0)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    open(ctx, API, (Mode::Modeless, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// # 契約
-/// - 拒む: ダイアログの資源の無いモジュール、壊れたテンプレート、[`dialog_box_param_a`] のテンプレートと持ち主の拒むもの
-/// - 後: 無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で NULL。他は [`dialog_box_param_a`] と同じにダイアログを作り、WM_INITDIALOG の後でウィンドウを返す (持ち主は止めない。[`step`]) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    const API: &str = "CreateDialogParamA";
-    let bytes = match template_resource(ctx, API, Encoding::Ansi, instance, name, 0)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    open(ctx, API, (Mode::Modeless, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// ダイアログを作る関数の、テンプレートの他の引数 (インスタンス・持ち主・手続き・引数)。
-type Given = (Hinstance, Hwnd, Va, Param);
-
-/// テンプレートのバイトからダイアログを開く。
-///
-/// # 契約
-/// - 拒む: 壊れたテンプレート、測っていない持ち主、[`create`] の拒むもの
-/// - 後: モーダルは持ち主があれば止めてから、ダイアログを作る。モードレスは止めずに作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgindirect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Mode, Encoding), &[u8], Given) -> Result<Reply, End>)]
-fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (mode, encoding): (Mode, Encoding), bytes: &[u8], (instance, owner, dlgproc, param): Given) -> Result<Reply, End> {
-    let template = template::parse(bytes).map_err(|_| unsupported(api, User32Case::MalformedDialogTemplate))?;
-    let owner = if template.style & super::family::WS_CHILD == 0 {
-        owner::owner_of(ctx, owner.0)?
-    } else {
-        Some(child::parent_of(ctx, api, mode, &template, owner)?)
-    };
-    // 持ち主のある見えるモードレスの箱は、活性と表示の順を測っていない。
-    if mode == Mode::Modeless && owner.is_some() && template.style & (WS_VISIBLE | super::family::WS_CHILD) == WS_VISIBLE {
-        return Err(unsupported(api, User32Case::DialogOwner));
-    }
-    let wide = matches!(encoding, Encoding::Wide);
-    let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode, wide };
-    match mode {
-        Mode::Modal => owner::disable_then_create(ctx, opening),
-        Mode::Modeless => create(ctx, &opening),
-    }
 }
 
 /// モジュール `instance` のダイアログの資源 `name` のバイト。無い名前は ERROR_RESOURCE_NAME_NOT_FOUND の答え `missing`。
@@ -444,7 +338,7 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 }
 
 /// # 契約
-/// - 拒む: [`dialog_box_param_a`] のテンプレートの拒むもの
+/// - 拒む: [`sake_user32_core::dialog::open::DialogBoxParamA`] のテンプレートの拒むもの
 /// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlghelp::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
@@ -453,14 +347,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let (instance, owner, dlgproc, param, mode, wide) = (*instance, *owner, *dlgproc, *param, *mode, *wide);
     const API: &str = "DialogBoxParamA";
     let style = template.style;
-    if template.menu.is_some() || template.class.is_some() {
-        return Err(unsupported(API, User32Case::DialogMenuOrClass));
-    }
     if style & super::family::WS_CHILD != 0 {
         return child::create(ctx, opening);
-    }
-    if !measured(Styles { style, ex_style: template.ex_style }) {
-        return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
     }
     let center = style & DS_CENTER != 0;
     let (handle, units) = template_font(ctx, template)?;
@@ -535,7 +423,7 @@ fn init(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let style = ctx.dll().dialogs.get(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0.style;
     // 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず、WM_INITDIALOG の wParam は 0。
     let first = if style & super::family::WS_CHILD == 0 {
-        first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
+        first_tab_stop(&ctx.dll().windows, hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
     } else {
         0
     };
@@ -566,7 +454,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
             // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。
             if result != 0 && mode == Mode::Modal {
-                let focus = first_tab_stop(ctx.dll(), hwnd);
+                let focus = first_tab_stop(&ctx.dll().windows, hwnd);
                 modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
             }
             // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする

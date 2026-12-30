@@ -82,7 +82,7 @@ fn refused(case: Kernel32Case) -> Halt {
 fn unreadable(halt: Halt) -> Halt {
     match halt {
         Halt::Fault(_) => refused(Kernel32Case::UnreadableName),
-        other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_)) => other,
+        other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_)) => other,
     }
 }
 

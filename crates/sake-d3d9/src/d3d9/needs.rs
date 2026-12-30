@@ -6,7 +6,8 @@ use kome::Resource;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
-use sake_gdi32::{Dib, Lent};
+use sake_gdi32::Lent;
+use sake_gdi32::Dib;
 
 use super::D3d9;
 

@@ -6,12 +6,16 @@ use super::*;
 use crate::tests::{put, words};
 
 /// 番地 1 は道、2 はその口。
-struct One {
-    path: Path,
-    outline: Outline,
+pub(crate) struct One {
+    pub(crate) path: Path,
+    pub(crate) outline: Outline,
 }
 
 impl Paths for One {
+    fn opening(&mut self, at: u32) -> Option<&mut Path> {
+        (at == 1).then_some(&mut self.path)
+    }
+
     fn path(&self, at: u32) -> Option<&Path> {
         (at == 1).then_some(&self.path)
     }

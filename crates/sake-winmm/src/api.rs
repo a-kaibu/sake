@@ -13,18 +13,18 @@ use sake::win::abi::{self, Guest};
 use kome::ProcessId;
 
 use super::Winmm;
+use super::views::sounding;
+use sake_winmm_core::devices::{Counting, wave_in_get_num_devs, wave_out_get_num_devs};
 use sake::end::End;
 use sake::guest::Va;
-use sake::run::Speakers;
 use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake::win::{Env, Reply};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 12] = [
-    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveInGetNumDevs", narrow pure(counting) wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", narrow pure(counting) wave_out_get_num_devs, loads WaveDevices),
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
     api!(Winmm, "waveOutClose", wave_out_close),
     api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
@@ -75,35 +75,10 @@ pub(super) fn write_word(process: ProcessId, env: &mut Env<'_>, addr: u32, value
     Ok(abi::write_u32(process, env, Va::new(addr), value).or_fault()?.is_ok())
 }
 
-/// 装置の数を尋ねた後の最後のエラー: 装置をまだ数えても開いてもいないプロセスなら 0、他は変えない (guest/oncewavein.golden・
-/// guest/netmisc.golden の wavein)。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 初めの問い合わせなら最後のエラーが 0 @test(sake::guests oncewavein::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>) -> Result<(), End>)]
-fn counted(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    if ctx.dll_mut().count() { ctx.set_last_error(WinError::SUCCESS) } else { Ok(()) }
-}
-
-/// # 契約
-/// - 拒む: [`counted`] の拒むもの
-/// - 後: sake の機械に録音の装置は無いので 0。最後のエラーは [`counted`] @test(sake::guests oncewavein::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, ()) -> Result<Reply, End>)]
-fn wave_in_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
-    counted(ctx)?;
-    Ok(Reply::Return(0))
-}
-
-/// # 契約
-/// - 拒む: [`counted`] の拒むもの
-/// - 後: 仮想の音の装置があれば 1、無ければ 0。最後のエラーは [`counted`] @test(sake::guests oncewavein::the_default_host_matches_windows)
-fn wave_out_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
-    counted(ctx)?;
-    Ok(Reply::Return(match ctx.core().speakers {
-        Speakers::Virtual => 1,
-        Speakers::None => 0,
-    }))
+/// 装置の数の関数の借りる状態。
+fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Counting<'a> {
+    let (_, winmm, speakers) = sounding(ctx);
+    Counting { counted: &mut winmm.counted, next: winmm.next, speakers }
 }
 
 /// 開いている装置。無ければ MMSYSERR_INVALHANDLE を返す。

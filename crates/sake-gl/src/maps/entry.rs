@@ -1,22 +1,14 @@
 //! 表の要素の型と、その読み替え。
 
 use super::*;
+use crate::component::Stored;
 
 /// ゲストの渡す表の値の型 (単精度・32 ビット・16 ビット)。
-pub trait Entry: Component {
-    /// 一つの値のバイトの数。
-    const SIZE: u32;
-
-    /// 並んだバイトの値。
-    ///
-    /// # 契約
-    /// - 後: 小さい端の順の値の並び @test(entries_come_back_as_measured)
-    fn list(bytes: &[u8]) -> Vec<Self>;
-
+pub trait Entry: Stored {
     /// 並んだバイトの表。
     ///
     /// # 契約
-    /// - 後: [`Entry::list`] の値の表 @test(tables_are_read_back)
+    /// - 後: [`Stored::list`] の値の表 @test(tables_are_read_back)
     fn table(bytes: &[u8]) -> Table;
 
     /// 値のバイトを `out` の後ろに足す。
@@ -54,12 +46,6 @@ pub trait Entry: Component {
 }
 
 impl Entry for f32 {
-    const SIZE: u32 = 4;
-
-    fn list(bytes: &[u8]) -> Vec<f32> {
-        bytes.as_chunks().0.iter().map(|bytes| f32::from_le_bytes(*bytes)).collect()
-    }
-
     fn table(bytes: &[u8]) -> Table {
         Table::Reals(Self::list(bytes))
     }
@@ -87,12 +73,6 @@ impl Entry for f32 {
 }
 
 impl Entry for u32 {
-    const SIZE: u32 = 4;
-
-    fn list(bytes: &[u8]) -> Vec<u32> {
-        bytes.as_chunks().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect()
-    }
-
     fn table(bytes: &[u8]) -> Table {
         Table::Words(Self::list(bytes))
     }
@@ -116,12 +96,6 @@ impl Entry for u32 {
 }
 
 impl Entry for u16 {
-    const SIZE: u32 = 2;
-
-    fn list(bytes: &[u8]) -> Vec<u16> {
-        bytes.as_chunks().0.iter().map(|bytes| u16::from_le_bytes(*bytes)).collect()
-    }
-
     fn table(bytes: &[u8]) -> Table {
         Table::Shorts(Self::list(bytes))
     }

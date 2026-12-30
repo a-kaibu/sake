@@ -1,145 +1,23 @@
 //! 描く範囲・切り抜き・混ぜ方・深さの試し方を文脈に渡し、尋ねる方法。
 
-use sake_d3d11_core::address::{Table, stencil_reference};
+use sake_d3d11_core::address::stencil_reference;
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::{ComObject, DataLength, Flags, Number};
+use sake::win::args::{ComObject, Flags, Number};
 use sake_d3d11_core::pipeline::Slot;
 use super::bind::{attach, hand};
-use sake_d3d11_core::raster::{scissor, viewport};
 use sake_d3d11_core::states::Class;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::{put, put_words};
 use sake_d3d11_core::lives::Id;
-use sake::win::state;
 
-/// 描く範囲の数の上限 (D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE)。
-const MOST: u32 = 16;
 /// 1.0。
 const ONE: u32 = 0x3F80_0000;
-/// ゲストの `N` 語ずつの並びを `count` 個読む。
-///
-/// # 契約
-/// - 拒む: 16 より多いか、読めない番地なら `End`
-/// - 後: 並びの順の値 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<[u32; N]>, End>)]
-pub(super) fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u32, at: u32) -> Result<Vec<[u32; N]>, End> {
-    if count > MOST {
-        return Err(unsupported(api, D3d11Case::ViewportCount));
-    }
-    let bad = || unsupported(api, D3d11Case::BadPointer);
-    let stride = u32::try_from(size_of::<[u32; N]>()).map_err(|_| bad())?;
-    let mut all = Vec::new();
-    for index in 0..count {
-        let place = Table { base: at, stride }.at(index).ok_or_else(bad)?;
-        all.push(abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(api, D3d11Case::BadPointer)?);
-    }
-    Ok(all)
-}
-
-/// 並び `known` を、ゲストの数 `many` と出力先 `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 読み書きできない番地なら `End`
-/// - 後: 出力先が NULL なら今の数、他は渡された数だけ (足りない所は 0) を書き、数の番地には今の数との小さい方を書く @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[[u32; N]], (Va, Va)) -> Result<Reply, End>)]
-pub(super) fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (Va, Va)) -> Result<Reply, End> {
-    let count = u32::try_from(known.len()).map_err(|_| state("描く範囲の数"))?;
-    if out.get() == 0 {
-        put(ctx, api, many.get(), &count.to_le_bytes())?;
-        return Ok(Reply::Return(0));
-    }
-    let asked: u32 = abi::read_value(ctx.process(), ctx.env(), many).or_unsupported(api, D3d11Case::BadPointer)?;
-    if asked > MOST {
-        return Err(unsupported(api, D3d11Case::ViewportCount));
-    }
-    let rows = known.iter().copied().chain(core::iter::repeat([0; N]));
-    put_words(ctx, api, out, (0..asked).zip(rows).flat_map(|(_, row)| row))?;
-    put(ctx, api, many.get(), &asked.min(count).to_le_bytes())?;
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::RSSetViewports。
-///
-/// # 契約
-/// - 拒む: 文脈でない、16 より多い範囲、測っていない大きさ、読めない番地なら `End`
-/// - 後: 全ての範囲が正しければ渡した並びになり、一つでも誤れば何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::RSSetViewports";
-    let context = ctx.dll().context(API, this.0)?;
-    let new = list(ctx, API, count.0, at.get())?;
-    keep_viewports(ctx, API, context, new)
-}
-
-/// 描く範囲の並び `new` を、全て正しければ文脈 `context` に結び付ける。
-///
-/// # 契約
-/// - 拒む: 測っていない大きさの範囲なら `End`
-/// - 後: 全ての範囲が正しければ `new`、一つでも誤れば何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Vec<[u32; 6]>) -> Result<Reply, End>)]
-pub(super) fn keep_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, new: Vec<[u32; 6]>) -> Result<Reply, End> {
-    let mut sound = true;
-    for words in &new {
-        let near = viewport(*words).ok_or(unsupported(api, D3d11Case::FarViewport))?;
-        sound = sound && near;
-    }
-    if sound {
-        ctx.dll_mut().pipeline_mut(context)?.viewports = new;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::RSGetViewports。
-///
-/// # 契約
-/// - 拒む: 文脈でない、16 より多い範囲、読み書きできない番地なら `End`
-/// - 後: 出力先が NULL なら今の数、他は今の範囲を渡された数だけ (足りない所は 0) 書く @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn rs_get_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::RSGetViewports";
-    let context = ctx.dll().context(API, this.0)?;
-    let known = ctx.dll().pipeline(context)?.viewports.clone();
-    report(ctx, API, &known, (many, out))
-}
-
-/// ID3D11DeviceContext::RSSetScissorRects。
-///
-/// # 契約
-/// - 拒む: 文脈でない、16 より多い矩形、読めない番地なら `End`
-/// - 後: 全ての矩形が正しければ渡した並びになり、一つでも逆さなら何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn rs_set_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::RSSetScissorRects";
-    let context = ctx.dll().context(API, this.0)?;
-    let new = list(ctx, API, count.0, at.get())?;
-    if new.iter().all(|rect| scissor(*rect)) {
-        ctx.dll_mut().pipeline_mut(context)?.scissors = new;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::RSGetScissorRects。
-///
-/// # 契約
-/// - 拒む: 文脈でない、16 より多い矩形、読み書きできない番地なら `End`
-/// - 後: 出力先が NULL なら今の数、他は今の矩形を渡された数だけ (足りない所は 0) 書く @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext::RSGetScissorRects";
-    let context = ctx.dll().context(API, this.0)?;
-    let known = ctx.dll().pipeline(context)?.scissors.clone();
-    report(ctx, API, &known, (many, out))
-}
 
 /// 面 `this` の、種類 `class` の状態 (NULL は空)。
 pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) -> Result<Option<Id>, End> {

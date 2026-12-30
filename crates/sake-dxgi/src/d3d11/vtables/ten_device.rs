@@ -1,4 +1,7 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::context::{ia_set_primitive_topology, ia_get_primitive_topology};
+use sake_d3d11_core::object::viewports::{rs_set_viewports10, rs_get_viewports10, rs_set_scissor_rects, rs_get_scissor_rects};
+use crate::dxgi::views::contexts;
 use super::*;
 
 /// ID3D10Device1。
@@ -24,7 +27,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::DrawInstanced", draw_instanced)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetConstantBuffers", gs_set_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetShader", gs_set_shader10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::IASetPrimitiveTopology", ia_set_primitive_topology)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::IASetPrimitiveTopology", narrow pure(contexts) ia_set_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetShaderResources", vs_set_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetSamplers", vs_set_samplers)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SetPredication", set_predication)),
@@ -36,8 +39,8 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::SOSetTargets", so_set_targets)),
         Slot::Missing("ID3D10Device1::DrawAuto"),
         Slot::Api(api!(D3d11, "ID3D10Device1::RSSetState", rs_set_state)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::RSSetViewports", rs_set_viewports10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::RSSetScissorRects", rs_set_scissor_rects)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::RSSetViewports", narrow pure(contexts) rs_set_viewports10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::RSSetScissorRects", narrow pure(contexts) rs_set_scissor_rects)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CopySubresourceRegion", copy_subresource_region)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CopyResource", copy_resource)),
         Slot::Api(api!(D3d11, "ID3D10Device1::UpdateSubresource", update_subresource)),
@@ -56,7 +59,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::IAGetIndexBuffer", ia_get_index_buffer10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetConstantBuffers", gs_get_constant_buffers10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetShader", gs_get_shader10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::IAGetPrimitiveTopology", ia_get_primitive_topology)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::IAGetPrimitiveTopology", narrow pure(contexts) ia_get_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSGetShaderResources", vs_get_shader_resources10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSGetSamplers", vs_get_samplers10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetPredication", get_predication10)),
@@ -67,8 +70,8 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::OMGetDepthStencilState", om_get_depth_stencil_state10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SOGetTargets", so_get_targets10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::RSGetState", rs_get_state10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::RSGetViewports", rs_get_viewports10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::RSGetScissorRects", rs_get_scissor_rects)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::RSGetViewports", narrow pure(contexts) rs_get_viewports10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::RSGetScissorRects", narrow pure(contexts) rs_get_scissor_rects)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetDeviceRemovedReason", get_device_removed_reason)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SetExceptionMode", set_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetExceptionMode", get_exception_mode)),
@@ -89,10 +92,10 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateGeometryShader", create_geometry_shader10)),
         Slot::Missing("ID3D10Device1::CreateGeometryShaderWithStreamOutput"),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreatePixelShader", create_pixel_shader10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBlendState", create_blend_state10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateDepthStencilState", create_depth_stencil_state10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateRasterizerState", create_rasterizer_state10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateSamplerState", create_sampler_state10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBlendState", narrow step(creating) CreateBlendState10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateDepthStencilState", narrow step(creating) CreateDepthStencilState10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateRasterizerState", narrow step(creating) CreateRasterizerState10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateSamplerState", narrow step(creating) CreateSamplerState10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateQuery", create_query10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreatePredicate", create_predicate10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateCounter", create_counter10)),
@@ -105,7 +108,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::SetTextFilterSize", set_text_filter_size10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetTextFilterSize", get_text_filter_size10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateShaderResourceView1", create_shader_resource_view101)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBlendState1", create_blend_state101)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBlendState1", narrow step(creating) CreateBlendState101)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetFeatureLevel", get_feature_level_ten)),
     ],
 };
