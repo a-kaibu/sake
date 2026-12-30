@@ -75,9 +75,12 @@ static void report(DWORD answer) {
     MSG msg;
     line("  answer", answer);
     while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
-        put("  queued");
-        field("msg", msg.message);
-        put("\r\n");
+        /* 残るかを問うのはマウスのメッセージ (WM_MOUSEFIRST から WM_MOUSELAST) だけ。 */
+        if (msg.message >= 0x0200u && msg.message <= 0x020Eu) {
+            put("  queued");
+            field("msg", msg.message);
+            put("\r\n");
+        }
     }
     shown();
 }
@@ -120,7 +123,7 @@ static void clicks(HWND parent) {
     press("right.label", 0x0204u, 0x0205u, 2, 45, 44);
     press("right.nothing", 0x0204u, 0x0205u, 2, 140, 79);
     clicked = 1;
-    press("answered.label", 0x0201u, 0x0202u, 1, 45, 26);
+    press("answered.label", 0x0201u, 0x0202u, 1, 45, 44);
     press("answered.double", 0x0203u, 0x0202u, 1, 45, 8);
     press("answered.right", 0x0204u, 0x0205u, 2, 45, 44);
     clicked = 0;
@@ -151,6 +154,29 @@ static void drags(HWND parent) {
     logging = FALSE;
     pump();
     shown();
+    DestroyWindow(tree);
+}
+
+/* 右のボタンの引きずりと、焦点の無い木の選び済みの項目の押し。 */
+static void others(HWND parent) {
+    open(parent, 0x0007u);
+    pump();
+    put("drag.right:\r\n");
+    PostMessageA(tree, 0x0200u, 2, point(90, 40));
+    PostMessageA(tree, 0x0205u, 0, point(90, 40));
+    logging = TRUE;
+    line("  answer", (DWORD)SendMessageA(tree, 0x0204u, 2, point(45, 8)));
+    logging = FALSE;
+    pump();
+    shown();
+    select_item(9, 1);
+    SetFocus(parent);
+    press("selected.unfocused", 0x0201u, 0x0202u, 1, 45, 8);
+    SetFocus(parent);
+    press("button.unfocused", 0x0201u, 0x0202u, 1, 8, 8);
+    press("control.label", 0x0201u, 0x0202u, 9, 45, 26);
+    press("shift.label", 0x0201u, 0x0202u, 5, 45, 44);
+    press("middle.label", 0x0207u, 0x0208u, 0x10, 45, 26);
     DestroyWindow(tree);
 }
 
@@ -185,6 +211,8 @@ void entry(void) {
     clicks(parent);
     put("== drags\r\n");
     drags(parent);
+    put("== others\r\n");
+    others(parent);
     put("== scrolls\r\n");
     scrolls(parent);
     put("treemouse: end\r\n");

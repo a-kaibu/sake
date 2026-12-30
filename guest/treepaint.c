@@ -5,7 +5,7 @@
  */
 #include "treeprobe.h"
 
-#define WIDTH 100
+#define WIDTH 140
 #define HEIGHT 100
 
 static DWORD *pixels;
@@ -162,6 +162,7 @@ static void hollow(HWND parent) {
 static void visible(void) {
     HWND shown = CreateWindowExA(0, "SakeTreeParent", "", 0x90000000u, 0, 0, 200, 200, NULL, NULL, GetModuleHandleA(NULL), NULL);
     HDC screen;
+    RECT client;
     MSG msg;
     create(shown, 0x10000007u, WIDTH, HEIGHT);
     fill();
@@ -171,8 +172,9 @@ static void visible(void) {
     }
     put("== visible\r\n");
     clear();
+    GetClientRect(tree, &client);
     screen = GetDC(tree);
-    BitBlt(memory, 0, 0, WIDTH, HEIGHT, screen, 0, 0, SRCCOPY);
+    BitBlt(memory, 0, 0, client.right, client.bottom, screen, 0, 0, SRCCOPY);
     ReleaseDC(tree, screen);
     dump();
     DestroyWindow(shown);

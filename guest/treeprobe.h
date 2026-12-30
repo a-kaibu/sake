@@ -16,6 +16,7 @@ IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 
 #define WM_NOTIFY 0x004Eu
 #define WS_CHILD 0x40000000u
