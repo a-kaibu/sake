@@ -7,6 +7,7 @@
 IMPORT HWND WINAPI GetCapture(void);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT DWORD WINAPI GetMessagePos(void);
+IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 
 /* 親が知らせに返す答え (NM_CLICK・NM_DBLCLK・NM_RCLICK)。 */
 static LRESULT clicked;
@@ -262,9 +263,17 @@ static void others(HWND parent) {
     close_tree(parent);
 }
 
+static void cursor(int x, int y) {
+    POINT at;
+    at.x = x;
+    at.y = y;
+    ClientToScreen(tree, &at);
+    SetCursorPos(at.x, at.y);
+}
+
 /* 押した点からの動きの幅と、引きずりの前の Esc。 */
 static void reach(HWND parent) {
-    static const int offsets[10][2] = {{0, 0}, {1, 0}, {-1, 0}, {-2, 0}, {0, 1}, {0, -1}, {0, 2}, {0, -2}, {2, 0}, {1, 1}};
+    static const int offsets[10][2] = {{0, 0}, {3, 0}, {4, 0}, {5, 0}, {-4, 0}, {-5, 0}, {0, 3}, {0, 4}, {0, -4}, {0, -5}};
     int at;
     for (at = 0; at < 10; at++) {
         open(parent, 0x0007u);
@@ -273,6 +282,8 @@ static void reach(HWND parent) {
         field("x", (DWORD)offsets[at][0]);
         field("y", (DWORD)offsets[at][1]);
         put("\r\n");
+        /* 投函したメッセージの点 (MSG.pt) はカーソルの位置になるので、カーソルを置いてから投函する。 */
+        cursor(45 + offsets[at][0], 8 + offsets[at][1]);
         PostMessageA(tree, 0x0200u, 1, point(45 + offsets[at][0], 8 + offsets[at][1]));
         press_queued("moved", 0x0201u, 0x0202u, 1, 45, 8);
         close_tree(parent);

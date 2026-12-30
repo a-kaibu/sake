@@ -37,6 +37,8 @@ enum Stage {
     Refocused,
     /// SetCapture か WaitMessage が戻った。
     Captured,
+    /// 押した点を画面の座標にした。
+    Located,
     /// PeekMessageW が戻った。
     Peeked,
     /// 待ちの間に届いたマウス以外のメッセージを配った (PostQuitMessage なら投函し直した)。
@@ -65,6 +67,8 @@ pub struct Press {
     /// 押した所の項目と TVHT_*。
     item: Option<ItemId>,
     flags: u32,
+    /// 押した点の画面の座標。
+    down: Option<Point<i32>>,
     /// TVS_DISABLEDRAGDROP。
     fixed: bool,
 }
@@ -89,6 +93,11 @@ impl Press {
 
     const fn labelled(&self) -> bool {
         self.flags & hit::LABEL != 0
+    }
+
+    /// 右の押しは、ボタンでない項目の行なら、その項目を落とし先にする。
+    const fn aimed(&self) -> bool {
+        self.right() && self.item.is_some() && self.flags & hit::BUTTON == 0
     }
 
     /// 上げか引きずりを待つ押しか: 右の押しと、名前の上の左の押し。
@@ -116,9 +125,9 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
         Some(found) => (found.item, found.flags),
         None => (None, 0),
     };
-    let press = Press { message, stage: Stage::Focused, item, flags, fixed: facts.style & TVS_DISABLEDRAGDROP != 0 };
+    let press = Press { message, stage: Stage::Focused, item, flags, down: None, fixed: facts.style & TVS_DISABLEDRAGDROP != 0 };
     // 右の押しは、待ちと知らせの間、押した項目を落とし先として示す (guest/treemouse.golden の drag.right の state)。
-    if press.right() && press.item.is_some() {
+    if press.aimed() {
         control.tree.aim(press.item);
         control.stale = true;
     }
@@ -177,12 +186,29 @@ fn act(state: View<'_>, press: Press, facts: Facts) -> Stepped {
     }
 }
 
-/// 取り出した MSG の番号と点。
-fn taken(block: &[u8]) -> Option<(u32, Point<i32>)> {
-    let word = |at: usize| block.get(at..).and_then(|rest| rest.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes));
-    Some((word(4)?, Point::from_words(word(12)?)))
+/// `block` の `at` バイト目の語。
+fn word(block: &[u8], at: usize) -> Option<u32> {
+    block.get(at..).and_then(|rest| rest.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes))
 }
 
+/// 2 語の点。
+fn pair(block: &[u8], at: usize) -> Option<Point<i32>> {
+    Some(Point { x: word(block, at)?.cast_signed(), y: word(block, at.checked_add(4)?)?.cast_signed() })
+}
+
+/// 取り出した MSG の番号と、取り出した時のカーソルの点 (画面の座標)。
+fn taken(block: &[u8]) -> Option<(u32, Point<i32>)> {
+    Some((word(block, 4)?, pair(block, 20)?))
+}
+
+/// 押した点の画面の座標が届いたので、待ち始める。
+fn located(mut press: Press, block: &[u8]) -> Stepped {
+    let Some(down) = pair(block, 0) else {
+        return refused(Comctl32Case::TreeMessage);
+    };
+    press.down = Some(down);
+    press.then(Stage::Peeked, Call::Peek)
+}
 /// WM_VSCROLL。答えは 0。
 pub(super) fn scrolled(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let control = held(state.trees, message.hwnd)?;
@@ -217,7 +243,9 @@ pub(super) fn resume(state: View<'_>, press: Press, reply: Replied) -> Stepped {
     match (press.stage, reply) {
         (Stage::Focused, _) => press.then(Stage::Refocused, Call::Facts(hwnd)),
         (Stage::Refocused | Stage::Ready(false), Replied::Facts(Some(facts))) => notice(state, press, facts),
+        (Stage::Captured, _) if press.down.is_none() => press.then(Stage::Located, Call::Screen { hwnd, at: Point::from_words(press.message.lparam) }),
         (Stage::Captured | Stage::Dispatched, _) => press.then(Stage::Peeked, Call::Peek),
+        (Stage::Located, Replied::Told { block, .. }) => located(press, &block),
         (Stage::Peeked, Replied::Told { result: 0, .. }) => press.then(Stage::Captured, Call::Wait),
         (Stage::Peeked, Replied::Told { block, .. }) => peeked(press, block),
         (Stage::Ended, _) => done(0),
@@ -240,7 +268,7 @@ pub(super) fn resume(state: View<'_>, press: Press, reply: Replied) -> Stepped {
 
 /// 右の押しで示した落とし先を下ろす。
 fn unaim(state: View<'_>, press: Press) -> Result<(), Halt> {
-    if press.right() && press.item.is_some() {
+    if press.aimed() {
         let control = held(state.trees, press.hwnd())?;
         control.tree.aim(None);
         control.stale = true;
@@ -255,7 +283,7 @@ fn peeked(press: Press, block: Vec<u8>) -> Stepped {
     };
     match message {
         LEFT_DOWN..=MIDDLE_DOUBLE => press.then(Stage::Released(false), Call::Release),
-        MOUSE_MOVE if press.item.is_some() && !press.fixed && dragged(Point::from_words(press.message.lparam), at) => press.then(Stage::Released(true), Call::Release),
+        MOUSE_MOVE if press.labelled() && !press.fixed && press.down.is_some_and(|down| dragged(down, at)) => press.then(Stage::Released(true), Call::Release),
         MOUSE_MOVE..=MOUSE_LAST => press.then(Stage::Peeked, Call::Peek),
         QUIT => press.then(Stage::Released(false), Call::Quit(block)),
         _ => press.then(Stage::Dispatched, Call::Dispatch(block)),

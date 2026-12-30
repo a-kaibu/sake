@@ -105,6 +105,10 @@ impl Carry<Comctl32> for Call {
                 let code = block.get(8..).and_then(|rest| rest.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes)).ok_or_else(|| state("WM_QUIT の MSG が短い"))?;
                 return call(ctx, "PostQuitMessage", vec![Arg::Value(code)], keep.then()).map(Carried::Later);
             }
+            Self::Screen { hwnd, at } => {
+                let block = [at.x.to_le_bytes(), at.y.to_le_bytes()].concat();
+                return call(ctx, "ClientToScreen", vec![Arg::Value(hwnd.0), Arg::Block(block)], keep.then()).map(Carried::Later);
+            }
             Self::Delete(font) => {
                 sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));
                 value(0)

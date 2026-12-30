@@ -1,5 +1,6 @@
 //! SysTreeView32 の処理がホストへ頼むこと、返る答え、途中で止まった所の続き。
 
+use sake_geom::Point;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 use sake_winapi::step::Ask;
@@ -90,6 +91,13 @@ pub enum Call {
     Quit(Vec<u8>),
     /// WaitMessage。
     Wait,
+    /// ClientToScreen。入れ物は POINT。
+    Screen {
+        /// 窓。
+        hwnd: Hwnd,
+        /// クライアントの点。
+        at: Point<i32>,
+    },
     /// GetMessagePos。
     MessagePos,
 }
