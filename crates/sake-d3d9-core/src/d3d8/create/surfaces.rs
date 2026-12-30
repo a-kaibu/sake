@@ -6,7 +6,8 @@ use sake_winapi::step::Halt;
 
 use super::{Made, Requested, Storage, Verdict};
 use crate::common::Answer;
-use crate::d3d8::adapter::{DeviceType, SampleQuery, Tables, Wanted};
+use crate::d3d8::adapter::Tables;
+use crate::common::queries::{DeviceType, SampleQuery, Wanted};
 use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::held::Queried;
 use crate::d3d8::image::{D16_LOCKABLE, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, packing};

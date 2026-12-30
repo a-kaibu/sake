@@ -9,15 +9,13 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Place, Target};
+use crate::cases::E_INVALIDARG;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
 use crate::state::{LAST_SMOOTHING, Modes};
 
 #[cfg(test)]
 mod tests;
-
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// 描画先を番地で引く。
 pub trait Targets {
@@ -43,14 +41,14 @@ fn target(targets: &mut dyn Targets, this: ComObject) -> Result<&mut Target, Hal
 /// # 契約
 /// - 拒む: 測っていない混ぜ方か長さの単位の描画先
 /// - 後: 描いている間で描き先のある描画先なら `true`。装置の文脈に描き先が無ければ D2DERR_WRONG_STATE を覚える @test(sake_d2d1_core::canvases::clips::tests::clips_are_pushed_only_while_drawing) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-pub fn drawable(target: &mut Target) -> Result<bool, Halt> {
+pub fn drawable(target: &mut Target) -> Result<bool, D2d1Case> {
     let ready = target.scene.draws(target.state.tags);
     if ready && target.place == Place::Context {
         target.scene.record(WRONG_STATE, target.state.tags);
         return Ok(false);
     }
     if ready && target.modes != Modes::PLAIN {
-        return Err(refused(D2d1Case::UnmeasuredModes));
+        return Err(D2d1Case::UnmeasuredModes);
     }
     Ok(ready)
 }
@@ -64,7 +62,7 @@ pub fn push_axis_aligned_clip(mut clipping: Clipping<'_>, (this, rect, mode): (C
     given(&[rect])?;
     let rect = words::<4>(&mut clipping.guest, rect)?.map(Real::from_bits);
     let held = target(clipping.targets, this)?;
-    if !drawable(held)? {
+    if !drawable(held).map_err(refused)? {
         return Ok(Answer::new(0));
     }
     if mode.0 > LAST_SMOOTHING {
@@ -86,7 +84,7 @@ pub fn push_axis_aligned_clip(mut clipping: Clipping<'_>, (this, rect, mode): (C
 /// - 後: 積んだ切り抜きがあれば降ろす @test(sake_d2d1_core::canvases::clips::tests::clips_are_pushed_only_while_drawing) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 pub fn pop_axis_aligned_clip(clipping: Clipping<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
     let held = target(clipping.targets, this)?;
-    if drawable(held)? && held.scene.pop(held.state.tags) {
+    if drawable(held).map_err(refused)? && held.scene.pop(held.state.tags) {
         held.queue.add(Step::Pop);
     }
     Ok(Answer::new(0))

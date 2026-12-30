@@ -20,6 +20,7 @@ pub mod image;
 pub mod interfaces;
 pub mod layer;
 pub mod made;
+pub mod paints;
 pub mod places;
 pub mod query;
 pub mod settings;

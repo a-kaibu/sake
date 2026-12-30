@@ -11,7 +11,7 @@ use sake::win::args::{Bool32, ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
 use sake_ordered::BTreeMap;
 
-use super::adapter::{DISPLAY_MODE, device_caps};
+use super::adapter::TABLES;
 use super::chain::{build_chain, hand_made, settle};
 use super::object::counts::{give, pin, retain};
 use super::depth::automatic_depth;
@@ -48,7 +48,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     if (adapter.0, kind.0) != (0, 1) {
         return Err(unsupported(API, D3d9Case::DeviceType));
     }
-    device_caps(behavior.0).ok_or(unsupported(API, D3d9Case::DeviceBehavior))?;
+    TABLES.device_caps(behavior.0).ok_or(unsupported(API, D3d9Case::DeviceBehavior))?;
     let asked = Present::from_words(get_words(ctx, API, present.get())?).filter(|asked| asked.swap != FLIP).ok_or(unsupported(API, D3d9Case::PresentParameters))?;
     // 描く窓を渡さなければ、焦点の窓に描く。
     let (window, settled) = settle(ctx, API, asked, focus.0)?;
@@ -124,7 +124,7 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject,
 pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetDeviceCaps";
     let [_, _, _, behavior] = ctx.dll().device(API, this.0)?.creation;
-    let caps = device_caps(behavior).ok_or(unsupported(API, D3d9Case::DeviceBehavior))?;
+    let caps = TABLES.device_caps(behavior).ok_or(unsupported(API, D3d9Case::DeviceBehavior))?;
     put_words(ctx, API, out.get(), &caps)?;
     Ok(Reply::Return(D3D_OK))
 }
@@ -141,7 +141,7 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): 
     if chain.0 != 0 {
         return Err(unsupported(API, D3d9Case::BackBufferIndex));
     }
-    put_words(ctx, API, out.get(), &DISPLAY_MODE)?;
+    put_words(ctx, API, out.get(), &TABLES.display_mode)?;
     Ok(Reply::Return(D3D_OK))
 }
 

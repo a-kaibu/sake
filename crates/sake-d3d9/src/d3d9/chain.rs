@@ -6,7 +6,7 @@
 use sake_d3d9_core::d3d9::chain::{Backs, Chain, Flip};
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
-use super::adapter::DISPLAY_MODE;
+use super::adapter::TABLES;
 use super::object::counts::{give, pin, retain};
 use super::device::USAGE_RENDERTARGET;
 use super::image::{POOL_DEFAULT, Shape, get_or_raise, hosted, put_or_raise, put_words};
@@ -94,7 +94,7 @@ pub(super) fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, 
 pub(super) fn settle(ctx: &Ctx<'_, '_, D3d9>, api: &'static str, asked: Present, fallback: u32) -> Result<(u32, Present), End> {
     let window = if asked.window == 0 { fallback } else { asked.window };
     let client = super::needs::client_size(ctx, window).ok_or(unsupported(api, D3d9Case::WindowMissing))?;
-    let [_, _, _, display] = DISPLAY_MODE;
+    let [_, _, _, display] = TABLES.display_mode;
     Ok((window, asked.settled(Defaults { width: client.0, height: client.1, format: display })))
 }
 
@@ -170,7 +170,7 @@ pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 pub(super) fn get_chain_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetDisplayMode";
     ctx.dll().chain(API, this.0)?;
-    put_words(ctx, API, out.get(), &DISPLAY_MODE)?;
+    put_words(ctx, API, out.get(), &TABLES.display_mode)?;
     Ok(Reply::Return(D3D_OK))
 }
 
