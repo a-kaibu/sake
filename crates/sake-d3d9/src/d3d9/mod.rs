@@ -37,7 +37,6 @@ mod present;
 mod proofs;
 mod rendertarget;
 mod reset;
-mod resource;
 mod scene;
 mod shader;
 mod state;

@@ -138,18 +138,6 @@ impl D3d9 {
         Ok(declaration)
     }
 
-    /// オブジェクト `this` を作った装置。
-    ///
-    /// # 契約
-    /// - 拒む: 装置の作ったオブジェクトでなければ `End`
-    /// - 後: 装置の番地。段の面ならテクスチャを作った装置 @test(sake::guests d3d9own::the_default_host_matches_windows)
-    pub(in crate::d3d9) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
-        match self.kind(api, self.keeper(this))? {
-            Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
-            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
-        }
-    }
-
     /// 頂点かピクセルのシェーダー `this`。
     pub(in crate::d3d9) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
         let Kind::Shader(shader) = self.kind(api, this)? else {
