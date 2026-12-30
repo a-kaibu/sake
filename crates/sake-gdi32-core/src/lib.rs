@@ -49,6 +49,7 @@ pub mod paths;
 pub mod parallelogram;
 pub mod placement;
 pub mod progress;
+pub mod queries;
 pub mod regions;
 pub mod rows;
 pub mod runs;
