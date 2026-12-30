@@ -19,7 +19,8 @@ use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
 use crate::dialog::end::{Act, Sequence};
-use crate::dialog::navigate::{Input, Keyboard, clicked, dispatch, pressed, refused, typed};
+use crate::dialog::keyboard::{Input, Keyboard, dispatch, refused};
+use crate::dialog::navigate::{clicked, pressed, typed};
 use crate::dialog::walk::{Route, route};
 use crate::message::Msg;
 use crate::wintext::carries_text;

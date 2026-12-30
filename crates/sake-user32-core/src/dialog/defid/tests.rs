@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use super::{root, set};
 use crate::dialog::end::Act;
 use crate::dialog::fake::{DIALOG, Fake, child};
-use crate::dialog::navigate::Follow;
+use crate::dialog::keyboard::Follow;
 
 proptest! {
     /// ダイアログの子の中からは、そのダイアログが一番外。

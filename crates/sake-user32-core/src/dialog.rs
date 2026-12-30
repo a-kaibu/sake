@@ -5,6 +5,7 @@ pub mod defid;
 pub mod end;
 #[cfg(test)]
 mod fake;
+pub mod keyboard;
 pub mod navigate;
 pub mod number;
 pub mod press;

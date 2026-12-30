@@ -15,7 +15,7 @@ use sake_core::end::Broken;
 use sake_winapi::step::Halt;
 
 use crate::dialog::end::Act;
-use crate::dialog::navigate::{BM_SETSTYLE, DEFAULT, DLGC_UNDEFPUSHBUTTON, DM_GETDEFID, Follow, Keyboard, PUSH, WM_GETDLGCODE, asked, refused, tell};
+use crate::dialog::keyboard::{BM_SETSTYLE, DEFAULT, DLGC_UNDEFPUSHBUTTON, DM_GETDEFID, Follow, Keyboard, PUSH, WM_GETDLGCODE, asked, refused, tell};
 use crate::dialog::state::Dialogs;
 use crate::dialog::tab::{self, Hidden};
 use crate::dialog::calls::child_by_id;

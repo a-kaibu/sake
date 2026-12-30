@@ -14,7 +14,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
-use crate::dialog::navigate::Follow;
+use crate::dialog::keyboard::Follow;
 use crate::dialog::state::{Dialogs, Modal, Mode};
 use crate::message::Msg;
 use crate::fronting;

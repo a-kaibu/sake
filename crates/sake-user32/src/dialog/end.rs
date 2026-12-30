@@ -84,9 +84,9 @@ pub(super) fn step(act: Act) -> Step {
         Act::Raise(hwnd) => Step::Effect(Effect::Raise(hwnd)),
         Act::Retire(hwnd) => Step::Effect(Effect::Retire(hwnd)),
         Act::Ask { hwnd, message, wparam, lparam } => Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer }),
-        Act::Follow(act) => Step::Dialog { act, answer: 0 },
-        Act::Translate(message) => Step::Translate(message),
-        Act::Blink(hwnd) => Step::Blink(hwnd),
+        Act::Follow(follow) => Step::Dialog { act: super::message::Keyed::Follow(follow), answer: 0 },
+        Act::Translate(message) => Step::Dialog { act: super::message::Keyed::Translate(message), answer: 0 },
+        Act::Blink(hwnd) => Step::Dialog { act: super::message::Keyed::Blink(hwnd), answer: 0 },
     }
 }
 

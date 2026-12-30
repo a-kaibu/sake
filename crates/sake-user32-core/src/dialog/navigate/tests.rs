@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{Follow, act, left_acts};
+use super::{act, left_acts};
+use crate::dialog::keyboard::Follow;
 use crate::cases::User32Case;
 use crate::dialog::fake::{DIALOG, Fake, OTHER, child};
 use crate::testing::thread_of;

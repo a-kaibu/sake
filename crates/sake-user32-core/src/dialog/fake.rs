@@ -15,7 +15,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::word::Word;
 
 use crate::dialog::end::Session;
-use crate::dialog::navigate::Keyboard;
+use crate::dialog::keyboard::Keyboard;
+use crate::focus::Focused;
 use crate::dialog::press::Pressing;
 use crate::dialog::state::{Dialogs, Modal, Mode};
 use crate::message::{Msg, TickCount};
@@ -123,11 +124,13 @@ impl Session for Fake {
     }
 }
 
-impl Keyboard for Fake {
+impl Focused for Fake {
     fn focus(&self, _: ThreadId) -> Option<Hwnd> {
         self.focus
     }
+}
 
+impl Keyboard for Fake {
     fn down(&self, _: ThreadId, _: Vk) -> bool {
         false
     }

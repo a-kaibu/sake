@@ -5,8 +5,10 @@ use sake::end::End;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::state;
+use sake_save::Save;
 use sake::win::step::halted;
-use sake_user32_core::dialog::navigate::{self, Follow, Keyboard};
+use sake_user32_core::dialog::keyboard::{Follow, Keyboard};
+use sake_user32_core::dialog::navigate;
 use sake_user32_core::dialog::press::{IsDialogMessageA, IsDialogMessageW, Pressing};
 use sake_input_core::key::Vk;
 
@@ -23,10 +25,6 @@ pub static APIS: [Api; 2] = [
 const API: &str = "IsDialogMessageA";
 
 impl Keyboard for User {
-    fn focus(&self, thread: ThreadId) -> Option<Hwnd> {
-        self.queues.get(&thread).and_then(|queue| queue.focus.hwnd())
-    }
-
     fn down(&self, thread: ThreadId, vk: Vk) -> bool {
         self.queues.get(&thread).is_some_and(|queue| queue.keys.down(vk))
     }
@@ -41,6 +39,17 @@ impl Keyboard for User {
     }
 }
 
+/// 列の中で、ダイアログのキーの扱いが行う段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Keyed {
+    /// 前に送ったメッセージの答えで決まる段。
+    Follow(Follow),
+    /// TranslateMessage をする。
+    Translate(Message),
+    /// ウィンドウの持つキャレットの点滅を反転する。
+    Blink(Hwnd),
+}
+
 /// IsDialogMessage の借りる状態。
 fn pressing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Pressing<'a> {
     let (thread, process) = (ctx.thread(), ctx.process());
@@ -48,19 +57,30 @@ fn pressing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Pressing<'a> {
     Pressing { guest: sake::win::step::Guest::new(env, process), thread, keyboard: user }
 }
 
-/// 送ったメッセージの答え `answer` を見て、続きの段を決める。
+/// ダイアログのキーの扱いの段を行い、続きの段を返す。`answer` は前に送ったメッセージの答え。
 ///
 /// # 契約
-/// - 拒む: [`navigate::act`] の拒むもの
+/// - 拒む: [`navigate::act`]・TranslateMessage・点滅の描画の拒むもの
 /// - 後: 続きの段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-pub(crate) fn followed(ctx: &mut Ctx<'_, '_, User>, follow: Follow, answer: u32) -> Result<Vec<Step>, End> {
-    let thread = ctx.thread();
-    match navigate::act(ctx.dll_mut(), thread, follow, answer) {
-        Ok(acts) => Ok(acts.into_iter().map(super::end::step).collect()),
-        Err(halt) => match halted(API, ctx.at(), halt) {
-            Err(end) => Err(end),
-            Ok(_) => Err(state("続きの段を決めるときに番地に触れた")),
-        },
+pub(crate) fn keyed(ctx: &mut Ctx<'_, '_, User>, keyed: Keyed, answer: u32) -> Result<Vec<Step>, End> {
+    match keyed {
+        Keyed::Follow(follow) => {
+            let thread = ctx.thread();
+            match navigate::act(ctx.dll_mut(), thread, follow, answer) {
+                Ok(acts) => Ok(acts.into_iter().map(super::end::step).collect()),
+                Err(halt) => match halted(API, ctx.at(), halt) {
+                    Err(end) => Err(end),
+                    Ok(_) => Err(state("続きの段を決めるときに番地に触れた")),
+                },
+            }
+        }
+        Keyed::Translate(message) => {
+            crate::input::api::translate(ctx, message)?;
+            Ok(Vec::new())
+        }
+        Keyed::Blink(hwnd) => {
+            crate::control::caret::blink(ctx, hwnd)?;
+            Ok(Vec::new())
+        }
     }
 }
-

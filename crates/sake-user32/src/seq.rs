@@ -589,15 +589,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 }
                 Vec::new()
             }
-            Step::Dialog { act, answer } => super::dialog::message::followed(ctx, act, answer)?,
-            Step::Translate(message) => {
-                super::input::api::translate(ctx, message)?;
-                Vec::new()
-            }
-            Step::Blink(hwnd) => {
-                super::control::caret::blink(ctx, hwnd)?;
-                Vec::new()
-            }
+            Step::Dialog { act, answer } => super::dialog::message::keyed(ctx, act, answer)?,
             Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
             Step::Tab { tab, act, answer } => super::inherited::tab::input::act(ctx, tab, act, answer)?,
             Step::Finish(value) => {

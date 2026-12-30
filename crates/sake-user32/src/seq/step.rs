@@ -72,14 +72,10 @@ pub enum Step {
     /// IsDialogMessage の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`sake_user32_core::dialog::navigate`])。
     Dialog {
         /// 決めること。
-        act: sake_user32_core::dialog::navigate::Follow,
+        act: crate::dialog::message::Keyed,
         /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
         answer: u32,
     },
-    /// TranslateMessage をする。
-    Translate(crate::Message),
-    /// ウィンドウの持つキャレットの点滅を反転する。
-    Blink(Hwnd),
     /// 状態を変える。
     Effect(Effect),
     /// コントロールの、親に色を問わない部分を描く ([`crate::control::paint::quiet`])。
