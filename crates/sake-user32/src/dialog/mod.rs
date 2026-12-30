@@ -94,8 +94,6 @@ const RT_DIALOG: u16 = 5;
 const DS_FIXEDSYS: u32 = 0x0008;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
-/// WS_TABSTOP。
-const WS_TABSTOP: u32 = 0x0001_0000;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// DWLP_MSGRESULT。
@@ -104,13 +102,10 @@ const DWLP_MSGRESULT: usize = 0;
 const DWLP_DLGPROC: usize = 4;
 /// WM_INITDIALOG。
 const WM_INITDIALOG: u32 = 0x0110;
-/// DM_GETDEFID。
 pub use sake_user32_core::dialog::state::{Modal, Mode};
 use sake_user32_core::dialog::state::Dialogs;
 use sake_user32_core::dialog::end::EndDialog;
-const DM_GETDEFID: u32 = 0x0400;
-/// DM_SETDEFID。
-const DM_SETDEFID: u32 = 0x401;
+use sake_user32_core::dialog::keyboard::DM_GETDEFID;
 /// 覚えた基準の単位 (横, 縦)。
 const fn base((across, down): (i32, i32)) -> Base {
     Base { across, down }
