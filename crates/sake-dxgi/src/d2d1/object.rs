@@ -21,7 +21,7 @@ use sake_vector::real::Real;
 
 mod unknown;
 mod lookup;
-pub(super) use unknown::{answering, wanted_iid, query_interface, release, droppings};
+pub(super) use unknown::{answering, release, droppings, querying};
 pub(super) use lookup::{stranger, given, owned, thing, create};
 
 /// 図形の集まり。

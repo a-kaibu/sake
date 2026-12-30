@@ -1,5 +1,7 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::object::querying;
+use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -8,7 +10,6 @@ use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::dc::bind_dc;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
-use crate::d2d1::object::query_interface;
 use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
@@ -30,7 +31,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1DCRenderTarget",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
