@@ -201,3 +201,9 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - WM_GETDLGCODE は 0x81。WM_KEYDOWN は先に TVN_KEYDOWN を知らせ (答えが 0 でなくても動く)、0 を返す。左右は畳み・展開と親子の移り、+ - * は展開と畳み、
   PageUp と PageDown は一度に見える数より一つ少なく移る。Ctrl と上下は送るだけ。Enter は NM_RETURN。
 - 項目の矩形の幅はクライアントの幅、名前の左端は字下げ × (深さ + TVS_LINESATROOT)。
+- 名前の欄の幅は、画面の書体で測った幅に 4 を足したもの。行が一度に見える数を超えると WS_VSCROLL を付ける (クライアントは 200 から 183 になる)。
+- クラスの様式は CS_GLOBALCLASS | CS_DBLCLKS。作成のときに親へ WM_NOTIFYFORMAT (NF_QUERY) を送る。
+- 別の親を持つ項目の選びは、SELCHANGING の後で前の項目の選びの印を下ろしてから、畳んだ親を開く。最後の一つを消すときは選びの知らせが無い。
+- 子があると申告した子の無い項目は、右キーでも TVN_ITEMEXPANDING を出す。
+- WM_CHAR は、焦点が無ければ 1、あれば打った字を足して名前の始まりが合う項目を選び 0。前の字から 900 ミリ秒なら続き、1100 ミリ秒なら打ち直し
+  (投函したメッセージの時刻で数え、送ったメッセージでは時刻が進まないので打ち直さない)。間の 920〜1100 ミリ秒は測っていないので止める。

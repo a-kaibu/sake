@@ -21,7 +21,6 @@ pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Pri
 pub(in crate::d3d9) use kinds::interface;
 use sake_d3d9_core::d3d9::chain::Chain;
 use sake_d3d9_core::d3d9::device::Device;
-use sake_d3d9_core::d3d9::validator::Validator;
 
 impl D3d9 {
     /// オブジェクト `this` の装置が失われているか。装置を持たないオブジェクトは偽。

@@ -122,7 +122,7 @@ pub fn stage_steps(user: &User, route: Route, at: Stage) -> Result<Vec<Step>, En
 /// - 後: [`translate`] を ANSI の文字で @test(sake::guests translateaccel::the_default_host_matches_windows) @test(sake::guests accelansi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, MsgAt)) -> Result<Reply, End>)]
 fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, MsgAt)) -> Result<Reply, End> {
-    let text = Text::narrow(ctx);
+    let text = Text::Ansi(ctx.core().code_page);
     translate(ctx, "TranslateAcceleratorA", args, text)
 }
 

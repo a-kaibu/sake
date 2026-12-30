@@ -7,7 +7,7 @@ use sake_save::Save;
 use super::D2d1;
 use super::object::{Body, Object, answering, create, given, stranger};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::series::{Method, methods};
 use sake::win::api::{Api, api, unsupported};
@@ -166,18 +166,4 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
         return Ok(made);
     }
     methods(ctx, vec![Method::add_ref(params)], 0)
-}
-
-/// 番地 `out` へ語の並び `values` を書く、戻り値の無い方法の答え。
-///
-/// # 契約
-/// - 拒む: NULL の出力先は `NullPointer`
-/// - 後: 書ければ戻り、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, &[u32]) -> Result<Reply, End>)]
-pub(super) fn answer(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, values: &[u32]) -> Result<Reply, End> {
-    if values.is_empty() {
-        return Ok(Reply::Return(0));
-    }
-    given(api, &[out])?;
-    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(values))?, Reply::Return(0)))
 }

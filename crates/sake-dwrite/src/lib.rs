@@ -37,6 +37,7 @@ mod params;
 mod proofs;
 #[cfg(kani)]
 mod rules;
+#[cfg(kani)]
 use sake_dwrite_core::real;
 use sake_dwrite_core::format;
 use sake_dwrite_core::fonts;

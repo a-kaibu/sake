@@ -7,6 +7,7 @@ mod pattern;
 #[cfg(test)]
 mod tests;
 mod tile;
+pub mod calls;
 
 pub use colors::{hatch_raw, solid_raw, transferred};
 pub use fill::{fill, fill_shape, paint};

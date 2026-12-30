@@ -9,6 +9,8 @@ use crate::rebar::rebar_proc;
 use crate::status::status_proc;
 use crate::toolbar::toolbar_proc;
 use crate::tooltip::tooltip_proc;
+use crate::tree::tree_view;
+use sake_comctl32_core::tree::control::TreeProc;
 
 sake::win::leaf::leaf!(Sakecomctl32);
 
@@ -16,4 +18,4 @@ sake::win::leaf::leaf!(Sakecomctl32);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// comctl32 の手続き。
-static APIS: [Api; 6] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc), api!(Sakecomctl32, "ToolbarProc", toolbar_proc), api!(Sakecomctl32, "RebarProc", rebar_proc), api!(Sakecomctl32, "StatusProc", status_proc), api!(Sakecomctl32, "ComboExProc", comboex_proc), api!(Sakecomctl32, "ToolTipProc", tooltip_proc)];
+static APIS: [Api; 7] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc), api!(Sakecomctl32, "ToolbarProc", toolbar_proc), api!(Sakecomctl32, "RebarProc", rebar_proc), api!(Sakecomctl32, "StatusProc", status_proc), api!(Sakecomctl32, "ComboExProc", comboex_proc), api!(Sakecomctl32, "ToolTipProc", tooltip_proc), api!(Sakecomctl32, "TreeProc", narrow step(tree_view) TreeProc)];
