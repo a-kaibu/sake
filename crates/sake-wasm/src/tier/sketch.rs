@@ -10,7 +10,7 @@ use super::layout::{Layout, Room, SCRATCH, Size};
 use super::{REG_SLOTS, Tier, at_state, input_offset, mmx, placed, region, x87, xmm, ENTRY, ENTRY_FLAGS};
 use crate::body::Body;
 use crate::head::Head;
-use crate::plan::{alloc_flags, count_inline_use, inlined, inlined_with_counts, loaded_nodes, order, reach, repeats};
+use crate::plan::{alloc_flags, count_inline_use, inlined, inlined_with_uses, inlined_with_counts, loaded_nodes, order, reach, repeats};
 
 /// 局所変数を置く前の、XMM・x87・MMX の見通し。
 pub(super) struct Plans {
@@ -130,24 +130,32 @@ impl<'a> Sketch<'a> {
         let eip = last.after().eip;
         // state_uses は固定長の配列で、追加の根も高々三つ。順番と重複を保ったまま、局所の反復子を再利用する。
         let state = state_uses(block, &last);
-        let roots = || state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
+        let roots = |terminal: Option<Value>| state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
             .chain(last.after().regs.contains(&eip).then_some(eip))
-            .chain(leaves)
+            .chain(terminal)
             .chain(full.then_some(last.after().flags));
         let mut main = alloc_flags(block.nodes.len());
-        reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots()), &mut main);
+        reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots(leaves)), &mut main);
         // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
         let mmx = mmx::Plan::new(block);
         let x87 = x87::plan(block, loops, mmx.any, form);
         let loops = x87.loopable;
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
         let inline = if loops {
-            inlined(block, &main, roots().chain(block.effects.iter().flat_map(placed)))
+            // 行き先の番地は、反復そのものには要らない。EIP 専用であれば出口だけで組み立てる。
+            let defer = !full && count > 1 && super::round::direct(block, eip)
+                && state.into_iter().flatten().filter(|(value, _)| *value == eip).count() == 1;
+            let effects = block.effects.iter().flat_map(placed);
+            if defer {
+                inlined_with_uses(block, &main, roots(None).chain(effects), core::iter::once(eip))
+            } else {
+                inlined(block, &main, roots(leaves).chain(effects))
+            }
         } else {
             // 終端は value() で読む。途中の抜け道で使う根も数え、同じ式を何度も書かない。
             // 作用へ局所変数の番号で渡す値は、従来どおり局所変数に置く。
             let uses = fault_uses(block);
-            inlined_with_counts(block, &main, block.effects.iter().flat_map(placed), roots(), uses)
+            inlined_with_counts(block, &main, block.effects.iter().flat_map(placed), roots(leaves), uses)
         };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);
@@ -157,11 +165,19 @@ impl<'a> Sketch<'a> {
 
     /// 広さ `room` の局所変数を置いて、`code` の続きに命令を書き始める。
     pub(super) fn draw(self, head: &Head, room: Room, mut code: Body, style: Style) -> Drawn<'a> {
-        let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, loaded, plans } = self;
+        let Sketch { block, times, last, count: _, need: _, full, loops, order, mut inline, loaded, plans } = self;
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map(region::Shared::locals).absent(Absent::Omitted, 0), plans);
         code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
-        const { assert!(SCRATCH == 6, "作業用の局所変数は 6 つ") };
+        const { assert!(SCRATCH == 7, "作業用の局所変数は 7 つ") };
+        // 周の EIP を式のまま出口まで遅らせられるときだけ、実行量不足と通常の出口を共用。
+        // 別々の出口を選んだ場合は、従来通り反復の判定も局所変数の番地を読む。
+        let partial = if loops && let Some(slot) = inline.get_mut(last.after().eip.index()) {
+            *slot &= style.compact_exits;
+            (*slot).then_some(at(6))
+        } else {
+            None
+        };
         let tier = Tier {
             block,
             compact_exits: style.compact_exits,
@@ -184,6 +200,7 @@ impl<'a> Sketch<'a> {
             loop_flags: flags_write(block, &last),
             loop_a: at(2),
             loop_b: at(3),
+            partial,
             bases: if style.shared_bases { crate::fast::Bases::Locals { tlb: at(4), region: at(5) } } else { crate::fast::Bases::State },
             floats,
             fast_mxcsr,
