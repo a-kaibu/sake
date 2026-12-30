@@ -1421,6 +1421,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-variant",
+ "sake-winfiles",
 ]
 
 [[package]]
