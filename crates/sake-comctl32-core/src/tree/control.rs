@@ -12,7 +12,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::flow::Unmeasured;
-use super::metrics::Client;
+use super::metrics::{Client, Wheel};
 use super::Tree;
 use crate::cases::Comctl32Case;
 
@@ -47,14 +47,18 @@ pub struct Control {
 
 /// 窓ごとの木の一覧。
 #[derive(Debug, Default, Save)]
-pub struct Trees(BTreeMap<Hwnd, Control>);
+pub struct Trees {
+    controls: BTreeMap<Hwnd, Control>,
+    /// まだ行に変えていないホイールの回し。プロセスの全ての木で一つ (guest/treemouse.golden の tall と scrolls)。
+    wheel: Wheel,
+}
 
 impl Trees {
     /// # 契約
     /// - 拒む: 状態の無いウィンドウは `None`
     /// - 後: その状態 @test(sake::guests treeview::the_default_host_matches_windows)
     pub fn get_mut(&mut self, hwnd: Hwnd) -> Option<&mut Control> {
-        self.0.get_mut(&hwnd)
+        self.controls.get_mut(&hwnd)
     }
 }
 

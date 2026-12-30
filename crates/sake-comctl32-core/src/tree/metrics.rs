@@ -70,6 +70,8 @@ pub mod hit {
     pub const RIGHT: u32 = 0x0020;
     /// クライアントより上。
     pub const ABOVE: u32 = 0x0100;
+    /// クライアントより下。
+    pub const BELOW: u32 = 0x0200;
     /// クライアントより右。
     pub const TO_RIGHT: u32 = 0x0400;
     /// クライアントより左。
@@ -114,6 +116,29 @@ pub enum Scroll {
     First,
     /// SB_BOTTOM。
     Last,
+    /// ホイールの行 (正は下へ)。
+    Lines(i32),
+}
+
+/// ホイールの 1 目盛りの回し (WHEEL_DELTA) と、1 目盛りで送る行 (SPI_GETWHEELSCROLLLINES の既定)。
+const NOTCH: i32 = 120;
+const LINES: i32 = 3;
+
+/// 行に変え残したホイールの回し。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Wheel(i32);
+
+impl Wheel {
+    /// `delta` の回しを足し、満ちた目盛りの分の送る行を取り出す (正は下へ)。
+    ///
+    /// # 契約
+    /// - 後: 残りの大きさは 1 目盛り未満 @test(tests::wheel_turns_add_up_to_whole_notches)
+    pub fn turn(&mut self, delta: i16) -> i32 {
+        let total = self.0.saturating_add(i32::from(delta));
+        let notches = total.checked_div(NOTCH).absent(Absent::DividedByZero, 0);
+        self.0 = total.saturating_sub(notches.saturating_mul(NOTCH));
+        notches.saturating_mul(LINES).saturating_neg()
+    }
 }
 
 /// 当たりの答え。
@@ -172,6 +197,13 @@ impl Tree {
     pub fn scroll(&mut self, request: Scroll, client: Client) -> bool {
         let page = self.page(client).saturating_sub(1).max(1);
         let row = match request {
+            Scroll::Lines(lines) => {
+                let by = match usize::try_from(lines.unsigned_abs()) {
+                    Ok(by) => by,
+                    Err(TryFromIntError { .. }) => usize::MAX,
+                };
+                if lines < 0 { self.top.saturating_sub(by) } else { self.top.saturating_add(by) }
+            }
             Scroll::LineUp => self.top.saturating_sub(1),
             Scroll::LineDown => self.top.saturating_add(1),
             Scroll::PageUp => self.top.saturating_sub(page),
@@ -250,7 +282,7 @@ impl Tree {
     /// - 拒む: 最後の行より下の点 (Windows で測っていない) は `None`
     /// - 後: TVHT_* と項目 @test(tests::rectangles_and_hits_follow_the_record)
     pub fn hit(&self, at: Point<i32>, client: Client, width: impl FnOnce(ItemId) -> i32) -> Option<Hit> {
-        let outside = [(at.y < 0, hit::ABOVE), (at.x < 0, hit::TO_LEFT), (at.x >= client.width, hit::TO_RIGHT)];
+        let outside = [(at.y < 0, hit::ABOVE), (at.y > client.height, hit::BELOW), (at.x < 0, hit::TO_LEFT), (at.x >= client.width, hit::TO_RIGHT)];
         for (is, flags) in outside {
             if is {
                 return Some(Hit { flags, item: None });

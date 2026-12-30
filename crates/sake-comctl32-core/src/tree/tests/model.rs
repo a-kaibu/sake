@@ -232,7 +232,7 @@ proptest! {
             }
         }
         if let Some(found) = tree.hit(Point { x, y }, CLIENT, |_| 30) {
-            let inside = (0..CLIENT.width).contains(&x) && y >= 0;
+            let inside = (0..CLIENT.width).contains(&x) && (0..=CLIENT.height).contains(&y);
             prop_assert_eq!(found.item.is_some(), inside);
         }
     }

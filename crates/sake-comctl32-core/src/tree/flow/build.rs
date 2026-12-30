@@ -134,7 +134,8 @@ impl Tree {
         }
         steps.push(Step::Move(item));
         steps.push(Step::Changed(self.caret(), action));
-        steps.extend(item.map(Step::Reveal));
+        // マウスで選んだ項目は、下の端で欠けていても送らない (guest/treemouse.golden の below)。
+        steps.extend(item.filter(|_| action != Action::Mouse).map(Step::Reveal));
         Ok(Flow::from_steps(steps, 1))
     }
 

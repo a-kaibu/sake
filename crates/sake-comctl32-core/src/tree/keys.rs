@@ -6,6 +6,7 @@ use super::{Declared, EXPANDED, ItemId, Tree};
 
 const VK_BACK: u32 = 0x08;
 const VK_RETURN: u32 = 0x0D;
+const VK_ESCAPE: u32 = 0x1B;
 const VK_TAB: u32 = 0x09;
 const VK_SPACE: u32 = 0x20;
 const VK_PRIOR: u32 = 0x21;
@@ -66,7 +67,7 @@ impl Tree {
             (VK_END, _) => rows.last().copied(),
             (VK_NEXT, Some(at)) => last.and_then(|last| rows.get(at.saturating_add(page).min(last)).copied()),
             (VK_PRIOR, Some(at)) => rows.get(at.saturating_sub(page)).copied(),
-            (VK_SPACE | VK_TAB | VK_F2 | VK_DELETE, _) => None,
+            (VK_SPACE | VK_TAB | VK_F2 | VK_DELETE | VK_ESCAPE, _) => None,
             (VK_RETURN, _) => return Ok(Tree::entered()),
             (VK_BACK, _) => caret.and_then(|caret| self.node(caret)?.parent()),
             (VK_LEFT | VK_RIGHT | VK_ADD | VK_SUBTRACT | VK_MULTIPLY, Some(_)) => return self.branch_key(stroke.key),

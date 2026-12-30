@@ -32,6 +32,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             field("y", words[22]);
         }
         field("capture", (DWORD)(GetCapture() == tree));
+        /* NM_RCLICK の間の落とし先。 */
+        if (code == 0xFFFFFFFBu) {
+            logging = FALSE;
+            field("drop", number(next(8u, NULL)));
+            logging = TRUE;
+        }
         /* TVN_BEGINDRAGA と TVN_BEGINRDRAGA の itemNew。 */
         if (code == 0xFFFFFE69u || code == 0xFFFFFE68u) {
             const DWORD *words = (const DWORD *)(notify + 1);
@@ -49,6 +55,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (logging && msg != 0x0020u) {
         put("  parent");
         field("msg", msg);
+        if (msg == 0x0127u) {
+            field("wparam", (DWORD)wparam);
+            field("lparam", (DWORD)lparam);
+        }
         if (msg == 0x007Bu) {
             field("self", (DWORD)((HWND)wparam == tree));
             field("cursor", (DWORD)((DWORD)lparam == GetMessagePos()));
@@ -254,7 +264,7 @@ static void others(HWND parent) {
 
 /* 押した点からの動きの幅と、引きずりの前の Esc。 */
 static void reach(HWND parent) {
-    static const int offsets[10][2] = {{2, 0}, {3, 0}, {4, 0}, {5, 0}, {-4, 0}, {-5, 0}, {0, 4}, {0, 5}, {0, -5}, {4, 4}};
+    static const int offsets[10][2] = {{0, 0}, {1, 0}, {-1, 0}, {-2, 0}, {0, 1}, {0, -1}, {0, 2}, {0, -2}, {2, 0}, {1, 1}};
     int at;
     for (at = 0; at < 10; at++) {
         open(parent, 0x0007u);
@@ -303,6 +313,10 @@ static void unfocused(HWND parent) {
         press("double.unfocused", 0x0203u, 0x0202u, 1, xs[at], at == 2 ? 75 : 26);
         close_tree(parent);
     }
+    open(parent, 0x0007u);
+    SetFocus(parent);
+    press("double.label.unfocused", 0x0203u, 0x0202u, 1, 45, 8);
+    close_tree(parent);
     open(parent, 0x0007u);
     press("double.button", 0x0203u, 0x0202u, 1, 8, 8);
     press("right.button", 0x0204u, 0x0205u, 2, 8, 8);

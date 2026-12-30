@@ -45,6 +45,7 @@ mod wm {
     pub const CAPTURE_CHANGED: u32 = 0x0215;
     pub const HSCROLL: u32 = 0x0114;
     pub const VSCROLL: u32 = 0x0115;
+    pub const MOUSE_WHEEL: u32 = 0x020A;
 }
 
 /// NF_QUERY と NFR_ANSI。
@@ -105,7 +106,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
             return Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned));
         }
         wm::NC_DESTROY => {
-            let Some(control) = state.trees.0.remove(&hwnd) else {
+            let Some(control) = state.trees.controls.remove(&hwnd) else {
                 return done(0);
             };
             return Ok(Step::Ask(Call::Delete(control.font), Next::Answer(hwnd, 0)));
@@ -114,6 +115,9 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     }
     if super::paint::paints(number) {
         return super::paint::start(state, message, facts);
+    }
+    if number == wm::MOUSE_WHEEL {
+        return super::mouse::wheeled(state, message, facts);
     }
     if number == wm::VSCROLL {
         return super::mouse::scrolled(state, message, facts);
@@ -149,7 +153,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
 /// 見た目を変えうるメッセージ (TVM_INSERTITEMA・DELETEITEM・EXPAND・SETINDENT・SELECTITEM・SETITEMA・SORTCHILDREN・
 /// ENSUREVISIBLE・SETITEMHEIGHT と、キーと焦点と大きさ)。
 const fn changes(message: u32) -> bool {
-    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204 | 0x020A)
+    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204)
 }
 
 /// WM_CREATE: 様式と親を確かめて状態を作り、書体を作る。
@@ -164,7 +168,7 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let mut tree = Tree::default();
     tree.metrics.root_lines = style & TVS_LINESATROOT != 0;
     tree.metrics.buttons = style & TVS_HASBUTTONS != 0;
-    state.trees.0.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, stale: false });
+    state.trees.controls.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, stale: false });
     Ok(Step::Ask(Call::Font, Next::Fonted(message.hwnd)))
 }
 

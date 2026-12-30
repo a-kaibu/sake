@@ -2,7 +2,7 @@ use sake_geom::{Point, Rect};
 
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
-use super::metrics::{Client, Scroll, dragged, hit};
+use super::metrics::{Client, Scroll, Wheel, dragged, hit};
 
 mod model;
 use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Text, Tree};
@@ -195,6 +195,7 @@ fn rectangles_and_hits_follow_the_record() {
         (200, 8, hit::TO_RIGHT, None),
         (30, -1, hit::ABOVE, None),
         (30, 100, hit::LABEL, Some(3)),
+        (30, 101, hit::BELOW, None),
     ] {
         let found = at(x, y);
         assert_eq!((found.flags, found.item), (flags, item.map(ItemId)), "{x},{y}");
@@ -231,6 +232,21 @@ proptest::proptest! {
                 tree.scroll(*request, client);
             }
             proptest::prop_assert!(tree.top() <= tree.rows().len().saturating_sub(tree.page(client)));
+        }
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn wheel_turns_add_up_to_whole_notches(deltas in proptest::collection::vec(-500..500_i16, 0..30)) {
+        let mut wheel = Wheel::default();
+        let mut lines = 0_i32;
+        let mut turned = 0_i32;
+        for delta in deltas {
+            lines = lines.saturating_add(wheel.turn(delta));
+            turned = turned.saturating_add(i32::from(delta));
+            let left = turned.saturating_add(lines.saturating_mul(40));
+            proptest::prop_assert!(left.abs() < 120);
         }
     }
 }

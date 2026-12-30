@@ -3,7 +3,7 @@
 use sake_geom::Point;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
-use sake_winapi::step::Step;
+use sake_winapi::step::{Halt, Step};
 
 use super::super::flow::{Action, Fold};
 use super::super::metrics::{Scroll, dragged, hit};
@@ -13,11 +13,12 @@ use super::{After, Call, Facts, Forward, Message, Next, Replied, Running, Steppe
 use crate::cases::Comctl32Case;
 
 const LEFT_DOWN: u32 = 0x0201;
-const LEFT_UP: u32 = 0x0202;
 const LEFT_DOUBLE: u32 = 0x0203;
 const RIGHT_DOWN: u32 = 0x0204;
-const RIGHT_UP: u32 = 0x0205;
 const MOUSE_MOVE: u32 = 0x0200;
+const MIDDLE_DOUBLE: u32 = 0x0209;
+const MOUSE_LAST: u32 = 0x020E;
+const QUIT: u32 = 0x0012;
 const CONTEXT_MENU: u32 = 0x007B;
 /// NM_CLICK・NM_DBLCLK・NM_RCLICK。
 const CLICK: u32 = 0xFFFF_FFFE;
@@ -37,6 +38,8 @@ enum Stage {
     Captured,
     /// PeekMessageW が戻った。
     Peeked,
+    /// 待ちの間に届いたマウス以外のメッセージを配った (PostQuitMessage なら投函し直した)。
+    Dispatched,
     /// ReleaseCapture が戻った。真は引きずり。
     Released(bool),
     /// 待ち終えた後の窓の様子が届いた。
@@ -49,6 +52,8 @@ enum Stage {
     Answered(u32),
     /// GetMessagePos が戻った。
     Positioned,
+    /// 焦点を移し終えたら 0。
+    Ended,
 }
 
 /// 押しの扱いの途中。
@@ -117,13 +122,15 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
         None => (None, 0),
     };
     let press = Press { message, stage: Stage::Focused, item, flags, fixed: facts.style & TVS_DISABLEDRAGDROP != 0 };
-    if (press.right() || press.double()) && !facts.focused {
-        return press.then(Stage::Focused, Call::Focus(message.hwnd));
+    // 右の押しは、待ちと知らせの間、押した項目を落とし先として示す (guest/treemouse.golden の drag.right の state)。
+    if press.right() && press.item.is_some() {
+        control.tree.aim(press.item);
+        control.stale = true;
     }
     begin(state, press, facts)
 }
 
-/// 焦点を移した後: 上げを待つか、知らせる。
+/// 上げを待つか、知らせる。
 fn begin(state: View<'_>, press: Press, facts: Facts) -> Stepped {
     if press.waits() {
         return press.then(Stage::Captured, Call::Capture(press.hwnd()));
@@ -131,15 +138,18 @@ fn begin(state: View<'_>, press: Press, facts: Facts) -> Stepped {
     notice(state, press, facts)
 }
 
-/// 押しの知らせ。
+/// 上げを待ち終えた後の知らせ。右の押しは先に焦点を移す。名前もボタンも指さないダブルクリックは焦点を移すだけ。
 fn notice(state: View<'_>, mut press: Press, facts: Facts) -> Stepped {
+    if press.double() && !press.labelled() && press.flags & hit::BUTTON == 0 {
+        return press.then(Stage::Ended, Call::Focus(press.hwnd()));
+    }
+    if press.right() && !facts.focused {
+        return press.then(Stage::Focused, Call::Focus(press.hwnd()));
+    }
     let control = held(state.trees, press.hwnd())?;
     let code = if press.right() {
         RIGHT_CLICK
     } else if press.double() {
-        if press.item.is_none() {
-            return done(0);
-        }
         DOUBLE_CLICK
     } else {
         CLICK
@@ -157,7 +167,7 @@ fn act(state: View<'_>, press: Press, facts: Facts) -> Stepped {
     let control = held(state.trees, hwnd)?;
     let tree = &control.tree;
     let parent = press.item.filter(|item| tree.node(*item).is_some_and(|node| !node.children().is_empty() || node.content.children != Declared::Counted));
-    let toggled = if press.double() { parent.filter(|_| press.labelled()) } else { parent.filter(|_| press.flags & hit::BUTTON != 0) };
+    let toggled = parent.filter(|_| press.flags & hit::BUTTON != 0 || (press.double() && press.labelled()));
     let flow = if let Some(item) = toggled {
         let open = tree.node(item).is_some_and(|node| node.state() & EXPANDED != 0);
         Some(measured(tree.fold(item, if open { Fold::Collapse } else { Fold::Expand }, Action::Mouse))?)
@@ -166,10 +176,8 @@ fn act(state: View<'_>, press: Press, facts: Facts) -> Stepped {
     } else {
         None
     };
-    let after = if press.double() { After::Value(0) } else { After::Focus };
     match flow {
-        Some(flow) => notify::advance(state, Running { hwnd, flow, after }, facts, 0),
-        None if press.double() => done(0),
+        Some(flow) => notify::advance(state, Running { hwnd, flow, after: After::Focus }, facts, 0),
         None => Ok(Step::Ask(Call::Focus(hwnd), Next::Answer(hwnd, 0))),
     }
 }
@@ -199,22 +207,35 @@ pub(super) fn scrolled(state: View<'_>, message: Message, facts: Facts) -> Stepp
     finish(control, message.hwnd, facts, 0)
 }
 
+/// WM_MOUSEWHEEL。答えは 1。
+pub(super) fn wheeled(state: View<'_>, message: Message, facts: Facts) -> Stepped {
+    let [_, _, low, high] = message.wparam.to_le_bytes();
+    let lines = state.trees.wheel.turn(i16::from_le_bytes([low, high]));
+    let control = held(state.trees, message.hwnd)?;
+    control.stale |= control.tree.scroll(Scroll::Lines(lines), client(facts));
+    finish(control, message.hwnd, facts, 1)
+}
+
 /// 続きを進める。
 pub(super) fn resume(state: View<'_>, press: Press, reply: Replied) -> Stepped {
     let hwnd = press.hwnd();
     match (press.stage, reply) {
         (Stage::Focused, _) => press.then(Stage::Refocused, Call::Facts(hwnd)),
-        (Stage::Refocused, Replied::Facts(Some(facts))) => begin(state, press, facts),
-        (Stage::Captured, _) => press.then(Stage::Peeked, Call::Peek(hwnd)),
+        (Stage::Refocused | Stage::Ready(false), Replied::Facts(Some(facts))) => notice(state, press, facts),
+        (Stage::Captured | Stage::Dispatched, _) => press.then(Stage::Peeked, Call::Peek),
         (Stage::Peeked, Replied::Told { result: 0, .. }) => press.then(Stage::Captured, Call::Wait),
-        (Stage::Peeked, Replied::Told { block, .. }) => peeked(press, &block),
+        (Stage::Peeked, Replied::Told { block, .. }) => peeked(press, block),
+        (Stage::Ended, _) => done(0),
         (Stage::Released(dragged), _) => press.then(Stage::Ready(dragged), Call::Facts(hwnd)),
         (Stage::Ready(true), Replied::Facts(Some(facts))) => begun(state, press, facts),
-        (Stage::Ready(false), Replied::Facts(Some(facts))) => notice(state, press, facts),
         (Stage::Told, Replied::Told { result, .. }) => press.then(Stage::Answered(result), Call::Facts(hwnd)),
         (Stage::Answered(0), Replied::Facts(Some(facts))) => act(state, press, facts),
-        (Stage::Dragged, _) | (Stage::Answered(_), Replied::Facts(Some(_))) => done(0),
+        (Stage::Dragged, _) | (Stage::Answered(_), Replied::Facts(Some(_))) => {
+            unaim(state, press)?;
+            done(0)
+        }
         (Stage::Positioned, Replied::Value(position)) => {
+            unaim(state, press)?;
             let call = Call::Send { to: Forward::Default, hwnd, message: CONTEXT_MENU, wparam: hwnd.0, lparam: position };
             Ok(Step::Ask(call, Next::Answer(hwnd, 0)))
         }
@@ -222,18 +243,27 @@ pub(super) fn resume(state: View<'_>, press: Press, reply: Replied) -> Stepped {
     }
 }
 
-/// 取り出したマウスのメッセージ: 押したボタンの上げか、幅を超えた動きで待ちを終える。
-fn peeked(press: Press, block: &[u8]) -> Stepped {
-    let Some((message, at)) = taken(block) else {
+/// 右の押しで示した落とし先を下ろす。
+fn unaim(state: View<'_>, press: Press) -> Result<(), Halt> {
+    if press.right() && press.item.is_some() {
+        let control = held(state.trees, press.hwnd())?;
+        control.tree.aim(None);
+        control.stale = true;
+    }
+    Ok(())
+}
+
+/// 待ちの間に取り出したメッセージ: ボタンの上げ下げか、幅を超えた動きで待ちを終え、マウス以外は配る。
+fn peeked(press: Press, block: Vec<u8>) -> Stepped {
+    let Some((message, at)) = taken(&block) else {
         return refused(Comctl32Case::TreeMessage);
     };
-    if message == if press.right() { RIGHT_UP } else { LEFT_UP } {
-        press.then(Stage::Released(false), Call::Release)
-    } else if message == MOUSE_MOVE && press.item.is_some() && !press.fixed && dragged(point(press.message.lparam), at) {
-        press.then(Stage::Released(true), Call::Release)
-    } else {
-        let hwnd = press.hwnd();
-        press.then(Stage::Peeked, Call::Peek(hwnd))
+    match message {
+        LEFT_DOWN..=MIDDLE_DOUBLE => press.then(Stage::Released(false), Call::Release),
+        MOUSE_MOVE if press.item.is_some() && !press.fixed && dragged(point(press.message.lparam), at) => press.then(Stage::Released(true), Call::Release),
+        MOUSE_MOVE..=MOUSE_LAST => press.then(Stage::Peeked, Call::Peek),
+        QUIT => press.then(Stage::Released(false), Call::Quit(block)),
+        _ => press.then(Stage::Dispatched, Call::Dispatch(block)),
     }
 }
 

@@ -82,8 +82,12 @@ pub enum Call {
     Capture(Hwnd),
     /// ReleaseCapture。
     Release,
-    /// 窓のマウスのメッセージを一つ取り出す PeekMessageW。入れ物は MSG。
-    Peek(Hwnd),
+    /// スレッドのメッセージを一つ取り出す PeekMessageW。入れ物は MSG。
+    Peek,
+    /// 取り出した MSG を DispatchMessageW で配る。
+    Dispatch(Vec<u8>),
+    /// 取り出した WM_QUIT を PostQuitMessage で投函し直す。
+    Quit(Vec<u8>),
     /// WaitMessage。
     Wait,
     /// GetMessagePos。
