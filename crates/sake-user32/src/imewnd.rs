@@ -12,6 +12,7 @@
 //! 数えない。表に無いハンドルの答え (ERROR_INVALID_WINDOW_HANDLE) は [`absent`] だけが作り、このウィンドウを無いウィンドウと
 //! 取り違える前に止める。
 
+mod desk;
 #[cfg(kani)]
 mod proofs;
 
@@ -249,37 +250,6 @@ pub struct Answer(pub u32);
 pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, Answer(value): Answer) -> Result<Reply, End> {
     let error = absent(ctx.dll(), hwnd)?;
     ctx.fail(error, value)
-}
-
-impl sake_user32_core::send::Windows for User {
-    fn thread_of(&self, hwnd: Hwnd) -> Option<ThreadId> {
-        self.window(hwnd.0).map(|window| window.thread)
-    }
-}
-
-impl sake_user32_core::imedesk::Desk for User {
-    fn focus(&self, thread: ThreadId) -> Option<Hwnd> {
-        self.queues.get(&thread).and_then(|queue| queue.focus.hwnd())
-    }
-
-    fn association(&self, hwnd: Hwnd) -> Option<u32> {
-        self.ime_contexts.get(&hwnd).copied()
-    }
-
-    fn associate(&mut self, hwnd: Hwnd, context: Option<u32>) {
-        match context {
-            Some(context) => self.ime_contexts.insert(hwnd, context),
-            None => self.ime_contexts.remove(&hwnd),
-        };
-    }
-
-    fn default_window(&mut self, thread: ThreadId) -> Result<Option<Hwnd>, kome::Resource> {
-        default_window(self, thread)
-    }
-
-    fn stray(&self, hwnd: Hwnd) -> Result<WinError, User32Case> {
-        sake_user32_core::stray::absent(&Known { ime: &self.ime_windows, inherited: &self.inherited }, hwnd)
-    }
 }
 
 #[cfg(test)]
