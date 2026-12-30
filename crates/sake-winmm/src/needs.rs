@@ -297,3 +297,12 @@ pub(super) fn task_block(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, bytes:
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, WinmmCase::UnwritableAudioOut)?;
     Ok(block)
 }
+
+/// ゲストのメモリだけを借りる関数のビュー。
+pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> sake::win::step::Guest<'a> {
+    let process = ctx.process();
+    sake::win::step::Guest::new(ctx.env(), process)
+}
+
+/// 何も借りない関数のビュー。
+pub(super) const fn stateless(_: &mut Ctx<'_, '_, Winmm>) {}
