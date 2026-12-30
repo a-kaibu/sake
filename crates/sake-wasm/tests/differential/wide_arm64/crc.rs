@@ -1,6 +1,7 @@
 //! CRC32 の直接の XOR 木と従来のバイト単位の SSA を同じ writer で比べる。
 
-use sake_arm64::{Nzcv, Size};
+use sake_arm64::{Cpu, Nzcv, Size};
+use sake_harness::wide::Case;
 use sake_arm64::alu::crc32;
 use sake_arm64::inst::{CrcPoly, MemSize};
 use sake_ssa::arm64::{Arm64, Block, Input};
@@ -52,10 +53,20 @@ fn bytewise(block: &Block, poly: CrcPoly, width: MemSize) -> Block {
 }
 
 fn operators(bytes: &[u8]) -> usize {
-    wasmparser::Parser::new(0).parse_all(bytes).map(|item| match item.unwrap() {
-        wasmparser::Payload::CodeSectionEntry(body) => body.get_operators_reader().unwrap().into_iter().map(Result::unwrap).count(),
-        _ => 0,
+    wasmparser::Parser::new(0).parse_all(bytes).filter_map(|item| {
+        if let wasmparser::Payload::CodeSectionEntry(body) = item.unwrap() {
+            Some(body.get_operators_reader().unwrap().into_iter().map(Result::unwrap).count())
+        } else {
+            None
+        }
     }).sum()
+}
+
+/// CRC の入力と、変えてはいけない条件フラグ。
+fn inputs(case: &mut Case<Cpu>, crc: u64, value: u64, flags: u8) {
+    case.cpu.set(x(1), Size::X, crc);
+    case.cpu.set(x(2), Size::X, value);
+    case.cpu.nzcv = Nzcv::from_bits(flags);
 }
 
 /// 直接の形の大きさと演算数を同じ writer と簡約で作った旧の形より小さくし、実行も照合する。
@@ -85,9 +96,7 @@ fn arm64_direct_crc_is_smaller_and_matches_reference() {
         smaller &= direct_wasm.len() < old_wasm.len() && direct_ops < old_ops;
         let (mut old_loaded, mut direct_loaded) = (Loaded::new(&engine, &head, &old, &case, Table::Empty), Loaded::new(&engine, &head, &direct, &case, Table::Empty));
         for (crc, value, flags) in [(0, 0, 0), (u64::MAX, u64::MAX, 15), (0xFEDC_BA98_7654_3210, 0x0123_4567_89AB_CDEF, 5), (0, 1 << 63, 10)] {
-            case.cpu.set(x(1), Size::X, crc);
-            case.cpu.set(x(2), Size::X, value);
-            case.cpu.nzcv = Nzcv::from_bits(flags);
+            inputs(&mut case, crc, value, flags);
             assert_eq!(compare("bytewise CRC", &mut old_loaded, &old, &case, 1), (Code::Next, 1));
             assert_eq!(compare("direct CRC", &mut direct_loaded, &direct, &case, 1), (Code::Next, 1));
         }
@@ -107,9 +116,7 @@ fn arm64_crc_register_aliases_and_flags_match_reference() {
             assert_eq!(block.steps.len(), 1);
             let mut loaded = Loaded::new(&engine, &head, &block, &case, Table::Empty);
             for (crc, value, flags) in [(0, 0, 15), (u64::MAX, u64::MAX, 10), (0xFEDC_BA98_7654_3210, 0x0123_4567_89AB_CDEF, 5), (0, 1 << 63, 0)] {
-                case.cpu.set(x(1), Size::X, crc);
-                case.cpu.set(x(2), Size::X, value);
-                case.cpu.nzcv = Nzcv::from_bits(flags);
+                inputs(&mut case, crc, value, flags);
                 assert_eq!(compare("CRC alias", &mut loaded, &block, &case, 1), (Code::Next, 1), "{word:#x}");
             }
         }

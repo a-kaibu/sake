@@ -159,7 +159,7 @@ fn crc_tree(builder: &mut Builder<Arm64>, mixed: Value, terms: &[u32], bit: &mut
             builder.bin_c(Bin::And, mask, u64::from(*term))
         }
         _ => {
-            let (left, right) = terms.split_at(terms.len().wrapping_div(2));
+            let (left, right) = terms.split_at(terms.len() / 2);
             let a = crc_tree(builder, mixed, left, bit);
             let b = crc_tree(builder, mixed, right, bit);
             builder.bin(Bin::Xor, a, b)
