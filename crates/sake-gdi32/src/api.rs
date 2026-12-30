@@ -10,10 +10,8 @@ use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel,  poly_polyline, set_pixel_v,   fill_rgn,     paint_rgn, invert_rgn, frame_rgn,  pat_blt,  set_pixel};
-use sake_gdi32_core::objects::Deletion;
-use sake_gdi32_core::clipping;
-use super::draw::clipping;
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, poly_polyline, set_pixel_v, fill_rgn, paint_rgn, invert_rgn, frame_rgn, pat_blt, set_pixel, clipping};
+use sake_gdi32_core::{clipping, objects::Deletion};
 use sake_gdi32_core::colortable::{self, Colors};
 use super::pen;
 use sake_gdi32_core::tools::calls;
