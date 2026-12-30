@@ -28,7 +28,7 @@ use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::image as reading;
+use super::reading;
 use super::load::write_rows;
 use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::{DEVICE9EX, Shape}};
 

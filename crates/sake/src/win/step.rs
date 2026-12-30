@@ -100,6 +100,14 @@ pub struct Keep<N> {
     next: N,
 }
 
+impl<N> Keep<N> {
+    /// この続きの関数の名前。扱わない場合の知らせに使う。
+    #[must_use]
+    pub const fn api(&self) -> &'static str {
+        self.api.name
+    }
+}
+
 impl<N: Save + Clone + Debug + 'static> Keep<N> {
     /// 積む形にする。
     #[must_use]
@@ -186,6 +194,15 @@ impl Resume {
         let (resuming, _) = self.api.resume.0.ok_or(state("続きを持たない関数"))?;
         resuming(loans, process, at, self, arrived)
     }
+}
+
+/// 葉の DLL が待っていた読み込みの続きを、値 0 と中身 `blocks` で進める。
+///
+/// # Errors
+///
+/// 続きを持たない関数か、続きの処理が止まる。
+pub fn arrived(resume: Resume, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, blocks: &[Vec<u8>]) -> Result<Reply, End> {
+    resume.run(loans, process, at, Arrived::Returned(0, blocks))
 }
 
 /// 関数が答えるか、頼みがその場で済まなくなるまで進める。
