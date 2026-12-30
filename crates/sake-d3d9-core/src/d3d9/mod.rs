@@ -4,6 +4,7 @@ pub mod adapter;
 pub mod bits;
 pub mod entry;
 pub mod factory;
+pub mod perf;
 pub mod plain;
 pub mod clear;
 pub mod buffers;

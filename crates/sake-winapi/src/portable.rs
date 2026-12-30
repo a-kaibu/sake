@@ -163,7 +163,7 @@ crate::portable_low! {
     InfoClass, ProviderType, CharByte, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
-    Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer, PropertyPage,
+    Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer, PropertyPage,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
     GlBits,
 }

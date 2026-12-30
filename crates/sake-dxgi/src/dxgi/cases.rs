@@ -6,7 +6,6 @@ sake::cases! {
         BadPointer = "読み書きできない番地",
         BufferParent = "鎖の裏の面の GetParent",
         BufferSurface = "写せる使い方のバッファの IDXGISurface の写し",
-        BufferUsage = "鎖の裏の面の使い道",
         ChainBufferBound = "裏の面を見る見え方の残る鎖の最後の Release",
         ChainDesc = "測っていない組の鎖の説明",
         ChainFormat = "8 ビットずつの 4 つの色でない、画面へ出せる形",

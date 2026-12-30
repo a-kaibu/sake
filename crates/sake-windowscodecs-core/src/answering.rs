@@ -1,5 +1,6 @@
 //! core の方法に共通の、答え方。
 
+use crate::source::Unread;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -59,4 +60,15 @@ pub(crate) fn put(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), St
 pub(crate) fn told_guid(found: Result<[u8; 16], Halt>, mut guest: Guest<'_>, out: Va) -> Result<Answer, Halt> {
     let guid = found?;
     settled(put(&mut guest, out, &guid))
+}
+
+/// 源をたどって答えられない訳の止まり方。
+impl From<Unread> for Stop {
+    fn from(unread: Unread) -> Self {
+        match unread {
+            Unread::Refused(refusal) => Self::Refused(refusal),
+            Unread::Foreign => Self::Halted(Halt::Refused(WindowscodecsCase::ForeignSource.into())),
+            Unread::Stranger | Unread::Missing => Self::Halted(foreign()),
+        }
+    }
 }

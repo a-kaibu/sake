@@ -1,6 +1,7 @@
 //! IMalloc::DidAlloc の答え (`did_of`・`did_word`) と、IMalloc の関数が受ける番地 (`is_malloc`)・CoGetMalloc の文脈 (`task_context`)・解放を受ける番地 (`freed_or_null`)・伸縮の扱い (`resizing`) の性質。割り当てと Windows 実機との照合は guest/shmalloc.c。
 
-use super::{Did, Resizing, did_of, did_word, freed_or_null, is_malloc, resizing, task_context};
+use super::imalloc::is_malloc;
+use super::{Did, Resizing, did_of, did_word, freed_or_null, resizing, task_context};
 
 /// NULL はブロックかどうかに関わらず -1、他はブロックなら 1、でなければ 0。
 #[kani::proof]

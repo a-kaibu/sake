@@ -5,20 +5,19 @@
 //! - CopyPixels の拒み方は物ごとに違う ([`copied`])。拒んだときは何も書かない。
 //! - 8 ビット未満の形式で行の終わりがバイトの途中なら、写しはバイトごとで、変換は終わりのバイトの残りのビットを変えない。
 
-use sake_num::{Absent, OrAbsent};
 use std::rc::Rc;
 
 use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
-use sake_windowscodecs_core::source::{self as table, Unread};
+use sake_windowscodecs_core::source::{self as table, Unread, calls};
+use sake::win::step::Guest;
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::converted;
 use super::foreign;
 use super::frame;
-use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::hresult::code;
 use sake_image::Container;
@@ -33,7 +32,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength};
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 use sake::win::state;
 
 mod rows;
@@ -145,69 +143,11 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
     palette(ctx, api, next)
 }
 
-/// IWICBitmapSource::GetSize。
-///
-/// # 契約
-/// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG (JPEG の絵だけは何も書かずに S_OK)、初期化していない物は [`facts`] の答え。他は幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapSource::GetSize";
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::Size(width, height))? {
-        return Ok(reply);
-    }
-    if frame::is_jpeg(ctx, this.0) && (width.get() == 0 || height.get() == 0) {
-        frame::shot(ctx, API, this.0)?;
-        return Ok(Reply::Return(S_OK));
-    }
-    settled(given(width).and(given(height)).and_then(|()| facts(ctx, API, this.0)).and_then(|facts| {
-        write(ctx, width, &facts.size.width.to_le_bytes())?;
-        write(ctx, height, &facts.size.height.to_le_bytes())
-    }))
-}
-
-/// IWICBitmapSource::GetPixelFormat。
-///
-/// # 契約
-/// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapSource::GetPixelFormat";
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::PixelFormat(out))? {
-        return Ok(reply);
-    }
-    if let (true, Object::Scaler(state)) = (out.get() != 0, object(ctx, API, this.0)?) {
-        let guid = state.format().map(guid_of).absent(Absent::Unset, DONT_CARE);
-        return settled(write(ctx, out, &guid));
-    }
-    settled(given(out).and_then(|()| facts(ctx, API, this.0)).and_then(|facts| write(ctx, out, &guid_of(facts.format))))
-}
-
-/// IWICBitmapSource::GetResolution。
-///
-/// # 契約
-/// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え。他は横と縦の解像度 (double) を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::Resolution(across, down))? {
-        return Ok(reply);
-    }
-    settled(given(across).and(given(down)).and_then(|()| facts(ctx, "IWICBitmapSource::GetResolution", this.0)).and_then(|facts| {
-        let [x0, x1, y0, y1] = facts.resolution;
-        write(ctx, across, &double(x0, x1))?;
-        write(ctx, down, &double(y0, y1))
-    }))
-}
-
-/// 二つの語の double のバイト。
-///
-/// # 契約
-/// - 後: 小さい桁の語から並べた 8 バイト @test(sake::guests wicbitmap::the_default_host_matches_windows)
-const fn double(low: u32, high: u32) -> [u8; 8] {
-    let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
-    [a, b, c, d, e, f, g, h]
+/// 大きさ・形式・解像度の行が借りる状態。
+pub(super) fn sourced<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { objects: &windowscodecs.objects, guest: Guest::new(env, process) }
 }
 
 /// IWICBitmapSource::CopyPalette。
@@ -218,7 +158,7 @@ const fn double(low: u32, high: u32) -> [u8; 8] {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
-    if let Some(reply) = guest(ctx, this.0, foreign::Call::Palette(out.get()))? {
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::Palette(Va::new(out.get())))? {
         return Ok(reply);
     }
     // 初期化していない切り抜きと向きの変換は、出力先が NULL でも NOTINITIALIZED。
