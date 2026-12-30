@@ -11,7 +11,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, Number, Offset, ValueType};
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 
