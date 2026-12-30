@@ -7,7 +7,7 @@ use super::views::{guest, stateless};
 
 /// ジョイスティックの関数。
 pub static APIS: [Api; 3] = [
-    api!(Winmm, "joyGetNumDevs", narrow pure(stateless) joy_get_num_devs),
-    api!(Winmm, "joyGetPosEx", narrow pure(stateless) joy_get_pos_ex, loads Joystick),
-    api!(Winmm, "joyGetDevCapsA", narrow pure(guest) joy_get_dev_caps_a, loads Unmeasured),
+    api!(Winmm, "joyGetNumDevs", pure(stateless) joy_get_num_devs),
+    api!(Winmm, "joyGetPosEx", pure(stateless) joy_get_pos_ex, loads Joystick),
+    api!(Winmm, "joyGetDevCapsA", pure(guest) joy_get_dev_caps_a, loads Unmeasured),
 ];

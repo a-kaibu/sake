@@ -1,0 +1,11 @@
+mcierrorw: start
+wide=0x00000001 error=0x000004d2 length=0x0000003d first=0x00000054
+wide.none=0x00000001 error=0x000004d2 length=0x00000019 first=0x00000055
+wide.short=0x00000001 error=0x000004d2 length=0x00000004 first=0x00000054
+ansi.first=0x00000000 error=0x00000000
+ansi.again=0x00000000 error=0x000004d2
+wave=0x00000000 error=0x000004d2 length=0x00000027
+wave.none=0x00000009 error=0x000004d2 length=0x00000000
+wave.short=0x00000000 error=0x000004d2 length=0x00000004
+wave.zero=0x00000000 error=0x000004d2 length=0x00000000
+mcierrorw: end
