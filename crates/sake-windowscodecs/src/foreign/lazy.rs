@@ -94,7 +94,7 @@ pub(crate) fn fill(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, this: u32,
 pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<Reply, Halt> {
     let this = ComObject(fill.this);
     let reply = match fill.then {
-        Use::Pixels { rect, stride, size, out } => source::copy_pixels(ctx, (this, Va::new(rect), DataLength(stride), DataLength(size), Va::new(out))),
+        Use::Pixels { rect, stride, size, out } => return source::copy_pixels_filled(ctx, (this, Va::new(rect), DataLength(stride), DataLength(size), Va::new(out))),
         Use::Lock { rect, flags, out } => return bitmap::lock_filled(ctx, (this, Va::new(rect), Flags(flags), Va::new(out))),
         Use::Palette(out) => return Ok(source::copy_palette_filled(ctx, this, Va::new(out))?),
         Use::Change(change) => {
