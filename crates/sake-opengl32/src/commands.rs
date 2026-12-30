@@ -106,5 +106,5 @@ where
 /// # 契約
 /// - 後: 今の文脈があれば真 @test(sake::guests glstate::the_default_host_matches_windows)
 pub(super) fn current(ctx: &Ctx<'_, '_, Opengl32>) -> bool {
-    ctx.dll().is_current(ctx.thread())
+    ctx.dll().driver.is_current(ctx.thread())
 }

@@ -7,6 +7,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::{Bool32, DataLength, GlBits, GlInt, Index, Number};
 use sake::win::ctx::Ctx;
+use sake::win::step::ended;
 use sake_gdi32::Hgdi;
 
 use super::paint::flip;
@@ -29,9 +30,9 @@ pub static APIS: [Api; 6] = [
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, GlInt)) -> Result<Reply, End>)]
 fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (Hgdi, GlInt)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, "wglCreateLayerContext", dc)?;
-    match ctx.dll().seen(aim).layer(plane.0) {
+    match ctx.dll().driver.seen(aim).layer(plane.0) {
         Some(answer) => answer.reply(ctx),
-        None => ctx.dll_mut().create(aim)?.reply(ctx),
+        None => ctx.dll_mut().driver.create(aim).map_err(|halt| ended("wglCreateLayerContext", halt))?.reply(ctx),
     }
 }
 
@@ -40,7 +41,7 @@ fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (Hgdi,
 /// - 後: いつも 0。DC でなければ ERROR_INVALID_HANDLE、形式の番号の外と主の面でない番号は ERROR_INVALID_PARAMETER、主の面なら最後のエラーは変えない @test(sake::guests wglctx::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, GlInt, DataLength, Va)) -> Result<Reply, End>)]
 fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, _size, _out): (Hgdi, Index, GlInt, DataLength, Va)) -> Result<Reply, End> {
-    ctx.dll().seen(needs::aim(ctx, "wglDescribeLayerPlane", dc)?).described(index.0, plane.0).reply(ctx)
+    ctx.dll().driver.seen(needs::aim(ctx, "wglDescribeLayerPlane", dc)?).described(index.0, plane.0).reply(ctx)
 }
 
 /// 重ねの面の色表の関数の答え。
@@ -50,7 +51,7 @@ fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, 
 /// - 後: いつも 0。形式を選んだ DC の主の面でない番号だけが、最後のエラーを ERROR_INVALID_PARAMETER にする @test(sake::guests wglctx::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, GlInt) -> Result<Reply, End>)]
 fn no_palette(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, plane: GlInt) -> Result<Reply, End> {
-    ctx.dll().seen(needs::aim(ctx, api, dc)?).palette(plane.0).reply(ctx)
+    ctx.dll().driver.seen(needs::aim(ctx, api, dc)?).palette(plane.0).reply(ctx)
 }
 
 /// # 契約
