@@ -4,8 +4,8 @@
 use crate::cases::Gdi32Case;
 use kome::Resource;
 
-use sake_gdi32_core::drawing::{self, dib, shaped, transfer};
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, gradient_fill, blitting, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pixelwise, clipping, drawing_lent};
+use sake_gdi32_core::drawing::{self, blend, dib, gradient, shaped, transfer};
+use super::draw::{blitting, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pixelwise, clipping, drawing_lent};
 use sake_gdi32_core::clipping;
 use sake_gdi32_core::dc::flushing;
 use sake_gdi32_core::dibsection::calls::{CreateDibSection, Sections};
@@ -45,7 +45,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "BitBlt", pure(blitting) transfer::bit_blt),
     api!(Gdi32, "MaskBlt", narrow pure(blitting) shaped::mask_blt),
     api!(Gdi32, "PlgBlt", narrow pure(blitting) shaped::plg_blt),
-    api!(Gdi32, "GdiGradientFill", portable gradient_fill),
+    api!(Gdi32, "GdiGradientFill", pure(blitting) gradient::gradient_fill),
     api!(Gdi32, "StretchBlt", pure(blitting) transfer::stretch_blt),
     api!(Gdi32, "StretchDIBits", narrow pure(blitting) dib::stretch_di_bits),
     api!(Gdi32, "SetDIBitsToDevice", narrow pure(blitting) dib::set_di_bits_to_device),
@@ -64,8 +64,8 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PolyBezierTo", poly_bezier_to),
     api!(Gdi32, "PolyPolygon", poly_polygon),
     api!(Gdi32, "PolylineTo", polyline_to),
-    api!(Gdi32, "GdiAlphaBlend", portable gdi_alpha_blend),
-    api!(Gdi32, "GdiTransparentBlt", portable gdi_transparent_blt),
+    api!(Gdi32, "GdiAlphaBlend", pure(blitting) blend::alpha_blend),
+    api!(Gdi32, "GdiTransparentBlt", pure(blitting) blend::transparent_blt),
     api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),
     api!(Gdi32, "GetPixel", pure(pixelwise) pixels::get_pixel),
     api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),

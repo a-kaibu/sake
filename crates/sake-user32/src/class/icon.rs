@@ -8,7 +8,6 @@
 //! - SetClassLongA(GCL_HICON) は、前と違うアイコンなら、その時に小さいアイコンを作り直す。NULL と同じアイコンは最後のエラーを変えない。
 //!   渡した小さいアイコンがあれば作り直さない。GCL_HICONSM を NULL にすると大きいアイコンから作り直す (guest/classicon・classlong.golden)。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -16,64 +15,17 @@ use sake::win::error::WinError;
 use crate::User;
 use crate::cursor::Hcursor;
 use crate::icons::{self, Copied};
+use sake_user32_core::classes::{ClassIcons, Small};
 
-/// クラスの小さいアイコン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Small {
-    /// 渡されず、まだ作っていない。
-    Missing,
-    /// 登録で渡されたハンドル (hIconSm)。
-    Given(u32),
-    /// 大きいアイコンから作った。
-    Made,
-}
-
-impl Small {
-    /// 小さいアイコンの無いクラスの大きいアイコンから作った結果 `copied` の後の小さいアイコンと、書く最後のエラー (書かなければ `None`)。
-    ///
-    /// # 契約
-    /// - 後: 作れれば `Made` とその最後のエラー、作れなければ `Missing` のままで ERROR_INVALID_CURSOR_HANDLE @kani(user_class_small_icon) @test(sake::guests iconclass::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Copied) -> (Small, Option<WinError>))]
-    const fn first(copied: Copied) -> (Small, Option<WinError>) {
-        match copied {
-            Copied::Made(error) => (Small::Made, error),
-            Copied::Nothing => (Small::Missing, Some(WinError::INVALID_CURSOR_HANDLE)),
-        }
-    }
-}
-
-/// クラスのアイコンの組。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ClassIcons {
-    /// 大きいアイコン (hIcon。無ければ 0)。
-    pub big: u32,
-    /// 小さいアイコン。
-    pub small: Small,
-    /// SetClassLongA (GCL_HICON) で替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
-    pub replaced: bool,
-}
-
-/// 登録で渡されたアイコン。
-#[derive(Clone, Copy, Debug)]
-pub struct Registration {
-    /// hIcon。
-    pub big: u32,
-    /// hIconSm。
-    pub small: u32,
-}
-
-impl ClassIcons {
-    /// アイコンの無いクラス。
-    pub const NONE: ClassIcons = ClassIcons { big: 0, small: Small::Missing, replaced: false };
-
-    /// 登録で渡されたアイコンの組。
-    ///
-    /// # 契約
-    /// - 後: 0 の `small` は渡されなかったもの @kani(user_class_icons_registered)
-    #[must_use]
-    #[flux_rs::spec(fn(Registration) -> ClassIcons)]
-    pub const fn registered(Registration { big, small }: Registration) -> ClassIcons {
-        ClassIcons { big, small: if small == 0 { Small::Missing } else { Small::Given(small) }, replaced: false }
+/// 小さいアイコンの無いクラスの大きいアイコンから作った結果 `copied` の後の小さいアイコンと、書く最後のエラー (書かなければ `None`)。
+///
+/// # 契約
+/// - 後: 作れれば `Made` とその最後のエラー、作れなければ `Missing` のままで ERROR_INVALID_CURSOR_HANDLE @kani(user_class_small_icon) @test(sake::guests iconclass::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Copied) -> (Small, Option<WinError>))]
+pub(super) const fn first_small(copied: Copied) -> (Small, Option<WinError>) {
+    match copied {
+        Copied::Made(error) => (Small::Made, error),
+        Copied::Nothing => (Small::Missing, Some(WinError::INVALID_CURSOR_HANDLE)),
     }
 }
 
@@ -109,7 +61,7 @@ fn small_for_window(user: &User, atom: u16) -> Result<Option<(Hcursor, Small, Op
     if class.icons.small != Small::Missing {
         return Ok(Some((big, class.icons.small, None)));
     }
-    let (small, error) = Small::first(icons::copied(user, big)?);
+    let (small, error) = first_small(icons::copied(user, big)?);
     Ok(Some((big, small, error)))
 }
 

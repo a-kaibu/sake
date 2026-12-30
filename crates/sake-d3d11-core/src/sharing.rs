@@ -85,26 +85,6 @@ pub enum Acquired {
     Busy,
 }
 
-/// 32 bit の二語で渡る 64 bit の鍵。
-#[derive(Debug, Clone, Copy)]
-pub struct Key {
-    /// 下の 32 ビット。
-    pub low: u32,
-    /// 上の 32 ビット。
-    pub high: u32,
-}
-
-impl Key {
-    /// 一つの値。
-    ///
-    /// # 契約
-    /// - 後: 下の語が下の 32 ビット、上の語が上の 32 ビット @test(a_key_keeps_both_words)
-    #[must_use]
-    pub fn value(self) -> u64 {
-        u64::from(self.high).wrapping_shl(32) | u64::from(self.low)
-    }
-}
-
 /// 持っていない者が返した。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotHeld;

@@ -33,3 +33,11 @@ impl Called {
 pub fn arrived(resume: Resume, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, blocks: &[Vec<u8>]) -> Result<Reply, End> {
     resume.run(loans, process, at, Arrived::Returned(0, blocks))
 }
+
+impl Resume {
+    /// この続きの関数の名前。扱わない場合の知らせに使う。
+    #[must_use]
+    pub const fn api(&self) -> &'static str {
+        self.api.name
+    }
+}

@@ -114,10 +114,26 @@ proptest! {
                 prop_assert_eq!(step, Ok(Step::Done(Answer::new(failure))));
                 prop_assert_eq!(read(&mut world.memory, 0x170, 1), vec![0]);
             } else {
-                prop_assert_eq!(kept(step), Some(Kept::Bitmap(BitmapBrush { look: Look::PLAIN, modes, bitmap: held })));
+                prop_assert_eq!(kept(step), Some(Kept::Bitmap(BitmapBrush { look: Look::PLAIN, modes, bitmap: held, source: None })));
             }
         }
         prop_assert!(CreateBitmapBrush::start(world.maker(), (TARGET, STOPS, NULL, NULL, OUT)).is_err());
+    }
+
+    #[test]
+    fn image_brushes_keep_their_source(rect in any::<[u32; 4]>(), across in 0u32..5, down in 0u32..5, sampling in 0u32..8) {
+        let mut world = world();
+        let [left, top, right, bottom] = rect;
+        place(&mut world.memory, 0x100, &[left, top, right, bottom, across, down, sampling]);
+        let step = CreateImageBrush::start(world.maker(), (TARGET, ComObject(3), FROM, NULL, OUT));
+        let modes = Modes { across, down, sampling };
+        if modes.acceptable(Sampling::Interpolation) {
+            let source = Some(rect.map(Real::from_bits));
+            prop_assert_eq!(kept(step), Some(Kept::Bitmap(BitmapBrush { look: Look::PLAIN, modes, bitmap: 3, source })));
+        } else {
+            prop_assert_eq!(step, Ok(Step::Done(Answer::new(0x8007_0057))));
+        }
+        prop_assert!(CreateImageBrush::start(world.maker(), (TARGET, ComObject(3), NULL, NULL, OUT)).is_err());
     }
 
     #[test]

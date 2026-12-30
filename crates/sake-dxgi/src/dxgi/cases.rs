@@ -12,7 +12,6 @@ sake::cases! {
         ChainStretch = "裏の面と寸法の違うウィンドウの中へ伸ばして出す",
         ChainWindow = "無いウィンドウ",
         Direct3d10Interface = "Direct3D 10 のインターフェイスの照会",
-        EventHandle = "イベントでないハンドル",
         LaterBuffer = "二枚目からの裏の面",
         LaterInterface = "Windows 10 以後に足されたインターフェイスの照会",
         NotAdapter = "アダプタでないオブジェクト",

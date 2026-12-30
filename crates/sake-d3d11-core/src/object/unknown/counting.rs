@@ -4,12 +4,13 @@ use core::convert::Infallible;
 
 use sake_save::Save;
 use sake_winapi::args::ComObject;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::super::lookup::missing;
 use super::super::making::{Making, Which};
 use super::super::shaping::{keyed, shape};
+use crate::faces::Shape;
 use super::{Unknown, face_of};
 use crate::cases::D3d11CoreCase;
 use crate::faces::{Face, Iid, iid};
@@ -64,22 +65,32 @@ impl Operation for QueryInterface {
 
 /// オブジェクト `id` の、`wanted` の IID に答える面を `out` へ書いて参照を一つ増やす。
 pub(super) fn hand(mut unknown: Unknown<'_>, id: Id, wanted: Va, out: Va) -> Queried {
-    let bytes = unknown.guest.read::<16>(wanted)?;
-    let name = match iid(&bytes) {
-        Some(Iid::Direct3d10) => return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into())),
-        Some(Iid::Later) => return Err(Halt::Refused(D3d11CoreCase::LaterInterface.into())),
-        name => name,
-    };
+    let name = wanted_iid(&mut unknown.guest, wanted)?;
     let shape = shape(unknown.objects, id)?;
-    if name.is_some_and(|name| shape.unported(name)) {
-        return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into()));
-    }
-    let answer = if name == Some(Iid::DxgiKeyedMutex) { keyed(unknown.objects, id).then_some(Face::KeyedMutex) } else { name.and_then(|name| shape.answer(name)) };
+    let ported = ported_face(shape, name)?;
+    let answer = if name == Some(Iid::DxgiKeyedMutex) { keyed(unknown.objects, id).then_some(Face::KeyedMutex) } else { ported };
     let Some(face) = answer else {
         unknown.guest.write(out, &0u32.to_le_bytes())?;
         return Ok(Step::Done(Answer::new(E_NOINTERFACE)));
     };
     Ok(Step::Ask(Making { which: Which::Known(id), face, then: None }, Querying { out }))
+}
+
+/// `wanted` の番地の IID。測っていない面の群は拒む。
+pub(in crate::object) fn wanted_iid(guest: &mut Guest<'_>, wanted: Va) -> Result<Option<Iid>, Halt> {
+    match iid(&guest.read::<16>(wanted)?) {
+        Some(Iid::Direct3d10) => Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into())),
+        Some(Iid::Later) => Err(Halt::Refused(D3d11CoreCase::LaterInterface.into())),
+        name => Ok(name),
+    }
+}
+
+/// `shape` が `name` に答える面。移していない面は拒む。
+pub(in crate::object) fn ported_face(shape: Shape, name: Option<Iid>) -> Result<Option<Face>, Halt> {
+    if name.is_some_and(|name| shape.unported(name)) {
+        return Err(Halt::Refused(D3d11CoreCase::Direct3d10Interface.into()));
+    }
+    Ok(name.and_then(|name| shape.answer(name)))
 }
 
 /// 面の番地を書いて S_OK。

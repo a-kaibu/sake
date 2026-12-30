@@ -18,7 +18,7 @@ use crate::testing::{BASE, Mapped, PLACES, fault};
 
 /// 族と集まりの表の持ち主。
 #[derive(Default)]
-struct World {
+pub(crate) struct World {
     made: u32,
     families: BTreeMap<u32, Family>,
     collections: BTreeMap<u32, Collection>,
@@ -30,7 +30,7 @@ struct World {
 }
 
 impl World {
-    fn state<'a>(&'a mut self, memory: &'a mut Mapped) -> State<'a> {
+    pub(crate) fn state<'a>(&'a mut self, memory: &'a mut Mapped) -> State<'a> {
         let tables = Tables { made: &mut self.made, families: &mut self.families, collections: &mut self.collections, lent: &mut self.lent, installed: &mut self.installed, code_page: CodePage::Western };
         State { running: !self.stopped, tables, listing: Listing { files: &self.files, unheld: self.unheld }, guest: memory.guest() }
     }

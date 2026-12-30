@@ -9,6 +9,8 @@ use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
+use super::lookup::object_of;
+
 use super::Kind;
 use super::child::Child;
 use super::describing::Described;
@@ -144,4 +146,21 @@ pub fn set_eviction_priority(objects: &mut Objects<Kind>, (this, priority): (Com
     };
     resource.priority = priority.0;
     Ok(Answer::new(S_OK))
+}
+
+/// 面 `this` の番号と、その中身を持つ資源の番号。
+///
+/// # 契約
+/// - 拒む: 面でないか、資源でない
+/// - 後: 面の物と、中身を持つ資源 @test(sake_d3d11_core::object::resources::tests::only_a_resource_has_backing) @test(sake::guests dxgisurface::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒む場合。
+pub fn backed(objects: &Objects<Kind>, this: ComObject) -> Result<(Id, Id), Halt> {
+    let (id, root) = found(objects, this)?;
+    if !matches!(object_of(objects, root)?.kind, Kind::Child(Child::Resource(_))) {
+        return Err(Halt::Refused(D3d11CoreCase::NotResource.into()));
+    }
+    Ok((id, root))
 }

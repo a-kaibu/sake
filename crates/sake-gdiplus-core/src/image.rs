@@ -2,6 +2,7 @@
 
 pub mod calls;
 pub mod create;
+pub mod file;
 pub mod handle;
 pub mod leave;
 pub mod lock;
@@ -9,3 +10,4 @@ pub mod pixel;
 pub mod sole;
 pub mod turn;
 pub mod sheets;
+pub mod stream;

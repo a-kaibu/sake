@@ -40,6 +40,9 @@ pub trait Table: Canvas + Regions {
 
     /// 標準の色空間のハンドル。
     fn standard_space(&self) -> Hgdi;
+
+    /// パレット `handle` が中間調のパレットか。パレットでなければ偽。
+    fn halftone_palette(&self, handle: Hgdi) -> bool;
 }
 
 /// 処理の関数の引数のほかに借りるもの。

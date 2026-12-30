@@ -22,10 +22,8 @@ mod resolve;
 pub(crate) mod resource;
 mod shrink;
 pub(crate) mod sharing;
-mod subres;
 pub(crate) mod states;
 pub(crate) mod store;
-pub(crate) mod surface;
 pub(crate) mod view;
 pub mod vtables;
 

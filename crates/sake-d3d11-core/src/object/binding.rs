@@ -28,7 +28,7 @@ mod getting;
 mod input;
 mod issuing;
 mod mapping;
-mod outputs;
+pub(in crate::object) mod outputs;
 mod queries;
 mod views;
 mod setting;

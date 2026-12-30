@@ -15,7 +15,7 @@ use crate::image::sheets::{Sheet, Sheets};
 use crate::objects::{Shelf, answer, give, held, whole};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 絵の種類 (ImageTypeBitmap)。
 const BITMAP: u32 = 1;

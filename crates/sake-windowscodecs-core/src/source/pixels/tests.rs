@@ -1,10 +1,13 @@
 use proptest::prelude::*;
-use sake_image::{Format, Size, Turn};
+use sake_image::{Format, Held, Size, Turn};
 use sake_ordered::BTreeMap;
 
 
 use super::*;
-use crate::bitmap::{Bitmap, Held, Pixels};
+use std::rc::Rc;
+use sake_image::{Interpolation, Scaler};
+use crate::foreign::Scaled;
+use crate::bitmap::{Bitmap, Pixels};
 use crate::lock::Locks;
 use crate::object::{Face, Object};
 use crate::refusal::{Refusal, code};
@@ -18,7 +21,7 @@ const WHOLE: Size = Size { width: 4, height: 3 };
 
 fn placed() -> Objects {
     let mut objects = Objects::default();
-    let bitmap = Bitmap { size: WHOLE, format: Format::Bgra32, resolution: [0; 4], palette: None, locks: Locks::Free, pixels: Pixels::Held(Held { at: 8, stride: 16 }) };
+    let bitmap = Bitmap { size: WHOLE, format: Format::Bgra32, resolution: [0; 4], palette: None, locks: Locks::Free, pixels: Pixels::Held(crate::bitmap::Held { at: 8, stride: 16 }) };
     objects.insert(Face::Bitmap, THIS, Object::Bitmap(bitmap));
     objects
 }
@@ -70,5 +73,35 @@ proptest! {
     fn a_row_is_rounded_up_to_bytes(width in 0_u32..1000) {
         prop_assert_eq!(row_len(Format::BlackWhite, width), usize::try_from(width.div_ceil(8)).map_err(|_| Refusal::ValueOverflow));
         prop_assert_eq!(row_len(Format::Bgr24, width), usize::try_from(width.saturating_mul(3)).map_err(|_| Refusal::ValueOverflow));
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_padding_bits_are_kept(old in any::<u8>(), new in any::<u8>(), width in 1_u32..8) {
+        let (mut objects, mut memory) = (Objects::default(), BTreeMap::default());
+        memory.insert(OUT, old);
+        let written = pasted(&mut holding(&mut objects, &mut memory).guest, Va::new(OUT), &[new], (Format::BlackWhite, width), false);
+        prop_assert!(written.is_ok());
+        let kept = 0xff_u8 >> width;
+        prop_assert_eq!(memory.get(&OUT).copied(), Some((old & kept) | (new & !kept)));
+    }
+
+    #[test]
+    fn a_finished_copy_answers_the_source(result in any::<u32>()) {
+        let (mut objects, mut memory) = (Objects::default(), BTreeMap::default());
+        let reading = Reading { this: THIS, words: [0, 0, 1, 1], out: OUT, stride: 4, block: 0, done: 0 };
+        prop_assert!(scaled_out(&mut holding(&mut objects, &mut memory), reading, result).is_err());
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_scaler_gives_back_its_source_first(source in 1_u32.., transform in any::<u32>()) {
+        let scaler = Scaler::new(Interpolation::Nearest, Format::Bgra32, None, WHOLE, WHOLE).expect("同じ大きさは作れる");
+        let scaled = Scaled { source, scaler: Rc::new(scaler), held: Held::default(), broken: false, transform };
+        let held = scaled.held_references();
+        prop_assert_eq!(held.first().copied(), Some(source));
+        prop_assert_eq!(held.len(), if transform == 0 { 1 } else { 2 });
     }
 }
