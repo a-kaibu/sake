@@ -55,13 +55,6 @@ impl D3d9 {
         Ok(texture)
     }
 
-    /// 装置 `device` の写しの元と先のテクスチャ。
-    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Texture, &Texture), End>)]
-    pub(in crate::d3d9) fn copied_textures(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Texture, &Texture), End> {
-        self.device(api, device)?;
-        Ok((self.texture(api, from.0)?, self.texture(api, to.0)?))
-    }
-
     /// [`D3d9::texture`] の書き換えられる形。
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Texture, End>)]
     pub(in crate::d3d9) fn texture_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Texture, End> {
@@ -122,13 +115,6 @@ impl D3d9 {
         Ok(validator)
     }
 
-    /// 装置 `device` の写しの元と先の面の中身。
-    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Image, &Image), End>)]
-    pub(in crate::d3d9) fn copied_images(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Image, &Image), End> {
-        self.device(api, device)?;
-        Ok((self.image(api, from.0)?, self.image(api, to.0)?))
-    }
-
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。
     pub(in crate::d3d9) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         let Kind::Surface(surface) = self.kind(api, this)? else {
@@ -138,26 +124,6 @@ impl D3d9 {
             Surface::Back { image, .. } | Surface::Own { image, .. } => Ok(image),
             Surface::Level { texture, face, level } => self.texture(api, *texture)?.image(Place { face: *face, level: *level }).ok_or(state("面の指すテクスチャの段が無い")),
         }
-    }
-
-    /// 面 `this` の、写す・塗る方法の規則が見る種類。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: 画素の置き場所・使い道・持ち主から決まる種類 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    pub(in crate::d3d9) fn class(&self, api: &'static str, this: u32) -> Result<Class, End> {
-        let image = self.image(api, this)?;
-        Ok(if matches!(image.pixels, Pixels::Depth(_)) {
-            Class::Depth
-        } else if image.shape.pool != POOL_DEFAULT {
-            Class::Memory
-        } else if image.shape.usage & USAGE_RENDERTARGET != 0 {
-            Class::Target
-        } else if self.keeper(this) == this {
-            Class::Plain
-        } else {
-            Class::Texture
-        })
     }
 
     /// [`D3d9::image`] の書き換えられる形。
