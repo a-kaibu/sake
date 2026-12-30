@@ -14,7 +14,8 @@ use sake_user32_core::listview::press::{self, Pushed};
 use sake_user32_core::listview::scroll::Width;
 use sake_user32_core::listview::{self as model, Change, Plan};
 
-use super::{API, LVN_ITEMACTIVATE, Act, Note, view::height_of, view::hit_item, notify, state::state_of, step_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU};
+use sake_user32_core::listview::notice::LVN_ITEMACTIVATE;
+use super::{API, Act, Note, view::height_of, view::hit_item, notify, state::state_of, step_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU};
 use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Send, Step, Words};
