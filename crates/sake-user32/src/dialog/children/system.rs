@@ -5,13 +5,12 @@ use sake::text::Wide;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use sake_num::{Absent, OrAbsent};
-use sake_geom::{Point, Size};
-use sake_user32_core::insets::{inset, placed, shifted, trimmed};
+use sake_geom::Point;
+use sake_user32_core::dialog::layout::{self, ComboEdit, Laid};
 use sake_user32_core::template::{ItemClass, Styles};
 use super::super::super::control::{self, Control, Kind, SystemClass};
-use super::super::super::{Family, Hwnd, Rect, Role};
-use super::super::{COMBO_EDIT_RIGHT, WS_EX_NOPARENTNOTIFY, Shape, Units, base, child_edge, insert, modal, modal_mut, to_pixels};
+use super::super::super::{Family, Hwnd, Role};
+use super::super::{Shape, Units, base, insert, modal, modal_mut, to_pixels};
 use super::API;
 use crate::User;
 use crate::cases::User32Case;
@@ -47,23 +46,13 @@ pub(super) fn child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, te
     let (units, font) = (modal.units, modal.font);
     let around = control::bar::surroundings(ctx, item.class, text.is_empty())?;
     let plan = control::plan(item.class, Styles { style: item.style, ex_style: item.ex_style }, around).map_err(|case| unsupported(API, case))?;
-    let [x, y, cx, cy] = item.pixels(units);
     let icon_static = matches!(plan.kind, Kind::IconStatic { .. });
     if item.resource.is_some() && !icon_static {
         return Err(unsupported(API, User32Case::ControlTextResourceId));
     }
     let found = if icon_static { control::iconstatic::resolve(ctx, instance, item.resource, text.units())? } else { 0 };
-    let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
-    let (cy, kind) = match plan.kind {
-        Kind::IconStatic { .. } => (cy, Kind::IconStatic { icon: found }),
-        Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-        other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. }) => (cy, other),
-    };
-    let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
-    let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
-    let size = control::iconstatic::created_size(found, plan.style, child_edge(plan.style, ex_style)).absent(Absent::Declined, Size { width: cx, height: cy });
-    let window = placed(corner, size);
-    let client = inset(window, child_edge(plan.style, ex_style));
+    let out = layout::laid(layout::Item { plan, pixels: item.pixels(units), down: units.1, origin: Point { x: origin.0, y: origin.1 }, icon: found });
+    let Laid { class, kind, style, window, client, ex_style } = out;
     if matches!(kind, Kind::PushButton { default: true, .. }) {
         let modal = modal_mut(ctx.dll_mut(), hwnd)?;
         (modal.def_id, modal.def_chosen) = (item.id, true);
@@ -74,16 +63,15 @@ pub(super) fn child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, te
     let control_font = if kind.takes_font() { font } else { 0 };
     let (own_text, edit_text) = if combo { (Wide::default(), text) } else { (text, Wide::default()) };
     let shape = Shape {
-        class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
+        class, style, ex_style, window, client, text: own_text,
         family: Family::Child { parent: hwnd, id: item.id },
         role: Role::Control(Control::new(kind, control_font)),
     };
     let child = insert(ctx, instance, shape)?;
     if combo {
-        let margin = control::COMBO_EDIT_MARGIN;
-        let edit = trimmed(window, Rect { left: margin, top: margin, right: COMBO_EDIT_RIGHT, bottom: margin });
+        let ComboEdit { at, style: edit_style } = layout::combo_edit(Styles { style, ex_style }, window);
         let shape = Shape {
-            class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
+            class: SystemClass::Edit, style: edit_style, ex_style: 0, window: at, client: at, text: edit_text,
             family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
             role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
         };
