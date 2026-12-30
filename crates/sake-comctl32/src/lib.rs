@@ -45,7 +45,7 @@ pub struct Comctl32 {
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
     flat: sake_ordered::BTreeMap<sake::win::args::Hwnd, sake_comctl32_core::flat::calls::Flat>,
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
-    bench: (i32, i32),
+    bench: [i32; 2],
     /// 手続きを重ねたウィンドウ。
     subclassed: sake_ordered::BTreeMap<sake::win::args::Hwnd, sake_comctl32_core::subclass::calls::Subclassed>,
     /// 開いているプロパティシート (ウィンドウごと)。
