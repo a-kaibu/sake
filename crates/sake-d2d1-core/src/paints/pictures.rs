@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
-use sake_vector::form::PREMULTIPLIED;
+use sake_vector::form::{Format, PREMULTIPLIED};
 use sake_vector::image::Area;
 use sake_vector::paint::{Canvas, Placed, Source};
 use sake_vector::picture::{Drawing, Extend};
@@ -141,19 +141,31 @@ struct Call {
 /// 画素を重ねる命令を積む。
 fn blit(painting: &mut dyn Painting, this: u32, call: Call) -> Result<Answer, Halt> {
     let held = target(painting, this).map_err(refused)?;
-    let (layered, order) = (held.queue.layered(), held.format);
-    paint(painting, this, |painting, canvas| {
-        let (image, scale) = painting.pictured(call.image)?;
-        if image.format() != order || order.alpha != PREMULTIPLIED {
-            return Err(D2d1Case::UnmeasuredOptions);
-        }
-        if !call.how.bounded() && (layered || canvas.area != Area::whole(canvas.pixels.into())) {
-            return Err(D2d1Case::UnmeasuredOptions);
-        }
-        let placement = Placement { matrix: canvas.matrix, scale, offset: call.offset, rectangle: call.rectangle, pixels: image.pixels() };
-        let placed = aligned(placement).ok_or(D2d1Case::UnmeasuredOptions)?;
-        Ok(vec![Step::Blit(Box::new(Blit { image: image.clone(), origin: placed.origin, part: placed.part, composite: call.how, area: canvas.area }))])
-    })
+    let onto = Onto { layered: held.queue.layered(), order: held.format };
+    paint(painting, this, |painting, canvas| Ok(vec![blitted(painting, canvas, onto, &call)?]))
+}
+
+/// 重ねる先の描画先。
+#[derive(Clone, Copy)]
+struct Onto {
+    /// レイヤーを積んでいる。
+    layered: bool,
+    /// 画素の形式。
+    order: Format,
+}
+
+/// 画素を重ねる命令。
+fn blitted(painting: &dyn Painting, canvas: &Canvas, onto: Onto, call: &Call) -> Result<Step, D2d1Case> {
+    let (image, scale) = painting.pictured(call.image)?;
+    if image.format() != onto.order || onto.order.alpha != PREMULTIPLIED {
+        return Err(D2d1Case::UnmeasuredOptions);
+    }
+    if !call.how.bounded() && (onto.layered || canvas.area != Area::whole(canvas.pixels.into())) {
+        return Err(D2d1Case::UnmeasuredOptions);
+    }
+    let placement = Placement { matrix: canvas.matrix, scale, offset: call.offset, rectangle: call.rectangle, pixels: image.pixels() };
+    let placed = aligned(placement).ok_or(D2d1Case::UnmeasuredOptions)?;
+    Ok(Step::Blit(Box::new(Blit { image: image.clone(), origin: placed.origin, part: placed.part, composite: call.how, area: canvas.area })))
 }
 
 /// ID2D1RenderTarget::PopLayer。
