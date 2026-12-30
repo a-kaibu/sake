@@ -3,11 +3,11 @@
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{Answer, Closed, Method, Next, Reach, Step, closed, increment, reach};
+use super::{Heard, Closed, Method, Next, Reach, Inquiry, closed, increment, reach};
 
 /// 答え。問い合わせごとに、成功と失敗と場違いな答えが混ざる。
-fn answer() -> impl Strategy<Value = Answer<u16>> {
-    prop_oneof![any::<u32>().prop_map(Answer::Pointer), any::<Option<u16>>().prop_map(Answer::Described), Just(Answer::Failed), Just(Answer::Released)]
+fn answer() -> impl Strategy<Value = Heard<u16>> {
+    prop_oneof![any::<u32>().prop_map(Heard::Pointer), any::<Option<u16>>().prop_map(Heard::Described), Just(Heard::Failed), Just(Heard::Released)]
 }
 
 /// 水準。装置の水準の近くと、どの値も。
@@ -16,8 +16,8 @@ fn level() -> impl Strategy<Value = u32> {
 }
 
 /// `adapter` への聞き方を `answers` の順に答えたときの、呼んだオブジェクトと方法と、最後の次の一手。
-fn run(adapter: u32, answers: &[Answer<u16>]) -> (Vec<(u32, Method)>, Option<Next<u16>>) {
-    let mut step = Step::Adapter;
+fn run(adapter: u32, answers: &[Heard<u16>]) -> (Vec<(u32, Method)>, Option<Next<u16>>) {
+    let mut step = Inquiry::Adapter;
     let mut calls = Vec::new();
     for answer in answers {
         calls.push(step.call(adapter));
@@ -40,7 +40,7 @@ proptest! {
 
     #[test]
     fn a_dxgi_adapter_is_asked_in_the_measured_order(adapter in any::<u32>(), first in any::<u32>(), second in any::<u32>(), found in any::<Option<u16>>()) {
-        let answers = [Answer::Pointer(first), Answer::Failed, Answer::Failed, Answer::Pointer(second), Answer::Described(found), Answer::Released, Answer::Released];
+        let answers = [Heard::Pointer(first), Heard::Failed, Heard::Failed, Heard::Pointer(second), Heard::Described(found), Heard::Released, Heard::Released];
         let (calls, end) = run(adapter, &answers);
         prop_assert_eq!(end, Some(Next::Found(found)));
         let objects: Vec<u32> = calls.iter().map(|call| call.0).collect();
