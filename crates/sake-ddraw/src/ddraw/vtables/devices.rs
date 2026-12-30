@@ -1,5 +1,7 @@
 //! IDirect3DDevice の表。
 
+use sake_ddraw_core::pick::calls as pick_calls;
+use sake_ddraw_core::spheres::calls as sphere_calls;
 use sake_ddraw_core::directdraw::calls as directdraw;
 use sake_ddraw_core::legacy::calls as legacy_calls;
 use sake_ddraw_core::scene::viewports as viewport_calls;
@@ -12,12 +14,12 @@ use sake_ddraw_core::device7::state as device_calls;
 use super::super::surface::surfaces;
 use super::super::ask::query_interface_child;
 use super::super::cover::release;
-use super::super::d3d::{clear, compute_sphere_visibility, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, get_texture_early, enum_texture_formats, get_device_caps, set_render_target, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
+use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, get_texture_early, enum_texture_formats, get_device_caps, set_render_target, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
 use super::super::d3d::view::{add_viewport, delete_viewport, set_current_viewport};
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::super::tex::set_texture;
 use super::super::d3d::execute::{create_execute_buffer, execute};
-use super::super::d3d::pick::{get_pick_records, pick};
+use super::super::d3d::pick::pick;
 use super::super::d3d::early::{get_direct3d_early, query_interface_device, set_render_state_early};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -60,7 +62,7 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::DrawIndexedPrimitiveStrided", draw_indexed_primitive_strided)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::DrawPrimitiveVB", draw_primitive_vb)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::DrawIndexedPrimitiveVB", draw_indexed_primitive_vb)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::ComputeSphereVisibility", compute_sphere_visibility)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::ComputeSphereVisibility", narrow pure(surfaces) sphere_calls::compute_sphere_visibility)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTexture", narrow pure(surfaces) shading_calls::get_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetTexture", set_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTextureStageState", narrow pure(surfaces) shading_calls::get_texture_stage_state)),
@@ -97,7 +99,7 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::DeleteViewport", delete_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::NextViewport", narrow pure(surfaces) viewport_calls::next_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Pick", pick)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetPickRecords", get_pick_records)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetPickRecords", narrow pure(surfaces) pick_calls::get_pick_records)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::EnumTextureFormats", enum_texture_formats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateMatrix", narrow pure(surfaces) matrix_calls::create_matrix)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::SetMatrix", narrow pure(surfaces) matrix_calls::set_matrix)),
@@ -191,7 +193,7 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawIndexedPrimitiveStrided", draw_indexed_primitive_strided_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawPrimitiveVB", draw_primitive_vb_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawIndexedPrimitiveVB", draw_indexed_primitive_vb_early)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::ComputeSphereVisibility", compute_sphere_visibility)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::ComputeSphereVisibility", narrow pure(surfaces) sphere_calls::compute_sphere_visibility)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTexture", get_texture_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTexture", set_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", narrow pure(surfaces) shading_calls::get_texture_stage_state)),

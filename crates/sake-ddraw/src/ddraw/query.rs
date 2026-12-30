@@ -4,17 +4,14 @@
 //! 大きさ欄の合わない構造は E_INVALIDARG (ddcaps.golden)。能力の値は参照機の答えを写す。
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
-mod identity;
 pub use sake_ddraw_core::faces::DescForm;
 
-pub(super) use identity::get_caps;
 
 use crate::ddraw::faces::Interfaced as _;
-use sake_ddraw_core::caps;
 use sake::guest::Va;
-use sake::win::args::{ComObject, DataLength, Flags, Hdc, Millis};
+use sake::win::args::{ComObject, Hdc};
 use crate::ddraw::cases::DdrawCase;
-use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, read_word, surface, write_out};
+use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, surface, write_out};
 use super::faces::SurfaceVersion;
 use super::refs::{draw_version, lend, new_object, surface_face};
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
@@ -137,30 +134,4 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     let addr = new_object(ctx, version.interface(), Kind::Surface(Box::new(copy)))?;
     write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 排他でなければ 0x887602b4 @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
-pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _count, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::StartModeTest";
-    // 実機: 排他でないとき NULL でも flags でも 0x887602b4 (ddrest.golden)。排他での試験は測っていない。
-    if device(ctx.dll(), API, this.0)?.exclusive {
-        return Err(unsupported(API, DdrawCase::ExclusiveTestMode));
-    }
-    Ok(Reply::Return(0x8876_02b4))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 排他でなければ E_INVALIDARG で timeout を変えない @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Millis)) -> Result<Reply, End>)]
-pub(super) fn evaluate_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _timeout): (ComObject, Flags, Millis)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::EvaluateMode";
-    // 実機: 排他でないとき flags 0 でも 1 でも E_INVALIDARG、timeout は変わらない (ddrest.golden)。排他での評価は測っていない。
-    if device(ctx.dll(), API, this.0)?.exclusive {
-        return Err(unsupported(API, DdrawCase::ExclusiveEvaluate));
-    }
-    Ok(Reply::Return(E_INVALIDARG))
 }
