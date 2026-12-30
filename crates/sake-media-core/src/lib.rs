@@ -9,3 +9,4 @@ extern crate flux_core;
 
 pub mod drawdib;
 pub mod x3daudio;
+pub mod msdmo;

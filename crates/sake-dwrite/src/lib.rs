@@ -11,7 +11,6 @@ extern crate flux_core;
 pub mod api;
 pub use sake_dwrite_core::cases;
 mod collection;
-mod color;
 mod compatible;
 mod compose;
 pub mod drawing;

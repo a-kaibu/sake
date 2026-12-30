@@ -1,6 +1,7 @@
 //! 書体の実体 (IDWriteFontFace) の方法に貸すものと、頼み ([`Needed`]) を運ぶ所。方法は [`sake_dwrite_core::faces::calls`]。
 
 use sake_dwrite_core::faces::calls::{self, Glyphs, Needed, known_glyph};
+use sake_dwrite_core::color::{Colors, Table as Colored};
 use super::api::works;
 use super::cases::DwriteCase;
 use super::held::kind_at;
@@ -21,6 +22,15 @@ use sake_save::Save;
 const TABLE_API: &str = "IDWriteFontFace::TryGetFontTable";
 
 impl calls::Table for Dwrite {}
+
+impl Colored for Dwrite {}
+
+/// 色の字の方法に貸すオブジェクトの表と機械の書体のファイルと呼び出し元のメモリ。
+pub(super) fn colors<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Colors<'a> {
+    let process = ctx.process();
+    let (dwrite, under, _, env) = ctx.layers();
+    Colors { table: dwrite, files: &under.system, guest: Guest::new(env, process) }
+}
 
 /// 方法に貸すオブジェクトの表と機械の書体のファイルと呼び出し元のメモリ。
 pub(super) fn glyphs<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Glyphs<'a> {

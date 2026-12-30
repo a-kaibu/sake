@@ -64,7 +64,7 @@ impl Gathered {
     /// 更新を確かめる呼び出し一つ。残す最後のエラーを返す (変えなければ `None`)。
     ///
     /// # 契約
-    /// - 後: 初めてなら配った集まりを分け合うのをやめて 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 @test(tests::the_first_check_forgets_the_shared_collections) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwcollect_matches_japanese_windows)
+    /// - 後: 初めてなら配った集まりを分け合うのをやめて 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 @test(tests::the_first_check_forgets_the_shared_collections) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests japan::dwcollect::the_japanese_host_matches_windows)
     pub fn check(&mut self, recheck: Recheck) -> Option<WinError> {
         if !core::mem::replace(&mut self.checked, true) {
             self.collections.clear();

@@ -26,8 +26,7 @@ pub static APIS: [Api; 1] = [
     row!(User32, "GetDesktopWindow", portable get_desktop_window, crate::frame::FirstUse::CALLED),
 ];
 
-/// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。
-pub const DESKTOP: u32 = 0x0001_000C;
+pub use sake_user32_core::window::DESKTOP;
 /// デスクトップの様式 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN)。
 pub(super) const DESKTOP_STYLE: u32 = 0x9600_0000;
 /// デスクトップのクラスの名前 (番号 32769)。

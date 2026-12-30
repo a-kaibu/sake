@@ -16,7 +16,8 @@ use sake_vector::queue::{Queue, Step};
 use sake_vector::real::Real;
 use sake_vector::scene::UNNAMED;
 use super::factory::E_INVALIDARG;
-use super::draw::{drawable_shape, ready};
+use super::draw::ready;
+use sake_d2d1_core::paints::{Shaped, drawable_shape};
 use super::object::{Object, Thing, release, stranger, thing};
 use super::target::{change, target};
 
@@ -53,7 +54,7 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
     };
     let mask = match words.mask {
         0 => None,
-        geometry => match drawable_shape(ctx, API, (this.0, geometry))? {
+        geometry => match drawable_shape(ctx.dll_mut(), Shaped { target: this.0, geometry }).map_err(|case| unsupported(API, case))? {
             Some(figure) => Some(figure),
             None => return Ok(Reply::Return(0)),
         },

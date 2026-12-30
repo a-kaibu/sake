@@ -159,7 +159,7 @@ pub fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer)
 /// PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。
 ///
 /// # 契約
-/// - 後: 上の決まりで字を歩くなら真 @test(sake::guests pathwarm_matches_japanese_windows) @kani(path_first_call)
+/// - 後: 上の決まりで字を歩くなら真 @test(sake::guests japan::pathwarm::the_japanese_host_matches_windows) @kani(path_first_call)
 #[must_use]
 pub fn walks(form: Form, op: Op, text: &[u16]) -> bool {
     let Some(&head) = text.first() else { return false };

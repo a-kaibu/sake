@@ -250,7 +250,7 @@ fn smooth_for(gdi: &Gdi, api: &'static str, dc: u32, shape: Shape) -> Result<Smo
 ///
 /// # 契約
 /// - 拒む: UTF-16 の単位は [`Raster::unit_width`] の拒むものなら `UnmeasuredCharacter`
-/// - 後: 字の前後の隙間の無い [0, 送り幅, 0]。0xFF を超える番号は 2 バイトの字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows) @test(sake::guests westfont::the_default_host_matches_windows)
+/// - 後: 字の前後の隙間の無い [0, 送り幅, 0]。0xFF を超える番号は 2 バイトの字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests japan::stockfont::the_japanese_host_matches_windows) @test(sake::guests westfont::the_default_host_matches_windows)
 fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading) -> Result<[i32; 3], End> {
     let step = match reading {
         Reading::Bytes => raster.code_step(code),
@@ -298,7 +298,7 @@ fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, (shape, smooth): (Sh
 ///
 /// # 契約
 /// - 拒む: 溢れれば `Unsized`、読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`、縦横の違う大きさの太字と、ClearType で命令の合わせる大きさは `Unmeasured`
-/// - 後: 三つの和は `step` @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 三つの和は `step` @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i32; 3], SystemError> {
     let spread = |ink: Inked| Advance(step).split(ink).ok_or(SystemError::Unsized);
     let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).zip(found.size.square());

@@ -12,6 +12,7 @@ use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::api::At;
 use sake::win::ctx::Ctx;
+use sake::win::Core;
 use sake::win::error::WinError;
 use sake::win::leaf::{Loans, enter};
 use sake::win::{Env, Windows};
@@ -83,13 +84,11 @@ pub(super) fn photo(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 /// CMYK と他の形式の変換ができるかを尋ねられて、その変換器を作る。
 ///
 /// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: windowscodecs で初めてなら最後のエラーは 0。二度目からは変えない @test(sake::guests wiccan::the_default_host_matches_windows) @test(sake::guests wicinked::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
-pub(super) fn ink_asked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
-    let first = !core::mem::replace(&mut ctx.dll_mut().once.ink, true);
-    ctx.parts().1.deeds.mark(Deed::ImagingExtension);
-    if first { ctx.set_last_error(WinError::SUCCESS) } else { Ok(()) }
+/// - 後: windowscodecs で初めてなら真 @test(sake::guests wiccan::the_default_host_matches_windows) @test(sake::guests wicinked::the_default_host_matches_windows)
+pub(super) const fn ink_asked(once: &mut Once, core: &mut Core) -> bool {
+    let first = !core::mem::replace(&mut once.ink, true);
+    core.deeds.mark(Deed::ImagingExtension);
+    first
 }
 
 /// CMYK と他の色の間を変換する前に、Windows が色のプロファイルの登録を開く。

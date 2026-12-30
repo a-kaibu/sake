@@ -54,7 +54,7 @@ impl Listed {
     /// 言語 `language` の名前。
     ///
     /// # 契約
-    /// - 後: その言語の名前。並びに無ければ言語 0 の名前、それも無ければ英語の名前 @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfont_matches_japanese_windows)
+    /// - 後: その言語の名前。並びに無ければ言語 0 の名前、それも無ければ英語の名前 @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests japan::gdipfont::the_japanese_host_matches_windows)
     pub(super) fn titled(&self, language: u16) -> &'static [u16] {
         let of = |language: u16| self.names.iter().find(|name| name.language == language);
         of(language).or_else(|| of(0)).or(self.names.first()).map(|name| name.units).absent_default(Absent::Empty)
@@ -138,7 +138,7 @@ impl Machine {
     /// コードページ `code_page` の Windows の書体。
     ///
     /// # 契約
-    /// - 後: その機械で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests gdiplist_matches_japanese_windows)
+    /// - 後: その機械で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests japan::gdiplist::the_japanese_host_matches_windows)
     pub(super) const fn of(code_page: CodePage) -> &'static Machine {
         match code_page {
             CodePage::Western => &WESTERN,

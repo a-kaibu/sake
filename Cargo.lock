@@ -1822,12 +1822,14 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-winapi",
+ "zerocopy",
 ]
 
 [[package]]
@@ -2553,12 +2555,17 @@ name = "sake-media-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "proptest",
+ "sake-core",
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-num",
  "sake-ordered",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

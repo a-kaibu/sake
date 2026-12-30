@@ -6,7 +6,8 @@ use sake_winapi::args::{Bool32, ComObject, D3dFormat, Flags, Index, ValueType};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::adapter::{DepthQuery, DeviceType, FormatQuery, IDENTIFIER, SampleQuery, Tables, TypeQuery, Wanted};
+use super::adapter::{IDENTIFIER, Tables};
+use crate::common::queries::{DepthQuery, DeviceType, FormatQuery, SampleQuery, TypeQuery, Wanted};
 use super::cases::D3d8Case;
 use super::resource::Described;
 use super::words::write_words;
@@ -143,7 +144,7 @@ pub fn check_device_type<K: Described>(state: Adapters<'_, K>, (this, adapter, k
 /// - 拒む: IDirect3D8 でないか、測っていない組なら止まる
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(tests::only_a_factory_answers)
 pub fn check_device_format<K: Described>(state: Adapters<'_, K>, (this, adapter, kind, display, usage, resource, format): (ComObject, Index, ValueType, D3dFormat, Flags, ValueType, D3dFormat)) -> Result<Answer, Halt> {
-    answered(state.objects, this, adapter, state.tables.device_format(FormatQuery { device: DeviceType(kind.0), display: display.0, wanted: Wanted { usage: usage.0, resource: resource.0, format: format.0 } }))
+    answered(state.objects, this, adapter, state.tables.columns.device_format(FormatQuery { device: DeviceType(kind.0), display: display.0, wanted: Wanted { usage: usage.0, resource: resource.0, format: format.0 } }))
 }
 
 /// IDirect3D8::CheckDeviceMultiSampleType。
@@ -161,7 +162,7 @@ pub fn check_device_multi_sample_type<K: Described>(state: Adapters<'_, K>, (thi
 /// - 拒む: IDirect3D8 でないか、測っていない組なら止まる
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(tests::only_a_factory_answers)
 pub fn check_depth_stencil_match<K: Described>(state: Adapters<'_, K>, (this, adapter, kind, display, target, depth): (ComObject, Index, ValueType, D3dFormat, D3dFormat, D3dFormat)) -> Result<Answer, Halt> {
-    answered(state.objects, this, adapter, state.tables.depth_match(DepthQuery { device: DeviceType(kind.0), display: display.0, target: target.0, depth: depth.0 }))
+    answered(state.objects, this, adapter, state.tables.columns.depth_match(DepthQuery { device: DeviceType(kind.0), display: display.0, target: target.0, depth: depth.0 }))
 }
 
 /// IDirect3D8::GetDeviceCaps。

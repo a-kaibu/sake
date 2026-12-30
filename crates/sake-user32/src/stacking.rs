@@ -198,7 +198,7 @@ impl User {
     /// 列挙が渡す最上位のウィンドウの並び (前から)。
     ///
     /// # 契約
-    /// - 後: 重なりの順。隠れた持ち主の下に置いたままのフォーム ([`super::input::Desktop::under_owner`]) だけは、その隠れた持ち主を辿ったもののすぐ後ろ @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::wizard wizlong_matches_japanese_windows)
+    /// - 後: 重なりの順。隠れた持ち主の下に置いたままのフォーム ([`super::input::Desktop::under_owner`]) だけは、その隠れた持ち主を辿ったもののすぐ後ろ @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
     #[must_use]
     pub(crate) fn listing(&self) -> Vec<Hwnd> {
         let mut order = self.desktop.stack.front_first().to_vec();
@@ -240,7 +240,7 @@ impl User {
     /// 見せたばかりのウィンドウ `hwnd` を組ごと前へ動かし、隠れた持ち主の下に置いた印を付ける。
     ///
     /// # 契約
-    /// - 後: [`User::raise`] の後、次に前へ出すまで [`User::listing`] は隠れた持ち主の下に置く @test(sake::wizard wizlong_matches_japanese_windows)
+    /// - 後: [`User::raise`] の後、次に前へ出すまで [`User::listing`] は隠れた持ち主の下に置く @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(crate) fn raise_shown(&mut self, hwnd: Hwnd) {
         self.raise(hwnd);

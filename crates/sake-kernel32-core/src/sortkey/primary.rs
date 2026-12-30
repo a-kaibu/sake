@@ -93,7 +93,7 @@ pub struct Primaries {
 /// # 契約
 /// - 前: `rules` は 932 の設定 @caller
 /// - 拒む: 0x00、範囲の外の後のバイトを含むか、SORT_STRINGSORT で主の重みの無い ASCII でない文字 (並ぶ所を測っていない) を含めば `None`
-/// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ (列の終わりの先頭のバイトは [`LONE_LEAD`](super::LONE_LEAD))、`CONTEXT_932` の文字で切る。一つだけのバイトは guest/lonebyte.ja-golden のキーの主の重み @test(the_measured_pairs_order_like_windows) @test(sake::guests lonebyte_matches_japanese_windows)
+/// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ (列の終わりの先頭のバイトは [`LONE_LEAD`](super::LONE_LEAD))、`CONTEXT_932` の文字で切る。一つだけのバイトは guest/lonebyte.ja-golden のキーの主の重み @test(the_measured_pairs_order_like_windows) @test(sake::guests japan::lonebyte::the_japanese_host_matches_windows)
 #[must_use]
 pub fn primaries(text: &[u8], rules: Rules) -> Option<Primaries> {
     // 一つだけのバイトは、前の文字で変わる文字も主の重みの無い文字も、測ったキーがある。

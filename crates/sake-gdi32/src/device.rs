@@ -18,6 +18,7 @@ use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use kome::Resource;
 
+use sake_gdi32_core::making::{apply_mono_bits, apply_screen_bits};
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
@@ -220,7 +221,7 @@ const DPI_TENTHS: i32 = 960;
 /// 既定の画面で測った GetDeviceCaps の番号 `index` の値 `value` の、画面 `screen` での値。大きさの番号だけが画面で変わる。
 ///
 /// # 契約
-/// - 後: HORZRES・DESKTOPHORZRES は画面の幅、VERTRES・DESKTOPVERTRES は高さ、HORZSIZE・VERTSIZE は 96 DPI での長さ (mm、四捨五入)、他は `value` @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows) @kani(gdi_caps_follow_the_screen)
+/// - 後: HORZRES・DESKTOPHORZRES は画面の幅、VERTRES・DESKTOPVERTRES は高さ、HORZSIZE・VERTSIZE は 96 DPI での長さ (mm、四捨五入)、他は `value` @test(sake::translated guest::devcaps::the_translated_run_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows) @kani(gdi_caps_follow_the_screen)
 fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
     let (width, height) = screen.size();
     match index {
@@ -243,7 +244,7 @@ pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
 
 /// # 契約
 /// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
-/// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
+/// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(sake::translated guest::devcaps::the_translated_run_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Index)) -> Result<Reply, End>)]
 fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
@@ -361,22 +362,4 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
         }
     }
     Ok(Reply::Return(u32::clamped(want)))
-}
-
-/// 32 ビットの装置のビットマップの先頭の画素を、画素 4 バイトの並び `bytes` にする。
-///
-/// # 契約
-/// - 後: 4 バイト揃った画素の青・緑・赤と上の 8 ビットを、上の行から順に写す。揃わない終わりのバイトは写さない @test(sake::guests ddbtops::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Device, &[u8]))]
-pub(super) fn apply_screen_bits(device: &mut Device, bytes: &[u8]) {
-    for (pixel, &[blue, green, red, _]) in device.pixels.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *pixel = Rgb { red, green, blue };
-    }
-    device.write_spare(0, bytes);
-}
-
-/// ビット列を白黒の画素へ展開する ([`mono::unpack`])。
-pub(super) fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
-    let size = Size { width: device.width, height: device.height };
-    mono::unpack(&mut device.pixels, size, bytes);
 }

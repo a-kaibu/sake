@@ -179,7 +179,7 @@ fn replaced(user: &User, before: ClassIcons, slot: Slot, value: u32) -> Result<(
 ///
 /// # 契約
 /// - 拒む: 無いクラスか、[`replaced`] の拒むものならその場合
-/// - 後: 前の大きいアイコンか渡されていた小さいアイコン (無ければ 0) と、書く最後のエラー (書かなければ `None`)。クラスの組は [`replaced`] のもの @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: 前の大きいアイコンか渡されていた小さいアイコン (無ければ 0) と、書く最後のエラー (書かなければ `None`)。クラスの組は [`replaced`] のもの @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
 /// - 失敗: 何も変えない @test(sake::guests iconclass::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, u16, Slot, u32) -> Result<(u32, Option<WinError>), User32Case>)]
 pub(crate) fn replace(user: &mut User, atom: u16, slot: Slot, value: u32) -> Result<(u32, Option<WinError>), User32Case> {

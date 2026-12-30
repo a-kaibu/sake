@@ -92,7 +92,7 @@ pub type Fill = (Area, Rgb);
 ///
 /// # 契約
 /// - 拒む: [`thumb`] の拒むもの、高さが 32 ビットの符号なしに収まらないものは `None`
-/// - 後: 棒の地の縁の列と地、つまみ、つまみの両端の行の四つの点の順 @test(the_thumb_stays_between_the_arrows) @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 後: 棒の地の縁の列と地、つまみ、つまみの両端の行の四つの点の順 @test(the_thumb_stays_between_the_arrows) @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[must_use]
 pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>> {
     let track = Area { left: inside.right.saturating_sub(i64::from(SM_CXVSCROLL)), ..inside };
@@ -229,7 +229,7 @@ pub fn child_fills(style: u32, memory: Memory, whole: Area, inks: Inks) -> Optio
 /// クライアントの矩形 `client` の右と下の、動かせない縦と横の棒の塗り。`window` はウィンドウの色。
 ///
 /// # 契約
-/// - 後: 棒の地と、四つの灰色の矢印の並び @test(the_faded_bars_stay_outside_the_client) @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: 棒の地と、四つの灰色の矢印の並び @test(the_faded_bars_stay_outside_the_client) @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Area, Rgb) -> Vec<Fill>)]
 pub fn faded_fills(client: Area, window: Rgb) -> Vec<Fill> {

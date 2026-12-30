@@ -39,6 +39,8 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             Ok(format!("Some({constant})"))
         };
         let golden = written(entry.golden, "golden", "標準出力")?;
+        let japanese = entry.japanese_golden(guest);
+        let japanese = if japanese.is_file() { format!("Some(JapaneseGolden(include_bytes!({})))", literal(&japanese.display().to_string())) } else { String::from("None") };
         let stderr = written(entry.stderr, "stderr", "標準エラー")?;
         let exit = entry.exit_code();
         if entry.golden || entry.exit.is_some() {
@@ -52,7 +54,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
         writeln!(out)?;
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, undrawn_menus: {}, compat: {}, sake: {}, arguments: &{:?}, stdin: {:?} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, japanese: {japanese}, stderr: {stderr}, exit: {exit}, codepage: {}, undrawn_menus: {}, compat: {}, sake: {}, arguments: &{:?}, stdin: {:?} }},",
             literal(name),
             literal(&file),
             entry.codepage,
@@ -66,6 +68,12 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
     let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors.word())).collect();
     writeln!(out, "/// golden のあるゲストごとに、名前と [`GUESTS`] の番号と振る舞いの性質試験の作り方 (any・paced・none) を並べて `$m!` を呼ぶ (縦断シナリオの試験をゲストごとに作る)。")?;
     writeln!(out, "#[macro_export]\nmacro_rules! each_golden_guest {{\n    ($m:ident) => {{\n        $m! {{ {} }}\n    }};\n}}\n", golden.join(" "))?;
+    let japanese: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.japanese_golden(guest).is_file()).filter_map(|(index, entry)| Some(format!("{} {index} {}", entry.name, entry.japanese.word()?))).collect();
+    writeln!(out, "/// ja-golden のあるゲストごとに、名前と [`GUESTS`] の番号と比べ方 (plain・cached・restarting) を並べて `$m!` を呼ぶ。")?;
+    writeln!(out, "#[macro_export]\nmacro_rules! each_japanese_guest {{\n    ($m:ident) => {{\n        $m! {{ {} }}\n    }};\n}}\n", japanese.join(" "))?;
+    let translated: Vec<String> = list.iter().enumerate().filter_map(|(index, entry)| Some(format!("{} {index} {:?}", entry.name, entry.translated?))).collect();
+    writeln!(out, "/// 翻訳した実行でも比べるゲストごとに、名前と [`GUESTS`] の番号と ANSI コードページ (Japanese・Western) を並べて `$m!` を呼ぶ。")?;
+    writeln!(out, "#[macro_export]\nmacro_rules! each_translated_guest {{\n    ($m:ident) => {{\n        $m! {{ {} }}\n    }};\n}}\n", translated.join(" "))?;
     writeln!(out, "/// 全てのゲスト (guest/guests.toml の順。CI の Windows 実機はこの順に golden のあるゲストを動かす)。")?;
     writeln!(out, "pub static GUESTS: [Guest; {}] = [\n{table}];", list.len())?;
     Ok(out)

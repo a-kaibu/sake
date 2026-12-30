@@ -177,7 +177,7 @@ const CALC_POS: usize = 48;
 /// 長方形の WINDOWPOS の位置と大きさ (x、y、cx、cy)。
 ///
 /// # 契約
-/// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: 左上と幅と高さ (飽和する) @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows)
 #[must_use]
 pub const fn position(rect: Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
