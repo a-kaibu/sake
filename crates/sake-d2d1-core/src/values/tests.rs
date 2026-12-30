@@ -23,12 +23,12 @@ struct Held {
 }
 
 impl References for Held {
-    fn add_ref(&mut self, at: u32) -> Result<(), Halt> {
+    fn add_ref(&mut self, at: u32) -> Result<u32, Halt> {
         if at != 9 {
             return Err(Halt::Refused(D2d1Case::NotObject.into()));
         }
         self.refs = self.refs.wrapping_add(1);
-        Ok(())
+        Ok(self.refs)
     }
 }
 
