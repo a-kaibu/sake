@@ -30,6 +30,14 @@ mod wm {
     pub const KEY_DOWN: u32 = 0x0100;
     pub const KEY_UP: u32 = 0x0101;
     pub const CHAR: u32 = 0x0102;
+    /// WM_SYSKEYDOWN。
+    pub const SYS_KEY_DOWN: u32 = 0x0104;
+    /// WM_SYSKEYUP。
+    pub const SYS_KEY_UP: u32 = 0x0105;
+    /// WM_UPDATEUISTATE。
+    pub const UPDATE_UI_STATE: u32 = 0x0128;
+    /// WM_QUERYUISTATE。
+    pub const QUERY_UI_STATE: u32 = 0x0129;
     pub const NOTIFY_FORMAT: u32 = 0x0055;
     pub const IME_SET_CONTEXT: u32 = 0x0281;
     pub const IME_NOTIFY: u32 = 0x0282;
@@ -97,12 +105,20 @@ pub(super) fn finish_focusing(control: &Control, hwnd: sake_winapi::args::Hwnd, 
     }
 }
 
+/// 後始末の後で親へキーの操作を知らせて 0 を答える。
+pub(super) fn finish_cued(control: &Control, hwnd: sake_winapi::args::Hwnd, facts: Facts) -> Stepped {
+    match scrollbar(control, hwnd, facts)? {
+        Some(call) => Ok(Step::Ask(call, Next::Cue(hwnd))),
+        None => Ok(Step::Ask(notify::cued(control.parent), Next::Answer(hwnd, 0))),
+    }
+}
+
 /// メッセージ `message` を扱う。
 pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let Message { hwnd, message: number, wparam, lparam, .. } = message;
     match number {
         wm::CREATE => return create(state, message, facts),
-        wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY | wm::SET_CURSOR | wm::MOUSE_ACTIVATE | wm::NC_HIT_TEST | wm::CONTEXT_MENU | wm::MOUSE_MOVE | wm::LEFT_UP | wm::RIGHT_UP | wm::MIDDLE_DOWN | wm::MIDDLE_UP | wm::CAPTURE_CHANGED => {
+        wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::SYS_KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY | wm::SET_CURSOR | wm::MOUSE_ACTIVATE | wm::NC_HIT_TEST | wm::CONTEXT_MENU | wm::MOUSE_MOVE | wm::LEFT_UP | wm::RIGHT_UP | wm::MIDDLE_DOWN | wm::MIDDLE_UP | wm::CAPTURE_CHANGED | wm::UPDATE_UI_STATE | wm::QUERY_UI_STATE => {
             return Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned));
         }
         wm::NC_DESTROY => {
@@ -143,7 +159,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
         wm::HSCROLL => done(0),
         wm::GET_DLG_CODE => done(DLG_CODE),
         wm::GET_FONT => done(control.font),
-        wm::KEY_DOWN => notify::key_down(control, message, facts),
+        wm::KEY_DOWN | wm::SYS_KEY_DOWN => notify::key_down(control, message, facts),
         wm::CHAR => super::keys::typed(state, message, facts),
         TV_FIRST..=TV_LAST => items::message(state, message, facts),
         _ => refused(Comctl32Case::TreeMessage),
@@ -153,7 +169,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
 /// 見た目を変えうるメッセージ (TVM_INSERTITEMA・DELETEITEM・EXPAND・SETINDENT・SELECTITEM・SETITEMA・SORTCHILDREN・
 /// ENSUREVISIBLE・SETITEMHEIGHT と、キーと焦点と大きさ)。
 const fn changes(message: u32) -> bool {
-    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204)
+    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::SYS_KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204)
 }
 
 /// WM_CREATE: 様式と親を確かめて状態を作り、書体を作る。
@@ -168,7 +184,7 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let mut tree = Tree::default();
     tree.metrics.root_lines = style & TVS_LINESATROOT != 0;
     tree.metrics.buttons = style & TVS_HASBUTTONS != 0;
-    state.trees.controls.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, stale: false });
+    state.trees.controls.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, ignored: 0, stale: false });
     Ok(Step::Ask(Call::Font, Next::Fonted(message.hwnd)))
 }
 

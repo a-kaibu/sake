@@ -44,6 +44,8 @@ pub struct Control {
     search: Vec<u8>,
     /// 打って探す字を最後に受けた時刻。
     typed: u32,
+    /// 打って探さずに捨てる、この後の WM_CHAR の数。
+    ignored: u32,
     /// 見た目が変わりうるメッセージを扱って、まだ描き直しを頼んでいない。
     stale: bool,
 }
@@ -153,7 +155,7 @@ impl Operation for TreeProc {
             Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message) | Next::Displayed(message, _) => Some(message.hwnd),
             Next::Resumed(running, _) => Some(running.hwnd),
             Next::Mouse(press) => Some(press.hwnd()),
-            Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) | Next::Focusing(_) => None,
+            Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) | Next::Focusing(_) | Next::Cue(_) => None,
         };
         let step = go(View { trees: &mut *trees, guest: guest.reborrow() }, next, reply)?;
         // 手順を終える前に、見た目が変わりうるなら描き直しを頼む。
@@ -176,7 +178,7 @@ fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
             (Next::Measured(message, pending), Replied::Value(width)) => items::insert::insert(state, message, *pending, width),
             (Next::Told(running), Replied::Told { result, .. }) => Ok(Step::Ask(Call::Facts(running.hwnd), Next::Resumed(running, result))),
             (Next::Resumed(running, result), Replied::Facts(Some(facts))) => notify::advance(state, *running, facts, result),
-            (Next::Pressed(message), Replied::Told { .. }) => Ok(Step::Ask(Call::Facts(message.hwnd), Next::Pressed(message))),
+            (Next::Pressed(message), Replied::Told { result, .. }) => keys::answered(state, message, result),
             (Next::Pressed(message), Replied::Facts(Some(facts))) => keys::pressed(state, message, facts),
             (Next::Displayed(message, wanted), Replied::Told { block, .. }) => items::read::displayed(state, message, *wanted, &block),
             (Next::Answer(_, value), _) | (Next::Returned, Replied::Value(value)) => done(value),
@@ -187,6 +189,7 @@ fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
             (Next::Lettered(painting, brush), Replied::Value(tall)) => paint::lettered(state, *painting, brush, tall.cast_signed()),
             (Next::Drawn(painting), _) => paint::drawn(*painting),
             (Next::Mouse(press), reply) => mouse::resume(state, *press, reply),
+            (Next::Cue(hwnd), _) => notify::cue(state, hwnd),
             (Next::Focusing(hwnd), _) => Ok(Step::Ask(Call::Focus(hwnd), Next::Answer(hwnd, 0))),
             _ => refused(Comctl32Case::TreeMessage),
         }

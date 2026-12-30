@@ -1,12 +1,13 @@
 //! 親への知らせ (NMTREEVIEWA ほか) を作り、手順を一つずつ進める。
 
 use sake_geom::Point;
+use sake_winapi::args::Hwnd;
 use sake_winapi::step::Step;
 
 use super::super::flow::{Action, Fold, Notice};
 use super::super::wire::{self, Header, Item, MASK_CHILDREN, MASK_HANDLE, MASK_IMAGE, MASK_PARAM, MASK_SELECTED_IMAGE, MASK_STATE};
 use super::super::{Declared, ItemId, Tree};
-use super::{After, Call, Control, Facts, Message, Next, Running, Stepped, View, held, measured, messages};
+use super::{After, Call, Control, Facts, Forward, Message, Next, Running, Stepped, View, held, measured, messages};
 
 /// 知らせの番号 (ANSI)。
 mod code {
@@ -27,6 +28,8 @@ mod code {
 const WM_SET_FOCUS: u32 = 0x0007;
 /// TVC_UNKNOWN と TVC_BYKEYBOARD。
 const BY_UNKNOWN: u32 = 0;
+const WM_CHANGEUISTATE: u32 = 0x0127;
+const CLEAR_HIDDEN_FOCUS: u32 = 0x0001_0002;
 const BY_MOUSE: u32 = 1;
 const BY_KEYBOARD: u32 = 2;
 /// 焦点を受けて選ぶときの action。
@@ -70,6 +73,17 @@ pub(super) fn key_down(control: &Control, message: Message, facts: Facts) -> Ste
     let [first, second, ..] = message.wparam.to_le_bytes();
     let key = u16::from_le_bytes([first, second]);
     tell(control, facts, wire::key_notice(header(message.hwnd.0, facts, code::KEY_DOWN), key), Next::Pressed(message))
+}
+
+/// キーの操作を親へ知らせて 0 を答える (WM_CHANGEUISTATE の UIS_CLEAR と UISF_HIDEFOCUS。guest/treemouse.golden の cues)。
+pub(super) fn cue(state: View<'_>, hwnd: Hwnd) -> Stepped {
+    let parent = held(state.trees, hwnd)?.parent;
+    Ok(Step::Ask(cued(parent), Next::Answer(hwnd, 0)))
+}
+
+/// 親 `parent` への知らせ。
+pub(super) const fn cued(parent: Hwnd) -> Call {
+    Call::Send { to: Forward::Send, hwnd: parent, message: WM_CHANGEUISTATE, wparam: CLEAR_HIDDEN_FOCUS, lparam: 0 }
 }
 
 /// 知らせの項目の欄。`mask` の他の欄は 0。
@@ -155,5 +169,6 @@ pub(super) fn advance(state: View<'_>, mut running: Running, facts: Facts, reply
         After::Value(value) => messages::finish(control, hwnd, facts, value),
         After::Focused(message) => focused(control, message, facts),
         After::Focus => messages::finish_focusing(control, hwnd, facts),
+        After::Cued => messages::finish_cued(control, hwnd, facts),
     }
 }

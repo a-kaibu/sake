@@ -148,6 +148,8 @@ pub enum After {
     Focused(Message),
     /// マウスで選んだか開いた後に、焦点を移して 0。
     Focus,
+    /// キーの操作の後に、親へ WM_CHANGEUISTATE を送って 0。
+    Cued,
 }
 
 /// 進みかけの手順。
@@ -198,4 +200,6 @@ pub enum Next {
     Mouse(Box<Press>),
     /// 頼んだことが終わったら、焦点を移して答える。
     Focusing(Hwnd),
+    /// 後始末の後で、親へ WM_CHANGEUISTATE を送る。
+    Cue(Hwnd),
 }

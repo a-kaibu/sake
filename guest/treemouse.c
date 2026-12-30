@@ -426,14 +426,14 @@ static void scrolls(HWND parent) {
 
 /* キーの操作が親へ知らせる UI の状態 (WM_CHANGEUISTATE) を、キーと今の状態ごとに調べる。 */
 static void cues(HWND parent) {
-    static const UINT keys[10] = {0x28u, 0x28u, 0x26u, 0x09u, 0x1Bu, 0x41u, 0x20u, 0x10u, 0x12u, 0x25u};
+    static const UINT keys[14] = {0x28u, 0x28u, 0x26u, 0x09u, 0x1Bu, 0x41u, 0x20u, 0x10u, 0x12u, 0x25u, 0x11u, 0x79u, 0x14u, 0x2Du};
     int round;
     for (round = 0; round < 2; round++) {
         int at;
         open(parent, 0x0007u);
         SetFocus(tree);
         pump();
-        for (at = 0; at < 10; at++) {
+        for (at = 0; at < 14; at++) {
             put("cue:");
             field("round", (DWORD)round);
             field("key", keys[at]);
@@ -446,8 +446,8 @@ static void cues(HWND parent) {
             logging = FALSE;
         }
         {
-            static const UINT sent[7][2] = {{0x0102u, 0x61u}, {0x0102u, 0x62u}, {0x0104u, 0x41u}, {0x0104u, 0x28u}, {0x0104u, 0x26u}, {0x0104u, 0x12u}, {0x0102u, 0x20u}};
-            for (at = 0; at < 7; at++) {
+            static const UINT sent[8][2] = {{0x0105u, 0x41u}, {0x0102u, 0x61u}, {0x0102u, 0x62u}, {0x0104u, 0x41u}, {0x0104u, 0x28u}, {0x0104u, 0x26u}, {0x0104u, 0x12u}, {0x0102u, 0x20u}};
+            for (at = 0; at < 8; at++) {
                 put("cue.other:");
                 field("message", sent[at][0]);
                 field("key", sent[at][1]);
@@ -561,6 +561,44 @@ static void answered_keys(HWND parent) {
     }
 }
 
+/* 全ての仮想キーの動き: 選びと開き、最初の行、続く字の答えが変わるものだけを書く。 */
+static void all_keys(HWND parent) {
+    UINT key;
+    for (key = 0; key < 256; key++) {
+        DWORD answer;
+        DWORD caret;
+        DWORD top;
+        DWORD opened;
+        DWORD swallowed;
+        open(parent, 0x0007u);
+        SendMessageA(tree, 0x1102u, 2, (LPARAM)next(4u, next(0u, NULL)));
+        SendMessageA(tree, 0x1102u, 2, (LPARAM)next(0u, NULL));
+        SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(1u, next(4u, next(0u, NULL))));
+        answer = (DWORD)SendMessageA(tree, 0x0100u, key, 1);
+        caret = number(next(9u, NULL));
+        top = number(next(5u, NULL));
+        opened = 0;
+        {
+            HANDLE row;
+            for (row = next(0u, NULL); row != NULL; row = next(6u, row)) {
+                opened++;
+            }
+        }
+        swallowed = (DWORD)SendMessageA(tree, 0x0102u, 0x71u, 1);
+        if (answer != 0 || swallowed != 0 || caret != 5 || top != 1 || opened != 6) {
+            put("vk:");
+            field("key", key);
+            field("answer", answer);
+            field("caret", caret);
+            field("top", top);
+            field("visible", opened);
+            field("swallowed", swallowed);
+            put("\r\n");
+        }
+        close_tree(parent);
+    }
+}
+
 void entry(void) {
     HWND parent;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -585,6 +623,8 @@ void entry(void) {
     put("== typing\r\n");
     typing_focus(parent);
     answered_keys(parent);
+    put("== keys\r\n");
+    all_keys(parent);
     put("treemouse: end\r\n");
     ExitProcess(42);
 }
