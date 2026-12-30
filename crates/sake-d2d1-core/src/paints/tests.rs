@@ -19,6 +19,7 @@ const SHAPE: ComObject = ComObject(6);
 const ELSEWHERE: ComObject = ComObject(7);
 const OPEN: ComObject = ComObject(8);
 const STYLE: ComObject = ComObject(9);
+const WRITER: ComObject = ComObject(11);
 const RECT: Va = Va::new(0x100);
 const NONE: Va = Va::new(0);
 const ANSWER: Result<Answer, Halt> = Ok(Answer::new(0));
@@ -90,6 +91,10 @@ impl Painting for World {
 
     fn layer(&self, at: u32) -> Result<(), D2d1Case> {
         if at == LAYER.0 { Ok(()) } else { Err(D2d1Case::NotObject) }
+    }
+
+    fn renderer(&self, at: u32) -> Result<Renderer, D2d1Case> {
+        if at == WRITER.0 { Ok(Renderer { target: TARGET.0, brush: BRUSH.0 }) } else { Err(D2d1Case::NotObject) }
     }
 
     fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case> {
@@ -251,5 +256,23 @@ proptest! {
         prop_assert_eq!(&world.target.held, &held);
         let unknown = push_layer(painter(&mut world, &mut memory), (TARGET, Va::new(0x200), ComObject(6)));
         prop_assert!(unknown.is_err());
+    }
+
+    #[test]
+    fn rules_are_filled(thickness in 1u8..4, measuring in 0u32..3, direction in 0u32..2) {
+        let (mut world, mut memory) = world(true);
+        let thick = real(thickness).bits();
+        memory.extend((0x300..0x320).map(|at| (at, 0)));
+        let at = Va::new(0x300);
+        put(&mut memory, 0x300, &[real(8).bits(), thick, 0, 0, direction, 0, 0, measuring]);
+        let line = (WRITER, NONE, Real::ZERO, real(4), at, ComObject(0));
+        prop_assert_eq!(draw_underline(painter(&mut world, &mut memory), line).is_ok(), direction == 0);
+        prop_assert_eq!(world.target.queue.pending(), direction == 0);
+        put(&mut memory, 0x300, &[real(8).bits(), thick, 0, direction, 0, 0, measuring]);
+        prop_assert_eq!(draw_strikethrough(painter(&mut world, &mut memory), line).is_ok(), direction == 0);
+        let effect = (WRITER, NONE, Real::ZERO, real(4), at, ComObject(1));
+        prop_assert!(draw_underline(painter(&mut world, &mut memory), effect).is_err());
+        let missing = (WRITER, NONE, Real::ZERO, real(4), NONE, ComObject(0));
+        prop_assert!(draw_strikethrough(painter(&mut world, &mut memory), missing).is_err());
     }
 }
