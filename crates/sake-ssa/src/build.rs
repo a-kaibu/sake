@@ -20,6 +20,9 @@ pub(crate) use self::shift::{Shift3};
 mod cond;
 pub(crate) use self::cond::cond_lazy;
 
+#[cfg(test)]
+mod tests;
+
 /// 命令の幅。値は幅の中に収まり、上は 0。
 pub(crate) trait Breadth: Copy {
     /// ビットの数。
