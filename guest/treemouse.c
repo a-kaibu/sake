@@ -330,6 +330,12 @@ static void posted_point(HWND parent) {
     ClientToScreen(tree, &at);
     if (PeekMessageA(&msg, NULL, 0x0200u, 0x0200u, 1)) {
         line("  at.cursor", msg.pt.x == at.x && msg.pt.y == at.y);
+        line("  off.x", (DWORD)(msg.pt.x - at.x));
+        line("  off.y", (DWORD)(msg.pt.y - at.y));
+        line("  raw.x", (DWORD)msg.pt.x);
+        line("  raw.y", (DWORD)msg.pt.y);
+        line("  origin.x", (DWORD)(at.x - 45));
+        line("  origin.y", (DWORD)(at.y - 8));
     }
     close_tree(parent);
 }
