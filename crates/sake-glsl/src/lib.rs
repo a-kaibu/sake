@@ -10,6 +10,7 @@ mod builtins;
 mod construct;
 mod emit;
 mod expression;
+mod fixed;
 mod functions;
 mod globals;
 mod names;

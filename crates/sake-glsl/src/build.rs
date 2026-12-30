@@ -20,6 +20,8 @@ pub struct Built {
     pub attributes: Vec<Vec<u8>>,
     /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
     pub positioned: bool,
+    /// 段の間の色を渡すか。[`Linked::fronted`] と同じ。
+    pub fronted: bool,
     /// 有効な一覧。[`Linked::active`] と同じ。
     pub active: Option<Active>,
 }
@@ -53,6 +55,6 @@ impl Linked {
     pub fn build(self) -> Result<Built, Refused> {
         let vertex = stage(&self.vertex, b"vs_4_0", program::Stage::Vertex)?;
         let pixel = stage(&self.pixel, b"ps_4_0", program::Stage::Pixel)?;
-        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, active: self.active })
+        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, fronted: self.fronted, active: self.active })
     }
 }

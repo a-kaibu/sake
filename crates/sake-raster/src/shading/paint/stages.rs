@@ -99,6 +99,21 @@ impl<'a> Linkage<'a> {
         made
     }
 
+    /// [`Shaded::varyings`] の位置のうち、画素の段の入力のレジスタ `register` のもの。
+    ///
+    /// # 契約
+    /// - 後: 位置は値の数より小さく、そのレジスタのもの全て @test(read_places_name_one_register)
+    #[must_use]
+    pub fn read_from(&self, register: usize) -> Vec<usize> {
+        let mut found = Vec::new();
+        for (at, (held, _)) in self.pixel.reads.iter().enumerate() {
+            if *held == register {
+                found.push(at);
+            }
+        }
+        found
+    }
+
     /// 画素を画素の段に通す。`values` は画素ごとの、[`Shaded::varyings`] の順の値。
     ///
     /// # 契約
@@ -146,6 +161,17 @@ mod tests {
             let start = usize::from(row.saturating_mul(3).saturating_add(column)).saturating_mul(4);
             let wanted = rows.iter().skip(start).take(4).map(|&part| (f32::from(part) / 255.0).to_bits());
             prop_assert!(sampled.iter().map(|lanes| lanes[0]).eq(wanted));
+        }
+
+        #[test]
+        fn read_places_name_one_register(reads in proptest::collection::vec((0usize..4, 0usize..4), 0..12), register in 0usize..4) {
+            let empty = crate::shading::tests::passes();
+            let mut pixel = crate::shading::tests::passes();
+            pixel.reads = reads.clone();
+            let linkage = Linkage { vertex: &empty, pixel: &pixel, constants: &[], pictures: &[] };
+            let found = linkage.read_from(register);
+            prop_assert_eq!(found.len(), reads.iter().filter(|(held, _)| *held == register).count());
+            prop_assert!(found.iter().all(|&at| reads.get(at).is_some_and(|(held, _)| *held == register)));
         }
     }
 }
