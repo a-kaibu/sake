@@ -8,13 +8,12 @@
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 //! timeSetEvent と timeKillEvent の処理は `sake_winmm_core::timer`。
 
+use sake_winmm_core::timecaps::time_get_dev_caps;
 use kome::{Deadline, SignalMode, SignalSpec};
 
 use sake::end::{End, or_limit};
-use sake::guest::Va;
 use sake::win::api::{Api, Widths, api, unsupported};
-use sake::win::args::{DataLength, Millis};
-use sake::win::abi::{self, Guest};
+use sake::win::args::Millis;
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::step::{self, Arrived, Carried, Carry, Keep};
@@ -36,7 +35,7 @@ pub static APIS: [Api; 5] = [
     api!(Winmm, "timeEndPeriod", time_end_period),
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured) },
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent) },
-    api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
+    api!(Winmm, "timeGetDevCaps", narrow pure(super::views::guest) time_get_dev_caps),
 ];
 
 /// timeSetEvent の借りる状態。
@@ -63,27 +62,6 @@ impl Carry<Winmm> for Spawn {
     fn received(_: Arrived<'_>) -> Result<Served, End> {
         Err(state("時計のスレッドはその場で作る"))
     }
-}
-
-/// TIMECAPS の大きさ (wPeriodMin・wPeriodMax)。
-const TIMECAPS_LEN: u32 = 8;
-
-/// 時計の能力 (分解能の範囲) を書く。
-///
-/// # 契約
-/// - 拒む: 書けない (NULL でない) 入れ物は `Unsupported`
-/// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::guests timecaps::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DataLength)) -> Result<Reply, End>)]
-fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, DataLength)) -> Result<Reply, End> {
-    if caps.get() == 0 || size.0 < TIMECAPS_LEN {
-        return Ok(Reply::Return(TIMERR_NOCANDO));
-    }
-    let bytes: Vec<u8> = sake::guest::le_bytes(&[PERIOD_MIN, PERIOD_MAX]);
-    let (_, core, env) = ctx.parts();
-    if abi::write_bytes(core.process, env, caps, &bytes).or_fault()?.is_err() {
-        return Err(unsupported("timeGetDevCaps", WinmmCase::UnwritableBuffer));
-    }
-    Ok(Reply::Return(TIMERR_NOERROR))
 }
 
 /// 要求できる分解能 (1 から 1000000 ミリ秒) なら、その 0 でない数。
