@@ -1,4 +1,5 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::binding::{GetPredication10, SetPredication};
 use sake_d3d11_core::object::capabilities::{check_format_support10, check_multisample_quality_levels10};
 use sake_d3d11_core::object::settings::{check_counter_info, get_creation_flags, get_exception_mode, get_feature_level, get_protected, get_text_filter_size10, set_exception_mode, set_protected, set_text_filter_size10, succeed_on_device};
 use crate::dxgi::views::described;
@@ -38,7 +39,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::IASetPrimitiveTopology", narrow pure(contexts) ia_set_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetShaderResources", narrow step(binding) SetShaderResources<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSSetSamplers", narrow step(binding) SetSamplers<Vertex>)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::SetPredication", set_predication)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::SetPredication", narrow step(binding) SetPredication)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetShaderResources", narrow step(binding) SetShaderResources<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetSamplers", narrow step(binding) SetSamplers<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMSetRenderTargets", narrow step(binding) SetRenderTargets)),
@@ -70,7 +71,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::IAGetPrimitiveTopology", narrow pure(contexts) ia_get_primitive_topology)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSGetShaderResources", narrow step(binding) GetShaderResources10<Vertex>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::VSGetSamplers", narrow step(binding) GetSamplers10<Vertex>)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::GetPredication", get_predication10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::GetPredication", narrow step(binding) GetPredication10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetShaderResources", narrow step(binding) GetShaderResources10<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSGetSamplers", narrow step(binding) GetSamplers10<Geometry>)),
         Slot::Api(api!(D3d11, "ID3D10Device1::OMGetRenderTargets", narrow step(binding) GetRenderTargets10)),
