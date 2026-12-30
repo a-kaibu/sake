@@ -1,52 +1,10 @@
-//! 自前のドライバを開く・閉じる・詳細を尋ねる。
+//! 形式の大きさを読む。
 
-use sake_msacm32_core::host::local_part;
-use sake_num::{Absent, OrAbsent as _};
 use super::super::Msacm32;
-use super::super::driver::{INVALFLAG, INVALPARAM};
 use sake_msacm32_core::format::TAG_PCM;
-use sake_msacm32_core::describe::Text;
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use super::*;
-
-/// acmDriverDetailsA/W の、足した駆動部の答え。
-///
-/// # 契約
-/// - 拒む: 読めない `out` は `Unsupported`。[`start`] の拒むもの
-/// - 後: 足した駆動部でなければ `None`、0 でない旗は MMSYSERR_INVALFLAG、四バイトに満たない cbStruct は MMSYSERR_INVALPARAM、他は駆動部に聞いた説明 @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (u32, u32, u32), Text) -> Result<Option<Reply>, End>)]
-pub(crate) fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (id, out, flags): (u32, u32, u32), kind: Text) -> Result<Option<Reply>, End> {
-    let Some((whom, local)) = ctx.dll().handles.own_named(id).map(|added| (added.whom, local_part(added.support))) else { return Ok(None) };
-    if flags != 0 {
-        return Ok(Some(Reply::Return(INVALFLAG)));
-    }
-    let Some(size) = super::super::details::room(ctx, api, out, kind)? else { return Ok(Some(Reply::Return(INVALPARAM))) };
-    start(ctx, Operation::Details { whom, local, out, size, kind }).map(Some)
-}
-
-/// acmFormatTagDetailsA/W の、足した駆動部の答え。引数の検めは済んでいる。
-///
-/// # 契約
-/// - 拒む: [`start`] の拒むもの
-/// - 後: 足した駆動部が答えないなら `None`、他は ACMDM_FORMATTAG_DETAILS の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32), (u32, u32), Text) -> Result<Option<Reply>, End>)]
-pub(crate) fn describe_tag(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, out, flags): (u32, u32, u32), (index, tag): (u32, u32), kind: Text) -> Result<Option<Reply>, End> {
-    const LARGEST: u32 = 2;
-    let state = &ctx.dll().handles;
-    let pick = if handle != 0 {
-        state.own_opened(handle).map(Pick::Own).absent(Absent::NotFound, Pick::Other)
-    } else if flags == LARGEST {
-        state.largest_describer(tag)
-    } else {
-        state.describer(tag)
-    };
-    let Pick::Own(whom) = pick else { return Ok(None) };
-    start(ctx, Operation::Tag { whom, index, tag, flags, out, kind }).map(Some)
-}
 
 /// 元の形式の WAVEFORMATEX のバイト数。
 ///

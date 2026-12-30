@@ -9,9 +9,6 @@ mod converting;
 pub(super) use self::converting::{Asked, suggest, short, begin};
 mod describing;
 use self::describing::{shape};
-pub(super) use self::describing::{describe, describe_tag};
-mod adding;
-use self::adding::{acm_driver_add_a, acm_driver_add_w, acm_driver_remove};
 pub mod run;
 
 use super::Msacm32;
@@ -21,7 +18,6 @@ use sake_msacm32_core::script::Whom;
 use sake_msacm32_core::visit::MOST_GLOBALS;
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::leaf::Departure;
 
@@ -29,23 +25,7 @@ use sake_msacm32_core::drivers::{Beginning, SUPPORT_CONVERTER, Suggestion};
 use self::run::{Operation, depart, start};
 pub(crate) use self::run::start as drive;
 
-/// 駆動部を足す関数と外す関数。
-pub static APIS: [Api; 3] = [
-    api!(Msacm32, "acmDriverAddA", acm_driver_add_a, loads Unmeasured),
-    api!(Msacm32, "acmDriverAddW", acm_driver_add_w, loads Unmeasured),
-    api!(Msacm32, "acmDriverRemove", acm_driver_remove),
-];
 
-/// ACM_DRIVERADDF_GLOBAL。
-const ADD_GLOBAL: u32 = 8;
-const ADD_NAME: u32 = 1;
-const ADD_UNKNOWN: u32 = 2;
-const ADD_FUNCTION: u32 = 3;
-const ADD_NOTIFY: u32 = 4;
-/// 駆動部を使っている間に外した答え (MMSYSERR_ALLOCATED)。
-const ALLOCATED: u32 = 4;
-/// MMSYSERR_ERROR。
-const ERROR: u32 = 1;
 /// 元の種類を PCM に決めて勧めを聞く旗 (ACM_FORMATSUGGESTF_WFORMATTAG)。
 const SUGGEST_TAG: u32 = 0x0001_0000;
 

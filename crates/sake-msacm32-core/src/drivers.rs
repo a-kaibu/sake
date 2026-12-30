@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use crate::script::{Script, Shown, Step, Values, Whom};
+use crate::script::{Script, Shown, Step, Values, Want, Whom};
 use crate::state::Added;
 use crate::answers::NOERROR;
 use sake_num::host_len;
@@ -72,11 +72,15 @@ pub enum Done {
 #[flux_rs::spec(fn(&mut Script, &Operation) -> Result<Done, _>)]
 pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
     Ok(match operation {
-        Operation::Add { whom, global, others, .. } => match manage::add(script, *whom, *global, others)? {
-            Ok(added) => Done::Added(added),
-            Err(answer) => Done::Answer(answer),
-        },
+        Operation::Add { whom, global, others, .. } => {
+            script.ask(Want::Quiet)?;
+            match manage::add(script, *whom, *global, others)? {
+                Ok(added) => Done::Added(added),
+                Err(answer) => Done::Answer(answer),
+            }
+        }
         Operation::Remove { whom, others, .. } => {
+            script.ask(Want::Quiet)?;
             manage::remove(script, *whom, others.as_deref())?;
             Done::Answer(NOERROR)
         }
@@ -97,7 +101,10 @@ pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
             let told = script.show(*whom, crate::script::DETAILS, Shown { block: asked, second: 0 })?;
             if told.value == NOERROR { Done::Described(told.block) } else { Done::Answer(told.value) }
         }
-        Operation::Tag { whom, index, tag, flags, .. } => {
+        Operation::Tag { whom, index, tag, flags, quiet, .. } => {
+            if *quiet {
+                script.ask(Want::Quiet)?;
+            }
             let asked = crate::script::block(&[manage::TAG_SIZE, *index, *tag], host_len(manage::TAG_SIZE));
             let told = script.show(*whom, crate::script::TAG_DETAILS, Shown { block: asked, second: *flags })?;
             if told.value == NOERROR { Done::Tagged(told.block) } else { Done::Answer(told.value) }
