@@ -15699,6 +15699,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64dns"
+about = "x64 の dnsapi: 8 バイトの番地の欄を持つ DNS_RECORD (`guest/x64dns.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "wininethandles"
 about = "InternetOpen から HttpQueryInfo・InternetSetOption までの答えとエラー (通信はしない)"
 golden = true
