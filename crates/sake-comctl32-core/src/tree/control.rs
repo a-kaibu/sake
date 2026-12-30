@@ -23,6 +23,7 @@ mod messages;
 mod mouse;
 mod notify;
 mod paint;
+mod scroll;
 mod steps;
 
 pub use mouse::Press;

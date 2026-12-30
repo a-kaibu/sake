@@ -117,10 +117,10 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
         return super::paint::start(state, message, facts);
     }
     if number == wm::MOUSE_WHEEL {
-        return super::mouse::wheeled(state, message, facts);
+        return super::scroll::wheeled(state, message, facts);
     }
     if number == wm::VSCROLL {
-        return super::mouse::scrolled(state, message, facts);
+        return super::scroll::scrolled(state, message, facts);
     }
     if super::mouse::handles(number) {
         held(state.trees, hwnd)?.stale |= changes(number);
