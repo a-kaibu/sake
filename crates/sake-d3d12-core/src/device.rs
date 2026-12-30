@@ -39,7 +39,7 @@ pub const fn reach(level: u32) -> Reach {
 
 /// 渡されたアダプターへの問い合わせの、今呼んでいるもの。`first` と `second` は参照を一つずつ預かっているポインタ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Step<A> {
+pub enum Inquiry<A> {
     /// IDXGIAdapter の照会。
     Adapter,
     /// IDXCoreAdapter の照会。始めの照会が断られていれば `first` は `None`。
@@ -96,7 +96,7 @@ pub enum Method {
 /// 方法の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub enum Answer<A> {
+pub enum Heard<A> {
     /// 照会が答えたポインタ。
     Pointer(u32),
     /// 説明の LUID。
@@ -111,7 +111,7 @@ pub enum Answer<A> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Next<A> {
     /// 次を呼ぶ。
-    Call(Step<A>),
+    Call(Inquiry<A>),
     /// DXGI のアダプターではなかった。
     NotAdapter,
     /// 聞き終えた。説明の指すアダプター。説明が失敗していれば `None`。
@@ -120,7 +120,7 @@ pub enum Next<A> {
     Unmeasured,
 }
 
-impl<A: Copy> Step<A> {
+impl<A: Copy> Inquiry<A> {
     /// 渡されたアダプター `adapter` への、呼ぶオブジェクトと方法。
     ///
     /// # 契約
@@ -128,12 +128,12 @@ impl<A: Copy> Step<A> {
     #[must_use]
     pub const fn call(self, adapter: u32) -> (u32, Method) {
         match self {
-            Step::Adapter | Step::Again { .. } => (adapter, Method::Query(&DXGI_ADAPTER)),
-            Step::Core { .. } => (adapter, Method::Query(&DXCORE_ADAPTER)),
-            Step::Private { .. } => (adapter, Method::Query(&PRIVATE_ADAPTER)),
-            Step::Describe { second, .. } => (second, Method::Describe),
-            Step::DropSecond { second, .. } => (second, Method::Release),
-            Step::DropFirst { first, .. } => (first, Method::Release),
+            Inquiry::Adapter | Inquiry::Again { .. } => (adapter, Method::Query(&DXGI_ADAPTER)),
+            Inquiry::Core { .. } => (adapter, Method::Query(&DXCORE_ADAPTER)),
+            Inquiry::Private { .. } => (adapter, Method::Query(&PRIVATE_ADAPTER)),
+            Inquiry::Describe { second, .. } => (second, Method::Describe),
+            Inquiry::DropSecond { second, .. } => (second, Method::Release),
+            Inquiry::DropFirst { first, .. } => (first, Method::Release),
         }
     }
 
@@ -142,19 +142,19 @@ impl<A: Copy> Step<A> {
     /// # 契約
     /// - 後: 聞き終えたときと断ったとき、照会が答えた参照は一つずつ返してある @test(sake::guests d3d12given::the_default_host_matches_windows) @kani(d3d12_adapter_references_are_given_back)
     #[must_use]
-    pub const fn next(self, answer: Answer<A>) -> Next<A> {
+    pub const fn next(self, answer: Heard<A>) -> Next<A> {
         match (self, answer) {
-            (Step::Adapter, Answer::Pointer(first)) => Next::Call(Step::Core { first: Some(first) }),
-            (Step::Adapter, Answer::Failed) => Next::Call(Step::Core { first: None }),
-            (Step::Core { first: Some(first) }, Answer::Failed) => Next::Call(Step::Private { first }),
-            (Step::Core { first: None }, Answer::Failed) => Next::NotAdapter,
-            (Step::Private { first }, Answer::Failed) => Next::Call(Step::Again { first }),
-            (Step::Again { first }, Answer::Pointer(second)) => Next::Call(Step::Describe { first, second }),
-            (Step::Describe { first, second }, Answer::Described(found)) => Next::Call(Step::DropSecond { first, second, found }),
-            (Step::Describe { first, second }, Answer::Failed) => Next::Call(Step::DropSecond { first, second, found: None }),
-            (Step::DropSecond { first, found, .. }, Answer::Released) => Next::Call(Step::DropFirst { first, found }),
-            (Step::DropFirst { found, .. }, Answer::Released) => Next::Found(found),
-            (Step::Adapter | Step::Core { .. } | Step::Private { .. } | Step::Again { .. } | Step::Describe { .. } | Step::DropSecond { .. } | Step::DropFirst { .. }, _) => Next::Unmeasured,
+            (Inquiry::Adapter, Heard::Pointer(first)) => Next::Call(Inquiry::Core { first: Some(first) }),
+            (Inquiry::Adapter, Heard::Failed) => Next::Call(Inquiry::Core { first: None }),
+            (Inquiry::Core { first: Some(first) }, Heard::Failed) => Next::Call(Inquiry::Private { first }),
+            (Inquiry::Core { first: None }, Heard::Failed) => Next::NotAdapter,
+            (Inquiry::Private { first }, Heard::Failed) => Next::Call(Inquiry::Again { first }),
+            (Inquiry::Again { first }, Heard::Pointer(second)) => Next::Call(Inquiry::Describe { first, second }),
+            (Inquiry::Describe { first, second }, Heard::Described(found)) => Next::Call(Inquiry::DropSecond { first, second, found }),
+            (Inquiry::Describe { first, second }, Heard::Failed) => Next::Call(Inquiry::DropSecond { first, second, found: None }),
+            (Inquiry::DropSecond { first, found, .. }, Heard::Released) => Next::Call(Inquiry::DropFirst { first, found }),
+            (Inquiry::DropFirst { found, .. }, Heard::Released) => Next::Found(found),
+            (Inquiry::Adapter | Inquiry::Core { .. } | Inquiry::Private { .. } | Inquiry::Again { .. } | Inquiry::Describe { .. } | Inquiry::DropSecond { .. } | Inquiry::DropFirst { .. }, _) => Next::Unmeasured,
         }
     }
 }

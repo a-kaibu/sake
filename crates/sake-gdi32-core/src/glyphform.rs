@@ -12,7 +12,7 @@ use crate::letters::{Raster, pixels};
 
 #[cfg(test)]
 mod tests;
-
+mod lines;
 #[cfg(kani)]
 mod proofs;
 
@@ -127,6 +127,7 @@ impl Shade {
         };
         width.div_ceil(per_dword).saturating_mul(4)
     }
+
 }
 
 /// 1/64 の標本の座標 `low` から `high` までの点の範囲の標本の範囲 [始まり, 終わり)。

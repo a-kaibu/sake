@@ -138,7 +138,7 @@ impl Behind {
             Self::OtherApp => Ok(OTHER_APP_WINDOW),
             Self::ImeWindow => {
                 let thread = ctx.thread();
-                let ime = crate::imewnd::default_window(ctx.dll_mut(), thread)?;
+                let ime = crate::imewnd::default_window(ctx.dll_mut(), thread).map_err(End::Limit)?;
                 ime.map(|hwnd| hwnd.0).ok_or(unsupported("SetFocus", User32Case::OtherZOrder))
             }
         }
