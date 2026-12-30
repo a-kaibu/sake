@@ -8,6 +8,7 @@ IMPORT HWND WINAPI GetCapture(void);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT DWORD WINAPI GetMessagePos(void);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
+IMPORT HWND WINAPI GetFocus(void);
 IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT message, WPARAM wparam, LPARAM lparam);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 
@@ -465,6 +466,33 @@ static void cues(HWND parent) {
     }
 }
 
+/* WM_CHAR の打って探すのが、焦点のどの様子で働くか。 */
+static void typing_focus(HWND parent) {
+    static const char *const names[4] = {"never.zero:", "never.one:", "lost.one:", "held.one:"};
+    int at;
+    for (at = 0; at < 4; at++) {
+        open(parent, 0x0007u);
+        SetFocus(parent);
+        if (at >= 2) {
+            SetFocus(tree);
+        }
+        if (at == 2) {
+            SetFocus(parent);
+        }
+        pump();
+        SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(0u, NULL));
+        put(names[at]);
+        put("\r\n");
+        line("  focus", (DWORD)(GetFocus() == tree));
+        logging = TRUE;
+        field("  answer", (DWORD)SendMessageA(tree, 0x0102u, 0x62u, at == 0 ? 0 : 1));
+        put("\r\n");
+        logging = FALSE;
+        shown();
+        close_tree(parent);
+    }
+}
+
 void entry(void) {
     HWND parent;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -486,6 +514,8 @@ void entry(void) {
     scrolls(parent);
     put("== cues\r\n");
     cues(parent);
+    put("== typing\r\n");
+    typing_focus(parent);
     put("treemouse: end\r\n");
     ExitProcess(42);
 }
