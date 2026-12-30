@@ -1,0 +1,90 @@
+//! `NCryptSecretAgreement` と `NCryptDeriveKey`。
+
+use sake_cng_core::Output;
+use sake_cng_core::ncrypt::agreement::{Agreeing, Deriving, Parameter};
+use sake_winapi::args::{Capacity, Flags};
+use sake_winapi::guest::Va;
+use sake_winapi::portable::{BufferListAt, HandleOut};
+use sake_winapi::step::{Answer, Halt};
+
+use super::{NcryptCase, ObjectHandle, View, give_handle, on_key_status, refused};
+use crate::cng_guest::{Cng, pointers, room};
+
+#[cfg(test)]
+mod tests;
+
+/// `NCryptSecretAgreement(秘密の鍵, 相手の鍵, 値の出力先, 旗)`。
+///
+/// # 契約
+/// - 拒む: 二つとも鍵なのに NULL の出力先、[`sake_cng_core::ncrypt::NcryptKeys::agree`] の拒むもの、書けない出力先は `Refused`
+/// - 後: agree の答え。成功は値のハンドルを書き、鍵を二つ指していれば最後のエラーは 0 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+/// - 失敗: 値を置いた後で書けずに止まる
+///
+/// # Errors
+///
+/// 上の拒むもの。
+pub fn secret_agreement(
+    mut view: View<'_>,
+    (ObjectHandle(private), ObjectHandle(public), out, Flags(flags)): (ObjectHandle, ObjectHandle, HandleOut, Flags),
+) -> Result<Answer, Halt> {
+    let unmeasured = || refused(NcryptCase::UnmeasuredAgreement);
+    let state = &mut *view.state;
+    if state.keys.holds(private) && state.keys.holds(public) && out.at().get() == 0 {
+        return Err(unmeasured());
+    }
+    let agreed = state.keys.agree(Agreeing { private, public, flags }).ok_or_else(unmeasured)?;
+    if let Some(secret) = agreed.secret {
+        give_handle(&mut view.guest, out, secret)?;
+    }
+    Ok(on_key_status(agreed.status, agreed.on_keys))
+}
+
+/// NCryptBufferDesc `at` の中身。NULL なら空。
+///
+/// # 契約
+/// - 拒む: 読めないもの、64 を超える数は `Refused`
+/// - 後: 並びの順の種類と中身 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+fn parameters_at(cng: &mut Cng<'_>, list: BufferListAt) -> Result<Vec<Parameter>, Halt> {
+    let (at, width) = (list.at(), list.width());
+    let mut parameters = Vec::new();
+    if at.get() == 0 {
+        return Ok(parameters);
+    }
+    let count = cng.word_at(Va::new(at.get().wrapping_add(4)))?;
+    if count > PARAMETER_LIMIT {
+        return Err(cng.refused());
+    }
+    let mut buffer = cng.pointer_at(Va::new(at.get().wrapping_add(8)), width)?.get();
+    for _ in 0..count {
+        let length = Capacity(cng.word_at(Va::new(buffer))?);
+        let kind = cng.word_at(Va::new(buffer.wrapping_add(4)))?;
+        let value = cng.pointer_at(Va::new(buffer.wrapping_add(8)), width)?;
+        parameters.push(Parameter { kind, value: cng.bytes_at(value, length)? });
+        buffer = pointers(width).after_buffer(buffer);
+    }
+    Ok(parameters)
+}
+
+/// `NCryptDeriveKey(値, 方式, 引数, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
+///
+/// # 契約
+/// - 拒む: 読めないもの、[`sake_cng_core::ncrypt::NcryptKeys::derive`] の拒むもの、書けない出力先は `Refused`
+/// - 後: derive の答えを書く。最後のエラーは変えない @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒むもの。
+pub fn derive_key(
+    mut view: View<'_>,
+    (ObjectHandle(secret), kdf, list, out, length, result, Flags(flags)): (ObjectHandle, Va, BufferListAt, Va, Capacity, Va, Flags),
+) -> Result<Answer, Halt> {
+    let (mut cng, state) = view.parts(NcryptCase::UnmeasuredDerive);
+    let kdf = cng.name_at(kdf)?;
+    let parameters = parameters_at(&mut cng, list)?;
+    let request = Deriving { kdf: kdf.as_deref(), parameters: &parameters, flags, room: room(out, length) };
+    let derived = state.keys.derive(secret, result.get() != 0, request).ok_or_else(|| cng.refused())?;
+    cng.give(Output { status: derived.status, length: derived.length, bytes: derived.bytes }, (out, result))
+}
+
+/// 読む NCryptBuffer の数の上限。
+const PARAMETER_LIMIT: u32 = 64;

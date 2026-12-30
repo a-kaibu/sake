@@ -8,6 +8,9 @@
 extern crate flux_core;
 
 pub mod cng_guest;
+pub mod ncrypt;
+#[cfg(test)]
+mod fixture;
 pub mod access;
 pub mod account;
 pub mod acl;
