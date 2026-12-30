@@ -298,3 +298,14 @@ pub(super) const fn returned(arrived: sake::win::step::Arrived<'_>) -> Result<u3
         sake::win::step::Arrived::Woken(_) => Err(sake::win::state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
     }
 }
+
+/// user32 の関数 `name` を `args` で呼び、戻ったら `keep` の続き。
+///
+/// # 契約
+/// - 拒む: 入口の無い関数なら `End`
+/// - 後: 呼び出し @test(sake::guests rebar::the_default_host_matches_windows)
+pub(super) fn call_user32<T, N: sake_save::Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, keep: sake::win::step::Keep<N>) -> Result<sake::win::step::Carried<T, N>, End> {
+    let target = ctx.whole().0.api_gate(sake::win::api::Dll::User32, name)?;
+    let args = args.into_iter().map(sake::win::callback::Arg::Value).collect();
+    Ok(sake::win::step::Carried::Later(sake::win::Reply::Call(sake::win::callback::Callback { target, args, then: keep.then() })))
+}

@@ -1,99 +1,123 @@
-//! ReBarWindow32 のウィンドウの手続き (sakecomctl32 の RebarProc)。
-//!
-//! Windows 実機 (guest/rebar.golden・rebar6.golden) で測った決まり: 作成は親に WM_NOTIFYFORMAT (NF_QUERY) を送る。版 6 は
-//! WS_BORDER を外し、版 5.82 は WS_BORDER の枠を 2 画素にする。帯を足すときと幅が変わるときは、帯ごとの RBN_CHILDSIZE を親に送って
-//! 子を置き、高さが変われば自分の高さを変えて RBN_HEIGHTCHANGE を送り、もう一度子を置く。
+//! ReBarWindow32 の頼みの運び方。手続きの扱いは [`sake_comctl32_core::rebar::calls`] が持つ。
+
+use core::fmt::Debug;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Dll, unsupported};
-use sake::win::callback::{Arg, Callback};
+use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake::win::leaf;
-use sake_comctl32_core::rebar::{self, Rebar, Step};
-use sake_geom::Rect;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_comctl32_core::rebar::calls::{Function, Rebars, Request, Seen, Told};
+use sake_comctl32_core::rebar::paint::{Fill, Shade};
+use sake_comctl32_core::rebar::{Styles, added};
+use sake_gdi32::Gdi;
+use sake_gdi32::look::Op;
+use sake_gdi32::surface::Rgb;
 use sake_save::Save;
+use sake_user32::controls::Adoption;
+use sake_user32::syscolor::system_color;
+use sake_user32::{Family, User};
+use sake_winapi::args::Hwnd;
+use sake_winapi::guest::Guest;
 
 use crate::cases::Comctl32Case;
-use crate::{Comctl32, Next, creating};
-
-mod bands;
-mod draw;
-mod proc;
-mod walk;
-
-pub(crate) use proc::rebar_proc;
-pub(crate) use walk::{Walk, resumed};
+use crate::{Comctl32, needs};
 
 const API: &str = "RebarProc";
+/// 版 6 の地と線の色。
+const PAPER: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
+const FAINT: Rgb = Rgb { red: 0xDC, green: 0xDC, blue: 0xDC };
+const DARK: Rgb = Rgb { red: 0xB4, green: 0xB4, blue: 0xB4 };
+const LIGHT: Rgb = Rgb { red: 0xF4, green: 0xF7, blue: 0xFC };
 
-/// 手続きが呼んだ user32 の関数の後ですること。
-#[derive(Debug, Save)]
-pub enum Stage {
-    /// DefWindowProcW の答えを返す。
-    Defaulted,
-    /// 親の WM_NOTIFYFORMAT が戻った。
-    Notified,
-    /// 親への知らせが戻った。`header` は知らせの構造体で、`band` は子を置く帯の番号。
-    Sent {
-        walk: Walk,
-        header: u32,
-        band: Option<u32>,
-    },
-    /// SetWindowPos が戻ったので次の一歩へ。
-    Stepped(Walk),
+/// 手続きの借りるもの。
+pub(crate) fn rebars<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Rebars<'a> {
+    let process = ctx.process();
+    let (own, _, _, env) = ctx.layers();
+    Rebars { guest: Guest::new(env, process), bars: &mut own.rebars }
 }
 
-/// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。
-///
-/// # 契約
-/// - 拒む: 入口の無い関数なら `End`
-/// - 後: 呼び出し @test(sake::guests rebar::the_default_host_matches_windows)
-fn user32(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, stage: Stage) -> Result<Reply, End> {
-    let target = ctx.whole().0.api_gate(Dll::User32, name)?;
-    let args = args.into_iter().map(Arg::Value).collect();
-    Ok(Reply::Call(Callback { target, args, then: leaf::then::<Comctl32>(&Next::Rebar(stage)) }))
-}
-
-/// ウィンドウ `hwnd` の帯の状態。
-///
-/// # 契約
-/// - 拒む: WM_CREATE を受けていないウィンドウなら `End`
-/// - 後: その状態 @test(sake::guests rebar::the_default_host_matches_windows)
-fn held(comctl32: &mut Comctl32, hwnd: u32) -> Result<&mut Rebar, End> {
-    comctl32.rebars.get_mut(&hwnd).ok_or(unsupported(API, Comctl32Case::RebarWindow))
-}
-
-/// 帯 `hwnd` の様式、ウィンドウの長方形、親と番号。
-#[derive(Clone, Copy)]
-struct Seen {
-    style: u32,
-    window: Rect<i32>,
-    parent: u32,
-    id: u32,
-}
-
-/// 帯 `hwnd` のウィンドウ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウか子でないウィンドウなら `End`
-/// - 後: 様式と長方形と親と番号 @test(sake::guests rebar::the_default_host_matches_windows)
-fn seen(ctx: &Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Seen, End> {
-    let window = ctx.under().user.window(hwnd).ok_or(unsupported(API, Comctl32Case::RebarWindow))?;
-    let sake_user32::Family::Child { parent, id } = window.family else {
-        return Err(unsupported(API, Comctl32Case::RebarWindow));
+/// 子のウィンドウ `hwnd` の様子。
+fn seen(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Option<Seen> {
+    let window = ctx.under().user.window(hwnd.0)?;
+    let Family::Child { parent, id } = window.family else {
+        return None;
     };
-    Ok(Seen { style: window.style, window: window.window, parent: parent.0, id })
+    Some(Seen { style: window.style, window: window.window, parent, id })
 }
 
-/// `words` を書く。
+/// 色の番号の色。
+fn color(shade: Shade) -> Rgb {
+    match shade {
+        Shade::Face => system_color(15),
+        Shade::Shadow => system_color(16),
+        Shade::Highlight => system_color(20),
+        Shade::Paper => PAPER,
+        Shade::Faint => FAINT,
+        Shade::Dark => DARK,
+        Shade::Light => LIGHT,
+    }
+}
+
+/// DC `dc` を `fills` で塗る。
 ///
 /// # 契約
-/// - 拒む: 書けない番地なら `End`
-/// - 後: 語を順に書く @test(sake::guests rebar::the_default_host_matches_windows)
-fn write<const N: usize>(ctx: &mut Ctx<'_, '_, Comctl32>, at: u32, words: [u32; N]) -> Result<(), End> {
-    let bytes = words.map(u32::to_le_bytes).concat();
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &bytes).or_unsupported(API, Comctl32Case::RebarMessage)
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 地と線を DC に描く @test(sake::guests rebarpaint::the_default_host_matches_windows) @test(sake::guests rebarpaint6::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描く途中の失敗
+fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, fills: Vec<Fill>) -> Result<(), End> {
+    let mut ops = Vec::with_capacity(fills.len());
+    for Fill { rect, shade } in fills {
+        let area = sake_gdi32::look::device(&ctx.on::<Gdi>(), API, dc, [rect.left, rect.top, rect.right, rect.bottom])?;
+        ops.push(Op::Fill(area, color(shade)));
+    }
+    sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), API, dc, &ops)?;
+    Ok(())
+}
+
+/// user32 の関数の名前。
+const fn name(function: Function) -> &'static str {
+    match function {
+        Function::DefaultProcedure => "DefWindowProcW",
+        Function::Send => "SendMessageW",
+        Function::SetPos => "SetWindowPos",
+    }
+}
+
+impl Carry<Comctl32> for Request {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
+        let reply = match self {
+            Self::Seen(hwnd) => Told::Seen(seen(ctx, hwnd)),
+            Self::Version6 => Told::Yes(needs::is_version6(ctx)?),
+            Self::Restyle { hwnd, created, kept } => Told::Yes(sake_user32::controls::restyle(&mut ctx.on::<User>(), hwnd.0, |window, ex_style| (added(Styles { window, created, kept }), ex_style))),
+            Self::Parent(hwnd) => Told::Parent(match ctx.under().user.window(hwnd.0).map(|window| window.family) {
+                Some(Family::Child { parent, .. }) => Some(parent),
+                Some(Family::Top | Family::Owned { .. }) | None => None,
+            }),
+            Self::ComboBox(hwnd) => Told::Yes(ctx.dll().comboexes.contains_key(&hwnd.0)),
+            Self::Adopt { child, parent } => {
+                sake_user32::controls::adopt(&mut ctx.on::<User>(), Adoption { child: sake::win::args::Hwnd(child.0), parent: sake::win::args::Hwnd(parent.0) })?;
+                Told::Done
+            }
+            Self::Client(hwnd) => Told::Client(ctx.under().user.window(hwnd.0).map(|window| crate::status::extent(window.client()))),
+            Self::Call(function, args) => {
+                return needs::call_user32(ctx, name(function), args, keep);
+            }
+            Self::Block(bytes) => Told::Value(crate::sheet::block_of(ctx, API, &bytes)?),
+            Self::Return(block) => {
+                if !ctx.heap_free(block) {
+                    return Err(unsupported(API, Comctl32Case::OutOfHeap));
+                }
+                Told::Done
+            }
+            Self::Draw { dc, fills } => {
+                draw(ctx, dc, fills)?;
+                Told::Done
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Told, End> {
+        needs::returned(arrived).map(Told::Value)
+    }
 }

@@ -3,9 +3,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{Api, Dll, api, unsupported};
-use sake::win::callback::{Arg, Callback};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
@@ -133,9 +131,7 @@ impl Carry<Comctl32> for Request {
                 Told::Done
             }
             Self::Call(function, args) => {
-                let target = ctx.whole().0.api_gate(Dll::User32, name(function))?;
-                let args = args.into_iter().map(Arg::Value).collect();
-                return Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })));
+                return needs::call_user32(ctx, name(function), args, keep);
             }
             Self::Allocate(bytes) => Told::Block(ctx.heap_alloc(bytes)?),
             Self::Release(block) => Told::Freed(ctx.heap_free(block)),
