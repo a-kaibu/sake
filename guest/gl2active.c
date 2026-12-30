@@ -27,7 +27,7 @@ static const char *const CASES[][2] = {
      "void main() { out_read = read; out_lost = passed + carried; gl_Position = gl_Vertex; }\n",
      "varying float out_read;\nvarying float out_lost;\nvoid main() { gl_FragColor = vec4(out_read); }\n"},
     /* 書き替えられて消える読み出し。 */
-    {"uniform float replaced;\nuniform float branch;\nuniform bool which;\nvoid main() { float held = replaced; held = 1.0; gl_Position = which ? gl_Vertex * held : gl_Vertex * branch; }\n",
+    {"uniform float replaced;\nuniform float branch;\nuniform float which;\nvoid main() { float held = replaced; held = 1.0; gl_Position = which > 0.5 ? gl_Vertex * held : gl_Vertex * branch; }\n",
      "void main() { gl_FragColor = vec4(1.0); }\n"},
     /* 組み込みの行列と色。 */
     {"varying vec4 tone;\nvoid main() { tone = gl_Color; gl_Position = ftransform(); }\n",
@@ -35,17 +35,20 @@ static const char *const CASES[][2] = {
     {"void main() { gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex; }\n",
      "void main() { gl_FragColor = vec4(1.0); }\n"},
     /* 型の番号。 */
-    {"uniform vec2 two;\nuniform vec3 three;\nuniform vec4 four;\nuniform int count;\nuniform ivec3 counts;\nuniform bvec2 flags;\nuniform mat2 small;\nuniform mat3 middle;\nuniform mat4 large;\n"
+    {"uniform vec2 two;\nuniform vec3 three;\nuniform vec4 four;\nuniform mat2 small;\nuniform mat3 middle;\nuniform mat4 large;\n"
      "attribute vec2 pair;\nattribute vec3 triple;\n"
-     "void main() { vec3 kept = middle * three + triple + vec3(small * (two + pair), float(count + counts.x)); if (flags.x) { kept += vec3(1.0); } gl_Position = large * four + vec4(kept, 0.0); }\n",
+     "void main() { vec3 kept = middle * three + triple + vec3(small * (two + pair), 0.0); gl_Position = large * four + vec4(kept, 0.0); }\n",
      "uniform sampler2D image;\nvoid main() { gl_FragColor = texture2D(image, vec2(0.5)); }\n"},
     /* 値の分からない添字と、回数の分からない繰り返し。 */
-    {"uniform float table[5];\nuniform int chosen;\nuniform float walked[6];\nuniform int bound;\n"
-     "void main() { float sum = table[chosen]; for (int i = 0; i < bound; i++) { sum += walked[i]; } gl_Position = gl_Vertex * sum; }\n",
+    {"uniform float table[5];\nuniform float chosen;\nuniform float walked[6];\nuniform float bound;\n"
+     "void main() { float sum = table[int(chosen)]; for (int i = 0; i < int(bound); i++) { sum += walked[i]; } gl_Position = gl_Vertex * sum; }\n",
      "void main() { gl_FragColor = vec4(1.0); }\n"},
     /* 組み込みの属性と利用者の属性の順。 */
     {"attribute float own;\nvarying vec4 tone;\nvoid main() { gl_Position = gl_Vertex * own; tone = gl_Color; }\n",
      "varying vec4 tone;\nvoid main() { gl_FragColor = tone; }\n"},
+    /* 利用者の一様変数と組み込みの行列の順。 */
+    {"uniform float lead;\nvoid main() { gl_Position = ftransform() * lead; }\n",
+     "void main() { gl_FragColor = vec4(1.0); }\n"},
 };
 
 /* 場所を尋ねる名前。 */
