@@ -9,13 +9,13 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, NetOwner, SocketKey};
 use sake::win::state;
-use sake::win::step::{Guest, Halt, concluded};
+use sake::win::step::{Halt, concluded};
 use sake_net_core::inet::{Endpoint, Transport};
 use sake_net_core::socket::{Family, Held};
 use sake_net_core::sockets::{self, Opened};
 use sake_net_core::winsock::Denied;
 
-use crate::ws2_32::Ws2_32;
+use crate::ws2_32::{Ws2_32, guest};
 use crate::ws2_32::sockets::winsock;
 
 /// 計算の止まる訳を、関数 `api` の終わりにする。メモリの失敗は、計算の側で扱わない使い方にしてある。
@@ -26,12 +26,6 @@ fn halted<T>(api: &'static str, outcome: Result<T, Halt>) -> Result<T, End> {
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Fault(_) => state("ソケットの関数の、扱わない使い方にしていないメモリの失敗"),
     })
-}
-
-/// 呼んだプロセスのメモリ。
-fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Guest<'a> {
-    let process = ctx.process();
-    Guest::new(ctx.env(), process)
 }
 
 /// ソケットの関数 `api` の引数 `socket` のソケット。

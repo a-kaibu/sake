@@ -17,6 +17,7 @@ use sake_ordered::BTreeMap;
 use kome::{ObjectId, ThreadId};
 use sake::win::api::{Api, Widths};
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 
 use sake_net_core::address::calls::Texts;
 
@@ -57,6 +58,12 @@ impl sake::win::ctx::SetsLastError for Ws2_32 {}
 /// 32 ビットのプログラムの呼び出しだけを扱う行。
 const fn only_32_bit(api: Api) -> Api {
     Api { widths: Widths::Narrow, ..api }
+}
+
+/// 呼んだプロセスのメモリ。
+fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
 }
 
 /// 状態を借りない関数のビュー。
