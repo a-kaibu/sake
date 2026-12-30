@@ -15731,6 +15731,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2active"
+about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2attrib"
 about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
 golden = true
