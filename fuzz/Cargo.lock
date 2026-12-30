@@ -1052,7 +1052,6 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-shape",
- "sake-tablegen",
  "sake-user32",
 ]
 
@@ -2224,10 +2223,12 @@ name = "sake-xaudio2-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

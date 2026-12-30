@@ -8,7 +8,8 @@ use super::Dwrite;
 use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
 use super::compatible::Fit;
-use super::fallback::Halt;
+use sake_dwrite_core::fallback::Halt;
+use sake::win::step::halted;
 use sake_dwrite_core::units::is_selector;
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
@@ -22,7 +23,7 @@ use sake_dwrite_core::shaping::{Ahead, Em, Gathered, ahead, gathered, follow, gr
 pub(super) use sake_dwrite_core::shaping::{Drawn, text_points};
 use super::layout::state::{Compatible, Layout, Style};
 use sake_dwrite_core::wrap::Cluster;
-use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
+use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of, user_tongue};
 use super::matching::{Shape, first_match};
 use super::needs;
 use super::text::measured;
@@ -133,12 +134,17 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
                 continue;
             }
             let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
-            let tongue = tongue_of(ctx.core().code_page, style.locale.clone()).ok_or(unsupported(api, DwriteCase::StrangeSource))?;
-            let wish = Wish { factory: layout.factory, base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
-            let (taken, look) = match covering(ctx, wish) {
+            let tongue = tongue_of(user_tongue(ctx.core().code_page), style.locale.clone()).ok_or(unsupported(api, DwriteCase::StrangeSource))?;
+            let wish = Wish { base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
+            let (taken, look) = match covering(ctx, layout.factory, wish) {
                 Ok(Some((taken, Cover::Base(_, look) | Cover::Stand(_, look)))) => (taken, look),
                 Ok(Some((_, Cover::Nothing(_))) | None) | Err(Halt::Text(_) | Halt::Locale) => return Err(unsupported(api, DwriteCase::UncoveredCharacter)),
-                Err(Halt::End(end)) => return Err(end),
+                Err(Halt::Stop(halt)) => {
+                    return Err(match halted(api, ctx.at(), halt) {
+                        Ok(_) => sake::win::state("書体を探す途中でメモリに触れた"),
+                        Err(end) => end,
+                    });
+                }
             };
             let reached = found.reached(taken);
             match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {

@@ -1,85 +1,14 @@
 //! レイヤー (ID2D1Layer) の作り方と、重ねる・外す方法 (guest/d2dlayer.golden)。
 
 use crate::d2d1::D2d1;
-use crate::d2d1::cases::D2d1Case;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake_d2d1_core::layer::{self as calls, Parameters};
+use sake_d2d1_core::layer as calls;
 use sake_vector::image::Image;
-use sake_vector::layer::Layer;
-use sake_vector::paint::Canvas;
-use sake_vector::queue::{Queue, Step};
-use sake_vector::real::Real;
-use sake_vector::scene::UNNAMED;
-use super::factory::E_INVALIDARG;
-use super::draw::ready;
-use sake_d2d1_core::paints::{Shaped, drawable_shape};
+use sake_vector::queue::Queue;
 use super::object::{Object, Thing, release, stranger, thing};
 use super::target::{change, target};
-
-/// ID2D1RenderTarget::PushLayer と ID2D1DeviceContext::PushLayer (D2D1_LAYER_PARAMETERS1 は同じ並び)。
-///
-/// # 契約
-/// - 拒む: 描画先かレイヤーかブラシか図形のポインタでないか、NULL の引数か、測っていない使い方なら `End`
-/// - 後: レイヤーを積む。同じレイヤーをもう積んでいれば D2DERR_LAYER_ALREADY_IN_USE を覚えて、溜めた命令を捨てる @test(sake::guests d2dlayer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
-pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer): (ComObject, Va, ComObject)) -> Result<Reply, End> {
-    let layer = layer.0;
-    const API: &str = "ID2D1RenderTarget::PushLayer";
-    if layer != 0 {
-        held(ctx.dll(), API, layer)?;
-    }
-    let words = match ctx.read_or_raise::<[u32; calls::WORDS]>(parameters)? {
-        Ok(words) => Parameters::read(words),
-        Err(raised) => return Ok(raised),
-    };
-    if !ready(ctx, API, this.0, (layer != 0).then_some(layer))? || (words.brush != 0 && !ready(ctx, API, this.0, Some(words.brush))?) {
-        return Ok(Reply::Return(0));
-    }
-    if !words.known() {
-        let held = change(ctx, API, this.0)?;
-        held.scene.record(E_INVALIDARG, held.state.tags);
-        return Ok(Reply::Return(0));
-    }
-    let brush = match words.brush {
-        0 => None,
-        brush => Some(match thing(ctx.dll(), API, brush)?.1 {
-            Thing::Solid(solid) => [solid.color[3], solid.look.opacity],
-            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => return Err(unsupported(API, D2d1Case::UnmeasuredLayer)),
-        }),
-    };
-    let mask = match words.mask {
-        0 => None,
-        geometry => match drawable_shape(ctx.dll_mut(), Shaped { target: this.0, geometry }).map_err(|case| unsupported(API, case))? {
-            Some(figure) => Some(figure),
-            None => return Ok(Reply::Return(0)),
-        },
-    };
-    let bounds = words.content().map_err(|_| unsupported(API, D2d1Case::UnmeasuredLayer))?;
-    let canvas = Canvas { smooth: words.antialias == 0, ..target(ctx.dll(), API, this.0)?.canvas() };
-    let made: Layer = canvas.layer(bounds, mask.as_ref().map(|figure| (figure, words.place)), calls::opacity(words.opacity, brush)).map_err(|case| unsupported(API, D2d1Case::from(case)))?;
-    let held = change(ctx, API, this.0)?;
-    let name = if layer == 0 { UNNAMED } else { layer };
-    let area = made.extent;
-    if held.scene.push_layer(name, held.state.tags) {
-        held.queue.add(Step::PushLayer(Box::new(made)));
-    } else {
-        held.queue.abandon();
-    }
-    // 二度積みで断る呼び出しも、参照は増える。
-    if layer != 0 {
-        ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
-        ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
-        let target = change(ctx, API, this.0)?;
-        target.held.extend([layer; 2]);
-        target.layers.push((layer, area));
-    }
-    Ok(Reply::Return(0))
-}
 
 /// 描き終えた描画先 `this` に残ったレイヤーを、重ねずに捨てる。
 ///
@@ -123,12 +52,4 @@ pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
         release(ctx, (ComObject(layer),))?;
     }
     Ok(())
-}
-
-/// レイヤー `this` の大きさ。
-fn held(dll: &D2d1, api: &'static str, this: u32) -> Result<[Real; 2], End> {
-    match thing(dll, api, this)?.1 {
-        Thing::Layer(size) => Ok(*size),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Err(super::object::stranger(api)),
-    }
 }

@@ -58,6 +58,7 @@ pub mod flash;
 pub mod focus;
 pub mod frames;
 pub mod metrics;
+pub mod monitors;
 pub mod msgbox;
 pub mod notify;
 pub mod offscreen;

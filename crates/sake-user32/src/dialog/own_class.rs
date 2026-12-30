@@ -112,7 +112,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     }
     match message {
         WM_ACTIVATE if wparam & 0xFFFF == WA_INACTIVE => {
-            let steps = super::navigate::left_steps(ctx.dll(), thread, hwnd);
+            let steps: Vec<crate::seq::Step> = sake_user32_core::dialog::navigate::left_acts(ctx.dll(), thread, hwnd).into_iter().map(super::end::step).collect();
             seq::run(ctx, thread, steps, Done::Value(0))
         }
         WM_ACTIVATE => {
