@@ -21,7 +21,7 @@ use sake_oleaut32_core::pixels::{BottomUp, PixelBytes, Row};
 use sake_save::Save;
 use sake_oleaut32_core::render::{self, placement};
 use sake::win::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::abi::{self, Guest};
 
 use sake::win::api::{Api, api, unsupported};

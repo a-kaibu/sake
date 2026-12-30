@@ -39,9 +39,18 @@ pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{End, Unsupported};
 
 /// 止まった関数 `api` の結果。
-pub const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
+pub fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
+    Ok(Reply::Raise(access_violation(at.eip, unfaulted(api, halt)?)))
+}
+
+/// 関数 `api` が止まった訳を、触れられない番地と実行の終わりに分ける。
+///
+/// # Errors
+///
+/// 触れられない番地でなければ、その訳の [`End`]。
+pub const fn unfaulted(api: &'static str, halt: Halt) -> Result<crate::win::MemFault, End> {
     match halt {
-        Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Halt::Fault(fault) => Ok(fault),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
         Halt::Exhausted(resource) => Err(End::Limit(resource)),
         Halt::Broken(broken) => Err(End::Broken(broken)),
