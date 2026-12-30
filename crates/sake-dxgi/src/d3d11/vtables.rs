@@ -47,9 +47,10 @@ use super::shader::{create_geometry_shader10, create_input_layout10, create_pixe
 use crate::dxgi::views::{creating, described, objects};
 use sake_d3d11_core::object::asking::{get_data_size, instance_desc, instance_name, instance_type_name, query_desc, query_desc1, view_desc, view_desc1};
 use super::states::{blend_desc, blend_desc1, blend_desc10, blend_desc101, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
+use sake_d3d11_core::object::viewing::{CreateDepthStencilView, CreateDepthStencilView10, CreateRenderTargetView, CreateRenderTargetView1, CreateRenderTargetView10, CreateShaderResourceView, CreateShaderResourceView1, CreateShaderResourceView10, CreateShaderResourceView101, CreateUnorderedAccessView, CreateUnorderedAccessView1, GetResource, GetResource10};
+use sake_d3d11_core::object::asking::view_desc10;
 use sake_d3d11_core::object::creating::{CreateBlendState, CreateBlendState1, CreateBlendState10, CreateBlendState101, CreateDepthStencilState, CreateDepthStencilState10, CreateRasterizerState, CreateRasterizerState1, CreateRasterizerState10, CreateRasterizerState2, CreateSamplerState, CreateSamplerState10};
-use super::ten::{create_depth_stencil_view10, create_render_target_view10, create_shader_resource_view10, create_shader_resource_view101, view_desc10, view_resource10, create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
-use super::view::{create_depth_stencil_view, create_render_target_view, create_render_target_view1, create_shader_resource_view, create_shader_resource_view1, create_unordered_access_view, create_unordered_access_view1, get_resource};
+use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
 use sake::win::api::api;

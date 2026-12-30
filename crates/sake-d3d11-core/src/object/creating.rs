@@ -41,13 +41,13 @@ pub struct Placed {
     out: u32,
 }
 
-type Created = Result<Step<Making, Placed>, Halt>;
+pub(super) type Created = Result<Step<Making, Placed>, Halt>;
 
 /// 読んで直した説明。
 type Checked = Result<Result<Vec<u32>, Refused>, Halt>;
 
 /// 説明の語。NULL は読まない。
-fn words<const N: usize>(guest: &mut Guest<'_>, desc: Va) -> Result<Option<[u32; N]>, Halt> {
+pub(super) fn words<const N: usize>(guest: &mut Guest<'_>, desc: Va) -> Result<Option<[u32; N]>, Halt> {
     if desc.get() == 0 {
         return Ok(None);
     }
@@ -101,14 +101,8 @@ fn create(mut creating: Creating<'_>, wanted: Wanted, this: ComObject, (desc, ou
     let (device, _) = device(creating.objects, this.0)?;
     let desc = match checked {
         Ok(desc) => desc,
-        Err(refused) => {
-            let code = refusal(refused)?;
-            // ID3D10Device の CreateBlendState と CreateBlendState1 は、拒んだ出力先に書かない。
-            if out.get() != 0 && wanted.face != Face::D3d10Blend {
-                creating.guest.write(out, &0u32.to_le_bytes())?;
-            }
-            return Ok(Step::Done(Answer::new(code)));
-        }
+        // ID3D10Device の CreateBlendState と CreateBlendState1 は、拒んだ出力先に書かない。
+        Err(refused) => return declined(creating.guest, if wanted.face == Face::D3d10Blend { Va::new(0) } else { out }, refused),
     };
     if out.get() == 0 {
         return Ok(Step::Done(Answer::new(S_FALSE)));
@@ -119,11 +113,25 @@ fn create(mut creating: Creating<'_>, wanted: Wanted, this: ComObject, (desc, ou
         Some(id) => Which::Known(id),
         None => Which::New { kind: Box::new(Kind::Child(Child::State(state))), parents: vec![device], held: Vec::new() },
     };
-    Ok(Step::Ask(Making { which, face: wanted.face }, Placed { out: out.get() }))
+    Ok(Step::Ask(Making { which, face: wanted.face, then: None }, Placed { out: out.get() }))
+}
+
+/// 作れなかった答え。出力先が NULL でなければ NULL を書く。
+pub(super) fn declined(mut guest: Guest<'_>, out: Va, refused: Refused) -> Created {
+    let code = refusal(refused)?;
+    if out.get() != 0 {
+        guest.write(out, &0u32.to_le_bytes())?;
+    }
+    Ok(Step::Done(Answer::new(code)))
+}
+
+/// 出力先 `out` へ面の番地を書く続き。
+pub(super) const fn placing(out: Va) -> Placed {
+    Placed { out: out.get() }
 }
 
 /// 見せた面の番地を出力先へ書く。
-fn placed(mut creating: Creating<'_>, next: Placed, address: u32) -> Created {
+pub(super) fn placed(mut creating: Creating<'_>, next: Placed, address: u32) -> Created {
     creating.guest.write(Va::new(next.out), &address.to_le_bytes())?;
     Ok(Step::Done(Answer::new(S_OK)))
 }

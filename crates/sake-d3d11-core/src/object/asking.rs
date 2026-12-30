@@ -113,6 +113,16 @@ pub fn view_desc1(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<A
     view.give(out, &words, S_OK)
 }
 
+/// D3D10 の見え方の GetDesc と GetDesc1。
+///
+/// # 契約
+/// - 拒む: 見え方でないか、書けない出力先
+/// - 後: 次元の使う語だけを書く。深さの説明に旗は無い @test(sake::guests d3d10view::the_default_host_matches_windows)
+pub fn view_desc10(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    let words = view.view(this)?.described_ten().ok_or(Halt::Broken(Broken::State("見え方の次元")))?;
+    view.give(out, &words, S_OK)
+}
+
 /// ID3D11ClassInstance::GetDesc。
 ///
 /// # 契約
