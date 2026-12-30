@@ -3,8 +3,9 @@
 use proptest::prelude::*;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
+use sake_gdiplus_rules::graphics::{Graphics, Target};
 use sake_gdiplus_rules::pixel::plane::Plane;
-use sake_winapi::args::{Extent, Number};
+use sake_winapi::args::{Extent, GpGraphics, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Operation, Step};
 
@@ -12,7 +13,7 @@ use sake_ordered::BTreeSet;
 
 use super::*;
 use crate::cases::GdiplusCase;
-use crate::image::create::{Create, Dispose, Discarded};
+use crate::image::create::{Create, CreateFromGraphics, Dispose, Discarded};
 use crate::image::leave::{Discard, leave, share};
 use crate::image::sheets::Source;
 use crate::image::sheets::Loan;
@@ -21,6 +22,7 @@ use crate::testing::{BASE, Mapped, PLACES};
 mod write;
 
 struct World {
+    graphics: BTreeMap<u32, Graphics>,
     running: bool,
     pixels: BTreeSet<u32>,
     made: u32,
@@ -31,7 +33,7 @@ struct World {
 
 impl World {
     fn state(&mut self) -> State<'_> {
-        State { running: self.running, pixels: &mut self.pixels, made: &mut self.made, images: &mut self.images, sheets: &mut self.sheets, guest: self.memory.guest() }
+        State { running: self.running, pixels: &mut self.pixels, made: &mut self.made, graphics: &self.graphics, images: &mut self.images, sheets: &mut self.sheets, guest: self.memory.guest() }
     }
 
     fn told(&self, offset: u32) -> Option<u32> {
@@ -58,7 +60,7 @@ proptest! {
         let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, source: None, resized: false };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
-        let mut world = World { running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image { sheet: 3 })]), sheets, memory: Mapped::new(&[7; PLACES]) };
+        let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image { sheet: 3 })]), sheets, memory: Mapped::new(&[7; PLACES]) };
         let image = GpImage(9);
         let out = Va::new(BASE);
         let asks: [(Ask, u32); 5] = [(get_image_width, width), (get_image_height, height), (get_image_pixel_format, code), (get_image_flags, format.image_flags()), (get_image_type, 1)];
@@ -111,7 +113,7 @@ proptest! {
 
     #[test]
     fn an_image_is_made_shared_and_left(scan0 in prop_oneof![Just(0_u32), 0x4000_u32..0x5000], block in 0x9000_u32..0xa000, running: bool, extra in 0_u32..3, holds in 0_u32..3) {
-        let mut world = World { running, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
+        let mut world = World { graphics: BTreeMap::new(), running, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
         let mut step = <Create as Operation>::start(world.state(), three(scan0)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
         if !running {
             prop_assert_eq!(step, Step::Done(status(Status::NotInitialized)));
@@ -159,7 +161,7 @@ proptest! {
 
     #[test]
     fn a_bitmap_is_refused_in_order(width in -2_i32..3, height in -2_i32..3, stride in 0_u32..9, scan0 in 0_u32..2, code in prop_oneof![Just(0x0026_200a_u32), Just(7_u32)]) {
-        let mut world = World { running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
+        let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
         let args = (Extent(width), Extent(height), DataLength(stride), Number(code), Va::new(scan0.wrapping_mul(0x4000)), Va::new(BASE));
         let step = <Create as Operation>::start(world.state(), args);
         let invalid = Ok(Step::Done(status(Status::InvalidParameter)));
@@ -175,6 +177,31 @@ proptest! {
             prop_assert!(step.is_ok());
             prop_assert_ne!(world.told(0), Some(0));
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_bitmap_is_made_for_a_graphics(width in 0_i32..3, height in 0_i32..3, block in 0x9000_u32..0xa000) {
+        let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
+        let size = (Extent(width), Extent(height));
+        let out = Va::new(BASE);
+        let invalid = Ok(Step::Done(status(Status::InvalidParameter)));
+        for (graphics, to) in [(1, Va::new(0)), (0, out)] {
+            prop_assert_eq!(<CreateFromGraphics as Operation>::start(world.state(), (size.0, size.1, GpGraphics(graphics), to)), invalid.clone());
+        }
+        let step = <CreateFromGraphics as Operation>::start(world.state(), (size.0, size.1, GpGraphics(1), out));
+        if width == 0 || height == 0 {
+            prop_assert_eq!(step, invalid);
+            prop_assert_eq!(world.told(0), Some(0));
+            return Ok(());
+        }
+        let Ok(Step::Ask(ask, next)) = step else { return Err(TestCaseError::fail("確保を頼まない")) };
+        prop_assert_eq!(ask.0.len(), 1);
+        prop_assert_eq!(<CreateFromGraphics as Operation>::resume(world.state(), next, Some(vec![block])), Ok(Step::Done(status(Status::Ok))));
+        prop_assert_eq!(world.sheets.held.get(&0).map(|sheet| (sheet.plane.scan0, sheet.plane.format, sheet.owned)), Some((block, PixelFormat::Pargb32, true)));
     }
 }
 

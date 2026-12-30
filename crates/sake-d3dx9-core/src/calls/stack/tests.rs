@@ -3,6 +3,7 @@ use sake_cpu::Cpu;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, Flags, SingleBits};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::invoke::Returned;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::*;
@@ -18,6 +19,11 @@ const HEAP: u32 = 0x1_0000;
 /// 1.0 と 2.0。
 const ONE: SingleBits = SingleBits(0x3F80_0000);
 const TWO: SingleBits = SingleBits(0x4000_0000);
+
+/// 値だけの答え。
+fn returned(value: u32) -> Returned {
+    Returned { value, blocks: Vec::new() }
+}
 
 struct World {
     env: BTreeMap<u32, u8>,
@@ -52,6 +58,8 @@ impl World {
             }
             Need::Face(_) => FACE,
             Need::Call(invoke) => invoke.target,
+            Need::Blob(size) => *size,
+            Need::Fill { out, .. } => out.get(),
         }
     }
 
@@ -62,7 +70,7 @@ impl World {
             match step {
                 Step::Done(answer) => return Ok(answer),
                 Step::Ask(need, next) => {
-                    let reply = self.carry(&need);
+                    let reply = returned(self.carry(&need));
                     step = O::resume(self.lent(), next, reply)?;
                 }
             }
