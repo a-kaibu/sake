@@ -6,7 +6,7 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_comctl32_core::rebar::calls::{Function, Rebars, Request, Seen, Told};
+use sake_comctl32_core::rebar::calls::{Rebars, Request, Seen, Told};
 use sake_comctl32_core::rebar::paint::{Fill, Shade};
 use sake_comctl32_core::rebar::{Styles, added};
 use sake_gdi32::Gdi;
@@ -74,15 +74,6 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, fills: Vec<Fill>) -> Result<()
     Ok(())
 }
 
-/// user32 の関数の名前。
-const fn name(function: Function) -> &'static str {
-    match function {
-        Function::DefaultProcedure => "DefWindowProcW",
-        Function::Send => "SendMessageW",
-        Function::SetPos => "SetWindowPos",
-    }
-}
-
 impl Carry<Comctl32> for Request {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
         let reply = match self {
@@ -100,7 +91,7 @@ impl Carry<Comctl32> for Request {
             }
             Self::Client(hwnd) => Told::Client(ctx.under().user.window(hwnd.0).map(|window| crate::status::extent(window.client()))),
             Self::Call(function, args) => {
-                return needs::call_user32(ctx, name(function), args, keep);
+                return needs::call_user32(ctx, function.name(), args, keep);
             }
             Self::Block(bytes) => Told::Value(crate::sheet::block_of(ctx, API, &bytes)?),
             Self::Return(block) => {
