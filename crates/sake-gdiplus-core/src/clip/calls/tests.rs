@@ -1,0 +1,88 @@
+//! 切り抜きの関数の性質。限りの無い切り抜きから始め、長方形を合わせ、ずらし、戻すと、範囲は規則の切り抜きと同じになる。
+
+use proptest::prelude::*;
+use sake_gdiplus_rules::graphics::Target;
+
+use super::*;
+use crate::testing::{BASE, Mapped, PLACES};
+
+fn status(status: Status) -> Answer {
+    Answer::new(status.code())
+}
+
+struct World {
+    graphics: BTreeMap<u32, Graphics>,
+    memory: Mapped,
+}
+
+impl World {
+    fn state(&mut self) -> State<'_> {
+        State { graphics: &mut self.graphics, guest: self.memory.guest() }
+    }
+
+    /// 描く先 1 の切り抜き。
+    fn clip(&self) -> Option<&Area> {
+        self.graphics.get(&1).map(|held| &held.clip)
+    }
+}
+
+/// 描く先 1 の切り抜きの範囲を読み、`expected` と比べる。
+fn check(world: &mut World, expected: &Area) -> Result<(), TestCaseError> {
+    prop_assert_eq!(world.clip(), Some(expected));
+    let settings = world.graphics.get(&1).map(Graphics::settings);
+    let Some(settings) = settings else { return Ok(()) };
+    let graphics = GpGraphics(1);
+    prop_assert_eq!(get_clip_bounds(world.state(), (graphics, Va::new(BASE))), Ok(status(Status::Ok)));
+    let bounds = bounds_of(expected.bounds(), &settings.placing(), settings.page.dots());
+    for (at, value) in (0_u32..).zip(bounds.into_iter().flatten()) {
+        prop_assert_eq!(world.memory.read(BASE.wrapping_add(at.wrapping_mul(4))), Some(value.bits()));
+    }
+    prop_assert_eq!(is_clip_empty(world.state(), (graphics, Va::new(BASE))), Ok(status(Status::Ok)));
+    prop_assert_eq!(world.memory.read(BASE), Some(u32::from(expected.bounds().is_none())));
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_clip_is_set_moved_and_told(rects in prop::collection::vec((-50_i32..50, -50_i32..50, 0_i32..50, 0_i32..50, 0_u32..8), 0..4), dx in -20_i16..20, dy in -20_i16..20) {
+        let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), memory: Mapped::new(&[0; PLACES]) };
+        let graphics = GpGraphics(1);
+        let mut expected = Area::everything();
+        check(&mut world, &expected)?;
+        for (index, (x, y, width, height, mode)) in (0_u32..).zip(rects) {
+            let answered = if index % 2 == 0 {
+                set_clip_rect_i(world.state(), (graphics, Coord(x), Coord(y), Extent(width), Extent(height), EnumNumber(mode)))
+            } else {
+                let [x, y, width, height] = [x, y, width, height].map(Real::from_int);
+                set_clip_rect(world.state(), (graphics, x, y, width, height, EnumNumber(mode)))
+            };
+            let settings = world.graphics.get(&1).map(Graphics::settings);
+            let how = Combine::of(mode);
+            let block = settings.as_ref().and_then(|settings| placed([x, y, width, height].map(Real::from_int), &settings.placing(), settings.page.dots()));
+            match (how, block) {
+                (None, _) => prop_assert_eq!(answered, Ok(status(Status::InvalidParameter))),
+                (Some(how), Some(block)) => {
+                    prop_assert_eq!(answered, Ok(status(Status::Ok)));
+                    expected = expected.combined(&Area::of(block), how);
+                }
+                (Some(_), None) => prop_assert_eq!(answered, Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into()))),
+            }
+            check(&mut world, &expected)?;
+        }
+        let (dx, dy) = (Real::from_int(i32::from(dx)), Real::from_int(i32::from(dy)));
+        prop_assert_eq!(translate_clip(world.state(), (graphics, dx, dy)), Ok(status(Status::Ok)));
+        let settings = world.graphics.get(&1).map(Graphics::settings);
+        if let Some(settings) = settings {
+            let step = PerUnit(settings.page.dots()).step(&settings.placing(), Point { x: dx, y: dy });
+            expected = expected.moved(step.x, step.y);
+        }
+        check(&mut world, &expected)?;
+        prop_assert_eq!(reset_clip(world.state(), (graphics,)), Ok(status(Status::Ok)));
+        check(&mut world, &Area::everything())?;
+        prop_assert_eq!(reset_clip(world.state(), (GpGraphics(0),)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(get_clip_bounds(world.state(), (graphics, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(is_clip_empty(world.state(), (GpGraphics(2), Va::new(BASE))), Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
+    }
+}
