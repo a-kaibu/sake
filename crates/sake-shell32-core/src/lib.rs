@@ -11,6 +11,7 @@ pub mod argv;
 pub mod change;
 pub mod dropfiles;
 pub mod execute;
+pub mod extract;
 pub mod fileinfo;
 pub mod fileop;
 pub mod folders;
