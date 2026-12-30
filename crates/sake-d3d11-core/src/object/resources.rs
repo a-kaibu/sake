@@ -28,11 +28,15 @@ const S_OK: u32 = 0;
 pub(super) fn found(objects: &Objects<Kind>, this: ComObject) -> Result<(Id, Id), Halt> {
     let id = objects.id(this.0).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
     let object = objects.get(id).ok_or(Halt::Broken(Broken::State("番号のオブジェクトが無い")))?;
-    let root = match &object.kind {
+    Ok((id, root_of(&object.kind, id)))
+}
+
+/// 中身を持つ資源の番号。開いた共有の資源は元の資源。
+pub(super) const fn root_of(kind: &Kind, id: Id) -> Id {
+    match kind {
         Kind::Child(Child::Opened(opened)) => opened.root(),
         Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) | Kind::SwapChain(_) => id,
-    };
-    Ok((id, root))
+    }
 }
 
 impl<'a> Described<'a> {
