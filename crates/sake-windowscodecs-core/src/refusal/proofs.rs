@@ -2,7 +2,7 @@
 
 use sake_image::Fault;
 
-use super::{Refusal, code, of_windows};
+use super::{Refusal, code, faulted, of_windows};
 
 /// 失敗の答えはどれも失敗の HRESULT で、互いに違う。
 #[kani::proof]
