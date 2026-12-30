@@ -28,13 +28,11 @@ use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresou
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
 use crate::d3d11::shrink::generate_mips;
 use crate::d3d11::resolve::resolve_subresource;
-use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10};
+use crate::d3d11::device10::{get_predication10};
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::sharing::open_shared_resource;
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
 use super::multithread;
-use super::features::check_feature_support;
-use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
 use super::query::{begin10, end10, get_data10};
 use sake_d3d11_core::object::resources::{get_eviction_priority, resource_desc, resource_desc1, resource_desc10, resource_type, set_eviction_priority};
 use crate::dxgi::views::{creating, linking, described, objects};
