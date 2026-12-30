@@ -1,5 +1,5 @@
 //! mciGetErrorStringA だけが返す文 (英語の版の Windows の winmm、guest/mcierror.golden)。0 から 35 の文は waveOutGetErrorTextA と
-//! 同じもの ([`super::errortext`])。
+//! 同じもの ([`super`])。
 
 /// 番号ごとの文 (MIDIERR_* の 0x40 から、MCIERR_* の 0x101 から、MCI の装置の種類・状態・時刻の形式の名前の 0x201 から、音の事象の名前の 0xbb8 から)。番号の順。
 pub(super) const MCI_TEXTS: [(u32, &str); 163] = [
