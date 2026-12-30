@@ -7896,6 +7896,12 @@ about = "userenv の GetUserProfileDirectoryW のゲスト (`guest/userenv.c`、
 golden = true
 
 [[guest]]
+name = "usertoken"
+about = "GetUserProfileDirectoryW に読めるトークンでない物を渡した答えのゲスト (`guest/usertoken.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
