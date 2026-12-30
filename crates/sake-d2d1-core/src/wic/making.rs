@@ -19,7 +19,8 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use super::{Asked, Options, Source, options};
 use crate::Refused;
 use crate::cases::D2d1Case;
-use crate::drawing::{given, hresult, put, refused, words};
+use crate::drawing::{given, put, refused, words};
+use crate::answers::hresult;
 use crate::made::{Keeping, Maker};
 
 mod steps;

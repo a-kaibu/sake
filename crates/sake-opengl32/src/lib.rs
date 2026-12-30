@@ -13,7 +13,6 @@ mod commands;
 mod contexts;
 pub mod glu;
 mod extensions;
-mod blit;
 mod glsl;
 mod formats;
 mod fragment;

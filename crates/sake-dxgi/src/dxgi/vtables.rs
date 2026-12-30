@@ -3,6 +3,7 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use sake_d3d11_core::object::factory::{create_software_adapter, get_window_association, is_current, is_windowed_stereo_enabled, shared_resource_adapter_luid};
 use sake_d3d11_core::object::offering::{offer_resources, query_residency, reclaim_resources};
 use sake_d3d11_core::object::settings::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, succeed_on_device};
 use sake_d3d11_core::object::unknown::{GetOwner, GetParent};
@@ -15,9 +16,9 @@ use super::modes::get_display_mode_list;
 use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write_eviction_priority};
 use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
 use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
-use super::status::{create_software_adapter, is_current, register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, shared_resource_adapter_luid, unregister_occlusion, unregister_stereo};
+use super::status::{register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, unregister_occlusion, unregister_stereo};
 use super::work::{create_surface, enqueue_set_event};
-use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
+use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
 use crate::d3d11::sharing::get_shared_handle;
 use crate::d3d11::keyed::{acquire_sync, release_sync};
 use sake::win::api::api;
@@ -37,15 +38,15 @@ pub static IDXGIFACTORY2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", enum_adapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", make_window_association)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", get_window_association)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", narrow pure(described) get_window_association)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChain", create_swap_chain)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSoftwareAdapter", create_software_adapter)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSoftwareAdapter", narrow pure(described) create_software_adapter)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters1", enum_adapters)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsCurrent", is_current)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsWindowedStereoEnabled", is_windowed_stereo_enabled)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsCurrent", narrow pure(described) is_current)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsWindowedStereoEnabled", narrow pure(described) is_windowed_stereo_enabled)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChainForHwnd", create_swap_chain_for_hwnd)),
         Slot::Missing("IDXGIFactory2::CreateSwapChainForCoreWindow"),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetSharedResourceAdapterLuid", shared_resource_adapter_luid)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetSharedResourceAdapterLuid", narrow pure(described) shared_resource_adapter_luid)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusWindow", register_stereo_window)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusEvent", register_stereo_event)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::UnregisterStereoStatus", unregister_stereo)),

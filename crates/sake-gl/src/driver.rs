@@ -25,7 +25,7 @@ mod formats;
 pub mod pixel;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 最初の文脈のハンドル。
 const FIRST_CONTEXT: u32 = 0x0001_0000;

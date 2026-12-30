@@ -6,6 +6,7 @@
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod answers;
 pub mod arguments;
 pub mod bbrush;
 pub mod bitmaps;
@@ -23,6 +24,7 @@ pub mod held;
 pub mod image;
 pub mod interfaces;
 pub mod layer;
+pub mod layouts;
 pub mod made;
 pub mod math;
 pub mod paints;

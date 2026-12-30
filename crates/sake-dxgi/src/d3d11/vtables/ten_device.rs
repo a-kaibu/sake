@@ -1,4 +1,5 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::capabilities::{check_format_support10, check_multisample_quality_levels10};
 use sake_d3d11_core::object::settings::{check_counter_info, get_creation_flags, get_exception_mode, get_feature_level, get_protected, get_text_filter_size10, set_exception_mode, set_protected, set_text_filter_size10, succeed_on_device};
 use crate::dxgi::views::described;
 use crate::dxgi::views::objects;
@@ -106,8 +107,8 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateQuery", narrow step(creating) CreateQuery10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreatePredicate", narrow step(creating) CreatePredicate10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateCounter", narrow pure(described) create_counter10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CheckFormatSupport", check_format_support10)),
-        Slot::Api(api!(D3d11, "ID3D10Device1::CheckMultisampleQualityLevels", check_multisample_quality_levels10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CheckFormatSupport", narrow pure(described) check_format_support10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CheckMultisampleQualityLevels", narrow pure(described) check_multisample_quality_levels10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounterInfo", narrow pure(described) check_counter_info)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounter", narrow pure(described) check_counter)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetCreationFlags", narrow pure(described) get_creation_flags)),

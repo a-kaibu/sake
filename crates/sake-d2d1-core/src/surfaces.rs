@@ -11,7 +11,8 @@ use crate::canvases::Target;
 use crate::canvases::clips::Targets;
 use crate::made::Factories;
 use crate::cases::D2d1Case;
-use crate::drawing::{hresult, put, refused};
+use crate::drawing::{put, refused};
+use crate::answers::hresult;
 use crate::surface::Shared;
 use crate::{Refused, made::S_OK};
 

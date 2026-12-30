@@ -37,6 +37,11 @@ sake_core::cases! {
         BufferParent = "鎖の裏の面の持ち主",
         ReclaimNothing = "数が 0 の ReclaimResources",
         NotCommandList = "コマンドの並びでないオブジェクト",
+        Format = "番号 0x85 より大きい形",
+        SampleFlags = "測っていない旗の質の段の問い",
+        FeatureFormat = "R8G8B8A8_UNORM でない形の、番号 3 の能力",
+        NotFactory = "工場でないオブジェクト",
+        SoftwareModule = "モジュールを渡す CreateSoftwareAdapter",
         ReadOnlyDepth = "書くのを止めた深さの見え方",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }

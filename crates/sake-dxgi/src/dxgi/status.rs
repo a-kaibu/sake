@@ -18,12 +18,9 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Kind, put, put_words};
+use super::object::{Kind, put_words};
 use sake_d3d11_core::lives::Id;
 use super::{Dxgi, INVALID_CALL};
-
-/// GetSharedResourceAdapterLuid が、共有のハンドルでない値に答える値。
-const NOT_SHARED: u32 = 0x8876_0873;
 
 impl Dxgi {
     fn watches(&mut self, id: Id) -> Result<&mut Watches, End> {
@@ -169,46 +166,4 @@ pub(super) fn unregister_stereo(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cookie): (Co
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param)) -> Result<Reply, End>)]
 pub(super) fn unregister_occlusion(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cookie): (ComObject, Param)) -> Result<Reply, End> {
     unregister(ctx, "IDXGIFactory2::UnregisterOcclusionStatus", Watch::Occlusion, (this.0, cookie.0))
-}
-
-/// IDXGIFactory1::IsCurrent。
-///
-/// # 契約
-/// - 拒む: 工場でなければ `End`
-/// - 後: TRUE (sake のアダプタは増減しない) @test(sake::guests dxgimore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn is_current(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    factory(ctx, "IDXGIFactory1::IsCurrent", this.0)?;
-    Ok(Reply::Return(1))
-}
-
-/// IDXGIFactory::CreateSoftwareAdapter。
-///
-/// # 契約
-/// - 拒む: 工場でない、モジュールを渡した、書けない出力先なら `End`
-/// - 後: モジュールが NULL なら、出力先があれば NULL を書いて DXGI_ERROR_INVALID_CALL @test(sake::guests dxgimore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle, Va)) -> Result<Reply, End>)]
-pub(super) fn create_software_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, module, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
-    const API: &str = "IDXGIFactory::CreateSoftwareAdapter";
-    factory(ctx, API, this.0)?;
-    if module.0 != 0 {
-        return Err(unsupported(API, DxgiCase::SoftwareModule));
-    }
-    if out.get() != 0 {
-        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
-    }
-    Ok(Reply::Return(INVALID_CALL))
-}
-
-/// IDXGIFactory2::GetSharedResourceAdapterLuid。
-///
-/// sake は資源を共有するハンドルを作らないので、渡るハンドルは共有のハンドルでない。
-///
-/// # 契約
-/// - 拒む: 工場でなければ `End`
-/// - 後: 出力先かハンドルが NULL なら DXGI_ERROR_INVALID_CALL。他は出力先に触らず、共有のハンドルでない時の答え @test(sake::guests dxgimore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle, Va)) -> Result<Reply, End>)]
-pub(super) fn shared_resource_adapter_luid(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
-    factory(ctx, "IDXGIFactory2::GetSharedResourceAdapterLuid", this.0)?;
-    Ok(Reply::Return(if resource.0 == 0 || out.get() == 0 { INVALID_CALL } else { NOT_SHARED }))
 }

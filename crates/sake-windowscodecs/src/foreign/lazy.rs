@@ -10,7 +10,9 @@
 pub use sake_windowscodecs_core::foreign::Lazy;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{ComObject, DataLength, Flags, Offset};
+use sake::win::args::{ComObject, DataLength, Flags};
+use sake::win::step::concluded;
+use sake_windowscodecs_core::bitmap::calls::Change;
 use sake::win::ctx::Ctx;
 use sake_save::Save;
 
@@ -49,10 +51,8 @@ pub enum Use {
     },
     /// CopyPalette。
     Palette(u32),
-    /// SetPalette。
-    SetPalette(u32),
-    /// SetResolution (四つの語)。
-    Resolution([u32; 4]),
+    /// SetPalette と SetResolution。
+    Change(Change),
 }
 
 /// 写しを終えた後に行うこと。
@@ -97,8 +97,10 @@ pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<R
         Use::Pixels { rect, stride, size, out } => source::copy_pixels(ctx, (this, Va::new(rect), DataLength(stride), DataLength(size), Va::new(out))),
         Use::Lock { rect, flags, out } => bitmap::lock(ctx, (this, Va::new(rect), Flags(flags), Va::new(out))),
         Use::Palette(out) => source::copy_palette(ctx, (this, Va::new(out))),
-        Use::SetPalette(palette) => bitmap::set_palette(ctx, (this, ComObject(palette))),
-        Use::Resolution([x0, x1, y0, y1]) => bitmap::set_resolution(ctx, (this, Offset(x0), Offset(x1), Offset(y0), Offset(y1))),
+        Use::Change(change) => {
+            let outcome = bitmap::changing(ctx).applied(this, change);
+            concluded(ctx, "IWICBitmap", outcome)
+        }
     };
     Ok(reply?)
 }

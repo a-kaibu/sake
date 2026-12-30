@@ -1,25 +1,16 @@
 //! 形を描く関数 (glVertex・glEnd・glRect) と、ラスタの位置と、多角形の模様。
 
-use sake_gl::framebuffer;
 use sake_gl::command::Command;
 use sake_gl::component::Component;
-use sake_gl::context::Context;
 use sake_gl::order::Order;
 use sake_gl::order::perform::Issue;
 use sake_gl::order::rect::RectangleBehind;
 use sake_gl::pixel::stipple;
 
-use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::ctx::Ctx;
 
-use super::Opengl32;
 use super::commands::{Behind, Do};
 use super::view::view;
-use super::contexts::Stage;
-use super::paint::{Touch, checked, fitted, on_surface};
-use super::query::ask;
 
 /// 形を描く関数。
 pub static APIS: [Api; 59] = [
@@ -114,49 +105,4 @@ fn at4<T: Component>(place: [T; 4]) -> [f32; 4] {
 /// - 後: 倍率を掛けない座標 @test(sake::guests gldraw::the_default_host_matches_windows)
 fn rectangle<T: Component>(from: [T; 2], to: [T; 2]) -> Order {
     Order::Rectangle([from, to].map(|corner| corner.map(Component::number)))
-}
-
-/// ラスタの位置を `place` にする (glRasterPos)。
-///
-/// # 契約
-/// - 後: いつも 0。面の今の高さで窓の座標が決まる @test(sake::guests gldraw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f32; 4]) -> Reply)]
-pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Reply {
-    let thread = ctx.thread();
-    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, shared, frame }) = ctx.dll_mut().driver.stage(thread) {
-        let (_, height) = match framebuffer::blank(context, shared) {
-            Some(offscreen) => offscreen.size(),
-            None => frame.size(),
-        };
-        context.move_raster(place, height);
-    }
-    Reply::Return(0)
-}
-
-/// 向かい合う角 `from` と `to` の矩形を描く (glRect)。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`
-/// - 後: いつも 0 @test(sake::guests gldraw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, [[f32; 2]; 2]) -> Result<Reply, End>)]
-pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, Opengl32>, [from, to]: [[f32; 2]; 2]) -> Result<Reply, End> {
-    if checked(ctx, |_| Ok(())).is_some() {
-        on_surface(ctx, "glRect", Touch::Draw, |Stage { context, shared, frame }| context.rectangle(shared, frame, from, to))?;
-    }
-    Ok(Reply::Return(0))
-}
-/// 渡された頂点の形を描く (glEnd)。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`
-/// - 後: いつも 0。glBegin の後でなければ GL_INVALID_OPERATION、他は渡された頂点の形を描く @test(sake::guests gldraw::the_default_host_matches_windows)
-pub(super) fn end_shape(ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
-    if let Some((primitive, vertices)) = ask(ctx, Context::end) {
-        if vertices.is_empty() {
-            on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
-        } else {
-            on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
-        }
-    }
-    Ok(Reply::Return(0))
 }
