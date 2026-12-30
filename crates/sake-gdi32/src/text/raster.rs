@@ -13,8 +13,7 @@
 //!   UTF-16 の単位は 255 までが同じ番号のバイトの字で、先は既定の字 (guest/westfont.golden)。
 
 use sake_num::{Absent, OrAbsent};
-use sake_gdi32_core::fnt::{self, Fnt};
-use sake_gdi32_core::letters::Corner;
+use sake_gdi32_core::{fnt::{self, Fnt}, letters::Corner};
 use sake_save::Save;
 use sake_win16::ne::{Id, parse as parse_module};
 

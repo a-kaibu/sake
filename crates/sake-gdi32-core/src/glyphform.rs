@@ -1,6 +1,5 @@
 //! 命令を実行した輪郭を走査して字の形にする (GetGlyphOutlineW のビットマップの形式と、滑らかな文字の描画)。
 
-use crate::scaling::Rows;
 use sake_font::bytecode::Ppem;
 use sake_font::cleartype::{Dropout, Point, Scan};
 use sake_font::sysface::Hinted;
@@ -14,6 +13,7 @@ use crate::letters::{Raster, pixels};
 #[cfg(test)]
 mod tests;
 
+mod lines;
 #[cfg(kani)]
 mod proofs;
 
@@ -129,17 +129,6 @@ impl Shade {
         width.div_ceil(per_dword).saturating_mul(4)
     }
 
-    /// 長さ `rows` の行の並びの、1 行のバイト数と全体のバイト数。行の長さは最初の行のもの。
-    ///
-    /// # 契約
-    /// - 後: 1 行は [`Shade::stride`]、全体はその行の数倍 @kani(gdi_shade_need) @test(sake::guests glyphbits::the_default_host_matches_windows)
-    #[must_use]
-    pub fn need(self, rows: impl ExactSizeIterator<Item = usize>) -> (usize, usize) {
-        let count = rows.len();
-        let mut rows = rows;
-        let stride = self.stride(rows.next().absent(Absent::Empty, 0));
-        (stride, stride.saturating_mul(count))
-    }
 }
 
 /// 1/64 の標本の座標 `low` から `high` までの点の範囲の標本の範囲 [始まり, 終わり)。
@@ -309,10 +298,4 @@ pub fn packed(line: &[u8], shade: Shade, stride: usize) -> Vec<u8> {
     };
     bytes.resize(stride, 0);
     bytes
-}
-
-impl From<Rows> for LineBox {
-    fn from(rows: Rows) -> LineBox {
-        LineBox { bottom: rows.bottom(), top: i64::from(rows.ascent) }
-    }
 }

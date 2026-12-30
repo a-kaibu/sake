@@ -6,8 +6,7 @@
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
 pub mod font;
-use sake_num::{Absent, OrAbsent};
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent};
 pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
 use sake::win::args::{DataLength, Extent, Hdc, Number};

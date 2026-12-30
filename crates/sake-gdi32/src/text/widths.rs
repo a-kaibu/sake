@@ -4,10 +4,9 @@
 
 mod outline;
 use sake_num::{Absent, OrAbsent};
-use sake_gdi32_core::advances::{Advance, Codes, Columns, Inked, Reading, glyph_list_bytes, numbered, unit_of};
+use sake_gdi32_core::{advances::{Advance, Codes, Columns, Inked, Reading, glyph_list_bytes, numbered, unit_of}, scaling};
 pub(super) use sake_gdi32_core::advances::Shape;
 use crate::text::TextDc;
-use sake_gdi32_core::scaling;
 use sake::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
 use super::raster::{Raster, raster_of};
