@@ -63,3 +63,25 @@ fn a_function_is_never_cast_to_a_type_that_does_not_fit() {
     fs::write(source.join("one.c"), program("Other")).unwrap();
     assert!(made(&source, &out).is_err(), "引数の型の違う関数の型への変換が通った");
 }
+
+/// `dialog400.rc` が `dialog.rc` を取り込み、そこからビットマップを読むのと同じ二段の取り込み。
+#[test]
+fn a_shared_resource_is_rebuilt_when_only_its_bytes_change() -> Result<(), Box<dyn std::error::Error>> {
+    let scratch = Scratch::new("kept resources")?;
+    let (source, out) = folders(&scratch)?;
+    fs::create_dir(source.join("images"))?;
+    fs::write(source.join("one.rc"), "#include \"other.rc\"\n")?;
+    fs::write(source.join("other.rc"), "1 RCDATA \"images/data.bin\"\n")?;
+    let asset = source.join("images/data.bin");
+    let read = || -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        let res = sake_guestbuild::resources(&source, &out, "one")?.ok_or("one.res が無い")?;
+        Ok(fs::read(res)?)
+    };
+    fs::write(&asset, b"first")?;
+    let first = read()?;
+    fs::write(&asset, b"other")?;
+    let next = read()?;
+    assert_ne!(next, first);
+    assert!(next.windows(5).any(|bytes| bytes == b"other"));
+    Ok(())
+}

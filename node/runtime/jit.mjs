@@ -211,14 +211,19 @@ export class Jit {
       jit_narrow: () => this.useSide(this.narrow),
       jit_use: (id) => this.useSide(this.sides[id]),
       jit_drop: (id) => {
+        // 使用中の番号を動かさず、実行を繰り返しても末尾に空きがたまらないようにする。
         this.sides[id] = undefined;
+        while (this.sides.length > 1 && this.sides.at(-1) === undefined) this.sides.pop();
       },
       jit_wide: (adapterPtr, adapterLen, chainPtr, chainLen) => {
         try {
           const [adapter, chain] = [[adapterPtr, adapterLen], [chainPtr, chainLen]].map(([ptr, len]) => new WebAssembly.Module(this.bytes(ptr, len)));
           const side = this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, 2);
           this.useSide(side);
-          return this.sides.push(side) - 1;
+          const free = this.sides.indexOf(undefined, 1);
+          if (free === -1) return this.sides.push(side) - 1;
+          this.sides[free] = side;
+          return free;
         } catch {
           return -1;
         }

@@ -408,7 +408,7 @@ fn options(step_limit: u64, speakers: u32, code_page: u32) -> Result<Options, St
 fn target(translate: u32) -> Result<Option<TargetProfile>, String> {
     match translate {
         0 => Ok(None),
-        1 => Ok(Some(TargetProfile::OPTIMIZING)),
+        1 => Ok(Some(TargetProfile::V8)),
         2 => Ok(Some(TargetProfile::BASELINE)),
         _ => Err(format!("error translate {translate}\n")),
     }
@@ -590,7 +590,7 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
     }
     let program = Program::exe(exe).with_libraries(&libraries).with_fonts(&fonts).named(name);
     let mut host = JsHost::with_scenes(scenes);
-    let mut translator = translator(TargetProfile::OPTIMIZING)?;
+    let mut translator = translator(TargetProfile::V8)?;
     let outcome = run_program(&mut host, &mut translator, program, Options { step_limit, code_page, screen, ..Options::default() });
     host.scenes().map(|scenes| scenes.report(outcome.end.stopped(), outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
 }

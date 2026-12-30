@@ -77,6 +77,9 @@ class WorkerHost extends Execution {
 let host;
 let bytes;
 
+// 要求を復元できないと onmessage は呼ばれない。親へ失敗を返して実行を終わらせる。
+self.onmessageerror = () => self.postMessage({ error: "Worker が実行の要求を読み取れない" });
+
 self.onmessage = async ({ data: { module, image, options } }) => {
   try {
     if (!host) {
