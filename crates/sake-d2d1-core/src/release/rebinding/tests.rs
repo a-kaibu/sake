@@ -75,8 +75,7 @@ fn the_old_bitmap_is_returned() {
     assert_eq!(set(&mut world, 3), Ok(Step::Done(Answer::new(1))));
     assert_eq!(set(&mut world, 0), Ok(Step::Done(Answer::new(1))));
     assert_eq!(world.brush.bitmap, 0);
-    assert!(set(&mut world, 5).is_err());
-    assert!(set(&mut world, 7).is_err());
+    assert_eq!([5, 7].map(|held| set(&mut world, held).is_err()), [true; 2]);
 }
 
 proptest! {
