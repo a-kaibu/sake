@@ -105,7 +105,7 @@ pub(super) fn system_collection(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを変えない場合 (CI の Windows Server の二度目から) は `None`
-/// - 後: 工場で初めてなら 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 (登録された置き場所の一つが無い) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwcollect_matches_japanese_windows)
+/// - 後: 工場で初めてなら 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 (登録された置き場所の一つが無い) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests japan::dwcollect::the_japanese_host_matches_windows)
 const fn left_by_check(first: bool, machine: CodePage) -> Option<WinError> {
     match (first, machine) {
         (true, CodePage::Western | CodePage::Japanese) => Some(WinError::SUCCESS),

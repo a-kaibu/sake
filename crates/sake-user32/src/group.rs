@@ -242,7 +242,7 @@ pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -
 ///
 /// # 契約
 /// - 拒む: フォームの描き直しは済んでいて、見える子孫の描き直しだけが残っていれば `None` (測っていない)
-/// - 後: 見せてからまだ描き直していなければ真 @test(sake::guests wizshow::the_default_host_matches_windows)。フォームも見える子孫も描き終えていれば偽 @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 後: 見せてからまだ描き直していなければ真 @test(sake::guests wizshow::the_default_host_matches_windows)。フォームも見える子孫も描き終えていれば偽 @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<bool>)]
 fn repaints(user: &User, hwnd: Hwnd) -> Option<bool> {
     let waiting = core::iter::once(hwnd).chain(user.windows.descendants(hwnd)).find(|at| user.dirty(*at) && user.windows.shown(*at));

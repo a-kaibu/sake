@@ -157,7 +157,7 @@ pub(super) fn plain(code_page: CodePage, text: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 拒む: SF_TEXT と SF_RTF でない形式、0 でない dwError、NULL の呼び返し (Windows で測っていない) なら `End`。EDITSTREAM を読めなければ access violation
-/// - 後: (プロセスで最初の SF_RTF なら最後のエラーを 0 にして) 呼び返しを [`Format::chunk`] の大きさで呼び、[`returned`] に続ける @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
+/// - 後: (プロセスで最初の SF_RTF なら最後のエラーを 0 にして) 呼び返しを [`Format::chunk`] の大きさで呼び、[`returned`] に続ける @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests japan::rtfja::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, stream: u32) -> Result<Reply, End> {
     let format = Format::of(wparam).ok_or(unsupported(API, User32Case::UnmeasuredStream))?;
@@ -194,7 +194,7 @@ fn ask(streaming: Streaming) -> Reply {
 ///
 /// # 契約
 /// - 拒む: 0 でない答え、書かないか頼んだより多いバイト数、RTF の文書、始まりだけでは RTF か分からない文書、[`plain`] でない文書、呼び返しの中で壊したウィンドウ (どれも Windows で測っていない) なら `End`
-/// - 後: SF_TEXT は、0 バイトを渡されるまで呼び続け、文書を替えて (RichEdit20A は [`super::view::read`] で棒を付け外しして) 読んだバイト数を返す。SF_RTF は、文書を空にし dwError を -16 にして 0 を返す。終わりの最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
+/// - 後: SF_TEXT は、0 バイトを渡されるまで呼び続け、文書を替えて (RichEdit20A は [`super::view::read`] で棒を付け外しして) 読んだバイト数を返す。SF_RTF は、文書を空にし dwError を -16 にして 0 を返す。終わりの最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests japan::rtfja::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Streaming, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, streaming: Streaming, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let unmeasured = unsupported(API, User32Case::UnmeasuredStream);

@@ -158,7 +158,7 @@ impl RichText {
     /// 並べる書体。
     ///
     /// # 契約
-    /// - 後: 最後の WM_SETFONT の書体 @test(sake::wizard wizlines_matches_japanese_windows)
+    /// - 後: 最後の WM_SETFONT の書体 @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn font(&self) -> u32 {
@@ -168,7 +168,7 @@ impl RichText {
     /// 並べる書体を `font` にする。
     ///
     /// # 契約
-    /// - 後: 書体が `font` @test(sake::wizard wizlines_matches_japanese_windows)
+    /// - 後: 書体が `font` @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub(super) const fn dress(&mut self, font: u32) {
         self.font = font;
@@ -177,7 +177,7 @@ impl RichText {
     /// リンクを見つけるか。
     ///
     /// # 契約
-    /// - 後: EM_AUTOURLDETECT (1) を受けていれば真 @test(sake::wizard wizlines_matches_japanese_windows)
+    /// - 後: EM_AUTOURLDETECT (1) を受けていれば真 @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
     #[must_use]
     pub(super) const fn finds_links(&self) -> bool {
         self.links
@@ -403,7 +403,7 @@ fn length_with_pairs(text: &[u8]) -> Option<usize> {
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージ、[`super::stream::plain`] でない文字の WM_SETTEXT、改行が CR LF の組でない文書の WM_GETTEXT (RichEdit20A は CR CR LF のある文書の WM_GETTEXTLENGTH も) なら `End`
-/// - 後: [`answer`] の状態と答え。WM_SETTEXT は文字を替えて TRUE (最後のエラーは ERROR_ACCESS_DENIED)、WM_SETFONT は 1 (ERROR_INVALID_HANDLE)、WM_CREATE は 0 (ERROR_ACCESS_DENIED。RichEdit20A はその後で [`unbar`] の段を送る)、EM_STREAMIN は [`super::stream::begin`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
+/// - 後: [`answer`] の状態と答え。WM_SETTEXT は文字を替えて TRUE (最後のエラーは ERROR_ACCESS_DENIED)、WM_SETFONT は 1 (ERROR_INVALID_HANDLE)、WM_CREATE は 0 (ERROR_ACCESS_DENIED。RichEdit20A はその後で [`unbar`] の段を送る)、EM_STREAMIN は [`super::stream::begin`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests japan::rtfja::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     let api = Base::RichEdit(rich.edition).proc_name();
@@ -473,7 +473,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [
 ///
 /// # 契約
 /// - 拒む: 隠れた欄の描画のメッセージと、[`super::view`] の拒むものなら `End`
-/// - 後: 描画とフォーカスと行は [`super::view`] の通りで、WM_ERASEBKGND は何もせず TRUE。WM_IME_SETCONTEXT と WM_NCHITTEST は DefWindowProcA と同じ @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 後: 描画とフォーカスと行は [`super::view`] の通りで、WM_ERASEBKGND は何もせず TRUE。WM_IME_SETCONTEXT と WM_NCHITTEST は DefWindowProcA と同じ @test(sake::guests japan::wizrich::the_japanese_host_matches_windows) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, [u32; 3]) -> Result<Reply, End>)]
 fn seen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     match message {

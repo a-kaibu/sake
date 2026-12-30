@@ -14,7 +14,7 @@ mod dwfallmap {
     use sake::end::End;
     use sake::run::{CodePage, Options, Program};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, JAPANESE_GOLDENS};
+    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, GUESTS};
     use sake_windows::Run;
 
     /// `program` を `limit` 命令まで動かし、出力が実機の出力 `golden` の初めの部分かを確かめて、終わり方を返す。
@@ -27,7 +27,7 @@ mod dwfallmap {
 
     /// `program` を [`begins`] で、日本語版 Windows 実機の書体のある機械で動かし、ゲスト `name` の日本語版の出力と比べる。
     fn matches_japanese_windows(name: &str, program: Program<'_>, limit: u64) -> End {
-        let (_, golden) = JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).unwrap();
+        let golden = GUESTS.iter().find(|guest| guest.name == name).and_then(|guest| guest.japanese).unwrap();
         with_machine_fonts(|fonts| Ok(begins(program.with_fonts(fonts), limit, CodePage::Japanese, golden.0))).unwrap()
     }
 

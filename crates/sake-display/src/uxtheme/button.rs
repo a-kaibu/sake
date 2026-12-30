@@ -77,7 +77,7 @@ struct Open {
 ///
 /// # 契約
 /// - 拒む: 測った三つの他の名前は `None`
-/// - 後: "Button" はボタン、"Progress" は進み具合の棒、"SakeNone" は無いクラス @test(sake::wizard themebtn_matches_japanese_windows) @kani(uxtheme_known_classes)
+/// - 後: "Button" はボタン、"Progress" は進み具合の棒、"SakeNone" は無いクラス @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @kani(uxtheme_known_classes)
 #[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Option<Class>)]
 fn class_of(units: &[u16]) -> Option<Class> {
@@ -97,7 +97,7 @@ fn class_of(units: &[u16]) -> Option<Class> {
 ///
 /// # 契約
 /// - 拒む: 測っていない部品と状態は `None`
-/// - 後: 部品 2 は状態 1〜8 のラジオ、部品 3 は状態 1〜12 のチェック @kani(uxtheme_button_sprites) @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 部品 2 は状態 1〜8 のラジオ、部品 3 は状態 1〜12 のチェック @kani(uxtheme_button_sprites) @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> Option<&Sprite>)]
 fn sprite(part: u32, state: u32) -> Option<&'static Sprite> {
@@ -113,7 +113,7 @@ fn sprite(part: u32, state: u32) -> Option<&'static Sprite> {
 ///
 /// # 契約
 /// - 拒む: 読めない名前、[`class_of`] の拒む名前、数え切れない回数は `End`
-/// - 後: 在るクラスなら開いた数を一つ増やし、最後のエラーを 0 にしてハンドルを返す。無いクラスなら最後のエラーを 0x80070490 にして NULL @test(sake::wizard themebtn_matches_japanese_windows) @test(sake::wizard themebar_matches_japanese_windows)
+/// - 後: 在るクラスなら開いた数を一つ増やし、最後のエラーを 0 にしてハンドルを返す。無いクラスなら最後のエラーを 0x80070490 にして NULL @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 他の関数を呼んだことにした後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (Hwnd, TextIn<Wide>)) -> Result<Reply, End>)]
 fn open_theme_data(ctx: &mut Ctx<'_, '_, Uxtheme>, (_hwnd, classes): (Hwnd, TextIn<Wide>)) -> Result<Reply, End> {
@@ -137,7 +137,7 @@ fn open_theme_data(ctx: &mut Ctx<'_, '_, Uxtheme>, (_hwnd, classes): (Hwnd, Text
 ///
 /// # 契約
 /// - 拒む: 開いていないハンドルは `End`
-/// - 後: 開いた数を一つ減らして S_OK。最後のエラーは変えない @test(sake::wizard themebtn_matches_japanese_windows) @test(sake::wizard themebar_matches_japanese_windows)
+/// - 後: 開いた数を一つ減らして S_OK。最後のエラーは変えない @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (Htheme,)) -> Result<Reply, End>)]
 fn close_theme_data(ctx: &mut Ctx<'_, '_, Uxtheme>, (theme,): (Htheme,)) -> Result<Reply, End> {
     let theme = theme.0;
@@ -153,7 +153,7 @@ fn close_theme_data(ctx: &mut Ctx<'_, '_, Uxtheme>, (theme,): (Htheme,)) -> Resu
 ///
 /// # 契約
 /// - 拒む: 開いていないハンドルは `End`
-/// - 後: [`closed`] の答え @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: [`closed`] の答え @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<Uxtheme>, &str, u32) -> Result<(Theme, Open), End>)]
 fn opened(ctx: &Ctx<'_, '_, Uxtheme>, api: &'static str, theme: u32) -> Result<(Theme, Open), End> {
     let Uxtheme { buttons, bars, .. } = *ctx.dll();
@@ -164,7 +164,7 @@ fn opened(ctx: &Ctx<'_, '_, Uxtheme>, api: &'static str, theme: u32) -> Result<(
 ///
 /// # 契約
 /// - 拒む: 渡したハンドルでないか、そのクラスを一度も開いていなければ `None` @kani(uxtheme_closed)
-/// - 後: そのクラスだけが一つ少ない数 @kani(uxtheme_closed) @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: そのクラスだけが一つ少ない数 @kani(uxtheme_closed) @test(sake::guests japan::themebtn::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Open, u32) -> Option<(Theme, Open)>)]
 const fn closed(open: Open, theme: u32) -> Option<(Theme, Open)> {
     match (theme, open.buttons.checked_sub(1), open.bars.checked_sub(1)) {
@@ -178,7 +178,7 @@ const fn closed(open: Open, theme: u32) -> Option<(Theme, Open)> {
 ///
 /// # 契約
 /// - 拒む: [`sprite`] か [`Part::numbered`] の拒む部品と状態、13 × 13 でないボタンの矩形、[`progress::ops`] の拒む矩形は `None`
-/// - 後: 部品の絵 @test(sake::wizard themebtn_matches_japanese_windows) @test(sake::wizard themebar_matches_japanese_windows)
+/// - 後: 部品の絵 @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Theme, u32, u32, Area) -> Option<Vec<Op>>)]
 fn look(theme: Theme, part: u32, state: u32, area: Area) -> Option<Vec<Op>> {
@@ -196,7 +196,7 @@ fn look(theme: Theme, part: u32, state: u32, area: Area) -> Option<Vec<Op>> {
 ///
 /// # 契約
 /// - 拒む: 開いていないハンドル、[`look`] の拒む部品・状態・長方形、読めない長方形、[`needs::draw`] の拒むものは `End`
-/// - 後: 部品の絵を、切り取りの長方形があればその中だけに描いて S_OK。最後のエラーは変えない @test(sake::wizard themebtn_matches_japanese_windows) @test(sake::wizard themebar_matches_japanese_windows)
+/// - 後: 部品の絵を、切り取りの長方形があればその中だけに描いて S_OK。最後のエラーは変えない @test(sake::guests japan::themebtn::the_japanese_host_matches_windows) @test(sake::guests japan::themebar::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (Htheme, Hdc, EnumNumber, EnumNumber, Va, Va)) -> Result<Reply, End>)]
 fn draw_theme_background(ctx: &mut Ctx<'_, '_, Uxtheme>, (theme, dc, part, state, rect, clip): (Htheme, Hdc, EnumNumber, EnumNumber, Va, Va)) -> Result<Reply, End> {
     let (theme, dc, part, state, rect, clip) = (theme.0, dc.0, part.0, state.0, rect.get(), clip.get());

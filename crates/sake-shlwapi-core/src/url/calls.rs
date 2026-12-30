@@ -116,7 +116,7 @@ fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
 ///
 /// # 契約
 /// - 拒む: 読めない列は `Refused`
-/// - 後: 終わりの 0 の前までの単位 (A は置き換えのある変換) と、空の A の最後のエラー @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgrid_matches_japanese_windows)
+/// - 後: 終わりの 0 の前までの単位 (A は置き換えのある変換) と、空の A の最後のエラー @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests japan::urlgrid::the_japanese_host_matches_windows)
 fn read_url(state: &mut Texts<'_>, family: Family, url: Va) -> Result<(Vec<u16>, Option<WinError>), Halt> {
     let unreadable = Halt::Refused(ShlwapiCase::UnreadableText.into());
     match family {

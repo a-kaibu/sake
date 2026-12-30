@@ -23,7 +23,7 @@ use crate::desktop::desktop_rect;
 ///
 /// # 契約
 /// - 拒む: 後の様式 ([`kept_style`]) が [`style_rewrite`] の拒む様式で [`offscreen::revealable`] でもなければ `End`
-/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せ、見えるウィンドウから外すなら隠す) 列を始め、前の様式を返す (幅 `reach` が LONG_PTR なら符号で伸ばす。Windows 実機 guest/x64longs.golden の style.same)。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せ、見えるウィンドウから外すなら隠す) 列を始め、前の様式を返す (幅 `reach` が LONG_PTR なら符号で伸ばす。Windows 実機 guest/x64longs.golden の style.same)。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (u32, Reach)) -> Result<Reply, End>)]
 pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (value, reach): (u32, Reach)) -> Result<Reply, End> {
     let at = ctx.at();

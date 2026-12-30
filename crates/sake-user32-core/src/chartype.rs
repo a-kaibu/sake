@@ -45,7 +45,7 @@ fn is_kind(unit: u16, wanted: u16) -> bool {
 ///
 /// # 契約
 /// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
-/// - 後: 1252 か 932 の表の文字 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows) @test(only_lead_and_unassigned_bytes_are_not_letters)
+/// - 後: 1252 か 932 の表の文字 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests japan::chartype::the_japanese_host_matches_windows) @test(only_lead_and_unassigned_bytes_are_not_letters)
 #[must_use]
 pub fn ansi_unit(pages: CodePage, byte: u8) -> Option<u16> {
     match pages {

@@ -50,7 +50,7 @@ pub(super) struct WideListed {
 /// `ROOM` 単位の名前の欄。
 ///
 /// # 契約
-/// - 後: 名前の単位を前から置き、残りは 0。収まらない単位は落とす @kani(gdi_wide_name_field) @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 名前の単位を前から置き、残りは 0。収まらない単位は落とす @kani(gdi_wide_name_field) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
     let mut units = [0; ROOM];
     for (slot, unit) in units.iter_mut().zip(name) {
@@ -62,7 +62,7 @@ fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
 /// ENUMLOGFONTW の 284 バイト: LOGFONTW の名前の前の 7 語と、名前・全体の名前・形の名前。
 ///
 /// # 契約
-/// - 後: 名前は各々の欄の NUL の後ろが 0 @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests fontfamw::the_default_host_matches_windows)
+/// - 後: 名前は各々の欄の NUL の後ろが 0 @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests fontfamw::the_default_host_matches_windows)
 fn log_font_bytes(font: &[u32; 7], (face, full, style): (&[u16], &[u16], &[u16])) -> Vec<u8> {
     let mut bytes = le_bytes(font);
     let mut put = |units: &[u16]| bytes.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
@@ -76,7 +76,7 @@ impl WideListed {
     /// 呼び戻しの 1 つ目の引数 (ENUMLOGFONTEXW の 348 バイト)。
     ///
     /// # 契約
-    /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests widefont_matches_japanese_windows)
+    /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = log_font_bytes(self.font, (self.face, self.full, self.style));
         bytes.extend(field::<32>(self.script).iter().flat_map(|unit| unit.to_le_bytes()));
@@ -86,7 +86,7 @@ impl WideListed {
     /// 呼び戻しの 2 つ目の引数 (NEWTEXTMETRICEXW の 100 バイト)。
     ///
     /// # 契約
-    /// - 後: 25 語 @test(sake::guests widefont_matches_japanese_windows)
+    /// - 後: 25 語 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
     pub(super) fn metrics(&self) -> Vec<u8> {
         self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
     }
@@ -96,7 +96,7 @@ impl WideListed {
 ///
 /// # 契約
 /// - 拒む: 表に無い番号なら `None`
-/// - 後: 表の書体 @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 表の書体 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
     WIDE_LISTS.get(list).and_then(|(_, _, _, rows)| rows.get(usize::from(index)))
 }
@@ -105,7 +105,7 @@ pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
 ///
 /// # 契約
 /// - 拒む: 測っていないコードページ、文字集合と名前の組なら `None`
-/// - 後: コードページと文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests fontenumw::the_default_host_matches_windows)
+/// - 後: コードページと文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests fontenumw::the_default_host_matches_windows)
 fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
     let page = match page {
         CodePage::Japanese => 932,
@@ -119,7 +119,7 @@ fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
 
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない LOGFONTW、NUL の無い名前、測っていない文字集合と名前の組なら `End`
-/// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, CodeAt, LongPtr, Flags)) -> Result<Reply, End>)]
 pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (Hdc, Va, CodeAt, LongPtr, Flags)) -> Result<Reply, End> {

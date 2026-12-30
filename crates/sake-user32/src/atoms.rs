@@ -29,7 +29,7 @@ const MESSAGE_NAME_MAX: usize = 255;
 ///
 /// # 契約
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
-/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -52,7 +52,7 @@ fn register_window_message_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Res
 ///
 /// # 契約
 /// - 拒む: RegisterWindowMessageA と同じ
-/// - 後: RegisterWindowMessageA と同じ番号 @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: RegisterWindowMessageA と同じ番号 @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -63,7 +63,7 @@ fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> R
 ///
 /// # 契約
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
-/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(sake::translated guest::atoms::the_translated_run_matches_windows) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&str, Encoding, &mut Ctx<User>, At, u32) -> Result<Reply, End>)]
 fn register_name(api: &'static str, encoding: Encoding, ctx: &mut Ctx<'_, '_, User>, _at: At, text: u32) -> Result<Reply, End> {
     let text = match super::class::class_name(ctx, api, encoding, text)? {
@@ -97,7 +97,7 @@ fn register_clipboard_format_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> R
 ///
 /// # 契約
 /// - 拒む: 255 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
-/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, Vec<u8>) -> Result<Reply, End>)]
 fn register_text(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) -> Result<Reply, End> {
     if text.is_empty() {
@@ -110,7 +110,7 @@ fn register_text(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) 
 ///
 /// # 契約
 /// - 拒む: 255 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
-/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, Vec<u8>) -> Result<u32, End>)]
 pub(super) fn message_number(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) -> Result<u32, End> {
     if text.len() > MESSAGE_NAME_MAX || !text.is_ascii() {
