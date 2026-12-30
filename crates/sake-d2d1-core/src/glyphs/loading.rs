@@ -9,7 +9,7 @@ use sake_winapi::word::Word;
 
 use super::{Glyphing, Run, Stepped, Waiting, done};
 use crate::cases::D2d1Case;
-use crate::drawing::refused;
+use crate::drawing::{refused, succeeded};
 use crate::paints::Painter;
 use crate::text::file_name;
 
@@ -64,11 +64,6 @@ fn word(returned: &Returned, at: usize) -> Result<u32, Halt> {
     bytes.map(|word| u32::from_le_bytes(*word)).ok_or_else(|| refused(D2d1Case::UnmeasuredText))
 }
 
-/// 失敗した書体は測っていない。
-fn succeeded(returned: &Returned) -> Result<(), Halt> {
-    if returned.value & 0x8000_0000 == 0 { Ok(()) } else { Err(refused(D2d1Case::UnmeasuredText)) }
-}
-
 /// 尋ねるのに使った物を後ろから返し、返し終えたら面の番号を聞く。
 fn released(guest: &mut Guest<'_>, run: Run, mut held: Vec<u32>, name: Vec<u16>) -> Stepped {
     if let Some(object) = held.pop() {
@@ -95,30 +90,30 @@ pub(super) fn resume(mut writing: Painter<'_>, next: Waiting, returned: &Returne
             calls(guest, face, GET_FILES, vec![Argument::Block(1_u32.to_le_bytes().to_vec()), room()], Waiting::Filed(run))
         }
         Waiting::Filed(run) => {
-            succeeded(returned)?;
+            succeeded(returned.value)?;
             let file = word(returned, 1)?;
             calls(guest, file, GET_REFERENCE_KEY, vec![room(), room()], Waiting::Keyed { run, file })
         }
         Waiting::Keyed { run, file } => {
-            succeeded(returned)?;
+            succeeded(returned.value)?;
             let key = [word(returned, 0)?, word(returned, 1)?];
             calls(guest, file, GET_LOADER, vec![room()], Waiting::Loaded { run, file, key })
         }
         Waiting::Loaded { run, file, key } => {
-            succeeded(returned)?;
+            succeeded(returned.value)?;
             let loader = word(returned, 0)?;
             let local = guid(0xB2D9F3EC_C9FE_4A11_A2EC_D86208F7C0A2).to_vec();
             calls(guest, loader, Slot::QUERY_INTERFACE, vec![Argument::Block(local), room()], Waiting::Queried { run, file, key, loader })
         }
         Waiting::Queried { run, file, key: [key, size], loader } => {
-            succeeded(returned)?;
+            succeeded(returned.value)?;
             let local = word(returned, 1)?;
             let path = Argument::Block(vec![0; host_len(PATH_ROOM.wrapping_mul(2))]);
             let rest = vec![Argument::Value(key), Argument::Value(size), path, Argument::Value(PATH_ROOM)];
             calls(guest, local, GET_FILE_PATH, rest, Waiting::Pathed { run, held: vec![file, loader, local] })
         }
         Waiting::Pathed { run, held } => {
-            succeeded(returned)?;
+            succeeded(returned.value)?;
             let name = returned.blocks.first().map(|bytes| file_name(bytes)).ok_or_else(|| refused(D2d1Case::UnmeasuredText))?;
             released(guest, run, held, name)
         }

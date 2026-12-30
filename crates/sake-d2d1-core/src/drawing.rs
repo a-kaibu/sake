@@ -88,6 +88,15 @@ pub(crate) fn hresult(why: Refused) -> Result<u32, Halt> {
     }
 }
 
+/// DirectWrite の方法の答え `result` が成功か。
+///
+/// # 契約
+/// - 拒む: 失敗した HRESULT は測っていない文字の描き方
+/// - 後: 最上位のビットが立っていなければ `Ok` @test(sake_d2d1_core::drawing::tests::only_the_top_bit_fails)
+pub(crate) fn succeeded(result: u32) -> Result<(), Halt> {
+    if result & 0x8000_0000 == 0 { Ok(()) } else { Err(refused(D2d1Case::UnmeasuredText)) }
+}
+
 /// 番地の並び `pointers` のどれかが NULL なら止まる。
 pub(crate) fn given(pointers: &[Va]) -> Result<(), Halt> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(refused(D2d1Case::NullPointer)) } else { Ok(()) }

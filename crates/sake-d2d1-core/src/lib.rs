@@ -23,6 +23,7 @@ pub mod held;
 pub mod image;
 pub mod interfaces;
 pub mod layer;
+pub mod layouts;
 pub mod made;
 pub mod math;
 pub mod paints;
