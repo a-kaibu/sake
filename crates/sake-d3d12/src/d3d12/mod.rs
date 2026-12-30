@@ -1,104 +1,50 @@
-//! Direct3D 12 (d3d12.dll): 装置の作成、根の署名 (root signature) の直列化と読み戻し、入口が返すオブジェクト。
-//!
-//! 答えは GPU の無い Windows の WARP のもの (guest/d3d12dev.golden)。根の署名の規則 ([`sake_d3d12_core::root`]) はゲストのメモリに触れない
-//! 純な関数で、ここはオブジェクトの表と最後のエラーを持つ。
+//! Direct3D 12 (d3d12.dll) の表の行と、処理の関数 ([`sake_d3d12_core::calls`]) の借りる状態と、頼みの運び方。
 
-mod api;
-pub mod cases;
-mod device;
-mod needs;
-mod object;
-mod opening;
-#[cfg(kani)]
-mod proofs;
+mod carry;
+mod views;
 pub mod vtables;
 
-use sake_user32::desk::Desk;
+use sake::win::api::{Api, api};
+use sake_d3d12_core::calls::create::CreateDevice;
+use sake_d3d12_core::calls::lookup::{Entering, GetDebugInterface, GetInterface, enable_experimental_features};
+use sake_d3d12_core::calls::reader::{CreateRootSignatureDeserializer, CreateVersionedRootSignatureDeserializer};
+use sake_d3d12_core::calls::signature::{SerializeRootSignature, SerializeVersionedRootSignature};
+use sake_d3d12_core::object::Runtime;
 use sake_save::Save;
-use sake_ordered::BTreeMap;
+use sake_user32::desk::Desk;
 
 use crate::d3dcompiler::D3dcompiler;
-use sake::end::End;
-use sake::win::adapters::DisplayAdapter;
-use sake::win::ctx::Ctx;
-use sake::win::leaf::Continues;
-use sake::win::ole32::com::Counted;
-use sake::win::{Reply, state};
+use views::{calls, guest};
 
-use self::object::Object;
+pub mod cases {
+    //! d3d12 の、扱わない使い方 ([`sake_d3d12_core::cases`])。
+    pub use sake_d3d12_core::cases::D3d12Case;
+}
 
 /// d3d12.dll の状態。
 #[derive(Debug, Default, Save)]
 pub struct D3d12 {
-    /// 作ったオブジェクト (始めのポインタの番地から)。
-    objects: Counted<Object>,
-    /// ポインタの番地から、そのオブジェクトの始めのポインタの番地。
-    faces: BTreeMap<u32, u32>,
-    /// [`DisplayAdapter::Screen`] の生きている装置の始めのポインタ (装置はアダプターごとに一つ)。
-    screen: Option<u32>,
-    /// D3D12CreateDevice を呼んだことがあるか (アダプターに届く前に断るときの最後のエラーを決める)。
-    visited: bool,
-    /// [`DisplayAdapter::Software`] の生きている装置の始めのポインタ。
-    software: Option<u32>,
-    /// 実験の機能 D3D12TiledResourceTier4 を入れてあるか。
-    tiled: bool,
+    /// オブジェクトと、装置と実験の機能の記録。
+    runtime: Runtime,
 }
 
-impl D3d12 {
-    /// アダプター `adapter` の生きている装置の始めのポインタ。
-    const fn device(&self, adapter: DisplayAdapter) -> Option<u32> {
-        match adapter {
-            DisplayAdapter::Screen => self.screen,
-            DisplayAdapter::Software => self.software,
-        }
-    }
-
-    /// アダプター `adapter` の生きている装置の始めのポインタの置き場所。
-    const fn device_mut(&mut self, adapter: DisplayAdapter) -> &mut Option<u32> {
-        match adapter {
-            DisplayAdapter::Screen => &mut self.screen,
-            DisplayAdapter::Software => &mut self.software,
-        }
-    }
-
-    /// 生きている装置 `first` のアダプター。
-    fn adapter_of(&self, first: u32) -> Option<DisplayAdapter> {
-        DisplayAdapter::ALL.into_iter().find(|adapter| self.device(*adapter) == Some(first))
-    }
-
-    /// アダプターの順の、生きている装置の始めのポインタ。
-    fn devices(&self) -> [Option<u32>; 2] {
-        DisplayAdapter::ALL.map(|adapter| self.device(adapter))
-    }
-
-    /// 実験の機能を入れてあるかを `tiled` にする。
-    ///
-    /// # 契約
-    /// - 拒む: 装置がオブジェクトの表に無ければ内部の不変条件の違反
-    /// - 後: 変わったなら生きている装置は全て外れる。同じなら何も変えない @test(sake::guests d3d12rest::the_default_host_matches_windows)
-    fn switch(&mut self, tiled: bool) -> Result<(), End> {
-        if core::mem::replace(&mut self.tiled, tiled) == tiled {
-            return Ok(());
-        }
-        for first in self.devices().into_iter().flatten() {
-            let device = self.objects.counted_value(first).ok_or(state("生きている装置が表に無い"))?;
-            self.objects.counted_put(first, device.reset())?;
-        }
-        Ok(())
-    }
-}
-
-sake::win::leaf::leaf!(D3d12, D3d12, continues opening::Opening, over Desk, beside D3dcompiler, interfaces &vtables::INTERFACES);
-
-impl Continues for D3d12 {
-    fn returned(ctx: &mut Ctx<'_, '_, D3d12>, next: opening::Opening, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        opening::returned(ctx, next, result, contents)
-    }
-}
-
-/// この DLL の関数の表。win/d3d12/ の下の `static APIS` を全て並べる。
-static TABLES: &[&[sake::win::api::Api]] = &[
-    &api::APIS,
+/// 実装している d3d12 の関数。
+pub static APIS: [Api; 8] = [
+    api!(D3d12, "D3D12CreateDevice", narrow step(calls) CreateDevice),
+    api!(D3d12, "D3D12CreateRootSignatureDeserializer", narrow step(calls) CreateRootSignatureDeserializer),
+    api!(D3d12, "D3D12CreateVersionedRootSignatureDeserializer", narrow step(calls) CreateVersionedRootSignatureDeserializer),
+    api!(D3d12, "D3D12EnableExperimentalFeatures", narrow pure(calls) enable_experimental_features),
+    api!(D3d12, "D3D12GetDebugInterface", narrow step(calls) Entering<GetDebugInterface>),
+    api!(D3d12, "D3D12GetInterface", narrow step(calls) Entering<GetInterface>),
+    api!(D3d12, "D3D12SerializeRootSignature", narrow step(guest) SerializeRootSignature),
+    api!(D3d12, "D3D12SerializeVersionedRootSignature", narrow step(guest) SerializeVersionedRootSignature),
 ];
+
+/// この DLL の関数の表。
+static TABLES: &[&[Api]] = &[
+    &APIS,
+];
+
+sake::win::leaf::leaf!(D3d12, D3d12, over Desk, beside D3dcompiler, interfaces &vtables::INTERFACES);
 
 impl sake::win::ctx::SetsLastError for D3d12 {}
