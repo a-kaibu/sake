@@ -15,6 +15,7 @@ pub mod cases;
 pub mod clip;
 pub mod format;
 pub mod graphics;
+pub mod image;
 pub mod matrix;
 pub mod objects;
 pub mod path;
