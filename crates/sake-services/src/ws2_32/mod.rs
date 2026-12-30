@@ -1,13 +1,10 @@
 //! ws2_32 (Windows ソケット) の関数と、その状態。
 
 pub mod address;
-mod connected;
-mod datagram;
-mod selected;
+mod blocking;
 mod waits;
 pub mod cases;
 pub mod resolve;
-mod shared;
 mod sockets;
 pub mod startup;
 
@@ -33,8 +30,6 @@ pub struct Ws2_32 {
     sockets: sake_net_core::sockets::Table,
     /// inet_ntoa の入れ物。
     texts: Texts,
-    /// ソケットの呼び出しで止まっているスレッドの、続ける呼び出し。
-    waiting: BTreeMap<ThreadId, waits::Waiting>,
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     bells: BTreeMap<ThreadId, ObjectId>,
     /// 名前の答えを呼ぶ側に待っているスレッドの `getaddrinfo`。
@@ -46,11 +41,9 @@ sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Ho
 /// この DLL の関数の表。src/ws2_32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &resolve::APIS,
+    &blocking::APIS,
     &sockets::APIS,
     &address::APIS,
-    &connected::APIS,
-    &datagram::APIS,
-    &selected::APIS,
     &startup::APIS,
 ];
 
@@ -96,7 +89,6 @@ const fn unit(_: &mut Ctx<'_, '_, Ws2_32>) {}
 impl Ws2_32 {
     /// 終わったスレッド `thread` の鈴を、覚えから外す。
     fn bell_left(&mut self, thread: ThreadId) -> Option<ObjectId> {
-        self.waiting.remove(&thread);
         self.bells.remove(&thread)
     }
 }

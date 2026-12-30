@@ -122,19 +122,6 @@ impl D3d9 {
         Ok(validator)
     }
 
-    /// 面 `this` が一番大きい段の面なら、そのテクスチャと面の番号。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: テクスチャの 0 番の段の面なら `Some((テクスチャ, 面の番号))`、他の面なら `None` @test(sake::guests d3d9tex::the_default_host_matches_windows)
-    pub(in crate::d3d9) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<(u32, usize)>, End> {
-        match self.kind(api, this)? {
-            Kind::Surface(Surface::Level { texture, face, level: 0 }) => Ok(Some((*texture, *face))),
-            Kind::Surface(Surface::Level { .. } | Surface::Back { .. } | Surface::Own { .. }) => Ok(None),
-            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => Err(unsupported(api, D3d9Case::NotSurface)),
-        }
-    }
-
     /// 装置 `device` の写しの元と先の面の中身。
     #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Image, &Image), End>)]
     pub(in crate::d3d9) fn copied_images(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Image, &Image), End> {

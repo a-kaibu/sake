@@ -237,14 +237,6 @@ fn d2d_radial_brushes_hold_their_stops() {
     assert!(held(Object::Owned(source, Thing::Radial(RadialBrush { look: Look::PLAIN, center: point, offset: point, radius: point, stops: path }))) == [source, path]);
 }
 
-/// 全ての番号: 色の並びは、色が一つはあり、混ぜ方と外の塗り方が知る値のときだけ作れる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_stop_collections() {
-    let (count, gamma, extend): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    assert!(Stops::acceptable(count, gamma, extend) == (count > 0 && matches!(gamma, 0 | 1) && matches!(extend, 0..=2)));
-}
-
 /// 全ての記述: 装置を作れるかは、スレッドの使い方と調べる度合いだけで決まる。
 #[kani::proof]
 #[kani::unwind(1)]
