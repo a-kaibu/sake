@@ -18,8 +18,6 @@ use sake::win::Reply;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake::run::Screen;
-use crate::Rect;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
@@ -42,15 +40,7 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// GWL_EXSTYLE。
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 
-/// 画面 `screen` のデスクトップの長方形 (画面の全体、ウィンドウとクライアントで同じ)。
-///
-/// # 契約
-/// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
-#[must_use]
-pub const fn desktop_rect(screen: Screen) -> Rect {
-    let (right, bottom) = screen.size();
-    Rect { left: 0, top: 0, right, bottom }
-}
+pub use sake_user32_core::monitors::screen_rect as desktop_rect;
 
 /// デスクトップの GetWindowLongA の番号 `index` の値。
 ///

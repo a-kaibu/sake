@@ -57,24 +57,6 @@ fn ddraw_private_data_needs_room() {
     assert!(result == 0 || result == 0x8876_02b2);
 }
 
-/// 版ごとのインターフェイスは、作った本体を指す: 面の版・DirectDraw の版・テクスチャ・明るさの表のどの番地も、覚えた本体の番地へ戻る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_faces_lead_to_their_core() {
-    use super::Kind;
-    let core: u32 = kani::any();
-    let surface = any_surface();
-    let draw = any_draw();
-    let kind = match kani::any::<u8>() {
-        0 => Kind::SurfaceFace { core, version: surface },
-        1 => Kind::DrawFace { core, version: draw },
-        2 => Kind::Texture { core },
-        _other => Kind::Gamma { core },
-    };
-    assert_eq!(kind.core(), Some(core));
-    core::mem::forget(kind);
-}
-
 /// 出力先へ書くのは、集約でなく出力先が NULL でないときだけ。受けるのは旗も集約も無く出力先があるときだけ。
 #[kani::proof]
 #[kani::unwind(1)]

@@ -17,11 +17,13 @@ impl Windows for User {
     }
 }
 
-impl Desk for User {
+impl sake_user32_core::focus::Focused for User {
     fn focus(&self, thread: ThreadId) -> Option<Hwnd> {
         self.queues.get(&thread).and_then(|queue| queue.focus.hwnd())
     }
+}
 
+impl Desk for User {
     fn association(&self, hwnd: Hwnd) -> Option<u32> {
         self.ime_contexts.get(&hwnd).copied()
     }
