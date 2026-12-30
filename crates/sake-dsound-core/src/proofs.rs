@@ -204,3 +204,14 @@ fn dsound_wave_verdicts() {
         assert!(extended.is_some() || head.channels <= 2);
     }
 }
+
+/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dsound_device_query() {
+    use crate::com::{IID_IDIRECTSOUND, IID_IDIRECTSOUND8, device_answers};
+    use crate::object::Version;
+    let iid: [u8; 16] = kani::any();
+    assert_eq!(device_answers(Version::Seven, iid), iid == IID_IDIRECTSOUND);
+    assert_eq!(device_answers(Version::Eight, iid), iid == IID_IDIRECTSOUND || iid == IID_IDIRECTSOUND8);
+}
