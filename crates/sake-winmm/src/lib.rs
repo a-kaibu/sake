@@ -26,7 +26,6 @@ pub mod mmio;
 mod needs;
 pub mod timer;
 mod views;
-mod volume;
 mod waveinfo;
 pub mod wasapi;
 
@@ -69,7 +68,7 @@ pub struct Winmm {
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
     /// プロセスの音の大きさ ([`volume`])。
-    loudness: volume::Loudness,
+    loudness: sake_winmm_core::volume::Loudness,
     /// 音の終端と WASAPI ([`wasapi`])。
     pub audio: wasapi::Audio,
     /// 次の HWAVEOUT。

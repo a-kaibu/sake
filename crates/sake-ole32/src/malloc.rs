@@ -1,43 +1,26 @@
-//! 作業の割り当て器 (ole32 の `CoGetMalloc` と IMalloc、shell32 の `SHGetMalloc` も同じもの)。
-//!
-//! 全て Windows 実機 (guest/shmalloc.golden) で測った。
-//! - CoGetMalloc(1) と SHGetMalloc は S_OK で、何度呼んでも同じ一つの IMalloc を書く。最後のエラーは変えない。
-//! - AddRef と Release はいつも 1 を返す (オブジェクトはプロセスに一つで消えない)。
-//! - Alloc(n) は 8 バイトの境の、プロセスのヒープのブロック (n が 0 でも NULL でない)。GetSize は頼んだ大きさ、NULL は
-//!   0xFFFFFFFF。DidAlloc はそのブロックに 1、NULL に -1、ブロックでない番地 (スタック) に 0。
-//! - Realloc はブロックを伸ばして前の中身を残す。NULL の Realloc は新しいブロック。Free(NULL) と HeapMinimize は何もしない。
-//! - CoTaskMemAlloc と CoTaskMemFree は同じヒープの Alloc と Free (guest/comdsound.golden の alloc・free)。
-//! - 大きさ 0 の Realloc はブロックを解放して NULL (NULL の大きさ 0 は新しい大きさ 0 のブロック)。CoTaskMemRealloc も同じ
-//!   (guest/guidtext.golden の realloc.*・malloc.realloc.*)。
-//! - 取れない大きさの Alloc と Realloc は NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にし、前のブロックは残る
-//!   (guest/guidtext.golden の *.huge)。他はどの関数も最後のエラーを変えない。
+//! 作業の割り当て器の表の行と IMalloc のインターフェイス。処理は [`sake_ole32_core::malloc`]。
 
-use sake::win::portable::ByteSize;
-use sake::guest::Va;
-use sake::win::args::ValueType;
-use sake::win::cases::Ole32Case;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::error::WinError;
-use sake::win::ole32::com::{Interface, S_OK, Slot, com_out};
-use sake::win::Reply;
+use core::fmt::Debug;
+
+use sake::end::End;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::Ole32;
-use sake::end::End;
+use sake::win::ole32::com::{Interface, Slot};
+use sake::win::state;
+use sake::win::step::{Arrived, Ask, Carried, Carry, Keep};
+use sake_ole32_core::malloc::imalloc::{Alloc, DidAlloc, Free, GetSize, Realloc, heap_minimize, malloc_ref};
+use sake_ole32_core::malloc::{CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc};
+use sake_save::Save;
 
-mod imalloc;
-#[cfg(kani)]
-use imalloc::is_malloc;
-use imalloc::{malloc_ref, malloc_release, malloc_alloc, malloc_realloc, malloc_free, malloc_get_size, malloc_did_alloc, malloc_heap_minimize};
-
-#[cfg(kani)]
-mod proofs;
+use crate::needs::{guest, unit};
 
 /// 割り当て器の関数。
 pub static APIS: [Api; 4] = [
-    api!(Ole32, "CoGetMalloc", co_get_malloc),
-    api!(Ole32, "CoTaskMemAlloc", portable co_task_mem_alloc),
-    api!(Ole32, "CoTaskMemFree", portable co_task_mem_free),
-    api!(Ole32, "CoTaskMemRealloc", portable co_task_mem_realloc),
+    api!(Ole32, "CoGetMalloc", narrow step(guest) CoGetMalloc<TheMalloc>),
+    api!(Ole32, "CoTaskMemAlloc", step(unit) CoTaskMemAlloc),
+    api!(Ole32, "CoTaskMemFree", step(unit) CoTaskMemFree),
+    api!(Ole32, "CoTaskMemRealloc", step(unit) CoTaskMemRealloc),
 ];
 
 /// IMalloc (objidl.h の宣言の順)。
@@ -46,61 +29,20 @@ pub static IMALLOC: Interface = Interface {
     name: "IMalloc",
     slots: &[
         Slot::Missing("IMalloc::QueryInterface"),
-        Slot::Api(api!(Ole32, "IMalloc::AddRef", malloc_ref)),
-        Slot::Api(api!(Ole32, "IMalloc::Release", malloc_release)),
-        Slot::Api(api!(Ole32, "IMalloc::Alloc", malloc_alloc)),
-        Slot::Api(api!(Ole32, "IMalloc::Realloc", malloc_realloc)),
-        Slot::Api(api!(Ole32, "IMalloc::Free", malloc_free)),
-        Slot::Api(api!(Ole32, "IMalloc::GetSize", malloc_get_size)),
-        Slot::Api(api!(Ole32, "IMalloc::DidAlloc", malloc_did_alloc)),
-        Slot::Api(api!(Ole32, "IMalloc::HeapMinimize", malloc_heap_minimize)),
+        Slot::Api(api!(Ole32, "IMalloc::AddRef", narrow pure(made) malloc_ref)),
+        Slot::Api(api!(Ole32, "IMalloc::Release", narrow pure(made) malloc_ref)),
+        Slot::Api(api!(Ole32, "IMalloc::Alloc", narrow step(made) Alloc)),
+        Slot::Api(api!(Ole32, "IMalloc::Realloc", narrow step(made) Realloc)),
+        Slot::Api(api!(Ole32, "IMalloc::Free", narrow step(made) Free)),
+        Slot::Api(api!(Ole32, "IMalloc::GetSize", narrow step(made) GetSize)),
+        Slot::Api(api!(Ole32, "IMalloc::DidAlloc", narrow step(made) DidAlloc)),
+        Slot::Api(api!(Ole32, "IMalloc::HeapMinimize", narrow pure(made) heap_minimize)),
     ],
 };
 
-/// CoGetMalloc の dwMemContext に渡す MEMCTX_TASK (他の値は予約で、Windows で測っていない)。
-const MEMCTX_TASK: u32 = 1;
-/// AddRef と Release の答え (guest/shmalloc.golden の ref.*)。
-const MALLOC_REFS: u32 = 1;
-/// GetSize の NULL の答え (guest/shmalloc.golden の size.null)。
-const NULL_SIZE: u32 = u32::MAX;
-
-/// IMalloc::DidAlloc の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Did {
-    /// NULL (-1)。
-    Null,
-    /// この割り当て器のブロック (1)。
-    Ours,
-    /// ブロックでない番地 (0)。
-    Other,
-}
-
-/// DidAlloc の答えの語。
-///
-/// # 契約
-/// - 後: NULL は 0xFFFFFFFF (-1)、ブロックは 1、他は 0 (guest/shmalloc.golden の did.*) @test(sake::guests shmalloc::the_default_host_matches_windows) @kani(ole32_malloc_answers)
-#[must_use]
-pub const fn did_word(did: Did) -> u32 {
-    match did {
-        Did::Null => u32::MAX,
-        Did::Ours => 1,
-        Did::Other => 0,
-    }
-}
-
-/// 番地 `block` と、それがプロセスのヒープの使っているブロックか `ours` からの DidAlloc の答え。
-///
-/// # 契約
-/// - 後: NULL は `Null`、ブロックなら `Ours`、他は `Other` @test(sake::guests shmalloc::the_default_host_matches_windows) @kani(ole32_malloc_answers)
-#[must_use]
-pub const fn did_of(block: u32, ours: bool) -> Did {
-    if block == 0 {
-        Did::Null
-    } else if ours {
-        Did::Ours
-    } else {
-        Did::Other
-    }
+/// 覚えた IMalloc の番地。
+fn made(ctx: &mut Ctx<'_, '_, Ole32>) -> Option<u32> {
+    ctx.dll().malloc
 }
 
 /// プロセスにただ一つの IMalloc の番地 (無ければ作って覚える)。
@@ -119,146 +61,20 @@ pub fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
     Ok(malloc)
 }
 
-/// # 契約
-/// - 拒む: MEMCTX_TASK でない文脈 (Windows で測っていない)、NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: プロセスにただ一つの IMalloc を出力先へ書いて S_OK。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — IMalloc を作った後で書けずに止まる (IMalloc は残る)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ValueType, Va)) -> Result<Reply, End>)]
-fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (ValueType, Va)) -> Result<Reply, End> {
-    const API: &str = "CoGetMalloc";
-    if !task_context(context.0) {
-        return Err(unsupported(API, Ole32Case::OtherMemoryContext));
+/// プロセスにただ一つの IMalloc を頼む。
+#[derive(Clone, Copy, Debug, Default)]
+struct TheMalloc;
+
+impl Ask for TheMalloc {
+    type Reply = u32;
+}
+
+impl Carry<Ole32> for TheMalloc {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Ole32>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(the_malloc(ctx)?, keep))
     }
-    let malloc = the_malloc(ctx)?;
-    com_out(ctx.process(), ctx.env(), API, out.get(), &malloc.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
 
-/// CoTaskMemAlloc — IMalloc::Alloc と同じブロック。
-///
-/// # 契約
-/// - 拒む: ヒープの領域を足す途中の失敗なら `End`
-/// - 後: [`task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ByteSize,)) -> Result<Reply, End>)]
-fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (ByteSize,)) -> Result<Reply, End> {
-    task_block(ctx, size.0)
-}
-
-/// プロセスのヒープから取った `size` バイトのブロックの答え (IMalloc::Alloc と CoTaskMemAlloc、NULL の伸縮)。
-///
-/// # 契約
-/// - 拒む: ヒープの領域を足す途中の失敗なら `End`
-/// - 後: プロセスのヒープの `size` バイトのブロックの [`answered`] @test(sake::guests guidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> Result<Reply, End>)]
-fn task_block(ctx: &mut Ctx<'_, '_, Ole32>, size: u32) -> Result<Reply, End> {
-    let block = ctx.heap_alloc(size)?;
-    answered(ctx, block)
-}
-
-/// 取ったか伸縮したブロック `block` の答え。
-///
-/// # 契約
-/// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: ブロックの先頭で最後のエラーは変えない。取れなければ NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にする @test(sake::guests guidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, Option<u32>) -> Result<Reply, End>)]
-fn answered(ctx: &mut Ctx<'_, '_, Ole32>, block: Option<u32>) -> Result<Reply, End> {
-    match block {
-        Some(start) => Ok(Reply::Return(start)),
-        None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済む IMalloc の頼みに、後からの知らせが届いた"))
     }
-}
-
-/// Realloc のブロックの扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Resizing {
-    /// NULL: 新しいブロックを取る。
-    Fresh,
-    /// 大きさ 0: ブロックを解放して NULL を返す。
-    Free,
-    /// ブロックを伸縮する。
-    Resize,
-}
-
-/// 番地 `block` を大きさ `size` にする Realloc の扱い。
-///
-/// # 契約
-/// - 後: NULL なら大きさによらず `Fresh`、他は大きさ 0 なら `Free`、0 でなければ `Resize` (guest/guidtext.golden の realloc.*) @kani(ole32_resizing)
-const fn resizing(block: u32, size: u32) -> Resizing {
-    match (block, size) {
-        (0, _) => Resizing::Fresh,
-        (_, 0) => Resizing::Free,
-        _ => Resizing::Resize,
-    }
-}
-
-/// 割り当て器のブロック `block` を `size` バイトにする (IMalloc::Realloc と CoTaskMemRealloc)。
-///
-/// # 契約
-/// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
-/// - 後: [`resizing`] の扱い。伸縮はブロックを `size` バイトへ (動けば前の中身を写して) 変えた先頭で、取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY で前のブロックは残る。他は最後のエラーを変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
-fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32, size: u32) -> Result<Reply, End> {
-    match resizing(block, size) {
-        Resizing::Fresh => task_block(ctx, size),
-        Resizing::Free => free_task_block(ctx, api, block),
-        Resizing::Resize => {
-            if ctx.heap_size(block).is_none() {
-                return Err(unsupported(api, Ole32Case::NotHeapBlock));
-            }
-            let moved = ctx.heap_resize(sake_geom::Span { start: block, len: size })?;
-            answered(ctx, moved)
-        }
-    }
-}
-
-/// CoTaskMemRealloc — IMalloc::Realloc と同じ。
-///
-/// # 契約
-/// - 拒む: [`resize_task_block`] の拒むもの
-/// - 後: [`resize_task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`resize_task_block`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, ByteSize)) -> Result<Reply, End>)]
-fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, ByteSize)) -> Result<Reply, End> {
-    resize_task_block(ctx, "CoTaskMemRealloc", block.get(), size.0)
-}
-
-/// CoTaskMemFree — IMalloc::Free と同じ。
-///
-/// # 契約
-/// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
-/// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
-fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (Va,)) -> Result<Reply, End> {
-    free_task_block(ctx, "CoTaskMemFree", block.get())
-}
-
-/// 割り当て器のブロック `block` を返す (IMalloc::Free と CoTaskMemFree)。
-///
-/// # 契約
-/// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
-/// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Reply, End>)]
-pub(crate) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
-    let freed = block != 0 && ctx.heap_free(block);
-    freed_or_null(block, freed).map_err(|case| unsupported(api, case))?;
-    Ok(Reply::Return(0))
-}
-
-/// 番地 `block` の解放を受けるか (`freed` はヒープのブロックとして解放できたか)。
-///
-/// # 契約
-/// - 拒む: NULL でなく、ブロックとして解放できなかった番地は `NotHeapBlock`
-/// - 後: NULL か、解放できたブロックなら `Ok` @kani(ole32_task_free)
-const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
-    if block == 0 || freed { Ok(()) } else { Err(Ole32Case::NotHeapBlock) }
-}
-
-/// CoGetMalloc の文脈 `context` が Windows で測った MEMCTX_TASK か。
-///
-/// # 契約
-/// - 後: `context` が 1 なら真 @kani(ole32_malloc_gate)
-const fn task_context(context: u32) -> bool {
-    context == MEMCTX_TASK
 }
