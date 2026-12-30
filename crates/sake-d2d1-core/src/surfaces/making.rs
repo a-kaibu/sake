@@ -13,7 +13,7 @@ use crate::surface::{Asked, Surface, TARGET, judge};
 const DRAWN: Format = Format { code: BGRA, alpha: PREMULTIPLIED };
 
 /// 出力先 `out` に書いて S_OK。
-fn written(surfacing: &mut Surfacing<'_>, out: u32, word: u32) -> Stepped {
+pub(super) fn written(surfacing: &mut Surfacing<'_>, out: u32, word: u32) -> Stepped {
     put(&mut surfacing.guest, Va::new(out), &[word])?;
     done(S_OK)
 }
