@@ -12,17 +12,15 @@ use self::describing::{shape};
 pub(super) use self::describing::{open, close, describe, describe_tag};
 mod adding;
 use self::adding::{acm_driver_add_a, acm_driver_add_w, acm_driver_remove};
-mod registry;
 mod flow;
 mod heads;
 mod manage;
 pub mod run;
 
-use sake_msacm32_core::host::{Installed, Serial};
-
 use super::Msacm32;
-pub(super) use sake_msacm32_core::state::{Added, OpenOwn, OwnFlow, Tag};
-use super::driver::Place;
+pub(super) use sake_msacm32_core::state::{Added, Candidate, OpenOwn, OwnFlow, Tag};
+pub(super) use sake_msacm32_core::state::handles::{Pair, Pick, Want};
+use sake_msacm32_core::script::Whom;
 use super::stream::Buffers;
 use sake::end::End;
 use sake::win::Reply;
@@ -30,13 +28,12 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::leaf::Departure;
 
-use self::flow::{Beginning, Begun, Candidate};
+use self::flow::{Beginning, Begun};
 pub(super) use self::flow::{FLAGS, GIVEN, KEPT, ROOM};
 pub(super) use self::heads::{convert, end, prepare, size, unprepare};
 use self::manage::{SUPPORT_CONVERTER, Suggestion};
 pub(super) use self::run::Refreshed;
 use self::run::{Operation, start};
-use sake_msacm32_core::script::Whom;
 
 /// 駆動部を足す関数と外す関数。
 pub static APIS: [Api; 3] = [
@@ -62,35 +59,6 @@ const ERROR: u32 = 1;
 /// 元の種類を PCM に決めて勧めを聞く旗 (ACM_FORMATSUGGESTF_WFORMATTAG)。
 const SUGGEST_TAG: u32 = 0x0001_0000;
 
-/// 番号 `serial` の駆動部の HACMDRIVERID。
-///
-/// # 契約
-/// - 拒む: 32 ビットで表せなければ `None`
-/// - 後: Windows に入っている駆動部の後ろの番号のハンドル @test(sake::guests acmuser::the_default_host_matches_windows)
-fn id(serial: u32) -> Option<u32> {
-    Installed(Place::count()).id(Serial(serial))
-}
-
-/// 種類の説明を答える駆動部。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Pick {
-    /// 足した駆動部。
-    Own(Whom),
-    /// Windows に入っている駆動部か、無い。
-    Other,
-}
-
-/// ハンドルの後ろの、足した駆動部の説明。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Facts {
-    /// fdwSupport。
-    pub(super) support: u32,
-    /// 形式の最も大きいバイト数。
-    pub(super) largest: u32,
-    /// 優先の順位。
-    pub(super) priority: u32,
-}
-
 /// 並びを確かめる。確かめた後の `then` を続ける。
 ///
 /// # 契約
@@ -99,7 +67,7 @@ pub(super) struct Facts {
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Refreshed) -> Result<Option<Reply>, End>)]
 pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, then: Refreshed) -> Result<Option<Reply>, End> {
-    let state = ctx.dll_mut();
+    let state = &mut ctx.dll_mut().handles;
     if state.globals.len() < MOST_GLOBALS {
         return Ok(None);
     }
@@ -116,7 +84,7 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, then: Refreshed) -> Result
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Departure) -> Result<Reply, End>)]
 pub(crate) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, departure: Departure) -> Result<Reply, End> {
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let globals = if state.globals.len() < MOST_GLOBALS { state.roster(true) } else { Vec::new() };
     let everyone = state.roster(false).into_iter().chain(globals).map(|(_, added)| added.whom).collect();
     start(ctx, Operation::Leave { everyone, departure })

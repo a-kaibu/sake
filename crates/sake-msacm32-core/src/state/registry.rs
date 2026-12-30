@@ -1,17 +1,21 @@
-//! プロセスの足したドライバと開いた自前の変換の表の引き方。
+//! 足したドライバと開いた自前の変換の表の引き方。
 
-use sake_msacm32_core::host::{Installed, Object, Serial};
 use sake_num::{Absent, OrAbsent as _};
-use super::super::Msacm32;
-use super::super::driver::Place;
-use super::*;
 
-impl Msacm32 {
+use super::handles::{Handles, OwnFacts, Pair, Pick, Want, id};
+use super::Added;
+use crate::builtin::Place;
+use crate::host::{Installed, Object, Serial};
+use crate::script::Whom;
+use super::Candidate;
+
+impl Handles {
     /// 全てのプロセスの駆動部か (`global`)、このプロセスだけの駆動部。
     ///
     /// # 契約
-    /// - 後: 並びの順。このプロセスだけの駆動部は新しいものが先 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn roster(&self, global: bool) -> Vec<(u32, &Added)> {
+    /// - 後: 並びの順。このプロセスだけの駆動部は新しいものが先 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn roster(&self, global: bool) -> Vec<(u32, &Added)> {
         let mut found = Vec::new();
         if global {
             for serial in &self.globals {
@@ -32,9 +36,9 @@ impl Msacm32 {
     /// 足した駆動部 `added` を、番号 `serial` で並びに入れる。
     ///
     /// # 契約
-    /// - 後: 全てのプロセスの駆動部なら、その並びの終わりに入る @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: 全てのプロセスの駆動部なら、その並びの終わりに入る @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32, Added))]
-    pub(super) fn enlist(&mut self, serial: u32, added: Added) {
+    pub fn enlist(&mut self, serial: u32, added: Added) {
         if added.global {
             self.globals.push(serial);
         }
@@ -44,9 +48,9 @@ impl Msacm32 {
     /// 番号 `serial` の駆動部を並びから除く。
     ///
     /// # 契約
-    /// - 後: 表と並びのどちらにも無い @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: 表と並びのどちらにも無い @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32))]
-    pub(super) fn dismiss(&mut self, serial: u32) {
+    pub fn dismiss(&mut self, serial: u32) {
         self.added.remove(&serial);
         self.globals.retain(|kept| *kept != serial);
     }
@@ -54,16 +58,18 @@ impl Msacm32 {
     /// プロセスの終わりに片付けの知らせを送る駆動部が残っているか。
     ///
     /// # 契約
-    /// - 後: 足して外していない駆動部があれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(crate) const fn keeps_drivers(&self) -> bool {
+    /// - 後: 足して外していない駆動部があれば真 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn keeps_drivers(&self) -> bool {
         !self.added.is_empty()
     }
 
     /// 足した駆動部の HACMDRIVERID と fdwSupport。
     ///
     /// # 契約
-    /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(crate) fn own_ids(&self, global: bool) -> Vec<(u32, u32)> {
+    /// - 後: 種類 (`global`) の中の並びの順 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_ids(&self, global: bool) -> Vec<(u32, u32)> {
         self.roster(global).into_iter().filter_map(|(serial, added)| id(serial).map(|id| (id, added.support))).collect()
     }
 
@@ -71,8 +77,9 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 拒む: 足していないか、外したなら `None`
-    /// - 後: 足した順の番号 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn own_listed(&self, handle: u32) -> Option<u32> {
+    /// - 後: 足した順の番号 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_listed(&self, handle: u32) -> Option<u32> {
         let Serial(serial) = Installed(Place::count()).serial(handle)?;
         self.added.contains_key(&serial).then_some(serial)
     }
@@ -81,8 +88,9 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 拒む: 足した駆動部のハンドルでなければ `None`
-    /// - 後: 足した順の番号 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn own_behind(&self, object: u32) -> Option<u32> {
+    /// - 後: 足した順の番号 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_behind(&self, object: u32) -> Option<u32> {
         let open = self.opened_own.get(&object).map(|open| open.serial);
         let flow = self.flows.get(&object).map(|flow| flow.begun.serial);
         self.own_listed(object).or(open).or(flow)
@@ -92,8 +100,9 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 拒む: 足した駆動部のハンドルでなければ `None`
-    /// - 後: 足したときに渡した HACMDRIVERID @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(crate) fn own_id(&self, object: u32) -> Option<u32> {
+    /// - 後: 足したときに渡した HACMDRIVERID @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_id(&self, object: u32) -> Option<u32> {
         id(self.own_behind(object)?)
     }
 
@@ -101,8 +110,9 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 拒む: 足した駆動部のハンドルでなければ `None`
-    /// - 後: 表の駆動部 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn own_named(&self, handle: u32) -> Option<&Added> {
+    /// - 後: 表の駆動部 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_named(&self, handle: u32) -> Option<&Added> {
         let open = self.opened_own.get(&handle).map(|open| open.serial);
         self.added.get(&self.own_listed(handle).or(open)?)
     }
@@ -111,8 +121,9 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 拒む: 足した駆動部のハンドルでなければ `None`
-    /// - 後: このプロセスだけの駆動部の順位は 0、全てのプロセスの駆動部は Windows の駆動部の後ろの順位 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(crate) fn own_facts(&self, object: u32) -> Option<Facts> {
+    /// - 後: このプロセスだけの駆動部の順位は 0、全てのプロセスの駆動部は Windows の駆動部の後ろの順位 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_facts(&self, object: u32) -> Option<OwnFacts> {
         let serial = self.own_behind(object)?;
         let added = self.added.get(&serial)?;
         let mut priority = 0;
@@ -125,23 +136,25 @@ impl Msacm32 {
                 }
             }
         }
-        Some(Facts { support: added.support, largest: added.size(None).absent_default(Absent::Unset), priority })
+        Some(OwnFacts { support: added.support, largest: added.size(None).absent_default(Absent::Unset), priority })
     }
 
     /// 足した駆動部だけの、種類 `tag` の形式の最も大きいバイト数。
     ///
     /// # 契約
     /// - 拒む: 扱う駆動部が無ければ `None`
-    /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(crate) fn own_largest(&self, tag: Option<u32>) -> Option<u32> {
+    /// - 後: cbFormatSize の最も大きいもの @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_largest(&self, tag: Option<u32>) -> Option<u32> {
         self.added.values().filter_map(|added| added.size(tag)).max()
     }
 
     /// 全ての駆動部から種類 `tag` を探すときに説明を聞く駆動部。
     ///
     /// # 契約
-    /// - 後: 並びの中で終わりの、その種類を扱う駆動部 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn describer(&self, tag: u32) -> Pick {
+    /// - 後: 並びの中で終わりの、その種類を扱う駆動部 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn describer(&self, tag: u32) -> Pick {
         let last = |global: bool| self.roster(global).into_iter().rev().find(|(_, added)| added.handles(tag)).map(|(_, added)| added.whom);
         if let Some(whom) = last(true) {
             return Pick::Own(whom);
@@ -155,8 +168,9 @@ impl Msacm32 {
     /// 全ての駆動部から、種類 `tag` (0 ならどれでも) の最も大きい形式を答える駆動部。
     ///
     /// # 契約
-    /// - 後: 並びの中で初めの、最も大きい形式の駆動部 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn largest_describer(&self, tag: u32) -> Pick {
+    /// - 後: 並びの中で初めの、最も大きい形式の駆動部 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn largest_describer(&self, tag: u32) -> Pick {
         let asked = (tag != 0).then_some(tag);
         let (mut pick, mut most) = (Pick::Other, None);
         for (_, added) in self.roster(false) {
@@ -181,8 +195,9 @@ impl Msacm32 {
     /// 元 `from` と先 `to` の両方を扱う駆動部。
     ///
     /// # 契約
-    /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn both(&self, global: bool, from: u32, to: Option<u32>) -> Vec<(u32, Whom)> {
+    /// - 後: 種類 (`global`) の中の並びの順 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn both(&self, global: bool, Pair { from, to }: Pair) -> Vec<(u32, Whom)> {
         let mut found = Vec::new();
         for (serial, added) in self.roster(global) {
             if added.handles(from) && to.is_none_or(|to| added.handles(to)) {
@@ -195,8 +210,9 @@ impl Msacm32 {
     /// 種類 `tag` の形式を `kind` (ACMDRIVERDETAILS_SUPPORTF_CODEC か CONVERTER) で変換するという駆動部。
     ///
     /// # 契約
-    /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn openers(&self, global: bool, tag: u32, kind: u32) -> Vec<Candidate> {
+    /// - 後: 種類 (`global`) の中の並びの順 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn openers(&self, global: bool, Want { tag, kind }: Want) -> Vec<Candidate> {
         let mut found = Vec::new();
         for (serial, added) in self.roster(global) {
             if added.support & kind != 0 && added.handles(tag) {
@@ -210,32 +226,30 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 拒む: 32 ビットで表せなければ `None`
-    /// - 後: まだ渡していないハンドル @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: まだ渡していないハンドル @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
-    pub(crate) fn issue_open(&mut self) -> Option<u32> {
+    pub fn issue_open(&mut self) -> Option<u32> {
         let handle = Object::Open.handle(self.made)?;
         self.made = self.made.saturating_add(1);
         Some(handle)
     }
-}
 
-impl Msacm32 {
     /// 足した全ての駆動部の受け手。
     ///
     /// # 契約
-    /// - 後: 並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn everyone(&self) -> Vec<Whom> {
+    /// - 後: 並びの順 @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn everyone(&self) -> Vec<Whom> {
         self.roster(false).into_iter().chain(self.roster(true)).map(|(_, added)| added.whom).collect()
     }
-}
 
-impl Msacm32 {
     /// 開いた HACMDRIVER `handle` の、足した駆動部の、足したときの受け手。
     ///
     /// # 契約
     /// - 拒む: 足した駆動部を開いたハンドルでなければ `None`
-    /// - 後: 形式の種類の説明は、開いたときでなく足したときの dwDriverId で聞く @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(super) fn own_opened(&self, handle: u32) -> Option<Whom> {
+    /// - 後: 形式の種類の説明は、開いたときでなく足したときの dwDriverId で聞く @test(prop_the_registry_follows_its_model) @test(sake::guests acmuser::the_default_host_matches_windows)
+    #[must_use]
+    pub fn own_opened(&self, handle: u32) -> Option<Whom> {
         let serial = self.opened_own.get(&handle)?.serial;
         self.added.get(&serial).map(|added| added.whom)
     }

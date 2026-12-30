@@ -114,7 +114,7 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
     if query == Query::Tag && tag == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let driver = state.opened(handle.0);
     if driver.is_none() && (handle.0 != 0 || query == Query::Index) && !state.opened_own.contains_key(&handle.0) {
         return Ok(Reply::Return(INVALHANDLE));

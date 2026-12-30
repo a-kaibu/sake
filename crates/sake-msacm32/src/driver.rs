@@ -8,6 +8,7 @@ mod calls;
 use self::calls::{acm_get_version, acm_driver_enum, acm_driver_id, acm_driver_open, acm_driver_close};
 pub(super) use self::calls::{listed, returned};
 use super::Msacm32;
+pub(super) use sake_msacm32_core::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 pub(super) use sake_msacm32_core::builtin::{AcmDriver, Place, SUPPORT_CODEC, VERSION, every, searched};
 use sake_msacm32_core::host::{Block, Offset};
 use sake::end::End;
@@ -27,53 +28,9 @@ pub static APIS: [Api; 5] = [
     api!(Msacm32, "acmGetVersion", acm_get_version),
 ];
 
-/// MMSYSERR_NOERROR。
-pub(super) const NOERROR: u32 = 0;
-/// MMSYSERR_INVALHANDLE。
-pub(super) const INVALHANDLE: u32 = 5;
-/// MMSYSERR_INVALPARAM。
-pub(super) const INVALPARAM: u32 = 11;
-/// ACMERR_NOTPOSSIBLE。
-pub(super) const NOTPOSSIBLE: u32 = 512;
-/// MMSYSERR_INVALFLAG。
-pub(super) const INVALFLAG: u32 = 10;
-/// MMSYSERR_NODRIVER。
-pub(super) const NODRIVER: u32 = 6;
-/// MMSYSERR_NOTSUPPORTED。
-pub(super) const NOTSUPPORTED: u32 = 8;
 /// acmDriverEnum の旗: ACM_DRIVERENUMF_NOLOCAL と ACM_DRIVERENUMF_DISABLED。
 const ENUM_NO_LOCAL: u32 = 0x4000_0000;
 const ENUM_DISABLED: u32 = 0x8000_0000;
-impl Msacm32 {
-    /// 開いている HACMDRIVER `handle` の駆動部。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None`
-    /// - 後: 表の駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
-    pub(super) fn opened(&self, handle: u32) -> Option<&'static AcmDriver> {
-        self.open.get(&handle).and_then(|place| place.driver())
-    }
-
-    /// 説明を聞ける HACMDRIVERID か HACMDRIVER `handle` の駆動部。
-    ///
-    /// # 契約
-    /// - 拒む: 渡していないか閉じたハンドルなら `None`
-    /// - 後: 表の駆動部 @test(sake::guests acmedge::the_default_host_matches_windows)
-    pub(super) fn named(&self, handle: u32) -> Option<&'static AcmDriver> {
-        Place::listed(handle).and_then(Place::driver).or_else(|| self.opened(handle))
-    }
-
-    /// HACMDRIVERID か HACMDRIVER か HACMSTREAM `object` の駆動部。
-    ///
-    /// # 契約
-    /// - 拒む: 渡していないか閉じたハンドルなら `None`
-    /// - 後: 流れは変換している駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
-    fn behind(&self, object: u32) -> Option<Place> {
-        let open = self.open.get(&object).copied();
-        Place::listed(object).or(open).or_else(|| self.streams.get(&object).map(|stream| stream.place))
-    }
-}
-
 /// 駆動部 `driver` を使うと最後のエラーが 0 になるなら、0 にする。
 ///
 /// # 契約
@@ -94,7 +51,7 @@ pub(super) fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver) -> Resul
 /// - 後: 初めてなら最後のエラーは 0、二度目からは何も変えない @test(sake::guests acmadmin::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>) -> Result<(), End>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, Msacm32>) -> Result<(), End> {
-    if !std::mem::replace(&mut ctx.dll_mut().loaded, true) {
+    if !std::mem::replace(&mut ctx.dll_mut().handles.loaded, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
