@@ -111,7 +111,9 @@ pub(super) fn get_attributes(ctx: &mut Ctx<'_, '_, Shell32>, (this, mask, out): 
     if let Kind::Node(node) = &mut kind {
         node.hidden |= hidden_below(ctx, API, this.0)?;
     }
-    let full = core::attributes(&item, kind).ok_or(unsupported(API, Shell32Case::UnmeasuredExtension))?;
+    let Some(full) = core::attributes(&item, kind) else {
+        return Err(unsupported(API, Shell32Case::UnmeasuredExtension).into());
+    };
     let (result, found) = core::answer(full, core::Mask(mask.0));
     put(ctx, out, &found.to_le_bytes(), Reply::Return(result))
 }
@@ -130,7 +132,9 @@ pub(super) fn compare(ctx: &mut Ctx<'_, '_, Shell32>, (this, other, hint, out): 
         return Err(unsupported(API, Shell32Case::NullItemOutput));
     }
     let hint = Hint::of(hint.0).ok_or(unsupported(API, Shell32Case::UnmeasuredItemOrder))?;
-    let (order, result) = core::order(&item, &other, hint, sake::host::fold_unit).ok_or(unsupported(API, Shell32Case::UnmeasuredItemOrder))?;
+    let Some((order, result)) = core::order(&item, &other, hint, sake::host::fold_unit) else {
+        return Err(unsupported(API, Shell32Case::UnmeasuredItemOrder).into());
+    };
     put(ctx, out, &order.to_le_bytes(), Reply::Return(result))
 }
 
