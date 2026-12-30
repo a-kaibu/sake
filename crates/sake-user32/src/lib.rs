@@ -112,6 +112,7 @@ pub(crate) mod bytemap;
 mod notices;
 mod rawinput;
 mod touch;
+mod inputask;
 pub(crate) mod charstep;
 pub(crate) mod chartype;
 pub(crate) mod inherited;

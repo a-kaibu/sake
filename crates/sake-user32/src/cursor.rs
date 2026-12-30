@@ -31,7 +31,7 @@ pub static APIS: [Api; 6] = [
     row!(User32, "DestroyCursor", portable destroy_cursor),
     row!(User32, "GetCursor", get_cursor),
     row!(User32, "SetCursor", portable set_cursor, crate::frame::FirstUse::CALLED),
-    row!(User32, "PtInRect", pt_in_rect),
+    row!(User32, "PtInRect", narrow pure(crate::inputask::guest) sake_user32_core::inputask::pt_in_rect, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// カーソルのハンドル。
@@ -486,18 +486,4 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32
     }
     let previous = ctx.dll_mut().cursors.select(at.thread, next);
     Ok(previous.map(|cursor| cursor.0).absent(Absent::Unset, 0))
-}
-
-/// 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Coord, Coord)) -> Result<Reply, End>)]
-fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (Va, Coord, Coord)) -> Result<Reply, End> {
-    if rect.get() == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let area = match ctx.read_or_raise::<super::Rect>(rect)? {
-        Ok(rect) => rect,
-        Err(reply) => return Ok(reply),
-    };
-    let point = super::Point { x: x.0, y: y.0 };
-    Ok(Reply::Return(u32::from(area.contains(point))))
 }

@@ -8,8 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::{Absent, OrAbsent};
-use sake::win::args::{ShowCommand, VirtualKey};
+use sake::win::args::ShowCommand;
 use crate::{cases::User32Case, input::cases::InputCase};
 use sake::win::ctx::Ctx;
 use sake::win::portable::MsgAt;
@@ -387,21 +386,7 @@ pub(crate) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
 
 pub(crate) use sake_user32_core::dialog::end::OTHER_APP_WINDOW;
 
-/// 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey,)) -> Result<Reply, End>)]
-pub(crate) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKey,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let vk = u8::try_from(vk.0).map_err(|_| unsupported("GetKeyState", InputCase::VirtualKeyAbove255))?;
-    let value = ctx.dll().queues.get(&at.thread).map(|queue| queue.keys.key_state(Vk(vk))).absent(Absent::NotFound, 0);
-    Ok(Reply::Return(value))
-}
 
-/// 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す。
-#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey,)) -> Result<Reply, End>)]
-pub(crate) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKey,)) -> Result<Reply, End> {
-    let vk = u8::try_from(vk.0).map_err(|_| unsupported("GetAsyncKeyState", InputCase::VirtualKeyAbove255))?;
-    Ok(Reply::Return(ctx.dll_mut().desktop.keys.async_state(Vk(vk))))
-}
 
 /// # 契約
 /// - 拒む: [`translate`] の拒むもの。MSG を読めなければ access violation
@@ -451,4 +436,3 @@ pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed @ Message { message, 
     }
     Ok(TRUE)
 }
-
