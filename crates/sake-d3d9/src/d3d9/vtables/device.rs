@@ -7,9 +7,9 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
     module: sake::win::api::Dll::D3d9,
     name: "IDirect3DDevice9",
     slots: &[
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::AddRef", add_ref)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::QueryInterface", pure(calling) query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::AddRef", pure(calling) add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::Release", step(calling) Releasing<LetGo>)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::TestCooperativeLevel", test_cooperative_level)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetAvailableTextureMem", get_available_texture_mem)),
         Slot::Missing("IDirect3DDevice9::EvictManagedResources"),

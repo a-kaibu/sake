@@ -10,3 +10,5 @@ extern crate flux_core;
 pub mod common;
 pub mod d3d8;
 pub mod d3d9;
+#[cfg(test)]
+mod testing;
