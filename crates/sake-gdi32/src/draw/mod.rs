@@ -52,7 +52,7 @@ use self::trace::*;
 
 use crate::colorref::ColorRef;
 use sake_gdi32_core::canvas;
-use sake_gdi32_core::drawing::{self, patch, rop_code};
+use sake_gdi32_core::drawing;
 use sake::win::args::Hdc;
 pub(super) use sake_gdi32_core::canvas::{Pixels, Target};
 use sake::win::step::Halt;
@@ -64,7 +64,7 @@ use sake::win::abi::{self, Guest};
 pub(super) use super::api::dc_ref_of;
 use sake_gdi32_core::paint::{Points, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
-use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw, uses_pattern, uses_source};
+use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw};
 use sake_gdi32_core::brushing::{self, pattern};
 pub(super) use sake_gdi32_core::brushing::Pattern;
 use self::sink::{Canvas, Sink, sink};
@@ -120,9 +120,7 @@ pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u
 /// # 契約
 /// - 後: メモリ DC で、選んでいるビットマップが装置のビットマップでも DIB セクションでもなければ `true`。DC でなければ `false` @test(sake::guests bmpmake::the_default_host_matches_windows)
 pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
-    let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
-    let Surface::Bitmap(bitmap) = dc.surface() else { return false };
-    !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(_))) && gdi.dib_of(dc).is_none()
+    drawing::transfer::selects_default_bitmap(gdi, Hdc(handle))
 }
 
 /// 論理の点と大きさの装置の矩形 ([`signed_area`])。

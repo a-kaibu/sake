@@ -17,17 +17,3 @@ fn gdi_point_counts() {
         None => assert!(counts[0] < 2 || counts[1] < 2 || counts[2] < 2),
     }
 }
-
-/// 伸縮する転送 (StretchBlt・PlgBlt) の始めの答え: 任意の DC と大きさで、NULL の DC は FALSE、0 か負の大きさは TRUE、他は転送する。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_nothing_to_stretch() {
-    let (dc, width, height): (u32, i32, i32) = kani::any();
-    let answer = super::blit::nothing_to_stretch(dc, width.cast_unsigned(), height.cast_unsigned());
-    let transferring = dc != 0 && width > 0 && height > 0;
-    match answer {
-        Some(Reply::Return(value)) => assert!(!transferring && value == u32::from(dc != 0)),
-        None => assert!(transferring),
-        Some(_) => unreachable!(),
-    }
-}
