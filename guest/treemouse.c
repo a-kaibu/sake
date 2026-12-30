@@ -426,14 +426,15 @@ static void scrolls(HWND parent) {
 
 /* キーの操作が親へ知らせる UI の状態 (WM_CHANGEUISTATE) を、キーと今の状態ごとに調べる。 */
 static void cues(HWND parent) {
-    static const UINT keys[14] = {0x28u, 0x28u, 0x26u, 0x09u, 0x1Bu, 0x41u, 0x20u, 0x10u, 0x12u, 0x25u, 0x11u, 0x79u, 0x14u, 0x2Du};
+    /* VK_F10 は離したときに親の既定の手続きがメニューを開いて待つので、入れない。 */
+        static const UINT keys[13] = {0x28u, 0x28u, 0x26u, 0x09u, 0x1Bu, 0x41u, 0x20u, 0x10u, 0x12u, 0x25u, 0x11u, 0x14u, 0x2Du};
     int round;
     for (round = 0; round < 2; round++) {
         int at;
         open(parent, 0x0007u);
         SetFocus(tree);
         pump();
-        for (at = 0; at < 14; at++) {
+        for (at = 0; at < 13; at++) {
             put("cue:");
             field("round", (DWORD)round);
             field("key", keys[at]);
