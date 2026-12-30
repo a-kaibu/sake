@@ -7,7 +7,7 @@ use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
 use sake_save::Save;
 use super::D2d1;
 use super::object::{Body, Object, answering, create, given, hand_over, maker, stranger};
-use sake::end::{Broken, End};
+use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::series::{Method, methods};
@@ -48,11 +48,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: どのビットも変えない @kani(d2d_values_are_kept)
 pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
-}
-
-/// 並びの長さ `len` の語。
-pub(super) fn length(len: usize) -> Result<u32, End> {
-    u32::try_from(len).map_err(|_| End::Broken(Broken::State("Direct2D の並びが 32 ビットの数より長い")))
 }
 
 /// 番地 `addr` からの `count` 個の語。

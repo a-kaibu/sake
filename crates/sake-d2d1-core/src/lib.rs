@@ -20,6 +20,7 @@ pub mod interfaces;
 pub mod layer;
 pub mod places;
 pub mod query;
+pub mod settings;
 pub mod sink;
 pub mod state;
 pub mod stops;

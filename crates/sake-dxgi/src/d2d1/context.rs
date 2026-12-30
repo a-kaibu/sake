@@ -6,16 +6,15 @@
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::device::device;
-use super::factory::{DPI, answer};
+use super::factory::DPI;
 use super::form::Format;
-use super::object::{Object, Thing, create, given, hand_over, thing};
-use super::target::{Place, Target, change, target};
+use super::object::{Object, Thing, create, given};
+use super::target::{Place, Target};
 use sake::end::End;
-use sake_d2d1_core::query::Controls;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, EnumNumber, Flags};
+use sake::win::args::{ComObject, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 
@@ -38,93 +37,4 @@ pub(super) fn create_device_context(ctx: &mut Ctx<'_, '_, D2d1>, (this, options,
     let made = Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2]);
     let made = create(ctx, API, Object::Owned(this.0, Thing::Target(Box::new(made))))?;
     Ok(Reply::after(ctx.write_or_raise(out, &made.to_le_bytes())?, Reply::Return(S_OK)))
-}
-
-/// ID2D1DeviceContext::GetDevice。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の出力先なら `End`
-/// - 後: 属する装置の参照を一つ増やしてポインタを書く @test(sake::guests d2dcontext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DeviceContext::GetDevice";
-    given(API, &[out])?;
-    target(ctx.dll(), API, this.0)?;
-    let owner = thing(ctx.dll(), API, this.0)?.0;
-    hand_over(ctx, API, owner, out, Reply::Return(0))
-}
-
-/// ID2D1DeviceContext::GetTarget。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の出力先なら `End`
-/// - 後: 描く先のビットマップの参照を一つ増やしてポインタを書く。描く先の無い文脈は NULL を書く @test(sake::guests d2dunset::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DeviceContext::GetTarget";
-    given(API, &[out])?;
-    match super::target::target(ctx.dll(), API, this.0)?.place.bitmap() {
-        Some(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(0)),
-        None => answer(ctx, API, out, &[0]),
-    }
-}
-
-/// ID2D1DeviceContext::GetRenderingControls。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
-/// - 後: 描き方の三つの数を書く。初めは決めていない精度と、1024 x 1024 画素の升 @test(sake::guests d2dcontext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_rendering_controls(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DeviceContext::GetRenderingControls";
-    let Controls { precision, width, height } = target(ctx.dll(), API, this.0)?.controls;
-    answer(ctx, API, out, &[precision, width, height])
-}
-
-/// ID2D1DeviceContext::SetPrimitiveBlend。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 混ぜ方は [`Modes::blending`] @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
-pub(super) fn set_primitive_blend(ctx: &mut Ctx<'_, '_, D2d1>, (this, blend): (ComObject, EnumNumber)) -> Result<Reply, End> {
-    let target = change(ctx, "ID2D1DeviceContext::SetPrimitiveBlend", this.0)?;
-    target.modes = target.modes.blending(blend.0);
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1DeviceContext::GetPrimitiveBlend。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 混ぜ方 @test(sake::guests d2dcontext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_primitive_blend(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let [blend, _] = target(ctx.dll(), "ID2D1DeviceContext::GetPrimitiveBlend", this.0)?.modes.numbers();
-    Ok(Reply::Return(blend))
-}
-
-/// ID2D1DeviceContext::SetUnitMode。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 長さの単位は [`Modes::measuring`] @test(sake::guests d2dcontext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
-pub(super) fn set_unit_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, unit): (ComObject, EnumNumber)) -> Result<Reply, End> {
-    let target = change(ctx, "ID2D1DeviceContext::SetUnitMode", this.0)?;
-    target.modes = target.modes.measuring(unit.0);
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1DeviceContext::GetUnitMode。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 長さの単位 @test(sake::guests d2dcontext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_unit_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let [_, unit] = target(ctx.dll(), "ID2D1DeviceContext::GetUnitMode", this.0)?.modes.numbers();
-    Ok(Reply::Return(unit))
 }
