@@ -1,7 +1,6 @@
 //! GDI の領域の表の行。処理は [`sake_gdi32_core::regions`]。
 
-use sake::end::End;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 
@@ -10,7 +9,6 @@ pub use sake_gdi32_core::regions::make::Shaping;
 use sake_gdi32_core::regions::query::Asking;
 use sake_gdi32_core::regions::{make, query};
 
-use crate::cases::Gdi32Case;
 use crate::mapping::bits;
 use crate::surface::Held;
 use crate::{Gdi, Hgdi, Object};
@@ -37,11 +35,6 @@ pub static APIS: [Api; 16] = [
     api!(Gdi32, "CreatePolyPolygonRgn", pure(shaping) make::create_poly_polygon_rgn),
     api!(Gdi32, "ExtCreateRegion", pure(shaping) make::ext_create_region),
 ];
-
-/// 領域のオブジェクトを登録する (パスから作る領域)。
-pub(super) fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: impl Into<Held>) -> Result<u32, End> {
-    Ok(ctx.dll_mut().insert(Object::Region(region.into())).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
-}
 
 /// 領域のオブジェクトの表。
 fn table<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Regions {
