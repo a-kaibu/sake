@@ -5,70 +5,49 @@
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
 //! (guest/folders.golden)。
 
-pub mod security;
 pub mod tree;
-
-#[cfg(kani)]
-mod proofs;
 
 #[cfg(test)]
 mod tests;
 
 pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
-use sake::host::{FoldedPath, Change, Create, HostPath, OpenHow, StorageError};
+use sake::host::{FoldedPath, Change, HostPath};
 use sake::win::ctx::Ctx;
-use sake::svc::stamps::Entry;
-use sake::win::kernel32::look::{Kind, marks_of_name};
 use sake::win::portable::SecurityIn;
-use sake::win::kernel32::{Kernel32, notify};
-use crate::mapping::backed::follow_move;
-use sake_advapi32_core::inherit::Node;
-use crate::secured::Doing;
+use sake::win::kernel32::Kernel32;
+use sake::win::kernel32::changing::changing as changing_view;
+use sake::win::step;
+use sake_winfiles::changing::{self, create_directory_a, create_directory_w, delete_file_a, delete_file_w, remove_directory_a, remove_directory_w};
+use sake_winfiles::changing::current::{set_current_directory_a, set_current_directory_w};
 use sake::win::cases::Kernel32Case;
 use sake::win::{Env, Reply, Windows, abi, access_violation, state};
 use sake::win::abi::Guest;
-use sake::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, At, api, unsupported};
 use sake::win::error::WinError;
 use crate::names::name_page;
-use sake::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, decode, ending_of, resolve, resolve_ending};
+use sake::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, decode, ending_of, resolve_ending};
 use crate::path::resolve_wide;
 use kome::ProcessId;
 use sake::guest::Va;
 use sake::text::Wide;
-use sake::svc::files::{Access, Opening, Share};
-use sake::svc::watches::Kinds;
-use crate::open::obstacle_error;
-use sake::win::kernel32::stat::file_time;
 use sake::svc::attributes;
 pub(crate) use sake_winfiles::info::layout::{directory_bits, file_bits};
-use sake::svc::attributes::Marks;
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "CreateDirectoryA", portable create_directory_a),
-    api!(Kernel32, "CreateDirectoryW", portable create_directory_w),
-    api!(Kernel32, "RemoveDirectoryA", portable remove_directory_a),
-    api!(Kernel32, "RemoveDirectoryW", portable remove_directory_w),
-    api!(Kernel32, "DeleteFileA", portable delete_file_a),
-    api!(Kernel32, "DeleteFileW", portable delete_file_w),
-    api!(Kernel32, "SetCurrentDirectoryA", portable set_current_directory_a),
-    api!(Kernel32, "SetCurrentDirectoryW", portable set_current_directory_w),
+    api!(Kernel32, "CreateDirectoryA", pure(changing_view) create_directory_a),
+    api!(Kernel32, "CreateDirectoryW", pure(changing_view) create_directory_w),
+    api!(Kernel32, "RemoveDirectoryA", pure(changing_view) remove_directory_a),
+    api!(Kernel32, "RemoveDirectoryW", pure(changing_view) remove_directory_w),
+    api!(Kernel32, "DeleteFileA", pure(changing_view) delete_file_a),
+    api!(Kernel32, "DeleteFileW", pure(changing_view) delete_file_w),
+    api!(Kernel32, "SetCurrentDirectoryA", pure(changing_view) set_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryW", pure(changing_view) set_current_directory_w),
 ];
 
 /// ディレクトリの属性。
 pub(crate) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;
-
-/// 覚えている印 `marks` の名前を `change` で消すと、読み取り専用で拒まれるか。
-///
-/// # 契約
-/// - 後: ファイルを消すときファイルの印が READONLY を持つか、ディレクトリを消すときディレクトリの印が READONLY を持つか @test(sake::guests fileattr::the_default_host_matches_windows) @kani(read_only_refuses_removal)
-pub(crate) const fn read_only(marks: Option<Marks>, change: Change) -> bool {
-    match (marks, change) {
-        (Some(Marks::File(marks)), Change::RemoveFile) | (Some(Marks::Directory(marks)), Change::RemoveDirectory) => marks.any(attributes::READONLY),
-        (Some(Marks::File(_) | Marks::Directory(_)) | None, Change::CreateDirectory | Change::CreateTree | Change::RemoveFile | Change::RemoveDirectory) => false,
-    }
-}
 
 /// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
 pub(super) const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
@@ -81,26 +60,6 @@ const FILE_ATTRIBUTE_SYSTEM: u32 = attributes::SYSTEM;
 
 /// 属性を得られなかった。
 pub(crate) const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
-
-/// 記憶域の変更の失敗を、その変更をする関数の Windows のエラーにする。
-///
-/// # 契約
-/// - 拒む: その変更では起きない失敗と `Failed` は `None` (実行を止める)
-/// - 後: CreateDirectoryA は既にあれば ERROR_ALREADY_EXISTS。RemoveDirectoryA は空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY。DeleteFileA はディレクトリなら ERROR_ACCESS_DENIED。どれも、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、拒まれれば ERROR_ACCESS_DENIED @test(sake::guests folders::the_default_host_matches_windows)
-const fn guest_error(change: Change, error: StorageError) -> Option<WinError> {
-    match (change, error) {
-        (_, StorageError::NotFound) => Some(WinError::FILE_NOT_FOUND),
-        (_, StorageError::PathNotFound) => Some(WinError::PATH_NOT_FOUND),
-        (_, StorageError::AccessDenied) | (Change::RemoveFile, StorageError::IsDirectory) => Some(WinError::ACCESS_DENIED),
-        (Change::CreateDirectory | Change::CreateTree, StorageError::AlreadyExists) => Some(WinError::ALREADY_EXISTS),
-        (Change::RemoveDirectory, StorageError::NotEmpty) => Some(WinError::DIR_NOT_EMPTY),
-        (Change::RemoveDirectory, StorageError::NotDirectory) => Some(WinError::DIRECTORY),
-        (Change::CreateDirectory | Change::CreateTree | Change::RemoveDirectory, StorageError::IsDirectory)
-        | (Change::RemoveDirectory | Change::RemoveFile, StorageError::AlreadyExists)
-        | (Change::CreateDirectory | Change::CreateTree | Change::RemoveFile, StorageError::NotEmpty | StorageError::NotDirectory)
-        | (_, StorageError::Failed) => None,
-    }
-}
 
 /// ゲストの名前を読んで記憶域の道筋にした結果。
 pub enum Named {
@@ -210,9 +169,6 @@ pub fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name:
     }
 }
 
-/// 消すか移すためにファイルを開く、DeleteFile と MoveFile の開き方 (guest/movecopy.golden の共有の行)。
-pub(super) const NAME_ONLY: Opening = Opening { access: Access::DELETE, share: Share::ALL, vanishes: false };
-
 /// A 版か W 版の関数 `api` の名前の引数 `name` を、UTF-16 の文字にして読む (ドライブの名前のように、道筋にする前の綴りで決まる関数)。
 ///
 /// # 契約
@@ -235,159 +191,30 @@ pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, 
     }
 }
 
-/// 名前 `name` の道筋を `change` で変える。
+/// 名前 `name` の道筋を `change` で変える ([`changing::change_name`])。
 ///
-/// # 契約
-/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や、根が今のディレクトリの `.`) のディレクトリを消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
-/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION、消えるのを待つファイルなら ERROR_ACCESS_DENIED で FALSE。根を作るなら ERROR_ALREADY_EXISTS、ファイルとして消すなら ERROR_ACCESS_DENIED (guest/mmiowide.golden の delete.folder) で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
-/// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, Change) -> Result<Reply, End>)]
+/// # Errors
+/// [`changing::change_name`] の拒むもの。
 pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
-    let path = match read_path_in(ctx, api, name, chars)? {
-        Named::Path(path) => path,
-        Named::Fail(error) => return ctx.fail(error, FALSE),
-        Named::Raise(reply) => return Ok(reply),
-    };
-    change_path(ctx, api, path, change)
+    let outcome = changing::change_name(changing_view(ctx), Va::new(name), chars, change);
+    step::concluded(ctx, api, outcome)
 }
 
-/// 道筋 `path` を `change` で変える ([`change`] の名前を読んだ後)。
+/// 道筋 `path` を `change` で変える ([`changing::change_path`])。
 ///
-/// # 契約
-/// - 拒む: [`change`] の拒むもの
-/// - 後: [`change`] の答え @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests shfileop::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, HostPath, Change) -> Result<Reply, End>)]
+/// # Errors
+/// [`changing::change_path`] の拒むもの。
 pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
-    if path.parts().is_empty() {
-        // 根 (`C:\`、根が今のディレクトリなら `C:`) を作るのは、ゲームを動かす利用者の実機 (808、管理者の昇格無し) では
-        // 在るディレクトリと同じ ERROR_ALREADY_EXISTS。CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED を返し、
-        // 環境で分かれるので縦断試験の golden には載せない (docs/measured/kernel32.md)。根を消すのは測っていない。
-        if matches!(change, Change::CreateDirectory) {
-            return ctx.fail(WinError::ALREADY_EXISTS, FALSE);
-        }
-        if matches!(change, Change::RemoveFile) {
-            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
-        }
-        return Err(unsupported(api, Kernel32Case::PathWithoutName));
-    }
-    if matches!(change, Change::RemoveDirectory) && path.folded() == ctx.dll().current_dir.folded() {
-        return Err(unsupported(api, Kernel32Case::DeleteCurrentDirectory));
-    }
-    if matches!(change, Change::RemoveFile) {
-        let folded = path.folded();
-        if let Some(obstacle) = ctx.core().files.name_obstacle(&folded, NAME_ONLY) {
-            return ctx.fail(obstacle_error(obstacle), FALSE);
-        }
-        if ctx.core().files.held_at(&folded) {
-            return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
-        }
-    }
-    if matches!(change, Change::RemoveDirectory) {
-        let folded = path.folded();
-        if let Some(obstacle) = ctx.core().files.name_obstacle(&folded, NAME_ONLY) {
-            return ctx.fail(obstacle_error(obstacle), FALSE);
-        }
-        if ctx.core().files.directory_held(&folded) {
-            return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
-        }
-    }
-    // 248 単位以上の道筋のディレクトリは作らない (guest/treefind.golden の create-long)。
-    if matches!(change, Change::CreateDirectory) && crate::folders::tree::too_long_to_create(&path) {
-        return ctx.fail(WinError::FILENAME_EXCED_RANGE, FALSE);
-    }
-    // 読み取り専用のファイルとディレクトリは消さない (guest/fileattr.golden の attr.readonly.delete・rodir.remove)。
-    if read_only(marks_of_name(ctx, &path.folded()), change) {
-        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
-    }
-    let doing = match change {
-        Change::CreateDirectory | Change::CreateTree => Doing::MakeFolder,
-        Change::RemoveFile => Doing::Remove(Node::File),
-        Change::RemoveDirectory => Doing::Remove(Node::Folder),
-    };
-    crate::secured::require(ctx, api, &path.folded(), doing)?;
-    match ctx.env().host.change(&path, change) {
-        Ok(()) => {
-            let folded = path.folded();
-            let now = file_time(ctx);
-            let (_, core, env) = ctx.parts();
-            match change {
-                Change::CreateDirectory => {
-                    core.files.born(folded.clone(), Entry::Directory, now);
-                    notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
-                }
-                Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),
-                Change::RemoveFile => file_removed(ctx, &folded, now)?,
-                Change::RemoveDirectory => {
-                    core.files.removed(&folded, Entry::Directory, now);
-                    notify::removed(core, env, &folded, Kind::Directory)?;
-                    follow_move(ctx, &folded, None);
-                }
-            }
-            Ok(Reply::Return(TRUE))
-        }
-        Err(error) => match guest_error(change, error) {
-            Some(guest) => ctx.fail(guest, FALSE),
-            None => Err(End::Host(error)),
-        },
-    }
+    let outcome = changing::change_path(changing_view(ctx), &path, change);
+    step::concluded(ctx, api, outcome)
 }
 
-/// # 契約
-/// - 拒む: [`security::plain_security`] の拒む属性と、`change` の拒むもの
-/// - 後: `change` の CreateDirectory の答え (記述子の無い属性は NULL と同じ) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, SecurityIn)) -> Result<Reply, End>)]
-fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, SecurityIn)) -> Result<Reply, End> {
-    const API: &str = "CreateDirectoryA";
-    crate::folders::security::plain_security(ctx, API, security)?;
-    change(ctx, API, name.get(), Chars::Ansi, Change::CreateDirectory)
-}
-
-/// # 契約
-/// - 拒む: [`security::plain_security`] の拒む属性と `change` の拒むもの
-/// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, SecurityIn)) -> Result<Reply, End>)]
-fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, SecurityIn)) -> Result<Reply, End> {
-    const API: &str = "CreateDirectoryW";
-    crate::folders::security::plain_security(ctx, API, security)?;
-    change(ctx, API, name.get(), Chars::Wide, Change::CreateDirectory)
-}
-
-/// # 契約
-/// - 拒む: `change` の拒むもの
-/// - 後: `change` の RemoveDirectory の答え @test(sake::guests folders::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    change(ctx, "RemoveDirectoryA", name.get(), Chars::Ansi, Change::RemoveDirectory)
-}
-
-/// # 契約
-/// - 拒む: `change` の拒むもの
-/// - 後: RemoveDirectoryA と同じ (名前は UTF-16) @test(sake::guests curdirw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    change(ctx, "RemoveDirectoryW", name.get(), Chars::Wide, Change::RemoveDirectory)
-}
-
-/// # 契約
-/// - 拒む: `change` の拒むもの
-/// - 後: `change` の RemoveFile の答え @test(sake::guests folders::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    change(ctx, "DeleteFileA", name.get(), Chars::Ansi, Change::RemoveFile)
-}
-
-/// # 契約
-/// - 拒む: `change` の拒むもの
-/// - 後: DeleteFileA と同じ (名前は UTF-16) @test(sake::guests namecase::the_default_host_matches_windows) @kani(folders_delete_file_errors)
-/// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    change(ctx, "DeleteFileW", name.get(), Chars::Wide, Change::RemoveFile)
+/// 道筋 `path` のファイルが記憶域から消えたことを伝える ([`changing::file_removed`])。
+///
+/// # Errors
+/// 合図を送れない。
+pub fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
+    changing::file_removed(changing_view(ctx), path, now).map_err(|halt| step::ended("DeleteFile", halt))
 }
 
 /// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
@@ -406,87 +233,11 @@ pub fn is_system_dll(path: &HostPath) -> bool {
     }
 }
 
-/// 現在のディレクトリを移る (A 版)。
+/// ディレクトリかスレッドを作る関数のセキュリティ属性を確かめる ([`sake_winfiles::changing::rules::plain_security`])。
 ///
-/// # 契約
-/// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前と、`move_to` の拒むもの
-/// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE。他は `move_to` (guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "SetCurrentDirectoryA";
-    let text = match read_name(ctx.process(), ctx.env(), at, API, name.get())? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    if text.is_empty() {
-        return ctx.fail(WinError::INVALID_NAME, FALSE);
-    }
-    let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
-        Ok(path) => path,
-        Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, Kernel32Case::NameEmptyAsText)),
-        Err(PathError::Guest(error)) => return ctx.fail(error, FALSE),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-    };
-    move_to(ctx, path)
-}
-
-/// 現在のディレクトリを移る (W 版)。A 版は名前を UTF-16 にしてからこれと同じに読む (`resolve_wide`)。
-///
-/// # 契約
-/// - 拒む: `read_path_in` の拒む名前と、`move_to` の拒むもの
-/// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE、読めない名前は access violation。他は `move_to` (guest/curdirw.golden) @test(sake::guests curdirw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    let path = match read_path_in(ctx, "SetCurrentDirectoryW", name.get(), Chars::Wide)? {
-        Named::Path(path) => path,
-        Named::Fail(error) => return ctx.fail(wide_directory_error(error), FALSE),
-        Named::Raise(reply) => return Ok(reply),
-    };
-    move_to(ctx, path)
-}
-
-/// SetCurrentDirectoryW が名前の誤り `error` (`resolve_wide` の拒んだもの) で返すエラー。
-///
-/// # 契約
-/// - 後: `resolve_wide` の PATH_NOT_FOUND (空の名前だけ) は ERROR_INVALID_NAME、他はそのまま (guest/curdirw.golden の empty) @kani(folders_wide_errors) @test(sake::guests curdirw::the_default_host_matches_windows)
-const fn wide_directory_error(error: WinError) -> WinError {
-    if error.number() == WinError::PATH_NOT_FOUND.number() { WinError::INVALID_NAME } else { error }
-}
-
-/// 現在のディレクトリを `path` へ移る。
-///
-/// # 契約
-/// - 拒む: 無い・途中が無い・ディレクトリである以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE (現在のディレクトリは変えない) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests curdirw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, HostPath) -> Result<Reply, End>)]
-fn move_to(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath) -> Result<Reply, End> {
-    if !path.parts().is_empty() {
-        match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-            Err(StorageError::IsDirectory) => {}
-            Ok(opened) => {
-                ctx.env().host.close(opened.file);
-                return ctx.fail(WinError::DIRECTORY, FALSE);
-            }
-            Err(StorageError::NotFound) => return ctx.fail(WinError::FILE_NOT_FOUND, FALSE),
-            Err(StorageError::PathNotFound) => return ctx.fail(WinError::PATH_NOT_FOUND, FALSE),
-            Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
-        }
-    }
-    ctx.dll_mut().current_dir = path;
-    Ok(Reply::Return(TRUE))
-}
-
-/// 道筋 `path` のファイルが時刻 `now` に記憶域から消えたことを、時刻・印の表と、変化の通知と、写像へ伝える。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `path` の印と時刻を忘れ、名前の変化を伝え、`path` を裏にする写像はファイルから離れる @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests closedel::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &FoldedPath, u64) -> Result<(), End>)]
-pub fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
-    let (_, core, env) = ctx.parts();
-    core.files.removed(path, Entry::File, now);
-    notify::removed(core, env, path, Kind::File)?;
-    follow_move(ctx, path, None);
-    Ok(())
+/// # Errors
+/// 記述子のある属性と、読めない属性。
+pub(crate) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
+    let process = ctx.process();
+    sake_winfiles::changing::rules::plain_security(sake::win::step::Guest::new(ctx.env(), process), security).map_err(|halt| step::ended(api, halt))
 }

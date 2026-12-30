@@ -1,31 +1,30 @@
 //! ディレクトリを作る・消す関数の、エラーの写し方と属性の全ての入力についての性質。Windows 実機との照合は guest/folders.c の縦断試験。
 
-use sake::host::Change;
-use crate::folders::guest_error;
-use crate::folders::wide_directory_error;
-use sake::host::StorageError;
-use sake::svc::attributes::Attributes;
-use sake::svc::attributes::Marks;
-use sake::win::error::WinError;
+use sake_host::{Change, StorageError};
+use sake_kernel32_core::files::attributes::{Attributes, Marks};
+use sake_winapi::error::WinError;
+use sake_winapi::word::Word;
+
+use super::rules::{descriptor_field, guest_error, plain_descriptor, read_only, wide_directory_error};
 
 /// CreateDirectoryA・W のセキュリティ属性: NULL は読まず、他は幅ごとの記述子の欄を読み、全て 0 のバイトだけを NULL の記述子とする。
 #[kani::proof]
 #[kani::unwind(9)]
 fn directory_security_fields() {
     let security: u32 = kani::any();
-    let width: sake::win::word::Word = kani::any();
-    match crate::folders::security::descriptor_field(security, width) {
+    let width: Word = kani::any();
+    match descriptor_field(security, width) {
         None => assert_eq!(security, 0),
         Some(field) => {
             assert_ne!(security, 0);
             match width {
-                sake::win::word::Word::Narrow => assert_eq!(field, (security.wrapping_add(4), 4)),
-                sake::win::word::Word::Wide => assert_eq!(field, (security.wrapping_add(8), 8)),
+                Word::Narrow => assert_eq!(field, (security.wrapping_add(4), 4)),
+                Word::Wide => assert_eq!(field, (security.wrapping_add(8), 8)),
             }
         }
     }
     let bytes: [u8; 8] = kani::any();
-    assert_eq!(crate::folders::security::plain_descriptor(bytes), bytes == [0; 8]);
+    assert_eq!(plain_descriptor(bytes), bytes == [0; 8]);
 }
 
 /// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
@@ -60,13 +59,13 @@ fn read_only_refuses_removal() {
     let bits: u32 = kani::any();
     let marks = Attributes::set(bits);
     let readonly = bits & 1 != 0;
-    assert_eq!(crate::folders::read_only(Some(Marks::File(marks)), Change::RemoveFile), readonly);
-    assert_eq!(crate::folders::read_only(Some(Marks::Directory(marks)), Change::RemoveDirectory), readonly);
-    assert!(!crate::folders::read_only(Some(Marks::File(marks)), Change::RemoveDirectory));
-    assert!(!crate::folders::read_only(Some(Marks::Directory(marks)), Change::RemoveFile));
-    assert!(!crate::folders::read_only(Some(Marks::File(marks)), Change::CreateDirectory));
-    assert!(!crate::folders::read_only(None, Change::RemoveFile));
-    assert!(!crate::folders::read_only(None, Change::RemoveDirectory));
+    assert_eq!(read_only(Some(Marks::File(marks)), Change::RemoveFile), readonly);
+    assert_eq!(read_only(Some(Marks::Directory(marks)), Change::RemoveDirectory), readonly);
+    assert!(!read_only(Some(Marks::File(marks)), Change::RemoveDirectory));
+    assert!(!read_only(Some(Marks::Directory(marks)), Change::RemoveFile));
+    assert!(!read_only(Some(Marks::File(marks)), Change::CreateDirectory));
+    assert!(!read_only(None, Change::RemoveFile));
+    assert!(!read_only(None, Change::RemoveDirectory));
 }
 
 /// DeleteFileW は A 版と同じ写し: 無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、拒まれるかディレクトリなら

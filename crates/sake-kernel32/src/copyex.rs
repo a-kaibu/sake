@@ -28,7 +28,8 @@ use sake::win::args::Flags;
 use crate::folders::Chars;
 use crate::look::length_of;
 use crate::mapping::backed::{USER_MAPPED_FILE, held};
-use crate::open::{obstacle_error, register};
+use crate::open::register;
+use sake_winfiles::files::obstacle_error;
 use crate::link::same_file;
 
 /// 関数の表。
