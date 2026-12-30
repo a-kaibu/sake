@@ -163,7 +163,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 18
 
 [component.sake-comctl32-core]
 about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -510,7 +509,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"

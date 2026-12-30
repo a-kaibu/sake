@@ -6,6 +6,7 @@
 
 use sake_num::by_byte;
 
+use sake_geom::Point;
 use sake_raster::color::Rgb;
 
 #[cfg(kani)]
@@ -138,14 +139,14 @@ pub fn tone(color: Rgb, from: Channels) -> u8 {
     level(kept(color, from))
 }
 
-/// 模様の中の位置 (`x`, `y`) の、明るさ `level` の画素が白くなるか。
+/// 模様の中の位置 `at` の、明るさ `level` の画素が白くなるか。
 ///
 /// # 契約
 /// - 後: `level` が、位置を 16 で割った余りのしきい値以上。黒は常に偽、白は常に真 @kani(gdi_halftone_ends) @test(sake::guests dibdither::the_default_host_matches_windows)
 #[must_use]
-pub fn white(level: u8, x: u32, y: u32) -> bool {
-    let [column, ..] = x.to_le_bytes();
-    let [row, ..] = y.to_le_bytes();
+pub fn white(level: u8, at: Point<u32>) -> bool {
+    let [column, ..] = at.x.to_le_bytes();
+    let [row, ..] = at.y.to_le_bytes();
     let threshold = THRESHOLDS.get(usize::from(row % 16)).and_then(|line| line.get(usize::from(column % 16)));
     threshold.is_some_and(|threshold| level >= *threshold)
 }
