@@ -117,6 +117,9 @@ proptest! {
             for (index, (color, place)) in (0_u32..).zip(found) {
                 prop_assert_eq!((world.told(OUT.wrapping_add(index.wrapping_mul(4))), world.told(SECOND.wrapping_add(index.wrapping_mul(4)))), (*color, place.bits()));
             }
+            let len = u32::try_from(found.len()).unwrap_or(0);
+            prop_assert_eq!(get_line_preset_blend(world.state(true), (brush, out, places, DataLength(len))), Ok(status(OK)));
+            prop_assert_eq!(get_line_preset_blend(world.state(true), (brush, out, places, DataLength(len.saturating_sub(1)))), Ok(status(if len > 1 { Status::InsufficientBuffer } else { Status::InvalidParameter })));
             prop_assert_eq!(get_line_blend(world.state(true), (brush, out, places, DataLength(1))), Ok(status(Status::InsufficientBuffer)));
         } else {
             let expected = if line.blend.count() > 8 { Status::InsufficientBuffer } else { OK };
