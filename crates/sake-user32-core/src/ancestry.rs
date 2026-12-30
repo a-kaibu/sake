@@ -55,6 +55,27 @@ pub const fn parent_word(family: Family) -> u32 {
     }
 }
 
+/// 番号の語 (GetWindowLongA の `GWL_ID` と `GetDlgCtrlID` の答え)。
+///
+/// # 契約
+/// - 後: 子はその番号、親の無いウィンドウは 0 (Windows 実機 guest/dialog.golden の ctrlid.dlg) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+#[must_use]
+pub const fn id_word(family: Family) -> u32 {
+    match family {
+        Family::Child { id, .. } => id,
+        Family::Top | Family::Owned { .. } => 0,
+    }
+}
+
+/// `EnumWindows` と `FindWindowA` が見るウィンドウか (親の無いウィンドウだけ。子は親の下に隠れる)。
+///
+/// # 契約
+/// - 後: 親の無いウィンドウ (持ち主があってもよい) なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+#[must_use]
+pub const fn listed(family: Family) -> bool {
+    matches!(family, Family::Top | Family::Owned { .. })
+}
+
 /// GetParent の答え: 様式 `style` のウィンドウの親か持ち主。
 ///
 /// # 契約

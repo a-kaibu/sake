@@ -2,7 +2,7 @@
 
 use sake_winapi::args::Hwnd;
 
-use super::{Ancestor, Climb, above, ancestor, climb, top_child};
+use super::{Ancestor, Climb, above, ancestor, climb, id_word, listed, parent_word, top_child};
 use crate::window::Family;
 
 /// GetAncestor の番号と一段の上がり方: 子はどの番号でも親へ上がり、親の無いウィンドウは GA_ROOTOWNER で WS_POPUP の持ち主へだけ上がる。
@@ -47,4 +47,24 @@ fn user_top_child() {
     assert_eq!(top_child(&[]), 0);
     assert_eq!(top_child(&children[..1]), children[0].0);
     assert_eq!(top_child(&children), children[0].0);
+}
+
+/// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。持ち主のあるウィンドウは GWL_HWNDPARENT が持ち主。列挙に現れるのは親の無いウィンドウだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_family_long_words() {
+    let parent = Hwnd(kani::any());
+    let id: u32 = kani::any();
+    let child = Family::Child { parent, id };
+    assert_eq!(parent_word(child), parent.0);
+    assert_eq!(id_word(child), id);
+    assert!(!listed(child));
+    let top = Family::Top;
+    assert_eq!(parent_word(top), 0);
+    assert_eq!(id_word(top), 0);
+    assert!(listed(top));
+    let owned = Family::Owned { owner: parent };
+    assert_eq!(parent_word(owned), parent.0);
+    assert_eq!(id_word(owned), 0);
+    assert!(listed(owned));
 }
