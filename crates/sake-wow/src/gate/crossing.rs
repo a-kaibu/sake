@@ -33,7 +33,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Win16>, value: u32) -> Result<(), En
             return call_flat(ctx, flat);
         }
         AfterFlat::Plain => returned.value,
-        AfterFlat::Window => u32::from(guest::narrow(ctx, returned.value)?),
+        AfterFlat::Handle => u32::from(guest::narrow(ctx, returned.value)?),
         AfterFlat::Procedure => window::far_procedure(ctx, returned.value)?,
         AfterFlat::Instance => window::narrow_instance(ctx, returned.value)?,
         AfterFlat::Defaulted => user::defaulted_back(ctx, &returned)?,

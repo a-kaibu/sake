@@ -14,9 +14,9 @@ use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::seh::unwind::{raise_status, report_failure};
 use sake::win::{Reply, state};
 
-use crate::park::{park_enter, park_matching, park_wait, park_wake};
+use sake::win::kernel32::{park::benches, sync::critical};
+use sake_kernel32_core::{critical::calls::{SectionWait, section_wake}, wait::park::{ParkWait, park_enter, park_matching, park_wake}};
 use crate::slots::tls_expand;
-use crate::sync::{section_wait, section_wake};
 use crate::wait::wait_refusal;
 use cases::CrtCase;
 
@@ -33,12 +33,12 @@ static TABLES: &[&[Api]] = &[&APIS];
 /// 頼む口は user32 の crate の `host`。
 pub static APIS: [Api; 11] = [
     api!(Sake, "CrtUnsupported", portable crt_unsupported),
-    api!(Sake, "SectionWait", portable section_wait),
-    api!(Sake, "SectionWake", portable section_wake),
-    api!(Sake, "ParkEnter", portable park_enter),
-    api!(Sake, "ParkMatching", portable park_matching),
-    api!(Sake, "ParkWait", portable park_wait),
-    api!(Sake, "ParkWake", portable park_wake),
+    api!(Sake, "SectionWait", step(critical) SectionWait),
+    api!(Sake, "SectionWake", pure(critical) section_wake),
+    api!(Sake, "ParkEnter", pure(benches) park_enter),
+    api!(Sake, "ParkMatching", pure(benches) park_matching),
+    api!(Sake, "ParkWait", step(benches) ParkWait),
+    api!(Sake, "ParkWake", pure(benches) park_wake),
     api!(Sake, "RaiseStatus", portable raise_status),
     api!(Sake, "ReportFailure", portable report_failure),
     api!(Sake, "TlsExpand", portable tls_expand),

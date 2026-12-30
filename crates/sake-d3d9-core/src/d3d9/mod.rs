@@ -2,13 +2,16 @@
 
 pub mod bits;
 pub mod block;
+pub mod chain;
 pub mod copy;
 pub mod declaration;
+pub mod device;
 pub mod draw;
 pub mod form;
 pub mod image;
 pub mod indices;
 pub mod layout;
+pub mod object;
 pub mod present;
 #[cfg(kani)]
 mod proofs;
