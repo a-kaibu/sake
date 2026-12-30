@@ -7,11 +7,13 @@
 //! 0 と ERROR_INSUFFICIENT_BUFFER。
 
 use sake_num::{Absent, OrAbsent};
-use sake::win::args::{DataLength, Hdc, Index, ValueType};
+use sake::win::args::DataLength;
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use sake_gdi32_core::objects::{self, Gone, Kind, Table};
+use sake_gdi32_core::queries;
+use sake_gdi32_core::state::DcState;
 use super::{Bitmap, Brush, Format, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use crate::colorspace::{self, ColorSpace};
 use sake_gdi32_core::family::Family;
@@ -26,11 +28,11 @@ use crate::Gdi;
 
 /// オブジェクトを問う関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "GetStockObject", portable get_stock_object),
+    api!(Gdi32, "GetStockObject", pure(asked) queries::get_stock_object),
     api!(Gdi32, "GetObjectType", pure(table) objects::get_object_type),
     api!(Gdi32, "GetObjectA", get_object_a),
     api!(Gdi32, "GetObjectW", get_object_w),
-    api!(Gdi32, "GetCurrentObject", get_current_object),
+    api!(Gdi32, "GetCurrentObject", narrow pure(asked) queries::get_current_object),
 ];
 
 /// BITMAP の大きさ。
@@ -43,24 +45,28 @@ const LOGBRUSH_LEN: u32 = 12;
 const MEASURED_BRUSH: u32 = 8;
 /// 既定の色空間の GetObjectA で測った大きさ (NULL の 0 と 124)。
 const MEASURED_COLORSPACE: [u32; 2] = [0, 124];
-/// GetObjectType の種類。
-const OBJ_PEN: u32 = 1;
-const OBJ_BRUSH: u32 = 2;
-const OBJ_PAL: u32 = 5;
-const OBJ_FONT: u32 = 6;
-const OBJ_BITMAP: u32 = 7;
-const OBJ_COLORSPACE: u32 = 14;
 
-/// # 契約
-/// - 拒む: 測っていない番号なら `End`
-/// - 後: 標準のオブジェクトのハンドル。NULL を返すと測った番号 (-1・9・0x7FFFFFFF) は 0。最後のエラーは変えない @test(the_stock_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Index,)) -> Result<Reply, End>)]
-fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (Index,)) -> Result<Reply, End> {
-    if ctx.dll().absent_stock(index.0) {
-        return Ok(Reply::Return(0));
+/// DC と標準のオブジェクトを問う関数の借りる状態。
+fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn queries::Table {
+    ctx.dll_mut()
+}
+
+impl queries::Table for Gdi {
+    fn state(&self, dc: Hgdi) -> Option<&DcState> {
+        self.dc_ref(dc)
     }
-    let handle = ctx.dll().stock(index.0).ok_or(unsupported("GetStockObject", Gdi32Case::UnmeasuredIndex))?;
-    Ok(Reply::Return(handle.0))
+
+    fn dead(&self, dc: Hgdi) -> bool {
+        self.is_dead_dc(dc)
+    }
+
+    fn stock(&self, index: u32) -> Option<Hgdi> {
+        self.stock(index)
+    }
+
+    fn absent_stock(&self, index: u32) -> bool {
+        self.absent_stock(index)
+    }
 }
 
 /// オブジェクトの種類を問う関数の借りる状態。
@@ -84,34 +90,6 @@ impl Table for Gdi {
             _ => self.abandoned_dcs.contains(&handle).then_some(Gone::Metafile),
         }
     }
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、ビットマップの無い DC のビットマップなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。DeleteDC で消した DC は 0 @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, ValueType)) -> Result<Reply, End>)]
-fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) -> Result<Reply, End> {
-    const API: &str = "GetCurrentObject";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
-        return Ok(Reply::Return(0));
-    }
-    let state = super::api::dc_ref_of(ctx.dll(), API, dc.0)?;
-    let handle = match kind.0 {
-        OBJ_PEN => state.pen.handle().0,
-        OBJ_BRUSH => state.brush.0,
-        OBJ_PAL => state.palette.0,
-        OBJ_FONT => state.font.handle().0,
-        OBJ_COLORSPACE => state.attributes.color_space().0,
-        OBJ_BITMAP => match state.bitmap() {
-            Some(bitmap) => bitmap.0,
-            None => return Err(unsupported(API, Gdi32Case::DcWithoutBitmap)),
-        },
-        _ => 0,
-    };
-    Ok(Reply::Return(handle))
 }
 
 /// 表のオブジェクトの種類。

@@ -23,10 +23,11 @@ use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
 use sake_geom::Size;
-use sake_gdi32_core::dibits::{SCREEN_PLANES_BITS, bit_count, gamma_ramp, mono_bytes, pixel_bytes, screen_bytes};
+use sake_gdi32_core::dibits::{SCREEN_PLANES_BITS, bit_count, mono_bytes, pixel_bytes, screen_bytes};
+use sake_gdi32_core::queries;
 use super::{Bitmap, Device, Format, Hgdi, Object, Spare};
 use sake::end::End;
-use sake::win::api::{Api, TRUE, api, unsupported};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::state;
 use sake::win::Reply;
@@ -41,9 +42,16 @@ pub static APIS: [Api; 6] = [
     api!(Gdi32, "SetDIBits", set_di_bits),
     api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
     api!(Gdi32, "SetBitmapBits", set_bitmap_bits),
-    api!(Gdi32, "GetDeviceGammaRamp", get_device_gamma_ramp),
+    api!(Gdi32, "GetDeviceGammaRamp", narrow pure(ramps) queries::get_device_gamma_ramp),
     api!(Gdi32, "GetDeviceCaps", portable get_device_caps),
 ];
+
+/// ガンマの表を書く関数の借りるもの。
+fn ramps<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> queries::Ramp<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    queries::Ramp { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
 
 include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));
 
@@ -198,19 +206,6 @@ fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
         return Err(unsupported(API, Gdi32Case::NotDibSection));
     };
     dibits::copy(core.process, env, &dib.into(), dibits::Direction::Write, [start.0, lines.0, bits.get(), info.get(), usage.0])
-}
-
-/// 赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (Hdc, Va)) -> Result<Reply, End> {
-    const API: &str = "GetDeviceGammaRamp";
-    if ctx.dll().dc_ref(Hgdi(dc.0)).is_none() {
-        return Err(unsupported(API, Gdi32Case::NotDc));
-    }
-    let bytes = gamma_ramp();
-    abi::write_bytes(ctx.core().process, ctx.env(), ramp, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(TRUE))
 }
 
 /// 1 インチの長さ (0.1 mm の単位)。
