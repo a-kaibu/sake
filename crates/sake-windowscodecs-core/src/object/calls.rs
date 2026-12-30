@@ -6,7 +6,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use crate::answering::{Stop, foreign, settled};
-use crate::object::Face;
+use crate::object::{Face, Object};
 use crate::object::faces::answering;
 use crate::refusal::Refusal;
 use crate::source::Objects;
@@ -41,6 +41,14 @@ pub struct NewFace {
 }
 
 impl Ask for NewFace {
+    type Reply = u32;
+}
+
+/// 新しい物を参照 1 で作る頼み。返るのはそのポインタ。
+#[derive(Debug)]
+pub struct NewWicObject(pub Object);
+
+impl Ask for NewWicObject {
     type Reply = u32;
 }
 

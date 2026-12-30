@@ -5,4 +5,6 @@ mod cases;
 #[cfg(test)]
 mod encodings;
 #[cfg(test)]
+mod numbers;
+#[cfg(test)]
 mod oracle;
