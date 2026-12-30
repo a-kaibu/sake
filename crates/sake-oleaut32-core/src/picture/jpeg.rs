@@ -1,10 +1,11 @@
 //! OleLoadPicture の JPEG の復号。
 //!
-//! 受ける形は [`sake_oleaut32_core::jpeg`] で確かめ、画素は WIC と同じ読み手 (sake-image) が出す。
+//! 受ける形は [`crate::jpeg`] で確かめ、画素は WIC と同じ読み手 (sake-image) が出す。
 
-use sake_oleaut32_core::cases::Oleaut32Case;
 use sake_image::{File, Format, Unread};
-use sake_oleaut32_core::jpeg::{Refused, accepted};
+
+use crate::cases::Oleaut32Case;
+use crate::jpeg::{Refused, accepted};
 
 /// 復号した絵 (上から下の行、行ごとに B G R を詰めて並べる)。
 #[derive(Clone, Debug, PartialEq, Eq)]
