@@ -4,7 +4,8 @@ use crate::d2d1::factory::get_factory;
 use crate::d2d1::figures::figures;
 use sake_d2d1_core::figures as calls;
 use crate::d2d1::object::{add_ref, query_interface, release};
-use crate::d2d1::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
+use crate::d2d1::sink::{open, sinks};
+use sake_d2d1_core::sink as sink_calls;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -165,8 +166,8 @@ pub static ID2D1PATHGEOMETRY1: Interface = Interface {
         Slot::Missing("ID2D1PathGeometry1::Widen"),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Open", open)),
         Slot::Missing("ID2D1PathGeometry1::Stream"),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetSegmentCount", get_segment_count)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFigureCount", get_figure_count)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetSegmentCount", narrow pure(sinks) sink_calls::get_segment_count)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFigureCount", narrow pure(sinks) sink_calls::get_figure_count)),
         Slot::Missing("ID2D1PathGeometry1::ComputePointAndSegmentAtLength"),
     ],
 };
@@ -179,18 +180,18 @@ pub static ID2D1GEOMETRYSINK: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::QueryInterface", portable query_interface)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::Release", portable release)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetFillMode", set_fill_mode)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetSegmentFlags", set_segment_flags)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::BeginFigure", begin_figure)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddLines", add_lines)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddBeziers", add_beziers)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::EndFigure", end_figure)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::Close", close)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddLine", add_line)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddBezier", add_bezier)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddQuadraticBezier", add_quadratic_bezier)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddQuadraticBeziers", add_quadratic_beziers)),
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddArc", add_arc)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetFillMode", narrow pure(sinks) sink_calls::set_fill_mode)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetSegmentFlags", narrow pure(sinks) sink_calls::set_segment_flags)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::BeginFigure", narrow pure(sinks) sink_calls::begin_figure)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddLines", narrow pure(sinks) sink_calls::add_lines)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddBeziers", narrow pure(sinks) sink_calls::add_beziers)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::EndFigure", narrow pure(sinks) sink_calls::end_figure)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::Close", narrow pure(sinks) sink_calls::close)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddLine", narrow pure(sinks) sink_calls::add_line)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddBezier", narrow pure(sinks) sink_calls::add_bezier)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddQuadraticBezier", narrow pure(sinks) sink_calls::add_quadratic_bezier)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddQuadraticBeziers", narrow pure(sinks) sink_calls::add_quadratic_beziers)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddArc", narrow pure(sinks) sink_calls::add_arc)),
     ],
 };
 
