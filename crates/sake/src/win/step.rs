@@ -273,7 +273,7 @@ pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     Resume { api, next }: Resume,
     arrived: Arrived<'_>,
 ) -> Result<Reply, End> {
-    let next = next.take::<O::Next>().ok_or(state("別の関数の続き"))?;
+    let next = next.take::<O::Next>().ok_or_else(|| state("別の関数の続き"))?;
     let reply = <O::Ask as Carry<D>>::received(arrived)?;
     let mut ctx = super::leaf::enter::<D>(loans, process, at)?;
     let step = O::resume(view(&mut ctx), next, reply);
