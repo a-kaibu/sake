@@ -1,7 +1,7 @@
 /*
- * 模した太字と斜体の MS Gothic の字を Direct2D の DrawGlyphRun で描くシナリオ。
+ * 模した斜体と太字の MS Gothic の字を Direct2D の DrawGlyphRun で描くシナリオ。
  *
- * 太さと形を指定して選んだ書体ごとに、埋め込みのビットマップのある大きさと無い大きさで、文字の滑らかさを変えた描画先の画素を書く。
+ * 埋め込みのビットマップの無い大きさの斜体を文字の滑らかさごとに、太字を平滑化せずに描いて、描画先の画素を書く。
  */
 #include "d2dpaint.h"
 
@@ -62,34 +62,47 @@ static void one(float em, DWORD first, float x, float y) {
     show("drawn", end(target));
 }
 
-/* 文字の滑らかさ (既定、濃淡、なし) と、ビットマップのある大きさと無い大きさ。 */
-static void styled(DWORD weight, DWORD style) {
-    static const float ems[] = {13.0f, 16.0f, 23.0f};
+/* 文字の滑らかさと大きさごとに、斜体の模倣の字を 3 組描く。 */
+static void oblique(void) {
+    static const float ems[] = {23.0f, 24.5f, 31.0f, 48.0f};
     static const DWORD modes[] = {0, 2, 3};
     DWORD i, m;
-    load(weight, style);
+    load(400, 2);
     for (m = 0; m < sizeof modes / sizeof modes[0]; m++) {
         SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, modes[m]);
         for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
             one(ems[i], 0, 1.0f, 14.0f);
-            one(ems[i], 3, 1.25f, 14.0f);
+            one(ems[i], 2, 1.25f, 12.0f);
+            one(ems[i], 3, 1.6f, 14.3f);
         }
     }
-    SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 0);
+    release(typeface);
+}
+
+/* 太字の模倣と両方の模倣の、平滑化しない字。 */
+static void hard_bold(DWORD style) {
+    static const float ems[] = {13.0f, 23.0f, 31.0f, 48.0f, 96.0f};
+    DWORD i;
+    load(700, style);
+    SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 3);
+    for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
+        one(ems[i], 0, 1.0f, 14.0f);
+        one(ems[i], 2, -3.0f, 12.0f);
+    }
     release(typeface);
 }
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    paint_start("d2dsimtext");
+    paint_start("d2doblique");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     ink = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
-    styled(700, 0);
-    styled(400, 2);
-    styled(700, 2);
+    oblique();
+    hard_bold(0);
+    hard_bold(2);
     release(ink);
     release(writer);
     release(target);
-    target_end("d2dsimtext");
+    target_end("d2doblique");
     ExitProcess(42);
 }
