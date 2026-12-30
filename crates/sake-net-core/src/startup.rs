@@ -57,14 +57,12 @@ impl Negotiated {
     /// 番地 `data` の、幅 `word` の WSADATA へ書くもの (番地と内容)。lpVendorInfo と文字列の後ろは書かない。
     #[must_use]
     pub fn writes(self, data: u32, word: Word) -> [(u32, Vec<u8>); 3] {
-        let head = [self.version.to_le_bytes().as_slice(), &HIGHEST.to_le_bytes(), DESCRIPTION].concat();
+        let versions = [self.version.to_le_bytes(), HIGHEST.to_le_bytes()].concat();
         let limits = [self.max_sockets.to_le_bytes(), self.max_udp.to_le_bytes()].concat();
         match word {
-            Word::Narrow => [(data, head), (data.wrapping_add(STATUS_AT), STATUS.to_vec()), (data.wrapping_add(LIMITS_AT), limits)],
+            Word::Narrow => [(data, [versions.as_slice(), DESCRIPTION].concat()), (data.wrapping_add(STATUS_AT), STATUS.to_vec()), (data.wrapping_add(LIMITS_AT), limits)],
             Word::Wide => {
-                let versions = head.iter().take(4).copied().chain(limits).collect();
-                let description = head.iter().skip(4).copied().collect();
-                [(data, versions), (data.wrapping_add(WIDE_DESCRIPTION_AT), description), (data.wrapping_add(WIDE_STATUS_AT), STATUS.to_vec())]
+                [(data, [versions, limits].concat()), (data.wrapping_add(WIDE_DESCRIPTION_AT), DESCRIPTION.to_vec()), (data.wrapping_add(WIDE_STATUS_AT), STATUS.to_vec())]
             }
         }
     }
