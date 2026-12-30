@@ -10,6 +10,7 @@ use crate::cases::Ole32Case;
 use crate::serial::guid;
 
 pub mod calls;
+pub mod leave;
 #[cfg(kani)]
 mod proofs;
 
@@ -54,6 +55,12 @@ impl Com {
     #[must_use]
     pub fn initialized(&self, thread: ThreadId) -> bool {
         self.entered.contains_key(&thread)
+    }
+
+    /// 複数のスレッドのアパートメントに入っているスレッドがあるか。
+    #[must_use]
+    pub fn has_multi(&self) -> bool {
+        self.entered.values().any(|entered| entered.apartment == Apartment::Multi)
     }
 
     /// スレッド `thread` の COM の初期化の回数。

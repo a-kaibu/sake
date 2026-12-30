@@ -5,11 +5,12 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Reserved;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::invoke::Argument;
+use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Halt, KeepError, Operation, Step};
 
-use super::{GetErrorInfo, Informed, Next, Request, SetErrorInfo, Told};
+use super::{GetErrorInfo, Informed, Next, SetErrorInfo};
 use crate::errinfo::Errors;
+use crate::request::{Request, Told};
 
 /// 情報の出力先。
 const OUT: u32 = 0x10;
@@ -53,7 +54,7 @@ where
             Request::Call(invoke) => {
                 let Some(Argument::Value(object)) = invoke.args.first() else { panic!("オブジェクトの無い呼び出し") };
                 calls.push((invoke.target, *object));
-                Told::Returned(if invoke.target == 0xA0 { query } else { 7 })
+                Told::Returned(Returned { value: if invoke.target == 0xA0 { query } else { 7 }, blocks: Vec::new() })
             }
         };
         step = T::resume(Informed { guest: Guest::sole(memory), errors, thread }, next, told).unwrap();

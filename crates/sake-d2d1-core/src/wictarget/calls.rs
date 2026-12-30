@@ -4,6 +4,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::Guest;
 use sake_winapi::invoke::{Argument, Invoke, Slot};
 use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 
 use super::Call;
 
@@ -25,5 +26,5 @@ pub(crate) fn invoke(guest: &mut Guest<'_>, call: Call) -> Result<Invoke, Halt> 
         Call::Data(lock) => (lock, Slot(5), vec![out(), out()]),
         Call::Stride(lock) => (lock, Slot(4), vec![out()]),
     };
-    Invoke::method(guest, ComObject(object), slot, rest)
+    Invoke::method(guest, (ComObject(object), Word::Narrow), slot, rest)
 }
