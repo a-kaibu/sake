@@ -19,7 +19,7 @@ use crate::seq::{self, Done, Effect, Step};
 use crate::then::UserThen;
 use crate::{Family, Hwnd, Role, User};
 
-use super::owner::Opening;
+use sake_user32_core::dialog::open::Opening;
 use sake_geom::Point;
 use sake_user32_core::dialog::window::{TemplateStyle, child_box, child_style, child_template};
 use sake_user32_core::template::Template;

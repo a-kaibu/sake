@@ -2,7 +2,7 @@
 
 use super::draw::Cover;
 use super::painting::{self, Aim, FLAT};
-use crate::screen::{self, Face};
+use crate::screen;
 use super::*;
 
 /// WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_PAINT・WM_ERASEBKGND・WM_GETTEXT・WM_SHOWWINDOW。
@@ -83,7 +83,7 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
         WM_NCPAINT => super::draw::frame(ctx, window),
         WM_PAINT if value == 0 => {
             bar(ctx.dll_mut(), window)?;
-            screen::begin(ctx, window, Face::Toolbar)
+            screen::begin(ctx, window)
         }
         WM_PAINT => {
             bar(ctx.dll_mut(), window)?;
