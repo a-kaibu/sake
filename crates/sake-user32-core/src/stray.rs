@@ -21,7 +21,7 @@ pub trait Handles {
 /// # 契約
 /// - 拒む: コンボボックスの開く一覧と既定の IME のウィンドウ (その API で使うのを測っていない)
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(only_unknown_handles_are_missing) @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-pub fn absent(handles: &impl Handles, hwnd: Hwnd) -> Result<WinError, User32Case> {
+pub fn absent(handles: &(impl Handles + ?Sized), hwnd: Hwnd) -> Result<WinError, User32Case> {
     if handles.combo_list(hwnd) {
         Err(User32Case::ComboListWindow)
     } else if handles.ime_window(hwnd) {
