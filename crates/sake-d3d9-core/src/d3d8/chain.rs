@@ -8,7 +8,7 @@ use super::lock::Latching;
 pub const DEVICELOST: u32 = 0x8876_0868;
 
 /// 裏の面の並び。
-#[derive(Clone, Debug, Default, Save)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Chain {
     /// 裏の面。
     pub backs: Vec<u32>,
