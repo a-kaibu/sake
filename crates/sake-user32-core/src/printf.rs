@@ -1,6 +1,12 @@
 //! wsprintf の書式の読み方。引数を書く側 (32 ビットの user32) と、引数の幅を知るために読むだけの側 (16 ビットの user) が使う。
 //!
-//! 書式は `%` 印 幅 `.`精度 大きさ 種類。書き方と、読んだ後の書き出しは user32 の `printf` にある。
+//! 書式は `%` 印 幅 `.`精度 大きさ 種類。読んだ後の user32 の書き出しは [`calls`]。
+
+pub mod calls;
+mod page;
+mod render;
+#[cfg(kani)]
+mod proofs;
 
 /// 精度が無いときの値 (`.4294967295` と書いても同じになる)。
 pub const NO_PRECISION: i32 = -1;
