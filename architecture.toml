@@ -101,8 +101,8 @@ test_only = true
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "zlib-rs", "sake-num"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "zlib-rs"]
+optional = ["kome", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -136,7 +136,7 @@ about = "sake のコマンド: 実行ファイルを OS のホストで実行し
 dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-atspi", "sake-dbus", "sake-geom", "socket2", "dns-lookup", "rustls", "rustls-native-certs", "sake-guestbuild", "sake-trace"]
 optional = ["proptest", "rcgen"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/program.rs", "src/screen.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "src/pipe/stage/gui.rs", "src/pipe/stage/linux.rs", "src/pipe/stage/mac.rs", "src/pipe/stage/source.rs", "src/pipe/stage/windows.rs", "tests/prof.rs"]
 io_paths = []
 real_time = ["src/input.rs", "src/net.rs", "src/net/tls/tests.rs"]
 thread_locals = []
@@ -163,7 +163,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 18
 
 [component.sake-comctl32-core]
 about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -432,7 +431,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 0
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -491,14 +489,14 @@ process_globals = []
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
 dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-font", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered", "sake-shape"]
 unsafe = false
-unexplained = 34
+unexplained = 30
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 18
-calculations = 96
+swappable = 2
+calculations = 60
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -510,7 +508,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
@@ -933,7 +930,7 @@ process_globals = []
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num"]
+dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num", "sake-geom"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -4,6 +4,7 @@
 //! 描画の関数は、DC の写像が平行移動だけなら [`Shift`] で装置の座標にする。点を写すだけで写像の下の描画になる
 //! LineTo・Rectangle・PatBlt は、[`Lay`] で他の写像でも描く。どちらも作れない写像の描画は `Unsupported`。
 
+use sake_gdi32_core::measures::displaced;
 use sake_gdi32_core::dc::mapping::{self, Maps, origin, transform};
 use sake_raster::gdi::plane::Plane;
 use sake_raster::geom::{Point, Size};
@@ -51,7 +52,7 @@ pub(crate) struct Shift(Point<i64>);
 impl Shift {
     /// 論理の点の装置の点。
     pub(crate) fn point(self, x: i32, y: i32) -> Point<i64> {
-        Point { x: i64::from(x).saturating_add(self.0.x), y: i64::from(y).saturating_add(self.0.y) }
+        displaced(Point { x, y }, self.0)
     }
 
     /// 論理の点の列の装置の点。

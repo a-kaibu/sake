@@ -64,7 +64,7 @@ pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bit
 /// - 失敗: 変えうる ctx — `draw_bitmap` に従う
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
 pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc: u32, origin: (i32, i32), bitmap: Hgdi) -> Result<(), End> {
-    sake_gdi32::draw_bitmap(&mut ctx.on::<Gdi>(), api, dc, origin, bitmap)
+    sake_gdi32::draw_bitmap(&mut ctx.on::<Gdi>(), api, dc, sake_geom::Point { x: origin.0, y: origin.1 }, bitmap)
 }
 
 /// ole32 の持つスレッドのエラーの情報を入れ替える。

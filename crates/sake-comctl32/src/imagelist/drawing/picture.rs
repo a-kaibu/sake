@@ -36,8 +36,7 @@ pub(super) fn spared(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (list, 
     let (from, _) = frame(job.index, list.size);
     let (to, _) = frame(list.count, list.size);
     let (width, height) = needs::strip_size(ctx, api, list.image)?;
-    let within = |at: i32, length: i32, limit: u32| i64::from(at).saturating_add(i64::from(length)) <= i64::from(limit);
-    let fits = [from, to].into_iter().all(|at| within(at.0, size.0, width) && within(at.1, size.1, height));
+    let fits = [from, to].into_iter().all(|(x, y)| holds(Point { x, y }, sized(size), Size { width, height }));
     if !fits && fore == CLR_NONE && fresh {
         needs::edit_strip(ctx, api, list.image, [to.0, to.1, size.0, size.1], |_, _, _| 0)?;
     }
@@ -133,6 +132,6 @@ pub(super) fn screened(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list:
     let (to, _) = frame(list.count, list.size);
     let size = kept(ctx, api, mask, from, sized(size))?;
     needs::stamp_strip(ctx, api, Side::Bitmap(mask), Side::Bitmap(mask), Place { to, size, from }, Stamp::Copy)?;
-    needs::edit_strip(ctx, api, mask, [to.0, to.1, size.0, size.1], |x, y, old| if (x ^ y) & 1 == 0 { old } else { !TOP })?;
+    needs::edit_strip(ctx, api, mask, [to.0, to.1, size.0, size.1], |x, y, old| screen(Cell { x, y }, old))?;
     Ok(to)
 }

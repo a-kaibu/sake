@@ -695,8 +695,11 @@ name = "sake-cabinet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
+ "sake-winapi",
  "zlib-rs",
 ]
 
@@ -1513,6 +1516,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-geom",
  "sake-image",
  "sake-kernel32",
  "sake-num",

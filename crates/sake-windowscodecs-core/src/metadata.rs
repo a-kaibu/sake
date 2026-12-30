@@ -3,5 +3,6 @@
 //! 全て Windows 実機 (guest/wicmeta.golden) で測った。
 
 pub mod calls;
+pub mod creating;
 pub mod duplicate;
 pub mod state;

@@ -7,6 +7,8 @@
 //! - 読み直す所の流れの中身が、作ったときと違えば止まる。
 //! - 4096 バイトを超える GIF と JPEG の途中までの写しは、どこまで読んだかを測っていないので、流れの位置を読み手だけが知る所にする。
 
+use super::objects::creating;
+use sake_windowscodecs_core::metadata::creating as creations;
 use sake_num::{Absent, OrAbsent};
 use std::rc::Rc;
 
@@ -21,18 +23,15 @@ use sake_windowscodecs_core::decoder::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
-use super::objects::{Halt, Object, given, object, object_mut, release, settled, counting};
+use super::objects::{Halt, Object, object, object_mut, release, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use super::reader;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{column, lines};
 use sake_windowscodecs_core::seek::Stretch;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
-use sake::guest::{Va, len32, len64};
-use sake::win::Reply;
+use sake::guest::{len32, len64};
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{Interface, Slot};
@@ -42,13 +41,11 @@ use sake::win::state;
 use sake_windowscodecs_core::decoder::state::{Progress, Turn, turn_of};
 mod decoding;
 mod position;
-mod methods;
 
 pub(super) use decoding::{drawn, scanned, settle};
 use decoding::{caught_up, shrunk};
 pub(super) use position::{again, held};
 use position::{adrift, unmoved, went_on};
-use methods::get_picture_metadata;
 
 /// IWICBitmapFrameDecode。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
@@ -63,7 +60,7 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", get_picture_metadata)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", step(creating) creations::FrameReader)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", pure(decoders) calls::get_frame_color_contexts)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", pure(decoders) calls::get_frame_thumbnail)),
     ],
