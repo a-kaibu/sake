@@ -20,6 +20,9 @@ pub(crate) const TOOLS: [&str; 4] = [
 /// 実機の環境を作るもの。
 const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "crates/sake-guestbuild/src/fonts.rs"];
 
+/// 実機の照合の組分け。
+pub mod windows;
+
 /// 一覧の行。
 type Rows = BTreeMap<String, toml::Value>;
 
@@ -129,7 +132,8 @@ pub fn compared(change: &Change, repo: &Repo) -> Result<Compared, String> {
     let native: BTreeSet<String> = golden.iter().filter(|name| changed.own.contains(*name)).cloned().chain(spread(shared, NATIVE_SAMPLE)).collect();
     // 実ホストを変えたときだけ。偽のホストとの照合は試験がするので、標本でよい。
     let hosted = if change.touches(&["crates/sake-host-native/"]) { native.iter().cloned().chain(spread(golden, NATIVE_SAMPLE)).collect() } else { BTreeSet::new() };
-    Ok(Compared { native: Choice::Some(native), hosted: Choice::Some(hosted) })
+    let native = if change.touches(&["crates/sake-ci/src/guests/windows.rs"]) { Choice::All } else { Choice::Some(native) };
+    Ok(Compared { native, hosted: Choice::Some(hosted) })
 }
 
 #[cfg(test)]
@@ -197,6 +201,7 @@ mod tests {
             (".gitattributes", None, None),
             ("crates/sake-ci/src/times.rs", None, None),
             ("crates/sake-ci/src/guests.rs", None, None),
+            ("crates/sake-ci/src/guests/windows.rs", None, Some("")),
         ] {
             let found = compared(&change(path), &sources()).map(|found| (names(&found.native), names(&found.hosted)));
             assert_eq!(found, Ok((native.map(str::to_owned), hosted.map(str::to_owned))), "{path}");
