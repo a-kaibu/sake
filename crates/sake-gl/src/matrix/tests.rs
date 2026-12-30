@@ -116,7 +116,7 @@ proptest::proptest! {
     fn columns_fill_the_matrix_in_order(first in -100_i16..100) {
         let mut parts = [0.0_f32; 16];
         for (at, part) in (0_i16..).zip(&mut parts) {
-            *part = f32::from(first + at);
+            *part = f32::from(first.saturating_add(at));
         }
         let Matrix(columns) = Matrix::columns(parts);
         for (column, expected) in columns.iter().zip(parts.as_chunks::<4>().0) {
