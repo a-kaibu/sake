@@ -5,9 +5,19 @@
 #include "treeprobe.h"
 
 IMPORT HWND WINAPI GetCapture(void);
+IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
+IMPORT DWORD WINAPI GetMessagePos(void);
 
 /* 親が知らせに返す答え (NM_CLICK・NM_DBLCLK・NM_RCLICK)。 */
 static LRESULT clicked;
+
+/* 直前に押した点 (木のクライアント)。 */
+static POINT pressed;
+
+static LPARAM screen(POINT at) {
+    ClientToScreen(tree, &at);
+    return (LPARAM)(((DWORD)(at.y & 0xFFFF) << 16) | (DWORD)(at.x & 0xFFFF));
+}
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && msg == WM_NOTIFY) {
@@ -22,6 +32,14 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             field("y", words[22]);
         }
         field("capture", (DWORD)(GetCapture() == tree));
+        /* TVN_BEGINDRAGA と TVN_BEGINRDRAGA の itemNew。 */
+        if (code == 0xFFFFFE69u || code == 0xFFFFFE68u) {
+            const DWORD *words = (const DWORD *)(notify + 1);
+            field("mask", words[11]);
+            field("item", number((HANDLE)words[12]));
+            field("state", words[13]);
+            field("lparam", words[20]);
+        }
         put("\r\n");
         if (code == 0xFFFFFFFEu || code == 0xFFFFFFFDu || code == 0xFFFFFFFBu) {
             return clicked;
@@ -31,6 +49,11 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (logging && msg != 0x0020u) {
         put("  parent");
         field("msg", msg);
+        if (msg == 0x007Bu) {
+            field("self", (DWORD)((HWND)wparam == tree));
+            field("cursor", (DWORD)((DWORD)lparam == GetMessagePos()));
+            field("point", (DWORD)(lparam == screen(pressed)));
+        }
         put("\r\n");
     }
     /* 既定の手続きの WM_CONTEXTMENU は、点が見出しの上ならシステムメニューを開いて待つ。 */
@@ -96,6 +119,8 @@ static void press(const char *name, UINT down, UINT up, WPARAM keys, int x, int 
     put(":\r\n");
     pump();
     PostMessageA(tree, up, 0, point(x, y));
+    pressed.x = x;
+    pressed.y = y;
     logging = TRUE;
     answer = (DWORD)SendMessageA(tree, down, keys, point(x, y));
     logging = FALSE;
@@ -184,6 +209,35 @@ static void others(HWND parent) {
     DestroyWindow(tree);
 }
 
+/* 押した点からの動きの幅と、引きずりの前の Esc。 */
+static void reach(HWND parent) {
+    static const int offsets[10][2] = {{2, 0}, {3, 0}, {4, 0}, {5, 0}, {-4, 0}, {-5, 0}, {0, 4}, {0, 5}, {0, -5}, {4, 4}};
+    int at;
+    for (at = 0; at < 10; at++) {
+        open(parent, 0x0007u);
+        pump();
+        put("reach:");
+        field("x", (DWORD)offsets[at][0]);
+        field("y", (DWORD)offsets[at][1]);
+        put("\r\n");
+        PostMessageA(tree, 0x0200u, 1, point(45 + offsets[at][0], 8 + offsets[at][1]));
+        press("moved", 0x0201u, 0x0202u, 1, 45, 8);
+        DestroyWindow(tree);
+    }
+    open(parent, 0x0007u);
+    pump();
+    PostMessageA(tree, 0x0100u, 0x1B, 0);
+    PostMessageA(tree, 0x0200u, 1, point(90, 40));
+    press("escape", 0x0201u, 0x0202u, 1, 45, 8);
+    DestroyWindow(tree);
+    open(parent, 0x0007u);
+    pump();
+    PostMessageA(tree, 0x0204u, 2, point(45, 8));
+    PostMessageA(tree, 0x0200u, 3, point(90, 40));
+    press("other.button", 0x0201u, 0x0202u, 1, 45, 8);
+    DestroyWindow(tree);
+}
+
 /* 焦点の無い木の名前でない所の押し、右の押し、ボタンのダブルクリック。 */
 static void unfocused(HWND parent) {
     static const int xs[3] = {3, 140, 45};
@@ -256,6 +310,8 @@ void entry(void) {
     others(parent);
     put("== unfocused\r\n");
     unfocused(parent);
+    put("== reach\r\n");
+    reach(parent);
     put("== tall\r\n");
     tall(parent);
     put("== scrolls\r\n");
