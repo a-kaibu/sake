@@ -33,21 +33,15 @@ mod loans;
 
 pub(super) use loans::{give_object, give_nothing};
 
-/// 描く関数が借りる表。
-pub(super) struct Painting<'a> {
+/// 絵の操作が借りる表。
+pub(super) struct Painted<'a> {
     pub(super) made: &'a mut u32,
     pub(super) images: &'a mut BTreeMap<u32, Image>,
     pub(super) graphics: &'a BTreeMap<u32, Graphics>,
-    pub(super) brushes: &'a BTreeMap<u32, Brush>,
-    pub(super) pens: &'a BTreeMap<u32, Pen>,
-    pub(super) attributes: &'a BTreeMap<u32, Attributes>,
 }
 
-/// 文章の関数が借りる表。
-pub(super) struct Lettering<'a> {
-    pub(super) made: &'a mut u32,
-    pub(super) images: &'a mut BTreeMap<u32, Image>,
-    pub(super) graphics: &'a BTreeMap<u32, Graphics>,
+/// 描くのに読む表。
+pub(super) struct Drawn<'a> {
     pub(super) brushes: &'a BTreeMap<u32, Brush>,
     pub(super) pens: &'a BTreeMap<u32, Pen>,
     pub(super) attributes: &'a BTreeMap<u32, Attributes>,
@@ -134,14 +128,11 @@ impl Objects {
         (&mut self.made, &mut self.images, &self.graphics)
     }
 
-    /// 描く関数が使う表。
-    pub(super) const fn painting_shelf(&mut self) -> Painting<'_> {
-        Painting { made: &mut self.made, images: &mut self.images, graphics: &self.graphics, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes }
-    }
-
-    /// 文章の関数が使う表。
-    pub(super) const fn text_shelf(&mut self) -> Lettering<'_> {
-        Lettering { made: &mut self.made, images: &mut self.images, graphics: &self.graphics, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions }
+    /// 描く・文章・ビットマップの関数が使う表: 絵の操作が借りる表と、描くのに読む表。
+    pub(super) const fn drawing_shelf(&mut self) -> (Painted<'_>, Drawn<'_>) {
+        let painted = Painted { made: &mut self.made, images: &mut self.images, graphics: &self.graphics };
+        let drawn = Drawn { brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions };
+        (painted, drawn)
     }
 
     /// 切り抜きの関数が使う描く先の表。
@@ -229,14 +220,6 @@ objects! {
     Collection => collections,
     Font => fonts,
     Attributes => attributes,
-}
-
-/// 新しい物を `out` へ渡す関数の始めの確かめ。
-///
-/// # 契約
-/// - 後: 起きていなければ GdiplusNotInitialized、起きていて `out` が NULL なら InvalidParameter、他は `None` @test(sake::guests gdipbrush::the_default_host_matches_windows)
-pub(super) fn refused_output(ctx: &Ctx<'_, '_, Gdiplus>, out: Va) -> Option<Status> {
-    refused_pointers(ctx, &[out])
 }
 
 /// NULL を受け取らないポインタ `pointers` の確かめ。
