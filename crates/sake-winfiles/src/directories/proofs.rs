@@ -1,7 +1,8 @@
 //! 書く・返す長さの決め方 (`directory_answer`・`temp_answer`) の全ての入力についての性質。ゲストのメモリの読み書きと
 //! Windows 実機との照合は guest/windir.c・guest/temppathw.c の縦断試験。
 
-use super::{Shape, TempText, directory_answer, temp_answer};
+use super::directory_answer;
+use super::temp::{Shape, TempText, temp_answer};
 
 /// 名前の長さの上限 (Windows のパスの単位の上限)。
 const MOST: u32 = 32_767;
