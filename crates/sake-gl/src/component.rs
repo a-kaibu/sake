@@ -186,6 +186,30 @@ impl Stored for u16 {
     }
 }
 
+impl Stored for i8 {
+    const SIZE: u32 = 1;
+
+    fn list(bytes: &[u8]) -> Vec<i8> {
+        bytes.iter().map(|byte| byte.cast_signed()).collect()
+    }
+}
+
+impl Stored for u8 {
+    const SIZE: u32 = 1;
+
+    fn list(bytes: &[u8]) -> Vec<u8> {
+        bytes.to_vec()
+    }
+}
+
+impl Stored for i16 {
+    const SIZE: u32 = 2;
+
+    fn list(bytes: &[u8]) -> Vec<i16> {
+        bytes.as_chunks().0.iter().map(|bytes| i16::from_le_bytes(*bytes)).collect()
+    }
+}
+
 #[cfg(kani)]
 mod proofs;
 

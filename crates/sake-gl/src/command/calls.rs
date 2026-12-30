@@ -11,6 +11,8 @@ use crate::memory::Places;
 use crate::number::index;
 use crate::view::View;
 
+mod attribute;
+pub use attribute::{vertex_attrib, vertex_attrib_scaled};
 #[cfg(test)]
 mod tests;
 

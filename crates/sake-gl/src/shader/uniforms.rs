@@ -1,6 +1,8 @@
 //! 一様変数の場所と値 (GL 2.0)。場所はリンクした組の一様変数の番号で、値はプログラムごとに持ち、リンクし直すと 0 に戻る。
 //! 測ったことは guest/gl2uniform.golden。
 
+pub mod calls;
+
 use sake_glsl::{Kind, Uniform};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
