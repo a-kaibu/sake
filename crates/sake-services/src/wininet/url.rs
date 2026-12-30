@@ -6,6 +6,7 @@ use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
+use sake::win::portable::UrlComponentsAt;
 use sake::win::step::concluded;
 use sake_winapi::guest::Guest;
 use sake_wininet_core::crack::api::{Call, crack_url, scratch_size};
@@ -14,24 +15,24 @@ use crate::wininet::Wininet;
 use sake_wininet_core::WininetCase;
 
 /// URL の関数。
-pub static APIS: [Api; 2] = [api!(Wininet, "InternetCrackUrlA", internet_crack_url_a), api!(Wininet, "InternetCrackUrlW", internet_crack_url_w)];
+pub static APIS: [Api; 2] = [api!(Wininet, "InternetCrackUrlA", portable internet_crack_url_a), api!(Wininet, "InternetCrackUrlW", portable internet_crack_url_w)];
 
 /// `InternetCrackUrlA(URL, 長さ, フラグ, URL_COMPONENTS)`。
 ///
 /// # 契約
 /// - 後: [`crack`] の通り @test(sake::guests crackurl::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Capacity, Flags, Va)) -> Result<Reply, End>)]
-fn internet_crack_url_a(ctx: &mut Ctx<'_, '_, Wininet>, (url, Capacity(length), Flags(flags), parts): (Va, Capacity, Flags, Va)) -> Result<Reply, End> {
-    crack(ctx, "InternetCrackUrlA", Call { url, length, flags, parts }, false)
+#[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Capacity, Flags, UrlComponentsAt)) -> Result<Reply, End>)]
+fn internet_crack_url_a(ctx: &mut Ctx<'_, '_, Wininet>, (url, Capacity(length), Flags(flags), parts): (Va, Capacity, Flags, UrlComponentsAt)) -> Result<Reply, End> {
+    crack(ctx, "InternetCrackUrlA", Call { url, length, flags, parts: parts.at(), width: parts.width() }, false)
 }
 
 /// `InternetCrackUrlW`。
 ///
 /// # 契約
 /// - 後: [`crack`] の通り @test(sake::guests crackurl::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Capacity, Flags, Va)) -> Result<Reply, End>)]
-fn internet_crack_url_w(ctx: &mut Ctx<'_, '_, Wininet>, (url, Capacity(length), Flags(flags), parts): (Va, Capacity, Flags, Va)) -> Result<Reply, End> {
-    crack(ctx, "InternetCrackUrlW", Call { url, length, flags, parts }, true)
+#[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Capacity, Flags, UrlComponentsAt)) -> Result<Reply, End>)]
+fn internet_crack_url_w(ctx: &mut Ctx<'_, '_, Wininet>, (url, Capacity(length), Flags(flags), parts): (Va, Capacity, Flags, UrlComponentsAt)) -> Result<Reply, End> {
+    crack(ctx, "InternetCrackUrlW", Call { url, length, flags, parts: parts.at(), width: parts.width() }, true)
 }
 
 /// 二つの関数の本体。A の関数がフラグと共にポインタを求めたときは、プロセスの入れ物に写しを置く。

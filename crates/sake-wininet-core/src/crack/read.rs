@@ -3,17 +3,49 @@
 use sake_text::{CodePoint, Wtf8};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 
 use super::api::Call;
+use crate::WininetCase;
 
-/// URL_COMPONENTS の 32 ビットの大きさ。
-const SIZE: u32 = 60;
-/// 部分ごとのポインタの欄の位置 (スキーム・ホスト・利用者・合言葉・道・付け足し)。長さの欄はその 4 後。
-pub(super) const POINTERS: [u32; 6] = [4, 16, 28, 36, 44, 52];
-/// INTERNET_SCHEME の欄の位置。
-pub(super) const SCHEME_ID: u32 = 12;
-/// ポートの欄の位置。
-pub(super) const PORT: u32 = 24;
+/// 番地の幅ごとの URL_COMPONENTS の形。部分の並びはスキーム・ホスト・利用者・合言葉・道・付け足し。
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Layout {
+    /// 構造体の大きさ (dwStructSize)。
+    pub size: u32,
+    /// 部分ごとのポインタの欄の位置。
+    pub pointers: [u32; 6],
+    /// 部分ごとの長さの欄の位置。
+    pub lengths: [u32; 6],
+    /// INTERNET_SCHEME の欄の位置。
+    pub scheme_id: u32,
+    /// ポートの欄の位置。
+    pub port: u32,
+}
+
+/// 32 ビットのプログラムの形。
+const NARROW: Layout = Layout { size: 60, pointers: [4, 16, 28, 36, 44, 52], lengths: [8, 20, 32, 40, 48, 56], scheme_id: 12, port: 24 };
+/// x64 のプログラムの形。
+const WIDE: Layout = Layout { size: 104, pointers: [8, 24, 40, 56, 72, 88], lengths: [16, 32, 48, 64, 80, 96], scheme_id: 20, port: 36 };
+
+/// 番地の欄の値 `address` のバイト (番地の幅だけ書く)。
+pub(super) fn pointer_bytes(width: Word, address: u32) -> Vec<u8> {
+    let bytes = u64::from(address).to_le_bytes();
+    bytes.iter().copied().take(sake_num::host_len(width.size())).collect()
+}
+
+/// `at` の番地の欄。
+///
+/// # Errors
+///
+/// 読めない番地と、4 GiB 以上の番地。
+fn pointer_at(guest: &mut Guest<'_>, width: Word, at: Va) -> Result<u32, Halt> {
+    let low = u32::from_le_bytes(guest.read(at)?);
+    if width == Word::Wide && u32::from_le_bytes(guest.read(field(at, 4))?) != 0 {
+        return Err(Halt::Refused(WininetCase::UnreadableText.into()));
+    }
+    Ok(low)
+}
 
 /// 部分ごとの求め方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +78,10 @@ impl Slot {
 pub(super) struct Parts {
     /// 構造体の番地。
     pub at: Va,
+    /// 呼んだプログラムの番地の幅。
+    pub width: Word,
+    /// その幅の構造体の形。
+    pub layout: &'static Layout,
     /// 部分ごとの求め方。
     pub slots: [Slot; 6],
 }
@@ -56,21 +92,25 @@ impl Parts {
     /// # Errors
     ///
     /// 読めない番地。
-    pub(super) fn read(guest: &mut Guest<'_>, at: Va) -> Result<Option<Self>, Halt> {
-        if u32::from_le_bytes(guest.read(at)?) != SIZE {
+    pub(super) fn read(guest: &mut Guest<'_>, at: Va, width: Word) -> Result<Option<Self>, Halt> {
+        let layout = match width {
+            Word::Narrow => &NARROW,
+            Word::Wide => &WIDE,
+        };
+        if u32::from_le_bytes(guest.read(at)?) != layout.size {
             return Ok(None);
         }
         let mut slots = [Slot::Skip; 6];
-        for (slot, offset) in slots.iter_mut().zip(POINTERS) {
-            let pointer = u32::from_le_bytes(guest.read(field(at, offset))?);
-            let length = u32::from_le_bytes(guest.read(field(at, offset.wrapping_add(4)))?);
+        for (slot, (offset, length_offset)) in slots.iter_mut().zip(layout.pointers.into_iter().zip(layout.lengths)) {
+            let pointer = pointer_at(guest, width, field(at, offset))?;
+            let length = u32::from_le_bytes(guest.read(field(at, length_offset))?);
             *slot = match (pointer, length) {
                 (0, 0) => Slot::Skip,
                 (0, _) => Slot::Pointer,
                 _ => Slot::Buffer(Va::new(pointer), length),
             };
         }
-        Ok(Some(Self { at, slots }))
+        Ok(Some(Self { at, width, layout, slots }))
     }
 
     /// 求め方が `test` の部分があるか。

@@ -3,8 +3,30 @@
 use sake_arm64::alu::crc32;
 use sake_arm64::inst::{CrcPoly, MemSize, Unary};
 use sake_arm64::{Gpr, Size};
+use crate::arm64::Arm64;
+use crate::build::Builder;
 use crate::ir::{Bin, Node, Un, Value, Wide};
 use super::{ArmExec};
+
+/// 32/64 ビットを初めに重ね、反転 CRC の線形写像の基底を翻訳時ではなく定数評価で作る。
+///
+/// # 契約
+/// - 後: 各ビットだけ立つ入力の CRC を順に並べる @test(direct_crc_tree_matches_reference)
+const fn crc_basis<const N: usize>(poly: CrcPoly, width: MemSize) -> [u32; N] {
+    let mut terms = [0; N];
+    let mut rest: &mut [u32] = &mut terms;
+    let mut bit = 1u64;
+    while let Some((term, tail)) = rest.split_first_mut() {
+        *term = crc32(poly, width, 0, bit);
+        rest = tail;
+        bit = bit.wrapping_shl(1);
+    }
+    terms
+}
+
+const IEEE_DOUBLE: [u32; 64] = crc_basis(CrcPoly::Ieee, MemSize::B8);
+const CASTAGNOLI_WORD: [u32; 32] = crc_basis(CrcPoly::Castagnoli, MemSize::B4);
+const CASTAGNOLI_DOUBLE: [u32; 64] = crc_basis(CrcPoly::Castagnoli, MemSize::B8);
 
 impl ArmExec<'_> {
     /// 割り算。0 で割れば 0、符号つきの最小の値を -1 で割れば最小の値。商の無い入力の答えは、[`Wide`] の値に頼らずここで選ぶ。
@@ -80,16 +102,31 @@ impl ArmExec<'_> {
     /// CRC-32 を進める。
     ///
     /// 反転した CRC の割り算は、GF(2) の上で線形なので、8 ビット進めた値は、8 ビットずれた値と、下の 8 ビットの立っているビットごとの
-    /// 定数の排他的和になる。定数は参照実行器の `crc32` から持ち上げる時に求める。ビットごとの項が互いを待たないので、一ビットずつ
-    /// 割るより速い。
+    /// 定数の排他的和になる。Castagnoli の 32/64 ビットと IEEE の 64 ビットは全体を重ねた平衡木、他はバイトごとに計算する。
     ///
     /// # 契約
     /// - 後: 参照実行器の `alu::crc32` と同じ値 @test(arm64_crc32_matches_the_reference)
     pub(super) fn crc(&mut self, poly: CrcPoly, width: MemSize, rd: Gpr, rn: Gpr, rm: Gpr) {
-        // 足す 1 ビットだけが立つ値を 8 ビット進めた値 (ビットの順)。
-        let terms = [1, 2, 4, 8, 16, 32, 64, 128].map(|low| u64::from(crc32(poly, MemSize::B1, 0, low)));
+        let table: Option<&[u32]> = match (poly, width) {
+            (CrcPoly::Ieee, MemSize::B8) => Some(&IEEE_DOUBLE),
+            (CrcPoly::Castagnoli, MemSize::B4) => Some(&CASTAGNOLI_WORD),
+            (CrcPoly::Castagnoli, MemSize::B8) => Some(&CASTAGNOLI_DOUBLE),
+            // 32 ビットの IEEE は生成 module の実測で従来の形の方が速いため変えない。
+            (CrcPoly::Ieee, MemSize::B4) | (CrcPoly::Ieee | CrcPoly::Castagnoli, MemSize::B1 | MemSize::B2) => None,
+        };
         let value = self.reg(rm);
         let mut state = self.part(Size::W, rn);
+        if let Some(table) = table {
+            // 32 ビットの CRC と値を先に重ねる。64 ビットの値は最後まで切らない。
+            let value = if width == MemSize::B4 { self.cut(Size::W, value) } else { value };
+            let mixed = self.b.bin(Bin::Xor, state, value);
+            let mut bit = 0;
+            let result = crc_tree(self.b, mixed, table, &mut bit);
+            self.set(rd, Size::W, result);
+            return;
+        }
+        // 8/16 ビットと IEEE の 32 ビットは元の 1 バイトずつの形を保つ。
+        let terms = [1, 2, 4, 8, 16, 32, 64, 128].map(|low| u64::from(crc32(poly, MemSize::B1, 0, low)));
         for at in 0..width.span().bytes() {
             let byte = self.b.bin_c(Bin::Shr, value, at.wrapping_mul(8));
             let byte = self.b.bin_c(Bin::And, byte, 0xFF);
@@ -104,5 +141,65 @@ impl ArmExec<'_> {
             }
         }
         self.set(rd, Size::W, state);
+    }
+}
+
+/// GF(2) の各ビットの項を、バイトごとの鎖ではなく深さ 5/6 の平衡木で合成する。
+///
+/// # 契約
+/// - 後: `terms` の各基底を対応する `mixed` のビットで選び XOR し、次のビットまで進める @test(direct_crc_tree_matches_reference)
+fn crc_tree(builder: &mut Builder<Arm64>, mixed: Value, terms: &[u32], bit: &mut u64) -> Value {
+    match terms {
+        [] => builder.c(0),
+        [term] => {
+            let top = builder.bin_c(Bin::Shl, mixed, 63u64.wrapping_sub(*bit));
+            *bit = bit.wrapping_add(1);
+            let mask = builder.bin_c(Bin::Sar, top, 63);
+            builder.bin_c(Bin::And, mask, u64::from(*term))
+        }
+        _ => {
+            let (left, right) = terms.split_at(terms.len() / 2);
+            let a = crc_tree(builder, mixed, left, bit);
+            let b = crc_tree(builder, mixed, right, bit);
+            builder.bin(Bin::Xor, a, b)
+        }
+    }
+}
+
+#[cfg(test)]
+mod crc_tests {
+    use alloc::vec::Vec;
+    use super::*;
+
+    #[test]
+    fn direct_crc_tree_matches_reference() {
+        let word = crc_basis::<32>(CrcPoly::Ieee, MemSize::B4);
+        let double = crc_basis::<64>(CrcPoly::Ieee, MemSize::B8);
+        let cword = crc_basis::<32>(CrcPoly::Castagnoli, MemSize::B4);
+        let cdouble = crc_basis::<64>(CrcPoly::Castagnoli, MemSize::B8);
+        let tables: [(CrcPoly, MemSize, &[u32]); 4] = [
+            (CrcPoly::Ieee, MemSize::B4, &word), (CrcPoly::Ieee, MemSize::B8, &double),
+            (CrcPoly::Castagnoli, MemSize::B4, &cword), (CrcPoly::Castagnoli, MemSize::B8, &cdouble),
+        ];
+        for (poly, width, terms) in tables {
+            let bits = u32::try_from(terms.len()).unwrap();
+            for value in [0, u64::MAX, 0x0123_4567_89AB_CDEF].into_iter().chain((0..bits).map(|at| 1u64.wrapping_shl(at))) {
+                let mut builder = Builder::<Arm64>::default();
+                let mixed = builder.c(value);
+                let mut bit = 0;
+                let result = crc_tree(&mut builder, mixed, terms, &mut bit);
+                assert_eq!(bit, u64::from(bits));
+                let mut values = Vec::<u64>::new();
+                for node in builder.nodes {
+                    let computed = match node {
+                        Node::Const(value) => value,
+                        Node::Bin(op, a, b) => op.apply(values[a.index()], values[b.index()]),
+                        Node::Input(_) | Node::Load(_) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => panic!("CRC arithmetic only"),
+                    };
+                    values.push(computed);
+                }
+                assert_eq!(values[result.index()], u64::from(crc32(poly, width, 0, value)));
+            }
+        }
     }
 }

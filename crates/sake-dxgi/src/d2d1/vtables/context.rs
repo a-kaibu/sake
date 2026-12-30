@@ -2,13 +2,10 @@
 
 use crate::d2d1::settings::settings;
 use sake_d2d1_core::settings as setting_calls;
-use crate::d2d1::draw::blit::draw_image;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::bitmap::create_bitmap;
-use crate::d2d1::draw::{draw_bitmap, draw_interpolated_bitmap};
-use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
@@ -57,7 +54,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1DeviceContext::FillMesh"),
         Slot::Missing("ID2D1DeviceContext::FillOpacityMask"),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawTextLayout", draw_text_layout)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_glyph_run)),
@@ -71,8 +68,8 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTags", narrow pure(drawing) drawings::get_tags)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", push_layer)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopLayer", pop_layer)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", narrow pure(painter) paint_calls::push_layer)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", restore_drawing_state)),
@@ -114,10 +111,10 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetUnitMode", narrow pure(settings) setting_calls::set_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetUnitMode", narrow pure(settings) setting_calls::get_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_described_glyph_run)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", draw_image)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", narrow pure(painter) paint_calls::draw_image)),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_interpolated_bitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", push_layer)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", narrow pure(painter) paint_calls::draw_interpolated_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Missing("ID2D1DeviceContext::InvalidateEffectInputRectangle"),
         Slot::Missing("ID2D1DeviceContext::GetEffectInvalidRectangleCount"),
         Slot::Missing("ID2D1DeviceContext::GetEffectInvalidRectangles"),

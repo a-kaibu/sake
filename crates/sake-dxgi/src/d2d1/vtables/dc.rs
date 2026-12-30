@@ -2,8 +2,6 @@
 
 use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::dc::bind_dc;
-use crate::d2d1::draw::{draw_bitmap};
-use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
@@ -54,7 +52,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1DCRenderTarget::FillMesh"),
         Slot::Missing("ID2D1DCRenderTarget::FillOpacityMask"),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawBitmap", draw_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", draw_text_layout)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGlyphRun", draw_glyph_run)),
@@ -68,8 +66,8 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTags", narrow pure(drawing) drawings::get_tags)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushLayer", push_layer)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopLayer", pop_layer)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushLayer", narrow pure(painter) paint_calls::push_layer)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::RestoreDrawingState", restore_drawing_state)),

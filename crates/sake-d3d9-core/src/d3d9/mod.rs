@@ -34,12 +34,14 @@ pub mod resource;
 pub mod scale;
 pub mod setting;
 pub mod shader;
+pub mod leveling;
 pub mod sizes;
 pub mod state;
 pub mod surface;
 pub mod targets;
 pub mod tally;
 pub mod texture;
+pub mod texturing;
 pub mod validator;
 pub mod window;
 #[cfg(test)]

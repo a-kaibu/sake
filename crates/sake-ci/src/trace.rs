@@ -134,13 +134,25 @@ pub fn join(places: &[&str]) -> Result<bool, String> {
     Ok(true)
 }
 
+/// 通常の Rust のベンチのコンパイルだけを、任意のキャッシュに通す。計測の flags や clippy はそのまま。
+fn cache_for<'a>(command: &[&str], cache: Option<&'a std::ffi::OsStr>, traced: bool) -> Option<&'a std::ffi::OsStr> {
+    cache.filter(|path| !path.is_empty() && !traced && command.first().is_some_and(|arg| Path::new(arg).file_stem().is_some_and(|name| name == "rustc")))
+}
+
 /// cargo が rustc の代わりに起こす (`RUSTC_WRAPPER`)。crate sake には [`Sake`] の旗を足す。
 ///
 /// 表を作るとき ([`record`]) は、このリポジトリの crate だけに計測を入れる: 依存の wasmi にも入れると、sake-linux の照合の試験が 10 秒から 10 分を超えた。
 pub fn compiled(command: &[&str]) -> Result<bool, String> {
     let sake = Sake::of(command);
     let [compiler, args @ ..] = sake.map_or(command, |sake| sake.compiler(command)) else { return Err("rustc が無い".to_owned()) };
-    let mut rustc = Command::new(compiler);
+    let cache = std::env::var_os("SAKE_BENCH_SCCACHE");
+    let mut rustc = if let Some(cache) = cache_for(command, cache.as_deref(), std::env::var_os(PLACE).is_some()) {
+        let mut cached = Command::new(cache);
+        cached.arg(compiler);
+        cached
+    } else {
+        Command::new(compiler)
+    };
     rustc.args(args);
     if let Some(sake) = sake {
         rustc.args(sake.flags()).env("RUSTC_BOOTSTRAP", "sake");
@@ -149,4 +161,21 @@ pub fn compiled(command: &[&str]) -> Result<bool, String> {
         rustc.args(["-C", "instrument-coverage"]);
     }
     Ok(rustc.status().map_err(at(Path::new(compiler)))?.success())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cache_for;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn only_normal_rustc_uses_the_optional_bench_cache() {
+        let cache = OsStr::new("/tmp/pinned-sccache");
+        assert_eq!(cache_for(&["/bin/rustc", "--crate-name", "sake"], Some(cache), false), Some(cache));
+        assert_eq!(cache_for(&["/bin/rustc"], None, false), None);
+        assert_eq!(cache_for(&["/bin/rustc"], Some(OsStr::new("")), false), None);
+        assert_eq!(cache_for(&["/bin/rustc"], Some(cache), true), None);
+        assert_eq!(cache_for(&["/bin/clippy-driver", "/bin/rustc"], Some(cache), false), None);
+        assert_eq!(cache_for(&[], Some(cache), false), None);
+    }
 }

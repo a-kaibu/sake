@@ -11,6 +11,8 @@ use wasmi::Engine;
 
 use super::wide_module::{Loaded, Table, case, compare, lifted, modules_match};
 
+mod crc;
+
 /// 番号 `number` のレジスタ。
 fn x(number: u8) -> Gpr {
     Gpr::X(Index::new(number).unwrap())

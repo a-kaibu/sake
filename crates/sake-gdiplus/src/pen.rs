@@ -1,130 +1,25 @@
-//! GDI+ の線を引くペン (GpPen) を作る関数と消す関数。どの関数も最後のエラーを変えない (guest/gdippen.golden)。
+//! GDI+ の線を引くペン (GpPen) の 2 個の関数の表。処理は [`sake_gdiplus_core::pen::calls`] にある。
 
-#[cfg(kani)]
-mod proofs;
-
-use sake_save::Save;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{Color, EnumNumber, GpPen};
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_gdiplus_core::pen::calls;
+
 use crate::Gdiplus;
-use sake_gdiplus_rules::page::Length;
-use crate::objects;
-use sake_vector::real::Real;
-use sake_gdiplus_rules::stroke::Nib;
-use crate::status::{Answer, Status};
+
+pub(crate) use sake_gdiplus_rules::pen::{PIXEL, Pen, Spec};
+
+/// ペンの関数が借りる状態。
+fn pens<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (gdiplus, _, _, env) = ctx.layers();
+    let running = gdiplus.running != 0;
+    let (made, pens) = gdiplus.objects.pen_shelf();
+    calls::State { running, made, pens, guest: Guest::new(env, process) }
+}
 
 /// ペンの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipCreatePen1", create_pen),
-    api!(Gdiplus, "GdipDeletePen", delete_pen),
+    api!(Gdiplus, "GdipCreatePen1", narrow pure(pens) calls::create_pen),
+    api!(Gdiplus, "GdipDeletePen", narrow pure(pens) calls::delete_pen),
 ];
-
-/// 線を引くペン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Pen {
-    /// 色 (ARGB)。
-    color: u32,
-    /// 太さ。確かめないので、負の数も NaN もある。
-    width: Real,
-    /// 太さの単位 (`GpUnit`)。
-    unit: u32,
-}
-
-/// 描く先の長さの単位 (UnitWorld)。
-const WORLD: u32 = 0;
-/// 画素 (UnitPixel)。
-pub(super) const PIXEL: u32 = 2;
-/// 画面の点 (UnitDisplay)。ペンの太さには使えない。
-const DISPLAY: u32 = 1;
-/// 単位の番号の最大 (UnitMillimeter)。
-const LAST_UNIT: u32 = 6;
-
-impl Pen {
-    /// 太さの単位が `unit` のペン。
-    ///
-    /// # 契約
-    /// - 拒む: 単位が 1 (UnitDisplay) か 6 より大きければ `None` @kani(gdiplus_pen_units)
-    /// - 後: 色と太さをそのまま持つ @test(sake::guests gdippen::the_default_host_matches_windows)
-    pub(super) const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
-        if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
-    }
-
-    /// 長さ 1 が `dots` 画素の描く先で、線の形を決める値。
-    ///
-    /// # 契約
-    /// - 後: 太さは [`Pen::dots`] と [`Pen::width`]、他はペンの単位と色の性質 @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    pub(super) fn nib(&self, dots: Real) -> Nib {
-        Nib { thickness: self.dots(dots), width: self.width(), scales: self.scales(), opaque: self.is_opaque(), widens: self.widens() }
-    }
-
-    /// 色 (ARGB)。
-    pub(super) const fn color(&self) -> u32 {
-        self.color
-    }
-
-    /// 不透明か。
-    pub(super) const fn is_opaque(&self) -> bool {
-        let [.., alpha] = self.color.to_le_bytes();
-        alpha == u8::MAX
-    }
-
-    /// 線に使う太さ。
-    ///
-    /// # 契約
-    /// - 後: 負の太さは 1。他はそのまま (NaN も) @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    pub(super) const fn width(&self) -> Real {
-        if self.width.below(Real::ZERO) { Real::ONE } else { self.width }
-    }
-
-    /// 太さが、描く先の長さの単位に従うか。
-    pub(super) const fn scales(&self) -> bool {
-        self.unit == WORLD
-    }
-
-    /// 1.5 画素より太い線を描けるか。
-    ///
-    /// # 契約
-    /// - 後: UnitWorld か UnitPixel なら真。Windows は、他の単位の太い線を何も描かずに Ok で終える @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    pub(super) const fn widens(&self) -> bool {
-        self.unit <= PIXEL
-    }
-
-    /// 長さ 1 が `dots` 画素の面での、画素で表した太さ。
-    ///
-    /// # 契約
-    /// - 後: UnitWorld なら [`Pen::width`] の `dots` 倍、他は単位だけで決まる画素の数を掛けた値 @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    pub(super) fn dots(&self, dots: Real) -> Real {
-        Length { value: self.width(), unit: self.unit }.stroked(dots)
-    }
-}
-
-/// `GdipCreatePen1(色, 太さ, 単位, 出力先)`。
-///
-/// # 契約
-/// - 拒む: [`objects::give_object`] の拒むもの
-/// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL か [`Pen::of`] が拒めば InvalidParameter で出力先に触れない。他はペンのポインタを書いて Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Color, Real, EnumNumber, Va)) -> Result<Reply, End>)]
-fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (Color, Real, EnumNumber, Va)) -> Result<Reply, End> {
-    const API: &str = "GdipCreatePen1";
-    if let Some(status) = objects::refused_output(ctx, out) {
-        return Ok(status.reply());
-    }
-    match Pen::of(color.0, width, unit.0) {
-        Some(pen) => objects::give_object(ctx, API, pen, out),
-        None => Ok(Status::InvalidParameter.reply()),
-    }
-}
-
-/// `GdipDeletePen(ペン)`。
-///
-/// # 契約
-/// - 拒む: [`objects::discard_object`] の拒むもの
-/// - 後: ペンが NULL なら InvalidParameter、他は消して Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPen,)) -> Result<Reply, End>)]
-fn delete_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (pen,): (GpPen,)) -> Result<Reply, End> {
-    objects::discard_object::<Pen>(ctx, "GdipDeletePen", pen.0)
-}

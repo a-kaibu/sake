@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use super::image::{Extent, POOL_MANAGED, Shape, Spot};
 use super::state::{Key, set_value};
-use super::texture::{Form, Place, Texture};
+use sake_d3d9_core::d3d9::texture::{Form, Place, Texture};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};
