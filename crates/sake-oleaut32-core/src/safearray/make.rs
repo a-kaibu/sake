@@ -27,7 +27,7 @@ pub const E_OUTOFMEMORY: u32 = 0x8007_000E;
 pub const E_POINTER: u32 = 0x8000_4003;
 
 /// 呼んだプロセスのメモリ。
-pub(super) fn guest(machine: &mut dyn Blocks) -> Guest<'_> {
+pub(crate) fn guest(machine: &mut dyn Blocks) -> Guest<'_> {
     let process = machine.process();
     Guest::new(machine, process)
 }

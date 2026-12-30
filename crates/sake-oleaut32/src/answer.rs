@@ -6,6 +6,8 @@ use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
+use sake::win::step::concluded;
+use sake_oleaut32_core::safearray::Fail;
 use crate::Oleaut32;
 
 /// S_OK。
@@ -54,6 +56,23 @@ pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
 /// 番地 `start` から `offset` バイト後ろ。
 pub(super) const fn after(start: u32, offset: u32) -> Va {
     Va::new(Shifted { base: start, by: offset }.address())
+}
+
+/// core の途中の終わり `result` を、API `api` の終わり方にする。
+///
+/// # 契約
+/// - 拒む: 触れられなければ access violation の答え、扱わない使い方と kome の失敗なら `End`
+/// - 後: 値 @test(sake::guests sause::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Result<T, Fail>) -> Result<T, Stop>)]
+pub(super) fn lift<T>(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, result: Result<T, Fail>) -> Result<T, Stop> {
+    match result {
+        Ok(value) => Ok(value),
+        Err(Fail::Code(code)) => Err(failed(code)),
+        Err(Fail::Halt(halt)) => Err(match concluded(ctx, api, Err(halt)) {
+            Ok(reply) => Stop::Answer(reply),
+            Err(end) => Stop::End(end),
+        }),
+    }
 }
 
 /// `at` へ `bytes` を書く。
