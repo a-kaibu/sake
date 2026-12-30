@@ -69,7 +69,7 @@ fn lazy_flag_differences_are_visible_to_all_smt_queries() {
 
 fn wide_recipes<M: Isa<Word = u64>>(queries: &mut Vec<String>, state: M::State, ops: impl IntoIterator<Item = M::LazyOp>, placeholder: u64) {
     for op in ops {
-        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff_ffff_ffff, 1, 3), (u64::MAX, 1, 0xffff_ffff), (0x80, 0x7f, 0x812)] {
+        for (a, b, prior) in [(0, 0, 0), (0x7fff_ffff_ffff_ffff, 1, 3), (u64::MAX, 1, 0xffff_ffff), (u64::MAX, 0, 3), (u64::from(u32::MAX), 0, 3), (0x80, 0x7f, 0x812)] {
             let lazy = wide_block::<M>(state, op, a, b, u64::from(prior), placeholder);
             let mut eager = lazy.clone();
             eager.steps[0].lazy = None;
@@ -92,11 +92,33 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
             x86_query(&mut queries, &lazy, &eager);
         }
     }
-    let x64_ops = (1..=24).map(|code| <x64::X64 as Isa>::LazyOp::from_code(code).unwrap());
+    let x64_ops = (1..=40).map(|code| <x64::X64 as Isa>::LazyOp::from_code(code).unwrap());
     wide_recipes::<x64::X64>(&mut queries, x64_state(), x64_ops, 2);
     wide_recipes::<arm64::Arm64>(&mut queries, arm_state(), arm64::LazyNzcv::ALL, 0);
     let answers = z3(&queries);
     assert_eq!(answers, vec!["unsat"; queries.len()]);
+}
+
+/// 64 ビット ADC: 入力 CF が二段目の加算だけを桁上がりさせる場合と、
+/// 32 ビットの境を越えるだけで桁上がりさせない場合を両方確かめる。
+#[test]
+fn adc64_carry_is_compared_at_the_word_width() {
+    let op = <x64::X64 as Isa>::LazyOp::from_code(31).unwrap();
+    assert_eq!(op.recipe(), sake_ssa::isa::FlagRecipe::X86(LazyKind::Adc, 64));
+    assert_ne!(op.defines() & Flags::CF, 0);
+    let mut queries = Vec::new();
+    for (a, cf) in [(u64::MAX, Flags::CF), (u64::from(u32::MAX), 0)] {
+        let prior = 3;
+        let expected = op.flags(a, 0, prior);
+        assert_eq!(expected & Flags::CF, cf);
+        let lazy = wide_block::<x64::X64>(x64_state(), op, a, 0, u64::from(prior), 2);
+        let mut eager = wide_block::<x64::X64>(x64_state(), op, a, 0, u64::from(prior), u64::from(expected));
+        eager.steps[0].lazy = None;
+        query(&mut queries, &lazy, &eager);
+        eager.nodes[3] = Node::Const(u64::from(expected ^ Flags::CF));
+        query(&mut queries, &lazy, &eager);
+    }
+    assert_eq!(z3(&queries), ["unsat", "unsat", "sat", "sat"].repeat(2));
 }
 
 /// wide の prior が u32 に入らない場合、または x64 の statepoint の旗の欄が u32 に入らない場合は Refused。

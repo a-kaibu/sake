@@ -106,13 +106,13 @@ fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, Str
         LazyKind::Sub => form.less("fa", "fb"),
         LazyKind::Logic => String::from("false"),
         LazyKind::Adc => {
-            let cin = self_bit0_cin(form);
             let sum = match form {
                 Form::Bits => String::from("(bvadd fa fb)"),
                 Form::Integers => format!("(mod (+ fa fb) {})", 1u128.wrapping_shl(bits)),
             };
-            let mask = if bits >= 32 { u32::MAX } else { 1u32.wrapping_shl(bits).wrapping_sub(1) };
-            format!("(or {} (and {cin} (= {sum} {})))", form.less(&sum, "fa"), form.number(mask, bits))
+            // fr is the wrapped sum including the carry input. Either addition
+            // can wrap, and the unsigned comparison is exact at every width.
+            format!("(or {} {})", form.less(&sum, "fa"), form.less("fr", &sum))
         }
         LazyKind::Sbb => {
             let cin = self_bit0_cin(form);
