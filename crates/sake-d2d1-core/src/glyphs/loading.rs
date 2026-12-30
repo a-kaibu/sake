@@ -83,10 +83,8 @@ pub(super) fn resume(mut writing: Painter<'_>, next: Waiting, returned: &Returne
             run.read.push(returned.value);
             tuned(guest, run)
         }
-        Waiting::Simulated(run) => {
-            if returned.value != 0 {
-                return Err(refused(D2d1Case::UnmeasuredText));
-            }
+        Waiting::Simulated(mut run) => {
+            run.simulations = returned.value;
             let face = run.face;
             calls(guest, face, GET_FILES, vec![Argument::Block(1_u32.to_le_bytes().to_vec()), room()], Waiting::Filed(run))
         }

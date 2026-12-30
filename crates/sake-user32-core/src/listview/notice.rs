@@ -16,6 +16,10 @@ const LVIF_TEXT: u32 = 0x0001;
 const LVIF_STATE: u32 = 0x0008;
 /// 項目の無い番号 (-1)。
 const NONE: u32 = u32::MAX;
+/// HDN_ITEMCHANGINGW。
+pub const HDN_ITEMCHANGING: u32 = 0xFFFF_FEC0;
+/// HDN_ITEMCHANGEDW。
+pub const HDN_ITEMCHANGED: u32 = 0xFFFF_FEBF;
 /// LVN_ITEMACTIVATE。
 pub const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;
 

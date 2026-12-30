@@ -7,7 +7,6 @@ pub(crate) use sake_d3d11_core::object::child::Child as Kind;
 mod command;
 pub mod cases;
 pub(crate) mod bind;
-mod clear;
 mod compute;
 mod context;
 mod context_state;

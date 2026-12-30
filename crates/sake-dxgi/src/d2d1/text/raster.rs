@@ -5,7 +5,7 @@ use sake_d2d1_core::cleartype::{Counts, Order, Shading, Strength, Weights, sampl
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
 use sake_d2d1_core::text::{Advanced, Designed, Grid, bitmapped, designed, origins, pens, placed, runs, same_name};
-use sake_font::cleartype::{Dropout, aliased, coverage, gray, toned_coverage};
+use sake_font::cleartype::{Dropout, Em, aliased, coverage, gray, toned_coverage};
 use sake_font::sysface::{Face, FontFile};
 use sake_geom::{Point, Size};
 use sake_vector::letters::{Letters, Stamps};
@@ -16,7 +16,7 @@ use crate::d2d1::D2d1;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use super::draw::stamp;
-use super::{MEASURED_NATURAL, NATURAL_GDI, unmeasured};
+use super::{OBLIQUE, MEASURED_NATURAL, NATURAL_GDI, unmeasured};
 use sake_d2d1_core::glyphs::Run;
 
 /// 描く字の書体と置き方。
@@ -116,12 +116,20 @@ pub(super) fn hard(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     let mut rects = Vec::new();
     for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, advanced)) {
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
-        for (column, row) in aliased(&contours, face.upm, ppem).ok_or(unmeasured())? {
+        for (column, row) in aliased(&contours, em(face, run), ppem).ok_or(unmeasured())? {
             let (column, row) = (i32::try_from(column).map_err(|_| unmeasured())?, i32::try_from(row).map_err(|_| unmeasured())?);
             rects.push(Pen([x, y]).dot(Cell { column, row }));
         }
     }
     Ok(rects)
+}
+
+/// 並びの模倣に合わせて、面の輪郭を置く形。
+///
+/// # 契約
+/// - 後: 斜体の模倣の並びは傾ける @test(sake::guests d2doblique::the_default_host_matches_windows)
+const fn em(face: &Face, run: &Run) -> Em {
+    Em { upm: face.upm, oblique: run.simulations & OBLIQUE != 0 }
 }
 
 /// 輪郭の字の滑らかさ。
@@ -145,14 +153,14 @@ fn lit(set: &Set<'_>, run: &Run, smoothing: Smoothing) -> Result<Vec<([i64; 2], 
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
         let (corner, dots) = if let Smoothing::Gray(_) = smoothing {
             let (corner, [right, down]) = grid.sampled(at, Size { width: 4, height: 4 });
-            let image = gray(&contours, face.upm, ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
+            let image = gray(&contours, em(face, run), ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
             (corner, image.into_iter().map(|(at, count)| (at, [sampled_level(count); 3])).collect::<Vec<_>>())
         } else {
             let (corner, [right, down]) = grid.sample(at);
             let offset = sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) };
             let image = match smoothing {
-                Smoothing::ClearType(Some(strength)) => toned_coverage(&contours, face.upm, Dropout::Off, ppem, offset, |[red, green, blue]| strength.mix(Counts { red, green, blue })),
-                Smoothing::ClearType(None) | Smoothing::Gray(_) => coverage(&contours, face.upm, Dropout::Off, ppem, offset),
+                Smoothing::ClearType(Some(strength)) => toned_coverage(&contours, em(face, run), Dropout::Off, ppem, offset, |[red, green, blue]| strength.mix(Counts { red, green, blue })),
+                Smoothing::ClearType(None) | Smoothing::Gray(_) => coverage(&contours, em(face, run), Dropout::Off, ppem, offset),
             };
             let image = image.ok_or(unmeasured())?;
             (corner, image.lit())

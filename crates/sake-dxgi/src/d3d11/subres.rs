@@ -3,6 +3,7 @@
 //! どちらも番地を渡さない Map で開いた DEFAULT のテクスチャの番にだけ働く。開いた写し方が書き (読み) を含まなければ何も変えない
 //! (guest/d3d11subres.golden)。
 
+use sake_d3d11_core::object::binding::Rows;
 use sake_d3d11_core::copy::{Count, Strides};
 use sake::end::End;
 use sake::guest::Va;
@@ -34,7 +35,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, 
         return Err(unsupported(api, D3d11Case::SubresourceClosed));
     };
     let block = found.unit.block;
-    let Some(region) = read_box(ctx, api, corners.get(), part.level.size)? else {
+    let Some(region) = read_box(ctx, api, corners, part.level.size)? else {
         return Ok(None);
     };
     if !inside(region, part.level.size, block) {
@@ -56,7 +57,7 @@ pub(super) fn write_to_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource,
         return Ok(Reply::Return(0));
     };
     let unit = ctx.dll().resource_of(id)?.unit;
-    let bytes = gather(ctx, API, unit, region.1, (data.get(), row.0, slice.0))?;
+    let bytes = gather(ctx, API, unit, region.1, Rows { at: sake_winapi::guest::Va::new(data.get()), row, slice })?;
     scatter(ctx, id, part, region, &bytes)?;
     Ok(Reply::Return(0))
 }

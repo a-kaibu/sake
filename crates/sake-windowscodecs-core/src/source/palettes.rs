@@ -8,7 +8,7 @@ use sake_core::end::Broken;
 use sake_image::Palette;
 use sake_save::Save;
 use sake_winapi::args::ComObject;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
@@ -174,12 +174,7 @@ pub enum Next {
 }
 
 /// 借りる状態。
-pub struct State<'a> {
-    /// WIC の物の表。
-    pub objects: &'a mut Objects,
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-}
+pub use crate::object::calls::State;
 
 /// 進む先。
 type Stepped = Result<Step<Wanted, Next>, Halt>;
