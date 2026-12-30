@@ -1,7 +1,7 @@
 //! 手動の指定の読み方。名前・権利・ハンドルの数と Windows 実機との照合は guest/syncex.c の縦断試験。
 
 use kome::SignalMode;
-use crate::named::mode;
+use super::mode;
 
 /// 手動なら待ちで減らない合図、自動なら待ちで減る合図。
 #[kani::proof]
