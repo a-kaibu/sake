@@ -5,7 +5,7 @@ use core::marker::PhantomData;
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
@@ -39,16 +39,16 @@ impl Surface for Held {
 
 /// 描画のバッファの関数。
 pub static APIS: [Api; 10] = [
-    Api { widths: Widths::Narrow, ..api!(Uxtheme, "BeginBufferedPaint", step(paints) Begin<Held>) },
-    Api { widths: Widths::Narrow, ..api!(Uxtheme, "EndBufferedPaint", step(paints) EndPaint<Held>) },
-    api!(Uxtheme, "BufferedPaintInit", narrow pure(paints) init::<Held>),
-    api!(Uxtheme, "BufferedPaintUnInit", narrow pure(paints) un_init::<Held>),
-    api!(Uxtheme, "GetBufferedPaintDC", narrow pure(paints) get_dc::<Held>),
-    api!(Uxtheme, "GetBufferedPaintTargetDC", narrow pure(paints) get_target_dc::<Held>),
-    api!(Uxtheme, "GetBufferedPaintTargetRect", narrow pure(paints) get_target_rect::<Held>),
-    api!(Uxtheme, "GetBufferedPaintBits", narrow pure(paints) get_bits::<Held>),
-    api!(Uxtheme, "BufferedPaintClear", narrow pure(paints) clear::<Held>),
-    api!(Uxtheme, "BufferedPaintSetAlpha", narrow pure(paints) set_alpha::<Held>),
+    api!(Uxtheme, "BeginBufferedPaint", step(paints) Begin<Held>),
+    api!(Uxtheme, "EndBufferedPaint", step(paints) EndPaint<Held>),
+    api!(Uxtheme, "BufferedPaintInit", pure(paints) init::<Held>),
+    api!(Uxtheme, "BufferedPaintUnInit", pure(paints) un_init::<Held>),
+    api!(Uxtheme, "GetBufferedPaintDC", pure(paints) get_dc::<Held>),
+    api!(Uxtheme, "GetBufferedPaintTargetDC", pure(paints) get_target_dc::<Held>),
+    api!(Uxtheme, "GetBufferedPaintTargetRect", pure(paints) get_target_rect::<Held>),
+    api!(Uxtheme, "GetBufferedPaintBits", pure(paints) get_bits::<Held>),
+    api!(Uxtheme, "BufferedPaintClear", pure(paints) clear::<Held>),
+    api!(Uxtheme, "BufferedPaintSetAlpha", pure(paints) set_alpha::<Held>),
 ];
 
 /// 描画のバッファの関数の借りるもの。

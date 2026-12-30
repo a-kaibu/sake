@@ -10,6 +10,8 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{AddrInfoAt, WordOut};
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::done;
@@ -66,14 +68,14 @@ pub enum NameNext {
         /// 答えに付けるもの。
         shape: Shape,
         /// 出力先。
-        found: Va,
+        found: WordOut,
     },
     /// 取ったブロックに答えを並べる。
     Fill {
         /// 答え (後ろの答えから順)。
         entries: Vec<Entry>,
         /// 出力先。
-        found: Va,
+        found: WordOut,
     },
 }
 
@@ -114,9 +116,9 @@ fn pointed<T>(result: Result<T, Halt>) -> Result<T, Halt> {
 }
 
 /// 答え `entries` のブロックを取る頼み。
-fn allocate(mut entries: Vec<Entry>, found: Va) -> Result<Flow, Halt> {
+fn allocate(mut entries: Vec<Entry>, found: WordOut) -> Result<Flow, Halt> {
     entries.reverse();
-    let sizes = entries.iter().map(|entry| encoded(entry, Place { at: 0, next: 0 }).and_then(|block| u32::try_from(block.len()).ok())).collect::<Option<Vec<u32>>>();
+    let sizes = entries.iter().map(|entry| encoded(entry, Place { at: 0, next: 0 }, found.width()).and_then(|block| u32::try_from(block.len()).ok())).collect::<Option<Vec<u32>>>();
     let sizes = sizes.ok_or(Halt::Refused(Ws2_32Case::HeapExhausted.into()))?;
     Ok(Step::Ask(NameAsk::Allocate(sizes), NameNext::Fill { entries, found }))
 }
@@ -131,15 +133,30 @@ impl Naming<'_> {
         read.map(Some).ok_or(Halt::Refused(Ws2_32Case::ResolveLongName.into()))
     }
 
+    /// 引き方の ADDRINFOA を 32 ビットの八つの語にする (NULL は全て 0)。64 ビットの番地の欄は、0 でなければ 0 でない語にする。
+    fn hints(&mut self, at: AddrInfoAt) -> Result<[u32; 8], Halt> {
+        if at.at().get() == 0 {
+            return Ok([0; 8]);
+        }
+        match at.width() {
+            Word::Narrow => pointed(self.guest.words::<8>(at.at())),
+            Word::Wide => {
+                let [flags, family, socktype, protocol, length, length_high, name, name_high, address, address_high, next, next_high] = pointed(self.guest.words::<12>(at.at()))?;
+                let folded = |low: u32, high: u32| if high == 0 { low } else { u32::MAX };
+                Ok([flags, family, socktype, protocol, folded(length, length_high), folded(name, name_high), folded(address, address_high), folded(next, next_high)])
+            }
+        }
+    }
+
     /// 呼び出しの始め。
-    fn start(&mut self, (node, service, hints, found): (Va, Va, Va, Va)) -> Result<Flow, Halt> {
+    fn start(&mut self, (node, service, hints, found): (Va, Va, AddrInfoAt, WordOut)) -> Result<Flow, Halt> {
         if self.started == 0 {
             let error = WinError::WSA_NOT_INITIALISED;
             return Ok(Step::Done(Answer::fail(error, error.number())));
         }
         let (node, service) = (self.given(node)?, self.given(service)?);
-        let hints = if hints.get() == 0 { [0; 8] } else { pointed(self.guest.words::<8>(hints))? };
-        pointed(self.guest.write(found, &0u32.to_le_bytes()))?;
+        let hints = self.hints(hints)?;
+        pointed(self.guest.write(found.at(), &found.encoded(0)))?;
         match resolve(Question { node: node.as_deref(), service: service.as_deref(), hints }, self.host) {
             Ok(entries) => allocate(entries, found),
             Err(Stop::Unmeasured(unmeasured)) => Err(Halt::Refused(case_of(unmeasured).into())),
@@ -156,7 +173,7 @@ impl Naming<'_> {
     }
 
     /// 起こされた後。答えがまだなら待ち直す。
-    fn woken(&mut self, shape: Shape, found: Va) -> Result<Flow, Halt> {
+    fn woken(&mut self, shape: Shape, found: WordOut) -> Result<Flow, Halt> {
         let lookup = *self.looking.get(&self.thread).ok_or(Halt::Broken(sake_core::end::Broken::State("名前を引く呼び出しの覚えが無い")))?;
         let Some(answer) = self.machine.answer_of(lookup) else { return Ok(Step::Ask(NameAsk::Wait, NameNext::Looking { shape, found })) };
         self.looking.remove(&self.thread);
@@ -167,14 +184,14 @@ impl Naming<'_> {
     }
 
     /// ブロック `blocks` に答えを並べ、先頭を出力先へ書いて 0。
-    fn fill(&mut self, entries: &[Entry], blocks: &[u32], found: Va) -> Result<Flow, Halt> {
+    fn fill(&mut self, entries: &[Entry], blocks: &[u32], found: WordOut) -> Result<Flow, Halt> {
         let mut next = 0;
         for (entry, &at) in entries.iter().zip(blocks) {
-            let block = encoded(entry, Place { at, next }).ok_or(Halt::Refused(Ws2_32Case::HeapExhausted.into()))?;
+            let block = encoded(entry, Place { at, next }, found.width()).ok_or(Halt::Refused(Ws2_32Case::HeapExhausted.into()))?;
             pointed(self.guest.write(Va::new(at), &block))?;
             next = at;
         }
-        pointed(self.guest.write(found, &next.to_le_bytes()))?;
+        pointed(self.guest.write(found.at(), &found.encoded(next)))?;
         Ok(Step::Done(done()))
     }
 }
@@ -189,7 +206,7 @@ impl Naming<'_> {
 pub struct GetAddrInfo;
 
 impl Operation for GetAddrInfo {
-    type Args = (Va, Va, Va, Va);
+    type Args = (Va, Va, AddrInfoAt, WordOut);
     type State<'a> = Naming<'a>;
     type Ask = NameAsk;
     type Next = NameNext;

@@ -37,7 +37,7 @@ use crate::frame::WS_BORDER;
 use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WS_VISIBLE, send};
 use super::defproc::WM_ERASEBKGND;
 use super::create::{CreationClass, create_struct, creation_class, enlist};
-use super::childpoint::WS_EX_TRANSPARENT;
+use sake_user32_core::childpoint::WS_EX_TRANSPARENT;
 use super::family::{WS_CHILD, WS_DISABLED};
 use super::frame::Insets;
 use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};

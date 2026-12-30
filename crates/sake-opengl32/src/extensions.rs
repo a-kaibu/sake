@@ -1,43 +1,27 @@
 //! wglGetProcAddress・wglGetDefaultProcAddress と、それらが番地を返す拡張の関数。名前は [`Extension`]、測ったことは guest/wglproc.golden と
 //! guest/wglext.golden。
 
+use core::fmt::Debug;
+
 use sake::end::End;
-use sake::guest::Va;
 use sake::run::OpenGl;
-use sake::win::abi::{Guest, read_c_string};
 use sake::win::api::{Api, Dll, api};
-use sake::win::args::{Coord, Extent, GlBits, GlEnum};
+use sake::win::args::{Coord, GlBits, GlEnum};
 use sake::win::ctx::Ctx;
-use sake::win::{Reply, WinError};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_gl::driver::address::{GetProcAddress, ProcAddress, TextAddress};
 use sake_gl::extension::Extension;
 use sake_gl::frame::blit::{Blit, Corners};
 use sake_gl::order::Order;
-use sake_gl::hint::HintRect;
-use sake_gl::list::Making;
+use sake_save::Save;
 
-use super::query::ask;
+use super::contexts::wgl;
 use super::entries::{ENTRIES, MODERN};
-use super::Opengl32;
+use super::{Opengl32, needs};
 
 /// 名前を引く関数。
-pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
-
-/// 拡張の名前の最も長いもの (29 文字) より長ければ、どの名前でもない。
-const LONGEST: usize = 64;
-
-/// ゲストの名前 `name` の、番地を返す関数の名前。2.x の名前は、ドライバーのある機械の OpenGL だけが持つ。
-///
-/// # 契約
-/// - 拒む: 読めない名前 (NULL を含む) は access violation の答え
-/// - 後: 拡張の関数か、ドライバーのある機械なら 2.x の関数の名前。どれでもなければ `None` @test(sake::guests wglproc::the_default_host_matches_windows) @test(sake::guests gl2buffer::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va) -> Result<Result<Option<&str>, Reply>, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Result<Option<&'static str>, Reply>, End> {
-    let at = ctx.at();
-    let read = read_c_string(ctx.process(), ctx.env(), name, LONGEST).or_raise(at)?;
-    let driver = ctx.core().opengl == OpenGl::Driver;
-    Ok(read.map(|name| name.and_then(|name| Extension::named(&name).map(Extension::name).or_else(|| modern(&name).filter(|_| driver)))))
-}
+pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", narrow step(wgl) GetProcAddress<false>), api!(Opengl32, "wglGetProcAddress", narrow step(wgl) GetProcAddress<true>)];
 
 /// 2.x の関数のうち、名前が `name` のもの。
 ///
@@ -48,54 +32,29 @@ fn modern(name: &[u8]) -> Option<&'static str> {
     ENTRIES.iter().skip(MODERN).find(|api| api.name.as_bytes() == name).map(|api| api.name)
 }
 
-/// 名前 `name` の拡張の関数の番地の答え。
-///
-/// # 契約
-/// - 拒む: 読めない名前は access violation
-/// - 後: 拡張の関数の名前なら番地で、最後のエラーは変えない。他は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests wglproc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va) -> Result<Reply, End>)]
-fn found(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Reply, End> {
-    match asked(ctx, name)? {
-        Ok(Some(name)) => ctx.entry_address(Dll::Opengl32, name).map(Reply::Return),
-        Ok(None) => ctx.fail(WinError::code::<127>(), 0),
-        Err(reply) => Ok(reply),
+impl Carry<Opengl32> for ProcAddress {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
+        let driver = ctx.core().opengl == OpenGl::Driver;
+        let address = match Extension::named(&self.0).map(Extension::name).or_else(|| modern(&self.0).filter(|_| driver)) {
+            Some(name) => Some(ctx.entry_address(Dll::Opengl32, name)?),
+            None => None,
+        };
+        Ok(Carried::Now(address, keep))
+    }
+
+    fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {
+        Err(state("番地を尋ねる頼みは、その場で済む"))
     }
 }
 
-/// # 契約
-/// - 拒む: 読めない名前は access violation
-/// - 後: 今の文脈が無ければ NULL と ERROR_INVALID_HANDLE。拡張の関数の名前なら番地で、最後のエラーは変えない。他は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests wglproc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
-fn wgl_get_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    if !ctx.dll().is_current(thread) {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
+impl Carry<Opengl32> for TextAddress {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
+        Ok(Carried::Now(needs::text_address(ctx, self.0)?, keep))
     }
-    found(ctx, name)
-}
 
-/// # 契約
-/// - 拒む: 読めない名前は access violation
-/// - 後: 拡張の関数の名前なら文脈が無くても番地。他は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests wglext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
-fn wgl_get_default_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Result<Reply, End> {
-    found(ctx, name)
-}
-
-/// # 契約
-/// - 後: いつも 0。四角を次の入れ替えに知らせる。glBegin と glEnd の間は GL_INVALID_OPERATION、取っておくだけのリストを作っている間は何もせず、リストにも入らない @test(sake::guests wglext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
-pub(super) fn gl_add_swap_hint_rect(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height)): (Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
-    // 知らせはリストに入らない。取っておくだけのリストを作っている間は、行いもしない。
-    let now = ask(ctx, |context| {
-        context.outside()?;
-        Ok(context.draft.as_ref().is_none_or(|draft| draft.detached || matches!(draft.making, Making::Perform)))
-    });
-    if now == Some(true) {
-        let thread = ctx.thread();
-        ctx.dll_mut().hint(thread, HintRect { x, y, width, height });
+    fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {
+        Err(state("文字列の番地を尋ねる頼みは、その場で済む"))
     }
-    Ok(Reply::Return(0))
 }
 
 /// `glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter)` の引数。

@@ -35,6 +35,7 @@ pub mod private;
 #[cfg(kani)]
 mod proofs;
 pub mod query;
+pub mod refusal;
 pub mod raster;
 pub mod recording;
 pub mod resource;

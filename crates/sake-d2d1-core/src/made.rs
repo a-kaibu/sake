@@ -13,15 +13,21 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
 use crate::stops;
 
+mod blocks;
+mod devices;
 mod others;
 mod pixels;
 mod collections;
 mod shapes;
+mod sinks;
 #[cfg(test)]
 mod tests;
 
 pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
+pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
+pub use devices::{CreateDevice, CreateDeviceAlone, DeviceProperties, MakingDevice, known_device};
 pub use pixels::CreateBitmap;
+pub use sinks::OpenSink;
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
 pub use shapes::{
     Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
@@ -29,7 +35,7 @@ pub use shapes::{
 };
 
 /// S_OK。
-const S_OK: u32 = 0;
+pub(crate) const S_OK: u32 = 0;
 
 /// 描画先が作る物の値。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,9 +79,13 @@ pub enum Kept {
         image: Image,
         /// 横と縦の一インチの点の数。
         dots: [Real; 2],
+        /// 装置の文脈が作ったなら D2D1_BITMAP_OPTIONS。
+        options: Option<u32>,
     },
     /// 大きさを持つレイヤー。
     Layer([Real; 2]),
+    /// 道 (ポインタ) の口。装置に属さない。
+    Sink(u32),
     /// 色の並び。
     Stops {
         /// 位置と、赤、緑、青、透け。

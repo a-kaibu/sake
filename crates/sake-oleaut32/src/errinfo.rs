@@ -1,36 +1,14 @@
-//! スレッドのエラーの情報 (oleaut32 の `SetErrorInfo`・`GetErrorInfo`)。情報は ole32 が持つ。
+//! スレッドのエラーの情報の表の行 (oleaut32 の `SetErrorInfo`・`GetErrorInfo`)。情報は ole32 が持ち、処理は
+//! [`sake_ole32_core::errinfo`]。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::Reserved;
-use sake::win::ctx::Ctx;
-use crate::Oleaut32;
+use sake::win::ole32::errinfo::informed;
+use sake_ole32_core::errinfo::calls::{GetErrorInfo, SetErrorInfo};
 
-use super::needs;
+use crate::Oleaut32;
 
 /// エラーの情報の関数。
 pub static APIS: [Api; 2] = [
-    api!(Oleaut32, "GetErrorInfo", get_error_info),
-    api!(Oleaut32, "SetErrorInfo", set_error_info),
+    api!(Oleaut32, "GetErrorInfo", narrow step(informed::<Oleaut32>) GetErrorInfo),
+    api!(Oleaut32, "SetErrorInfo", narrow step(informed::<Oleaut32>) SetErrorInfo),
 ];
-
-/// `SetErrorInfo(予約, 情報)`。
-///
-/// # 契約
-/// - 拒む: ole32 の拒むもの
-/// - 後: ole32 の答え @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 持つ情報を入れ替えた後で止まる
-fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
-    needs::set_error_info(ctx, args)
-}
-
-/// `GetErrorInfo(予約, 情報の出力先)`。
-///
-/// # 契約
-/// - 拒む: ole32 の拒むもの
-/// - 後: ole32 の答え @test(sake::guests errinfo::the_default_host_matches_windows)
-fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
-    needs::get_error_info(ctx, args)
-}

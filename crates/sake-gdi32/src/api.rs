@@ -2,22 +2,29 @@
 //! 描画の関数は [`super::draw`]。
 
 pub(super) use sake_gdi32_core::making::header_word;
-use sake_gdi32_core::measures::{entry_bytes, table_colors};
+use sake_gdi32_core::measures::table_colors;
 use sake_gdi32_core::tile::table_len;
-use sake_gdi32_core::selecting::{Choice, Entries, Selecting, choice, entries_of, no_pixels};
-use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
+use sake_gdi32_core::selecting::no_pixels;
+use sake::win::{args::{Hdc, Number, Offset, RecordableDc}, portable::WordOut};
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel};
-use sake_gdi32_core::objects::Deletion;
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
+use sake_gdi32_core::clipping;
+use super::deletion::freeing;
+use super::making::selection;
+use sake_gdi32_core::selecting::calls as calls_select;
+use sake_gdi32_core::{colortable, freeing as freed, pixels};
+use self::colors::color_tables;
+
+mod colors;
 use super::pen;
 use sake_gdi32_core::tools::calls;
 use sake_geom::Size;
 use super::surface::{Depth, Layout, Quad};
 use sake::win::pixels::Masks;
-use super::{Bitmap, DcState, Dib, Hgdi, Life, Object, Surface};
+use super::{Bitmap, DcState, Dib, Hgdi, Object};
 use sake::end::End;
 use sake::win::error::WinError;
 use sake::guest::{PageLen, Va, host_len};
@@ -29,20 +36,20 @@ use crate::Gdi;
 
 /// 実装している gdi32 の関数。
 pub static APIS: [Api; 52] = [
-    api!(Gdi32, "CreateCompatibleDC", portable create_compatible_dc),
+    api!(Gdi32, "CreateCompatibleDC", pure(selection) calls_select::create_compatible_dc),
     api!(Gdi32, "DeleteDC", portable delete_dc),
-    api!(Gdi32, "CreateDIBSection", create_dib_section),
-    api!(Gdi32, "SelectObject", portable select_object),
-    api!(Gdi32, "DeleteObject", portable delete_object),
+    api!(Gdi32, "CreateDIBSection", portable create_dib_section),
+    api!(Gdi32, "SelectObject", step(selection) freed::Freeing<calls_select::SelectObject>),
+    api!(Gdi32, "DeleteObject", step(freeing) freed::Freeing<freed::DeleteObject>),
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
     api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
     api!(Gdi32, "PatBlt", portable pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
-    api!(Gdi32, "SetPixelV", set_pixel_v),
+    api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
     api!(Gdi32, "BitBlt", portable bit_blt),
     api!(Gdi32, "MaskBlt", mask_blt),
     api!(Gdi32, "PlgBlt", plg_blt),
-    api!(Gdi32, "GdiGradientFill", gradient_fill),
+    api!(Gdi32, "GdiGradientFill", portable gradient_fill),
     api!(Gdi32, "StretchBlt", portable stretch_blt),
     api!(Gdi32, "StretchDIBits", stretch_di_bits),
     api!(Gdi32, "SetDIBitsToDevice", set_di_bits_to_device),
@@ -61,26 +68,26 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "PolyBezierTo", poly_bezier_to),
     api!(Gdi32, "PolyPolygon", poly_polygon),
     api!(Gdi32, "PolylineTo", polyline_to),
-    api!(Gdi32, "GdiAlphaBlend", gdi_alpha_blend),
-    api!(Gdi32, "GdiTransparentBlt", gdi_transparent_blt),
-    api!(Gdi32, "SetPixel", set_pixel),
-    api!(Gdi32, "GetPixel", portable get_pixel),
-    api!(Gdi32, "GetClipBox", get_clip_box),
-    api!(Gdi32, "IntersectClipRect", portable intersect_clip_rect),
-    api!(Gdi32, "PtVisible", pt_visible),
-    api!(Gdi32, "RectVisible", portable rect_visible),
-    api!(Gdi32, "OffsetClipRgn", offset_clip_rgn),
-    api!(Gdi32, "ExcludeClipRect", portable exclude_clip_rect),
-    api!(Gdi32, "SelectClipRgn", portable select_clip_rgn),
-    api!(Gdi32, "ExtSelectClipRgn", ext_select_clip_rgn),
-    api!(Gdi32, "GetClipRgn", portable get_clip_rgn),
-    api!(Gdi32, "FillRgn", fill_rgn),
-    api!(Gdi32, "PaintRgn", paint_rgn),
-    api!(Gdi32, "InvertRgn", invert_rgn),
-    api!(Gdi32, "FrameRgn", frame_rgn),
-    api!(Gdi32, "GdiFlush", gdi_flush),
-    api!(Gdi32, "SetDIBColorTable", set_dib_color_table),
-    api!(Gdi32, "GetDIBColorTable", get_dib_color_table),
+    api!(Gdi32, "GdiAlphaBlend", portable gdi_alpha_blend),
+    api!(Gdi32, "GdiTransparentBlt", portable gdi_transparent_blt),
+    api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),
+    api!(Gdi32, "GetPixel", pure(pixelwise) pixels::get_pixel),
+    api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),
+    api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
+    api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
+    api!(Gdi32, "RectVisible", pure(clipping) clipping::rect_visible),
+    api!(Gdi32, "OffsetClipRgn", narrow pure(clipping) clipping::offset_clip_rgn),
+    api!(Gdi32, "ExcludeClipRect", pure(clipping) clipping::exclude_clip_rect),
+    api!(Gdi32, "SelectClipRgn", pure(clipping) clipping::select_clip_rgn),
+    api!(Gdi32, "ExtSelectClipRgn", narrow pure(clipping) clipping::ext_select_clip_rgn),
+    api!(Gdi32, "GetClipRgn", pure(clipping) clipping::get_clip_rgn),
+    api!(Gdi32, "FillRgn", narrow pure(clipping) clipping::fill_rgn),
+    api!(Gdi32, "PaintRgn", narrow pure(clipping) clipping::paint_rgn),
+    api!(Gdi32, "InvertRgn", narrow pure(clipping) clipping::invert_rgn),
+    api!(Gdi32, "FrameRgn", narrow pure(clipping) clipping::frame_rgn),
+    api!(Gdi32, "GdiFlush", portable gdi_flush),
+    api!(Gdi32, "SetDIBColorTable", narrow pure(color_tables) colortable::set_dib_color_table),
+    api!(Gdi32, "GetDIBColorTable", narrow pure(color_tables) colortable::get_dib_color_table),
 ];
 
 /// BITMAPINFOHEADER の大きさ。
@@ -96,18 +103,6 @@ pub(super) const BI_BITFIELDS: u32 = 3;
 /// そのハンドルの DC の現在の状態。
 pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
     gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, Gdi32Case::NotDc))
-}
-
-/// NULL (画面)、画面かウィンドウの DC と互換の、既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    // 画面とウィンドウの DC は同じ 32 ビットの形式なので、NULL (画面) と同じ DC を作る。
-    if dc.0 != 0 && dc_ref_of(ctx.dll(), "CreateCompatibleDC", dc.0)?.bitmap().is_some() {
-        return Err(unsupported("CreateCompatibleDC", Gdi32Case::CompatibleWithMemoryDc));
-    }
-    let state = ctx.dll().new_dc(Surface::Bitmap(ctx.dll().default_bitmap()), None);
-    let handle = ctx.dll_mut().insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
 }
 
 /// # 契約
@@ -148,13 +143,13 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply
 /// - 後: 範囲の外の使い方 (2 以上) は ppvBits へ NULL を書いて ERROR_INVALID_PARAMETER で NULL。他はページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す。色表の無いビット数の DIB_PAL_COLORS は DIB_RGB_COLORS と同じ (Windows 実機 guest/dibpal.golden) @test(sake::guests dibpal::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Number, Va, KernelHandle, Offset)) -> Result<Reply, End>)]
-fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (Hdc, Va, Number, Va, KernelHandle, Offset)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Number, WordOut, KernelHandle, Offset)) -> Result<Reply, End>)]
+fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (Hdc, Va, Number, WordOut, KernelHandle, Offset)) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
     let usage = dib_usage(usage.0);
     if usage == DibUsage::Invalid {
-        if bits_out.get() != 0 {
-            abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &0u32.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
+        if bits_out.at().get() != 0 {
+            abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(0)).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
         }
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
@@ -187,7 +182,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     let height = header_word(&header, 8).cast_signed();
     if no_pixels(Size { width, height }) {
         // 画素の無い大きさは ppvBits へ NULL を書いて NULL を返し、最後のエラーを変えない (guest/dibdevice.golden の section.*)。
-        if bits_out.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &0u32.to_le_bytes()).or_none()?.is_none() {
+        if bits_out.at().get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(0)).or_none()?.is_none() {
             return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
         }
         return Ok(Reply::Return(0));
@@ -209,7 +204,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
     let bits = dib_bits(ctx, layout)?;
-    if bits_out.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &bits.get().to_le_bytes()).or_none()?.is_none() {
+    if bits_out.at().get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out.at(), &bits_out.encoded(bits.get())).or_none()?.is_none() {
         ctx.free_pages(bits)?;
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
@@ -312,45 +307,6 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
     Ok(())
 }
 
-/// # 契約
-/// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、ウィンドウの DC へのビットマップなら `End`
-/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したものと別の DC に選んであるビットマップは選ばずに NULL、選んだまま消したビットマップを外すと作ったときのビットマップ、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL、NULL のオブジェクトは何も選ばず最後のエラーも変えずに NULL @test(the_gdi_scenario_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
-/// - 順序: 新しいビットマップを予約してから保存中でない前のものを放す
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hgdi)) -> Result<Reply, End>)]
-fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Result<Reply, End> {
-    const API: &str = "SelectObject";
-    let font = matches!(ctx.dll().get(Hgdi(object.0)), Some(Object::Font(..)));
-    let choice = choice(Selecting { dc: dc.0, dead: ctx.dll().is_dead_dc(Hgdi(dc.0)), object: object.0, font, gone: ctx.dll().is_deleted(Hgdi(object.0)) });
-    match choice {
-        Choice::Fail(error) => return ctx.fail(error, 0),
-        Choice::Gone => return Ok(Reply::Return(0)),
-        Choice::Nothing | Choice::Select => {}
-    }
-    dc_ref_of(ctx.dll(), API, dc.0)?;
-    if choice == Choice::Nothing {
-        return Ok(Reply::Return(0));
-    }
-    let (object, dc) = (Hgdi(object.0), Hgdi(dc.0));
-    // 標準のパレットは選べず、ERROR_INVALID_FUNCTION で NULL (guest/fontselect.golden の memory.stock15)。
-    if ctx.dll().is_stock(object) && matches!(ctx.dll().get(object), Some(Object::Palette(..))) {
-        return ctx.fail(WinError::INVALID_FUNCTION, 0);
-    }
-    let refused = match ctx.dll().get(object) {
-        Some(Object::Bitmap(Bitmap::Artwork(_), _)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
-        Some(Object::Bitmap(_, Some(owner))) if *owner != dc => return Ok(Reply::Return(0)),
-        Some(Object::Bitmap(..)) => unsupported(API, Gdi32Case::BitmapIntoWindowDc),
-        Some(Object::Brush(_) | Object::Pen(_) | Object::Font(_, Life::Live)) => state("選んだ DC が無い"),
-        // 消したフォントと色空間は選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden と guest/colorsp.golden の deleted.select)。
-        Some(Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => return Ok(Reply::Return(0)),
-        Some(Object::Palette(..)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
-        Some(Object::ColorSpace(_, Life::Live)) => return super::colorspace::choose(ctx, API, dc.0, object.0),
-        Some(Object::Dc(_) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
-    };
-    let old = ctx.dll_mut().pick(dc, object).ok_or(refused)?;
-    release_orphans(ctx)?;
-    Ok(Reply::Return(old.0))
-}
-
 /// 選んだまま消したもののうち、選んでいる DC が無くなったものを消し、DIB の画素のメモリを返す。
 ///
 /// # 契約
@@ -365,98 +321,15 @@ pub(super) fn release_orphans(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
     Ok(())
 }
 
+/// ほかの DLL と gdi32 の内の描画が、作ったオブジェクトを `DeleteObject` の規則で消す。
+///
 /// # 契約
-/// - 拒む: DC のハンドル、DC に選んであるパレットなら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペン・ブラシ・ビットマップは、選んでいる DC が無くなるまで残して TRUE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(sake::translated guest::fonts::the_translated_run_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
-/// - 順序: オブジェクトを消してからメモリを解放する
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
-pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
-    const API: &str = "DeleteObject";
-    let object = Hgdi(object.0);
-    match ctx.dll().deletion(object) {
-        Deletion::Refuse(case) => return Err(unsupported(API, case)),
-        Deletion::Missing => return Ok(Reply::Return(FALSE)),
-        Deletion::Untouched => return Ok(Reply::Return(TRUE)),
-        Deletion::Keep => {
-            ctx.dll_mut().keep_deleted(object);
-            return Ok(Reply::Return(TRUE));
-        }
-        Deletion::Doom => {
-            ctx.dll_mut().doom(object);
-            return Ok(Reply::Return(TRUE));
-        }
-        Deletion::Destroy => {
-            ctx.dll_mut().remove(object);
-            return Ok(Reply::Return(FALSE));
-        }
-        Deletion::Remove => {}
+/// - 拒む: [`freed::delete`] の拒むもの (DC に選んであるパレットなど)
+/// - 後: 消して、DIB なら画素のメモリを返す @test(sake::guests imagelist::the_default_host_matches_windows)
+pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, object: Hgdi) -> Result<(), End> {
+    let deleted = freed::delete(freeing(ctx), object).map_err(|halt| sake::win::step::ended("DeleteObject", halt))?;
+    for base in deleted.bases {
+        ctx.free_pages(base)?;
     }
-    if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = ctx.dll_mut().remove(object) {
-        ctx.free_pages(dib.bits)?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-
-/// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
-fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
-    let current = dc_ref_of(ctx.dll(), api, dc)?;
-    let dib = ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DibWithoutColorTable))?;
-    if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
-        return Err(unsupported(api, Gdi32Case::DibWithoutColorTable));
-    }
-    let (first, end) = entries_of(Entries { start: host_len(start), count: host_len(count), len: dib.palette.len() }).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
-    Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
-}
-
-/// 色表の範囲を読んだ色で置き換え、`count` を返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
-fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "SetDIBColorTable";
-    let (bitmap, first, end) = table_range(ctx, API, dc.0, start.0, count.0)?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), colors, entry_bytes(first..end)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
-    let palette = ctx.dll_mut().palette_mut(bitmap).ok_or(state("色表が無い"))?;
-    for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *slot = Quad::from_bytes(*quad);
-    }
-    Ok(Reply::Return(count.0))
-}
-
-/// # 契約
-/// - 拒む: DC でない、ウィンドウか画面の DC、範囲が `table_range` の拒むものか、既定のビットマップの色表の外から始まる範囲、書けない出力先なら `End`
-/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す。`count` が 0 なら 0 を返し、最後のエラーは変えない。装置のビットマップと色表の無い DIB (16・24・32 ビット) は ERROR_INVALID_HANDLE で 0。
-///   既定のビットマップは黒と白の 2 色まで (数もその残りまでに切る) @test(sake::guests compatbits::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
-fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetDIBColorTable";
-    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
-    let selected = current.bitmap().and_then(|bitmap| ctx.dll().bitmap(bitmap));
-    let tableless = match selected {
-        Some(Bitmap::Device(_) | Bitmap::Artwork(_)) => true,
-        Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
-        Some(Bitmap::Default) | None => false,
-    };
-    if count.0 == 0 && selected.is_some() {
-        return Ok(Reply::Return(0));
-    }
-    if tableless {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    if matches!(selected, Some(Bitmap::Default)) {
-        let rest = super::device::MONO_TABLE.get(host_len(start.0)..).filter(|rest| !rest.is_empty()).ok_or(unsupported(API, Gdi32Case::RangeBeyondColorTable))?;
-        let quads: Vec<_> = rest.iter().take(host_len(count.0)).collect();
-        let written: Vec<u8> = quads.iter().flat_map(|quad| quad.bytes()).collect();
-        let colors_written = sake::guest::len32(quads.len()).ok_or(state("色表の長さ"))?;
-        abi::write_bytes(ctx.core().process, ctx.env(), colors, &written).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-        return Ok(Reply::Return(colors_written));
-    }
-    let (bitmap, first, end) = table_range(ctx, API, dc.0, start.0, count.0)?;
-    let palette = match ctx.dll().bitmap(bitmap) {
-        Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_)) | None => return Err(state("色表が無い")),
-    };
-    let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
-    abi::write_bytes(ctx.core().process, ctx.env(), colors, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    Ok(Reply::Return(count.0))
+    Ok(())
 }

@@ -5,9 +5,10 @@
 //! - 変換の表 (一番近い色) は初期化のときに決まり、源の画素・大きさ・解像度は後から読む。
 //! - 源と同じ形式への変換は、ディザもしきい値もパレットも見ずに源をそのまま渡す。
 
+use sake_windowscodecs_core::object::releasing;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Refused, Size, clear_below};
+use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Size, clear_below};
 
 use std::rc::Rc;
 
@@ -21,7 +22,7 @@ use super::info::component;
 use sake_windowscodecs_core::converting::calls;
 use super::foreign;
 use super::loads::{self, inked};
-use super::objects::{Halt, Object, given, object, object_mut, palette_at, release, retain, settled, counting};
+use super::objects::{Halt, Object, given, object, object_mut, palette_at, releasing, retain, settled, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::palette::sampled;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -53,7 +54,7 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),

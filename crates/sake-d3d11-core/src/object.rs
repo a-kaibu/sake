@@ -9,12 +9,22 @@ use crate::lives::{self, Id};
 use crate::watches::Watches;
 
 pub mod asking;
+pub mod binding;
 pub mod child;
 pub mod commands;
+pub mod context;
+pub mod creating;
 pub mod describing;
+pub mod lookup;
+pub mod linking;
+pub mod making;
 pub mod device;
 pub mod parts;
+pub mod querying;
 pub mod resources;
+pub mod shading;
+pub mod viewing;
+pub mod viewports;
 #[cfg(test)]
 mod testing;
 

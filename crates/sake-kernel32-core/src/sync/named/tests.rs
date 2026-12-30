@@ -6,20 +6,21 @@ use sake_winapi::guest::Va;
 use super::*;
 use crate::testing::Bytes;
 
-pub(super) struct World {
-    pub(super) bytes: Bytes,
+pub(crate) struct World {
+    pub(crate) bytes: Bytes,
     handles: Handles,
     objects: Objects,
-    kernel: Kernel,
-    process: ProcessId,
+    pub(crate) kernel: Kernel,
+    pub(crate) process: ProcessId,
     mutexes: BTreeMap<MutexKey, ObjectId>,
     forgotten: Vec<Shared>,
+    pub(crate) mappings: crate::mapping::calls::tests::Table,
 }
 
 impl Default for World {
     fn default() -> Self {
         let (kernel, process) = crate::testing::process();
-        Self { bytes: Bytes::default(), handles: Handles::default(), objects: Objects::default(), kernel, process, mutexes: BTreeMap::default(), forgotten: Vec::new() }
+        Self { bytes: Bytes::default(), handles: Handles::default(), objects: Objects::default(), kernel, process, mutexes: BTreeMap::default(), forgotten: Vec::new(), mappings: crate::mapping::calls::tests::Table::default() }
     }
 }
 

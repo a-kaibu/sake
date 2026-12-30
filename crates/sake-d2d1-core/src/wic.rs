@@ -9,6 +9,7 @@ use sake_vector::form::{Format, IGNORED, PREMULTIPLIED, RGBA, BGRA};
 
 use super::Refused;
 
+pub mod making;
 #[cfg(test)]
 mod tests;
 

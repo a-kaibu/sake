@@ -12,31 +12,28 @@ pub(crate) mod backdrop;
 pub(crate) mod transform_vertices;
 mod draw;
 mod enumerate;
-pub(super) mod first;
 mod image;
 pub(super) mod execute;
 pub(super) mod pick;
-pub(super) mod matrix;
 pub(super) mod hal;
 #[cfg(kani)]
 mod proofs;
 mod render;
-mod stateblock;
 mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::early::{get_stats_early, get_texture_early};
-pub(super) use self::device::{begin_scene, create_device, get_info, load, end_scene, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, multiply_transform, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
+pub(super) use self::early::get_texture_early;
+pub(super) use self::device::{create_device, load, get_device_caps, set_render_target};
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, enum_zbuffer_formats_early, evict_managed_textures};
-pub(super) use self::stateblock::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
 pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
-pub(super) use self::xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
+pub(super) use self::xyz::{compute_sphere_visibility};
 
 use crate::ddraw::cases::DdrawCase;
-use super::{Device7 as Device7State, Rasterizer, Kind};
+use super::{Device7 as Device7State, Kind};
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::api::unsupported;
@@ -53,53 +50,29 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
-    let device = any_device7(ddraw, api, this)?;
-    if device.rasterizer.draws_in_software() { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+    ddraw.device7(this).map_err(|halt| ended(api, halt))
 }
 
-/// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
+/// レンダーステートと DrawPrimitive を測った、RGB Emulation か MMX か HAL の IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
-    let device = any_device7(ddraw, api, this)?;
-    match device.rasterizer {
-        Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
-        Rasterizer::Tnl | Rasterizer::Ramp => Err(unsupported(api, DdrawCase::HardwareDevice)),
-    }
-}
-
-/// `this` が Direct3D 6 までの装置の、作ったときに渡したものの他のインターフェイスなら、装置の本体。
-fn face_core(ddraw: &Ddraw, this: u32) -> u32 {
-    match ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::DeviceFace { core }) => *core,
-        Some(_) | None => this,
-    }
+    ddraw.measured7(this).map_err(|halt| ended(api, halt))
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
-    let this = face_core(ddraw, this);
-    match ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::Device7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
+    ddraw.any_device7(this).map_err(|halt| ended(api, halt))
 }
 
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを書き換える。HAL・T&L HAL で測った操作は [`any_device7_mut`] を使う。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
-    let device = any_device7_mut(ddraw, api, this)?;
-    if device.rasterizer.draws_in_software() { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+    ddraw.device7_mut(this).map_err(|halt| ended(api, halt))
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
-    let this = face_core(ddraw, this);
-    match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
-        Some(Kind::Device7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
+    ddraw.any_device7_mut(this).map_err(|halt| ended(api, halt))
 }
 
 /// IDirect3D7 の持ち主の DirectDraw のインターフェイス。

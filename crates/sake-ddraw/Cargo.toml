@@ -20,6 +20,7 @@ sake-num.workspace = true
 sake-ddraw-core.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
+sake-winapi.workspace = true
 zerocopy.workspace = true
 
 [dev-dependencies]

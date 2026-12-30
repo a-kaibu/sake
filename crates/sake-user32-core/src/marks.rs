@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+pub mod shutdown;
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;

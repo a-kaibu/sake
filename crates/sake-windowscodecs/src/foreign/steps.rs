@@ -3,21 +3,6 @@
 pub use sake_windowscodecs_core::foreign::Turner;
 use super::*;
 
-/// 初期化の途中の向きの変換。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Start {
-    /// 作る物。
-    pub(super) this: u32,
-    /// 源。
-    pub(super) source: u32,
-    /// 向き。
-    pub(super) turn: Turn,
-    /// 向きの指定の語。
-    pub(super) options: u32,
-    /// 源の向きを変えた写しのインターフェイス。無ければ 0。
-    pub(super) transform: u32,
-}
-
 /// 写しの途中の向きの変換。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Copying {
@@ -51,16 +36,6 @@ pub struct Sizing {
 /// 源を呼んだ後の続き。
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Step {
-    /// 向きの変換の初期化が、[`IID_PLANAR`] を尋ねた。
-    Planar(Start),
-    /// [`IID_TRANSFORM`] を尋ねた。
-    Transform(Start),
-    /// 形式を聞いた。
-    Format(Start),
-    /// [`IID_BITMAP`] を尋ねた。
-    Bitmap(Start, Format),
-    /// 大きさを聞いた。
-    Sized(Start, Format),
     /// 写しの前に大きさを聞いた。
     Sizing(Sizing),
     /// 源の行を読んだ。

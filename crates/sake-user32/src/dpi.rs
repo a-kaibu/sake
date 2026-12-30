@@ -23,7 +23,7 @@ use crate::{Encoding, User};
 
 /// 関数の表。
 pub static APIS: [Api; 17] = [
-    row!(User32, "GetDpiForSystem", portable get_dpi_for_system, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDpiForSystem", pure(crate::desktop::nothing) sake_user32_core::fixed::get_dpi_for_system, crate::frame::FirstUse::BOTH),
     row!(User32, "GetDpiForWindow", portable get_dpi_for_window, crate::frame::FirstUse::BOTH),
     row!(User32, "GetThreadDpiAwarenessContext", portable get_thread_context, crate::frame::FirstUse::BOTH),
     row!(User32, "SetThreadDpiAwarenessContext", portable set_thread_context, crate::frame::FirstUse::BOTH),
@@ -41,15 +41,6 @@ pub static APIS: [Api; 17] = [
     row!(User32, "AdjustWindowRectExForDpi", portable adjust_for_dpi, crate::frame::FirstUse::Metrics),
     row!(User32, "SystemParametersInfoForDpi", portable parameters_for_dpi, crate::frame::FirstUse::Metrics),
 ];
-
-/// `GetDpiForSystem()`。
-///
-/// # 契約
-/// - 後: 96。最後のエラーは変えない @test(sake::guests dpisys::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-const fn get_dpi_for_system(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(metrics::SCREEN_DPI))
-}
 
 /// `GetDpiForWindow(ウィンドウ)`。
 ///

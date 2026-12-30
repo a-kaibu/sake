@@ -13,5 +13,5 @@ use super::Opengl32;
 pub(super) fn view<'a>(ctx: &'a mut Ctx<'_, '_, Opengl32>) -> View<'a> {
     let (thread, process) = (ctx.thread(), ctx.process());
     let (dll, _, _, env) = ctx.layers();
-    View { current: dll.current_state(thread), guest: Guest::new(env, process) }
+    View { current: dll.driver.current_state(thread), guest: Guest::new(env, process) }
 }

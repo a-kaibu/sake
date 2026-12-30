@@ -4,7 +4,10 @@ use sake::win::args::ComObject;
 use crate::cases::DsoundCase;
 use kome::Instant;
 use sake_dsound_core::frame::FrameLen;
-use super::super::wave::{self, Wave};
+use sake_dsound_core::buffer::formats::{Primary, described, read_wave};
+use sake_dsound_core::wave::{self, Wave};
+use sake::win::step::{Guest, ended};
+use sake_dsound_core::wave::Pcm;
 use super::super::stage::ready_device;
 use super::super::{Buffer, Kind, Object, Version};
 use super::super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, primary_flags, verdict};
@@ -94,7 +97,7 @@ pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let bytes = u32_at(&head, 8);
     let wfx = u32_at(&head, 16);
     let primary = flags & PRIMARYBUFFER != 0;
-    if !described(primary, bytes, wfx) {
+    if !described(Primary(primary), bytes, Va::new(wfx)) {
         dwrite(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -106,9 +109,9 @@ pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         }
     }
     let wave = if primary {
-        Wave::pcm(PRIMARY_RATE, PRIMARY_CHANNELS, PRIMARY_BITS)
+        Wave::pcm(Pcm { rate: PRIMARY_RATE, channels: PRIMARY_CHANNELS, bits: PRIMARY_BITS })
     } else {
-        let given = Wave::read(ctx, API, wfx)?;
+        let given = read(ctx, API, wfx)?;
         let refused = match wave::verdict(given.head()) {
             wave::Verdict::Direct => None,
             wave::Verdict::Invalid => return Ok(Reply::Return(E_INVALIDARG)),
@@ -154,17 +157,6 @@ pub(crate) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     Ok(Reply::Return(DS_OK))
 }
 
-/// DSBUFFERDESC のバイト数と形式の番地の組が、バッファを作れるものか: 一次はどちらも 0、二次は形式があり長さが範囲の中。
-pub(super) fn described(primary: bool, bytes: u32, wfx: u32) -> bool {
-    if primary { wfx == 0 && bytes == 0 } else { wfx != 0 && BUFFER_BYTES.contains(&bytes) }
-}
-
-/// Initialize に渡す DSBUFFERDESC が、バッファを作れるものか。
-pub(crate) fn describes_buffer(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, desc: u32) -> Result<bool, End> {
-    let head = dread(ctx, api, desc, 0x14)?;
-    Ok(described(u32_at(&head, 4) & PRIMARYBUFFER != 0, u32_at(&head, 8), u32_at(&head, 16)))
-}
-
 /// 新しいバッファのオブジェクトを作り、番地を `out` に書く。
 ///
 /// # 契約
@@ -207,4 +199,11 @@ pub(crate) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
     new_sound(ctx, API, out.get(), copied)?;
     ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     Ok(Reply::Return(DS_OK))
+}
+
+/// ゲストの番地 `at` の形式を読む。
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<Wave, End>)]
+fn read(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, at: u32) -> Result<Wave, End> {
+    let process = ctx.process();
+    read_wave(&mut Guest::new(ctx.env(), process), Va::new(at)).map_err(|halt| ended(api, halt))
 }

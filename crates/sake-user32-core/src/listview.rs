@@ -21,9 +21,12 @@ pub mod keys;
 pub mod label;
 mod mark;
 pub mod mouse;
+pub mod protocol;
+pub mod query;
 pub mod rows;
 pub mod scroll;
 pub mod search;
+pub mod spot;
 #[cfg(test)]
 mod tests;
 pub use mark::{Removed, mark_deleted, mark_inserted};

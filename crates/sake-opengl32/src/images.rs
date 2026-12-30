@@ -4,10 +4,8 @@ use sake_gl::frame::read::Stretch;
 use sake_geom::Size;
 use sake_gl::texture::upload::Elements;
 use sake_geom::Span;
-use sake_gl::memory::{Bits, Places, Twice, group_size, span_length};
+use sake_gl::memory::{Bits, Places, Twice, span_length};
 use sake_num::{Absent, OrAbsent};
-use sake_cpu::exec::MemFault;
-use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::frame::Bounds;
 use sake_gl::frame::draw::{Brush, Stamp};
@@ -15,14 +13,16 @@ use sake_gl::frame::pen::writable;
 use sake_gl::frame::read::{Overlap, Reader};
 use sake_gl::image::{Direction, Image, Packing, Piece, PixelFormat};
 use sake_gl::number::{index, word};
-use sake_gl::order::{Bitmap, Kept, Order, Picture, Row as KeptRow};
+use sake_gl::order::{Bitmap, Kept, Order, Picture};
 use sake_gl::pixel::Store;
 use sake_gl::transfer::Change;
 
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::{Guest, read_vec, write_bytes};
+use sake::win::abi::{Guest as _, write_bytes};
+use sake::win::step::{Guest, Halt, ended};
+use sake_gl::image::read;
 use sake::win::api::{Api, api};
 use sake::win::args::{Coord, Extent, GlEnum};
 use sake::win::ctx::Ctx;
@@ -48,14 +48,6 @@ pub static APIS: [Api; 3] = [
     api!(Opengl32, "glReadPixels", gl_read_pixels),
 ];
 
-/// 画像の先頭 `base` からの、一行の一部 `piece` の番地。
-///
-/// # 契約
-/// - 後: 32 ビットで回る足し算の番地 @test(sake::guests gldib::the_default_host_matches_windows)
-pub(super) const fn place(base: Va, piece: &Piece) -> Va {
-    Va::new(Places::bytes(base.get()).wrapped(piece.at))
-}
-
 /// 渡された画像の画素のある所と、並び。
 #[derive(Clone, Copy)]
 pub(super) enum Pixels<'a> {
@@ -77,23 +69,17 @@ impl Pixels<'_> {
     }
 }
 
-/// 画像 `image` の全ての行を、並び `store` で番地 `from` から読んで取っておく。
+/// メモリの障害を access violation の答えにし、他の失敗は `api` の実行の終わりにする。
 ///
 /// # 契約
-/// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
-/// - 後: 後で番地の代わりに使える行 @test(sake::guests gllist::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, Store, Va) -> Result<Result<Kept, Reply>, End>)]
-pub(super) fn keep(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: Store, from: Va) -> Result<Result<Kept, Reply>, End> {
-    let mut rows = Vec::new();
-    for row in 0..if image.width == 0 { 0 } else { image.height } {
-        let piece = image.piece(&store, row, Span { start: 0, len: image.width });
-        let (bytes, stopped) = bytes_of(ctx, &Pixels::Guest(store, from), &piece, 1)?;
-        if let Some(reply) = stopped {
-            return Ok(Err(reply));
-        }
-        rows.push(KeptRow { at: piece.at, bytes });
+/// - 拒む: 障害でない失敗は `End`
+/// - 後: 成功の値か、答え @test(sake::guests glfault::the_default_host_matches_windows)
+pub(super) fn raised<T>(ctx: &Ctx<'_, '_, Opengl32>, api: &'static str, result: Result<T, Halt>) -> Result<Result<T, Reply>, End> {
+    match result {
+        Ok(value) => Ok(Ok(value)),
+        Err(Halt::Fault(fault)) => Ok(ctx.or_raise(Err(fault))),
+        Err(halt) => Err(ended(api, halt)),
     }
-    Ok(Ok(Kept::new(store, rows)))
 }
 
 /// 読めたバイトと、途中で触れられなかったときの access violation の答え。
@@ -106,49 +92,21 @@ pub(super) type Read = (Vec<u8>, Option<Reply>);
 /// - 後: `piece` の長さのバイト。途中で触れられなければ、その前の `group` の倍数のバイトと、access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Pixels, &Piece, u32) -> Result<(Vec<u8>, Option<Reply>), End>)]
 pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece: &Piece, group: u32) -> Result<Read, End> {
-    let base = match from {
-        Pixels::Guest(_, base) => *base,
-        Pixels::Kept(kept) => return Ok((kept.bytes(piece).to_vec(), None)),
+    let part = {
+        let (process, env) = (ctx.process(), ctx.env());
+        let mut guest = Guest::new(env, process);
+        let mut pixels = match from {
+            Pixels::Guest(store, base) => read::Pixels::Guest(*store, *base, &mut guest),
+            Pixels::Kept(kept) => read::Pixels::Kept(kept),
+        };
+        pixels.part(piece, group)
     };
-    let (process, start) = (ctx.process(), place(base, piece));
-    match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
-        Ok(bytes) => Ok((bytes, None)),
-        Err(fault) => {
-            // 前の続きも読めなければ、読めたバイトは無い。
-            let held = match read_vec(process, ctx.env(), start, index(Places { start: start.get(), stride: group }.before(fault.addr))).or_fault()? {
-                Ok(held) => held,
-                Err(MemFault { .. }) => Vec::new(),
-            };
-            Ok((held, ctx.or_raise(Err::<(), _>(fault)).err()))
-        }
-    }
-}
-
-/// 画像の一行の一部 `piece` のバイト。触れられない画素のバイトは `order` の順に読む。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`。読めない番地は、初めに触れられない画素の、`order` で初めに触れられないバイトの access violation の答え
-/// - 後: `piece` の長さのバイト @test(sake::guests glfault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Pixels, &Piece, &[u32]) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece: &Piece, order: &[u32]) -> Result<Result<Vec<u8>, Reply>, End> {
-    let base = match from {
-        Pixels::Guest(_, base) => *base,
-        Pixels::Kept(kept) => return Ok(Ok(kept.bytes(piece).to_vec())),
+    let (bytes, fault) = part.map_err(|halt| ended("glDrawPixels", halt))?;
+    let reply = match fault {
+        Some(halt) => raised(ctx, "glDrawPixels", Err::<(), _>(halt))?.err(),
+        None => None,
     };
-    let (process, start) = (ctx.process(), place(base, piece));
-    let mut fault = match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
-        Ok(bytes) => return Ok(Ok(bytes)),
-        Err(fault) => fault,
-    };
-    let group = Places { start: start.get(), stride: group_size(order) };
-    let pixel = Places::bytes(start.get()).at(group.before(fault.addr));
-    for offset in order {
-        if let Err(first) = read_vec(process, ctx.env(), Va::new(Places::bytes(pixel).at(*offset)), 1).or_fault()? {
-            fault = first;
-            break;
-        }
-    }
-    Ok(ctx.or_raise(Err(fault)))
+    Ok((bytes, reply))
 }
 
 /// ゲストの `start` へ `bytes` を、`group` バイトずつ先頭から書く。
@@ -224,7 +182,7 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
             .collect::<Vec<_>>()
     })?;
     for (piece, bytes, kept) in made.absent_default(Absent::Unset) {
-        let start = place(out, &piece);
+        let start = piece.address(out);
         let stopped = if kept.is_empty() {
             write_part(ctx, start, &bytes, image.unit(false))?
         } else {
@@ -236,34 +194,4 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
         }
     }
     done
-}
-
-/// リストを作っている間なら、`image` の答えの画像を番地 `from` から読んで取っておく。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
-/// - 後: 作っていなければ `None`。引数の合わない画像は読まない @test(sake::guests gllist::the_default_host_matches_windows)
-#[flux_rs::spec(fn<F>(&mut Ctx<Opengl32>, Va, F) -> Result<Result<Option<Kept>, Reply>, End>)]
-pub(super) fn drafted<F: FnOnce(&Context) -> Result<Image, GlError>>(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, image: F) -> Result<Result<Option<Kept>, Reply>, End> {
-    let thread = ctx.thread();
-    let Some((context, _)) = ctx.dll_mut().current_state(thread) else { return Ok(Ok(None)) };
-    if context.draft.is_none() {
-        return Ok(Ok(None));
-    }
-    let store = context.unpack;
-    match image(context) {
-        Ok(image) => Ok(keep(ctx, &image, store, from)?.map(Some)),
-        // 大きさの決まらない画像は、いつでも同じ誤りになる呼び出しを取っておく。
-        Err(error) => Ok(Err(submit(ctx, Order::Raise(error))?)),
-    }
-}
-
-/// 番地 `from` からの、今の並びの画素。
-///
-/// # 契約
-/// - 拒む: 今の文脈が無ければ `None`
-/// - 後: 今の並び (GL_UNPACK_*) と番地 @test(sake::guests gldib::the_default_host_matches_windows)
-pub(super) fn pixels_at(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va) -> Option<Pixels<'static>> {
-    let thread = ctx.thread();
-    ctx.dll_mut().current_state(thread).map(|(context, _)| Pixels::Guest(context.unpack, from))
 }

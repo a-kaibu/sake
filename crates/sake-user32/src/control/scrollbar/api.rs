@@ -3,7 +3,7 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{FALSE, TRUE, unsupported};
+use sake::win::api::{TRUE, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_user32_core::scroll::{Range, SIF_ALL, SIZE};
@@ -91,28 +91,4 @@ pub(crate) fn set_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: (Hwnd
     }
     let range = given.fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
     place(ctx, (at.0, held), range, (redraw, range.pos.cast_unsigned()))
-}
-
-/// SB_CTL の GetScrollPos。
-///
-/// # 契約
-/// - 拒む: ScrollBar でないウィンドウと SB_CTL でないバー
-/// - 後: 今の位置 @test(sake::guests scrollctl::the_default_host_matches_windows)
-pub(crate) fn position(ctx: &Ctx<'_, '_, User>, api: &'static str, at: (Hwnd, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(named(ctx, api, at)?.1.range.pos.cast_unsigned()))
-}
-
-/// SB_CTL の GetScrollRange。
-///
-/// # 契約
-/// - 拒む: ScrollBar でないウィンドウと SB_CTL でないバー
-/// - 後: 最小と最大を書いて TRUE。書けなければ access violation で FALSE にはしない @test(sake::guests scrollctl::the_default_host_matches_windows)
-pub(crate) fn range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: (Hwnd, u32), (min, max): (Va, Va)) -> Result<Reply, End> {
-    let held = named(ctx, api, at)?.1;
-    for (to, value) in [(min, held.range.min), (max, held.range.max)] {
-        if let Err(reply) = ctx.write_or_raise(to, &value.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(if held.range.max >= held.range.min { TRUE } else { FALSE }))
 }

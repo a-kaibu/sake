@@ -30,16 +30,25 @@ mod translated {
         (outcome, host.seen())
     }
 
+    /// 一つのゲストを両方で動かして比べる。
+    fn compare(guest: &sake_testkit::Guest) {
+        let expected = run(guest.exe, &mut Reference);
+        let mut translator = dual(Profile { translate_after: 0, ..Profile::OPTIMIZING });
+        assert_eq!(run(guest.exe, &mut translator), expected, "{}", guest.name);
+        assert!(translator.x64.0.stats().compiled > 0, "{}: 翻訳したコードを実行していない", guest.name);
+    }
+
     #[test]
     fn translated_x64_guests_end_as_the_reference() {
-        let mut compared = false;
-        for guest in sake_testkit::GUESTS.iter().filter(|guest| is_x64(guest.exe)) {
-            let expected = run(guest.exe, &mut Reference);
-            let mut translator = dual(Profile { translate_after: 0, ..Profile::OPTIMIZING });
-            assert_eq!(run(guest.exe, &mut translator), expected, "{}", guest.name);
-            assert!(translator.x64.0.stats().compiled > 0, "{}: 翻訳したコードを実行していない", guest.name);
-            compared = true;
-        }
-        assert!(compared, "x64 のゲストが一覧に無い");
+        let guests: Vec<_> = sake_testkit::GUESTS.iter().filter(|guest| is_x64(guest.exe)).collect();
+        assert!(!guests.is_empty(), "x64 のゲストが一覧に無い");
+        // ゲストは互いに無関係なので、空いた数だけのスレッドで分けて走らせる (ゲストが増えても試験の時間の予算に収める)。
+        let workers = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+        std::thread::scope(|scope| {
+            for first in 0..workers {
+                let guests = &guests;
+                scope.spawn(move || guests.iter().skip(first).step_by(workers).for_each(|guest| compare(guest)));
+            }
+        });
     }
 }

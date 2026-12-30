@@ -7,6 +7,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::host::HostPath;
 use sake::text::Wtf8;
+use sake::win::step::ended;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, Flags};
@@ -19,7 +20,7 @@ use sake::win::state;
 use sake::win::kernel32::Kernel32;
 use crate::directories::{Out, write_name};
 use crate::folders::Chars;
-use crate::longname::stored_name;
+use sake::win::kernel32::long_names::{long_names, stored_name};
 use crate::lookup::ansi;
 use crate::path::{current_units, terminated};
 use sake_kernel32_core::files::finalpath::{ManyForms, Volume, volume_of};
@@ -50,7 +51,7 @@ fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handl
     };
     let mut stored: Vec<Wtf8> = Vec::new();
     for part in folded.parts() {
-        let name = stored_name(ctx, &HostPath::new(stored.clone()), part)?;
+        let name = stored_name(long_names(ctx), &HostPath::new(stored.clone()), part).map_err(|halt| ended(api, halt))?;
         stored.push(name);
     }
     Ok(Ok(HostPath::new(stored)))

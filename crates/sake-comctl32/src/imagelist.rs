@@ -10,102 +10,68 @@
 //!   ビットマップ。帯は横に 4 枚ずつ並ぶ。
 //! - 最後のエラーは、プロセスで初めて並びを作ったときだけ 0 にする。他は変えない。
 
+mod ink;
 mod reading;
-pub(super) use reading::Reading;
-pub(crate) use reading::read_returned;
-use reading::{Gather, image_list_read};
-pub(super) mod drawing;
 pub(crate) mod shaping;
-pub(super) mod icons;
-pub(super) mod making;
-pub(super) mod system;
-#[cfg(kani)]
-mod proofs;
 
-use sake_num::{Absent, OrAbsent};
-use sake_comctl32_core::layout::{cell, expanse, next_list};
-use sake_raster::geom::Size;
-use sake_comctl32_core::stream::{Bits, Progress, FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Strip, TAIL_LEN, Unread, after, chunk, opening};
-use sake_save::Save;
+use core::fmt::Debug;
+
 use sake::end::End;
-use sake::guest::Va;
-use sake::guest::host_len;
-use sake::win::Reply;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use sake::win::args::{ImageList, Index};
-use sake::win::callback::{Arg, Callback};
-use crate::Next;
-use sake::win::leaf;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake_comctl32_core::layout::next_list;
+pub(super) use sake_comctl32_core::imagelist::List;
+use sake_comctl32_core::imagelist::drawing::{Draw, DrawEx};
+use sake_comctl32_core::imagelist::icons::ReplaceIcon;
+use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, SetBkColor, SetIconSize};
+use sake_comctl32_core::imagelist::reading::ImageListRead;
+use sake_comctl32_core::imagelist::system::SystemList;
+
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_winapi::guest::Guest;
+use sake_comctl32_core::imagelist::{DeleteBitmap, Destroy, Lists, get_bk_color, get_icon_size, get_image_count, get_image_info};
+use sake_save::Save;
+use sake::win::api::{Api, api, unsupported};
 use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake_gdi32::Hgdi;
-use sake_gdi32::draw::{Grain, Share};
-use sake_gdi32::surface::Depth;
-use sake_gdi32::packed::{self, Coding, Header};
-use sake::win::geom::Span;
-use sake::win::pixels::read_le;
-use sake::win::state;
 
 /// 画像の並びの関数。
-pub static APIS: [Api; 6] = [
-    api!(Comctl32, "ImageList_Destroy", portable image_list_destroy),
-    api!(Comctl32, "ImageList_GetBkColor", image_list_get_bk_color),
-    api!(Comctl32, "ImageList_GetIconSize", portable image_list_get_icon_size),
-    api!(Comctl32, "ImageList_GetImageCount", image_list_get_image_count),
-    api!(Comctl32, "ImageList_GetImageInfo", image_list_get_image_info),
-    api!(Comctl32, "ImageList_Read", image_list_read, loads Metrics),
+pub static APIS: [Api; 15] = [
+    api!(Comctl32, "ImageList_Add", narrow step(lists) Making<Add>),
+    api!(Comctl32, "ImageList_AddMasked", narrow step(lists) Making<AddMasked>),
+    api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
+    api!(Comctl32, "ImageList_Destroy", step(lists) Destroy),
+    api!(Comctl32, "ImageList_Draw", step(lists) Draw),
+    api!(Comctl32, "ImageList_DrawEx", narrow step(lists) DrawEx),
+    api!(Comctl32, "ImageList_GetBkColor", narrow pure(lists) get_bk_color),
+    api!(Comctl32, "ImageList_GetIconSize", pure(lists) get_icon_size),
+    api!(Comctl32, "ImageList_GetImageCount", narrow pure(lists) get_image_count),
+    api!(Comctl32, "ImageList_GetImageInfo", narrow pure(lists) get_image_info),
+    api!(Comctl32, "ImageList_Read", narrow step(reading::reader) ImageListRead, loads Metrics),
+    api!(Comctl32, "ImageList_Remove", step(lists) Making<Remove>),
+    api!(Comctl32, "ImageList_ReplaceIcon", step(lists) ReplaceIcon),
+    api!(Comctl32, "ImageList_SetBkColor", narrow step(lists) Making<SetBkColor>),
+    api!(Comctl32, "ImageList_SetIconSize", step(lists) Making<SetIconSize>),
 ];
 
-/// 関数の名前。
-const READ: &str = "ImageList_Read";
-/// 帯の目印 (`BM`)。
-const BITMAP_MAGIC: u32 = 0x4D42;
-/// IStream::Read の、IStream の表の中の位置 (4 番目)。
-const READ_SLOT: u32 = 12;
+/// shell32 が呼ぶ、export しない入口。引数は一覧の絵の一辺の画素の数。
+pub(crate) const ENTRY: Api = api!(Comctl32, "SystemImageList", narrow step(lists) SystemList);
 
-/// 画像の並び。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct List {
-    /// 画像の幅と高さ。
-    size: [u32; 2],
-    /// 画像の数。
-    count: u32,
-    /// 帯が持てる画像の数。
-    capacity: u32,
-    /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
-    grow: Option<u32>,
-    /// 色の帯の画素の形。
-    grain: Grain,
-    /// 背景の色。
-    background: u32,
-    /// 色の帯。
-    image: Hgdi,
-    /// マスクの帯。
-    mask: Option<Hgdi>,
-    /// まだ画像を足していない DIB セクションの並びか (初めて足すと最後のエラーが変わる)。
-    untouched: bool,
-    /// 色表を混ぜた色 (16 色と 256 色の帯。`None` は一度も混ぜていない、全て黒の色表)。
-    blend: Option<Blend>,
+/// 覚えを尋ねる関数の借りるもの。
+fn lists<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Lists<'a> {
+    let process = ctx.process();
+    let (dll, _, env) = ctx.parts();
+    Lists { guest: Guest::new(env, process), lists: &mut dll.lists, destroyed: &mut dll.destroyed, bench: &mut dll.bench, system: &mut dll.system }
 }
 
-/// 並びが覚える、混ぜた色表の作り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Blend {
-    /// 混ぜた前の色 (色なしは CLR_NONE)。
-    fore: u32,
-    /// 混ぜた割合。
-    share: Share,
-}
+impl Carry<Comctl32> for DeleteBitmap {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        needs::delete_bitmap(ctx, self.0)?;
+        Ok(Carried::Now((), keep))
+    }
 
-impl Gather {
-    /// 帯の形。
-    fn layout(&self) -> Result<packed::Layout, End> {
-        match packed::header_of(&self.bytes) {
-            Header::Layout(layout) => Ok(layout),
-            Header::TopDown(_) | Header::Unmeasured(_) => Err(state("画像の並びの帯の見出し")),
-        }
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む頼みに、戻りが届いた"))
     }
 }
 
@@ -143,94 +109,4 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
 pub(super) fn image_size(comctl32: &Comctl32, handle: u32) -> Option<sake_geom::Size<i32>> {
     let [width, height] = comctl32.lists.get(&handle)?.size;
     Some(sake_geom::Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? })
-}
-
-/// `ImageList_Destroy(並び)`。
-///
-/// # 契約
-/// - 拒む: [`list_of`] の拒むもの、帯のビットマップを消せなければ `End`
-/// - 後: NULL なら FALSE。他は並びと帯のビットマップを消して TRUE。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 並びを外した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
-fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
-    let Some(list) = list_of(ctx, "ImageList_Destroy", handle.0)? else { return Ok(Reply::Return(FALSE)) };
-    ctx.dll_mut().lists.remove(&handle.0);
-    ctx.dll_mut().destroyed.insert(handle.0);
-    if ctx.dll().lists.is_empty() {
-        ctx.dll_mut().bench = (0, 0);
-    }
-    for bitmap in [Some(list.image), list.mask].into_iter().flatten() {
-        needs::delete_bitmap(ctx, bitmap)?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// `ImageList_GetBkColor(並び)`。
-///
-/// # 契約
-/// - 拒む: [`list_of`] の拒むもの
-/// - 後: 背景の色 (NULL なら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
-fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle.0)?.map(|list| list.background).absent(Absent::Omitted, 0)))
-}
-
-/// `ImageList_GetImageCount(並び)`。
-///
-/// # 契約
-/// - 拒む: 壊した並びを除く、[`list_of`] の拒むもの
-/// - 後: 画像の数 (NULL と壊した並びなら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows) @test(sake::guests listimages::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
-fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
-    if ctx.dll().destroyed.contains(&handle.0) && !ctx.dll().lists.contains_key(&handle.0) {
-        return Ok(Reply::Return(0));
-    }
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map(|list| list.count).absent(Absent::Omitted, 0)))
-}
-
-/// `ImageList_GetIconSize(並び, 幅, 高さ)`。
-///
-/// # 契約
-/// - 拒む: [`list_of`] の拒むもの、並びがあって出力先のどちらかが NULL (Windows で測っていない) なら `End`
-/// - 後: NULL の並びなら何も書かずに FALSE。他は画像の幅と高さを書いて TRUE。最後のエラーは変えない。書けなければ access violation の答え @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 幅を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Va, Va)) -> Result<Reply, End>)]
-fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ImageList_GetIconSize";
-    let Some(list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(FALSE)) };
-    if width.get() == 0 || height.get() == 0 {
-        return Err(unsupported(API, Comctl32Case::NullSizeOut));
-    }
-    for (at, value) in [width, height].into_iter().zip(list.size) {
-        if let Err(reply) = ctx.write_or_raise(at, &value.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// `ImageList_GetImageInfo(並び, 番号, IMAGEINFO)`。
-///
-/// # 契約
-/// - 拒む: NULL の並び (Windows で測っていない) と [`list_of`] の拒むもの
-/// - 後: 番号が画像の数の外なら何も書かずに FALSE。他は帯の二つのハンドル (マスクが無ければ NULL) と [`cell`] の枠を書いて TRUE (使わない二つの欄は書かない)。最後のエラーは変えない。書けなければ access violation の答え @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ハンドルを書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Va)) -> Result<Reply, End>)]
-fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, info): (ImageList, Index, Va)) -> Result<Reply, End> {
-    /// IMAGEINFO の枠の位置。
-    const RECT_AT: u32 = 16;
-    const API: &str = "ImageList_GetImageInfo";
-    let list = list_of(ctx, API, handle.0)?.ok_or(unsupported(API, Comctl32Case::UnknownList))?;
-    // 負の番号は符号の無い値で数の外になる (数は 16 ビット)。
-    if index.0 >= list.count {
-        return Ok(Reply::Return(FALSE));
-    }
-    let handles = sake::guest::le_bytes(&[list.image.0, list.mask.map(|mask| mask.0).absent(Absent::Unset, 0)]);
-    let rect = sake::guest::le_bytes(&cell(index.0, list.size.into()));
-    for (at, bytes) in [(info, handles), (info.wrapping_add(RECT_AT), rect)] {
-        if let Err(reply) = ctx.write_or_raise(at, &bytes)? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(TRUE))
 }

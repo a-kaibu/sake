@@ -20,7 +20,6 @@ typedef struct {
 IMPORT DWORD WINAPI SHGetFileInfoA(LPCSTR path, DWORD attributes, FILEINFO *info, UINT size, UINT flags);
 IMPORT LONG WINAPI SHGetFolderPathW(HANDLE owner, int folder, HANDLE token, DWORD flags, unsigned short *path);
 IMPORT BOOL WINAPI IsBadWritePtr(void *address, UINT size);
-IMPORT void *WINAPI VirtualAlloc(void *address, UINT size, DWORD type, DWORD protect);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT DWORD WINAPI GetLastError(void);
 
@@ -119,8 +118,10 @@ static void folder(const char *name, int id, DWORD flags, int shown) {
 }
 
 void entry(void) {
+#ifndef _WIN64
     unsigned char *pages;
     static unsigned char buffer[64];
+#endif
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shdir: start\r\n");
     icon("icon.trial", "c:\\directory", 0x10, 0x160, 0x1010);
@@ -131,6 +132,8 @@ void entry(void) {
     icon("icon.small", "c:\\directory", 0x10, 0x160, 0x1011);
     icon("icon.size_zero", "c:\\directory", 0x10, 0, 0x1010);
     icon("icon.missing", "c:\\sake no such directory", 0x10, 0x160, 0x1000);
+    /* IsBadWritePtr は x64 の表にまだ無いので、32 ビットだけが続ける。 */
+#ifndef _WIN64
     SetLastError(MARK);
     note("write.good", (DWORD)IsBadWritePtr(buffer, 64));
     note("write.null", (DWORD)IsBadWritePtr(NULL, 4));
@@ -146,6 +149,7 @@ void entry(void) {
     note("write.past", (DWORD)IsBadWritePtr(pages, 0x1001));
     note("write.reserved", (DWORD)IsBadWritePtr(pages + 0x1000, 1));
     note("write.kept", pages[0]);
+#endif
     folder("folder.windows", 0x24, 0, 1);
     folder("folder.system", 0x25, 0, 1);
     folder("folder.system_x86", 0x29, 0, 1);

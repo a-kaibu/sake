@@ -5947,6 +5947,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64uniscribe"
+about = "x64 の Uniscribe の関数 (`guest/x64uniscribe.c`)。SCRIPT_CACHE と SCRIPT_STRING_ANALYSIS の置き場は番地の幅。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "uspstr"
 about = "ScriptStringAnalyse と、その結果を読む関数の答えと、断る引数のゲスト (`guest/uspstr.c`)。"
 golden = true
@@ -7615,6 +7623,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64filetitle"
+about = "x64 の GetFileTitle の A と W のゲスト (`guest/x64filetitle.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "filetitlew"
 about = "comdlg32 の GetFileTitleW を、短い道筋の全てと手で選んだ道筋・大きさ・全ての UTF-16 の単位に通す格子のゲスト (`guest/filetitlew.c`、中身は `guest/filetitle.h`)。一度の実行が重いので振る舞いの性質試験は作らず、同じ本体の filetitle が確かめる。"
 golden = true
@@ -8272,6 +8288,134 @@ name = "shlmisc"
 about = "shlwapi の小さい関数 (SHSearchMapInt・FDSA_*・IsOS・SHStrDup・共有メモリ・DllGetVersion) を問うゲスト (`guest/shlmisc.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64shlpaths"
+about = "x64 の shlwapi のパス・検索・共有・URL の関数 (`guest/x64shlpaths.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shlmisc"
+about = "x64 の shlwapi の小さい関数 (`guest/x64shlmisc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shdir"
+about = "x64 の shell32 のゲスト (`guest/x64shdir.c`、shdir と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64sysicons"
+about = "x64 の shell32 のゲスト (`guest/x64sysicons.c`、sysicons と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shfileop"
+about = "x64 の shell32 のゲスト (`guest/x64shfileop.c`、shfileop と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64sockopen"
+about = "x64 の ws2_32 のゲスト (`guest/x64sockopen.c`、sockopen と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winbind"
+about = "x64 の ws2_32 のゲスト (`guest/x64winbind.c`、winbind と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winwait"
+about = "x64 の ws2_32 のゲスト (`guest/x64winwait.c`、winwait と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winstream"
+about = "x64 の ws2_32 のゲスト (`guest/x64winstream.c`、winstream と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winudprules"
+about = "x64 の ws2_32 のゲスト (`guest/x64winudprules.c`、winudprules と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winudp"
+about = "x64 の ws2_32 のゲスト (`guest/x64winudp.c`、winudp と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64netaddr"
+about = "x64 の ws2_32 のゲスト (`guest/x64netaddr.c`、netaddr と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winaddr"
+about = "x64 の ws2_32 のゲスト (`guest/x64winaddr.c`、winaddr と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64winselect"
+about = "x64 の ws2_32 のゲスト (`guest/x64winselect.c`、winselect と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+behaviors = "paced"
+
+[[guest]]
+name = "x64uxtheme"
+about = "x64 の uxtheme の描画のバッファとテーマの問い (`guest/x64uxtheme.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64uxuninit"
+about = "x64 の uxuninit (`guest/x64uxuninit.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "urlgrid"
@@ -10496,6 +10640,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64msimg"
+about = "x64 の msimg32 の描画と gdi32 の同じ関数のゲスト (`guest/x64msimg.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "colorsp"
 about = "論理的な色空間のゲスト (`guest/colorsp.c`)。"
 golden = true
@@ -12542,6 +12694,24 @@ behaviors = "paced"
 name = "bufpaint"
 about = "uxtheme の描画のバッファ (BeginBufferedPaint から EndBufferedPaint まで、BufferedPaintInit・BufferedPaintUnInit) をメモリ DC へ写すゲスト (`guest/bufpaint.c`)。"
 golden = true
+
+[[guest]]
+name = "uxunbegin"
+about = "失敗した BeginBufferedPaint の後の BufferedPaintUnInit の最後のエラー (`guest/uxunbegin.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "uxunbegin0"
+about = "DC の書き戻し先の無い BeginBufferedPaint の後の BufferedPaintUnInit の最後のエラー (`guest/uxunbegin0.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "uxuninit"
+about = "BufferedPaintInit と BufferedPaintUnInit が最後のエラーを変える条件 (`guest/uxuninit.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "bufwindow"
@@ -15465,6 +15635,12 @@ compat = true
 [[guest]]
 name = "gl2attrib"
 about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2uniformget"
+about = "一様変数の値の問い合わせのゲスト (`guest/gl2uniformget.c`)。"
 golden = true
 compat = true
 

@@ -4,10 +4,54 @@
 mod tests;
 
 use sake::guest::Va;
+use sake::win::ctx::Ctx;
+use sake_gdi32_core::freeing;
 use sake_gdi32_core::objects::{self, Deletion, Standing};
 use sake_gdi32_core::objects::Table as _;
 use super::{Bitmap, Gdi, Hgdi, Object};
 use crate::cases::Gdi32Case;
+
+/// 消す・戻す関数の借りる表。
+pub(crate) fn freeing<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut (dyn freeing::Table + 'static) {
+    ctx.dll_mut()
+}
+
+impl freeing::Table for Gdi {
+    fn deletion(&self, handle: Hgdi) -> Deletion {
+        self.deletion(handle)
+    }
+
+    fn keep_deleted(&mut self, handle: Hgdi) {
+        self.keep_deleted(handle);
+    }
+
+    fn doom(&mut self, handle: Hgdi) {
+        self.doom(handle);
+    }
+
+    fn discard(&mut self, handle: Hgdi) -> Option<Va> {
+        match self.remove(handle) {
+            Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(dib.bits),
+            _ => None,
+        }
+    }
+
+    fn is_dead_dc(&self, dc: Hgdi) -> bool {
+        self.is_dead_dc(dc)
+    }
+
+    fn save_dc(&mut self, dc: Hgdi) -> Option<u32> {
+        self.save_dc(dc)
+    }
+
+    fn restore_dc(&mut self, dc: Hgdi, level: i32) -> Option<bool> {
+        self.restore_dc(dc, level)
+    }
+
+    fn orphans(&mut self) -> Vec<Va> {
+        self.orphans()
+    }
+}
 
 impl Gdi {
     /// ハンドル `handle` を消すときにすること。

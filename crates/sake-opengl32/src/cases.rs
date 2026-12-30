@@ -4,20 +4,7 @@ sake::cases! {
     /// opengl32 の、扱わない使い方。
     Opengl32Case {
         BrokenQuadric = "gluNewQuadric の返したままでない (番号を書き換えたか消した後の) GLUquadric を使う",
-        ContextOfOtherSurface = "ウィンドウの DC で作った文脈をメモリ DC で、またはメモリ DC で作った文脈をウィンドウの DC で使う",
-        CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
-        CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",
-        EndedDc = "消した DC か、破棄したウィンドウの DC の画素の形式の選びと入れ替え",
-        NumberedTexels = "色の番号の面の文脈で、番号からテクスチャの画像を作る使い方 (Windows は並びの崩れた、前の中身の混ざる色を入れる)",
         UnsetNormals = "法線を面ごと (GLU_FLAT) にした球と円柱の、塗り以外の描き方 (Windows の glu32 は値を入れていないメモリを法線にする)",
-        WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
-        OutsideBuffer = "バッファの中身の外か、写しているバッファの要素で描く (仕様で答えが決まらない)",
-        OutsideRange = "番号が範囲の外の glDrawRangeElementsWIN (Windows は呼び出しの中で不正なアドレスに触れて落ちる)",
-        IndexPastTable = "色の表の外の番号のある番号のテクスチャを、色で読む glGetTexImage (Windows は表の後のメモリを読む)",
-        TableOutside = "始まりが負か、始まりと数の和が 31 ビットを超える glColorSubTableEXT (Windows は表の外のメモリに書く)",
-        TableTooWide = "色の数が 2 の 24 乗を超える glColorTableEXT",
         ProgramDraw = "glUseProgram で選んだプログラムで描く",
-        UnreadShader = "読める書き方の外の GLSL の glCompileShader",
-        ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }

@@ -68,6 +68,24 @@ impl Roles {
     }
 }
 
+impl sake_user32_core::scrollread::Controls for Roles {
+    fn range(&self, hwnd: Hwnd) -> Option<sake_user32_core::scroll::Range> {
+        let Role::Control(control) = self.of(hwnd) else { return None };
+        let crate::control::Kind::ScrollBar { ref held, .. } = control.kind else { return None };
+        Some(held.range)
+    }
+}
+
+impl sake_user32_core::childpoint::Controls for Roles {
+    fn is_control(&self, hwnd: Hwnd) -> bool {
+        matches!(self.of(hwnd), Role::Control(_))
+    }
+
+    fn is_group_box(&self, hwnd: Hwnd) -> bool {
+        matches!(self.of(hwnd), Role::Control(control) if control.kind == crate::control::Kind::GroupBox)
+    }
+}
+
 impl User {
     /// `hwnd` に描き直しを待つ領域があるか。
     ///

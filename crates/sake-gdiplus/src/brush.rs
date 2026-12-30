@@ -6,16 +6,14 @@
 pub(super) mod line;
 pub(super) mod path_gradient;
 pub(super) mod texture;
-mod shared;
 
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::brush::calls;
+use sake_gdiplus_core::brush::calls::{self, sharing};
 
 use crate::Gdiplus;
 
-use shared::{clone_brush, delete_brush};
 
 pub(crate) use sake_gdiplus_rules::brush::{Brush, Hatch};
 
@@ -28,12 +26,21 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     calls::State { running, made, brushes, matrices, paths, guest: Guest::new(env, process) }
 }
 
+/// 絵と画素を分け合う筆の関数が借りる状態。
+fn sharing_view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> sharing::State<'a> {
+    let process = ctx.process();
+    let (gdiplus, _, _, env) = ctx.layers();
+    let running = gdiplus.running != 0;
+    let (made, brushes, images) = gdiplus.objects.sharing_shelf();
+    sharing::State { running, made, brushes, images, sheets: &mut gdiplus.sheets, pixels: &mut gdiplus.pixels, guest: Guest::new(env, process) }
+}
+
 /// 筆の関数。
 pub static APIS: [Api; 10] = [
-    api!(Gdiplus, "GdipCloneBrush", clone_brush),
+    api!(Gdiplus, "GdipCloneBrush", narrow pure(sharing_view) calls::sharing::clone_brush),
     api!(Gdiplus, "GdipCreateHatchBrush", narrow pure(view) calls::solid::create_hatch_brush),
     api!(Gdiplus, "GdipCreateSolidFill", narrow pure(view) calls::solid::create_solid_fill),
-    api!(Gdiplus, "GdipDeleteBrush", delete_brush),
+    api!(Gdiplus, "GdipDeleteBrush", narrow step(sharing_view) calls::sharing::Delete),
     api!(Gdiplus, "GdipGetBrushType", narrow pure(view) calls::solid::get_brush_type),
     api!(Gdiplus, "GdipGetHatchBackgroundColor", narrow pure(view) calls::solid::get_hatch_background_color),
     api!(Gdiplus, "GdipGetHatchForegroundColor", narrow pure(view) calls::solid::get_hatch_foreground_color),

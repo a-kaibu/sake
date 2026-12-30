@@ -175,7 +175,8 @@ fn portable_arguments_are_read_as_their_signatures_say() {
             }
             for (at, (class, value)) in classes.iter().zip(&function.params).enumerate() {
                 let fits = match *value {
-                    Value::Word | Value::Plain(Kind::Handle) => *class == Class::Low,
+                    // BLENDFUNCTION と IN_ADDR は 4 バイトの構造体の値で、x64 でもレジスタの下の 32 ビットで渡る。
+                    Value::Word | Value::Plain(Kind::Handle | Kind::Struct("BLENDFUNCTION" | "IN_ADDR")) => *class == Class::Low,
                     // 64 ビットの整数は、どちらの幅でも 8 バイト (32 ビットの呼び出しでは二語)。
                     Value::Plain(Kind::Same(8) | Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
                     Value::Plain(Kind::Same(len)) => len <= 4 && *class == Class::Low,

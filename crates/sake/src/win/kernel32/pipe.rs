@@ -36,6 +36,7 @@ pub type Pipe = table::types::Pipe<FoldedPath>;
 pub mod calls;
 pub mod later;
 pub mod named;
+pub mod naming;
 pub mod waits;
 pub use sake_kernel32_core::pipe::codes::NO_DATA;
 pub use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
@@ -98,7 +99,7 @@ impl World<FoldedPath> for Host<'_, '_> {
 }
 
 /// パイプを進める所の失敗を、実行の終わり方にする。拒むのは失われた OVERLAPPED だけ。
-pub(super) const fn ending(halt: Halt) -> End {
+pub(super) fn ending(halt: Halt) -> End {
     ended("GetOverlappedResult", halt)
 }
 

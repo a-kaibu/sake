@@ -1,0 +1,112 @@
+//! mmio の手続きの選び方: 据えた手続き (`mmioInstallIOProcA`・`mmioInstallIOProcW`) と、名前の拡張子。
+
+use sake_save::Save;
+
+/// kernel32 のファイルの手続きの符号 'DOS '。
+pub const DISK: u32 = u32::from_le_bytes(*b"DOS ");
+/// 入れ物の手続きの符号 'MEM '。
+pub const MEMORY: u32 = u32::from_le_bytes(*b"MEM ");
+
+/// mmioInstallIOProc の MMIO_INSTALLPROC・MMIO_REMOVEPROC・MMIO_FINDPROC と、動きを変えない MMIO_GLOBALPROC。
+const INSTALL: u32 = 0x1_0000;
+const REMOVE: u32 = 0x2_0000;
+const FIND: u32 = 0x4_0000;
+const GLOBAL: u32 = 0x1000_0000;
+
+/// mmioInstallIOProc の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Request {
+    /// 据える。
+    Install,
+    /// 外す。
+    Remove,
+    /// 探す。
+    Find,
+    /// 何もしない (0 の旗)。
+    Nothing,
+}
+
+impl Request {
+    /// 旗 `flags` の頼み。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない旗は `None`
+    /// - 後: 0 は何もしない。据える・外す・探すは一つずつで、据えるときの MMIO_GLOBALPROC は動きを変えない @kani(winmm_mmio_requests) @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(flags: u32) -> Option<Request> {
+        const GLOBAL_INSTALL: u32 = INSTALL | GLOBAL;
+        match flags {
+            0 => Some(Request::Nothing),
+            INSTALL | GLOBAL_INSTALL => Some(Request::Install),
+            REMOVE => Some(Request::Remove),
+            FIND => Some(Request::Find),
+            _ => None,
+        }
+    }
+}
+
+/// 据える手続き。
+#[derive(Clone, Copy, Debug)]
+pub struct Installation {
+    /// 符号。
+    pub code: u32,
+    /// 手続き。
+    pub procedure: u32,
+}
+
+/// 据えた手続き。
+#[derive(Debug, Default, Save)]
+pub struct Procedures {
+    /// 符号と手続き (据えた順)。同じ符号を重ねて据えられ、新しいものを先に使う。
+    installed: Vec<(u32, u32)>,
+}
+
+impl Procedures {
+    /// 符号 `code` に手続き `procedure` を据える。
+    ///
+    /// # 契約
+    /// - 後: 同じ符号の前の手続きの上に重なる @test(sake::guests mmioname::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, Installation))]
+    pub fn install(&mut self, Installation { code, procedure }: Installation) {
+        self.installed.push((code, procedure));
+    }
+
+    /// 符号 `code` の一番新しい手続きを外す。
+    ///
+    /// # 契約
+    /// - 拒む: 据えていなければ `None`
+    /// - 後: 外した手続き。重ねた前のものは残る @test(sake::guests mmioname::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
+    pub fn remove(&mut self, code: u32) -> Option<u32> {
+        let at = self.installed.iter().rposition(|(held, _)| *held == code)?;
+        let (_, procedure) = self.installed.remove(at);
+        Some(procedure)
+    }
+
+    /// 符号 `code` の一番新しい手続き。
+    ///
+    /// # 契約
+    /// - 拒む: 据えていなければ `None`
+    /// - 後: 一番新しく据えた手続き @test(sake::guests mmioname::the_default_host_matches_windows)
+    #[must_use]
+    pub fn find(&self, code: u32) -> Option<u32> {
+        self.installed.iter().rfind(|(held, _)| *held == code).map(|(_, procedure)| *procedure)
+    }
+}
+
+/// 名前 `name` の、最後の `+` の前の部分の拡張子 (`pack.arc+inside.wav` の `arc`)。
+///
+/// # 契約
+/// - 拒む: `+` が無いか、その前に `.` が無いか、拡張子が空か 4 バイトより長ければ `None`
+/// - 後: 最後の `+` の前の、最後の `.` の後のバイト @test(prop_extensions_come_from_before_the_last_plus) @test(sake::guests mmioname::the_default_host_matches_windows)
+#[must_use]
+pub fn extension(name: &[u8]) -> Option<&[u8]> {
+    let plus = name.iter().rposition(|byte| *byte == b'+')?;
+    let (outer, _) = name.split_at_checked(plus)?;
+    let dot = outer.iter().rposition(|byte| *byte == b'.')?;
+    let extension = outer.get(dot.saturating_add(1)..)?;
+    if extension.is_empty() || extension.len() > 4 { None } else { Some(extension) }
+}
+
+#[cfg(test)]
+mod tests;

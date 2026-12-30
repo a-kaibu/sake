@@ -5,9 +5,10 @@
 //! - 親が大きさを変えられる (WS_THICKFRAME) ときは、右の端につまみの幅 (版 5.82 は 18、版 6 は 16) を残し、区画の左右の端を
 //!   つまみの左で止める。
 
-use sake_geom::{Rect, Size};
+use sake_geom::{Point, Rect, Size};
 use sake_save::Save;
 
+pub mod calls;
 pub mod paint;
 #[cfg(test)]
 mod tests;
@@ -28,6 +29,16 @@ pub const STYLE: u32 = 0x5000_0000;
 /// WS_THICKFRAME と WS_MAXIMIZE。
 const WS_THICKFRAME: u32 = 0x0004_0000;
 const WS_MAXIMIZE: u32 = 0x0100_0000;
+
+/// 長方形の幅と高さ。
+///
+/// # 契約
+/// - 後: 右下のクライアント座標 @test(sake::guests statusbar::the_default_host_matches_windows)
+#[must_use]
+pub const fn extent(rect: Rect<i32>) -> Size<i32> {
+    let corner = rect.to_client(Point { x: rect.right, y: rect.bottom });
+    Size { width: corner.x, height: corner.y }
+}
 
 /// 区画一つ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]

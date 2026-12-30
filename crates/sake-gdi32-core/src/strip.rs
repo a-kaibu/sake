@@ -5,6 +5,42 @@ use sake_num::{Absent, OrAbsent};
 use sake_raster::gdi::region::Area;
 use sake_save::Save;
 
+use crate::dc::Hgdi;
+use crate::surface::Depth;
+
+/// 帯の画素の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Grain {
+    /// 画面と同じ 32 ビットの装置のビットマップ。
+    Screen,
+    /// 白黒の装置のビットマップ。
+    Mono,
+    /// DIB セクション (上の行が後)。
+    Section(Depth),
+}
+
+/// 写す先か写す元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// ビットマップ。
+    Bitmap(Hgdi),
+    /// DC (その論理座標と clip に従う)。
+    Dc(u32),
+}
+
+/// 写し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stamp {
+    /// そのまま写す。
+    Copy,
+    /// 転送先との論理積 (マスクの白を残し、黒を消す)。
+    And,
+    /// 転送先との論理和。
+    Or,
+    /// 転送元の白い所の色を消す (上の 8 ビットは残る)。
+    Without,
+}
+
 /// 写す先の左上と大きさ、転送元の左上。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {

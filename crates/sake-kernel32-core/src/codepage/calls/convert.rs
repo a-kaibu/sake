@@ -42,7 +42,7 @@ pub(super) fn default_byte(mut guest: Guest<'_>, page: CodePage, at: u32) -> Res
     let byte = match guest.read(Va::new(at)) {
         Ok(byte) => byte,
         Err(Halt::Fault(_)) => return Err(refused(Kernel32Case::UnreadableWritableMemory)),
-        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => return Err(other),
+        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(other),
     };
     let [byte] = byte;
     if page == CodePage::Japanese && cp932::is_lead(byte) {

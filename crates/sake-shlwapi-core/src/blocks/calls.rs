@@ -18,6 +18,7 @@ use sake_save::Save;
 use sake_winapi::args::{DataLength, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use crate::cases::ShlwapiCase;
@@ -135,6 +136,8 @@ impl Copied for Wide {
 pub struct Writing {
     /// 番地を書く出力先。
     pub out: u32,
+    /// 出力先が 8 バイトの番地を持つか。
+    pub wide: bool,
     /// 終わりの 0 を含まない単位の列。
     pub units: Vec<u16>,
 }
@@ -148,14 +151,14 @@ pub struct Writing {
 pub struct StrDup<F>(PhantomData<F>);
 
 impl<F: Copied> Operation for StrDup<F> {
-    type Args = (Va, Va);
+    type Args = (Va, WordOut);
     type State<'a> = Texts<'a>;
     type Ask = Heap;
     type Next = Writing;
 
-    fn start(mut state: Texts<'_>, (text, out): (Va, Va)) -> Result<Step<Heap, Writing>, Halt> {
+    fn start(mut state: Texts<'_>, (text, out): (Va, WordOut)) -> Result<Step<Heap, Writing>, Halt> {
         if text.get() == 0 {
-            state.guest.write(out, &0u32.to_le_bytes())?;
+            state.guest.write(out.at(), &out.encoded(0))?;
             return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }
         let units = match F::FAMILY {
@@ -166,14 +169,16 @@ impl<F: Copied> Operation for StrDup<F> {
             Family::Wide => refuse_fault(state.guest.wide_string(text, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or_else(unreadable)?,
         };
         let size = Family::Wide.terminated(units.len()).ok_or_else(too_large)?;
-        Ok(Step::Ask(Heap::Block(size), Writing { out: out.get(), units }))
+        Ok(Step::Ask(Heap::Block(size), Writing { out: out.at().get(), wide: !out.is_narrow(), units }))
     }
 
-    fn resume(mut state: Texts<'_>, Writing { out, units }: Writing, block: Option<u32>) -> Result<Step<Heap, Writing>, Halt> {
+    fn resume(mut state: Texts<'_>, Writing { out, wide, units }: Writing, block: Option<u32>) -> Result<Step<Heap, Writing>, Halt> {
         let block = block.ok_or_else(too_large)?;
         let bytes: Vec<u8> = units.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect();
         refuse_fault(state.guest.write(Va::new(block), &bytes), ShlwapiCase::OutOfHeap)?;
-        state.guest.write(Va::new(out), &block.to_le_bytes())?;
+        let pointer = u64::from(block).to_le_bytes();
+        let (low, _) = pointer.split_at(if wide { 8 } else { 4 });
+        state.guest.write(Va::new(out), low)?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }

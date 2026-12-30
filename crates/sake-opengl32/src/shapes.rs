@@ -1,33 +1,31 @@
 //! 形を描く関数 (glVertex・glEnd・glRect) と、ラスタの位置と、多角形の模様。
 
-use sake_geom::Span;
 use sake_gl::framebuffer;
 use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::context::Context;
-use sake_gl::image::{Image, Packing, PixelFormat};
 use sake_gl::order::Order;
+use sake_gl::order::perform::Issue;
+use sake_gl::order::rect::RectangleBehind;
+use sake_gl::pixel::stipple;
 
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::Layout;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
-use super::commands::{Behind, Do, current};
-use super::orders::{submit, taken};
+use super::commands::{Behind, Do};
+use super::view::view;
 use super::contexts::Stage;
-use super::images::{Pixels, bytes_of, place, write_bits};
 use super::paint::{Touch, checked, fitted, on_surface};
 use super::query::ask;
 
 /// 形を描く関数。
 pub static APIS: [Api; 59] = [
     api!(Opengl32, "glEnd", Do(|(): ()| Order::End)),
-    api!(Opengl32, "glGetPolygonStipple", gl_get_polygon_stipple),
-    api!(Opengl32, "glPolygonStipple", gl_polygon_stipple),
+    api!(Opengl32, "glGetPolygonStipple", narrow pure(view) stipple::get_polygon_stipple),
+    api!(Opengl32, "glPolygonStipple", narrow step(view) Issue<stipple::PolygonStipple>),
     api!(Opengl32, "glRasterPos2d", Do(|place: [f64; 2]| Order::RasterAt(at2(place)))),
     api!(Opengl32, "glRasterPos2dv", Behind(|place: [f64; 2]| Order::RasterAt(at2(place)))),
     api!(Opengl32, "glRasterPos2f", Do(|place: [f32; 2]| Order::RasterAt(at2(place)))),
@@ -53,13 +51,13 @@ pub static APIS: [Api; 59] = [
     api!(Opengl32, "glRasterPos4s", Do(|place: [i16; 4]| Order::RasterAt(at4(place)))),
     api!(Opengl32, "glRasterPos4sv", Behind(|place: [i16; 4]| Order::RasterAt(at4(place)))),
     api!(Opengl32, "glRectd", Do(|[left, bottom, right, top]: [f64; 4]| rectangle([left, bottom], [right, top]))),
-    api!(Opengl32, "glRectdv", rectangle_behind::<f64>),
+    api!(Opengl32, "glRectdv", narrow step(view) Issue<RectangleBehind<f64>>),
     api!(Opengl32, "glRectf", Do(|[left, bottom, right, top]: [f32; 4]| rectangle([left, bottom], [right, top]))),
-    api!(Opengl32, "glRectfv", rectangle_behind::<f32>),
+    api!(Opengl32, "glRectfv", narrow step(view) Issue<RectangleBehind<f32>>),
     api!(Opengl32, "glRecti", Do(|[left, bottom, right, top]: [i32; 4]| rectangle([left, bottom], [right, top]))),
-    api!(Opengl32, "glRectiv", rectangle_behind::<i32>),
+    api!(Opengl32, "glRectiv", narrow step(view) Issue<RectangleBehind<i32>>),
     api!(Opengl32, "glRects", Do(|[left, bottom, right, top]: [i16; 4]| rectangle([left, bottom], [right, top]))),
-    api!(Opengl32, "glRectsv", rectangle_behind::<i16>),
+    api!(Opengl32, "glRectsv", narrow step(view) Issue<RectangleBehind<i16>>),
     api!(Opengl32, "glVertex2d", Do(|place: [f64; 2]| Command::Vertex(at2(place)))),
     api!(Opengl32, "glVertex2dv", Behind(|place: [f64; 2]| Command::Vertex(at2(place)))),
     api!(Opengl32, "glVertex2f", Do(|place: [f32; 2]| Command::Vertex(at2(place)))),
@@ -125,7 +123,7 @@ fn rectangle<T: Component>(from: [T; 2], to: [T; 2]) -> Order {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f32; 4]) -> Reply)]
 pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Reply {
     let thread = ctx.thread();
-    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, shared, frame }) = ctx.dll_mut().stage(thread) {
+    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, shared, frame }) = ctx.dll_mut().driver.stage(thread) {
         let (_, height) = match framebuffer::blank(context, shared) {
             Some(offscreen) => offscreen.size(),
             None => frame.size(),
@@ -147,30 +145,6 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, Opengl32>, [from, to]: [[f32;
     }
     Ok(Reply::Return(0))
 }
-
-/// 二つの番地の角の矩形を描く (glRect の v の形)。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない角は access violation
-/// - 後: いつも 0。文脈が無ければ何も読まない @test(sake::guests gldraw::the_default_host_matches_windows)
-#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (Va, Va)) -> Result<Reply, End>)]
-fn rectangle_behind<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to): (Va, Va)) -> Result<Reply, End>
-where
-    [T; 2]: Layout,
-{
-    if !current(ctx) {
-        return Ok(Reply::Return(0));
-    }
-    let from = match ctx.read_or_raise::<[T; 2]>(from)? {
-        Ok(from) => from,
-        Err(reply) => return Ok(reply),
-    };
-    match ctx.read_or_raise::<[T; 2]>(to)? {
-        Ok(to) => submit(ctx, rectangle(from, to)),
-        Err(reply) => Ok(reply),
-    }
-}
-
 /// 渡された頂点の形を描く (glEnd)。
 ///
 /// # 契約
@@ -185,41 +159,4 @@ pub(super) fn end_shape(ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
         }
     }
     Ok(Reply::Return(0))
-}
-
-/// 多角形の模様の、一ビットずつの画像。
-const PATTERN: Image = Image { width: 32, height: 32, format: PixelFormat::ColorIndex, packing: Packing::Bits };
-
-/// # 契約
-/// - 拒む: 読めない模様は access violation
-/// - 後: いつも 0。glPixelStore の並びの 32x32 のビットを、多角形の模様にする @test(sake::guests gldraw::the_default_host_matches_windows)
-fn gl_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (from,): (Va,)) -> Result<Reply, End> {
-    let Some(store) = taken(ctx, |context| Ok(context.unpack))? else { return Ok(Reply::Return(0)) };
-    let from = Pixels::Guest(store, from);
-    let mut pattern = [0u32; 32];
-    for (row, bits) in (0..).zip(&mut pattern) {
-        let piece = PATTERN.piece(&store, row, Span { start: 0, len: 32 });
-        let (bytes, stopped) = bytes_of(ctx, &from, &piece, 1)?;
-        if let Some(reply) = stopped {
-            return Ok(reply);
-        }
-        *bits = store.gathered(&bytes, usize::from(piece.bit));
-    }
-    submit(ctx, Order::Stipple(pattern))
-}
-
-/// # 契約
-/// - 拒む: 触れられない番地は access violation
-/// - 後: いつも 0。多角形の模様を glPixelStore の並びで書き、模様の外のビットは残す @test(sake::guests gldraw::the_default_host_matches_windows)
-fn gl_get_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (out,): (Va,)) -> Result<Reply, End> {
-    let done = Ok(Reply::Return(0));
-    let Some((store, pattern)) = checked(ctx, |context| Ok((context.pack, context.groups.stipple))) else { return done };
-    for (row, bits) in (0..).zip(pattern) {
-        let piece = PATTERN.piece(&store, row, Span { start: 0, len: 32 });
-        let row = store.scattered(bits, usize::from(piece.bit), piece.len);
-        if let Some(reply) = write_bits(ctx, place(out, &piece), row)? {
-            return Ok(reply);
-        }
-    }
-    done
 }

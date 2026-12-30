@@ -10,6 +10,34 @@ use super::{Frame, Plane};
 mod tests;
 
 impl Frame {
+    /// 面 `plane` の、下から数えた行 `rows` の写し。
+    ///
+    /// # 契約
+    /// - 後: 行の順の [`Frame::line`] @test(seated_rows_read_back)
+    #[must_use]
+    pub fn lines(&self, plane: Plane, rows: Range<u32>) -> Vec<Vec<u32>> {
+        let mut lines = Vec::new();
+        for y in rows {
+            lines.push(self.line(plane, y).to_vec());
+        }
+        lines
+    }
+
+    /// 前の面の行 `rows` を、下の行から順の画素 `held` にする。`held` に無い行 (見えていないウィンドウ) は 0。
+    ///
+    /// # 契約
+    /// - 後: 行が `held` か 0 になる @test(seated_rows_read_back)
+    pub fn seat(&mut self, rows: Range<u32>, held: Vec<Vec<u32>>) {
+        let mut held = held.into_iter();
+        for y in rows {
+            let line = self.line_mut(Plane::Front, y);
+            match held.next() {
+                Some(row) => line.iter_mut().zip(row).for_each(|(to, from)| *to = from),
+                None => line.fill(0),
+            }
+        }
+    }
+
     /// 知らせた四角 `rects` の、裏の面の画素を見えている面に写す。
     ///
     /// # 契約

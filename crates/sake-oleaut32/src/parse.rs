@@ -13,7 +13,7 @@ use sake_variant::parse::{Parsed, parse};
 
 use crate::Oleaut32;
 use crate::answer::{DISP_E_OVERFLOW, DISP_E_TYPEMISMATCH, E_INVALIDARG, S_OK, Stop, after, failed, put, settled, word_at};
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::api::unsupported;
 use crate::variant::change::locale;
 

@@ -6,8 +6,6 @@
 use sake_ordered::BTreeMap;
 
 use kome::IoId;
-use sake::guest::Va;
-use sake::win::ole32::com::Counted;
 use sake::win::leaf::{Reads, enter};
 use sake_save::Save;
 use sake_d3dx9_core::font::Fonts;
@@ -16,22 +14,21 @@ use sake_user32::desk::Desk;
 use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
+mod asks;
 mod image;
 mod constants;
 mod effect;
-mod from_surface;
 mod load;
-mod file;
 mod fill;
 mod font;
 mod save;
 mod sprite;
-use sake_shader::assemble as asm;
-pub mod cases;
+pub use sake_d3dx9_core::cases;
 mod math;
 mod needs;
 mod resource;
 mod profile;
+mod reading;
 mod texture;
 
 
@@ -41,17 +38,13 @@ pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
     assembled: bool,
     /// 作った ID3DXMatrixStack。
-    stacks: Counted<math::api::stack::Stack>,
+    stacks: sake_d3dx9_core::calls::Stacks,
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
     names: u32,
-    /// 画像のファイルの読み込みと、答えを書く先。
-    image_reads: BTreeMap<IoId, Va>,
-    /// テクスチャにする画像のファイルの読み込み。
-    texture_reads: BTreeMap<IoId, file::Reading>,
-    /// 面に読み込む画像のファイルの読み込み。
-    surface_reads: BTreeMap<IoId, load::Reading>,
+    /// core の処理の頼みのファイルの読み込み。
+    reads: BTreeMap<IoId, reading::Parked>,
     /// 作った ID3DXConstantTable。
-    constant_tables: Counted<constants::ConstantTable>,
+    constant_tables: sake_d3dx9_core::calls::ConstantTables,
     /// 作った ID3DXSprite。
     sprites: Sprites,
     /// 作った ID3DXFont。
@@ -67,32 +60,24 @@ static INTERFACES: [&sake::win::ole32::com::Interface; 5] = [&effect::ID3DXEFFEC
 const READS: Reads = Reads {
     settled: |loans, process, at, read| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        if ctx.dll().texture_reads.contains_key(&read.io) {
-            file::settled(&mut ctx, read)
-        } else if ctx.dll().surface_reads.contains_key(&read.io) {
-            load::settled(&mut ctx, read)
-        } else {
-            image::settled(&mut ctx, read)
-        }
+        reading::settled(&mut ctx, read)
     },
     resumed: Some(|loans, process, at, io| {
-        let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        match file::resumed(&mut ctx, io)? {
-            Some(reply) => Ok(Some(reply)),
-            None => load::resumed(&mut ctx, io),
+        let parked = enter::<D3dx9>(&mut *loans, (&mut *process.0, &mut *process.1), at)?.dll_mut().reads.remove(&io);
+        match parked {
+            Some(reading::Parked { resume, bytes }) => sake::win::step::arrived(resume, loans, process, at, &[bytes]).map(Some),
+            None => Ok(None),
         }
     }),
     forget: |loans, win, io| {
         if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
-            d3dx9.image_reads.remove(&io);
-            d3dx9.texture_reads.remove(&io);
-            d3dx9.surface_reads.remove(&io);
+            d3dx9.reads.remove(&io);
         }
         Ok(())
     },
 };
 
-sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, over Desk, beside D3dcompiler, reads READS, interfaces &INTERFACES);
+sake::win::leaf::leaf!(D3dx9, D3dx9, over Desk, beside D3dcompiler, reads READS, interfaces &INTERFACES);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -105,8 +90,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::APIS,
     &load::APIS,
     &constants::APIS,
-    &from_surface::APIS,
-    &file::APIS,
     &fill::APIS,
     &save::APIS,
     &sprite::APIS,
@@ -114,37 +97,4 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &effect::APIS,
 ];
 
-impl sake::win::leaf::Continues for D3dx9 {
-    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, D3dx9>, next: profile::Asked, result: u32, contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
-        let held = match &next {
-            profile::Asked::Texture(job) => job.held(),
-            profile::Asked::File(job) => job.held(),
-            profile::Asked::Load(job) => job.held(),
-            profile::Asked::Fill(job) => job.held(),
-            profile::Asked::Constants(job) => job.held(),
-            profile::Asked::Vertex | profile::Asked::Pixel | profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
-        };
-        let reply = match next {
-            profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
-            profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
-            profile::Asked::Surface(step) => from_surface::returned(ctx, step, result, contents),
-            profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
-            profile::Asked::Constants(job) => constants::set::returned(ctx, job, result),
-            profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
-            profile::Asked::File(job) => file::returned(ctx, job, result, contents),
-            profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
-        }?;
-        file::released(ctx, held, reply)
-    }
-}
-
 impl sake::win::ctx::SetsLastError for D3dx9 {}
-
-impl From<sake_shader::assemble::Refusal> for cases::D3dx9Case {
-    fn from(refusal: sake_shader::assemble::Refusal) -> Self {
-        match refusal {
-            sake_shader::assemble::Refusal::UnmeasuredErrors => cases::D3dx9Case::UnmeasuredErrors,
-            sake_shader::assemble::Refusal::UnmeasuredSource => cases::D3dx9Case::UnmeasuredSource,
-        }
-    }
-}

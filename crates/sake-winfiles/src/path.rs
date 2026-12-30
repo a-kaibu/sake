@@ -13,7 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
-pub use sake_kernel32_core::files::name::{BACKSLASH, COLON, DOT, SLASH, SPACE, ascii_eq, is_device, separator};
+pub use sake_kernel32_core::files::name::{BACKSLASH, COLON, DOT, MAX_PATH_CHARS, SLASH, SPACE, ascii_eq, is_device, separator};
 mod glob;
 mod queries;
 pub use self::glob::matches;
@@ -83,9 +83,6 @@ pub fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
         }
     }
 }
-
-/// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
-pub const MAX_PATH_CHARS: usize = 259;
 
 /// 名前の終わり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

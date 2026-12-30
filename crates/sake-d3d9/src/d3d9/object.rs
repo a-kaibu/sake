@@ -2,25 +2,16 @@
 
 
 use super::D3d9;
-use super::image::Image;
-use sake_d3d9_core::d3d9::texture::{Place, Texture};
 use sake::end::End;
-use sake::win::api::unsupported;
-use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::lives;
-use sake_d3d9_core::d3d9::reset::Held;
-use sake::win::state;
 use self::counts::retain;
 
 pub(super) mod counts;
-mod lookup;
 mod kinds;
 
 pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Private, Surface};
 pub(in crate::d3d9) use kinds::interface;
-use sake_d3d9_core::d3d9::chain::Chain;
-use sake_d3d9_core::d3d9::device::Device;
 
 impl D3d9 {
     /// オブジェクト `this` の装置が失われているか。装置を持たないオブジェクトは偽。
@@ -38,19 +29,6 @@ impl D3d9 {
             None => None,
         };
         device.is_some_and(|device| device.lost)
-    }
-
-    /// 装置 `device` の作った物のうち、アプリが参照を持ったままだと Reset を失敗させるものがあるか。`implicit` は 0 番のスワップチェーン。
-    ///
-    /// # 契約
-    /// - 後: 参照のある物のうち [`Held::blocks_reset`] が真のものがあれば真 @test(sake::guests d3d9reset::the_default_host_matches_windows)
-    pub(super) fn blocks_reset(&self, device: u32, implicit: u32) -> bool {
-        for (at, object) in &self.objects {
-            if object.refs != 0 && object.kind.owner() == Some(device) && object.kind.held(*at == implicit).is_some_and(Held::blocks_reset) {
-                return true;
-            }
-        }
-        false
     }
 
     /// 面 `surface` の中身を持つオブジェクト。

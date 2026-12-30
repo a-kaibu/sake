@@ -7,6 +7,7 @@ pub mod flow;
 pub mod info;
 pub mod link;
 pub mod make;
+pub mod naming;
 pub mod rights;
 pub mod table;
 pub mod vacancy;

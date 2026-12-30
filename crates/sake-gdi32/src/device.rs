@@ -4,45 +4,33 @@
 //! 画面の DC と互換の 1x1 のビットマップを作り、画素を読まない GetDIBits を二度呼んで画面の形を知る
 //! (一度目はビット数 0 で見出しを、二度目はその見出しで色の欄を書かせる)。
 
-mod dibits;
 
-#[cfg(kani)]
-mod proofs;
-
-use sake_gdi32_core::mono::{self, Cells, SCREEN_BITS};
+use sake_gdi32_core::mono::{self, Cells};
 use sake_num::{Absent, OrAbsent};
-use sake::win::args::{Hbitmap, Hdc, Index, Number};
-use crate::cases::Gdi32Case;
-use sake::guest::Va;
-use sake::win::abi::{self, Guest};
 use kome::Resource;
 
-use sake_gdi32_core::bitmapbits;
-use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
-use super::palette::DEFAULT_ENTRIES;
-use super::surface::{Depth, Layout, Quad, Rgb};
+use sake_gdi32_core::{bitmapbits, devcaps};
+use sake_gdi32_core::dibits::calls::{self, Scanning};
+use super::surface::Rgb;
 use sake_geom::Size;
-use sake_gdi32_core::dibits::{SCREEN_PLANES_BITS, bit_count, screen_bytes};
 use sake_gdi32_core::queries;
 use super::{Bitmap, Device, Format, Hgdi, Object, Spare};
 use sake::end::End;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::error::WinError;
 use sake::win::state;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
-use sake_num::{Ratio, mul_div};
 use sake::run::Screen;
 
 /// 画面と同じ形式の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "GetDIBits", portable get_di_bits),
-    api!(Gdi32, "SetDIBits", set_di_bits),
+    api!(Gdi32, "GetDIBits", pure(scanning) calls::get_di_bits),
+    api!(Gdi32, "SetDIBits", narrow pure(scanning) calls::set_di_bits),
     api!(Gdi32, "GetBitmapBits", narrow pure(bits) bitmapbits::get_bitmap_bits),
     api!(Gdi32, "SetBitmapBits", narrow pure(bits) bitmapbits::set_bitmap_bits),
     api!(Gdi32, "GetDeviceGammaRamp", narrow pure(ramps) queries::get_device_gamma_ramp),
-    api!(Gdi32, "GetDeviceCaps", portable get_device_caps),
+    api!(Gdi32, "GetDeviceCaps", pure(capabilities) devcaps::get_device_caps),
 ];
 
 /// ガンマの表を書く関数の借りるもの。
@@ -70,15 +58,6 @@ impl bitmapbits::Table for Gdi {
 }
 
 include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));
-
-/// 32 ビットの画面の赤・緑・青のマスク。
-const MASKS: [u32; 3] = [0x00FF_0000, 0x0000_FF00, 0x0000_00FF];
-/// COLORREF・PALETTEINDEX・PALETTERGB の上位のバイト。
-const COLORREF: u8 = 0;
-const PALETTEINDEX: u8 = 1;
-const PALETTERGB: u8 = 2;
-/// 白黒のビットマップで白になる灰色の明るさの下限 (guest/devbitmap.golden の mono.gray と mono.dark)。
-const MONO_WHITE: u8 = 0x80;
 pub(super) use sake_gdi32_core::mono::{BLACK, WHITE};
 
 /// 装置のビットマップの BITMAP の 6 個の語 ([`mono::words`])。
@@ -90,188 +69,45 @@ pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32;
     mono::words(Size { width, height }, cells)
 }
 
-/// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。
+/// 走査線を写す関数の借りるもの。
+fn scanning<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Scanning<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    Scanning { table: gdi, guest: sake::win::step::Guest::new(env, process) }
+}
+
+/// 画面 `screen` の能力の `index` 番の答え (画面がパレットを持たない証明が読む)。
 ///
 /// # 契約
-/// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
-/// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::guests devbitmap::the_default_host_matches_windows)
-pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
-    let [red, green, blue, kind] = value.to_le_bytes();
-    match (format, kind) {
-        (Format::Screen, COLORREF | PALETTERGB) => Ok(Rgb { red, green, blue }),
-        (Format::Screen, PALETTEINDEX) => {
-            if blue != 0 {
-                return Err(unsupported(api, Gdi32Case::PaletteIndexHighWord));
-            }
-            let entry = DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))).ok_or(unsupported(api, Gdi32Case::PaletteIndexBeyondStock))?;
-            let [red, green, blue, _] = entry.to_le_bytes();
-            Ok(Rgb { red, green, blue })
-        }
-        (Format::Mono, COLORREF) => {
-            if red != green || green != blue {
-                return Err(unsupported(api, Gdi32Case::NonGrayColorToMono));
-            }
-            Ok(if red >= MONO_WHITE { WHITE } else { BLACK })
-        }
-        (Format::Screen | Format::Mono, _) => Err(unsupported(api, Gdi32Case::OtherColorForm)),
-    }
-}
-
-/// 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hbitmap, Number, Number, Va, Va, Number)) -> Result<Reply, End>)]
-fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info, usage): (Hdc, Hbitmap, Number, Number, Va, Va, Number)) -> Result<Reply, End> {
-    const API: &str = "GetDIBits";
-    if dc.0 == 0 || bitmap.0 == 0 {
-        return Ok(Reply::Return(0));
-    }
-    if ctx.dll().dc_ref(Hgdi(dc.0)).is_none() {
-        return Err(unsupported(API, Gdi32Case::NotDc));
-    }
-    if bits.get() != 0 {
-        // 画素の転送: DIB セクションと装置のビットマップからの読み出し (実機で測った規則)。
-        let (gdi, core, env) = ctx.parts();
-        let args = [start.0, lines.0, bits.get(), info.get(), usage.0];
-        return match gdi.bitmap(Hgdi(bitmap.0)) {
-            Some(Bitmap::Dib(dib)) => dibits::copy(core.process, env, &dib.into(), dibits::Direction::Read, args),
-            Some(Bitmap::Device(device)) => {
-                let wanted = abi::read_vec(core.process, env, info, HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-                let image = readable(device, bit_count(header_word(&wanted, 12))).map_err(|case| unsupported(API, case))?;
-                dibits::copy(core.process, env, &image, dibits::Direction::Read, args)
-            }
-            Some(Bitmap::Artwork(_)) => Err(unsupported(API, Gdi32Case::ArtworkPixels)),
-            Some(Bitmap::Default) | None => Err(unsupported(API, Gdi32Case::ReadPixelsNotDibSection)),
-        };
-    }
-    let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = ctx.dll().bitmap(Hgdi(bitmap.0)) else {
-        return Err(unsupported(API, Gdi32Case::OtherDeviceBitmap));
-    };
-    let (width, height) = (*width, *height);
-    if start.0 != 0 {
-        return Err(unsupported(API, Gdi32Case::NonzeroStartScan));
-    }
-    if usage.0 != DIB_RGB_COLORS {
-        return Err(unsupported(API, Gdi32Case::DibPalColors));
-    }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), info, HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-    if usize::try_from(header_word(&header, 0)) != Ok(HEADER_LEN) {
-        return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
-    }
-    let count = bit_count(header_word(&header, 12));
-    let (at, words) = match (count, header_word(&header, 16)) {
-        (0, _) => {
-            let image = screen_bytes(Size { width, height });
-            (info, vec![40, width, height, SCREEN_PLANES_BITS, BI_BITFIELDS, image, 0, 0, 0, 0])
-        }
-        (SCREEN_BITS, BI_BITFIELDS) => (info.wrapping_add(40), MASKS.to_vec()),
-        _ => return Err(unsupported(API, Gdi32Case::OtherBitfieldsLayout)),
-    };
-    let bytes: Vec<u8> = sake::guest::le_bytes(&words);
-    abi::write_bytes(ctx.core().process, ctx.env(), at, &bytes).or_unsupported(API, Gdi32Case::UnwritableBitmapInfo)?;
-    Ok(Reply::Return(lines.0.min(height)))
-}
-
-/// 白黒の装置のビットマップと既定のビットマップの色表 (ビット 0 は黒、1 は白)。
-pub(super) use sake_gdi32_core::brushing::MONO_TABLE;
-
-/// GetDIBits が `bits` ビットの形で読む装置のビットマップの画素: 32 ビットは上の 8 ビットまで含む下から上の行、白黒は
-/// 1 ビットの下から上の行。
-///
-/// Windows 実機 (guest/compatbits.golden・guest/imagelist.golden): 走査線の番号と行の向きと欄の書き方は、同じ形の DIB
-/// セクションと同じ。
-///
-/// # 契約
-/// - 拒む: 32 ビットの形式で 32・24・16 ビット、白黒で 32・1 ビットの他の形は `OtherDeviceBitmap`、並びを作れない大きさは `DibBadSize`
-/// - 後: 下の行から並べた画素と色表 @test(sake::guests compatbits::the_default_host_matches_windows) @test(sake::guests imagelist::the_default_host_matches_windows)
-fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32Case> {
-    let (depth, palette): (Depth, &'static [Quad]) = match (device.format, bits) {
-        (Format::Screen, 32 | 24 | 16) => (Depth::Rgb32, &[]),
-        (Format::Mono, 32 | 1) => (Depth::Indexed1, &MONO_TABLE),
-        _ => return Err(Gdi32Case::OtherDeviceBitmap),
-    };
-    let layout = Layout::new(Size { width: device.width.cast_signed(), height: device.height.cast_signed() }, depth).ok_or(Gdi32Case::DibBadSize)?;
-    let stride = sake::guest::host_len(layout.stride());
-    let width = sake::guest::host_len(device.width);
-    let mut rows = Vec::with_capacity(sake::guest::host_len(layout.bytes()));
-    if device.format == Format::Screen {
-        for row in device.every_raw().chunks(width.max(1)).rev() {
-            rows.extend(row.iter().flat_map(|raw| raw.to_le_bytes()));
-        }
-        return Ok(dibits::Image { store: dibits::Store::Host(rows), layout, palette });
-    }
-    for row in device.pixels.chunks(width.max(1)).rev() {
-        let mut line = vec![0u8; stride];
-        mono::pack(row, &mut line);
-        rows.extend(line);
-    }
-    Ok(dibits::Image { store: dibits::Store::Host(rows), layout, palette })
-}
-
-/// gdi32 の SetDIBits: バッファの画素を DIB セクションに写す。DC は色表の翻訳にしか要らず、
-/// 32 ビット同士なら NULL でも写せる (実機で測った規則)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hbitmap, Number, Number, Va, Va, Number)) -> Result<Reply, End>)]
-fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info, usage): (Hdc, Hbitmap, Number, Number, Va, Va, Number)) -> Result<Reply, End> {
-    const API: &str = "SetDIBits";
-    if bitmap.0 == 0 {
-        return Ok(Reply::Return(0));
-    }
-    if dc.0 != 0 && ctx.dll().dc_ref(Hgdi(dc.0)).is_none() {
-        return Err(unsupported(API, Gdi32Case::NotDc));
-    }
-    let (gdi, core, env) = ctx.parts();
-    let Some(Bitmap::Dib(dib)) = gdi.bitmap(Hgdi(bitmap.0)) else {
-        return Err(unsupported(API, Gdi32Case::NotDibSection));
-    };
-    dibits::copy(core.process, env, &dib.into(), dibits::Direction::Write, [start.0, lines.0, bits.get(), info.get(), usage.0])
-}
-
-/// 1 インチの長さ (0.1 mm の単位)。
-const INCH_TENTHS: i32 = 254;
-/// 画面の 1 インチの画素の数の 10 倍 (96 DPI)。
-const DPI_TENTHS: i32 = 960;
-
-/// 既定の画面で測った GetDeviceCaps の番号 `index` の値 `value` の、画面 `screen` での値。大きさの番号だけが画面で変わる。
-///
-/// # 契約
-/// - 後: HORZRES・DESKTOPHORZRES は画面の幅、VERTRES・DESKTOPVERTRES は高さ、HORZSIZE・VERTSIZE は 96 DPI での長さ (mm、四捨五入)、他は `value` @test(sake::translated guest::devcaps::the_translated_run_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows) @kani(gdi_caps_follow_the_screen)
-fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
-    let (width, height) = screen.size();
-    match index {
-        8 | 118 => width,
-        10 | 117 => height,
-        4 => mul_div(width, Ratio { num: INCH_TENTHS, den: DPI_TENTHS }),
-        6 => mul_div(height, Ratio { num: INCH_TENTHS, den: DPI_TENTHS }),
-        _ => value,
-    }
-}
-
-/// 画面 `screen` の能力の `index` 番の答え。
-///
-/// # 契約
-/// - 後: 測った値を [`caps_on`] で画面の大きさに合わせた値。測った番号の外は 0 @test(sake::guests dibcaps::the_default_host_matches_windows) @kani(gdi_no_system_palette)
+/// - 後: 測った値を画面の大きさに合わせた [`devcaps::told`] の値 @kani(gdi_no_system_palette)
+#[cfg(kani)]
 pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
-    let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().absent(Absent::NotFound, 0);
-    caps_on(screen, index, value)
+    devcaps::told(&DEVICE_CAPS, screen_size(screen), index)
 }
 
-/// # 契約
-/// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
-/// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(sake::translated guest::devcaps::the_translated_run_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Index)) -> Result<Reply, End>)]
-fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Result<Reply, End> {
-    const API: &str = "GetDeviceCaps";
-    // 選んだビットマップは値を変えない (guest/dibcaps.golden)。DC の有無だけを調べる。
-    let object = ctx.dll().get(Hgdi(dc.0));
-    if object.is_some() && !matches!(object, Some(Object::Dc(_))) {
-        return Err(unsupported(API, Gdi32Case::NonDcGdiObject));
+/// 画面の大きさ。
+const fn screen_size(screen: Screen) -> Size<i32> {
+    let (width, height) = screen.size();
+    Size { width, height }
+}
+
+/// 能力の関数の借りる表。
+fn capabilities<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn devcaps::Table {
+    ctx.dll_mut()
+}
+
+impl devcaps::Table for Gdi {
+    fn is_dc(&self, handle: Hgdi) -> Option<bool> {
+        self.get(handle).map(|object| matches!(object, Object::Dc(_)))
     }
-    if object.is_none() {
-        return ctx.fail(NOT_DC_ERROR, 0);
+
+    fn measured(&self) -> devcaps::Measured<'_> {
+        devcaps::Measured { values: &DEVICE_CAPS, first: MEASURED_CAPS.0, last: MEASURED_CAPS.1, not_dc: NOT_DC_ERROR }
     }
-    let index = index.0.cast_signed();
-    if index < MEASURED_CAPS.0 || index > MEASURED_CAPS.1 {
-        return Err(unsupported(API, Gdi32Case::IndexOutsideMeasured));
+
+    fn screen(&self) -> Size<i32> {
+        screen_size(self.windows.screen())
     }
-    Ok(Reply::Return(told_cap(ctx.dll().windows.screen(), index).cast_unsigned()))
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の、32 ビットの装置のビットマップを作る (LoadBitmapA)。

@@ -4,36 +4,9 @@
 //! いない) を返し、最後のエラーを変えず、プロセスで一度だけの GetSystemMetrics の準備も済ませない。sake のホストは左右を
 //! 入れ替えない機械で、TRUE (左右を入れ替える) は測っていないので断る。断るので、入れ替えた状態は生じない。
 
-#[cfg(kani)]
-mod proofs;
-
-use sake::end::End;
-use sake::win::api::{Api, unsupported};
-use sake::win::args::Bool32;
-use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use crate::User;
-use sake::win::Reply;
+use sake::win::api::Api;
 
 /// マウスのボタンの関数。
 pub static APIS: [Api; 1] = [
-    row!(User32, "SwapMouseButton", swap_mouse_button, crate::frame::FirstUse::CALLED),
+    row!(User32, "SwapMouseButton", narrow pure(crate::desktop::nothing) sake_user32_core::fixed::swap_mouse_button, crate::frame::FirstUse::CALLED),
 ];
-
-/// SwapMouseButton の引数 `swap` の答え (前に入れ替えていたか)。
-///
-/// # 契約
-/// - 拒む: FALSE でなければ (左右を入れ替える。測っていない) `None`
-/// - 後: FALSE なら前の状態の 0 (入れ替えていない) @kani(user_swap_mouse_button) @test(sake::guests swapbutton::the_default_host_matches_windows)
-#[must_use]
-pub const fn swapped_before(swap: u32) -> Option<u32> {
-    if swap == 0 { Some(0) } else { None }
-}
-
-/// # 契約
-/// - 拒む: FALSE でなければ `End`
-/// - 後: 前に入れ替えていたか (0)。最後のエラーは変えない @test(sake::guests swapbutton::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Bool32,)) -> Result<Reply, End>)]
-fn swap_mouse_button(_ctx: &mut Ctx<'_, '_, User>, (swap,): (Bool32,)) -> Result<Reply, End> {
-    swapped_before(swap.0).map(Reply::Return).ok_or(unsupported("SwapMouseButton", User32Case::SwapButtons))
-}

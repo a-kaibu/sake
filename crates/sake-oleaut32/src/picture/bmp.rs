@@ -11,7 +11,7 @@ use sake_oleaut32_core::bmp::{FILE_HEADER, PixelsAt};
 use sake_oleaut32_core::pixels::{Padding, PixelBytes, Row};
 
 use super::{Dib, bottom_up};
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use sake_gdi32::packed::{Coding, Header, header_of};
 use sake_gdi32::surface::{Depth, Layout};
 use sake::win::geom::{Size, Span};

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Array, Shift};
+use super::{Array, Shift, narrowed};
 
 proptest! {
     /// 写しをバイトの列に施すと、入れる番号に一つ分の隙間が開き、消す番号の要素だけが無くなる。隙間を開けて詰めれば元に戻る。
@@ -39,5 +39,16 @@ proptest! {
             }
         }
         prop_assert_eq!(array.closing(index).is_some(), at < items.len());
+    }
+
+    /// 64 ビットの形に書いて読み戻すと、詰め物が何であっても元の 16 バイトになる。
+    #[test]
+    fn the_wide_layout_keeps_every_field(bytes in any::<[u8; 16]>(), padding in any::<[u8; 4]>()) {
+        let fields = Array::from_bytes(bytes).wide_fields();
+        let mut wide = [0u8; 24];
+        for (to, from) in wide.iter_mut().zip(fields.count.iter().chain(&padding).chain(&fields.rest)) {
+            *to = *from;
+        }
+        prop_assert_eq!(narrowed(wide), Some(bytes));
     }
 }

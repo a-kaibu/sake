@@ -97,9 +97,9 @@ pub static ID3D10SHADERRESOURCEVIEW1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetResource", view_resource10)),
-        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDesc", view_desc10)),
-        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDesc1", view_desc10)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetResource", narrow step(creating) GetResource10)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDesc", narrow pure(described) view_desc10)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDesc1", narrow pure(described) view_desc10)),
     ],
 };
 
@@ -243,7 +243,7 @@ pub static ID3D10QUERY: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Query::Begin", begin10)),
         Slot::Api(api!(D3d11, "ID3D10Query::End", end10)),
         Slot::Api(api!(D3d11, "ID3D10Query::GetData", get_data10)),
-        Slot::Api(api!(D3d11, "ID3D10Query::GetDataSize", get_data_size10)),
+        Slot::Api(api!(D3d11, "ID3D10Query::GetDataSize", narrow pure(described) get_data_size10)),
         Slot::Api(api!(D3d11, "ID3D10Query::GetDesc", narrow pure(described) query_desc)),
     ],
 };
@@ -260,8 +260,8 @@ pub static ID3D10RENDERTARGETVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10RenderTargetView::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10RenderTargetView::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetResource", view_resource10)),
-        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetDesc", view_desc10)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetResource", narrow step(creating) GetResource10)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetDesc", narrow pure(described) view_desc10)),
     ],
 };
 
@@ -277,7 +277,7 @@ pub static ID3D10DEPTHSTENCILVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10DepthStencilView::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D10DepthStencilView::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetResource", view_resource10)),
-        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetDesc", view_desc10)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetResource", narrow step(creating) GetResource10)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetDesc", narrow pure(described) view_desc10)),
     ],
 };

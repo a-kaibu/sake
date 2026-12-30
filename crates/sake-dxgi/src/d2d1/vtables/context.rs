@@ -1,14 +1,24 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::surface::surfacing;
+use sake_d2d1_core::surfaces::{CreateBitmapFromSurface, CreateOwnBitmap, SetTarget};
+use crate::d2d1::window::hosted;
+use sake_d2d1_core::hosted::CreateCompatibleRenderTarget;
+use crate::d2d1::object::querying;
+use sake_d2d1_core::unknown::QueryInterface;
+use crate::d2d1::object::droppings;
+use sake_d2d1_core::release::Release;
+use crate::d2d1::figures::counting;
+use sake_d2d1_core::unknown::add_ref;
+use crate::d2d1::handing::handing;
+use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::settings::settings;
 use sake_d2d1_core::settings as setting_calls;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
-use crate::d2d1::wic::{create_from_wic, create_in_context};
-use crate::d2d1::object::{add_ref, query_interface, release};
-use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
-use crate::d2d1::surface::{create_from_surface, create_own, set_target};
-use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush};
+use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap, CreateContextBitmapFromWicBitmap};
+use crate::d2d1::frames::framing;
+use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::state::view::drawing;
 use sake::win::api::api;
 use sake_d2d1_core::drawing as drawings;
@@ -27,19 +37,19 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1DeviceContext",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::AddRef", portable add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::QueryInterface", step(querying) QueryInterface)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::AddRef", pure(counting) add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", narrow step(maker) CreateBitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_from_wic)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1DeviceContext::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", create_compatible_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", narrow step(hosted) CreateCompatibleRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1DeviceContext::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawLine", narrow pure(painter) paint_calls::draw_line)),
@@ -63,20 +73,20 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetAntialiasMode", narrow pure(drawing) drawings::get_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextAntialiasMode", narrow pure(drawing) drawings::set_text_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextAntialiasMode", narrow pure(drawing) drawings::get_text_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextRenderingParams", set_text_rendering_params)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", state_get_text_rendering_params)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextRenderingParams", narrow step(handing) SetTextRenderingParams)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", narrow step(handing) GetTextRenderingParams)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTags", narrow pure(drawing) drawings::set_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTags", narrow pure(drawing) drawings::get_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", narrow pure(painter) paint_calls::push_layer)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopLayer", narrow pure(painter) paint_calls::pop_layer)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", flush)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", save_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", restore_drawing_state)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", narrow step(framing) Flush)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", narrow step(handing) SaveDrawingState)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", narrow step(handing) RestoreDrawingState)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Clear", narrow pure(painter) paint_calls::clear)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::BeginDraw", begin_draw)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::EndDraw", end_draw)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::BeginDraw", narrow step(framing) BeginDraw)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::EndDraw", narrow step(framing) EndDraw)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetPixelFormat", narrow pure(drawing) drawings::get_pixel_format)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetDpi", narrow pure(drawing) drawings::set_dpi)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetDpi", narrow pure(drawing) drawings::get_dpi)),
@@ -84,12 +94,12 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetPixelSize", narrow pure(drawing) drawings::get_pixel_size)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsSupported", narrow pure(drawing) drawings::is_supported)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap1", create_own)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_in_context)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap1", narrow step(surfacing) CreateOwnBitmap)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", narrow step(maker) CreateContextBitmapFromWicBitmap)),
         Slot::Missing("ID2D1DeviceContext::CreateColorContext"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromFilename"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromWicColorContext"),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", create_from_surface)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", narrow step(surfacing) CreateBitmapFromSurface)),
         Slot::Missing("ID2D1DeviceContext::CreateEffect"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", step(maker) CreateContextStopCollection)),
         Slot::Missing("ID2D1DeviceContext::CreateImageBrush"),
@@ -101,7 +111,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::GetImageWorldBounds"),
         Slot::Missing("ID2D1DeviceContext::GetGlyphRunWorldBounds"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetDevice", narrow pure(settings) setting_calls::get_device)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTarget", set_target)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTarget", narrow step(surfacing) SetTarget)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTarget", narrow pure(settings) setting_calls::get_target)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetRenderingControls", narrow pure(settings) setting_calls::set_rendering_controls)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetRenderingControls", narrow pure(settings) setting_calls::get_rendering_controls)),
@@ -158,9 +168,9 @@ pub static ID2D1DEVICE: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1Device",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1Device::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1Device::AddRef", portable add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Device::Release", portable release)),
+        Slot::Api(api!(D2d1, "ID2D1Device::QueryInterface", step(querying) QueryInterface)),
+        Slot::Api(api!(D2d1, "ID2D1Device::AddRef", pure(counting) add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1Device::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1Device::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext", step(maker) CreateDeviceContext)),
         Slot::Missing("ID2D1Device::CreatePrintControl"),

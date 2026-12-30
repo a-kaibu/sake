@@ -3,55 +3,30 @@
 //! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
-use sake_d3d11_core::address::{self, Slots, Table};
-use sake::win::args::{ComObject, DataLength, Index};
-use sake_num::{Absent, OrAbsent as _};
-use super::command::{Command, submit};
-use super::Kind as Child;
-use sake_d3d11_core::dxbc::Stage;
-use sake_d3d11_core::pipeline::{Change, Exchange, Fit, Pipeline, Placed, RESOURCES, Seen, Slot, TARGETS, Targets, Unseen, VIEWS, fit};
-use sake_d3d11_core::view::Role;
+use crate::dxgi::object::ended;
+use sake_d3d11_core::object::lookup;
+use sake_d3d11_core::address;
+use sake_d3d11_core::pipeline::{Exchange, Pipeline, Slot};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Kind, face, let_go, put};
+use crate::dxgi::object::{face, let_go, put};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
-use sake::win::state;
-mod resources;
-mod targets;
-pub(super) use resources::*;
-pub(super) use targets::*;
-mod unordered;
-pub(super) use unordered::{cs_get_unordered_access_views, cs_set_unordered_access_views, om_get_both, om_set_both};
 
-/// 今の描く先か見え方を残す数 (D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL・D3D11_KEEP_UNORDERED_ACCESS_VIEWS)。
-const KEEP: u32 = u32::MAX;
 impl Dxgi {
     /// 番号 `id` の文脈の状態。
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline<Id>, End> {
-        match &self.object(id)?.kind {
-            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
-            Kind::Child(Child::Deferred(deferred)) => Ok(&deferred.pipeline),
-            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
-        }
+        lookup::pipeline(&self.objects, id).map_err(|halt| ended("ID3D11DeviceContext", halt))
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
     pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline<Id>, End> {
-        if self.detached(id)? {
-            self.discarded = Some(id);
-        }
-        match &mut self.object_mut(id)?.kind {
-            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
-            Kind::Child(Child::Deferred(deferred)) => Ok(&mut deferred.pipeline),
-            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
-        }
+        lookup::pipeline_mut(&mut self.objects, &mut self.discarded, id).map_err(|halt| ended("ID3D11DeviceContext", halt))
     }
 }
 
@@ -135,93 +110,4 @@ pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32
     }
     let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(list), len).or_unsupported(api, D3d11Case::BadPointer)?;
     Ok(bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect())
-}
-
-/// 口の替え方 `changes` を順に行う。
-///
-/// # 契約
-/// - 拒む: 文脈か物が無いか、前の物を消せなければ `End`
-/// - 後: 口が替わり、内の参照が合う @test(sake::guests d3d11views::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Vec<Change<Id>>) -> Result<Reply, End>)]
-pub(super) fn change(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, changes: Vec<Change<Id>>) -> Result<Reply, End> {
-    for (slot, new) in changes {
-        attach(ctx, context, slot, new)?;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// 書く口を結び付けた答え `placed` を行う。
-///
-/// # 契約
-/// - 拒む: 書く口に見え方が無いか、文脈か物が無いか、前の物を消せなければ `End`
-/// - 後: 口が替わるか、断って数え落としが増える @test(sake::guests d3d11random::the_default_host_matches_windows)
-fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, placed: Result<Placed<Id>, Unseen>) -> Result<Reply, End> {
-    match placed.map_err(unseen)? {
-        Placed::Changes(changes) => change(ctx, context, changes),
-        Placed::Refused(lost) => {
-            ctx.dll_mut().pipeline_mut(context)?.lose(lost);
-            Ok(Reply::Return(0))
-        }
-    }
-}
-
-/// 書く口に見え方が無いという、内部の不変条件の違反。
-const fn unseen(Unseen: Unseen) -> End {
-    state("書く口の見え方が無い")
-}
-
-/// 描く先と深さ `drawn` (`None` なら残す) と、順番の無い見え方 `views` (`None` なら残す) を結び付ける。
-///
-/// # 契約
-/// - 拒む: 書く口に見え方が無いか、前の物を消せなければ `End`
-/// - 後: [`Pipeline::output`] の替え方 @test(sake::guests d3d11views::the_default_host_matches_windows)
-fn output(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, drawn: Option<Targets<Id>>, views: Option<Vec<(u32, Option<Seen<Id>>)>>) -> Result<Reply, End> {
-    let dxgi = ctx.dll();
-    let placed = dxgi.pipeline(context)?.output(|id| dxgi.view_of(id), drawn, views);
-    settle(ctx, context, placed)
-}
-
-/// `count` 個の口の物を `out` から並べて書く。
-///
-/// # 契約
-/// - 拒む: 文脈が無いか、書けない出力先なら `End`
-/// - 後: 番号の順の物の主な面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn<F>(&mut Ctx<Dxgi>, &str, Id, (u32, u32), F) -> Result<(), End>)]
-pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (out, count): (u32, u32), slot: F) -> Result<(), End> {
-    for at in 0..count {
-        let place = Table { base: out, stride: 4 }.at(at).filter(|place| *place != 0).ok_or(unsupported(api, D3d11Case::BadPointer))?;
-        hand(ctx, api, context, slot(at), place)?;
-    }
-    Ok(())
-}
-
-/// 口の範囲を確かめる。
-pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
-    if (Slots { start, count }).fits(limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
-}
-
-/// ID3D11DeviceContext::ClearState。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、物を手放せなければ `End`
-/// - 後: 全ての口が空で、描く範囲と切り抜きが無く、混ぜる係数が 1・覆いが全てのビット・ステンシルの基準が 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn clear_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let context = ctx.dll().context("ID3D11DeviceContext::ClearState", this.0)?;
-    for id in ctx.dll_mut().pipeline_mut(context)?.clear() {
-        let_go(ctx, id)?;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext::Flush — 命令はすぐに終わるので、待つ物は無い。
-///
-/// # 契約
-/// - 拒む: 文脈でなければ `End`
-/// - 後: 何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn flush(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll().context("ID3D11DeviceContext::Flush", this.0)?;
-    Ok(Reply::Return(0))
 }

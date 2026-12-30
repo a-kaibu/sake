@@ -24,7 +24,7 @@ use sake::guest::Va;
 use super::{flow, needs};
 
 mod data;
-pub use data::{status};
+pub use sake_ole32_core::stat::status;
 use data::{read, write, seek, set_size, copy_to, commit, revert, lock_region, unlock_region, stat, stream_clone};
 
 /// 流れの関数。
@@ -63,10 +63,6 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 const STG_E_INVALIDFUNCTION: u32 = 0x8003_0001;
 /// STG_E_SEEKERROR
 const STG_E_SEEKERROR: u32 = 0x8003_0019;
-/// STATSTG の種類 STGTY_STREAM
-const STGTY_STREAM: u32 = 2;
-/// STATSTG の大きさ (32 ビット)。
-const STATSTG: usize = 72;
 
 /// IID_IStream
 pub const IID_ISTREAM: [u8; 16] = guid(0x0000000C_0000_0000_C000_000000000046);

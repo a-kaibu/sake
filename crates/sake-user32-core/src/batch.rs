@@ -3,9 +3,24 @@
 use sake_ordered::BTreeMap;
 
 use sake_save::Save;
+use sake_winapi::args::Hwnd;
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
+
+/// 束に覚えた一つのウィンドウ: `SetWindowPos` の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Deferred {
+    /// ウィンドウ。
+    pub hwnd: Hwnd,
+    /// 後ろの窓。
+    pub after: u32,
+    /// 渡した位置と大きさ (x、y、cx、cy)。
+    pub given: [u32; 4],
+    /// 旗。
+    pub flags: u32,
+}
 
 /// 束のハンドルの始め。ハンドルは束の関数だけが読むので、番号はここから順に渡す。
 pub const FIRST_HANDLE: u32 = 0x00df_0001;

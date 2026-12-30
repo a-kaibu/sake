@@ -1,6 +1,8 @@
 //! comctl32 が他の DLL に頼むこと。comctl32 の処理の関数が自分の状態 ([`super::Comctl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+mod carry;
+pub(crate) use carry::{call, call_guest, call_user32, invoked, returned};
 use sake_gdi32::Gdi;
 use sake_winapi::guest::Guest;
 use sake_user32::User;
@@ -103,7 +105,7 @@ pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str,
 /// - 拒む: [`sake_gdi32::api::delete_object`] の拒むもの (DC に選んであるビットマップなど)
 /// - 後: ビットマップが無い @test(sake::guests imagelist::the_default_host_matches_windows)
 pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Result<(), End> {
-    sake_gdi32::api::delete_object(&mut ctx.on::<Gdi>(), (Hgdi(bitmap.0),)).map(|_| ())
+    sake_gdi32::api::delete_object(&mut ctx.on::<Gdi>(), Hgdi(bitmap.0))
 }
 
 /// マウスの離れを追跡する (user32 の [`sake_user32::input::track::track_mouse_event`])。

@@ -23,7 +23,7 @@ const S_OK: u32 = 0;
 
 impl<'a> Described<'a> {
     /// 面 `this` の問い合わせ。
-    fn query(&self, this: ComObject) -> Result<&'a Query, Halt> {
+    pub(super) fn query(&self, this: ComObject) -> Result<&'a Query, Halt> {
         let Kind::Child(Child::Query(query)) = self.object(this)? else {
             return Err(Halt::Refused(D3d11CoreCase::NotQuery.into()));
         };
@@ -110,6 +110,16 @@ pub fn view_desc(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<An
 /// - 後: [`view_desc`] の語に、2D の次元は面の番号を足して書く @test(sake::guests d3d11planes::the_default_host_matches_windows)
 pub fn view_desc1(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     let words = view.view(this)?.described_later().ok_or(Halt::Broken(Broken::State("見え方の次元")))?;
+    view.give(out, &words, S_OK)
+}
+
+/// D3D10 の見え方の GetDesc と GetDesc1。
+///
+/// # 契約
+/// - 拒む: 見え方でないか、書けない出力先
+/// - 後: 次元の使う語だけを書く。深さの説明に旗は無い @test(sake::guests d3d10view::the_default_host_matches_windows)
+pub fn view_desc10(view: Described<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    let words = view.view(this)?.described_ten().ok_or(Halt::Broken(Broken::State("見え方の次元")))?;
     view.give(out, &words, S_OK)
 }
 

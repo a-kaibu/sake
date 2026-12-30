@@ -1,5 +1,6 @@
 //! fd_set、`freeaddrinfo` の列、`shutdown`・`getpeername` の性質。
 
+use sake_winapi::portable::{AddrInfoAt, FdSetAt};
 use proptest::prelude::*;
 use sake_winapi::alloc::Release;
 use sake_winapi::args::{Number, SocketHandle};
@@ -11,7 +12,7 @@ use super::World;
 use crate::address::calls::tests::{memory, process};
 use crate::cases::Ws2_32Case;
 use crate::sockets::bound::{Naming, getpeername};
-use crate::sockets::free::FreeAddrInfo;
+use crate::sockets::free::{Freeing, FreeAddrInfo};
 use crate::sockets::halting::shutdown;
 use crate::sockets::listed::{is_set, read_set};
 use crate::sockets::{Live, Winsock, done, failed};
@@ -47,9 +48,9 @@ proptest! {
     fn sets_are_read_back(sockets in proptest::collection::vec(1..50_u32, 0..8), wanted in 1..50_u32) {
         let stored: Vec<u32> = std::iter::once(u32::try_from(sockets.len()).unwrap()).chain(sockets.iter().copied()).collect();
         let mut memory = words(0x100, &stored);
-        prop_assert_eq!(read_set(&mut Guest::new(&mut memory, process()), Va::new(0x100)), Ok(sockets.clone()));
-        prop_assert_eq!(read_set(&mut Guest::new(&mut memory, process()), Va::new(0)), Ok(Vec::new()));
-        let answer = is_set(Guest::new(&mut memory, process()), (SocketHandle(wanted), Va::new(0x100)));
+        prop_assert_eq!(read_set(&mut Guest::new(&mut memory, process()), FdSetAt::narrow(Va::new(0x100))), Ok(sockets.clone()));
+        prop_assert_eq!(read_set(&mut Guest::new(&mut memory, process()), FdSetAt::narrow(Va::new(0))), Ok(Vec::new()));
+        let answer = is_set(Guest::new(&mut memory, process()), (SocketHandle(wanted), FdSetAt::narrow(Va::new(0x100))));
         prop_assert_eq!(answer, Ok(Answer::new(u32::from(sockets.contains(&wanted)))));
     }
 
@@ -57,7 +58,7 @@ proptest! {
     #[test]
     fn large_sets_are_refused(count in 4097..u32::MAX) {
         let mut memory = words(0x100, &[count]);
-        prop_assert_eq!(read_set(&mut Guest::new(&mut memory, process()), Va::new(0x100)), Err(Halt::Refused(Ws2_32Case::LargeSocketSet.into())));
+        prop_assert_eq!(read_set(&mut Guest::new(&mut memory, process()), FdSetAt::narrow(Va::new(0x100))), Err(Halt::Refused(Ws2_32Case::LargeSocketSet.into())));
     }
 
     /// freeaddrinfo は並びの順に全てのブロックを返し、返せないブロックがあれば扱わない。
@@ -73,14 +74,14 @@ proptest! {
         }
         let first = if length == 0 { 0 } else { block(0) };
         let mut released = Vec::new();
-        let mut step = FreeAddrInfo::start(Guest::new(&mut memory, process()), (Va::new(first),)).unwrap();
+        let mut step = FreeAddrInfo::start(Guest::new(&mut memory, process()), (AddrInfoAt::narrow(Va::new(first)),)).unwrap();
         while let Step::Ask(Release { block }, next) = step {
             released.push(block);
             step = FreeAddrInfo::resume(Guest::new(&mut memory, process()), next, true).unwrap();
         }
         prop_assert_eq!(step, Step::Done(Answer::new(0)));
         prop_assert_eq!(released, (0..length).map(block).collect::<Vec<_>>());
-        prop_assert_eq!(FreeAddrInfo::resume(Guest::new(&mut memory, process()), 0, false), Err(Halt::Refused(Ws2_32Case::ResolveBadPointer.into())));
+        prop_assert_eq!(FreeAddrInfo::resume(Guest::new(&mut memory, process()), Freeing::narrow(0), false), Err(Halt::Refused(Ws2_32Case::ResolveBadPointer.into())));
     }
 
     /// つながっていないソケットの getpeername は WSAENOTCONN。shutdown は向きが 2 より大きければ WSAEINVAL で、UDP は起こして 0。

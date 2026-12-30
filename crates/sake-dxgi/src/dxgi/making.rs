@@ -1,0 +1,32 @@
+//! 面を見せる頼み ([`Making`]) の運び方。その場で済む。
+
+use core::fmt::Debug;
+
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_d3d11_core::object::making::{Making, Which};
+use sake_save::Save;
+
+use super::Dxgi;
+use super::object::{face, place};
+
+impl Carry<Dxgi> for Making {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let id = match self.which {
+            Which::Known(id) => id,
+            Which::New { kind, parents, held } => place(ctx.dll_mut(), *kind, parents, held)?,
+        };
+        ctx.dll_mut().retain(id)?;
+        let mut address = face(ctx, id, self.face)?;
+        if let Some(then) = self.then {
+            address = face(ctx, id, then)?;
+        }
+        Ok(Carried::Now(address, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("面を見せる頼みは後から届かない"))
+    }
+}

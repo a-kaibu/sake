@@ -10,6 +10,7 @@ use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::Hdc;
+use sake::win::portable::{TabDefAt, WordOut};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::text::font::Font;
@@ -30,7 +31,7 @@ use super::Usp10;
 use super::cache::lasting_cell;
 use super::itemize::settings;
 use super::justify::weights_of;
-use super::memory::{read_text_bytes, read_units, store_bytes, write_words};
+use super::memory::{read_text_bytes, read_units, store_bytes, write_slot};
 use super::script::{E_INVALIDARG, S_OK};
 use super::shape::{E_PENDING, placed, shaped};
 use crate::usp10::cases::Usp10Case;
@@ -50,17 +51,19 @@ sake::word_args! {
     /// SCRIPT_STRING_ANALYSIS の番地。
     StringHandle,
 }
+sake::portable_low!(StringUnits, StringRoom, Charset, StringFlags, StringWidth);
+sake::portable_address!(StringHandle);
 
 /// 実装している関数。
 pub static APIS: [Api; 8] = [
-    api!(Usp10, "ScriptStringAnalyse", script_string_analyse),
-    api!(Usp10, "ScriptStringCPtoX", script_string_cp_to_x),
-    api!(Usp10, "ScriptStringFree", script_string_free),
-    api!(Usp10, "ScriptStringGetLogicalWidths", script_string_get_logical_widths),
-    api!(Usp10, "ScriptStringXtoCP", script_string_x_to_cp),
-    api!(Usp10, "ScriptString_pLogAttr", script_string_log_attr),
-    api!(Usp10, "ScriptString_pSize", script_string_size),
-    api!(Usp10, "ScriptString_pcOutChars", script_string_out_chars),
+    api!(Usp10, "ScriptStringAnalyse", portable script_string_analyse),
+    api!(Usp10, "ScriptStringCPtoX", portable script_string_cp_to_x),
+    api!(Usp10, "ScriptStringFree", portable script_string_free),
+    api!(Usp10, "ScriptStringGetLogicalWidths", portable script_string_get_logical_widths),
+    api!(Usp10, "ScriptStringXtoCP", portable script_string_x_to_cp),
+    api!(Usp10, "ScriptString_pLogAttr", portable script_string_log_attr),
+    api!(Usp10, "ScriptString_pSize", portable script_string_size),
+    api!(Usp10, "ScriptString_pcOutChars", portable script_string_out_chars),
 ];
 
 /// SSA_PASSWORD: 最初の文字を文字の数だけ並べる。
@@ -231,23 +234,23 @@ fn units_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, text: u32, count: u
 /// # 契約
 /// - 拒む: 読めない引数、測っていない印と文字集合と進みと並び、グリフも切れ目も頼まない印、測っていない文字、フォントの分からない DC、[`Request::measured`] の拒むもの、書けない出力先なら `Unsupported`
 /// - 後: NULL の出力先は E_INVALIDARG で最後のエラーを変えない。他は最後のエラーを 0 にして、断るとき出力先に NULL を書く: グリフを頼んで DC が NULL なら E_PENDING、NULL の文字列と 1 より少ない文字は E_INVALIDARG、文字より少ないグリフは E_FAIL。他は結果の番地を書いて S_OK @test(sake::guests uspstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, StringUnits, StringRoom, Charset, StringFlags, StringWidth, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, StringUnits, StringRoom, Charset, StringFlags, StringWidth, Va, Va, Va, TabDefAt, Va, WordOut)) -> Result<Reply, End>)]
 fn script_string_analyse(
     ctx: &mut Ctx<'_, '_, Usp10>,
-    (dc, text, StringUnits(count), StringRoom(room), Charset(charset), StringFlags(flags), StringWidth(width), control, state, steps, tabs, class, out): (Hdc, Va, StringUnits, StringRoom, Charset, StringFlags, StringWidth, Va, Va, Va, Va, Va, Va),
+    (dc, text, StringUnits(count), StringRoom(room), Charset(charset), StringFlags(flags), StringWidth(width), control, state, steps, tabs, class, out): (Hdc, Va, StringUnits, StringRoom, Charset, StringFlags, StringWidth, Va, Va, Va, TabDefAt, Va, WordOut),
 ) -> Result<Reply, End> {
     const API: &str = "ScriptStringAnalyse";
-    let (dc, out) = (dc.0, out.get());
-    if out == 0 {
+    let dc = dc.0;
+    if out.at().get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if flags & !(PASSWORD | CLIP | FIT | DZWG | FALLBACK | BREAK | GLYPHS | LINK | FULL_MEASURE) != 0 || flags & (GLYPHS | BREAK) == 0 {
         return Err(unsupported(API, Usp10Case::OtherStringFlags));
     }
-    if steps.get() != 0 || tabs.get() != 0 || class.get() != 0 {
+    if steps.get() != 0 || tabs.at().get() != 0 || class.get() != 0 {
         return Err(unsupported(API, Usp10Case::OtherStringLayout));
     }
-    write_words(ctx, API, out, &[0])?;
+    write_slot(ctx, API, out, 0)?;
     let glyphs = flags & GLYPHS != 0;
     if text.get() == 0 || count.cast_signed() <= 0 {
         return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
@@ -278,7 +281,7 @@ fn script_string_analyse(
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(API, Usp10Case::TooWide))?;
     let block = ctx.heap_alloc(size)?.ok_or(unsupported(API, Usp10Case::StringsRunOut))?;
     store_bytes(ctx, API, block, &bytes)?;
-    write_words(ctx, API, out, &[block])?;
+    write_slot(ctx, API, out, block)?;
     ctx.dll_mut().strings.insert(block, Analysed { run, broken: flags & BREAK != 0, refused: false });
     ctx.fail(WinError::SUCCESS, S_OK)
 }

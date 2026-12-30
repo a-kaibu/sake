@@ -3,6 +3,9 @@
 //! 整合性の低いプロセスから受け取ってよいメッセージの表を変える。sake のプロセスはどれも同じ整合性なので、表はメッセージの
 //! 届き方を変えず、答えと最後のエラーだけを決める。
 
+#[cfg(kani)]
+mod proofs;
+
 use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
@@ -14,6 +17,7 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::{AskCase, refused};
+use crate::cases::User32Case;
 use crate::send::Windows;
 
 /// MSGFLT_RESET。
@@ -147,4 +151,60 @@ pub fn change_window_message_filter_ex(view: View<'_>, (hwnd, message, action, c
     }
     filter.windows.insert((hwnd, narrow), entry);
     Ok(Answer::new(TRUE))
+}
+
+/// MSGFLT_ADD。
+const ADD: u32 = 1;
+/// MSGFLT_REMOVE。
+const REMOVE: u32 = 2;
+
+/// ChangeWindowMessageFilter の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// TRUE で、メッセージの状態をこれにする。
+    Becomes(u16, Entry),
+    /// FALSE と ERROR_INVALID_PARAMETER (表は変えない)。
+    Invalid,
+}
+
+/// `message` を指定 `flag` で、今の状態 `entry` から変える答え。
+///
+/// # 契約
+/// - 拒む: 3 を超える指定、0x10000 以上のメッセージの足す以外の指定、足していない (表に無い) メッセージを除くなら、その場合
+/// - 後: 0x10000 以上のメッセージを足すのと 0・3 の指定は [`Outcome::Invalid`]。足すは [`Entry::Added`] になる。除くは足して
+///   あれば [`Entry::Removed`] になり、除いた後なら [`Outcome::Invalid`] (guest/msgfilter.golden) @kani(user_message_filter_outcome) @test(the_process_filter_answers) @test(sake::guests msgfilter::the_default_host_matches_windows)
+pub fn outcome(MessageNumber(message): MessageNumber, Flags(flag): Flags, entry: Option<Entry>) -> Result<Outcome, User32Case> {
+    if flag > 3 {
+        return Err(User32Case::MessageFilterFlagUnmeasured);
+    }
+    // 表に載るのは 16 ビットのメッセージだけ (0x10000 以上を足すのは ERROR_INVALID_PARAMETER)。
+    let Ok(narrow) = u16::try_from(message) else {
+        return if flag == ADD { Ok(Outcome::Invalid) } else { Err(User32Case::MessageFilterWideNotAdd) };
+    };
+    match (flag, entry) {
+        (ADD, _) => Ok(Outcome::Becomes(narrow, Entry::Added)),
+        (REMOVE, Some(Entry::Added)) => Ok(Outcome::Becomes(narrow, Entry::Removed)),
+        (REMOVE, None) => Err(User32Case::MessageFilterNeverAdded),
+        // 除いた後にもう一度除くのと、指定 0・3 (4 以上は上で断った)。
+        _ => Ok(Outcome::Invalid),
+    }
+}
+
+/// `ChangeWindowMessageFilter`。
+///
+/// # Errors
+///
+/// [`outcome`] が断る組。
+///
+/// # 契約
+/// - 後: [`outcome`] の答え。TRUE なら表を変えて最後のエラーを変えない。FALSE なら ERROR_INVALID_PARAMETER @test(the_process_filter_answers) @test(sake::guests msgfilter::the_default_host_matches_windows)
+pub fn change_window_message_filter(view: View<'_>, (message, flag): (MessageNumber, Flags)) -> Result<Answer, Halt> {
+    let entry = view.filter.entry(message);
+    Ok(match outcome(message, flag, entry).map_err(|case| Halt::Refused(sake_core::end::Case::from(case)))? {
+        Outcome::Becomes(narrow, entry) => {
+            view.filter.set(narrow, entry);
+            Answer::new(TRUE)
+        }
+        Outcome::Invalid => Answer::fail(WinError::INVALID_PARAMETER, FALSE),
+    })
 }

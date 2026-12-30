@@ -27,7 +27,7 @@ fn user_family_long_words() {
 #[kani::unwind(1)]
 fn user_family_get_parent() {
     use super::super::Family;
-    use super::parent_answer;
+    use sake_user32_core::ancestry::parent_answer;
     use sake_user32_core::inquiry::owner;
     let (other, style) = (Hwnd(kani::any()), kani::any::<u32>());
     let child = Family::Child { parent: other, id: kani::any() };

@@ -6,7 +6,6 @@
 pub(crate) use sake_d3d11_core::object::child::Child as Kind;
 mod command;
 pub mod cases;
-mod constants;
 pub(crate) mod bind;
 mod clear;
 mod compute;
@@ -19,16 +18,14 @@ mod device10;
 mod draw;
 mod features;
 mod formats;
-mod input;
 pub(crate) mod keyed;
 mod linkage;
 mod map;
 pub(crate) mod multithread;
 mod query;
-mod raster;
+mod rebinding;
 mod resolve;
 pub(crate) mod resource;
-mod shader;
 mod shrink;
 pub(crate) mod sharing;
 mod subres;
@@ -44,7 +41,7 @@ use sake_d3d11_core::states::Class;
 use sake_d3d11_core::view::Role;
 
 use sake_d3d11_core::dxbc::Stage;
-use self::shader::Shader;
+use sake_d3d11_core::object::parts::Shader;
 
 use sake::win::ole32::com::Interface;
 

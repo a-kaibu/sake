@@ -1,73 +1,6 @@
 //! Direct3D 10 の問い合わせと述語。
 use super::*;
 
-/// ID3D11Device::CreatePredicate。
-///
-/// # 契約
-/// - 拒む: 装置でないか、読み書きできない番地なら `End`
-/// - 後: 隠れの条件 (旗は 0 か D3D11_QUERY_MISC_PREDICATEHINT) と流しのあふれの条件 (旗は 0) なら参照 1 の条件で S_OK、出力先が NULL なら作らず S_FALSE。旗が違えば NULL を書いて、種類が違えば書かずに E_INVALIDARG @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn create_predicate(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device::CreatePredicate";
-    let device = ctx.dll().device(API, this.0)?.0;
-    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())? else {
-        return Err(unsupported(API, D3d11Case::BadPointer));
-    };
-    let most = match kind {
-        5 => 1,
-        7 => 0,
-        _ => return Ok(Reply::Return(E_INVALIDARG)),
-    };
-    if misc > most {
-        return failed(ctx, API, out.get(), Refused::Bad);
-    }
-    asked(ctx, API, device, [kind, misc], (out.get(), Face::Main))
-}
-
-/// ID3D10Device1::CreateQuery。
-///
-/// # 契約
-/// - 拒む: 装置でないか、読み書きできない番地なら `End`
-/// - 後: [`creatable10`] の受ける説明なら D3D10 の面で S_OK、出力先が NULL なら S_FALSE、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn create_query10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Device1::CreateQuery";
-    let device = ctx.dll().device(API, this.0)?.0;
-    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, misc]| creatable10(Asked { kind: *kind, misc: *misc })) else {
-        return failed(ctx, API, out.get(), Refused::Bad);
-    };
-    asked(ctx, API, device, [kind, misc], (out.get(), Face::D3d10Query))
-}
-
-/// ID3D10Device1::CreatePredicate。
-///
-/// # 契約
-/// - 拒む: 装置でないか、読み書きできない番地なら `End`
-/// - 後: [`predicable10`] の受ける説明なら D3D10 の面で S_OK、出力先が NULL なら S_FALSE、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn create_predicate10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Device1::CreatePredicate";
-    let device = ctx.dll().device(API, this.0)?.0;
-    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, misc]| predicable10(Asked { kind: *kind, misc: *misc })) else {
-        return failed(ctx, API, out.get(), Refused::Bad);
-    };
-    asked(ctx, API, device, [kind, misc], (out.get(), Face::D3d10Query))
-}
-
-/// ID3D10Device1::CreateCounter — ソフトウェアの描画器は装置ごとの数え上げを持たない。
-///
-/// # 契約
-/// - 拒む: 装置でないか、読めない番地なら `End`
-/// - 後: どれも出力先に触らず、D3D10_COUNTER の番号は DXGI_ERROR_UNSUPPORTED、他と説明が NULL なら E_INVALIDARG @test(sake::guests d3d10objects::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn create_counter10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, _out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D10Device1::CreateCounter";
-    ctx.dll().device(API, this.0)?;
-    let known = words::<2>(ctx, API, desc.get())?.is_some_and(|[counter, _]| known_counter10(counter));
-    Ok(Reply::Return(if known { UNSUPPORTED } else { E_INVALIDARG }))
-}
-
 /// ID3D10Asynchronous::Begin。
 ///
 /// # 契約
@@ -104,17 +37,6 @@ pub(in crate::d3d11) fn end10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(in crate::d3d11) fn get_data10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, len, flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     answered(ctx, "ID3D10Asynchronous::GetData", this.0, (out, len.0, flags.0), true)
-}
-
-/// ID3D10Asynchronous::GetDataSize。
-///
-/// # 契約
-/// - 拒む: 問い合わせでなければ `End`
-/// - 後: D3D10 の答えの大きさ @test(sake::guests d3d10objects::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn get_data_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (_, query) = ctx.dll().query("ID3D10Asynchronous::GetDataSize", this.0)?;
-    Ok(Reply::Return(size10(query.kind).ok_or(state("問い合わせの種類"))?))
 }
 
 /// ID3D11DeviceContext::SetPredication。

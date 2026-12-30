@@ -10,7 +10,7 @@
 
 //!
 //! この crate は `sake` を引かない。環境 ([`Floats`]) は値で受けるので、計算はゲストを動かさずに試験できる。呼んだスレッドから環境を
-//! 読み、旗を書き戻すのは `sake::win::float::thread` である。
+//! 読み、旗を書き戻すのは [`Floats::of`] と [`Raised::settle`] で、呼んだスレッドの CPU は呼び出し側が渡す。
 
 // Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
 #[cfg(flux)]
@@ -27,7 +27,8 @@ mod wide;
 pub use self::single::Single;
 pub use self::wide::Wide;
 
-use sake_cpu::Operands;
+use sake_cpu::{Cpu, Operands};
+use sake_cpu::sse::Mxcsr;
 use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -113,6 +114,21 @@ impl Raised {
         (self.sse, self.x87.bits() | if self.popped() == 0 { 0 } else { STACK_FAULT })
     }
 
+    /// 起きた例外の旗を CPU `cpu` の MXCSR と x87 の状態語に足す。
+    ///
+    /// # 契約
+    /// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま。空の登録を降ろした回数だけ、積み重ねの頭が進む @test(sake::guests dxmath::the_default_host_matches_windows)
+    pub fn settle(self, cpu: &mut Cpu) {
+        let (sse, x87) = self.registers();
+        let mut mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
+        mxcsr.raise_flags(sse);
+        cpu.sse.set_mxcsr_bits(mxcsr.bits());
+        cpu.fpu.set_status_bits(sake_cpu::Masked { mask: x87, value: x87 });
+        for _ in 0..self.popped() {
+            cpu.fpu.pop();
+        }
+    }
+
     /// 積んでいない答えを降ろした回数 (空の登録を読む命令も、積み重ねの頭を一つ進める)。
     ///
     /// # 契約
@@ -146,6 +162,19 @@ impl Floats {
     #[must_use]
     pub const fn new(mode: Mode, control: u16) -> Floats {
         Floats { mode, precision: Precision::from_control(control), rounding: Rounding::from_control(control) }
+    }
+
+    /// CPU `cpu` の計算の環境 (MXCSR の丸め方と x87 の制御語)。
+    ///
+    /// # 契約
+    /// - 拒む: どちらかの例外を隠していなければ `None`
+    /// - 後: その丸め方と精度の、例外の起きていない環境 @test(sake::guests dxmath::the_default_host_matches_windows)
+    #[must_use]
+    pub fn of(cpu: &Cpu) -> Option<Floats> {
+        let mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
+        let every = Exceptions::from_bits(u16::MAX);
+        let masked = mxcsr.masked() == every && Exceptions::from_bits(cpu.fpu.control()) == every;
+        masked.then(|| Floats::new(mxcsr.mode(), cpu.fpu.control()))
     }
 
     /// 単精度のビット `bits` の値。

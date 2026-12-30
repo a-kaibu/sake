@@ -1,5 +1,7 @@
 //! ダイアログを終える EndDialog の送りの列の運び方と、そのダイアログの状態。処理は [`sake_user32_core::dialog::end`]。
 
+use crate::defproc::WM_ERASEBKGND;
+use crate::input::WM_NCACTIVATE;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -87,6 +89,15 @@ pub(super) fn step(act: Act) -> Step {
         Act::Follow(follow) => Step::Dialog { act: super::message::Keyed::Follow(follow), answer: 0 },
         Act::Translate(message) => Step::Dialog { act: super::message::Keyed::Translate(message), answer: 0 },
         Act::Blink(hwnd) => Step::Dialog { act: super::message::Keyed::Blink(hwnd), answer: 0 },
+        Act::Erase(hwnd) => Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
+        Act::Present(hwnd) => Step::Effect(Effect::Present(hwnd)),
+        Act::ShowFamily(hwnd) => Step::Effect(Effect::ShowFamily(hwnd)),
+        Act::Expose(hwnd) => Step::Effect(Effect::Expose(hwnd)),
+        Act::Unfocus => Step::Unfocus,
+        Act::Disable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: true }),
+        Act::Default { hwnd, default } => Step::Effect(Effect::Default { hwnd, default }),
+        Act::Invalidate(hwnd) => Step::Effect(Effect::Invalidate(hwnd)),
+        Act::Yield { from, to } => Step::Send(Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported }),
     }
 }
 

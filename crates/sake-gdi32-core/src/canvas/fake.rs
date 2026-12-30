@@ -2,12 +2,16 @@
 
 use sake_host::screen::Screen;
 use sake_ordered::BTreeMap;
+use sake_raster::color::Rgb;
 
 use super::Canvas;
 use crate::brushing::Tile;
+use crate::clipping;
+use crate::regions::Regions;
+use crate::surface::Held;
 use crate::dash::ChosenPen;
 use crate::dc::{Attributes, Hgdi};
-use crate::state::{Bitmap, ChosenFont, DcState, Device, Made, Surface};
+use crate::state::{Bitmap, ChosenFont, DcState, Device, Format, Made, Spare, Surface};
 use crate::tools::{Brush, Pen};
 use crate::windowed::WindowSurfaces;
 
@@ -19,11 +23,12 @@ pub struct Fake {
     pen: Option<Pen>,
     brush: Option<Brush>,
     state: Option<(Hgdi, DcState)>,
+    regions: BTreeMap<Hgdi, Held>,
 }
 
 impl Default for Fake {
     fn default() -> Self {
-        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None }
+        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None, regions: BTreeMap::new() }
     }
 }
 
@@ -46,6 +51,15 @@ impl Fake {
     /// DC の状態を置く。
     pub fn put_state(&mut self, handle: Hgdi, state: DcState) {
         self.state = Some((handle, state));
+    }
+
+    /// `side` 四方の黒いビットマップ `bitmap` を選んだ DC `dc` を置く。
+    pub fn memory_dc(&mut self, (dc, bitmap): (Hgdi, Hgdi), side: u32) {
+        let black = Rgb { red: 0, green: 0, blue: 0 };
+        let pixels = vec![black; sake_num::host_len(side.saturating_mul(side))];
+        self.put(bitmap, Bitmap::Device(Device { width: side, height: side, format: Format::Screen, pixels, spare: Spare::Zero }));
+        let surface = Surface::Bitmap(bitmap);
+        self.put_state(dc, DcState::new(Made { surface, brush: Hgdi(1), palette: Hgdi(2), pen: ChosenPen::new(Hgdi(3)), attributes: Attributes::new(Hgdi(8)), font: ChosenFont::new(Hgdi(4)), system: None }));
     }
 
     /// 模様のブラシを置く。
@@ -107,4 +121,38 @@ pub fn dc(bitmap: Hgdi) -> DcState {
         font: ChosenFont::new(Hgdi(5)),
         system: None,
     })
+}
+
+impl Regions for Fake {
+    fn region(&self, handle: Hgdi) -> Option<&Held> {
+        self.regions.get(&handle)
+    }
+
+    fn region_mut(&mut self, handle: Hgdi) -> Option<&mut Held> {
+        self.regions.get_mut(&handle)
+    }
+
+    fn add_region(&mut self, region: Held) -> Option<Hgdi> {
+        let handle = Hgdi(0x100_u32.saturating_add(sake_num::Clamped::clamped(self.regions.len())));
+        self.regions.insert(handle, region);
+        Some(handle)
+    }
+}
+
+impl clipping::Table for Fake {
+    fn dc(&self, dc: Hgdi) -> Option<&DcState> {
+        self.state.as_ref().filter(|(known, _)| *known == dc).map(|(_, state)| state)
+    }
+
+    fn dc_mut(&mut self, dc: Hgdi) -> Option<&mut DcState> {
+        self.state.as_mut().filter(|(known, _)| *known == dc).map(|(_, state)| state)
+    }
+
+    fn windows(&self) -> &WindowSurfaces {
+        &self.surfaces
+    }
+
+    fn standard_space(&self) -> Hgdi {
+        Hgdi(8)
+    }
 }

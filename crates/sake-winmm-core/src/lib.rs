@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod code;
+pub mod devices;
 pub mod errortext;
 pub mod joystick;
 pub mod mixer;

@@ -16,7 +16,7 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, Change, Plan, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, Change, Plan, query, scroll::RowHeight};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::keys::Phase;
 use sake_user32_core::listview::ex::ExChange;
@@ -194,24 +194,6 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => fallback(ctx, (hwnd, message, wparam, lparam)),
         WM_SETFONT => set_font(ctx, hwnd, wparam.0),
         WM_GETFONT => Ok(Reply::Return(font_of(ctx, hwnd)?.0)),
-        LVM_GETITEMCOUNT => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.count()?)),
-        LVM_GETSELECTEDCOUNT => {
-            let states = state_of(ctx.dll_mut(), hwnd)?.states();
-            Ok(Reply::Return(model::count(&states, model::SELECTED).ok_or(sake::win::state("一覧の項目の数が 32 ビットを超えた"))?))
-        }
-        LVM_GETNEXTITEM => {
-            let flags = lparam.0;
-            if !model::held(flags) {
-                return Err(unsupported(API, User32Case::ListItemForm));
-            }
-            let states = state_of(ctx.dll_mut(), hwnd)?.states();
-            let after = (wparam.0 != NONE).then_some(wparam.0);
-            Ok(Reply::Return(model::next(&states, after, flags).absent(Absent::NotFound, NONE)))
-        }
-        LVM_GETITEMSTATE => {
-            let list = state_of(ctx.dll_mut(), hwnd)?;
-            Ok(Reply::Return(list.row(wparam.0).map(|row| model::Mask(lparam.0).of(row.state)).absent(Absent::NotFound, 0)))
-        }
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETTOPINDEX | LVM_GETCOUNTPERPAGE => {
             let height = height_of(ctx.dll(), hwnd)?;
@@ -225,26 +207,9 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_GETSTRINGWIDTHW => header::string_width(ctx, hwnd, lparam.0),
         LVM_GETHEADER => header::window_of(ctx.dll_mut(), hwnd),
         LVM_SETCOLUMNWIDTH => header::set_width(ctx, hwnd, wparam.0, lparam.0),
-        LVM_GETSELECTIONMARK => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.mark.absent(Absent::NotFound, NONE))),
-        LVM_SETSELECTIONMARK => {
-            let list = state_of(ctx.dll_mut(), hwnd)?;
-            let old = list.mark.absent(Absent::NotFound, NONE);
-            // 範囲の外の番号では起点を替えない。
-            if lparam.0 == NONE {
-                list.mark = None;
-            } else if list.row(lparam.0).is_some() {
-                list.mark = Some(lparam.0);
-            }
-            Ok(Reply::Return(old))
-        }
         WM_GETDLGCODE => Ok(Reply::Return(DLGC_WANTS)),
         WM_KEYDOWN => key_down(ctx, hwnd, wparam.0),
         WM_CHAR => typed(ctx, hwnd, wparam.0),
-        LVM_GETCOLUMNWIDTH => {
-            let list = state_of(ctx.dll_mut(), hwnd)?;
-            let column = list.columns.get(sake::guest::host_len(wparam.0)).or_else(|| list.columns.last()).ok_or(unsupported(API, User32Case::ListItemForm))?;
-            Ok(Reply::Return(column.width))
-        }
         LVM_INSERTCOLUMNA => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
         LVM_INSERTCOLUMNW => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
         LVM_INSERTITEMA => insert(ctx, hwnd, (lparam.0, Encoding::Ansi)),
@@ -257,12 +222,6 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_GETITEMTEXTW => get_text(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
         LVM_GETITEMA => get_item(ctx, hwnd, (lparam.0, Encoding::Ansi)),
         LVM_GETITEMW => get_item(ctx, hwnd, (lparam.0, Encoding::Wide)),
-        CCM_GETUNICODEFORMAT => Ok(Reply::Return(u32::from(state_of(ctx.dll_mut(), hwnd)?.unicode))),
-        CCM_SETUNICODEFORMAT => {
-            let list = state_of(ctx.dll_mut(), hwnd)?;
-            let old = core::mem::replace(&mut list.unicode, wparam.0 != 0);
-            Ok(Reply::Return(u32::from(old)))
-        }
         LVM_SETIMAGELIST => images::set(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETIMAGELIST => images::get(ctx, hwnd, wparam.0),
         LVM_SETEXTENDEDLISTVIEWSTYLE => images::set_extended(ctx, hwnd, ExChange { mask: wparam.0, value: lparam.0 }),
@@ -270,7 +229,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_DELETEITEM => delete(ctx, hwnd, wparam.0),
         LVM_DELETEALLITEMS => seq::answering(ctx, vec![then(hwnd, Act::DeleteAll)], TRUE),
         _ if application(message.0) => fallback(ctx, (hwnd, message, wparam, lparam)),
-        _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
+        number => queried(ctx, hwnd, query::Query { message: number, wparam: wparam.0, lparam: lparam.0 }),
     }
 }
 
@@ -297,4 +256,18 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
     seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)
+}
+
+/// 一覧の状態だけで答える問いを答える。他のメッセージは測っていない。
+///
+/// # 契約
+/// - 拒む: [`query::answer`] の拒むもの、その他のメッセージなら `End`
+/// - 後: [`query::answer`] の答え @test(sake::guests listview::the_default_host_matches_windows)
+fn queried(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, asked: query::Query) -> Result<Reply, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let table = query::Table { columns: &list.columns, rows: &list.rows, mark: &mut list.mark, unicode: &mut list.unicode };
+    match query::answer(table, asked) {
+        Some(answer) => Ok(Reply::Return(answer.map_err(|case| unsupported(API, case))?)),
+        None => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
+    }
 }

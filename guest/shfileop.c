@@ -7,7 +7,10 @@
 #include "out.h"
 
 typedef unsigned short WCHAR;
+/* shellapi.h は 32 ビットだけ詰めて並べる。 */
+#ifndef _WIN64
 #pragma pack(push, 1)
+#endif
 typedef struct {
     HANDLE window;
     DWORD function;
@@ -18,7 +21,9 @@ typedef struct {
     LPVOID mappings;
     const void *title;
 } OPERATION;
+#ifndef _WIN64
 #pragma pack(pop)
+#endif
 
 IMPORT int WINAPI SHFileOperationA(OPERATION *operation);
 IMPORT int WINAPI SHFileOperationW(OPERATION *operation);
@@ -118,7 +123,7 @@ static void operate(const char *name, DWORD function, const char *from, const ch
     result = SHFileOperationA(&operation);
     answer(" result", (DWORD)result);
     put_value(" aborted", (DWORD)operation.aborted);
-    put_value(" mappings", (DWORD)operation.mappings);
+    put_value(" mappings", (DWORD)(__SIZE_TYPE__)operation.mappings);
 }
 
 static void end(void) {
@@ -252,7 +257,7 @@ static void operate_relative(const char *name, DWORD function, const char *from,
     result = SHFileOperationA(&operation);
     answer(" result", (DWORD)result);
     put_value(" aborted", (DWORD)operation.aborted);
-    put_value(" mappings", (DWORD)operation.mappings);
+    put_value(" mappings", (DWORD)(__SIZE_TYPE__)operation.mappings);
 }
 
 static void edges(void) {

@@ -24,3 +24,12 @@ impl Called {
         }
     }
 }
+
+/// 葉の DLL が待っていた読み込みの続きを、値 0 と中身 `blocks` で進める。
+///
+/// # Errors
+///
+/// 続きを持たない関数か、続きの処理が止まる。
+pub fn arrived(resume: Resume, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, blocks: &[Vec<u8>]) -> Result<Reply, End> {
+    resume.run(loans, process, at, Arrived::Returned(0, blocks))
+}

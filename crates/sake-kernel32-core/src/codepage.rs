@@ -22,6 +22,7 @@ pub mod calls;
 pub mod cp932;
 pub mod oem437;
 pub mod utf8;
+pub mod valid;
 pub mod western;
 #[cfg(kani)]
 mod proofs;

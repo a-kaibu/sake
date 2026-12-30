@@ -29,8 +29,6 @@ mod views;
 mod waveinfo;
 pub mod wasapi;
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
@@ -42,8 +40,8 @@ use sake::end::End;
 use sake::host::{Output, Sound, SoundStream};
 use sake::win::api::At;
 use sake::win::companions::Deed;
-use sake::win::ctx::{Ctx, DllState};
-use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Loans, Maker, Reads, Waits, enter};
+use sake::win::ctx::DllState;
+use sake::win::leaf::{Aggregation, Class, Hooks, Loans, Maker, Reads, Waits, enter};
 use sake::win::ole32::com::guid;
 use sake::win::{Env, Reply, Windows, state};
 use self::needs::Service;
@@ -66,7 +64,7 @@ pub struct Winmm {
     /// ミキサー ([`mixer`])。
     pub mixers: sake_winmm_core::mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
-    pub mmio: mmio::Mmio,
+    pub mmio: sake_winmm_core::mmio::table::Mmio,
     /// プロセスの音の大きさ ([`volume`])。
     loudness: sake_winmm_core::volume::Loudness,
     /// 音の終端と WASAPI ([`wasapi`])。
@@ -79,15 +77,6 @@ pub struct Winmm {
 
 /// 最初の HWAVEOUT。
 const FIRST_WAVE: u32 = 0x0000_C001;
-
-/// 装置の数を尋ねる: 数えたことがあるか `counted`、次の HWAVEOUT の番号 `next` (0 なら装置を開いたことが無い)。
-///
-/// # 契約
-/// - 後: 初めの問い合わせで、装置を開いたことが無ければ真。以後は偽 @kani(winmm_first_count) @test(sake::guests oncewavein::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut bool, u32) -> bool)]
-const fn first_count(counted: &mut bool, next: u32) -> bool {
-    !core::mem::replace(counted, true) && next == 0
-}
 
 impl Winmm {
     /// 裏のスレッド `thread` の種類。
@@ -107,23 +96,6 @@ impl Winmm {
         }
     }
 
-    /// 開いている HWAVEOUT があるか。
-    ///
-    /// # 契約
-    /// - 後: 閉じていない装置が一つでもあれば真 @test(sake::guests waveinfo::the_default_host_matches_windows)
-    fn any_open(&self) -> bool {
-        self.waves.values().any(|wave| !wave.closed)
-    }
-
-    /// 装置の数を尋ねる。装置をまだ数えても開いてもいなかったかを答える。
-    ///
-    /// # 契約
-    /// - 後: [`first_count`] の答え @test(sake::guests oncewavein::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self) -> bool)]
-    const fn count(&mut self) -> bool {
-        first_count(&mut self.counted, self.next)
-    }
-
     /// 新しい HWAVEOUT の値。
     ///
     /// # 契約
@@ -138,13 +110,7 @@ impl Winmm {
     }
 }
 
-sake::win::leaf::leaf!(Winmm, Winmm, continues mmio::run::Job, over Desk, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
-
-impl Continues for Winmm {
-    fn returned(ctx: &mut Ctx<'_, '_, Self>, job: mmio::run::Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        mmio::run::returned(ctx, job, result, contents)
-    }
-}
+sake::win::leaf::leaf!(Winmm, Winmm, over Desk, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
 
 /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE0395_E52F_467C_8E3D_C4579291692E);

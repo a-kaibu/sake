@@ -5,6 +5,7 @@
 //! - 部品の表を初めて読む呼び出しだけが、最後のエラーを 0 にする: 知っている形式の CanConvert と、知らない形式を渡した呼び出しで
 //!   それぞれ一度ずつ (知らない形式を先に渡せば、後の CanConvert は変えない)。
 
+use sake_windowscodecs_core::object::releasing;
 use sake_image::{Format, Rect, Size};
 
 use super::{Listed, Windowscodecs};
@@ -18,10 +19,8 @@ use super::flow::{self, Flow};
 use super::format::format_of;
 use super::info::{informing, info_of};
 use sake_windowscodecs_core::factory::components;
-use super::loads;
-use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, read_many, release, retain, settled, write, counting};
+use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, releasing, retain, settled, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use sake_windowscodecs_core::buffer::{Lines, cached, wide_enough};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::{Wish, cut};
 use sake_windowscodecs_core::refusal::Refusal;
@@ -32,16 +31,17 @@ use sake::win::error::WinError;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{AccessMask, ComObject, DataLength, EnumNumber, Pixel, Span};
+use sake::win::args::{AccessMask, ComObject, EnumNumber, Pixel, Span};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
 mod bitmaps;
-mod created;
+pub(crate) mod created;
 
 use created::factories;
 use sake_windowscodecs_core::factory::calls;
-use bitmaps::{create_bitmap, create_bitmap_from_memory, create_bitmap_from_source, create_bitmap_from_source_rect};
+use bitmaps::{create_bitmap_from_source, create_bitmap_from_source_rect};
+use sake_windowscodecs_core::factory::bitmaps as creating;
 
 /// 二つの工場に共通の並び (wincodec.h の宣言の順)。
 macro_rules! factory_slots {
@@ -49,7 +49,7 @@ macro_rules! factory_slots {
         &[
             Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
@@ -64,10 +64,10 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", step(factories) calls::CreateStream)),
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", create_bitmap)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", step(created::bitmaps) creating::CreateBitmap)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", create_bitmap_from_source)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", create_bitmap_from_source_rect)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", create_bitmap_from_memory)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", step(created::bitmaps) creating::CreateBitmapFromMemory)),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHBITMAP"),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHICON"),
             Slot::Missing("IWICImagingFactory::CreateComponentEnumerator"),
@@ -97,7 +97,7 @@ pub static WIC_UNKNOWN: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
     ],
 };
 

@@ -1,9 +1,9 @@
 //! 名前の指すファイルかディレクトリを調べる関数 (kernel32 の `GetFileAttributesA`・`GetFileAttributesW` と、GetFileAttributesExW・
 //! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
 
-#[cfg(kani)]
-mod proofs;
 
+use sake::win::step;
+use sake_kernel32_core::pipe::naming as pipes;
 use sake::win::ctx::Ctx;
 use sake::end::End;
 use sake::guest::Va;
@@ -99,7 +99,11 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
 /// - 後: パイプの名前は [`crate::pipe::named::look`] の答え @test(sake::guests npopen::the_default_host_matches_windows)。有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(sake::guests japan::sjispath::the_japanese_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
 fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
-    if let Some(answer) = crate::pipe::named::look(ctx, api, Va::new(name), chars)? {
+    let pipe = match pipes::open::look(ctx, Va::new(name), chars) {
+        Ok(pipe) => pipe,
+        Err(halt) => return step::halted(api, ctx.at(), halt),
+    };
+    if let Some(answer) = pipe {
         return match answer {
             Ok(attributes) => Ok(Reply::Return(attributes)),
             Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
@@ -127,39 +131,15 @@ pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) 
     }
 }
 
-/// 記憶域で開いて、道筋 `path` がファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
+/// 記憶域で開いて、道筋 `path` がファイルかディレクトリかを調べる ([`sake::win::kernel32::look::kind_of`])。
 ///
 /// # 契約
-/// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、消えるのを待つファイルなら ERROR_ACCESS_DENIED (guest/closedel.golden の pending.name) (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
+/// - 拒む: [`sake::win::kernel32::look::kind_of`] の拒むもの
+/// - 後: その答え @test(sake::guests fileattr::the_default_host_matches_windows)
 pub fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
-    match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-        Ok(opened) => {
-            ctx.env().host.close(opened.file);
-            if ctx.core().files.vanishing(path) {
-                return Ok(Err(WinError::ACCESS_DENIED));
-            }
-            Ok(match ending {
-                Ending::Name => Ok(Kind::File),
-                Ending::Separator => Err(WinError::DIRECTORY),
-            })
-        }
-        Err(error) => refused(error).ok_or(End::Host(error)),
-    }
-}
-
-/// 読むために開けなかった `error` からわかる、名前の種類か無い理由。
-///
-/// # 契約
-/// - 拒む: 名前の有無も種類もわからない失敗は `None`
-/// - 後: ディレクトリなので開けなければ `Directory`、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND @kani(refused_opens)
-const fn refused(error: StorageError) -> Option<Result<Kind, WinError>> {
-    match error {
-        StorageError::IsDirectory => Some(Ok(Kind::Directory)),
-        StorageError::NotFound => Some(Err(WinError::FILE_NOT_FOUND)),
-        StorageError::PathNotFound => Some(Err(WinError::PATH_NOT_FOUND)),
-        StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
+    match sake::win::kernel32::look::kind_of(ctx, path, ending) {
+        Ok(found) => Ok(found),
+        Err(halt) => Err(sake::win::step::ended("GetFileAttributes", halt)),
     }
 }
 

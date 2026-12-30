@@ -8,6 +8,7 @@
 use sake_geom::Rect;
 use sake_save::Save;
 
+pub mod calls;
 mod frame;
 mod notices;
 pub mod paint;

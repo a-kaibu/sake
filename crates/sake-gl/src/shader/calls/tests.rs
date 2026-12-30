@@ -44,7 +44,7 @@ impl Host {
     fn shader(&mut self, word: u32, source: u32) -> u32 {
         let name = create_shader(self.glsl(), (GlEnum(word),)).unwrap().value;
         shader_source(self.glsl(), (GlEnum(name), GlInt(1), Va::new(source), Va::new(0))).unwrap();
-        assert_eq!(compile_shader(self.glsl(), name), Compiled::Answered);
+        assert_eq!(compile_shader(self.glsl(), (GlEnum(name),)).unwrap().value, 0);
         name
     }
 }
@@ -111,5 +111,18 @@ proptest! {
         link_program(host.glsl(), (GlEnum(program),)).unwrap();
         prop_assert_eq!(attribute_location(host.glsl(), (GlEnum(program), Va::new(0x340))).unwrap().value, u32::MAX);
         prop_assert_eq!(host.context.ask_error(), None);
+    }
+
+    /// 値の問い合わせは、無いプログラムと、リンクしていないプログラムを断り、何も書かない。
+    #[test]
+    fn uniform_queries_refuse_without_writing(name in 0u32..6, location in -2i32..6) {
+        let mut host = Host::new();
+        let program = create_program(host.glsl(), ()).unwrap().value;
+        let shader = host.shader(0x8b31, 0x300);
+        host.memory.extend((0x110..0x114).map(|at| (at, 0x77)));
+        get_uniform::<i32>(host.glsl(), (GlEnum(name), GlInt(location), Va::new(0x110))).unwrap();
+        let error = if name == program || name == shader { GlError::InvalidOperation } else { GlError::InvalidValue };
+        prop_assert_eq!(host.context.ask_error(), Some(error));
+        prop_assert_eq!(host.word(0x110), 0x7777_7777);
     }
 }

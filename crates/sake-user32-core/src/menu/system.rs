@@ -1,5 +1,6 @@
 //! システムメニューの項目と、ウィンドウごとに作ったシステムメニュー。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 

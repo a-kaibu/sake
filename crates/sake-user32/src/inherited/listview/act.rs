@@ -20,8 +20,9 @@ use sake_user32_core::listview::Wanted;
 use sake_user32_core::listview::keys;
 use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
+use sake_user32_core::listview::protocol;
 use super::note::Note;
-use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
+use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, state::ListView, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
 
 /// 親の答えを待って進める段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -128,35 +129,13 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     Ok(match act {
-        Act::Start { plan, counts } => match list.row(plan.target.item) {
-            Some(_) => vec![notify(list, hwnd, Note::Changing(plan.target), Check::Answer), then(hwnd, Act::Asked { plan, counts })],
+        Act::Start { plan, counts } => planned(list, hwnd, protocol::start(&list.rows, plan, counts)),
+        Act::Asked { plan, counts } => planned(list, hwnd, protocol::asked(plan, counts, answer)),
+        Act::Released { plan, .. } => planned(list, hwnd, protocol::released(plan, answer)),
+        Act::Commit { apply, told } => match protocol::commit(&mut list.rows, &mut list.mark, apply, told) {
+            Some(was) => vec![notify(list, hwnd, Note::Changed { change: told, was }, Check::Nothing)],
             None => Vec::new(),
         },
-        Act::Asked { plan, counts } if answer == 0 => match plan.release {
-            Some(release) => vec![notify(list, hwnd, Note::Changing(release), Check::Answer), then(hwnd, Act::Released { plan, counts })],
-            None => vec![commit(hwnd, plan.target, plan.target)],
-        },
-        Act::Released { plan, .. } if answer == 0 => {
-            let release = plan.release.map(|release| commit(hwnd, release, release));
-            release.into_iter().chain([commit(hwnd, plan.target, plan.target)]).collect()
-        }
-        // 親がフォーカスを手放すのを拒んだら、相手の他の欄だけを変える。
-        Act::Released { plan, .. } => vec![commit(hwnd, plan.target.without_focus(), plan.target)],
-        Act::Asked { counts, .. } => refused(counts),
-        Act::Commit { apply, told } => {
-            let Some(row) = list.row_mut(apply.item) else { return Ok(Vec::new()) };
-            let (was, now) = (told.current(row.state), apply.applied(row.state));
-            if now == row.state {
-                Vec::new()
-            } else {
-                row.state = now;
-                // 起点の無い一覧では、フォーカスを立てた項目が起点になる。
-                if apply.applied(0) & model::FOCUSED != 0 {
-                    list.mark = list.mark.or(Some(apply.item));
-                }
-                vec![notify(list, hwnd, Note::Changed { change: told, was }, Check::Nothing)]
-            }
-        }
         Act::Edit { item, mask, subitem, text, param, wide } => {
             if subitem == 0 && answer != 0 {
                 return Ok(refused(true));
@@ -248,6 +227,19 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             starts(hwnd, plans)
         }
     })
+}
+
+/// 状態を変える手順の次を、送る段にする。
+fn planned(list: &ListView, hwnd: Hwnd, moves: Vec<protocol::Move>) -> Vec<Step> {
+    moves.into_iter()
+        .map(|next| match next {
+            protocol::Move::Changing(change) => notify(list, hwnd, Note::Changing(change), Check::Answer),
+            protocol::Move::Asked { plan, counts } => then(hwnd, Act::Asked { plan, counts }),
+            protocol::Move::Released { plan, counts } => then(hwnd, Act::Released { plan, counts }),
+            protocol::Move::Commit { apply, told } => commit(hwnd, apply, told),
+            protocol::Move::Fail => Step::Finish(0),
+        })
+        .collect()
 }
 
 /// UTF-16 の呼び方か ANSI の呼び方か。

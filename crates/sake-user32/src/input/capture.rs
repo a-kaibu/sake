@@ -8,6 +8,7 @@
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
 use crate::seq::Words;
+use sake_user32_core::capture::{View, get_capture};
 use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -23,7 +24,7 @@ use sake::win::Reply;
 pub static APIS: [Api; 3] = [
     row!(User32, "SetCapture", portable set_capture),
     row!(User32, "ReleaseCapture", portable release_capture),
-    row!(User32, "GetCapture", portable get_capture),
+    row!(User32, "GetCapture", pure(captured) get_capture),
 ];
 
 /// WM_CAPTURECHANGED。
@@ -67,9 +68,8 @@ fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     change(ctx, None, TRUE)
 }
 
-/// 捕まえているウィンドウ (無ければ NULL)。
-fn get_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().desktop.capture.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)))
+fn captured(ctx: &Ctx<'_, '_, User>) -> View {
+    View { capture: ctx.dll().desktop.capture }
 }
 
 /// ボタンのコントロールがマウスを捕まえる ([`Effect::Capture`](crate::seq::Effect))。

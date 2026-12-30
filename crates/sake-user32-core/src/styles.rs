@@ -8,6 +8,16 @@ mod tests;
 /// WS_SYSMENU。
 pub const WS_SYSMENU: u32 = 0x0008_0000;
 
+/// WS_POPUP。
+pub const WS_POPUP: u32 = 0x8000_0000;
+/// WS_MINIMIZEBOX。
+pub const WS_MINIMIZEBOX: u32 = 0x0002_0000;
+/// WS_MAXIMIZEBOX。
+pub const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
+/// 題名の欄・システムメニュー・最小化のボタン (ポップアップの WS_CLIPSIBLINGS を除いた様式)。
+pub const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
+pub const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
 /// WS_VISIBLE。
 pub const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。
@@ -18,6 +28,8 @@ pub const CS_PARENTDC: u32 = 0x0080;
 pub const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 /// WS_DISABLED。
 pub const WS_DISABLED: u32 = 0x0800_0000;
+/// WS_MAXIMIZE。
+pub const WS_MAXIMIZE: u32 = 0x0100_0000;
 /// WS_MINIMIZE。
 pub const WS_MINIMIZE: u32 = 0x2000_0000;
 /// WS_BORDER。
@@ -105,4 +117,13 @@ pub const fn visibility(style: u32) -> u32 {
 pub const fn bar_edge(ex_style: u32, themed: bool) -> u32 {
     let bare = ex_style & !0x0000_0300;
     if themed { bare } else { bare | 0x0002_0000 }
+}
+
+/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。
+///
+/// # 契約
+/// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が [`CAPTIONED_POPUP`] なら真 @kani(user_captioned_popup) @test(sake::translated guest::delphiapp::the_translated_run_matches_windows)
+#[must_use]
+pub const fn is_captioned_popup(style: u32) -> bool {
+    style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
 }

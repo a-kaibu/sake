@@ -1,11 +1,10 @@
 //! システムの書体の集まり (IDWriteFontCollection から IDWriteFontCollection3) と、それを返す工場の方法。
 
 use super::api::{created, works};
-use super::cases::DwriteCase;
 use super::first::Work;
 use super::fonts::{Collections, FamilyRow, JAPANESE, Look, WESTERN};
 use super::format::Format;
-use super::held::{factory_mut, kind_at, referenced};
+use super::held::{factory_mut, referenced};
 use super::object::{Face, Home, Kind, Model};
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -15,30 +14,9 @@ use core::fmt::Debug;
 use super::Dwrite;
 use sake::end::End;
 use sake::run::CodePage;
-use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake_dwrite_core::collections::{Fonts, Subject, Table, rows};
-
-/// 集まり `this` の家族の並び。
-///
-/// # 契約
-/// - 拒む: 集まりでないポインタなら `End`
-/// - 後: 機械の ANSI コードページと、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwfresh::the_default_host_matches_windows) @test(sake::guests dwtypo::the_default_host_matches_windows) @test(sake::guests dwtypofresh::the_default_host_matches_windows)
-pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
-    let Kind::Collection { model, renewed, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(rows(machine(ctx.core().code_page), *model, *renewed))
-}
-
-/// 工場 `factory` のいつもの集まり ([`Asked::USUAL`]) の家族の並び。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタなら `End`
-/// - 後: 更新を確かめた工場なら、確かめた後の並び @test(sake::guests dwfall::the_default_host_matches_windows)
-pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32) -> Result<&'static [FamilyRow], End> {
-    let Kind::Factory(body) = kind_at(ctx, api, factory)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(rows(machine(ctx.core().code_page), Asked::USUAL.model, body.system.renewed()))
-}
+use sake_dwrite_core::collections::{Fonts, Subject, Table};
 
 /// ANSI コードページ `page` の機械の書体の集まり。
 pub(super) const fn machine(page: CodePage) -> &'static Collections {

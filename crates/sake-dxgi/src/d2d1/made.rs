@@ -4,7 +4,8 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_d2d1_core::made::{Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
+use sake_winapi::invoke::Invoke;
+use sake_d2d1_core::made::{Blocking, Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
 use sake_save::Save;
 
 use super::bitmap::Bitmap;
@@ -53,25 +54,27 @@ impl Resources for D2d1 {
     }
 }
 
-/// 値から装置の物を組む。
-fn thing(kept: Kept) -> Thing {
-    match kept {
+/// 値から、装置 `device` の物か、道の口を組む。
+fn object(device: u32, kept: Kept) -> Object {
+    let thing = match kept {
+        Kept::Sink(path) => return Object::Sink(path),
         Kept::Solid { look, color } => Thing::Solid(Solid { look, color }),
         Kept::Linear { look, start, end, stops } => Thing::Linear(Linear { look, start, end, stops }),
         Kept::Radial { look, center, offset, radius, stops } => Thing::Radial(RadialBrush { look, center, offset, radius, stops }),
         Kept::Bitmap(brush) => Thing::BitmapBrush(brush),
-        Kept::Pixels { image, dots } => Thing::Bitmap(Bitmap::plain(image, dots)),
+        Kept::Pixels { image, dots, options } => Thing::Bitmap(Bitmap { options, ..Bitmap::plain(image, dots) }),
         Kept::Layer(size) => Thing::Layer(size),
         Kept::Stops { stops, made, extend } => Thing::Stops(Stops { stops, made, extend }),
         Kept::Context { factory } => {
             Thing::Target(Box::new(Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2])))
         }
-    }
+    };
+    Object::Owned(device, thing)
 }
 
 impl Carry<D2d1> for Keeping {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
-        let address = create(ctx, "ID2D1RenderTarget", Object::Owned(self.device, thing(self.kept)))?;
+        let address = create(ctx, "ID2D1RenderTarget", object(self.device, self.kept))?;
         Ok(Carried::Now(address, keep))
     }
 
@@ -110,6 +113,7 @@ fn body(shape: Shape) -> Body {
         Shape::Transformed(source, matrix) => Body::Transformed(source, matrix),
         Shape::Path => Body::Path(Path::New, Outline::empty()),
         Shape::Stroke(stroke) => Body::Stroke(stroke),
+        Shape::Block(state, params) => Body::Block(state, params),
     }
 }
 
@@ -121,6 +125,22 @@ impl Carry<D2d1> for Building {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("物を作る頼みは後から届かない"))
+    }
+}
+
+impl Carry<D2d1> for Blocking {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        match self {
+            Blocking::Build(building) => building.carry(ctx, keep),
+            Blocking::Call(invoke) => Ok(match invoke.carry(ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(returned.value, keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        Ok(<Invoke as Carry<D2d1>>::received(arrived)?.value)
     }
 }
 

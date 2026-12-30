@@ -24,10 +24,11 @@ sake::word_args! {
     /// カシダの最小の幅。
     KashidaWidth,
 }
+sake::portable_low!(GlyphCount, WidthChange, KashidaWidth);
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(Usp10, "ScriptJustify", script_justify),
+    api!(Usp10, "ScriptJustify", portable script_justify),
 ];
 
 /// ScriptJustify: グリフの進みを、並び全体の幅を変えるように割り振る。

@@ -7,6 +7,7 @@ use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Compiled, Shaders};
+use crate::cases::GlCase;
 use crate::context::Context;
 use crate::error::GlError;
 use crate::shared::Shared;
@@ -19,7 +20,7 @@ mod uniform;
 
 pub use query::{attached_shaders, get_program, get_shader, get_shader_source, program_log, shader_log};
 pub use attribute::{attribute_location, bind_attribute};
-pub use uniform::uniform_location;
+pub use uniform::{get_uniform, uniform_location};
 
 /// ソースと、その一つの文字列の長さの上限。
 const MOST_SOURCE: usize = 1 << 20;
@@ -158,13 +159,16 @@ pub fn shader_source(mut state: Glsl<'_>, (GlEnum(name), GlInt(count), texts, le
     })
 }
 
-/// `glCompileShader(shader)`。読めないソースは [`Compiled::Unread`] で、呼ぶ側が扱わない使い方にする。
+/// `glCompileShader(shader)`。
 ///
 /// # 契約
+/// - 拒む: 読める書き方の外のソースは [`GlCase::UnreadShader`]
 /// - 後: [`Shaders`] のコンパイルの通り @test(sake::guests gl2program::the_default_host_matches_windows)
-#[must_use]
-pub fn compile_shader(mut state: Glsl<'_>, name: u32) -> Compiled {
-    state.act(|_, shaders| shaders.compile(name)).absent(Absent::Declined, Compiled::Answered)
+pub fn compile_shader(mut state: Glsl<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Answer, Halt> {
+    match state.act(|_, shaders| shaders.compile(name)).absent(Absent::Declined, Compiled::Answered) {
+        Compiled::Answered => Ok(Answer::new(0)),
+        Compiled::Unread => Err(Halt::Refused(GlCase::UnreadShader.into())),
+    }
 }
 
 /// `glAttachShader(program, shader)`。

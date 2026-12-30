@@ -19,6 +19,8 @@ use crate::brush::Brush;
 use crate::cap::Cap;
 use crate::font::Font;
 use crate::font::family::{Collection, Family};
+use sake::run::CodePage;
+use sake_gdiplus_core::font::tables::Tables;
 use crate::format::{Format, Generic};
 use crate::graphics::Graphics;
 use crate::image::Image;
@@ -36,7 +38,7 @@ use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{adopt, give_object, give_nothing, held_mut, tell_pair, tell, discard_object, read_rows, read_points};
+pub(super) use loans::{give_object, give_nothing, held_mut, read_rows, read_points};
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -66,9 +68,9 @@ pub(super) struct Objects {
     /// フォント。
     fonts: BTreeMap<u32, Font>,
     /// 渡した機械の族のポインタ (一覧の番号ごと)。
-    pub(super) lent: BTreeMap<usize, u32>,
+    lent: BTreeMap<usize, u32>,
     /// 渡した機械の書体の集まりのポインタ。
-    pub(super) installed: Option<u32>,
+    installed: Option<u32>,
     /// 渡した共有の並べ方のポインタ。
     generics: BTreeMap<Generic, u32>,
     /// これまでに渡した物の数。
@@ -110,6 +112,11 @@ impl Objects {
         (&mut self.made, &mut self.paths)
     }
 
+    /// 絵の関数が使う表: これまでに渡した物の数、絵の表。
+    pub(super) const fn image_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Image>, &BTreeMap<u32, Graphics>) {
+        (&mut self.made, &mut self.images, &self.graphics)
+    }
+
     /// 切り抜きの関数が使う描く先の表。
     pub(super) const fn graphics_table(&mut self) -> &mut BTreeMap<u32, Graphics> {
         &mut self.graphics
@@ -118,6 +125,11 @@ impl Objects {
     /// 筆の関数が使う表: これまでに渡した物の数、筆、行列、道の表。
     pub(super) const fn brush_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Brush>, &mut BTreeMap<u32, Matrix>, &BTreeMap<u32, Path>) {
         (&mut self.made, &mut self.brushes, &mut self.matrices, &self.paths)
+    }
+
+    /// 絵の筆が絵を分け合うときの表: これまでに渡した物の数と、筆の表と、絵の表。
+    pub(super) const fn sharing_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Brush>, &mut BTreeMap<u32, Image>) {
+        (&mut self.made, &mut self.brushes, &mut self.images)
     }
 
     /// ペンを渡す先: これまでに渡した物の数と、ペンの表。
@@ -133,6 +145,17 @@ impl Objects {
     /// `ImageAttributes` を渡す先: これまでに渡した物の数と、その表。
     pub(super) const fn attributes_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Attributes>) {
         (&mut self.made, &mut self.attributes)
+    }
+
+    /// 族と集まりの表。
+    pub(super) const fn font_tables(&mut self, code_page: CodePage) -> Tables<'_> {
+        Tables { made: &mut self.made, families: &mut self.families, collections: &mut self.collections, lent: &mut self.lent, installed: &mut self.installed, code_page }
+    }
+
+    /// フォントの関数が使う表: 族と集まりの表、フォントの表、描く先の表。
+    pub(super) const fn typeface_shelf(&mut self, code_page: CodePage) -> (Tables<'_>, &mut BTreeMap<u32, Font>, &BTreeMap<u32, Graphics>) {
+        let tables = Tables { made: &mut self.made, families: &mut self.families, collections: &mut self.collections, lent: &mut self.lent, installed: &mut self.installed, code_page };
+        (tables, &mut self.fonts, &self.graphics)
     }
 
     /// ポインタ `handle` の族。
@@ -181,14 +204,6 @@ objects! {
     Attributes => attributes,
 }
 
-/// GDI+ が起きていなければ、その状態。
-///
-/// # 契約
-/// - 後: 起動の数が 0 なら GdiplusNotInitialized、他は `None` @test(sake::guests gdipmat::the_default_host_matches_windows)
-pub(super) fn stopped(ctx: &Ctx<'_, '_, Gdiplus>) -> Option<Status> {
-    if ctx.dll().running == 0 { Some(Status::NotInitialized) } else { None }
-}
-
 /// 新しい物を `out` へ渡す関数の始めの確かめ。
 ///
 /// # 契約
@@ -218,15 +233,6 @@ pub(super) fn held_object<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static s
         Some(object) => Ok(Ok(object.clone())),
         None => Err(unsupported(api, GdiplusCase::UnknownObject)),
     }
-}
-
-/// 出力先 `out` へ書く関数の、ポインタ `handle` の物。
-///
-/// # 契約
-/// - 拒む: [`held_object`] の拒むもの
-/// - 後: 出力先が NULL なら InvalidParameter、他は [`held_object`] の答え @test(sake::guests gdipmat::the_default_host_matches_windows)
-pub(super) fn held_for_output<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out: Va) -> Result<Result<T, Status>, End> {
-    if out.get() == 0 { Ok(Err(Status::InvalidParameter)) } else { held_object(ctx, api, handle) }
 }
 
 /// 次に渡すポインタと、それを渡した後の数。

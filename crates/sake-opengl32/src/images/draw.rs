@@ -1,6 +1,9 @@
 //! 画像を画面へ描く関数。
 
+use sake_gl::image::read::Drafted;
+
 use super::*;
+use super::super::view::view;
 
 /// 一ビットずつの画像。
 ///
@@ -19,12 +22,11 @@ pub(super) fn bits_of(size: [i32; 2]) -> Result<Image, GlError> {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), GlEnum(format), GlEnum(kind), from): (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let picture = Picture { size: [width, height], format, kind };
-    match drafted(ctx, from, |context| Image::new(picture.size.into(), Elements { format, kind }, Direction::Draw, context.format.kind))? {
-        Ok(Some(kept)) => submit(ctx, Order::DrawPixels(picture, kept)),
-        Ok(None) => match pixels_at(ctx, from) {
-            Some(from) => draw_pixels(ctx, picture, &from),
-            None => Ok(Reply::Return(0)),
-        },
+    let drafted = view(ctx).drafted(from, |context| Image::new(picture.size.into(), Elements { format, kind }, Direction::Draw, context.format.kind));
+    match raised(ctx, "glDrawPixels", drafted)? {
+        Ok(Drafted::Keep(kept)) => submit(ctx, Order::DrawPixels(picture, kept)),
+        Ok(Drafted::Direct(store)) => draw_pixels(ctx, picture, &Pixels::Guest(store, from)),
+        Ok(Drafted::Nothing) => Ok(Reply::Return(0)),
         Err(reply) => Ok(reply),
     }
 }
@@ -35,12 +37,11 @@ pub(super) fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Ex
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), left, bottom, right, up, from): (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End> {
     let bitmap = Bitmap { size: [width, height], origin: [left, bottom], step: [right, up] };
-    match drafted(ctx, from, |_| bits_of(bitmap.size))? {
-        Ok(Some(kept)) => submit(ctx, Order::DrawBits(bitmap, kept)),
-        Ok(None) => match pixels_at(ctx, from) {
-            Some(from) => draw_bits(ctx, bitmap, &from),
-            None => Ok(Reply::Return(0)),
-        },
+    let drafted = view(ctx).drafted(from, |_| bits_of(bitmap.size));
+    match raised(ctx, "glBitmap", drafted)? {
+        Ok(Drafted::Keep(kept)) => submit(ctx, Order::DrawBits(bitmap, kept)),
+        Ok(Drafted::Direct(store)) => draw_bits(ctx, bitmap, &Pixels::Guest(store, from)),
+        Ok(Drafted::Nothing) => Ok(Reply::Return(0)),
         Err(reply) => Ok(reply),
     }
 }
@@ -96,7 +97,7 @@ pub(crate) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, bitmap: Bitmap, from: &
         }
     })?;
     let thread = ctx.thread();
-    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
+    if let Some((context, _)) = ctx.dll_mut().driver.current_state(thread) {
         context.groups.current.raster.advance(step);
     }
     done

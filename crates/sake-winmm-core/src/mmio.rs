@@ -8,10 +8,56 @@ pub mod any;
 mod proofs;
 pub mod open;
 mod procedure;
+pub mod fourcc;
+pub mod machine;
+#[cfg(kani)]
+mod machine_proofs;
+mod opening;
+pub mod calls;
+pub mod entry;
+pub mod rows;
+pub mod run;
+mod perform;
+pub mod procs;
+pub mod table;
+mod riff;
+mod stream;
+pub mod want;
+pub use opening::{ASKING, PARSE};
+pub use riff::FLAGS_AT;
 #[cfg(test)]
 mod tests;
 
 use sake_save::Save;
+
+sake_core::cases! {
+    /// mmio の関数の進み方の、扱わない使い方。
+    MmioCase {
+        ChunkIsItsParent = "親と同じ MMCKINFO へ降りる",
+        MmioChangedByProcedure = "手続きの中から同じ HMMIO を使う",
+        MmioHandlesExhausted = "HMMIO の値を使い切る",
+        MmioNameTooLong = "完全な名前が MAX_PATH を超える mmioOpen",
+        NonAsciiFourcc = "ASCII でない塊の名前",
+        OtherMmioOpen = "測っていない mmioOpen の指定",
+        UnmeasuredAnsiName = "1252 の制御文字かサロゲートのある UTF-16 の名前",
+        UnreadableChunkInfo = "読めない MMCKINFO",
+        UnreadableMmioData = "読めない書く元",
+        UnwritableBuffer = "書けない入れ物",
+        UnwritableChunkInfo = "書けない MMCKINFO",
+        NameOverMaxPath = "MAX_PATH を超える名前",
+        NullName = "NULL の名前",
+        UnwritableMmioInfo = "書けない MMIOINFO",
+        UnreadableMmioInfo = "読めない MMIOINFO",
+        UnopenedMmio = "開いていない HMMIO",
+        OtherMmioFlags = "測っていない mmio の旗",
+        GrowCallersBuffer = "呼び手の入れ物を伸ばすメモリのファイル (Windows では壊れる)",
+        MemoryFileMessage = "メモリのファイルへの知らせ",
+        MmioBufferUnavailable = "確保できない mmio の入れ物",
+        NegativeBufferedRead = "入れ物のあるファイルの負の数の mmioRead (Windows では戻らない)",
+        OtherDiskMessage = "測っていない DOS の手続きへの知らせ",
+        SkippedChunkOutOfRange = "終わりが 31 ビットを越える塊を飛ばす",
+    }
+}
 
 /// MMIOINFO の dwFlags: 入れ物を winmm が確保した (MMIO_ALLOCBUF)・書いたままの中身がある (MMIO_DIRTY)。
 pub const ALLOCATED: u32 = 0x1_0000;

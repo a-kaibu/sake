@@ -6,7 +6,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::FIRST_CAPACITY;
-use super::calls::{S_OK, Streams, contents, put_optional, store};
+use super::calls::{S_OK, Streams, contents, store};
 use super::streams::{Data, Dropped};
 use super::want::{Got, Want};
 use crate::cases::ShlwapiCase;
@@ -97,7 +97,7 @@ impl Operation for Twin {
     fn resume(mut view: Streams<'_>, next: Cloning, got: Got) -> Result<Step<Want, Cloning>, Halt> {
         let addr = got.address()?.ok_or(Halt::Refused(ShlwapiCase::OutOfHeap.into()))?;
         view.streams.open(addr, next.id, next.position)?;
-        put_optional(&mut view.guest, next.out, &[addr])?;
+        view.guest.write_optional_words(next.out, &[addr])?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }

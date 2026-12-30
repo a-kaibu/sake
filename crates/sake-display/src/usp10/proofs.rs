@@ -1,6 +1,6 @@
 //! usp10 の表の置き場所と、数字の置き換えの規則の証明。Windows 実機との照合は guest/dxfont.c の縦断試験。
 
-use super::script::{SCRIPT_COUNT, SCRIPTS, digit_substitution, layout};
+use super::script::{SCRIPT_COUNT, SCRIPTS, digit_substitution, layout, Layout};
 use sake::guest::GRANULE;
 use sake::run::CodePage;
 
@@ -8,10 +8,11 @@ use sake::run::CodePage;
 #[kani::proof]
 #[kani::unwind(1)]
 fn usp10_layout_fits() {
-    let (records, cells) = layout();
+    let Layout { wide, records, cells } = layout();
     let count = SCRIPT_COUNT;
     assert_eq!(count as usize, SCRIPTS.len());
-    assert_eq!(records, count * 4);
+    assert!(wide >= count * 4 && wide % 8 == 0);
+    assert_eq!(records, wide + count * 8);
     assert!(cells >= records + count * 8 && cells < records + count * 8 + 16);
     assert_eq!(cells % 16, 0);
     assert!(cells + 16 <= GRANULE);

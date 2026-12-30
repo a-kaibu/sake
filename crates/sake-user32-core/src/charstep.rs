@@ -1,5 +1,24 @@
-//! 文字を一つ進む・戻る計算 (CharNext*・CharPrev*)。測った規則は `sake-user32` の `charstep` にある。
+//! 文字を一つ進む・戻る計算 (CharNext*・CharPrev*)。測った規則は下の通り。
+//!
+//! A の規則 (Windows 実機。guest/charlower.c・charprev.c・chartype.c・charpages.c・charedge.c の 1252 の golden と、日本語版の
+//! 932 の ja-golden):
+//! - 進む: 終わりの 0 ならその位置。先頭のバイトと 0 でない次のバイトなら 2 つ後ろ、他は 1 つ後ろ。
+//! - 戻る: 今が初め以前なら今。今の 2 つ前から初めへ向かって先頭のバイトの続く数が奇数なら 2 つ前、偶数なら 1 つ前。初めから
+//!   文字ごとに進み、次の文字の頭が今以上になる文字の頭と同じ (証明は `user_char_prev_offset`)。先頭のバイトは次のバイトが
+//!   終わりの 0 でも 2 バイトの文字の頭。
+//! - 先頭のバイトの範囲はコードページごとの表 (guest/charpages.golden から build.rs が作る)。CP_ACP・CP_OEMCP・CP_MACCP・
+//!   CP_THREAD_ACP は設定のコードページ。使えないコードページは先頭のバイトが無いものとして動き、最後のエラーを
+//!   ERROR_INVALID_PARAMETER にする (戻るときは 2 つ前のバイトを見たときだけ)。CharNextA・CharPrevA は CP_ACP と同じ。
+//!   コードページは WORD で、上位の語は読まない。旗は見ない。
+//!
+//! W の規則 (guest/chartype.golden。日本語版も同じ): 印は、CT_CTYPE3 が C3_NONSPACING か C3_HIGHSURROGATE で C3_ALPHA でない
+//! 単位。進むと、終わりの 0 ならその位置、他は一つ後ろから続く印を全て飛ばす。戻ると、今の前から続く印を飛ばした字の位置。
+//! 初めまで全て印なら一つ前。
+//!
+//! 最後のエラーは、使えないコードページの他は変えない。
 
+
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

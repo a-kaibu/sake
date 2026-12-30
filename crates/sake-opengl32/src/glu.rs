@@ -21,7 +21,7 @@ use sake::win::args::{GlEnum, GlInt};
 use sake::win::ctx::{Ctx, Then};
 
 use super::Opengl32;
-use super::images::{Pixels, bytes_of, place, write_part};
+use super::images::{Pixels, bytes_of, write_part};
 use super::query::ask;
 use super::needs::place_strings;
 use super::orders::submit;

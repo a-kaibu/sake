@@ -27,9 +27,6 @@ use sake::win::error::WinError;
 use sake::win::ole32::flow::Spot;
 use sake::win::state;
 
-#[cfg(kani)]
-mod proofs;
-
 mod io;
 pub(super) use sake_windowscodecs_core::decoder::state::Tap;
 pub(super) use sake_windowscodecs_core::stream::Flow;
@@ -37,7 +34,7 @@ mod readers;
 
 pub(super) use io::{go, placed_at, pull, push};
 use io::placed;
-pub(super) use readers::{cast_off, outer_position, resets_error, spot, stream_number, unset};
+pub(super) use readers::{cast_off, outer_position, resets_error, spot, stream_number};
 
 /// 開いているファイルと、開いたときに読んだ中身。書き手を許さないので、開いている間は変わらない。
 #[derive(Clone, Debug, Save)]
