@@ -24,7 +24,6 @@ const fn crc_basis<const N: usize>(poly: CrcPoly, width: MemSize) -> [u32; N] {
     terms
 }
 
-const IEEE_WORD: [u32; 32] = crc_basis(CrcPoly::Ieee, MemSize::B4);
 const IEEE_DOUBLE: [u32; 64] = crc_basis(CrcPoly::Ieee, MemSize::B8);
 const CASTAGNOLI_WORD: [u32; 32] = crc_basis(CrcPoly::Castagnoli, MemSize::B4);
 const CASTAGNOLI_DOUBLE: [u32; 64] = crc_basis(CrcPoly::Castagnoli, MemSize::B8);
@@ -103,17 +102,17 @@ impl ArmExec<'_> {
     /// CRC-32 を進める。
     ///
     /// 反転した CRC の割り算は、GF(2) の上で線形なので、8 ビット進めた値は、8 ビットずれた値と、下の 8 ビットの立っているビットごとの
-    /// 定数の排他的和になる。8/16 ビットはバイトごとに、32/64 ビットは全体を重ねて定数評価済みの基底の平衡木で計算する。
+    /// 定数の排他的和になる。Castagnoli の 32/64 ビットと IEEE の 64 ビットは全体を重ねた平衡木、他はバイトごとに計算する。
     ///
     /// # 契約
     /// - 後: 参照実行器の `alu::crc32` と同じ値 @test(arm64_crc32_matches_the_reference)
     pub(super) fn crc(&mut self, poly: CrcPoly, width: MemSize, rd: Gpr, rn: Gpr, rm: Gpr) {
         let table: Option<&[u32]> = match (poly, width) {
-            (CrcPoly::Ieee, MemSize::B4) => Some(&IEEE_WORD),
             (CrcPoly::Ieee, MemSize::B8) => Some(&IEEE_DOUBLE),
             (CrcPoly::Castagnoli, MemSize::B4) => Some(&CASTAGNOLI_WORD),
             (CrcPoly::Castagnoli, MemSize::B8) => Some(&CASTAGNOLI_DOUBLE),
-            (CrcPoly::Ieee | CrcPoly::Castagnoli, MemSize::B1 | MemSize::B2) => None,
+            // 32 ビットの IEEE は生成 module の実測で従来の形の方が速いため変えない。
+            (CrcPoly::Ieee, MemSize::B4) | (CrcPoly::Ieee | CrcPoly::Castagnoli, MemSize::B1 | MemSize::B2) => None,
         };
         let value = self.reg(rm);
         let mut state = self.part(Size::W, rn);
@@ -126,7 +125,7 @@ impl ArmExec<'_> {
             self.set(rd, Size::W, result);
             return;
         }
-        // 8/16 ビットは元の 1 バイトずつの形を保つ。
+        // 8/16 ビットと IEEE の 32 ビットは元の 1 バイトずつの形を保つ。
         let terms = [1, 2, 4, 8, 16, 32, 64, 128].map(|low| u64::from(crc32(poly, MemSize::B1, 0, low)));
         for at in 0..width.span().bytes() {
             let byte = self.b.bin_c(Bin::Shr, value, at.wrapping_mul(8));

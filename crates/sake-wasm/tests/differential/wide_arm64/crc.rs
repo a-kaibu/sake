@@ -63,7 +63,7 @@ fn operators(bytes: &[u8]) -> usize {
 }
 
 /// CRC の入力と、変えてはいけない条件フラグ。
-fn inputs(case: &mut Case<Cpu>, crc: u64, value: u64, flags: u8) {
+fn inputs(case: &mut Case<Cpu>, crc: u64, value: u64, flags: u32) {
     case.cpu.set(x(1), Size::X, crc);
     case.cpu.set(x(2), Size::X, value);
     case.cpu.nzcv = Nzcv::from_bits(flags);
@@ -93,7 +93,12 @@ fn arm64_direct_crc_is_smaller_and_matches_reference() {
             std::fs::write(directory.join(format!("{word:08x}-bytewise.wasm")), &old_wasm).unwrap();
             std::fs::write(directory.join(format!("{word:08x}-direct.wasm")), &direct_wasm).unwrap();
         }
-        smaller &= direct_wasm.len() < old_wasm.len() && direct_ops < old_ops;
+        // Actual generated-code timing favors the old IEEE 32-bit path.
+        smaller &= if word == 0x1AC2_4820 {
+            direct_wasm.len() <= old_wasm.len() && direct_ops <= old_ops
+        } else {
+            direct_wasm.len() < old_wasm.len() && direct_ops < old_ops
+        };
         let (mut old_loaded, mut direct_loaded) = (Loaded::new(&engine, &head, &old, &case, Table::Empty), Loaded::new(&engine, &head, &direct, &case, Table::Empty));
         for (crc, value, flags) in [(0, 0, 0), (u64::MAX, u64::MAX, 15), (0xFEDC_BA98_7654_3210, 0x0123_4567_89AB_CDEF, 5), (0, 1 << 63, 10)] {
             inputs(&mut case, crc, value, flags);
@@ -101,7 +106,7 @@ fn arm64_direct_crc_is_smaller_and_matches_reference() {
             assert_eq!(compare("direct CRC", &mut direct_loaded, &direct, &case, 1), (Code::Next, 1));
         }
     }
-    assert!(smaller, "every direct CRC module must shrink in bytes and operators");
+    assert!(smaller, "selected direct CRC modules must shrink; IEEE B4 must not grow");
 }
 
 /// 同じレジスタを使う組とゼロレジスタ、変えてはいけない NZCV も含める。
