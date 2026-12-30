@@ -189,6 +189,7 @@ static void refused(const char *name, BOOL answer) {
 
 static void without_dc(void) {
     BOOL answer;
+    HDC memory = CreateCompatibleDC(NULL);
     SetLastError(1234);
     answer = AlphaBlend(0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0x00FF0000u);
     refused("alpha", answer);
@@ -207,6 +208,19 @@ static void without_dc(void) {
     SetLastError(1234);
     answer = GdiGradientFill(0, 0, 0, 0, 0, 0);
     refused("gdi-gradient", answer);
+    SetLastError(1234);
+    answer = AlphaBlend(0, 0, 0, 1, 1, memory, 0, 0, 1, 1, 0x00FF0000u);
+    refused("alpha-to-null", answer);
+    SetLastError(1234);
+    answer = AlphaBlend(memory, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0x00FF0000u);
+    refused("alpha-from-null", answer);
+    SetLastError(1234);
+    answer = TransparentBlt(0, 0, 0, 1, 1, memory, 0, 0, 1, 1, 0);
+    refused("transparent-to-null", answer);
+    SetLastError(1234);
+    answer = TransparentBlt(memory, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0);
+    refused("transparent-from-null", answer);
+    DeleteDC(memory);
 }
 
 void entry(void) {
