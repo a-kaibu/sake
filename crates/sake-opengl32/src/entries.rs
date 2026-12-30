@@ -21,14 +21,15 @@ use super::{borrowed, multi};
 
 use super::{attributes, extensions::blit_order};
 use super::contexts::wgl;
-use sake_gl::driver::calls as wgl_calls;
+use sake_gl::driver::calls::{self as wgl_calls, Aimed};
+use sake_gl::driver::pixel::{self, Borrowed};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
 pub static ENTRIES: [Api; 216] = [
-    api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
-    api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
-    api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
-    api!(Opengl32, "SetPixelFormat", borrowed::set_pixel_format),
+    api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
+    api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
+    api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
+    api!(Opengl32, "SetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiSetFormat>>),
     api!(Opengl32, "SwapBuffers", borrowed::swap_buffers),
     api!(Opengl32, "glAddSwapHintRectWIN", narrow pure(wgl) wgl_calls::add_swap_hint_rect),
     api!(Opengl32, "glColorSubTableEXT", narrow pure(view) table::color_sub_table),

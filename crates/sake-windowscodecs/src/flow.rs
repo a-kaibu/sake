@@ -27,9 +27,6 @@ use sake::win::error::WinError;
 use sake::win::ole32::flow::Spot;
 use sake::win::state;
 
-#[cfg(kani)]
-mod proofs;
-
 mod io;
 pub(super) use sake_windowscodecs_core::decoder::state::Tap;
 pub(super) use sake_windowscodecs_core::stream::Flow;

@@ -1,5 +1,6 @@
 //! 処理の関数に渡す、状態の借用。
 
+use sake_d3d11_core::object::binding::Binding;
 use sake_d3d11_core::object::creating::Creating;
 use sake_d3d11_core::object::linking::Linking;
 use sake::win::ctx::Ctx;
@@ -42,4 +43,11 @@ pub(crate) fn linking<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Linking<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Linking { objects: &mut dll.objects, guest: Guest::new(env, process) }
+}
+
+/// 口の操作の、オブジェクトの表と錠とゲストのメモリ。
+pub(crate) fn binding<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Binding<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Binding { objects: &mut dll.objects, discarded: &mut dll.discarded, mutexes: &dll.mutexes, guest: Guest::new(env, process) }
 }

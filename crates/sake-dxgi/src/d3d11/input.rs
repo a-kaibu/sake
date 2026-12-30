@@ -9,7 +9,9 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Offset};
 use sake_d3d11_core::pipeline::{STREAMS, Slot};
 use super::bind::{attach, change, hand, pointers, spread, within};
-use super::constants::buffer;
+use sake_d3d11_core::resource::Shape;
+use sake::win::api::unsupported;
+use crate::d3d11::cases::D3d11Case;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -25,6 +27,18 @@ const VERTEX: u32 = 1;
 const INDEX: u32 = 2;
 /// 流し出す先にする旗 (D3D11_BIND_STREAM_OUTPUT)。
 const STREAM: u32 = 0x10;
+
+/// ポインタ `this` の、旗 `bind` を持つバッファ (NULL は空)。
+fn buffer(dxgi: &Dxgi, api: &'static str, this: u32, bind: u32) -> Result<Option<Id>, End> {
+    if this == 0 {
+        return Ok(None);
+    }
+    let (id, resource) = dxgi.resource(api, this)?;
+    if resource.shape != Shape::Buffer {
+        return Err(unsupported(api, D3d11Case::NotResource));
+    }
+    if resource.bind & bind == 0 { Err(unsupported(api, D3d11Case::BufferBind)) } else { Ok(Some(id)) }
+}
 
 /// 読む口に結び付ける、ポインタ `this` のバッファ。
 ///

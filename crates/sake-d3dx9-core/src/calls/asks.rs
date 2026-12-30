@@ -1,5 +1,6 @@
 //! d3dx9 の COM の物の処理が外に頼むこと。
 
+use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Invoke, Reporting, Returned};
 use sake_winapi::step::Ask;
@@ -26,6 +27,8 @@ pub enum Need {
     Face(Face),
     /// 区画を返す。答えは使わない。
     Discard(u32),
+    /// 最後のエラーを置く。答えは使わない。
+    Note(WinError),
     /// ゲストの関数を呼ぶ。答えは戻り値と、読み戻した中身。
     Call(Invoke),
     /// 最後のエラーを置いてから、ゲストの関数を呼ぶ。答えは [`Need::Call`] と同じ。

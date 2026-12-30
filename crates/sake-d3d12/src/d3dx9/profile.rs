@@ -7,7 +7,7 @@ use sake_d3dx9_core::calls::*;
 use sake_save::Save;
 
 use super::shader::memory;
-use super::{D3dx9, file, from_surface, load, save, texture};
+use super::{D3dx9, file, save, texture};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
@@ -27,12 +27,8 @@ fn naming<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Naming<'a> {
 pub enum Asked {
     /// テクスチャの要件を調べるか、作る頼み。
     Texture(texture::Job),
-    /// 面に画素を読み込む頼み。
-    Load(load::Job),
     /// ファイルからテクスチャを作る頼み。
     File(file::Job),
     /// 画素を画像ファイルにする頼み。
     Save(save::Job),
-    /// 面から面へ読み込む頼み。
-    Surface(from_surface::Step),
 }

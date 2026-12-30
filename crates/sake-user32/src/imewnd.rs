@@ -234,6 +234,16 @@ impl Handles for Known<'_> {
     }
 }
 
+impl sake_user32_core::windowstate::ImeThreads for ImeWindows {
+    fn ime_thread(&self, hwnd: Hwnd) -> Option<ThreadId> {
+        self.owner(hwnd.0)
+    }
+
+    fn default_ime(&self, thread: ThreadId) -> Option<Hwnd> {
+        self.of.get(&thread).map(|pair| pair.default)
+    }
+}
+
 impl sake_user32_core::stray::ImeNumbers for ImeWindows {
     fn ime_window(&self, hwnd: Hwnd) -> bool {
         self.owner(hwnd.0).is_some()
