@@ -14,6 +14,7 @@ pub mod flow;
 pub mod guid;
 pub mod marshal;
 pub mod place;
+pub mod propvariant;
 pub mod refs;
 pub mod security;
 pub mod sequential;
