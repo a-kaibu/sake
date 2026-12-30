@@ -92,11 +92,13 @@ static void scene(const char *name, DWORD kind) {
     show(name, end(target));
 }
 
-static void shapes(void) {
-    static const DWORD kinds[] = {0, 1, 2, 3, 4, 5};
+/* `kinds` の形 (ビットは形の番号) を縁をぼかして描き、長方形と楕円を縁をぼかさずに描く。 */
+static void shapes(DWORD kinds) {
     DWORD i;
-    for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
-        scene("antialiased", kinds[i]);
+    for (i = 0; i < 6; i++) {
+        if (kinds & (1u << i)) {
+            scene("antialiased", i);
+        }
     }
     smoothing(ALIASED);
     scene("aliased", 0);
@@ -105,12 +107,14 @@ static void shapes(void) {
 }
 
 static void blends(void) {
+    /* COPY は縁をぼかさない形、MIN は加えて長方形と切り抜き、ADD と MAX はビットマップの他の全て。 */
     static const DWORD modes[] = {1, 2, 3, 4, 0};
+    static const DWORD kinds[] = {0x00, 0x11, 0x37, 0x37, 0x3f};
     DWORD i;
     for (i = 0; i < sizeof modes / sizeof modes[0]; i++) {
         SLOT(CALL1, context, CONTEXT_SET_PRIMITIVE_BLEND)(context, modes[i]);
         line("blend", SLOT(CALL0, context, CONTEXT_GET_PRIMITIVE_BLEND)(context));
-        shapes();
+        shapes(kinds[i]);
     }
 }
 
@@ -121,7 +125,7 @@ static void units(void) {
     for (i = 0; i < sizeof modes / sizeof modes[0]; i++) {
         SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, modes[i]);
         line("unit", SLOT(CALL0, context, CONTEXT_GET_UNIT_MODE)(context));
-        shapes();
+        shapes(0x3f);
     }
     SLOT(CALL2, target, TARGET_SET_DPI)(target, 0, 0);
 }

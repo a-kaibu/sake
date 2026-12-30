@@ -2,6 +2,8 @@
 //!
 //! 式は Windows 実機のウィンドウの画素 (guest/d2dpaint.golden) の全てに合う。
 
+use sake_save::Save;
+
 use super::image::Pixel;
 use crate::real::Real;
 
@@ -113,6 +115,41 @@ pub fn over(color: Pixel, below: Pixel) -> Pixel {
     let [_, _, _, alpha] = color;
     let rest = scaled(below, 255_u8.saturating_sub(alpha));
     sum(color, rest)
+}
+
+/// 重ねる代わりの混ぜ方 (D2D1_PRIMITIVE_BLEND の COPY・MIN・ADD・MAX)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Blend {
+    /// 覆う割合だけ、色に置き換える。
+    Copy,
+    /// 下の画素と、色に透けの残りを足した値の、小さい方。
+    Min,
+    /// 下の画素と色の和。
+    Add,
+    /// 下の画素と色の大きい方。
+    Max,
+}
+
+/// 覆う割合 `level` の画素で、透けを掛けた色 `color` を `below` に `blend` で混ぜた画素 (CI の Windows の guest/d2dmodes.golden)。
+///
+/// # 契約
+/// - 後: 混ぜ方ごとの式。割合が 0 なら `below` @test(sake_vector::blend::tests::blends_leave_uncovered_pixels) @test(sake::guests d2dmodes::the_default_host_matches_windows)
+#[must_use]
+pub fn blended(blend: Blend, (color, level): (Pixel, u8), below: Pixel) -> Pixel {
+    let drawn = scaled(color, level);
+    let [_, _, _, alpha] = drawn;
+    let rest = 255_u8.saturating_sub(alpha);
+    match blend {
+        Blend::Copy => sum(drawn, scaled(below, 255_u8.saturating_sub(level))),
+        Blend::Min => paired(below, drawn.map(|value| value.saturating_add(rest)), u8::min),
+        Blend::Add => sum(below, drawn),
+        Blend::Max => paired(below, drawn, u8::max),
+    }
+}
+
+/// 二つの画素の、バイトごとに `of` で選んだ値。
+fn paired([a, b, c, d]: Pixel, [e, f, g, h]: Pixel, of: fn(u8, u8) -> u8) -> Pixel {
+    [of(a, e), of(b, f), of(c, g), of(d, h)]
 }
 
 /// 二つの画素の、バイトごとの和。
