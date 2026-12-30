@@ -160,6 +160,18 @@ fn insert(ctx: &mut Ctx<'_, '_, Ddraw>, surface: Surface) -> Result<u32, End> {
     new_object(ctx, version.interface(), Kind::Surface(Box::new(surface)))
 }
 
+/// 画素のメモリを確保して、持ち主の参照を持つ面を作る。
+///
+/// # 契約
+/// - 拒む: DirectDraw でなければ `End`。場所が尽きれば `Limit`
+/// - 後: まだ連鎖にも組にも入っていない面 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 画素を確保した後で止まる
+fn fresh(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, version: SurfaceVersion) -> Result<Surface, End> {
+    let pixels = backing(ctx, plane)?;
+    let owner = owned_by(ctx, API, this)?;
+    Ok(Surface::new(owner, plan.traits(), plane, Some(pixels), version))
+}
+
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
 ///
 /// # 契約
@@ -173,9 +185,7 @@ fn chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, bac
     let count = backs.checked_add(1).ok_or(state("連鎖の面の数"))?;
     let mut ring = Vec::new();
     for position in 0..count {
-        let pixels = backing(ctx, plane)?;
-        let owner = owned_by(ctx, API, this)?;
-        let mut surface = Surface::new(owner, plan.traits(), plane, Some(pixels), version);
+        let mut surface = fresh(ctx, this, plan, plane, version)?;
         surface.chain = if position == 0 { Chain::Front { next: 0, backs } } else { Chain::Back { next: 0 } };
         surface.caps.caps = Link { caps: surface.caps.caps, position }.link_caps();
         ring.push(root(ctx, this, surface)?);
@@ -214,9 +224,7 @@ fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (le
         }
     }
     attached.extend(sublevels(ctx, this, plan, first, levels)?);
-    let pixels = backing(ctx, plane)?;
-    let owner = owned_by(ctx, API, this)?;
-    let mut surface = Surface::new(owner, plan.traits(), plane, Some(pixels), version);
+    let mut surface = fresh(ctx, this, plan, plane, version)?;
     surface.chain = Chain::Whole { parts: attached };
     let root = root(ctx, this, surface)?;
     renumber(ctx.dll_mut(), root)?;

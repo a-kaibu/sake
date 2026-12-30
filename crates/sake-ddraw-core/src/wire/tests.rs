@@ -119,3 +119,14 @@ proptest! {
         round_trips::<ColorKey>(&bytes, short)?;
     }
 }
+
+proptest! {
+    #[test]
+    fn ddraw_formats_differ_only_by_size(size in any::<u32>(), flags in any::<u32>(), bits in any::<u32>(), other in any::<u32>()) {
+        let format = PixelFormat { flags, bits, ..PixelFormat::default() };
+        let resized = format.same(&PixelFormat { size, ..format });
+        prop_assert!(resized);
+        let rebitted = format.same(&PixelFormat { bits: other, ..format });
+        prop_assert_eq!(rebitted, bits == other);
+    }
+}

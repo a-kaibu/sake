@@ -54,4 +54,11 @@ proptest! {
         prop_assert_eq!(desc.flags & DDSD_HEIGHT == 0, surface.is(DDSCAPS_EXECUTEBUFFER));
         prop_assert_ne!(desc.flags & DDSD_PITCH != 0, desc.flags & DDSD_LINEARSIZE != 0);
     }
+
+    #[test]
+    fn ddraw_rewrites_count_up(mut surface in surface(), uniqueness in any::<u32>()) {
+        surface.uniqueness = uniqueness;
+        surface.rewritten();
+        prop_assert_eq!(surface.uniqueness, uniqueness.wrapping_add(1));
+    }
 }
