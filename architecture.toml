@@ -265,7 +265,7 @@ process_globals = []
 
 [component.sake-d3d12-core]
 about = "Direct3D 12 の処理の関数と状態。実行の文脈を知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-shader", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-shader", "sake-hlsl", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
