@@ -12,7 +12,9 @@ use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use crate::Msacm32;
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
-use crate::{details, driver, metrics, stream, tags};
+use crate::{details, driver, metrics, stream};
+use sake_msacm32_core::describe::driver::converted as described;
+use sake_msacm32_core::describe::tag::converted as tagged;
 use sake::win::state;
 use super::*;
 
@@ -55,12 +57,12 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             let Operation::Details { local, out, size, kind, .. } = operation else { return Err(state("説明を聞かない手順")) };
             let support = word(&block, SUPPORT_AT) | local;
             let block = with_word(with_word(block, SUPPORT_AT, support), 0, size);
-            let told = details::converted(ctx, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
+            let told = described(ctx.view().core.code_page, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
             return details::hand(ctx, api, out, told, size, kind);
         }
         Done::Tagged(block) => {
             let Operation::Tag { out, kind, .. } = operation else { return Err(state("種類を聞かない手順")) };
-            let told = tags::converted(ctx, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
+            let told = tagged(ctx.view().core.code_page, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
             abi::write_bytes(ctx.process(), ctx.env(), Va::new(out.wrapping_add(4)), &told).or_unsupported(api, Msacm32Case::UnwritableOut)?;
             NOERROR
         }

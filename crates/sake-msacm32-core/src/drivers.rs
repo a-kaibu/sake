@@ -22,15 +22,6 @@ pub const OPEN_QUERY: u32 = 1;
 /// ACMDRIVERDETAILS_SUPPORTF_LOCAL。
 pub const LOCAL: u32 = 0x4000_0000;
 
-/// 構造体の文字列の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Text {
-    /// 既定の ANSI のコードページ。
-    Ansi,
-    /// UTF-16。
-    Wide,
-}
-
 /// acmStreamOpen の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct OpenArgs {

@@ -4,7 +4,8 @@ use sake_save::Save;
 
 use super::flow::{Beginning, StreamHead};
 use super::manage::Suggestion;
-use super::{OpenArgs, Refreshed, Text};
+use super::{OpenArgs, Refreshed};
+use crate::describe::Text;
 use crate::script::Whom;
 use crate::state::{Begun, Buffers};
 
