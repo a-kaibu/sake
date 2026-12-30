@@ -224,7 +224,13 @@ void entry(void) {
     name_next(1, "bar");
     bar = CreateWindowExA(0, "SakeOwnerButton", "bar", 0x46000000u, BAR.x, BAR.y, BAR.cx, BAR.cy, owner, (HMENU)7, module, NULL);
     drain();
+    /* 実際のマウスの場所はこのボタンの描画・フォーカスの試験には含めない。owner の離脱も同じ。 */
+    incidental_nc_leave = owner;
+    if (unlogged_nc_leave(owner, WM_NCMOUSELEAVE, 0, 0)) ExitProcess(97);
     on_screen = 1;
+    if (!unlogged_nc_leave(owner, WM_NCMOUSELEAVE, 0, 0) || unlogged_nc_leave(bar, WM_NCMOUSELEAVE, 0, 0)
+        || unlogged_nc_leave(owner, WM_NCMOUSELEAVE, 1, 0) || unlogged_nc_leave(owner, WM_NCMOUSELEAVE, 0, 1)
+        || unlogged_nc_leave(owner, WM_MOUSEMOVE, 0, 0)) ExitProcess(97);
     logging = 1;
     call_begin("button");
     button = CreateWindowExA(0, "BUTTON", "", 0x5000000Bu, 10, 3, 36, 26, bar, (HMENU)8, module, NULL);
