@@ -6,7 +6,8 @@ use sake_geom::Rect;
 use sake_host::screen::Screen;
 use sake_kernel32_core::codepage::CodePage;
 use sake_text::Wide;
-use sake_winapi::args::{Hwnd, Number};
+use sake_winapi::args::{FromArg, Hwnd};
+use sake_winapi::portable::MessageLparam;
 use sake_winapi::step::{Operation, Step};
 
 use super::{Act, EndDialog, Ending, Session};
@@ -83,7 +84,7 @@ proptest! {
         for value in [first, second] {
             let ending = Ending { session: &mut session, code_page: CodePage::Western };
             // 見えないダイアログはフォーカスを持たず、持ち主へ活性を返さないので、止まらずに列を作る。
-            let Step::Ask(sequence, _) = EndDialog::start(ending, (dialog, Number(value))).unwrap() else {
+            let Step::Ask(sequence, _) = EndDialog::start(ending, (dialog, MessageLparam::from_arg(value))).unwrap() else {
                 return Err(TestCaseError::fail("列を頼まない"));
             };
             enables.push(sequence.acts.contains(&Act::Undisable(owner)));
