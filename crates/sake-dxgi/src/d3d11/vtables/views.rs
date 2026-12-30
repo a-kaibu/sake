@@ -14,7 +14,7 @@ pub static ID3D11SHADERRESOURCEVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11ShaderResourceView::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11ShaderResourceView::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11ShaderResourceView::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView::GetDesc", narrow pure(described) view_desc)),
     ],
 };
 
@@ -31,8 +31,8 @@ pub static ID3D11SHADERRESOURCEVIEW1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDesc", view_desc)),
-        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDesc1", view_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDesc", narrow pure(described) view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDesc1", narrow pure(described) view_desc1)),
     ],
 };
 
@@ -49,7 +49,7 @@ pub static ID3D11RENDERTARGETVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11RenderTargetView::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView::GetDesc", narrow pure(described) view_desc)),
     ],
 };
 
@@ -66,8 +66,8 @@ pub static ID3D11RENDERTARGETVIEW1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDesc", view_desc)),
-        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDesc1", view_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDesc", narrow pure(described) view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDesc1", narrow pure(described) view_desc1)),
     ],
 };
 
@@ -84,7 +84,7 @@ pub static ID3D11DEPTHSTENCILVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DepthStencilView::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11DepthStencilView::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11DepthStencilView::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11DepthStencilView::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11DepthStencilView::GetDesc", narrow pure(described) view_desc)),
     ],
 };
 
@@ -101,7 +101,7 @@ pub static ID3D11UNORDEREDACCESSVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView::GetDesc", narrow pure(described) view_desc)),
     ],
 };
 
@@ -118,7 +118,7 @@ pub static ID3D11UNORDEREDACCESSVIEW1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetResource", get_resource)),
-        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDesc", view_desc)),
-        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDesc1", view_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDesc", narrow pure(described) view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11UnorderedAccessView1::GetDesc1", narrow pure(described) view_desc1)),
     ],
 };
