@@ -29,7 +29,7 @@ impl Surfaces<'_> {
     ///
     /// DirectDraw のオブジェクトでないか書けない出力先なら扱わない使い方。参照の数があふれれば上限。
     pub fn lend(&mut self, out: Va, object: ComObject) -> Result<(), Halt> {
-        self.table.retain(object.0, 1)?;
+        self.table.retain(object, 1)?;
         self.put(out, &object.0.to_le_bytes())
     }
 
@@ -137,8 +137,8 @@ impl Table {
     /// # Errors
     ///
     /// DirectDraw のオブジェクトでなければ扱わない使い方。参照の数があふれれば上限。
-    pub fn retain(&mut self, this: u32, count: u32) -> Result<u32, Halt> {
-        let at = self.counted(this);
+    pub fn retain(&mut self, this: ComObject, count: u32) -> Result<u32, Halt> {
+        let at = self.counted(this.0);
         let Some(object) = self.objects.get_mut(&at) else { return Err(Halt::Refused(DdrawCase::NotDirectDrawObject.into())) };
         object.refs = sizes::lent(Refs(object.refs), count).ok_or(Halt::Exhausted(Resource::Objects))?;
         Ok(object.refs)
@@ -187,3 +187,5 @@ impl Table {
 
 #[cfg(test)]
 pub(crate) mod bench;
+#[cfg(test)]
+mod tests;

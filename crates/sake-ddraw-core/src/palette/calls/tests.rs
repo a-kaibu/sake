@@ -22,6 +22,8 @@ proptest! {
         let (mut table, mut memory) = (table(Kind::Palette(palette())), memory());
         let got = run(&mut table, &mut memory, |s| get_entries(s, (THIS, Flags(flags), Index(first), DataLength(count), OUT))).unwrap();
         let inside = flags == 0 && count > 0 && first.saturating_add(count) <= 256;
+        let range = entry_range(&mut table, (THIS, Flags(flags), Index(first), DataLength(count))).unwrap();
+        prop_assert_eq!(range.map(|range| range.len()), inside.then(|| usize::try_from(count).unwrap()));
         prop_assert_eq!(got.value, if inside { DD_OK } else { DDERR_INVALIDPARAMS });
         if inside {
             prop_assert_eq!(word(&mut memory, OUT), first);
