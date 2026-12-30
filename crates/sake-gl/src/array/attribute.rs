@@ -22,7 +22,7 @@ impl Attribute {
 
     /// 要素のバイト `bytes` の値。無い成分は (0, 0, 0, 1) のもの。
     fn values(&self, bytes: &[u8]) -> [f32; 4] {
-        let reading = if self.normalized { Reading::Color } else { Reading::Number };
+        let reading = if self.normalized { Reading::Unit } else { Reading::Number };
         let mut values = crate::state::FIRST_COORDS;
         for (value, part) in values.iter_mut().zip(bytes.chunks(crate::number::index(self.track.kind.size()))) {
             let mut word = [0; 8];
