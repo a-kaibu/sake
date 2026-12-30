@@ -7,19 +7,19 @@ use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::sizes::identity_ramp;
 use sake_d3d9_core::d3d9::device::Device;
 use sake::guest::Va;
-use sake::win::args::{Bool32, ComObject, Flags, Index, ValueType};
+use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
 use sake_ordered::BTreeMap;
 
 use super::adapter::TABLES;
 use super::chain::{build_chain, hand_made, settle};
-use super::object::counts::{give, pin, retain};
+use super::object::counts::{pin, retain};
 use super::depth::automatic_depth;
-use super::image::{get_words, put_words};
+use super::image::get_words;
 use super::object::Kind;
 use sake_d3d9_core::d3d9::present::{FLIP, Present};
 use super::state::State;
-use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
+use super::D3d9;
 use sake_d3d9_core::d3d9::reset::used_interval_one;
 use sake::end::End;
 use sake::win::Reply;
@@ -28,7 +28,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
-pub(super) use sake_d3d9_core::d3d9::image::{TARGETS, USAGE_RENDERTARGET};
+pub(super) use sake_d3d9_core::d3d9::image::USAGE_RENDERTARGET;
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;
 
@@ -70,127 +70,4 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let again = std::mem::replace(&mut ctx.dll_mut().device_made, true);
     ctx.set_last_error(if again && settled.interval != INTERVAL_ONE { WinError::ACCESS_DENIED } else { WinError::SUCCESS })?;
     hand_made(ctx, API, (present, &settled), (out, made))
-}
-
-/// IDirect3DDevice9::ShowCursor — 印の絵を決めていない装置の印は、いつも隠れている。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: 前に見えていたかの 0 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Bool32)) -> Result<Reply, End>)]
-pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d9>, (this, _show): (ComObject, Bool32)) -> Result<Reply, End> {
-    ctx.dll().device("IDirect3DDevice9::ShowCursor", this.0)?;
-    Ok(Reply::Return(0))
-}
-
-/// IDirect3DDevice9::SetDialogBoxMode — 窓の装置の画面には GDI のダイアログがいつも出るので、答えだけが変わる。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: [`dialog_answer`] の答え。最後のエラーは変わらない @test(sake::guests d3d9pal::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Bool32)) -> Result<Reply, End>)]
-pub(super) fn set_dialog_box_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, _): (ComObject, Bool32)) -> Result<Reply, End> {
-    Ok(Reply::Return(dialog_answer(ctx.dll().device("IDirect3DDevice9::SetDialogBoxMode", this.0)?.state.scene)))
-}
-
-/// 場面の中 (`scene`) か外での SetDialogBoxMode の答え。裏の面の形式・表への出し方・Lock できる旗には依らない。
-///
-/// # 契約
-/// - 後: 場面の中なら INVALIDCALL、外なら D3D_OK @kani(d3d9_dialog_answers) @test(sake::guests d3d9pal::the_default_host_matches_windows)
-#[flux_rs::spec(fn(bool) -> u32{v: v == 0 || v == 0x8876086C})]
-pub(super) const fn dialog_answer(scene: bool) -> u32 {
-    if scene { INVALIDCALL } else { D3D_OK }
-}
-
-/// IDirect3DDevice9::GetDirect3D。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: 作った IDirect3D9 を書き、その参照が一つ増える @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetDirect3D";
-    let factory = ctx.dll().device(API, this.0)?.factory;
-    give(ctx, API, factory, out.get())
-}
-
-/// IDirect3DDevice9::GetDeviceCaps。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: `out` に振る舞いの旗ごとの D3DCAPS9 @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetDeviceCaps";
-    let [_, _, _, behavior] = ctx.dll().device(API, this.0)?.creation;
-    let caps = TABLES.device_caps(behavior).ok_or(unsupported(API, D3d9Case::DeviceBehavior))?;
-    put_words(ctx, API, out.get(), &caps)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice9::GetDisplayMode。
-///
-/// # 契約
-/// - 拒む: 装置でない、0 番でないスワップチェーン、書けない出力先なら `End`
-/// - 後: `out` に今の表示モード @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetDisplayMode";
-    ctx.dll().device(API, this.0)?;
-    if chain.0 != 0 {
-        return Err(unsupported(API, D3d9Case::BackBufferIndex));
-    }
-    put_words(ctx, API, out.get(), &TABLES.display_mode)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice9::GetCreationParameters。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: `out` に CreateDevice のアダプター・装置の種類・窓・振る舞いの旗 @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetCreationParameters";
-    let creation = ctx.dll().device(API, this.0)?.creation;
-    put_words(ctx, API, out.get(), &creation)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice9::GetNumberOfSwapChains — 装置と共に作った一つ。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: 1 @test(sake::guests d3d9init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_number_of_swap_chains(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll().device("IDirect3DDevice9::GetNumberOfSwapChains", this.0)?;
-    Ok(Reply::Return(1))
-}
-
-/// IDirect3DDevice9::GetRenderTarget。
-///
-/// 実機 (guest/d3d9init.golden) は描く先の後に深度の面を並べて持ち、4 番は深度の面を返す。
-///
-/// # 契約
-/// - 拒む: 装置でない、測っていない番号、書けない出力先なら `End`
-/// - 後: 0 番なら描く先、4 番なら深度の面を書いてその参照が一つ増え、1 番から 3 番までは NULL を書いて NOTFOUND @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetRenderTarget";
-    let device = ctx.dll().device(API, this.0)?;
-    match (index.0, device.depth) {
-        (0, _) => {
-            let target = device.target;
-            give(ctx, API, target, out.get())
-        }
-        (TARGETS, Some(depth)) => give(ctx, API, depth, out.get()),
-        (1..TARGETS, _) => {
-            put_words(ctx, API, out.get(), &[0])?;
-            Ok(Reply::Return(NOTFOUND))
-        }
-        (TARGETS.., _) => Err(unsupported(API, D3d9Case::TargetIndex)),
-    }
 }

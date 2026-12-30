@@ -52,6 +52,11 @@ impl Arrays {
         self.attributes.get_mut(crate::number::index(index)).ok_or(GlError::InvalidValue)
     }
 
+    /// 番号 `index` の属性の配列の今の姿。番号が [`MOST_ATTRIBUTES`] 以上は [`GlError::InvalidValue`]。
+    pub(crate) fn asked(&self, index: u32) -> Result<Attribute, GlError> {
+        self.attributes.get(crate::number::index(index)).copied().ok_or(GlError::InvalidValue)
+    }
+
     /// 属性の配列の並びを覚える (glVertexAttribPointer)。
     ///
     /// # 契約
