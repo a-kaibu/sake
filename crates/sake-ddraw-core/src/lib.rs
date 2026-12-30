@@ -9,8 +9,11 @@ extern crate flux_core;
 
 pub mod attach;
 pub mod blt;
+pub mod borrow;
 pub mod buffers;
 pub mod caps;
+pub mod cases;
+pub mod codes;
 pub mod cover;
 pub mod creation;
 pub mod depth;
