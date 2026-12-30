@@ -10,10 +10,9 @@ use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use sake_gdi32_core::pixels;
 use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, poly_polyline, pat_blt, pixelwise, clipping};
 use sake_gdi32_core::{clipping, objects::Deletion};
-use sake_gdi32_core::colortable;
+use sake_gdi32_core::{colortable, pixels};
 use self::colors::color_tables;
 
 mod colors;
