@@ -35,7 +35,7 @@ pub struct Counting<'a> {
 /// # 契約
 /// - 後: 初めの問い合わせで、装置を開いたことが無ければ真。以後は偽 @kani(winmm_first_count) @test(prop_only_the_first_count_clears_the_error)
 #[flux_rs::spec(fn(&mut bool, u32) -> bool)]
-const fn first_count(counted: &mut bool, next: u32) -> bool {
+pub(crate) const fn first_count(counted: &mut bool, next: u32) -> bool {
     !core::mem::replace(counted, true) && next == 0
 }
 

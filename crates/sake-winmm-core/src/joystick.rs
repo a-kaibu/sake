@@ -4,6 +4,7 @@
 //! SDL 1.2 の SDL_SYS_JoystickInit は番号ごとに joyGetPosEx を呼び、成功した番号だけ数える。
 
 use sake_winapi::args::{DataLength, DeviceNumber};
+use sake_winapi::portable::SizeT;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -50,8 +51,8 @@ pub const fn joy_get_pos_ex((): (), (_id, _info): (DeviceNumber, Va)) -> Result<
 /// # Errors
 ///
 /// 埋められなければ [`Halt::Fault`]。
-pub fn joy_get_dev_caps_a(mut guest: Guest<'_>, (id, caps, size): (DeviceNumber, Va, DataLength)) -> Result<Answer, Halt> {
-    if id.0 >= DEVICES {
+pub fn joy_get_dev_caps_a(mut guest: Guest<'_>, (id, caps, size): (SizeT, Va, DataLength)) -> Result<Answer, Halt> {
+    if id.0 >= u64::from(DEVICES) {
         return Ok(Answer::new(MMSYSERR_NODRIVER));
     }
     if size.0 == JOYCAPS_SIZE {

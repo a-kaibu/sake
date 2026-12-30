@@ -44,47 +44,13 @@ pub(crate) static APIS: [Api; 11] = [
     api!(Gdi32, "GetMetaFileBitsEx", get_meta_file_bits_ex),
 ];
 
-pub use sake_gdi32_core::metafile::Format;
+pub use sake_gdi32_core::metafile::{Format, Recording};
 
 /// 閉じる関数の名前。
 const fn closing(format: Format) -> &'static str {
     match format {
         Format::Windows => "CloseMetaFile",
         Format::Enhanced => "CloseEnhMetaFile",
-    }
-}
-
-/// 開いているメタファイルの DC の中身。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Recording {
-    /// CreateMetaFile の DC。
-    Windows(Drawing),
-    /// CreateEnhMetaFile の DC。
-    Enhanced(Drawing, Heading),
-}
-
-impl Recording {
-    /// 形。
-    pub(crate) const fn format(&self) -> Format {
-        match self {
-            Recording::Windows(_) => Format::Windows,
-            Recording::Enhanced(..) => Format::Enhanced,
-        }
-    }
-
-    /// 記録。
-    const fn drawing_mut(&mut self) -> &mut Drawing {
-        match self {
-            Recording::Windows(drawing) | Recording::Enhanced(drawing, _) => drawing,
-        }
-    }
-
-    /// 閉じてできるバイト列。
-    fn bytes(&self) -> Vec<u8> {
-        match self {
-            Recording::Windows(drawing) => drawing.windows_bytes(),
-            Recording::Enhanced(drawing, heading) => drawing.enhanced_bytes(heading),
-        }
     }
 }
 
@@ -98,7 +64,7 @@ pub struct Metafile {
 }
 
 /// ハンドル `handle` がメタファイルの DC なら、その中身。
-fn recording_mut(gdi: &mut Gdi, handle: u32) -> Option<&mut Recording> {
+pub(crate) fn recording_mut(gdi: &mut Gdi, handle: u32) -> Option<&mut Recording> {
     match gdi.get_mut(Hgdi(handle)) {
         Some(Object::MetaDc(recording)) => Some(recording),
         _ => None,
@@ -461,19 +427,6 @@ fn get_enh_meta_file_header(ctx: &mut Ctx<'_, '_, Gdi>, (handle, size, out): (Hg
     Ok(Reply::after(ctx.write_or_raise(out, &header)?, Reply::Return(length)))
 }
 
-/// MoveToEx をメタファイルの DC に記録する。前の位置は EMF だけが返す。
-pub(crate) fn move_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>, old: Va) -> Result<Reply, End> {
-    let Some(recording) = recording_mut(ctx.dll_mut(), dc) else {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    };
-    let format = recording.format();
-    let previous = recording.drawing_mut().move_to(to);
-    if format == Format::Windows || old.get() == 0 {
-        return Ok(Reply::Return(TRUE));
-    }
-    Ok(Reply::after(ctx.write_or_raise(old, &crate::attrs::point_bytes(previous))?, Reply::Return(TRUE)))
-}
-
 /// LineTo をメタファイルの DC に記録する。
 pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>) -> Result<Reply, End> {
     let Some(recording) = recording_mut(ctx.dll_mut(), dc) else {
@@ -481,18 +434,4 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>) -> Re
     };
     recording.drawing_mut().line_to(to);
     Ok(Reply::Return(TRUE))
-}
-
-/// GetCurrentPositionEx のメタファイルの DC の答え: WMF は ERROR_INVALID_PARAMETER、EMF は位置。
-pub(crate) fn current_position(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, out: Va) -> Result<Reply, End> {
-    const API: &str = "GetCurrentPositionEx";
-    let position = match recording_mut(ctx.dll_mut(), dc) {
-        Some(Recording::Windows(_)) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
-        Some(Recording::Enhanced(drawing, _)) => drawing.position(),
-        None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
-    };
-    if out.get() == 0 {
-        return Err(unsupported(API, Gdi32Case::NullOut));
-    }
-    Ok(Reply::after(ctx.write_or_raise(out, &crate::attrs::point_bytes(position))?, Reply::Return(TRUE)))
 }

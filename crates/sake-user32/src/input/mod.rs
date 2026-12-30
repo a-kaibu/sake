@@ -131,7 +131,7 @@ pub struct Desktop {
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
     /// 持ち主ごとの、最後に活性だった持たれるウィンドウ (GetLastActivePopup が読む)。
-    pub popups: crate::threadinfo::Popups,
+    pub popups: sake_user32_core::lastpopup::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
     /// 最上位のウィンドウの全ての重なりの順。
@@ -222,7 +222,7 @@ impl Desktop {
             scans: scans::Scans::default(),
             pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
-            popups: crate::threadinfo::Popups::default(),
+            popups: sake_user32_core::lastpopup::Popups::default(),
             last_active: None,
             stack: super::stacking::Stack::default(),
             front: None,

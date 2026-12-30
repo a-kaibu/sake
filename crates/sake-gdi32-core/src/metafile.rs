@@ -6,8 +6,10 @@
 //! (0, 0, -1, -1)。CreateEnhMetaFile に枠を渡せば、枠はそれ。
 
 pub mod format;
+mod recording;
 
 pub use format::Format;
+pub use recording::Recording;
 
 use sake_geom::{Point, Rect, Size};
 use sake_num::{Absent, Clamped, OrAbsent as _};

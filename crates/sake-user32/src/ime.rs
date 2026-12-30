@@ -22,7 +22,8 @@ use sake::win::Reply;
 use sake::run::CodePage;
 use sake::win::api::{Api, FALSE, unsupported};
 use crate::cases::User32Case;
-use sake_user32_core::ask::AskCase;
+use sake_user32_core::imestatus::winnls_get_enable_status;
+use sake_kernel32_core::codepage::CodePage as AnsiPage;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_SETCONTEXT};
@@ -31,7 +32,7 @@ use crate::{Hwnd, User};
 /// IME の入り切りの関数。
 pub static APIS: [Api; 2] = [
     row!(User32, "WINNLSEnableIME", winnls_enable_ime),
-    row!(User32, "WINNLSGetEnableStatus", portable winnls_get_enable_status),
+    row!(User32, "WINNLSGetEnableStatus", pure(code_page) winnls_get_enable_status),
 ];
 
 /// WINNLSEnableIME の引数のウィンドウ。
@@ -71,19 +72,6 @@ pub(crate) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> 
         (Named::Missing, _) if !windows => Err(User32Case::ImeWindowlessThread),
         (Named::Null | Named::Missing, _) => Ok(Switch::Silent),
         (Named::Foreign, _) => Err(User32Case::ImeOtherThreadsWindow),
-    }
-}
-
-/// `WINNLSGetEnableStatus(ウィンドウ)`。
-///
-/// # 契約
-/// - 拒む: 932 の設定は `End` (答えを測っていない)
-/// - 後: 1252 なら ERROR_CALL_NOT_IMPLEMENTED で FALSE @test(sake::guests hookw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn winnls_get_enable_status(ctx: &mut Ctx<'_, '_, User>, (_,): (Hwnd,)) -> Result<Reply, End> {
-    match ctx.core().code_page {
-        CodePage::Western => ctx.fail(WinError::CALL_NOT_IMPLEMENTED, FALSE),
-        CodePage::Japanese => Err(unsupported("WINNLSGetEnableStatus", AskCase::ImeStatusJapanese)),
     }
 }
 
@@ -145,4 +133,10 @@ impl User {
     pub(super) fn ime_detached(&self, hwnd: Hwnd) -> bool {
         self.ime_contexts.get(&hwnd) == Some(&0)
     }
+}
+
+/// WINNLSGetEnableStatus の借りる状態。
+fn code_page(ctx: &mut Ctx<'_, '_, User>) -> AnsiPage {
+    let (_, _, core, _) = ctx.layers();
+    core.code_page
 }
