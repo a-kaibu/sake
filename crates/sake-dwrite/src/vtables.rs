@@ -16,7 +16,8 @@ use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, g
 use sake_dwrite_core::touching::Touching;
 use sake_dwrite_core::format::{GetFontCollection, GetTrimming, SetTrimming, get_font_fallback, get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
 use super::text::{formats, memory};
-use super::textlayout::{create_gdi_compatible_text_layout, create_text_layout};
+use super::textlayout::made_layouts;
+use sake_dwrite_core::factory::layouts::{CreateGdiCompatibleTextLayout, CreateTextLayout};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -43,8 +44,8 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", step(system) CreateTextFormat)),
         Slot::Missing("IDWriteFactory::CreateTypography"),
         Slot::Missing("IDWriteFactory::GetGdiInterop"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", portable create_text_layout)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", portable create_gdi_compatible_text_layout)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", step(made_layouts) CreateTextLayout)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", step(made_layouts) CreateGdiCompatibleTextLayout)),
         Slot::Missing("IDWriteFactory::CreateEllipsisTrimmingSign"),
         Slot::Missing("IDWriteFactory::CreateTextAnalyzer"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateNumberSubstitution", step(makers) CreateNumberSubstitution)),

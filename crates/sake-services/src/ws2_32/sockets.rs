@@ -31,7 +31,7 @@ pub static APIS: [Api; 12] = [
 ];
 
 /// ソケットの状態と、ゲストのメモリを借りる。
-fn lent<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> (Winsock<'a>, &'a mut Deeds, Guest<'a>) {
+pub(super) fn lent<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> (Winsock<'a>, &'a mut Deeds, Guest<'a>) {
     let process = ctx.process();
     let (ws2, net, core, env) = ctx.surroundings();
     let winsock = Winsock { started: ws2.started, table: &mut ws2.sockets, handles: &mut core.handles, machine: &mut net.machine, process };

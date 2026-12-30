@@ -264,22 +264,8 @@ pub(super) fn system_color(index: u8) -> u32 {
     sake_user32::syscolor::system_color(index).colorref()
 }
 
-/// `InitCommonControlsEx` で登録した種類 (ICC_* のビット。user32 のクラスの登録)。
-///
-/// # 契約
-/// - 後: 登録した種類の和 @test(sake::guests commctl::the_default_host_matches_windows)
-pub(super) const fn registered(ctx: &Ctx<'_, '_, Comctl32>) -> u32 {
-    ctx.under().user.local.common_controls
-}
-
-/// 種類 `classes` (ICC_* のビット) のクラスを user32 に登録する。
-///
-/// # 契約
-/// - 後: 登録した種類は `classes` @test(sake::guests sysclass::the_default_host_matches_windows)
-pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
-    let desk = ctx.under_mut();
-    desk.user.local.common_controls = classes;
-}
+/// 状態もメモリも使わない関数の借りるもの。
+pub(super) const fn stateless(_: &mut Ctx<'_, '_, Comctl32>) {}
 
 /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか (kernel32)。
 ///

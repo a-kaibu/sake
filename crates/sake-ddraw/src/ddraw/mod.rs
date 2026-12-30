@@ -7,8 +7,9 @@
 
 mod held;
 mod planes;
-pub(crate) use held::{Early, Device7, VertexBuffer7, VertexBufferVersion, Device, Backing};
-pub(crate) use planes::{Chain, Held, Surface, Entries, Palette, ClipList, Clipper};
+pub(crate) use held::{Early, Device7, VertexBuffer7, VertexBufferVersion, Device};
+pub(crate) use planes::Surface;
+pub(crate) use sake_ddraw_core::planes::{Backing, Chain, ClipList, Clipper, Entries, Held, Owner, Palette};
 
 pub mod cases;
 mod classes;
@@ -38,7 +39,6 @@ mod tex;
 mod transfer;
 pub mod vtables;
 
-use sake_ddraw_core::palette;
 use sake_user32::desk::Desk;
 use sake_ddraw_core::devices::{DeviceFace, Edition};
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
@@ -46,7 +46,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use self::attach::{Links, Role};
-use sake_raster::surface::plane::{Format, Plane, Rect};
+use sake_raster::surface::plane::{Format, Plane};
 use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
 use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
@@ -141,25 +141,6 @@ impl Kind {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } | Self::MaterialFace { core } => Some(*core),
             Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) | Self::ExecuteBuffer(_) => None,
         }
-    }
-}
-
-/// 作った DirectDraw への参照。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Owner {
-    /// 作った DirectDraw のインターフェイス。
-    pub(crate) face: u32,
-    /// `face` に持つ参照の数。
-    pub(crate) refs: u32,
-}
-
-impl Owner {
-    /// 作った DirectDraw の参照を持たない面の持ち主 (DuplicateSurface の写し、ミップマップの段とキューブの面、試しに作る面)。
-    ///
-    /// # 契約
-    /// - 後: `face` に持つ参照は 0 で、面が消えても本体の参照の数は変わらない @kani(ddraw_copies_hold_nothing) @test(sake::guests ddhold::any_working_host_matches_windows)
-    pub(super) const fn borrowed(face: u32) -> Self {
-        Self { face, refs: 0 }
     }
 }
 
