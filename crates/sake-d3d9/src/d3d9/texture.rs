@@ -8,43 +8,35 @@
 
 use sake_d3d9_core::d3d9::bits::Mip;
 use sake_raster::geom::Size;
-use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
-use std::rc::Rc;
 
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
-use sake_d3d9_core::d3d9::layout::{Faces, Step};
+use sake_d3d9_core::d3d9::layout::Faces;
 use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
 use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
 use super::object::{Kind, Surface, VolumeLevel, give_child, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_d3d9_core::common::Dirty;
-use sake_d3d9_core::d3d9::surface::Cuboid;
-use sake_raster::geom::Rect;
 use sake::win::state;
 
 #[cfg(test)]
 mod tests;
 
-mod types;
 mod create;
 
-pub(in crate::d3d9) use types::*;
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::texture::{Form, Place, Request, Texture};
 pub(in crate::d3d9) use create::*;
 
 /// D3DUSAGE_AUTOGENMIPMAP。
 pub(super) const USAGE_AUTOGEN: u32 = 0x400;
 /// 段を自動で作る描く先。
 const AUTOGEN_TARGET: u32 = USAGE_AUTOGEN | USAGE_RENDERTARGET;
-/// D3DTEXF_LINEAR。
-const LINEAR: u32 = 2;
 /// D3DUSAGE_DYNAMIC。
 pub(super) const USAGE_DYNAMIC: u32 = 0x200;
 /// D3DUSAGE_DYNAMIC と D3DUSAGE_RENDERTARGET の組。

@@ -1,39 +1,30 @@
 //! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
 use sake_d3d9_core::d3d9::sizes::Array;
-use sake_save::Save;
 use std::rc::Rc;
 
 use sake_d3d9_core::d3d9::bits::{A1R5G5B5, A8R8G8B8, R5G6B5, X1R5G5B5, X8R8G8B8, lock_part};
 use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
 use sake_gdi32::surface::{Depth, Layout};
-use sake_gdi32::{Dib, Lent};
+use sake_gdi32::Dib;
 use sake_raster::fixed3d::Format;
 use sake_raster::geom::{Rect, Size};
-use sake_raster::drawing::Drawing;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
+pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels};
 
 mod types;
 
 pub(in crate::d3d9) use types::*;
 
-/// D3DPOOL_DEFAULT。
-pub(super) const POOL_DEFAULT: u32 = 0;
-/// D3DPOOL_MANAGED。
-pub(super) const POOL_MANAGED: u32 = 1;
-/// D3DPOOL_SYSTEMMEM。
-pub(super) const POOL_SYSTEMMEM: u32 = 2;
-/// D3DPOOL_SCRATCH。
-pub(super) const POOL_SCRATCH: u32 = 3;
 
 /// D3DLOCK_READONLY。
 pub(super) const LOCK_READONLY: u32 = 0x10;
@@ -256,4 +247,13 @@ pub(super) fn copy_to_memory(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, tar
         return Err(unsupported(api, D3d9Case::CopyShape));
     };
     abi::write_bytes(process, env, base, &drawing.pixels()).or_unsupported(api, D3d9Case::UnwritableOut)
+}
+
+/// CPU が Lock できない色の面 (画素は 0)。
+///
+/// # 契約
+/// - 拒む: 面の大きさを扱えなければ `End`
+/// - 後: [`Image::hosted`] の面 @test(sake::guests d3d9chain::the_default_host_matches_windows)
+pub(super) fn hosted(shape: Shape) -> Result<Image, End> {
+    Image::hosted(shape).ok_or(state("CPU が Lock できない面の大きさ"))
 }
