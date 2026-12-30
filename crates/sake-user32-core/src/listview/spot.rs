@@ -87,3 +87,50 @@ pub fn touch(part: Option<Part>, full: bool, x: i32, widths: &[Width]) -> Touch 
     };
     Touch { flags, on_item: true }
 }
+
+/// 当たり判定の一覧。
+#[derive(Clone, Copy, Debug)]
+pub struct Probed {
+    /// 行全体を選ぶか。
+    pub full: bool,
+    /// 小さい像があるか。
+    pub icon: bool,
+    /// 見出しの高さ。
+    pub header: u32,
+}
+
+/// LVM_HITTEST の点を受けられるか。
+///
+/// # 契約
+/// - 拒む: 像の無い行全体の選びと、見出しの上の点は測っていないので `ListItemForm` @test(only_measured_points_are_probed)
+pub fn probeable(Probed { full, icon, header }: Probed, y: i32) -> Result<(), User32Case> {
+    if full && !icon {
+        return Err(User32Case::ListItemForm);
+    }
+    if u32::try_from(y).is_ok_and(|y| y < header) {
+        return Err(User32Case::ListItemForm);
+    }
+    Ok(())
+}
+
+/// 押した所を項目に当てられるか。
+///
+/// # 契約
+/// - 拒む: 像か行全体の選びのある一覧は `UnmeasuredControlStyle` @test(only_measured_points_are_probed)
+pub const fn clickable(Probed { full, icon, .. }: Probed) -> Result<(), User32Case> {
+    if icon || full {
+        return Err(User32Case::UnmeasuredControlStyle);
+    }
+    Ok(())
+}
+
+/// WM_SETFONT を受けられるか。
+///
+/// # 契約
+/// - 拒む: 見出しか像のある一覧の行は測っていないので `UnmeasuredControlStyle` @test(only_measured_points_are_probed)
+pub const fn fontable(Probed { icon, header, .. }: Probed) -> Result<(), User32Case> {
+    if header != 0 || icon {
+        return Err(User32Case::UnmeasuredControlStyle);
+    }
+    Ok(())
+}
