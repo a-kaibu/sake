@@ -1284,7 +1284,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 209
+calculations = 206
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
