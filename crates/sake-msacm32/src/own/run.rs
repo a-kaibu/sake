@@ -42,7 +42,7 @@ pub struct Job {
 /// - 後: [`advance`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Operation) -> Result<Reply, End>)]
-pub(super) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, operation: Operation) -> Result<Reply, End> {
+pub(crate) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, operation: Operation) -> Result<Reply, End> {
     advance(ctx, Job { operation, past: Vec::new(), memory: Vec::new(), lent: false, departure: None })
 }
 
