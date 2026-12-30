@@ -1,12 +1,10 @@
 //! ハンドルのファイルの種類 (`file_type`) の性質。Windows 実機との照合は guest/fileinfo.c の縦断試験。
 
-use crate::seek::FILE_TYPE_CHAR;
-use crate::seek::FILE_TYPE_PIPE;
-use sake::win::cases::Kernel32Case;
-use sake::win::handles::Object;
-use crate::seek::file_type;
-use sake::win::handles::ThreadRef;
-use sake::host::Stream;
+use sake_core::host::Stream;
+use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::handles::{Object, ThreadRef};
+
+use super::{FILE_TYPE_CHAR, FILE_TYPE_PIPE, file_type};
 
 /// 標準入力は端末、標準出力と標準エラーは流れで、他の DLL のものは断り、残りは種類が無い。
 #[kani::proof]
