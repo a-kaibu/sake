@@ -1,13 +1,18 @@
 //! 試験で共通の、偽のゲストのメモリの読み方。
 
 use std::num::NonZeroU32;
+use std::rc::Rc;
 
 use kome::{InstanceId, ProcessId};
+use sake_image::File;
+use sake_ole32_core::flow::Spot;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
 
+use crate::decoder::state::{Decoding, Scanned, Tap};
 use crate::guestly::Lent;
 use crate::listed::Listed;
+use crate::object::calls::State;
 use crate::source::Objects;
 
 /// ゲストの源。物の番地に表があり、表の番号ごとの呼び先は [`TARGETS`] から。
@@ -22,9 +27,39 @@ pub(crate) fn source_memory() -> BTreeMap<u32, u8> {
     object.chain(table).collect()
 }
 
+/// 1x1 の GIF。
+const GIF: &[u8] = b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;";
+
+/// [`GIF`] を読み終えたデコーダー。
+pub(crate) fn decoding() -> Decoding {
+    Decoding {
+        tap: Tap::Inner(0),
+        base: 0,
+        data: Rc::from(GIF),
+        file: Rc::new(File::read(GIF).unwrap()),
+        left: Spot::At(0),
+        reader: 0,
+        copied: BTreeMap::new(),
+        roomy: false,
+        shrunk: Vec::new(),
+        profiled: false,
+        asked: BTreeMap::new(),
+        handled: false,
+        scanned: Scanned::Upto(1),
+        idat: None,
+        scan: None,
+        animation: None,
+    }
+}
+
 /// 試験のプロセスから見た `memory`。
 pub(crate) fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
     Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
+}
+
+/// 物の表と `memory` を貸す状態。
+pub(crate) fn holding<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
+    State { objects, guest: guest(memory) }
 }
 
 /// 初期化の方法に貸す状態。

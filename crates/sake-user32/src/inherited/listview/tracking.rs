@@ -7,8 +7,9 @@ use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 
-use super::press::Press;
-use super::{Act, state_of, then, API};
+use sake_user32_core::listview::act::Press;
+use sake_user32_core::listview::act::Act;
+use super::{state_of, then, API};
 use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;

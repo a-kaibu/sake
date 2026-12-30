@@ -15,3 +15,4 @@ pub mod format;
 pub mod host;
 pub mod pcm;
 pub mod script;
+pub mod state;

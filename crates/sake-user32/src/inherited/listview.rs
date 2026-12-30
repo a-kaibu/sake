@@ -16,9 +16,8 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, Change, Plan, query, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, query, scroll::RowHeight};
 use sake_gdi32::Hgdi;
-use sake_user32_core::listview::keys::Phase;
 use sake_user32_core::listview::ex::ExChange;
 use crate::{Encoding, User};
 use crate::cases::User32Case;
@@ -48,7 +47,7 @@ mod press;
 mod tracking;
 mod typing;
 
-pub use act::Act;
+pub use sake_user32_core::listview::act::Act;
 pub use images::ImageThen;
 pub(crate) use images::returned as images_returned;
 pub(crate) use act::act;
@@ -128,26 +127,6 @@ const fn notify_from_header(list: &ListView, hwnd: Hwnd, code: u32, item: u32, w
 /// 答えを待つ段。
 const fn then(list: Hwnd, act: Act) -> Step {
     Step::List { list, act, answer: 0 }
-}
-
-/// 状態を変える段。
-const fn commit(list: Hwnd, apply: Change, told: Change) -> Step {
-    then(list, Act::Commit { apply, told })
-}
-
-/// 親に尋ねながら組を順に行う段。
-fn starts(hwnd: Hwnd, plans: Vec<Plan>) -> Vec<Step> {
-    plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })).collect()
-}
-
-/// キーの手順の段。
-const fn step_of(hwnd: Hwnd, phase: Phase) -> Step {
-    match phase {
-        Phase::Change(target) => then(hwnd, Act::Start { plan: Plan { target, release: None }, counts: false }),
-        Phase::Clear => then(hwnd, Act::Clear),
-        Phase::Release { item, then: follow } => then(hwnd, Act::Release { item, then: follow }),
-        Phase::Follow(follow) => then(hwnd, Act::Follow(follow)),
-    }
 }
 
 /// SysListView32 の手続き (sakeuser32.dll の ListViewProc)。

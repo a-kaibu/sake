@@ -49,6 +49,8 @@ pub struct Run {
     pub params: u32,
     /// 設定から読んだ、ガンマ・コントラスト・ClearType の強さ (単精度のビット)・画素の並び・方法。
     pub read: Vec<u32>,
+    /// 書体の模倣 (DWRITE_FONT_SIMULATIONS: 太字は 1、斜体は 2)。
+    pub simulations: u32,
 }
 
 /// 書体の方法を呼んだ後の続き。
@@ -181,7 +183,7 @@ fn begin(writing: &mut Painter<'_>, Given { this, origin, run, brush, measuring 
         .map(|words| words.as_chunks::<2>().0.iter().map(|offset| offset.map(Real::from_bits)).collect());
     let params = writing.painting.drawn(this).ok_or_else(|| refused(D2d1Case::NotObject))?.params;
     let read = Vec::new();
-    let run = Run { target: this, brush, face, origin, em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: right_to_left(level), measuring, params, read };
+    let run = Run { target: this, brush, face, origin, em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: right_to_left(level), measuring, params, read, simulations: 0 };
     loading::tuned(&mut writing.guest, run)
 }
 
@@ -202,7 +204,7 @@ impl Operation for DrawGlyphRun {
     }
 
     /// # 契約
-    /// - 拒む: 方法の失敗、模した形の書体、手元のファイルでない書体
+    /// - 拒む: 方法の失敗、手元のファイルでない書体
     /// - 後: 次の呼び出しか、描く頼み @test(sake_d2d1_core::glyphs::tests::a_run_is_read_and_drawn)
     fn resume(writing: Painter<'_>, next: Waiting, returned: Returned) -> Stepped {
         loading::resume(writing, next, &returned)

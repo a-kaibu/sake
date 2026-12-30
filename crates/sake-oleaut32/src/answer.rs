@@ -14,8 +14,6 @@ pub(super) const S_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_OUTOFMEMORY。
 pub(super) const E_OUTOFMEMORY: u32 = 0x8007_000E;
-/// E_POINTER。
-pub(super) const E_POINTER: u32 = 0x8000_4003;
 /// E_UNEXPECTED (錠の数の端)。
 pub(super) const E_UNEXPECTED: u32 = 0x8000_FFFF;
 /// DISP_E_OVERFLOW。
