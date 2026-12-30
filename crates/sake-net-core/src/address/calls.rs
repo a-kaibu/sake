@@ -51,7 +51,7 @@ pub struct Naming<'a> {
 /// # Errors
 ///
 /// 無い。
-pub fn swap_long((): (), (value,): (HostLong,)) -> Result<Answer, Halt> {
+pub const fn swap_long((): (), (value,): (HostLong,)) -> Result<Answer, Halt> {
     Ok(Answer::new(value.0.swap_bytes()))
 }
 
@@ -60,7 +60,7 @@ pub fn swap_long((): (), (value,): (HostLong,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// 無い。
-pub fn swap_short((): (), (value,): (HostShort,)) -> Result<Answer, Halt> {
+pub const fn swap_short((): (), (value,): (HostShort,)) -> Result<Answer, Halt> {
     Ok(Answer::new(swapped_short(value.0)))
 }
 

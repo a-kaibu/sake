@@ -28,7 +28,7 @@ const fn only_32_bit(api: Api) -> Api {
 }
 
 /// 状態を借りない関数のビュー。
-fn unit(_: &mut Ctx<'_, '_, Ws2_32>) {}
+const fn unit(_: &mut Ctx<'_, '_, Ws2_32>) {}
 
 /// inet_addr が借りるメモリ。
 fn memory<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Guest<'a> {
