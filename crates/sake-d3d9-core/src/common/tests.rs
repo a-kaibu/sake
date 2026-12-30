@@ -3,7 +3,13 @@ use proptest::prelude::*;
 
 use sake_raster::geom::{Point, Rect};
 
-use super::{D3D_OK, Dirty, Identifier, MOREDATA, PARTS, early_answer, identified};
+use core::num::NonZeroU32;
+
+use kome::{InstanceId, ProcessId};
+use sake_ordered::BTreeMap;
+use sake_winapi::guest::{Guest, Va};
+
+use super::{D3D_OK, Dirty, Identifier, MOREDATA, PARTS, Unsized, early_answer, identified, sized};
 
 /// 二つの文字列と、旗の違う行。
 const KNOWN: [Identifier<2>; 3] = [
@@ -13,6 +19,17 @@ const KNOWN: [Identifier<2>; 3] = [
 ];
 
 proptest! {
+    /// 要る大きさは、答えより先に `size` へ書く。
+    #[test]
+    fn the_needed_size_is_written_first(data in prop_oneof![Just(0u32), 1u32..8], room in 0u32..8, len in 0u32..8) {
+        let mut env: BTreeMap<u32, u8> = (0x1000u32..).zip(room.to_le_bytes()).collect();
+        let mut guest = Guest::new(&mut env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+        let size = Va::new(0x1000);
+        prop_assert_eq!(sized(&mut guest, (Va::new(data), size), len), Ok(early_answer(Query { data, room, len })));
+        prop_assert_eq!(guest.read(size).map(u32::from_le_bytes), Ok(len));
+        prop_assert_eq!(sized(&mut guest, (Va::new(data), Va::new(8)), len), Err(Unsized::Unreadable));
+    }
+
     /// 書くのは、出力先があり大きさが足りるときだけ。
     #[test]
     fn data_is_written_only_into_enough_room(data in prop_oneof![Just(0u32), any::<u32>()], room in 0u32..8, len in 0u32..8) {
