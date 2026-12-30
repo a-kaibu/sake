@@ -6,6 +6,7 @@ use super::*;
 use crate::common::lives::{Refused, Remains};
 use crate::common::table::Object;
 use crate::d3d8::fixed::tests::DEVICE;
+use crate::d3d8::switch::ScreenCall;
 
 /// 数えるだけの物。
 struct Plain;
@@ -40,8 +41,17 @@ proptest! {
                 return Err(TestCaseError::fail("消えた装置の区画を返す頼みが要る"));
             };
             let next = Release::<Plain>::resume(Releasable { objects: &mut objects, full: &mut full }, after, ());
-            let asked = matches!(next, Ok(Step::Ask(Leaving::Restore { full, refs: 0 }, _)) if full == restored);
-            prop_assert!(asked);
+            let Ok(Step::Ask(Leaving::Restore { call: ScreenCall::Uncover { window: at, style: 1, ex_style: 2 }, clear }, after)) = next else {
+                return Err(TestCaseError::fail("窓の様式を戻す呼び出しが要る"));
+            };
+            prop_assert_eq!((at, clear), (window, presented));
+            let next = Release::<Plain>::resume(Releasable { objects: &mut objects, full: &mut full }, after, ());
+            let Ok(Step::Ask(Leaving::Restore { call: ScreenCall::Mode { width: 640, height: 480 }, clear: false }, after)) = next else {
+                return Err(TestCaseError::fail("画面の大きさを戻す呼び出しが要る"));
+            };
+            let done = Release::<Plain>::resume(Releasable { objects: &mut objects, full: &mut full }, after, ());
+            let answered = matches!(done, Ok(Step::Done(answer)) if answer.value == 0);
+            prop_assert!(answered);
         }
         let gone = Release::<Plain>::start(Releasable { objects: &mut objects, full: &mut full }, (DEVICE,));
         prop_assert!(matches!(gone, Err(Halt::Refused(_))));

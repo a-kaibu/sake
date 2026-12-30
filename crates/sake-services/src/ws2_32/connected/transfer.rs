@@ -5,19 +5,19 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
-use sake::win::args::{DataLength, Flags, Number, SocketHandle};
+use sake::win::args::{DataLength, Flags, SocketHandle};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::SocketKey;
 use sake::win::state;
 use sake_net_core::inet::Transport;
-use sake_net_core::winsock::stream::{Filling, How, LARGEST};
+use sake_net_core::winsock::stream::{Filling, LARGEST};
 use sake_net_core::winsock::Denied;
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{Opened, error_of, opened, owner, write_name};
+use crate::ws2_32::shared::{opened, owner};
+use sake_net_core::sockets::{Opened, SOCKET_ERROR, error_of_denied as error_of};
 use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::datagram::{self, Receiving, Sending};
-use crate::ws2_32::socket::{SOCKET_ERROR, find};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 use super::{MSG_PEEK, MSG_REFUSED, MSG_WAITALL, failed, nonblocking, succeeded};
 
@@ -143,46 +143,4 @@ pub(super) fn receiving(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, data: Va,
             }
         }
     }
-}
-
-/// `shutdown(ソケット, 向き)`。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ End
-/// - 後: 2 より大きい向きは WSAEINVAL。UDP は向きを閉じて 0 @test(sake::guests winudprules::the_default_host_matches_windows)。TCP はつながっていなければ WSAENOTCONN、他は向きを閉じて 0 @test(sake::guests winstream::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Number)) -> Result<Reply, End>)]
-pub(super) fn shutdown(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, how): (SocketHandle, Number)) -> Result<Reply, End> {
-    let Opened { key, transport, family: _ } = match opened(ctx, "shutdown", socket)? {
-        Ok(opened) => opened,
-        Err(error) => return ctx.fail(error, SOCKET_ERROR),
-    };
-    let Some(how) = How::of(how.0) else { return ctx.fail(WinError::WSA_INVALID, SOCKET_ERROR) };
-    let owner = owner(ctx, key);
-    match transport {
-        Transport::Datagram => ctx.beside().dll_mut().machine.datagram_shutdown(owner, how),
-        Transport::Stream => {
-            if let Err(denied) = ctx.beside().dll_mut().machine.shutdown(owner, how) {
-                return ctx.fail(error_of(denied), SOCKET_ERROR);
-            }
-        }
-    }
-    waits::changed(ctx)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(0))
-}
-
-/// `getpeername(ソケット, 番地, 長さの入れ物)`。
-///
-/// # 契約
-/// - 拒む: 読めないか書けない引数は `Unsupported`。最後のエラーを書けなければ End
-/// - 後: つながっていなければ WSAENOTCONN。他は相手の番地を [`write_name`] で書く @test(sake::guests winstream::the_default_host_matches_windows) @test(sake::guests sockopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn getpeername(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, name, length): (SocketHandle, Va, Va)) -> Result<Reply, End> {
-    let key = match find(ctx, "getpeername", socket.0)? {
-        Ok(key) => key,
-        Err(error) => return ctx.fail(error, SOCKET_ERROR),
-    };
-    let owner = owner(ctx, key);
-    let Some(remote) = ctx.beside().dll().machine.remote(owner) else { return ctx.fail(WinError::WSA_NOT_CONNECTED, SOCKET_ERROR) };
-    write_name(ctx, "getpeername", (name, length), remote)
 }

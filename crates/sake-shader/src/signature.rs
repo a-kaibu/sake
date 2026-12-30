@@ -8,7 +8,7 @@ use super::part::Tag;
 use super::resources::{Name, name};
 
 /// 署名の一つの要素。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Parameter {
     /// 意味の名前。
     pub name: Name,

@@ -1,0 +1,108 @@
+//! ブラシ、レイヤー、ジオメトリ、線の形を作る方法が借りる状態と、物の区画を作る頼みの運び方。
+
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d2d1_core::made::{Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
+use sake_save::Save;
+
+use super::D2d1;
+use super::brush::radial::RadialBrush;
+use super::brush::{Linear, Solid};
+use super::figure::Outline;
+use super::object::{Body, Group, Object, Thing, create};
+use super::path::Path;
+
+impl Resources for D2d1 {
+    fn target_device(&self, at: u32) -> Option<u32> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(device, Thing::Target(_))) => Some(*device),
+            _ => None,
+        }
+    }
+
+    fn bitmap_device(&self, at: u32) -> Option<u32> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(device, Thing::Bitmap(_) | Thing::Shared(_))) => Some(*device),
+            _ => None,
+        }
+    }
+
+    fn collection(&self, at: u32) -> bool {
+        matches!(self.objects.kind_ref(at), Some(Object::Owned(_, Thing::Stops(_))))
+    }
+}
+
+/// 値から装置の物を組む。
+const fn thing(kept: Kept) -> Thing {
+    match kept {
+        Kept::Solid { look, color } => Thing::Solid(Solid { look, color }),
+        Kept::Linear { look, start, end, stops } => Thing::Linear(Linear { look, start, end, stops }),
+        Kept::Radial { look, center, offset, radius, stops } => Thing::Radial(RadialBrush { look, center, offset, radius, stops }),
+        Kept::Bitmap(brush) => Thing::BitmapBrush(brush),
+        Kept::Layer(size) => Thing::Layer(size),
+    }
+}
+
+impl Carry<D2d1> for Keeping {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let address = create(ctx, "ID2D1RenderTarget", Object::Owned(self.device, thing(self.kept)))?;
+        Ok(Carried::Now(address, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("物を作る頼みは後から届かない"))
+    }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Maker)]
+pub(super) fn maker<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Maker<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Maker { resources: dll, guest: Guest::new(env, process) }
+}
+
+impl Factories for D2d1 {
+    fn is_factory(&self, at: u32) -> bool {
+        matches!(self.objects.kind_ref(at), Some(Object::Factory))
+    }
+
+    fn geometry_factory(&self, at: u32) -> Option<u32> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Made(factory, body)) if body.is_geometry() => Some(*factory),
+            _ => None,
+        }
+    }
+}
+
+/// 値から工場の物を組む。
+fn body(shape: Shape) -> Body {
+    match shape {
+        Shape::Rectangle(values) => Body::Rectangle(values),
+        Shape::Rounded(values) => Body::Rounded(values),
+        Shape::Ellipse(values) => Body::Ellipse(values),
+        Shape::Group { mode, sources } => Body::Group(Group { mode, sources }),
+        Shape::Transformed(source, matrix) => Body::Transformed(source, matrix),
+        Shape::Path => Body::Path(Path::New, Outline::empty()),
+        Shape::Stroke(stroke) => Body::Stroke(stroke),
+    }
+}
+
+impl Carry<D2d1> for Building {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let address = create(ctx, "ID2D1Factory", Object::Made(self.factory, body(self.shape)))?;
+        Ok(Carried::Now(address, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("物を作る頼みは後から届かない"))
+    }
+}
+
+#[flux_rs::spec(fn(&mut Ctx<D2d1>) -> Shaper)]
+pub(super) fn shaper<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Shaper<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Shaper { factories: dll, guest: Guest::new(env, process) }
+}

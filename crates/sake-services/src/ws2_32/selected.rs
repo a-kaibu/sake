@@ -1,4 +1,4 @@
-//! `select` と `__WSAFDIsSet`。
+//! `select`。
 //!
 //! 集合の扱いは `sake-net-core` の `winsock::select`、ソケットが読める・書けるかは `winsock::stream` の表で、ここはゲストの
 //! fd_set (数と番号の列) を読んで書き戻す。Windows 実機 (guest/winselect.golden) で測った、残りの規則:
@@ -11,7 +11,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Number, SocketHandle};
+use sake::win::args::Number;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, SocketKey};
@@ -21,19 +21,15 @@ use sake_net_core::winsock::select::{Interest, Listed, SETS, Timeval, deadline};
 use sake_save::Save;
 
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{owner, traits};
+use crate::ws2_32::shared::{find, held, owner, read_set, traits};
+use sake_net_core::sockets::SOCKET_ERROR;
 use crate::ws2_32::cases::Ws2_32Case;
-use crate::ws2_32::socket::{SOCKET_ERROR, find, held};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 
 /// 集合の関数。
-pub static APIS: [Api; 2] = [
-    api!(Ws2_32, "__WSAFDIsSet", is_set),
+pub static APIS: [Api; 1] = [
     api!(Ws2_32, "select", select),
 ];
-
-/// 読む集合の大きさの上限。
-const LARGEST_SET: u32 = 4096;
 
 /// 見ているソケット。
 #[derive(Clone, Copy, Debug, Save)]
@@ -53,37 +49,6 @@ pub(super) struct Selection {
     members: Vec<Member>,
     /// 期限 (ナノ秒)。無ければ待ち続ける。
     until: Option<u64>,
-}
-
-/// fd_set `set` の番号。NULL は無し。
-fn read_set(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, set: Va) -> Result<Vec<u32>, End> {
-    if set.get() == 0 {
-        return Ok(Vec::new());
-    }
-    let process = ctx.core().process;
-    let count = abi::read_value::<u32>(process, ctx.env(), set).or_unsupported(api, Ws2_32Case::SocketBadPointer)?;
-    if count > LARGEST_SET {
-        return Err(unsupported(api, Ws2_32Case::LargeSocketSet));
-    }
-    let mut sockets = Vec::new();
-    let mut at = set;
-    for _ in 0..count {
-        at = at.wrapping_add(4);
-        sockets.push(abi::read_value::<u32>(process, ctx.env(), at).or_unsupported(api, Ws2_32Case::SocketBadPointer)?);
-    }
-    Ok(sockets)
-}
-
-/// `__WSAFDIsSet(ソケット, 集合)`。
-///
-/// # 契約
-/// - 拒む: 読めない集合と 4096 を超える数は `Unsupported`
-/// - 後: 集合に番号があれば 1、無ければ 0 @test(sake::guests winselect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va)) -> Result<Reply, End>)]
-fn is_set(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, set): (SocketHandle, Va)) -> Result<Reply, End> {
-    let sockets = read_set(ctx, "__WSAFDIsSet", set)?;
-    Ok(Reply::Return(u32::from(sockets.contains(&socket.0))))
 }
 
 /// `select(無視する数, 読む集合, 書く集合, 例外の集合, 期限)`。
@@ -121,7 +86,8 @@ fn select(ctx: &mut Ctx<'_, '_, Ws2_32>, (_, read, write, except, timeout): (Num
 fn answered(ctx: &mut Ctx<'_, '_, Ws2_32>, member: Member, now: u64) -> Result<Interest, End> {
     let Member { socket, key, wanted } = member;
     let handle = Handle(socket);
-    if !matches!(ctx.dll().sockets.lookup(handle, held(ctx, handle)), Lookup::Open(open) if open == key) {
+    let pointed = held(ctx, handle);
+    if !matches!(ctx.dll().sockets.lookup(handle, pointed), Lookup::Open(open) if open == key) {
         if wanted.write || wanted.except {
             return Err(unsupported("select", Ws2_32Case::SocketHandleClosed));
         }

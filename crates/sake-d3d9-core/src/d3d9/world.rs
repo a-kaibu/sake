@@ -1,15 +1,18 @@
 //! 試験の、オブジェクトの表とゲストのメモリ。
 
-
 use sake_ordered::BTreeMap;
 use sake_raster::geom::Size;
-use sake_winapi::guest::Guest;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use super::bits::A8R8G8B8;
 use super::calling::Calling;
 use super::device::Device;
-use super::object::{Kind, Private};
+use super::image::{Image, POOL_DEFAULT};
+use super::object::{Buffer, Kind, Private, Surface};
 use super::state::State;
+use super::surface::Shape;
+use super::texture::{Form, Request, Texture};
 use crate::common::table::{Object, Table};
 
 pub(super) const DEVICE: u32 = 1;
@@ -37,6 +40,11 @@ impl World {
         World { objects, env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
     }
 
+    /// 装置と、番地 `at` のインデックスのバッファを持つ表。
+    pub(super) fn indexed(at: u32) -> World {
+        World::with([(at, Kind::IndexBuffer(buffer(0)))])
+    }
+
     pub(super) fn lent(&mut self) -> Calling<'_> {
         Calling { objects: &mut self.objects, guest: Guest::sole(&mut self.env) }
     }
@@ -49,9 +57,40 @@ impl World {
         crate::testing::word(self.lent().guest, at)
     }
 
+    /// `at` からの `N` 語。
+    pub(super) fn words<const N: usize>(&mut self, at: u32) -> [u32; N] {
+        super::calling::read_words(&mut self.lent().guest, Va::new(at)).expect("読める番地")
+    }
+
+    /// 装置の持つ参照 1 の物を番地 `at` に足す。
+    pub(super) fn add(&mut self, at: u32, kind: Kind) {
+        let owner = kind.owner();
+        self.objects.insert(at, Object::new(1, owner, kind));
+    }
+
     pub(super) fn refs(&self, at: u32) -> Option<u32> {
         self.objects.get(&at).map(|object| object.refs)
     }
+}
+
+/// 装置の、置き場所 `pool` の 16 バイトのバッファ。
+pub(super) fn buffer(pool: u32) -> Buffer {
+    Buffer { device: DEVICE, length: 16, usage: 0, form: 0, pool, base: Va::new(0x9000) }
+}
+
+/// 装置の、使い道 `usage` の 4×4 の DEFAULT の面。
+pub(super) fn surface(usage: u32) -> Kind {
+    let shape = Shape { format: A8R8G8B8, usage, pool: POOL_DEFAULT, width: 4, height: 4, depth: 1 };
+    Kind::Surface(Surface::Own { device: DEVICE, image: Image::hosted(shape).expect("面の大きさ") })
+}
+
+/// 装置と、番地 `at` の置き場所 `pool`・使い道 `usage` の 1 段のテクスチャと、次の番地のその段の面を持つ表。
+pub(super) fn textured(at: u32, pool: u32, usage: u32) -> World {
+    let shape = Shape { format: A8R8G8B8, usage, pool, width: 4, height: 4, depth: 1 };
+    let request = Request { form: Form::Flat, shape, levels: 1 };
+    let texture = Texture::new((DEVICE, None), request, vec![Image::hosted(shape).expect("面の大きさ")]);
+    let level = Kind::Surface(Surface::Level { texture: at, face: 0, level: 0 });
+    World::with([(at, Kind::Texture(texture)), (at.wrapping_add(1), level)])
 }
 
 pub(super) fn answer(value: u32) -> Result<Answer, Halt> {

@@ -127,7 +127,7 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u3
         let object = match next {
             Owned::Object(object) => object,
             Owned::Collection { factory, collection } => {
-                factory_mut(ctx, api, factory)?.collections.retain(|(_, known)| *known != collection);
+                factory_mut(ctx, api, factory)?.system.forget(collection);
                 factory
             }
             Owned::Face(factory, key) => {

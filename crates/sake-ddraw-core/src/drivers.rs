@@ -3,6 +3,8 @@
 //! Windows 実機 (guest/ddenumex.golden): 最初の装置 (GUID もモニターも NULL) を必ず渡し、
 //! DDENUM_ATTACHEDSECONDARYDEVICES があって続ける答えなら、デスクトップに付いたモニターごとの装置を GUID とモニターつきで渡す。
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 

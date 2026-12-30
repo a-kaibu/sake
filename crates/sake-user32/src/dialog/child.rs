@@ -21,16 +21,10 @@ use crate::{Family, Hwnd, Role, User};
 
 use super::owner::Opening;
 use sake_geom::Point;
-use sake_user32_core::dialog::window::child_box;
+use sake_user32_core::dialog::window::{TemplateStyle, child_box, child_style, child_template};
 use sake_user32_core::template::Template;
 use super::{DialogStep, Mode, Modal, Shape, insert, template_font, Units, base, to_pixels};
 
-/// DS_SETFONT と DS_CONTROL と WS_CHILD (測った子のテンプレートの様式。WS_VISIBLE・DS_3DLOOK・WS_TABSTOP はあってもよい)。
-const CHILD_STYLE: u32 = 0x4000_0440;
-/// DS_3DLOOK (作ったダイアログは持つので、テンプレートにあってもよい)。
-const DS_3DLOOK: u32 = 0x0004;
-/// WS_TABSTOP (comctl32 がページのテンプレートに足す。guest/sheetpage.golden)。
-const WS_TABSTOP: u32 = 0x0001_0000;
 /// WS_EX_CONTROLPARENT。
 const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WM_CREATE (WM_PARENTNOTIFY の下の語)。
@@ -43,7 +37,7 @@ const WM_CREATE: u32 = 0x0001;
 /// - 後: `parent` のウィンドウ @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
 pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, template: &Template, parent: Hwnd) -> Result<Hwnd, End> {
     let refused = || unsupported(api, User32Case::DialogChild);
-    if mode != Mode::Modeless || template.style & !(super::WS_VISIBLE | DS_3DLOOK | WS_TABSTOP) != CHILD_STYLE {
+    if mode != Mode::Modeless || !child_template(TemplateStyle(template.style)) {
         return Err(refused());
     }
     let window = ctx.dll().window(parent.0).ok_or_else(refused)?;
@@ -74,7 +68,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,
-        style: (template.style & !super::WS_VISIBLE) | DS_3DLOOK,
+        style: child_style(TemplateStyle(template.style)),
         ex_style: WS_EX_CONTROLPARENT,
         window,
         client: window,

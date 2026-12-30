@@ -5737,6 +5737,13 @@ codepage = 1252
 timed = true
 
 [[guest]]
+name = "x64avrtset"
+about = "x64 の avrtset のゲスト (`guest/x64avrtset.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "avrtset"
 about = "時間を守る仕事のスレッドの優先度 (avrt の AvSetMmThreadCharacteristicsA・AvRevertMmThreadCharacteristics)を確かめるゲスト (`guest/avrtset.c`)。"
 golden = true
@@ -6372,6 +6379,18 @@ name = "dlgrich"
 about = "riched32.dll を読み込んで最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64winrtinit"
+about = "x64 の winrtinit のゲスト (`guest/x64winrtinit.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64sfc"
+about = "x64 の sfc のゲスト (`guest/x64sfc.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "winrtinit"
@@ -8135,9 +8154,21 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "x64xinput"
+about = "x64 の xinput のゲスト (`guest/x64xinput.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "xinput"
 about = "つないだコントローラが無いときの XInput (xinput1_3・xinput1_4・xinput9_1_0) の答えと、名前と序数の export を確かめるゲスト (`guest/xinput.c`)。"
 golden = true
+
+[[guest]]
+name = "x64xinputoff"
+about = "x64 の xinputoff のゲスト (`guest/x64xinputoff.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "xinputoff"

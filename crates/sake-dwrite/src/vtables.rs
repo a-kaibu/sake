@@ -4,9 +4,12 @@
 //! 表は最も新しい版の一つだけを置く。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{add_ref, query_interface, release};
-use super::collection::{get_system_font_collection, get_system_font_collection_3, get_system_font_collection_6, get_system_font_collection_7};
+use super::collection::system;
+use sake_dwrite_core::factory::system::{CreateTextFormat, GetSystemFontCollection, GetSystemFontCollection3, GetSystemFontCollectionByModel};
 use super::color::{translate_color_glyph_run, translate_color_glyph_run_4};
-use super::factory::{create_custom_rendering_params, create_custom_rendering_params_1, create_custom_rendering_params_2, create_custom_rendering_params_3, create_monitor_rendering_params, create_number_substitution, create_rendering_params, create_text_format};
+use super::factory::makers;
+use sake_dwrite_core::factory::makers::{CreateCustom, CreateMonitorRenderingParams, CreateRenderingParams, Downsampled, First, Gray, Grid};
+use sake_dwrite_core::factory::substitution::CreateNumberSubstitution;
 use super::mapchars::get_system_font_fallback;
 use super::params::rendering;
 use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
@@ -25,42 +28,42 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", get_system_font_collection)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", step(system) GetSystemFontCollection)),
         Slot::Missing("IDWriteFactory::CreateCustomFontCollection"),
         Slot::Missing("IDWriteFactory::RegisterFontCollectionLoader"),
         Slot::Missing("IDWriteFactory::UnregisterFontCollectionLoader"),
         Slot::Missing("IDWriteFactory::CreateFontFileReference"),
         Slot::Missing("IDWriteFactory::CreateCustomFontFileReference"),
         Slot::Missing("IDWriteFactory::CreateFontFace"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateRenderingParams", portable create_rendering_params)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateMonitorRenderingParams", portable create_monitor_rendering_params)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateCustomRenderingParams", portable create_custom_rendering_params)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateRenderingParams", step(makers) CreateRenderingParams)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateMonitorRenderingParams", step(makers) CreateMonitorRenderingParams)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateCustomRenderingParams", step(makers) CreateCustom<First>)),
         Slot::Missing("IDWriteFactory::RegisterFontFileLoader"),
         Slot::Missing("IDWriteFactory::UnregisterFontFileLoader"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", portable create_text_format)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", step(system) CreateTextFormat)),
         Slot::Missing("IDWriteFactory::CreateTypography"),
         Slot::Missing("IDWriteFactory::GetGdiInterop"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", portable create_text_layout)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", portable create_gdi_compatible_text_layout)),
         Slot::Missing("IDWriteFactory::CreateEllipsisTrimmingSign"),
         Slot::Missing("IDWriteFactory::CreateTextAnalyzer"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateNumberSubstitution", create_number_substitution)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateNumberSubstitution", step(makers) CreateNumberSubstitution)),
         Slot::Missing("IDWriteFactory::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory::GetEudcFontCollection"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory1::CreateCustomRenderingParams", portable create_custom_rendering_params_1)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory1::CreateCustomRenderingParams", step(makers) CreateCustom<Gray>)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontFallback", get_system_font_fallback)),
         Slot::Missing("IDWriteFactory::CreateFontFallbackBuilder"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::TranslateColorGlyphRun", translate_color_glyph_run)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory2::CreateCustomRenderingParams", portable create_custom_rendering_params_2)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory2::CreateCustomRenderingParams", step(makers) CreateCustom<Grid>)),
         Slot::Missing("IDWriteFactory2::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory3::CreateGlyphRunAnalysis"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory3::CreateCustomRenderingParams", portable create_custom_rendering_params_3)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory3::CreateCustomRenderingParams", step(makers) CreateCustom<Downsampled>)),
         Slot::Missing("IDWriteFactory3::CreateFontFaceReferenceFromFile"),
         Slot::Missing("IDWriteFactory::CreateFontFaceReference"),
         Slot::Missing("IDWriteFactory::GetSystemFontSet"),
         Slot::Missing("IDWriteFactory::CreateFontSetBuilder"),
         Slot::Missing("IDWriteFactory::CreateFontCollectionFromFontSet"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", get_system_font_collection_3)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", step(system) GetSystemFontCollection3)),
         Slot::Missing("IDWriteFactory::GetFontDownloadQueue"),
         Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", translate_color_glyph_run_4)),
         Slot::Missing("IDWriteFactory4::ComputeGlyphOriginsWithoutTransform"),
@@ -73,12 +76,12 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory6::CreateFontFaceReference"),
         Slot::Missing("IDWriteFactory::CreateFontResource"),
         Slot::Missing("IDWriteFactory6::GetSystemFontSet"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory6::GetSystemFontCollection", get_system_font_collection_6)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory6::GetSystemFontCollection", step(system) GetSystemFontCollectionByModel)),
         Slot::Missing("IDWriteFactory6::CreateFontCollectionFromFontSet"),
         Slot::Missing("IDWriteFactory6::CreateFontSetBuilder"),
         Slot::Missing("IDWriteFactory6::CreateTextFormat"),
         Slot::Missing("IDWriteFactory7::GetSystemFontSet"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory7::GetSystemFontCollection", get_system_font_collection_7)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory7::GetSystemFontCollection", step(system) GetSystemFontCollectionByModel)),
     ],
 };
 
