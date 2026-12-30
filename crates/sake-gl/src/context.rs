@@ -182,6 +182,11 @@ impl Context {
     /// - 後: 覚えていた最初の誤りで、覚えは消える。glBegin と glEnd の間は [`GlError::InvalidOperation`] を答え、覚えていた誤りもそれに替わる @test(only_the_first_error_is_kept) @test(sake::guests glcalc::the_default_host_matches_windows)
     pub const fn ask_error(&mut self) -> Option<GlError> {
         if self.drawing.is_some() {
+            // 互換パックは 0 を返し、先の誤りを残す。GDI Generic は GL_INVALID_OPERATION に替えて返す。
+            if self.groups.exact {
+                self.record(GlError::InvalidOperation);
+                return None;
+            }
             self.error = Some(GlError::InvalidOperation);
             return self.error;
         }

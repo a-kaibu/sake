@@ -151,6 +151,24 @@ void entry(void) {
         place("between", 1, 0x8645, NULL);
         glEnd();
         value("after", 0);
+        {
+            DWORD inside;
+            integers("pending", 16, 0x8622);
+            get_iv(16, 0x8622, (int *)XY);
+            glBegin(7);
+            inside = glGetError();
+            glEnd();
+            line("inside", inside);
+            line("first", glGetError());
+            line("second", glGetError());
+            get_iv(16, 0x8622, (int *)XY);
+            glBegin(7);
+            inside = glGetError();
+            glEnd();
+            line("inside", inside);
+            line("first", glGetError());
+            line("second", glGetError());
+        }
         glNewList(1, 0x1300);
         integers("listing", 1, 0x8623);
         glEndList();
