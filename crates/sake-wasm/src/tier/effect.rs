@@ -134,12 +134,16 @@ impl Tier<'_> {
                 crate::fast::close(&mut self.code);
             }
             // 例外は命令の前の状態で抜け、種類と値を受け渡しの領域に書く (解釈器の例外と同じ形)。
+            // 条件が定数の 0 なら起きない (定数で割るときの #DE など、畳み込みで起きえないと決まっても
+            // 作用には残る): 検査も中身も書かない。
             Effect::Trap { when, trap } => {
-                self.value(when);
-                self.op(Instruction::If(wasm_encoder::BlockType::Empty));
-                crate::emit::store_trap(&mut self.code, trap);
-                self.exit(before, step, Code::Trap);
-                self.op(Instruction::End);
+                if self.block.constant(when) != Some(0) {
+                    self.value(when);
+                    self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+                    crate::emit::store_trap(&mut self.code, trap);
+                    self.exit(before, step, Code::Trap);
+                    self.op(Instruction::End);
+                }
             }
         }
     }
