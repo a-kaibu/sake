@@ -39,3 +39,4 @@ exact	crates/sake-dnsapi-core/src/tests.rs#wide crates/sake-shlwapi-core/src/spe
 exact	crates/sake-user32-core/src/bytemap/calls/tests.rs#value crates/sake-user32-core/src/rects/calls/tests.rs#value	試験で答えの値を取り出し、止まりは失敗にする数行。試験の支えのために crate の外に出す道具を増やさない
 exact	crates/sake-comctl32-core/src/version.rs#dll_get_version crates/sake-shlwapi-core/src/identity.rs#dll_get_version	DLL ごとの DllGetVersion は版の定数だけが違う。中身は sake_winapi::dllversion の一つの実装を呼ぶ
 exact	crates/sake-gdiplus-core/src/brush/calls/sharing.rs#Delete::resume crates/sake-gdiplus-core/src/image/create.rs#Dispose::resume	画素の後始末の続きは create::discarded の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
+exact	crates/sake-gdiplus-core/src/image/pixel.rs#PutPixel::resume crates/sake-gdiplus-core/src/image/pixel.rs#SetPalette::resume	分け合う画素の続きは sole::finish の一つで、Operation の型ごとに要る resume はそれを呼ぶ 1 文だけ。意図した写し
