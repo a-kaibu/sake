@@ -1,6 +1,7 @@
 //! 状態に依らない規則と、状態の番号の証明: 段の大きさ、Clear の旗と Lock の範囲、深度の形式、変換の番号、頂点の並びの語、図形とインデックスの数。Windows 実機との
 //! 照合は guest/d3d9init.c・d3d9pure.c・d3d9block.c の縦断試験。
 
+use super::declaration::plain_element;
 use super::query::Asked;
 use super::copy::{Corner, extent, placed};
 use super::sizes::{known_version, texture_memory_left};
@@ -278,4 +279,16 @@ fn d3d9_query_kinds() {
         }
         None => assert!(word < 8 || (word > 12 && word != 19)),
     }
+}
+
+
+/// 受ける頂点の要素は、流れ 0 の、4 の倍数の位置の、浮動小数か色の、既定の方法の要素だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_plain_elements() {
+    let (stream, offset): (u16, u16) = (kani::any(), kani::any());
+    let [kind, method, usage, index]: [u8; 4] = kani::any();
+    let place = u32::from(offset) << 16 | u32::from(stream);
+    let form = u32::from_le_bytes([kind, method, usage, index]);
+    assert_eq!(plain_element([place, form]), stream == 0 && offset % 4 == 0 && kind <= 4 && method == 0 && usage <= 13);
 }

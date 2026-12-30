@@ -4,7 +4,6 @@
 use super::bind::takes_frequency;
 use super::clear::clipped;
 use sake_d3d9_core::d3d9::copy::{extent};
-use super::declaration::plain_element;
 use super::device::dialog_answer;
 use super::image::Shape;
 use super::texture::{Form, Place};
@@ -39,18 +38,6 @@ fn d3d9_clear_rects() {
         None => assert!(!both),
     }
 }
-
-/// 受ける頂点の要素は、流れ 0 の、4 の倍数の位置の、浮動小数か色の、既定の方法の要素だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_plain_elements() {
-    let (stream, offset): (u16, u16) = (kani::any(), kani::any());
-    let [kind, method, usage, index]: [u8; 4] = kani::any();
-    let place = u32::from(offset) << 16 | u32::from(stream);
-    let form = u32::from_le_bytes([kind, method, usage, index]);
-    assert_eq!(plain_element([place, form]), stream == 0 && offset % 4 == 0 && kind <= 4 && method == 0 && usage <= 13);
-}
-
 /// 場面の中だけ断る。
 #[kani::proof]
 #[kani::unwind(1)]

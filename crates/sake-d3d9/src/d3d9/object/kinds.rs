@@ -81,7 +81,7 @@ impl Kind {
             Kind::VertexBuffer(_) => ComKind::VertexBuffer,
             Kind::IndexBuffer(_) => ComKind::IndexBuffer,
             Kind::Declaration(_) => ComKind::Declaration,
-            Kind::Shader(shader) => match shader.stage {
+            Kind::Shader(shader) => match shader.stage() {
                 Stage::Vertex => ComKind::VertexShader,
                 Stage::Pixel => ComKind::PixelShader,
             },
@@ -102,11 +102,11 @@ impl Kind {
             Kind::Texture(texture) => Some(texture.device),
             Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Some(buffer.device),
             Kind::Surface(Surface::Back { device, .. } | Surface::Own { device, .. }) => Some(*device),
-            Kind::Declaration(declaration) => Some(declaration.device),
+            Kind::Declaration(declaration) => Some(declaration.device()),
             Kind::StateBlock(block) => Some(block.device),
             Kind::SwapChain(chain) => Some(chain.device),
             Kind::Query(query) => Some(query.device()),
-            Kind::Shader(shader) => Some(shader.device),
+            Kind::Shader(shader) => Some(shader.device()),
         }
     }
 
