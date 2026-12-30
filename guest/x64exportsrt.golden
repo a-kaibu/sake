@@ -2570,7 +2570,7 @@ msimg32.dll functions=0x00000005 names=0x00000005
  GradientFill
  TransparentBlt
  vSetDdrawflag
-ws2_32.dll functions=0x000001f4 names=0x000000b5
+ws2_32.dll functions=0x000001f4 names=0x000000c4
  FreeAddrInfoEx
  FreeAddrInfoExW
  FreeAddrInfoW
@@ -2668,29 +2668,44 @@ ws2_32.dll functions=0x000001f4 names=0x000000b5
  WSAWaitForMultipleEvents
  WSApSetPostRoutine
  WSCDeinstallProvider
+ WSCDeinstallProvider32
  WSCDeinstallProviderEx
  WSCEnableNSProvider
+ WSCEnableNSProvider32
+ WSCEnumNameSpaceProviders32
+ WSCEnumNameSpaceProvidersEx32
  WSCEnumProtocols
+ WSCEnumProtocols32
  WSCEnumProtocolsEx
  WSCGetApplicationCategory
  WSCGetApplicationCategoryEx
  WSCGetProviderInfo
+ WSCGetProviderInfo32
  WSCGetProviderPath
+ WSCGetProviderPath32
  WSCInstallNameSpace
+ WSCInstallNameSpace32
  WSCInstallNameSpaceEx
  WSCInstallNameSpaceEx2
+ WSCInstallNameSpaceEx32
  WSCInstallProvider
- WSCInstallProviderAndChains
+ WSCInstallProvider64_32
+ WSCInstallProviderAndChains64_32
  WSCInstallProviderEx
  WSCSetApplicationCategory
  WSCSetApplicationCategoryEx
  WSCSetProviderInfo
+ WSCSetProviderInfo32
  WSCUnInstallNameSpace
+ WSCUnInstallNameSpace32
  WSCUnInstallNameSpaceEx2
  WSCUpdateProvider
+ WSCUpdateProvider32
  WSCUpdateProviderEx
  WSCWriteNameSpaceOrder
+ WSCWriteNameSpaceOrder32
  WSCWriteProviderOrder
+ WSCWriteProviderOrder32
  WSCWriteProviderOrderEx
  WahCloseApcHelper
  WahCloseHandleHelper
