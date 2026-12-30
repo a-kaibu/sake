@@ -24,6 +24,7 @@ pub mod dash;
 pub mod dc;
 pub mod devcaps;
 pub mod dibits;
+pub mod dibsection;
 pub mod display;
 pub mod extras;
 pub mod extpen;
@@ -72,6 +73,8 @@ pub mod stencil;
 pub mod stretch;
 pub mod strip;
 pub mod surface;
+#[cfg(test)]
+mod testing;
 pub mod textout;
 pub mod window;
 pub mod windowed;
