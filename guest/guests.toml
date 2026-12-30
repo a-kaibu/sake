@@ -3430,6 +3430,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64immctx"
+about = "x64 の imm32 のゲスト (`guest/x64immctx.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "x64immstatus"
+about = "x64 の imm32 のゲスト (`guest/x64immstatus.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "immctx"
 about = "IME の入力文脈を外す (ImmGetContext・ImmAssociateContext)を確かめるゲスト (`guest/immctx.c`)。"
 golden = true
@@ -3482,6 +3495,13 @@ name = "verlangids"
 about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64version"
+about = "x64 の version の全ての関数のゲスト (`guest/x64version.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "verlang"
@@ -7284,9 +7304,21 @@ about = "別のプロセスの起こしたディレクトリの変化の通知�
 golden = true
 
 [[guest]]
+name = "x64wtsquery"
+about = "x64 の wtsapi32 のゲスト (`guest/x64wtsquery.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wtsquery"
 about = "端末のセッションを尋ねる関数 (wtsapi32 と kernel32 の WTSGetActiveConsoleSessionId・ProcessIdToSessionId)を確かめるゲスト (`guest/wtsquery.c`)。"
 golden = true
+
+[[guest]]
+name = "x64wtsnotif"
+about = "x64 の wtsapi32 のゲスト (`guest/x64wtsnotif.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "wtsnotif"
@@ -11352,6 +11384,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64uuid"
+about = "x64 の rpcrt4 の UUID と文字列の関数のゲスト (`guest/x64uuid.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "uuidfirst"
 about = "rpcrt4: 最初の UuidFromStringA が起こす初期化のゲスト (`guest/uuidfirst.c`)。"
 golden = true
@@ -14269,6 +14308,12 @@ machine = "x64"
 name = "loaddwm"
 about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
 golden = true
+
+[[guest]]
+name = "x64psapi"
+about = "x64 の psapi のゲスト (`guest/x64psapi.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "procmem"

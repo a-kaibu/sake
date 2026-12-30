@@ -1,0 +1,23 @@
+loaded.before=0x00000000
+load=0x00000001
+load.error=0x00000002
+proc.register=0x00000001
+proc.register.error=0x000004d2
+proc.unregister=0x00000001
+window=0x00000001
+unregister.before=0x00000000 error=0x00000002 messages=0x00000000
+register.null=0x00000000 error=0x00000057 messages=0x00000000
+register.flags2=0x00000000 error=0x00000057 messages=0x00000000
+register.this=0x00000001 error=0x00000000 messages=0x00000000
+register.again=0x00000001 error=0x000004d2 messages=0x00000000
+register.all=0x00000001 error=0x00000000 messages=0x00000000
+unregister=0x00000001 error=0x000004d2 messages=0x00000000
+unregister.again=0x00000001 error=0x000004d2 messages=0x00000000
+unregister.third=0x00000001 error=0x000004d2 messages=0x00000000
+unregister.fourth=0x00000000 error=0x00000002 messages=0x00000000
+unregister.null=0x00000000 error=0x00000057 messages=0x00000000
+register.left=0x00000001 error=0x00000000 messages=0x00000000
+destroy=0x00000001 error=0x00000000 messages=0x00000003
+register.destroyed=0x00000000 error=0x00000057 messages=0x00000000
+unregister.destroyed=0x00000000 error=0x00000057 messages=0x00000000
+wtsnotif: exit

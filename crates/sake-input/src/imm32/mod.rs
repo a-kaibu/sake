@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::args::Lresult;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -26,11 +26,6 @@ pub struct Imm32 {
 
 sake::win::leaf::leaf!(Imm32, Imm32, over Desk);
 
-/// 32 ビットのプログラムの呼び出しだけを扱う行。
-const fn narrow(api: Api) -> Api {
-    Api { widths: Widths::Narrow, ..api }
-}
-
 /// 関数の借りる状態。
 fn imm<'a>(ctx: &'a mut Ctx<'_, '_, Imm32>) -> Imm<'a> {
     let (thread, process) = (ctx.thread(), ctx.process());
@@ -42,13 +37,13 @@ fn imm<'a>(ctx: &'a mut Ctx<'_, '_, Imm32>) -> Imm<'a> {
 static APIS: [Api; 9] = [
     api!(Imm32, "ImmGetContext", pure(imm) imm_get_context),
     api!(Imm32, "ImmReleaseContext", pure(imm) imm_release_context),
-    api!(Imm32, "ImmAssociateContext", narrow pure(imm) imm_associate_context),
-    api!(Imm32, "ImmGetOpenStatus", narrow pure(imm) imm_get_open_status),
-    narrow(api!(Imm32, "ImmSetOpenStatus", step(imm) ImmSetOpenStatus)),
-    api!(Imm32, "ImmGetConversionStatus", narrow pure(imm) imm_get_conversion_status),
-    narrow(api!(Imm32, "ImmSetConversionStatus", step(imm) ImmSetConversionStatus)),
-    narrow(api!(Imm32, "ImmSetCompositionFontA", step(imm) ImmSetCompositionFontA)),
-    api!(Imm32, "ImmGetDefaultIMEWnd", narrow pure(imm) imm_get_default_ime_wnd),
+    api!(Imm32, "ImmAssociateContext", pure(imm) imm_associate_context),
+    api!(Imm32, "ImmGetOpenStatus", pure(imm) imm_get_open_status),
+    api!(Imm32, "ImmSetOpenStatus", step(imm) ImmSetOpenStatus),
+    api!(Imm32, "ImmGetConversionStatus", pure(imm) imm_get_conversion_status),
+    api!(Imm32, "ImmSetConversionStatus", step(imm) ImmSetConversionStatus),
+    api!(Imm32, "ImmSetCompositionFontA", step(imm) ImmSetCompositionFontA),
+    api!(Imm32, "ImmGetDefaultIMEWnd", pure(imm) imm_get_default_ime_wnd),
 ];
 
 static TABLES: &[&[Api]] = &[&APIS];
