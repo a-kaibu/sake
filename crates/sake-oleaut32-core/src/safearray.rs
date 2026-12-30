@@ -5,14 +5,16 @@
 use sake_num::host_len;
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::Halt;
+use sake_winapi::step::{Answer, Halt};
 
 use crate::address::Shifted;
 use crate::cases::Oleaut32Case;
 use crate::descriptor::{Data, HEAD, bounds_len, indices_len};
 use crate::layout::{self, Bound, Owned, place};
 
+pub mod bytes;
 pub mod calls;
+pub mod make;
 
 /// S_OK。
 pub const S_OK: u32 = 0;
@@ -37,6 +39,14 @@ pub enum Fail {
 impl From<Halt> for Fail {
     fn from(halt: Halt) -> Self {
         Self::Halt(halt)
+    }
+}
+
+/// 途中の答え `done` を関数の答えにする。
+pub(crate) const fn settled(done: Result<u32, Fail>) -> Result<Answer, Halt> {
+    match done {
+        Ok(value) | Err(Fail::Code(value)) => Ok(Answer::new(value)),
+        Err(Fail::Halt(halt)) => Err(halt),
     }
 }
 

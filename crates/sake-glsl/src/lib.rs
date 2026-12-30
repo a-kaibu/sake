@@ -3,6 +3,7 @@
 //!
 //! 読める書き方の外は、コンパイルの成否を推し量らずに [`Refused`] で断る。
 
+mod active;
 mod build;
 mod arrays;
 mod builtins;
@@ -18,6 +19,7 @@ mod lower;
 mod operators;
 mod parse;
 mod prelude;
+mod relational;
 mod source;
 mod statement;
 mod textures;
@@ -28,6 +30,7 @@ mod write;
 #[cfg(test)]
 mod tests;
 
+pub use self::active::{Active, Listed};
 pub use self::build::Built;
 pub use self::emit::{Linked, Uniform, link};
 pub use self::kind::Kind;

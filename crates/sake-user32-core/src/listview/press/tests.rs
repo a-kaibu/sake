@@ -1,7 +1,13 @@
 use proptest::prelude::*;
 
-use super::{List, Notices, Pushed, drag_code, notices, pressable, pushed};
+use super::{Spot, clicked, List, Notices, Pushed, drag_code, notices, pressable, pushed};
+use sake_geom::Point;
+
 use crate::cases::User32Case;
+use crate::listview::act::{Act, Mouse, Press, Todo};
+use crate::listview::keys::Held;
+use crate::listview::rows::Row;
+use crate::listview::state::ListView;
 
 proptest! {
     #[test]
@@ -30,4 +36,21 @@ proptest! {
         prop_assert_eq!(activate, double && !right && on_item);
         prop_assert_eq!(drag_code(right), if right { 0xFFFF_FF91 } else { 0xFFFF_FF93 });
     }
+
+    #[test]
+    fn a_click_on_nothing_waits_or_tells(right: bool, double: bool, count in 0usize..4, focused: bool) {
+        let mut list = ListView { rows: Row::blank(count), top: Some(0), line: 17, header: 0, ..ListView::default() };
+        let spot = Spot { item: None, focused, height: 200, corner: Point { x: 10, y: 20 } };
+        let mouse = Mouse { x: 1, y: 1, right, double, held: Held { shift: false, control: false } };
+        match clicked(&mut list, spot, mouse) {
+            Ok(todos) => {
+                if let Some(pressing) = list.pressing {
+                    prop_assert_eq!((pressing.x, pressing.y, pressing.right), (11, 21, right));
+                    prop_assert!(matches!(todos.last(), Some(Todo::Then(Act::Press(Press::Capture)))));
+                }
+            }
+            Err(case) => prop_assert_eq!(case, User32Case::ListItemForm),
+        }
+    }
 }
+

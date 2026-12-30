@@ -6,74 +6,18 @@ use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_geom::Point;
-use sake_save::Save;
-use sake_user32_core::listview::keys::{Held, Listing};
-use sake_user32_core::listview::label;
-use sake_user32_core::listview::mouse::{self, Button, Clicked, Focusing};
-use sake_user32_core::listview::press::{self, Pushed};
-use sake_user32_core::listview::scroll::Width;
+use sake_user32_core::listview::act::{Act, Mouse, Press};
+use super::act::steps;
+use sake_user32_core::listview::mouse;
+use sake_user32_core::listview::press::{self, Spot};
 use sake_user32_core::listview::{self as model, Change, Plan};
 
-use super::{API, LVN_ITEMACTIVATE, Act, Note, view::height_of, view::hit_item, notify, state::state_of, step_of, then, view::viewed, NONE, WM_CAPTURECHANGED, WM_CONTEXTMENU};
+use super::{API, Note, view::height_of, view::hit_item, notify, state::state_of, then, WM_CAPTURECHANGED, WM_CONTEXTMENU};
 use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Send, Step, Words};
 
 const NM_RELEASEDCAPTURE: u32 = 0xFFFF_FFF0;
-
-/// ボタンが離れるのを待つ一覧。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Pressing {
-    /// 押した所の画面の座標。
-    pub(super) x: i32,
-    /// 押した所の画面の座標。
-    pub(super) y: i32,
-    /// 離れた後の段。
-    pub(super) rest: Vec<Step>,
-    /// 右のボタンか。
-    pub(super) right: bool,
-    /// ドラッグになったときの段。ドラッグを測っていない押し方は `None`。
-    pub(super) drag: Option<Vec<Step>>,
-}
-
-/// 押されたボタン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Mouse {
-    /// クライアントの座標。
-    x: i16,
-    /// クライアントの座標。
-    y: i16,
-    /// 右のボタンか。
-    right: bool,
-    /// ダブルクリックか。
-    double: bool,
-    /// Shift と Ctrl。
-    held: Held,
-}
-
-/// ボタンの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Press {
-    /// マウスを捕まえて放し、WM_CAPTURECHANGED と NM_RELEASEDCAPTURE を送る。
-    Grab(Mouse),
-    /// 押した所の手順を行う。
-    Click(Mouse),
-    /// ボタンが離れるまで捕まえる。
-    Capture,
-    /// 捕まえを放して WM_CAPTURECHANGED を送る。
-    Uncapture,
-    /// フォーカスを取る。
-    TakeFocus,
-    /// フォーカスが `item` に残っていれば、その選びを外す。
-    Settle(u32),
-    /// NM_RCLICK の答えを受けた。0 なら WM_CONTEXTMENU を自分へ送る。
-    Context {
-        /// 画面の座標。
-        x: i32,
-        /// 画面の座標。
-        y: i32,
-    },
-}
 
 /// ボタンの段 `step` を行い、続きの段を返す。`answer` は前に送った知らせの答え。
 pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Press, answer: u32) -> Result<Vec<Step>, End> {
@@ -138,79 +82,15 @@ pub(super) fn button_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32,
 
 /// 押した所の手順と、離れた後の段。
 fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<Step>, End> {
-    let Mouse { x: at_x, y: at_y, right, double, held } = mouse;
-    let (x, y) = (i32::from(at_x), i32::from(at_y));
-    let refused = || unsupported(API, User32Case::ListItemForm);
-    let item = hit_item(ctx, hwnd, (x, y))?;
+    let item = hit_item(ctx, hwnd, (i32::from(mouse.x), i32::from(mouse.y)))?;
     let thread = ctx.at().thread;
     let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
     let height = height_of(ctx.dll(), hwnd)?;
     let corner = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client();
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let view = viewed(list, height);
-    // 下の端で一部だけ見える行を押したときに先頭の行が動くかは測っていない。
-    if item.is_some_and(|at| mouse::partly_seen(at, view)) {
-        return Err(refused());
-    }
-    let states = list.states();
-    let button = if right { Button::Right } else { Button::Left };
-    let found = mouse::click(Listing { states: &states, mark: list.mark, single: list.single, view }, Clicked { item, button, double, held, focused }).ok_or_else(refused)?;
-    list.mark = found.mark;
-    let (index, subitem) = if let Some(index) = item {
-        (index, 0)
-    } else {
-        let mut widths = Vec::new();
-        for column in &list.columns {
-            widths.push(Width(column.width));
-        }
-        (NONE, i16::try_from(label::missed(x, &widths).ok_or_else(refused)?).map_err(|_| refused())?)
-    };
-    let flags = mouse::key_flags(held);
-    let mut tail = Vec::new();
-    for phase in found.after {
-        tail.push(step_of(hwnd, phase));
-    }
-    if let Some(old) = found.settle {
-        tail.push(then(hwnd, Act::Press(Press::Settle(old))));
-    }
-    if found.focus == Focusing::After {
-        tail.push(then(hwnd, Act::Press(Press::TakeFocus)));
-    }
-    let screen = mouse::on_screen(Point { x: corner.left, y: corner.top }, Point { x: at_x, y: at_y });
-    if found.tells {
-        let notices = press::notices(Pushed { right, double }, item.is_some());
-        let note = Note::Clicked { code: notices.click, item: index, subitem, x: at_x, y: at_y, flags };
-        tail.push(notify(list, hwnd, note, if notices.menu { Check::Answer } else { Check::Nothing }));
-        if notices.menu {
-            tail.push(then(hwnd, Act::Press(Press::Context { x: screen.x, y: screen.y })));
-        }
-        if notices.activate {
-            tail.push(notify(list, hwnd, Note::Clicked { code: LVN_ITEMACTIVATE, item: index, subitem, x: at_x, y: at_y, flags }, Check::Nothing));
-        }
-    }
-    let drag = found.drag.map(|phases| {
-        let mut steps = Vec::new();
-        for phase in phases {
-            steps.push(step_of(hwnd, phase));
-        }
-        let code = press::drag_code(right);
-        steps.push(notify(list, hwnd, Note::Dragging { code, item: index, x: at_x, y: at_y }, Check::Nothing));
-        steps
-    });
-    let mut steps = Vec::new();
-    if found.focus == Focusing::Before {
-        steps.push(then(hwnd, Act::Press(Press::TakeFocus)));
-    }
-    for phase in found.before {
-        steps.push(step_of(hwnd, phase));
-    }
-    if found.waits {
-        list.pressing = Some(Pressing { x: screen.x, y: screen.y, rest: tail, right, drag });
-        steps.push(then(hwnd, Act::Press(Press::Capture)));
-    } else {
-        steps.append(&mut tail);
-    }
-    Ok(steps)
+    let spot = Spot { item, focused, height, corner: Point { x: corner.left, y: corner.top } };
+    let todos = press::clicked(list, spot, mouse).map_err(|case| unsupported(API, case))?;
+    Ok(steps(list, hwnd, todos))
 }
 
 /// SetFocus(一覧) の段。活性でない隠れたウィンドウの中の一覧は、先にそのウィンドウを活性にする。

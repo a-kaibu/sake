@@ -115,6 +115,36 @@ pub(crate) struct Function {
     pub(crate) calls: Vec<usize>,
 }
 
+/// 代入の左辺。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Place {
+    /// HLSL での名前。
+    pub(crate) name: String,
+    /// 名前の型。配列なら要素の型。
+    pub(crate) kind: Kind,
+    /// 配列なら要素の番号。
+    pub(crate) element: Option<Box<Expr>>,
+    /// 書く成分。`xyzw` で書き、空なら全て。
+    pub(crate) picked: String,
+}
+
+impl Place {
+    /// 名前の全体。
+    pub(crate) const fn whole(name: String, kind: Kind) -> Self {
+        Place { name, kind, element: None, picked: String::new() }
+    }
+
+    /// 左辺の今の値を読む式。型は `kind`。
+    pub(crate) fn read(&self, kind: Kind) -> Expr {
+        let node = match &self.element {
+            Some(index) => Node::Element(self.name.clone(), index.clone()),
+            None => Node::Name(self.name.clone()),
+        };
+        let whole = Expr { node, kind: self.kind };
+        if self.picked.is_empty() { whole } else { Expr { node: Node::Pick(Box::new(whole), self.picked.clone()), kind } }
+    }
+}
+
 /// 文。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Statement {
@@ -122,8 +152,8 @@ pub(crate) enum Statement {
     Declare(String, Kind, Option<Expr>),
     /// HLSL での名前の配列の宣言。全ての要素を 0 にする (言語では不定)。
     Array(String, Kind, u16),
-    /// 代入。左辺は HLSL での書き方。
-    Assign(String, Expr),
+    /// 代入。
+    Assign(Place, Expr),
     /// `return`
     Return(Option<Expr>),
     /// 答えを使わない、利用者の関数の呼び出し。引数、書き込み先かの印、使わない答えの型。

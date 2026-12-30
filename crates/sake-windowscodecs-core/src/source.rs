@@ -17,9 +17,13 @@ use crate::scaling::State;
 use crate::turning::Turning;
 
 mod asking;
+mod outer;
 pub mod calls;
 pub mod palettes;
+pub mod pixels;
 pub use asking::{Buffer, asked, placed};
+pub(crate) use outer::own_facts;
+pub use outer::guest_source;
 #[cfg(test)]
 mod tests;
 

@@ -1,27 +1,8 @@
 //! 足した駆動部の流れの関数: 大きさ、頭の用意と下ろすこと、変換、閉じること。引数の検めは [`crate::stream`] が済ませている。
 
-use super::flow::Head;
+use sake_msacm32_core::drivers::StreamHead;
 use super::run::{Operation, start};
-use super::{Begun, Buffers, Ctx, End, OwnFlow, Msacm32, Reply};
-
-impl OwnFlow {
-    /// 用意したままの頭があるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでもあれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate) const fn holds(&self) -> bool {
-        !self.prepared.is_empty()
-    }
-
-    /// 番地 `at` の頭を用意したときの元と先。
-    ///
-    /// # 契約
-    /// - 拒む: 用意したままの頭でなければ `None`
-    /// - 後: 用意したときの元と先 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate) fn head(&self, at: u32) -> Option<Buffers> {
-        self.prepared.get(&at).copied()
-    }
-}
+use super::{Begun, Buffers, Ctx, End, Msacm32, Reply};
 
 /// 足した駆動部の流れ `handle`。
 ///
@@ -29,7 +10,7 @@ impl OwnFlow {
 /// - 拒む: 足した駆動部の流れでなければ `None`
 /// - 後: 開いた流れ @test(sake::guests acmuser::the_default_host_matches_windows)
 fn begun(ctx: &Ctx<'_, '_, Msacm32>, handle: u32) -> Option<Begun> {
-    ctx.dll().flows.get(&handle).map(|flow| flow.begun)
+    ctx.dll().handles.flows.get(&handle).map(|flow| flow.begun)
 }
 
 /// 足した駆動部の流れなら、手順 `operation` を始める。
@@ -74,7 +55,7 @@ pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, bytes: u32, b
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers)) -> Result<Option<Reply>, End>)]
 pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
-    on(ctx, handle, |begun| Operation::Prepare { handle, begun, head: Head { at, status, buffers } })
+    on(ctx, handle, |begun| Operation::Prepare { handle, begun, head: StreamHead { at, status, buffers } })
 }
 
 /// acmStreamUnprepareHeader。`before` は用意したときの元と先。
@@ -85,7 +66,7 @@ pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), Buffers) -> Result<Option<Reply>, End>)]
 pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
-    on(ctx, handle, |begun| Operation::Unprepare { handle, begun, head: Head { at, status, buffers }, before })
+    on(ctx, handle, |begun| Operation::Unprepare { handle, begun, head: StreamHead { at, status, buffers }, before })
 }
 
 /// acmStreamConvert。
@@ -96,5 +77,5 @@ pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32,
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), u32) -> Result<Option<Reply>, End>)]
 pub(in crate) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
-    on(ctx, handle, |begun| Operation::Convert { begun, head: Head { at, status, buffers }, flags })
+    on(ctx, handle, |begun| Operation::Convert { begun, head: StreamHead { at, status, buffers }, flags })
 }

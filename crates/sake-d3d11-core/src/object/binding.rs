@@ -26,6 +26,8 @@ use crate::states::Class;
 
 mod getting;
 mod input;
+mod issuing;
+mod mapping;
 mod outputs;
 mod queries;
 mod views;
@@ -35,6 +37,8 @@ mod state;
 pub use getting::{GetConstantBuffers, GetConstantBuffers1, GetConstantBuffers10, GetSamplers, GetSamplers10, GetShaderResources, GetShaderResources10, Handing};
 pub use outputs::{ClearState, Flush, SetRenderTargets, SetRenderTargetsAndViews, SetUnorderedViews};
 pub use views::{GetRenderTargets, GetRenderTargets10, GetRenderTargetsAndViews, GetUnorderedViews};
+pub use issuing::{ClearDepthStencilView, ClearRenderTargetView, ClearUnorderedAccessViewFloat, ClearUnorderedAccessViewUint, ClearView, CopyResource, CopyStructureCount, CopySubresourceRegion, CopySubresourceRegion1, Dispatch, DispatchIndirect, Draw, DrawIndexed, DrawIndexedInstanced, DrawIndexedInstancedIndirect, DrawInstanced, DrawInstancedIndirect, GenerateMips, ResolveSubresource, Rows, UpdateSubresource, UpdateSubresource1, gather, read_box};
+pub use mapping::{DescribeSurface, FinishCommandList, Finishing, Map, MapBuffer10, MapLine10, MapPlane10, MapSurface, MapVolume10, Mapping, Reserving, Sealing, Unmap, UnmapBuffer10, UnmapSurface, UnmapTexture10};
 pub use input::{GetIndexBuffer, GetIndexBuffer10, GetStreamTargets, GetStreamTargets10, GetVertexBuffers, GetVertexBuffers10, SetIndexBuffer, SetStreamTargets, SetVertexBuffers, SetVertexBuffers10};
 pub use shaders::{GetInputLayout, GetInputLayout10, GetShader, GetShader10, SetInputLayout, SetShader, SetShader10, TenStage};
 pub use state::{GetBlendState, GetBlendState10, GetDepthStencilState, GetDepthStencilState10, GetRasterState, GetRasterState10, SetBlendState, SetDepthStencilState, SetRasterState};

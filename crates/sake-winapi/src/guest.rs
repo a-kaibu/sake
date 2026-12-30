@@ -1,15 +1,18 @@
 //! 処理の関数から見たゲストのメモリ。
 
-use core::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
+pub use kome::ProcessId;
 pub use sake_isa::{Access, Cause, MemFault};
 pub use sake_mem::guest::{Ptr, Va};
 use sake_ordered::BTreeMap;
 
 use crate::step::{Answer, Halt};
 
+mod forward;
+mod painting;
 mod readable;
+pub use forward::sole_process;
+pub use painting::Painting;
 #[cfg(test)]
 mod tests;
 
@@ -56,7 +59,7 @@ impl<'a> Guest<'a> {
 
     /// プロセスを一つだけ持つメモリ。試験の模型が使う。
     pub fn sole(memory: &'a mut dyn Memory) -> Self {
-        Self::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
+        Self::new(memory, sole_process())
     }
 
     /// 同じメモリを短い間だけ貸す。

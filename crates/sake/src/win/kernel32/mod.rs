@@ -1,6 +1,9 @@
 //! kernel32 の関数と、その状態。
 
 pub mod atoms;
+pub mod relocating;
+pub mod looking;
+pub mod opening;
 pub mod collation;
 pub mod directories;
 pub mod volumes;

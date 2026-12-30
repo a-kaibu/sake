@@ -43,6 +43,13 @@ impl Handles {
 pub enum First {
     /// 値。
     Value(u32),
+    /// mmioSendMessage の呼び手が渡した二つの値 (LPARAM)。二つ目の引数もここに持つ。
+    Passed {
+        /// 一つ目の値。
+        first: u64,
+        /// 二つ目の値。
+        second: u64,
+    },
     /// 0 のバイトの番地。
     Zero,
     /// 開いている関数の名前。

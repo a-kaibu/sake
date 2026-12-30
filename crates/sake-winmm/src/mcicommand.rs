@@ -4,7 +4,6 @@ mod opening;
 use self::opening::{open_command};
 use sake_winmm_core::flags::{WAIT, without_wait};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DeviceNumber, Flags, MessageNumber};
 use crate::cases::WinmmCase;
@@ -14,8 +13,10 @@ use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 use super::Winmm;
-use super::api::read_words;
-use super::mci::{ALL_DEVICES, fail, play, settle, write_number};
+use super::mci::{ALL_DEVICES, fail, play, settle};
+use super::mciparams;
+use sake_winapi::portable::{MciParamsAt, SizeT};
+use sake_winmm_core::mciparams::{CAPABILITY, GENERIC, PLAY, SEEK, SET, STATUS};
 use sake_winmm_core::code::Code;
 use sake_winmm_core::unit::Unit;
 use super::mciwave::{self};
@@ -24,8 +25,8 @@ use super::mcimovie;
 
 /// 実装している MCI の構造体の関数。
 pub static APIS: [Api; 2] = [
-    api!(Winmm, "mciSendCommandA", mci_send_command_a, loads Unmeasured),
-    api!(Winmm, "mciSendCommandW", mci_send_command_w, loads Unmeasured),
+    api!(Winmm, "mciSendCommandA", portable mci_send_command_a, loads Unmeasured),
+    api!(Winmm, "mciSendCommandW", portable mci_send_command_w, loads Unmeasured),
 ];
 
 /// MCI_OPEN。
@@ -85,38 +86,28 @@ const OPEN_TYPE: u32 = 0x2000;
 /// # 契約
 /// - 拒む: 測っていない命令・旗・装置の番号、別のスレッドが開いた WAVE の装置、W 版の動画の命令、各々の命令の拒むものは `End`
 /// - 後: MCI_OPEN は [`open_command`]。開いている WAVE の装置は [`wave_command`]、動画の装置と閉じた動画の番号は [`mcimovie::command`]。開いていない番号は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
-fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
+fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
+    // fdwCommand は番地の幅。定義された旗はどれも下の 32 ビットにある。
+    let flags = Flags(u32::try_from(flags.0).map_err(|_| unsupported(api, WinmmCase::UnmeasuredMciFlags))?);
     if command.0 == MCI_OPEN {
-        return open_command(ctx, api, chars, (id.0, flags.0, param.get()));
+        return open_command(ctx, api, chars, (id.0, flags.0, param));
     }
     if id.0 == ALL_DEVICES {
         return Err(unsupported(api, WinmmCase::UnmeasuredMciDevice));
     }
     match ctx.dll().decks.owner(id.0) {
-        Some(owner) if owner == ctx.thread() => return wave_command(ctx, api, id.0, (command.0, flags.0, param.get())),
+        Some(owner) if owner == ctx.thread() => return wave_command(ctx, api, id.0, (command.0, flags.0, param)),
         Some(_) => return Err(unsupported(api, WinmmCase::MciOfOtherThread)),
         None => {}
     }
     if ctx.dll().movies.knows(id.0) {
         return match chars {
-            Chars::Ansi => mcimovie::command(ctx, id.0, command.0, flags.0, param.get()),
+            Chars::Ansi => mcimovie::command(ctx, id.0, (command.0, flags.0), param),
             Chars::Wide => Err(unsupported(api, WinmmCase::WideMovieCommand)),
         };
     }
     Ok(Reply::Return(Code::InvalidDeviceId.word()))
-}
-
-/// MCI_OPEN_PARMS の語。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Unsupported`
-/// - 後: 構造体の `N` 個の語 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<[u32; _], End>)]
-pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, param: u32) -> Result<[u32; N], End> {
-    let (_, core, env) = ctx.parts();
-    read_words::<N>(core.process, env, param)?.ok_or(unsupported(api, WinmmCase::UnreadableMciStruct))
 }
 
 /// 開いている WAVE の装置 `id` への構造体の命令。
@@ -124,8 +115,7 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static 
 /// # 契約
 /// - 拒む: 測っていない命令か旗、読み書きできない構造体は `Unsupported`、各々の命令の拒むものは `End`
 /// - 後: 命令をして、最後のエラーは 0。要る旗が無ければ MCIERR_MISSING_PARAMETER、知らない命令は MCIERR_UNRECOGNIZED_COMMAND @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, u32)) -> Result<Reply, End> {
+fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
     let known = match command {
         MCI_PLAY => NOTIFY | WAIT | FROM | TO,
         MCI_STOP => NOTIFY | WAIT,
@@ -144,14 +134,14 @@ fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (comma
     let notify = if flags & NOTIFY == 0 {
         None
     } else {
-        let [callback] = words::<1>(ctx, api, param)?;
+        let [callback] = mciparams::read::<1>(ctx, api, param, &GENERIC)?;
         Some(Hwnd(callback))
     };
     let result = match command {
         MCI_PLAY => {
             let mut reach = Reach::default();
             if flags & (FROM | TO) != 0 {
-                let [_, from, to] = words::<3>(ctx, api, param)?;
+                let [_, from, to] = mciparams::read::<3>(ctx, api, param, &PLAY)?;
                 reach = Reach { from: (flags & FROM != 0).then_some(from), to: (flags & TO != 0).then_some(to) };
             }
             let started = play(ctx, api, id, reach, notify, flags & WAIT != 0)?;
@@ -180,14 +170,13 @@ fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (comma
 /// - 拒む: 行き先の旗が二つ以上 (測っていない) か、読めない構造体は `Unsupported`
 /// - 後: 旗の指す行き先。旗が無ければ MCIERR_MISSING_PARAMETER @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Result<Goal, Code>, End>)]
-fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param: u32) -> Result<Result<Goal, Code>, End> {
+fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param: MciParamsAt) -> Result<Result<Goal, Code>, End> {
     Ok(match without_wait(flags) {
         0 => Err(Code::MissingParameter),
         SEEK_START => Ok(Goal::Start),
         SEEK_END => Ok(Goal::End),
         TO => {
-            let [_, to] = words::<2>(ctx, api, param)?;
+            let [_, to] = mciparams::read::<2>(ctx, api, param, &SEEK)?;
             Ok(Goal::At(to))
         }
         _ => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
@@ -200,12 +189,11 @@ fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param:
 /// - 拒む: 読めない構造体は `Unsupported`
 /// - 後: 装置の単位を変える。旗が無ければ MCIERR_MISSING_PARAMETER、無い単位は MCIERR_BAD_TIME_FORMAT @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32, u32) -> Result<Result<(), Code>, End>)]
-fn set(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, flags: u32, param: u32) -> Result<Result<(), Code>, End> {
+fn set(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, flags: u32, param: MciParamsAt) -> Result<Result<(), Code>, End> {
     if flags & SET_FORMAT == 0 {
         return Ok(Err(Code::MissingParameter));
     }
-    let [_, format] = words::<2>(ctx, api, param)?;
+    let [_, format] = mciparams::read::<2>(ctx, api, param, &SET)?;
     let Some(unit) = Unit::of(format) else { return Ok(Err(Code::BadTimeFormat)) };
     mciwave::set_unit(ctx, id, unit)?;
     Ok(Ok(()))
@@ -216,12 +204,12 @@ fn set(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, flags: u32, par
 /// # 契約
 /// - 拒む: 測っていない項目か、読み書きできない構造体は `Unsupported`
 /// - 後: 項目の値を二つ目の語に書く。旗が無ければ MCIERR_MISSING_PARAMETER @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, (u32, u32, u32)) -> Result<Result<(), Code>, End>)]
-fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, u32)) -> Result<Result<(), Code>, End> {
+fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, MciParamsAt)) -> Result<Result<(), Code>, End> {
     if flags & ITEM == 0 {
         return Ok(Err(Code::MissingParameter));
     }
-    let [_, _, item] = words::<3>(ctx, api, param)?;
+    let layout: &[_] = if command == MCI_GETDEVCAPS { &CAPABILITY } else { &STATUS };
+    let [_, _, item] = mciparams::read::<3>(ctx, api, param, layout)?;
     let value = if command == MCI_GETDEVCAPS {
         Ok(sake_winmm_core::wave::status::capability(item).ok_or(unsupported(api, WinmmCase::UnmeasuredMciFlags))?)
     } else {
@@ -229,7 +217,7 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
             (false, false) => Track::Whole,
             (false, true) => Track::Start,
             (true, false) => {
-                let [_, _, _, number] = words::<4>(ctx, api, param)?;
+                let [_, _, _, number] = mciparams::read::<4>(ctx, api, param, &STATUS)?;
                 Track::Number(number)
             }
             (true, true) => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
@@ -237,7 +225,7 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
         mciwave::status(ctx, api, id, item, track)?
     };
     match value {
-        Ok(value) => write_number(ctx, api, Va::new(param.wrapping_add(4)), value).map(Ok),
+        Ok(value) => mciparams::write(ctx, api, param, (layout, 1), value).map(Ok),
         Err(code) => Ok(Err(code)),
     }
 }
@@ -248,8 +236,8 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
 /// - 拒む: [`send_command`] の拒むもの
 /// - 後: [`send_command`] のバイトの形 @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
-fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
+fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandA", Chars::Ansi, args)
 }
 
@@ -259,7 +247,7 @@ fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, Message
 /// - 拒む: [`send_command`] の拒むもの
 /// - 後: [`send_command`] の UTF-16 の形 @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
-fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
+fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandW", Chars::Wide, args)
 }

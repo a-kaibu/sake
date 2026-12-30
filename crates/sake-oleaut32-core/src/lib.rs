@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod address;
+pub mod arithmetic;
 pub mod bmp;
 pub mod bstr;
 pub mod cases;
@@ -19,3 +20,7 @@ pub mod layout;
 pub mod pixels;
 pub mod render;
 pub mod safearray;
+pub mod strings;
+pub mod variant;
+#[cfg(test)]
+mod fixture;

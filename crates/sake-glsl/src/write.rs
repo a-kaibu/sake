@@ -148,7 +148,7 @@ fn single(out: &mut String, statement: &Statement) {
             return zeroed(out, name, *kind, *length);
         }
         Statement::Assign(target, value) => {
-            out.push_str(target);
+            written(out, &target.read(value.kind));
             out.push_str(" = ");
             Some(value)
         }

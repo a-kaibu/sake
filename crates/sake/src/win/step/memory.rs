@@ -2,12 +2,21 @@
 
 use crate::end::Unsupported;
 use sake_winapi::guest::Memory;
+use sake_winapi::guest::Painting;
 use sake_winapi::step::Halt;
 
 use super::super::Env;
 use super::super::env::abi::{self, GuestError};
 use crate::end::{Broken, End};
 use crate::guest::Va;
+
+mod blocks;
+
+impl Painting for Env<'_> {
+    fn drew(&mut self, pixels: u64) {
+        Env::drew(self, pixels);
+    }
+}
 
 impl Memory for Env<'_> {
     fn load(&mut self, process: kome::ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {

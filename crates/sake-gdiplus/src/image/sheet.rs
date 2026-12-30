@@ -8,28 +8,23 @@ use core::fmt::Debug;
 
 use sake::end::{Broken, End};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_gdiplus_core::image::leave::{Discard, leave};
+use sake_gdiplus_core::image::leave::Discard;
 use sake_save::Save;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::env::abi;
 use sake::win::error::WinError;
 use crate::Gdiplus;
-use crate::image::Image;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::plane::packed_size;
 pub(crate) use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_geom::Size;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::needs;
-use crate::objects;
-use crate::status::{Answer, Status};
 
 mod held;
 
-pub(crate) use held::{fresh_plane, sole_sheet};
+pub(crate) use held::fresh_plane;
 
 use sake_gdiplus_core::image::create::MOST_SIDE;
 
@@ -42,15 +37,6 @@ pub(crate) const fn lost() -> End {
     End::Broken(Broken::State("絵の画素が表に無い"))
 }
 
-/// 番号 `key` の画素。
-///
-/// # 契約
-/// - 拒む: 表に無ければ内部の不変条件の違反
-/// - 後: その画素 @test(sake::guests gdipbmp::the_default_host_matches_windows)
-pub(crate) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx Sheet, End> {
-    ctx.dll().sheets.held.get(&key).ok_or(lost())
-}
-
 /// 番号 `key` の画素を書き換えるために借りる。
 ///
 /// # 契約
@@ -59,18 +45,6 @@ pub(crate) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<&mut Sheet, End>)]
 pub(crate) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx mut Sheet, End> {
     ctx.dll_mut().sheets.held.get_mut(&key).ok_or(lost())
-}
-
-/// ポインタ `handle` の絵の画素。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] と [`sheet_at`] の拒むもの
-/// - 後: NULL なら InvalidParameter、他は絵の画素 @test(sake::guests gdipbmp::the_default_host_matches_windows)
-pub(crate) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<&'ctx Sheet, Status>, End> {
-    match objects::held_object::<Image>(ctx, api, handle)? {
-        Ok(image) => Ok(Ok(sheet_at(ctx, image.sheet)?)),
-        Err(status) => Ok(Err(status)),
-    }
 }
 
 /// 新しい画素 `plane` を表に加える。

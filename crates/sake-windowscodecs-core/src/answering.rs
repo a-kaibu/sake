@@ -2,7 +2,7 @@
 
 use crate::source::Unread;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Answer, Halt};
+use sake_winapi::step::{Answer, Ask, Halt, Step};
 
 use crate::cases::WindowscodecsCase;
 use crate::refusal::{Refusal, code};
@@ -70,5 +70,19 @@ impl From<Unread> for Stop {
             Unread::Foreign => Self::Halted(Halt::Refused(WindowscodecsCase::ForeignSource.into())),
             Unread::Stranger | Unread::Missing => Self::Halted(foreign()),
         }
+    }
+}
+
+/// 止まるなら答え、そうでなければ続き。
+///
+/// # 契約
+/// - 後: 失敗の答えは終わりの一歩にする @test(sake_windowscodecs_core::converting::initializing::tests::a_failed_conversion_drops_its_converter)
+pub(crate) fn stepped<A, N>(result: Result<Step<A, N>, Stop>) -> Result<Step<A, N>, Halt>
+where
+    A: Ask,
+{
+    match result {
+        Ok(step) => Ok(step),
+        Err(stop) => settled(Err(stop)).map(Step::Done),
     }
 }

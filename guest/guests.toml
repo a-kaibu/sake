@@ -8306,6 +8306,158 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64imageshape"
+about = "x64 の guest/imageshape.c。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiowide"
+about = "x64 の guest/mmiowide.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmioname"
+about = "x64 の guest/mmioname.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiofail"
+about = "x64 の guest/mmiofail.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiostep"
+about = "x64 の guest/mmiostep.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmioproc"
+about = "x64 の guest/mmioproc.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiofile"
+about = "x64 の guest/mmiofile.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiowrite"
+about = "x64 の guest/mmiowrite.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiolate"
+about = "x64 の guest/mmiolate.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiofirst"
+about = "x64 の guest/mmiofirst.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmiomem"
+about = "x64 の guest/mmiomem.c (winmm の mmio の関数)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcipause"
+about = "MCI の命令を x64 から使う (mcipause.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mciset"
+about = "MCI の命令を x64 から使う (mciset.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcistop"
+about = "MCI の命令を x64 から使う (mcistop.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcivideo"
+about = "MCI の命令を x64 から使う (mcivideo.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mciwave"
+about = "MCI の命令を x64 から使う (mciwave.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mcistring"
+about = "MCI の文字列の命令を x64 から使う (mcistring.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmevent"
+about = "時計のイベントの知らせ方を x64 から使う (mmevent.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64mmtimer"
+about = "マルチメディアの時計を x64 から使う (mmtimer.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64mixer"
 about = "ミキサーの関数を x64 から呼ぶ (mixer.c と同じ)"
 golden = true
@@ -9637,6 +9789,24 @@ exit = 42
 [[guest]]
 name = "d2dtextbig"
 about = "埋め込みのビットマップが無い大きさの字を Direct2D が塗る画素のゲスト (`guest/d2dtextbig.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doblique"
+about = "Direct2D の DrawGlyphRun が模した斜体の字を塗る画素のゲスト (`guest/d2doblique.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbold"
+about = "Direct2D の DrawGlyphRun が模した太字の字を平滑化せずに塗る画素のゲスト (`guest/d2dbold.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmodes"
+about = "Direct2D の装置の文脈の混ぜ方と長さの単位を変えて描く画素のゲスト (`guest/d2dmodes.c`)。"
 golden = true
 exit = 42
 
@@ -12817,6 +12987,12 @@ about = "uxtheme の描画のバッファを、見えるウィンドウの DC �
 golden = true
 
 [[guest]]
+name = "imageshape"
+about = "comctl32 の画像の並びの、番地の幅で呼び方か構造体の形が変わる関数を問うゲスト (`guest/imageshape.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "imageops"
 about = "comctl32 の画像の並びを作り、足し、消し、描く関数を問うゲスト (`guest/imageops.c`)。"
 golden = true
@@ -15731,6 +15907,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2active"
+about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2attrib"
 about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
 golden = true
@@ -15761,6 +15943,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2varray"
+about = "配列の varying のゲスト (`guest/gl2varray.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniform"
 about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
 golden = true
@@ -15787,6 +15975,18 @@ compat = true
 [[guest]]
 name = "gl2flow"
 about = "GLSL の比較と分岐を確かめるゲスト (`guest/gl2flow.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2intuniform"
+about = "整数と真偽の一様変数のゲスト (`guest/gl2intuniform.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2ivec"
+about = "整数と真偽のベクトルと比較の組み込み関数のゲスト (`guest/gl2ivec.c`)。"
 golden = true
 compat = true
 

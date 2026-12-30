@@ -1,24 +1,26 @@
 //! SysListView32 (comctl32 5.82) の項目の状態の変え方。
 //!
 //! Windows 実機 (guest/listview.golden) で測った決まり:
-//! - 状態を一つ変えるときは、親に LVN_ITEMCHANGING (変える欄だけの新旧) を送り、親が 0 を返せば変えて、値が違うときだけ
-//!   LVN_ITEMCHANGED を送る。
+//! - 状態を一つ変えるときは、親に LVN_ITEMCHANGING (変える欄だけの新旧) を送り、親が 0 を返せば変えて、値が違うときだけ LVN_ITEMCHANGED を送る。
 //! - フォーカスを別の項目へ移すときは、移す先の CHANGING の後に、今の項目のフォーカスを外す CHANGING と CHANGED を送り、後で移す先を変える。
 //! - 一つしか選べない一覧で項目を選ぶときは、先に他の選んだ項目かフォーカスのある項目の選びを外す。選んだ状態の項目を足すときは、その前にも選んだ項目の選びを外す。
 //! - 親がフォーカスを手放すのを拒むと、フォーカスは移らず、相手の他の欄だけが変わる (知らせの欄は尋ねたまま)。
-//! - -1 (全ての項目) で選ぶときとフォーカスを外すときは全ての項目に CHANGING を送り、選びを外すときは選んだ項目だけに送る。
-//!   親が一つを拒んでも TRUE。一つしか選べない一覧の全ての選びは何もせず FALSE。
-//! - 項目を消すときは、先に選びを外し、フォーカスがあって他の項目があれば次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM を送る。
+//! - -1 (全ての項目) で選ぶときとフォーカスを外すときは全ての項目に CHANGING を送り、選びを外すときは選んだ項目だけに送る。親が一つを拒んでも TRUE。一つしか選べない一覧の全ての選びは何もせず FALSE。項目を消すときは先に選びを外し、フォーカスがあって他の項目があれば次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM を送る。
 
 use sake_save::Save;
+
+pub mod act;
+mod changes;
 pub mod column;
 pub mod drag;
 pub mod edits;
 pub mod ex;
+pub mod images;
 pub mod keys;
 pub mod label;
 mod mark;
 pub mod mouse;
+pub mod notice;
 pub mod press;
 pub mod protocol;
 pub mod query;
@@ -27,8 +29,11 @@ pub mod rows;
 pub mod scroll;
 pub mod search;
 pub mod spot;
+pub mod state;
 #[cfg(test)]
 mod tests;
+
+pub use changes::{delete, inserted};
 pub use mark::{Removed, mark_deleted, mark_inserted};
 /// LVIS_FOCUSED。
 pub const FOCUSED: u32 = 0x0001;
@@ -257,44 +262,3 @@ pub fn set_state(states: &[u32], target: Target, wanted: Wanted, single: bool) -
     }
 }
 
-/// 状態を持たせて足した項目 `item` の、親に尋ねる組の並び。`states` は足した項目 (状態 0) を含む。
-///
-/// # 契約
-/// - 拒む: [`set_state`] の拒むもの
-/// - 後: 一つしか選べない一覧で選んで足すなら先に選んだ項目を外し、その後の状態の [`set_state`] @test(an_insert_deselects_first_on_a_single_selection) @test(sake::guests listview::the_default_host_matches_windows)
-#[must_use]
-pub fn inserted(states: &[u32], item: u32, wanted: Wanted, single: bool) -> Option<Vec<Plan>> {
-    if !single || !wanted.selects() {
-        return set_state(states, Target::One(item), wanted, single);
-    }
-    let mut after = states.to_vec();
-    let mut plans = Vec::new();
-    for (other, state) in (0u32..).zip(&mut after) {
-        if other != item && *state & SELECTED != 0 {
-            let target = Change { item: other, mask: SELECTED, bits: 0 };
-            *state = target.applied(*state);
-            plans.push(Plan { target, release: None });
-        }
-    }
-    plans.extend(set_state(&after, Target::One(item), wanted, single)?);
-    Some(plans)
-}
-
-/// 項目 `item` を消す前の、親に尋ねる組の並び。
-///
-/// # 契約
-/// - 拒む: 範囲の外なら `None`
-/// - 後: 選びを外し、フォーカスがあれば次の (終わりなら前の) 項目へ移す組 @test(a_delete_moves_the_focus_to_a_neighbour) @test(sake::guests listview::the_default_host_matches_windows)
-#[must_use]
-pub fn delete(states: &[u32], item: u32) -> Option<Vec<Plan>> {
-    let &state = states.get(usize::try_from(item).ok()?)?;
-    let mut plans = vec![Plan { target: Change { item, mask: SELECTED, bits: 0 }, release: None }];
-    if state & FOCUSED != 0 {
-        let release = Change { item, mask: FOCUSED, bits: 0 };
-        let beyond = item.checked_add(1).filter(|&next| usize::try_from(next).is_ok_and(|next| next < states.len()));
-        if let Some(neighbour) = beyond.or_else(|| item.checked_sub(1)) {
-            plans.push(Plan { target: Change { item: neighbour, mask: FOCUSED, bits: FOCUSED }, release: Some(release) });
-        }
-    }
-    Some(plans)
-}

@@ -14,7 +14,7 @@ use kome::{Deadline, SignalMode, SignalSpec};
 use sake::win::ticks::time_millis;
 
 use sake::end::{End, or_limit};
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::step::{self, Arrived, Carried, Carry, Keep};
@@ -32,8 +32,8 @@ pub static APIS: [Api; 6] = [
     api!(Winmm, "timeGetTime", wide time_get_time),
     api!(Winmm, "timeBeginPeriod", step(super::views::stateless) BeginPeriod),
     api!(Winmm, "timeEndPeriod", step(super::views::stateless) EndPeriod),
-    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured) },
-    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent) },
+    api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured),
+    api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent),
     api!(Winmm, "timeGetDevCaps", pure(super::views::guest) time_get_dev_caps),
 ];
 
@@ -114,7 +114,7 @@ pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
         let turn = winmm.timers.turn(World { handles: &core.handles, signals: &mut *env, process: core.process }, now);
         let deadline: Deadline = match turn {
             Ok(Turn::Call { callback, id, user }) => {
-                let args = [id, 0, user, 0, 0].map(Arg::Value).to_vec();
+                let args = vec![Arg::Value(id), Arg::Value(0), Arg::Pointer(user), Arg::Pointer(0), Arg::Pointer(0)];
                 return Ok(Reply::Call(Callback { target: callback, args, then: Then::Service }));
             }
             Ok(Turn::Sleep(deadline)) => deadline,

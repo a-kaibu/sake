@@ -7,12 +7,13 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::{Answer as Done, Halt, Step, refuse_fault};
+use sake_winapi::word::Word;
 
 use super::machine::Machine;
 use super::perform::{Performed, perform, placed, text};
 use super::table::{Hmmio, Mmio, Opened};
 use super::want::{Answer, Call, DONE, Device, Disk, First, Stop, Want};
-use super::{ASKING, File, INFO_WORDS, MmioCase, PARSE};
+use super::{ASKING, File, MmioCase, PARSE, error_ret_at};
 
 mod reach;
 pub use reach::{Block, Kernel, Reach, Reached};
@@ -22,8 +23,6 @@ mod tests;
 
 /// 名前の入れ物の大きさ (MAX_PATH)。
 pub const NAME_ROOM: u32 = 260;
-/// MMIOINFO の wErrorRet の位置。
-const ERROR_RET_AT: u32 = 12;
 
 /// mmio の関数の借りる状態。
 pub struct Handling<'a> {
@@ -33,6 +32,8 @@ pub struct Handling<'a> {
     pub mmio: &'a mut Mmio,
     /// プロセスの ANSI のコードページ。
     pub code_page: CodePage,
+    /// プロセスの番地の幅。
+    pub word: Word,
 }
 
 /// mmioOpen の引数のうち、終わるまで要るもの。
@@ -145,7 +146,7 @@ pub(super) fn resume(state: &mut Handling<'_>, mut job: Job, reached: Reached) -
     if outside && job.asked.is_none() && state.mmio.opened(Hmmio(job.handle)) != Ok(Some(Opened { file: kept, device: job.device })) {
         return Err(refused(MmioCase::MmioChangedByProcedure));
     }
-    let answer = answered(&mut job, want, reached)?;
+    let answer = answered(&mut job, want, reached, state.word)?;
     job.past.push(answer);
     advance(state, job)
 }
@@ -160,7 +161,7 @@ fn before(state: &mut Handling<'_>, mut job: Job, reached: Reached) -> Next {
 }
 
 /// 頼み `want` の済み方 `reached` を、進み方の答えにする。
-fn answered(job: &mut Job, want: Want, reached: Reached) -> Result<Answer, Halt> {
+fn answered(job: &mut Job, want: Want, reached: Reached, word: Word) -> Result<Answer, Halt> {
     Ok(match reached {
         Reached::Block(block) => Answer::one(block),
         Reached::Freed(true) | Reached::Set | Reached::Found(Err(_)) => Answer::one(0),
@@ -170,22 +171,18 @@ fn answered(job: &mut Job, want: Want, reached: Reached) -> Result<Answer, Halt>
             job.name = found;
             Answer::one(1)
         }
-        Reached::Returned(returned) => answered_call(job, want, &returned)?,
+        Reached::Returned(returned) => answered_call(job, want, &returned, word)?,
     })
 }
 
 /// 呼んだ関数の戻り `returned` を答えにする。
-fn answered_call(job: &mut Job, want: Want, returned: &Returned) -> Result<Answer, Halt> {
+fn answered_call(job: &mut Job, want: Want, returned: &Returned, word: Word) -> Result<Answer, Halt> {
     let mut answer = Answer::one(returned.value);
     let missing = || refused(MmioCase::MmioChangedByProcedure);
     match want {
         Want::Message { first, .. } => {
-            let mut words = [0u32; INFO_WORDS];
             let info = returned.blocks.first().ok_or_else(missing)?;
-            for (word, bytes) in words.iter_mut().zip(info.as_chunks::<4>().0) {
-                *word = u32::from_le_bytes(*bytes);
-            }
-            answer.file = Some(File::from_words(words));
+            answer.file = Some(File::from_bytes(info, word).ok_or_else(missing)?);
             if first == First::Name
                 && let Some(name) = returned.blocks.get(1)
             {
@@ -235,7 +232,7 @@ fn finish(state: &mut Handling<'_>, job: &Job, file: File, value: u32) -> Next {
 fn opened(state: &mut Handling<'_>, job: &Job, asked: Asked, file: File, value: u32) -> Next {
     const ASKED: u32 = 1;
     if asked.info != 0 {
-        refuse_fault(state.guest.write(Va::new(asked.info.wrapping_add(ERROR_RET_AT)), &value.to_le_bytes()), MmioCase::UnwritableMmioInfo)?;
+        refuse_fault(state.guest.write(Va::new(asked.info.wrapping_add(error_ret_at(state.word))), &value.to_le_bytes()), MmioCase::UnwritableMmioInfo)?;
     }
     if value != DONE {
         return Ok(Step::Done(Done::new(0)));

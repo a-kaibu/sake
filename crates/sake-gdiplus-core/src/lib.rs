@@ -24,5 +24,6 @@ pub mod paint;
 pub mod path;
 pub mod pen;
 pub mod region;
+pub mod text;
 #[cfg(test)]
 mod testing;

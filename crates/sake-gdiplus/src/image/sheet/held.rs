@@ -2,20 +2,6 @@
 
 use super::*;
 
-/// 番号 `key` の画素を分け合う絵を一つ減らす。
-///
-/// # 契約
-/// - 拒む: [`leave`] の拒むもの、[`discard`] の拒むもの
-/// - 後: 絵が無くなれば表から消し、返すものを返す @test(sake::guests gdipshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
-pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
-    let gdiplus = ctx.dll_mut();
-    match leave(&mut gdiplus.sheets, &mut gdiplus.pixels, key).map_err(End::Broken)? {
-        Some(left) => discard(ctx, left),
-        None => Ok(()),
-    }
-}
-
 /// 無くなった画素の後始末をする。
 ///
 /// # 契約
@@ -76,47 +62,4 @@ pub(crate) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<O
     };
     ctx.dll_mut().pixels.insert(block);
     Ok(Some(block))
-}
-
-/// ポインタ `handle` の絵だけが使う画素の番号。写しと分け合っていれば、先に分ける。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] の拒むもの、呼び元の画素が [`MOST_SIDE`] を超えれば `HugeImage`
-/// - 後: 分け合っていなければ絵の画素の番号のまま。分け合っていれば、貸し出していない新しい画素 (上から並び、パレットは同じ) の番号に替わる。絵が NULL なら InvalidParameter、画素の大きさが無いか確保できなければ GenericError、元の画素に触れられなければ access violation の答え @test(sake::guests gdipshare::the_default_host_matches_windows) @test(sake::guests gdipbusy::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<u32, Reply>, End>)]
-pub(crate) fn sole_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<u32, Reply>, End> {
-    let shared = match objects::held_object::<Image>(ctx, api, handle)? {
-        Ok(image) => image.sheet,
-        Err(status) => return Ok(Err(status.reply())),
-    };
-    let sheet = sheet_at(ctx, shared)?;
-    if sheet.users == 1 {
-        return Ok(Ok(shared));
-    }
-    let (from, palette, resized) = (sheet.plane, sheet.palette.clone(), sheet.resized);
-    if from.width > MOST_SIDE || from.height > MOST_SIDE {
-        return Err(unsupported(api, GdiplusCase::HugeImage));
-    }
-    let Some(plane) = fresh_plane(ctx, from.format, (from.width, from.height))? else { return Ok(Err(Status::GenericError.reply())) };
-    let copied = abi::batch(ctx.process(), ctx.env(), |memory| {
-        let mut row = vec![0; plane.span(plane.width)];
-        for y in 0..plane.height {
-            memory.read(from.place(0, y).0, &mut row)?;
-            memory.write(plane.place(0, y).0, &row)?;
-        }
-        Ok(())
-    })?;
-    if let Err(reply) = ctx.or_raise(copied) {
-        return Ok(Err(reply));
-    }
-    let key = add_sheet(ctx, api, (plane, palette, true))?;
-    sheet_mut(ctx, key)?.resized = resized;
-    leave_sheet(ctx, shared)?;
-    match objects::held_mut::<Image>(ctx, api, handle)? {
-        Ok(image) => {
-            image.sheet = key;
-            Ok(Ok(key))
-        }
-        Err(status) => Ok(Err(status.reply())),
-    }
 }

@@ -84,10 +84,10 @@ pub enum Call {
     Send {
         /// 知らせ。
         message: u32,
-        /// 一つ目の引数。
-        first: u32,
-        /// 二つ目の引数。
-        second: u32,
+        /// 一つ目の引数 (LPARAM)。
+        first: u64,
+        /// 二つ目の引数 (LPARAM)。
+        second: u64,
     },
 }
 

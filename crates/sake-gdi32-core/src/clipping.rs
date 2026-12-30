@@ -64,17 +64,17 @@ fn refused(case: Gdi32Case) -> Halt {
 }
 
 /// DC の状態。DC でなければ扱わない。
-fn current(table: &dyn Table, dc: Hdc) -> Result<&DcState, Halt> {
+pub(crate) fn current(table: &dyn Table, dc: Hdc) -> Result<&DcState, Halt> {
     table.dc(Hgdi(dc.0)).ok_or_else(|| refused(Gdi32Case::NotDc))
 }
 
 /// 書き換える DC の状態。
-fn current_mut(table: &mut dyn Table, dc: Hgdi) -> Result<&mut DcState, Halt> {
+pub(crate) fn current_mut(table: &mut dyn Table, dc: Hgdi) -> Result<&mut DcState, Halt> {
     table.dc_mut(dc).ok_or(Halt::Broken(Broken::State("DC が無い")))
 }
 
 /// 写像が平行移動だけの DC の、論理の点から装置の点へのずれ。
-fn shift(dc: &DcState) -> Result<Point<i64>, Halt> {
+pub(crate) fn shift(dc: &DcState) -> Result<Point<i64>, Halt> {
     dc.place().map().shift().ok_or_else(|| refused(Gdi32Case::MappedDrawing))
 }
 

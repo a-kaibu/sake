@@ -42,9 +42,8 @@ pub use self::clip::{ClassBrush, erase_background};
 use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;
 use crate::mapping::{Lay, Mapped as _};
-use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
-use sake_raster::gdi::plane::{Patch, Plane};
+use sake_raster::gdi::plane::Plane;
 pub use self::pixel::draw_bitmap;
 pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_pixels, strip_size, tint_strip};
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
@@ -53,6 +52,8 @@ use self::trace::*;
 
 use crate::colorref::ColorRef;
 use sake_gdi32_core::canvas;
+use sake_gdi32_core::drawing::{self, patch, rop_code};
+use sake::win::args::Hdc;
 pub(super) use sake_gdi32_core::canvas::{Pixels, Target};
 use sake::win::step::Halt;
 use crate::cases::Gdi32Case;
@@ -63,10 +64,7 @@ use sake::win::abi::{self, Guest};
 pub(super) use super::api::dc_ref_of;
 use sake_gdi32_core::paint::{Points, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
-use super::dcattr::undrawable;
-use super::regions::Mode;
 use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw, uses_pattern, uses_source};
-use super::tile;
 use sake_gdi32_core::brushing::{self, pattern};
 pub(super) use sake_gdi32_core::brushing::Pattern;
 use self::sink::{Canvas, Sink, sink};
@@ -83,19 +81,12 @@ const SYSTEM_COLORS: u32 = 0x1F;
 
 /// DC と、その DC が描く画素。
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
-    target_of(ctx, api, dc_ref_of(ctx.dll(), api, handle)?)
+    drawing::draw_target(ctx.dll(), Hdc(handle)).map_err(|halt| stopped(api, halt))
 }
 
 /// 状態 `current` の DC と、その DC が描く画素。
-///
-/// # 契約
-/// - 拒む: [`undrawable`] の設定の DC、画面の DC なら `End`
-/// - 後: [`canvas::target`] の答え @test(the_gdi_scenario_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
 fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
-    if let Some(case) = undrawable(current) {
-        return Err(unsupported(api, case));
-    }
-    canvas::target(ctx.dll(), current).map_err(|halt| stopped(api, halt))
+    drawing::target_on(ctx.dll(), current).map_err(|halt| stopped(api, halt))
 }
 
 /// 描画の core が止まった訳の終わり方。
@@ -134,12 +125,6 @@ pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
     !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(_))) && gdi.dib_of(dc).is_none()
 }
 
-/// ROP の値の三項の番号。
-const fn rop_code(rop: u32) -> u8 {
-    let [_, _, code, _] = rop.to_le_bytes();
-    code
-}
-
 /// 論理の点と大きさの装置の矩形 ([`signed_area`])。
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let at = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
@@ -176,14 +161,6 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
     let mut settled = *map;
     settled.settle();
     Ok(Lay::Mapped(settled, super::mapping::bits(ctx)))
-}
-
-/// PatBlt が塗る画素のうち、`target` の clip に入るもの ([`Patch`])。
-fn patch(target: &Target, bits: Bits, at: Point<i32>, size: Size<i32>) -> Region {
-    match Patch::of(target.dc.place().map(), bits, at, size) {
-        Patch::Upright(area) => target.clip.intersect(area),
-        Patch::Slanted(corners) => target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], false, 0..i64::from(target.pixels.layout().height())))),
-    }
 }
 
 /// 矩形 `area` (面の中) を含む行の帯。

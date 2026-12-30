@@ -2,6 +2,7 @@
 
 pub mod calls;
 pub mod create;
+pub mod handle;
 pub mod leave;
 pub mod lock;
 pub mod pixel;

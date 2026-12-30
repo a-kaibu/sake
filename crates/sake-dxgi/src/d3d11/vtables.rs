@@ -21,14 +21,8 @@ pub use ten_device::*;
 
 use super::context_state::create_context_state;
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
-use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
-use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresource};
-use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
-use crate::d3d11::shrink::generate_mips;
-use crate::d3d11::resolve::resolve_subresource;
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::sharing::open_shared_resource;
-use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
 use super::multithread;
 use sake_d3d11_core::object::resources::{get_eviction_priority, resource_desc, resource_desc1, resource_desc10, resource_type, set_eviction_priority};
 use crate::dxgi::views::{creating, linking, described, objects};
@@ -40,7 +34,6 @@ use sake_d3d11_core::object::linking::{CreateClassInstance, CreateClassLinkage, 
 use sake_d3d11_core::object::querying::{CreatePredicate, CreatePredicate10, CreateQuery, CreateQuery1, CreateQuery10, check_counter, create_counter, create_counter10, get_data_size10};
 use sake_d3d11_core::object::shading::{CreateComputeShader, CreateDomainShader, CreateGeometryShader, CreateGeometryShader10, CreateHullShader, CreateInputLayout, CreateInputLayout10, CreatePixelShader, CreatePixelShader10, CreateVertexShader, CreateVertexShader10};
 use sake_d3d11_core::object::creating::{CreateBlendState, CreateBlendState1, CreateBlendState10, CreateBlendState101, CreateDepthStencilState, CreateDepthStencilState10, CreateRasterizerState, CreateRasterizerState1, CreateRasterizerState10, CreateRasterizerState2, CreateSamplerState, CreateSamplerState10};
-use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, map_buffer10, map_line10, map_plane10, map_volume10, unmap_buffer10, unmap_texture10};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 

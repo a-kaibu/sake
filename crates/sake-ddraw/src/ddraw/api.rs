@@ -3,18 +3,17 @@
 
 mod codes;
 mod guest;
-pub(super) use codes::{DD_OK, E_NOTIMPL, E_OUTOFMEMORY, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_INVALIDRECT, DDERR_SURFACEBUSY, DDERR_NOCOOPERATIVELEVELSET, DDERR_NOEXCLUSIVEMODE, DDERR_PRIMARYSURFACEALREADYEXISTS, DDERR_NOPALETTEATTACHED, DDERR_NOTLOCKED, DDERR_NOTFLIPPABLE, DDERR_NODC, DDERR_DCALREADYCREATED, DDERR_INVALIDCAPS, DDERR_INVALIDPIXELFORMAT, DDERR_NOTFOUND, DDSCL_NORMAL, DDSCL_FULLSCREEN, DDSCL_EXCLUSIVE, DDFLIP_WAIT, DDFLIP_EVEN, DDFLIP_ODD, DDFLIP_NOVSYNC, DDFLIP_INTERVAL2, DDSD_CAPS, DDSD_HEIGHT, DDSD_WIDTH, DDSD_PIXELFORMAT, DDSD_BACKBUFFERCOUNT, DDLOCK_WAIT, DDLOCK_READONLY, DDLOCK_WRITEONLY, DDLOCK_NOSYSLOCK, DDLOCK_DONOTWAIT, DDERR_BLTFASTCANTCLIP, DDERR_NOCLIPLIST, DDBLTFAST_WAIT, DDCKEY_COLORSPACE, DDERR_NOCOLORKEYHW, CO_E_NOTINITIALIZED};
+pub(super) use codes::{DD_OK, E_NOTIMPL, E_OUTOFMEMORY, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_INVALIDRECT, DDERR_SURFACEBUSY, DDERR_NOCOOPERATIVELEVELSET, DDERR_NOEXCLUSIVEMODE, DDERR_PRIMARYSURFACEALREADYEXISTS, DDERR_NOPALETTEATTACHED, DDERR_NOTLOCKED, DDERR_NOTFLIPPABLE, DDERR_NODC, DDERR_DCALREADYCREATED, DDERR_INVALIDCAPS, DDERR_INVALIDPIXELFORMAT, DDERR_NOTFOUND, DDSCL_NORMAL, DDSCL_FULLSCREEN, DDSCL_EXCLUSIVE, DDFLIP_WAIT, DDFLIP_EVEN, DDFLIP_ODD, DDFLIP_NOVSYNC, DDFLIP_INTERVAL2, DDSD_CAPS, DDSD_HEIGHT, DDSD_WIDTH, DDSD_PIXELFORMAT, DDSD_BACKBUFFERCOUNT, DDLOCK_WAIT, DDLOCK_READONLY, DDLOCK_WRITEONLY, DDLOCK_NOSYSLOCK, DDLOCK_DONOTWAIT, DDERR_BLTFASTCANTCLIP, DDERR_NOCLIPLIST, DDBLTFAST_WAIT, DDERR_NOCOLORKEYHW, CO_E_NOTINITIALIZED};
 pub(super) use guest::{read_in, read_words, write_out, read_word, read_rect};
 
-use sake_ddraw_core::palette;
 use sake::win::args::{ComObject, Flags};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
 
 use sake_raster::surface::plane::Rect;
 use super::ask::{direct_draw_create, direct_draw_create_ex};
-use super::refs::{core_of, new_object, owned_by};
-use super::{Clipper, Device, Entries, Kind, Palette, Surface};
+use super::refs::{core_of, new_object};
+use super::{Clipper, Device, Kind, Palette, Surface};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -23,7 +22,7 @@ use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, state};
 
-use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
+use super::vtables::IDIRECTDRAWCLIPPER;
 use super::query::surface_from_dc;
 
 /// 実装している ddraw の関数。
@@ -35,7 +34,6 @@ pub static APIS: [Api; 4] = [
 ];
 
 pub(super) use super::desc::FX_LEN;
-
 
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
 pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Kind, End> {
@@ -131,20 +129,6 @@ pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComOb
     Ok(Reply::Return(DD_OK))
 }
 
-/// ウィンドウを決めていないクリッパを作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, ComObject)) -> Result<Reply, End>)]
-pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, outer): (ComObject, Flags, Va, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::CreateClipper";
-    device(ctx.dll(), API, this.0)?;
-    if flags.0 != 0 || outer.0 != 0 {
-        return Err(unsupported(API, DdrawCase::OtherFlagsOrAggregation));
-    }
-    let owner = owned_by(ctx, API, this.0)?;
-    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: Some(owner), hwnd: None, list: None, pending: false }))?;
-    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
-
 /// DirectDrawCreateClipper が作らずに返す答え。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ClipperRefusal {
@@ -188,30 +172,3 @@ fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer):
     Ok(Reply::Return(DD_OK))
 }
 
-/// 深さに応じた色数を読んだ色表を作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Va, ComObject)) -> Result<Reply, End>)]
-pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries, out, outer): (ComObject, Flags, Va, Va, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::CreatePalette";
-    device(ctx.dll(), API, this.0)?;
-    if outer.0 != 0 {
-        return Err(unsupported(API, DdrawCase::Aggregation));
-    }
-    let Some(made) = palette::made(flags.0) else {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    };
-    let length = palette::table_bytes(made, made.colors).ok_or(state("色表の長さ"))?;
-    let given = read_in(ctx, API, entries.get(), length)?;
-    let entries = if made.indexed {
-        Entries::Indices(given)
-    } else {
-        let mut table = given.as_chunks::<4>().0.to_vec();
-        // 実機: 8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。
-        palette::reserve_ends(made.caps, &mut table);
-        Entries::Colors(table)
-    };
-    let caps = made.caps;
-    let owner = owned_by(ctx, API, this.0)?;
-    let addr = new_object(ctx, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { owner, caps, entries }))?;
-    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}

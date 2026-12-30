@@ -27,13 +27,6 @@ pub static IWICBITMAPLOCK: Interface = Interface {
     ],
 };
 
-/// IWICBitmap::Lock の借りる状態。
-pub(super) fn locking<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::locking::State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
-    calls::locking::State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
-}
-
 /// 呼んでいる方法の名前。
 const API: &str = "IWICBitmap::Lock";
 
@@ -101,13 +94,13 @@ impl Carry<Windowscodecs> for Wanted {
 /// - 後: [`LockBitmap`] の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
 pub(crate) fn lock_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: (ComObject, Va, Flags, Va)) -> Result<Reply, Halt> {
-    let mut step = LockBitmap::start(locking(ctx), args);
+    let mut step = LockBitmap::start(counting(ctx), args);
     loop {
         match step {
             Ok(Step::Done(answer)) => return Ok(concluded(ctx, API, Ok(answer))?),
             Ok(Step::Ask(wanted, next)) => {
                 let supplied = fulfilled(ctx, wanted)?;
-                step = LockBitmap::resume(locking(ctx), next, supplied);
+                step = LockBitmap::resume(counting(ctx), next, supplied);
             }
             Err(halt) => return Ok(concluded(ctx, API, Err(halt))?),
         }

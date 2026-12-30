@@ -14,15 +14,6 @@ use sake::win::error::WinError;
 use sake::win::leaf;
 use super::*;
 
-/// acmGetVersion。
-///
-/// # 契約
-/// - 後: 5.0 (0x05000000)。最後のエラーは変えない @test(sake::guests dxsound::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, ()) -> Result<Reply, End>)]
-pub(super) const fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(VERSION))
-}
-
 /// acmDriverEnum。使えなくした駆動部は無いので、ACM_DRIVERENUMF_DISABLED は並びを変えない。
 ///
 /// # 契約
@@ -50,7 +41,7 @@ pub(super) fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance,
 /// - 後: このプロセスだけの駆動部 (`flags` に ACM_DRIVERENUMF_NOLOCAL があれば除く)、[`every`]、全てのプロセスの駆動部の順の [`enumerate`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, u32) -> Result<Reply, End>)]
 pub(crate) fn listed(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, flags: u32) -> Result<Reply, End> {
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     let mut rest = if flags & ENUM_NO_LOCAL == 0 { state.own_ids(false) } else { Vec::new() };
     for (place, driver) in every() {
         rest.push((Object::Driver.handle(place.0).ok_or(sake::win::state("駆動部の番号"))?, driver.support()));
@@ -86,25 +77,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u3
     enumerate(ctx, target, instance, if result == 0 { Vec::new() } else { rest })
 }
 
-/// acmDriverID。
-///
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`
-/// - 後: 知らないハンドルは MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、0 でない旗は MMSYSERR_INVALFLAG。他は駆動部の HACMDRIVERID を書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests acmadmin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
-    let state = ctx.dll();
-    let Some(id) = state.own_id(object.0).or_else(|| state.behind(object.0).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if out.get() == 0 {
-        return Ok(Reply::Return(INVALPARAM));
-    }
-    if flags.0 != 0 {
-        return Ok(Reply::Return(INVALFLAG));
-    }
-    put(ctx, "acmDriverID", out.get(), 0, id)?;
-    Ok(Reply::Return(NOERROR))
-}
-
 /// acmDriverOpen。
 ///
 /// # 契約
@@ -127,9 +99,9 @@ pub(super) fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): 
     let Some((place, driver)) = Place::listed(id.0).and_then(|place| place.driver().map(|driver| (place, driver))) else {
         return Ok(Reply::Return(INVALHANDLE));
     };
-    let handle = ctx.dll_mut().issue_open().ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
+    let handle = ctx.dll_mut().handles.issue_open().ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
     put(ctx, API, out.get(), 0, handle)?;
-    ctx.dll_mut().open.insert(handle, place);
+    ctx.dll_mut().handles.open.insert(handle, place);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
 }
@@ -145,11 +117,11 @@ pub(super) fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): 
     if let Some(reply) = own::close(ctx, handle.0, flags.0)? {
         return Ok(reply);
     }
-    let Some(driver) = ctx.dll().opened(handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let Some(driver) = ctx.dll().handles.opened(handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };
     if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    ctx.dll_mut().open.remove(&handle.0);
+    ctx.dll_mut().handles.open.remove(&handle.0);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
 }

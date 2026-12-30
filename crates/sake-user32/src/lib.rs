@@ -232,7 +232,7 @@ pub struct Local {
     /// RICHEDIT が SF_RTF の文書を一度でも読もうとしたか (最初の一度だけが最後のエラーを 0 にする。guest/richview.golden)。
     pub rich_read: bool,
     /// 装置の知らせの登録。
-    notices: notices::Notices,
+    notices: sake_user32_core::notices::Notices,
     /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
     pub common_controls: u32,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。

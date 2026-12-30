@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::word::Word;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Step};
 
@@ -22,7 +23,7 @@ proptest! {
         (file.buffer, file.size, file.next, file.end_read, file.end_write) = (0x100, size, 0x100, 0x100_u32.wrapping_add(size), 0x100_u32.wrapping_add(size));
         let opened = Opened { file, device: Device::Memory };
         mmio.keep(handle, opened);
-        let mut state = Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western };
+        let mut state = Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western, word: Word::Narrow };
         let job = Job::on(handle.0, Call::Seek { offset: at, origin: 0 }, opened, Before::default());
         prop_assert_eq!(advance(&mut state, job).unwrap(), Step::Done(Answer::new(at)));
         prop_assert_eq!(mmio.opened(Hmmio(handle.0)).unwrap().unwrap().file.next, 0x100_u32.wrapping_add(at));

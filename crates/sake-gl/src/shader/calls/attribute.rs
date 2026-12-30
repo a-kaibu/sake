@@ -23,7 +23,7 @@ pub fn bind_attribute(mut state: Glsl<'_>, (GlEnum(program), GlEnum(index), name
 /// # 契約
 /// - 後: 属性の場所。できなければ -1 @test(sake::guests gl2attrib::the_default_host_matches_windows)
 pub fn attribute_location(mut state: Glsl<'_>, (GlEnum(program), name): (GlEnum, Va)) -> Result<Answer, Halt> {
-    let name = state.guest.c_string(name, MOST_SOURCE)?;
+    let name = state.asked(program, name)?;
     let found = state.act(|_, shaders| shaders.attribute_location(program, name.as_deref().ok_or(GlError::InvalidValue)?));
     Ok(Answer::new(found.flatten().absent(Absent::NotFound, u32::MAX)))
 }

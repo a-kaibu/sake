@@ -1,11 +1,12 @@
 //! 式と、代入の左辺。名前は HLSL での書き方に変える。
 
+use crate::relational;
 use crate::Refused;
 use crate::builtins;
 use crate::kind::{Kind, Operator};
 use crate::parse::Parser;
 use crate::tokens::Token;
-use crate::tree::{Expr, Node, Stage, Storage};
+use crate::tree::{Expr, Node, Stage, Storage, Place};
 
 /// 式の入れ子の深さの上限。これより深いソースは断る。
 pub(crate) const DEPTH: u8 = 64;
@@ -96,7 +97,7 @@ impl Parser {
     }
 
     /// 代入の左辺。`word` はもう取った名前。
-    pub(crate) fn target(&mut self, word: &[u8]) -> Result<(String, Kind), Refused> {
+    pub(crate) fn target(&mut self, word: &[u8]) -> Result<(Place, Kind), Refused> {
         // `gl_FragCoord` には、どの段でも書けない。
         if word == b"gl_FragCoord" {
             return Err(Refused::Invalid);
@@ -105,17 +106,19 @@ impl Parser {
         if !named.writable {
             return Err(Refused::Invalid);
         }
-        let text = match named.length {
-            Some(length) => self.place(named.text, named.kind, length)?,
-            None => named.text,
+        let element = match named.length {
+            Some(length) => Some(self.placed(length)?),
+            None => None,
         };
+        let mut place = Place { element, ..Place::whole(named.text, named.kind) };
         if !self.eat(b".") {
-            return Ok((text, named.kind));
+            return Ok((place, named.kind));
         }
         let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Invalid)?;
         let twice = picked.chars().enumerate().any(|(at, one)| picked.chars().skip(at.saturating_add(1)).any(|other| other == one));
-        let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
-        Ok((format!("{text}.{picked}"), kind))
+        let kind = Kind::sized(named.kind, picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
+        place.picked = picked;
+        Ok((place, kind))
     }
 
     /// 名前 `name` の利用者の宣言が無いか。
@@ -126,7 +129,7 @@ impl Parser {
 
     /// 利用者の変数の隠していない組み込み関数の呼び出しか。
     fn calls_builtin(&self, name: &[u8]) -> bool {
-        self.calls_unhidden(name) && builtins::is_builtin(name)
+        self.calls_unhidden(name) && (builtins::is_builtin(name) || relational::is_relational(name))
     }
 
     /// 呼び出しの `(` からの引数。
@@ -145,7 +148,7 @@ impl Parser {
     /// 組み込み関数の呼び出し。名前の後から。
     fn invocation(&mut self, name: &[u8], depth: u8) -> Result<Expr, Refused> {
         let parts = self.arguments(depth)?;
-        builtins::call(name, parts, self.version)
+        if relational::is_relational(name) { relational::call(name, parts) } else { builtins::call(name, parts, self.version) }
     }
 
     /// 型でも `ftransform` でもない名前の値。利用者の関数か、組み込み関数か、変数。
@@ -202,7 +205,7 @@ impl Parser {
             }
             Token::Mark(mark) if mark == b"-" || mark == b"+" => {
                 let inner = self.postfix(depth)?;
-                if inner.kind == Kind::Bool {
+                if inner.kind.base() == Kind::Bool {
                     Err(Refused::Invalid)
                 } else if mark == b"+" {
                     Ok(inner)
@@ -240,7 +243,7 @@ impl Parser {
         while self.eat(b".") {
             let vector = value.kind.is_vector();
             let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Invalid)?;
-            let kind = Kind::of_components(picked.len()).ok_or(Refused::Invalid)?;
+            let kind = Kind::sized(value.kind, picked.len()).ok_or(Refused::Invalid)?;
             value = Expr { node: Node::Pick(Box::new(value), picked), kind };
         }
         Ok(value)

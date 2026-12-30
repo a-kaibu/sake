@@ -8,7 +8,7 @@
 use sake_core::end::Broken;
 use sake_image::{Rect, Size};
 use sake_winapi::args::{ComObject, Flags};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -22,7 +22,6 @@ use crate::lock::{Access, Locks};
 use crate::object::Object;
 use crate::rect::inside;
 use crate::refusal::{Refusal, code};
-use crate::source::Objects;
 
 mod asks;
 #[cfg(test)]
@@ -34,12 +33,7 @@ pub use asks::{Next, Request, Supplied, Wanted};
 const COPY_PIXELS: u32 = 7;
 
 /// 借りる状態。
-pub struct State<'a> {
-    /// WIC の物の表。
-    pub objects: &'a mut Objects,
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-}
+pub use crate::object::calls::State;
 
 /// 進む先。
 type Stepped = Result<Step<Wanted, Next>, Halt>;

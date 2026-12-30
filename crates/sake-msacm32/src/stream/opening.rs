@@ -1,7 +1,7 @@
 //! 変換を開く: 変換の選び方、旗、acmStreamOpen。
 
+use sake_msacm32_core::drivers::OpenArgs;
 use sake_msacm32_core::host::Listener;
-use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use sake_ordered::BTreeMap;
 use super::super::Msacm32;
@@ -108,7 +108,7 @@ pub(super) fn acm_stream_open(
     if from.get() == 0 || to.get() == 0 || (out.get() == 0 && flags.0 & OPEN_QUERY == 0) || !(Listener { callback: callback.get(), instance: instance.0, flags: flags.0 }).listens() {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let state = ctx.dll();
+    let state = &ctx.dll().handles;
     if driver.0 != 0 && !state.open.contains_key(&driver.0) && !state.opened_own.contains_key(&driver.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
@@ -117,25 +117,6 @@ pub(super) fn acm_stream_open(
         return Ok(reply);
     }
     open_built_in(ctx, args)
-}
-
-/// acmStreamOpen の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct OpenArgs {
-    /// HACMSTREAM を書く先。
-    pub(crate) out: u32,
-    /// HACMDRIVER。
-    pub(crate) driver: u32,
-    /// 元と先の形式。
-    pub(crate) from: u32,
-    pub(crate) to: u32,
-    /// WAVEFILTER。
-    pub(crate) filter: u32,
-    /// 知らせの受け手と、その値。
-    pub(crate) callback: u32,
-    pub(crate) instance: u32,
-    /// fdwOpen。
-    pub(crate) flags: u32,
 }
 
 /// Windows に入っている駆動部で流れを開く。引数の検めは済んでいる。
@@ -148,7 +129,7 @@ pub(crate) struct OpenArgs {
 pub(crate) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result<Reply, End> {
     const API: &str = "acmStreamOpen";
     let OpenArgs { out, driver, from, to, filter, flags, .. } = args;
-    let asked = ctx.dll().open.get(&driver).copied();
+    let asked = ctx.dll().handles.open.get(&driver).copied();
     // 片方の種類を扱う駆動部が無ければ、もう片方が測っていない圧縮でも開けない。
     let handled = Place::handled(own::short(ctx, API, from)?) && Place::handled(own::short(ctx, API, to)?);
     let formats = if handled { super::super::format::read(ctx, API, from)?.zip(super::super::format::read(ctx, API, to)?) } else { None };
@@ -169,8 +150,8 @@ pub(crate) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
     if flags & OPEN_QUERY != 0 {
         return Ok(Reply::Return(NOERROR));
     }
-    let handle = ctx.dll_mut().issue_stream().ok_or(unsupported(API, Msacm32Case::StreamsRunOut))?;
+    let handle = ctx.dll_mut().handles.issue_stream().ok_or(unsupported(API, Msacm32Case::StreamsRunOut))?;
     put(ctx, API, out, 0, handle)?;
-    ctx.dll_mut().streams.insert(handle, Stream { place, conversion, care: care(flags), strides: Strides::default(), prepared: BTreeMap::new() });
+    ctx.dll_mut().handles.streams.insert(handle, Stream { place, conversion, care: care(flags), strides: Strides::default(), prepared: BTreeMap::new() });
     Ok(Reply::Return(NOERROR))
 }

@@ -19,20 +19,6 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
 
-/// 論理の矩形を選んだブラシと ROP で塗って TRUE。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, RasterOp)) -> Result<Reply, End>)]
-pub(crate) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, rop): (Hdc, Coord, Coord, Extent, Extent, RasterOp)) -> Result<Reply, End> {
-    const API: &str = "PatBlt";
-    let code = rop_code(rop.0);
-    if uses_source(code) {
-        return Err(unsupported(API, Gdi32Case::RopWithSource));
-    }
-    let target = draw_target(ctx, API, dc.0)?;
-    let covered = patch(&target, crate::mapping::bits(ctx), Point { x: x.0, y: y.0 }, Size { width: width.0, height: height.0 });
-    fill_region(ctx, API, &target, &covered, selected_brush(ctx, &target.dc)?, code)?;
-    Ok(Reply::Return(TRUE))
-}
-
 /// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
 pub(super) struct BlitInput {
     pub(super) target: Target,

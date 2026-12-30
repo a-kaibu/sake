@@ -16,10 +16,10 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, Change, Plan, query, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, query, scroll::RowHeight};
 use sake_gdi32::Hgdi;
-use sake_user32_core::listview::keys::Phase;
 use sake_user32_core::listview::ex::ExChange;
+use sake_user32_core::listview::images::Images;
 use crate::{Encoding, User};
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -48,14 +48,15 @@ mod press;
 mod tracking;
 mod typing;
 
-pub use act::Act;
+pub use sake_user32_core::listview::act::Act;
 pub use images::ImageThen;
 pub(crate) use images::returned as images_returned;
 pub(crate) use act::act;
 pub(crate) use header::header_proc;
-pub use note::{Ask, Note};
-pub use state::ListView;
-pub(crate) use note::{HEADING_ITEM, HEADING_POINTER, answered, ask_bytes, note_bytes};
+pub use sake_user32_core::listview::notice::{Ask, Note};
+pub use sake_user32_core::listview::state::ListView;
+pub(crate) use note::{ask_bytes, note_bytes};
+pub(crate) use sake_user32_core::listview::notice::{HEADING_ITEM, HEADING_POINTER, answered};
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
 use messages::*;
@@ -64,7 +65,7 @@ use items::{delete, get_item, get_text, insert, insert_column, set_item, set_sta
 use keyboard::key_down;
 use typing::typed;
 use state::state_of;
-use view::{ensure_visible, font_of, height_of, hit_test, item_rect, set_font, string_width, viewed};
+use view::{ensure_visible, font_of, height_of, hit_test, item_rect, set_font, string_width, };
 
 const API: &str = "ListViewProc";
 
@@ -129,26 +130,6 @@ const fn then(list: Hwnd, act: Act) -> Step {
     Step::List { list, act, answer: 0 }
 }
 
-/// 状態を変える段。
-const fn commit(list: Hwnd, apply: Change, told: Change) -> Step {
-    then(list, Act::Commit { apply, told })
-}
-
-/// 親に尋ねながら組を順に行う段。
-fn starts(hwnd: Hwnd, plans: Vec<Plan>) -> Vec<Step> {
-    plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })).collect()
-}
-
-/// キーの手順の段。
-const fn step_of(hwnd: Hwnd, phase: Phase) -> Step {
-    match phase {
-        Phase::Change(target) => then(hwnd, Act::Start { plan: Plan { target, release: None }, counts: false }),
-        Phase::Clear => then(hwnd, Act::Clear),
-        Phase::Release { item, then: follow } => then(hwnd, Act::Release { item, then: follow }),
-        Phase::Follow(follow) => then(hwnd, Act::Follow(follow)),
-    }
-}
-
 /// SysListView32 の手続き (sakeuser32.dll の ListViewProc)。
 ///
 /// # 契約
@@ -197,7 +178,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETTOPINDEX | LVM_GETCOUNTPERPAGE => {
             let height = height_of(ctx.dll(), hwnd)?;
-            let view = viewed(state_of(ctx.dll_mut(), hwnd)?, height);
+            let view = state_of(ctx.dll_mut(), hwnd)?.view(height);
             Ok(Reply::Return(if message.0 == LVM_GETTOPINDEX { view.top } else { view.page }))
         }
         LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, wparam.0),
@@ -248,7 +229,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
     let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
-    let images = images::Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..images::Images::default() };
+    let images = Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..Images::default() };
     let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
     let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));

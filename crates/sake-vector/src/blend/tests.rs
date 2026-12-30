@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{byte, faded, restored, solid};
+use super::{Blend, blended, byte, faded, restored, solid};
 use crate::real::Real;
 
 proptest! {
@@ -31,5 +31,16 @@ proptest! {
     fn nothing_outside_leaves_the_drawn_pixel(drawn in any::<[u8; 4]>(), below in any::<[u8; 4]>()) {
         prop_assert_eq!(restored(drawn, below, Real::ZERO), drawn);
         prop_assert_eq!(restored(drawn, below, Real::ONE), below);
+    }
+}
+
+proptest! {
+    #[test]
+    fn blends_leave_uncovered_pixels(color in any::<[u8; 4]>(), below in any::<[u8; 4]>()) {
+        for blend in [Blend::Copy, Blend::Add, Blend::Max] {
+            prop_assert_eq!(blended(blend, (color, 0), below), below);
+        }
+        prop_assert_eq!(blended(Blend::Min, (color, 0), below), below);
+        prop_assert_eq!(blended(Blend::Copy, (color, 255), below), color);
     }
 }

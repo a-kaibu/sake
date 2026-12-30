@@ -189,7 +189,7 @@ static void buffers(void) {
     write("memory.grow.own", 4);
     close("memory.grow.close", 0);
     title("exist");
-    line("exist", (DWORD)plain("exist.open", 0, NULL, 0, 0, MMIO_EXIST));
+    line("exist", (DWORD)(__SIZE_TYPE__)plain("exist.open", 0, NULL, 0, 0, MMIO_EXIST));
 }
 
 void entry(void) {

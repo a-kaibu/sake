@@ -6,6 +6,7 @@
 //! - 絵の GetThumbnail は、JPEG でなければ WINCODEC_ERR_CODECNOTHUMBNAIL。
 
 pub mod calls;
+pub mod frames;
 pub mod idat;
 pub mod state;
 #[cfg(kani)]

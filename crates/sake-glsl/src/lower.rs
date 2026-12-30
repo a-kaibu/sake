@@ -5,7 +5,7 @@
 //! `&&`、`||`、`?:` の片方の呼び出しは `if` の中に置く (HLSL は両方を計算する)。
 
 use crate::kind::{Kind, Operator};
-use crate::tree::{Expr, Node, Statement};
+use crate::tree::{Expr, Node, Place, Statement};
 
 /// 答えを置く引数の名前。利用者の名前の書き方と重ならない。
 pub(crate) const GIVEN: &str = "given";
@@ -45,7 +45,7 @@ impl Lowering {
         }
         let kind = value.kind;
         let name = self.fresh(kind);
-        self.out.push(Statement::Assign(name.clone(), value));
+        self.out.push(Statement::Assign(Place::whole(name.clone(), kind), value));
         Expr { node: Node::Name(name), kind }
     }
 
@@ -56,7 +56,7 @@ impl Lowering {
         let branches = [then, other].map(|value| {
             let outer = core::mem::take(&mut self.out);
             let value = self.expr(value);
-            self.out.push(Statement::Assign(name.clone(), value));
+            self.out.push(Statement::Assign(Place::whole(name.clone(), kind), value));
             core::mem::replace(&mut self.out, outer)
         });
         let [then, other] = branches;
@@ -135,7 +135,7 @@ impl Lowering {
                 Statement::Assign(target, value) => Statement::Assign(target, self.expr(value)),
                 Statement::Return(Some(value)) => {
                     let value = self.expr(value);
-                    self.out.push(Statement::Assign(GIVEN.to_owned(), value));
+                    self.out.push(Statement::Assign(Place::whole(GIVEN.to_owned(), value.kind), value));
                     Statement::Return(None)
                 }
                 Statement::Return(None) => Statement::Return(None),

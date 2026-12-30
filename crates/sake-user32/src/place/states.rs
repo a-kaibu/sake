@@ -16,5 +16,6 @@ pub(crate) fn window_state<'a>(ctx: &'a Ctx<'_, '_, User>) -> View<'a> {
         ime_parent: user.ime_owner(thread),
         desktop: Hwnd(crate::desktop::DESKTOP),
         thread,
+        menus: &user.bars,
     }
 }

@@ -25,7 +25,7 @@ use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_o
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, surface, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::{Direct3dVersion, Known, TextureVersion};
@@ -195,19 +195,3 @@ pub(super) fn any_early_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u
     any_device7_mut(ddraw, api, this)?.early.as_mut().ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))
 }
 
-/// IDirect3D2・3 の、作る物の持ち主の DirectDraw。
-pub(super) fn root_owner(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Owner, End> {
-    let Kind::Direct3d { owner, version: _ } = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    Ok(Owner::borrowed(*owner))
-}
-
-/// IDirect3D の作る物 `made` を作って、その番地を書く。参照 1 の物で、IDirect3D の参照は増えない。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (Va, ComObject), &Interface, Kind) -> Result<Reply, End>)]
-pub(super) fn give(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (out, outer): (Va, ComObject), interface: &'static Interface, made: Kind) -> Result<Reply, End> {
-    if outer.0 != 0 {
-        return Err(unsupported(api, DdrawCase::Aggregation));
-    }
-    let at = new_object(ctx, interface, made)?;
-    write_out(ctx, api, out.get(), &at.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}

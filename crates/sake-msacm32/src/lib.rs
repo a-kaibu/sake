@@ -12,9 +12,10 @@ pub mod own;
 pub mod stream;
 pub mod suggest;
 pub mod tags;
+mod view;
 
 use sake_save::Save;
-use sake_ordered::BTreeMap;
+use sake_msacm32_core::state::handles::Handles;
 
 use sake::end::End;
 use sake::win::ctx::{Ctx, DllState as _};
@@ -24,26 +25,8 @@ use sake::win::{Reply, state};
 /// msacm32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
 pub struct Msacm32 {
-    /// 駆動部の一覧を使ったか。
-    loaded: bool,
-    /// 開いている HACMDRIVER から、その駆動部へ。
-    open: BTreeMap<u32, driver::Place>,
-    /// 今までに作った HACMDRIVER の数。
-    made: u32,
-    /// 開いている HACMSTREAM から、その流れへ。
-    streams: BTreeMap<u32, stream::Stream>,
-    /// 今までに作った HACMSTREAM の数。
-    streamed: u32,
-    /// アプリが足した駆動部。鍵は足した順の番号。
-    added: BTreeMap<u32, own::Added>,
-    /// アプリが足した駆動部のうち、全てのプロセスのものの番号。並びの順。
-    globals: Vec<u32>,
-    /// 今までに足した駆動部の数。
-    adds: u32,
-    /// 開いている HACMDRIVER から、アプリが足した駆動部へ。
-    opened_own: BTreeMap<u32, own::OpenOwn>,
-    /// 開いている HACMSTREAM から、アプリが足した駆動部の流れへ。
-    flows: BTreeMap<u32, own::OwnFlow>,
+    /// 開いたものと足したもの。
+    handles: Handles,
 }
 
 /// 呼んだ手続きの続き。
@@ -76,7 +59,7 @@ sake::win::leaf::leaf!(Msacm32, Msacm32, continues Next, hooks Hooks { departing
 
 /// 終わるプロセスに残った駆動部の片付け。
 const DEPARTING: Departing = Departing {
-    keeps: |loans, process| Ok(Msacm32::lend(loans, process).ok_or(state("msacm32 の状態"))?.0.keeps_drivers()),
+    keeps: |loans, process| Ok(Msacm32::lend(loans, process).ok_or(state("msacm32 の状態"))?.0.handles.keeps_drivers()),
     leave: |loans, process, at, departure| own::leave(&mut enter(loans, process, at)?, departure),
 };
 

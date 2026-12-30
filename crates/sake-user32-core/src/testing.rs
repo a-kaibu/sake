@@ -39,6 +39,16 @@ pub(crate) fn windows_in(opened: impl IntoIterator<Item = (Hwnd, u32, Family, Ve
     windows
 }
 
+/// スレッド 1 の、画面の左上に大きさ `size` で見えているトップレベルのウィンドウ `hwnd` だけの表。
+pub(crate) fn visible_window(hwnd: Hwnd, size: Point<i32>) -> Windows {
+    let mut windows = Windows::default();
+    let mut surfaces = WindowSurfaces::new(Screen::Xga);
+    let at = Rect { left: 0, top: 0, right: size.x, bottom: size.y }.wrapped(Point { x: 0, y: 0 });
+    let new = NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: true, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() };
+    windows.open(&mut surfaces, hwnd, new);
+    windows
+}
+
 /// 開く一覧も IME のウィンドウも無い状態。
 struct Nothing;
 

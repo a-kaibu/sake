@@ -143,7 +143,7 @@ fn accepted(takes: &[Parameter], given: &[Kind], version: Version) -> Option<(Ve
     let mut wanted = Vec::new();
     for (takes, &kind) in takes.iter().zip(given) {
         let (target, allowed) = match takes {
-            Same => (first, first == Kind::Float || first.is_vector()),
+            Same => (first, first.base() == Kind::Float && first.order().is_none()),
             Float => (Kind::Float, true),
             Three => (Kind::Vec3, true),
             Matrix => (first, first.order().is_some()),

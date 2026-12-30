@@ -48,11 +48,11 @@ pub trait Changing: Marking {
     /// 記憶域の失敗。
     fn apply(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError>;
 
-    /// 記憶域で開いて閉じる。
+    /// 記憶域で開いたファイルの長さ。
     ///
     /// # Errors
     /// 記憶域の失敗。
-    fn probe(&mut self, path: &HostPath) -> Result<(), StorageError>;
+    fn stored_length(&mut self, path: &HostPath) -> Result<u64, StorageError>;
 
     /// 名前が増えた (`kind` の種類)。
     ///

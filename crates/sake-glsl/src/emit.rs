@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use crate::Refused;
+use crate::active::{Active, active};
 use crate::expression::spelled;
 use crate::functions::mangled;
 use crate::prelude;
@@ -58,6 +59,8 @@ pub struct Linked {
     pub attributes: Vec<Vec<u8>>,
     /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
     pub positioned: bool,
+    /// 有効な一様変数と属性。決めきれない式があれば無い。
+    pub active: Option<Active>,
 }
 
 /// `at` 番の関数を、呼ぶ先の後に書く。`main` から呼ばない関数は書かない。
@@ -197,8 +200,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut between = String::from("struct Between {\n    float4 gl_Position : SV_Position;\n");
     let mut at = 0_usize;
     for variable in &passed {
-        between.push_str(&format!("    {} {} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
-        at = at.saturating_add(usize::from(variable.kind.registers()));
+        let (sized, elements) = match variable.length {
+            Some(length) => (format!("[{length}]"), usize::from(length)),
+            None => (String::new(), 1),
+        };
+        between.push_str(&format!("    {} {}{sized} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
+        at = at.saturating_add(usize::from(variable.kind.registers()).saturating_mul(elements));
     }
     between.push_str("};\n");
 
@@ -226,5 +233,6 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         "{prelude}{constants}{between}static Between i;\nstatic float4 o_color;\n{}float4 main(Between input) : SV_Target {{\n    i = input;\n    o_color = (float4)0;\n    glsl_main();\n    return o_color;\n}}\n",
         code(fragment)?
     );
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned })
+    let active = active(vertex, fragment, &uniforms);
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, active })
 }

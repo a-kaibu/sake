@@ -5,25 +5,18 @@
 
 #[cfg(kani)]
 mod proofs;
-mod links;
-pub(super) use links::shape_of;
-pub(super) use sake_ddraw_core::attach::{Link, Role};
-
 use sake::win::state;
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::{ComObject, Flags, Param};
-use crate::ddraw::cases::DdrawCase;
+use sake::win::args::{ComObject, Param};
 use sake::win::ctx::Ctx;
 use super::api::*;
 use super::desc::{Caps2, Layout};
 use super::faces::SurfaceVersion;
-use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
+use super::refs::{core_of, lend, surface_face, surface_version};
 use super::search::{Walk, call_surface};
-use super::{Chain, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Ddraw, Surface};
+use super::{Chain, Ddraw};
 
 /// 面 `this` に付いている面の本体。
 ///
@@ -42,138 +35,6 @@ fn attachments(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Vec<u32>, 
     Ok(attached)
 }
 
-/// 面 `held` を面 `this` に付けるときの間柄か、付けられないときのエラー。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`。別の DirectDraw の面の組、輪に入っている面や連鎖・ミップマップの面を付ける輪、深度でない違う種類のビデオメモリとシステムメモリの組、IDirectDrawSurface7 より前の版の二つ目の深度は `End`
-/// - 後: もう付いている面なら DDERR_SURFACEALREADYATTACHED。自分自身、[`Shape::takes`] で付けられない組、IDirectDrawSurface7 の二つ目の深度、システムメモリの面へのビデオメモリの深度は DDERR_CANNOTATTACHSURFACE。ほかは間柄 @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests dddepth::the_default_host_matches_windows)
-fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Result<Role, u32>, End> {
-    const DDERR_CANNOTATTACHSURFACE: u32 = 0x8876_000A;
-    const DDERR_SURFACEALREADYATTACHED: u32 = 0x8876_019A;
-    let (onto, other) = (surface(ddraw, api, this)?, surface(ddraw, api, held)?);
-    let at = core_of(ddraw, held);
-    for link in onto.links.all() {
-        if core_of(ddraw, link.to) == at {
-            return Ok(Err(DDERR_SURFACEALREADYATTACHED));
-        }
-    }
-    let version = surface_version(ddraw, api, this)?;
-    if at == core_of(ddraw, this) || !shape_of(onto).takes(shape_of(other), version) {
-        return Ok(Err(DDERR_CANNOTATTACHSURFACE));
-    }
-    let role = shape_of(onto).role(shape_of(other));
-    let (above, below) = (onto.is(DDSCAPS_VIDEOMEMORY), other.is(DDSCAPS_VIDEOMEMORY));
-    let unmeasured = match role {
-        Role::Ring => above != below || other.links.latest(Role::Ring).is_some() || !matches!((&onto.chain, &other.chain), (Chain::None, Chain::None)),
-        Role::Depth => {
-            let second = onto.zbuf().is_some();
-            if (below && !above) || (second && version == SurfaceVersion::Seventh) {
-                return Ok(Err(DDERR_CANNOTATTACHSURFACE));
-            }
-            second
-        }
-        Role::Apart => above != below,
-    };
-    if unmeasured || core_of(ddraw, onto.owner.face) != core_of(ddraw, other.owner.face) {
-        return Err(unsupported(api, DdrawCase::OtherAttachment));
-    }
-    Ok(Ok(role))
-}
-
-/// # 契約
-/// - 拒む: 面でない引数なら `End`。ほかは [`joining`] に従う
-/// - 後: NULL は DDERR_INVALIDPARAMS、付けられない面は [`joining`] のエラー。ほかは渡された版の番地を付けてその参照を一つ増やし DD_OK。
-///   輪になるなら、付けた面は `this` の次だった面 (無ければ `this`) を次の面にする @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で止まる
-/// - 順序: 付けられることを確かめてから参照を増やす
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
-    surface(ctx.dll(), API, this.0)?;
-    if attached.0 == 0 {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    let role = match joining(ctx.dll(), API, this.0, attached.0)? {
-        Ok(role) => role,
-        Err(error) => return Ok(Reply::Return(error)),
-    };
-    retain(ctx, API, attached.0)?;
-    let onto = &mut surface_mut(ctx.dll_mut(), API, this.0)?.links;
-    let before = onto.latest(Role::Ring);
-    if role == Role::Ring && let Some(next) = before {
-        onto.part(next.to);
-    }
-    onto.join(Link { to: attached.0, counted: true, role });
-    if role == Role::Ring {
-        let next = before.absent(Absent::NotFound, Link { to: this.0, counted: false, role });
-        surface_mut(ctx.dll_mut(), API, attached.0)?.links.join(next);
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// 面 `this` に付けた、参照を持つつなぎ `link` を外す。輪なら、外した面の次の面を `this` の次の面にする。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`。互いに参照を持つ二つの面の輪は `End`
-/// - 後: `link` が無く、外した面の参照が一つ減る。輪の残りの面が `this` でなければ、`this` がその参照を持って付ける @test(sake::guests ddattach::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 外した後で参照を手放せずに止まる
-/// - 順序: つなぎ直してから参照を手放す
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Link) -> Result<(), End>)]
-pub(super) fn unhook(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, link: Link) -> Result<(), End> {
-    let after = match link.role {
-        Role::Ring => surface(ctx.dll(), api, link.to)?.links.latest(Role::Ring),
-        Role::Depth | Role::Apart => None,
-    };
-    let closed = after.is_some_and(|next| core_of(ctx.dll(), next.to) == core_of(ctx.dll(), this));
-    if closed && after.is_some_and(|next| next.counted) {
-        return Err(unsupported(api, DdrawCase::OtherAttachment));
-    }
-    surface_mut(ctx.dll_mut(), api, this)?.links.part(link.to);
-    if let Some(next) = after {
-        surface_mut(ctx.dll_mut(), api, link.to)?.links.part(next.to);
-        if !closed {
-            // 実機: 参照の無いつなぎも、つなぎ直すと参照を持つ (ddattach.golden の two の最後の refs)。
-            if !next.counted {
-                retain(ctx, api, next.to)?;
-            }
-            surface_mut(ctx.dll_mut(), api, this)?.links.join(Link { counted: true, ..next });
-        }
-    }
-    drop_ref(ctx, link.to)?;
-    Ok(())
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`。参照の無いつなぎを名指しで外すか、ほかの付いた面と一緒に外すなら `End`。ほかは [`unhook`] に従う
-/// - 後: 0 でない旗は E_INVALIDARG。NULL なら付けた面を (無くても) 全て外して DD_OK で、輪で付けられただけの面なら DDERR_CANNOTDETACHSURFACE。付けたのと同じ番地 (版も同じ) なら外して DD_OK、違えば何もせず DDERR_SURFACENOTATTACHED。外した面の参照を一つ手放す @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 外した後で参照を手放せずに止まる
-/// - 順序: 外してから参照を手放す
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, ComObject)) -> Result<Reply, End>)]
-pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, attached): (ComObject, Flags, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::DeleteAttachedSurface";
-    const DDERR_CANNOTDETACHSURFACE: u32 = 0x8876_0014;
-    const DDERR_SURFACENOTATTACHED: u32 = 0x8876_01CC;
-    let links = surface(ctx.dll(), API, this.0)?.links.all().to_vec();
-    if flags.0 != 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let lent = links.iter().any(|link| !link.counted && (attached.0 == 0 || link.to == attached.0));
-    if lent {
-        if attached.0 == 0 && links.len() == 1 {
-            return Ok(Reply::Return(DDERR_CANNOTDETACHSURFACE));
-        }
-        return Err(unsupported(API, DdrawCase::OtherAttachment));
-    }
-    if attached.0 != 0 && links.iter().all(|link| link.to != attached.0) {
-        return Ok(Reply::Return(DDERR_SURFACENOTATTACHED));
-    }
-    for link in links {
-        if attached.0 == 0 || link.to == attached.0 {
-            unhook(ctx, API, this.0, link)?;
-        }
-    }
-    Ok(Reply::Return(DD_OK))
-}
 
 /// 面 `this` に付いている面のうち、求めた性質 `asked` の初めの面。
 ///

@@ -1,5 +1,6 @@
 //! キーと打った文字 ([`super`])。
 
+use sake_user32_core::listview::state::ListView;
 use crate::User;
 use crate::seq;
 use crate::seq::Check;
@@ -9,16 +10,15 @@ use sake::host::Vk;
 use sake::win::Reply;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::Change;
 use sake_user32_core::listview::keys;
-use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
 use sake_user32_core::listview::keys::Notified;
 use sake_user32_core::listview::keys::Listing;
 use sake_user32_core::listview::keys::Pressed;
 use sake_user32_core::listview::keys::Reaction;
-use super::note::Note;
-use super::{act::Act, state::ListView, commit, notify, state::state_of, step_of, then, view::viewed};
+use sake_user32_core::listview::notice::Note;
+use sake_user32_core::listview::act::{Act, key_steps};
+use super::{act::steps, notify, state::state_of, then};
 
 /// LVN_KEYDOWN の答えを受けた後の段。
 pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
@@ -31,7 +31,7 @@ pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Hel
         Reaction::Nothing => Vec::new(),
         Reaction::Activate => vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)],
         Reaction::Press(key) => {
-            let view = viewed(list, height);
+            let view = list.view(height);
             let states = list.states();
             let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
             steps_of(list, hwnd, pressed)
@@ -39,23 +39,10 @@ pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Hel
     })
 }
 
-/// フォーカスを外す CHANGING の答えを受けた後の段。親が拒めば移らない。
-pub(super) fn unfocused(hwnd: Hwnd, change: Change, follow: Follow, answer: u32) -> Vec<Step> {
-    if answer != 0 {
-        return Vec::new();
-    }
-    let mut steps = vec![commit(hwnd, change, change)];
-    for phase in keys::released(follow) {
-        steps.push(step_of(hwnd, phase));
-    }
-    steps
-}
-
 /// 起点を覚えて、キーの手順の段を作る。
 pub(super) fn steps_of(list: &mut ListView, hwnd: Hwnd, pressed: Pressed) -> Vec<Step> {
-    list.mark = pressed.mark;
-    let show = pressed.show.map(|item| then(hwnd, Act::Show(item)));
-    pressed.phases.into_iter().map(|phase| step_of(hwnd, phase)).chain(show).collect()
+    let todos = key_steps(&mut list.mark, pressed);
+    steps(list, hwnd, todos)
 }
 
 /// 押されている Shift と Ctrl (呼び出したスレッドのキーの状態)。

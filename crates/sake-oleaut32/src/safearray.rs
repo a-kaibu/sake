@@ -11,41 +11,29 @@ pub(crate) mod access;
 pub(super) mod bytes;
 pub(crate) mod copy;
 pub(super) mod elements;
-pub(crate) mod make;
 pub(crate) mod redim;
 pub(crate) mod release;
 
 use sake::end::End;
-use sake::win::step::{Guest, Halt, concluded};
+use sake::win::step::{Guest, Halt, ended};
 use sake::guest::Va;
-use sake::win::api::unsupported;
-use sake_oleaut32_core::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use crate::Oleaut32;
 use crate::needs::guest;
 
-use super::answer::{DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
+use super::answer::{DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
 
 use sake_oleaut32_core::layout::{Bound, Owned};
 use sake_oleaut32_core::safearray::{self as core, Fail};
 pub(crate) use sake_oleaut32_core::safearray::Array;
 
-/// core の途中の終わり `result` を、このクレートの終わり方にする。
+/// core の途中の終わり `result` を、SAFEARRAY の関数の終わり方にする ([`crate::answer::lift`])。
 ///
 /// # 契約
-/// - 拒む: 触れられなければ access violation の答え、扱わない使い方と kome の失敗なら `End`
 /// - 後: 値 @test(sake::guests sause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Result<T, Fail>) -> Result<T, Stop>)]
 pub(super) fn lift<T>(ctx: &mut Ctx<'_, '_, Oleaut32>, result: Result<T, Fail>) -> Result<T, Stop> {
-    match result {
-        Ok(value) => Ok(value),
-        Err(Fail::Code(code)) => Err(failed(code)),
-        Err(Fail::Halt(halt)) => Err(match concluded(ctx, "SAFEARRAY", Err(halt)) {
-            Ok(reply) => Stop::Answer(reply),
-            Err(end) => Stop::End(end),
-        }),
-    }
+    crate::answer::lift(ctx, "SAFEARRAY", result)
 }
 
 /// 番地 `at` の範囲 `count` 個。
@@ -87,27 +75,22 @@ fn owned(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array) -> Result<Option<Owned>,
     lift(ctx, array.owned().map_err(Fail::Halt))
 }
 
-/// 0 で埋めた `size` バイトのブロック。
+/// 0 で埋めた `size` バイトのブロック ([`core::make::block`])。
 ///
 /// # 契約
-/// - 拒む: 取れなければ `None` で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY
-/// - 後: ブロックの先頭で、最後のエラーは 0 @test(sake::guests samake::the_default_host_matches_windows)
+/// - 拒む: kome の失敗なら `End`
+/// - 後: ブロックの先頭 @test(sake::guests samake::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
 fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
-    let start = ctx.heap_alloc_zeroed(size)?;
-    ctx.set_last_error(if start.is_some() { WinError::SUCCESS } else { WinError::NOT_ENOUGH_MEMORY })?;
-    Ok(start)
+    core::make::block(ctx, size).map_err(|halt| ended("SAFEARRAY", halt))
 }
 
-/// ブロック `start` を放す。
+/// ブロック `start` を放す ([`core::make::release`])。
 ///
 /// # 契約
-/// - 拒む: ヒープのブロックでなければ `api` の `Unsupported`、スレッド環境へ書けなければ `End`
-/// - 後: 放して、最後のエラーは 0 @test(sake::guests sause::the_default_host_matches_windows)
+/// - 拒む: ヒープのブロックでなければ `api` の `Unsupported`
+/// - 後: 放した @test(sake::guests sause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
 fn free(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, start: u32) -> Result<(), End> {
-    if !ctx.heap_free(start) {
-        return Err(unsupported(api, Oleaut32Case::ArrayNotAllocated));
-    }
-    ctx.set_last_error(WinError::SUCCESS)
+    core::make::release(ctx, start).map_err(|halt| ended(api, halt))
 }

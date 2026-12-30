@@ -9,49 +9,21 @@ use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
-use sake_save::Save;
 use sake_user32_core::listview as model;
 use sake_user32_core::listview::keys::{self, Listing};
 use sake_user32_core::listview::scroll::View;
 use sake_user32_core::listview::search::{self, Outcome, Typed};
 
-use super::act::Act;
+use sake_user32_core::listview::act::{Act, Typing};
 use super::keyboard::{held, steps_of};
-use super::note::{Ask, Note};
-use super::{API, WM_NOTIFY, notify, state_of, text, then, view::viewed};
+use sake_user32_core::listview::notice::{Ask, Note};
+use super::{API, WM_NOTIFY, notify, state::count, state_of, text, then};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Param, Send, Step};
 use crate::{Encoding, User};
 
 /// 親に文字を問う入れ物の大きさ (単位の数。実機の cchTextMax)。
 const ROOM: u32 = 0x104;
-
-/// 打った字で項目を探す段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Typing {
-    /// LVN_INCREMENTALSEARCH の答え (lvfi.lParam) を受けた。
-    Replied {
-        /// 打った字の入れ物。
-        typed: u32,
-        /// 項目の数え始めの位置と項目の段の高さ。
-        height: u32,
-    },
-    /// 探す順の `rank` 番目から項目を見る。
-    Look {
-        rank: u32,
-        focus: u32,
-        height: u32,
-        /// 親に文字を問う入れ物 (まだ無ければ 0)。
-        buffer: u32,
-    },
-    /// 親の答えた文字を見る。
-    Answered {
-        rank: u32,
-        focus: u32,
-        height: u32,
-        buffer: u32,
-    },
-}
 
 /// WM_CHAR: Ctrl と空白の後は文字を受け流して TRUE。フォーカスの無い一覧は何もしない。他は打った字で項目を探すか、空白の動きをする。
 ///
@@ -128,7 +100,7 @@ fn give_back(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<(), End> {
 /// 項目 `item` を選ぶ段。
 fn chosen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, height: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let view = viewed(list, height);
+    let view = list.view(height);
     let states = list.states();
     let pressed = search::go(Listing { states: &states, mark: list.mark, single: list.single, view }, item);
     Ok(steps_of(list, hwnd, pressed))
@@ -143,7 +115,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
             // lvfi.lParam が -1 なら一覧が探す。他は親の答えた項目で、項目の番号でなければ見つからない。
             match (answer, model::next(&list.states(), None, model::FOCUSED)) {
                 (u32::MAX, Some(focus)) => Ok(vec![then(hwnd, Act::Typing(Typing::Look { rank: 0, focus, height, buffer: 0 }))]),
-                (item, _) if item < list.count()? => chosen(ctx, hwnd, item, height),
+                (item, _) if item < count(list)? => chosen(ctx, hwnd, item, height),
                 _ => Ok(Vec::new()),
             }
         }
@@ -152,7 +124,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let encoding = if list.unicode { Encoding::Wide } else { Encoding::Ansi };
             let query = list.search.query();
-            let item = search::order(search::From { count: list.count()?, focus }, query.after).get(sake::guest::host_len(rank)).copied();
+            let item = search::order(search::From { count: count(list)?, focus }, query.after).get(sake::guest::host_len(rank)).copied();
             let Ok(held) = text::read(ctx, answer, encoding)? else {
                 return Err(unsupported(API, User32Case::UnreadableWritableMemory));
             };
@@ -171,7 +143,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
 fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (rank, focus, height): (u32, u32, u32), buffer: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let query = list.search.query();
-    let order = search::order(search::From { count: list.count()?, focus }, query.after);
+    let order = search::order(search::From { count: count(list)?, focus }, query.after);
     let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
     for (rank, &item) in (0u32..).zip(&order).skip(sake::guest::host_len(rank)) {
         match list.row(item).and_then(|row| row.cell(0)) {

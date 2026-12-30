@@ -106,3 +106,33 @@ fn relink(file: &mut Option<FoldedPath>, from: &FoldedPath, to: Option<&FoldedPa
         *file = None;
     }
 }
+
+/// `path` のディレクトリの下のファイルを裏にする写像があるか。
+///
+/// # 契約
+/// - 後: 裏のファイルの道筋が `path` の下 (`path` そのものは除く) の写像があれば真 @test(sake::guests filemapro::the_default_host_matches_windows)
+#[must_use]
+pub fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> bool {
+    let dll = ctx.dll();
+    let backed = dll.mappings.sections.values().filter_map(|section| section.file.as_ref());
+    backed.chain(dll.section_reads.values().filter_map(|read| read.path.as_ref())).any(|file| {
+        file.parts().len() > path.parts().len() && file.parts().starts_with(path.parts())
+    })
+}
+
+/// 道筋 `path` のファイルを裏にする写像 (読み込みの途中のものも) のうち最も大きいものの大きさ。
+///
+/// # 契約
+/// - 拒む: そのファイルを裏にする写像が無ければ `None`
+/// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
+#[must_use]
+pub fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
+    let dll = ctx.dll();
+    let mut largest = dll.mappings.largest_on(path);
+    for read in dll.section_reads.values() {
+        if read.path.as_ref() == Some(path) {
+            largest = largest.max(Some(read.len));
+        }
+    }
+    largest
+}

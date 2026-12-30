@@ -1,7 +1,6 @@
 //! 仕事を終えて答える。
 
-use super::super::flow::Start;
-use super::super::manage::SUPPORT_AT;
+use sake_msacm32_core::drivers::{Start, SUPPORT_AT};
 use sake_msacm32_core::script::{with_word, word};
 use super::super::{OwnFlow, OpenOwn};
 use sake::end::End;
@@ -25,7 +24,7 @@ use super::*;
 /// - 失敗: 変えうる ctx — 表へ写した後で止まることがある
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job, Done) -> Result<Reply, End>)]
 pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply, End> {
-    let Job { operation, memory, .. } = job;
+    let Job { operation, memory, departure, .. } = job;
     let api = operation.api();
     let kept = if let Done::Started(Start::Made(begun)) = &done { begun.at } else { 0 };
     for at in memory.into_iter().filter(|at| *at != kept) {
@@ -38,16 +37,16 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
         }
         Done::Added(added) => {
             if let Operation::Add { serial, out, .. } = operation {
-                let id = super::super::id(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
-                ctx.dll_mut().enlist(serial, added);
+                let id = sake_msacm32_core::state::handles::id(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
+                ctx.dll_mut().handles.enlist(serial, added);
                 put(ctx, api, out, 0, id)?;
             }
             NOERROR
         }
         Done::Opened(whom) => {
             if let Operation::Open { serial, out, .. } = operation {
-                let handle = ctx.dll_mut().issue_open().ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
-                ctx.dll_mut().opened_own.insert(handle, OpenOwn { serial, whom });
+                let handle = ctx.dll_mut().handles.issue_open().ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
+                ctx.dll_mut().handles.opened_own.insert(handle, OpenOwn { serial, whom });
                 put(ctx, api, out, 0, handle)?;
             }
             NOERROR
@@ -67,9 +66,9 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
         }
         Done::Refreshed(Refreshed::Enum { target, instance, flags }) => return driver::listed(ctx, target, instance, flags),
         Done::Refreshed(Refreshed::Priority { object, out }) => return metrics::priority(ctx, object, out),
-        Done::Left(departure) => {
-            ctx.dll_mut().added.clear();
-            return departure.resume(ctx);
+        Done::Left => {
+            ctx.dll_mut().handles.added.clear();
+            return departure.ok_or(state("片付けの続き"))?.resume(ctx);
         }
         Done::Started(Start::Answer(answer)) => answer,
         Done::Started(Start::BuiltIn) => {
@@ -78,7 +77,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
         }
         Done::Started(Start::Made(begun)) => {
             if let Operation::Begin { asked, args } = &operation {
-                ctx.dll_mut().flows.insert(asked.handle, OwnFlow::new(begun));
+                ctx.dll_mut().handles.flows.insert(asked.handle, OwnFlow::new(begun));
                 put(ctx, api, args.out, 0, asked.handle)?;
             }
             NOERROR
@@ -107,23 +106,23 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answ
     }
     match operation {
         Operation::Remove { serial, .. } => {
-            ctx.dll_mut().dismiss(*serial);
+            ctx.dll_mut().handles.dismiss(*serial);
         }
         Operation::Close { handle, .. } => {
-            ctx.dll_mut().opened_own.remove(handle);
+            ctx.dll_mut().handles.opened_own.remove(handle);
         }
         Operation::Prepare { handle, head, .. } => {
-            if let Some(flow) = ctx.dll_mut().flows.get_mut(handle) {
+            if let Some(flow) = ctx.dll_mut().handles.flows.get_mut(handle) {
                 flow.prepared.insert(head.at, head.buffers);
             }
         }
         Operation::Unprepare { handle, head, .. } => {
-            if let Some(flow) = ctx.dll_mut().flows.get_mut(handle) {
+            if let Some(flow) = ctx.dll_mut().handles.flows.get_mut(handle) {
                 flow.prepared.remove(&head.at);
             }
         }
         Operation::End { handle, begun } => {
-            ctx.dll_mut().flows.remove(handle);
+            ctx.dll_mut().handles.flows.remove(handle);
             ctx.heap_return(begun.at, "変換の流れのブロック")?;
         }
         Operation::Add { .. } | Operation::Refresh { .. } | Operation::Leave { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}

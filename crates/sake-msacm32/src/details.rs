@@ -125,7 +125,7 @@ fn acm_driver_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (AcmHa
     if let Some(reply) = own::describe(ctx, "acmDriverDetailsA", (id.0, out.get(), flags.0), Text::Ansi)? {
         return Ok(reply);
     }
-    let Some(driver) = ctx.dll().named(id.0) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let Some(driver) = ctx.dll().handles.named(id.0) else { return Ok(Reply::Return(INVALHANDLE)) };
     if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
@@ -145,8 +145,8 @@ fn acm_driver_details_w(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (AcmHa
     {
         return Ok(reply);
     }
-    let known = ctx.dll().own_id(id.0).is_some();
-    let driver = ctx.dll().named(id.0);
+    let known = ctx.dll().handles.own_id(id.0).is_some();
+    let driver = ctx.dll().handles.named(id.0);
     if driver.is_none() && !known {
         return Ok(Reply::Return(INVALHANDLE));
     }

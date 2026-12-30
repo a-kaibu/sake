@@ -2,7 +2,8 @@
 
 use core::marker::PhantomData;
 
-use sake_winapi::args::{DataLength, Flags, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
+use sake_winapi::args::{DataLength, Flags, MessageNumber, MmioHandle, Offset, SeekOrigin};
+use sake_winapi::portable::{MmioInfoAt, SizeT};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer as Done, Halt, Operation, Step, refuse_fault};
@@ -10,7 +11,7 @@ use sake_winapi::step::{Answer as Done, Halt, Operation, Step, refuse_fault};
 use super::run::{self, Before, Handling, Job, Next, Reach, Reached, refused};
 use super::table::Hmmio;
 use super::want::{Call, DONE, FAILED};
-use super::{File, FLAGS_AT, INFO_WORDS, MmioCase};
+use super::{File, FLAGS_AT, MmioCase, info};
 use crate::riff::{Chunk, Find};
 
 #[cfg(test)]
@@ -81,11 +82,6 @@ impl<R: Row> Operation for Running<R> {
 /// MMCKINFO を読む。
 fn chunk(guest: &mut Guest<'_>, at: Va) -> Result<Chunk, Halt> {
     Ok(Chunk::from(refuse_fault(guest.words::<5>(at), MmioCase::UnreadableChunkInfo)?))
-}
-
-/// MMIOINFO を読む。
-fn info_at(guest: &mut Guest<'_>, at: Va) -> Result<File, Halt> {
-    Ok(File::from_words(refuse_fault(guest.words::<INFO_WORDS>(at), MmioCase::UnreadableMmioInfo)?))
 }
 
 /// 旗 `flags` が `measured` の中だけなら値。
@@ -189,13 +185,13 @@ impl Row for Flush {
 pub struct Advance;
 
 impl Row for Advance {
-    type Args = (MmioHandle, Va, Flags);
+    type Args = (MmioHandle, MmioInfoAt, Flags);
 
-    fn request(state: &mut Handling<'_>, (handle, info, flags): Self::Args) -> Result<Request, Halt> {
+    fn request(state: &mut Handling<'_>, (handle, at, flags): Self::Args) -> Result<Request, Halt> {
         /// 読み書きの指定の欄 (MMIO_READ・MMIO_WRITE・MMIO_READWRITE と 3)。
         const MMIO_RWMODE: u32 = 3;
         let flags = measured(flags, MMIO_RWMODE)?;
-        let given = if info.get() == 0 { None } else { Some((info.get(), info_at(&mut state.guest, info)?)) };
+        let given: Option<(u32, File)> = if at.at().get() == 0 { None } else { Some((at.at().get(), info::read(&mut state.guest, at.at(), state.word)?)) };
         Ok(Request { handle: Hmmio(handle.0), absent: super::calls::INVALID_HANDLE, call: Call::Advance { given, flags } })
     }
 }
@@ -260,7 +256,7 @@ impl Row for CreateChunk {
 pub struct SendMessage;
 
 impl Row for SendMessage {
-    type Args = (MmioHandle, MessageNumber, Param, Param);
+    type Args = (MmioHandle, MessageNumber, SizeT, SizeT);
 
     fn request(state: &mut Handling<'_>, (handle, message, first, second): Self::Args) -> Result<Request, Halt> {
         let handle = Hmmio(handle.0);

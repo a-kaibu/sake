@@ -2,7 +2,7 @@
 //! ステート (SetTextureStageState・GetTextureStageState)。実機はどちらも検査しない
 //! (d3d7tex.golden・d3d7tss.golden)。
 
-use sake::win::args::{ComObject, Index};
+use sake::win::args::ComObject;
 use crate::ddraw::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND, DDERR_SURFACEBUSY, E_NOTIMPL, palette_mut, surface_mut};
 use super::surface::DDERR_INVALIDOBJECT;
@@ -10,42 +10,13 @@ use super::transfer::load;
 use super::{Chain, DDSCAPS_TEXTURE, Kind, Palette};
 use super::api::kind;
 use sake_ddraw_core::creation::{DDSCAPS2_CUBEMAP, DDSCAPS2_MIPMAPSUBLEVEL};
-use super::refs::{core_of, drop_ref, retain};
-use super::d3d::{any_device7, any_device7_mut};
+use super::refs::core_of;
 use super::api::surface;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::api::unsupported;
 use sake::win::Reply;
-
-/// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
-/// - 後: 段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も
-///   DD_OK (d3d7tex.golden)。NULL は段を空にする。面なら、どの版で渡しても、作った版の番地を据えてその参照を増やす @test(sake::guests ddshare::the_default_host_matches_windows) @test(sake::guests d3d7tex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照の貸し借りの途中で止まりうる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, ComObject)) -> Result<Reply, End>)]
-pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, texture): (ComObject, Index, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::SetTexture";
-    let _ = any_device7(ctx.dll(), API, this.0)?;
-    let texture = core_of(ctx.dll(), texture.0);
-    let known = texture != 0 && ctx.dll().objects.contains_key(&texture);
-    if known {
-        retain(ctx, API, texture)?;
-    }
-    let dev = any_device7_mut(ctx.dll_mut(), API, this.0)?;
-    let old = dev.textures.iter().position(|(at, _)| *at == stage.0).map(|at| dev.textures.remove(at).1);
-    if texture != 0 {
-        any_device7_mut(ctx.dll_mut(), API, this.0)?.textures.push((stage.0, texture));
-    }
-    if let Some(old) = old
-        && ctx.dll().objects.contains_key(&old)
-    {
-        let _ = drop_ref(ctx, old)?;
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
 
 /// Load で揃えて写す、一つの段の面の組。
 #[derive(Clone, Copy)]

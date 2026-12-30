@@ -1,8 +1,10 @@
 //! 情報と手続きの関数の性質。
 
 use proptest::prelude::*;
+use sake_winapi::word::Word;
+use sake_winapi::portable::{CodeAt, MmioInfoAt};
 use sake_winapi::args::{Flags, Fourcc, FromArg, MmioHandle};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Operation, Step};
 
 use sake_kernel32_core::codepage::CodePage;
@@ -24,10 +26,10 @@ proptest! {
         let handle = mmio.issue().unwrap();
         let opened = Opened { file: File::from_words(words), device: Device::Memory };
         mmio.keep(handle, opened);
-        let args = (MmioHandle::from_arg(handle.0), Va::new(0x100), Flags::from_arg(0));
-        let got = get_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western }, args).unwrap();
+        let args = (MmioHandle::from_arg(handle.0), MmioInfoAt::from_arg(0x100), Flags::from_arg(0));
+        let got = get_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western, word: Word::Narrow }, args).unwrap();
         prop_assert_eq!(got.value, 0);
-        let set = set_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western }, args).unwrap();
+        let set = set_info(Handling { guest: Guest::sole(&mut memory), mmio: &mut mmio, code_page: CodePage::Western, word: Word::Narrow }, args).unwrap();
         prop_assert_eq!(set, Answer::new(0));
         prop_assert_eq!(mmio.opened(handle), Ok(Some(opened)));
     }
@@ -37,7 +39,7 @@ proptest! {
     fn prop_install_answers(code in prop_oneof![Just(DISK), Just(MEMORY), any::<u32>()], procedure in 1_u32..) {
         let mut mmio = Mmio::default();
         let ask = |mmio: &mut Mmio, procedure: u32, flags: u32| {
-            InstallProcedure::start(mmio, (Fourcc::from_arg(code), Va::new(procedure), Flags::from_arg(flags))).unwrap()
+            InstallProcedure::start(mmio, (Fourcc::from_arg(code), CodeAt::from_arg(procedure), Flags::from_arg(flags))).unwrap()
         };
         let answered = |step: Step<BuiltIn, bool>| match step {
             Step::Done(answer) => Some(answer.value),

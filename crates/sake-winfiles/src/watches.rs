@@ -258,5 +258,14 @@ impl Watches {
     }
 }
 
+/// 長さ `before` の在るファイルを CREATE_ALWAYS で置き換えた変化。
+///
+/// # 契約
+/// - 後: 属性と書いた時刻、`before` が 0 でなければ大きさも (guest/chgkinds.golden の truncate・truncate.empty) @kani(replaced_file_kinds)
+#[must_use]
+pub const fn emptied(before: u64) -> Kinds {
+    Kinds::ATTRIBUTES.with(Kinds::LAST_WRITE).with(Kinds::SIZE.when(before > 0))
+}
+
 #[cfg(kani)]
 mod proofs;

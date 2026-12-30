@@ -1,5 +1,7 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::create::direct3d as create_d3d;
+use sake_ddraw_core::unlink::viewports as unlink_viewports;
 use sake_ddraw_core::buffers::calls as buffer_calls;
 use sake_ddraw_core::execute::calls as execute_calls;
 use sake_ddraw_core::scene::backdrop as backdrop_calls;
@@ -14,8 +16,7 @@ use super::super::ask::{query_interface, query_interface_child, query_interface_
 use super::super::cover::release;
 use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
 use super::super::d3d::backdrop::{get_background_depth2, set_background_depth, set_background_depth2};
-use super::super::d3d::matter::{create_light, create_material, query_interface_material};
-use super::super::d3d::view::{add_light, create_viewport, delete_light};
+use super::super::d3d::matter::query_interface_material;
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::load_texture;
 use super::super::d3d::early::{create_device_second, create_device_third};
@@ -81,9 +82,9 @@ pub static IDIRECT3D: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
         Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
-        Slot::Api(api!(Ddraw, "IDirect3D::CreateLight", create_light)),
-        Slot::Api(api!(Ddraw, "IDirect3D::CreateMaterial", create_material)),
-        Slot::Api(api!(Ddraw, "IDirect3D::CreateViewport", create_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateViewport", narrow step(surfaces) create_d3d::CreateViewport)),
         Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", find_device)),
     ],
 };
@@ -97,9 +98,9 @@ pub static IDIRECT3D2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", enum_devices_early)),
-        Slot::Api(api!(Ddraw, "IDirect3D2::CreateLight", create_light)),
-        Slot::Api(api!(Ddraw, "IDirect3D2::CreateMaterial", create_material)),
-        Slot::Api(api!(Ddraw, "IDirect3D2::CreateViewport", create_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateViewport", narrow step(surfaces) create_d3d::CreateViewport)),
         Slot::Api(api!(Ddraw, "IDirect3D2::FindDevice", find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateDevice", create_device_second)),
     ],
@@ -114,9 +115,9 @@ pub static IDIRECT3D3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", enum_devices_early)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::CreateLight", create_light)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::CreateMaterial", create_material)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::CreateViewport", create_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateViewport", narrow step(surfaces) create_d3d::CreateViewport)),
         Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateVertexBuffer", create_vertex_buffer_early)),
@@ -191,8 +192,8 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", narrow pure(surfaces) backdrop_calls::get_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", add_light)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", delete_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", narrow pure(surfaces) unlink_viewports::add_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", narrow step(surfaces) unlink_viewports::DeleteViewportLight)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", narrow pure(surfaces) viewport_calls::next_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", narrow pure(surfaces) viewport_calls::get_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", narrow pure(surfaces) viewport_calls::set_viewport2)),

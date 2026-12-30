@@ -57,6 +57,10 @@ macro_rules! width_shaped {
 }
 
 width_shaped! {
+    /// IMAGEINFO を指す引数。二つのビットマップのハンドルが番地の幅で、枠の位置は幅で決まる。
+    ImageInfoAt,
+    /// MMIOINFO を指す引数。pIOProc・htask・入れ物の番地と hmmio が番地の幅。
+    MmioInfoAt,
     /// WAVEHDR を指す引数。lpData・dwUser・lpNext・reserved が番地の幅なので、欄の場所は幅で決まる。
     WaveHeaderAt,
     /// MIXERLINEA を指す引数。dwUser が番地の幅なので、後ろの欄の場所は幅で決まる。
@@ -65,6 +69,8 @@ width_shaped! {
     MixerControlsAt,
     /// MIXERCONTROLDETAILS を指す引数。hwndOwner と paDetails が番地の幅。
     MixerDetailsAt,
+    /// MCI の構造体の命令の引数を指す。dwCallback などの欄が番地の幅なので、後ろの欄の場所は幅で決まる。
+    MciParamsAt,
     /// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
     SecurityIn,
     /// CREDENTIAL を指す引数。番地の欄の幅が違う。

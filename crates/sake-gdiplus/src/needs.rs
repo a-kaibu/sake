@@ -3,9 +3,7 @@
 
 use sake::win::args::ComObject;
 use sake_ole32::flow::Seek;
-use sake_gdi32::Gdi;
 use sake::end::End;
-use sake::guest::Va;
 use sake::host::HostPath;
 use sake::svc::files::FileKey;
 use sake::win::Reply;
@@ -13,8 +11,6 @@ use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
-use sake_gdi32::text::sysface::{Face, FontFile};
-use sake_gdi32::api;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_ole32::flow;
 
@@ -31,16 +27,6 @@ pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool
     Ok(!win.notices(env, TlsReason::ThreadAttach)?.is_empty())
 }
 
-/// 32 ビットの DIB のビットマップを gdi32 に作る。
-///
-/// # 契約
-/// - 拒む: [`api::strip_dib`] の拒むもの
-/// - 後: 下の行から並ぶ、画素が全て 0 のビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests gdiphbm::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32)) -> Result<(u32, Va), End>)]
-pub(super) fn section(ctx: &mut Ctx<'_, '_, Gdiplus>, name: &'static str, (width, height): (u32, u32)) -> Result<(u32, Va), End> {
-    api::strip_dib(&mut ctx.on::<Gdi>(), name, sake_geom::Size { width, height }).map(|(handle, bits)| (handle.0, bits))
-}
-
 /// 関数 `api` の UTF-16 の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
 ///
 /// # 契約
@@ -54,23 +40,6 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(unsupported(api, GdiplusCase::UnopenableFontFile)),
     }
-}
-
-/// 英語の名前が `name` の、機械の書体のファイルと面。
-///
-/// # 契約
-/// - 拒む: 読み込んだファイルに無いか、二つ以上の面があれば `None`
-/// - 後: その名前のただ一つの面 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-pub(super) fn system_face<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, name: &[u16]) -> Option<(&'a FontFile, &'a Face)> {
-    let mut only = None;
-    for file in &ctx.under().gdi.system {
-        for face in &file.faces {
-            if face.english == name && only.replace((file, face)).is_some() {
-                return None;
-            }
-        }
-    }
-    only
 }
 
 /// ole32 の流れ `stream` の位置。
