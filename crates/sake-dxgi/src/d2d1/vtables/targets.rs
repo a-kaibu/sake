@@ -13,7 +13,7 @@ use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
-use crate::d2d1::text::draw_glyph_run;
+use sake_d2d1_core::glyphs::DrawGlyphRun;
 use sake_d2d1_core::wic::making::{CreateBitmapFromWicBitmap};
 use crate::d2d1::frames::snapshot;
 use sake_d2d1_core::frames::CopyFromRenderTarget;
@@ -72,7 +72,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawTextLayout", draw_text_layout)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGlyphRun", draw_glyph_run)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGlyphRun", narrow step(painter) DrawGlyphRun)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTransform", narrow pure(drawing) drawings::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTransform", narrow pure(drawing) drawings::get_transform)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetAntialiasMode", narrow pure(drawing) drawings::set_antialias_mode)),
@@ -140,7 +140,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawText", draw_text)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawTextLayout", draw_text_layout)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGlyphRun", draw_glyph_run)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGlyphRun", narrow step(painter) DrawGlyphRun)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTransform", narrow pure(drawing) drawings::set_transform)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTransform", narrow pure(drawing) drawings::get_transform)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetAntialiasMode", narrow pure(drawing) drawings::set_antialias_mode)),
