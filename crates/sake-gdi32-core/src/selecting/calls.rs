@@ -50,9 +50,6 @@ pub trait Table: freeing::Table + Spaces {
     /// 消したオブジェクトのハンドルか。
     fn is_deleted(&self, object: Hgdi) -> bool;
 
-    /// DC なら、ビットマップを選んでいるか。
-    fn holds_bitmap(&self, dc: Hgdi) -> Option<bool>;
-
     /// DC にペン・ブラシ・フォント・ビットマップを選び、前に選んでいたものを返す。選べなければ何も変えず `None`。
     fn pick(&mut self, dc: Hgdi, object: Hgdi) -> Option<Hgdi>;
 

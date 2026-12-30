@@ -84,14 +84,6 @@ pub(crate) fn is_recording(gdi: &Gdi, dc: u32) -> bool {
     recording_format(gdi, dc).is_some()
 }
 
-/// 拡張メタファイルの DC を DeleteDC する。記録は捨て、書くファイルは閉じずに持ったままになる (guest/gdimetafile.golden の abandoned)。
-pub(crate) fn abandon(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) {
-    ctx.dll_mut().meta_files.remove(&Hgdi(dc));
-    ctx.dll_mut().remove(Hgdi(dc));
-    ctx.dll_mut().abandoned_dcs.insert(Hgdi(dc));
-    ctx.parts().1.recording_dcs.remove(&dc);
-}
-
 /// 名前を渡して作るメタファイルのファイル。
 enum Target {
     /// 名前が無い (メモリに作る)。
