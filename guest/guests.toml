@@ -8306,6 +8306,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64mcistring"
+about = "MCI の文字列の命令を x64 から使う (mcistring.c と同じ)"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64mmevent"
 about = "時計のイベントの知らせ方を x64 から使う (mmevent.c と同じ)"
 golden = true
