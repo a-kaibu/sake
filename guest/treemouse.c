@@ -638,6 +638,49 @@ static void reveal_one(HWND parent, const char *name, int height, int first, int
     close_tree(parent);
 }
 
+/* 畳んだ親の中の項目を開いたときの送り: 高さと、先に開く根と、送りを変える。 */
+static void reveal_hidden(HWND parent, int height, int roots, int scrolled) {
+    logging = FALSE;
+    create(parent, 0x0007u, 150, height);
+    fill();
+    if (roots != 0) {
+        expand(3);
+    }
+    insert(items[6], "lime", 9, 0);
+    SendMessageA(tree, 0x0115u, (WPARAM)scrolled, 0);
+    put("hidden.more:");
+    field("height", (DWORD)height);
+    field("roots", (DWORD)roots);
+    field("scrolled", (DWORD)scrolled);
+    put("\r\n");
+    shown();
+    expand(5);
+    put("  opened:\r\n");
+    shown();
+    expand(6);
+    put("  opened.again:\r\n");
+    shown();
+    close_tree(parent);
+}
+
+/* 開く項目の末の子は見えて、その子の子が見えないときの送り。 */
+static void reveal_nested(HWND parent) {
+    logging = FALSE;
+    create(parent, 0x0007u, 150, 80);
+    fill();
+    insert(items[8], "lime", 9, 0);
+    expand(3);
+    expand(8);
+    SendMessageA(tree, TVM_EXPAND, 1, (LPARAM)items[3]);
+    SendMessageA(tree, 0x0115u, 6, 0);
+    put("nested:\r\n");
+    shown();
+    expand(3);
+    put("  opened:\r\n");
+    shown();
+    close_tree(parent);
+}
+
 static void reveals(HWND parent) {
     /* scrolled は WM_VSCROLL の要求 (6 は先頭、7 は末尾)。 */
     reveal_one(parent, "fits", 80, 0, 6, 1, 0);
@@ -649,6 +692,11 @@ static void reveals(HWND parent) {
     reveal_one(parent, "hidden", 40, 0, 6, 5, 0);
     reveal_one(parent, "again", 40, 1, 6, 1, 0);
     reveal_one(parent, "leaf", 40, 1, 6, 8, 0);
+    reveal_hidden(parent, 18, 0, 6);
+    reveal_hidden(parent, 40, 1, 6);
+    reveal_hidden(parent, 40, 1, 7);
+    reveal_hidden(parent, 80, 0, 6);
+    reveal_nested(parent);
 }
 
 void entry(void) {
