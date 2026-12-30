@@ -618,7 +618,7 @@ where
 ///
 /// 引数を読めないか、DLL の状態を借りられないか、記録中の DC を渡されたか、処理の関数の失敗。
 // 表の行ごとの `handle` に埋め込むと、行ごとの引数と結果の写しが一段減り、配る wasm が小さくなる。
-#[inline(always)]
+#[inline]
 pub(super) fn alone<D: DllState, A>(
     handler: impl FnOnce(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>,
     (loans, process): (&mut Loans<'_>, (&mut Windows, &mut Env<'_>)),
