@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::time::{SECOND, span};
+use sake_linux_core::time::span;
 
 use crate::calls::time::{Shape, since_1970};
 use crate::calls::{Address, Service};
@@ -56,8 +56,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 時計が `asked` ナノ秒になるまでの長さ (過ぎていれば 0)。`realtime` なら実時間の時計、偽なら起動からの時計。
     pub(super) fn ahead(&mut self, asked: u64, realtime: bool) -> u64 {
         let now = if realtime {
-            let wall = since_1970(self.host.wall());
-            wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos)
+            since_1970(self.host.wall()).total_nanos()
         } else {
             self.host.now().nanos()
         };

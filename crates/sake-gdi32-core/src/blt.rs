@@ -129,6 +129,9 @@ pub fn read_parts(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Targe
 pub fn blit(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, area: Area, source: Source<'_>, (code, pat): (u8, &Pattern)) -> Result<u64, Halt> {
     let (dx, dy) = source.shift;
     let within = Reach { area, bounds: source.pixels.layout().bounds() }.within(Point { x: dx, y: dy });
+    if code == SRCCOPY && let Some(count) = replace::copy_dib(canvas, guest, target, within, source)? {
+        return Ok(count);
+    }
     let mut copied = 0u64;
     for (part, pixels) in read_parts(canvas, guest, target, within, source)? {
         if code == SRCCOPY {

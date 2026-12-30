@@ -90,6 +90,27 @@ fn on(files: Vec<File>, ci: &str) -> String {
 }
 
 #[test]
+fn benchmark_parts_follow_the_inputs_of_each_executable() {
+    let parts = |paths: &[&str]| {
+        let files = paths.iter().map(|path| edit(path, None, Some("b"))).collect();
+        let plan = plan(Some(&Change { files }), &nothing(), JOBS);
+        assert_eq!(plan.get("bench").map(String::as_str), Some("true"));
+        plan.get("bench-parts").cloned().unwrap()
+    };
+    let host = "node/runtime/jit.mjs";
+    let both = r#"["node","counts"]"#;
+    assert_eq!(parts(&[host, "node/browser/run.mjs", "docs/bench.json"]), r#"["node"]"#);
+    assert_eq!(parts(&[host, "crates/sake-node/src/host.rs"]), r#"["node"]"#);
+    assert_eq!(parts(&["crates/sake-bench/src/main.rs"]), r#"["counts"]"#);
+    for path in ["crates/sake-bench/src/main.rs", "crates/sake/src/lib.rs", "Cargo.lock", "guest/input.c", ".github/actions/apt/action.yml"] {
+        assert_eq!(parts(&[host, path]), both);
+    }
+    assert_eq!(plan(None, &nothing(), JOBS).get("bench-parts").map(String::as_str), Some(both));
+    assert!(!external_to_binaries("crates/sake-node/src/host.rs"));
+    assert!(!external_to_binaries("crates/sake-node/Cargo.toml"));
+}
+
+#[test]
 fn a_changed_path_runs_its_jobs() {
     for (path, wanted) in [
         ("README.md", ""),

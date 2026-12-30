@@ -562,8 +562,7 @@ impl Clock for FakeHost {
     /// # 契約
     /// - 後: 振る舞いの時刻 0 の壁時計に、仮想の時刻を 100 ナノ秒の単位で足した壁時計 @test(the_fake_host_follows_the_model)
     fn wall(&mut self) -> WallClock {
-        let start = self.behavior.wall;
-        WallClock { utc: start.utc.saturating_add(self.now.nanos() / 100), bias: start.bias }
+        self.behavior.wall.at_virtual_time(self.now)
     }
 
     /// # 契約

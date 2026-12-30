@@ -46,6 +46,14 @@ pub trait Region {
     /// - 後: 領域の中なら `at` から `out` の長さを読んで `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     #[flux_rs::sig(fn(&Self, at: u64, out: &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool;
+    /// `at` から `len` バイトを写さずに貸せる時だけ貸す。貸せない領域では [`Region::read`] を使う。
+    ///
+    /// # 契約
+    /// - 後: 貸せるなら `read` と同じ内容で長さは `len`。領域の外なら必ず `None` @test(views_match_the_bytes_that_can_be_read)
+    #[flux_rs::sig(fn(&Self, u64, usize) -> Option<&[u8]>)]
+    fn view(&self, _at: u64, _len: usize) -> Option<&[u8]> {
+        None
+    }
     /// `at` から `data` を書く。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
@@ -109,11 +117,15 @@ impl Region for VecRegion {
 
     #[flux_rs::sig(fn(&Self, at: u64, out: &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
-        let Some(range) = span(at, out.len(), self.bytes.len()) else { return false };
-        self.bytes.get(range).is_some_and(|bytes| {
+        self.view(at, out.len()).is_some_and(|bytes| {
             out.copy_from_slice(bytes);
             true
         })
+    }
+
+    #[flux_rs::sig(fn(&Self, u64, usize) -> Option<&[u8]>)]
+    fn view(&self, at: u64, len: usize) -> Option<&[u8]> {
+        self.bytes.get(span(at, len, self.bytes.len())?)
     }
 
     #[flux_rs::sig(fn(&mut Self, at: u64, data: &[u8]) -> bool)]
@@ -180,6 +192,11 @@ impl Region for LinearRegion {
         self.0.read(at, out)
     }
 
+    #[flux_rs::sig(fn(&Self, u64, usize) -> Option<&[u8]>)]
+    fn view(&self, at: u64, len: usize) -> Option<&[u8]> {
+        self.0.view(at, len)
+    }
+
     #[flux_rs::sig(fn(&mut Self, at: u64, data: &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         self.0.write(at, data)
@@ -203,6 +220,24 @@ impl BlockRegion for LinearRegion {
 #[cfg(test)]
 mod tests {
     use super::{BlockRegion, FIRST, LinearRegion, Region, VecRegion};
+
+    #[test]
+    fn views_match_the_bytes_that_can_be_read() {
+        let mut linear = LinearRegion::default();
+        let mut owned = VecRegion::default();
+        let regions: [&mut dyn Region; 2] = [&mut linear, &mut owned];
+        for region in regions {
+            region.reserve(5).unwrap();
+            assert!(region.write(0, b"sake!"));
+            assert_eq!(region.view(1, 3), Some(&b"ake"[..]));
+            assert_eq!(region.view(5, 0), Some(&[][..]));
+            assert_eq!(region.view(3, 3), None);
+            assert_eq!(region.view(1, usize::MAX), None);
+            assert_eq!(region.view(u64::MAX, 1), None);
+            assert!(region.write(1, b"ail"));
+            assert_eq!(region.view(0, 5), Some(&b"sail!"[..]));
+        }
+    }
 
     /// 頁ずつ伸ばしても、全体を写す回数は大きさの対数で済み、中身と増えた所の 0 は変わらない。
     #[test]

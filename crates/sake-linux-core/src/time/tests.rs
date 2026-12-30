@@ -19,6 +19,27 @@ proptest! {
         let at = moment(nanos);
         prop_assert!(at.nanos < SECOND);
         prop_assert_eq!(at.seconds.checked_mul(SECOND).and_then(|whole| whole.checked_add(at.nanos)), Some(nanos));
+        prop_assert_eq!(Moment::from(Duration::from_nanos(nanos)), at);
+        prop_assert_eq!(at.total_nanos(), nanos);
+    }
+
+    #[test]
+    fn deadlines_saturate_when_the_sum_exceeds_u64(
+        seconds in prop_oneof![any::<u64>(), 18_446_744_072..=18_446_744_074_u64],
+        nanos in prop_oneof![0..1_000_000_000_u32, 709_551_614..=709_551_616_u32],
+    ) {
+        let elapsed = Duration::new(seconds, nanos);
+        let shown = Moment::from(elapsed).total_nanos();
+        prop_assert_eq!(u128::from(shown), elapsed.as_nanos().min(u128::from(u64::MAX)));
+    }
+
+    #[test]
+    fn coarse_clocks_show_the_last_kernel_tick(seconds in any::<u64>(), nanos in 0..1_000_000_000_u32) {
+        let elapsed = Duration::new(seconds, nanos);
+        let at = Moment::from(elapsed).coarse();
+        let shown = u128::from(at.seconds).wrapping_mul(1_000_000_000).wrapping_add(u128::from(at.nanos));
+        prop_assert_eq!(shown, (elapsed.as_nanos() / 4_000_000).wrapping_mul(4_000_000));
+        prop_assert!(at.nanos < SECOND);
     }
 
     #[test]

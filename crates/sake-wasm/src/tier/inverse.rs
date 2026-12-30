@@ -4,6 +4,15 @@ use sake_ssa::ir::{Bin, Block, Node, Value, Wide};
 use super::Tier;
 
 impl Tier<'_> {
+    /// select の行き先と条件を一緒に簡約する。JNZ の (x == 0) ^ 1 なら条件は x そのもの。
+    pub(super) fn selected(&self, mut c: Value, mut a: Value, mut b: Value) -> (Value, Value, Value) {
+        while let Some(other) = self.inverse(c) {
+            core::mem::swap(&mut a, &mut b);
+            c = other;
+        }
+        (c, a, b)
+    }
+
     /// 使う所に式を書く条件だけを反転する。局所変数に置いた条件の式は計算し直さない。
     pub(super) fn inverse(&self, value: Value) -> Option<Value> {
         if self.inline.get(value.index()) == Some(&true) {

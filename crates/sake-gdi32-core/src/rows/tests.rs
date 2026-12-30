@@ -38,6 +38,26 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn an_unscaled_clip_borrows_just_the_selected_columns(x in -16i64..16, y in -16i64..16, left in 0i64..12, top in 0i64..10, mode in 0u32..=4) {
+        let pixels = picture(13, 11);
+        let size = Size { width: 13, height: 11 };
+        let stretch = Stretch { source: size, target: size, origin: Point { x, y }, mode };
+        let part = Area { left: x.saturating_add(left), right: x.saturating_add(12), top: y.saturating_add(top), bottom: y.saturating_add(10) };
+        let rows = Rows::scaled(&pixels, &stretch, part).unwrap();
+        let consecutive = matches!(rows.rows, super::Lines::Consecutive { .. });
+        prop_assert!(consecutive);
+        for (n, line) in pixels.as_chunks::<13>().0.iter().take(10).skip(usize::try_from(top).unwrap()).enumerate() {
+            let wanted = line.get(usize::try_from(left).unwrap()..12).unwrap();
+            prop_assert!(std::ptr::eq(rows.row(n).unwrap(), wanted));
+        }
+        prop_assert_eq!(rows.row(usize::try_from(10i64.saturating_sub(top)).unwrap()), None);
+        prop_assert_eq!(rows.row(usize::MAX), None);
+        for outside in [Area { left: x.saturating_sub(1), ..part }, Area { right: x.saturating_add(14), ..part }, Area { top: y.saturating_sub(1), ..part }, Area { bottom: y.saturating_add(12), ..part }] {
+            prop_assert!(Rows::scaled(&pixels, &stretch, outside).is_none());
+        }
+    }
+
+    #[test]
     fn scaled_rows_match_pointwise(sw in 1i64..13, sh in 1i64..13, dw in 1i64..13, dh in 1i64..13, mode in 1u32..=3, last_column in any::<bool>()) {
         let area = Area::at(Point { x: 3, y: 4 }, Size { width: dw, height: dh });
         let part = if last_column { Area { left: area.right.saturating_sub(1), top: area.top.saturating_add(dh / 2), ..area } } else { area };

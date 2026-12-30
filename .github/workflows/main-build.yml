@@ -34,13 +34,19 @@ jobs:
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
-      # 依存の crate は、main の CI の clippy が残した途中結果を使う。
+      # clippy と cargo check は作るものが違う。直前に通った同じ検査の途中結果を使う。
       - uses: ./.github/actions/restore
         with:
-          name: clippy
+          name: check
           base: ${{ github.event.before }}
       - name: build
         run: cargo check --workspace --all-targets --locked
+      - uses: ./.github/actions/keep
+        # 保存の失敗をビルドの失敗として報告しない。
+        continue-on-error: true
+        with:
+          name: check
+          host: true
       - uses: ./.github/actions/report
         if: "!cancelled()"
         with:

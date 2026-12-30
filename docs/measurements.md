@@ -2,6 +2,30 @@
 
 測った環境と条件を値と一緒に書く。比べるときは同じ条件で測り直す (B5 で CI が測って閾値と比べる)。
 
+## Windows 20 本を Node と V8 で比較する
+
+変更前の木を隣の `sake-before` に用意する。次の例では直前のコミットを比較相手とする。
+本体と JS はそれぞれの版を使い、同じコンパイラで一度だけ作ったゲストを両方に渡す。
+
+```sh
+git worktree add --detach ../sake-before HEAD^
+rustup target add wasm32-unknown-unknown
+(cd ../sake-before && cargo build --locked --release -p sake-node --target wasm32-unknown-unknown)
+cargo build --locked --release -p sake-node --target wasm32-unknown-unknown
+cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest
+node --single-threaded --expose-gc node/compare.mjs target/guest ../sake-before 7
+```
+
+両方を一巡させてから、ゲストごとに実行順を入れ替えながら指定した奇数回ずつ測る。
+一つの版につき本体のインスタンスを一つ持ち、実行ごとに入力ディレクトリを作り直して GC を行う。
+毎回、終了コードと標準出力・標準エラーを実機記録と照合し、ブロックとつなぎの解放を調べる。
+待機時間で実行命令数が変わる audio・input 以外は前後の命令数も照合する。
+
+CPU は `host.run` のプロセス CPU 時間、経過はゲストの実行開始から終了までの待機を含む時間。
+翻訳後の読込は、生成した Wasm のコンパイル、インスタンス化、初回呼び出しなどに費やした時間で、経過に含まれる。
+本体の読込と GC は計測の外に置く。最後の行は各ゲストの中央値の合計で、同時実行したときの時間とは異なる。
+どのゲストで時間や生成量が増えたかを探すために使う。CI の性能の判定には `node/bench.mjs` を使う。
+
 ## Node のホスト (B4、2026-11-28)
 
 条件: `node node/run.mjs target/wasm32-unknown-unknown/release/sake_node.wasm headless.exe <dir>`
@@ -354,7 +378,7 @@ unkernel (pithings/unkernel `df6d726`) の Node ホストは、生成した modu
 の作成ではなく関数の初回呼び出しに出ることから、何もせずに返る入口を一度呼んでその費用をコンパイルの時間に含めている。
 同じ考え方を sake に入れた (コードは写していない)。
 
-**初回呼び出し**: node/sake.mjs の `jit_instantiate` は、Instance を作った直後に TF を立てた状態でブロックの `run` を
+**初回呼び出し**: node/runtime/jit.mjs の `jit_instantiate` は、Instance を作った直後に TF を立てた状態でブロックの `run` を
 一度呼ぶ。ブロックは入口で何もせずに Interpret で返る (emit.rs・tier.rs の入口)。V8 の遅延コンパイル (Liftoff) が
 ここで起き、`instantiate_ms` に数えられ、そのうちの時間を `first_call_ms` として別に出す。状態の記憶は呼ぶ前のものに
 書き戻し、Interpret 以外で返ったら読み込みを失敗にする。以前はこの費用が最初の `jit_call` やつなぎの呼び出しの中に

@@ -23,6 +23,11 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 #define COUNT 20
 #define NEAR_MS 24u
 
+/* auto と zero は二度目の合図を消費してから取り消す。周期 10 ミリ秒では既定の割り込み
+ * (15.625 ミリ秒) ごとに合図が立ち、待ちが解けてから次の割り込みまで遅れると、
+ * 取り消しても新しい合図が残る。周期を割り込み 4 回分より長くして余裕を持たせる。 */
+#define AUTO_PERIOD_MS 64
+
 static DWORD per_ms;
 
 static DWORD now(void) {
@@ -34,18 +39,20 @@ static DWORD now(void) {
 static void answers(const char *name, HANDLE timer, LONGLONG due, LONG period) {
     BOOL ok;
     DWORD error, first, second;
+    /* 取り消し忘れも見つかるように、二度目と取り消した後の待ちの上限を 2 周期以上にする。 */
+    DWORD two_periods = period > 0 ? (DWORD)period * 2u : 0;
     SetLastError(1234u);
     ok = SetWaitableTimer(timer, &due, period, NULL, NULL, FALSE);
     error = GetLastError();
     first = WaitForSingleObject(timer, 60);
-    second = WaitForSingleObject(timer, 60);
+    second = WaitForSingleObject(timer, two_periods > 60 ? two_periods : 60);
     CancelWaitableTimer(timer);
     put(name);
     line(" ok", (DWORD)ok);
     line("  error", error);
     line("  first", first);
     line("  second", second);
-    line("  cancelled", WaitForSingleObject(timer, 40));
+    line("  cancelled", WaitForSingleObject(timer, two_periods > 40 ? two_periods : 40));
 }
 
 /* COUNT 回続けて待った長さが、expected ミリ秒に近いか。 */
@@ -78,9 +85,9 @@ void entry(void) {
     per_ms = (DWORD)frequency / 1000u;
     automatic = CreateWaitableTimerA(NULL, FALSE, NULL);
     manual = CreateWaitableTimerA(NULL, TRUE, NULL);
-    answers("auto", automatic, -10000, 10);
+    answers("auto", automatic, -10000, AUTO_PERIOD_MS);
     answers("manual", manual, -10000, 10);
-    answers("zero", automatic, 0, 10);
+    answers("zero", automatic, 0, AUTO_PERIOD_MS);
     answers("far", automatic, -100000000LL, 10);
     answers("once", automatic, -10000, 0);
     answers("negative", automatic, -10000, -5);

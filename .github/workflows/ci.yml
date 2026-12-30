@@ -55,6 +55,7 @@ jobs:
       ready: ${{ steps.jobs.outputs.ready }}
       checked: ${{ steps.jobs.outputs.checked }}
       test: ${{ steps.jobs.outputs.test }}
+      test-node: ${{ steps.jobs.outputs.test-node }}
       windows: ${{ steps.jobs.outputs.windows }}
       sake-windows: ${{ steps.jobs.outputs.sake-windows }}
       trials: ${{ steps.jobs.outputs.trials }}
@@ -67,6 +68,7 @@ jobs:
       oracle-cpu: ${{ steps.jobs.outputs.oracle-cpu }}
       oracle-types: ${{ steps.jobs.outputs.oracle-types }}
       bench: ${{ steps.jobs.outputs.bench }}
+      bench-parts: ${{ steps.jobs.outputs.bench-parts }}
       kani: ${{ steps.jobs.outputs.kani }}
       kani-shares: ${{ steps.jobs.outputs.kani-shares }}
       test-shares: ${{ steps.jobs.outputs.test-shares }}
@@ -159,11 +161,45 @@ jobs:
           name: clippy
           host: true
 
+  test-wasm:
+    # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' && needs.scope.outputs.test-node == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/test-tools
+        with:
+          llvm-only: true
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
+        with:
+          name: wasm
+          base: ${{ needs.scope.outputs.base }}
+          shipped: true
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-node-${{ github.sha }}
+          path: target/wasm32-unknown-unknown/release/sake_node.wasm
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   test:
     # リンター以外の試験。どの組も同じ crate を作るので、多くの PR は一つのジョブで一度だけビルドする。選んだ試験が多いときだけ、いくつかの
     # runner に分ける (crates/sake-ci/src/jobs.rs の TESTS_PER_JOB)。組の付いた名前 (`test (1)`) は GitHub が付ける。
-    needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true'
+    needs: [scope, test-wasm]
+    if: >-
+      !cancelled() && needs.scope.result == 'success' && github.event.action != 'closed' &&
+      needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' &&
+      (needs.test-wasm.result == 'success' || needs.test-wasm.result == 'skipped')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -191,10 +227,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: sake-ci fetch-maps
-      - name: Node と wasm32
-        run: node --version && rustup target add wasm32-unknown-unknown
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        id: wasm
+        if: needs.test-wasm.result == 'success'
+        # 保存期間が過ぎてから試験だけをやり直すときは、手元と同じく cargo で作る。
+        continue-on-error: true
+        with:
+          name: test-node-${{ github.sha }}
+          path: ${{ runner.temp }}/test-node
+      - if: steps.wasm.outcome != 'success'
+        run: rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
         env:
+          SAKE_TEST_WASM_DIR: ${{ steps.wasm.outcome == 'success' && steps.wasm.outputs.download-path || '' }}
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
@@ -211,7 +256,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [node, counts]
+        part: ${{ fromJSON(needs.scope.outputs.bench-parts || '["node","counts"]') }}
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.bench == 'true'
     runs-on: ubuntu-24.04
@@ -229,14 +274,23 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: ./.github/actions/llvm
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: matrix.part == 'counts'
         with:
           key: bench-${{ matrix.part }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
+        if: matrix.part == 'node'
+        with:
+          name: wasm
+          base: ${{ needs.scope.outputs.base }}
+          shipped: true
       - name: Node と wasm32
+        if: matrix.part == 'node'
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
+        if: matrix.part == 'counts'
         uses: ./.github/actions/apt
         with:
           has: valgrind
@@ -246,7 +300,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          node node/bench.mjs --test
+          if [ "${{ matrix.part }}" = node ]; then node node/bench.mjs --test; fi
           sake-ci bench ${{ matrix.part }}
 
   trials:

@@ -8,6 +8,13 @@ pub fn repository() -> PathBuf {
 }
 
 pub fn wasm() -> PathBuf {
+    // sake-ci test は、同じコミットから作った一つを nextest の各プロセスに渡す。
+    // cargo test と変異試験は、これまで通り今の作業木を cargo に確かめさせる。
+    if let Some(path) = std::env::var_os("SAKE_TEST_WASM") {
+        let path = PathBuf::from(path);
+        assert!(path.is_absolute() && path.is_file(), "{} が無い", path.display());
+        return path;
+    }
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let status = Command::new(cargo)
         .current_dir(repository())
