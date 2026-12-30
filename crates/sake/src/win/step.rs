@@ -123,12 +123,6 @@ impl<N: Save + Clone + Debug + 'static> Keep<N> {
     pub fn then(self) -> Then {
         Then::Step(Called::Asked(self.resume()))
     }
-
-    /// float を ST(0) で返す手続きが戻った後の続きにする。
-    #[must_use]
-    pub fn then_single(self) -> Then {
-        Then::StepSingle(Called::Asked(self.resume()))
-    }
 }
 
 /// DLL `D` の関数の頼みの運び方。
