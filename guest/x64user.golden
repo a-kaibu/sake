@@ -42,6 +42,7 @@ zoomed=0x00000000
 top=0x00000001
 focus=0x00000001
 active=0x00000001
+foreground=0x00000001
 capture_before=0x00000000
 captured=0x00000001
 release=0x00000001
