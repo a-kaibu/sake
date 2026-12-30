@@ -54,7 +54,7 @@ pub(crate) use images::returned as images_returned;
 pub(crate) use act::act;
 pub(crate) use header::header_proc;
 pub use sake_user32_core::listview::notice::{Ask, Note};
-pub use state::ListView;
+pub use sake_user32_core::listview::state::ListView;
 pub(crate) use note::{ask_bytes, note_bytes};
 pub(crate) use sake_user32_core::listview::notice::{HEADING_ITEM, HEADING_POINTER, answered};
 pub(crate) use tracking::{awaiting, deliver};
@@ -65,7 +65,7 @@ use items::{delete, get_item, get_text, insert, insert_column, set_item, set_sta
 use keyboard::key_down;
 use typing::typed;
 use state::state_of;
-use view::{ensure_visible, font_of, height_of, hit_test, item_rect, set_font, string_width, viewed};
+use view::{ensure_visible, font_of, height_of, hit_test, item_rect, set_font, string_width, };
 
 const API: &str = "ListViewProc";
 
@@ -178,7 +178,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETTOPINDEX | LVM_GETCOUNTPERPAGE => {
             let height = height_of(ctx.dll(), hwnd)?;
-            let view = viewed(state_of(ctx.dll_mut(), hwnd)?, height);
+            let view = state_of(ctx.dll_mut(), hwnd)?.view(height);
             Ok(Reply::Return(if message.0 == LVM_GETTOPINDEX { view.top } else { view.page }))
         }
         LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, wparam.0),

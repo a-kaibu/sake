@@ -1,5 +1,6 @@
 //! フォント・行の高さ・当たり判定・見える行 ([`super`])。
 
+use sake_user32_core::listview::state::ListView;
 use sake::win::abi::Guest;
 use crate::User;
 use crate::cases::User32Case;
@@ -19,12 +20,9 @@ use sake_num::OrAbsent;
 use sake_user32_core::listview::label;
 use sake_user32_core::listview::label::Label;
 use sake_user32_core::listview::spot;
-use sake_user32_core::listview::scroll::Header;
-use sake_user32_core::listview::scroll::Height;
 use sake_user32_core::listview::scroll::RowHeight;
-use sake_user32_core::listview::scroll::View;
 use sake_user32_core::listview::scroll::Width;
-use super::{API, state::ListView, NONE, state::state_of};
+use super::{API, NONE, state::{state_of, count}};
 
 /// 一覧の既定のフォントの高さ (Segoe UI 9 ポイント、96 DPI)。
 const DEFAULT_HEIGHT: i32 = -12;
@@ -32,11 +30,6 @@ const DEFAULT_HEIGHT: i32 = -12;
 /// 当たり判定の欄。
 const fn probed(list: &ListView) -> spot::Probed {
     spot::Probed { full: list.extended.full_row(), icon: list.images.icon.is_some(), header: list.header }
-}
-
-/// 見えている行。`height` はクライアントの高さ。
-pub(super) fn viewed(list: &ListView, height: u32) -> View {
-    View::of(list.top.absent(Absent::Unset, 0), Height(height), RowHeight(list.line), Header(list.header))
 }
 
 /// 一覧のフォント。WM_SETFONT の無い一覧は Segoe UI 9 ポイントで描く (guest/listfont.golden の default)。
@@ -90,7 +83,7 @@ pub(super) fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32)
     if list.row(item).is_none() {
         return Ok(Reply::Return(0));
     }
-    list.top = Some(viewed(list, height).shown(item));
+    list.top = Some(list.view(height).shown(item));
     Ok(Reply::Return(TRUE))
 }
 
@@ -118,7 +111,7 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     for column in &list.columns {
         widths.push(Width(column.width));
     }
-    let [left, top, right, bottom] = viewed(list, height).bounds(item, &widths);
+    let [left, top, right, bottom] = list.view(height).bounds(item, &widths);
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let after = label::text_start(sake_user32_core::listview::images::width(list.images));
     let line = spot::Line { bounds: [left, top, right, bottom], column, after, full: list.extended.full_row() };
@@ -156,8 +149,8 @@ fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Resul
     let full = list.extended.full_row();
     spot::probeable(probed(list), y).map_err(|case| unsupported(API, case))?;
     let widths: Vec<Width> = list.columns.iter().map(|column| Width(column.width)).collect();
-    let view = viewed(list, height);
-    let count = list.count()?;
+    let view = list.view(height);
+    let count = count(list)?;
     let Some(item) = view.item_at(y, count) else {
         return Ok((spot::NOWHERE.flags, None));
     };
