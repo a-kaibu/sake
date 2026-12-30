@@ -3,14 +3,14 @@
 //! Windows 実機 (guest/dlgowner.golden) で測った: 作る前に持ち主へ WM_CANCELMODE、WS_DISABLED を付けて WM_ENABLE (0) を送り、
 //! EndDialog が WS_DISABLED を外して WM_ENABLE (1) を送る。見える持ち主は guest/dlgfront.golden。hWndParent が子なら、その一番上の親が持ち主になる。
 
-use crate::seq::Words;
+use sake_user32_core::dialog::modal as plan;
 use kome::ThreadId;
 
 use sake_user32_core::dialog::open::Opening;
-use super::super::seq::{self, Done, Effect, Send, Step};
+use super::super::seq::{self, Done, Step};
 use super::super::{Family, Hwnd, User, family};
 use sake::end::End;
-use sake::win::api::{FALSE, TRUE, unsupported};
+use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
@@ -31,22 +31,16 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
     // 別のウィンドウのフォーカスは残る (guest/dlgsibling.golden)。
     let user = ctx.dll();
     let inside = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).is_some_and(|focus| focus == owner || user.windows.descendants(owner).contains(&focus));
-    let unfocus = (inside && user.window(owner.0).is_some_and(crate::Window::visible)).then_some(Step::Unfocus);
-    let mut steps = vec![Step::Send(Send::values(owner, Words { message: family::WM_CANCELMODE, wparam: 0, lparam: 0 }))];
-    steps.extend(unfocus);
-    steps.extend([Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }), Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: FALSE, lparam: 0 }))]);
-    seq::run(ctx, thread, steps, Done::OpenDialog)
+    let unfocus = inside && user.window(owner.0).is_some_and(crate::Window::visible);
+    seq::run(ctx, thread, plan::disable(owner, unfocus).into_iter().map(super::end::step).collect(), Done::OpenDialog)
 }
 
-/// 開くときに止めた持ち主 `owner` を動かす段 (EndDialog)。
+/// 開くときに止めた持ち主 `owner` を動かす段 (EndDialog、[`plan::enable`])。
 ///
 /// # 契約
 /// - 後: 持ち主があれば WS_DISABLED を外して WM_ENABLE (1) を送る段、無ければ空 @test(sake::guests dlgowner::the_default_host_matches_windows)
 pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
-    match owner {
-        Some(owner) => vec![Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }), Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: TRUE, lparam: 0 }))],
-        None => Vec::new(),
-    }
+    plan::enable(owner).into_iter().map(super::end::step).collect()
 }
 
 /// DialogBoxParamA の hWndParent から決まる持ち主 (子なら一番上の親。Windows 実機 guest/dlgowner.golden の child)。
