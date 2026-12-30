@@ -111,16 +111,6 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, transfer: Transfer) -> R
     stepped(ctx, api, outcome)
 }
 
-/// パイプの端 `end` の FlushFileBuffers ([`calls::transfer::flush`])。
-///
-/// # Errors
-///
-/// 処理の関数の止まり方。
-pub(super) fn flush(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Reply, End> {
-    let outcome = calls::transfer::flush(ctx, end);
-    stepped(ctx, "FlushFileBuffers", outcome)
-}
-
 /// パイプの待ちが解けた ([`calls::resume`])。
 ///
 /// # 契約
