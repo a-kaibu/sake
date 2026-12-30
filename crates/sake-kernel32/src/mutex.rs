@@ -13,14 +13,13 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_kernel32_core::wait::mutex::{Gave, Mutex, Refused};
-use sake::win::cases::Kernel32Case;
-use kome::{ObjectId, Resource, SignalMode, SignalOp, SignalSpec};
-use sake::win::api::{unsupported, Api, FALSE, TRUE, api, pseudo};
+use sake_kernel32_core::wait::mutex::{Gave, Refused};
+use kome::{ObjectId, SignalOp};
+use sake::win::api::{Api, FALSE, TRUE, api, pseudo};
 use sake::win::error::WinError;
-use sake::win::kernel32::needs::{self, id_of};
+use sake::win::kernel32::needs::id_of;
 use sake::win::{state, Reply};
-use sake::end::{End, or_limit};
+use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::mutex::MutexKey;
@@ -40,24 +39,6 @@ pub static APIS: [Api; 7] = [
     api!(Kernel32, "OpenMutexW", open_mutex_w),
     api!(Kernel32, "ReleaseMutex", portable release_mutex),
 ];
-
-/// mutex を作る (呼び出したスレッドの分の合図の保持を一つ持つ)。
-///
-/// # 契約
-/// - 拒む: 鍵が尽きれば合図を放してから `Limit`、呼んだスレッドの状態が無ければ `state` の失敗
-/// - 後: `held` なら呼び出したスレッドが一度持つ mutex、でなければ持ち主の無い mutex の鍵。kome の資源が尽きれば None @test(sake::guests mutex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 合図を放してから止まる
-pub(super) fn make(ctx: &mut Ctx<'_, '_, Kernel32>, held: bool) -> Result<Option<MutexKey>, End> {
-    let process = ctx.process();
-    let owner = if held { Some(id_of(ctx, ctx.thread())?) } else { None };
-    let spec = SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none()));
-    let Ok(signal) = or_limit(ctx.env().kernel.create_object(process, spec))? else { return Ok(None) };
-    let Some(key) = ctx.dll_mut().mutexes.add(Mutex::new(signal, owner)) else {
-        ctx.env().kernel.release_object(process, signal)?;
-        return Err(End::Limit(Resource::HostMemory));
-    };
-    Ok(Some(key))
-}
 
 /// `CreateMutexA`。
 ///
@@ -185,17 +166,3 @@ pub fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
     Ok(kernel32.mutexes.get(key).ok_or(state("mutex のハンドルに状態が無い"))?.signal())
 }
 
-/// 最後のハンドルの閉じた mutex の状態を消す。
-///
-/// # 契約
-/// - 前: `key` の最後のハンドルを閉じた @caller
-/// - 拒む: 待っているスレッドのある mutex の最後のハンドルを閉じることは止める。状態が無ければ `state` の失敗
-/// - 後: `key` の状態は無い @test(sake::guests mutex::the_default_host_matches_windows)
-pub(super) fn forget(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<(), End> {
-    let signal = signal_of(ctx.dll(), key)?;
-    if needs::awaited(ctx, signal) {
-        return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedMutex));
-    }
-    ctx.dll_mut().mutexes.remove(key);
-    Ok(())
-}

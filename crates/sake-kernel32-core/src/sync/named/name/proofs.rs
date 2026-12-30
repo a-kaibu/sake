@@ -2,13 +2,13 @@
 //! 名前の表、ハンドル、ゲストの名前の読み込みと Windows 実機との照合は guest/trialmisc.c・guest/namedmutex.c の
 //! 縦断試験。
 
-use crate::objects::BACKSLASH;
-use crate::objects::GLOBAL;
-use crate::objects::LOCAL;
-use crate::objects::Place;
-use crate::objects::below;
-use crate::objects::place;
-use sake::win::error::WinError;
+use super::BACKSLASH;
+use super::GLOBAL;
+use super::LOCAL;
+use super::Place;
+use super::below;
+use super::place;
+use sake_winapi::error::WinError;
 
 /// `follow` の繰り返しを一度だけ回す形。二度目に続かないことをここで確かめるので、`follow` と同じ答えになる
 /// (二つの印は 12 単位以上なので、9 単位までの名前には一つしか無い)。
@@ -28,7 +28,7 @@ fn any_name() -> ([u16; 9], usize) {
 /// 範囲: dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 #[kani::proof]
 #[kani::unwind(16)]
-#[kani::stub(crate::objects::follow, follow_once)]
+#[kani::stub(super::follow, follow_once)]
 fn object_name_namespaces() {
     let (bytes, length) = any_name();
     let text = &bytes[..length];
@@ -50,7 +50,7 @@ fn object_name_namespaces() {
 /// 拒む名前の最後のエラー: バックスラッシュで始まる名前、印の後が空かバックスラッシュの名前、他のバックスラッシュのある名前の順に決まり、どれでもない名前は拒まない。
 #[kani::proof]
 #[kani::unwind(16)]
-#[kani::stub(crate::objects::follow, follow_once)]
+#[kani::stub(super::follow, follow_once)]
 fn object_name_directories() {
     let (bytes, length) = any_name();
     let text = &bytes[..length];
