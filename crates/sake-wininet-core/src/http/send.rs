@@ -138,10 +138,11 @@ impl Operation for ReadFile {
         if count.get() == 0 {
             return Ok(Step::Done(refuse(WinError::INVALID_PARAMETER)));
         }
-        put(&mut state.wire.guest, count, &[0; 4])?;
+        // 要求でないハンドルでは数の置き場所に触らない
         if let Some(error) = sent(&state, request.0)? {
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
+        put(&mut state.wire.guest, count, &[0; 4])?;
         Self::resume(state, Reading { request: request.0, buffer, length: length.0, count }, ())
     }
 

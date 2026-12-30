@@ -149,6 +149,12 @@ void entry(void) {
     RESULT("send-connection", HttpSendRequestA(connection, NULL, 0, NULL, 0));
     RESULT("read-connection", InternetReadFile(connection, text, 10, &count));
     result("read-count", count, 0);
+    count = 0xeeeeeeeeu;
+    RESULT("read-null", InternetReadFile(NULL, text, 10, &count));
+    result("read-null-count", count, 0);
+    count = 0xeeeeeeeeu;
+    RESULT("read-session", InternetReadFile(net, text, 10, &count));
+    result("read-session-count", count, 0);
     RESULT("available-connection", InternetQueryDataAvailable(connection, &count, 0, 0));
 
     RESULT("close-request", InternetCloseHandle(request));
