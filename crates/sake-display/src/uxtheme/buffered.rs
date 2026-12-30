@@ -86,7 +86,7 @@ impl Paint {
 
 /// uxtheme の IsAppThemed でない関数を呼んだことにする。
 fn called(ctx: &mut Ctx<'_, '_, Uxtheme>) {
-    ctx.dll_mut().other_asked = true;
+    ctx.dll_mut().themes.called();
 }
 
 /// NULL でないポインタの RECT を読む。

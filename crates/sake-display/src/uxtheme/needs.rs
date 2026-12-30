@@ -1,6 +1,7 @@
 //! uxtheme が他の DLL に頼むこと。uxtheme の処理の関数が自分の状態 ([`super::Uxtheme`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_uxtheme_core::themes::Themes;
 use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::win::ctx::Ctx;
@@ -71,3 +72,11 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32,
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, ops: &[Op]) -> Result<(), End> {
     look::draw(&mut ctx.on::<Gdi>(), api, dc, ops)
 }
+
+/// テーマの有無の問いと暗い色の状態。
+pub(super) fn themes<'a>(ctx: &'a mut Ctx<'_, '_, Uxtheme>) -> &'a mut Themes {
+    &mut ctx.dll_mut().themes
+}
+
+/// 状態を使わない関数の借りるもの。
+pub(super) const fn stateless(_: &mut Ctx<'_, '_, Uxtheme>) {}
