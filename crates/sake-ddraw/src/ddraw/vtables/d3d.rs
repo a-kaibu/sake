@@ -1,5 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::create::direct3d as create_d3d;
 use sake_ddraw_core::unlink::viewports as unlink_viewports;
 use sake_ddraw_core::buffers::calls as buffer_calls;
@@ -15,8 +16,7 @@ use super::super::surface::surfaces;
 use super::super::ask::{query_interface, query_interface_child, query_interface_surface};
 use super::super::cover::release;
 use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
-use super::super::d3d::backdrop::{get_background_depth2, set_background_depth, set_background_depth2};
-use super::super::d3d::matter::query_interface_material;
+use super::super::d3d::backdrop::{set_background_depth, set_background_depth2};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::load_texture;
 use super::super::d3d::early::{create_device_second, create_device_third};
@@ -198,7 +198,7 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", narrow pure(surfaces) viewport_calls::get_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", narrow pure(surfaces) viewport_calls::set_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", set_background_depth2)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", get_background_depth2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", narrow step(surfaces) face_calls::GetBackgroundDepth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", clear2_viewport)),
     ],
 };
@@ -208,7 +208,7 @@ pub static IDIRECT3DMATERIAL3: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DMaterial3",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::QueryInterface", query_interface_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::QueryInterface", narrow step(surfaces) face_calls::QueryInterfaceMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::SetMaterial", narrow pure(surfaces) scene_calls::set_d3d_material)),
@@ -222,7 +222,7 @@ pub static IDIRECT3DMATERIAL: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DMaterial",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DMaterial::QueryInterface", query_interface_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::QueryInterface", narrow step(surfaces) face_calls::QueryInterfaceMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),

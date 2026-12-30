@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::create::draw as create_draw;
 use sake_ddraw_core::directdraw::abilities;
 use sake_ddraw_core::directdraw::calls as directdraw;
@@ -14,7 +15,7 @@ use super::super::make::create_surface;
 use super::super::api::restore_all_surfaces;
 use super::super::search::enum_surfaces;
 use super::super::modes::enum_display_modes;
-use super::super::query::{duplicate_surface, get_gdi_surface, get_surface_from_dc};
+use super::super::query::duplicate_surface;
 use super::super::palettes::set_entries;
 use super::super::clippers::set_hwnd;
 use super::super::screen::{restore_display_mode, set_display_mode, set_display_mode_first};
@@ -40,7 +41,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::GetGDISurface", narrow step(surfaces) face_calls::GetGdiSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetMonitorFrequency", narrow pure(surfaces) directdraw::get_monitor_frequency)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetScanLine", narrow pure(surfaces) directdraw::get_scan_line)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetVerticalBlankStatus", narrow pure(surfaces) directdraw::get_vertical_blank_status)),
@@ -50,7 +51,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::SetDisplayMode", set_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::WaitForVerticalBlank", narrow pure(surfaces) directdraw::wait_for_vertical_blank)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetAvailableVidMem", narrow pure(surfaces) directdraw::get_available_vid_mem)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::GetSurfaceFromDC", get_surface_from_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::GetSurfaceFromDC", narrow step(surfaces) face_calls::GetSurfaceFromDc)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::RestoreAllSurfaces", restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),
@@ -78,7 +79,7 @@ pub static IDIRECTDRAW: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetGDISurface", narrow step(surfaces) face_calls::GetGdiSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetMonitorFrequency", narrow pure(surfaces) directdraw::get_monitor_frequency)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetScanLine", narrow pure(surfaces) directdraw::get_scan_line)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetVerticalBlankStatus", narrow pure(surfaces) directdraw::get_vertical_blank_status)),
@@ -109,7 +110,7 @@ pub static IDIRECTDRAW2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetGDISurface", narrow step(surfaces) face_calls::GetGdiSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetMonitorFrequency", narrow pure(surfaces) directdraw::get_monitor_frequency)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetScanLine", narrow pure(surfaces) directdraw::get_scan_line)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetVerticalBlankStatus", narrow pure(surfaces) directdraw::get_vertical_blank_status)),
@@ -141,7 +142,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetFourCCCodes", narrow pure(surfaces) directdraw::get_four_cc_codes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetGDISurface", narrow step(surfaces) face_calls::GetGdiSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetMonitorFrequency", narrow pure(surfaces) directdraw::get_monitor_frequency)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetScanLine", narrow pure(surfaces) directdraw::get_scan_line)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetVerticalBlankStatus", narrow pure(surfaces) directdraw::get_vertical_blank_status)),
@@ -151,7 +152,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::SetDisplayMode", set_display_mode)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::WaitForVerticalBlank", narrow pure(surfaces) directdraw::wait_for_vertical_blank)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetAvailableVidMem", narrow pure(surfaces) directdraw::get_available_vid_mem)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetSurfaceFromDC", get_surface_from_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetSurfaceFromDC", narrow step(surfaces) face_calls::GetSurfaceFromDc)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreAllSurfaces", restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),

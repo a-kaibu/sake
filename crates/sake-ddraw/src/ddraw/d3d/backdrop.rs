@@ -1,9 +1,7 @@
 //! ビューポートの背景の深度面: SetBackgroundDepth・2、GetBackgroundDepth・2 と、深度の消去への写し (guest/d3d6part.golden)。
 
 pub(crate) use sake_ddraw_core::scene::Backdrop;
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
@@ -15,10 +13,10 @@ use sake_raster::surface::plane::Rect;
 
 use super::view::viewport_mut;
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, surface, write_out};
+use crate::ddraw::api::{DD_OK, surface};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::SurfaceVersion;
-use crate::ddraw::refs::{core_of, drop_ref, lend, retain, surface_face};
+use crate::ddraw::refs::{core_of, drop_ref, retain, surface_face};
 use crate::ddraw::transfer::{read_surface_band, write_band};
 
 /// 背景の深度面を `face` にして、前に覚えたインターフェイスの参照を一つ手放す。
@@ -54,26 +52,6 @@ pub(in crate::ddraw) fn set_background_depth2(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
         Some(face)
     };
     replace(ctx, API, this.0, face)
-}
-
-/// 番地 `face` (無ければ NULL) と、有るかを書く。
-fn write_answer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (out, valid): (Va, Va), face: Option<u32>) -> Result<(), End> {
-    let word = face.absent(Absent::Unset, 0);
-    write_out(ctx, api, out.get(), &word.to_le_bytes())?;
-    write_out(ctx, api, valid.get(), &u32::from(face.is_some()).to_le_bytes())
-}
-
-/// IDirect3DViewport3::GetBackgroundDepth2。IDirectDrawSurface4 を参照を一つ増やして渡す。
-pub(in crate::ddraw) fn get_background_depth2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, valid): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DViewport3::GetBackgroundDepth2";
-    let Some(backdrop) = viewport_mut(ctx.dll_mut(), API, this.0)?.depth else {
-        write_answer(ctx, API, (out, valid), None)?;
-        return Ok(Reply::Return(DD_OK));
-    };
-    let face = surface_face(ctx, API, core_of(ctx.dll(), backdrop.face), SurfaceVersion::Fourth)?;
-    lend(ctx, API, out.get(), face)?;
-    write_out(ctx, API, valid.get(), &1u32.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
 }
 
 /// 深度の面 `target` の、ビューポートの範囲 `view` に、背景の深度面 `face` の全体を引き伸ばして写す。`areas` の外は変えない

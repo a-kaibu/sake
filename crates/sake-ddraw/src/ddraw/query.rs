@@ -6,7 +6,6 @@
 
 pub use sake_ddraw_core::faces::DescForm;
 
-
 use crate::ddraw::faces::Interfaced as _;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Hdc};
@@ -15,7 +14,6 @@ use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, surfac
 use super::faces::SurfaceVersion;
 use super::refs::{draw_version, lend, new_object, surface_face};
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
-use sake_gdi32::Lent;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -24,56 +22,6 @@ use sake::win::Reply;
 
 /// 主面は写せない。
 const DDERR_CANTDUPLICATE: u32 = 0x8876_0247;
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でない、書けない出力先なら `End`
-/// - 後: 主面が無ければ面を書かず DDERR_NOTFOUND。あれば参照を一つ足して書いて DD_OK。渡す版は、IDirectDraw7・4 なら同じ番号の版、前の版なら主面を作った版 @test(sake::guests ddquery::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::GetGDISurface";
-    let Some(primary) = device(ctx.dll(), API, this.0)?.primary else { return Ok(Reply::Return(DDERR_NOTFOUND)) };
-    let version = draw_version(ctx.dll(), API, this.0)?;
-    let face = if version.held() { surface_face(ctx, API, primary, version.surface())? } else { primary };
-    lend(ctx, API, out.get(), face)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// GetDC の DC `hdc` を開いている面。
-///
-/// # 契約
-/// - 拒む: どの面も `hdc` を開いていなければ `None`
-/// - 後: 面の本体の番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-fn surface_of_dc(ddraw: &Ddraw, hdc: u32) -> Option<u32> {
-    for (at, object) in &ddraw.objects {
-        if let Kind::Surface(surface) = &object.kind
-            && surface.dc.as_ref().map(Lent::handle) == Some(hdc)
-        {
-            return Some(*at);
-        }
-    }
-    None
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でない、書けない出力先なら `End`
-/// - 後: NULL の出力先は E_INVALIDARG、GetDC の DC でなければ NULL を書いて DDERR_NOTFOUND。面の [`super::faces::DrawVersion::of_dc_surface`] の版に参照を一つ足して書いて DD_OK @test(sake::guests ddquery::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Hdc, Va)) -> Result<Reply, End>)]
-pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc, out): (ComObject, Hdc, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::GetSurfaceFromDC";
-    let version = draw_version(ctx.dll(), API, this.0)?.of_dc_surface();
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let Some(core) = surface_of_dc(ctx.dll(), hdc.0) else {
-        write_out(ctx, API, out.get(), &[0; 4])?;
-        return Ok(Reply::Return(DDERR_NOTFOUND));
-    };
-    let face = surface_face(ctx, API, core, version)?;
-    lend(ctx, API, out.get(), face)?;
-    Ok(Reply::Return(DD_OK))
-}
 
 /// ddraw.dll の関数 GetSurfaceFromDC: DC の面と、面の DirectDraw の表示の装置の DC。
 ///
@@ -93,7 +41,7 @@ pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc
         write_out(ctx, API, out.get(), &[0; 4])?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let Some(core) = surface_of_dc(ctx.dll(), hdc.0) else {
+    let Some(core) = ctx.dll().table.surface_of_dc(hdc.0) else {
         write_out(ctx, API, out.get(), &[0; 4])?;
         write_out(ctx, API, device_dc.get(), &[0; 4])?;
         return Ok(Reply::Return(DDERR_NOTFOUND));
