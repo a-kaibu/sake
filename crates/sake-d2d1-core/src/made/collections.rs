@@ -6,12 +6,11 @@ use sake_winapi::step::{Halt, Operation, Step};
 
 use super::others::refuse;
 use super::{Kept, Keeping, Made, Maker, Placed, ask, device, placed};
+use crate::cases::E_INVALIDARG;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
 use crate::stops::{self, Asked, LINEAR_GAMMA, LegacyAsked, Rejected, described, legacy_acceptable};
 
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 /// D2DERR_UNSUPPORTED_OPERATION。
 const UNSUPPORTED_OPERATION: u32 = 0x8899_000A;
 /// 測った D2D1_DEVICE_CONTEXT_OPTIONS のビット。
