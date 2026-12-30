@@ -26,6 +26,8 @@ pub mod parts;
 pub mod querying;
 pub mod resources;
 pub mod shading;
+pub mod sharing;
+pub mod swapping;
 pub mod offering;
 pub mod presenting;
 pub mod watching;
