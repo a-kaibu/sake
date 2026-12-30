@@ -6,10 +6,10 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use super::object::counts::{pin, retain};
-use sake_d3d9_core::d3d9::declaration::{Declaration, plain_element};
-use sake_d3d9_core::d3d9::form::{END, Element, element_count, elements_of, form_of};
-use super::image::{get_words, put_words};
-use super::object::{Kind, give_child, new_object};
+use sake_d3d9_core::d3d9::declaration::Declaration;
+use sake_d3d9_core::d3d9::form::{elements_of, form_of};
+use super::image::put_words;
+use super::object::{Kind, new_object};
 use super::state::{Key, Layout, layout, set_value};
 use super::{D3D_OK, D3d9};
 use sake::end::End;
@@ -17,54 +17,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake::win::state;
-
-/// 頂点の宣言の要素の限り (D3DMAXDECLLENGTH)。
-const MOST_ELEMENTS: usize = 64;
-
-/// IDirect3DDevice9::CreateVertexDeclaration。
-///
-/// # 契約
-/// - 拒む: 装置でない、測っていない要素か要素の数、読めない要素、書けない出力先、尽きた資源なら `End`
-/// - 後: 参照 1 の、渡した要素を持つ新しい頂点の宣言 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::CreateVertexDeclaration";
-    ctx.dll().device(API, this.0)?;
-    let mut elements = Vec::new();
-    let mut at = from;
-    loop {
-        let element: Element = get_words(ctx, API, at.get())?;
-        if element == END {
-            break;
-        }
-        if !plain_element(element) || elements.len() >= MOST_ELEMENTS {
-            return Err(unsupported(API, D3d9Case::DeclarationElement));
-        }
-        elements.push(element);
-        at = at.checked_add(8).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
-    }
-    give_child(ctx, API, this.0, Kind::Declaration(Declaration::new(this.0, elements)), out.get())
-}
-
-/// IDirect3DVertexDeclaration9::GetDeclaration。
-///
-/// # 契約
-/// - 拒む: 頂点の宣言でないか、書けない出力先なら `End`
-/// - 後: `count` に終わりを含む要素の数、`out` が NULL でなければそこに終わりまでの要素を書く @test(sake::guests d3d9own::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexDeclaration9::GetDeclaration";
-    let mut words = ctx.dll().declaration(API, this.0)?.elements().as_flattened().to_vec();
-    words.extend(END);
-    let found = element_count(words.len()).ok_or(state("頂点の宣言の要素の数"))?;
-    if out.get() != 0 {
-        put_words(ctx, API, out.get(), &words)?;
-    }
-    put_words(ctx, API, count.get(), &[found])?;
-    Ok(Reply::Return(D3D_OK))
-}
 
 /// IDirect3DDevice9::SetVertexDeclaration。
 ///

@@ -11,11 +11,14 @@ use super::clear::clear;
 use super::constants::{get_pixel_shader_constant_b, get_pixel_shader_constant_f, get_pixel_shader_constant_i, get_vertex_shader_constant_b, get_vertex_shader_constant_f, get_vertex_shader_constant_i, set_pixel_shader_constant_b, set_pixel_shader_constant_f, set_pixel_shader_constant_i, set_vertex_shader_constant_b, set_vertex_shader_constant_f, set_vertex_shader_constant_i};
 use super::copy::{color_fill, update_surface};
 use sake_d3d9_core::common::reclaim::Releasing;
+use sake_d3d9_core::d3d9::making::Creating;
 use sake_d3d9_core::d3d9::resource::private::{FreePrivateData, SetPrivateData, get_private_data};
 use sake_d3d9_core::d3d9::resource::{LetGo, add_ref, get_container, get_device, get_priority, get_volume_container, pre_load, query_interface, set_priority};
 use super::cube::{add_dirty_cube_rect, get_cube_map_surface, lock_cube, unlock_cube};
 use super::volume::{add_dirty_box, create_volume_texture, get_volume_desc, get_volume_level, lock_texture_box, lock_volume, unlock_texture_box, unlock_volume};
-use super::declaration::{create_vertex_declaration, get_declaration, get_fvf, get_vertex_declaration, set_fvf, set_vertex_declaration};
+use sake_d3d9_core::d3d9::declaration::calls::{CreateVertexDeclaration, get_declaration};
+use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
+use super::declaration::{get_fvf, get_vertex_declaration, set_fvf, set_vertex_declaration};
 use super::depth::{create_depth_stencil_surface, get_depth_stencil_surface, set_depth_stencil_surface};
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor};
 use super::reset::{reset, test_cooperative_level};
@@ -31,7 +34,6 @@ use super::made::{calling, issuing};
 use sake_d3d9_core::d3d9::query::calls::{CreateQuery, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
 use super::rendertarget::{create_render_target, get_available_texture_mem, set_render_target};
 use super::scene::{begin_scene, end_scene};
-use super::shader::{create_pixel_shader, create_vertex_shader, get_function};
 use super::stretch::stretch_rect;
 use super::surface::{create_offscreen_plain_surface, get_desc, get_render_target_data, get_surface_dc, lock_surface, release_surface_dc, surface_type, unlock_surface};
 use super::texture::{create_cube_texture, create_texture, get_level_count, get_level_desc, get_surface_level, lock_texture, texture_type, unlock_texture};
@@ -154,7 +156,7 @@ pub static IDIRECT3DVERTEXDECLARATION9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DVertexDeclaration9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DVertexDeclaration9::Release", step(calling) Releasing<LetGo>)),
         Slot::Api(api!(D3d9, "IDirect3DVertexDeclaration9::GetDevice", pure(calling) get_device)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexDeclaration9::GetDeclaration", get_declaration)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexDeclaration9::GetDeclaration", pure(calling) get_declaration)),
     ],
 };
 
@@ -167,7 +169,7 @@ pub static IDIRECT3DVERTEXSHADER9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DVertexShader9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DVertexShader9::Release", step(calling) Releasing<LetGo>)),
         Slot::Api(api!(D3d9, "IDirect3DVertexShader9::GetDevice", pure(calling) get_device)),
-        Slot::Api(api!(D3d9, "IDirect3DVertexShader9::GetFunction", get_function)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexShader9::GetFunction", pure(calling) get_function)),
     ],
 };
 
@@ -180,7 +182,7 @@ pub static IDIRECT3DPIXELSHADER9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DPixelShader9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DPixelShader9::Release", step(calling) Releasing<LetGo>)),
         Slot::Api(api!(D3d9, "IDirect3DPixelShader9::GetDevice", pure(calling) get_device)),
-        Slot::Api(api!(D3d9, "IDirect3DPixelShader9::GetFunction", get_function)),
+        Slot::Api(api!(D3d9, "IDirect3DPixelShader9::GetFunction", pure(calling) get_function)),
     ],
 };
 
