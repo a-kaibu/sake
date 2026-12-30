@@ -48,6 +48,16 @@ pub fn enable(owner: Option<Hwnd>) -> Vec<Act> {
     owner.into_iter().flat_map(|owner| [Act::Undisable(owner), send(owner, WM_ENABLE, TRUE, 0)]).collect()
 }
 
+/// `children` に、見えるゲストのクラスの子があるか。
+fn shows_guest_class(stage: &dyn Stage, children: &[Hwnd]) -> bool {
+    for &child in children {
+        if stage.windows().get(&child).is_some_and(crate::window::Window::visible) && stage.guest_class(child) {
+            return true;
+        }
+    }
+    false
+}
+
 /// ダイアログ `hwnd` の中の `target` の上で左ボタンを押した、子へ渡す前の段。
 ///
 /// # Errors
@@ -72,13 +82,17 @@ pub fn press(stage: &dyn Stage, hwnd: Hwnd, target: Hwnd) -> Result<Vec<Act>, Us
             }
         }
         // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
-        acts.extend(children.iter().filter(|child| stage.guest(**child)).map(|child| send(*child, WM_GETDLGCODE, 0, 0)));
+        for &child in children {
+            if stage.guest(child) {
+                acts.push(send(child, WM_GETDLGCODE, 0, 0));
+            }
+        }
         // 既に既定のボタンは、外してから DM_GETDEFID の答えの既定として付け直す。
         if already {
             acts.push(send(hwnd, DM_GETDEFID, 0, 0));
         }
         acts.extend(become_default(target, true));
-    } else if children.iter().any(|child| windows.get(child).is_some_and(crate::window::Window::visible) && stage.guest_class(*child)) {
+    } else if shows_guest_class(stage, children) {
         return Err(User32Case::PushButtonDefaultChange);
     } else {
         let id = stage.modal(hwnd).map(|modal| modal.def_id);
