@@ -112,7 +112,7 @@ impl Table for Gdi {
                 },
                 Some(Bitmap::Artwork(_)) => Depths::True,
                 Some(Bitmap::Device(device)) if device.format == Format::Screen => Depths::True,
-                Some(Bitmap::Default | Bitmap::Device(_)) | None => Depths::Table(&super::device::MONO_TABLE),
+                Some(Bitmap::Default | Bitmap::Device(_)) | None => Depths::Table(&sake_gdi32_core::brushing::MONO_TABLE),
             },
         };
         Some((depths, current.palette))

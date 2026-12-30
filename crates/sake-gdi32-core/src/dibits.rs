@@ -9,6 +9,7 @@ use sake_raster::color::Quad;
 use crate::mono::stride;
 use crate::surface::Layout;
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
