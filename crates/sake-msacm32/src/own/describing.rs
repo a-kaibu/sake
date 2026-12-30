@@ -11,35 +11,6 @@ use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use super::*;
 
-/// acmDriverOpen の、足した駆動部の答え。
-///
-/// # 契約
-/// - 拒む: [`start`] の拒むもの
-/// - 後: 足した駆動部でなければ `None`、他は [`manage::open`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Option<Reply>, End>)]
-pub(crate) fn open(ctx: &mut Ctx<'_, '_, Msacm32>, id: u32, out: u32) -> Result<Option<Reply>, End> {
-    let state = &ctx.dll().handles;
-    let found = state.own_listed(id).and_then(|serial| state.added.get(&serial).map(|added| (serial, added.whom)));
-    let Some((serial, whom)) = found else { return Ok(None) };
-    start(ctx, Operation::Open { serial, whom, out }).map(Some)
-}
-
-/// acmDriverClose の、足した駆動部の答え。
-///
-/// # 契約
-/// - 拒む: [`start`] の拒むもの
-/// - 後: 足した駆動部の HACMDRIVER でなければ `None`、0 でない旗は MMSYSERR_INVALFLAG、他は DRV_CLOSE を送って閉じる @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Option<Reply>, End>)]
-pub(crate) fn close(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, flags: u32) -> Result<Option<Reply>, End> {
-    let Some(open) = ctx.dll().handles.opened_own.get(&handle).copied() else { return Ok(None) };
-    if flags != 0 {
-        return Ok(Some(Reply::Return(INVALFLAG)));
-    }
-    start(ctx, Operation::Close { handle, whom: open.whom }).map(Some)
-}
-
 /// acmDriverDetailsA/W の、足した駆動部の答え。
 ///
 /// # 契約

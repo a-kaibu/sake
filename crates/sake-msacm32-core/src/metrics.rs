@@ -3,6 +3,7 @@
 use crate::answers::{INVALHANDLE, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 use crate::host::Counts;
 
+pub mod asking;
 #[cfg(kani)]
 mod proofs;
 

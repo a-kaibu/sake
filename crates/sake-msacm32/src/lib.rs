@@ -6,7 +6,6 @@ extern crate flux_core;
 pub mod details;
 pub mod driver;
 mod format;
-pub mod metrics;
 mod needs;
 pub mod own;
 pub mod stream;
@@ -32,15 +31,6 @@ pub struct Msacm32 {
 /// 呼んだ手続きの続き。
 #[derive(Debug, Save)]
 pub enum Next {
-    /// acmDriverEnum の続き。
-    Enum {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        instance: u32,
-        /// 残りの駆動部の HACMDRIVERID と fdwSupport。
-        rest: Vec<(u32, u32)>,
-    },
     /// アプリが足した駆動部へ知らせた続き。
     Own(Box<own::run::Job>),
 }
@@ -49,7 +39,6 @@ impl Continues for Msacm32 {
     #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
-            Next::Enum { target, instance, rest } => driver::returned(ctx, target, instance, rest, result),
             Next::Own(job) => own::run::returned(ctx, *job, result, contents),
         }
     }
@@ -67,7 +56,6 @@ const DEPARTING: Departing = Departing {
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &details::APIS,
     &driver::APIS,
-    &metrics::APIS,
     &own::APIS,
     &stream::APIS,
     &suggest::APIS,

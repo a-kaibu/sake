@@ -4,7 +4,7 @@ mod finishing;
 use self::finishing::finish;
 use sake_save::Save;
 use sake_msacm32_core::script::{Answer, Param, Script, Stop, Want};
-pub(super) use sake_msacm32_core::drivers::{Done, Operation, Refreshed, walk};
+pub(super) use sake_msacm32_core::drivers::{Done, Operation, walk};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
