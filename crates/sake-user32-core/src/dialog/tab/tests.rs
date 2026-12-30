@@ -63,7 +63,7 @@ proptest! {
 
     /// 止まる子だけのダイアログで、番号の子が取れ、タブ順は子の並びを一周する。
     #[test]
-    fn items_are_found_and_tabbed_around(count in 1_u32..6, from in 0_u32..6, previous: bool) {
+    fn items_are_found_and_tabbed_around(count in 1_u32..6, from: proptest::sample::Index, previous: bool) {
         let dialog = Hwnd(2);
         let hwnds: Vec<Hwnd> = (0..count).map(|at| Hwnd(at.saturating_add(10))).collect();
         let mut windows = Windows::default();
@@ -74,11 +74,11 @@ proptest! {
         }
         let mut bytes = sake_ordered::BTreeMap::new();
         let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let at = from % count;
-        let one = hwnds.iter().copied().cycle().skip(at as usize).next().unwrap();
-        prop_assert_eq!(get_dlg_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::new(&mut bytes, process) }, (dialog, Number(at.saturating_add(100)))).unwrap().value, one.0);
-        let step = if previous { count.saturating_sub(1) } else { 1 };
-        let beside = hwnds.iter().copied().cycle().skip((at.saturating_add(step) % count) as usize).next().unwrap();
+        let at = from.index(hwnds.len());
+        let one = *hwnds.get(at).unwrap();
+        prop_assert_eq!(get_dlg_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::new(&mut bytes, process) }, (dialog, Number(u32::try_from(at).unwrap().saturating_add(100)))).unwrap().value, one.0);
+        let step = if previous { hwnds.len().saturating_sub(1) } else { 1 };
+        let beside = *hwnds.iter().cycle().nth(at.saturating_add(step)).unwrap();
         let answered = get_next_dlg_tab_item(Items { windows: &windows, handles: &Plain, thread: thread_of(1), guest: Guest::new(&mut bytes, process) }, (dialog, one, Bool32(u32::from(previous)))).unwrap();
         prop_assert_eq!(answered.value, beside.0);
     }
