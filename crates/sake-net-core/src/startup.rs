@@ -62,9 +62,9 @@ impl Negotiated {
         match word {
             Word::Narrow => [(data, head), (data.wrapping_add(STATUS_AT), STATUS.to_vec()), (data.wrapping_add(LIMITS_AT), limits)],
             Word::Wide => {
-                let (versions, description) = head.split_at(4);
-                let versions = [versions, &limits].concat();
-                [(data, versions), (data.wrapping_add(WIDE_DESCRIPTION_AT), description.to_vec()), (data.wrapping_add(WIDE_STATUS_AT), STATUS.to_vec())]
+                let versions = head.iter().take(4).copied().chain(limits).collect();
+                let description = head.iter().skip(4).copied().collect();
+                [(data, versions), (data.wrapping_add(WIDE_DESCRIPTION_AT), description), (data.wrapping_add(WIDE_STATUS_AT), STATUS.to_vec())]
             }
         }
     }
