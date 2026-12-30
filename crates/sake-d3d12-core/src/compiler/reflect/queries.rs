@@ -18,16 +18,6 @@ use super::{E_INVALIDARG, Held, Reflections, S_FALSE, S_OK, State};
 /// 名前の引数の長さの上限 (入れ物の中の名前より長ければ、どの名前とも違う)。
 const LONGEST: usize = 1 << 20;
 
-/// 語 `words` を `out` へ書いて S_OK を返す。
-///
-/// # Errors
-/// 書けない。
-pub(crate) fn describe(guest: &mut Guest<'_>, out: Va, words: &[u32]) -> Result<Answer, Halt> {
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    guest.write(out, &bytes)?;
-    Ok(Answer::new(S_OK))
-}
-
 /// 名前の引数 `text` を読む。NULL と、[`LONGEST`] より長い文字列は `None`。
 ///
 /// # Errors
@@ -56,7 +46,7 @@ fn find_named<'s>(state: &'s mut State<'_>, (this, text): (u32, Va), pick: impl 
 pub fn get_desc(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     let held = state.reflections.held(this.0)?;
     let words = held.read.described(held.block);
-    if out.get() == 0 { Ok(Answer::new(E_FAIL)) } else { describe(&mut state.guest, out, &words) }
+    if out.get() == 0 { Ok(Answer::new(E_FAIL)) } else { state.guest.answer_words(out, &words) }
 }
 
 /// ID3D11ShaderReflection::GetConstantBufferByIndex の引き方: 番号の定数バッファ。
@@ -108,7 +98,7 @@ fn describe_binding(state: &mut State<'_>, this: u32, wanted: impl Fn(&[Binding]
     if held.twelve {
         words.extend(binding.space);
     }
-    describe(&mut state.guest, out, &words)
+    state.guest.answer_words(out, &words)
 }
 
 /// ID3D11ShaderReflection::GetResourceBindingDesc。
@@ -154,7 +144,7 @@ fn describe_parameter(mut state: State<'_>, which: usize, (this, index, out): (C
     let found = held.read.signatures.get(which).and_then(|one| one.get(host_len(index.0)));
     let (Some(parameter), true) = (found, out.get() != 0) else { return Ok(Answer::new(E_INVALIDARG)) };
     let words = parameter_words(held.block, parameter);
-    describe(&mut state.guest, out, &words)
+    state.guest.answer_words(out, &words)
 }
 
 /// ID3D11ShaderReflection::GetInputParameterDesc。
