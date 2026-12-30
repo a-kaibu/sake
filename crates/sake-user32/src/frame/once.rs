@@ -151,7 +151,7 @@ enum Role {
 }
 
 /// # 契約
-/// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(the_metricfirst_scenario_translated_matches_windows)
+/// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(sake::translated guest::metricfirst::the_translated_run_matches_windows)
 fn role(index: i32) -> Role {
     if ONCE_TRIGGERS.contains(&index) {
         return Role::Trigger;
@@ -172,7 +172,7 @@ impl MetricsOnce {
     /// oncemetrics.c・oncepopup.c・frame.c。最初の SM_CXSIZE は guest/spi.c と spikrkr.c。
     ///
     /// # 契約
-    /// - 後: GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
+    /// - 後: GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(sake::translated guest::metricfirst::the_translated_run_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
     pub const fn saw(&mut self, first_use: FirstUse) {
         if !self.called.awaiting() && !self.sized.awaiting() {
             return;
@@ -199,7 +199,7 @@ impl MetricsOnce {
     /// プロセスで最初の呼び出しの準備の状態。
     ///
     /// # 契約
-    /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
+    /// - 後: その状態 @test(sake::translated guest::spifirst::the_translated_run_matches_windows)
     #[must_use]
     pub const fn called(&self) -> Once {
         self.called.for_shared_api()
@@ -208,7 +208,7 @@ impl MetricsOnce {
     /// 最初の SM_CXSIZE と SPI_GETNONCLIENTMETRICS の準備の状態。
     ///
     /// # 契約
-    /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
+    /// - 後: その状態 @test(sake::translated guest::spifirst::the_translated_run_matches_windows)
     #[must_use]
     pub const fn sized(&self) -> Once {
         self.sized.for_shared_api()
@@ -234,7 +234,7 @@ impl MetricsOnce {
     /// 準備を済ませる (`sized` なら最初の SM_CXSIZE の準備も)。
     ///
     /// # 契約
-    /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(the_spifirst_scenario_translated_matches_windows)
+    /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(sake::translated guest::spifirst::the_translated_run_matches_windows)
     pub const fn done(&mut self, sized: bool) {
         self.called = History::Done;
         if sized {
@@ -259,7 +259,7 @@ impl MetricsOnce {
 
 /// # 契約
 /// - 拒む: 測った範囲の外の番号、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
-/// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
+/// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(sake::translated guest::metrics::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
 pub(crate) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";

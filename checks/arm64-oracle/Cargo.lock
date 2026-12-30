@@ -76,7 +76,6 @@ dependencies = [
  "flux-rs",
  "sake-isa",
  "sake-num",
- "sake-ordered",
 ]
 
 [[package]]

@@ -65,7 +65,7 @@ fn refused(case: User32Case) -> Halt {
 /// 255 バイトを超えるか ASCII でない名前と、クラスと同じ名前は扱わない。番号が尽きれば [`Unregistered::Spent`]。
 ///
 /// # 契約
-/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には表の新しい番号 @test(a_name_has_one_number_across_the_functions) @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には表の新しい番号 @test(a_name_has_one_number_across_the_functions) @test(sake::translated guest::atoms::the_translated_run_matches_windows)
 pub fn number(atoms: &mut Atoms, classes: &dyn ClassNames, text: Vec<u8>) -> Result<u16, Unregistered> {
     if text.len() > NAME_MAX || !text.is_ascii() {
         return Err(Unregistered::Refused(User32Case::NameOver255BytesOrNonAscii));

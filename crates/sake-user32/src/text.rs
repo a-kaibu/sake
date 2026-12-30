@@ -119,7 +119,7 @@ const fn fitting(length: usize, capacity: Option<usize>) -> Option<usize> {
 /// CP932 の文字列 `bytes` の初めの `room` バイトに、丸ごと入る文字のバイトの数。
 ///
 /// # 契約
-/// - 後: `room` か、`room` が 2 バイトの文字の途中なら一つ少ない数 @kani(user_text_whole_characters) @test(sake::guests menusplit_matches_japanese_windows)
+/// - 後: `room` か、`room` が 2 バイトの文字の途中なら一つ少ない数 @kani(user_text_whole_characters) @test(sake::guests japan::menusplit::the_japanese_host_matches_windows)
 fn whole(bytes: &[u8], room: usize) -> usize {
     let mut at = 0_usize;
     while at < room {

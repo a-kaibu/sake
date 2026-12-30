@@ -44,7 +44,7 @@ fn palettes<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Palettes<'a> {
 ///
 /// # 契約
 /// - 拒む: [`calls::palette_object`] の拒むもの
-/// - 後: [`calls::palette_object`] の答え @test(the_palette_scenario_translated_matches_windows)
+/// - 後: [`calls::palette_object`] の答え @test(sake::translated guest::palette::the_translated_run_matches_windows)
 pub(super) fn object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
     let process = ctx.core().process;
     let answer = calls::palette_object(Guest::new(ctx.env(), process), entries, size, Va::new(out));
@@ -124,7 +124,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: 論理パレットでなければ `None`
-    /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
+    /// - 後: `handle` が論理パレットならその項目 @test(sake::translated guest::palette::the_translated_run_matches_windows)
     #[must_use]
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {

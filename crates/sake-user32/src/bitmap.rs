@@ -89,7 +89,7 @@ fn measured(table: &[u32]) -> Pixels {
 /// 系のビットマップ OBM_CHECKBOXES (チェックボックスとラジオボタンの絵) の画素。
 ///
 /// # 契約
-/// - 後: 日本語版 Windows 実機の画素 (上の 8 ビットは 0) @test(sake::wizard wizfont_matches_japanese_windows)
+/// - 後: 日本語版 Windows 実機の画素 (上の 8 ビットは 0) @test(sake::guests japan::wizfont::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn() -> Pixels)]
 fn check_boxes() -> Pixels {
     let color = |&index: &u8| {
@@ -101,7 +101,7 @@ fn check_boxes() -> Pixels {
 
 /// # 契約
 /// - 拒む: hinst が NULL で画素を測っていない番号か名前 (OBM_CHECKBOXES と、タイトルバーのボタンでない系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
-/// - 後: hinst が NULL の OBM_CHECKBOXES とタイトルバーのボタンは、呼ぶたびに新しいビットマップ (最後のエラーは変えない) @test(sake::wizard wizfont_matches_japanese_windows) @test(sake::guests oembmp::the_default_host_matches_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 後: hinst が NULL の OBM_CHECKBOXES とタイトルバーのボタンは、呼ぶたびに新しいビットマップ (最後のエラーは変えない) @test(sake::guests japan::wizfont::the_japanese_host_matches_windows) @test(sake::guests oembmp::the_default_host_matches_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_bitmap(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
     let api = match encoding {

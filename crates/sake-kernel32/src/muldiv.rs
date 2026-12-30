@@ -14,7 +14,7 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// # 契約
-/// - 後: [`mul_div`] の値 (最後のエラーは変えない) @test(the_muldiv_scenario_translated_matches_windows)
+/// - 後: [`mul_div`] の値 (最後のエラーは変えない) @test(sake::translated guest::muldiv::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Number)) -> Result<Reply, End>)]
 fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (Number, Number, Number)) -> Result<Reply, End> {
     Ok(Reply::Return(mul_div(a.0.cast_signed(), Ratio { num: b.0.cast_signed(), den: c.0.cast_signed() }).cast_unsigned()))

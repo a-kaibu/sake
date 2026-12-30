@@ -126,7 +126,7 @@ impl Bar {
     /// 位置を `pos` にした (時計は `now`)。
     ///
     /// # 契約
-    /// - 後: 範囲に収めた位置を覚える。増えれば今の時刻の位置 (伸びていなければ見せている位置) から伸び始め (伸びの途中なら描き直しを求め)、減れば見せる位置も替わる。替わるなら動かすタイマーを要り、光が流れておらずいっぱいでないなら休みのタイマーも要る。光が流れていれば後で、同じか減ればその場で描き直し、他は描き直さない @kani(user_bar_positions) @test(sake::wizard wizprog_matches_japanese_windows)
+    /// - 後: 範囲に収めた位置を覚える。増えれば今の時刻の位置 (伸びていなければ見せている位置) から伸び始め (伸びの途中なら描き直しを求め)、減れば見せる位置も替わる。替わるなら動かすタイマーを要り、光が流れておらずいっぱいでないなら休みのタイマーも要る。光が流れていれば後で、同じか減ればその場で描き直し、他は描き直さない @kani(user_bar_positions) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self, i32, u32) -> (Bar, Redraw))]
     pub fn moved(self, pos: i32, now: u32) -> (Bar, Redraw) {
@@ -154,7 +154,7 @@ impl Bar {
     ///
     /// # 契約
     /// - 拒む: 空の範囲、位置より上から始まる範囲 (Windows は位置を伸ばす)、伸びているか光っている棒、見えていて範囲が同じ棒は `None`
-    /// - 後: 位置と見せている位置を新しい範囲に収め、その場で描き直す。他は変えない @kani(user_bar_new_ranges) @test(sake::wizard wizrange_matches_japanese_windows)
+    /// - 後: 位置と見せている位置を新しい範囲に収め、その場で描き直す。他は変えない @kani(user_bar_new_ranges) @test(sake::guests japan::wizrange::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self, Limits, bool) -> Option<(Bar, Redraw)>)]
     pub const fn ranged(self, limits: Limits, visible: bool) -> Option<(Bar, Redraw)> {
@@ -168,7 +168,7 @@ impl Bar {
     /// 動かすタイマーが届いた (時計は `now`)。
     ///
     /// # 契約
-    /// - 後: 伸びている間は [`grown`] の位置を、伸び終われば位置を見せて、描いたことがあって前に描いてから [`STALE`] を過ぎていればその場で、他は後で描き直す。伸びていなければ、光が流れているときだけ後で描き直す。どちらも終わっていればタイマーは要らず、いっぱいになれば休みのタイマーも要らない @kani(user_bar_ticks) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizbeat_matches_japanese_windows)
+    /// - 後: 伸びている間は [`grown`] の位置を、伸び終われば位置を見せて、描いたことがあって前に描いてから [`STALE`] を過ぎていればその場で、他は後で描き直す。伸びていなければ、光が流れているときだけ後で描き直す。どちらも終わっていればタイマーは要らず、いっぱいになれば休みのタイマーも要らない @kani(user_bar_ticks) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows) @test(sake::guests japan::wizbeat::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self, u32) -> (Bar, Redraw))]
     pub fn ticked(self, now: u32) -> (Bar, Redraw) {
@@ -187,7 +187,7 @@ impl Bar {
     /// 休みのタイマーが届いた。
     ///
     /// # 契約
-    /// - 後: 休みのタイマーは要らなくなる。光が流れておらずいっぱいでなければ、光が左の外から流れ始め、動かすタイマーが要る @kani(user_bar_rests) @test(sake::wizard wizprog_matches_japanese_windows)
+    /// - 後: 休みのタイマーは要らなくなる。光が流れておらずいっぱいでなければ、光が左の外から流れ始め、動かすタイマーが要る @kani(user_bar_rests) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Bar)]
     pub const fn rested(self) -> Bar {
@@ -197,7 +197,7 @@ impl Bar {
     /// 塗りの右の端が `right` のところに、棒を描く。描いた後の状態と、描く光の左の端。
     ///
     /// # 契約
-    /// - 後: 流れている光は一歩進む。塗りの右の端を過ぎれば流れ終わって描かず、いっぱいでなければ休みのタイマーが要る @kani(user_bar_lights) @test(sake::wizard wizprog_matches_japanese_windows)
+    /// - 後: 流れている光は一歩進む。塗りの右の端を過ぎれば流れ終わって描かず、いっぱいでなければ休みのタイマーが要る @kani(user_bar_lights) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self, i32) -> (Bar, Option<i32>))]
     pub const fn drawn(self, right: i32) -> (Bar, Option<i32>) {
@@ -232,7 +232,7 @@ impl Bar {
 ///
 /// # 契約
 /// - 拒む: [`SPAN`] ミリ秒経って伸び終わっていれば `None`
-/// - 後: まっすぐ伸びる位置 (`from` 以上 `to` 以下) @kani(user_bar_growth) @test(sake::wizard wizprog_matches_japanese_windows)
+/// - 後: まっすぐ伸びる位置 (`from` 以上 `to` 以下) @kani(user_bar_growth) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(i32, i32, u32) -> Option<i32>)]
 fn grown(from: i32, to: i32, elapsed: u32) -> Option<i32> {
@@ -247,7 +247,7 @@ fn grown(from: i32, to: i32, elapsed: u32) -> Option<i32> {
 /// 左の端が `light` の光が、右の端が `right` の塗りの上を流れるときの、塗りを明るくする絵の濃さ (255 で割る)。
 ///
 /// # 契約
-/// - 後: 光が左の外から右の端まで動く道のりの、進んだ割合の 511 倍の最も近い数 (真ん中なら大きい方) が 255 までならその数、超えれば 511 から引いた数。道のりの外は 0 @kani(user_bar_shares) @test(sake::wizard wizrange_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows)
+/// - 後: 光が左の外から右の端まで動く道のりの、進んだ割合の 511 倍の最も近い数 (真ん中なら大きい方) が 255 までならその数、超えれば 511 から引いた数。道のりの外は 0 @kani(user_bar_shares) @test(sake::guests japan::wizrange::the_japanese_host_matches_windows) @test(sake::guests japan::wizprog::the_japanese_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Flow) -> u8)]
 pub fn share(flow: Flow) -> u8 {

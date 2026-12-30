@@ -94,7 +94,7 @@ const fn restyled(style: u32, wparam: u32, lparam: u32) -> Option<u32> {
 /// 子 `hwnd` の親が見えているか (子が自分で隠れていても)。
 ///
 /// # 契約
-/// - 後: 親とその上が全て見えていれば真 @test(sake::wizard wizrun_matches_japanese_windows)
+/// - 後: 親とその上が全て見えていれば真 @test(sake::guests japan::wizrun::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn seated(user: &User, hwnd: Hwnd) -> bool {
     matches!(user.window(hwnd.0).map(|window| window.family), Some(Family::Child { parent, .. }) if user.windows.shown(parent))
@@ -104,7 +104,7 @@ fn seated(user: &User, hwnd: Hwnd) -> bool {
 ///
 /// # 契約
 /// - 拒む: 見えるフォームの中にないボタンと、[`restyled`] の拒むものなら `End`
-/// - 後: WM_STYLECHANGING を送り、様式を替え、最後のエラーを ERROR_INVALID_HANDLE にし、WM_STYLECHANGED を送って 0。見えていれば、消去を求めて全体を描き直させる @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizrun_matches_japanese_windows)
+/// - 後: WM_STYLECHANGING を送り、様式を替え、最後のエラーを ERROR_INVALID_HANDLE にし、WM_STYLECHANGED を送って 0。見えていれば、消去を求めて全体を描き直させる @test(sake::guests japan::wizrich::the_japanese_host_matches_windows) @test(sake::guests japan::wizrun::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let old = ctx.dll().window(hwnd.0).ok_or(state("様式を替えるボタンが無い"))?.style;
@@ -127,7 +127,7 @@ fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) ->
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージなら `End`
-/// - 後: [`answer`] の答え。WM_CREATE は、最後のエラーを 0 にし、親へ WM_NOTIFYFORMAT (NF_QUERY) と WM_QUERYUISTATE、自分へ WM_CHANGEUISTATE (UIS_INITIALIZE) を送って 0。WM_SETFONT はフォントを覚えて 0、WM_SETTEXT は文字を替えて TRUE (どちらも最後のエラーは変えない。隠れていても親の見えるボタンの WM_SETTEXT は 0 にする)。見えるボタンの WM_SETTEXT は [`super::paint::renamed`] でその場で描く。WM_PAINT は [`super::paint::button`]、BM_SETSTYLE は [`restyle`]、WM_ERASEBKGND は何もせず TRUE、WM_SETFOCUS・WM_KILLFOCUS は全体を描き直させて 0 (WM_KILLFOCUS は最後のエラーも 0 にする)。見えるボタンの、点線と下線を現す WM_UPDATEUISTATE は [`super::paint::cued`] でその場で描く。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: [`answer`] の答え。WM_CREATE は、最後のエラーを 0 にし、親へ WM_NOTIFYFORMAT (NF_QUERY) と WM_QUERYUISTATE、自分へ WM_CHANGEUISTATE (UIS_INITIALIZE) を送って 0。WM_SETFONT はフォントを覚えて 0、WM_SETTEXT は文字を替えて TRUE (どちらも最後のエラーは変えない。隠れていても親の見えるボタンの WM_SETTEXT は 0 にする)。見えるボタンの WM_SETTEXT は [`super::paint::renamed`] でその場で描く。WM_PAINT は [`super::paint::button`]、BM_SETSTYLE は [`restyle`]、WM_ERASEBKGND は何もせず TRUE、WM_SETFOCUS・WM_KILLFOCUS は全体を描き直させて 0 (WM_KILLFOCUS は最後のエラーも 0 にする)。見えるボタンの、点線と下線を現す WM_UPDATEUISTATE は [`super::paint::cued`] でその場で描く。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     let style = ctx.dll().window(hwnd.0).ok_or(state("メッセージを受けるボタンが無い"))?.style;

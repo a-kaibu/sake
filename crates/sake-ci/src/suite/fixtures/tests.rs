@@ -1,7 +1,7 @@
 //! 古い関数の表にも、計測できない V8 にも、変更した入力を使う照合を落とさない。
 
 use super::*;
-use crate::change::edit;
+use crate::change::{File, edit};
 use crate::map::{map, test};
 use crate::pick::Choice;
 use crate::repo::repo;
@@ -12,6 +12,10 @@ const NATIVE: &str = "sake-linux::native programs::cat_copies_like_linux";
 
 /// 表には Windows の偽ホストと Linux の実機の照合だけ。残りの試験は表の後に足したものとする。
 fn chosen(paths: &[&str]) -> Picked {
+    picked(paths.iter().map(|path| edit(path, Some("a"), Some("b"))).collect())
+}
+
+fn picked(files: Vec<File>) -> Picked {
     let repo = repo(&[
         ("guest/guests.toml", "[[guest]]\nname = \"alpha\"\ngolden = true\n"),
         ("guest/alpha.rc", "7 BITMAP \"images/four.bmp\"\n"),
@@ -32,7 +36,6 @@ fn chosen(paths: &[&str]) -> Picked {
         ("crates/sake-node/tests/linux.rs", "use sake_testkit::linux::{self as i386, arm64};"),
         ("crates/sake-node/tests/mac.rs", "let files = sake_testkit::mac::files();"),
     ]);
-    let files = paths.iter().map(|path| edit(path, Some("a"), Some("b"))).collect();
     let table = map(&[(DEFAULT, &[]), (NATIVE, &[])]);
     let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&table), &repo) else { panic!("試験を選べない") };
     picked
@@ -69,6 +72,21 @@ fn a_dedicated_comparison_can_share_a_name_with_other_guests_in_a_different_crat
         assert_eq!(whole(&picked), expected.into_iter().collect());
         assert_eq!(picked.len(), whole(&picked).len());
     }
+}
+
+#[test]
+fn a_first_japanese_record_runs_the_test_it_makes() {
+    let module = ("sake::guests".to_owned(), Part::Module("alpha".to_owned()));
+    assert!(picked(vec![edit("guest/alpha.ja-golden", None, Some("a"))]).fresh.contains(&module));
+    assert!(!chosen(&["guest/alpha.ja-golden"]).fresh.contains(&module));
+}
+
+#[test]
+fn a_guest_newly_compared_when_translated_runs_that_test_too() {
+    let repo = repo(&[("guest/guests.toml", "[[guest]]\nname = \"alpha\"\ngolden = true\ntranslated = \"Western\"\n"), ("crates/sake/Cargo.toml", ""), ("crates/sake/tests/guests.rs", ""), ("crates/sake/tests/translated.rs", "")]);
+    let files = vec![edit("guest/guests.toml", Some("[[guest]]\nname = \"alpha\"\ngolden = true\n"), Some(repo.text("guest/guests.toml")))];
+    let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&map(&[(DEFAULT, &[])])), &repo) else { panic!("試験を選べない") };
+    assert!(picked.fresh.contains(&("sake::translated".to_owned(), Part::Module("alpha".to_owned()))));
 }
 
 #[test]

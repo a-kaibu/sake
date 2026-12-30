@@ -60,7 +60,7 @@ pub(super) const fn style_of(flags: u32) -> Option<Style> {
 ///
 /// # 契約
 /// - 拒む: 空の文字列、幅の無い長方形、描くときの一行に収まらない文字とタブ、TA_* のある DC、読めないか書けない引数
-/// - 後: 上の規則の答えと絵 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 後: 上の規則の答えと絵 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Style, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let refused = |case: User32Case| unsupported(API, case);
