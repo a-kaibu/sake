@@ -9,11 +9,12 @@ use sake_ci::{again::Again, broken, flux};
 use sake_ci::map::{ARTIFACT, Map, Test, latest};
 use sake_ci::pick::Choice;
 use sake_ci::proof::{self, CProof, Proof};
-use sake_ci::suite::{self, Batch, NODE, Picked};
+use sake_ci::suite::{self, Batch, Picked};
 use sake_guestbuild::tool::{at, fresh, output, read, remove, write};
 use sake_guestbuild::{each, run};
 
 use crate::git;
+pub(crate) mod node;
 
 /// 毎朝の run が作る、試験の通る関数の表。
 pub const MAP: &str = "target/maps/tests.json";
@@ -111,9 +112,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
     if picks(&chosen, |binary| binary == "sake-linux::native") {
         run(Command::new("rustup").args(["target", "add", "i686-unknown-linux-musl"]))?;
     }
-    if picks(&chosen, |binary| binary.split("::").next() == Some(NODE)) {
-        run(&mut cargo(&["build", "-p", NODE, "--target", "wasm32-unknown-unknown", "--release", "--locked"]))?;
-    }
+    let wasm = node::prepared(&chosen)?;
     // 変えた所の作り直しでは、LLVM が sake を最適化するのが一番長い。全ての試験を走らせるときだけ最適化する。
     let level = if chosen == Choice::All { "profile.test.package.sake.opt-level=2" } else { "profile.test.package.sake.opt-level=0" };
     let built = |args: &[&str], batch: &[String]| {
@@ -135,6 +134,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
     let mut passed = true;
     for batch in &batches {
         let mut command = built(&["nextest", "run", "--profile", "ci", "--no-tests=pass", "--partition", &format!("hash:{}/{}", share.at, share.count)], &listed(batch))?;
+        if let Some(path) = &wasm { command.env("SAKE_TEST_WASM", path); }
         passed &= command.args(&batch.filters).status().map_err(|error| format!("cargo nextest: {error}"))?.success();
     }
     if share.at == 1 && !documents.is_empty() {
