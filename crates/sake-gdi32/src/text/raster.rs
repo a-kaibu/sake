@@ -12,6 +12,7 @@
 //! - 1252 の SYSTEM_FONT は、文字の間隔が 0 でなければ、フォントの持たない字も表の幅で測る。0 なら、つないだ別のフォントの字で測る。
 //!   UTF-16 の単位は 255 までが同じ番号のバイトの字で、先は既定の字 (guest/westfont.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gdi32_core::fnt::{self, Fnt};
 use sake_gdi32_core::letters::Corner;
 use sake_save::Save;
@@ -152,7 +153,7 @@ impl Raster {
         let module = parse_module(file).ok()?;
         let mut fonts = module.resources.iter().filter(|resource| resource.kind == Id::Number(FONT));
         let (Some(font), None) = (fonts.next(), fonts.next()) else { return None };
-        let Fnt { face, longs, tail, letters } = fnt::parse(file.get(font.start..font.start.checked_add(font.len)?)?)?;
+        let Fnt { face, longs, tail, letters } = fnt::parse(file.get(font.start..).and_then(|rest| rest.get(..font.len))?)?;
         Some(Raster { face, longs, tail, letters })
     }
 
@@ -163,7 +164,7 @@ impl Raster {
     /// - 後: 最初から最後までの字はその字、他は既定の字 @test(sake::guests stockfont::the_default_host_matches_windows)
     fn letter(&self, byte: u8) -> Option<&Letter> {
         let [first, _, default, ..] = self.tail;
-        let own = |byte: u8| self.letters.get(usize::from(byte.checked_sub(first)?));
+        let own = |byte: u8| self.letters.get(fnt::Slot { first, byte }.index()?);
         own(byte).or_else(|| own(default))
     }
 
@@ -284,7 +285,7 @@ impl Raster {
         }
         let cell = |unit: Unit| match unit.trail() {
             Some(trail) => {
-                let units = drawn_japanese(&[unit.first(), trail]).unwrap_or_default();
+                let units = drawn_japanese(&[unit.first(), trail]).absent_default(Absent::NotFound);
                 let [code] = units[..] else { return Err(Gdi32Case::UnmeasuredCharacter) };
                 Ok((Cell::Linked(code), 2))
             }

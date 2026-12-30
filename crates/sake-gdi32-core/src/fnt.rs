@@ -3,6 +3,9 @@
 //! 形は Microsoft の「Font-File Format」(Windows 3.x の版 0x200) に従う: 118 バイトの見出し、文字ごとの幅と像の位置の表、像。像は 8 画素の
 //! 幅の列ごとに、上の行から並ぶ。資源を .fon のファイルから取り出すのは `sake-gdi32` の `text::raster`。
 
+#[cfg(kani)]
+mod slot_proofs;
+
 use sake_save::Save;
 
 use crate::letters::Corner;
@@ -129,4 +132,25 @@ pub fn parse(resource: &[u8]) -> Option<Fnt> {
 #[must_use]
 pub fn top_row(ascent: i64, corner: Corner) -> Option<i64> {
     ascent.checked_sub(i64::from(corner.top))
+}
+
+/// 表の最初の字 `first` と、引くバイト `byte`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slot {
+    /// 表の最初の字。
+    pub first: u8,
+    /// 引くバイト。
+    pub byte: u8,
+}
+
+impl Slot {
+    /// 表の中の位置。
+    ///
+    /// # 契約
+    /// - 拒む: 最初の字より前なら `None`
+    /// - 後: `byte` - `first` @kani(gdi_fnt_slot) @test(sake::guests stockfont::the_default_host_matches_windows)
+    #[must_use]
+    pub fn index(self) -> Option<usize> {
+        self.byte.checked_sub(self.first).map(usize::from)
+    }
 }

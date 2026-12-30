@@ -11,7 +11,8 @@
 
 use crate::text::TextDc;
 use sake::win::args::{DataLength, Hdc};
-use super::cleartype::nearest;
+use sake_gdi32_core::scaling::Em;
+use sake_gdi32_core::runs::{Len, wide_string_bytes};
 use super::sysface::{Face, OutlineUnits};
 use super::system::{self, SystemError, SystemFace};
 use super::{sysfont_of, system_error, wire};
@@ -42,18 +43,6 @@ const SELECTION_BOLD: u16 = 0x20;
 const SELECTION_REGULAR: u16 = 0x40;
 /// 文字列の並び: 名前の番号 1 (ファミリ)・4 (全体)・2 (形)・3 (識別)。
 const NAME_ORDER: [u16; 4] = [1, 4, 2, 3];
-
-/// em の単位の符号付きの値 `units` を em の画素の数 `ppem` の大きさの画素にする (半分は 0 から遠い方へ)。
-///
-/// # 契約
-/// - 拒む: `upm` が 0 か、32 ビットに収まらなければ `None`
-/// - 後: `units` × `ppem` / `upm` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_outline_scaled) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
-fn scaled(units: i32, ppem: u32, upm: u16) -> Option<i32> {
-    if upm == 0 {
-        return None;
-    }
-    i32::try_from(nearest(i64::from(units).checked_mul(i64::from(ppem))?, sake_font::cleartype::Over(i64::from(upm)))).ok()
-}
 
 /// 既定のコードページの言語 (名前表の言語)。
 ///
@@ -96,8 +85,8 @@ fn strings(face: &Face, code_page: CodePage) -> Result<Strings, SystemError> {
         let mut bytes = sake::win::kernel32::codepage::ansi(units, code_page).ok_or(SystemError::Unmeasured)?;
         bytes.push(0);
         found.ansi.push(bytes);
-        let wide = units.len().checked_add(1).and_then(|count| count.checked_mul(2)).ok_or(SystemError::Unsized)?;
-        found.wide_total = found.wide_total.checked_add(wide).ok_or(SystemError::Unsized)?;
+        let wide = wide_string_bytes(units.len()).ok_or(SystemError::Unsized)?;
+        found.wide_total = Len(found.wide_total).plus(wide).ok_or(SystemError::Unsized)?.0;
     }
     Ok(found)
 }
@@ -122,8 +111,9 @@ fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError
     if selection != SELECTION_REGULAR || italic_angle != 0 {
         return Err(SystemError::Unmeasured);
     }
-    let px = |units: i16| scaled(i32::from(units), ppem, face.upm).ok_or(SystemError::Unsized);
-    let em_part = |divisor: u16| scaled(i32::from(face.upm.checked_div(divisor).unwrap_or(0)), ppem, face.upm).ok_or(SystemError::Unsized);
+    let em = Em { ppem, upm: face.upm };
+    let px = |units: i16| em.signed(i32::from(units)).ok_or(SystemError::Unsized);
+    let em_part = |divisor: u16| em.portion(divisor).ok_or(SystemError::Unsized);
     let [left, bottom, right, top] = bounds;
     let mut words = vec![
         i32::from(if bold { SELECTION_BOLD } else { selection }),
@@ -181,7 +171,7 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     let mut at = FIXED_LEN;
     for text in &strings.ansi {
         bytes.extend(size(at)?.to_le_bytes());
-        at = at.checked_add(text.len()).ok_or(SystemError::Unsized)?;
+        at = Len(at).plus(text.len()).ok_or(SystemError::Unsized)?.0;
     }
     bytes.extend(strings.ansi.into_iter().flatten());
     Ok(Outline { ansi: sized_bytes(bytes, size(at)?), total: size(at)?, wide_total: size(strings.wide_total)? })

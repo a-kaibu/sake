@@ -3,9 +3,11 @@
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
 mod outline;
+use sake_num::{Absent, OrAbsent};
 use sake_gdi32_core::advances::{Advance, Codes, Columns, Inked, Reading, glyph_list_bytes, numbered, unit_of};
 pub(super) use sake_gdi32_core::advances::Shape;
 use crate::text::TextDc;
+use sake_gdi32_core::scaling;
 use sake::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
 use super::raster::{Raster, raster_of};
@@ -14,7 +16,7 @@ use super::system::{self, Sized, SystemError, SHIFTJIS_CHARSET};
 use super::ttf::{self, Ttf};
 use super::metrics::MemfontError;
 use super::smooth::{Smooth, Unsmooth};
-use super::{cleartype, default_font, memfont_error, memfont_of, metrics, own_face_of, system_error, truetype, written_true};
+use super::{default_font, memfont_error, memfont_of, metrics, own_face_of, system_error, truetype, written_true};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -180,7 +182,7 @@ impl Fonted<'_> {
             Reading::Units => Some(u32::from(unit_of(code))),
         };
         match self {
-            Fonted::Memory(ttf, logical) => memory_values(api, ttf, logical, code.map_or(0, |code| ttf::glyph_of(ttf, code)), (shape, smooth)),
+            Fonted::Memory(ttf, logical) => memory_values(api, ttf, logical, code.map(|code| ttf::glyph_of(ttf, code)).absent(Absent::NotFound, 0), (shape, smooth)),
             Fonted::Machine(found, _) => {
                 let code = code.ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
                 let (glyph, step) = found.placed(code).map_err(|error| system_error(api, error))?;
@@ -301,18 +303,17 @@ fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, (shape, smooth): (Sh
 fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i32; 3], SystemError> {
     let spread = |ink: Inked| Advance(step).split(ink).ok_or(SystemError::Unsized);
     let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).zip(found.size.square());
-    match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
+    match strikes.map(|(strikes, ppem)| strikes.dots(ppem, glyph)).absent(Absent::NotFound, Err(StrikeError::NoStrike)) {
         Ok(dots) => {
             let (left, width) = dots.inked();
-            return spread(Inked { left, width: width.saturating_add(i32::from(found.bold)) });
+            return spread(Inked { left, width: scaling::bolder(width, found.bold) });
         }
         Err(StrikeError::NoStrike | StrikeError::NoGlyph) => {}
         Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
     }
     let (over, size) = if found.bold {
         let ppem = found.size.square().ok_or(SystemError::Unmeasured)?;
-        let (over, up) = cleartype::emboldening(ppem);
-        let shrunk = ppem.checked_sub(up).ok_or(SystemError::Unsized)?;
+        let (over, shrunk) = scaling::shrunk(ppem).ok_or(SystemError::Unsized)?;
         (over, Ppem { wide: shrunk, tall: shrunk })
     } else {
         (0, found.size)
@@ -321,7 +322,7 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
     let smooth = if strikes.is_some_and(|(_, ppem)| found.face.has_strike(ppem)) { Smooth::Bilevel } else { smooth };
     let (least, most) = outline::extent(found, glyph, smooth, size)?;
     let (Some(least), Some(most)) = (least, most) else { return spread(Inked { left: 0, width: 1 }) };
-    let (left, right) = smooth.columns(least, most).ok_or(SystemError::Unsized)?;
+    let (left, right) = smooth.columns(least..most).ok_or(SystemError::Unsized)?;
     spread(Columns { left, right }.inked(over).ok_or(SystemError::Unsized)?)
 }
 
