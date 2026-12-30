@@ -3,6 +3,7 @@
 //! 記録は線と図形の関数と MoveToEx が足す。パスの持ち方は [`sake_raster::gdi::path`]。
 
 pub mod calls;
+pub mod using;
 
 use sake_raster::gdi::path::Bracket;
 use sake_winapi::args::Hdc;
