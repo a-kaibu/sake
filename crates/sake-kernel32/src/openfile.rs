@@ -113,7 +113,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
         close_handle(ctx, (Handle(handle),))?;
         return filled(ctx, opened, &[(0, &[OPENED_SIZE]), (ERROR_AT, &[0, 0]), (PATH_AT, &path)], TRUE);
     }
-    let written = match crate::stat::opened(ctx, API, handle, WinError::INVALID_HANDLE)? {
+    let written = match sake_winfiles::info::opened(sake::win::kernel32::informing::informing(ctx), Handle(handle), WinError::INVALID_HANDLE).map_err(|halt| sake::win::step::ended(API, halt))? {
         Ok(file) => file.times[2],
         Err(_) => return Err(state("開いたばかりのファイルの時刻が無い")),
     };
