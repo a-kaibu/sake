@@ -40,8 +40,8 @@ use sake::end::End;
 use sake::host::{Output, Sound, SoundStream};
 use sake::win::api::At;
 use sake::win::companions::Deed;
-use sake::win::ctx::{Ctx, DllState};
-use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Loans, Maker, Reads, Waits, enter};
+use sake::win::ctx::DllState;
+use sake::win::leaf::{Aggregation, Class, Hooks, Loans, Maker, Reads, Waits, enter};
 use sake::win::ole32::com::guid;
 use sake::win::{Env, Reply, Windows, state};
 use self::needs::Service;
@@ -119,13 +119,7 @@ impl Winmm {
     }
 }
 
-sake::win::leaf::leaf!(Winmm, Winmm, continues mmio::run::Job, over Desk, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
-
-impl Continues for Winmm {
-    fn returned(ctx: &mut Ctx<'_, '_, Self>, job: mmio::run::Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        mmio::run::returned(ctx, job, result, contents)
-    }
-}
+sake::win::leaf::leaf!(Winmm, Winmm, over Desk, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
 
 /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE0395_E52F_467C_8E3D_C4579291692E);

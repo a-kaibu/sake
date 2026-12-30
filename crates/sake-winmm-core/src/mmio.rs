@@ -14,6 +14,10 @@ pub mod machine;
 mod machine_proofs;
 mod opening;
 pub mod calls;
+pub mod entry;
+pub mod rows;
+pub mod run;
+mod perform;
 pub mod procs;
 pub mod table;
 mod riff;
@@ -29,6 +33,19 @@ use sake_save::Save;
 sake_core::cases! {
     /// mmio の関数の進み方の、扱わない使い方。
     MmioCase {
+        ChunkIsItsParent = "親と同じ MMCKINFO へ降りる",
+        MmioChangedByProcedure = "手続きの中から同じ HMMIO を使う",
+        MmioHandlesExhausted = "HMMIO の値を使い切る",
+        MmioNameTooLong = "完全な名前が MAX_PATH を超える mmioOpen",
+        NonAsciiFourcc = "ASCII でない塊の名前",
+        OtherMmioOpen = "測っていない mmioOpen の指定",
+        UnmeasuredAnsiName = "1252 の制御文字かサロゲートのある UTF-16 の名前",
+        UnreadableChunkInfo = "読めない MMCKINFO",
+        UnreadableMmioData = "読めない書く元",
+        UnwritableBuffer = "書けない入れ物",
+        UnwritableChunkInfo = "書けない MMCKINFO",
+        NameOverMaxPath = "MAX_PATH を超える名前",
+        NullName = "NULL の名前",
         UnwritableMmioInfo = "書けない MMIOINFO",
         UnreadableMmioInfo = "読めない MMIOINFO",
         UnopenedMmio = "開いていない HMMIO",
