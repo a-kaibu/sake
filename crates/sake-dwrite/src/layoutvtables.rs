@@ -4,8 +4,8 @@
 
 use super::api::owners;
 use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
-use super::drawing::draw;
-use super::compose::{get_cluster_metrics, get_layout_metrics, get_layout_metrics_1, get_line_metrics, get_line_metrics_1};
+use super::measuring::measurer;
+use sake_dwrite_core::measuring::{Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1};
 use sake_dwrite_core::format::{GetFontCollection, GetTrimming, SetTrimming, get_font_fallback, get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
 use super::text::{formats, memory};
 use super::textlayout::layouts;
@@ -78,11 +78,11 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetTypography", step(layouts) Touching<GetTypography>)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetLocaleNameLength", pure(layouts) get_range_locale_name_length)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetLocaleName", pure(layouts) get_range_locale_name)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::Draw", draw)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetLineMetrics", portable get_line_metrics)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetMetrics", portable get_layout_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::Draw", step(measurer) Draw)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetLineMetrics", step(measurer) GetLineMetrics)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetMetrics", step(measurer) GetLayoutMetrics)),
         Slot::Missing("IDWriteTextLayout::GetOverhangMetrics"),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetClusterMetrics", portable get_cluster_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetClusterMetrics", step(measurer) GetClusterMetrics)),
         Slot::Missing("IDWriteTextLayout::DetermineMinWidth"),
         Slot::Missing("IDWriteTextLayout::HitTestPoint"),
         Slot::Missing("IDWriteTextLayout::HitTestTextPosition"),
@@ -91,7 +91,7 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Missing("IDWriteTextLayout1::GetPairKerning"),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout1::SetCharacterSpacing", step(layouts) Touching<SetSpacing>)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout1::GetCharacterSpacing", pure(layouts) get_character_spacing)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout2::GetMetrics", portable get_layout_metrics_1)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout2::GetMetrics", step(measurer) GetLayoutMetrics1)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetVerticalGlyphOrientation", pure(formats) set_vertical_glyph_orientation)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetVerticalGlyphOrientation", pure(formats) get_vertical_glyph_orientation)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetLastLineWrapping", pure(formats) set_last_line_wrapping)),
@@ -103,7 +103,7 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Missing("IDWriteTextLayout3::InvalidateLayout"),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat2::SetLineSpacing", pure(memory) set_line_spacing_2)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat2::GetLineSpacing", pure(memory) get_line_spacing_2)),
-        Slot::Api(api!(Dwrite, "IDWriteTextLayout3::GetLineMetrics", portable get_line_metrics_1)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout3::GetLineMetrics", step(measurer) GetLineMetrics1)),
         Slot::Missing("IDWriteTextLayout4::SetFontAxisValues"),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontAxisValueCount", pure(formats) get_font_axis_value_count)),
         Slot::Missing("IDWriteTextLayout4::GetFontAxisValues"),

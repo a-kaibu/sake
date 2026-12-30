@@ -1,5 +1,4 @@
-//! 文字のレイアウトの寸法: 組み立て ([`sake_dwrite_core::compose`]) を呼んで、ゲストへ寸法を答える (IDWriteTextLayout::GetMetrics・
-//! GetLineMetrics・GetClusterMetrics)。
+//! 文字のレイアウトの組み立て ([`sake_dwrite_core::compose`]) を呼ぶ。
 
 use super::Dwrite;
 use super::api::works;
@@ -14,13 +13,8 @@ use sake_dwrite_core::justify::Page;
 use sake_dwrite_core::layout::state::Layout;
 use sake_dwrite_core::typeset::Setting;
 
-mod answers;
-
-pub(super) use answers::{get_cluster_metrics, get_layout_metrics, get_layout_metrics_1, get_line_metrics, get_line_metrics_1, measured_answer};
-pub(super) use sake_dwrite_core::compose::{Composed, JUSTIFIED, Placed, conflicts};
-
-/// 入れ物の足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
-const E_NOT_SUFFICIENT_BUFFER: u32 = 0x8007_007A;
+pub(super) use sake_dwrite_core::compose::{Composed, JUSTIFIED, Placed};
+use sake_dwrite_core::compose::conflicts;
 
 /// レイアウト `layout` の行の寸法を求める。
 ///
@@ -38,10 +32,7 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
         user: user_tongue(page),
         machine: machine(page),
         files: &ctx.under().system,
-        page: match page {
-            CodePage::Western => Page::Western,
-            CodePage::Japanese => Page::Japanese,
-        },
+        page: page_of(page),
     };
     match sake_dwrite_core::compose::composed(&setting, layout) {
         Ok(composed) => Ok(composed),
@@ -49,5 +40,16 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
             Ok(_) => Err(sake::win::state("レイアウトを組む途中でメモリに触れた")),
             Err(end) => Err(end),
         },
+    }
+}
+
+/// ANSI コードページ `page` の機械の、両端揃えの地域。
+///
+/// # 契約
+/// - 後: 同じ地域 @test(sake::guests dwjustcl::the_default_host_matches_windows)
+pub(super) const fn page_of(page: CodePage) -> Page {
+    match page {
+        CodePage::Western => Page::Western,
+        CodePage::Japanese => Page::Japanese,
     }
 }

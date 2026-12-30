@@ -1,15 +1,15 @@
 //! 絵の大きさと色とパレットを尋ねる関数と、写す関数。
 
-use sake_core::end::Broken;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::pixel::plane::palette_bytes;
 use sake_gdiplus_rules::status::Status;
 use sake_num::{Absent, OrAbsent as _, host_len};
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_winapi::args::{DataLength, GpImage};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::image::leave::{lost, share};
 use crate::image::sheets::{Sheet, Sheets};
 use crate::objects::{Shelf, answer, give, held, whole};
 
@@ -21,6 +21,10 @@ const BITMAP: u32 = 1;
 
 /// 絵の関数の借りる状態。
 pub struct State<'a> {
+    /// GDI+ が起きているか。
+    pub running: bool,
+    /// 渡した画素のブロック。
+    pub pixels: &'a mut BTreeSet<u32>,
     /// これまでに渡した物の数。
     pub made: &'a mut u32,
     /// 絵の表。
@@ -31,17 +35,12 @@ pub struct State<'a> {
     pub guest: Guest<'a>,
 }
 
-/// 画素の表と絵の表が食い違うときの失敗。
-const fn lost() -> Halt {
-    Halt::Broken(Broken::State("絵の画素が表に無い"))
-}
-
 /// ポインタ `handle` の絵の画素。
 fn sheet<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handle: u32) -> Result<Result<&'a Sheet, Status>, Halt> {
     match held(images, handle)? {
         Ok(image) => match sheets.held.get(&image.sheet) {
             Some(found) => Ok(Ok(found)),
-            None => Err(lost()),
+            None => Err(Halt::Broken(lost())),
         },
         Err(status) => Ok(Err(status)),
     }
@@ -141,7 +140,7 @@ pub fn get_image_palette(mut state: State<'_>, (image, out, size): (GpImage, Va,
     if room < needed || (room > needed && !palette.colors.is_empty()) {
         return Ok(answer(Status::InvalidParameter));
     }
-    let Ok(count) = u32::try_from(palette.colors.len()) else { return Err(lost()) };
+    let Ok(count) = u32::try_from(palette.colors.len()) else { return Err(Halt::Broken(lost())) };
     let (at, words) = if count == 0 { (out.wrapping_add(4), vec![0]) } else { (out, [palette.flags, count].into_iter().chain(palette.colors.iter().copied()).collect()) };
     let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     state.guest.write(at, &bytes)?;
@@ -161,7 +160,7 @@ pub fn get_image_palette_size(mut state: State<'_>, (image, out): (GpImage, Va))
         Ok(sheet) => palette_bytes(sheet.palette.colors.len()),
         Err(status) => return Ok(answer(status)),
     };
-    let Ok(size) = u32::try_from(size) else { return Err(lost()) };
+    let Ok(size) = u32::try_from(size) else { return Err(Halt::Broken(lost())) };
     state.guest.write(out, &size.to_le_bytes())?;
     Ok(answer(Status::Ok))
 }
@@ -179,8 +178,6 @@ pub fn clone_image(mut state: State<'_>, (image, out): (GpImage, Va)) -> Result<
         Ok(image) => *image,
         Err(status) => return Ok(answer(status)),
     };
-    let Some(sheet) = state.sheets.held.get_mut(&image.sheet) else { return Err(lost()) };
-    let Some(users) = sheet.users.checked_add(1) else { return Err(lost()) };
-    sheet.users = users;
+    share(state.sheets, image.sheet).map_err(Halt::Broken)?;
     give(Shelf { made: state.made, table: state.images }, &mut state.guest, image, out)
 }
