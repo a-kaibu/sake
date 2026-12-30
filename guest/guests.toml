@@ -15451,6 +15451,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2attribget"
+about = "汎用の頂点属性の問い合わせのゲスト (`guest/gl2attribget.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2pointer"
 about = "汎用の頂点属性の配列のゲスト (`guest/gl2pointer.c`)。"
 golden = true
