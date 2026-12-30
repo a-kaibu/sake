@@ -65,7 +65,7 @@ pub fn caught_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, give
     match key_at(Guest::new(env, process), given, hash) {
         Ok(key) => Ok(Ok(key)),
         Err(Halt::Fault(fault)) => Ok(Err(fault)),
-        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => Err(ended(api, other)),
+        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => Err(ended(api, other)),
     }
 }
 

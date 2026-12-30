@@ -43,6 +43,8 @@ pub enum SystemClass {
     ComboBoxEx,
     /// tooltips_class32 (comctl32。手続きは sakecomctl32 の ToolTipProc)。
     ToolTip,
+    /// SysTreeView32 (comctl32。手続きは sakecomctl32 の TreeProc)。
+    TreeView,
 }
 
 impl SystemClass {
@@ -73,6 +75,7 @@ impl SystemClass {
             Self::StatusBar => b"msctls_statusbar32",
             Self::ComboBoxEx => b"ComboBoxEx32",
             Self::ToolTip => b"tooltips_class32",
+            Self::TreeView => b"SysTreeView32",
         }
     }
 
@@ -94,7 +97,7 @@ impl SystemClass {
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
             Self::PopupMenu => Some(0x8000),
-            Self::Toolbar | Self::Rebar | Self::StatusBar | Self::ComboBoxEx | Self::ListView | Self::Header | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen | Self::ToolTip => None,
+            Self::Toolbar | Self::Rebar | Self::StatusBar | Self::ComboBoxEx | Self::ListView | Self::Header | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen | Self::ToolTip | Self::TreeView => None,
         }
     }
 
@@ -107,7 +110,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Toolbar | Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Header | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx | Self::ToolTip => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Header | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx | Self::ToolTip | Self::TreeView => 0,
         }
     }
 }

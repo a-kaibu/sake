@@ -1,5 +1,13 @@
 //! IDirect3DDevice9 の表。
 
+use sake_d3d9_core::d3d9::framing::making::CreateChain;
+use sake_d3d9_core::d3d9::framing::reset::Reset;
+use sake_d3d9_core::d3d9::draw::calls::{DrawUp, draw_primitive};
+use sake_d3d9_core::d3d9::draw::calls::indexed::{DrawIndexedUp, draw_indexed_primitive};
+use super::super::made::calling;
+use super::super::made::framing;
+use super::super::made::presenting;
+use sake_d3d9_core::d3d9::showing::{FromDevice, Present};
 use super::*;
 
 /// IDirect3DDevice9。
@@ -20,11 +28,11 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Missing("IDirect3DDevice9::SetCursorProperties"),
         Slot::Missing("IDirect3DDevice9::SetCursorPosition"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::ShowCursor", pure(calling) show_cursor)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateAdditionalSwapChain", create_additional_swap_chain)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateAdditionalSwapChain", step(framing) CreateChain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetSwapChain", pure(calling) get_swap_chain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetNumberOfSwapChains", pure(calling) get_number_of_swap_chains)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::Reset", reset)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::Present", present)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::Reset", step(framing) Reset)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::Present", step(presenting) Present<FromDevice>)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetBackBuffer", pure(calling) get_back_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetRasterStatus", pure(watching) get_raster_status)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetDialogBoxMode", pure(calling) set_dialog_box_mode)),
@@ -88,10 +96,10 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetSoftwareVertexProcessing", pure(calling) get_software_vertex_processing)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetNPatchMode", step(calling) Releasing<SetNPatchMode>)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetNPatchMode", pure(calling) get_n_patch_mode)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawPrimitive", draw_primitive)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawIndexedPrimitive", draw_indexed_primitive)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawPrimitiveUP", draw_primitive_up)),
-        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawIndexedPrimitiveUP", draw_indexed_primitive_up)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawPrimitive", pure(calling) draw_primitive)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawIndexedPrimitive", pure(calling) draw_indexed_primitive)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawPrimitiveUP", step(calling) Releasing<DrawUp>)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::DrawIndexedPrimitiveUP", step(calling) Releasing<DrawIndexedUp>)),
         Slot::Missing("IDirect3DDevice9::ProcessVertices"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateVertexDeclaration", step(calling) Creating<CreateVertexDeclaration>)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetVertexDeclaration", step(calling) Releasing<SetVertexDeclaration>)),

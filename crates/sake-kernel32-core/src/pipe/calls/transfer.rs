@@ -49,7 +49,7 @@ pub fn transfer<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, Trans
         match state.writable(buffer, size) {
             Ok(()) => {}
             Err(Halt::Fault(fault)) => return refused(WinError::of_buffer(fault, Side::Out)),
-            Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => return Err(halt),
+            Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(halt),
         }
     }
     let notice = match notice::placed(state, area, reading)? {
@@ -69,7 +69,7 @@ pub fn transfer<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, Trans
     let bytes = match state.bytes(buffer, size) {
         Ok(bytes) => bytes,
         Err(Halt::Fault(fault)) => return refused(WinError::of_buffer(fault, Side::Caught)),
-        Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => return Err(halt),
+        Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(halt),
     };
     start(state, end, Work::Write(bytes), Outs::Write { count }, notice)
 }

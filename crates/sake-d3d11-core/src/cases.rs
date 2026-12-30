@@ -8,5 +8,11 @@ sake_core::cases! {
         NotQuery = "問い合わせでないオブジェクト",
         NotView = "種類の合う見え方でないオブジェクト",
         NotInstance = "シェーダのクラスの結び付き",
+        NotResource = "資源でないオブジェクト",
+        BufferUsage = "鎖の裏の面の使い道",
+        NotContext = "文脈でないオブジェクト",
+        ViewportCount = "16 より多い描く範囲か切り抜き",
+        FarViewport = "32769 より大きい描く範囲",
+        BadPointer = "読み書きできない番地",
     }
 }

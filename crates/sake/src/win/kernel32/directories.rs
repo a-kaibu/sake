@@ -3,9 +3,10 @@
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
 pub use sake_winfiles::directories::{
-    Directories, Out, get_current_directory_a, get_current_directory_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name,
+    Directories, Out, full_name, full_units, get_current_directory_a, get_current_directory_w, get_full_path_name_a, get_full_path_name_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name,
 };
 use sake_winapi::guest::Guest;
+use sake_kernel32_core::files::names::NamePage;
 
 use crate::host::HostPath;
 use crate::win::ctx::Ctx;
@@ -24,6 +25,10 @@ impl Directories for Ctx<'_, '_, Kernel32> {
 
     fn code_page(&self) -> CodePage {
         self.core().code_page
+    }
+
+    fn name_page(&self) -> NamePage {
+        NamePage { region: self.core().code_page, kind: self.dll().name_kind }
     }
 
     fn current_dir(&self) -> &HostPath {

@@ -4,21 +4,22 @@
 //! 他のブロックを返す使い方を止める (guest/gdippen.golden)。
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::DataLength;
-use crate::cases::GdiplusCase;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
+use sake_gdiplus_core::block::calls::{Alloc, Free, State};
+
 use crate::Gdiplus;
-use crate::objects;
-use crate::status::{Answer, Status};
+
+/// 確保の関数が借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
+    let gdiplus = ctx.dll_mut();
+    State { running: gdiplus.running != 0, blocks: &mut gdiplus.blocks }
+}
 
 /// メモリの確保の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipAlloc", gdip_alloc),
-    api!(Gdiplus, "GdipFree", gdip_free),
+    api!(Gdiplus, "GdipAlloc", narrow step(view) Alloc),
+    api!(Gdiplus, "GdipFree", narrow step(view) Free),
 ];
 
 /// 渡して返されていないブロックと、絵の画素のブロックを全て返す (GDI+ が終わるとき)。
@@ -34,41 +35,4 @@ pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
         ctx.heap_return(block, "GdipAlloc のブロック")?;
     }
     Ok(())
-}
-
-/// `GdipAlloc(大きさ)`。
-///
-/// # 契約
-/// - 拒む: [`Ctx::zeroed`] の拒むもの
-/// - 後: 起きていなければ NULL で、最後のエラーは変えない。確保できなければ NULL で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。他は 8 の倍数の番地で、大きさは 0 でもよい @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (DataLength,)) -> Result<Reply, End>)]
-fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (DataLength,)) -> Result<Reply, End> {
-    if objects::stopped(ctx).is_some() {
-        return Ok(Reply::Return(0));
-    }
-    let Some(block) = ctx.heap_alloc(size.0)? else {
-        ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
-        return Ok(Reply::Return(0));
-    };
-    ctx.dll_mut().blocks.insert(block);
-    Ok(Reply::Return(block))
-}
-
-/// `GdipFree(ブロック)`。
-///
-/// # 契約
-/// - 拒む: GdipAlloc が渡して、まだ返していないブロックでなければ `UnknownBlock`、[`Ctx::return`] の拒むもの
-/// - 後: NULL なら何もしない。他はブロックを返す。最後のエラーは変えない @test(sake::guests gdippen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
-fn gdip_free(ctx: &mut Ctx<'_, '_, Gdiplus>, (block,): (Va,)) -> Result<Reply, End> {
-    const API: &str = "GdipFree";
-    if block.get() == 0 {
-        return Ok(Status::Ok.reply());
-    }
-    if !ctx.dll().blocks.contains(&block.get()) {
-        return Err(unsupported(API, GdiplusCase::UnknownBlock));
-    }
-    ctx.heap_return(block.get(), "GdipAlloc のブロック")?;
-    ctx.dll_mut().blocks.remove(&block.get());
-    Ok(Status::Ok.reply())
 }

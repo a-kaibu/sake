@@ -31,8 +31,9 @@ impl Tree {
     /// TVM_EXPAND と同じキーの展開と畳み。`Action::Message` は、一度開いた項目では知らせない。
     ///
     /// # 契約
-    /// - 拒む: 測っていない使い方は [`Unmeasured`]
-    /// - 後: 開くと子の無い項目は答え 0、開いている項目は答え 1 で知らせ無し。畳みは選びが中にあればその項目へ知らせ無しで移す
+    /// - 拒む: 無い項目は [`Unmeasured::NoItem`]
+    /// - 後: 開くと子の無い項目は答え 0 (子があると申告した項目は ITEMEXPANDING を出す)、開いている項目は答え 1 で知らせ無し。閉じた項目の
+    ///   畳みは答え 0。畳みは選びが中にあればその項目へ知らせ無しで移す
     ///   @test(super::super::tests::flows_follow_the_record)
     pub fn fold(&self, item: ItemId, fold: Fold, action: Action) -> Result<Flow, Unmeasured> {
         let node = self.node(item).ok_or(Unmeasured::NoItem)?;
@@ -42,15 +43,16 @@ impl Tree {
         match fold {
             Fold::Expand if open => return Ok(Flow::answered(1)),
             Fold::Expand if node.children().is_empty() => {
-                if node.content.children != Declared::Asked {
-                    return Ok(Flow::answered(0));
+                match node.content.children {
+                    Declared::Counted => return Ok(Flow::answered(0)),
+                    Declared::Yes => {}
+                    Declared::Asked => steps.push(Step::Tell(Notice::AskChildren(item))),
                 }
-                steps.push(Step::Tell(Notice::AskChildren(item)));
                 steps.push(Step::Tell(Notice::Expanding(item, Fold::Expand)));
                 return Ok(Flow::from_steps(steps, 0));
             }
             Fold::Expand => opening(&mut steps, item, tell),
-            Fold::Collapse if !open => return Err(Unmeasured::CollapseClosed),
+            Fold::Collapse if !open => return Ok(Flow::answered(0)),
             Fold::Collapse => {
                 if tell {
                     steps.push(Step::Tell(Notice::Expanding(item, Fold::Collapse)));
@@ -71,12 +73,12 @@ impl Tree {
     /// TVE_COLLAPSE | TVE_COLLAPSERESET。畳んで子を消し、開いたことを忘れる。
     ///
     /// # 契約
-    /// - 拒む: 開いていない項目は [`Unmeasured::CollapseClosed`]
+    /// - 拒む: 無い項目は [`Unmeasured::NoItem`]
     /// - 後: 子孫を帰りがけの順に消し、展開の印を下ろして答え 1 @test(super::super::tests::flows_follow_the_record)
     pub fn reset(&self, item: ItemId) -> Result<Flow, Unmeasured> {
         let node = self.node(item).ok_or(Unmeasured::NoItem)?;
         if node.state() & EXPANDED == 0 {
-            return Err(Unmeasured::CollapseClosed);
+            return Ok(Flow::answered(0));
         }
         let mut steps = Vec::new();
         if self.caret().is_some_and(|caret| self.ancestors(caret).contains(&item)) {
@@ -114,8 +116,8 @@ impl Tree {
     /// 選びを移す。
     ///
     /// # 契約
-    /// - 拒む: 畳んだ中の項目は [`Unmeasured::SelectHidden`]
-    /// - 後: 同じ項目なら知らせ無しで答え 1。他は SELCHANGING、移し、SELCHANGED、見える所まで送る @test(super::super::tests::flows_follow_the_record)
+    /// - 拒む: 無い項目は [`Unmeasured::NoItem`]
+    /// - 後: 同じ項目なら知らせ無しで答え 1。他は SELCHANGING、前の項目の選びの印を下ろし、畳んだ親の展開、移し、SELCHANGED、見える所まで送る @test(super::super::tests::flows_follow_the_record)
     pub fn select(&self, item: Option<ItemId>, action: Action) -> Result<Flow, Unmeasured> {
         if let Some(item) = item {
             self.node(item).ok_or(Unmeasured::NoItem)?;
@@ -123,19 +125,35 @@ impl Tree {
         if item == self.caret() {
             return Ok(Flow::answered(1));
         }
-        if item.is_some_and(|item| !self.rows().contains(&item)) {
-            return Err(Unmeasured::SelectHidden);
+        let mut steps = vec![Step::Tell(Notice::Changing { new: item, action })];
+        if let Some(old) = self.caret() {
+            steps.push(Step::Deselect(old));
         }
-        let mut steps = vec![Step::Tell(Notice::Changing { new: item, action }), Step::Move(item), Step::Changed(self.caret(), action)];
+        if let Some(item) = item {
+            self.opening_parents(item, &mut steps)?;
+        }
+        steps.push(Step::Move(item));
+        steps.push(Step::Changed(self.caret(), action));
         steps.extend(item.map(Step::Reveal));
         Ok(Flow::from_steps(steps, 1))
+    }
+
+    /// 畳んだ親を根の側から開く手順を足す。
+    fn opening_parents(&self, item: ItemId, steps: &mut Vec<Step>) -> Result<(), Unmeasured> {
+        for parent in self.ancestors(item).into_iter().rev() {
+            let node = self.node(parent).ok_or(Unmeasured::NoItem)?;
+            if node.state() & EXPANDED == 0 {
+                opening(steps, parent, node.state() & EXPANDEDONCE == 0);
+            }
+        }
+        Ok(())
     }
 
     /// 項目と子孫を消す (`None` は全て)。
     ///
     /// # 契約
-    /// - 拒む: 無い項目、選んでいて次の兄弟が無い項目は [`Unmeasured`]
-    /// - 後: 帰りがけの順に知らせて消し、選びを消したなら次の兄弟を選ぶ (全てを消すときは選び直さない) @test(super::super::tests::flows_follow_the_record)
+    /// - 拒む: 無い項目は [`Unmeasured::NoItem`]
+    /// - 後: 帰りがけの順に知らせて消し、選びを消したなら [`Tree::heir`] を選ぶ (全てを消すときは選び直さない) @test(super::super::tests::flows_follow_the_record)
     pub fn delete(&self, item: Option<ItemId>) -> Result<Flow, Unmeasured> {
         let mut steps = Vec::new();
         let Some(item) = item else {
@@ -147,18 +165,29 @@ impl Tree {
         self.node(item).ok_or(Unmeasured::NoItem)?;
         let subtree = self.postorder(item);
         let chosen = self.caret().is_some_and(|caret| subtree.contains(&caret));
-        let heir = self.sibling(item, Side::Next);
-        if chosen && heir.is_none() {
-            return Err(Unmeasured::DeleteLastSelected);
-        }
+        let heir = self.heir(item);
         removing(self, &mut steps, &subtree);
         if chosen {
-            steps.push(Step::Tell(Notice::Changing { new: heir, action: Action::Message }));
+            // 受け継ぐ項目が無いとき (最後の項目) は、選びの知らせを出さない。
+            if heir.is_some() {
+                steps.push(Step::Tell(Notice::Changing { new: heir, action: Action::Message }));
+            }
             steps.push(Step::Move(heir));
-            steps.push(Step::Changed(None, Action::Message));
+            if heir.is_some() {
+                steps.push(Step::Changed(None, Action::Message));
+            }
         }
         steps.push(Step::Settle);
         Ok(Flow::from_steps(steps, 1))
+    }
+
+    /// 項目を消すときに選びを受け継ぐ項目: 次の兄弟、無ければ親、それも無ければ前の兄弟。
+    ///
+    /// # 契約
+    /// - 後: 項目の外の項目か `None` @test(super::super::tests::flows_follow_the_record) @test(super::super::tests::random_operations_keep_the_tree_consistent)
+    #[must_use]
+    pub fn heir(&self, item: ItemId) -> Option<ItemId> {
+        self.sibling(item, Side::Next).or_else(|| self.node(item)?.parent()).or_else(|| self.sibling(item, Side::Previous))
     }
 
     /// TVM_ENSUREVISIBLE。畳んだ親を根の側から開き、見える所まで送る。答えは送ったか。
@@ -169,12 +198,7 @@ impl Tree {
     pub fn ensure(&self, item: ItemId) -> Result<Flow, Unmeasured> {
         self.node(item).ok_or(Unmeasured::NoItem)?;
         let mut steps = Vec::new();
-        for parent in self.ancestors(item).into_iter().rev() {
-            let node = self.node(parent).ok_or(Unmeasured::NoItem)?;
-            if node.state() & EXPANDED == 0 {
-                opening(&mut steps, parent, node.state() & EXPANDEDONCE == 0);
-            }
-        }
+        self.opening_parents(item, &mut steps)?;
         steps.push(Step::RevealAnswering(item));
         Ok(Flow::from_steps(steps, 0))
     }

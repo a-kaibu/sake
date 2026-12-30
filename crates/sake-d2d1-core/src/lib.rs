@@ -15,6 +15,7 @@ pub mod dc;
 pub mod drawing;
 pub mod factory;
 pub mod figures;
+pub mod handing;
 pub mod held;
 pub mod image;
 pub mod interfaces;
@@ -23,6 +24,7 @@ pub mod made;
 pub mod paints;
 pub mod places;
 pub mod query;
+pub mod release;
 pub mod settings;
 pub mod sink;
 pub mod state;
@@ -31,18 +33,19 @@ pub mod straight;
 pub mod surface;
 pub mod canvases;
 pub mod text;
+pub mod unknown;
 pub mod values;
 pub mod wic;
 pub mod wictarget;
 
 /// 番地で引く物の参照。
 pub trait References {
-    /// 番地 `at` の物の参照を一つ増やす。
+    /// 番地 `at` の物の参照を一つ増やして、増やした後の数を返す。
     ///
     /// # Errors
     ///
     /// 物でなければ `NotObject`、数があふれれば資源の上限。
-    fn add_ref(&mut self, at: u32) -> Result<(), sake_winapi::step::Halt>;
+    fn add_ref(&mut self, at: u32) -> Result<u32, sake_winapi::step::Halt>;
 }
 
 /// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。

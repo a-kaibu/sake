@@ -57,6 +57,7 @@ pub const fn unfaulted(api: &'static str, halt: Halt) -> Result<sake_cpu::exec::
         Halt::Fault(fault) => Ok(fault),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
         Halt::Exhausted(resource) => Err(End::Limit(resource)),
+        Halt::Storage(error) => Err(End::Host(error)),
         Halt::Broken(broken) => Err(End::Broken(broken)),
     }
 }

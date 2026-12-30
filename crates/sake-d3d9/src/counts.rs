@@ -45,15 +45,3 @@ pub(crate) fn retain<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> R
 pub(crate) fn pin<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> Result<(), End> {
     lives::pin(d3d, this).map_err(|refused| D::stopped(api, refused))
 }
-
-/// オブジェクト `this` の留めを一つ外し、参照も留めも無くなれば消す。
-///
-/// # 契約
-/// - 前: `this` は [`pin`] で留めたオブジェクト @caller
-/// - 拒む: 留めが無いか、消せなければ `End`
-/// - 後: 留めが一つ減り、参照も留めも無ければ中身と区画が無い @test(sake::guests d3d9state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D>, &str, u32) -> Result<(), End>)]
-pub(crate) fn unpin<D: Counted>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, this: u32) -> Result<(), End> {
-    let cleanup = lives::unpin(ctx.dll_mut(), this).map_err(|refused| D::stopped(api, refused))?;
-    clean(ctx, cleanup)
-}

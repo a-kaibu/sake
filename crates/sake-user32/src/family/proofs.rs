@@ -1,26 +1,6 @@
-//! 家族の規則の証明: 兄弟の辿り方。
+//! 家族の規則の証明: 親と持ち主の語。
 
 use super::super::Hwnd;
-use super::sibling;
-
-/// 三つの子のどれからでも、次と前は並びの隣で、端の先は無い。
-#[kani::proof]
-#[kani::unwind(4)]
-fn user_family_sibling_step() {
-    let children = [Hwnd(kani::any()), Hwnd(kani::any()), Hwnd(kani::any())];
-    kani::assume(children[0] != children[1] && children[1] != children[2] && children[0] != children[2]);
-    let at: usize = kani::any();
-    kani::assume(at < 3);
-    let cmd: u32 = kani::any();
-    let got = sibling(&children, children[at], cmd);
-    match cmd {
-        0 => assert_eq!(got, Ok(Some(children[0]))),
-        1 => assert_eq!(got, Ok(Some(children[2]))),
-        2 => assert_eq!(got, Ok(if at < 2 { Some(children[at + 1]) } else { None })),
-        3 => assert_eq!(got, Ok(if at > 0 { Some(children[at - 1]) } else { None })),
-        _ => assert_eq!(got, Err(super::NotSibling)),
-    }
-}
 
 /// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。持ち主のあるウィンドウは GWL_HWNDPARENT が持ち主。列挙に現れるのは親の無いウィンドウだけ。
 #[kani::proof]
@@ -47,7 +27,8 @@ fn user_family_long_words() {
 #[kani::unwind(1)]
 fn user_family_get_parent() {
     use super::super::Family;
-    use super::{owner, parent_answer};
+    use super::parent_answer;
+    use sake_user32_core::inquiry::owner;
     let (other, style) = (Hwnd(kani::any()), kani::any::<u32>());
     let child = Family::Child { parent: other, id: kani::any() };
     assert_eq!(parent_answer(child, style), other.0);
@@ -57,20 +38,4 @@ fn user_family_get_parent() {
     let owned = Family::Owned { owner: other };
     assert_eq!(parent_answer(owned, style), if style & 0x8000_0000 != 0 { other.0 } else { 0 });
     assert_eq!(owner(owned), Some(other));
-}
-
-/// GetClassNameA が書くバイト: 名前の先頭の min(長さ, 余地) バイトと NUL。
-#[kani::proof]
-#[kani::unwind(5)]
-fn user_class_name_clipped() {
-    let name: [u8; 3] = kani::any();
-    let room: usize = kani::any();
-    kani::assume(room <= 4);
-    let got = super::clipped_name(&name, room);
-    let kept = if room < 3 { room } else { 3 };
-    assert_eq!(got.len(), kept + 1);
-    for at in 0..kept {
-        assert_eq!(got[at], name[at]);
-    }
-    assert_eq!(got[kept], 0);
 }

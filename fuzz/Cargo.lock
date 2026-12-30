@@ -749,6 +749,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-core",
+ "sake-gdi32-core",
  "sake-geom",
  "sake-num",
  "sake-ordered",
@@ -961,6 +962,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-user32",
+ "sake-winapi",
  "zerocopy",
 ]
 
@@ -970,6 +972,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-core",
  "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
@@ -1068,6 +1071,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -1200,8 +1204,10 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-vector",
  "sake-winapi",
 ]
@@ -1458,6 +1464,7 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

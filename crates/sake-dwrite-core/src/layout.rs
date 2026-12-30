@@ -9,4 +9,4 @@ pub mod range;
 pub mod setters;
 pub mod state;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

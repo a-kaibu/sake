@@ -8,12 +8,11 @@ use sake_gdi32_core::figures::Pair;
 use sake_gdi32_core::dc::Value;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
-use sake_save::Save;
 use sake_gdi32_core::strip::{Channel, Veil, Window, asked, spread};
 use kome::Resource;
 
 use super::super::palette::HALFTONE_ENTRIES;
-pub use sake_gdi32_core::strip::{Place, Share};
+pub use sake_gdi32_core::strip::{Grain, Place, Share, Side, Stamp};
 use super::super::{Dib, Object, Spare};
 use super::super::api::{dib_bits, dib_mapped};
 use super::*;
@@ -34,51 +33,16 @@ const VGA: [[u8; 3]; 16] = [
     [0x80, 0x80, 0x80], [0xFF, 0, 0], [0, 0xFF, 0], [0xFF, 0xFF, 0], [0, 0, 0xFF], [0xFF, 0, 0xFF], [0, 0xFF, 0xFF], [0xFF, 0xFF, 0xFF],
 ];
 
-/// 帯の画素の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Grain {
-    /// 画面と同じ 32 ビットの装置のビットマップ。
-    Screen,
-    /// 白黒の装置のビットマップ。
-    Mono,
-    /// DIB セクション (上の行が後)。
-    Section(Depth),
-}
-
-/// 写す先か写す元。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    /// ビットマップ。
-    Bitmap(Hgdi),
-    /// DC (その論理座標と clip に従う)。
-    Dc(u32),
-}
-
-/// 写し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stamp {
-    /// そのまま写す。
-    Copy,
-    /// 転送先との論理積 (マスクの白を残し、黒を消す)。
-    And,
-    /// 転送先との論理和。
-    Or,
-    /// 転送元の白い所の色を消す (上の 8 ビットは残る)。
-    Without,
-}
-
-impl Stamp {
-    /// ROP3 の番号。
-    ///
-    /// # 契約
-    /// - 後: 写し方の ROP3 の番号 @test(sake::guests imageops::the_default_host_matches_windows)
-    const fn code(self) -> u8 {
-        match self {
-            Stamp::Copy => SRCCOPY,
-            Stamp::And => AND,
-            Stamp::Or => OR,
-            Stamp::Without => WITHOUT,
-        }
+/// 写し方の ROP3 の番号。
+///
+/// # 契約
+/// - 後: 写し方の ROP3 の番号 @test(sake::guests imageops::the_default_host_matches_windows)
+const fn code(stamp: Stamp) -> u8 {
+    match stamp {
+        Stamp::Copy => SRCCOPY,
+        Stamp::And => AND,
+        Stamp::Or => OR,
+        Stamp::Without => WITHOUT,
     }
 }
 
@@ -198,7 +162,7 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
     let from = on(&source.dc, sx, sy)?;
     let shift = Pair { to: area, from }.offset();
     let mix = mix_of(ctx.dll(), api, &source, &target)?;
-    blit(ctx, api, &target, area, Source { pixels: &source.pixels, mix, shift }, (stamp.code(), &Pattern::Solid(0)))
+    blit(ctx, api, &target, area, Source { pixels: &source.pixels, mix, shift }, (code(stamp), &Pattern::Solid(0)))
 }
 
 /// 左上と大きさの並びで頼まれた矩形。

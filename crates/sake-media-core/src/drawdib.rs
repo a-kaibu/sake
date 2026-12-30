@@ -1,5 +1,8 @@
 //! DrawDibDraw の、写す矩形の計算。
 
+pub use self::calls::{Blit, Dibs, DrawDibDraw, Msvfw32Case, Paint, draw_dib_close, draw_dib_open};
+
+mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

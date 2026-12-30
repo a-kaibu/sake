@@ -9,21 +9,18 @@
 //! timeSetEvent と timeKillEvent の処理は `sake_winmm_core::timer`。
 
 use sake_winmm_core::timecaps::time_get_dev_caps;
+use sake_winmm_core::devices::{BeginPeriod, EndPeriod, RequestPeriod, WithdrawPeriod};
 use kome::{Deadline, SignalMode, SignalSpec};
 
 use sake::end::{End, or_limit};
-use sake::win::api::{Api, Widths, api, unsupported};
-use sake::win::args::Millis;
+use sake::win::api::{Api, Widths, api};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::step::{self, Arrived, Carried, Carry, Keep};
 use sake::win::{Reply, state};
 use sake_save::Save;
-use sake_winmm_core::timer::calls::{Killing, Setting, Spawn, TIMERR_NOCANDO, TIMERR_NOERROR, TimeKillEvent, TimeSetEvent};
-use sake_winmm_core::timer::{PERIOD_MAX, PERIOD_MIN, Service as Served, Turn, World};
-use std::num::NonZeroU32;
-
-use crate::cases::WinmmCase;
+use sake_winmm_core::timer::calls::{Killing, Setting, Spawn, TimeKillEvent, TimeSetEvent};
+use sake_winmm_core::timer::{Service as Served, Turn, World};
 
 use super::api::RETRIES;
 use super::needs::{self, Service};
@@ -31,8 +28,8 @@ use super::Winmm;
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 5] = [
-    api!(Winmm, "timeBeginPeriod", time_begin_period),
-    api!(Winmm, "timeEndPeriod", time_end_period),
+    api!(Winmm, "timeBeginPeriod", narrow step(super::views::stateless) BeginPeriod),
+    api!(Winmm, "timeEndPeriod", narrow step(super::views::stateless) EndPeriod),
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured) },
     Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent) },
     api!(Winmm, "timeGetDevCaps", narrow pure(super::views::guest) time_get_dev_caps),
@@ -51,6 +48,28 @@ fn killing<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Killing<'a> {
     Killing { timers: &mut ctx.dll_mut().timers, thread }
 }
 
+impl Carry<Winmm> for RequestPeriod {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        let (_, core, env) = ctx.parts();
+        Ok(Carried::Now(core.request_period(env.kernel, self.0)?.is_some(), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
+        Err(state("時計の分解能はその場で数える"))
+    }
+}
+
+impl Carry<Winmm> for WithdrawPeriod {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        let (_, core, env) = ctx.parts();
+        Ok(Carried::Now(core.withdraw_period(env.kernel, self.0)?.is_some(), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
+        Err(state("時計の分解能はその場で取り消す"))
+    }
+}
+
 impl Carry<Winmm> for Spawn {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<Served, N>, End> {
         let (thread, wake) = needs::spawn_service(ctx, Service::Timer, 0)?;
@@ -62,47 +81,6 @@ impl Carry<Winmm> for Spawn {
     fn received(_: Arrived<'_>) -> Result<Served, End> {
         Err(state("時計のスレッドはその場で作る"))
     }
-}
-
-/// 要求できる分解能 (1 から 1000000 ミリ秒) なら、その 0 でない数。
-///
-/// # 契約
-/// - 後: 範囲の中なら `Some`、外なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
-fn requested_period(period: u32) -> Option<NonZeroU32> {
-    NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
-}
-
-/// 分解能を要求する。
-///
-/// # 契約
-/// - 拒む: 同じ分解能を 2^32 回要求すれば `Unsupported`
-/// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
-fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
-    let Some(period) = requested_period(period.0) else {
-        return Ok(Reply::Return(TIMERR_NOCANDO));
-    };
-    let (_, core, env) = ctx.parts();
-    core.request_period(env.kernel, period)?.ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
-    Ok(Reply::Return(TIMERR_NOERROR))
-}
-
-/// 分解能の要求を一つ取り消す。
-///
-/// # 契約
-/// - 拒む: 周期のタイマを予約し直せなければ `End`
-/// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
-fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
-    let Some(period) = requested_period(period.0) else {
-        return Ok(Reply::Return(TIMERR_NOCANDO));
-    };
-    let (_, core, env) = ctx.parts();
-    let result = match core.withdraw_period(env.kernel, period)? {
-        Some(()) => TIMERR_NOERROR,
-        None => TIMERR_NOCANDO,
-    };
-    Ok(Reply::Return(result))
 }
 
 /// 時計のスレッドの一回分 ([`sake_winmm_core::timer::Timers::turn`]) の手続きを呼ぶか、眠る。文脈の位置は

@@ -2,12 +2,14 @@
 
 use core::fmt::Debug;
 
-use sake::end::{End, Unsupported};
-use sake::win::step::Halt;
+use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3d9_core::d3d9::watching::Watching;
+use sake_d3d9_core::d3d9::lending::{LendDc, TakeBack};
+use sake_gdi32::Lent;
+use sake_d3d9_core::d3d9::perf::Marking;
 use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
 use sake_d3d9_core::d3d9::query::calls::Issuing;
@@ -15,9 +17,14 @@ use sake_kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use sake_save::Save;
 
 use super::D3d9;
+use sake_d3d9_core::d3d9::framing::{Framing, Request as Need};
+use sake_d3d9_core::d3d9::showing::{Face, Presenting};
+use sake::host::Shown;
+use sake_d3d9_core::d3d9::validator::Validator;
+use sake_d3d9_core::d3d9::validator::calls::NewValidator;
 use crate::counts::clean;
 use sake_d3d9_core::common::reclaim::Reclaim;
-use super::object::{Buffer, Kind, Surface, new_child, new_object};
+use super::object::{Buffer, Kind, Surface, interface, new_child, new_object};
 use sake_d3d9_core::d3d9::image::{Image, Pixels};
 use sake_d3d9_core::d3d9::setting::vertex::NewImplied;
 use sake_d3d9_core::d3d9::surface::Shape;
@@ -44,6 +51,71 @@ impl Carry<D3d9> for NewChild {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("その場で済む作る頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for NewValidator {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let kind = Kind::Validator(Box::new(Validator::new()));
+        Ok(Carried::Now(new_object(ctx, 1, kind)?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済む検査器の頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for LendDc {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<Lent, N>, End> {
+        Ok(Carried::Now(super::needs::surface_dc(ctx, self.0)?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Lent, End> {
+        Err(state("その場で済む DC を借りる頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for TakeBack {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        super::needs::drop_surface_dc(ctx, &self.0);
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む DC を返す頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for Face {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let (_, desk, _, env) = ctx.layers();
+        desk.show_face(env, self.window, Shown::Drawing(Box::new(self.drawing)))?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む出す頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for Need {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<Vec<u32>, N>, End> {
+        let made = match self {
+            Need::Objects(kinds) => kinds.into_iter().map(|kind| ctx.com_object(interface(kind))).collect::<Result<Vec<u32>, End>>()?,
+            Need::SinglePrecision => {
+                super::needs::single_precision(ctx)?;
+                Vec::new()
+            }
+            Need::Reclaim(cleanup) => {
+                clean(ctx, cleanup)?;
+                Vec::new()
+            }
+        };
+        Ok(Carried::Now(made, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Vec<u32>, End> {
+        Err(state("その場で済む装置の頼みに、後からの知らせが届いた"))
     }
 }
 
@@ -107,12 +179,23 @@ pub(super) fn issuing<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Issuing<'a> {
     Issuing { objects: &mut ctx.dll_mut().objects, clock }
 }
 
-/// 返事を作らない所で、core の関数の止まり方を `api` の止まり方にする。番地の例外は、番地を読み書きしない関数からは出ない。
-pub(super) const fn ended(api: &'static str, halt: Halt) -> End {
-    match halt {
-        Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
-        Halt::Exhausted(resource) => End::Limit(resource),
-        Halt::Broken(broken) => End::Broken(broken),
-        Halt::Fault(_) => state("番地の例外を返せない所で番地を読み書きした"),
-    }
+pub(super) use sake::win::step::ended;
+
+/// 計測の方法の借りる状態。
+pub(super) fn marking<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Marking<'a> {
+    Marking { sought: &mut ctx.dll_mut().tool_sought }
+}
+
+/// Present の借りる状態。
+pub(super) fn presenting<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Presenting<'a> {
+    let (d3d, desk, _, _) = ctx.layers();
+    Presenting { objects: &mut d3d.objects, windows: &desk.user.windows }
+}
+
+/// 装置を作る方法と作り直す方法の借りる状態。
+pub(super) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, D3d9>) -> Framing<'a> {
+    let process = ctx.process();
+    let (d3d, desk, _, env) = ctx.layers();
+    let calling = Calling { objects: &mut d3d.objects, guest: Guest::new(env, process) };
+    Framing { calling, tables: &TABLES, windows: &desk.user.windows, device_made: &mut d3d.device_made }
 }

@@ -37,11 +37,20 @@ pub use stacked::begin_stacked;
 pub use memory::unfaulted;
 pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};
-use crate::end::End;
+use crate::end::{Broken, End};
 
 /// 止まった関数 `api` の結果。
 pub fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
     Ok(Reply::Raise(access_violation(at.eip, unfaulted(api, halt)?)))
+}
+
+/// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。返事を作らない所で core の関数を呼ぶときに使う。
+#[must_use]
+pub fn ended(api: &'static str, halt: Halt) -> End {
+    match unfaulted(api, halt) {
+        Ok(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
+        Err(end) => end,
+    }
 }
 
 /// 最後のエラーを書いて答える。

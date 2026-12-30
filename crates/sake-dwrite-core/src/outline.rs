@@ -6,6 +6,8 @@
 //! - 輪郭の初めの点が制御点なら、終わりの点から始める。初めの点へ戻る直線は渡さず、戻る曲線は渡す。
 //! - 右から左の並びは、送りの分だけ左へ進んでから字を置く。横に寝かせた字は、縦の原点と送り幅の半分を原点に、時計回りに回す。
 
+pub mod calls;
+
 use sake_font::design::Extent;
 use sake_font::ttf::OutlinePoint;
 use sake_num::{Absent, OrAbsent as _};

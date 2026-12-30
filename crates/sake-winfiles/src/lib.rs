@@ -5,4 +5,5 @@ pub mod directories;
 pub mod files;
 pub mod path;
 pub mod stamps;
+pub mod volume;
 pub mod watches;

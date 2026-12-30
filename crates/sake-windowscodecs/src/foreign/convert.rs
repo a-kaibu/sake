@@ -21,19 +21,18 @@ use sake_save::Save;
 
 use std::rc::Rc;
 
-use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
+use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, IID_CONVERTING, IID_TRANSFORM};
 use sake_windowscodecs_core::grid::Grid;
 use sake_windowscodecs_core::pulled::{Pull, Wanted};
 use sake_windowscodecs_core::{turned, words};
 use super::create::dropped;
 use super::sample;
-use super::{Call, alone, asked, failed, format_in, passed, queried, rect_bytes, size_in, sized, told_size};
+use super::{Call, alone, asked, failed, format_in, passed, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::converter::{self, Asked, Converter, Ready, Shown};
 use crate::factory::format_at;
-use crate::format::guid_of;
-use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, write};
+use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at};
 use sake_windowscodecs_core::buffer::{Lines, wide_enough};
 use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::rect::extent;

@@ -2,10 +2,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use super::super::Dwrite;
-use super::super::format::Choice;
 use sake_dwrite_core::levels::depth;
 use sake_dwrite_core::place::Across;
-use super::super::layout::state::Layout;
 use sake_dwrite_core::wrap::cluster_flags;
 use super::super::measuring::{Asked, answer};
 use super::super::drawing::painted_layout;
@@ -34,12 +32,6 @@ fn answered_with(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, total)
             Some(reply) => Ok(reply),
         },
     }
-}
-
-/// 読む向きと行の進む向きが食い違うか。
-pub(crate) const fn conflicts(layout: &Layout) -> bool {
-    let choices = &layout.format.choices;
-    (choices.get(Choice::Reading) >= 2) != (choices.get(Choice::Flow) >= 2)
 }
 
 /// 全体の寸法 (DWRITE_TEXT_METRICS) の 9 語。
