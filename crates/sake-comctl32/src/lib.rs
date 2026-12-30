@@ -83,8 +83,6 @@ pub enum Next {
     Screen(screen::Stage),
     /// ComboBoxEx32 の手続きが呼んだ user32 の関数が戻った ([`comboex::resumed`])。
     ComboEx(comboex::Stage),
-    /// tooltips_class32 の手続きが呼んだ user32 の関数が戻った ([`tooltip::resumed`])。
-    ToolTip(tooltip::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -98,7 +96,6 @@ impl Continues for Comctl32 {
             Next::Status(stage) => status::resumed(ctx, stage, result),
             Next::ComboEx(stage) => comboex::resumed(ctx, stage, result),
             Next::Screen(stage) => screen::resumed(ctx, stage, result),
-            Next::ToolTip(stage) => tooltip::resumed(ctx, stage, result),
         }
     }
 }
