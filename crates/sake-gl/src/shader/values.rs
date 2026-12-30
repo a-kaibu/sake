@@ -14,11 +14,16 @@ fn element(values: &[[u32; 4]], register: usize, kind: Kind) -> Vec<Value> {
     let columns = usize::from(kind.registers());
     // 行列の一つの列は辺の長さ、他は全ての成分。
     let rows = usize::from(kind.order().absent(Absent::Unset, kind.components()));
-    let held = |word: u32| match kind {
-        Kind::Int | Kind::Bool | Kind::Sampler2D => Value::Int(word.cast_signed()),
-        Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 | Kind::Mat2 | Kind::Mat3 | Kind::Mat4 => Value::Wrapped(f32::from_bits(word)),
-    };
-    values.iter().skip(register).take(columns).flat_map(|column| column.iter().take(rows).copied().map(held)).collect()
+    let mut made = Vec::new();
+    for column in values.iter().skip(register).take(columns) {
+        for &word in column.iter().take(rows) {
+            made.push(match kind {
+                Kind::Int | Kind::Bool | Kind::Sampler2D => Value::Int(word.cast_signed()),
+                Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 | Kind::Mat2 | Kind::Mat3 | Kind::Mat4 => Value::Wrapped(f32::from_bits(word)),
+            });
+        }
+    }
+    made
 }
 
 impl Shaders {
