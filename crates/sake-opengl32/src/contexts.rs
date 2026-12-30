@@ -58,6 +58,7 @@ impl Carry<Opengl32> for Surfacing {
                 needs::put_target_rows(ctx, api, dc, first, &rows)?;
                 Surfaced::Written
             }
+            Surfacing::Cells { dc, format } => Surfaced::Cells(needs::cells(ctx, dc, format)),
             Surfacing::Fail(error) => {
                 ctx.set_last_error(error)?;
                 Surfaced::Written

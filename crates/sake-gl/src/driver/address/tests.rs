@@ -3,19 +3,13 @@ use sake_gdi32_core::dc::Hgdi;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::GlEnum;
-use sake_winapi::guest::Guest;
 use sake_winapi::step::{Operation, Step};
 
 use super::{GetProcAddress, GetString, ProcAddress, TextAddress};
 use crate::driver::Driver;
-use crate::driver::calls::Wgl;
-use crate::driver::tests::{thread, window};
+use crate::driver::tests::{thread, wgl, window};
 use crate::held::ContextHandle;
 use crate::query::GlString;
-
-fn wgl<'a>(driver: &'a mut Driver, memory: &'a mut BTreeMap<u32, u8>) -> Wgl<'a> {
-    Wgl { driver, thread: thread(1), exact: false, loaded: true, guest: Guest::sole(memory) }
-}
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
