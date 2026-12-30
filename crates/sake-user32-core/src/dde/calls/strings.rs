@@ -70,7 +70,7 @@ fn word(length: usize) -> Result<u32, Halt> {
 ///
 /// 読めない番地、正しくない文字列、尽きた番号、別のスレッドの実体。
 pub fn create(view: View<'_>, strings: Strings, (instance, text, code): (Number, Va, Flags)) -> Result<Answer, Halt> {
-    let View { dde, thread, mut guest } = view;
+    let View { dde, thread, mut guest, .. } = view;
     if !dde.usable(instance.0, thread)? {
         return Ok(Answer::new(0));
     }
@@ -93,12 +93,12 @@ pub fn create(view: View<'_>, strings: Strings, (instance, text, code): (Number,
 ///
 /// 書けない番地、測っていない入れ物と文字コード、別のスレッドの実体。
 pub fn query(view: View<'_>, strings: Strings, (instance, string, out, room, code): (Number, Handle, Va, Number, Flags)) -> Result<Answer, Halt> {
-    let View { dde, thread, mut guest } = view;
+    let View { dde, thread, mut guest, page, metrics } = view;
     if !dde.usable(instance.0, thread)? {
         return Ok(Answer::new(0));
     }
     let Some(unicode) = strings.unicode(code.0) else {
-        return other_page(View { dde, thread, guest }, strings.wide, (instance, string, out, room));
+        return other_page(View { dde, thread, guest, page, metrics }, strings.wide, (instance, string, out, room));
     };
     let width = if unicode { 2 } else { 1 };
     let asking = out.get() == 0;
@@ -145,7 +145,7 @@ const UNKNOWN_PAGE_LENGTH: u32 = 513;
 /// 0・1004・1200 でない文字コードの DdeQueryString。入れ物の大きさはバイトに直して扱い、UTF-16 を入る分だけ書いて、その
 /// バイトの数より一つ多い数を返す (guest/dde3.golden・dde6.golden)。
 fn other_page(view: View<'_>, wide: bool, (instance, string, out, room): (Number, Handle, Va, Number)) -> Result<Answer, Halt> {
-    let View { dde, thread, mut guest } = view;
+    let View { dde, thread, mut guest, .. } = view;
     let _checked = dde.instance(instance.0, thread)?;
     let atom = atom_of(string.0).ok_or_else(|| refused(DdeCase::QueryCodePage))?;
     let units = dde.strings.name(atom).ok_or_else(|| refused(DdeCase::QueryCodePage))?;
