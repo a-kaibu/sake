@@ -3,13 +3,19 @@
 use super::{Ctx, DllState};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::{Env, Reply};
+use crate::win::{Core, Env, Reply};
 
 impl<'e, D: DllState> Ctx<'_, 'e, D> {
     /// 自分の状態と、隣の葉の DLL の状態と、ゲストのメモリと kome の入口。
     pub fn neighbours(&mut self) -> (&mut D, &mut D::Side, &mut Env<'e>) {
         let (dll, _) = D::split(self.win, self.lent);
         (dll, self.side, self.env)
+    }
+
+    /// 自分の状態と、隣の葉の DLL の状態と、プロセスの核と、ゲストのメモリと kome の入口。
+    pub fn surroundings(&mut self) -> (&mut D, &mut D::Side, &mut Core, &mut Env<'e>) {
+        let (dll, core) = D::split(self.win, self.lent);
+        (dll, self.side, core, self.env)
     }
 
     /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
