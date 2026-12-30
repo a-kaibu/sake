@@ -103,16 +103,16 @@ fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &T
 ///
 /// # 契約
 /// - 拒む: NULL でない DC でないハンドル、[`has_top`] の拒む面、ウィンドウの画素ごとのアルファ (Windows で測っていない)、帯を読み書きできなければ `End`
-/// - 後: NULL の転送先は ERROR_INVALID_HANDLE、NULL の転送元は最後のエラーを変えずに FALSE。AC_SRC_OVER でない演算、AC_SRC_ALPHA と 0 でない形式、負の大きさ、はみ出た転送元の矩形、32 ビットでない転送元の画素ごとのアルファは、何も描かずに ERROR_INVALID_PARAMETER で FALSE。0 の大きさは何も描かずに TRUE。他は混ぜて TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdiblend::the_default_host_matches_windows)
+/// - 後: NULL の転送元は最後のエラーを変えずに FALSE、NULL でない転送元に NULL の転送先は ERROR_INVALID_HANDLE。AC_SRC_OVER でない演算、AC_SRC_ALPHA と 0 でない形式、負の大きさ、はみ出た転送元の矩形、32 ビットでない転送元の画素ごとのアルファは、何も描かずに ERROR_INVALID_PARAMETER で FALSE。0 の大きさは何も描かずに TRUE。他は混ぜて TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdiblend::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
 pub fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    }
     if source_dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     let [operation, _, constant, format] = blend.0.to_le_bytes();
     let sizes = Extents { target: sake_geom::Size { width: width.0, height: height.0 }, source: sake_geom::Size { width: swidth.0, height: sheight.0 } }.sizes();
@@ -139,15 +139,18 @@ pub fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, wid
 ///
 /// # 契約
 /// - 拒む: NULL でない DC でないハンドル、[`has_top`] の拒む面、帯を読み書きできなければ `End`
-/// - 後: NULL の転送先は ERROR_INVALID_HANDLE。NULL の転送元と、0 か負の大きさは最後のエラーを変えずに FALSE。はみ出た転送元の矩形は ERROR_INVALID_PARAMETER で FALSE。他は、赤・緑・青が、キーを転送元の DC のパレットの [`colorref::drawn`] で読んだ色と違う画素だけを、上の 8 ビットを 0 にして写して TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gditrans::the_default_host_matches_windows)
+/// - 後: NULL の転送元は最後のエラーを変えずに FALSE、NULL でない転送元に NULL の転送先は ERROR_INVALID_HANDLE。0 か負の大きさは最後のエラーを変えずに FALSE。はみ出た転送元の矩形は ERROR_INVALID_PARAMETER で FALSE。他は、赤・緑・青が、キーを転送元の DC のパレットの [`colorref::drawn`] で読んだ色と違う画素だけを、上の 8 ビットを 0 にして写して TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gditrans::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
 pub fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
+    if source_dc.0 == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc.0 == 0 || (Extents { target: sake_geom::Size { width: width.0, height: height.0 }, source: sake_geom::Size { width: swidth.0, height: sheight.0 } }).sizes() != Sizes::Full {
+    if (Extents { target: sake_geom::Size { width: width.0, height: height.0 }, source: sake_geom::Size { width: swidth.0, height: sheight.0 } }).sizes() != Sizes::Full {
         return Ok(Reply::Return(FALSE));
     }
     let (target, source, _) = surfaces(ctx, api, dc.0, source_dc.0)?;

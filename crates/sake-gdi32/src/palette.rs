@@ -18,9 +18,9 @@ use crate::surface::{Depth, Quad, Rgb};
 
 /// パレットと近い色の関数。
 pub static APIS: [Api; 13] = [
-    api!(Gdi32, "CreatePalette", narrow pure(palettes) calls::create_palette),
+    api!(Gdi32, "CreatePalette", pure(palettes) calls::create_palette),
     api!(Gdi32, "GetPaletteEntries", narrow pure(palettes) calls::get_palette_entries),
-    api!(Gdi32, "SelectPalette", narrow pure(palettes) calls::select_palette),
+    api!(Gdi32, "SelectPalette", pure(palettes) calls::select_palette),
     api!(Gdi32, "RealizePalette", narrow pure(palettes) calls::realize_palette),
     api!(Gdi32, "SetPaletteEntries", narrow pure(palettes) calls::set_palette_entries),
     api!(Gdi32, "CreateHalftonePalette", narrow pure(palettes) calls::create_halftone_palette),

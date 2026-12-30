@@ -286,3 +286,15 @@ pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Guest<'a> {
     let (_, _, _, env) = ctx.layers();
     Guest::new(env, process)
 }
+
+/// 呼んだ user32 の関数の戻り値。
+///
+/// # 契約
+/// - 拒む: 待ちの解けた知らせは `End`
+/// - 後: 戻り値 @test(sake::guests tooltip::the_default_host_matches_windows)
+pub(super) const fn returned(arrived: sake::win::step::Arrived<'_>) -> Result<u32, End> {
+    match arrived {
+        sake::win::step::Arrived::Returned(result, _) => Ok(result),
+        sake::win::step::Arrived::Woken(_) => Err(sake::win::state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
+    }
+}

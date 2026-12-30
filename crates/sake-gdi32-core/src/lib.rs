@@ -15,6 +15,7 @@ pub mod blt;
 pub mod brushing;
 pub mod canvas;
 pub mod cases;
+pub mod clipping;
 pub mod colortable;
 pub mod colorref;
 pub mod colorspace;

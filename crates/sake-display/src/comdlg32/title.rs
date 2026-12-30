@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::state;
@@ -16,8 +16,8 @@ use crate::comdlg32::Comdlg32;
 
 /// 道筋の見せる名前の関数。
 pub static APIS: [Api; 2] = [
-    Api { widths: Widths::Narrow, ..api!(Comdlg32, "GetFileTitleA", step(titles) FileTitle<Narrow>) },
-    Api { widths: Widths::Narrow, ..api!(Comdlg32, "GetFileTitleW", step(titles) FileTitle<Wide>) },
+    api!(Comdlg32, "GetFileTitleA", step(titles) FileTitle<Narrow>),
+    api!(Comdlg32, "GetFileTitleW", step(titles) FileTitle<Wide>),
 ];
 
 /// 名前を見せる関数の借りるもの。
