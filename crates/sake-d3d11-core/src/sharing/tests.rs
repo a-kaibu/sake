@@ -1,5 +1,5 @@
 //! 共有の資源のハンドルと錠の性質。
-use super::{Acquired, Handles, Mutex, NotHeld, Key};
+use super::{Acquired, Handles, Mutex, NotHeld};
 use proptest::prelude::*;
 
 proptest! {
@@ -13,13 +13,6 @@ proptest! {
             prop_assert_eq!(handles.give(*target), Some(*handle));
         }
         prop_assert_eq!(handles.find(other).is_some(), given.contains(&other));
-    }
-
-    #[test]
-    fn a_key_keeps_both_words(low: u32, high: u32) {
-        let bytes = Key { low, high }.value().to_le_bytes();
-        prop_assert_eq!(&bytes[..4], &low.to_le_bytes()[..]);
-        prop_assert_eq!(&bytes[4..], &high.to_le_bytes()[..]);
     }
 
     #[test]

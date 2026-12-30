@@ -3,6 +3,8 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use sake_d3d11_core::object::locking::{AcquireSync, ReleaseSync};
+use crate::dxgi::views::locking;
 use sake_d3d11_core::object::sharing::{get_shared_handle};
 use crate::dxgi::views::sharing;
 use sake_d3d11_core::object::presenting::{GetContainingOutput, chain_desc, chain_desc1, chain_full_desc, chain_window, get_frame_statistics, get_fullscreen_state, get_last_present_count, set_fullscreen_state};
@@ -27,7 +29,6 @@ use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write
 use crate::d3d11::surface::{get_resource};
 use super::work::{enqueue_set_event};
 use super::swap::{create_swap_chain, create_swap_chain_for_hwnd, get_buffer, present, resize_buffers, resize_target};
-use crate::d3d11::keyed::{acquire_sync, release_sync};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -198,8 +199,8 @@ pub static IDXGIKEYEDMUTEX: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetDevice", narrow step(unknown) GetOwner)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AcquireSync", acquire_sync)),
-        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::ReleaseSync", release_sync)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AcquireSync", narrow step(locking) AcquireSync)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::ReleaseSync", narrow step(locking) ReleaseSync)),
     ],
 };
 

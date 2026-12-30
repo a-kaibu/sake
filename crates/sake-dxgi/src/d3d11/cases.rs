@@ -13,8 +13,6 @@ sake::cases! {
         DrawVertices = "答えを確かめていないつなぎ方・番号・頂点の要素で描く",
         DriverType = "測っていない描画器の種類",
         FeatureLevel = "測っていない能力の段",
-        NotHeld = "持っていない錠を出る ID3D10Multithread::Leave (実機の答えは確かめていない)",
-        TooDeep = "2^32 回重ねる ID3D10Multithread::Enter",
         NotResource = "資源でないオブジェクト",
         NullOut = "装置も文脈も鎖の説明も無く、鎖の出力先だけがある",
         HugeChain = "大きさの尽きた鎖と装置",
