@@ -23,3 +23,13 @@ fn every_merge_to_main_is_built() {
     assert_eq!(missing(WORKFLOW), Vec::<&str>::new());
     assert_eq!(missing(&WORKFLOW.replace("--all-targets ", "")), ["run: cargo check --workspace --all-targets --locked\n"]);
 }
+
+#[test]
+fn cargo_check_keeps_its_own_results_and_retires_old_runs() {
+    let (before, after) = WORKFLOW.split_once("run: cargo check --workspace --all-targets --locked").unwrap();
+    assert!(before.contains("uses: ./.github/actions/restore") && before.contains("name: check\n"));
+    assert!(after.contains("uses: ./.github/actions/keep") && after.contains("name: check\n"));
+    assert!(!WORKFLOW.contains("name: clippy\n"));
+    let cleanup = include_str!("../../../.github/workflows/caches.yml");
+    assert!(cleanup.contains("workflows: [CI, main build]"));
+}
