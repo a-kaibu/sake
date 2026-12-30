@@ -16,6 +16,8 @@ use sake_ole32_core::activate::{Maker, Part};
 use sake_ole32_core::registry::{Done, Errand, StreamAsk, StreamTold};
 use sake_ole32_core::request::Request;
 use sake_ole32_core::taskbar::Free;
+use sake_ole32_core::wmi::Thing;
+use sake_ole32_core::wmi::calls::WmiAsk;
 use sake_save::Save;
 
 use crate::stream::ISTREAM;
@@ -37,6 +39,26 @@ impl Port<Ole32, Free> for Porter {
 
 /// ole32 の行の運び手。
 pub struct Porter;
+
+impl Port<Ole32, WmiAsk> for Porter {
+    fn carry<N: Save + Clone + Debug + 'static>(ask: WmiAsk, ctx: &mut Ctx<'_, '_, Ole32>, _: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+        let made = match ask {
+            WmiAsk::Make(thing) => {
+                // 接続をつなぐと読み込まれる DLL。
+                if thing == Thing::Services {
+                    ctx.parts().1.deeds.mark(Deed::Antimalware);
+                }
+                Some(ctx.com_object(wmi::interface(thing))?)
+            }
+            WmiAsk::Block(size) => ctx.heap_alloc(size)?,
+        };
+        Ok(Carried::Now(made, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Option<u32>, End> {
+        Err(state("区画とブロックを取る頼みは、その場で済む"))
+    }
+}
 
 impl Port<Ole32, Errand> for Porter {
     fn carry<N: Save + Clone + Debug + 'static>(ask: Errand, ctx: &mut Ctx<'_, '_, Ole32>, requests: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<Done, N>, End> {

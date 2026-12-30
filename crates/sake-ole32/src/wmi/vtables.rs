@@ -3,7 +3,9 @@
 //! 並びは SDK の WbemCli.h の宣言の順で、guest/wmi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::{add_ref, connect_server, create_instance_enum, get, next, query_interface, release};
+use super::instruments;
+use crate::porter::Porter;
+use sake_ole32_core::wmi::calls::{ConnectServer, CreateInstanceEnum, Get, Next, Release, add_ref, query_interface};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -12,10 +14,10 @@ pub static IWBEMLOCATOR: Interface = Interface {
     module: sake::win::api::Dll::Ole32,
     name: "IWbemLocator",
     slots: &[
-        Slot::Api(api!(Ole32, "IWbemLocator::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "IWbemLocator::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "IWbemLocator::Release", release)),
-        Slot::Api(api!(Ole32, "IWbemLocator::ConnectServer", connect_server, loads WmiConnection)),
+        Slot::Api(api!(Ole32, "IWbemLocator::QueryInterface", narrow pure(instruments) query_interface)),
+        Slot::Api(api!(Ole32, "IWbemLocator::AddRef", narrow pure(instruments) add_ref)),
+        Slot::Api(api!(Ole32, "IWbemLocator::Release", narrow step(instruments, via Porter) Release)),
+        Slot::Api(api!(Ole32, "IWbemLocator::ConnectServer", narrow step(instruments, via Porter) ConnectServer, loads WmiConnection)),
     ],
 };
 
@@ -24,9 +26,9 @@ pub static IWBEMSERVICES: Interface = Interface {
     module: sake::win::api::Dll::Ole32,
     name: "IWbemServices",
     slots: &[
-        Slot::Api(api!(Ole32, "IWbemServices::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "IWbemServices::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "IWbemServices::Release", release)),
+        Slot::Api(api!(Ole32, "IWbemServices::QueryInterface", narrow pure(instruments) query_interface)),
+        Slot::Api(api!(Ole32, "IWbemServices::AddRef", narrow pure(instruments) add_ref)),
+        Slot::Api(api!(Ole32, "IWbemServices::Release", narrow step(instruments, via Porter) Release)),
         Slot::Missing("IWbemServices::OpenNamespace"),
         Slot::Missing("IWbemServices::CancelAsyncCall"),
         Slot::Missing("IWbemServices::QueryObjectSink"),
@@ -42,7 +44,7 @@ pub static IWBEMSERVICES: Interface = Interface {
         Slot::Missing("IWbemServices::PutInstanceAsync"),
         Slot::Missing("IWbemServices::DeleteInstance"),
         Slot::Missing("IWbemServices::DeleteInstanceAsync"),
-        Slot::Api(api!(Ole32, "IWbemServices::CreateInstanceEnum", create_instance_enum)),
+        Slot::Api(api!(Ole32, "IWbemServices::CreateInstanceEnum", narrow step(instruments, via Porter) CreateInstanceEnum)),
         Slot::Missing("IWbemServices::CreateInstanceEnumAsync"),
         Slot::Missing("IWbemServices::ExecQuery"),
         Slot::Missing("IWbemServices::ExecQueryAsync"),
@@ -58,11 +60,11 @@ pub static IENUMWBEMCLASSOBJECT: Interface = Interface {
     module: sake::win::api::Dll::Ole32,
     name: "IEnumWbemClassObject",
     slots: &[
-        Slot::Api(api!(Ole32, "IEnumWbemClassObject::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "IEnumWbemClassObject::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "IEnumWbemClassObject::Release", release)),
+        Slot::Api(api!(Ole32, "IEnumWbemClassObject::QueryInterface", narrow pure(instruments) query_interface)),
+        Slot::Api(api!(Ole32, "IEnumWbemClassObject::AddRef", narrow pure(instruments) add_ref)),
+        Slot::Api(api!(Ole32, "IEnumWbemClassObject::Release", narrow step(instruments, via Porter) Release)),
         Slot::Missing("IEnumWbemClassObject::Reset"),
-        Slot::Api(api!(Ole32, "IEnumWbemClassObject::Next", next)),
+        Slot::Api(api!(Ole32, "IEnumWbemClassObject::Next", narrow step(instruments, via Porter) Next)),
         Slot::Missing("IEnumWbemClassObject::NextAsync"),
         Slot::Missing("IEnumWbemClassObject::Clone"),
         Slot::Missing("IEnumWbemClassObject::Skip"),
@@ -74,11 +76,11 @@ pub static IWBEMCLASSOBJECT: Interface = Interface {
     module: sake::win::api::Dll::Ole32,
     name: "IWbemClassObject",
     slots: &[
-        Slot::Api(api!(Ole32, "IWbemClassObject::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "IWbemClassObject::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "IWbemClassObject::Release", release)),
+        Slot::Api(api!(Ole32, "IWbemClassObject::QueryInterface", narrow pure(instruments) query_interface)),
+        Slot::Api(api!(Ole32, "IWbemClassObject::AddRef", narrow pure(instruments) add_ref)),
+        Slot::Api(api!(Ole32, "IWbemClassObject::Release", narrow step(instruments, via Porter) Release)),
         Slot::Missing("IWbemClassObject::GetQualifierSet"),
-        Slot::Api(api!(Ole32, "IWbemClassObject::Get", get)),
+        Slot::Api(api!(Ole32, "IWbemClassObject::Get", narrow step(instruments, via Porter) Get)),
         Slot::Missing("IWbemClassObject::Put"),
         Slot::Missing("IWbemClassObject::Delete"),
         Slot::Missing("IWbemClassObject::GetNames"),
