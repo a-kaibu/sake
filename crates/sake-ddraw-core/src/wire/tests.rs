@@ -104,8 +104,8 @@ fn round_trips<T: Layout>(bytes: &[u8], short: usize) -> Result<(), TestCaseErro
     let wide = usize::try_from(T::LEN).unwrap();
     let exact = &bytes[..wide];
     prop_assert_eq!(T::read(exact).unwrap().bytes(), exact.to_vec());
-    prop_assert!(T::read(&exact[..short.checked_rem(wide).unwrap()]).is_err());
-    prop_assert!(T::read(&bytes[..wide.wrapping_add(1)]).is_err());
+    prop_assert!(T::read(&exact[..short.checked_rem(wide).unwrap()]).is_none());
+    prop_assert!(T::read(&bytes[..wide.wrapping_add(1)]).is_none());
     Ok(())
 }
 
@@ -117,5 +117,16 @@ proptest! {
         round_trips::<PixelFormat>(&bytes, short)?;
         round_trips::<Caps2>(&bytes, short)?;
         round_trips::<ColorKey>(&bytes, short)?;
+    }
+}
+
+proptest! {
+    #[test]
+    fn ddraw_formats_differ_only_by_size(size in any::<u32>(), flags in any::<u32>(), bits in any::<u32>(), other in any::<u32>()) {
+        let format = PixelFormat { flags, bits, ..PixelFormat::default() };
+        let resized = format.same(&PixelFormat { size, ..format });
+        prop_assert!(resized);
+        let rebitted = format.same(&PixelFormat { bits: other, ..format });
+        prop_assert_eq!(rebitted, bits == other);
     }
 }

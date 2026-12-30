@@ -62,7 +62,7 @@ pub(in crate::ddraw) fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str,
     if read_word(ctx, api, fx)? != FX_LEN {
         return Ok(Err(DDERR_INVALIDPARAMS));
     }
-    Ok(Ok(BltFx::read(&read_in(ctx, api, fx, FX_LEN)?)?))
+    Ok(Ok(BltFx::read(&read_in(ctx, api, fx, FX_LEN)?).ok_or(state("構造体の長さ"))?))
 }
 
 /// 転送先 `this` と転送元 `source` (NULL なら無し) の面。
