@@ -13,8 +13,11 @@ use crate::cases::D2d1Case;
 use crate::drawing::refused;
 use crate::handing::{Counted, Owed, call};
 
+mod rebinding;
 #[cfg(test)]
 mod tests;
+
+pub use rebinding::{Rebinding, SetBitmap, Swapping};
 
 /// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
 pub const SHARED_DEVICE_REFS: usize = 2;
@@ -143,6 +146,16 @@ fn calling(guest: &mut Guest<'_>, owed: Vec<Counted>) -> Cleaned {
     })
 }
 
+/// 参照を一つ返した結果 `cascade` の後始末を頼み、呼んだプログラムの物の Release を呼ぶ。
+fn cleaned(cascade: Cascade) -> Cleaned {
+    let Cascade { left, effects, calls } = cascade;
+    if effects.is_empty() && calls.is_empty() {
+        return Ok(Step::Done(Answer::new(left)));
+    }
+    let owed: Vec<Counted> = calls.into_iter().map(|object| Counted { object, add: false }).collect();
+    Ok(Step::Ask(Cleanup::Discard(effects), Owed { rest: owed }))
+}
+
 /// IUnknown::Release。
 pub struct Release;
 
@@ -156,12 +169,7 @@ impl Operation for Release {
     /// - 拒む: Direct2D のオブジェクトでない
     /// - 後: 参照を一つ減らし、減らした後の数。0 になった物は、区画を空け、持っていた参照を返して消える @test(sake_d2d1_core::release::tests::the_last_release_cleans_and_calls) @test(sake::guests d2dfact::the_default_host_matches_windows)
     fn start(droppings: Droppings<'_>, (this,): Self::Args) -> Cleaned {
-        let Cascade { left, effects, calls } = released(droppings.objects, this.0)?;
-        if effects.is_empty() && calls.is_empty() {
-            return Ok(Step::Done(Answer::new(left)));
-        }
-        let owed: Vec<Counted> = calls.into_iter().map(|object| Counted { object, add: false }).collect();
-        Ok::<_, Halt>(Step::Ask(Cleanup::Discard(effects), Owed { rest: owed }))
+        cleaned(released(droppings.objects, this.0)?)
     }
 
     fn resume(mut droppings: Droppings<'_>, next: Owed, _returned: Returned) -> Cleaned {

@@ -6,7 +6,8 @@ use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
-use crate::d2d1::brush::bitmap::{bitmap_brushes, set_bitmap};
+use crate::d2d1::brush::bitmap::{bitmap_brushes, swapping};
+use sake_d2d1_core::release::SetBitmap;
 
 use crate::d2d1::brush::view::values;
 use sake::win::api::api;
@@ -32,7 +33,7 @@ pub static ID2D1BITMAPBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetExtendModeX", pure(bitmap_brushes) calls::set_extend_mode_x)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetExtendModeY", pure(bitmap_brushes) calls::set_extend_mode_y)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetInterpolationMode", pure(bitmap_brushes) calls::set_interpolation_mode)),
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetBitmap", set_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetBitmap", narrow step(swapping) SetBitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetExtendModeX", pure(bitmap_brushes) calls::get_extend_mode_x)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetExtendModeY", pure(bitmap_brushes) calls::get_extend_mode_y)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetInterpolationMode", pure(bitmap_brushes) calls::get_interpolation_mode)),
