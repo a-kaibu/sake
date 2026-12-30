@@ -558,7 +558,7 @@ process_globals = []
 
 [component.sake-glsl]
 about = "GLSL を読んで型を調べ、Direct3D と同じ翻訳器に渡す HLSL を作る。ソースの字句だけを見る"
-dependencies = ["flux-rs", "sake-hlsl", "sake-raster", "sake-save", "sake-shader"]
+dependencies = ["flux-rs", "sake-hlsl", "sake-ordered", "sake-raster", "sake-save", "sake-shader"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

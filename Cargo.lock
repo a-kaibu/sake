@@ -2196,6 +2196,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-hlsl",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",

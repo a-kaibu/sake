@@ -5,7 +5,7 @@ use crate::builtins;
 use crate::kind::{Kind, Operator};
 use crate::parse::Parser;
 use crate::tokens::Token;
-use crate::tree::{Expr, Node, Stage, Storage};
+use crate::tree::{Expr, Node, Stage, Storage, Place};
 
 /// 式の入れ子の深さの上限。これより深いソースは断る。
 pub(crate) const DEPTH: u8 = 64;
@@ -96,7 +96,7 @@ impl Parser {
     }
 
     /// 代入の左辺。`word` はもう取った名前。
-    pub(crate) fn target(&mut self, word: &[u8]) -> Result<(String, Kind), Refused> {
+    pub(crate) fn target(&mut self, word: &[u8]) -> Result<(Place, Kind), Refused> {
         // `gl_FragCoord` には、どの段でも書けない。
         if word == b"gl_FragCoord" {
             return Err(Refused::Invalid);
@@ -105,17 +105,19 @@ impl Parser {
         if !named.writable {
             return Err(Refused::Invalid);
         }
-        let text = match named.length {
-            Some(length) => self.place(named.text, named.kind, length)?,
-            None => named.text,
+        let element = match named.length {
+            Some(length) => Some(self.placed(length)?),
+            None => None,
         };
+        let mut place = Place { element, ..Place::whole(named.text, named.kind) };
         if !self.eat(b".") {
-            return Ok((text, named.kind));
+            return Ok((place, named.kind));
         }
         let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Invalid)?;
         let twice = picked.chars().enumerate().any(|(at, one)| picked.chars().skip(at.saturating_add(1)).any(|other| other == one));
         let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
-        Ok((format!("{text}.{picked}"), kind))
+        place.picked = picked;
+        Ok((place, kind))
     }
 
     /// 名前 `name` の利用者の宣言が無いか。
