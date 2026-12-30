@@ -286,7 +286,7 @@ process_globals = []
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-gdi32-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1286,7 +1286,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 211
+calculations = 210
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

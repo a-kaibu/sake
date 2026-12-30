@@ -10730,6 +10730,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64dlgcheck"
+about = "x64 のアプリがダイアログの項目のチェックを置いて読むゲスト (`guest/x64dlgcheck.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64dc"
 about = "x64 のアプリがメモリの DC の属性を置いて読むゲスト (`guest/x64dc.c`)。"
 golden = true

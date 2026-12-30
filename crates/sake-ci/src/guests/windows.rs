@@ -27,10 +27,10 @@ fn cost(name: &str) -> u64 {
         "mcipause" | "filetitlew" | "menubar" => 27,
         "dsodd" | "oncemarks" | "listtype" | "inputscan" => 24,
         "strfold4" | "strfold6" | "d3d8full" | "graphevent" => 21,
-        "strfold5" | "d3d8flip" | "filetimes" | "winwait" | "xaudiomix" | "inputstate" | "xaudiofx" => 18,
+        "strfold5" | "d3d8flip" | "filetimes" | "winwait" | "xaudiomix" | "inputstate" | "xaudiofx" | "dinput5" => 18,
         "sleepgrid" | "mmevent" | "strfold3" | "mciwave" | "mciset" | "gl2buffer" => 15,
         "nchit" | "loadpairs" => 12,
-        "ddfull" | "waveopen" | "strfold2" | "dinputdata" | "mcistop" | "chgkinds" | "graphmidi" | "dinput5" | "dinput5data" |
+        "ddfull" | "waveopen" | "strfold2" | "dinputdata" | "mcistop" | "chgkinds" | "graphmidi" | "dinput5data" |
         "winstream" | "winselect" | "oncepairs" | "dlgspy" | "soundmods" | "loadgl" | "loadglu" | "loaddx" | "tpwork" |
         "xaudiotail" | "xaudiotone" | "hungwin" | "flashmore" | "xaudiorel" => 10,
         "input" | "ddwindow" | "ddprimary" | "locks" | "tickcount" | "shellrun" | "wizbar" | "strfold1" | "ddclipfree" |
