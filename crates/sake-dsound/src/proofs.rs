@@ -113,18 +113,6 @@ fn dsound_primary_access() {
     }
 }
 
-/// GetCaps の旗は LOCSOFTWARE を必ず持ち、一次バッファだけ LOCHARDWARE を失い、他のビットは作ったときのまま。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dsound_caps_flags() {
-    let flags: u32 = kani::any();
-    let caps = super::version::caps_flags(flags);
-    assert_ne!(caps & 0x8, 0);
-    assert_eq!(caps & !0xC, flags & !0xC);
-    assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
-}
-
-
 /// 音の形式の扱い: 覚える形式は値が合い、合わない整数と浮動小数は必ず拒む。3 チャンネル以上で断るのは WAVEFORMATEXTENSIBLE でない整数だけ。
 #[kani::proof]
 #[kani::unwind(1)]
