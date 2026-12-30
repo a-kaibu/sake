@@ -133,6 +133,28 @@ fn insert_positions_follow_the_record() {
 }
 
 #[test]
+fn edges_follow_the_record() {
+    let mut tree = filled();
+    let flow = tree.fold(ItemId(1), Fold::Collapse, Action::Message);
+    assert_eq!(quiet(&mut tree, flow), (vec![], 0));
+    press(&mut tree, 0x26);
+    assert_eq!(tree.caret(), Some(ItemId(1)));
+    let flow = tree.select(Some(ItemId(7)), Action::Message);
+    let told = quiet(&mut tree, flow).0;
+    let expanded = [1, 5].map(|item| [Notice::Expanding(ItemId(item), Fold::Expand), Notice::Expanded(ItemId(item), Fold::Expand)]).concat();
+    assert_eq!(told.first(), Some(&Notice::Changing { new: Some(ItemId(7)), action: Action::Message }));
+    assert_eq!(told.get(1..5), Some(expanded.as_slice()));
+    assert_eq!(told.last(), Some(&Notice::Changed { old: Some(ItemId(1)), action: Action::Message }));
+    // 次の兄弟の無い項目は親、親の無い項目は前の兄弟が受け継ぐ。
+    assert_eq!(tree.heir(ItemId(7)), Some(ItemId(5)));
+    assert_eq!(tree.heir(ItemId(3)), Some(ItemId(2)));
+    assert_eq!(tree.heir(ItemId(2)), Some(ItemId(3)));
+    let hollow = tree.insert(None, After::Last, Content { children: Declared::Yes, ..content("hollow", 9) }).expect("足せる");
+    let flow = tree.fold(hollow, Fold::Expand, Action::Message);
+    assert_eq!(quiet(&mut tree, flow), (vec![Notice::Expanding(hollow, Fold::Expand)], 0));
+}
+
+#[test]
 fn removal_order_is_children_first() {
     let tree = filled();
     assert_eq!(tree.postorder(ItemId(1)), [4, 7, 5, 6, 1].map(ItemId));

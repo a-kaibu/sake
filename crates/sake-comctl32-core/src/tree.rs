@@ -10,6 +10,7 @@ pub mod flow;
 pub mod keys;
 pub mod metrics;
 mod order;
+pub mod wire;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +33,8 @@ pub enum Declared {
     /// 0: 実際の子だけを数える。
     #[default]
     Counted,
+    /// 1: 子が無くても開く知らせを出す。
+    Yes,
     /// 親に問う (I_CHILDRENCALLBACK)。
     Asked,
 }

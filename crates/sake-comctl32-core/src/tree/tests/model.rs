@@ -40,8 +40,7 @@ fn consistent(tree: &Tree) -> Result<(), TestCaseError> {
     let aimed = tree.drop_target().is_none_or(|item| tree.node(item).is_some());
     prop_assert!(aimed);
     if let Some(caret) = tree.caret() {
-        let seen = expected.contains(&caret);
-        prop_assert!(seen);
+        prop_assert!(tree.node(caret).is_some());
     }
     Ok(())
 }

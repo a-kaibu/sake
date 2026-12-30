@@ -75,14 +75,6 @@ enum Step {
 pub enum Unmeasured {
     /// 無い項目。
     NoItem,
-    /// 畳んだ中の項目を選ぶ。
-    SelectHidden,
-    /// 開いていない項目を畳む。
-    CollapseClosed,
-    /// 子を持つと申告しながら子の無い項目を開く。
-    DeclaredWithoutChildren,
-    /// 次の兄弟の無い、選んでいる項目を消す。
-    DeleteLastSelected,
     /// 測っていないキー。
     Key,
 }
