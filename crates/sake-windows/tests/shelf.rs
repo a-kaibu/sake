@@ -129,12 +129,12 @@ fn calls(line: &str, name: &str) -> bool {
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
     let sources = X64_SOURCES;
-    // sake の口は、x64 の kernelbase.dll と C の実行時が呼ぶ。
+    // sake と sakeuser32 の口は、x64 の kernelbase.dll と C の実行時が呼ぶ。
     let kernelbase = include_str!("../../../guest/crt/kernelbase.c");
     let called: Vec<(Dll, &str)> = Dll::ALL.iter().flat_map(|&dll| every_api(dll).map(move |api| (dll, api))).filter(|(_, api)| api.widths != Widths::Narrow).map(|(dll, api)| (dll, api.name)).collect();
     assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
     for (dll, name) in called {
-        let own = (dll == Dll::Sake).then_some(&kernelbase);
+        let own = matches!(dll, Dll::Sake | Dll::Sakeuser32).then_some(&kernelbase);
         // 名前を export しない関数は、序数の番地を引いて呼ぶ。
         let numbered = ORDINALS.iter().find(|(owner, _, named)| (*owner, *named) == (dll, name)).map(|(_, ordinal, _)| format!("(LPCSTR){ordinal})"));
         let found = |line: &str| calls(line, name) || numbered.as_deref().is_some_and(|number| line.contains("GetProcAddress(") && line.contains(number));
