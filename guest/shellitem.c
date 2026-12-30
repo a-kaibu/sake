@@ -514,9 +514,9 @@ static void more(void) {
 void entry(void) {
     static WCHAR path[300], other[300], third[300];
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    /* 根で動かす機械でも親の名前が同じになるように、決まった名前のディレクトリに移ってから測る。 */
-    CreateDirectoryW(L"ItemRoot", NULL);
-    SetCurrentDirectoryW(L"ItemRoot");
+    /* 属性はドライブによって変わり、親の名前は作業ディレクトリで変わるので、固定のドライブ C: の決まったディレクトリで測る。 */
+    CreateDirectoryW(L"C:\\ItemRoot", NULL);
+    SetCurrentDirectoryW(L"C:\\ItemRoot");
     cwd_length = GetCurrentDirectoryW(260, cwd);
     join(path, L"\\Probe");
     CreateDirectoryW(path, NULL);
