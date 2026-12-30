@@ -134,16 +134,6 @@ const fn whole(text: Text) -> u32 {
     }
 }
 
-fn words<const N: usize>(guest: &mut Guest<'_>, at: Va) -> Result<[u32; N], Halt> {
-    let mut words = [0; N];
-    let mut next = at;
-    for word in &mut words {
-        *word = u32::from_le_bytes(guest.read(next)?);
-        next = next.wrapping_add(4);
-    }
-    Ok(words)
-}
-
 /// 試し。
 fn test(mut view: View<'_>, call: Call) -> Changed {
     if !TESTS.contains(&call.flags) {
@@ -154,8 +144,8 @@ fn test(mut view: View<'_>, call: Call) -> Changed {
     }
     let (size_at, bits_at) = places(call.text);
     // dmSize の語の上の半分は dmDriverExtra で、答えを変えない。
-    let [sizes, fields] = words::<2>(&mut view.guest, call.devmode.wrapping_add(size_at))?;
-    let [bits, width, height, display, frequency] = words::<5>(&mut view.guest, call.devmode.wrapping_add(bits_at))?;
+    let [sizes, fields] = view.guest.words::<2>(call.devmode.wrapping_add(size_at))?;
+    let [bits, width, height, display, frequency] = view.guest.words::<5>(call.devmode.wrapping_add(bits_at))?;
     let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: (width, height), flags: display, frequency };
     if !call.old && asked.size != whole(call.text) {
         return Err(refused(User32Case::OtherDisplayMode));
@@ -187,11 +177,11 @@ fn switch(mut view: View<'_>, call: Call) -> Changed {
     } else {
         let (size_at, bits_at) = places(call.text);
         let unread = || refused(User32Case::OtherDisplayMode);
-        let Ok(head) = words::<2>(&mut view.guest, call.devmode.wrapping_add(size_at)).or_fault()? else { return Err(unread()) };
+        let Ok(head) = view.guest.words::<2>(call.devmode.wrapping_add(size_at)).or_fault()? else { return Err(unread()) };
         if head != [whole(call.text), SIZE_FIELDS] {
             return Err(unread());
         }
-        let Ok([_, width, height]) = words::<3>(&mut view.guest, call.devmode.wrapping_add(bits_at)).or_fault()? else { return Err(unread()) };
+        let Ok([_, width, height]) = view.guest.words::<3>(call.devmode.wrapping_add(bits_at)).or_fault()? else { return Err(unread()) };
         (width, height)
     };
     if size != now && !view.monitor.measured(size) {

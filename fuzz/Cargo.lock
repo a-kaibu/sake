@@ -866,6 +866,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake-core",
+ "sake-hlsl",
  "sake-num",
  "sake-ordered",
  "sake-save",

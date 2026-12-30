@@ -1,6 +1,6 @@
 //! d3dcompiler_47 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// d3dcompiler_47 の、扱わない使い方。
     D3dcompilerCase {
         NotBlob = "ID3DBlob でないポインタ",
@@ -35,5 +35,43 @@ sake::cases! {
         ClipPlanes = "clipplanes を付けた関数の翻訳",
         ShaderIntrinsic = "測っていない組み込み関数を使うソースの翻訳",
         VertexSample = "標本の位置で読み直す関数を、画素でない対象で使うソースの翻訳",
+    }
+}
+
+impl From<sake_shader::preprocess::Refusal> for D3dcompilerCase {
+    fn from(refusal: sake_shader::preprocess::Refusal) -> Self {
+        match refusal {
+            sake_shader::preprocess::Refusal::DeepDirective => D3dcompilerCase::DeepDirective,
+            sake_shader::preprocess::Refusal::DeepMacro => D3dcompilerCase::DeepMacro,
+            sake_shader::preprocess::Refusal::EndlessMacro => D3dcompilerCase::EndlessMacro,
+            sake_shader::preprocess::Refusal::RedefinedCall => D3dcompilerCase::RedefinedCall,
+            sake_shader::preprocess::Refusal::TornString => D3dcompilerCase::TornString,
+        }
+    }
+}
+
+impl From<sake_hlsl::Refusal> for D3dcompilerCase {
+    fn from(refusal: sake_hlsl::Refusal) -> Self {
+        match refusal {
+            sake_hlsl::Refusal::Preprocess(refusal) => Self::from(refusal),
+            sake_hlsl::Refusal::ShaderAssembly => Self::ShaderAssembly,
+            sake_hlsl::Refusal::ShaderTarget => Self::ShaderTarget,
+            sake_hlsl::Refusal::ShaderFlags => Self::ShaderFlags,
+            sake_hlsl::Refusal::ResourceValue => Self::ResourceValue,
+            sake_hlsl::Refusal::ResourceWrite => Self::ResourceWrite,
+            sake_hlsl::Refusal::ConstantWrite => Self::ConstantWrite,
+            sake_hlsl::Refusal::TextureStatus => Self::TextureStatus,
+            sake_hlsl::Refusal::TextureMethod => Self::TextureMethod,
+            sake_hlsl::Refusal::TextureBuffer => Self::TextureBuffer,
+            sake_hlsl::Refusal::GroupShared => Self::GroupShared,
+            sake_hlsl::Refusal::ManyRegisters => Self::ManyRegisters,
+            sake_hlsl::Refusal::LargeNumber => Self::LargeNumber,
+            sake_hlsl::Refusal::LostValue => Self::LostValue,
+            sake_hlsl::Refusal::SmallOrLargeNumber => Self::SmallOrLargeNumber,
+            sake_hlsl::Refusal::RootSignature => Self::RootSignature,
+            sake_hlsl::Refusal::ClipPlanes => Self::ClipPlanes,
+            sake_hlsl::Refusal::ShaderIntrinsic => Self::ShaderIntrinsic,
+            sake_hlsl::Refusal::VertexSample => Self::VertexSample,
+        }
     }
 }

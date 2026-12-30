@@ -265,7 +265,7 @@ process_globals = []
 
 [component.sake-d3d12-core]
 about = "Direct3D 12 の処理の関数と状態。実行の文脈を知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-shader", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-shader", "sake-hlsl", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -633,9 +633,9 @@ process_globals = []
 about = "OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む"
 dependencies = ["sake-drive", "sake-trace", "flux-rs", "jiff", "kome", "sake", "sake-meter", "sake-num", "sake-ordered", "winapi-util"]
 unsafe = false
-host_io = ["src/disk.rs", "src/lib.rs"]
+host_io = ["src/devices.rs", "src/disk.rs", "src/files.rs", "src/lib.rs", "src/names.rs", "src/start.rs", "src/walk.rs"]
 io_paths = []
-real_time = ["src/lib.rs"]
+real_time = ["src/devices.rs", "src/lib.rs", "src/start.rs"]
 thread_locals = []
 process_globals = []
 

@@ -1,0 +1,25 @@
+//! 表の行が文脈から借りる状態。
+
+use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_d3d12_core::compiler::blob::{Blobs, State};
+
+use super::D3dcompiler;
+
+/// ID3DBlob の表だけ。
+pub(super) fn blobs<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> &'a mut Blobs {
+    &mut ctx.dll_mut().blobs
+}
+
+/// ゲストのメモリだけ。
+pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
+}
+
+/// ID3DBlob の表とゲストのメモリ。
+pub(super) fn calls<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> State<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    State { blobs: &mut dll.blobs, guest: Guest::new(env, process) }
+}

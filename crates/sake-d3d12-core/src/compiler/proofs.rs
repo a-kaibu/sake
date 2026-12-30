@@ -56,3 +56,26 @@ fn d3dcompiler_error_results() {
     let result = failure(error);
     assert!(result.cast_signed() < 0 && result & 0xFFFF == error & 0xFFFF && result >> 16 == 0x8007);
 }
+
+/// 全ての IID: ID3DBlob が答えるのは IUnknown と自分の IID だけ。
+#[kani::proof]
+#[kani::unwind(17)]
+fn d3dcompiler_blob_interfaces() {
+    let wanted: [u8; 16] = kani::any();
+    let unknown = [0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
+    let blob = [0x08, 0xFB, 0xA5, 0x8B, 0x95, 0x51, 0xE2, 0x40, 0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02];
+    assert_eq!(super::blob::answers(&wanted), wanted == unknown || wanted == blob);
+}
+
+/// 覚えた ID3DBlob は、覚えた番地で引いたときだけ、覚えたとおりの中身を答える。
+#[kani::proof]
+#[kani::unwind(2)]
+fn d3dcompiler_blob_contents() {
+    let (made, asked, data, size): (u32, u32, u32, u32) = kani::any();
+    let mut blobs = super::blob::Blobs::default();
+    blobs.adopt(made, super::blob::Blob { data, size });
+    match blobs.blob(asked) {
+        Ok(found) => assert!(asked == made && found.data == data && found.size == size),
+        Err(_) => assert!(asked != made),
+    }
+}
