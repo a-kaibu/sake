@@ -1321,7 +1321,7 @@ process_globals = []
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-core", "sake-gdi32-core", "sake-ordered", "sake-raster", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-gdi32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
