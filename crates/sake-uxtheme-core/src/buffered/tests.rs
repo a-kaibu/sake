@@ -1,6 +1,7 @@
 //! 描画のバッファの規則の性質。写す四角は、点を一つずつ数える素直な数え方と比べる。
 
-use super::{Change, Form, dib_size, form, handle, left, entered, pieces, turned};
+use super::{Change, Form, Params, dib_size, form, handle, left, entered, params, pieces, turned};
+use sake_winapi::word::Word;
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_raster::geom::{Point, Rect, Size};
 
@@ -16,6 +17,20 @@ fn side() -> impl Strategy<Value = i32> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn params_are_read_at_both_widths(size in any::<u32>(), exclude in any::<u32>(), blend in any::<u32>()) {
+        let mut narrow = [0u8; 24];
+        for (to, from) in narrow.iter_mut().zip([size, 0, exclude, blend].iter().flat_map(|word| word.to_le_bytes())) {
+            *to = from;
+        }
+        prop_assert_eq!(params(Word::Narrow, narrow), Some(Params { sized: size == 16, exclude, blend }));
+        let mut wide = [0u8; 24];
+        for (to, from) in wide.iter_mut().zip([size, 0, exclude, 0, blend, 0].iter().flat_map(|word| word.to_le_bytes())) {
+            *to = from;
+        }
+        prop_assert_eq!(params(Word::Wide, wide), Some(Params { sized: size == 24, exclude, blend }));
+    }
 
     #[test]
     fn the_pieces_cover_the_rest_once(area in small(), exclude in prop::option::of(small())) {
