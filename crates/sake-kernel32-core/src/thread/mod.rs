@@ -1,5 +1,6 @@
 //! スレッドごとの置き場の番号と値。
 
+pub mod access;
 pub mod affinity;
 pub mod class;
 pub mod context;
