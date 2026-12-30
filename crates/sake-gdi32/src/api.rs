@@ -1,10 +1,10 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+pub(super) use sake_gdi32_core::making::header_word;
 use sake_gdi32_core::measures::{entry_bytes, table_colors};
 use sake_gdi32_core::tile::table_len;
 use sake_gdi32_core::selecting::{Choice, Entries, Selecting, choice, entries_of, no_pixels};
-use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
@@ -141,11 +141,6 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply
     ctx.dll_mut().retire_dc(Hgdi(dc.0));
     release_orphans(ctx)?;
     Ok(Reply::Return(TRUE))
-}
-
-/// 見出しの 32 ビットの語。
-pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
-    sake_raster::pixels::read_le(header, sake_raster::geom::Span { start: at, len: 4 }).absent(Absent::PastEnd, 0)
 }
 
 /// BITMAPINFOHEADER の biWidth と biHeight (負の高さは上から下の行順)。

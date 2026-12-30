@@ -7,7 +7,7 @@ use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::bitmap::create_bitmap;
-use crate::d2d1::draw::{clear, draw_bitmap, draw_interpolated_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
+use crate::d2d1::draw::{clear, draw_bitmap, draw_interpolated_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::layer::{pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
@@ -22,6 +22,8 @@ use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
 use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
+use crate::d2d1::clips::clipping;
+use sake_d2d1_core::canvases::clips as clip_calls;
 
 /// 装置の文脈と、描画先の ID2D1DeviceContext。
 pub static ID2D1DEVICECONTEXT: Interface = Interface {
@@ -73,8 +75,8 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopAxisAlignedClip", pop_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushAxisAlignedClip", narrow pure(clipping) clip_calls::push_axis_aligned_clip)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopAxisAlignedClip", narrow pure(clipping) clip_calls::pop_axis_aligned_clip)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Clear", clear)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::BeginDraw", begin_draw)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::EndDraw", end_draw)),

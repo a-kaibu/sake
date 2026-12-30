@@ -22,11 +22,7 @@ sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-sake-tablegen.workspace = true
 sake-testkit.workspace = true
-
-[build-dependencies]
-sake-tablegen.workspace = true
 
 [lints]
 workspace = true

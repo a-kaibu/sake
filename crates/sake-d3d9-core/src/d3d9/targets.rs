@@ -10,7 +10,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
-use super::calling::{Calling, NewChild, device, device_mut, refused, stopped, write_words};
+use super::calling::{Calling, NewChild, Wanted, device, device_mut, refused, stopped, write_words};
 use super::cases::D3d9Case;
 use super::image::{Image, LARGEST, POOL_DEFAULT, Pixels, TARGETS, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET};
 use super::lookup::{class, image};
@@ -95,7 +95,7 @@ impl Making for RenderTarget {
         let mut image = Image::hosted(shape).ok_or(Halt::Broken(Broken::State("CPU が Lock できない面の大きさ")))?;
         image.lockable = lockable.0 != 0;
         let kind = Kind::Surface(Surface::Own { device: this.0, image });
-        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateRenderTarget", device: this.0, kind }, out))
+        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateRenderTarget", device: this.0, kind: Wanted::Ready(kind) }, out))
     }
 }
 
@@ -177,7 +177,7 @@ impl Making for DepthStencil {
         };
         let image = depth_image(format, Size { width: width.0, height: height.0 }, [samples.0, quality.0]);
         let kind = Kind::Surface(Surface::Own { device: this.0, image });
-        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateDepthStencilSurface", device: this.0, kind }, out))
+        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateDepthStencilSurface", device: this.0, kind: Wanted::Ready(kind) }, out))
     }
 }
 

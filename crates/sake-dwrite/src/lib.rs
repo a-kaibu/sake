@@ -25,7 +25,6 @@ mod font;
 pub mod fontvtables;
 pub mod grips;
 mod held;
-mod ids;
 mod ink;
 mod layout;
 pub mod layoutvtables;

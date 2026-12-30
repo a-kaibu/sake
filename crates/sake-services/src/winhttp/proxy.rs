@@ -4,7 +4,9 @@
 //! 文字列は NULL で、最後のエラーは 0 になる。NULL の受け取り先は FALSE と ERROR_INVALID_PARAMETER。
 
 use sake::end::End;
-use sake::guest::Va;
+use sake::guest::host_len;
+use sake::win::portable::IeProxyOut;
+use sake::win::word::Word;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api};
@@ -15,39 +17,32 @@ use crate::winhttp::Winhttp;
 
 /// プロキシの設定の関数。
 pub static APIS: [Api; 1] = [
-    api!(Winhttp, "WinHttpGetIEProxyConfigForCurrentUser", win_http_get_ie_proxy_config_for_current_user, loads Proxy),
+    api!(Winhttp, "WinHttpGetIEProxyConfigForCurrentUser", portable win_http_get_ie_proxy_config_for_current_user, loads Proxy),
 ];
-
-/// WINHTTP_CURRENT_USER_IE_PROXY_CONFIG の語: 自動検出、自動設定の URL、プロキシ、例外の一覧。
-const UNCHANGED: [u32; 4] = [TRUE, 0, 0, 0];
-
-/// 語の並び `words` のメモリの並び。
-///
-/// # 契約
-/// - 後: 各語のリトルエンディアンの並び @kani(winhttp_config_bytes)
-const fn layout(words: [u32; 4]) -> [u8; 16] {
-    let [detect, url, proxy, bypass] = words;
-    let [a, b, c, d] = detect.to_le_bytes();
-    let [e, f, g, h] = url.to_le_bytes();
-    let [i, j, k, l] = proxy.to_le_bytes();
-    let [m, n, o, p] = bypass.to_le_bytes();
-    [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
-}
 
 /// `WinHttpGetIEProxyConfigForCurrentUser(受け取り先)`。
 ///
 /// # 契約
 /// - 拒む: NULL でなく書けない受け取り先 (Windows で測っていない) は `Unsupported`
-/// - 後: NULL は ERROR_INVALID_PARAMETER で FALSE。他は設定を変えていない利用者の [`UNCHANGED`] を書き、最後のエラーを 0 にして TRUE @test(sake::guests netmisc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winhttp>, (Va,)) -> Result<Reply, End>)]
-fn win_http_get_ie_proxy_config_for_current_user(ctx: &mut Ctx<'_, '_, Winhttp>, (config,): (Va,)) -> Result<Reply, End> {
-    if config.get() == 0 {
+/// - 後: NULL は ERROR_INVALID_PARAMETER で FALSE。他は設定を変えていない利用者の自動検出の TRUE (x64 は後の詰め物も 0) と NULL の三つの番地を書き、最後のエラーを 0 にして TRUE @test(sake::guests netmisc::the_default_host_matches_windows) @test(sake::guests x64sidedlls::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Winhttp>, (IeProxyOut,)) -> Result<Reply, End>)]
+fn win_http_get_ie_proxy_config_for_current_user(ctx: &mut Ctx<'_, '_, Winhttp>, (config,): (IeProxyOut,)) -> Result<Reply, End> {
+    const API: &str = "WinHttpGetIEProxyConfigForCurrentUser";
+    let (at, width) = (config.at(), config.width());
+    if at.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    abi::write_bytes(ctx.process(), ctx.env(), config, &layout(UNCHANGED)).or_unsupported("WinHttpGetIEProxyConfigForCurrentUser", WinhttpCase::UnwritableConfig)?;
+    let mut detect = TRUE.to_le_bytes().to_vec();
+    detect.resize(host_len(width.size()), 0);
+    abi::write_bytes(ctx.process(), ctx.env(), at, &detect).or_unsupported(API, WinhttpCase::UnwritableConfig)?;
+    let null = vec![0; host_len(width.size())];
+    let strings = match width {
+        Word::Narrow => [at.wrapping_add(4), at.wrapping_add(8), at.wrapping_add(12)],
+        Word::Wide => [at.wrapping_add(8), at.wrapping_add(16), at.wrapping_add(24)],
+    };
+    for place in strings {
+        abi::write_bytes(ctx.process(), ctx.env(), place, &null).or_unsupported(API, WinhttpCase::UnwritableConfig)?;
+    }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
 }
-
-#[cfg(kani)]
-mod proofs;

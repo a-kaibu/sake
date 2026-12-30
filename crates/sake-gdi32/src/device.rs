@@ -18,6 +18,7 @@ use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use kome::Resource;
 
+use sake_gdi32_core::making::{apply_mono_bits, apply_screen_bits};
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
@@ -361,22 +362,4 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
         }
     }
     Ok(Reply::Return(u32::clamped(want)))
-}
-
-/// 32 ビットの装置のビットマップの先頭の画素を、画素 4 バイトの並び `bytes` にする。
-///
-/// # 契約
-/// - 後: 4 バイト揃った画素の青・緑・赤と上の 8 ビットを、上の行から順に写す。揃わない終わりのバイトは写さない @test(sake::guests ddbtops::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Device, &[u8]))]
-pub(super) fn apply_screen_bits(device: &mut Device, bytes: &[u8]) {
-    for (pixel, &[blue, green, red, _]) in device.pixels.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *pixel = Rgb { red, green, blue };
-    }
-    device.write_spare(0, bytes);
-}
-
-/// ビット列を白黒の画素へ展開する ([`mono::unpack`])。
-pub(super) fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
-    let size = Size { width: device.width, height: device.height };
-    mono::unpack(&mut device.pixels, size, bytes);
 }

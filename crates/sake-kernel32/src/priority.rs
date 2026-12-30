@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::thread::access::{self, Asking, thread_object};
 use sake::win::kernel32::{needs, Kernel32};
 use sake_kernel32_core::thread::priority::Priority;
 use sake_num::{Absent, OrAbsent as _};
@@ -15,11 +16,10 @@ use sake::win::args::PriorityNumber;
 use sake::win::cases::Kernel32Case;
 use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::handles::{Handle, Object, ThreadRef};
+use sake::win::handles::Handle;
 use sake::win::{Reply, state};
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use crate::settings::{Held, granted};
 use sake::win::kernel32::needs::id_of;
 
 /// スレッドの疑似ハンドルと優先度の関数。
@@ -49,21 +49,7 @@ const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
 /// - 拒む: 子のプロセスのスレッドのハンドルか、呼んだスレッドの状態が無ければ `End`
 /// - 後: 疑似ハンドルなら呼んだスレッド、`right` のどれかを持つスレッドのハンドルならそのスレッド (終わっていても) の ID。権利が無ければ ERROR_ACCESS_DENIED、スレッドでないハンドルか無いハンドルは ERROR_INVALID_HANDLE @test(sake::guests waitmany::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
 pub fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, right: u32) -> Result<Result<u32, WinError>, End> {
-    if handle.0 == CURRENT_THREAD {
-        return id_of(ctx, ctx.thread()).map(Ok);
-    }
-    let object = ctx.core().handles.get(handle);
-    if matches!(object, Some(Object::ChildThread(_))) {
-        return Err(unsupported(api, Kernel32Case::ChildThreadHandle));
-    }
-    // レジストリのキーのハンドルは測ってある: スレッドでないハンドルと同じ。
-    if matches!(object, Some(Object::Key(..))) {
-        return Ok(Err(WinError::INVALID_HANDLE));
-    }
-    Ok(match thread_object(object).map_err(|case| unsupported(api, case))? {
-        Some(thread) => granted(Held(thread.access), right).map(|()| thread.id),
-        None => Err(WinError::INVALID_HANDLE),
-    })
+    access::thread_id(handle, ctx.core().handles.get(handle), Asking { caller: id_of(ctx, ctx.thread())?, right }).map_err(|case| unsupported(api, case))
 }
 
 /// 呼んだスレッドの疑似ハンドル 0xFFFFFFFE。
@@ -139,20 +125,6 @@ pub fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, rig
         Some(thread) if thread.access & right != right => Ok(Aimed::Forbidden),
         Some(thread) => Ok(needs::records(ctx).thread(thread.id).map(Aimed::Live).absent(Absent::NotFound, Aimed::Exited)),
         None => Ok(Aimed::NotThread),
-    }
-}
-
-/// ハンドルの指すもの `object` のスレッドの番号と権利。
-///
-/// # 契約
-/// - 拒む: 子のプロセスのスレッドと、kernel32 の他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
-/// - 後: スレッドならその番号と権利、他のものと無いハンドルは `None` @kani(thread_objects)
-pub(super) const fn thread_object(object: Option<Object>) -> Result<Option<ThreadRef>, Kernel32Case> {
-    match object {
-        Some(Object::Thread(thread)) => Ok(Some(thread)),
-        Some(Object::ChildThread(_)) => Err(Kernel32Case::ChildThreadHandle),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
-        Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
     }
 }
 

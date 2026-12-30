@@ -7,7 +7,7 @@ use sake::win::step::Halt;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_d3d9_core::d3d9::calling::{Calling, NewChild};
+use sake_d3d9_core::d3d9::calling::{Buffered, Calling, NewChild, Wanted};
 use sake_d3d9_core::d3d9::query::Clock;
 use sake_d3d9_core::d3d9::query::calls::Issuing;
 use sake_kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
@@ -16,12 +16,22 @@ use sake_save::Save;
 use super::D3d9;
 use crate::counts::clean;
 use sake_d3d9_core::common::reclaim::Reclaim;
-use super::object::{new_child, new_object};
+use super::object::{Buffer, Kind, Surface, new_child, new_object};
+use sake_d3d9_core::d3d9::image::{Image, Pixels};
 use sake_d3d9_core::d3d9::setting::vertex::NewImplied;
 
 impl Carry<D3d9> for NewChild {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let NewChild { api, device, kind } = self;
+        let kind = match kind {
+            Wanted::Ready(kind) => kind,
+            Wanted::Vertices(shape) => Kind::VertexBuffer(placed(ctx, device, shape)?),
+            Wanted::Indices(shape) => Kind::IndexBuffer(placed(ctx, device, shape)?),
+            Wanted::Plain(shape) => {
+                let base = ctx.surface_memory(shape.total_bytes().ok_or(state("面のバイト数"))?)?;
+                Kind::Surface(Surface::Own { device, image: Image::new(shape, Pixels::Guest(base)) })
+            }
+        };
         Ok(Carried::Now(new_child(ctx, api, device, kind)?, keep))
     }
 
@@ -49,6 +59,11 @@ impl Carry<D3d9> for NewImplied {
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("その場で済む作る頼みに、後からの知らせが届いた"))
     }
+}
+
+/// 装置 `device` の、中身の全て 0 の領域を取ったバッファ。
+fn placed(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, Buffered { length, usage, form, pool }: Buffered) -> Result<Buffer, End> {
+    Ok(Buffer { device, length, usage, form, pool, base: ctx.surface_memory(length)? })
 }
 
 /// オブジェクトの表とゲストのメモリを貸す。
