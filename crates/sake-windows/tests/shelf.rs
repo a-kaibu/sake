@@ -120,6 +120,11 @@ fn no_userland_function_is_in_the_tables() {
 
 include!("../../sake/tests/common/x64sources.rs");
 
+/// ゲストの行 `line` が関数 `name` を呼ぶか、呼ぶための番地を名前で引くか。
+fn calls(line: &str, name: &str) -> bool {
+    line.contains(&format!("{name}(")) || (line.contains("GetProcAddress(") && line.contains(&format!("\"{name}\"")))
+}
+
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
@@ -130,7 +135,7 @@ fn every_portable_function_is_called_by_an_x64_guest() {
     assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
     for (dll, name) in called {
         let own = (dll == Dll::Sake).then_some(&kernelbase);
-        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
+        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && calls(line, name))), "x64 のどのゲストも {name} を呼ばない");
     }
 }
 

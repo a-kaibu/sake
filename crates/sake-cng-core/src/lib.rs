@@ -143,3 +143,85 @@ fn found_in(table: &[(&str, Algorithm)], name: &[u16]) -> Option<Named> {
 
 #[cfg(test)]
 mod tests;
+
+/// プログラムの番地の欄の幅。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pointers {
+    /// 32 ビットのプログラム。
+    Four,
+    /// x64 のプログラム。
+    Eight,
+}
+
+impl Pointers {
+    /// 番地の欄のバイト数。
+    #[must_use]
+    pub const fn size(self) -> usize {
+        match self {
+            Self::Four => 4,
+            Self::Eight => 8,
+        }
+    }
+
+    /// `at` から番地の欄を一つ越えた番地 (PSS の cbSalt、OAEP の pbLabel)。
+    #[must_use]
+    pub const fn after_one(self, at: u32) -> u32 {
+        match self {
+            Self::Four => at.wrapping_add(4),
+            Self::Eight => at.wrapping_add(8),
+        }
+    }
+
+    /// `at` から番地の欄を二つ越えた番地 (OAEP の cbLabel)。
+    #[must_use]
+    pub const fn after_two(self, at: u32) -> u32 {
+        self.after_one(self.after_one(at))
+    }
+
+    /// `at` の NCryptBuffer の次の NCryptBuffer の番地 (二つの DWORD と番地の欄)。
+    #[must_use]
+    pub const fn after_buffer(self, at: u32) -> u32 {
+        self.after_one(at.wrapping_add(8))
+    }
+
+    /// 4 GiB より下の番地か値 `value` を、欄の幅で `out` に足す。
+    pub fn put(self, out: &mut Vec<u8>, value: u32) {
+        match self {
+            Self::Four => out.extend(value.to_le_bytes()),
+            Self::Eight => out.extend(u64::from(value).to_le_bytes()),
+        }
+    }
+}
+
+/// 並びを置く場所。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placed {
+    /// 置く番地。
+    pub base: u32,
+    /// 中の番地の欄の幅。
+    pub pointers: Pointers,
+}
+
+#[cfg(test)]
+mod pointer_tests {
+    use proptest::prelude::*;
+
+    use super::Pointers;
+
+    proptest! {
+        /// 欄を越える歩みは、書き足した欄のバイト数と同じ。
+        #[test]
+        fn stepping_over_fields_matches_what_put_writes(at in any::<u32>(), value in any::<u32>(), wide in any::<bool>()) {
+            let pointers = if wide { Pointers::Eight } else { Pointers::Four };
+            let mut field = Vec::new();
+            pointers.put(&mut field, value);
+            prop_assert_eq!(field.len(), pointers.size());
+            prop_assert_eq!(&field[..4], &value.to_le_bytes()[..]);
+            prop_assert!(field[4..].iter().all(|byte| *byte == 0));
+            let step = u32::try_from(pointers.size()).unwrap();
+            prop_assert_eq!(pointers.after_one(at), at.wrapping_add(step));
+            prop_assert_eq!(pointers.after_two(at), at.wrapping_add(step).wrapping_add(step));
+            prop_assert_eq!(pointers.after_buffer(at), at.wrapping_add(8).wrapping_add(step));
+        }
+    }
+}

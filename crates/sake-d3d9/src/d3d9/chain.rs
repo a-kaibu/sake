@@ -9,7 +9,7 @@ use sake::win::args::{ComObject, Index, ValueType};
 use super::adapter::DISPLAY_MODE;
 use super::object::counts::{give, pin, retain};
 use super::device::USAGE_RENDERTARGET;
-use super::image::{Image, POOL_DEFAULT, Pixels, Shape, get_or_raise, put_or_raise, put_words};
+use super::image::{POOL_DEFAULT, Pixels, Shape, get_or_raise, hosted, put_or_raise, put_words};
 use super::object::{Kind, Surface, new_object};
 use sake_d3d9_core::d3d9::present::{Defaults, Present, refused};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -99,13 +99,13 @@ pub(super) fn build_chain(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, u32, Present) -> Result<Backs, End>)]
 pub(super) fn build_backs(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, chain: u32, settled: Present) -> Result<Backs, End> {
     let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height, depth: 1 };
-    let back = |ctx: &mut Ctx<'_, '_, D3d9>| new_object(ctx, 0, Kind::Surface(Surface::Back { device, chain: Some(chain), image: Image::hosted(shape)? }));
+    let back = |ctx: &mut Ctx<'_, '_, D3d9>| new_object(ctx, 0, Kind::Surface(Surface::Back { device, chain: Some(chain), image: hosted(shape)? }));
     let first = back(ctx)?;
     let mut later = Vec::new();
     for _ in 1..settled.count {
         later.push(back(ctx)?);
     }
-    let flip = if later.is_empty() { None } else { Some(Flip { later, front: Image::hosted(shape)?.pixels }) };
+    let flip = if later.is_empty() { None } else { Some(Flip { later, front: hosted(shape)?.pixels }) };
     Ok(Backs { first, flip })
 }
 

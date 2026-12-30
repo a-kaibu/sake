@@ -1,5 +1,6 @@
 //! プロパティの関数の引数・答えと、ハンドルより後の引数の確かめ。
 
+use crate::Pointers;
 use super::{NULL_WITH_SIZE, PERSIST, PERSIST_ONLY, Property};
 use crate::Output;
 use crate::ncrypt::{BUFFER_TOO_SMALL, NOT_FOUND_PROPERTY, SILENT};
@@ -8,6 +9,8 @@ use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, SUCCESS};
 /// `NCryptGetProperty` の引数。
 #[derive(Debug, Clone, Copy)]
 pub struct Query {
+    /// プログラムの番地の幅 (ハンドルが値のプロパティの大きさ)。
+    pub pointers: Pointers,
     /// pszProperty。NULL は `None`。
     pub property: Option<Property>,
     /// 出力先の大きさ。出力先が NULL なら `None`。
@@ -68,7 +71,7 @@ impl Reading {
 }
 
 /// `NCryptGetProperty` の、ハンドルより後の引数の確かめ: 断る答えか、調べるプロパティ。`None` は測っていない旗。
-pub(super) const fn asked(Query { property, room, size, counted, flags }: Query) -> Option<Result<Property, Reading>> {
+pub(super) const fn asked(Query { pointers: _, property, room, size, counted, flags }: Query) -> Option<Result<Property, Reading>> {
     let Some(property) = property else { return Some(Err(Reading::status(INVALID_PARAMETER, None))) };
     if !counted {
         return Some(Err(Reading::status(INVALID_PARAMETER, None)));
