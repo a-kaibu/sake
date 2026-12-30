@@ -13,6 +13,7 @@ use crate::component::Component;
 use crate::matrix::{Matrix, Planes};
 use crate::view::View;
 
+pub mod images;
 #[cfg(test)]
 mod tests;
 
