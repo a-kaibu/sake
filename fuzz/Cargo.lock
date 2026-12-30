@@ -838,6 +838,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-core",
  "sake-mem",
  "sake-num",
  "sake-ordered",
@@ -1092,6 +1093,7 @@ dependencies = [
  "sake-shader",
  "sake-user32",
  "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
