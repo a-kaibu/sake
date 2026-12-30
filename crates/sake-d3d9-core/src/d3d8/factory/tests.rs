@@ -6,7 +6,7 @@ use sake_winapi::guest::Guest;
 
 use super::*;
 use crate::common::table::Object;
-use crate::d3d8::adapter::DeviceType;
+use crate::common::queries::DeviceType;
 use crate::d3d8::adapter::tests::TABLES;
 use crate::d3d8::resource::tests::Thing;
 use crate::d3d8::words::read_words;
