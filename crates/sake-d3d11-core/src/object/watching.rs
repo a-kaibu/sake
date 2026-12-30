@@ -14,7 +14,9 @@ use crate::cases::D3d11CoreCase;
 use crate::lives::{Id, Objects};
 use crate::watches::{Watch, Watches};
 
+mod events;
 mod registering;
+pub use events::{EnqueueSetEvent, Setting};
 pub use registering::{RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow};
 #[cfg(test)]
 mod tests;

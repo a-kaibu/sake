@@ -1,7 +1,6 @@
 //! dxgi と d3d11 が他の DLL とプロセス全体に頼むこと。自分の状態 ([`super::Dxgi`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake_d3d11_core::address::Table;
 use sake_user32::seq::Words;
 use sake_user32::User;
 use kome::Resource;
@@ -11,11 +10,8 @@ use sake::guest::{PageLen, Va};
 use sake::host::Shown;
 use sake_raster::shown::Shaded;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::vm::Origin;
-use sake::win::state;
 use sake_user32::desktop::desktop_rect;
 use sake::win::args::Hwnd;
 use sake_user32::{Rect, place};
@@ -48,30 +44,6 @@ pub(crate) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<
         Err(Resource::Mappings | Resource::BackingBytes) => Ok(None),
         Err(other) => Err(End::Limit(other)),
     }
-}
-
-/// 写像できる資源の領域 `base` の `offset` から `len` バイト (ゲストが領域の保護を変えていれば読めない)。
-///
-/// # 契約
-/// - 拒む: 読めなければ `End`
-/// - 後: 領域のバイト列 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Va, u32, u32) -> Result<Vec<u8>, End>)]
-pub(crate) fn read_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, len: u32) -> Result<Vec<u8>, End> {
-    let addr = Table { base: base.get(), stride: 1 }.at(offset).ok_or(state("資源の中身の位置"))?;
-    let len = usize::try_from(len).map_err(|_| state("資源の中身の長さ"))?;
-    abi::read_vec(ctx.process(), ctx.env(), Va::new(addr), len).or_unsupported("ID3D11DeviceContext", D3d11Case::BadPointer)
-}
-
-/// 写像できる資源の領域 `base` の `offset` から `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End`
-/// - 後: 領域の `offset` からが `bytes` @test(sake::guests d3d11use::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Va, u32, &[u8]) -> Result<(), End>)]
-pub(crate) fn write_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, bytes: &[u8]) -> Result<(), End> {
-    let addr = Table { base: base.get(), stride: 1 }.at(offset).ok_or(state("資源の中身の位置"))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported("ID3D11DeviceContext", D3d11Case::BadPointer)
 }
 
 /// ウィンドウが見えるかと、中の幅と高さ。

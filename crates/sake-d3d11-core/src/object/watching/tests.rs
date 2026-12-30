@@ -59,3 +59,16 @@ proptest! {
         prop_assert_eq!(step, Ok(Step::Done(Answer::new(if flags < 8 { 0 } else { INVALID_CALL }))));
     }
 }
+
+proptest! {
+    #[test]
+    fn only_an_event_is_set(found in 0u32..3) {
+        let mut objects = table(crate::object::testing::a_device());
+        let mut bytes = memory(0);
+        let args = (ComObject(THIS), Handle(5));
+        let Ok(Step::Ask(Notice::Named(5), next)) = EnqueueSetEvent::start(state(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("ハンドルを尋ねない")) };
+        let step = EnqueueSetEvent::resume(state(&mut objects, &mut bytes), next, found);
+        prop_assert_eq!(step.is_err(), found == OTHER);
+        prop_assert_eq!(matches!(step, Ok(Step::Ask(Notice::Raise(5), _))), found == EVENT);
+    }
+}

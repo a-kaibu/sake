@@ -16,6 +16,7 @@ use sake::win::args::Hwnd;
 use sake::win::handles::Handle;
 use super::needs::Named;
 use sake_d3d11_core::object::locking::{Held, Hold};
+use sake_d3d11_core::object::factory::Marking;
 use sake_winapi::wait::{Signals, Wait};
 use sake::win::kernel32::wait::deadline_after;
 use kome::{SignalMode, SignalOp, SignalSpec, WaitMode};
@@ -113,6 +114,22 @@ impl Carry<Dxgi> for Notice {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("窓とイベントへの頼みは後から届かない"))
+    }
+}
+
+impl Carry<Dxgi> for Marking {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        match self {
+            Marking::Mark => {
+                ctx.mark(sake::win::companions::Deed::Factory);
+                Ok(Carried::Now(0, keep))
+            }
+            Marking::Show(making) => making.carry(ctx, keep),
+        }
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("工場を作る頼みは後から届かない"))
     }
 }
 

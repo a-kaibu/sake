@@ -76,7 +76,7 @@ pub(super) fn contexts(ten: Option<u32>) -> (Objects<Kind>, Id, Id) {
 /// 装置 (面 [`THIS`]) の子の、旗 `misc` の 256 バイトのバッファを面 `at` に置く。
 pub(super) fn a_buffer(objects: &mut Objects<Kind>, at: u32, misc: u32) -> Id {
     let device = objects.id(THIS).expect("装置");
-    let mut made = buffer([256, 0, 0, 0, 0, 0]).expect("バッファ").holding(Memory::Host(Contents::default()));
+    let mut made = buffer([256, 0, 0, 0, 0, 0]).expect("バッファ").holding(Memory::Host(Contents::of(vec![0; 256])));
     made.misc = misc;
     let id = objects.place(Kind::Child(Child::Resource(Box::new(made))), vec![device], Vec::new()).expect("資源");
     objects.show(id, Face::Main, at).expect("面");
