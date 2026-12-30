@@ -1,5 +1,7 @@
 //! 面を見せる頼み ([`Making`]) の運び方。その場で済む。
 
+use sake_d3d11_core::object::creating::Building;
+use super::needs;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -28,5 +30,21 @@ impl Carry<Dxgi> for Making {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("面を見せる頼みは後から届かない"))
+    }
+}
+
+impl Carry<Dxgi> for Building {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        match self {
+            Building::Reserve(len) => {
+                let base = needs::allocate_surface(ctx, len)?;
+                Ok(Carried::Now(match base { Some(base) => base.get(), None => 0 }, keep))
+            }
+            Building::Show(making) => making.carry(ctx, keep),
+        }
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("資源を作る頼みは後から届かない"))
     }
 }
