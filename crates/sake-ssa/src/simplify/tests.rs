@@ -215,7 +215,7 @@ fn masks_of_one_value_merge_without_merging_distinct_values() {
                 Node::Const(word) => word,
                 Node::Bin(Bin::And, a, b) => read(table, a, bindings) & read(table, b, bindings),
                 Node::Bin(Bin::Or, a, b) => read(table, a, bindings) | read(table, b, bindings),
-                node => panic!("unexpected node {node:?}"),
+                node @ (Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_)) => panic!("unexpected node {node:?}"),
             }
         }
         let zero = W::from(0);
